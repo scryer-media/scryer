@@ -783,6 +783,8 @@ pub enum DiscAppendFault {
     SeamCheck,
     /// The piece's tracks are not the title's.
     Tracks,
+    /// The piece's Dolby Vision layers could not be merged into one track.
+    DolbyVision,
     Other,
 }
 

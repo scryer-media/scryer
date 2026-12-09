@@ -29767,18 +29767,29 @@ fn tree_bytes(root: &std::path::Path) -> std::collections::BTreeMap<PathBuf, Vec
 /// copies, keeping originals. The transcode profile's id.
 #[cfg(feature = "runtime-media-analysis")]
 async fn copy_discs_with_the_quality_profile(fixture: &DispositionFixture) -> String {
+    discs_with_the_quality_profile(
+        fixture,
+        crate::transcode_profiles::TranscodeProfileDraft {
+            name: "Copy".to_string(),
+            encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
+            level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+            video: None,
+            audio: None,
+        },
+    )
+    .await
+}
+
+/// Makes the title's quality profile handle discs with the profile `draft`
+/// describes, keeping originals. The transcode profile's id.
+#[cfg(feature = "runtime-media-analysis")]
+async fn discs_with_the_quality_profile(
+    fixture: &DispositionFixture,
+    draft: crate::transcode_profiles::TranscodeProfileDraft,
+) -> String {
     let profile = fixture
         .app
-        .create_transcode_profile(
-            &fixture.user,
-            crate::transcode_profiles::TranscodeProfileDraft {
-                name: "Copy".to_string(),
-                encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
-                level: crate::transcode_profiles::TranscodeLevel::Intermediate,
-                video: None,
-                audio: None,
-            },
-        )
+        .create_transcode_profile(&fixture.user, draft)
         .await
         .expect("profile created");
     let quality_profile = fixture
@@ -29940,7 +29951,8 @@ async fn a_clear_disc_is_copied_by_a_job_and_its_title_placed_by_the_import() {
             ("BDMV/STREAM/00011.m2ts", 960, 960),
         ]
     );
-    // The table's packet ids only: the enhancement layer is not copied.
+    // The table's packet ids only: with no enhancement layer sub-path, the
+    // declared layer stream is not copied.
     assert_eq!(
         disc.items[0].tracks,
         [
@@ -30101,6 +30113,208 @@ async fn a_disc_without_a_policy_or_a_clear_film_is_held_and_nothing_is_queued()
         assert!(
             fixture.blocklist_repo.entries.lock().await.is_empty(),
             "{case}"
+        );
+    }
+}
+
+/// `synthetic_film_disc` whose titles each carry a Dolby Vision enhancement
+/// layer sub-path over their own clips.
+#[cfg(feature = "runtime-media-analysis")]
+fn synthetic_dolby_vision_disc(
+    titles: &[(&str, f64, &[&str])],
+) -> scryer_media_types::DiscMetadata {
+    let mut disc = synthetic_film_disc(titles);
+    for title in &mut disc.titles {
+        title.subpaths = vec![scryer_media_types::DiscSubpath {
+            kind: 10,
+            clips: title
+                .segments
+                .iter()
+                .map(|segment| segment.path.clone())
+                .collect(),
+        }];
+    }
+    disc
+}
+
+/// A Dolby Vision disc whose quality profile only copies: the copy carries
+/// the enhancement layer, last in every item.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_dolby_vision_disc_is_copied_with_its_enhancement_layer() {
+    use crate::error_reasons::import as reason;
+    use crate::transcoding::jobs::disc::RemuxTrack;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.2160p.BluRay-SYNTH").await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_dolby_vision_disc(&[("00800", 41.0, &["00010", "00011"])]),
+    )]);
+    let _probe = probe_agrees_with_the_name(3840, 2160);
+
+    let result = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await
+    .expect("the import runs to a decision");
+
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED),
+        "{result:?}"
+    );
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let disc = jobs[0].disc.as_ref().expect("a disc job");
+    assert_eq!(disc.dolby_vision_layer, Some(0x1015));
+    for item in &disc.items {
+        assert_eq!(
+            item.tracks.last(),
+            Some(&RemuxTrack::Copy { stream_id: 0x1015 })
+        );
+        assert_eq!(item.tracks.len(), disc.tracks.len() + 1);
+    }
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// A Dolby Vision disc whose quality profile encodes 10-bit AV1 is queued:
+/// the copy carries the enhancement layer, and the encode carries Dolby
+/// Vision after it.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_dolby_vision_disc_whose_profile_encodes_av1_is_queued() {
+    use crate::error_reasons::import as reason;
+    use crate::transcode_profiles::tests::{simple_audio, simple_video};
+    use crate::transcode_profiles::{TranscodeEncoder, TranscodeLevel, TranscodeProfileDraft};
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.2160p.BluRay-SYNTH").await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    discs_with_the_quality_profile(
+        &fixture,
+        TranscodeProfileDraft {
+            name: "Encode".to_string(),
+            encoder: TranscodeEncoder::RemoteWorker,
+            level: TranscodeLevel::Simple,
+            video: Some(simple_video()),
+            audio: Some(simple_audio()),
+        },
+    )
+    .await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root,
+        synthetic_dolby_vision_disc(&[("00800", 41.0, &["00010", "00011"])]),
+    )]);
+    let _probe = probe_agrees_with_the_name(3840, 2160);
+
+    let result = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await
+    .expect("the import runs to a decision");
+
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED),
+        "{result:?}"
+    );
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let disc = jobs[0].disc.as_ref().expect("a disc job");
+    assert_eq!(disc.dolby_vision_layer, Some(0x1015));
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// A Dolby Vision disc whose quality profile encodes with settings no Dolby
+/// Vision encoder meets, or converts only its audio, is held, and so is one
+/// whose layer cannot be told apart; nothing is queued and the disc is only
+/// read.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_dolby_vision_disc_that_would_lose_its_layer_is_held() {
+    use crate::error_reasons::import as reason;
+    use crate::transcode_profiles::tests::{simple_audio, simple_video};
+    use crate::transcode_profiles::{
+        TranscodeEncoder, TranscodeHardware, TranscodeLevel, TranscodeProfileDraft, TranscodeVideo,
+    };
+    let draft = |video, audio| TranscodeProfileDraft {
+        name: "Convert".to_string(),
+        encoder: TranscodeEncoder::RemoteWorker,
+        level: TranscodeLevel::Simple,
+        video,
+        audio,
+    };
+    for (case, profile, unclear, why) in [
+        (
+            "video on the GPU only",
+            draft(
+                Some(TranscodeVideo {
+                    hardware: TranscodeHardware::GpuOnly,
+                    ..simple_video()
+                }),
+                Some(simple_audio()),
+            ),
+            false,
+            reason::DISC_DOLBY_VISION_NEEDS_REMUX,
+        ),
+        (
+            "audio only",
+            draft(None, Some(simple_audio())),
+            false,
+            reason::DISC_DOLBY_VISION_NEEDS_REMUX,
+        ),
+        (
+            "a layer path over other clips",
+            draft(None, None),
+            true,
+            reason::DISC_DOLBY_VISION_UNCLEAR,
+        ),
+    ] {
+        let fixture = disposition_fixture("Quillon", "Quillon.2026.2160p.BluRay-SYNTH").await;
+        let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+        let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+        let before = tree_bytes(&download_dir);
+        discs_with_the_quality_profile(&fixture, profile).await;
+        let mut disc = synthetic_dolby_vision_disc(&[("00800", 41.0, &["00010", "00011"])]);
+        if unclear {
+            disc.titles[0].subpaths[0].clips.reverse();
+        }
+        let _disc =
+            crate::import_workflow::disc_import::disc_read_override::install([(root, disc)]);
+        let _probe = probe_agrees_with_the_name(3840, 2160);
+
+        let result = crate::import_workflow::import_completed_download(
+            &fixture.app,
+            &fixture.user,
+            &fixture.completed,
+        )
+        .await
+        .expect("the import runs to a decision");
+
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Skipped,
+            "{case}: {result:?}"
+        );
+        assert_eq!(
+            result.reason_code.as_deref(),
+            Some(why),
+            "{case}: {result:?}"
+        );
+        assert!(!result.release_burned, "{case}: {result:?}");
+        assert!(open_transcode_jobs(&fixture).await.is_empty(), "{case}");
+        assert!(primary_movie_files(&fixture).await.is_empty(), "{case}");
+        assert_eq!(
+            tree_bytes(&download_dir),
+            before,
+            "{case}: the disc is only read"
         );
     }
 }

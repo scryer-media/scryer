@@ -5380,6 +5380,7 @@ fn synthetic_disc(
         stage: DiscStage::Remux,
         clips,
         appended: 0,
+        dolby_vision_layer: None,
     }
 }
 
@@ -5417,6 +5418,17 @@ async fn disc_fixture(items: usize) -> DiscFixture {
 /// A disc job queued with a profile that `encodes`, or one that only copies
 /// the disc's title.
 async fn disc_fixture_for(items: usize, encodes: bool) -> DiscFixture {
+    disc_fixture_with(items, encodes, |disc| disc).await
+}
+
+/// A disc job like `disc_fixture_for`'s, its title as `edit` makes it.
+async fn disc_fixture_with(
+    items: usize,
+    encodes: bool,
+    edit: impl FnOnce(
+        crate::transcoding::jobs::disc::DiscRemux,
+    ) -> crate::transcoding::jobs::disc::DiscRemux,
+) -> DiscFixture {
     let mut f = fixture();
     let imports = Arc::new(TrackingImportRepo::default());
     f.app.services.workflow.imports = imports.clone();
@@ -5445,7 +5457,7 @@ async fn disc_fixture_for(items: usize, encodes: bool) -> DiscFixture {
             .id
     };
     let worker = f.worker("Only", software_worker()).await;
-    let disc = synthetic_disc(disc_dir.path(), items);
+    let disc = edit(synthetic_disc(disc_dir.path(), items));
     let job = f
         .app
         .queue_disc_import_job(
@@ -5818,6 +5830,107 @@ async fn a_seam_failure_ends_the_job_and_leaves_the_disc_as_it_was() {
     let starts = d.f.started().len();
     d.f.pass().await;
     assert_eq!(d.f.started().len(), starts, "no further run");
+}
+
+/// The synthetic title with a Dolby Vision enhancement layer on 0x1015,
+/// copied last in every item.
+fn with_dolby_vision(
+    mut disc: crate::transcoding::jobs::disc::DiscRemux,
+) -> crate::transcoding::jobs::disc::DiscRemux {
+    for item in &mut disc.items {
+        item.tracks
+            .push(crate::transcoding::jobs::disc::RemuxTrack::Copy { stream_id: 0x1015 });
+    }
+    disc.dolby_vision_layer = Some(0x1015);
+    disc
+}
+
+#[tokio::test]
+async fn a_dolby_vision_titles_copy_maps_the_layer_last_and_appends_it_with_the_title() {
+    let d = disc_fixture_with(2, false, with_dolby_vision).await;
+    d.imports
+        .records
+        .lock()
+        .await
+        .push(disc_import_record(ImportStatus::Completed));
+    let before = folder_bytes(d.disc_dir.path());
+    d.copy_item(&d.f.app, 0).await;
+    let start =
+        d.f.started()
+            .into_iter()
+            .last()
+            .expect("the first item's run");
+    let spec = crate::transcoding::jobs::pass_spec::pass_spec(&start.pass);
+    let copied: Vec<_> = spec
+        .tracks
+        .iter()
+        .map(|track| match track {
+            scryer_transcode_command::SideTrack::Copy { stream_id, .. } => *stream_id,
+            other => panic!("only copies: {other:?}"),
+        })
+        .collect();
+    assert_eq!(copied, vec![Some(0x1011), Some(0x1100), Some(0x1015)]);
+    assert_eq!(
+        spec.track_outputs(),
+        vec![0..1, 1..2, 2..3],
+        "the layer last"
+    );
+    d.appended(1).await;
+    d.copy_item(&d.f.app, 1).await;
+    let job = d.settled().await;
+    assert_eq!(job.state, TranscodeJobState::Placed);
+    let requests = d.assembler.requests.lock().unwrap().clone();
+    assert_eq!(requests.len(), 2);
+    assert!(
+        requests
+            .iter()
+            .all(|request| request.disc.dolby_vision_layer == Some(0x1015)),
+        "every item is appended with its layer"
+    );
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+#[tokio::test]
+async fn a_dolby_vision_title_queued_with_a_converting_profile_ends_without_encoding() {
+    let mut d = disc_fixture_with(2, true, with_dolby_vision).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+    let before = folder_bytes(d.disc_dir.path());
+    d.copy_all(2).await;
+    let job = d.settled().await;
+    assert_eq!(job.state, TranscodeJobState::Failed);
+    assert_eq!(
+        job.reason.as_deref(),
+        Some(refusal::DISC_DOLBY_VISION_NOT_CARRIED)
+    );
+    assert!(
+        !d.scratch.path().join(&d.job.id).join("title.mkv").exists(),
+        "the copied title is Scryer's scratch and goes with the job"
+    );
+    let starts = d.f.started().len();
+    d.f.pass().await;
+    assert_eq!(d.f.started().len(), starts, "nothing is encoded");
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+#[tokio::test]
+async fn a_dolby_vision_layer_the_join_cannot_merge_ends_the_job() {
+    let d = disc_fixture_with(2, false, with_dolby_vision).await;
+    let before = folder_bytes(d.disc_dir.path());
+    *d.assembler.fail.lock().unwrap() =
+        Some((crate::transcoding::jobs::DiscAppendFault::DolbyVision, None));
+    d.copy_item(&d.f.app, 0).await;
+    let ended = d.ended().await;
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(refusal::DISC_DOLBY_VISION_NOT_CARRIED)
+    );
+    assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("0"));
+    assert_eq!(
+        fact(&ended, refusal::JOIN_REASON_FACT),
+        Some("TRANSCODE_JOIN_SYNTHETIC")
+    );
+    assert!(!d.scratch.path().join(&d.job.id).join("title.mkv").exists());
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
 }
 
 #[tokio::test]

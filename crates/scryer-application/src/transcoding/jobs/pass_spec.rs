@@ -107,6 +107,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 .stream
                 .and_then(|stream| pass.stream_ids.get(&stream).copied()),
             pad_even: video.pad_even,
+            dolby_vision: video.dolby_vision,
             trim_us: None,
             key_frames_us: Vec::new(),
             cuts_us: Vec::new(),
@@ -335,6 +336,7 @@ mod tests {
                 stream: Some(0),
                 rate_cap: None,
                 pad_even: false,
+                dolby_vision: false,
                 tuning: Vec::new(),
             }),
             tracks: vec![

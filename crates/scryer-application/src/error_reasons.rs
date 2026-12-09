@@ -6288,6 +6288,10 @@ pub mod import {
     pub const DISC_SEAM_UNALIGNED: &str = "IMPORT_DISC_SEAM_UNALIGNED";
     /// The chosen title needs more byte ranges than one source carries, or a range that does not fit in 64 bits.
     pub const DISC_LAYOUT_TOO_LARGE: &str = "IMPORT_DISC_LAYOUT_TOO_LARGE";
+    /// The chosen title has a Dolby Vision enhancement layer that cannot be carried: it does not play exactly one layer path over the same clips as the title, or a clip does not hold exactly one layer stream on the same packet id. The title is held rather than copied without it. Carries [`DISC_DOLBY_VISION_CHECK_FACT`], and [`DISC_PLAY_ITEM_FACT`] when one play item is the cause.
+    pub const DISC_DOLBY_VISION_UNCLEAR: &str = "IMPORT_DISC_DOLBY_VISION_UNCLEAR";
+    /// The chosen title has Dolby Vision and the transcode profile would lose it: the profile copies the video and converts the audio, or it keeps Dolby Vision but encodes with settings that rule out every encoder that writes it (a format other than AV1, GPU only, a pinned encoder other than SVT-AV1 or libaom, or 8 bits). A profile that copies every track, or encodes to 10-bit AV1 with SVT-AV1 or libaom, keeps it, so the title is held rather than written without it.
+    pub const DISC_DOLBY_VISION_NEEDS_REMUX: &str = "IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         DISC_TITLE_UNCLEAR,
@@ -6302,6 +6306,8 @@ pub mod import {
         DISC_NO_REMUX_POLICY,
         DISC_SEAM_UNALIGNED,
         DISC_LAYOUT_TOO_LARGE,
+        DISC_DOLBY_VISION_UNCLEAR,
+        DISC_DOLBY_VISION_NEEDS_REMUX,
         INCUMBENT_OTHER_QUALITY_PROFILE,
         DESTINATION_OTHER_QUALITY_PROFILE,
         QUALITY_PROFILE_NOT_ON_TITLE,
@@ -6508,6 +6514,8 @@ pub mod import {
     pub const DISC_ANGLE_COUNT_FACT: &str = "discAngleCount";
     /// The disc format found, for example `dvd`.
     pub const DISC_FORMAT_FACT: &str = "discFormat";
+    /// Which Dolby Vision check a disc failed: `layer_paths` (not exactly one enhancement-layer path), `layer_clips` (its clips are not the title's), `layer_stream` (a clip does not hold exactly one layer stream) or `layer_packet_id` (the layer's packet id changes between clips).
+    pub const DISC_DOLBY_VISION_CHECK_FACT: &str = "discDolbyVisionCheck";
 
     /// Every refusal fact key this area publishes.
     pub const ALL_FACTS: &[&str] = &[
@@ -6521,6 +6529,7 @@ pub mod import {
         DISC_STREAM_POSITION_FACT,
         DISC_ANGLE_COUNT_FACT,
         DISC_FORMAT_FACT,
+        DISC_DOLBY_VISION_CHECK_FACT,
     ];
 
     #[cfg(test)]

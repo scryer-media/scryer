@@ -186,6 +186,20 @@ pub(super) async fn start_disc_import(
         let Some(policy) = policy else {
             return Ok(DiscStart::Held(Some(reason::DISC_NO_REMUX_POLICY)));
         };
+        // An AV1 encode carries Dolby Vision, and a copy keeps it. A profile
+        // that encodes with settings no Dolby Vision encoder meets, or that
+        // rewrites the file only to convert audio, would lose it.
+        if remux.has_dolby_vision()
+            && let Some(profile) = app
+                .services
+                .config
+                .transcode_profiles
+                .get(&policy.transcode_profile_id)
+                .await?
+            && crate::transcoding::jobs::disc::dolby_vision_lost_by(&profile)
+        {
+            return Ok(DiscStart::Held(Some(reason::DISC_DOLBY_VISION_NEEDS_REMUX)));
+        }
         let queued = app
             .queue_disc_import_job(
                 crate::transcoding::jobs::DiscImportJob {

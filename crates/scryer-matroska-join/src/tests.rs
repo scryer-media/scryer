@@ -1114,6 +1114,79 @@ fn refuses_a_segment_whose_track_differs() {
     run(&job).unwrap();
 }
 
+/// The BlockAdditionMapping an AV1 encoder's muxer writes for Dolby Vision
+/// profile 10: a 'dvvC' record of `compatibility` over level 6.
+fn av1_dolby_vision_mapping(compatibility: u8) -> Vec<u8> {
+    // dvvC: version 1.0, profile 10 level 6 with RPU and base layer, then
+    // the compatibility id; the rest reserved.
+    let mut record = vec![1, 0, 10 << 1, (6 << 3) | 0b101, compatibility << 4];
+    record.resize(24, 0);
+    let mut mapping = vec![];
+    ebml::put_elem(
+        &mut mapping,
+        id::BLOCK_ADD_ID_NAME,
+        b"Dolby Vision configuration",
+    );
+    ebml::put_uint(
+        &mut mapping,
+        id::BLOCK_ADD_ID_TYPE,
+        u64::from_be_bytes(*b"\0\0\0\0dvvC"),
+    );
+    ebml::put_elem(&mut mapping, id::BLOCK_ADD_ID_EXTRA_DATA, &record);
+    let mut out = vec![];
+    ebml::put_elem(&mut out, id::BLOCK_ADDITION_MAPPING, &mapping);
+    out
+}
+
+fn dolby_vision_segment(range: Range<u64>, compatibility: u8) -> (Vec<u8>, Vec<SynthPacket>) {
+    let p = frames(range, 0);
+    let video = SynthTrack {
+        block_addition_mappings: Some(av1_dolby_vision_mapping(compatibility)),
+        ..SynthTrack::video(1, VIDEO_UID)
+    };
+    (segment_file(video).to_bytes(&p), p)
+}
+
+#[test]
+fn a_dolby_vision_mapping_every_segment_carries_is_kept_and_a_mismatch_refused() {
+    let (mut job, _, _) = plain_job();
+    let mut video = vec![];
+    for s in 0..4 {
+        let (bytes, packets) = dolby_vision_segment(s * GOP..(s + 1) * GOP, 1);
+        job.segments[s as usize] = bytes;
+        video.extend(packets);
+    }
+    let (out, _) = run(&job).unwrap();
+    let (header, _) = crate::reader::read_all(&out).unwrap();
+    let mapping: Vec<_> = header.tracks[0]
+        .children
+        .iter()
+        .filter(|(eid, _)| *eid == id::BLOCK_ADDITION_MAPPING)
+        .map(|(_, payload)| payload.clone())
+        .collect();
+    let mut written = vec![];
+    ebml::put_elem(&mut written, id::BLOCK_ADDITION_MAPPING, &mapping.concat());
+    assert_eq!(mapping.len(), 1, "one mapping, as the segments wrote it");
+    assert_eq!(written, av1_dolby_vision_mapping(1));
+    // Every frame, and so every metadata OBU in it, comes back as written.
+    let got = by_track(&synth::read_packets(&out).unwrap());
+    assert_eq!(got[&1], expect(video));
+
+    // A segment whose record differs, or that has none, is another stream.
+    for other in [dolby_vision_segment(48..72, 4).0, segment(48..72).0] {
+        let mut mismatched = job.clone();
+        mismatched.segments[2] = other;
+        assert_eq!(
+            refuse(&mismatched),
+            JoinError::SegmentTrackMismatch { segment: 2 }
+        );
+        assert_eq!(
+            refuse(&mismatched).reason(),
+            crate::error::reasons::TRANSCODE_JOIN_SEGMENT_TRACK_MISMATCH
+        );
+    }
+}
+
 #[test]
 fn refuses_a_segment_that_is_not_one_video_track() {
     let (mut job, _, _) = plain_job();

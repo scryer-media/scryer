@@ -45,6 +45,12 @@ pub struct DiscRemux {
     pub clips: Vec<DiscClipFile>,
     /// How many play items, from the first, the title's file holds.
     pub appended: u32,
+    /// The packet id of the Dolby Vision enhancement layer every clip
+    /// carries beside the video, when the title has one. Each item's copy
+    /// then reads it as its last stream ([`DiscItem::tracks`] ends with it),
+    /// and the join merges it into the video track.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dolby_vision_layer: Option<u16>,
 }
 
 impl DiscRemux {
@@ -92,10 +98,37 @@ impl DiscRemux {
             .fold(0u64, |sum, item| sum.saturating_add(item.length))
     }
 
+    /// Whether the title carries a Dolby Vision enhancement layer.
+    pub fn has_dolby_vision(&self) -> bool {
+        self.dolby_vision_layer.is_some()
+    }
+
     /// The largest number of bytes one play item reads.
     pub fn largest_item_bytes(&self) -> u64 {
         self.items.iter().map(|item| item.length).max().unwrap_or(0)
     }
+}
+
+/// Whether `profile` copies a title's video while it converts its audio.
+/// That rewrite keeps a Dolby Vision enhancement layer's NAL units, but
+/// only an ffmpeg from 9.0 writes the layer's configuration (`hvcE`) back,
+/// and an executor's ffmpeg may be older, so such a title is not given to
+/// it.
+pub fn dolby_vision_needs_copy(profile: &crate::transcode_profiles::TranscodeProfile) -> bool {
+    profile.video.is_none() && profile.audio.is_some()
+}
+
+/// Whether `profile` would lose a Dolby Vision title's Dolby Vision: it
+/// converts the audio and copies the video ([`dolby_vision_needs_copy`]),
+/// or it keeps Dolby Vision and encodes the video with settings that rule
+/// out every encoder that writes it. A profile that drops Dolby Vision on
+/// purpose, or copies everything, loses nothing it was asked to keep.
+pub fn dolby_vision_lost_by(profile: &crate::transcode_profiles::TranscodeProfile) -> bool {
+    dolby_vision_needs_copy(profile)
+        || profile.video.as_ref().is_some_and(|video| {
+            super::plan::keeps_dolby_vision(video.hdr)
+                && super::plan::dolby_vision_ruled_out_by(video).is_some()
+        })
 }
 
 /// Which part of the work a disc job is in.
@@ -148,7 +181,9 @@ pub struct DiscItem {
     pub out_45k: u32,
     /// The playlist's connection condition: `1` a cut, `5` and `6` seamless.
     pub connection: u8,
-    /// Per output track, in output order: how the copy writes it.
+    /// Per output track, in output order: how the copy writes it. A title
+    /// with a Dolby Vision enhancement layer has one more, last: the
+    /// layer's copy, which is not an output track of its own.
     pub tracks: Vec<RemuxTrack>,
 }
 
@@ -196,6 +231,10 @@ pub struct DiscClipFile {
 pub const CODING_LPCM: u8 = 0x80;
 /// Blu-ray Dolby TrueHD audio, carried with an AC-3 core on its packet id.
 pub const CODING_TRUEHD: u8 = 0x83;
+/// HEVC video; also the coding of a Dolby Vision enhancement layer.
+pub const CODING_HEVC: u8 = 0x24;
+/// The playlist sub-path type of a Dolby Vision enhancement layer.
+pub const SUBPATH_DOLBY_VISION_LAYER: u8 = 10;
 
 /// The Matroska codec id a copy writes for a Blu-ray coding type; `None`
 /// for one the copy does not carry.

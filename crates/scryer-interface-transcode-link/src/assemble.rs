@@ -13,26 +13,29 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 use scryer_application::disk::{Disk, Open};
-use scryer_application::transcoding::jobs::disc::DiscRemux;
+use scryer_application::transcoding::jobs::disc::{DiscRemux, DiscTrackKind};
 use scryer_application::transcoding::jobs::pass_spec::remux_track_outputs;
 use scryer_application::transcoding::jobs::{
     AssembledFile, AssemblyFailure, AssemblyRequest, DiscAppendFailure, DiscAppendFault,
     DiscAppendRequest, DiscAppended, TranscodeAssembler,
 };
 use scryer_matroska_join::reasons::{
-    TRANSCODE_JOIN_APPEND_DURATION_MISMATCH, TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+    TRANSCODE_JOIN_APPEND_DURATION_MISMATCH, TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED,
+    TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH, TRANSCODE_JOIN_APPEND_PLAN_INVALID,
     TRANSCODE_JOIN_APPEND_RECORD_MISMATCH, TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED,
     TRANSCODE_JOIN_APPEND_TRACK_MISMATCH, TRANSCODE_JOIN_INPUT_UNREADABLE,
     TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
 };
 use scryer_matroska_join::{
-    AppendPlan, Appender, ChapterMark, Connection, InputSource, JoinError, JoinJob, JoinLimits,
-    MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k, TrackContinuation,
-    join_without_digests, piece_tracks,
+    AppendPlan, Appender, ChapterMark, Connection, DolbyVisionLayers, InputSource, JoinError,
+    JoinJob, JoinLimits, MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k,
+    TrackContinuation, join_without_digests, piece_tracks,
 };
 
 /// The codec of the AC-3 core a TrueHD track's copy writes after it.
 const TRUEHD_CORE_CODEC_ID: &str = "A_AC3";
+/// The codec of a Dolby Vision enhancement layer's copy.
+const DOLBY_VISION_LAYER_CODEC_ID: &str = "V_MPEGH/ISO/HEVC";
 
 /// Bytes read or written at a time: by the join from an input, and into the
 /// output.
@@ -92,6 +95,9 @@ fn append_failure(code: &str, track: Option<u32>, detail: String) -> DiscAppendF
             DiscAppendFault::SeamCheck
         }
         TRANSCODE_JOIN_APPEND_TRACK_MISMATCH => DiscAppendFault::Tracks,
+        TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH | TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED => {
+            DiscAppendFault::DolbyVision
+        }
         _ => DiscAppendFault::Other,
     };
     DiscAppendFailure {
@@ -112,9 +118,11 @@ fn join_failure(error: &JoinError) -> DiscAppendFailure {
     append_failure(error.reason(), track, error.to_string())
 }
 
-/// Where each of the title's tracks lands in play item `index`'s piece: the
-/// copy pass's output stream indexes per track, one per track except a
-/// TrueHD track's two (the TrueHD, then its AC-3 core).
+/// Where each stream play item `index`'s copy reads lands in its piece: the
+/// copy pass's output stream indexes per copied stream, one per stream
+/// except a TrueHD track's two (the TrueHD, then its AC-3 core). The
+/// title's tracks come first, in order; a Dolby Vision title's enhancement
+/// layer is the last entry.
 fn item_layout(disc: &DiscRemux, index: usize) -> Result<Vec<Range<u32>>, DiscAppendFailure> {
     let item = disc.items.get(index).ok_or_else(|| {
         append_failure(
@@ -123,18 +131,48 @@ fn item_layout(disc: &DiscRemux, index: usize) -> Result<Vec<Range<u32>>, DiscAp
             format!("the title has no play item {index}"),
         )
     })?;
-    if item.tracks.len() != disc.tracks.len() {
+    let copied = disc.tracks.len() + usize::from(disc.has_dolby_vision());
+    if item.tracks.len() != copied {
         return Err(append_failure(
             TRANSCODE_JOIN_APPEND_PLAN_INVALID,
             None,
             format!(
-                "play item {index} copies {} tracks; the title has {}",
+                "play item {index} copies {} streams; the title copies {copied}",
                 item.tracks.len(),
-                disc.tracks.len()
             ),
         ));
     }
     Ok(remux_track_outputs(&item.tracks))
+}
+
+/// A Dolby Vision title's layers for the appender: its video track, and per
+/// play item the piece's TrackNumber of the enhancement layer's copy.
+/// `None` for a title without the layer.
+fn dolby_vision_layers(disc: &DiscRemux) -> Result<Option<DolbyVisionLayers>, DiscAppendFailure> {
+    if !disc.has_dolby_vision() {
+        return Ok(None);
+    }
+    let track = disc
+        .tracks
+        .iter()
+        .position(|track| track.kind == DiscTrackKind::Video)
+        .ok_or_else(|| {
+            append_failure(
+                TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+                None,
+                "the Dolby Vision title has no video track".to_string(),
+            )
+        })?;
+    let enhancement_layer = (0..disc.items.len())
+        .map(|index| {
+            let layout = item_layout(disc, index)?;
+            Ok(u64::from(layout[disc.tracks.len()].start) + 1)
+        })
+        .collect::<Result<Vec<_>, DiscAppendFailure>>()?;
+    Ok(Some(DolbyVisionLayers {
+        track,
+        enhancement_layer,
+    }))
 }
 
 /// The appender's plan for a disc title. Each piece numbers its tracks from
@@ -148,6 +186,7 @@ fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
         .map(|(index, item)| {
             let tracks = item_layout(disc, index)?
                 .iter()
+                .take(disc.tracks.len())
                 .map(|outputs| u64::from(outputs.start) + 1)
                 .collect();
             let connection = match index {
@@ -198,7 +237,8 @@ fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
 
 /// The piece carries the streams the copy of play item `item` writes: as
 /// many as its layout gives, each title track with the codec the title
-/// writes in its place, and a TrueHD track's AC-3 core right after it.
+/// writes in its place, a TrueHD track's AC-3 core right after it, and a
+/// Dolby Vision title's enhancement layer, HEVC, last.
 fn check_piece_tracks(
     disc: &DiscRemux,
     item: usize,
@@ -219,9 +259,17 @@ fn check_piece_tracks(
             ),
         ));
     }
-    for (wanted, outputs) in disc.tracks.iter().zip(&layout) {
-        let codecs = std::iter::once(wanted.codec_id.as_str())
-            .chain((outputs.len() > 1).then_some(TRUEHD_CORE_CODEC_ID));
+    let wanted = disc
+        .tracks
+        .iter()
+        .map(|track| track.codec_id.as_str())
+        .chain(
+            disc.has_dolby_vision()
+                .then_some(DOLBY_VISION_LAYER_CODEC_ID),
+        );
+    for (wanted, outputs) in wanted.zip(&layout) {
+        let codecs =
+            std::iter::once(wanted).chain((outputs.len() > 1).then_some(TRUEHD_CORE_CODEC_ID));
         for (output, codec) in outputs.clone().zip(codecs) {
             let piece_track = &found[output as usize];
             if piece_track.codec_id != codec {
@@ -256,11 +304,12 @@ fn working_file(path: &std::path::Path, what: &str) -> Result<File, DiscAppendFa
 
 fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, DiscAppendFailure> {
     let plan = append_plan(&request.disc)?;
+    let layers = dolby_vision_layers(&request.disc)?;
     let last = plan.items.len();
     let output = working_file(&request.output, "the title's file")?;
     let record = working_file(&request.record, "the title's progress record")?;
-    let mut appender =
-        Appender::open(plan, output, record).map_err(|error| join_failure(&error))?;
+    let mut appender = Appender::open_layered(plan, layers, output, record)
+        .map_err(|error| join_failure(&error))?;
     let next = appender.next_item().unwrap_or(last);
     if next == request.item {
         let Some(piece) = &request.piece else {
@@ -685,6 +734,7 @@ mod tests {
                 stage: DiscStage::Remux,
                 clips: vec![],
                 appended: 0,
+                dolby_vision_layer: None,
             }
         }
 
@@ -988,6 +1038,170 @@ mod tests {
                 failure.code.as_deref(),
                 Some(TRANSCODE_JOIN_APPEND_PLAN_INVALID)
             );
+        }
+
+        /// A one-item HEVC title of video and AC-3 whose copy also reads a
+        /// Dolby Vision enhancement layer on 0x1015, last.
+        fn dolby_vision_disc() -> DiscRemux {
+            let mut disc = disc(1);
+            disc.tracks[0].codec_id = DOLBY_VISION_LAYER_CODEC_ID.into();
+            disc.items[0]
+                .tracks
+                .push(RemuxTrack::Copy { stream_id: 0x1015 });
+            disc.dolby_vision_layer = Some(0x1015);
+            disc
+        }
+
+        /// NAL units as a length-prefixed sample with 4-byte lengths.
+        fn sample(nals: &[&[u8]], t: i64) -> Vec<u8> {
+            let nals: Vec<Vec<u8>> = nals
+                .iter()
+                .map(|header| [*header, &t.to_be_bytes()[..]].concat())
+                .collect();
+            scryer_matroska_join::synth::length_prefixed(&nals, 4)
+        }
+
+        /// Item 0's piece: the base layer (track 1), AC-3 (track 2) and,
+        /// as the copy writes it last, the enhancement layer (track 3),
+        /// without its frame at `missing` when one is named.
+        fn dolby_vision_piece(missing: Option<i64>) -> Vec<u8> {
+            const AUD: &[u8] = &[0x46, 0x01];
+            let (in_ms, out_ms) = ITEMS[0];
+            let mut packets = Vec::new();
+            let mut t = in_ms - 4 * FRAME;
+            while t < out_ms + 4 * FRAME {
+                let key = (t - in_ms).rem_euclid(12 * FRAME) == 0;
+                // A slice in each layer; the enhancement layer also carries
+                // its RPU (NAL type 62).
+                packets.push(SynthPacket::simple(
+                    1,
+                    t,
+                    key,
+                    sample(&[AUD, &[0x02, 0x01, 0xB1]], t),
+                ));
+                if missing != Some(t) {
+                    packets.push(SynthPacket::simple(
+                        3,
+                        t,
+                        key,
+                        sample(&[AUD, &[0x02, 0x01, 0xE1], &[0x7C, 0x01, 0x19]], t),
+                    ));
+                }
+                t += FRAME;
+            }
+            packets.extend(
+                (0..)
+                    .map(|n| in_ms - 3 * AFRAME + n * AFRAME)
+                    .take_while(|t| *t < out_ms + 3 * AFRAME)
+                    .map(|t| SynthPacket::simple(2, t, true, packet_bytes(2, t as u64, 12))),
+            );
+            packets.sort_by_key(|packet| (packet.ts, packet.track));
+            let mut base = SynthTrack::hevc(1, 1, 4, (3840, 2160), 153);
+            base.default_duration_ns = Some(FRAME as u64 * 1_000_000);
+            let mut layer = SynthTrack::hevc(3, 3, 4, (1920, 1080), 90);
+            layer.default_duration_ns = Some(FRAME as u64 * 1_000_000);
+            SynthFile {
+                scale: 1_000_000,
+                tracks: vec![base, SynthTrack::ac3(2, 2), layer],
+                ..Default::default()
+            }
+            .to_bytes(&packets)
+        }
+
+        #[test]
+        fn a_dolby_vision_titles_layer_is_merged_into_its_video_track() {
+            // A title without the layer is appended as before.
+            assert_eq!(dolby_vision_layers(&disc(2)).expect("none"), None);
+            let disc = dolby_vision_disc();
+            // The title's tracks keep their places; the layer is not one.
+            let plan = append_plan(&disc).expect("plan");
+            assert_eq!(plan.items[0].tracks, vec![1, 2]);
+            assert_eq!(plan.tracks.len(), 2);
+            assert_eq!(
+                dolby_vision_layers(&disc).expect("layers"),
+                Some(DolbyVisionLayers {
+                    track: 0,
+                    enhancement_layer: vec![3],
+                })
+            );
+        }
+
+        #[tokio::test]
+        async fn a_dolby_vision_piece_is_appended_as_one_dual_layer_track() {
+            let dir = scratch("disc-dolby-vision");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = dolby_vision_disc();
+            let bytes = dolby_vision_piece(None);
+            let path = write_piece(&dir, 0, &bytes);
+            let appended = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(path.clone())))
+                .await
+                .expect("appended");
+            assert!(
+                matches!(appended, DiscAppended::Finished(_)),
+                "{appended:?}"
+            );
+            assert_eq!(std::fs::read(&path).unwrap(), bytes, "the piece is read");
+            let title = std::fs::read(dir.join("title.mkv")).unwrap();
+            let packets = scryer_matroska_join::synth::read_packets(&title).unwrap();
+            assert!(
+                packets.iter().all(|packet| packet.track <= 2),
+                "no layer track"
+            );
+            let video: Vec<_> = packets.iter().filter(|packet| packet.track == 1).collect();
+            assert!(!video.is_empty());
+            // Every frame carries the layer's slice wrapped as NAL type 63.
+            assert!(
+                video
+                    .iter()
+                    .all(|packet| packet.data.windows(3).any(|w| w == [0x7E, 0x01, 0x02])),
+                "each frame carries its enhancement layer"
+            );
+            let has = |needle: &[u8]| title.windows(needle.len()).any(|w| w == needle);
+            assert!(has(b"Dolby Vision configuration"), "dvcC mapping");
+            assert!(has(&0x6876_6345u32.to_be_bytes()), "hvcE mapping");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_dolby_vision_piece_whose_layers_do_not_pair_ends_as_a_layer_fault() {
+            let dir = scratch("disc-dolby-vision-unpaired");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = dolby_vision_disc();
+            let (in_ms, _) = ITEMS[0];
+            let path = write_piece(&dir, 0, &dolby_vision_piece(Some(in_ms + 5 * FRAME)));
+            let failure = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(path)))
+                .await
+                .expect_err("a kept frame has no layer");
+            assert_eq!(failure.fault, DiscAppendFault::DolbyVision, "{failure:?}");
+            assert_eq!(
+                failure.code.as_deref(),
+                Some(TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH)
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_dolby_vision_piece_without_its_layer_track_is_refused() {
+            let dir = scratch("disc-dolby-vision-missing");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = dolby_vision_disc();
+            // The base layer and audio only, as a copy that lost the layer.
+            let path = write_piece(&dir, 0, &piece(0, ac3(0)));
+            let failure = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(path)))
+                .await
+                .expect_err("no layer track");
+            assert_eq!(failure.fault, DiscAppendFault::Tracks);
+            assert_eq!(
+                failure.code.as_deref(),
+                Some(TRANSCODE_JOIN_APPEND_TRACK_MISMATCH)
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
         }
     }
 }

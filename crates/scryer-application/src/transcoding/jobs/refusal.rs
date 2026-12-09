@@ -141,6 +141,30 @@ pub const DISC_SOURCE_CHANGED: &str = "TRANSCODE_JOB_DISC_SOURCE_CHANGED";
 /// than its seam or its tracks. The `discItem` fact names the item and
 /// `joinReason` the join's own code.
 pub const DISC_APPEND_FAILED: &str = "TRANSCODE_JOB_DISC_APPEND_FAILED";
+/// A disc job's Dolby Vision could not be carried into the film's file:
+/// the join could not merge a piece's two layers into one track (the
+/// `discItem` fact names the item and `joinReason` the join's own code), or
+/// the profile now converts the audio while it copies the video, a rewrite
+/// that may drop the enhancement layer's configuration. Nothing is written
+/// without it; the job is not run again.
+pub const DISC_DOLBY_VISION_NOT_CARRIED: &str = "TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED";
+/// The source has Dolby Vision that an encode cannot carry: a profile or
+/// base layer other than an HDR10, HLG or SDR compatible one (profile 7 or
+/// 8 HEVC), or one whose colour tags do not say which. The `doviProfile`
+/// and `doviCompatibilityId` facts hold what the source's record says.
+/// The profile can drop Dolby Vision on purpose with "Keep HDR, drop Dolby
+/// Vision".
+pub const DOLBY_VISION_SOURCE_UNSUPPORTED: &str = "TRANSCODE_JOB_DOLBY_VISION_SOURCE_UNSUPPORTED";
+/// The source has Dolby Vision and the profile keeps it, but a profile
+/// setting rules out every encoder that writes it: only AV1 from SVT-AV1
+/// or libaom, at 10 bits, carries it. The `setting` fact names the
+/// setting.
+pub const DOLBY_VISION_SETTING_UNSUPPORTED: &str = "TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED";
+/// The job was to carry the source's Dolby Vision, and the joined output
+/// has none, or another profile than the one expected; it was kept out of
+/// the library. `expectedDoviProfile` holds the profile expected and
+/// `doviProfile` the one found, when there is one.
+pub const DOLBY_VISION_LOST: &str = "TRANSCODE_JOB_DOLBY_VISION_LOST";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -194,6 +218,10 @@ pub const ALL: &[&str] = &[
     DISC_TRACK_MISMATCH,
     DISC_SOURCE_CHANGED,
     DISC_APPEND_FAILED,
+    DISC_DOLBY_VISION_NOT_CARRIED,
+    DOLBY_VISION_SOURCE_UNSUPPORTED,
+    DOLBY_VISION_SETTING_UNSUPPORTED,
+    DOLBY_VISION_LOST,
 ];
 
 /// The profile setting a transcode cannot carry out yet.
@@ -279,6 +307,12 @@ pub const DISC_ITEM_FACT: &str = "discItem";
 /// The track of a disc job's piece a refusal is about, by its position in
 /// the piece from 0.
 pub const DISC_TRACK_FACT: &str = "discTrack";
+/// A Dolby Vision profile number, as a record states it.
+pub const DOVI_PROFILE_FACT: &str = "doviProfile";
+/// The Dolby Vision profile a job's output was to have.
+pub const EXPECTED_DOVI_PROFILE_FACT: &str = "expectedDoviProfile";
+/// A Dolby Vision record's base-layer signal compatibility id.
+pub const DOVI_COMPATIBILITY_FACT: &str = "doviCompatibilityId";
 
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
@@ -310,6 +344,9 @@ pub const ALL_FACTS: &[&str] = &[
     SIGNAL_FACT,
     DISC_ITEM_FACT,
     DISC_TRACK_FACT,
+    DOVI_PROFILE_FACT,
+    EXPECTED_DOVI_PROFILE_FACT,
+    DOVI_COMPATIBILITY_FACT,
 ];
 
 #[cfg(test)]

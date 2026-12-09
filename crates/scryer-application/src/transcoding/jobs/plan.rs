@@ -154,6 +154,14 @@ impl PlannedEncoder {
         matches!(self, Self::Av1Nvenc | Self::HevcNvenc)
     }
 
+    /// Whether a pass may ask the encoder to carry the source's Dolby
+    /// Vision: the AV1 software encoders, which write it as profile 10.
+    /// x265 cannot write a profile 7 source's, and the hardware encoders
+    /// have no option for it.
+    pub fn writes_dolby_vision(self) -> bool {
+        matches!(self, Self::SvtAv1 | Self::Aom)
+    }
+
     /// Whether the encoder keeps a maximum bit rate, with or without a
     /// rate-control buffer: x265 by its VBV, SVT-AV1 as a capped rate
     /// factor (it has no buffer for one), libaom in constrained quality mode
@@ -355,7 +363,15 @@ pub struct PlannedVideo {
     /// is chosen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate_cap: Option<PlannedRateCap>,
+    /// Carry the source's Dolby Vision into the encode, as profile
+    /// [`AV1_DOLBY_VISION_PROFILE`]: only an encoder that writes it is
+    /// chosen, and the output must have it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dolby_vision: bool,
 }
+
+/// The Dolby Vision profile an AV1 encode writes.
+pub const AV1_DOLBY_VISION_PROFILE: u8 = 10;
 
 /// A maximum bit rate and the buffer it is kept over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -623,6 +639,10 @@ pub struct PassVideo {
     /// the output gains one row or column.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pad_even: bool,
+    /// Turn the encoder's Dolby Vision on: the plan's
+    /// [`PlannedVideo::dolby_vision`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dolby_vision: bool,
     /// The settings the tuning table chose for the title's content type.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tuning: Vec<crate::transcoding::tuning::TunedSetting>,
@@ -746,6 +766,9 @@ impl TranscodePass {
             video.encoder == PlannedEncoder::HevcVideotoolbox && video.hdr.is_some()
         }) {
             used.push(fields::VIDEOTOOLBOX_HDR);
+        }
+        if self.video.as_ref().is_some_and(|video| video.dolby_vision) {
+            used.push(fields::DOLBY_VISION);
         }
         let tuned = self.video.iter().flat_map(|video| &video.tuning);
         for field in tuned.filter_map(|setting| setting.pass_field()) {
@@ -872,6 +895,8 @@ pub struct EncoderNeeds {
     /// The maximum bit rate, by whether it names its own buffer; `None`
     /// with no maximum.
     pub rate_cap_buffer: Option<bool>,
+    /// [`PlannedVideo::dolby_vision`].
+    pub dolby_vision: bool,
 }
 
 impl EncoderNeeds {
@@ -885,6 +910,7 @@ impl EncoderNeeds {
             deep_depth: deep_depth_needed(video),
             odd_size: video.odd_size,
             rate_cap_buffer: video.rate_cap.map(|cap| cap.buffer_kbits.is_some()),
+            dolby_vision: video.dolby_vision,
         }
     }
 }
@@ -1390,9 +1416,15 @@ fn plan_video(
     if settings.hdr == TranscodeHdr::ToSdr && is_hdr {
         return Err(unsupported("video.hdr"));
     }
-    if is_hdr && let Some(dovi) = &stream.metadata.hdr.dovi {
-        // Dolby Vision is not carried into an encode. Its base layer is
-        // kept only when it is a picture of its own.
+    let dolby_vision = keeps_dolby_vision(settings.hdr) && has_dolby_vision(stream);
+    if dolby_vision {
+        dolby_vision_encodable(stream)?;
+        if let Some(setting) = dolby_vision_ruled_out_by(settings) {
+            return Err(dolby_vision_setting_refused(setting));
+        }
+    } else if is_hdr && let Some(dovi) = &stream.metadata.hdr.dovi {
+        // Dropped on purpose: its base layer is kept only when it is a
+        // picture of its own.
         let compatible = dovi.base_layer_compatibility_id.is_some_and(|id| id != 0);
         if !compatible && stream.metadata.hdr.dolby_vision == Some(true) {
             return Err(unsupported("video.hdr"));
@@ -1456,6 +1488,7 @@ fn plan_video(
         source_bit_depth,
         odd_size: width.is_some_and(|w| w % 2 != 0) || height.is_some_and(|h| h % 2 != 0),
         rate_cap: None,
+        dolby_vision,
     };
     if settings.rav1e.is_some() {
         return Err(unsupported("video.rav1e"));
@@ -1557,6 +1590,103 @@ fn bit_depth_refused() -> AppError {
             RefusalFact::new(refusal::SETTING_FACT, "video.bitDepth"),
             RefusalFact::new(refusal::GUARD_FACT, command_codes::BIT_DEPTH),
         ],
+    )
+}
+
+/// Whether a profile's HDR setting keeps a source's Dolby Vision: every
+/// setting but "Keep HDR, drop Dolby Vision" and "Convert to SDR".
+pub fn keeps_dolby_vision(hdr: TranscodeHdr) -> bool {
+    matches!(hdr, TranscodeHdr::Keep | TranscodeHdr::Automatic)
+}
+
+/// Whether the video stream has Dolby Vision: a configuration record, or
+/// the analysis says so without one.
+fn has_dolby_vision(stream: &StreamDetail) -> bool {
+    stream.metadata.hdr.dovi.is_some() || stream.metadata.hdr.dolby_vision == Some(true)
+}
+
+/// Refuses Dolby Vision an encode cannot carry. ffmpeg's encoders are not
+/// given the source's RPU before they start, so they choose the profile 10
+/// base-layer signal from the colour tags alone: BT.2020 with PQ (HDR10),
+/// BT.2020 with HLG, or BT.709 (SDR). A profile 5 picture is none of these,
+/// and profile 7 or 8 base layers are, when the tags say the same as the
+/// record. Profile 7's enhancement layer is not carried into the encode;
+/// its RPU is.
+fn dolby_vision_encodable(stream: &StreamDetail) -> AppResult<()> {
+    let dovi = stream.metadata.hdr.dovi.as_ref();
+    let profile = dovi.and_then(|dovi| dovi.profile);
+    let compatibility = dovi.and_then(|dovi| dovi.base_layer_compatibility_id);
+    let hevc = stream
+        .codec
+        .as_ref()
+        .is_some_and(|codec| codec.as_str() == "hevc");
+    let colour = colour_of(stream).unwrap_or_default();
+    let bt2020 = colour.primaries == Some(PlannedPrimaries::Bt2020)
+        && colour.matrix == Some(PlannedMatrix::Bt2020Nc);
+    let base_layer_tagged = match compatibility {
+        // HDR10, and profile 7's HDR10 base layer.
+        Some(1 | 6) => bt2020 && colour.transfer == Some(PlannedTransfer::Smpte2084),
+        Some(4) => bt2020 && colour.transfer == Some(PlannedTransfer::AribStdB67),
+        Some(2) => {
+            colour.primaries == Some(PlannedPrimaries::Bt709)
+                && colour.matrix == Some(PlannedMatrix::Bt709)
+                && colour.transfer == Some(PlannedTransfer::Bt709)
+        }
+        _ => false,
+    };
+    if hevc && matches!(profile, Some(7 | 8)) && base_layer_tagged {
+        return Ok(());
+    }
+    let mut facts = Vec::new();
+    if let Some(profile) = profile {
+        facts.push(RefusalFact::new(
+            refusal::DOVI_PROFILE_FACT,
+            profile.to_string(),
+        ));
+    }
+    if let Some(compatibility) = compatibility {
+        facts.push(RefusalFact::new(
+            refusal::DOVI_COMPATIBILITY_FACT,
+            compatibility.to_string(),
+        ));
+    }
+    Err(AppError::validation_refused_with_facts(
+        refusal::DOLBY_VISION_SOURCE_UNSUPPORTED,
+        "The media file's Dolby Vision cannot be carried into an encode.",
+        facts,
+    ))
+}
+
+/// The profile video setting that rules out every encoder that writes
+/// Dolby Vision, if one does: only AV1 from SVT-AV1 or libaom, at 10
+/// bits, carries it.
+pub fn dolby_vision_ruled_out_by(settings: &TranscodeVideo) -> Option<&'static str> {
+    if settings.format != TranscodeVideoFormat::Av1 {
+        return Some("video.format");
+    }
+    if settings.hardware == TranscodeHardware::GpuOnly {
+        return Some("video.hardware");
+    }
+    let pinned = settings
+        .ffmpeg
+        .as_ref()
+        .and_then(|ffmpeg| ffmpeg.encoder.as_deref());
+    if pinned.is_some_and(|name| {
+        !PlannedEncoder::from_ffmpeg_name(name).is_some_and(PlannedEncoder::writes_dolby_vision)
+    }) {
+        return Some("video.ffmpeg.encoder");
+    }
+    if settings.bit_depth == TranscodeBitDepth::Eight {
+        return Some("video.bitDepth");
+    }
+    None
+}
+
+fn dolby_vision_setting_refused(setting: &'static str) -> AppError {
+    AppError::validation_refused_with_facts(
+        refusal::DOLBY_VISION_SETTING_UNSUPPORTED,
+        "The media file has Dolby Vision, which only a 10-bit AV1 encode by SVT-AV1 or libaom carries.",
+        vec![RefusalFact::new(refusal::SETTING_FACT, setting)],
     )
 }
 
@@ -1943,25 +2073,39 @@ fn worker_offers(check_in: &WorkerCheckIn, encoder: PlannedEncoder) -> bool {
 }
 
 /// The bit depths each of a worker's video encoders writes, by ffmpeg name,
-/// as its capabilities list them.
+/// as its capabilities list them, and the encoders that list a Dolby Vision
+/// option.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct EncoderDepths(BTreeMap<String, Vec<u8>>);
+pub struct EncoderDepths {
+    depths: BTreeMap<String, Vec<u8>>,
+    dolby_vision: BTreeSet<String>,
+}
 
 impl EncoderDepths {
     pub fn from_capabilities(capabilities: &WorkerFfmpegCapabilities) -> Self {
-        Self(
-            capabilities
-                .video_encoders
+        let encoders = &capabilities.video_encoders;
+        Self {
+            depths: encoders
                 .iter()
                 .map(|detail| (detail.name.clone(), detail.bit_depths.clone()))
                 .collect(),
-        )
+            dolby_vision: encoders
+                .iter()
+                .filter(|detail| detail.dolby_vision)
+                .map(|detail| detail.name.clone())
+                .collect(),
+        }
     }
 
     fn writes(&self, encoder: PlannedEncoder, depth: u8) -> bool {
-        self.0
+        self.depths
             .get(encoder.ffmpeg_name())
             .is_some_and(|depths| depths.contains(&depth))
+    }
+
+    /// Whether the worker's ffmpeg lists the encoder's Dolby Vision option.
+    fn writes_dolby_vision(&self, encoder: PlannedEncoder) -> bool {
+        encoder.writes_dolby_vision() && self.dolby_vision.contains(encoder.ffmpeg_name())
     }
 }
 
@@ -2038,12 +2182,24 @@ pub fn choose_encoder_for(
                 .iter()
                 .any(|field| field == scryer_transcode_command::fields::PAD_EVEN)
     };
+    // Dolby Vision is carried only by an encoder that writes it, on a
+    // worker whose ffmpeg lists its option. Leaving the depths out leaves
+    // the listing out too.
+    let carries = |encoder: PlannedEncoder| {
+        !video.dolby_vision
+            || (encoder.writes_dolby_vision()
+                && depths.is_none_or(|depths| depths.writes_dolby_vision(encoder)))
+    };
     if let Some(pinned) = video.pinned_encoder {
-        return (worker_offers(check_in, pinned) && depth_fits(pinned) && pads(pinned))
-            .then_some(Some(pinned));
+        return (worker_offers(check_in, pinned)
+            && depth_fits(pinned)
+            && pads(pinned)
+            && carries(pinned))
+        .then_some(Some(pinned));
     }
     let wanted = |encoder: &PlannedEncoder| {
-        encoder.format() == video.format
+        carries(*encoder)
+            && encoder.format() == video.format
             && (!video.film_grain || *encoder == PlannedEncoder::SvtAv1)
             && video
                 .rate_cap_buffer
@@ -2180,6 +2336,9 @@ fn resolve_with(
                 ..cap
             }),
             pad_even: video.odd_size && encoder == PlannedEncoder::X265,
+            // Set whatever the encoder: one that cannot write it refuses
+            // the pass rather than dropping it.
+            dolby_vision: video.dolby_vision,
             tuning: crate::transcoding::tuning::for_pass(plan, encoder, choices).settings,
         });
     TranscodePass {
@@ -2652,6 +2811,7 @@ mod tests {
             stage: DiscStage::Remux,
             clips: Vec::new(),
             appended: 0,
+            dolby_vision_layer: None,
         };
         let profile = profile(
             intermediate_video(),
@@ -2730,6 +2890,7 @@ mod tests {
             source_bit_depth: Some(10),
             odd_size: false,
             rate_cap: None,
+            dolby_vision: false,
         }
     }
 
@@ -2839,6 +3000,7 @@ mod tests {
                 video(&|v| v.source_bit_depth = Some(8)),
             ),
             ("odd size", true, video(&|v| v.odd_size = true)),
+            ("dolby vision", true, video(&|v| v.dolby_vision = true)),
             ("rate cap", true, video(&|v| v.rate_cap = Some(cap(None)))),
             (
                 "rate cap buffer",
@@ -3091,12 +3253,13 @@ mod tests {
     }
 
     fn depths(listed: &[(&str, &[u8])]) -> EncoderDepths {
-        EncoderDepths(
-            listed
+        EncoderDepths {
+            depths: listed
                 .iter()
                 .map(|(name, depths)| (name.to_string(), depths.to_vec()))
                 .collect(),
-        )
+            dolby_vision: BTreeSet::new(),
+        }
     }
 
     #[test]
@@ -3152,6 +3315,218 @@ mod tests {
                 .bit_depth,
             PlannedBitDepth::Ten
         );
+    }
+
+    use crate::transcode_profiles::FfmpegVideoSettings;
+    use scryer_transcode_command::fields;
+
+    /// A 10-bit HEVC stream tagged BT.2020 with `transfer`, carrying a
+    /// Dolby Vision record of `profile` and `compatibility`, when given.
+    fn dolby_vision_stream(transfer: u32, dovi: Option<(u8, u8)>) -> StreamDetail {
+        let mut stream = video_stream(Some(10));
+        stream.metadata.color.primaries = Some(9);
+        stream.metadata.color.transfer = Some(transfer);
+        stream.metadata.color.matrix = Some(9);
+        stream.metadata.color.full_range = Some(false);
+        stream.metadata.hdr.hdr10 = Some(transfer == 16);
+        stream.metadata.hdr.hlg = Some(transfer == 18);
+        if let Some((profile, compatibility)) = dovi {
+            stream.metadata.hdr.dolby_vision = Some(true);
+            stream.metadata.hdr.dovi = Some(scryer_media_types::DolbyVision {
+                profile: Some(profile),
+                level: Some(6),
+                base_layer_compatibility_id: Some(compatibility),
+                rpu_present: Some(true),
+                enhancement_layer_present: Some(profile == 7),
+                base_layer_present: Some(true),
+            });
+        }
+        stream
+    }
+
+    fn av1_video() -> TranscodeVideo {
+        let mut video = intermediate_video();
+        video.format = TranscodeVideoFormat::Av1;
+        video.hardware = TranscodeHardware::CpuOnly;
+        video
+    }
+
+    fn planned_with(video: TranscodeVideo, stream: StreamDetail) -> AppResult<TranscodePlan> {
+        compose(
+            &profile(video, crate::transcode_profiles::tests::simple_audio()),
+            &source(vec![stream, audio_stream(Some("en"))]),
+            &[],
+        )
+    }
+
+    #[test]
+    fn a_dolby_vision_source_is_encoded_to_av1_with_dolby_vision_turned_on() {
+        // Profile 8.1 over HDR10, and profile 7 over its HDR10 base layer, as
+        // a disc title's merged layers read.
+        for dovi in [(8, 1), (7, 6)] {
+            let plan = planned_with(av1_video(), dolby_vision_stream(16, Some(dovi)))
+                .unwrap_or_else(|error| panic!("{dovi:?}: {error}"));
+            let video = plan.video.as_ref().expect("video");
+            assert!(video.dolby_vision, "{dovi:?}");
+            let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+            assert!(pass.video.as_ref().expect("pass video").dolby_vision);
+            assert!(pass.fields_used().contains(&fields::DOLBY_VISION));
+        }
+        // Profile 8.4 over HLG.
+        let plan = planned_with(av1_video(), dolby_vision_stream(18, Some((8, 4)))).unwrap();
+        assert!(plan.video.as_ref().unwrap().dolby_vision);
+        // The simple profile's automatic HDR keeps it as well.
+        let mut automatic = av1_video();
+        automatic.hdr = TranscodeHdr::Automatic;
+        let plan = planned_with(automatic, dolby_vision_stream(16, Some((8, 1)))).unwrap();
+        assert!(plan.video.as_ref().unwrap().dolby_vision);
+    }
+
+    #[test]
+    fn a_source_without_dolby_vision_plans_as_before() {
+        for transfer in [16, 18, 1] {
+            let plan = planned_with(av1_video(), dolby_vision_stream(transfer, None)).unwrap();
+            let video = plan.video.as_ref().unwrap();
+            assert!(!video.dolby_vision, "{transfer}");
+            let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+            assert!(!pass.video.as_ref().unwrap().dolby_vision);
+            assert!(!pass.fields_used().contains(&fields::DOLBY_VISION));
+            assert_eq!(
+                CapabilityKey::of(&plan).video.unwrap().dolby_vision,
+                false,
+                "{transfer}"
+            );
+        }
+    }
+
+    #[test]
+    fn dolby_vision_no_encode_can_signal_is_refused_with_its_record() {
+        let refused = |stream| refused_setting(planned_with(av1_video(), stream).unwrap_err());
+        // Profile 5 has no base layer a player can show by itself.
+        assert_eq!(
+            refused(dolby_vision_stream(16, Some((5, 0)))),
+            (
+                Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED),
+                vec![
+                    format!("{}=\"5\"", refusal::DOVI_PROFILE_FACT),
+                    format!("{}=\"0\"", refusal::DOVI_COMPATIBILITY_FACT),
+                ]
+            )
+        );
+        // A base layer whose tags disagree with its record.
+        assert_eq!(
+            refused(dolby_vision_stream(18, Some((8, 1)))).0,
+            Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED)
+        );
+        // Dolby Vision in an AV1 source.
+        let mut av1 = dolby_vision_stream(16, Some((10, 1)));
+        av1.codec = Some("av1".into());
+        assert_eq!(
+            refused(av1).0,
+            Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED)
+        );
+        // Dolby Vision with no record to read.
+        let mut unread = dolby_vision_stream(16, None);
+        unread.metadata.hdr.dolby_vision = Some(true);
+        assert_eq!(
+            refused(unread),
+            (Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED), Vec::new())
+        );
+    }
+
+    #[test]
+    fn settings_that_rule_out_every_dolby_vision_encoder_are_refused() {
+        let setting = |change: &dyn Fn(&mut TranscodeVideo)| {
+            let mut video = av1_video();
+            change(&mut video);
+            refused_setting(planned_with(video, dolby_vision_stream(16, Some((8, 1)))).unwrap_err())
+        };
+        let expect = |name: &str| {
+            (
+                Some(refusal::DOLBY_VISION_SETTING_UNSUPPORTED),
+                vec![format!("{}={name:?}", refusal::SETTING_FACT)],
+            )
+        };
+        assert_eq!(
+            setting(&|v| v.format = TranscodeVideoFormat::Hevc),
+            expect("video.format")
+        );
+        assert_eq!(
+            setting(&|v| v.hardware = TranscodeHardware::GpuOnly),
+            expect("video.hardware")
+        );
+        assert_eq!(
+            setting(&|v| {
+                v.ffmpeg = Some(FfmpegVideoSettings {
+                    encoder: Some("av1_nvenc".into()),
+                    ..Default::default()
+                })
+            }),
+            expect("video.ffmpeg.encoder")
+        );
+        assert_eq!(
+            setting(&|v| v.bit_depth = TranscodeBitDepth::Eight),
+            expect("video.bitDepth")
+        );
+        // A pinned libaom carries it.
+        let mut aom = av1_video();
+        aom.ffmpeg = Some(FfmpegVideoSettings {
+            encoder: Some("libaom-av1".into()),
+            ..Default::default()
+        });
+        let plan = planned_with(aom, dolby_vision_stream(16, Some((8, 1)))).unwrap();
+        assert!(plan.video.as_ref().unwrap().dolby_vision);
+    }
+
+    #[test]
+    fn dropping_dolby_vision_on_purpose_keeps_the_hdr10_base_layer() {
+        let mut video = av1_video();
+        video.hdr = TranscodeHdr::KeepDropDolbyVision;
+        let plan = planned_with(video.clone(), dolby_vision_stream(16, Some((8, 1)))).unwrap();
+        assert!(!plan.video.as_ref().unwrap().dolby_vision);
+        // Profile 5 has no base layer to keep.
+        assert_eq!(
+            refused_setting(
+                planned_with(video, dolby_vision_stream(16, Some((5, 0)))).unwrap_err()
+            ),
+            (
+                Some(refusal::SETTING_UNSUPPORTED),
+                vec![format!("{}=\"video.hdr\"", refusal::SETTING_FACT)]
+            )
+        );
+    }
+
+    #[test]
+    fn dolby_vision_runs_only_on_an_encoder_whose_ffmpeg_lists_it() {
+        let plan = planned_with(av1_video(), dolby_vision_stream(16, Some((8, 1)))).unwrap();
+        let mut check_in = check_in_offering(&["libsvtav1", "libaom-av1"], &["av1_nvenc"]);
+        check_in.pass_fields = fields::ALL.iter().map(|field| field.to_string()).collect();
+        let mut listed = depths(&[
+            ("libsvtav1", &[8, 10]),
+            ("libaom-av1", &[8, 10]),
+            ("av1_nvenc", &[8, 10]),
+        ]);
+        // Nothing lists the option: nothing runs it.
+        assert_eq!(choose_encoder(&plan, &check_in, Some(&listed)), None);
+        // A hardware encoder that lists it is still not one that writes it.
+        listed.dolby_vision.insert("av1_nvenc".into());
+        assert_eq!(choose_encoder(&plan, &check_in, Some(&listed)), None);
+        listed.dolby_vision.insert("libaom-av1".into());
+        assert_eq!(
+            choose_encoder(&plan, &check_in, Some(&listed)),
+            Some(Some(PlannedEncoder::Aom))
+        );
+        listed.dolby_vision.insert("libsvtav1".into());
+        assert_eq!(
+            choose_encoder(&plan, &check_in, Some(&listed)),
+            Some(Some(PlannedEncoder::SvtAv1))
+        );
+        // A worker that does not read the field cannot run it.
+        check_in
+            .pass_fields
+            .retain(|field| field != fields::DOLBY_VISION);
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert!(!pass.read_by(&check_in));
     }
 
     #[test]
@@ -3474,6 +3849,7 @@ mod tests {
             source_bit_depth: None,
             odd_size: false,
             rate_cap: None,
+            dolby_vision: false,
         };
         let rate = |source| bitrate_for(&video(source), PlannedEncoder::HevcVaapi, 1);
         // A low-rate source is not given more than it has.

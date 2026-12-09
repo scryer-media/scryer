@@ -4,7 +4,7 @@
 //! The rules read only what the disc reader reported; nothing here touches
 //! the disk.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use scryer_media_types::{
     DiscIndex, DiscMetadata, DiscStreamTable, DiscTableStream, DiscTitle, ProbeStatus, warning,
@@ -19,8 +19,6 @@ const MIN_FILM_SECONDS: f64 = 40.0 * 60.0;
 const MAX_CANDIDATES: usize = 20;
 /// Two different titles this close in length cannot be told apart.
 const SIMILAR_LENGTH: f64 = 0.10;
-/// The film must be this many times longer than any other title.
-const CLEAR_LENGTH_RATIO: f64 = 1.5;
 /// How far the film may be from the runtime Scryer knows for the movie.
 const RUNTIME_BAND: f64 = 0.15;
 /// How far a looked-up title's length may be from the local playlist's.
@@ -130,7 +128,11 @@ pub(crate) fn decide(
         .titles
         .iter()
         .filter(long)
-        .filter(|title| title.report.status != ProbeStatus::Unsupported && !is_still(title))
+        .filter(|title| {
+            title.report.status != ProbeStatus::Unsupported
+                && !is_still(title)
+                && !repeats_a_clip(title)
+        })
         .collect();
     // Longest first; equal lengths keep the disc's order.
     candidates.sort_by(|a, b| seconds(b).total_cmp(&seconds(a)));
@@ -148,7 +150,7 @@ pub(crate) fn decide(
                 ),
             )
     };
-    let Some(&longest) = candidates.first() else {
+    if candidates.is_empty() {
         return Err(
             match disc.titles.iter().filter(long).find(|t| is_still(t)) {
                 Some(still) => DiscHold::new(reason::DISC_STILL_OR_INTERACTIVE)
@@ -156,31 +158,55 @@ pub(crate) fn decide(
                 None => unclear(),
             },
         );
-    };
+    }
     if candidates.len() > MAX_CANDIDATES {
         return Err(unclear());
     }
+    // Titles that play the same clips are one film offered with different
+    // stream lists. The film is the offer that holds every stream of the
+    // others; a disc with no such offer does not say which to copy.
+    let mut offers: Vec<Vec<(&DiscTitle, BTreeSet<(usize, Option<u16>, u8)>)>> = Vec::new();
+    for &title in &candidates {
+        let entry = (title, offered(title));
+        match offers
+            .iter_mut()
+            .find(|offer| clips(offer[0].0).eq(clips(title)))
+        {
+            Some(offer) => offer.push(entry),
+            None => offers.push(vec![entry]),
+        }
+    }
+    // Longest first, as the candidates are.
+    let mut films: Vec<&DiscTitle> = Vec::with_capacity(offers.len());
+    for offer in &offers {
+        let Some((fullest, _)) = offer
+            .iter()
+            .find(|(_, streams)| offer.iter().all(|(_, other)| other.is_subset(streams)))
+        else {
+            return Err(unclear());
+        };
+        films.push(fullest);
+    }
     // Different cuts, or copies made to hide the film.
-    for (at, a) in candidates.iter().enumerate() {
-        for b in &candidates[at + 1..] {
-            if seconds(a) - seconds(b) > seconds(a) * SIMILAR_LENGTH {
-                // Sorted by length: every later title is further away still.
-                break;
-            }
-            if clips(a).ne(clips(b)) {
-                return Err(unclear());
-            }
+    for pair in films.windows(2) {
+        if seconds(pair[0]) - seconds(pair[1]) <= seconds(pair[0]) * SIMILAR_LENGTH {
+            return Err(unclear());
         }
     }
 
     let looked_up = evidence.lookup.and_then(|lookup| {
-        candidates.iter().copied().find(|title| {
+        let named = candidates.iter().copied().find(|title| {
             title.id == lookup.title_id
                 && clips(title)
                     .map(clip_number)
                     .eq(lookup.clips.iter().copied().map(Some))
                 && (seconds(title) - lookup.duration_seconds).abs() <= LOOKUP_DURATION_SLACK_SECONDS
-        })
+        })?;
+        // The record names the film; the copy takes its fullest offer.
+        films
+            .iter()
+            .copied()
+            .find(|film| clips(film).eq(clips(named)))
     });
     let (film, by) = match looked_up {
         Some(title) => (title, ClearBy::Lookup),
@@ -193,21 +219,30 @@ pub(crate) fn decide(
             if java {
                 return Err(DiscHold::new(reason::DISC_BDJ_UNRESOLVED));
             }
-            let stands_out = candidates[1..].iter().all(|other| {
-                clips(other).eq(clips(longest))
-                    || seconds(longest) >= seconds(other) * CLEAR_LENGTH_RATIO
+            let film = films[0];
+            // The disc starts the film through any of its offers.
+            let playlists = started_playlists(disc, index);
+            let started = offers[0].iter().any(|(title, _)| {
+                title
+                    .id
+                    .parse()
+                    .is_ok_and(|playlist: u32| playlists.contains(&playlist))
             });
-            let started = longest
-                .id
-                .parse()
-                .is_ok_and(|playlist: u32| started_playlists(disc, index).contains(&playlist));
-            let runtime_agrees = evidence.runtime_seconds.is_none_or(|runtime| {
-                runtime > 0.0 && (seconds(longest) - runtime).abs() <= runtime * RUNTIME_BAND
-            });
-            if !(stands_out && started && runtime_agrees) {
+            // With a known runtime the film is the only title near it; with
+            // none it is the only long title the disc has.
+            let stands_out = match evidence.runtime_seconds {
+                Some(runtime) => {
+                    let near = |title: &DiscTitle| {
+                        runtime > 0.0 && (seconds(title) - runtime).abs() <= runtime * RUNTIME_BAND
+                    };
+                    near(film) && !films[1..].iter().any(|other| near(other))
+                }
+                None => films.len() == 1,
+            };
+            if !(started && stands_out) {
                 return Err(unclear());
             }
-            (longest, ClearBy::DiscEvidence)
+            (film, ClearBy::DiscEvidence)
         }
     };
     if film.angle_count > 1 {
@@ -285,6 +320,7 @@ pub(crate) fn could_hold_film(disc: &DiscMetadata) -> bool {
         seconds(title) >= MIN_FILM_SECONDS
             && title.report.status != ProbeStatus::Unsupported
             && !is_still(title)
+            && !repeats_a_clip(title)
     })
 }
 
@@ -299,7 +335,8 @@ const MAX_REMUX_ITEMS: usize = 65_536;
 /// Every item must have a byte range inside one program sequence of its clip
 /// ([`reason::DISC_SEAM_UNALIGNED`]) and a clip file in the listing
 /// ([`reason::DISC_STREAMS_UNCLEAR`]); a layout no source can carry is
-/// [`reason::DISC_LAYOUT_TOO_LARGE`].
+/// [`reason::DISC_LAYOUT_TOO_LARGE`]. A title with a Dolby Vision
+/// enhancement layer copies it too, or is held ([`dolby_vision_layer`]).
 pub(crate) fn remux(
     disc: &DiscMetadata,
     choice: &DiscChoice,
@@ -420,6 +457,16 @@ pub(crate) fn remux(
             tracks: item_tracks,
         });
     }
+    // The enhancement layer is copied last, so the title's own tracks keep
+    // the stream indexes they have without it.
+    let dolby_vision_layer = dolby_vision_layer(disc, film)?;
+    if let Some(pid) = dolby_vision_layer {
+        for item in &mut items {
+            item.tracks.push(RemuxTrack::Copy {
+                stream_id: u32::from(pid),
+            });
+        }
+    }
     let chapters = film
         .chapters
         .iter()
@@ -439,7 +486,82 @@ pub(crate) fn remux(
         stage: DiscStage::Remux,
         clips,
         appended: 0,
+        dolby_vision_layer,
     })
+}
+
+/// The packet id of `film`'s Dolby Vision enhancement layer; `None` for a
+/// title that plays no enhancement-layer sub-path.
+///
+/// A title that plays one must play exactly one, over the same clips as its
+/// play items in the same order, and each item's clip must declare, in the
+/// item's program, exactly one HEVC stream besides the item's video, on the
+/// same packet id in every clip. Anything else is
+/// [`reason::DISC_DOLBY_VISION_UNCLEAR`]: the layer is never dropped.
+fn dolby_vision_layer(disc: &DiscMetadata, film: &DiscTitle) -> Result<Option<u16>, DiscHold> {
+    use crate::transcoding::jobs::disc::{CODING_HEVC, SUBPATH_DOLBY_VISION_LAYER};
+    let mut paths = film
+        .subpaths
+        .iter()
+        .filter(|path| path.kind == SUBPATH_DOLBY_VISION_LAYER);
+    let Some(path) = paths.next() else {
+        return Ok(None);
+    };
+    let unclear = |check: &'static str| {
+        DiscHold::new(reason::DISC_DOLBY_VISION_UNCLEAR)
+            .fact(reason::DISC_DOLBY_VISION_CHECK_FACT, json!(check))
+    };
+    if paths.next().is_some() {
+        return Err(unclear("layer_paths"));
+    }
+    if path.clips.len() != film.segments.len()
+        || !path
+            .clips
+            .iter()
+            .zip(clips(film))
+            .all(|(layer, main)| layer.eq_ignore_ascii_case(main))
+    {
+        return Err(unclear("layer_clips"));
+    }
+    let wanted: HashSet<&str> = clips(film).collect();
+    let declared: HashMap<&str, &scryer_media_types::DiscClip> = disc
+        .clips
+        .iter()
+        .filter(|clip| wanted.contains(clip.path.as_str()))
+        .map(|clip| (clip.path.as_str(), clip))
+        .collect();
+    let mut layer: Option<u16> = None;
+    for (at, (segment, play)) in film.segments.iter().zip(&film.play_items).enumerate() {
+        let at_item =
+            |check: &'static str| unclear(check).fact(reason::DISC_PLAY_ITEM_FACT, json!(at));
+        let video = play
+            .stream_table
+            .and_then(|index| film.stream_tables.get(index as usize))
+            .and_then(|table| table.video.first())
+            .and_then(|stream| stream.pid);
+        let program = play.program.and_then(|program| {
+            declared
+                .get(segment.path.as_str())?
+                .programs
+                .get(program as usize)
+        });
+        let (Some(video), Some(program)) = (video, program) else {
+            return Err(at_item("layer_stream"));
+        };
+        let mut others = program
+            .streams
+            .iter()
+            .filter(|stream| stream.coding_type == CODING_HEVC && stream.pid != video);
+        let (Some(stream), None) = (others.next(), others.next()) else {
+            return Err(at_item("layer_stream"));
+        };
+        match layer {
+            None => layer = Some(stream.pid),
+            Some(pid) if pid != stream.pid => return Err(at_item("layer_packet_id")),
+            Some(_) => {}
+        }
+    }
+    Ok(layer)
 }
 
 /// The playlists the disc can start from its first title or its first-play
@@ -491,6 +613,31 @@ fn is_still(title: &DiscTitle) -> bool {
         .warnings
         .iter()
         .any(|found| found.code == warning::BLURAY_STILL)
+}
+
+/// Whether a title plays one of its clips more than once: a loop behind a
+/// menu, never a film.
+fn repeats_a_clip(title: &DiscTitle) -> bool {
+    let mut seen = HashSet::new();
+    !clips(title).all(|clip| seen.insert(clip))
+}
+
+/// Every stream a title's tables offer, by list, packet id and coding.
+fn offered(title: &DiscTitle) -> BTreeSet<(usize, Option<u16>, u8)> {
+    title
+        .stream_tables
+        .iter()
+        .flat_map(|table| {
+            lists(table)
+                .into_iter()
+                .enumerate()
+                .flat_map(|(list, (_, streams))| {
+                    streams
+                        .iter()
+                        .map(move |stream| (list, stream.pid, stream.coding_type))
+                })
+        })
+        .collect()
 }
 
 /// The clips a title plays, in order.
@@ -833,18 +980,70 @@ mod tests {
             ..evidence()
         };
         assert!(decide(&disc(vec![film()]), &no_runtime).is_ok());
-        // Another title is more than two thirds as long.
-        let close = disc(vec![film(), title("00801", 100.0, &["00020"])]);
+        // Another long title is also near the movie's runtime.
+        let close = disc(vec![film(), title("00801", 105.0, &["00020"])]);
         let hold = held(&close, &evidence());
         assert_eq!(hold.reason, reason::DISC_TITLE_UNCLEAR);
         assert_eq!(fact(&hold, reason::DISC_CANDIDATE_COUNT_FACT), json!(2));
         assert_eq!(
             fact(&hold, reason::DISC_TOP_DURATIONS_FACT),
-            json!([7260, 6000])
+            json!([7260, 6300])
+        );
+        // Another long title far from the runtime does not compete, however
+        // close in length it is to the film.
+        let feature = disc(vec![film(), title("00801", 100.0, &["00020"])]);
+        assert_eq!(decide(&feature, &evidence()).unwrap().title_id, "00800");
+        // With no runtime to tell them apart, two long titles are held.
+        assert_eq!(
+            held(&feature, &no_runtime).reason,
+            reason::DISC_TITLE_UNCLEAR
         );
         // A title of any length that plays the same clips is the same film.
         let same = disc(vec![film(), title("00801", 120.0, &["00010"])]);
         assert!(decide(&same, &evidence()).is_ok());
+    }
+
+    #[test]
+    fn a_title_that_repeats_a_clip_is_never_the_film() {
+        let film = || title("00800", 121.0, &["00010"]);
+        // A menu loop: one clip played over and over, longer than the film.
+        let looped = title("00900", 265.0, &["00002"; 201]);
+        let with_loop = disc(vec![film(), looped.clone()]);
+        assert_eq!(decide(&with_loop, &evidence()).unwrap().title_id, "00800");
+        let no_runtime = DiscEvidence {
+            runtime_seconds: None,
+            ..evidence()
+        };
+        assert_eq!(decide(&with_loop, &no_runtime).unwrap().title_id, "00800");
+        // A disc with nothing else has no film.
+        assert_eq!(
+            held(&disc(vec![looped.clone()]), &no_runtime).reason,
+            reason::DISC_TITLE_UNCLEAR
+        );
+        assert!(!could_hold_film(&disc(vec![looped])));
+    }
+
+    #[test]
+    fn titles_that_play_the_same_clips_give_the_fullest_stream_list() {
+        let film = || title("00800", 121.0, &["00010"]);
+        // The disc starts a playlist with one audio track; another plays the
+        // same clips and offers that track and a TrueHD one.
+        let mut full = title("00801", 121.0, &["00010"]);
+        full.stream_tables[0]
+            .audio
+            .insert(0, stream(0x1108, 0x83, Some("eng")));
+        let both = disc(vec![film(), full.clone()]);
+        let choice = decide(&both, &evidence()).unwrap();
+        assert_eq!(choice.title_id, "00801");
+        assert_eq!(choice.audio.len(), film().stream_tables[0].audio.len() + 1);
+        // The order on the disc does not matter.
+        let reversed = disc(vec![full.clone(), film()]);
+        assert_eq!(decide(&reversed, &evidence()).unwrap().title_id, "00801");
+        // Neither list holds the other: the disc does not say which to copy.
+        let mut other = title("00802", 121.0, &["00010"]);
+        other.stream_tables[0].audio = vec![stream(0x1105, 0x81, Some("fra"))];
+        let split = disc(vec![film(), other]);
+        assert_eq!(held(&split, &evidence()).reason, reason::DISC_TITLE_UNCLEAR);
     }
 
     #[test]
@@ -1292,6 +1491,177 @@ mod tests {
             [("00010.m2ts", 20_000), ("00011.m2ts", 20_000)]
         );
         assert_eq!(remux.appended, 0);
+        assert_eq!(remux.dolby_vision_layer, None);
+    }
+
+    /// `clips` as a copyable title whose clips each carry a Dolby Vision
+    /// enhancement layer on 0x1015 beside the video, played by a layer
+    /// sub-path that names the clips in the disc's upper case.
+    fn dolby_vision(clips: &[&str]) -> DiscMetadata {
+        let mut film = copyable("00800", 121.0, clips);
+        for play in &mut film.play_items {
+            play.program = Some(0);
+        }
+        film.subpaths = vec![
+            // Another kind of sub-path is not a layer.
+            scryer_media_types::DiscSubpath {
+                kind: 5,
+                clips: vec!["BDMV/STREAM/00090.M2TS".into()],
+            },
+            scryer_media_types::DiscSubpath {
+                kind: crate::transcoding::jobs::disc::SUBPATH_DOLBY_VISION_LAYER,
+                clips: clips
+                    .iter()
+                    .map(|clip| format!("BDMV/STREAM/{clip}.M2TS"))
+                    .collect(),
+            },
+        ];
+        let mut disc = disc(vec![film]);
+        for clip in &mut disc.clips {
+            clip.programs[0].streams.push(DiscClipStream {
+                pid: 0x1015,
+                coding_type: 0x24,
+                ..Default::default()
+            });
+        }
+        disc
+    }
+
+    fn copy_of(
+        disc: &DiscMetadata,
+        clips: &[&str],
+    ) -> Result<crate::transcoding::jobs::disc::DiscRemux, DiscHold> {
+        let choice = decide(disc, &evidence()).expect("clear");
+        remux(
+            disc,
+            &choice,
+            "/synthetic/disc".into(),
+            "BDMV/STREAM",
+            &listed(clips),
+        )
+    }
+
+    #[test]
+    fn a_dolby_vision_title_copies_its_enhancement_layer_last() {
+        use crate::transcoding::jobs::disc::RemuxTrack;
+        let clips = ["00010", "00011"];
+        let disc = dolby_vision(&clips);
+        let remux = copy_of(&disc, &clips).expect("copyable");
+        assert_eq!(remux.dolby_vision_layer, Some(0x1015));
+        assert!(remux.has_dolby_vision());
+        // The layer is not a track of the title.
+        assert_eq!(remux.tracks.len(), 4);
+        for item in &remux.items {
+            assert_eq!(
+                item.tracks,
+                [
+                    RemuxTrack::Copy { stream_id: 0x1011 },
+                    RemuxTrack::Truehd { stream_id: 0x1100 },
+                    RemuxTrack::Lpcm { stream_id: 0x1101 },
+                    RemuxTrack::Copy { stream_id: 0x1200 },
+                    RemuxTrack::Copy { stream_id: 0x1015 },
+                ]
+            );
+        }
+        // The stored description keeps the layer.
+        let stored = serde_json::to_string(&remux).expect("stored");
+        let read: crate::transcoding::jobs::disc::DiscRemux =
+            serde_json::from_str(&stored).expect("read");
+        assert_eq!(read, remux);
+    }
+
+    #[test]
+    fn a_dolby_vision_layer_that_cannot_be_carried_is_held() {
+        let clips = ["00010", "00011"];
+        /// The second clip's declared streams.
+        fn layer_streams(disc: &mut DiscMetadata) -> &mut Vec<DiscClipStream> {
+            let clip = disc
+                .clips
+                .iter_mut()
+                .find(|c| c.path == "BDMV/STREAM/00011.m2ts")
+                .unwrap();
+            &mut clip.programs[0].streams
+        }
+        fn layer_path(disc: &mut DiscMetadata) -> &mut scryer_media_types::DiscSubpath {
+            disc.titles[0].subpaths.last_mut().unwrap()
+        }
+        let cases: [(&dyn Fn(&mut DiscMetadata), &str, Option<usize>); 8] = [
+            // Two layer paths.
+            (
+                &|d| {
+                    let again = layer_path(d).clone();
+                    d.titles[0].subpaths.push(again);
+                },
+                "layer_paths",
+                None,
+            ),
+            // The layer plays fewer clips than the title.
+            (&|d| drop(layer_path(d).clips.pop()), "layer_clips", None),
+            // The layer plays the title's clips in another order.
+            (&|d| layer_path(d).clips.reverse(), "layer_clips", None),
+            // The layer plays another clip.
+            (
+                &|d| layer_path(d).clips[1] = "BDMV/STREAM/00012.M2TS".into(),
+                "layer_clips",
+                None,
+            ),
+            // The second clip has no layer stream.
+            (
+                &|d| layer_streams(d).retain(|s| s.pid != 0x1015),
+                "layer_stream",
+                Some(1),
+            ),
+            // The second clip has two HEVC streams besides the video.
+            (
+                &|d| {
+                    layer_streams(d).push(DiscClipStream {
+                        pid: 0x1016,
+                        coding_type: 0x24,
+                        ..Default::default()
+                    })
+                },
+                "layer_stream",
+                Some(1),
+            ),
+            // The second clip carries the layer on another packet id.
+            (
+                &|d| {
+                    layer_streams(d)
+                        .iter_mut()
+                        .filter(|s| s.pid == 0x1015)
+                        .for_each(|s| s.pid = 0x1016)
+                },
+                "layer_packet_id",
+                Some(1),
+            ),
+            // The second item's program is not known.
+            (
+                &|d| d.titles[0].play_items[1].program = None,
+                "layer_stream",
+                Some(1),
+            ),
+        ];
+        for (change, check, item) in cases {
+            let mut disc = dolby_vision(&clips);
+            change(&mut disc);
+            let hold = copy_of(&disc, &clips).expect_err(check);
+            assert_eq!(hold.reason, reason::DISC_DOLBY_VISION_UNCLEAR, "{check}");
+            assert_eq!(
+                fact(&hold, reason::DISC_DOLBY_VISION_CHECK_FACT),
+                json!(check)
+            );
+            assert_eq!(
+                fact(&hold, reason::DISC_PLAY_ITEM_FACT),
+                item.map_or(Value::Null, |item| json!(item)),
+                "{check}"
+            );
+        }
+        // Without a layer path, the extra stream is not read as a layer.
+        let mut plain = dolby_vision(&clips);
+        plain.titles[0].subpaths.pop();
+        let remux = copy_of(&plain, &clips).expect("copyable");
+        assert_eq!(remux.dolby_vision_layer, None);
+        assert!(remux.items.iter().all(|item| item.tracks.len() == 4));
     }
 
     #[test]

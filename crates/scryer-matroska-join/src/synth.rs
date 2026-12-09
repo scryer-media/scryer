@@ -29,6 +29,9 @@ pub struct SynthTrack {
     pub audio: Option<(f64, u64)>,
     /// A ContentEncodings payload.
     pub content_encodings: Option<Vec<u8>>,
+    /// BlockAdditionMapping elements, encoded, as the track entry carries
+    /// them.
+    pub block_addition_mappings: Option<Vec<u8>>,
 }
 
 impl SynthTrack {
@@ -50,6 +53,7 @@ impl SynthTrack {
             pixels: Some((1920, 1080)),
             audio: None,
             content_encodings: None,
+            block_addition_mappings: None,
         }
     }
 
@@ -95,6 +99,7 @@ impl SynthTrack {
             pixels: None,
             audio: Some((48_000.0, 2)),
             content_encodings: None,
+            block_addition_mappings: None,
         }
     }
 
@@ -116,6 +121,7 @@ impl SynthTrack {
             pixels: None,
             audio: Some((48_000.0, 8)),
             content_encodings: None,
+            block_addition_mappings: None,
         }
     }
 
@@ -138,6 +144,7 @@ impl SynthTrack {
             pixels: None,
             audio: Some((48_000.0, 6)),
             content_encodings: None,
+            block_addition_mappings: None,
         }
     }
 
@@ -160,6 +167,7 @@ impl SynthTrack {
             pixels: None,
             audio: None,
             content_encodings: None,
+            block_addition_mappings: None,
         }
     }
 
@@ -180,6 +188,7 @@ impl SynthTrack {
             pixels: None,
             audio: None,
             content_encodings: None,
+            block_addition_mappings: None,
         }
     }
 
@@ -206,6 +215,9 @@ impl SynthTrack {
         }
         if let Some(v) = &self.content_encodings {
             ebml::put_elem(&mut e, id::CONTENT_ENCODINGS, v);
+        }
+        if let Some(v) = &self.block_addition_mappings {
+            e.extend_from_slice(v);
         }
         if let Some(v) = self.codec_delay_ns {
             ebml::put_uint(&mut e, id::CODEC_DELAY, v);

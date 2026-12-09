@@ -1090,6 +1090,7 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
             size: 192 * 2000,
         }],
         appended: 0,
+        dolby_vision_layer: Some(0x1015),
     });
     disc
 }

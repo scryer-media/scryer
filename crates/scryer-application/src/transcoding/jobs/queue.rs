@@ -2947,7 +2947,12 @@ impl AppUseCase {
                             .plan
                             .video
                             .as_ref()
-                            .is_some_and(|video| plan::deep_depth_needed(video).is_some())
+                            // Leaving the depths out also leaves out the
+                            // Dolby Vision listing, so a Dolby Vision job
+                            // is never said to lack only the depth.
+                            .is_some_and(|video| {
+                                !video.dolby_vision && plan::deep_depth_needed(video).is_some()
+                            })
                         && eligible.iter().any(|view| {
                             view.worker.check_in.as_ref().is_some_and(|check_in| {
                                 plan::choose_encoder(&job.plan, check_in, None).is_some()
@@ -4742,6 +4747,7 @@ impl AppUseCase {
                 let code = match failure.fault {
                     DiscAppendFault::SeamCheck => refusal::DISC_SEAM_CHECK_FAILED,
                     DiscAppendFault::Tracks => refusal::DISC_TRACK_MISMATCH,
+                    DiscAppendFault::DolbyVision => refusal::DISC_DOLBY_VISION_NOT_CARRIED,
                     DiscAppendFault::Other => refusal::DISC_APPEND_FAILED,
                 };
                 let mut facts = vec![item_fact];
@@ -4814,6 +4820,29 @@ impl AppUseCase {
         };
         if profile.video.is_none() && profile.audio.is_none() {
             return self.place_transcode_job(job_id, PlacementMode::Place).await;
+        }
+        // The import holds a Dolby Vision title whose profile copies its
+        // video but converts its audio; a profile changed since then must
+        // not drop the enhancement layer. An encode carries Dolby Vision
+        // itself, or its plan refuses the title.
+        if job
+            .disc
+            .as_ref()
+            .is_some_and(|disc| disc.has_dolby_vision())
+            && super::disc::dolby_vision_needs_copy(&profile)
+        {
+            let mut state = queue.state.lock().await;
+            return self
+                .end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(refusal::DISC_DOLBY_VISION_NOT_CARRIED),
+                    Vec::new(),
+                    None,
+                    "the profile converts a Dolby Vision disc title's audio and copies its video",
+                )
+                .await;
         }
         let planned = self.plan_disc_title_encode(&job, &profile).await;
         let mut state = queue.state.lock().await;
@@ -4964,6 +4993,22 @@ impl AppUseCase {
                 message: "the disc's title has no file to place",
             });
         };
+        if let Some(expected) = super::place::expected_dolby_vision(job) {
+            // A file that cannot be read is left to the import, which reads
+            // it again and rejects it with its own reason.
+            if let Ok(
+                crate::MediaAnalysisOutcome::Valid(analysis)
+                | crate::MediaAnalysisOutcome::Inconclusive(analysis),
+            ) = self
+                .services
+                .library
+                .media_analyzer
+                .analyze_file(output.clone())
+                .await
+            {
+                super::place::dolby_vision_kept(Some(expected), analysis.dovi_profile)?;
+            }
+        }
         match complete_disc_import(self, import_id, &job.title_id, &output).await {
             Ok(DiscImportPlacement::Placed | DiscImportPlacement::AlreadyPlaced) => Ok(kept()),
             Ok(DiscImportPlacement::NotPlaced(result)) => Err(super::place::PlacementFailure {
