@@ -9,6 +9,16 @@
 //! interleaved by timestamp, with track entries, cues, a seek head and the
 //! duration written. It never decodes or encodes anything.
 //!
+//! [`Appender`] (and [`append_all`]) joins a disc title instead: one
+//! Matroska piece per play item, each copied from its clip with the clip's
+//! own timestamps, trimmed to the item's in and out times and rebased onto
+//! one timeline that starts at zero. It checks every seam, writes the
+//! title's flags, chapters, cues and tags once, and records its progress so
+//! a restart continues after the last appended item. The module
+//! documentation of `append` states the trim rules and tolerances. The only
+//! bytes it removes are its own: on resume it shortens its output and its
+//! progress record back to the last recorded item.
+//!
 //! # Inputs and memory
 //!
 //! Inputs are read as streams through [`InputSource`]. The join holds the
@@ -237,11 +247,13 @@
 //! is written; the caller discards the sink's contents. The join never
 //! creates, moves or deletes files.
 
+mod append;
 mod digest;
 mod ebml;
 mod error;
 mod job;
 mod join;
+mod pgs;
 mod reader;
 mod tags;
 mod tap;
@@ -253,10 +265,24 @@ pub mod synth;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod append_tests;
+
+pub use append::{
+    AppendReport, AppendTrackReport, Appender, PgsTrackScan, SeamGap, append_all, scan_pgs_track,
+};
 pub use digest::{DecodeFailure, PayloadEncoding, TrackDigest, UndecodableFrame};
-pub use error::{InputRef, JoinError, Malformation, reasons};
-pub use job::{InputSource, JoinJob, JoinLimits, MetadataInput, SidePiece, TrackContinuation};
+pub use error::{
+    InputRef, JoinError, Malformation, PlanFault, RecordFault, TrackMismatch, reasons,
+};
+pub use job::{
+    AppendPlan, ChapterMark, Connection, InputSource, JoinJob, JoinLimits, MetadataInput,
+    OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k, TrackContinuation, WorkingFile,
+};
 pub use join::{JoinReport, TrackReport, WRITING_APP, join, join_without_digests};
+#[cfg(any(test, feature = "test-support"))]
+pub use pgs::build as pgs_build;
+pub use pgs::{PgsForcedScan, PgsMalformed, pgs_all_forced};
 #[cfg(any(test, feature = "test-support"))]
 pub use tap::mp4_walk;
 pub use tap::{SourceTap, TapError, TapOptions, TapStats, tap_reasons};

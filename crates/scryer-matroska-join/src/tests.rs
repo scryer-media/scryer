@@ -208,17 +208,17 @@ fn plain_job() -> (JoinJob<Vec<u8>>, Vec<SynthPacket>, Vec<SynthPacket>) {
 
 // ---------------------------------------------------------------- structure helpers
 
-struct Layout {
-    seg_data: usize,
-    seg_size: u64,
+pub(crate) struct Layout {
+    pub(crate) seg_data: usize,
+    pub(crate) seg_size: u64,
     /// Level-1 elements: (id, offset from segment data start, payload).
-    level1: Vec<(u32, u64, Vec<u8>)>,
+    pub(crate) level1: Vec<(u32, u64, Vec<u8>)>,
 }
 
 /// The level-1 layout of a file; `crc` asserts that every level-1 master
 /// carries a valid CRC-32 (the join's output does, the synthetic inputs do
 /// not).
-fn layout_of(bytes: &[u8], crc: bool) -> Layout {
+pub(crate) fn layout_of(bytes: &[u8], crc: bool) -> Layout {
     let (eid, il) = ebml::parse_id(bytes).unwrap();
     assert_eq!(eid, id::EBML);
     let (size, sl) = ebml::parse_size(&bytes[il..]).unwrap();
@@ -281,20 +281,20 @@ fn assert_crc32(eid: u32, payload: &[u8]) {
 }
 
 /// The children of a master, without its CRC-32.
-fn children_no_crc(b: &[u8]) -> impl Iterator<Item = (u32, &[u8])> {
+pub(crate) fn children_no_crc(b: &[u8]) -> impl Iterator<Item = (u32, &[u8])> {
     ebml::children(b)
         .map(Result::unwrap)
         .filter(|(eid, _)| *eid != id::CRC32)
 }
 
-fn child(b: &[u8], want: u32) -> Vec<u8> {
+pub(crate) fn child(b: &[u8], want: u32) -> Vec<u8> {
     ebml::child(b, want)
         .unwrap()
         .unwrap_or_else(|| panic!("no child {want:#x}"))
         .to_vec()
 }
 
-fn uint(b: &[u8], want: u32) -> u64 {
+pub(crate) fn uint(b: &[u8], want: u32) -> u64 {
     ebml::parse_uint(&child(b, want)).unwrap()
 }
 

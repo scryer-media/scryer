@@ -99,6 +99,50 @@ impl SynthTrack {
         }
     }
 
+    /// A copied AC-3 stream as FFmpeg's muxer writes it: 32 ms frames
+    /// with a DefaultDuration, no CodecPrivate.
+    pub fn ac3(number: u64, uid: u64) -> Self {
+        Self {
+            number,
+            uid,
+            kind: 2,
+            codec_id: "A_AC3".into(),
+            codec_private: None,
+            default_duration_ns: Some(32_000_000),
+            codec_delay_ns: None,
+            seek_pre_roll_ns: None,
+            name: None,
+            language: Some("und".into()),
+            flag_default: Some(true),
+            flag_forced: None,
+            pixels: None,
+            audio: Some((48_000.0, 6)),
+            content_encodings: None,
+        }
+    }
+
+    /// A copied HDMV presentation graphics stream: one display set per
+    /// block, no DefaultDuration.
+    pub fn pgs(number: u64, uid: u64) -> Self {
+        Self {
+            number,
+            uid,
+            kind: 17,
+            codec_id: "S_HDMV/PGS".into(),
+            codec_private: None,
+            default_duration_ns: None,
+            codec_delay_ns: None,
+            seek_pre_roll_ns: None,
+            name: None,
+            language: Some("und".into()),
+            flag_default: Some(true),
+            flag_forced: None,
+            pixels: None,
+            audio: None,
+            content_encodings: None,
+        }
+    }
+
     pub fn subtitles(number: u64, uid: u64) -> Self {
         Self {
             number,

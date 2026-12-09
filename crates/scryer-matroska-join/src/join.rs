@@ -14,15 +14,15 @@ use crate::tags::{self, TagSource};
 pub const WRITING_APP: &str = "scryer-matroska-join";
 
 /// Bytes kept at the head of the Segment for the SeekHead.
-const SEEKHEAD_RESERVE: usize = 256;
+pub(crate) const SEEKHEAD_RESERVE: usize = 256;
 /// A cluster closes once it holds this many bytes.
 const CLUSTER_MAX_BYTES: u64 = 5 << 20;
 /// A cluster closes once it spans this much time.
-const CLUSTER_MAX_NS: u64 = 5_000_000_000;
+pub(crate) const CLUSTER_MAX_NS: u64 = 5_000_000_000;
 /// Buffer for the output and for copying attachment data.
-const OUT_BUFFER: usize = 1 << 20;
+pub(crate) const OUT_BUFFER: usize = 1 << 20;
 /// TrackType of a subtitle track.
-const TRACK_TYPE_SUBTITLE: u64 = 0x11;
+pub(crate) const TRACK_TYPE_SUBTITLE: u64 = 0x11;
 
 /// What the join wrote. `D` is what is kept per track of the packets as
 /// written: their [`TrackDigest`] from [`join`], nothing from
@@ -95,9 +95,9 @@ impl Kept for LacingChecked {
     }
 }
 
-type Reader<'a> = MkvReader<Box<dyn Read + 'a>>;
+pub(crate) type Reader<'a> = MkvReader<Box<dyn Read + 'a>>;
 
-fn open<'a, S: InputSource + ?Sized>(
+pub(crate) fn open<'a, S: InputSource + ?Sized>(
     s: &'a S,
     input: InputRef,
     limits: &JoinLimits,
@@ -124,7 +124,7 @@ fn open_to_stream<'a, S: InputSource + ?Sized>(
     Ok(r)
 }
 
-fn out_err(e: io::Error) -> JoinError {
+pub(crate) fn out_err(e: io::Error) -> JoinError {
     JoinError::OutputUnwritable { kind: e.kind() }
 }
 
@@ -587,28 +587,8 @@ fn join_keeping<S: InputSource, W: Write + Seek, K: Kept>(
     let mut cue_points = 0u64;
     if !clusters.cues.is_empty() {
         seeks.push((id::CUES, w.pos - seg0_at));
-        // Blocks leave in merge order, which a subtitle may precede by less
-        // than its own duration; CuePoints go out in CueTime order.
-        clusters.cues.sort_unstable();
-        let mut cues = vec![];
-        // Entries with the same CueTime share one CuePoint, as FFmpeg's
-        // muxer writes them.
-        for group in clusters.cues.chunk_by(|a, b| a.ts == b.ts) {
-            let mut cp = vec![];
-            ebml::put_uint(&mut cp, id::CUE_TIME, group[0].ts);
-            for c in group {
-                let mut ctp = vec![];
-                ebml::put_uint(&mut ctp, id::CUE_TRACK, c.track);
-                ebml::put_uint(&mut ctp, id::CUE_CLUSTER_POSITION, c.cluster);
-                ebml::put_uint(&mut ctp, id::CUE_RELATIVE_POSITION, c.rel);
-                if let Some(d) = c.duration {
-                    ebml::put_uint(&mut ctp, id::CUE_DURATION, d);
-                }
-                ebml::put_elem(&mut cp, id::CUE_TRACK_POSITIONS, &ctp);
-            }
-            ebml::put_elem(&mut cues, id::CUE_POINT, &cp);
-            cue_points += 1;
-        }
+        let (cues, points) = cues_payload(&mut clusters.cues);
+        cue_points = points;
         let mut buf = vec![];
         ebml::put_master_crc(&mut buf, id::CUES, &cues);
         w.put(&buf)?;
@@ -693,6 +673,34 @@ fn join_keeping<S: InputSource, W: Write + Seek, K: Kept>(
     })
 }
 
+/// The Cues payload for `cues` and its number of CuePoints. Blocks leave
+/// in merge order, which a subtitle may precede by less than its own
+/// duration, so the entries are sorted: CuePoints go out in CueTime order,
+/// and entries with the same CueTime share one CuePoint, as FFmpeg's muxer
+/// writes them.
+pub(crate) fn cues_payload(cues: &mut [Cue]) -> (Vec<u8>, u64) {
+    cues.sort_unstable();
+    let mut out = vec![];
+    let mut points = 0u64;
+    for group in cues.chunk_by(|a, b| a.ts == b.ts) {
+        let mut cp = vec![];
+        ebml::put_uint(&mut cp, id::CUE_TIME, group[0].ts);
+        for c in group {
+            let mut ctp = vec![];
+            ebml::put_uint(&mut ctp, id::CUE_TRACK, c.track);
+            ebml::put_uint(&mut ctp, id::CUE_CLUSTER_POSITION, c.cluster);
+            ebml::put_uint(&mut ctp, id::CUE_RELATIVE_POSITION, c.rel);
+            if let Some(d) = c.duration {
+                ebml::put_uint(&mut ctp, id::CUE_DURATION, d);
+            }
+            ebml::put_elem(&mut cp, id::CUE_TRACK_POSITIONS, &ctp);
+        }
+        ebml::put_elem(&mut out, id::CUE_POINT, &cp);
+        points += 1;
+    }
+    (out, points)
+}
+
 /// A block whose lacing does not fit its data. The reader does not split
 /// laces, so this is found as the block is joined; `at` is its timestamp.
 fn malformed_block(input: InputRef, at: u64, what: Malformation) -> JoinError {
@@ -700,7 +708,7 @@ fn malformed_block(input: InputRef, at: u64, what: Malformation) -> JoinError {
 }
 
 /// The SeekHead padded with Void to exactly [`SEEKHEAD_RESERVE`] bytes.
-fn seek_head(seeks: &[(u32, u64)]) -> Vec<u8> {
+pub(crate) fn seek_head(seeks: &[(u32, u64)]) -> Vec<u8> {
     let mut entries = vec![];
     for (eid, pos) in seeks {
         let mut idb = vec![];
@@ -731,16 +739,16 @@ fn seek_head(seeks: &[(u32, u64)]) -> Vec<u8> {
     out
 }
 
-struct Out<W: Write + Seek> {
-    w: BufWriter<W>,
-    pos: u64,
+pub(crate) struct Out<W: Write + Seek> {
+    pub(crate) w: BufWriter<W>,
+    pub(crate) pos: u64,
     /// The running CRC-32 of the streamed master being written (a Cluster
     /// or Attachments), over every byte after its CRC-32 element.
-    crc: Option<crc_turbo::Digest>,
+    pub(crate) crc: Option<crc_turbo::Digest>,
 }
 
 impl<W: Write + Seek> Out<W> {
-    fn put(&mut self, b: &[u8]) -> Result<(), JoinError> {
+    pub(crate) fn put(&mut self, b: &[u8]) -> Result<(), JoinError> {
         if let Some(c) = &mut self.crc {
             c.update(b);
         }
@@ -757,7 +765,7 @@ impl<W: Write + Seek> Out<W> {
     /// Starts a streamed level-1 master: its id, an 8-byte size and a
     /// CRC-32 element, both patched by [`Out::end_master`]. Returns where
     /// the size field starts.
-    fn begin_master(&mut self, eid: u32) -> Result<u64, JoinError> {
+    pub(crate) fn begin_master(&mut self, eid: u32) -> Result<u64, JoinError> {
         let mut buf = vec![];
         ebml::put_id(&mut buf, eid);
         self.put_raw(&buf)?;
@@ -769,7 +777,7 @@ impl<W: Write + Seek> Out<W> {
     }
 
     /// Ends the master begun at `size_at`: patches its size and CRC-32.
-    fn end_master(&mut self, size_at: u64) -> Result<(), JoinError> {
+    pub(crate) fn end_master(&mut self, size_at: u64) -> Result<(), JoinError> {
         let crc = self.crc.take().map_or(0, |c| c.finalize() as u32);
         let mut fix = ebml::size8(self.pos - size_at - 8).to_vec();
         fix.extend_from_slice(&ebml::crc32_element(crc));
@@ -804,7 +812,7 @@ impl<W: Write + Seek> Out<W> {
     }
 
     /// Overwrites bytes already written at `at`, then returns to the end.
-    fn patch(&mut self, at: u64, b: &[u8]) -> Result<(), JoinError> {
+    pub(crate) fn patch(&mut self, at: u64, b: &[u8]) -> Result<(), JoinError> {
         self.w.seek(SeekFrom::Start(at)).map_err(out_err)?;
         self.w.write_all(b).map_err(out_err)?;
         self.w.seek(SeekFrom::Start(self.pos)).map_err(out_err)?;
@@ -834,7 +842,7 @@ impl TrackStats {
     }
 }
 
-struct OpenCluster {
+pub(crate) struct OpenCluster {
     start: u64,
     size_at: u64,
     ts: i64,
@@ -844,30 +852,30 @@ struct OpenCluster {
 /// One cue entry: CueTime, CueTrack, CueClusterPosition (in the segment),
 /// CueRelativePosition (in the cluster's data) and CueDuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct Cue {
-    ts: u64,
-    track: u64,
-    cluster: u64,
-    rel: u64,
-    duration: Option<u64>,
+pub(crate) struct Cue {
+    pub(crate) ts: u64,
+    pub(crate) track: u64,
+    pub(crate) cluster: u64,
+    pub(crate) rel: u64,
+    pub(crate) duration: Option<u64>,
 }
 
-struct Clusters {
-    current: Option<OpenCluster>,
-    count: u64,
-    cues: Vec<Cue>,
+pub(crate) struct Clusters {
+    pub(crate) current: Option<OpenCluster>,
+    pub(crate) count: u64,
+    pub(crate) cues: Vec<Cue>,
     /// The video track: its key frames start clusters and are indexed.
-    cue_track: Option<u64>,
+    pub(crate) cue_track: Option<u64>,
     /// Output tracks (by number - 1) whose key blocks are indexed with a
     /// CueDuration: the subtitle tracks.
-    subtitle: Vec<bool>,
-    max_cues: usize,
-    max_ticks: i64,
-    seg0_at: u64,
+    pub(crate) subtitle: Vec<bool>,
+    pub(crate) max_cues: usize,
+    pub(crate) max_ticks: i64,
+    pub(crate) seg0_at: u64,
 }
 
 impl Clusters {
-    fn write<W: Write + Seek>(
+    pub(crate) fn write<W: Write + Seek>(
         &mut self,
         w: &mut Out<W>,
         track: u64,
@@ -968,7 +976,7 @@ impl Clusters {
         Ok(())
     }
 
-    fn close<W: Write + Seek>(&mut self, w: &mut Out<W>) -> Result<(), JoinError> {
+    pub(crate) fn close<W: Write + Seek>(&mut self, w: &mut Out<W>) -> Result<(), JoinError> {
         if let Some(c) = self.current.take() {
             w.end_master(c.size_at)?;
         }

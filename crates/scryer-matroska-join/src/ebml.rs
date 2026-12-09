@@ -75,6 +75,9 @@ pub(crate) mod id {
     pub const CHAPTER_ATOM: u32 = 0xB6;
     pub const CHAPTER_UID: u32 = 0x73C4;
     pub const CHAPTER_TIME_START: u32 = 0x91;
+    pub const CHAPTER_DISPLAY: u32 = 0x80;
+    pub const CHAP_STRING: u32 = 0x85;
+    pub const LANGUAGE_BCP47: u32 = 0x22_B59D;
     pub const TAGS: u32 = 0x1254_C367;
     pub const TAG: u32 = 0x7373;
     pub const TARGETS: u32 = 0x63C0;

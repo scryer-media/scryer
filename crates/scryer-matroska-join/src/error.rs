@@ -58,6 +58,26 @@ pub mod reasons {
     /// where the job expects them.
     pub const TRANSCODE_JOIN_METADATA_ATTACHMENTS_MISSING: &str =
         "TRANSCODE_JOIN_METADATA_ATTACHMENTS_MISSING";
+    /// An append plan is empty, out of bounds or contradicts itself.
+    pub const TRANSCODE_JOIN_APPEND_PLAN_INVALID: &str = "TRANSCODE_JOIN_APPEND_PLAN_INVALID";
+    /// A play item's piece lacks a mapped track or carries a different stream for it.
+    pub const TRANSCODE_JOIN_APPEND_TRACK_MISMATCH: &str = "TRANSCODE_JOIN_APPEND_TRACK_MISMATCH";
+    /// A track's gap or overlap at a seam between two play items is past its tolerance.
+    pub const TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED: &str =
+        "TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED";
+    /// A video track ends further than one frame from the title's duration.
+    pub const TRANSCODE_JOIN_APPEND_DURATION_MISMATCH: &str =
+        "TRANSCODE_JOIN_APPEND_DURATION_MISMATCH";
+    /// An audio track's timestamps go backwards on the appended timeline.
+    pub const TRANSCODE_JOIN_APPEND_NOT_MONOTONIC: &str = "TRANSCODE_JOIN_APPEND_NOT_MONOTONIC";
+    /// The progress record belongs to another plan or cannot be read as one.
+    pub const TRANSCODE_JOIN_APPEND_RECORD_MISMATCH: &str = "TRANSCODE_JOIN_APPEND_RECORD_MISMATCH";
+    /// Reading or writing the progress record failed.
+    pub const TRANSCODE_JOIN_APPEND_RECORD_IO: &str = "TRANSCODE_JOIN_APPEND_RECORD_IO";
+    /// The output is shorter than the progress record says was appended.
+    pub const TRANSCODE_JOIN_APPEND_OUTPUT_SHORT: &str = "TRANSCODE_JOIN_APPEND_OUTPUT_SHORT";
+    /// The append was finished before every play item was appended.
+    pub const TRANSCODE_JOIN_APPEND_INCOMPLETE: &str = "TRANSCODE_JOIN_APPEND_INCOMPLETE";
 
     /// Every reason code.
     pub const ALL: &[&str] = &[
@@ -85,6 +105,15 @@ pub mod reasons {
         TRANSCODE_JOIN_SIDE_OVERLAP,
         TRANSCODE_JOIN_SIDE_PIECE_SHORT,
         TRANSCODE_JOIN_METADATA_ATTACHMENTS_MISSING,
+        TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+        TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+        TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED,
+        TRANSCODE_JOIN_APPEND_DURATION_MISMATCH,
+        TRANSCODE_JOIN_APPEND_NOT_MONOTONIC,
+        TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
+        TRANSCODE_JOIN_APPEND_RECORD_IO,
+        TRANSCODE_JOIN_APPEND_OUTPUT_SHORT,
+        TRANSCODE_JOIN_APPEND_INCOMPLETE,
     ];
 }
 
@@ -101,6 +130,56 @@ pub enum InputRef {
     Metadata,
     /// The joined file a verification reads back.
     Output,
+    /// The piece of the play item at this index of [`crate::AppendPlan::items`].
+    PlayItem(usize),
+}
+
+/// What is wrong with an [`crate::AppendPlan`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlanFault {
+    /// The plan has no play items, or more than the appender takes.
+    ItemCount,
+    /// The plan has no output tracks, or more than the limits allow.
+    TrackCount,
+    /// The play item's out-time is not after its in-time.
+    EmptyWindow { item: usize },
+    /// The play item maps a different number of tracks from the plan's
+    /// output tracks, or maps one piece track twice.
+    TrackMap { item: usize },
+    /// The output track's language is empty, too long or not printable ASCII.
+    Language { track: usize },
+    /// The forced subtitle names no output track, or one that is not a
+    /// subtitle track.
+    ForcedTrack,
+    /// The chapter is not after the one before it, or not before the
+    /// title's end; or there are more chapters than the appender takes.
+    Chapter { index: usize },
+    /// The title's timeline does not fit the output's timestamps.
+    TimelineTooLong,
+}
+
+/// How a play item's piece differs from the first item's for one output track.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrackMismatch {
+    /// The piece has no track with the mapped number.
+    Missing,
+    /// Matroska TrackType differs.
+    Kind,
+    CodecId,
+    CodecPrivate,
+    /// The Video or Audio settings (dimensions, colour, sampling rate,
+    /// channels) differ.
+    Format,
+}
+
+/// Why a progress record cannot be resumed from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecordFault {
+    /// The record was written for a different plan.
+    OtherPlan,
+    /// An entry of the record that passed its checksum cannot be decoded,
+    /// or the entries do not follow each other.
+    Unreadable,
 }
 
 /// What was wrong with a malformed element.
@@ -229,6 +308,50 @@ pub enum JoinError {
     /// The metadata input holds no attachments before its first cluster,
     /// where the job expects them.
     MetadataAttachmentsMissing,
+    /// The append plan is invalid.
+    AppendPlanInvalid { fault: PlanFault },
+    /// Play item `item`'s piece differs from the first item's for output
+    /// track number `track`.
+    AppendTrackMismatch {
+        item: usize,
+        track: u64,
+        what: TrackMismatch,
+    },
+    /// At the seam before play item `seam`, output track number `track`
+    /// starts `gap_ns` after the end of the item before (negative: overlaps
+    /// it), outside `-allowed_overlap_ns ..= allowed_gap_ns`.
+    AppendSeamCheckFailed {
+        seam: usize,
+        track: u64,
+        gap_ns: i64,
+        allowed_overlap_ns: i64,
+        allowed_gap_ns: i64,
+    },
+    /// Video track `track` ends at `found_ns` where the title runs
+    /// `expected_ns`, more than `allowed_ns` apart.
+    AppendDurationMismatch {
+        track: u64,
+        expected_ns: i64,
+        found_ns: i64,
+        allowed_ns: i64,
+    },
+    /// In play item `item`, audio track `track` has a packet at
+    /// `timestamp` ticks after one at `previous`.
+    AppendNotMonotonic {
+        item: usize,
+        track: u64,
+        previous: i64,
+        timestamp: i64,
+    },
+    /// The progress record cannot be resumed from.
+    AppendRecordMismatch { fault: RecordFault },
+    /// Reading or writing the progress record failed.
+    AppendRecordIo { kind: io::ErrorKind },
+    /// The output holds `found` bytes where the record says `recorded`
+    /// were appended.
+    AppendOutputShort { recorded: u64, found: u64 },
+    /// Finished with play item `next_item` not yet appended.
+    AppendIncomplete { next_item: usize },
 }
 
 impl JoinError {
@@ -260,6 +383,15 @@ impl JoinError {
             Self::SideOverlap { .. } => TRANSCODE_JOIN_SIDE_OVERLAP,
             Self::SidePieceShort { .. } => TRANSCODE_JOIN_SIDE_PIECE_SHORT,
             Self::MetadataAttachmentsMissing => TRANSCODE_JOIN_METADATA_ATTACHMENTS_MISSING,
+            Self::AppendPlanInvalid { .. } => TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+            Self::AppendTrackMismatch { .. } => TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+            Self::AppendSeamCheckFailed { .. } => TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED,
+            Self::AppendDurationMismatch { .. } => TRANSCODE_JOIN_APPEND_DURATION_MISMATCH,
+            Self::AppendNotMonotonic { .. } => TRANSCODE_JOIN_APPEND_NOT_MONOTONIC,
+            Self::AppendRecordMismatch { .. } => TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
+            Self::AppendRecordIo { .. } => TRANSCODE_JOIN_APPEND_RECORD_IO,
+            Self::AppendOutputShort { .. } => TRANSCODE_JOIN_APPEND_OUTPUT_SHORT,
+            Self::AppendIncomplete { .. } => TRANSCODE_JOIN_APPEND_INCOMPLETE,
         }
     }
 }
@@ -272,6 +404,7 @@ impl fmt::Display for InputRef {
             Self::Source => write!(f, "the source"),
             Self::Metadata => write!(f, "the metadata input"),
             Self::Output => write!(f, "the joined file"),
+            Self::PlayItem(i) => write!(f, "play item {i}"),
         }
     }
 }
@@ -403,6 +536,57 @@ impl fmt::Display for JoinError {
                 f,
                 "the metadata input has no attachments before its first cluster"
             ),
+            Self::AppendPlanInvalid { fault } => write!(f, "the append plan is invalid: {fault:?}"),
+            Self::AppendTrackMismatch { item, track, what } => write!(
+                f,
+                "play item {item} differs from the first item for output track {track}: {what:?}"
+            ),
+            Self::AppendSeamCheckFailed {
+                seam,
+                track,
+                gap_ns,
+                allowed_overlap_ns,
+                allowed_gap_ns,
+            } => write!(
+                f,
+                "output track {track} has a gap of {gap_ns} ns at the seam before play item {seam}, \
+                 outside -{allowed_overlap_ns} to {allowed_gap_ns} ns"
+            ),
+            Self::AppendDurationMismatch {
+                track,
+                expected_ns,
+                found_ns,
+                allowed_ns,
+            } => write!(
+                f,
+                "video track {track} ends at {found_ns} ns, the title runs {expected_ns} ns \
+                 (allowed difference {allowed_ns} ns)"
+            ),
+            Self::AppendNotMonotonic {
+                item,
+                track,
+                previous,
+                timestamp,
+            } => write!(
+                f,
+                "play item {item} puts a packet of track {track} at {timestamp} after one at {previous}"
+            ),
+            Self::AppendRecordMismatch { fault } => {
+                write!(
+                    f,
+                    "the append progress record cannot be resumed from: {fault:?}"
+                )
+            }
+            Self::AppendRecordIo { kind } => {
+                write!(f, "the append progress record could not be used: {kind}")
+            }
+            Self::AppendOutputShort { recorded, found } => write!(
+                f,
+                "the appended file holds {found} bytes, the progress record says {recorded}"
+            ),
+            Self::AppendIncomplete { next_item } => {
+                write!(f, "the append was finished before play item {next_item}")
+            }
         }
     }
 }

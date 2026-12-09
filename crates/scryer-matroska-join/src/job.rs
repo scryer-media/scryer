@@ -1,6 +1,6 @@
 //! The typed job description: inputs, the per-track ledger, and limits.
 
-use std::io::{self, Cursor, Read};
+use std::io::{self, Cursor, Read, Seek, Write};
 
 /// Something the join can read from the start, as often as it needs. The
 /// join opens each input at most three times: once for its header, once to
@@ -115,6 +115,160 @@ pub struct MetadataInput<S> {
     /// The job expects attachments: an input with none before its first
     /// cluster refuses the join instead of joining without them.
     pub attachments: bool,
+}
+
+/// A file the appender writes and, on a resume, reads back, shortens and
+/// syncs: its output and its progress record. Both are working files the
+/// caller creates in a directory it owns; the appender never creates,
+/// moves or deletes a file, and shortens only these two, only on a resume
+/// and only back to what the record says was appended.
+pub trait WorkingFile: Read + Write + Seek {
+    /// Shortens (or extends) the file to `len` bytes.
+    fn set_len(&mut self, len: u64) -> io::Result<()>;
+    /// Makes what was written durable.
+    fn sync(&mut self) -> io::Result<()>;
+}
+
+impl WorkingFile for std::fs::File {
+    fn set_len(&mut self, len: u64) -> io::Result<()> {
+        std::fs::File::set_len(self, len)
+    }
+    fn sync(&mut self) -> io::Result<()> {
+        self.sync_all()
+    }
+}
+
+impl WorkingFile for Cursor<Vec<u8>> {
+    fn set_len(&mut self, len: u64) -> io::Result<()> {
+        let len = usize::try_from(len).map_err(|_| io::Error::from(io::ErrorKind::OutOfMemory))?;
+        self.get_mut().resize(len, 0);
+        Ok(())
+    }
+    fn sync(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<T: WorkingFile + ?Sized> WorkingFile for &mut T {
+    fn set_len(&mut self, len: u64) -> io::Result<()> {
+        (**self).set_len(len)
+    }
+    fn sync(&mut self) -> io::Result<()> {
+        (**self).sync()
+    }
+}
+
+/// A time on a Blu-ray playlist's 45 kHz clock, as MPLS states in-times,
+/// out-times and marks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Ticks45k(pub u64);
+
+/// How a play item connects to the one before it (MPLS connection
+/// condition).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Connection {
+    /// Condition 1: not seamless.
+    Cut,
+    /// Condition 5: seamless, with a clean break.
+    Seamless5,
+    /// Condition 6: seamless, the stream continues.
+    Seamless6,
+}
+
+impl Connection {
+    /// The connection for an MPLS connection condition; `None` for a value
+    /// the format does not define for a play item.
+    pub fn from_condition(cc: u8) -> Option<Self> {
+        match cc {
+            1 => Some(Self::Cut),
+            5 => Some(Self::Seamless5),
+            6 => Some(Self::Seamless6),
+            _ => None,
+        }
+    }
+
+    pub fn is_seamless(self) -> bool {
+        !matches!(self, Self::Cut)
+    }
+
+    pub(crate) fn code(self) -> u64 {
+        match self {
+            Self::Cut => 1,
+            Self::Seamless5 => 5,
+            Self::Seamless6 => 6,
+        }
+    }
+}
+
+/// One play item: the piece's window on its clip's clock and how its
+/// tracks map to the output's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayItem {
+    /// The item's in-time on its clip's clock: the copy pass keeps the
+    /// clip's timestamps, so this is the piece's own timeline.
+    pub in_time: Ticks45k,
+    /// The item's out-time on the same clock; after `in_time`.
+    pub out_time: Ticks45k,
+    /// How the item connects to the one before it; ignored for the first.
+    pub connection: Connection,
+    /// Per output track, in output order: the piece's TrackNumber that
+    /// carries it.
+    pub tracks: Vec<u64>,
+}
+
+/// One output track: what the piece does not state.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputTrack {
+    /// ISO 639-2 language code (written as the track's Language).
+    pub language: String,
+}
+
+/// A chapter mark on the title's timeline (zero at the first item's
+/// in-time).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChapterMark {
+    pub at: Ticks45k,
+    /// The chapter's display string; `None` writes "Chapter NN".
+    pub name: Option<String>,
+}
+
+/// What a seam may leave between two play items beyond what the trim
+/// rules already bound.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeamTolerance {
+    /// The largest gap a video or audio track may leave at a non-seamless
+    /// connection (condition 1) and at the start of the title, where a
+    /// player resets its decoders and the disc need not carry continuous
+    /// streams. Seamless connections accept less than half a video frame
+    /// either way, and an audio gap under one audio frame.
+    pub cut_max_gap_ns: u64,
+}
+
+impl Default for SeamTolerance {
+    fn default() -> Self {
+        Self {
+            cut_max_gap_ns: 1_000_000_000,
+        }
+    }
+}
+
+/// A title to append from per-play-item pieces: one Matroska file per
+/// item, each the output of a copy pass over that item's bytes with the
+/// clip's timestamps kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppendPlan {
+    pub items: Vec<PlayItem>,
+    /// The output tracks in output order.
+    pub tracks: Vec<OutputTrack>,
+    /// Chapters on the title's timeline, strictly increasing, each before
+    /// the title's end. Written as one edition.
+    pub chapters: Vec<ChapterMark>,
+    /// The output track index (into `tracks`) of the forced subtitle track.
+    pub forced_subtitle: Option<usize>,
+    /// The Segment title.
+    pub title: Option<String>,
+    pub tolerance: SeamTolerance,
+    pub limits: JoinLimits,
 }
 
 /// A join: the video segments in order and the side pieces in order.
