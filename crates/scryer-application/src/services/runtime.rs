@@ -411,9 +411,11 @@ impl DownloadQueueSnapshotCache {
         record: &scryer_domain::ImportRecord,
         overlay: crate::integration::workflow::ImportRecordResultOverlay,
     ) {
+        // An already-imported skip is a finished import: its note is not an
+        // import problem, so the row carries no error for it.
+        let error_message = overlay.queue_error_message();
+        let error_code = error_message.as_ref().and(overlay.error_code);
         let crate::integration::workflow::ImportRecordResultOverlay {
-            error_code,
-            error_message,
             reason_code,
             declared_extent,
             ..

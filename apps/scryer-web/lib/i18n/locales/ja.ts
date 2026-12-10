@@ -1564,6 +1564,16 @@ const ja: LocaleDictionary = {
     "フォルダーの所有権の競合は、割り当ても採用もできません。",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "リンクされたフォルダーは、スキャンする前に所有権を明示的に解決する必要があります。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "リンクされたフォルダーがライブラリフォルダー内を指しているため、変換されませんでした。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "リンクされたフォルダーが別のタイトルのフォルダー内を指しているため、変換されませんでした。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "リンクされたフォルダーのリンク先を読み取れないため、変換されませんでした。",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "このライブラリのストレージはリンクに対応していないため、リンクされたフォルダーは変換されませんでした。",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "リンクされたフォルダーを、リンクを収めたフォルダーに変換できませんでした。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "ライフサイクルによる削除対象のファイルが変更されました。再評価が必要です。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

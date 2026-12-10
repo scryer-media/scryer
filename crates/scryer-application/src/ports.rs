@@ -30,7 +30,7 @@ use scryer_plugin_sdk::{
     SubtitleSyncOptions,
 };
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -11239,6 +11239,21 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<()>;
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>>;
+
+    /// The volume each of `file_ids` was last seen alive on, as the disk
+    /// service's opaque token, for the files that have one recorded.
+    async fn media_file_link_volumes(
+        &self,
+        _file_ids: &[String],
+    ) -> AppResult<HashMap<String, String>> {
+        Ok(HashMap::new())
+    }
+
+    /// Record the volume each file was seen alive on, by file id, in one
+    /// write.
+    async fn record_media_file_link_volumes(&self, _volumes: &[(String, String)]) -> AppResult<()> {
+        Ok(())
+    }
 
     /// Whether the title owns any live media file, the files
     /// [`Self::list_media_files_for_title`] would list. SQL stores answer

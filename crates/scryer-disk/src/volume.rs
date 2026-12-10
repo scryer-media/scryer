@@ -62,6 +62,9 @@ impl VolumeClass {
 pub(crate) struct Learned {
     /// The filesystem answered an exclusive rename with "unsupported".
     pub no_exclusive_rename: AtomicBool,
+    /// Whether the root's listings report a link as a regular file, once
+    /// the root answered the question.
+    pub links_hidden: std::sync::OnceLock<bool>,
     /// Reads that outlived their bound and have not answered yet.
     stuck: Mutex<Stuck>,
     /// A trial read is out while the root is suspect.
@@ -170,6 +173,10 @@ pub(crate) struct Volume {
     pub root: PathBuf,
     pub class: VolumeClass,
     pub learned: Arc<Learned>,
+    /// The root with every link resolved, once a write below it asked:
+    /// taken again for each install, and again when a write's folder does not
+    /// match it.
+    pub resolved: Arc<Mutex<Option<PathBuf>>>,
 }
 
 /// The installed roots.
@@ -195,6 +202,7 @@ impl Volumes {
                     root,
                     class,
                     learned,
+                    resolved: Arc::default(),
                 }
             })
             .collect();

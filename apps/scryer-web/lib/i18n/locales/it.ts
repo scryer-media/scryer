@@ -1561,6 +1561,16 @@ const it: LocaleDictionary = {
     "I conflitti di proprietà delle cartelle non possono essere collegati o adottati.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "La cartella collegata richiede una risoluzione esplicita della proprietà prima della scansione.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "La cartella collegata punta all'interno di una cartella della libreria, quindi non è stata convertita.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "La cartella collegata punta all'interno della cartella di un altro titolo, quindi non è stata convertita.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Impossibile leggere la destinazione della cartella collegata, quindi non è stata convertita.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "L'archiviazione di questa libreria non supporta i collegamenti, quindi la cartella collegata non è stata convertita.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Impossibile convertire la cartella collegata in una cartella di collegamenti.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Il file dell'eliminazione del ciclo di vita è cambiato; è necessaria una nuova valutazione.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

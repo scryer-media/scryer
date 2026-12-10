@@ -293,7 +293,23 @@ impl super::Disk {
         self.beside_blocking(source, source_mark, kept, kept_mark, Settle::PutBack, held)
     }
 
+    /// Names set aside and put back are this service's own, beside a source
+    /// that is already there: they are not judged as writes.
     fn beside_blocking(
+        &self,
+        source: &Path,
+        source_mark: &Mark,
+        kept: &Path,
+        kept_mark: &Mark,
+        settle: Settle,
+        depth: Option<Depth>,
+    ) -> AsideRemoval {
+        super::already_judged(|| {
+            self.beside_unjudged(source, source_mark, kept, kept_mark, settle, depth)
+        })
+    }
+
+    fn beside_unjudged(
         &self,
         source: &Path,
         source_mark: &Mark,
@@ -636,6 +652,10 @@ impl super::Disk {
     /// a nonempty regular file, or one removal when it holds an empty one. A
     /// rename that fails reads the set-aside name once more.
     pub fn put_back_set_aside_source_blocking(&self, source: &Path) -> PutBackAside {
+        super::already_judged(|| self.put_back_set_aside_unjudged(source))
+    }
+
+    fn put_back_set_aside_unjudged(&self, source: &Path) -> PutBackAside {
         let aside = aside_path_for(source);
         match self.fingerprint_blocking(&aside) {
             Ok(read) if read.kind() == Some(EntryKind::File) && read.is_len(0) => {
@@ -708,5 +728,305 @@ impl super::Disk {
                 }))
             }
         }
+    }
+}
+
+/// What a folder of links built in a link's place holds, by paths relative
+/// to it: folders, each after the folder that holds it, and links, each
+/// with the path it points at.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LinkFolderPlan {
+    pub folders: Vec<PathBuf>,
+    pub links: Vec<(PathBuf, PathBuf)>,
+}
+
+/// The names, beside a link, that [`super::Disk::replace_link_with_folder_blocking`]
+/// fills a folder under and sets the link aside under. The caller builds
+/// them, the same way for the same link every time, so a later
+/// [`super::Disk::settle_link_swap_blocking`] finds them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkSwapNames {
+    pub staging: PathBuf,
+    pub aside: PathBuf,
+}
+
+/// How [`super::Disk::replace_link_with_folder_blocking`] ended. Every
+/// outcome but [`Self::Replaced`] leaves the link at its name as it was.
+#[derive(Debug)]
+pub enum LinkSwap {
+    /// The filled folder took the link's name and the link is gone.
+    Replaced,
+    /// The name no longer held the link that was read: nothing was swapped.
+    LinkChanged,
+    /// The filesystem cannot hold the links: nothing was swapped.
+    LinksNotPossible,
+    /// Something failed and what was done was undone, but for the names in
+    /// `left`, for a later settle.
+    Failed {
+        error: DiskError,
+        left: Vec<PathBuf>,
+    },
+}
+
+/// How [`super::Disk::settle_link_swap_blocking`] ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkSwapSettle {
+    /// The filled folder holds the link's name and the link is gone.
+    Finished,
+    /// The link holds its name again, or never left it, and the filled
+    /// folder is gone.
+    Undone,
+    /// The names hold nothing a swap leaves, something else, or what could
+    /// not be settled: nothing more was done.
+    LeftAsIs,
+}
+
+impl super::Disk {
+    /// Fill a folder at `names.staging` by `plan` and swap it in for the
+    /// link at `link`, which read `expected_raw` when the caller read it.
+    ///
+    /// 1. The staging folder is created; one already there is left for a
+    ///    settle, and nothing more is done.
+    /// 2. Its folders and links are created.
+    /// 3. While `link` is still a link reading `expected_raw`, it is renamed
+    ///    to `names.aside`, never replacing anything.
+    /// 4. The staging folder is moved onto the link's name as
+    ///    [`Self::move_folder_to_free_name_blocking`] moves it; on failure
+    ///    the link is put back.
+    /// 5. The set-aside link is removed.
+    ///
+    /// Anything failing before step 5 removes the staging folder's links and
+    /// folders again. Only what this call built is removed, and the link,
+    /// only once the folder holds its name. Nothing behind the link, or
+    /// behind any link made, is read or changed.
+    ///
+    /// Probes: one folder creation per folder and one link per link; one
+    /// read of `link` and one link read; two renames, one more on the
+    /// fallback of step 4; one read and one removal of the set-aside link.
+    pub fn replace_link_with_folder_blocking(
+        &self,
+        link: &Path,
+        expected_raw: &Path,
+        plan: &LinkFolderPlan,
+        names: &LinkSwapNames,
+    ) -> LinkSwap {
+        // The folder the link sits in is judged once; the names made in the
+        // new folder and beside the link are this conversion's own.
+        let staging = &names.staging;
+        if let Err(error) = self.judge_write(staging.parent(), super::DiskVerb::CreateDir, staging)
+        {
+            return LinkSwap::Failed {
+                error,
+                left: Vec::new(),
+            };
+        }
+        super::already_judged(|| {
+            self.replace_link_with_folder_unjudged(link, expected_raw, plan, names)
+        })
+    }
+
+    fn replace_link_with_folder_unjudged(
+        &self,
+        link: &Path,
+        expected_raw: &Path,
+        plan: &LinkFolderPlan,
+        names: &LinkSwapNames,
+    ) -> LinkSwap {
+        let LinkSwapNames { staging, aside } = names;
+        if let Err(error) = self.create_dir_blocking(staging, super::Parents::MustExist) {
+            return LinkSwap::Failed {
+                error,
+                left: Vec::new(),
+            };
+        }
+        let undo = |outcome: LinkSwap| -> LinkSwap {
+            let kept = match self.remove_links_and_empty_folders_blocking(staging) {
+                super::BuiltFolderRemoval::Kept { .. } => vec![staging.clone()],
+                _ => Vec::new(),
+            };
+            if kept.is_empty() {
+                return outcome;
+            }
+            tracing::warn!(
+                folder = %staging.display(),
+                "a folder of links built for a link could not be removed again; the next settle removes it"
+            );
+            match outcome {
+                LinkSwap::Failed { error, mut left } => {
+                    left.extend(kept);
+                    LinkSwap::Failed { error, left }
+                }
+                other => other,
+            }
+        };
+        for at in &plan.folders {
+            if let Err(error) =
+                self.create_dir_blocking(&staging.join(at), super::Parents::MustExist)
+            {
+                return undo(LinkSwap::Failed {
+                    error,
+                    left: Vec::new(),
+                });
+            }
+        }
+        for (at, target) in &plan.links {
+            match self.link_blocking(target, &staging.join(at), super::Link::Symbolic) {
+                Ok(super::LinkOutcome::Linked) => {}
+                Ok(super::LinkOutcome::NotPossible) => return undo(LinkSwap::LinksNotPossible),
+                Err(error) => {
+                    return undo(LinkSwap::Failed {
+                        error,
+                        left: Vec::new(),
+                    });
+                }
+            }
+        }
+        // The link is set aside only while it is still the link that was read.
+        let unchanged = self.uncached_blocking(link).is(EntryKind::Symlink)
+            && matches!(
+                self.read_link_at_blocking(link),
+                super::LinkRead::Link(now) if now.as_path() == expected_raw
+            );
+        if !unchanged {
+            return undo(LinkSwap::LinkChanged);
+        }
+        if let Err(error) = self.move_exclusive_blocking(link, aside) {
+            return undo(LinkSwap::Failed {
+                error,
+                left: Vec::new(),
+            });
+        }
+        if let Err(error) = self.move_folder_to_free_name_blocking(staging, link) {
+            if let Err(restore) = self.move_exclusive_blocking(aside, link) {
+                tracing::warn!(
+                    link = %link.display(),
+                    error = %restore,
+                    "could not put a link back after its folder of links failed to take its name; the next settle restores it"
+                );
+                let mut left = vec![aside.clone(), staging.clone()];
+                left.extend(error.left().map(|left| left.at().to_path_buf()));
+                return LinkSwap::Failed { error, left };
+            }
+            let left = error.left().map(|left| left.at().to_path_buf());
+            return match undo(LinkSwap::Failed {
+                error,
+                left: Vec::new(),
+            }) {
+                LinkSwap::Failed {
+                    error,
+                    left: mut kept,
+                } => {
+                    kept.extend(left);
+                    LinkSwap::Failed { error, left: kept }
+                }
+                other => other,
+            };
+        }
+        if let Err(error) = self.remove_link_blocking(aside) {
+            tracing::warn!(
+                link = %link.display(),
+                error = %error,
+                "could not remove a link its folder of links replaced; the next settle removes it"
+            );
+        }
+        LinkSwap::Replaced
+    }
+
+    /// Finish or undo a [`Self::replace_link_with_folder_blocking`] of the
+    /// link at `link` that was cut short, by what its names hold now:
+    ///
+    /// - the set-aside link, no name at `link` and the filled folder: the
+    ///   folder takes the name and the link is removed;
+    /// - the set-aside link, an empty folder at `link` that a rename fallback
+    ///   reserved, and the filled folder: the filled folder replaces the
+    ///   empty one, or the empty one is removed, only while it is empty, and
+    ///   the filled one takes the name; then the link is removed;
+    /// - the set-aside link and nothing else: the link is put back;
+    /// - the set-aside link and a folder at `link`: the link is removed;
+    /// - the filled folder alone: its links and folders are removed.
+    ///
+    /// Anything else is left as it is. Probes: one read of each name, then
+    /// what the step takes: at most two renames, one listing and one
+    /// removal of the reserved folder, and one read and one removal of the
+    /// link; undoing a filled folder lists and removes it as
+    /// [`Self::remove_links_and_empty_folders_blocking`] does.
+    pub fn settle_link_swap_blocking(&self, link: &Path, names: &LinkSwapNames) -> LinkSwapSettle {
+        super::already_judged(|| self.settle_link_swap_unjudged(link, names))
+    }
+
+    fn settle_link_swap_unjudged(&self, link: &Path, names: &LinkSwapNames) -> LinkSwapSettle {
+        let LinkSwapNames { staging, aside } = names;
+        let kind = |path: &Path| self.uncached_blocking(path);
+        let staging_now = kind(staging);
+        let aside_now = kind(aside);
+        let link_now = kind(link);
+        let staging_is_folder = staging_now.is(EntryKind::Directory);
+        let removed_aside = || {
+            matches!(
+                self.remove_link_blocking(aside),
+                Ok(super::LinkRemoval::Removed | super::LinkRemoval::AlreadyAbsent)
+            )
+        };
+        let settled = if aside_now.is(EntryKind::Symlink) {
+            match (link_now.exists(), staging_now.exists()) {
+                // Cut short between the two renames: finish.
+                (Some(false), Some(true)) if staging_is_folder => (self
+                    .move_folder_to_free_name_blocking(staging, link)
+                    .is_ok()
+                    && removed_aside())
+                .then_some(LinkSwapSettle::Finished),
+                // Cut short inside the rename fallback, with the name
+                // reserved by an empty folder: finish.
+                (Some(true), Some(true))
+                    if staging_is_folder && link_now.is(EntryKind::Directory) =>
+                {
+                    (self.fill_reserved_folder(staging, link) && removed_aside())
+                        .then_some(LinkSwapSettle::Finished)
+                }
+                // Cut short after the link was set aside: put it back.
+                (Some(false), Some(false)) => self
+                    .move_exclusive_blocking(aside, link)
+                    .is_ok()
+                    .then_some(LinkSwapSettle::Undone),
+                // Cut short before the set-aside link was removed: finish.
+                (Some(true), Some(false)) if link_now.is(EntryKind::Directory) => {
+                    removed_aside().then_some(LinkSwapSettle::Finished)
+                }
+                _ => None,
+            }
+        } else if aside_now.exists() == Some(false) && staging_is_folder {
+            // Cut short while the folder was being filled: undo.
+            matches!(
+                self.remove_links_and_empty_folders_blocking(staging),
+                super::BuiltFolderRemoval::Removed | super::BuiltFolderRemoval::AlreadyAbsent
+            )
+            .then_some(LinkSwapSettle::Undone)
+        } else {
+            None
+        };
+        settled.unwrap_or_else(|| {
+            tracing::warn!(
+                link = %link.display(),
+                "left an interrupted swap of a link for a folder of links as it is"
+            );
+            LinkSwapSettle::LeftAsIs
+        })
+    }
+
+    /// Move the filled folder `staging` onto `reserved`, an empty folder a
+    /// rename fallback left at the name: replacing it by rename on Unix, or
+    /// else removing it, only while it is empty, and moving onto the free
+    /// name.
+    fn fill_reserved_folder(&self, staging: &Path, reserved: &Path) -> bool {
+        if self.has_entries_blocking(reserved).ok() != Some(false) {
+            return false;
+        }
+        if cfg!(unix) && self.move_replacing_blocking(staging, reserved).is_ok() {
+            return true;
+        }
+        self.remove_blocking(reserved, Remove::EmptyDir).is_ok()
+            && self
+                .move_folder_to_free_name_blocking(staging, reserved)
+                .is_ok()
     }
 }

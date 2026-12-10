@@ -14,7 +14,6 @@ import {
 } from "@/components/views/dashboard-view";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { downloadQueueItemIdentityKey } from "@/lib/utils/download-queue";
-import { seedingRemovalWarning } from "@/lib/utils/seeding-progress";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   dispatchNavigationBadgesRefresh,
@@ -677,13 +676,9 @@ export function DashboardContainer() {
     onDismissRequest: (request) => void dismissRequest(request),
     onImportItem: (item) => void manualImport.launch(item),
     onMarkImportFailed: (item) => {
-      // Blocklisting removes the torrent at once, so one that still owes
-      // seeding asks first.
-      if (seedingRemovalWarning(item)) {
-        setMarkFailedConfirmItem(item);
-        return;
-      }
-      void markImportFailed(item);
+      // Blocklisting deletes the download and its files at once, so it
+      // always asks first.
+      setMarkFailedConfirmItem(item);
     },
     onRetryImportNow: (item) => void retryImportNow(item),
     onRemoveImportItem: setDeleteConfirmItem,

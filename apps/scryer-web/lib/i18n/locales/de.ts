@@ -1561,6 +1561,16 @@ const de: LocaleDictionary = {
     "Ordner mit Zugehörigkeitskonflikten können nicht zugeordnet oder übernommen werden.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Für den verknüpften Ordner muss die Zugehörigkeit vor dem Scan ausdrücklich geklärt werden.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Der verknüpfte Ordner verweist in einen Bibliotheksordner und wurde daher nicht umgewandelt.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Der verknüpfte Ordner verweist in den Ordner eines anderen Titels und wurde daher nicht umgewandelt.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Das Ziel des verknüpften Ordners kann nicht gelesen werden, daher wurde er nicht umgewandelt.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Der Speicher dieser Bibliothek unterstützt keine Verknüpfungen, daher wurde der verknüpfte Ordner nicht umgewandelt.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Der verknüpfte Ordner konnte nicht in einen Ordner mit Verknüpfungen umgewandelt werden.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Die Datei für das Lebenszyklus-Löschen hat sich geändert; eine Neubewertung ist erforderlich.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

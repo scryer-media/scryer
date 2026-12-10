@@ -2,17 +2,17 @@ import { canRetryDownloadPassword } from "@/lib/hooks/use-download-password-retr
 import { canReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
 import {
   ArrowDownToLine,
-  ShieldBan,
   EyeOff,
   Eye,
   CircleOff,
   Link2,
+  ListX,
   PackageOpen,
   Pause,
   Play,
+  Replace,
   RotateCcw,
   Trash2,
-  XCircle,
 } from "lucide-react";
 import { Fragment, memo, type ReactNode, useLayoutEffect, useRef } from "react";
 
@@ -459,9 +459,26 @@ export const QueueTableRow = memo(function QueueTableRow({
                 <PackageOpen className="h-5 w-5" />
               </QueueIconAction>
             )}
+            {/* Least to most disruptive, left to right: the entry only, then a
+                blocklist that searches for a replacement, then one that does
+                not. */}
+            <QueueIconAction
+              className={`h-10 w-10 border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)] hover:bg-[var(--scry-warning-bg-strong)] ${rowActionVisualClass}`}
+              disabled={isRowFullyBusy}
+              id={selectorId("activity", activeTab, "delete", rowSelectorKey)}
+              label={t("queue.removeFromDownloader")}
+              onClick={() => {
+                if (isActionLoading || isRowBlocked) {
+                  return;
+                }
+                onRequestDelete();
+              }}
+            >
+              <ListX className="h-5 w-5" aria-hidden="true" />
+            </QueueIconAction>
             {row.canMarkFailed && (
               <QueueIconAction
-                className={`h-10 w-10 border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)] hover:bg-[var(--scry-warning-bg-strong)] ${rowActionVisualClass}`}
+                className={`h-10 w-10 border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)] hover:bg-[var(--scry-danger-bg-strong)] ${rowActionVisualClass}`}
                 disabled={isRowFullyBusy}
                 label={t("queue.markFailedSearchAgain")}
                 onClick={() => {
@@ -471,7 +488,7 @@ export const QueueTableRow = memo(function QueueTableRow({
                   onMarkFailedSearchAgain();
                 }}
               >
-                <ShieldBan className="h-5 w-5" aria-hidden="true" />
+                <Replace className="h-5 w-5" aria-hidden="true" />
               </QueueIconAction>
             )}
             {row.canMarkFailed && (
@@ -486,23 +503,9 @@ export const QueueTableRow = memo(function QueueTableRow({
                   onMarkFailedOnly();
                 }}
               >
-                <XCircle className="h-5 w-5" />
+                <Trash2 className="h-5 w-5" aria-hidden="true" />
               </QueueIconAction>
             )}
-            <QueueIconAction
-              className={`h-10 w-10 border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)] hover:bg-[var(--scry-danger-bg-strong)] ${rowActionVisualClass}`}
-              disabled={isRowFullyBusy}
-              id={selectorId("activity", activeTab, "delete", rowSelectorKey)}
-              label={t("queue.removeFromDownloader")}
-              onClick={() => {
-                if (isActionLoading || isRowBlocked) {
-                  return;
-                }
-                onRequestDelete();
-              }}
-            >
-              <Trash2 className="h-6 w-6" />
-            </QueueIconAction>
           </div>
         </TableCell>
       </TableRow>

@@ -344,6 +344,20 @@ pub mod library {
     /// Linked folder requires explicit ownership resolution before scanning.
     pub const LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING: &str =
         "LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING";
+    /// A linked title folder points at a library root, at a folder that holds
+    /// one, or at a folder inside one, so it is not converted.
+    pub const LINKED_FOLDER_TARGET_IN_LIBRARY: &str = "LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY";
+    /// A linked title folder points at a title's recorded folder, at a folder
+    /// inside one, or at a folder that holds one, so it is not converted.
+    pub const LINKED_FOLDER_TARGET_IN_TITLE_FOLDER: &str =
+        "LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER";
+    /// The folder a linked title folder points at cannot be read.
+    pub const LINKED_FOLDER_TARGET_UNAVAILABLE: &str = "LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE";
+    /// The library's filesystem cannot hold the links a linked title folder
+    /// is converted into.
+    pub const LINKED_FOLDER_LINKS_NOT_SUPPORTED: &str = "LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED";
+    /// Converting a linked title folder failed and was undone.
+    pub const LINKED_FOLDER_CONVERSION_FAILED: &str = "LIBRARY_LINKED_FOLDER_CONVERSION_FAILED";
     /// Automatic title discovery depth limit reached.
     pub const AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED: &str =
         "LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED";
@@ -482,6 +496,11 @@ pub mod library {
         SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
         MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER,
         LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING,
+        LINKED_FOLDER_TARGET_IN_LIBRARY,
+        LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
+        LINKED_FOLDER_TARGET_UNAVAILABLE,
+        LINKED_FOLDER_LINKS_NOT_SUPPORTED,
+        LINKED_FOLDER_CONVERSION_FAILED,
         AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED,
         DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY,
         TITLE_REQUIRED,

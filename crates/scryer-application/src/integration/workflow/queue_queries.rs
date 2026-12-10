@@ -330,6 +330,24 @@ pub struct ImportRecordResultOverlay {
     pub dest_path: Option<String>,
 }
 
+impl ImportRecordResultOverlay {
+    /// The import skipped its file because the library already holds it. The
+    /// download is imported, so the note explaining the skip is not a problem
+    /// for a queue row to report.
+    pub fn is_already_imported(&self) -> bool {
+        self.decision == Some(scryer_domain::ImportDecision::Skipped)
+            && self.skip_reason == Some(scryer_domain::ImportSkipReason::AlreadyImported)
+    }
+
+    /// The problem a queue row reports for this result, if it is one.
+    pub fn queue_error_message(&self) -> Option<String> {
+        if self.is_already_imported() {
+            return None;
+        }
+        self.error_message.clone()
+    }
+}
+
 fn non_empty(value: Option<String>) -> Option<String> {
     value
         .map(|value| value.trim().to_string())
@@ -425,10 +443,11 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
 fn apply_import_record_to_queue_item(item: &mut DownloadQueueItem, record: &ImportRecord) {
     apply_import_record_overlay_to_queue_item(item, record);
     let overlay = import_record_result_overlay(record);
-    let error_code = overlay.error_code;
+    let error_message = overlay.queue_error_message();
+    let error_code = error_message.as_ref().and(overlay.error_code);
     item.import_error_code = error_code;
-    item.import_error_message = overlay.error_message.clone();
-    if let Some(error_message) = overlay.error_message {
+    item.import_error_message = error_message.clone();
+    if let Some(error_message) = error_message {
         item.attention_reason = Some(error_message);
         item.attention_reason_code = overlay.reason_code.or_else(|| {
             error_code.map(|code| format!("IMPORT_{}", code.as_str().to_ascii_uppercase()))

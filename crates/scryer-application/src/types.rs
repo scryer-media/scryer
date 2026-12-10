@@ -2451,6 +2451,10 @@ pub struct LibraryScanUnmatchedItem {
     /// folder-shaped items and for rows recorded before the column existed;
     /// readers fall back to a filesystem stat rather than backfilling.
     pub size_bytes: Option<i64>,
+    /// For a refused linked folder conversion, the targets its links read
+    /// when it was refused, so a later refresh can tell whether a link was
+    /// pointed elsewhere since. `None` for every other item.
+    pub linked_target: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }

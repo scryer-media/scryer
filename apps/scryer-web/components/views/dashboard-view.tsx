@@ -2,13 +2,13 @@ import * as React from "react";
 import {
   ArrowDownToLine,
   ArrowUp,
-  ShieldBan,
   FileVideo,
   Hourglass,
+  ListX,
   Pencil,
   Puzzle,
+  Replace,
   RotateCcw,
-  Trash2,
   TriangleAlert,
   X,
   Check,
@@ -915,24 +915,24 @@ function ImportActivityRow({
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           </IconButton>
         ) : null}
-        {presentation.canMarkFailed ? (
-          <IconButton
-            tone="neutral"
-            label={t("queue.markFailedSearchAgain")}
-            disabled={busy}
-            onClick={() => onMarkFailed(item)}
-          >
-            <ShieldBan className="h-3.5 w-3.5" aria-hidden="true" />
-          </IconButton>
-        ) : null}
         <IconButton
-          tone="delete"
+          tone="neutral"
           label={t("queue.removeFromDownloader")}
           disabled={busy}
           onClick={() => onRemove(item)}
         >
-          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <ListX className="h-3.5 w-3.5" aria-hidden="true" />
         </IconButton>
+        {presentation.canMarkFailed ? (
+          <IconButton
+            tone="delete"
+            label={t("queue.markFailedSearchAgain")}
+            disabled={busy}
+            onClick={() => onMarkFailed(item)}
+          >
+            <Replace className="h-3.5 w-3.5" aria-hidden="true" />
+          </IconButton>
+        ) : null}
       </span>
     </li>
   );

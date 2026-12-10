@@ -175,8 +175,8 @@ type MarkFailedConfirmDialogProps = {
 
 /**
  * Confirmation for "Blocklist and Delete Data" and "Blocklist, Delete Data and
- * Search Again" on a torrent that still owes seeding. Rows with nothing to warn
- * about act at once and never open it.
+ * Search Again". Both always ask; a torrent that still owes seeding gets the
+ * warning as well.
  */
 export function MarkFailedSeedingConfirmDialog({
   request,

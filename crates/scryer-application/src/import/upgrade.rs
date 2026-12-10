@@ -1463,9 +1463,15 @@ async fn prepare_replacement_before_old_removal(
     )
     .await
     .map_err(|err| {
-        AppError::Repository(format!(
-            "upgrade import failed before old file removal: {err}"
-        ))
+        let message = format!("upgrade import failed before old file removal: {err}");
+        // A title folder still a link keeps its reason, so the import waits
+        // for a scan to convert it instead of retrying.
+        match err.reason() {
+            Some(reason @ crate::disk::reason::DISK_LINK_NOT_FOLLOWED) => {
+                AppError::RepositoryFailed { message, reason }
+            }
+            _ => AppError::Repository(message),
+        }
     })?;
 
     let media_file_input = InsertMediaFileInput {

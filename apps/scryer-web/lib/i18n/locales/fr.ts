@@ -1560,6 +1560,16 @@ const fr: LocaleDictionary = {
     "Les conflits de propriété de dossier ne peuvent être ni associés ni adoptés.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Un dossier lié nécessite une résolution explicite de sa propriété avant l'analyse.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Le dossier lié pointe vers un dossier de bibliothèque ; il n'a donc pas été converti.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Le dossier lié pointe vers le dossier d'un autre titre ; il n'a donc pas été converti.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "La cible du dossier lié est illisible ; il n'a donc pas été converti.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Le stockage de cette bibliothèque ne prend pas en charge les liens ; le dossier lié n'a donc pas été converti.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Le dossier lié n'a pas pu être converti en dossier de liens.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Le fichier de suppression de cycle de vie a changé ; une nouvelle évaluation est requise.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

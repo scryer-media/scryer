@@ -437,6 +437,9 @@ struct Answered {
     /// The copy lane of the volume that folder is on, where its read named
     /// one.
     folder_lane: Option<String>,
+    /// The destination's folder was judged not to lie behind a link below
+    /// its library root; see [`Disk::behind_link_blocking`].
+    judged: bool,
 }
 
 #[derive(Default)]
@@ -460,13 +463,16 @@ pub struct ReadBefore {
 
 impl ReadBefore {
     /// The read of a caller that has just read `source`'s name within its
-    /// root's bound, as `source_read`, and made `dest`'s folder itself.
+    /// root's bound, as `source_read`, and made `dest`'s folder itself with
+    /// [`Disk::create_dir`], which refuses a folder behind a link below its
+    /// library root.
     pub fn made_folder(source: &Path, source_read: PathReading, dest: &Path) -> Self {
         Self {
             answered: Answered {
                 source: source_read,
                 folder_is_dir: dest.parent().is_some_and(|folder| !folder.is_empty()),
                 folder_lane: None,
+                judged: true,
             },
             source: source.to_path_buf(),
             folder: dest.parent().map(Path::to_path_buf),
@@ -692,11 +698,28 @@ impl Disk {
                 folder_is_dir = true;
                 folder_lane = folder.names_volume().then(|| folder.volume().lane());
             }
+            // Nothing is written behind a link below the library root: one
+            // resolve of the folder, or of the nearest folder on the way to
+            // it that is there.
+            if self.class_of(folder) == super::VolumeClass::LibraryRoot {
+                let behind =
+                    |disk: &Self, path: &Path| Ok(disk.behind_link_blocking(path).is_err());
+                let behind = self
+                    .probe_with(folder.to_path_buf(), behind, Err)
+                    .await
+                    .map_err(|reading| unanswered(folder, Side::Destination, reading))?;
+                if behind {
+                    let refused = super::backend::Refused::BehindLink.into();
+                    let error = DiskError::new(DiskVerb::Write, dest, refused);
+                    return Err(Fail::of(error, Side::Destination));
+                }
+            }
         }
         Ok(Answered {
             source: source_read,
             folder_is_dir,
             folder_lane,
+            judged: true,
         })
     }
 
@@ -728,7 +751,10 @@ impl Disk {
             proven_by: Cell::new(None),
             left: RefCell::new(Vec::new()),
             source_read: Cell::new(answered.as_ref().map(|answered| answered.source)),
-            folder_is_dir: answered.is_some_and(|answered| answered.folder_is_dir),
+            folder_is_dir: answered
+                .as_ref()
+                .is_some_and(|answered| answered.folder_is_dir),
+            judged: answered.is_some_and(|answered| answered.judged),
             wrote_dest: Cell::new(false),
             claims: RefCell::new(Vec::new()),
         };
@@ -997,15 +1023,13 @@ impl Disk {
         dest: impl Into<PathBuf>,
     ) -> Result<FreeNameMove, DiskError> {
         let dest = dest.into();
-        self.run(
-            DiskVerb::Move,
-            source.into(),
-            None,
-            move |disk, source| match disk.exclusive_rename_blocking(source, &dest) {
+        self.run(DiskVerb::Move, source.into(), None, move |disk, source| {
+            disk.judge_write(dest.parent(), DiskVerb::Move, &dest)?;
+            match disk.exclusive_rename_blocking(source, &dest) {
                 Some(result) => result.map(|()| FreeNameMove::Moved),
                 None => Ok(FreeNameMove::NotOffered),
-            },
-        )
+            }
+        })
         .await
     }
 
@@ -1077,6 +1101,9 @@ pub(crate) struct Job<'a> {
     /// Whether the destination's folder read as a folder, within its root's
     /// bound, before this job took its thread; it is then not created.
     pub(crate) folder_is_dir: bool,
+    /// Whether the destination's folder was already judged not to lie
+    /// behind a link below its library root.
+    pub(crate) judged: bool,
     /// Whether a copy that lands directly on the destination name emptied
     /// or wrote it before failing.
     pub(crate) wrote_dest: Cell<bool>,
@@ -1122,7 +1149,20 @@ impl Claim {
 }
 
 impl Job<'_> {
+    /// Nothing of a placement is written, reserved or created behind a link
+    /// below its library root. A job whose folder was not judged before it
+    /// took its thread judges it here, once; its own steps are not judged
+    /// again.
     fn run(&self) -> Result<Done, Fail> {
+        if !self.judged {
+            self.disk
+                .judge_write(self.dest.parent(), DiskVerb::Write, self.dest)
+                .map_err(|error| Fail::of(error, Side::Destination))?;
+        }
+        super::already_judged(|| self.run_judged())
+    }
+
+    fn run_judged(&self) -> Result<Done, Fail> {
         let creates =
             self.policy.parents == Parents::Create && self.policy.method != Method::HardLink;
         let parent = self.dest.parent().filter(|parent| !parent.is_empty());
