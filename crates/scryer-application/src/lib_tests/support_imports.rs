@@ -1810,11 +1810,13 @@ impl ImportRepository for TrackingImportRepo {
         let id = self
             .queue_import_request_with_identity(source, kind, payload, identity)
             .await?;
+        // As the store: a missing id is filled, one already held is kept.
         if let Some(canonical) = canonical {
             self.canonical_ids
                 .lock()
                 .await
-                .insert(id.clone(), *canonical);
+                .entry(id.clone())
+                .or_insert(*canonical);
         }
         Ok(id)
     }

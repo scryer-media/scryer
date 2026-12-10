@@ -6229,6 +6229,58 @@ fn write_hd_pack_video(dir: &Path, file_name: &str, resolution: u32) -> std::pat
     path
 }
 
+/// `app` with a download registry that binds a client job when it is
+/// observed, as the download poller does for every job it sees before the
+/// job completes.
+fn with_client_job_registry(app: &AppUseCase) -> AppUseCase {
+    let registry = Arc::new(RecordingDownloadRegistry::default());
+    app.with_test_overrides(|services| services.with_download_registry(registry))
+}
+
+/// Observe a completed client job the way the download poller does, binding
+/// it to its download and returning that download's id.
+async fn observe_client_job(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+) -> scryer_domain::download_identity::DownloadId {
+    match app
+        .services
+        .workflow
+        .download_registry
+        .resolve_observation(&crate::download_identity::observed_completed_job(completed))
+        .await
+        .expect("observe the client job")
+    {
+        ObservationResolution::Resolved { download_id, .. } => download_id,
+        other => panic!("the client job should bind: {other:?}"),
+    }
+}
+
+/// Queue a manual import of `completed` under its download, as the manual
+/// import selection does, and return the import's id.
+async fn queue_manual_import_for_download(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+    download_id: &scryer_domain::download_identity::DownloadId,
+) -> String {
+    app.services
+        .workflow
+        .imports
+        .queue_import_request_with_identity_for_download(
+            ClientJobLocator::new(
+                Some(completed.client_id.as_str()),
+                &completed.client_type,
+                &completed.download_client_item_id,
+            ),
+            ImportType::ManualImport.as_str().to_string(),
+            "{}".to_string(),
+            None,
+            Some(download_id),
+        )
+        .await
+        .expect("queue the manual import")
+}
+
 fn series_pack_completed_download(
     item_id: &str,
     title_id: &str,
@@ -6422,6 +6474,7 @@ async fn regrab_import_records_a_visible_result_for_each_attempt() {
         import_artifacts,
         ..
     } = fixture;
+    let app = with_client_job_registry(&app);
     let source = tempfile::tempdir().unwrap();
     let filename = "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv";
     let payload = write_pack_video(source.path(), filename);
@@ -6437,6 +6490,8 @@ async fn regrab_import_records_a_visible_result_for_each_attempt() {
     for attempt in 0..3 {
         let download_id = scryer_domain::download_identity::DownloadId::new();
         completed.download_id = Some(download_id.to_wire());
+        // Each grab is a new download the poller binds the client job to.
+        assert_eq!(observe_client_job(&app, &completed).await, download_id);
         let result = {
             let _probe = probe_agrees_with_the_name(1920, 1080);
             tokio::time::timeout(
@@ -7932,6 +7987,7 @@ async fn automatic_mixed_pack_with_better_incumbent(missing_incumbent: bool) {
         ..Default::default()
     })
     .await;
+    let app = with_client_job_registry(&app);
     let second_episode =
         create_second_pack_episode(&app, &user, &title.id, episode.collection_id.clone()).await;
 
@@ -7946,6 +8002,7 @@ async fn automatic_mixed_pack_with_better_incumbent(missing_incumbent: bool) {
         "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
         initial_source.path(),
     );
+    observe_client_job(&app, &initial).await;
     let initial_result = {
         let _probe = probe_agrees_with_the_name(1920, 1080);
         crate::import::import::import_completed_download(&app, &user, &initial)
@@ -7993,6 +8050,7 @@ async fn automatic_mixed_pack_with_better_incumbent(missing_incumbent: bool) {
         "Fail.Closed.Pack.S01.1080p.WEB-DL",
         mixed_source.path(),
     );
+    observe_client_job(&app, &mixed).await;
     let result = {
         let _probes = probe_sequence_agrees_with_the_names([(1280, 720), (1920, 1080)]);
         crate::import::import::import_completed_download(&app, &user, &mixed)
@@ -9481,11 +9539,16 @@ async fn manual_import_of_a_file_already_in_place_is_satisfied_not_failed() {
     }];
     let source_root =
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root"));
+    // Both manual imports are queued under the download's id, as a manual
+    // import selection queues them.
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    let first_import = queue_manual_import_for_download(&app, &completed, &download_id).await;
+    let second_import = queue_manual_import_for_download(&app, &completed, &download_id).await;
 
     let first = crate::import_workflow::execute_manual_import(
         &app,
         &user,
-        "manual-import-lands-the-file",
+        &first_import,
         &title.id,
         Some(&completed),
         mappings.clone(),
@@ -9500,7 +9563,7 @@ async fn manual_import_of_a_file_already_in_place_is_satisfied_not_failed() {
     let second = crate::import_workflow::execute_manual_import(
         &app,
         &user,
-        "manual-import-already-in-place",
+        &second_import,
         &title.id,
         Some(&completed),
         mappings,
