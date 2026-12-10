@@ -8270,6 +8270,10 @@ async fn automatic_import_rejects_download_whose_only_file_matches_no_episode() 
 #[path = "authored_disc/disc_image.rs"]
 mod authored_disc_image;
 
+#[cfg(all(unix, feature = "runtime-media-analysis"))]
+#[path = "disc_e2e.rs"]
+mod disc_e2e;
+
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn unknown_program_video_codec_is_held_for_review_across_production_paths() {
