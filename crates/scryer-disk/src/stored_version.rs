@@ -9,8 +9,10 @@
 //! number on both sides is that quick yes; any other pair, a number that
 //! moved, a zero number or none, says nothing: not that the file changed,
 //! not that it was replaced. Only [`StoredVersion::link_group`] answers
-//! [`Sameness::Different`], for counting a hardlinked file's names. Where these say [`Sameness::CannotTell`], the
-//! caller settles the question by content through the disk service.
+//! [`Sameness::Different`], for grouping a hardlinked file's names, since a
+//! hard link is defined by its number. Where these say
+//! [`Sameness::CannotTell`], the caller settles the question by content
+//! through the disk service.
 //!
 //! A symlink's leading fields are a prefix of its target and the link's own
 //! time, so two symlink versions read alike are one link text, and say
@@ -77,15 +79,31 @@ impl<'a> StoredVersion<'a> {
 
     /// Whether both versions are names of one hardlinked file, for grouping
     /// the names a link count counts: [`Sameness::Same`] as
-    /// [`Self::same_file`] says, and [`Sameness::CannotTell`] otherwise.
-    /// Numbers can only say "same": numbers that differ, or that are missing,
-    /// say nothing, and only the content settles whether two names hold one
-    /// file's data. A link count is itself a number of the file, read in the
-    /// same pass. No answer here selects a file for removal.
+    /// [`Self::same_file`] says; [`Sameness::Different`] for two nonzero
+    /// file numbers that differ or sit on two devices, for two symlink versions
+    /// that differ, and for a symlink beside a numbered file; and
+    /// [`Sameness::CannotTell`] for anything else.
+    ///
+    /// This is the one place file numbers tell two files apart. A hard link
+    /// is defined by its number and never spans devices: two names of one
+    /// file share both, so two nonzero numbers that differ in either are two
+    /// link groups by definition, whatever their content. Both versions are read in the
+    /// same pass as the link count that counts the names. Content cannot
+    /// answer this question, since two separate files can hold the same
+    /// bytes. A zero or missing number still says nothing. No answer here selects a file for removal.
     pub fn link_group(self, other: Self) -> Sameness {
-        match self.same_file(other) {
-            Sameness::Same => Sameness::Same,
-            _ => Sameness::CannotTell,
+        if self.same_file(other) == Sameness::Same {
+            return Sameness::Same;
+        }
+        let apart = match (self.is_symlink(), other.is_symlink()) {
+            (true, true) => true,
+            (true, false) => other.numbered(),
+            (false, true) => self.numbered(),
+            (false, false) => self.numbered() && other.numbered(),
+        };
+        match apart {
+            true => Sameness::Different,
+            false => Sameness::CannotTell,
         }
     }
 

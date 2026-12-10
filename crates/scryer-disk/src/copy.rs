@@ -203,6 +203,17 @@ pub enum Verdict {
     Unavailable,
 }
 
+/// Which of several kept samples a file still holds the content of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeldSample {
+    /// The first sample, by index, that the file's live sample matches.
+    At(usize),
+    /// None of them.
+    None,
+    /// The file changed while it was read, so nothing is told.
+    Changed,
+}
+
 /// Why a guarded sample was not taken.
 enum SampleShort {
     /// The file changed while it was read.
@@ -1580,6 +1591,40 @@ impl Disk {
         match self.sample_guarded_io(path) {
             Ok(now) => Ok(judged(now == *sample)),
             Err(SampleShort::Changed) => Ok(Check::Changed),
+            Err(SampleShort::Failed(error)) => Err(error),
+        }
+    }
+
+    /// A sample of `path` for a caller to keep and later hold the file to,
+    /// taken as every sample is, through one open handle read again after
+    /// the windows. `Ok(None)` for a file that moved while it was read: it
+    /// gives no sample. A read that fails is its I/O error, kind kept and its
+    /// words naming the step and the path. Probes: one open, two stats of the
+    /// handle and the two sampled windows.
+    pub fn take_sample_or_error_blocking(&self, path: &Path) -> io::Result<Option<ContentSample>> {
+        match self.sample_guarded_io(path) {
+            Ok(sample) => Ok(Some(sample)),
+            Err(SampleShort::Changed) => Ok(None),
+            Err(SampleShort::Failed(error)) => Err(error),
+        }
+    }
+
+    /// Which of `samples` `path` still holds the content of: one live
+    /// sample, taken as every sample is, held to each. Nothing is changed.
+    /// A read that fails is its I/O error, as in
+    /// [`Self::check_sample_or_error_blocking`]. Probes: as that check, once
+    /// for all of them.
+    pub fn held_sample_or_error_blocking(
+        &self,
+        path: &Path,
+        samples: &[ContentSample],
+    ) -> io::Result<HeldSample> {
+        match self.sample_guarded_io(path) {
+            Ok(now) => Ok(samples
+                .iter()
+                .position(|sample| *sample == now)
+                .map_or(HeldSample::None, HeldSample::At)),
+            Err(SampleShort::Changed) => Ok(HeldSample::Changed),
             Err(SampleShort::Failed(error)) => Err(error),
         }
     }

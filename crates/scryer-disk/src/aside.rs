@@ -542,22 +542,29 @@ impl super::Disk {
     /// it does, else why the source goes back. A name not listed as spelled
     /// cannot tell: the folder may list it in another case or normalization.
     fn unlisted(&self, kept: &Path) -> Option<AsideRemoval> {
-        let (Some(folder), Some(name)) = (kept.parent(), kept.file_name()) else {
-            return Some(AsideRemoval::CannotTell);
-        };
-        match self.list_blocking(folder) {
-            Ok(listed) => match listed
-                .iter()
-                .any(|entry| entry.path.file_name() == Some(name))
-            {
-                true => None,
-                false => Some(AsideRemoval::CannotTell),
-            },
+        match self.listed_as_spelled_blocking(kept) {
+            Ok(true) => None,
+            Ok(false) => Some(AsideRemoval::CannotTell),
             Err(error) => Some(AsideRemoval::DestinationUnread(PathReading::Unreachable {
                 observed_at: self.inner.clock.now(),
                 cause: error.reason(),
             })),
         }
+    }
+
+    /// Whether `path`'s folder lists `path`'s name byte for byte. False for
+    /// a path with no folder or no name, and for a name the folder lists
+    /// only in another case or normalization, as a case- or
+    /// normalization-insensitive volume opens it under either spelling.
+    /// One listing of the folder.
+    pub fn listed_as_spelled_blocking(&self, path: &Path) -> Result<bool, DiskError> {
+        let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+            return Ok(false);
+        };
+        Ok(self
+            .list_blocking(folder)?
+            .iter()
+            .any(|entry| entry.path.file_name() == Some(name)))
     }
 
     /// After a set-aside rename refused because the set-aside name is taken:

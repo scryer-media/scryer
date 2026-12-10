@@ -13,6 +13,7 @@ pub mod placement;
 #[cfg(test)]
 pub(crate) use hash_store::MediaFileHashStore;
 
+pub(crate) use scryer_disk::CONTENT_SAMPLE_BYTES;
 #[cfg(test)]
 pub(crate) use scryer_disk::open_cache_bypassed;
 pub use scryer_disk::{
@@ -28,18 +29,17 @@ pub use scryer_disk::{
     BuiltFolderRemoval, LinkFolderPlan, LinkRead, LinkRemoval, LinkResolution, LinkSwap,
     LinkSwapNames, LinkSwapSettle, MissingPath, MissingPathPass, ResolvedLink, VolumeToken,
 };
-pub(crate) use scryer_disk::{CONTENT_SAMPLE_BYTES, SampleStep, sample_reader};
 #[doc(hidden)]
 pub use scryer_disk::{CacheBypass, ReadBackHandle, ReadBackOpener};
 pub use scryer_disk::{
     Cancel, Check, ContentHasher, ContentHashes, ContentSample, Copied, CopyAdmission, CrcKind,
-    Depth, Evidence, FILE_NAME_MAX_BYTES, Landing, Phase, Progress, Proof,
+    Depth, Evidence, FILE_NAME_MAX_BYTES, HeldSample, Landing, Phase, Progress, Proof,
     RESUMABLE_STAGING_SUFFIX, StagedCause, StagedCopied, StagedCopy, StagedCopyRefusal, StagedStep,
     Verdict, Watch, resumable_staging_path,
 };
 pub use scryer_disk::{
-    CheckSide, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, ReadTimes, StoreFuture,
-    StoredHash,
+    CheckSide, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, LEGACY_PAYLOAD_SAMPLE_BYTES,
+    ReadTimes, StoreFuture, StoredHash,
 };
 
 #[cfg(test)]

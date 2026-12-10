@@ -143,8 +143,9 @@ fn a_stored_version_keys_its_file_by_device_and_number() {
 
 /// A version read now against a recorded one: the same numbers at the same
 /// length and time are unchanged, the same numbers with either moved were
-/// written since, and numbers that moved or are missing say nothing, in a
-/// link group as well: there numbers only ever say "same".
+/// written since, and numbers that moved or are missing say nothing. For a
+/// link group, another nonzero number on the same device is another file;
+/// a zero number or none says nothing.
 #[test]
 fn a_version_since_its_record_and_its_link_group() {
     use crate::{Sameness, Since, StoredVersion};
@@ -154,8 +155,8 @@ fn a_version_since_its_record_and_its_link_group() {
         ("1:42:10:5:0:9:9", Since::Unchanged, Sameness::Same),
         ("1:42:11:5:0:5:0", Since::Written, Sameness::Same),
         ("1:42:10:6:0:5:0", Since::Written, Sameness::Same),
-        ("1:43:10:5:0:5:0", Since::Unsaid, Sameness::CannotTell),
-        ("2:42:10:5:0:5:0", Since::Unsaid, Sameness::CannotTell),
+        ("1:43:10:5:0:5:0", Since::Unsaid, Sameness::Different),
+        ("2:42:10:5:0:5:0", Since::Unsaid, Sameness::Different),
         ("1:0:10:5:0:5:0", Since::Unsaid, Sameness::CannotTell),
         ("10:mtime:5", Since::Unsaid, Sameness::CannotTell),
     ];
@@ -163,4 +164,16 @@ fn a_version_since_its_record_and_its_link_group() {
         assert_eq!(v(now).since(v(recorded)), since, "{now}");
         assert_eq!(v(now).link_group(v(recorded)), group, "{now}");
     }
+    let link = "symlink:/store/a.mkv:5";
+    let group =
+        |left: &str, right: &str| StoredVersion::new(left).link_group(StoredVersion::new(right));
+    assert_eq!(group(link, link), Sameness::Same);
+    assert_eq!(group(link, "symlink:/store/b.mkv:5"), Sameness::Different);
+    assert_eq!(group(link, recorded), Sameness::Different);
+    assert_eq!(group(recorded, link), Sameness::Different);
+    assert_eq!(group(link, "1:0:10:5:0:5:0"), Sameness::CannotTell);
+    assert_eq!(
+        group("1:0:10:5:0:5:0", "1:0:10:5:0:5:0"),
+        Sameness::CannotTell
+    );
 }

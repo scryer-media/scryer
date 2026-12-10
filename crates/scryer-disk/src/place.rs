@@ -1445,8 +1445,9 @@ impl Job<'_> {
     /// removed is one this job created.
     ///
     /// Where file numbers prove the link, the new name is read once. Where
-    /// they do not, missing or moved, both names' first and last MiB are
-    /// read as well: up to 4 MiB in all.
+    /// they do not, missing or moved, both names' content is checked as
+    /// well, at `depth`: at [`Depth::Full`] both files are read whole;
+    /// otherwise each file's first and last MiB, up to 4 MiB in all.
     fn prove_link(&self, seen: &Mark, proof: LinkProof, depth: Depth) -> Result<Done, Fail> {
         let (disk, dest) = (self.disk, self.dest);
         let read = disk.call("lstat", || disk.inner.backend.lstat(dest));

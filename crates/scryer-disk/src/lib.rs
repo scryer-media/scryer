@@ -91,14 +91,14 @@ pub use cache::DISK_STAT_REUSE;
 pub use copy::{CacheBypass, ReadBackHandle, ReadBackOpener, open_cache_bypassed};
 pub use copy::{
     Cancel, Check, ContentHasher, ContentHashes, Copied, CopyAdmission, CopyPermit, CrcKind, Depth,
-    Evidence, FILE_NAME_MAX_BYTES, HashRefusal, Landing, Phase, Progress, Proof,
+    Evidence, FILE_NAME_MAX_BYTES, HashRefusal, HeldSample, Landing, Phase, Progress, Proof,
     RESUMABLE_STAGING_SUFFIX, StagedCause, StagedCopied, StagedCopy, StagedCopyRefusal, StagedStep,
     Verdict, Watch, resumable_staging_path,
 };
 pub use folder::{ApprovedFolder, FolderStanding};
 pub use hashed::{
-    CheckSide, Fit, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, ReadTimes, StoreFuture,
-    StoredHash,
+    CheckSide, Fit, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash,
+    LEGACY_PAYLOAD_SAMPLE_BYTES, ReadTimes, StoreFuture, StoredHash,
 };
 pub use links::{
     BuiltFolderRemoval, LinkRead, LinkRemoval, LinkResolution, MissingPath, MissingPathPass,
