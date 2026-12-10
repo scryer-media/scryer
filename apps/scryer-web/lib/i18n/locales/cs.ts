@@ -1750,11 +1750,20 @@ const cs: LocaleDictionary = {
     "Automatický import tento disk pozdržel: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatická volba",
   "mediaInfo.discFolderMoreTitles":
-    "Zobrazeno {{shown}} nejdelších z {{count}} titulů.",
+    "{{shown}} z {{count}} titulů disku je dost dlouhých na to, aby byly filmem; ostatní nejsou uvedeny.",
   "mediaInfo.discFolderTitleFacts":
     "Kapitoly {{chapters}} · Klipy {{clips}} · Úhly {{angles}}",
-  "mediaInfo.discFolderAudio": "Zvuk: {{languages}}",
+  "mediaInfo.discFolderAudio": "Zvuk: {{tracks}}",
   "mediaInfo.discFolderSubtitles": "Titulky: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Přehrává stejné klipy jako {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Nejúplnější seznam stop, kopíruje ho automatický import",
+  "mediaInfo.discAudioOtherCodec": "Jiný kodek",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Vícekanálový",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + vícekanálový",
   "mediaInfo.discNoTitles":
     "Nebyly nalezeny žádné podporované tituly disku. Zdroj zůstane beze změny.",
   "scoring.mandatoryRejection": "Povinný požadavek selhal",

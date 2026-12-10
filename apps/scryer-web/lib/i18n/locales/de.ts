@@ -4328,11 +4328,20 @@ const de: LocaleDictionary = {
     "Der automatische Import hält diese Disc zurück: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatische Wahl",
   "mediaInfo.discFolderMoreTitles":
-    "Die {{shown}} längsten von {{count}} Titeln werden angezeigt.",
+    "{{shown}} der {{count}} Titel der Disc sind lang genug, um der Film zu sein; die übrigen werden nicht aufgeführt.",
   "mediaInfo.discFolderTitleFacts":
     "Kapitel {{chapters}} · Clips {{clips}} · Blickwinkel {{angles}}",
-  "mediaInfo.discFolderAudio": "Audio: {{languages}}",
+  "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
   "mediaInfo.discFolderSubtitles": "Untertitel: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Spielt dieselben Clips wie {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Vollständigste Spurliste, vom automatischen Import kopiert",
+  "mediaInfo.discAudioOtherCodec": "Anderer Codec",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Mehrkanal",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + Mehrkanal",
   "mediaInfo.discNoTitles":
     "Es wurden keine unterstützten Disc-Titel gefunden. Die Quelle bleibt an Ort und Stelle.",
   "scoring.mandatoryRejection": "Pflichtanforderung nicht erfüllt",

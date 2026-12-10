@@ -1,7 +1,10 @@
 import { useTranslate } from "@/lib/context/translate-context";
 import { DiscTitleDetails } from "@/components/common/media-analysis-details";
+import { Badge } from "@/components/ui/badge";
 import {
+  discFolderAudioTracks,
   discFolderLanguages,
+  discFolderSameClipsNote,
   discFolderTitleLabel,
   discTitleLabel,
   formatDiscDuration,
@@ -153,8 +156,8 @@ type FolderProps = {
 
 /**
  * The film pick for a Blu-ray folder. The folder is imported as one film, so
- * one title is chosen; the server lists the longest titles and marks the one
- * it would choose on its own.
+ * one title is chosen; the server lists the titles that could be the film, by
+ * the rules automatic import applies, and marks the one it would choose.
  */
 export function ManualDiscFolderSelectionControl({
   folder,
@@ -212,8 +215,9 @@ export function ManualDiscFolderSelectionControl({
           </summary>
           <ul className="mt-1 space-y-1">
             {folder.titles.map((title) => {
-              const audio = discFolderLanguages(title.audioLanguages);
-              const subtitles = discFolderLanguages(title.subtitleLanguages);
+              const audio = discFolderAudioTracks(title.audioTracks, t);
+              const subtitles = discFolderLanguages(title.subtitleTracks);
+              const sameClips = discFolderSameClipsNote(title, t);
               return (
                 <li key={title.id}>
                   <span className="font-medium">
@@ -221,6 +225,11 @@ export function ManualDiscFolderSelectionControl({
                   </span>{" "}
                   {formatDiscDuration(title.durationSeconds) ??
                     t("label.unknown")}
+                  {title.dolbyVision && (
+                    <Badge tone="info" className="ml-1.5 px-1.5 text-[10px]">
+                      {t("mediaInfo.discFolderDolbyVision")}
+                    </Badge>
+                  )}
                   <span className="block text-muted-foreground">
                     {t("mediaInfo.discFolderTitleFacts", {
                       chapters: title.chapterCount,
@@ -230,7 +239,7 @@ export function ManualDiscFolderSelectionControl({
                   </span>
                   {audio && (
                     <span className="block text-muted-foreground">
-                      {t("mediaInfo.discFolderAudio", { languages: audio })}
+                      {t("mediaInfo.discFolderAudio", { tracks: audio })}
                     </span>
                   )}
                   {subtitles && (
@@ -238,6 +247,19 @@ export function ManualDiscFolderSelectionControl({
                       {t("mediaInfo.discFolderSubtitles", {
                         languages: subtitles,
                       })}
+                    </span>
+                  )}
+                  {sameClips && (
+                    <span className="block text-muted-foreground">
+                      {sameClips.text}
+                      {sameClips.fullest && (
+                        <Badge
+                          tone="positive"
+                          className="ml-1.5 px-1.5 text-[10px]"
+                        >
+                          {t("mediaInfo.discFolderFullestStreams")}
+                        </Badge>
+                      )}
                     </span>
                   )}
                 </li>

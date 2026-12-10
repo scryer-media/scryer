@@ -11480,11 +11480,22 @@ const ru: LocaleDictionary = {
     "Автоматический импорт удерживает этот диск: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Автоматический выбор",
   "mediaInfo.discFolderMoreTitles":
-    "Показаны {{shown}} самых длинных из {{count}} тайтлов.",
+    "{{shown}} из {{count}} тайтлов диска достаточно длинные, чтобы быть фильмом; остальные не показаны.",
   "mediaInfo.discFolderTitleFacts":
     "Главы {{chapters}} · Клипы {{clips}} · Ракурсы {{angles}}",
-  "mediaInfo.discFolderAudio": "Аудио: {{languages}}",
+  "mediaInfo.discFolderAudio": "Аудио: {{tracks}}",
   "mediaInfo.discFolderSubtitles": "Субтитры: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips":
+    "Воспроизводит те же клипы, что и {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Самый полный список дорожек, его копирует автоматический импорт",
+  "mediaInfo.discAudioOtherCodec": "Другой кодек",
+  "mediaInfo.discAudioLayout.MONO": "Моно",
+  "mediaInfo.discAudioLayout.STEREO": "Стерео",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Многоканальный",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL":
+    "Стерео + многоканальный",
   "mediaInfo.discNoTitles":
     "Поддерживаемые тайтлы на диске не найдены. Исходный файл останется на месте.",
   "label.moreInfo": "Подробнее",

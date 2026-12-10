@@ -4309,11 +4309,19 @@ const ja: LocaleDictionary = {
   "mediaInfo.discFolderHeld": "自動インポートはこのディスクを保留しています: {{reason}}",
   "mediaInfo.discFolderAutomatic": "自動選択",
   "mediaInfo.discFolderMoreTitles":
-    "{{count}} 個のタイトルのうち長い順に {{shown}} 個を表示しています。",
+    "ディスクの {{count}} 個のタイトルのうち、映画本編になり得る長さのものは {{shown}} 個です。それ以外は表示されません。",
   "mediaInfo.discFolderTitleFacts":
     "チャプター {{chapters}} · クリップ {{clips}} · アングル {{angles}}",
-  "mediaInfo.discFolderAudio": "音声: {{languages}}",
+  "mediaInfo.discFolderAudio": "音声: {{tracks}}",
   "mediaInfo.discFolderSubtitles": "字幕: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "{{titles}} と同じクリップを再生します",
+  "mediaInfo.discFolderFullestStreams": "最も完全なストリーム一覧。自動インポートはこれをコピーします",
+  "mediaInfo.discAudioOtherCodec": "その他のコーデック",
+  "mediaInfo.discAudioLayout.MONO": "モノラル",
+  "mediaInfo.discAudioLayout.STEREO": "ステレオ",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "マルチチャンネル",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "ステレオ + マルチチャンネル",
   "mediaInfo.discNoTitles":
     "サポートされているディスクのタイトルが見つかりませんでした。ソースはそのまま残ります。",
   "scoring.mandatoryRejection": "必須条件を満たしていません",

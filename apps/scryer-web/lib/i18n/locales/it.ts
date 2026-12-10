@@ -4309,11 +4309,20 @@ const it: LocaleDictionary = {
     "L'importazione automatica trattiene questo disco: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Scelta automatica",
   "mediaInfo.discFolderMoreTitles":
-    "Sono mostrati i {{shown}} più lunghi di {{count}} titoli.",
+    "{{shown}} dei {{count}} titoli del disco sono abbastanza lunghi da essere il film; gli altri non sono elencati.",
   "mediaInfo.discFolderTitleFacts":
     "Capitoli {{chapters}} · Clip {{clips}} · Angolazioni {{angles}}",
-  "mediaInfo.discFolderAudio": "Audio: {{languages}}",
+  "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
   "mediaInfo.discFolderSubtitles": "Sottotitoli: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Riproduce gli stessi clip di {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Elenco tracce più completo, copiato dall'importazione automatica",
+  "mediaInfo.discAudioOtherCodec": "Altro codec",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Multicanale",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + multicanale",
   "mediaInfo.discNoTitles":
     "Non sono stati trovati titoli del disco supportati. L'origine resterà al suo posto.",
   "scoring.mandatoryRejection": "Requisito obbligatorio non soddisfatto",

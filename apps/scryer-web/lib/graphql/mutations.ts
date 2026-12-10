@@ -1805,8 +1805,17 @@ export const beginManualImportSelectionMutation = `mutation BeginManualImportSel
           chapterCount
           clipCount
           angleCount
-          audioLanguages
-          subtitleLanguages
+          audioTracks {
+            language
+            codec
+            layout
+          }
+          subtitleTracks {
+            language
+          }
+          dolbyVision
+          sameClipsAs
+          sameClipsCopiedTitleId
         }
       }
       quality

@@ -4237,11 +4237,20 @@ const ko: LocaleDictionary = {
     "이 Blu-ray 폴더에서 어느 타이틀이 본편인지 선택하세요. 그 타이틀만 가져옵니다.",
   "mediaInfo.discFolderHeld": "자동 가져오기가 이 디스크를 보류했습니다: {{reason}}",
   "mediaInfo.discFolderAutomatic": "자동 선택",
-  "mediaInfo.discFolderMoreTitles": "타이틀 {{count}}개 중 가장 긴 {{shown}}개를 표시합니다.",
+  "mediaInfo.discFolderMoreTitles":
+    "디스크의 타이틀 {{count}}개 중 영화 본편이 될 만큼 긴 것은 {{shown}}개입니다. 나머지는 표시되지 않습니다.",
   "mediaInfo.discFolderTitleFacts":
     "챕터 {{chapters}} · 클립 {{clips}} · 앵글 {{angles}}",
-  "mediaInfo.discFolderAudio": "오디오: {{languages}}",
+  "mediaInfo.discFolderAudio": "오디오: {{tracks}}",
   "mediaInfo.discFolderSubtitles": "자막: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "{{titles}}과(와) 같은 클립을 재생합니다",
+  "mediaInfo.discFolderFullestStreams": "가장 완전한 스트림 목록, 자동 가져오기가 복사함",
+  "mediaInfo.discAudioOtherCodec": "기타 코덱",
+  "mediaInfo.discAudioLayout.MONO": "모노",
+  "mediaInfo.discAudioLayout.STEREO": "스테레오",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "멀티채널",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "스테레오 + 멀티채널",
   "mediaInfo.discNoTitles":
     "지원되는 디스크 타이틀을 찾지 못했습니다. 소스는 그대로 남아 있습니다.",
   "scoring.mandatoryRejection": "필수 조건 미충족",

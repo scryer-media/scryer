@@ -4792,11 +4792,20 @@ const en: LocaleDictionary = {
   "mediaInfo.discFolderHeld": "Automatic import holds this disc: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatic choice",
   "mediaInfo.discFolderMoreTitles":
-    "Showing the {{shown}} longest of {{count}} titles.",
+    "{{shown}} of the disc's {{count}} titles are long enough to be the film; the rest are not listed.",
   "mediaInfo.discFolderTitleFacts":
     "Chapters {{chapters}} · Clips {{clips}} · Angles {{angles}}",
-  "mediaInfo.discFolderAudio": "Audio: {{languages}}",
+  "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
   "mediaInfo.discFolderSubtitles": "Subtitles: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Plays the same clips as {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Fullest stream list, copied by automatic import",
+  "mediaInfo.discAudioOtherCodec": "Other codec",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Multichannel",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + multichannel",
   "mediaInfo.discNoTitles":
     "No supported disc titles were found. The source will remain in place.",
   "scoring.mandatoryRejection": "Mandatory requirement failed",

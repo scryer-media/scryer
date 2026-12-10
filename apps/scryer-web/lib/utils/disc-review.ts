@@ -6,6 +6,8 @@ import type {
   MediaProbeStatus,
 } from "../types/media-analysis";
 import type {
+  ManualDiscAudioCodec,
+  ManualDiscAudioTrack,
   ManualDiscFolder,
   ManualDiscFolderTitle,
 } from "./manual-import-video-facts";
@@ -166,9 +168,84 @@ export function discFolderTitleLabel(
     .join(" · ");
 }
 
-/** "ENG, DEU", or null when the table names no language. */
-export function discFolderLanguages(languages: readonly string[]): string | null {
-  return languages.length
-    ? languages.map((language) => language.toUpperCase()).join(", ")
+type Translate = (
+  key: string,
+  values?: Record<string, string | number>,
+) => string;
+
+/**
+ * Codec names are product names, written as the rest of the app writes them;
+ * they read the same in every locale.
+ */
+const DISC_AUDIO_CODEC_NAMES: Record<
+  Exclude<ManualDiscAudioCodec, "OTHER">,
+  string
+> = {
+  LPCM: "LPCM",
+  AC3: "AC-3",
+  DTS: "DTS",
+  TRUEHD: "TrueHD",
+  EAC3: "E-AC-3",
+  DTS_HD_HRA: "DTS-HD HRA",
+  DTS_HD_MA: "DTS-HD MA",
+};
+
+/** "TrueHD Multichannel · ENG": codec, the layout the disc declares, language. */
+export function discFolderAudioTrackLabel(
+  track: ManualDiscAudioTrack,
+  t: Translate,
+): string {
+  const codec =
+    track.codec === "OTHER"
+      ? t("mediaInfo.discAudioOtherCodec")
+      : DISC_AUDIO_CODEC_NAMES[track.codec];
+  const format = track.layout
+    ? `${codec} ${t(`mediaInfo.discAudioLayout.${track.layout}`)}`
+    : codec;
+  return track.language
+    ? `${format} · ${track.language.toUpperCase()}`
+    : format;
+}
+
+/** Every audio track's label, comma separated; null when the title has none. */
+export function discFolderAudioTracks(
+  tracks: readonly ManualDiscAudioTrack[],
+  t: Translate,
+): string | null {
+  return tracks.length
+    ? tracks.map((track) => discFolderAudioTrackLabel(track, t)).join(", ")
     : null;
+}
+
+/** "ENG, FRA": each language once, in player order; null when none is named. */
+export function discFolderLanguages(
+  tracks: readonly { language: string | null }[],
+): string | null {
+  const languages = [
+    ...new Set(
+      tracks
+        .map((track) => track.language?.toUpperCase())
+        .filter((language): language is string => !!language),
+    ),
+  ];
+  return languages.length ? languages.join(", ") : null;
+}
+
+/**
+ * The note on a title that plays the same clips as other listed titles: which
+ * ones, and whether this is the one automatic import would copy, the one whose
+ * stream list holds every other's. Null for a title that shares its clips with
+ * no listed title.
+ */
+export function discFolderSameClipsNote(
+  title: ManualDiscFolderTitle,
+  t: Translate,
+): { text: string; fullest: boolean } | null {
+  if (!title.sameClipsAs.length) return null;
+  return {
+    text: t("mediaInfo.discFolderSameClips", {
+      titles: title.sameClipsAs.join(", "),
+    }),
+    fullest: title.sameClipsCopiedTitleId === title.id,
+  };
 }

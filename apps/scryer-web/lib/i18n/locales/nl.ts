@@ -4269,11 +4269,20 @@ const nl: LocaleDictionary = {
     "Automatische import houdt deze schijf vast: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatische keuze",
   "mediaInfo.discFolderMoreTitles":
-    "De {{shown}} langste van {{count}} titels worden getoond.",
+    "{{shown}} van de {{count}} titels op de schijf zijn lang genoeg om de film te zijn; de rest wordt niet getoond.",
   "mediaInfo.discFolderTitleFacts":
     "Hoofdstukken {{chapters}} · Clips {{clips}} · Camerahoeken {{angles}}",
-  "mediaInfo.discFolderAudio": "Audio: {{languages}}",
+  "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
   "mediaInfo.discFolderSubtitles": "Ondertitels: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Speelt dezelfde clips af als {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Volledigste sporenlijst, gekopieerd door automatische import",
+  "mediaInfo.discAudioOtherCodec": "Andere codec",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Meerkanaals",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + meerkanaals",
   "mediaInfo.discNoTitles":
     "Er zijn geen ondersteunde schijftitels gevonden. De bron blijft op zijn plaats.",
   "scoring.mandatoryRejection": "Verplichte vereiste niet gehaald",
