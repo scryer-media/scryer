@@ -2095,6 +2095,16 @@ const pl: LocaleDictionary = {
     "Konfliktów własności folderów nie można powiązać ani przejąć.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Powiązany folder wymaga jawnego rozstrzygnięcia własności przed skanowaniem.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Powiązany folder wskazuje do wnętrza folderu biblioteki, więc nie został przekonwertowany.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Powiązany folder wskazuje do wnętrza folderu innego tytułu, więc nie został przekonwertowany.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Nie można odczytać celu powiązanego folderu, więc nie został przekonwertowany.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Magazyn tej biblioteki nie obsługuje dowiązań, więc powiązany folder nie został przekonwertowany.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Nie udało się przekonwertować powiązanego folderu na folder z dowiązaniami.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Plik do usunięcia według cyklu życia zmienił się; wymagana jest ponowna ocena.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

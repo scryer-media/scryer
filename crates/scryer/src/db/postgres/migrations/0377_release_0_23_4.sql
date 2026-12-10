@@ -1091,3 +1091,18 @@ CREATE INDEX idx_poster_overlay_episode_masters_render_countdown
 -- Whether an operator removal asks the download client to delete the
 -- download's files as well. Commands queued before this kept the files.
 ALTER TABLE download_queue_commands ADD COLUMN remove_data boolean NOT NULL DEFAULT false;
+
+-- section: library_scan_unmatched_linked_target
+
+-- For a refused linked folder conversion, the targets its links read when it
+-- was refused. A refresh skips a lasting refusal only while they read alike.
+-- NULL for every other item.
+ALTER TABLE library_scan_unmatched_items ADD COLUMN linked_target TEXT;
+
+-- section: media_file_link_volume
+
+-- The volume a file was last seen alive on, as the disk service names it. A
+-- link that later leads nowhere has its record retired only when the folder
+-- left above its target is still on that volume. NULL until a scan sees the
+-- file.
+ALTER TABLE media_files ADD COLUMN link_volume TEXT;

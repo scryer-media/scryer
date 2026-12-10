@@ -2073,6 +2073,16 @@ const uk: LocaleDictionary = {
     "Конфлікти володіння папками не можна прив'язати чи прийняти.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Пов'язана папка потребує явного розв'язання володіння перед скануванням.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Пов'язана папка вказує всередину папки бібліотеки, тому її не перетворено.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Пов'язана папка вказує всередину папки іншого тайтла, тому її не перетворено.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Ціль пов'язаної папки неможливо прочитати, тому її не перетворено.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Сховище цієї бібліотеки не підтримує посилання, тому пов'язану папку не перетворено.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Пов'язану папку не вдалося перетворити на папку з посиланнями.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Файл для видалення життєвим циклом змінився; потрібна повторна оцінка.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

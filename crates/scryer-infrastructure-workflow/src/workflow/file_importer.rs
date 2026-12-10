@@ -1830,15 +1830,17 @@ fn prepare_destination_reading<M>(
     let missing_dirs = missing_destination_dirs(parent);
     let disk = Disk::process();
     let created = disk.create_dir_blocking(parent, Parents::Create);
-    created.map_err(io::Error::from).map_err(|e| {
-        import_io_error(
-            &e,
-            format!(
-                "failed to create destination directory {}: {}",
-                parent.display(),
-                e
-            ),
-        )
+    created.map_err(|error| {
+        let message = format!("failed to create destination directory: {error}");
+        // A title folder still a link stays so until a scan converts it,
+        // and keeps its own reason so the import waits for that.
+        if error.reason() == disk::reason::DISK_LINK_NOT_FOLLOWED {
+            return AppError::RepositoryFailed {
+                message,
+                reason: disk::reason::DISK_LINK_NOT_FOLLOWED,
+            };
+        }
+        import_io_error(&io::Error::from(error), message)
     })?;
     let canonical = disk.canonicalize_blocking(parent).map_err(io::Error::from);
     let approved_parent_canonical = canonical.map_err(|e| {
@@ -9901,6 +9903,93 @@ mod tests {
         );
         assert!(source.exists());
         assert!(dest.exists());
+    }
+
+    /// Every entry under `dir`, never followed, with each file's bytes.
+    #[cfg(unix)]
+    fn tree_of(dir: &Path) -> Vec<(PathBuf, Option<Vec<u8>>)> {
+        let mut tree = Vec::new();
+        let mut pending = vec![dir.to_path_buf()];
+        while let Some(folder) = pending.pop() {
+            for entry in std::fs::read_dir(&folder).expect("list") {
+                let path = entry.expect("entry").path();
+                if std::fs::symlink_metadata(&path).expect("kind").is_dir() {
+                    pending.push(path.clone());
+                    tree.push((path, None));
+                } else {
+                    tree.push((path.clone(), Some(std::fs::read(&path).expect("bytes"))));
+                }
+            }
+        }
+        tree.sort();
+        tree
+    }
+
+    /// An import into a title folder that is still a link below the library
+    /// root is refused with the link reason, and nothing is written through
+    /// the link; once the folder is a real folder the same import lands.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn import_into_a_linked_title_folder_is_refused_until_it_is_converted() {
+        let dirs = [(); 3].map(|()| tempfile::tempdir().expect("tempdir"));
+        let [root, outside, downloads] =
+            [0, 1, 2].map(|at| std::fs::canonicalize(dirs[at].path()).expect("resolve"));
+        let target = outside.join("store").join("Fixture Show");
+        std::fs::create_dir_all(target.join("Season 01")).expect("target");
+        std::fs::write(
+            target.join("Season 01").join("Fixture.Show.S01E01.mkv"),
+            b"one",
+        )
+        .expect("episode");
+        let folder = root.join("Fixture Show");
+        symlink(&target, &folder).expect("link");
+        let source = downloads.join("Fixture.Show.S01E02.mkv");
+        std::fs::write(&source, b"episode two").expect("source");
+        scryer_application::disk::Disk::process().set_volumes([(
+            root.clone(),
+            scryer_application::disk::VolumeClass::LibraryRoot,
+        )]);
+        let before = tree_of(&target);
+        let importer = FsFileImporter::new();
+
+        for dest in [
+            folder.join("Season 01").join("Fixture.Show.S01E02.mkv"),
+            folder.join("Season 02").join("Fixture.Show.S02E01.mkv"),
+        ] {
+            for mode in [ImportMode::HardlinkOrCopy, ImportMode::Move] {
+                let error = importer
+                    .import_file(&source, &dest, mode, None)
+                    .await
+                    .expect_err("refused behind a link");
+                assert_eq!(
+                    error.reason(),
+                    Some(scryer_application::disk::reason::DISK_LINK_NOT_FOLLOWED),
+                    "{error:?}"
+                );
+                assert!(
+                    error.to_string().contains("library scan or refresh"),
+                    "{error}"
+                );
+            }
+        }
+        assert_eq!(tree_of(&target), before);
+        assert_eq!(std::fs::read(&source).expect("source"), b"episode two");
+
+        // Converted as a scan does: a real folder holding links.
+        std::fs::remove_file(&folder).expect("unlink");
+        std::fs::create_dir_all(folder.join("Season 01")).expect("folder");
+        symlink(
+            target.join("Season 01").join("Fixture.Show.S01E01.mkv"),
+            folder.join("Season 01").join("Fixture.Show.S01E01.mkv"),
+        )
+        .expect("file link");
+        let dest = folder.join("Season 01").join("Fixture.Show.S01E02.mkv");
+        importer
+            .import_file(&source, &dest, ImportMode::HardlinkOrCopy, None)
+            .await
+            .expect("imported after conversion");
+        assert_eq!(std::fs::read(&dest).expect("placed"), b"episode two");
+        assert_eq!(tree_of(&target), before);
     }
 
     #[cfg(unix)]

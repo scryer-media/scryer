@@ -230,6 +230,8 @@ impl FileImporter for ProgressReportingFileImporter {
 pub(crate) struct MockMediaFileRepo {
     pub(super) score_evaluations: Arc<Mutex<HashMap<String, crate::FileScoreEvaluation>>>,
     pub(super) store: Arc<Mutex<Vec<TitleMediaFile>>>,
+    /// The volume each file was last seen alive on, by file id.
+    pub(super) link_volumes: Arc<Mutex<HashMap<String, String>>>,
     /// Titles in a library with the full-hash backfill off: the SQL queue
     /// joins them out, so the double leaves them out too.
     pub(super) full_hash_off_title_ids: Arc<Mutex<std::collections::HashSet<String>>>,
@@ -424,6 +426,25 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
 
 #[async_trait]
 impl MediaFileRepository for MockMediaFileRepo {
+    async fn media_file_link_volumes(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<HashMap<String, String>> {
+        let volumes = self.link_volumes.lock().await;
+        Ok(file_ids
+            .iter()
+            .filter_map(|id| Some((id.clone(), volumes.get(id)?.clone())))
+            .collect())
+    }
+
+    async fn record_media_file_link_volumes(&self, volumes: &[(String, String)]) -> AppResult<()> {
+        self.link_volumes
+            .lock()
+            .await
+            .extend(volumes.iter().cloned());
+        Ok(())
+    }
+
     async fn get_score_evaluation(
         &self,
         file_id: &str,

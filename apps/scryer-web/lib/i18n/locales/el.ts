@@ -2108,6 +2108,16 @@ const el: LocaleDictionary = {
     "Οι διενέξεις κυριότητας φακέλων δεν μπορούν να αντιστοιχιστούν ή να υιοθετηθούν.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Ο συνδεδεμένος φάκελος απαιτεί ρητή επίλυση κυριότητας πριν από τη σάρωση.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Ο συνδεδεμένος φάκελος δείχνει μέσα σε φάκελο βιβλιοθήκης, οπότε δεν μετατράπηκε.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Ο συνδεδεμένος φάκελος δείχνει μέσα στον φάκελο άλλου τίτλου, οπότε δεν μετατράπηκε.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Ο προορισμός του συνδεδεμένου φακέλου δεν μπορεί να διαβαστεί, οπότε δεν μετατράπηκε.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Ο χώρος αποθήκευσης αυτής της βιβλιοθήκης δεν υποστηρίζει συνδέσμους, οπότε ο συνδεδεμένος φάκελος δεν μετατράπηκε.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Ο συνδεδεμένος φάκελος δεν ήταν δυνατό να μετατραπεί σε φάκελο με συνδέσμους.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Το αρχείο διαγραφής κύκλου ζωής άλλαξε· απαιτείται επαναξιολόγηση.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

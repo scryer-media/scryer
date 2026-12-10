@@ -69,6 +69,7 @@ fn job<'a>(disk: &'a Disk, source: &'a Path, dest: &'a Path, policy: Placement) 
         left: Default::default(),
         source_read: Default::default(),
         folder_is_dir: false,
+        judged: false,
         wrote_dest: Default::default(),
         claims: Default::default(),
     }

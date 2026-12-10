@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use async_trait::async_trait;
 use scryer_application::disk::{Disk, EntryKind};
 use scryer_application::file_source_signature::file_source_signature_from_metadata;
-use scryer_application::filesystem_walk::{FilesystemWalker, WalkedDirectory};
+use scryer_application::filesystem_walk::{FilesystemWalker, LinkedSubdirs, WalkedDirectory};
 use scryer_application::{
     AppError, AppResult, LibraryDirectoryScanResult, LibraryFile, LibraryFileBatchReceiver,
     LibraryScanner, stored_paths::path_to_stored_string,
@@ -167,10 +167,7 @@ fn walk_scan_batches_blocking(
     let mut batch = Vec::with_capacity(batch_size.min(256));
 
     let walker = if discover_movie_nfo {
-        FilesystemWalker::new()
-            .skip_movie_scan_junk_and_extras()
-            .supported_video_and_nfo_files()
-            .max_depth(scryer_application::LIBRARY_SCAN_MAX_RECURSIVE_DEPTH)
+        movie_scan_walker()
     } else {
         FilesystemWalker::new()
             .skip_episodic_scan_junk_and_trailers()
@@ -195,6 +192,13 @@ fn walk_scan_batches_blocking(
     }
 
     Ok(())
+}
+
+fn movie_scan_walker() -> FilesystemWalker {
+    FilesystemWalker::new()
+        .skip_movie_scan_junk_and_extras()
+        .supported_video_and_nfo_files()
+        .max_depth(scryer_application::LIBRARY_SCAN_MAX_RECURSIVE_DEPTH)
 }
 
 fn scan_walked_directory_blocking(
@@ -296,12 +300,14 @@ fn scan_directory_with_metrics_blocking(
     let started_at = Instant::now();
     let mut stat_elapsed = Duration::ZERO;
     let mut files = Vec::new();
+    let mut linked = LinkedSubdirs::default();
 
     FilesystemWalker::new()
         .skip_episodic_scan_junk_and_trailers()
         .supported_video_files_only()
         .max_depth(scryer_application::LIBRARY_SCAN_MAX_RECURSIVE_DEPTH)
         .walk_with(&root_path, |walked_dir| {
+            linked.note(&walked_dir);
             collect_directory_files_with_source_snapshot(
                 &allowed_extensions,
                 walked_dir,
@@ -320,6 +326,40 @@ fn scan_directory_with_metrics_blocking(
         walk_ms: u64::try_from(walk_elapsed.as_millis()).unwrap_or(u64::MAX),
         stat_ms: u64::try_from(stat_elapsed.as_millis()).unwrap_or(u64::MAX),
         elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
+        linked_folders: linked.into_outermost(),
+    })
+}
+
+/// The walk [`LibraryScanner::scan_library`] makes, in one pass, with the
+/// linked folders it listed.
+fn scan_library_with_metrics_blocking(
+    allowed_extensions: HashSet<String>,
+    root_path: PathBuf,
+) -> AppResult<LibraryDirectoryScanResult> {
+    let started_at = Instant::now();
+    let mut files = Vec::new();
+    let mut linked = LinkedSubdirs::default();
+    // The batch is never full, so nothing is sent on the channel.
+    let (sender, _receiver) = mpsc::channel(1);
+    movie_scan_walker().walk_with(&root_path, |walked_dir| {
+        linked.note(&walked_dir);
+        scan_walked_directory_blocking(
+            &allowed_extensions,
+            &root_path,
+            true,
+            walked_dir,
+            usize::MAX,
+            &sender,
+            &mut files,
+        )
+    })?;
+    let elapsed = started_at.elapsed();
+    Ok(LibraryDirectoryScanResult {
+        files,
+        walk_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
+        stat_ms: 0,
+        elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
+        linked_folders: linked.into_outermost(),
     })
 }
 
@@ -402,6 +442,16 @@ fn is_sample_video_candidate(path: &Path, size_bytes: Option<u64>) -> bool {
 impl LibraryScanner for FileSystemLibraryScanner {
     async fn scan_library(&self, root: &str) -> AppResult<Vec<LibraryFile>> {
         self.scan_with_options(root, true).await
+    }
+
+    async fn scan_library_with_metrics(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
+        let root_path = Self::validate_root(root).await?;
+        let allowed_extensions = self.allowed_extensions.clone();
+        tokio::task::spawn_blocking(move || {
+            scan_library_with_metrics_blocking(allowed_extensions, root_path)
+        })
+        .await
+        .map_err(|err| AppError::Repository(err.to_string()))?
     }
 
     async fn scan_directory(&self, root: &str) -> AppResult<Vec<LibraryFile>> {
@@ -856,6 +906,55 @@ mod tests {
                 .path
                 .ends_with("Linked Season 1/Show - 1x01 - Episode.mkv")
         );
+    }
+
+    /// Both title walks say which folders they listed were links, outermost
+    /// only, and find the same files as the walks without them.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn title_walks_report_the_linked_folders_they_listed() {
+        use std::os::unix::fs::symlink;
+
+        let library = tempfile::tempdir().expect("tempdir");
+        let elsewhere = tempfile::tempdir().expect("tempdir");
+        let target = elsewhere.path().join("Season 1");
+        std::fs::create_dir_all(target.join("Specials")).expect("target dirs");
+        std::fs::write(target.join("Fixture Show - 1x01.mkv"), b"video").expect("episode");
+        let nested = elsewhere.path().join("Nested");
+        std::fs::create_dir(&nested).expect("nested");
+        std::fs::write(nested.join("Fixture Show - 1x02.mkv"), b"video").expect("episode");
+        symlink(&nested, target.join("Linked Inside")).expect("nested link");
+        let show = library.path().join("Fixture Show");
+        std::fs::create_dir_all(show.join("Season 2")).expect("show");
+        std::fs::write(show.join("Season 2/Fixture Show - 2x01.mkv"), b"video").expect("episode");
+        symlink(&target, show.join("Season 1")).expect("season link");
+        let root = show.to_string_lossy().into_owned();
+
+        let scanner = FileSystemLibraryScanner::new();
+        let progress = scanner
+            .scan_directory_for_progress_with_metrics(&root)
+            .await
+            .expect("progress walk");
+        let library_walk = scanner
+            .scan_library_with_metrics(&root)
+            .await
+            .expect("library walk");
+
+        assert_eq!(progress.linked_folders, vec![show.join("Season 1")]);
+        assert_eq!(library_walk.linked_folders, vec![show.join("Season 1")]);
+        let paths = |files: &[LibraryFile]| {
+            let mut paths = files
+                .iter()
+                .map(|file| file.path.clone())
+                .collect::<Vec<_>>();
+            paths.sort();
+            paths
+        };
+        assert_eq!(
+            paths(&library_walk.files),
+            paths(&scanner.scan_library(&root).await.expect("scan library"))
+        );
+        assert_eq!(paths(&progress.files).len(), 3);
     }
 
     #[tokio::test]

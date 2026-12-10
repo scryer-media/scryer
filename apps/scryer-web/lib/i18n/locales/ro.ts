@@ -2101,6 +2101,16 @@ const ro: LocaleDictionary = {
     "Conflictele de proprietate ale folderelor nu pot fi legate sau adoptate.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Folderul legat necesită rezolvarea explicită a proprietății înainte de scanare.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Folderul legat indică în interiorul unui folder de bibliotecă, așa că nu a fost convertit.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Folderul legat indică în interiorul folderului altui titlu, așa că nu a fost convertit.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Ținta folderului legat nu poate fi citită, așa că nu a fost convertit.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Stocarea acestei biblioteci nu poate păstra linkuri, așa că folderul legat nu a fost convertit.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Folderul legat nu a putut fi convertit într-un folder cu linkuri.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Fișierul ștergerii din ciclul de viață s-a schimbat; este necesară o reevaluare.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

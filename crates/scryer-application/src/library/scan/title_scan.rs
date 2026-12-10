@@ -5,7 +5,7 @@ use super::*;
 use crate::arr_file_snapshot::{
     ArrFileSnapshot, ArrSnapshotEpisode, ArrSnapshotFileMatch, ArrSnapshotFileOwner,
 };
-use crate::disk::{Disk, EntryKind};
+use crate::disk::{Disk, EntryKind, MissingPath, MissingPathPass, VolumeToken};
 use crate::domain_events::DomainEventActor;
 use crate::library::movie_scan_scope::MovieScanScope;
 use crate::library_filename_parser::{
@@ -34,6 +34,169 @@ fn title_has_recorded_folder(title: &Title) -> bool {
         .folder_path
         .as_deref()
         .is_some_and(|path| !path.trim().is_empty())
+}
+
+/// How a title scan treats the linked folders in the folder its title
+/// records.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct TitleFolderLinks<'a> {
+    session_id: Option<&'a str>,
+    /// A scan the operator asked for tries again a conversion refused
+    /// earlier; any other leaves alone one refused for a reason that lasts
+    /// while its links read as they did.
+    asked: bool,
+}
+
+impl<'a> TitleFolderLinks<'a> {
+    pub(super) fn background(session_id: Option<&'a str>) -> Self {
+        Self {
+            session_id,
+            asked: false,
+        }
+    }
+
+    fn for_walk(session_id: Option<&'a str>, mode: LibraryScanTitleWalkMode) -> Self {
+        Self {
+            session_id,
+            asked: matches!(
+                mode,
+                LibraryScanTitleWalkMode::OneOff | LibraryScanTitleWalkMode::FolderReconciliation
+            ),
+        }
+    }
+}
+
+/// Convert `linked`, linked folders at or in `folder`, into real folders of
+/// links under the checks a library scan makes, when `folder` is the folder
+/// `title` records. A refusal is recorded against the folder, as a library
+/// scan records it, and the folders stay links the title is scanned
+/// through; a conversion clears a refusal recorded earlier. Nothing is read
+/// when there are no linked folders.
+pub(super) async fn adopt_title_folder_links(
+    app: &AppUseCase,
+    title: &Title,
+    folder: &Path,
+    linked: Vec<PathBuf>,
+    links: TitleFolderLinks<'_>,
+) -> AppResult<()> {
+    if linked.is_empty() {
+        return Ok(());
+    }
+    let recorded = title
+        .folder_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|path| !path.is_empty());
+    if !recorded.is_some_and(|recorded| {
+        crate::stored_paths::folder_paths_match(recorded, &path_to_stored_string(folder))
+    }) {
+        return Ok(());
+    }
+    let linked = linked
+        .into_iter()
+        .filter(|path| path.starts_with(folder))
+        .map(|path| crate::library::linked_adoption::LinkedFolder {
+            path,
+            resolved: None,
+        })
+        .collect::<Vec<_>>();
+    if linked.is_empty() {
+        return Ok(());
+    }
+    if !links.asked {
+        let boundary =
+            super::scan_refresh::LinkedFolders::from([(folder.to_path_buf(), linked.clone())]);
+        if !super::scan_refresh::recorded_linked_folder_refusals(
+            app,
+            &title.facet,
+            &title.library_id,
+            &boundary,
+        )
+        .await
+        .is_empty()
+        {
+            return Ok(());
+        }
+    }
+    let adopted = super::scan_refresh::adopt_owned(
+        app,
+        title,
+        folder,
+        &linked,
+        &crate::library::linked_adoption::ResolvedRoots::default(),
+    )
+    .await;
+    let library_path = crate::import_workflow::resolve_import_paths(app, title)
+        .await?
+        .media_root;
+    super::scan_refresh::RefreshRefusals {
+        facet: &title.facet,
+        library_id: &title.library_id,
+        library_path: &library_path,
+        session_id: links.session_id,
+    }
+    .settle(app, adopted, folder, &linked)
+    .await
+}
+
+/// What a title scan found at a title's folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TitleDirectory {
+    Missing,
+    Folder,
+    /// A link to a folder.
+    LinkedFolder,
+}
+
+/// Read `title_dir` without following a link, and through it only when it
+/// is one: one probe for a real folder, as the single followed read this
+/// replaced, and two for a linked one.
+async fn read_episodic_title_directory(title_dir: &Path) -> AppResult<TitleDirectory> {
+    use crate::library::discovery::{BoundaryProbe, note_boundary_probe};
+    let disk = Disk::process();
+    note_boundary_probe(title_dir, BoundaryProbe::Lstat);
+    let own = disk.uncached(title_dir).await;
+    let (reading, linked) = if own.is(EntryKind::Symlink) {
+        note_boundary_probe(title_dir, BoundaryProbe::Follow);
+        (disk.follow(title_dir).await, true)
+    } else {
+        (own, false)
+    };
+    match reading.exists() {
+        Some(true) if reading.is(EntryKind::Directory) => Ok(if linked {
+            TitleDirectory::LinkedFolder
+        } else {
+            TitleDirectory::Folder
+        }),
+        Some(true) => Err(AppError::validation_refused(
+            crate::error_reasons::library::TITLE_DIRECTORY_NOT_DIRECTORY,
+            format!(
+                "title directory is not a directory: {}",
+                title_dir.display()
+            ),
+        )),
+        Some(false) => Ok(TitleDirectory::Missing),
+        None => Err(AppError::Repository(format!(
+            "failed to inspect title directory {}: it could not be read",
+            title_dir.display()
+        ))),
+    }
+}
+
+/// [`read_episodic_title_directory`], converting a title folder that is a
+/// link before anything is read through it. Whether the folder is there.
+async fn episodic_title_directory_present_converting(
+    app: &AppUseCase,
+    title: &Title,
+    title_dir: &Path,
+    links: TitleFolderLinks<'_>,
+) -> AppResult<bool> {
+    let directory = read_episodic_title_directory(title_dir).await?;
+    if directory == TitleDirectory::LinkedFolder {
+        adopt_title_folder_links(app, title, title_dir, vec![title_dir.to_path_buf()], links)
+            .await?;
+    }
+    Ok(directory != TitleDirectory::Missing)
 }
 
 pub(super) async fn title_requires_scan_hydration(
@@ -73,10 +236,13 @@ pub(super) async fn title_requires_scan_hydration(
     Ok(episodes.is_empty())
 }
 
+/// The files in a title's folder, and the linked folders the walk listed in
+/// it, which the title walk converts.
 async fn discover_episodic_title_files_for_progress(
     app: &AppUseCase,
     title: &Title,
-) -> AppResult<Vec<LibraryFile>> {
+    links: TitleFolderLinks<'_>,
+) -> AppResult<(Vec<LibraryFile>, Vec<PathBuf>)> {
     let title = &app.title_for_naming(title).await;
     let import_paths = crate::import_workflow::resolve_import_paths(app, title).await?;
     let title_dir = crate::effective_title_folder_path(
@@ -87,16 +253,16 @@ async fn discover_episodic_title_files_for_progress(
     );
     // A recorded folder that is a library root holds other titles' files.
     if crate::folder_ownership::title_folder_is_invalid(app, title).await?
-        || !episodic_title_directory_present(&title_dir).await?
+        || !episodic_title_directory_present_converting(app, title, &title_dir, links).await?
     {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Vec::new()));
     }
     let scan_result = scan_episodic_title_directory_for_progress_metrics(
         app.services.library.library_scanner.clone(),
         &title_dir,
     )
     .await?;
-    Ok(scan_result.files)
+    Ok((scan_result.files, scan_result.linked_folders))
 }
 
 /// Whether an episodic title directory exists and can be walked.
@@ -109,22 +275,7 @@ async fn discover_episodic_title_files_for_progress(
 /// mount, a permission problem) abort the scan so nothing downstream treats
 /// the tree as empty.
 async fn episodic_title_directory_present(title_dir: &Path) -> AppResult<bool> {
-    let reading = Disk::process().follow(title_dir).await;
-    match reading.exists() {
-        Some(true) if reading.is(EntryKind::Directory) => Ok(true),
-        Some(true) => Err(AppError::validation_refused(
-            crate::error_reasons::library::TITLE_DIRECTORY_NOT_DIRECTORY,
-            format!(
-                "title directory is not a directory: {}",
-                title_dir.display()
-            ),
-        )),
-        Some(false) => Ok(false),
-        None => Err(AppError::Repository(format!(
-            "failed to inspect title directory {}: it could not be read",
-            title_dir.display()
-        ))),
-    }
+    Ok(read_episodic_title_directory(title_dir).await? != TitleDirectory::Missing)
 }
 
 /// What a title's library root looks like when the title directory is absent.
@@ -164,10 +315,13 @@ pub(crate) async fn library_root_state(root: &Path) -> AppResult<LibraryRootStat
     })
 }
 
+/// The files of a movie title, and the linked folders the walk listed in
+/// the folder the title records, which the title walk converts.
 async fn discover_movie_title_files(
     app: &AppUseCase,
     title: &Title,
-) -> AppResult<Vec<LibraryFile>> {
+    links: TitleFolderLinks<'_>,
+) -> AppResult<(Vec<LibraryFile>, Vec<PathBuf>)> {
     let title = &app.title_for_naming(title).await;
     let import_paths = crate::import_workflow::resolve_import_paths(app, title).await?;
     let media_root_path = PathBuf::from(&import_paths.media_root);
@@ -235,7 +389,26 @@ async fn discover_movie_title_files(
     }
 
     if !discovered_files.is_empty() {
-        return Ok(discovered_files);
+        // The tracked files answered without reading the title's folder. A
+        // scan the operator asked for still converts that folder when it is
+        // a link: one read of it without following, and one through it when
+        // it is a link.
+        if links.asked
+            && let Some(folder) = title
+                .folder_path
+                .as_deref()
+                .filter(|folder| !folder.trim().is_empty())
+        {
+            let folder = stored_path_to_path_buf(folder);
+            // Anything else is left to the walk, as before.
+            if matches!(
+                read_episodic_title_directory(&folder).await,
+                Ok(TitleDirectory::LinkedFolder)
+            ) {
+                adopt_title_folder_links(app, title, &folder, vec![folder.clone()], links).await?;
+            }
+        }
+        return Ok((discovered_files, Vec::new()));
     }
 
     let default_candidate_path = title
@@ -263,38 +436,71 @@ async fn discover_movie_title_files(
         candidate_paths.push(default_candidate_path);
     }
 
+    let mut linked_folders = Vec::new();
     for candidate_path in candidate_paths {
-        let reading = Disk::process().follow(&candidate_path).await;
+        // Read without following a link, and through it only when it is
+        // one: one probe for a real folder or file, two for a link.
+        crate::library::discovery::note_boundary_probe(
+            &candidate_path,
+            crate::library::discovery::BoundaryProbe::Lstat,
+        );
+        let own = Disk::process().uncached(&candidate_path).await;
+        let reading = if own.is(EntryKind::Symlink) {
+            crate::library::discovery::note_boundary_probe(
+                &candidate_path,
+                crate::library::discovery::BoundaryProbe::Follow,
+            );
+            let reading = Disk::process().follow(&candidate_path).await;
+            // The folder the title records is converted before anything is
+            // read through it.
+            if reading.is(EntryKind::Directory) {
+                adopt_title_folder_links(
+                    app,
+                    title,
+                    &candidate_path,
+                    vec![candidate_path.clone()],
+                    links,
+                )
+                .await?;
+            }
+            reading
+        } else {
+            own
+        };
         match reading.kind() {
             Some(EntryKind::Directory) => {
-                let files = app
+                let scan = app
                     .services
                     .library
                     .library_scanner
-                    .scan_library(path_to_stored_string(&candidate_path).as_str())
+                    .scan_library_with_metrics(path_to_stored_string(&candidate_path).as_str())
                     .await?;
-                for file in files {
+                linked_folders.extend(scan.linked_folders);
+                for file in scan.files {
                     if seen_paths.insert(file.path.clone()) {
                         discovered_files.push(file);
                     }
                 }
                 if !discovered_files.is_empty() {
-                    return Ok(discovered_files);
+                    return Ok((discovered_files, linked_folders));
                 }
             }
             Some(EntryKind::File) => {
-                return Ok(vec![LibraryFile {
-                    path: path_to_stored_string(&candidate_path),
-                    display_name: candidate_path
-                        .file_stem()
-                        .and_then(|value| value.to_str())
-                        .unwrap_or_default()
-                        .to_string(),
-                    nfo_path: matching_movie_nfo_path(&candidate_path),
-                    size_bytes: None,
-                    source_signature_scheme: None,
-                    source_signature_value: None,
-                }]);
+                return Ok((
+                    vec![LibraryFile {
+                        path: path_to_stored_string(&candidate_path),
+                        display_name: candidate_path
+                            .file_stem()
+                            .and_then(|value| value.to_str())
+                            .unwrap_or_default()
+                            .to_string(),
+                        nfo_path: matching_movie_nfo_path(&candidate_path),
+                        size_bytes: None,
+                        source_signature_scheme: None,
+                        source_signature_value: None,
+                    }],
+                    Vec::new(),
+                ));
             }
             _ if reading.exists().is_some() => {}
             _ => warn!(
@@ -306,33 +512,249 @@ async fn discover_movie_title_files(
         }
     }
 
-    Ok(Vec::new())
+    Ok((Vec::new(), linked_folders))
 }
 
-async fn tracked_movie_path_confirmed_missing(path: &Path) -> bool {
-    let Some(parent) = path.parent() else {
-        return false;
-    };
-    tracked_media_path_confirmed_missing(path, parent).await
+/// What one stale-records pass of a title learned about its tracked files,
+/// and the volumes it still has to record.
+#[derive(Default)]
+struct StaleFiles {
+    pass: MissingPathPass,
+    /// Where each tracked file of the title is, by record id.
+    paths: HashMap<String, PathBuf>,
+    /// The volume each tracked file was last seen alive on, by record id.
+    seen_on: HashMap<String, VolumeToken>,
+    /// [`Self::seen_on`] as loaded, before this pass saw anything.
+    stored: HashMap<String, VolumeToken>,
+    /// Records this pass found alive, and records it found missing.
+    alive: HashSet<String>,
+    missing: HashSet<String>,
+    /// Recorded volumes this pass checked for a new number: the number the
+    /// volume carries now, or `None` when it was not renumbered.
+    renumbered: HashMap<VolumeToken, Option<VolumeToken>>,
+    /// Records seen alive on a volume other than the one recorded.
+    seen_now: Vec<(String, String)>,
 }
 
-/// A tracked file counts as missing only when it is gone **and** `anchor_dir`
-/// is still a directory. When the anchor is gone too, the whole tree is
-/// unreachable (a vanished mount, a detached volume) rather than deleted, and
-/// the record must survive so a transient outage never retires real files.
-async fn tracked_media_path_confirmed_missing(path: &Path, anchor_dir: &Path) -> bool {
-    let disk = Disk::process();
-    let reading = disk.follow(path).await;
-    match reading.exists() {
-        Some(true) => false,
-        Some(false) => disk.follow(anchor_dir).await.is(EntryKind::Directory),
-        None => {
-            warn!(
-                reason = ?reading.unknown_reason(),
-                path = %path.display(),
-                "failed to inspect tracked media path during stale cleanup"
-            );
-            false
+impl StaleFiles {
+    /// The volumes recorded for `records`, by id and path: one catalog read.
+    async fn load(app: &AppUseCase, records: Vec<(String, PathBuf)>) -> Self {
+        let ids: Vec<String> = records.iter().map(|(id, _)| id.clone()).collect();
+        let paths: HashMap<String, PathBuf> = records.into_iter().collect();
+        let seen_on = if ids.is_empty() {
+            HashMap::new()
+        } else {
+            match app
+                .services
+                .library
+                .media_files
+                .media_file_link_volumes(&ids)
+                .await
+            {
+                Ok(volumes) => volumes
+                    .into_iter()
+                    .map(|(id, volume)| (id, VolumeToken::from_stored(volume)))
+                    .collect(),
+                Err(error) => {
+                    warn!(%error, "failed to read the volumes tracked files were seen on");
+                    HashMap::new()
+                }
+            }
+        };
+        Self {
+            paths,
+            stored: seen_on.clone(),
+            seen_on,
+            ..Self::default()
+        }
+    }
+
+    /// Note that the record `id` was seen alive on `volume`.
+    fn seen(&mut self, id: &str, volume: Option<VolumeToken>) {
+        self.alive.insert(id.to_owned());
+        if let Some(volume) = volume
+            && self.seen_on.get(id) != Some(&volume)
+        {
+            self.seen_now
+                .push((id.to_owned(), volume.as_str().to_owned()));
+            self.seen_on.insert(id.to_owned(), volume);
+        }
+    }
+
+    /// Read the volume of the record `id` at `path`, which the scan saw alive,
+    /// when none is recorded yet: one followed read, once per file.
+    async fn seen_alive(&mut self, id: &str, path: &Path) {
+        if self.seen_on.contains_key(id) {
+            self.alive.insert(id.to_owned());
+            return;
+        }
+        let (reading, volume) = Disk::process().follow_with_volume(path).await;
+        if reading.exists() == Some(true) {
+            self.seen(id, volume);
+        }
+    }
+
+    /// [`Self::record`], keeping what the pass learned for paths still to
+    /// judge.
+    async fn record_and_keep_judging(mut self, app: &AppUseCase) -> Self {
+        let seen_now = std::mem::take(&mut self.seen_now);
+        Self {
+            seen_now,
+            ..Self::default()
+        }
+        .record(app)
+        .await;
+        self
+    }
+
+    /// The number the volume recorded as `old` carries now, when it was
+    /// renumbered: a volume mounted again can come back under another
+    /// device number, and then no recorded token matches it. Asked only for
+    /// a dead link that reads as out of reach, at most once per recorded
+    /// volume per pass. Another tracked file of the title recorded on `old`
+    /// answers: one this pass already saw alive answers with no probe;
+    /// otherwise one followed read of one such file. When it is alive on
+    /// another volume, every record on `old` takes the new number, written
+    /// with the pass's other volumes.
+    async fn renumbered_volume(&mut self, dead: &str, old: &VolumeToken) -> Option<VolumeToken> {
+        if let Some(known) = self.renumbered.get(old) {
+            return known.clone();
+        }
+        self.renumbered.insert(old.clone(), None);
+        let mut siblings: Vec<String> = self
+            .stored
+            .iter()
+            .filter(|(id, volume)| {
+                *volume == old && id.as_str() != dead && !self.missing.contains(id.as_str())
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        siblings.sort_by(|a, b| {
+            (!self.alive.contains(a), a.as_str()).cmp(&(!self.alive.contains(b), b.as_str()))
+        });
+        let seen_now = siblings.iter().find_map(|id| {
+            self.seen_on
+                .get(id)
+                .filter(|volume| self.alive.contains(id) && *volume != old)
+                .cloned()
+        });
+        let new = match seen_now {
+            Some(new) => new,
+            None => {
+                let sibling = siblings.first()?.clone();
+                let path = self.paths.get(&sibling)?.clone();
+                let (reading, volume) = Disk::process().follow_with_volume(&path).await;
+                if reading.exists() != Some(true) {
+                    self.missing.insert(sibling);
+                    return None;
+                }
+                self.alive.insert(sibling);
+                volume.filter(|volume| volume != old)?
+            }
+        };
+        let moved: Vec<String> = self
+            .stored
+            .iter()
+            .filter(|(id, volume)| *volume == old && self.seen_on.get(id.as_str()) != Some(&new))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in moved {
+            self.seen_now.push((id.clone(), new.as_str().to_owned()));
+            self.seen_on.insert(id, new.clone());
+        }
+        self.renumbered.insert(old.clone(), Some(new.clone()));
+        Some(new)
+    }
+
+    /// Record the volumes this pass saw: one write for all of them.
+    async fn record(self, app: &AppUseCase) {
+        if self.seen_now.is_empty() {
+            return;
+        }
+        if let Err(error) = app
+            .services
+            .library
+            .media_files
+            .record_media_file_link_volumes(&self.seen_now)
+            .await
+        {
+            warn!(%error, "failed to record the volumes tracked files were seen on");
+        }
+    }
+
+    async fn movie_path_confirmed_missing(&mut self, id: Option<&str>, path: &Path) -> bool {
+        let Some(parent) = path.parent() else {
+            return false;
+        };
+        self.confirmed_missing(id, path, parent).await
+    }
+
+    /// A tracked file counts as missing only when it is gone **and**
+    /// `anchor_dir` is still a directory. When the anchor is gone too, the
+    /// whole tree is unreachable (a vanished mount, a detached volume) rather
+    /// than deleted, and the record must survive so a transient outage never
+    /// retires real files.
+    ///
+    /// A tracked link that can no longer be followed, or a file below a
+    /// linked folder that can no longer be followed, is missing only when the
+    /// link's target is gone from a folder still there on the volume the
+    /// file was last seen alive on; the link itself stays on disk either way.
+    /// A file seen alive has that volume recorded.
+    async fn confirmed_missing(
+        &mut self,
+        id: Option<&str>,
+        path: &Path,
+        anchor_dir: &Path,
+    ) -> bool {
+        let disk = Disk::process();
+        let (reading, volume) = disk.follow_with_volume(path).await;
+        match reading.exists() {
+            Some(true) => {
+                if let Some(id) = id {
+                    self.seen(id, volume);
+                }
+                false
+            }
+            Some(false) => {
+                if !disk.follow(anchor_dir).await.is(EntryKind::Directory) {
+                    return false;
+                }
+                if let Some(id) = id {
+                    self.missing.insert(id.to_owned());
+                }
+                let seen_on = id.and_then(|id| self.seen_on.get(id)).cloned();
+                let judged = disk
+                    .judge_missing_path(path, anchor_dir, seen_on.as_ref(), &mut self.pass)
+                    .await;
+                // Out of reach may only mean the volume came back under
+                // another number: judge again by the number it carries now.
+                let judged = match (judged, id, seen_on) {
+                    (MissingPath::Unavailable, Some(id), Some(old)) => {
+                        match self.renumbered_volume(id, &old).await {
+                            Some(new) => {
+                                disk.judge_missing_path(
+                                    path,
+                                    anchor_dir,
+                                    Some(&new),
+                                    &mut self.pass,
+                                )
+                                .await
+                            }
+                            None => judged,
+                        }
+                    }
+                    _ => judged,
+                };
+                matches!(judged, MissingPath::Gone | MissingPath::TargetGone)
+            }
+            None => {
+                warn!(
+                    reason = ?reading.unknown_reason(),
+                    path = %path.display(),
+                    "failed to inspect tracked media path during stale cleanup"
+                );
+                false
+            }
         }
     }
 }
@@ -907,6 +1329,14 @@ async fn cleanup_missing_movie_title_records(
         }
     };
 
+    let mut stale = StaleFiles::load(
+        app,
+        media_files
+            .iter()
+            .map(|file| (file.id.clone(), stored_path_to_path_buf(&file.file_path)))
+            .collect(),
+    )
+    .await;
     // A movie's remaining Additional file is never promoted automatically;
     // the operator chooses its Primary.
     for media_file in media_files {
@@ -929,7 +1359,10 @@ async fn cleanup_missing_movie_title_records(
         }
 
         let file_path = stored_path_to_path_buf(&media_file.file_path);
-        if !tracked_movie_path_confirmed_missing(file_path.as_path()).await {
+        if !stale
+            .movie_path_confirmed_missing(Some(&media_file.id), file_path.as_path())
+            .await
+        {
             continue;
         }
         if let Err(error) = app
@@ -948,6 +1381,7 @@ async fn cleanup_missing_movie_title_records(
             lost_profile_slots.insert(media_file.profile_slot);
         }
     }
+    let mut stale = stale.record_and_keep_judging(app).await;
     if !lost_profile_slots.is_empty() && title.monitored {
         let scope_keys = crate::acquisition::convergence::convergence_scope_key(
             &SubmissionScope::Title,
@@ -992,7 +1426,9 @@ async fn cleanup_missing_movie_title_records(
             .as_deref()
             .is_some_and(|path| movie_scope.file_is_outside_canonical_folder(path));
         let missing_by_path = if let Some(path) = collection.ordered_path.as_deref() {
-            tracked_movie_path_confirmed_missing(Path::new(path)).await
+            stale
+                .movie_path_confirmed_missing(None, Path::new(path))
+                .await
         } else {
             false
         };
@@ -1313,6 +1749,9 @@ struct LibraryScanTitleWalkOptions<'a> {
     file_analysis_concurrency: usize,
     judge_library_layout: bool,
     arr_files: HashMap<String, ArrSnapshotFileMatch>,
+    /// Linked folders the walk that listed the files found in the title's
+    /// folder.
+    linked_folders: Vec<PathBuf>,
 }
 
 impl LibraryScanMediaAnalysisPool {
@@ -1875,7 +2314,14 @@ async fn hydrate_enumerate_and_walk_title_work(
     }
 
     if work.requires_folder_enumeration() {
-        match enumerate_library_scan_title_work(app, work, ctx.cancel_token.clone()).await {
+        match enumerate_library_scan_title_work(
+            app,
+            work,
+            ctx.session_id.as_deref(),
+            ctx.cancel_token.clone(),
+        )
+        .await
+        {
             Ok(enumerated) => {
                 work = enumerated;
                 known_file_count = work.discovered_file_count();
@@ -1922,6 +2368,7 @@ async fn hydrate_enumerate_and_walk_title_work(
 async fn enumerate_library_scan_title_work(
     app: &AppUseCase,
     mut work: LibraryScanTitleWork,
+    session_id: Option<&str>,
     cancel_token: Option<CancellationToken>,
 ) -> AppResult<LibraryScanTitleWork> {
     if !work.requires_folder_enumeration() {
@@ -1931,13 +2378,17 @@ async fn enumerate_library_scan_title_work(
         return Err(AppError::Canceled("library scan canceled".into()));
     }
 
-    let files = match &work.facet_plan {
-        LibraryScanTitleFacetPlan::Movie(_) => discover_movie_title_files(app, &work.title).await?,
+    let links = TitleFolderLinks::for_walk(session_id, work.mode);
+    let (files, linked) = match &work.facet_plan {
+        LibraryScanTitleFacetPlan::Movie(_) => {
+            discover_movie_title_files(app, &work.title, links).await?
+        }
         LibraryScanTitleFacetPlan::Episodic => {
-            discover_episodic_title_files_for_progress(app, &work.title).await?
+            discover_episodic_title_files_for_progress(app, &work.title, links).await?
         }
     };
     work.scope = LibraryScanTitleWorkScope::PreEnumeratedFullFolder(files);
+    work.linked_folders.extend(linked);
     Ok(work)
 }
 
@@ -2371,6 +2822,7 @@ impl AppUseCase {
             mode: LibraryScanTitleWalkMode::FolderReconciliation,
             created_in_scan: false,
             judge_library_layout: true,
+            linked_folders: Vec::new(),
         };
         let result = self
             .walk_library_title(
@@ -2426,6 +2878,7 @@ impl AppUseCase {
             mode: LibraryScanTitleWalkMode::OneOff,
             created_in_scan: false,
             judge_library_layout: true,
+            linked_folders: Vec::new(),
         };
 
         let summary = self.execute_user_title_refresh_work(actor, work).await?;
@@ -2549,6 +3002,7 @@ impl AppUseCase {
             mode: LibraryScanTitleWalkMode::OneOff,
             created_in_scan: false,
             judge_library_layout,
+            linked_folders: Vec::new(),
         };
         self.execute_scoped_media_scan_work(actor, work).await
     }
@@ -2575,6 +3029,7 @@ impl AppUseCase {
             mode,
             created_in_scan: _,
             judge_library_layout,
+            linked_folders,
         } = work;
         let pre_scanned_files = scope.into_discovered_files();
         match facet_plan {
@@ -2589,6 +3044,7 @@ impl AppUseCase {
                     file_analysis_concurrency,
                     judge_library_layout,
                     arr_files,
+                    linked_folders,
                 };
                 self.walk_movie_library_title(title, cleanup, options).await
             }
@@ -2603,6 +3059,7 @@ impl AppUseCase {
                     file_analysis_concurrency,
                     judge_library_layout,
                     arr_files,
+                    linked_folders,
                 };
                 // Rows the walk cleared are removed together when it ends, and
                 // its file progress gets a final flush, on every way out of it.
@@ -2642,6 +3099,7 @@ impl AppUseCase {
             file_analysis_concurrency: _,
             judge_library_layout: _,
             mut arr_files,
+            mut linked_folders,
         } = options;
         let started_at = Instant::now();
         let session_coordinator =
@@ -2686,10 +3144,12 @@ impl AppUseCase {
         }
 
         let mut summary = summary;
+        let links = TitleFolderLinks::for_walk(session_id, mode);
         let discovered_files = match pre_scanned_files {
             Some(files) => files,
             None => {
-                let files = discover_movie_title_files(self, &title).await?;
+                let (files, linked) = discover_movie_title_files(self, &title, links).await?;
+                linked_folders.extend(linked);
                 if file_total_mode == LibraryScanFileTotalMode::MarkKnownAfterThisWalk
                     && let Some(coordinator) = session_coordinator.as_ref()
                 {
@@ -2699,6 +3159,22 @@ impl AppUseCase {
                 files
             }
         };
+        // Linked folders in the title's folder become real folders of links
+        // before the files are read; the files keep their paths.
+        if let Some(folder) = title
+            .folder_path
+            .as_deref()
+            .filter(|folder| !folder.trim().is_empty())
+        {
+            adopt_title_folder_links(
+                self,
+                &title,
+                &stored_path_to_path_buf(folder),
+                linked_folders,
+                links,
+            )
+            .await?;
+        }
         let discovered_file_count = discovered_files.len();
         let movie_scope = MovieScanScope::from_scan_inputs(
             cleanup.canonical_folder_path.as_deref(),
@@ -2804,6 +3280,7 @@ impl AppUseCase {
             file_analysis_concurrency,
             judge_library_layout,
             mut arr_files,
+            mut linked_folders,
         } = options;
         let started_at = Instant::now();
         let session_coordinator =
@@ -2930,8 +3407,11 @@ impl AppUseCase {
                 "title scan skipped: the recorded folder is a library root, not a title folder"
             );
         }
+        let links = TitleFolderLinks::for_walk(session_id, mode);
         let title_dir_present = !title_dir_is_a_library_root
-            && (scoped_discovered_files || episodic_title_directory_present(&title_dir).await?);
+            && (scoped_discovered_files
+                || episodic_title_directory_present_converting(self, &title, &title_dir, links)
+                    .await?);
         if !title_dir_present {
             debug!(
                 title_id = %title.id,
@@ -2955,6 +3435,7 @@ impl AppUseCase {
                     walk_elapsed.saturating_add(Duration::from_millis(scan_result.walk_ms));
                 stat_elapsed =
                     stat_elapsed.saturating_add(Duration::from_millis(scan_result.stat_ms));
+                linked_folders.extend(scan_result.linked_folders);
                 scan_result.files
             }
         };
@@ -2981,7 +3462,13 @@ impl AppUseCase {
                     "title inventory was empty; a re-walk of the title directory found media files"
                 );
             }
+            linked_folders.extend(scan_result.linked_folders);
             discovered_files = scan_result.files;
+        }
+        // Linked folders in the title's folder become real folders of links
+        // before the files are read; the files keep their paths.
+        if title_dir_present && !scoped_discovered_files {
+            adopt_title_folder_links(self, &title, &title_dir, linked_folders, links).await?;
         }
 
         if walked_here
@@ -3794,6 +4281,30 @@ impl AppUseCase {
                 )
                 .await?;
                 let mut lost_scope_keys = Vec::new();
+                let mut stale = StaleFiles::load(
+                    self,
+                    existing_records_by_path
+                        .values()
+                        .map(|record| {
+                            (
+                                record.id.clone(),
+                                stored_path_to_path_buf(&record.file_path),
+                            )
+                        })
+                        .collect(),
+                )
+                .await;
+                // A file the scan found has the volume it is on recorded once,
+                // so a link to it that later leads nowhere can be judged.
+                for (path, record) in &existing_records_by_path {
+                    if path.starts_with(title_dir_str.as_str())
+                        && !remaining_existing_paths.contains(path)
+                    {
+                        stale
+                            .seen_alive(&record.id, &stored_path_to_path_buf(&record.file_path))
+                            .await;
+                    }
+                }
                 for stale_path in remaining_existing_paths {
                     let Some(record) = existing_records_by_path.get(&stale_path).cloned() else {
                         continue;
@@ -3802,7 +4313,10 @@ impl AppUseCase {
                         continue;
                     }
                     let record_path = stored_path_to_path_buf(&record.file_path);
-                    if !tracked_media_path_confirmed_missing(&record_path, anchor_dir).await {
+                    if !stale
+                        .confirmed_missing(Some(&record.id), &record_path, anchor_dir)
+                        .await
+                    {
                         continue;
                     }
                     let db_started = Instant::now();
@@ -3829,6 +4343,7 @@ impl AppUseCase {
                 }
                 lost_scope_keys.sort_unstable();
                 lost_scope_keys.dedup();
+                stale.record(self).await;
                 reopen_lost_file_coverage(self, &title.id, lost_scope_keys).await;
 
                 // Only a folder the title already holds, or was granted by the
@@ -4064,6 +4579,7 @@ impl AppUseCase {
             mode: LibraryScanTitleWalkMode::Full,
             created_in_scan: false,
             judge_library_layout: true,
+            linked_folders: Vec::new(),
         };
         self.walk_library_title(
             actor,
@@ -4212,6 +4728,7 @@ mod tests {
             mode: LibraryScanTitleWalkMode::Full,
             created_in_scan: false,
             judge_library_layout: true,
+            linked_folders: Vec::new(),
         };
         let coverage = LibraryScanWorkCoverage::from_work(&work);
         QueuedLibraryScanTitleAnalysisWork { work, coverage }
@@ -4279,6 +4796,7 @@ mod tests {
             mode: LibraryScanTitleWalkMode::Full,
             created_in_scan: false,
             judge_library_layout: true,
+            linked_folders: Vec::new(),
         };
 
         let coverage = LibraryScanWorkCoverage::from_work(&work);

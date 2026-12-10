@@ -2076,6 +2076,16 @@ const sv: LocaleDictionary = {
     "Konflikter om mappägarskap kan inte knytas eller tas över.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Den länkade mappen kräver ett uttryckligt ägarskapsbeslut före genomsökning.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Den länkade mappen pekar in i en biblioteksmapp, så den konverterades inte.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Den länkade mappen pekar in i en annan titels mapp, så den konverterades inte.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Målet för den länkade mappen kan inte läsas, så den konverterades inte.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Det här bibliotekets lagring kan inte innehålla länkar, så den länkade mappen konverterades inte.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Den länkade mappen kunde inte konverteras till en mapp med länkar.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Filen för livscykelraderingen har ändrats; en ny bedömning krävs.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

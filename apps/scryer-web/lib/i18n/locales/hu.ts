@@ -2085,6 +2085,16 @@ const hu: LocaleDictionary = {
     "Mappatulajdonlási ütközés esetén nem lehet kötni vagy átvenni.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "A kapcsolt mappa tulajdonlását átvizsgálás előtt kifejezetten rendezni kell.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "A kapcsolt mappa egy könyvtármappába mutat, ezért nem lett átalakítva.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "A kapcsolt mappa egy másik cím mappájába mutat, ezért nem lett átalakítva.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "A kapcsolt mappa célja nem olvasható, ezért nem lett átalakítva.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Ennek a könyvtárnak a tárolója nem tud hivatkozásokat tárolni, ezért a kapcsolt mappa nem lett átalakítva.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "A kapcsolt mappát nem sikerült hivatkozásokat tartalmazó mappává alakítani.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Az életciklus-törlés fájlja megváltozott; újraértékelés szükséges.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

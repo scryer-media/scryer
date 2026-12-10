@@ -23,6 +23,10 @@ pub use scryer_disk::{
     Refused, Removal, Remove, Replace, Sameness, ScratchDir, Side, Staged, Staging, StoredVersion,
     SyncOutcome, Unproven, Verify, Visited, VolumeClass, aside_path_for, reason,
 };
+pub use scryer_disk::{
+    BuiltFolderRemoval, LinkFolderPlan, LinkRead, LinkRemoval, LinkResolution, LinkSwap,
+    LinkSwapNames, LinkSwapSettle, MissingPath, MissingPathPass, ResolvedLink, VolumeToken,
+};
 pub(crate) use scryer_disk::{CONTENT_SAMPLE_BYTES, SampleStep, sample_reader};
 #[doc(hidden)]
 pub use scryer_disk::{CacheBypass, ReadBackHandle, ReadBackOpener};

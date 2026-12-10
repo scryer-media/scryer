@@ -1562,6 +1562,16 @@ const es: LocaleDictionary = {
     "Los conflictos de propiedad de carpetas no se pueden asociar ni adoptar.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "La carpeta vinculada requiere resolver explícitamente su propiedad antes de escanear.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "La carpeta vinculada apunta dentro de una carpeta de la biblioteca, por lo que no se convirtió.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "La carpeta vinculada apunta dentro de la carpeta de otro título, por lo que no se convirtió.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "No se puede leer el destino de la carpeta vinculada, por lo que no se convirtió.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "El almacenamiento de esta biblioteca no admite enlaces, por lo que la carpeta vinculada no se convirtió.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "No se pudo convertir la carpeta vinculada en una carpeta de enlaces.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "El archivo de la eliminación del ciclo de vida cambió; se requiere una nueva evaluación.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

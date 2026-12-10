@@ -8950,6 +8950,16 @@ const ru: LocaleDictionary = {
     "Папки с конфликтами принадлежности нельзя привязать или присвоить.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Перед сканированием связанной папки требуется явно разрешить вопрос её принадлежности.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Связанная папка указывает внутрь папки библиотеки, поэтому она не была преобразована.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Связанная папка указывает внутрь папки другого тайтла, поэтому она не была преобразована.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Не удаётся прочитать цель связанной папки, поэтому она не была преобразована.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Хранилище этой библиотеки не поддерживает ссылки, поэтому связанная папка не была преобразована.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Не удалось преобразовать связанную папку в папку со ссылками.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Файл для удаления по правилам жизненного цикла изменился; требуется повторная оценка.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

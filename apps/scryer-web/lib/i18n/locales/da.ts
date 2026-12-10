@@ -2073,6 +2073,16 @@ const da: LocaleDictionary = {
     "Konflikter om ejerskab af mapper kan ikke bindes eller overtages.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Den tilknyttede mappe kræver en eksplicit afklaring af ejerskab før scanning.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Den tilknyttede mappe peger ind i en biblioteksmappe, så den blev ikke konverteret.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Den tilknyttede mappe peger ind i en anden titels mappe, så den blev ikke konverteret.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Målet for den tilknyttede mappe kan ikke læses, så den blev ikke konverteret.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Dette biblioteks lager kan ikke indeholde links, så den tilknyttede mappe blev ikke konverteret.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Den tilknyttede mappe kunne ikke konverteres til en mappe med links.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Filen til livscyklussletning er ændret; ny evaluering er påkrævet.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

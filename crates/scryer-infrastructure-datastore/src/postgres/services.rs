@@ -1108,6 +1108,7 @@ mod tests {
                     top_results: vec!["Test Movie (2024)".to_string()],
                 }],
                 size_bytes: Some(4_294_967_296),
+                linked_target: None,
                 created_at: now.clone(),
                 updated_at: now,
             };

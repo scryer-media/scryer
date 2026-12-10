@@ -2066,6 +2066,16 @@ const sr: LocaleDictionary = {
     "Сукоби власништва над фасциклом не могу да се вежу ни усвоје.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Повезана фасцикла захтева изричито разрешење власништва пре скенирања.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Повезана фасцикла показује унутар фасцикле библиотеке, па није претворена.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Повезана фасцикла показује унутар фасцикле другог наслова, па није претворена.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Одредиште повезане фасцикле не може да се прочита, па није претворена.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Складиште ове библиотеке не може да садржи везе, па повезана фасцикла није претворена.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Повезана фасцикла није могла да се претвори у фасциклу са везама.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Датотека за брисање по животном циклусу се променила; потребна је поновна процена.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

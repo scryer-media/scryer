@@ -2070,6 +2070,16 @@ const fi: LocaleDictionary = {
     "Kansion omistajuusristiriitoja ei voi sitoa eikä ottaa omaksi.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Linkitetyn kansion omistajuus on ratkaistava nimenomaisesti ennen tarkistusta.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Linkitetty kansio osoittaa kirjastokansion sisään, joten sitä ei muunnettu.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Linkitetty kansio osoittaa toisen nimikkeen kansion sisään, joten sitä ei muunnettu.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Linkitetyn kansion kohdetta ei voi lukea, joten sitä ei muunnettu.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Tämän kirjaston tallennustila ei tue linkkejä, joten linkitettyä kansiota ei muunnettu.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Linkitettyä kansiota ei voitu muuntaa linkkejä sisältäväksi kansioksi.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Elinkaaren poiston tiedosto muuttui; uudelleenarviointi vaaditaan.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

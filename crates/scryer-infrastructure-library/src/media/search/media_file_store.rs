@@ -3214,6 +3214,63 @@ impl MediaFileRepository for MediaFileStore {
         Ok(())
     }
 
+    async fn media_file_link_volumes(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<HashMap<String, String>> {
+        if file_ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let (ids, per_statement) = id_list_statements(
+            file_ids,
+            1,
+            0,
+            max_binds(&self.datastore.read_exec()),
+            EPISODE_AVAILABILITY_ID_CHUNK,
+        );
+        let mut volumes = HashMap::new();
+        for chunk in ids.chunks(per_statement) {
+            let sql = format!(
+                "SELECT id, link_volume FROM media_files
+                  WHERE link_volume IS NOT NULL AND id IN ({})",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                if let Some(volume) = row.opt_text("link_volume")? {
+                    volumes.insert(row.text("id")?, volume);
+                }
+            }
+        }
+        Ok(volumes)
+    }
+
+    async fn record_media_file_link_volumes(&self, volumes: &[(String, String)]) -> AppResult<()> {
+        if volumes.is_empty() {
+            return Ok(());
+        }
+        let volumes = volumes.to_vec();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "record_media_file_link_volumes",
+            move |tx| {
+                let volumes = volumes.clone();
+                Box::pin(async move {
+                    for (file_id, volume) in volumes {
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "UPDATE media_files SET link_volume = {} WHERE id = {}",
+                            &[SqlArg::Text(volume), SqlArg::Text(file_id)],
+                        )
+                        .await?;
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
+
     async fn update_media_file_paths(&self, paths: &[(String, String)]) -> AppResult<()> {
         match paths {
             [] => return Ok(()),

@@ -1548,6 +1548,16 @@ const nl: LocaleDictionary = {
     "Conflicten over mapeigendom kunnen niet worden gekoppeld of overgenomen.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Een gekoppelde map vereist een expliciete eigendomsbeslissing voordat er wordt gescand.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "De gekoppelde map verwijst naar een bibliotheekmap en is daarom niet omgezet.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "De gekoppelde map verwijst naar de map van een andere titel en is daarom niet omgezet.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Het doel van de gekoppelde map kan niet worden gelezen en is daarom niet omgezet.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "De opslag van deze bibliotheek ondersteunt geen koppelingen, daarom is de gekoppelde map niet omgezet.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "De gekoppelde map kon niet worden omgezet in een map met koppelingen.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Het bestand voor verwijdering door de levenscyclus is gewijzigd; opnieuw beoordelen is nodig.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

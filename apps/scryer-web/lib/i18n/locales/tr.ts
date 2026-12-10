@@ -2043,6 +2043,16 @@ const tr: LocaleDictionary = {
     "Klasör sahipliği çakışmaları bağlanamaz veya sahiplenilemez.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Bağlı klasör taranmadan önce açıkça sahiplik çözümü gerektirir.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Bağlı klasör bir kitaplık klasörünün içine işaret ediyor, bu yüzden dönüştürülmedi.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Bağlı klasör başka bir başlığın klasörünün içine işaret ediyor, bu yüzden dönüştürülmedi.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Bağlı klasörün hedefi okunamıyor, bu yüzden dönüştürülmedi.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Bu kitaplığın depolama alanı bağlantıları tutamıyor, bu yüzden bağlı klasör dönüştürülmedi.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Bağlı klasör, bağlantılardan oluşan bir klasöre dönüştürülemedi.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Yaşam döngüsü silme dosyası değişti; yeniden değerlendirme gerekli.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

@@ -10934,6 +10934,16 @@ const zh_TW: LocaleDictionary = {
     "資料夾歸屬衝突無法綁定或接管。",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "已連結的資料夾在掃描前需要明確解決歸屬。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "已連結的資料夾指向媒體庫資料夾內部，因此未轉換。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "已連結的資料夾指向另一個作品的資料夾內部，因此未轉換。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "無法讀取已連結資料夾的目標，因此未轉換。",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "此媒體庫的儲存空間不支援連結，因此已連結的資料夾未轉換。",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "無法將已連結的資料夾轉換為由連結組成的資料夾。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "生命週期要刪除的檔案已變更；需要重新評估。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

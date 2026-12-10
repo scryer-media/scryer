@@ -1403,6 +1403,16 @@ const zh_CN: LocaleDictionary = {
     "文件夹归属冲突无法绑定或接管。",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "已链接的文件夹在扫描前需要明确解决归属。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "已链接的文件夹指向媒体库文件夹内部，因此未转换。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "已链接的文件夹指向另一个作品的文件夹内部，因此未转换。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "无法读取已链接文件夹的目标，因此未转换。",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "此媒体库的存储不支持链接，因此已链接的文件夹未转换。",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "无法将已链接的文件夹转换为由链接组成的文件夹。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "生命周期要删除的文件已变更；需要重新评估。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
