@@ -124,18 +124,7 @@ pub(crate) fn decide(
         );
     }
 
-    let mut candidates: Vec<&DiscTitle> = disc
-        .titles
-        .iter()
-        .filter(long)
-        .filter(|title| {
-            title.report.status != ProbeStatus::Unsupported
-                && !is_still(title)
-                && !repeats_a_clip(title)
-        })
-        .collect();
-    // Longest first; equal lengths keep the disc's order.
-    candidates.sort_by(|a, b| seconds(b).total_cmp(&seconds(a)));
+    let candidates = film_candidates(disc);
     let unclear = || {
         DiscHold::new(reason::DISC_TITLE_UNCLEAR)
             .fact(reason::DISC_CANDIDATE_COUNT_FACT, json!(candidates.len()))
@@ -165,24 +154,11 @@ pub(crate) fn decide(
     // Titles that play the same clips are one film offered with different
     // stream lists. The film is the offer that holds every stream of the
     // others; a disc with no such offer does not say which to copy.
-    let mut offers: Vec<Vec<(&DiscTitle, BTreeSet<(usize, Option<u16>, u8)>)>> = Vec::new();
-    for &title in &candidates {
-        let entry = (title, offered(title));
-        match offers
-            .iter_mut()
-            .find(|offer| clips(offer[0].0).eq(clips(title)))
-        {
-            Some(offer) => offer.push(entry),
-            None => offers.push(vec![entry]),
-        }
-    }
+    let offers = offers(&candidates);
     // Longest first, as the candidates are.
     let mut films: Vec<&DiscTitle> = Vec::with_capacity(offers.len());
     for offer in &offers {
-        let Some((fullest, _)) = offer
-            .iter()
-            .find(|(_, streams)| offer.iter().all(|(_, other)| other.is_subset(streams)))
-        else {
+        let Some(fullest) = fullest(offer) else {
             return Err(unclear());
         };
         films.push(fullest);
@@ -276,11 +252,7 @@ pub(crate) fn film_title(
         return Err(DiscHold::new(reason::DISC_FORMAT_UNSUPPORTED)
             .fact(reason::DISC_FORMAT_FACT, json!(disc.disc_type)));
     }
-    let Some(film) = disc
-        .titles
-        .iter()
-        .find(|title| title.id == picked || title.aliases.iter().any(|alias| alias == picked))
-    else {
+    let Some(film) = find_title(disc, picked) else {
         return Err(DiscHold::new(
             crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
         )
@@ -316,12 +288,114 @@ pub(crate) fn film_title(
 /// pictures rather than a still or a menu. A download with several discs
 /// for which this holds does not say which disc is the film.
 pub(crate) fn could_hold_film(disc: &DiscMetadata) -> bool {
-    disc.titles.iter().any(|title| {
-        seconds(title) >= MIN_FILM_SECONDS
-            && title.report.status != ProbeStatus::Unsupported
-            && !is_still(title)
-            && !repeats_a_clip(title)
-    })
+    disc.titles.iter().any(could_be_film)
+}
+
+/// The disc title `id` names, by its id or one of its aliases.
+pub(crate) fn find_title<'a>(disc: &'a DiscMetadata, id: &str) -> Option<&'a DiscTitle> {
+    disc.titles
+        .iter()
+        .find(|title| title.id == id || title.aliases.iter().any(|alias| alias == id))
+}
+
+/// A title that could be the film, with the titles that play the same clips.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct FilmCandidate<'a> {
+    pub(crate) title: &'a DiscTitle,
+    /// The other candidates that play exactly the same clips, longest first.
+    pub(crate) same_clips_as: Vec<&'a str>,
+    /// Among this title and `same_clips_as`, the one whose streams hold
+    /// every other's: the one [`decide`] copies. `None` when the title shares
+    /// its clips with no other candidate, or no offer holds every stream.
+    pub(crate) fullest_of_same_clips: Option<&'a str>,
+}
+
+/// Every title that could be the film, as [`decide`] weighs them: long
+/// enough, playable, not a still and not a loop. Longest first; equal
+/// lengths keep the disc's order.
+pub(crate) fn candidates(disc: &DiscMetadata) -> Vec<FilmCandidate<'_>> {
+    let candidates = film_candidates(disc);
+    let position: HashMap<*const DiscTitle, usize> = candidates
+        .iter()
+        .enumerate()
+        .map(|(at, title)| (std::ptr::from_ref::<DiscTitle>(title), at))
+        .collect();
+    let mut found: Vec<(usize, FilmCandidate<'_>)> = Vec::with_capacity(candidates.len());
+    for offer in offers(&candidates) {
+        let fullest = (offer.len() > 1)
+            .then(|| fullest(&offer))
+            .flatten()
+            .map(|title| title.id.as_str());
+        for (title, _) in &offer {
+            found.push((
+                position[&std::ptr::from_ref::<DiscTitle>(title)],
+                FilmCandidate {
+                    title,
+                    same_clips_as: offer
+                        .iter()
+                        .filter(|(other, _)| !std::ptr::eq(*other, *title))
+                        .map(|(other, _)| other.id.as_str())
+                        .collect(),
+                    fullest_of_same_clips: fullest,
+                },
+            ));
+        }
+    }
+    found.sort_by_key(|(at, _)| *at);
+    found.into_iter().map(|(_, candidate)| candidate).collect()
+}
+
+/// Whether `title` plays a Dolby Vision enhancement layer sub-path.
+pub(crate) fn plays_dolby_vision_layer(title: &DiscTitle) -> bool {
+    use crate::transcoding::jobs::disc::SUBPATH_DOLBY_VISION_LAYER;
+    title
+        .subpaths
+        .iter()
+        .any(|path| path.kind == SUBPATH_DOLBY_VISION_LAYER)
+}
+
+fn could_be_film(title: &DiscTitle) -> bool {
+    seconds(title) >= MIN_FILM_SECONDS
+        && title.report.status != ProbeStatus::Unsupported
+        && !is_still(title)
+        && !repeats_a_clip(title)
+}
+
+/// The titles that could be the film, longest first; equal lengths keep the
+/// disc's order.
+fn film_candidates(disc: &DiscMetadata) -> Vec<&DiscTitle> {
+    let mut candidates: Vec<&DiscTitle> = disc.titles.iter().filter(|t| could_be_film(t)).collect();
+    candidates.sort_by(|a, b| seconds(b).total_cmp(&seconds(a)));
+    candidates
+}
+
+/// A title and every stream its tables offer.
+type Offer<'a> = (&'a DiscTitle, BTreeSet<(usize, Option<u16>, u8)>);
+
+/// `candidates` grouped by the clips they play: each group is one film
+/// offered with different stream lists. Groups, and titles within them,
+/// keep the candidates' order.
+fn offers<'a>(candidates: &[&'a DiscTitle]) -> Vec<Vec<Offer<'a>>> {
+    let mut offers: Vec<Vec<Offer<'a>>> = Vec::new();
+    for &title in candidates {
+        let entry = (title, offered(title));
+        match offers
+            .iter_mut()
+            .find(|offer| clips(offer[0].0).eq(clips(title)))
+        {
+            Some(offer) => offer.push(entry),
+            None => offers.push(vec![entry]),
+        }
+    }
+    offers
+}
+
+/// The offer whose streams hold every other offer's, the first such.
+fn fullest<'a>(offer: &[Offer<'a>]) -> Option<&'a DiscTitle> {
+    offer
+        .iter()
+        .find(|(_, streams)| offer.iter().all(|(_, other)| other.is_subset(streams)))
+        .map(|(title, _)| *title)
 }
 
 /// The most play items one disc job copies.

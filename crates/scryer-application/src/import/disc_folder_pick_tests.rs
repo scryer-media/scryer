@@ -1,8 +1,9 @@
 use super::*;
+use crate::media::disc_selection::{DiscEvidence, LookedUpTitle};
 use crate::post_download_gate::{DiscSelectionSource, disc_selection_source};
 use scryer_media_types::{
     DiscClip, DiscClipProgram, DiscClipStream, DiscEpisodeMapping, DiscIndex, DiscIndexEntry,
-    DiscMovieObject, DiscPlayItem, DiscSegment, DiscSelection, DiscTableStream,
+    DiscMovieObject, DiscPlayItem, DiscSegment, DiscSelection, DiscSubpath, DiscTableStream,
 };
 
 fn stream(pid: u16, coding_type: u8, language: Option<&str>) -> DiscTableStream {
@@ -28,14 +29,15 @@ fn title(id: &str, seconds: f64, clip: &str) -> DiscTitle {
         }],
         play_items: vec![DiscPlayItem {
             stream_table: Some(0),
+            program: Some(0),
             ..Default::default()
         }],
         stream_tables: vec![DiscStreamTable {
             video: vec![stream(0x1011, 0x1b, None)],
             audio: vec![
-                stream(0x1100, 0x81, Some("eng")),
+                stream(0x1100, 0x83, Some("eng")),
                 stream(0x1101, 0x81, Some("deu")),
-                stream(0x1102, 0x81, Some("eng")),
+                stream(0x1102, 0x86, None),
             ],
             subtitles: vec![
                 stream(0x1200, 0x90, Some("fra")),
@@ -48,22 +50,42 @@ fn title(id: &str, seconds: f64, clip: &str) -> DiscTitle {
     }
 }
 
-/// A disc whose first-play entry starts playlist 1, the one long title.
-fn clear_disc() -> DiscMetadata {
-    let declared = [
-        (0x1011, 0x1b),
-        (0x1100, 0x81),
-        (0x1101, 0x81),
-        (0x1102, 0x81),
-    ]
-    .into_iter()
-    .chain([(0x1200, 0x90), (0x1201, 0x90)])
-    .map(|(pid, coding_type)| DiscClipStream {
+/// The streams clip `number` declares: the video, three audio streams (the
+/// first multi-channel, the second stereo, the third with a reserved
+/// layout code) and two subtitle streams.
+fn declared_clip(number: &str) -> DiscClip {
+    let audio = |pid, coding_type, format_code, channels| DiscClipStream {
+        pid,
+        coding_type,
+        format_code,
+        channels,
+        ..Default::default()
+    };
+    let plain = |pid, coding_type| DiscClipStream {
         pid,
         coding_type,
         ..Default::default()
-    })
-    .collect();
+    };
+    DiscClip {
+        path: format!("BDMV/STREAM/{number}.M2TS"),
+        programs: vec![DiscClipProgram {
+            start_packet: 0,
+            streams: vec![
+                plain(0x1011, 0x1b),
+                audio(0x1100, 0x83, Some(6), None),
+                audio(0x1101, 0x81, Some(3), Some(2)),
+                audio(0x1102, 0x86, Some(9), None),
+                plain(0x1200, 0x90),
+                plain(0x1201, 0x90),
+            ],
+        }],
+        ..Default::default()
+    }
+}
+
+/// A disc whose first-play entry starts playlist 1, its one film-length
+/// title; playlist 2 is a ten-minute extra.
+fn clear_disc() -> DiscMetadata {
     DiscMetadata {
         disc_type: "bluray".into(),
         index: Some(DiscIndex {
@@ -77,20 +99,47 @@ fn clear_disc() -> DiscMetadata {
             playlists: vec![1],
             ..Default::default()
         }],
-        clips: vec![DiscClip {
-            path: "BDMV/STREAM/00010.M2TS".into(),
-            programs: vec![DiscClipProgram {
-                start_packet: 0,
-                streams: declared,
-            }],
-            ..Default::default()
-        }],
+        clips: ["00010", "00011", "00012"]
+            .into_iter()
+            .map(declared_clip)
+            .collect(),
         titles: vec![
             title("00002", 600.0, "00011"),
             title("00001", 7200.0, "00010"),
         ],
         ..Default::default()
     }
+}
+
+fn no_evidence() -> DiscEvidence<'static> {
+    DiscEvidence::default()
+}
+
+fn ids(listed: &DiscFolderTitles) -> Vec<&str> {
+    listed
+        .titles
+        .iter()
+        .map(|title| title.id.as_str())
+        .collect()
+}
+
+/// The listing's choice and hold are the import's, judged on the same evidence.
+fn assert_matches_decide(disc: &DiscMetadata, evidence: &DiscEvidence<'_>) -> DiscFolderTitles {
+    let listed = list_titles(disc, evidence);
+    match crate::media::disc_selection::decide(disc, evidence) {
+        Ok(choice) => {
+            assert_eq!(listed.automatic_title_id, Some(choice.title_id));
+            assert_eq!(listed.hold_reason, None);
+        }
+        Err(hold) => {
+            assert_eq!(listed.automatic_title_id, None);
+            assert_eq!(listed.hold_reason, Some(hold.reason));
+        }
+    }
+    if let Some(automatic) = &listed.automatic_title_id {
+        assert!(ids(&listed).contains(&automatic.as_str()));
+    }
+    listed
 }
 
 #[test]
@@ -118,74 +167,205 @@ fn only_a_clip_of_a_blu_ray_stream_folder_names_a_disc_root() {
 }
 
 #[test]
-fn a_clear_disc_lists_its_titles_longest_first_and_marks_the_automatic_choice() {
-    let listed = list_titles(&clear_disc(), None);
+fn a_clear_disc_lists_its_film_candidates_and_marks_the_automatic_choice() {
+    let listed = assert_matches_decide(&clear_disc(), &no_evidence());
     assert_eq!(listed.hold_reason, None);
     assert_eq!(listed.automatic_title_id.as_deref(), Some("00001"));
+    // The ten-minute extra is too short to be the film, but it is counted.
     assert_eq!(listed.title_count, 2);
     assert_eq!(
-        listed.titles[0],
-        DiscFolderTitle {
+        listed.titles,
+        [DiscFolderTitle {
             id: "00001".into(),
             duration_seconds: Some(7200.0),
             chapter_count: 3,
             clip_count: 1,
             angle_count: 1,
-            audio_languages: vec!["eng".into(), "deu".into()],
-            subtitle_languages: vec!["fra".into()],
-        }
+            audio: vec![
+                DiscFolderAudioTrack {
+                    language: Some("eng".into()),
+                    codec: DiscAudioCodec::TrueHd,
+                    channels: None,
+                    layout: Some(DiscAudioLayout::MultiChannel),
+                },
+                DiscFolderAudioTrack {
+                    language: Some("deu".into()),
+                    codec: DiscAudioCodec::Ac3,
+                    channels: Some(2),
+                    layout: Some(DiscAudioLayout::Stereo),
+                },
+                DiscFolderAudioTrack {
+                    language: None,
+                    codec: DiscAudioCodec::DtsHdMa,
+                    channels: None,
+                    layout: None,
+                },
+            ],
+            subtitles: vec![
+                DiscFolderSubtitleTrack {
+                    language: Some("fra".into()),
+                },
+                DiscFolderSubtitleTrack { language: None },
+            ],
+            dolby_vision: false,
+            same_clips_as: Vec::new(),
+            same_clips_copied_title_id: None,
+        }]
     );
-    assert_eq!(listed.titles[1].id, "00002");
 }
 
 #[test]
-fn a_held_disc_lists_its_titles_with_the_hold_reason_and_no_choice() {
+fn a_held_disc_lists_its_candidates_with_the_hold_reason_and_no_choice() {
     let mut disc = clear_disc();
     disc.index = None;
-    let listed = list_titles(&disc, None);
+    let listed = assert_matches_decide(&disc, &no_evidence());
     assert_eq!(
         listed.hold_reason,
         Some(crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE)
     );
-    assert_eq!(listed.automatic_title_id, None);
-    assert_eq!(
-        listed
-            .titles
-            .iter()
-            .map(|title| title.id.as_str())
-            .collect::<Vec<_>>(),
-        ["00001", "00002"]
-    );
+    assert_eq!(ids(&listed), ["00001"]);
 
     // A runtime the film is far from is a hold too.
-    let listed = list_titles(&clear_disc(), Some(3600.0));
+    let far = DiscEvidence {
+        runtime_seconds: Some(3600.0),
+        lookup: None,
+    };
+    let listed = assert_matches_decide(&clear_disc(), &far);
     assert_eq!(
         listed.hold_reason,
         Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
     );
-    assert_eq!(listed.automatic_title_id, None);
 }
 
 #[test]
-fn a_disc_with_many_titles_lists_the_longest_and_counts_them_all() {
+fn two_cuts_are_both_listed_and_held_unless_the_evidence_names_one() {
+    let mut disc = clear_disc();
+    disc.titles.push(title("00003", 7500.0, "00012"));
+    let listed = assert_matches_decide(&disc, &no_evidence());
+    assert_eq!(
+        listed.hold_reason,
+        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+    );
+    assert_eq!(ids(&listed), ["00003", "00001"]);
+    assert!(
+        listed
+            .titles
+            .iter()
+            .all(|title| title.same_clips_as.is_empty())
+    );
+
+    // An extended cut far longer than the theatrical one: without evidence
+    // the disc is held, and a lookup naming one cut settles it, as it does
+    // for the import.
+    let mut disc = clear_disc();
+    disc.titles.push(title("00003", 9000.0, "00012"));
+    let listed = assert_matches_decide(&disc, &no_evidence());
+    assert_eq!(
+        listed.hold_reason,
+        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+    );
+    let lookup = LookedUpTitle {
+        title_id: "00001".into(),
+        clips: vec![10],
+        duration_seconds: 7200.0,
+    };
+    let looked_up = DiscEvidence {
+        runtime_seconds: None,
+        lookup: Some(&lookup),
+    };
+    let listed = assert_matches_decide(&disc, &looked_up);
+    assert_eq!(listed.automatic_title_id.as_deref(), Some("00001"));
+}
+
+#[test]
+fn titles_playing_the_same_clips_name_each_other_and_the_one_the_import_copies() {
+    let mut disc = clear_disc();
+    // The same film with the German track left out of its stream list.
+    let mut lean = title("00003", 7200.0, "00010");
+    lean.stream_tables[0].audio.remove(1);
+    disc.titles.push(lean);
+    let listed = assert_matches_decide(&disc, &no_evidence());
+    assert_eq!(listed.automatic_title_id.as_deref(), Some("00001"));
+    assert_eq!(ids(&listed), ["00001", "00003"]);
+    let full = &listed.titles[0];
+    let lean = &listed.titles[1];
+    assert_eq!(full.same_clips_as, ["00003"]);
+    assert_eq!(lean.same_clips_as, ["00001"]);
+    assert_eq!(full.same_clips_copied_title_id.as_deref(), Some("00001"));
+    assert_eq!(lean.same_clips_copied_title_id.as_deref(), Some("00001"));
+    assert_eq!(full.audio.len(), 3);
+    assert_eq!(lean.audio.len(), 2);
+
+    // When neither list holds the other's streams, none is marked and the
+    // import holds the disc.
+    let mut disc = clear_disc();
+    let mut other = title("00003", 7200.0, "00010");
+    other.stream_tables[0].audio[1] = stream(0x1103, 0x81, Some("ita"));
+    disc.titles.push(other);
+    let listed = assert_matches_decide(&disc, &no_evidence());
+    assert_eq!(
+        listed.hold_reason,
+        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+    );
+    assert_eq!(listed.titles[0].same_clips_as.len(), 1);
+    assert!(
+        listed
+            .titles
+            .iter()
+            .all(|title| title.same_clips_copied_title_id.is_none())
+    );
+}
+
+#[test]
+fn a_title_that_loops_a_clip_is_not_listed() {
+    let mut disc = clear_disc();
+    let mut looping = title("00004", 7200.0, "00011");
+    looping.segments.push(looping.segments[0].clone());
+    looping.play_items.push(looping.play_items[0].clone());
+    disc.titles.push(looping);
+    let listed = assert_matches_decide(&disc, &no_evidence());
+    assert_eq!(ids(&listed), ["00001"]);
+    assert_eq!(listed.automatic_title_id.as_deref(), Some("00001"));
+    assert_eq!(listed.title_count, 3);
+}
+
+#[test]
+fn a_title_with_a_dolby_vision_layer_is_flagged() {
+    let mut disc = clear_disc();
+    disc.titles[1].subpaths = vec![DiscSubpath {
+        kind: crate::transcoding::jobs::disc::SUBPATH_DOLBY_VISION_LAYER,
+        clips: vec!["00012".into()],
+    }];
+    let listed = assert_matches_decide(&disc, &no_evidence());
+    assert!(listed.titles[0].dolby_vision);
+    assert!(!list_titles(&clear_disc(), &no_evidence()).titles[0].dolby_vision);
+}
+
+#[test]
+fn a_disc_with_many_candidates_lists_the_longest_and_counts_them_all() {
     let mut disc = clear_disc();
     for at in 0..30 {
+        let clip = format!("{:05}", 100 + at);
+        disc.clips.push(declared_clip(&clip));
         disc.titles.push(title(
             &format!("{:05}", 100 + at),
-            60.0 + f64::from(at),
-            "00012",
+            3000.0 + f64::from(at),
+            &clip,
         ));
     }
-    let listed = list_titles(&disc, None);
+    let listed = assert_matches_decide(&disc, &no_evidence());
+    assert_eq!(
+        listed.hold_reason,
+        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+    );
     assert_eq!(listed.title_count, 32);
     assert_eq!(listed.titles.len(), LISTED_TITLE_LIMIT);
     assert_eq!(listed.titles[0].id, "00001");
-    assert_eq!(listed.titles[1].id, "00002");
-    assert_eq!(listed.titles[2].id, "00129");
+    assert_eq!(listed.titles[1].id, "00129");
 }
 
 #[test]
-fn each_blu_ray_folder_is_read_once_and_stands_on_its_largest_clip() {
+fn each_blu_ray_folder_stands_on_its_largest_clip() {
     let clips = [
         ("/dl/One/BDMV/STREAM/00001.m2ts", 10),
         ("/dl/One/BDMV/STREAM/00002.m2ts", 30),
@@ -193,38 +373,21 @@ fn each_blu_ray_folder_is_read_once_and_stands_on_its_largest_clip() {
         ("/dl/Two/BDMV/STREAM/00001.m2ts", 5),
         ("/dl/One/BDMV/STREAM/00003.m2ts", 30),
     ];
-    let mut reads = Vec::new();
-    let listed = titles_for_clips(
-        clips.iter().map(|(clip, size)| (Path::new(*clip), *size)),
-        |root| {
-            reads.push(root.to_path_buf());
-            Some(DiscFolderTitles {
-                hold_reason: None,
-                automatic_title_id: None,
-                title_count: 0,
-                titles: Vec::new(),
-            })
-        },
-    );
-    assert_eq!(reads, [PathBuf::from("/dl/One"), PathBuf::from("/dl/Two")]);
-    let mut indexes: Vec<usize> = listed.keys().copied().collect();
-    indexes.sort_unstable();
+    let folders = folders_for_clips(clips.iter().map(|(clip, size)| (Path::new(*clip), *size)));
     // The first of the two equally large clips stands for the first disc.
-    assert_eq!(indexes, [1, 3]);
+    assert_eq!(
+        folders,
+        [(1, PathBuf::from("/dl/One")), (3, PathBuf::from("/dl/Two"))]
+    );
 }
 
 #[test]
-fn the_folder_read_stops_at_the_preview_limit() {
+fn the_folders_read_stop_at_the_preview_limit() {
     let clips: Vec<PathBuf> = (0..PREVIEW_FOLDER_LIMIT + 4)
         .map(|at| PathBuf::from(format!("/dl/Disc{at}/BDMV/STREAM/00001.m2ts")))
         .collect();
-    let mut reads = 0;
-    let listed = titles_for_clips(clips.iter().map(|clip| (clip.as_path(), 1)), |_| {
-        reads += 1;
-        None
-    });
-    assert_eq!(reads, PREVIEW_FOLDER_LIMIT);
-    assert!(listed.is_empty());
+    let folders = folders_for_clips(clips.iter().map(|clip| (clip.as_path(), 1)));
+    assert_eq!(folders.len(), PREVIEW_FOLDER_LIMIT);
 }
 
 fn review_code(rejection: &crate::post_download_gate::ImportedFileRejection) -> &str {
@@ -358,25 +521,29 @@ async fn a_pick_on_a_blu_ray_folder_must_name_one_of_its_titles() {
 }
 
 #[cfg(feature = "runtime-media-analysis")]
-#[test]
-fn a_synthetic_blu_ray_folder_lists_its_titles_from_one_read() {
+#[tokio::test]
+async fn a_synthetic_blu_ray_folder_is_read_and_listed_by_the_import_rules() {
     let (temp, _clip) = synthetic_blu_ray_folder();
-    let listed = read_titles_blocking(temp.path(), None);
-    // No index: automatic import holds it, and the operator still sees both.
+    let disc = read_disc(temp.path())
+        .await
+        .expect("the folder holds a disc");
+    assert_eq!(
+        disc.titles
+            .iter()
+            .map(|title| title.id.as_str())
+            .collect::<Vec<_>>(),
+        ["00001", "00002"]
+    );
+    let listed = list_titles(&disc, &DiscEvidence::default());
+    // No index: automatic import holds it. Both titles are seconds long, so
+    // neither could be the film; both are counted.
     assert_eq!(
         listed.hold_reason,
         Some(crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE)
     );
     assert_eq!(listed.automatic_title_id, None);
     assert_eq!(listed.title_count, 2);
-    assert_eq!(
-        listed
-            .titles
-            .iter()
-            .map(|title| (title.id.as_str(), title.clip_count))
-            .collect::<Vec<_>>(),
-        [("00001", 1), ("00002", 1)]
-    );
+    assert!(listed.titles.is_empty());
 }
 
 #[cfg(not(feature = "runtime-media-analysis"))]

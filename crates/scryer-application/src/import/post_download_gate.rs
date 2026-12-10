@@ -357,7 +357,7 @@ pub(crate) async fn disc_selection_source(
                 "the Blu-ray folder could not be read to find the chosen title",
             ));
         };
-        if crate::import::disc_folder_pick::find_title(&disc, title_id).is_none() {
+        if crate::media::disc_selection::find_title(&disc, title_id).is_none() {
             return Err(coded_disc_review_rejection(
                 reasons::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
                 format!("the Blu-ray folder has no title {title_id}"),

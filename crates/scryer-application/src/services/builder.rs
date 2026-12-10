@@ -744,11 +744,14 @@ impl AppServicesBuilder {
         integrations.srrdb_filename_lookup,
         Arc<dyn crate::ports::SrrdbFilenameLookup>
     );
-    app_services_builder_runtime_feature_setter!(
-        with_disc_db_lookup,
-        integrations.disc_db_lookup,
-        Arc<dyn crate::ports::DiscDbLookup>
-    );
+    /// The lookup's answers are kept for a while, so an import and the manual
+    /// import dialog of the same disc ask the service once.
+    pub fn with_disc_db_lookup(mut self, value: Arc<dyn crate::ports::DiscDbLookup>) -> Self {
+        self.services.integrations.disc_db_lookup = RuntimeFeature::enabled(Arc::new(
+            crate::import::thediscdb::CachedDiscDbLookup::new(value),
+        ));
+        self
+    }
     // ── Lifecycle safety probes ─────────────────────────────────────────
     app_services_builder_setter!(
         with_media_server_playback_probe,

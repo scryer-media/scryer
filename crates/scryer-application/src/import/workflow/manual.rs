@@ -2158,56 +2158,90 @@ fn reusable_manual_archive_workspace(
         .then(|| (existing_root, workspace.to_string()))
 }
 
-/// Creates a durable, server-owned selection for files from a tracked completed download.
-/// The caller receives opaque candidate IDs; canonical source paths remain in workflow storage.
 /// The titles of each Blu-ray folder among a movie's preview files, keyed by
-/// the index of the folder's largest clip. Each folder is read once, all of
-/// them in one task off the async runtime. Empty for series and anime, whose
-/// disc folders are held per member, and in a build without the disc reader.
-async fn manual_import_disc_folder_titles(
+/// the index of the folder's largest clip, judged as the import judges them.
+/// Each folder is read once, all of them in one task off the async runtime.
+/// Empty for series and anime, whose disc folders are held per member, and
+/// in a build without the disc reader.
+///
+/// The evidence is the import's: the movie's runtime, and TheDiscDB's
+/// answer for the one folder that could hold the film when the lookup is on
+/// (answers are cached, so reopening the dialog asks again only after the
+/// cache lets the answer go). What holds the whole download in the import
+/// holds every folder here: more folders than the import reads, a folder
+/// that cannot be read, or more than one that could hold the film.
+pub(crate) async fn manual_import_disc_folder_titles(
+    app: &AppUseCase,
     title: &scryer_domain::Title,
-    files: &[ManualImportFilePreview],
+    clips: &[(PathBuf, i64)],
 ) -> HashMap<usize, crate::DiscFolderTitles> {
     if title.facet != MediaFacet::Movie {
         return HashMap::new();
     }
-    let clips: Vec<(PathBuf, i64)> = files
-        .iter()
-        .map(|file| (stored_path_to_path_buf(&file.file_path), file.size_bytes))
-        .collect();
-    if !clips
-        .iter()
-        .any(|(clip, _)| crate::import::disc_folder_pick::blu_ray_folder_root(clip).is_some())
-    {
-        return HashMap::new();
-    }
     #[cfg(feature = "runtime-media-analysis")]
     {
-        let runtime_seconds = title
-            .runtime_minutes
-            .filter(|minutes| *minutes > 0)
-            .map(|minutes| f64::from(minutes) * 60.0);
-        tokio::task::spawn_blocking(move || {
-            crate::nice_thread();
-            crate::import::disc_folder_pick::titles_for_clips(
-                clips.iter().map(|(clip, size)| (clip.as_path(), *size)),
-                |root| {
-                    Some(crate::import::disc_folder_pick::read_titles_blocking(
-                        root,
-                        runtime_seconds,
-                    ))
-                },
-            )
-        })
-        .await
-        .unwrap_or_default()
+        use crate::error_reasons::import as reason;
+        use crate::import::disc_folder_pick;
+        use crate::media::disc_selection;
+        let folders = disc_folder_pick::folders_for_clips(
+            clips.iter().map(|(clip, size)| (clip.as_path(), *size)),
+        );
+        if folders.is_empty() {
+            return HashMap::new();
+        }
+        let roots: Vec<PathBuf> = folders.iter().map(|(_, root)| root.clone()).collect();
+        let discs = disc_import::read_disc_folders(&roots).await;
+        let films: Vec<usize> = discs
+            .iter()
+            .enumerate()
+            .filter(|(_, disc)| disc.as_ref().is_some_and(disc_selection::could_hold_film))
+            .map(|(at, _)| at)
+            .collect();
+        let download_hold = if roots.len() > disc_import::MAX_DISC_FOLDERS_READ {
+            Some(reason::DISC_TITLE_UNCLEAR)
+        } else if discs.iter().any(Option::is_none) {
+            Some(reason::DISC_NAVIGATION_INCOMPLETE)
+        } else if films.len() > 1 {
+            Some(reason::DISC_TITLE_UNCLEAR)
+        } else {
+            None
+        };
+        let looked_up = match (download_hold, films.as_slice()) {
+            (None, [film]) => disc_import::disc_lookup_evidence(app, title, &roots[*film]).await,
+            _ => None,
+        };
+        let runtime_seconds = disc_import::title_runtime_seconds(title);
+        folders
+            .into_iter()
+            .zip(discs)
+            .enumerate()
+            .map(|(at, ((index, _), disc))| {
+                let Some(disc) = disc else {
+                    return (index, disc_folder_pick::unreadable());
+                };
+                let evidence = disc_selection::DiscEvidence {
+                    runtime_seconds,
+                    lookup: looked_up.as_ref().filter(|_| films == [at]),
+                };
+                let mut listed = disc_folder_pick::list_titles(&disc, &evidence);
+                if let Some(hold) = download_hold {
+                    listed.automatic_title_id = None;
+                    listed.hold_reason = Some(hold);
+                }
+                (index, listed)
+            })
+            .collect()
     }
     #[cfg(not(feature = "runtime-media-analysis"))]
     {
+        let _ = (app, clips);
         HashMap::new()
     }
 }
 
+/// Creates a durable, server-owned selection for files from a tracked completed download.
+/// The caller receives opaque candidate IDs; canonical source paths remain in workflow storage.
+///
 /// `list_disc_folders` reads each Blu-ray folder of a movie download to list
 /// its titles; a caller that shows no titles passes `false` and no disc is
 /// read.
@@ -2464,7 +2498,14 @@ pub async fn begin_manual_import_selection(
         );
     }
     let mut disc_folders = if list_disc_folders {
-        manual_import_disc_folder_titles(&authorized.title, &preview.files).await
+        {
+            let clips: Vec<(PathBuf, i64)> = preview
+                .files
+                .iter()
+                .map(|file| (stored_path_to_path_buf(&file.file_path), file.size_bytes))
+                .collect();
+            manual_import_disc_folder_titles(app, &authorized.title, &clips).await
+        }
     } else {
         HashMap::new()
     };

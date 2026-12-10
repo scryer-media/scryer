@@ -165,7 +165,7 @@ pub(super) async fn start_disc_import(
     quality_profile_id: &str,
 ) -> AppResult<DiscStart> {
     use crate::error_reasons::import as reason;
-    let Some(root) = blu_ray_root(clip) else {
+    let Some(root) = crate::import::disc_folder_pick::blu_ray_folder_root(clip) else {
         // A DVD or HD DVD folder.
         return Ok(DiscStart::Held(Some(reason::DISC_FORMAT_UNSUPPORTED)));
     };
@@ -248,19 +248,98 @@ pub(super) async fn start_disc_import(
     }
 }
 
-/// The folder holding the disc whose `BDMV/STREAM` directory holds `clip`,
-/// whatever the letter case of the two names. Judged from the path alone.
-fn blu_ray_root(clip: &Path) -> Option<&Path> {
-    let named = |dir: &Path, name: &str| {
-        dir.file_name()
-            .and_then(|found| found.to_str())
-            .is_some_and(|found| found.eq_ignore_ascii_case(name))
+/// What the disc reader reports for each folder of `roots`, in order: `None`
+/// for a folder that holds no disc it understands, or for every folder when
+/// the read could not run. All folders are read in one task off the async
+/// runtime; the downloads are only read.
+#[cfg(feature = "runtime-media-analysis")]
+pub(crate) async fn read_disc_folders(
+    roots: &[std::path::PathBuf],
+) -> Vec<Option<scryer_media_types::DiscMetadata>> {
+    #[cfg(test)]
+    if let Some(discs) = disc_read_override::read(roots) {
+        return discs;
+    }
+    let read = roots.to_vec();
+    tokio::task::spawn_blocking(move || {
+        crate::nice_thread();
+        read.iter()
+            .map(|root| crate::media::disc_folder::probe_blocking(root, Default::default()).disc)
+            .collect::<Vec<_>>()
+    })
+    .await
+    .unwrap_or_else(|_| vec![None; roots.len()])
+}
+
+/// What TheDiscDB says the film of the disc in `root` is, for `title`: the
+/// lookup runs when this assembly has it and the operator turned it on, and
+/// its answer counts only when it is for this movie. `None` otherwise, and
+/// on an outage, which leaves the disc judged on its own evidence. The disc's
+/// `BDMV/STREAM` folder is listed only when the lookup runs.
+#[cfg(feature = "runtime-media-analysis")]
+pub(crate) async fn disc_lookup_evidence(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    root: &Path,
+) -> Option<crate::media::disc_selection::LookedUpTitle> {
+    // The port is absent in every assembly that does not wire the production
+    // adapter; then the setting is not read either.
+    let lookup = app.services.integrations.disc_db_lookup.available()?;
+    if !app.thediscdb_lookup_enabled().await.unwrap_or(false) {
+        return None;
+    }
+    let files = stream_folder(root).await?.files;
+    disc_lookup_for_files(lookup.as_ref(), title, &files).await
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+async fn disc_lookup_for_files(
+    lookup: &dyn crate::ports::DiscDbLookup,
+    title: &scryer_domain::Title,
+    files: &[(String, u64)],
+) -> Option<crate::media::disc_selection::LookedUpTitle> {
+    if files.is_empty() {
+        return None;
+    }
+    let hash = crate::import::thediscdb::content_hash(files);
+    // An outage is a miss: the disc is judged on its own evidence.
+    let record = lookup.lookup(&hash).await.ok().flatten()?;
+    let external = |source: &str| {
+        title
+            .external_ids
+            .iter()
+            .find(|id| id.source.eq_ignore_ascii_case(source))
+            .map(|id| id.value.as_str())
     };
-    let stream = clip.parent()?;
-    let bdmv = stream.parent()?;
-    (named(stream, "STREAM") && named(bdmv, "BDMV"))
-        .then(|| bdmv.parent())
-        .flatten()
+    crate::import::thediscdb::main_title(
+        &record,
+        external("tmdb"),
+        external("imdb").or(title.imdb_id.as_deref()),
+    )
+}
+
+/// The movie's runtime as disc evidence, when Scryer knows one.
+#[cfg(feature = "runtime-media-analysis")]
+pub(crate) fn title_runtime_seconds(title: &scryer_domain::Title) -> Option<f64> {
+    title
+        .runtime_minutes
+        .filter(|minutes| *minutes > 0)
+        .map(|minutes| f64::from(minutes) * 60.0)
+}
+
+/// The disc folder's `BDMV/STREAM` directory as listed on disk, off the
+/// async runtime.
+#[cfg(feature = "runtime-media-analysis")]
+async fn stream_folder(root: &Path) -> Option<crate::media::disc_folder::StreamFolder> {
+    let listed_root = root.to_path_buf();
+    tokio::task::spawn_blocking(move || {
+        crate::nice_thread();
+        crate::media::disc_folder::stream_folder_blocking(&listed_root)
+    })
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .flatten()
 }
 
 /// The copy of the film of the download's disc, or the import reason that
@@ -279,7 +358,8 @@ async fn film_remux(
     let mut roots: Vec<std::path::PathBuf> = vec![largest_root.to_path_buf()];
     if picked.is_none() {
         for video in video_files {
-            if let Some(root) = blu_ray_root(&video.physical)
+            if let Some(root) =
+                crate::import::disc_folder_pick::blu_ray_folder_root(&video.physical)
                 && !roots.iter().any(|known| known == root)
             {
                 if roots.len() == MAX_DISC_FOLDERS_READ {
@@ -289,28 +369,9 @@ async fn film_remux(
             }
         }
     }
-    #[cfg(test)]
-    let installed = disc_read_override::read(&roots);
-    #[cfg(not(test))]
-    let installed = None;
-    let discs = match installed {
-        Some(discs) => discs,
-        None => {
-            let read = roots.clone();
-            tokio::task::spawn_blocking(move || {
-                crate::nice_thread();
-                read.iter()
-                    .map(|root| {
-                        crate::media::disc_folder::probe_blocking(root, Default::default()).disc
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .await
-            .map_err(|_| reason::DISC_NAVIGATION_INCOMPLETE)?
-        }
-    };
     // A disc that cannot be read may be the film.
-    let discs = discs
+    let discs = read_disc_folders(&roots)
+        .await
         .into_iter()
         .collect::<Option<Vec<_>>>()
         .ok_or(reason::DISC_NAVIGATION_INCOMPLETE)?;
@@ -325,49 +386,21 @@ async fn film_remux(
         (None, _) => (&discs[0], &roots[0]),
     };
 
-    let listed_root = root.clone();
-    let folder = tokio::task::spawn_blocking(move || {
-        crate::nice_thread();
-        crate::media::disc_folder::stream_folder_blocking(&listed_root)
-    })
-    .await
-    .ok()
-    .and_then(Result::ok)
-    .flatten()
-    .ok_or(reason::DISC_NAVIGATION_INCOMPLETE)?;
+    let folder = stream_folder(root)
+        .await
+        .ok_or(reason::DISC_NAVIGATION_INCOMPLETE)?;
     let looked_up = match app.services.integrations.disc_db_lookup.available() {
         // The port is absent in every assembly that does not wire the
         // production adapter; then the setting is not read either.
         Some(lookup)
-            if picked_title.is_none()
-                && !folder.files.is_empty()
-                && app.thediscdb_lookup_enabled().await.unwrap_or(false) =>
+            if picked_title.is_none() && app.thediscdb_lookup_enabled().await.unwrap_or(false) =>
         {
-            let hash = crate::import::thediscdb::content_hash(&folder.files);
-            // An outage is a miss: the disc is judged on its own evidence.
-            let record = lookup.lookup(&hash).await.ok().flatten();
-            let external = |source: &str| {
-                title
-                    .external_ids
-                    .iter()
-                    .find(|id| id.source.eq_ignore_ascii_case(source))
-                    .map(|id| id.value.as_str())
-            };
-            record.and_then(|record| {
-                crate::import::thediscdb::main_title(
-                    &record,
-                    external("tmdb"),
-                    external("imdb").or(title.imdb_id.as_deref()),
-                )
-            })
+            disc_lookup_for_files(lookup.as_ref(), title, &folder.files).await
         }
         _ => None,
     };
     let evidence = disc_selection::DiscEvidence {
-        runtime_seconds: title
-            .runtime_minutes
-            .filter(|minutes| *minutes > 0)
-            .map(|minutes| f64::from(minutes) * 60.0),
+        runtime_seconds: title_runtime_seconds(title),
         lookup: looked_up.as_ref(),
     };
     let choice =

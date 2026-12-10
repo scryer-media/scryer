@@ -1577,6 +1577,96 @@ pub struct ManualImportVideoFactsPayload {
     pub report: super::MediaProbeReportPayload,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+/// The codec of a Blu-ray audio stream, by the coding type the disc declares.
+pub enum ManualImportDiscAudioCodecValue {
+    /// Linear PCM.
+    #[graphql(name = "LPCM")]
+    Lpcm,
+    /// Dolby Digital.
+    #[graphql(name = "AC3")]
+    Ac3,
+    /// DTS.
+    #[graphql(name = "DTS")]
+    Dts,
+    /// Dolby TrueHD.
+    #[graphql(name = "TRUEHD")]
+    TrueHd,
+    /// Dolby Digital Plus.
+    #[graphql(name = "EAC3")]
+    Eac3,
+    /// DTS-HD High Resolution Audio.
+    #[graphql(name = "DTS_HD_HRA")]
+    DtsHdHra,
+    /// DTS-HD Master Audio.
+    #[graphql(name = "DTS_HD_MA")]
+    DtsHdMa,
+    /// A coding type not listed here.
+    #[graphql(name = "OTHER")]
+    Other,
+}
+
+impl From<scryer_application::DiscAudioCodec> for ManualImportDiscAudioCodecValue {
+    fn from(value: scryer_application::DiscAudioCodec) -> Self {
+        use scryer_application::DiscAudioCodec as Codec;
+        match value {
+            Codec::Lpcm => Self::Lpcm,
+            Codec::Ac3 => Self::Ac3,
+            Codec::Dts => Self::Dts,
+            Codec::TrueHd => Self::TrueHd,
+            Codec::Eac3 => Self::Eac3,
+            Codec::DtsHdHra => Self::DtsHdHra,
+            Codec::DtsHdMa => Self::DtsHdMa,
+            Codec::Other => Self::Other,
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+/// The channel layout a Blu-ray clip declares for an audio stream.
+pub enum ManualImportDiscAudioLayoutValue {
+    /// One channel.
+    Mono,
+    /// Two channels.
+    Stereo,
+    /// More than two channels; the disc does not state how many.
+    MultiChannel,
+    /// A stereo and a multi-channel presentation in one stream.
+    StereoAndMultiChannel,
+}
+
+impl From<scryer_application::DiscAudioLayout> for ManualImportDiscAudioLayoutValue {
+    fn from(value: scryer_application::DiscAudioLayout) -> Self {
+        use scryer_application::DiscAudioLayout as Layout;
+        match value {
+            Layout::Mono => Self::Mono,
+            Layout::Stereo => Self::Stereo,
+            Layout::MultiChannel => Self::MultiChannel,
+            Layout::StereoAndMultiChannel => Self::StereoAndMultiChannel,
+        }
+    }
+}
+
+#[derive(SimpleObject, Clone)]
+/// An audio stream of a Blu-ray title, as its stream list and clip declare it.
+pub struct ManualImportDiscAudioTrackPayload {
+    /// ISO 639-2 language code, or null when the disc states none.
+    pub language: Option<String>,
+    /// The stream's codec.
+    pub codec: ManualImportDiscAudioCodecValue,
+    /// Channel count, when the clip declares a mono or stereo layout; null otherwise.
+    pub channels: Option<i32>,
+    /// The channel layout the clip declares, or null when it declares none Scryer knows.
+    pub layout: Option<ManualImportDiscAudioLayoutValue>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A subtitle stream of a Blu-ray title.
+pub struct ManualImportDiscSubtitleTrackPayload {
+    /// ISO 639-2 language code, or null when the disc states none.
+    pub language: Option<String>,
+}
+
 #[derive(SimpleObject, Clone)]
 /// A title of a Blu-ray folder that can be picked as the film.
 pub struct ManualImportDiscFolderTitlePayload {
@@ -1590,10 +1680,16 @@ pub struct ManualImportDiscFolderTitlePayload {
     pub clip_count: i32,
     /// Number of camera angles.
     pub angle_count: i32,
-    /// Audio languages of the title's first stream table as ISO 639-2 codes, in player order, each once.
-    pub audio_languages: Vec<String>,
-    /// Subtitle languages of the title's first stream table as ISO 639-2 codes, in player order, each once.
-    pub subtitle_languages: Vec<String>,
+    /// Audio streams of the title's first stream list, in player order.
+    pub audio_tracks: Vec<ManualImportDiscAudioTrackPayload>,
+    /// Subtitle streams of the title's first stream list, in player order.
+    pub subtitle_tracks: Vec<ManualImportDiscSubtitleTrackPayload>,
+    /// The title plays a Dolby Vision enhancement layer.
+    pub dolby_vision: bool,
+    /// Ids of the other listed titles that play exactly the same clips.
+    pub same_clips_as: Vec<String>,
+    /// Among this title and those in sameClipsAs, the one whose streams hold every other's, which automatic import copies; null when no listed title does or the title shares its clips with none.
+    pub same_clips_copied_title_id: Option<String>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1605,7 +1701,7 @@ pub struct ManualImportDiscFolderPayload {
     pub automatic_title_id: Option<String>,
     /// How many titles the disc has, listed or not.
     pub title_count: i32,
-    /// The longest titles first, at most 20; the automatic choice is always among them.
+    /// Every title that could be the film (long enough, not a still, not a loop), longest first, at most 20; the automatic choice is always among them.
     pub titles: Vec<ManualImportDiscFolderTitlePayload>,
 }
 
@@ -1625,8 +1721,26 @@ impl From<scryer_application::DiscFolderTitles> for ManualImportDiscFolderPayloa
                     chapter_count: count(title.chapter_count),
                     clip_count: count(title.clip_count),
                     angle_count: i32::try_from(title.angle_count).unwrap_or(i32::MAX),
-                    audio_languages: title.audio_languages,
-                    subtitle_languages: title.subtitle_languages,
+                    audio_tracks: title
+                        .audio
+                        .into_iter()
+                        .map(|track| ManualImportDiscAudioTrackPayload {
+                            language: track.language,
+                            codec: track.codec.into(),
+                            channels: track.channels.map(i32::from),
+                            layout: track.layout.map(Into::into),
+                        })
+                        .collect(),
+                    subtitle_tracks: title
+                        .subtitles
+                        .into_iter()
+                        .map(|track| ManualImportDiscSubtitleTrackPayload {
+                            language: track.language,
+                        })
+                        .collect(),
+                    dolby_vision: title.dolby_vision,
+                    same_clips_as: title.same_clips_as,
+                    same_clips_copied_title_id: title.same_clips_copied_title_id,
                 })
                 .collect(),
         }

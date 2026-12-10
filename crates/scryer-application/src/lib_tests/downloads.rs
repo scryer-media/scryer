@@ -30322,3 +30322,221 @@ async fn a_dolby_vision_disc_that_would_lose_its_layer_is_held() {
 
 #[path = "downloads/transcode_placement.rs"]
 mod transcode_placement;
+
+/// A manual import record for the fixture's download, as the dialog queues
+/// one. Its id.
+#[cfg(feature = "runtime-media-analysis")]
+async fn queue_manual_import(fixture: &DispositionFixture) -> String {
+    fixture
+        .app
+        .services
+        .workflow
+        .imports
+        .queue_import_request(
+            ClientJobLocator::for_import_artifact(
+                Some(&fixture.completed.client_id),
+                &fixture.completed.client_type,
+                &fixture.completed.download_client_item_id,
+            ),
+            ImportType::ManualImport.as_str().to_string(),
+            "{}".to_string(),
+        )
+        .await
+        .expect("queue manual import record")
+}
+
+/// Sends the manual import of `clip` with `title_id` picked as the film.
+#[cfg(feature = "runtime-media-analysis")]
+async fn pick_disc_title(
+    fixture: &DispositionFixture,
+    import_id: &str,
+    clip: &std::path::Path,
+    title_id: &str,
+) -> Vec<crate::import_workflow::ManualImportFileResult> {
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    crate::import_workflow::execute_manual_import(
+        &fixture.app,
+        &fixture.user,
+        import_id,
+        &fixture.title.id,
+        Some(&fixture.completed),
+        vec![ManualImportFileMapping {
+            file_path: clip.to_string_lossy().into_owned(),
+            episode_id: None,
+            episode_ids: Vec::new(),
+            series_movie_link_id: None,
+            disc_selection: Some(scryer_media_types::DiscSelection {
+                title_id: Some(title_id.to_string()),
+                episode_mappings: Vec::new(),
+            }),
+            profile_slot: None,
+        }],
+        Some(std::fs::canonicalize(&fixture.completed.dest_dir).expect("canonical download")),
+    )
+    .await
+    .expect("the manual import runs")
+}
+
+/// A disc of two cuts of similar length, which the import holds: the
+/// listing says so, and the operator's pick queues the copy of that title
+/// exactly as a disc that names its film does. The disc is only read.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_picked_title_of_a_held_disc_is_copied_by_a_job() {
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    let profile_id = copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+
+    let listed = crate::import_workflow::manual_import_disc_folder_titles(
+        &fixture.app,
+        &fixture.title,
+        &[(clip.clone(), 4096)],
+    )
+    .await;
+    let folder = listed.get(&0).expect("the disc is listed");
+    assert_eq!(
+        folder.hold_reason,
+        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+    );
+    assert_eq!(folder.automatic_title_id, None);
+    assert_eq!(
+        folder
+            .titles
+            .iter()
+            .map(|title| title.id.as_str())
+            .collect::<Vec<_>>(),
+        ["00801", "00800"]
+    );
+
+    let import_id = queue_manual_import(&fixture).await;
+    let results = pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(results[0].dest_path.is_none(), "{results:?}");
+
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let job = &jobs[0];
+    assert_eq!(job.subject.import_id(), Some(import_id.as_str()));
+    assert_eq!(job.profile_id, profile_id);
+    assert_eq!(job.title_id, fixture.title.id);
+    let disc = job.disc.as_ref().expect("a disc job");
+    assert_eq!(disc.root, root.to_string_lossy());
+    assert_eq!(disc.title_id, "00801");
+    assert_eq!(
+        disc.items
+            .iter()
+            .map(|item| item.clip_path.as_str())
+            .collect::<Vec<_>>(),
+        ["BDMV/STREAM/00011.m2ts"]
+    );
+    assert!(
+        crate::import_workflow::disc_import::disc_read_override::reads()
+            .iter()
+            .all(|read| read == &root)
+    );
+    assert!(primary_movie_files(&fixture).await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// A pick naming a title the disc does not have is refused for review, and
+/// nothing is queued.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_pick_naming_a_missing_title_queues_nothing() {
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"])]),
+    )]);
+
+    let import_id = queue_manual_import(&fixture).await;
+    let results = pick_disc_title(&fixture, &import_id, &clip, "00999").await;
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(!results[0].success, "{results:?}");
+    assert!(results[0].dest_path.is_none(), "{results:?}");
+    assert!(open_transcode_jobs(&fixture).await.is_empty());
+    assert!(primary_movie_files(&fixture).await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// A download of two discs that could each be the film: the listing holds
+/// both as unclear, and a pick copies the title of the picked file's disc,
+/// reading no other.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_pick_in_a_download_of_two_discs_copies_from_the_picked_files_disc() {
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let first = std::fs::canonicalize(write_disc_folder(&fixture, "DISC1", &["00010"]))
+        .expect("canonical disc");
+    let second = std::fs::canonicalize(write_disc_folder(&fixture, "DISC2", &["00020"]))
+        .expect("canonical disc");
+    let first_clip = first.join("BDMV").join("STREAM").join("00010.m2ts");
+    let second_clip = second.join("BDMV").join("STREAM").join("00020.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([
+        (
+            first.clone(),
+            synthetic_film_disc(&[("00800", 41.0, &["00010"])]),
+        ),
+        (
+            second.clone(),
+            synthetic_film_disc(&[("00800", 41.0, &["00020"])]),
+        ),
+    ]);
+
+    let listed = crate::import_workflow::manual_import_disc_folder_titles(
+        &fixture.app,
+        &fixture.title,
+        &[(first_clip.clone(), 4096), (second_clip.clone(), 4096)],
+    )
+    .await;
+    assert_eq!(listed.len(), 2, "{listed:?}");
+    for folder in listed.values() {
+        assert_eq!(
+            folder.hold_reason,
+            Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+        );
+        assert_eq!(folder.automatic_title_id, None);
+        assert_eq!(folder.titles.len(), 1);
+    }
+    let listing_reads = crate::import_workflow::disc_import::disc_read_override::reads();
+
+    let import_id = queue_manual_import(&fixture).await;
+    let results = pick_disc_title(&fixture, &import_id, &second_clip, "00800").await;
+    assert_eq!(results.len(), 1, "{results:?}");
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let disc = jobs[0].disc.as_ref().expect("a disc job");
+    assert_eq!(disc.root, second.to_string_lossy());
+    assert_eq!(
+        disc.items
+            .iter()
+            .map(|item| item.clip_path.as_str())
+            .collect::<Vec<_>>(),
+        ["BDMV/STREAM/00020.m2ts"]
+    );
+    let reads = crate::import_workflow::disc_import::disc_read_override::reads();
+    assert!(
+        reads[listing_reads.len()..]
+            .iter()
+            .all(|read| read == &second),
+        "the pick reads only its own disc: {reads:?}"
+    );
+    assert_eq!(tree_bytes(&download_dir), before, "the discs are only read");
+}

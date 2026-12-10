@@ -1,18 +1,19 @@
 //! Choosing the film on a Blu-ray disc kept as a folder: the titles an
-//! operator picks from in manual import, and the check that a pick names one
-//! of the folder's titles.
+//! operator picks from in manual import.
 //!
-//! The folder is read once per request, off the async runtime, through the
-//! disk service. Selection rules come from `media::disc_selection`, read only.
+//! The titles listed, the automatic choice and the hold reason all come from
+//! `media::disc_selection`, the rules the import itself applies; nothing here
+//! judges a title on its own. Folders are read through the disc import's
+//! reader, once per folder.
 
 #[cfg(any(feature = "runtime-media-analysis", test))]
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 #[cfg(any(feature = "runtime-media-analysis", test))]
 use std::path::PathBuf;
 
 #[cfg(any(feature = "runtime-media-analysis", test))]
-use scryer_media_types::{DiscMetadata, DiscStreamTable, DiscTitle};
+use scryer_media_types::{DiscClip, DiscMetadata, DiscStreamTable, DiscTitle};
 
 /// The most titles listed for one disc. The automatic selection holds any
 /// disc with more film-length candidates than this, so a longer list would
@@ -25,6 +26,84 @@ pub(crate) const LISTED_TITLE_LIMIT: usize = 20;
 #[cfg(any(feature = "runtime-media-analysis", test))]
 pub(crate) const PREVIEW_FOLDER_LIMIT: usize = 16;
 
+/// The codec of a disc audio stream, by its Blu-ray coding type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiscAudioCodec {
+    /// Linear PCM (0x80).
+    Lpcm,
+    /// Dolby Digital (0x81).
+    Ac3,
+    /// DTS (0x82).
+    Dts,
+    /// Dolby TrueHD (0x83).
+    TrueHd,
+    /// Dolby Digital Plus (0x84).
+    Eac3,
+    /// DTS-HD High Resolution Audio (0x85).
+    DtsHdHra,
+    /// DTS-HD Master Audio (0x86).
+    DtsHdMa,
+    /// Any other coding type.
+    Other,
+}
+
+impl DiscAudioCodec {
+    #[cfg(any(feature = "runtime-media-analysis", test))]
+    fn from_coding_type(coding_type: u8) -> Self {
+        match coding_type {
+            0x80 => Self::Lpcm,
+            0x81 => Self::Ac3,
+            0x82 => Self::Dts,
+            0x83 => Self::TrueHd,
+            0x84 => Self::Eac3,
+            0x85 => Self::DtsHdHra,
+            0x86 => Self::DtsHdMa,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// The channel layout a clip declares for an audio stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiscAudioLayout {
+    Mono,
+    Stereo,
+    MultiChannel,
+    /// A stereo and a multi-channel presentation in one stream.
+    StereoAndMultiChannel,
+}
+
+impl DiscAudioLayout {
+    /// The layout a clip's audio format code names; `None` for reserved codes.
+    #[cfg(any(feature = "runtime-media-analysis", test))]
+    fn from_format_code(code: u8) -> Option<Self> {
+        match code {
+            1 => Some(Self::Mono),
+            3 => Some(Self::Stereo),
+            6 => Some(Self::MultiChannel),
+            12 => Some(Self::StereoAndMultiChannel),
+            _ => None,
+        }
+    }
+}
+
+/// An audio stream of a title, as the title's stream list and the clip
+/// information describe it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscFolderAudioTrack {
+    pub language: Option<String>,
+    pub codec: DiscAudioCodec,
+    /// Channels the clip declares; known only for mono and stereo.
+    pub channels: Option<u8>,
+    pub layout: Option<DiscAudioLayout>,
+}
+
+/// A subtitle stream of a title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscFolderSubtitleTrack {
+    pub language: Option<String>,
+}
+
 /// One title of a Blu-ray folder, with what the pick dialog shows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DiscFolderTitle {
@@ -36,11 +115,17 @@ pub struct DiscFolderTitle {
     /// How many clips the title plays, one per play item.
     pub clip_count: usize,
     pub angle_count: u32,
-    /// Audio languages of the title's first stream table, in player order,
-    /// each once; streams with no stated language are left out.
-    pub audio_languages: Vec<String>,
-    /// Subtitle languages of the same table, the same way.
-    pub subtitle_languages: Vec<String>,
+    /// The audio streams of the title's first stream list, in player order.
+    pub audio: Vec<DiscFolderAudioTrack>,
+    /// The subtitle streams of that list, in player order.
+    pub subtitles: Vec<DiscFolderSubtitleTrack>,
+    /// The title plays a Dolby Vision enhancement layer.
+    pub dolby_vision: bool,
+    /// Other listed titles that play exactly the same clips.
+    pub same_clips_as: Vec<String>,
+    /// Among this title and `same_clips_as`, the listed one whose streams
+    /// hold every other's, which the automatic import copies.
+    pub same_clips_copied_title_id: Option<String>,
 }
 
 /// The titles of a Blu-ray folder an operator picks the film from.
@@ -53,8 +138,8 @@ pub struct DiscFolderTitles {
     pub automatic_title_id: Option<String>,
     /// How many titles the disc has, listed or not.
     pub title_count: usize,
-    /// The longest titles first, at most [`LISTED_TITLE_LIMIT`]. The
-    /// automatic choice is always among them.
+    /// Every title that could be the film, longest first, at most
+    /// [`LISTED_TITLE_LIMIT`]. The automatic choice is always among them.
     pub titles: Vec<DiscFolderTitle>,
 }
 
@@ -76,77 +161,105 @@ pub(crate) fn blu_ray_folder_root(clip: &Path) -> Option<&Path> {
 }
 
 #[cfg(any(feature = "runtime-media-analysis", test))]
-/// The disc title `id` names, by its id or one of its aliases.
-pub(crate) fn find_title<'a>(disc: &'a DiscMetadata, id: &str) -> Option<&'a DiscTitle> {
-    disc.titles
+/// What the pick dialog lists for `disc`, judged on `evidence`, the evidence
+/// the import weighs.
+pub(crate) fn list_titles(
+    disc: &DiscMetadata,
+    evidence: &crate::media::disc_selection::DiscEvidence<'_>,
+) -> DiscFolderTitles {
+    use crate::media::disc_selection;
+    let (automatic_title_id, hold_reason) = match disc_selection::decide(disc, evidence) {
+        Ok(choice) => (Some(choice.title_id), None),
+        Err(hold) => (None, Some(hold.reason)),
+    };
+    let mut candidates = disc_selection::candidates(disc);
+    candidates.truncate(LISTED_TITLE_LIMIT);
+    let listed: HashSet<&str> = candidates
         .iter()
-        .find(|title| title.id == id || title.aliases.iter().any(|alias| alias == id))
-}
-
-#[cfg(any(feature = "runtime-media-analysis", test))]
-/// What the pick dialog lists for `disc`. `runtime_seconds` is the movie's
-/// runtime, the evidence automatic selection weighs besides the disc itself.
-pub(crate) fn list_titles(disc: &DiscMetadata, runtime_seconds: Option<f64>) -> DiscFolderTitles {
-    let evidence = crate::media::disc_selection::DiscEvidence {
-        runtime_seconds,
-        lookup: None,
-    };
-    let (automatic_title_id, hold_reason) =
-        match crate::media::disc_selection::decide(disc, &evidence) {
-            Ok(choice) => (Some(choice.title_id), None),
-            Err(hold) => (None, Some(hold.reason)),
-        };
-    let length = |title: &DiscTitle| {
-        title
-            .duration_seconds
-            .filter(|seconds| seconds.is_finite())
-            .unwrap_or(0.0)
-    };
-    // Longest first; equal lengths keep the disc's order.
-    let mut ordered: Vec<&DiscTitle> = disc.titles.iter().collect();
-    ordered.sort_by(|a, b| length(b).total_cmp(&length(a)));
-    let mut listed: Vec<&DiscTitle> = ordered.iter().copied().take(LISTED_TITLE_LIMIT).collect();
-    if let Some(automatic) = automatic_title_id
-        .as_deref()
-        .and_then(|id| find_title(disc, id))
-        && !listed.iter().any(|title| title.id == automatic.id)
-        && let Some(last) = listed.last_mut()
-    {
-        *last = automatic;
-    }
+        .map(|candidate| candidate.title.id.as_str())
+        .collect();
+    let clips: HashMap<&str, &DiscClip> = disc
+        .clips
+        .iter()
+        .map(|clip| (clip.path.as_str(), clip))
+        .collect();
+    let titles = candidates
+        .iter()
+        .map(|candidate| {
+            let title = candidate.title;
+            let table = first_stream_table(title);
+            DiscFolderTitle {
+                id: title.id.clone(),
+                duration_seconds: title.duration_seconds.filter(|seconds| seconds.is_finite()),
+                chapter_count: title.chapters.len(),
+                clip_count: title.segments.len(),
+                angle_count: title.angle_count,
+                audio: table
+                    .map(|table| audio_tracks(title, table, &clips))
+                    .unwrap_or_default(),
+                subtitles: table
+                    .into_iter()
+                    .flat_map(|table| &table.subtitles)
+                    .map(|stream| DiscFolderSubtitleTrack {
+                        language: stream.language.clone(),
+                    })
+                    .collect(),
+                dolby_vision: disc_selection::plays_dolby_vision_layer(title),
+                same_clips_as: candidate
+                    .same_clips_as
+                    .iter()
+                    .filter(|id| listed.contains(**id))
+                    .map(|id| (*id).to_owned())
+                    .collect(),
+                same_clips_copied_title_id: candidate
+                    .fullest_of_same_clips
+                    .filter(|id| listed.contains(id))
+                    .map(str::to_owned),
+            }
+        })
+        .collect();
     DiscFolderTitles {
         hold_reason,
         automatic_title_id,
         title_count: disc.titles.len(),
-        titles: listed.into_iter().map(describe).collect(),
+        titles,
     }
 }
 
+/// The audio streams of `table`, each with the layout its clip declares. The
+/// declaration is the one in the program the title's first play item plays.
 #[cfg(any(feature = "runtime-media-analysis", test))]
-fn describe(title: &DiscTitle) -> DiscFolderTitle {
-    let table = first_stream_table(title);
-    let languages = |streams: Option<&[scryer_media_types::DiscTableStream]>| {
-        let mut found: Vec<String> = Vec::new();
-        for language in streams
-            .into_iter()
-            .flatten()
-            .filter_map(|stream| stream.language.as_deref())
-        {
-            if !found.iter().any(|known| known == language) {
-                found.push(language.to_owned());
+fn audio_tracks(
+    title: &DiscTitle,
+    table: &DiscStreamTable,
+    clips: &HashMap<&str, &DiscClip>,
+) -> Vec<DiscFolderAudioTrack> {
+    let first_item = title.play_items.first();
+    let program = title
+        .segments
+        .first()
+        .and_then(|segment| clips.get(segment.path.as_str()))
+        .and_then(|clip| clip.programs.get(first_item?.program? as usize));
+    table
+        .audio
+        .iter()
+        .map(|stream| {
+            let declared = program.and_then(|program| {
+                program
+                    .streams
+                    .iter()
+                    .find(|declared| Some(declared.pid) == stream.pid)
+            });
+            DiscFolderAudioTrack {
+                language: stream.language.clone(),
+                codec: DiscAudioCodec::from_coding_type(stream.coding_type),
+                channels: declared.and_then(|declared| declared.channels),
+                layout: declared
+                    .and_then(|declared| declared.format_code)
+                    .and_then(DiscAudioLayout::from_format_code),
             }
-        }
-        found
-    };
-    DiscFolderTitle {
-        id: title.id.clone(),
-        duration_seconds: title.duration_seconds.filter(|seconds| seconds.is_finite()),
-        chapter_count: title.chapters.len(),
-        clip_count: title.segments.len(),
-        angle_count: title.angle_count,
-        audio_languages: languages(table.map(|table| table.audio.as_slice())),
-        subtitle_languages: languages(table.map(|table| table.subtitles.as_slice())),
-    }
+        })
+        .collect()
 }
 
 #[cfg(any(feature = "runtime-media-analysis", test))]
@@ -161,15 +274,13 @@ fn first_stream_table(title: &DiscTitle) -> Option<&DiscStreamTable> {
         .or_else(|| title.stream_tables.first())
 }
 
-/// For each Blu-ray folder among `clips`, the index of its largest clip,
-/// which stands for the disc, and what `read` lists for the folder. `read`
-/// is called once per folder, for at most [`PREVIEW_FOLDER_LIMIT`] folders.
-/// Ties on size go to the earliest clip.
+/// The Blu-ray folders among `clips`, each with the index of its largest
+/// clip, which stands for the disc; at most [`PREVIEW_FOLDER_LIMIT`], in the
+/// order their first clip comes. Ties on size go to the earliest clip.
 #[cfg(any(feature = "runtime-media-analysis", test))]
-pub(crate) fn titles_for_clips<'a>(
+pub(crate) fn folders_for_clips<'a>(
     clips: impl IntoIterator<Item = (&'a Path, i64)>,
-    mut read: impl FnMut(&Path) -> Option<DiscFolderTitles>,
-) -> HashMap<usize, DiscFolderTitles> {
+) -> Vec<(usize, PathBuf)> {
     let mut folders: Vec<(PathBuf, usize, i64)> = Vec::new();
     let mut by_root: HashMap<PathBuf, usize> = HashMap::new();
     for (index, (clip, size)) in clips.into_iter().enumerate() {
@@ -193,21 +304,18 @@ pub(crate) fn titles_for_clips<'a>(
     folders
         .into_iter()
         .take(PREVIEW_FOLDER_LIMIT)
-        .filter_map(|(root, index, _)| Some((index, read(&root)?)))
+        .map(|(root, index, _)| (index, root))
         .collect()
 }
 
-/// Reads the disc in the folder `root` once and lists its titles. Blocking.
+/// What a folder whose disc could not be read lists.
 #[cfg(feature = "runtime-media-analysis")]
-pub(crate) fn read_titles_blocking(root: &Path, runtime_seconds: Option<f64>) -> DiscFolderTitles {
-    match crate::media::disc_folder::probe_blocking(root, Default::default()).disc {
-        Some(disc) => list_titles(&disc, runtime_seconds),
-        None => DiscFolderTitles {
-            hold_reason: Some(crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE),
-            automatic_title_id: None,
-            title_count: 0,
-            titles: Vec::new(),
-        },
+pub(crate) fn unreadable() -> DiscFolderTitles {
+    DiscFolderTitles {
+        hold_reason: Some(crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE),
+        automatic_title_id: None,
+        title_count: 0,
+        titles: Vec::new(),
     }
 }
 
@@ -216,14 +324,11 @@ pub(crate) fn read_titles_blocking(root: &Path, runtime_seconds: Option<f64>) ->
 /// not run.
 #[cfg(feature = "runtime-media-analysis")]
 pub(crate) async fn read_disc(root: &Path) -> Option<DiscMetadata> {
-    let root = root.to_path_buf();
-    tokio::task::spawn_blocking(move || {
-        crate::nice_thread();
-        crate::media::disc_folder::probe_blocking(&root, Default::default()).disc
-    })
-    .await
-    .ok()
-    .flatten()
+    crate::import_workflow::disc_import::read_disc_folders(&[root.to_path_buf()])
+        .await
+        .into_iter()
+        .next()
+        .flatten()
 }
 
 #[cfg(test)]

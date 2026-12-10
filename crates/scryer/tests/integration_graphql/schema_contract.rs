@@ -1983,10 +1983,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // WaitingTranscodeJobPage (listed with the OBJECT count below): 1303.
     // A Blu-ray folder's titles in manual import add
     // ManualImportDiscFolderPayload and ManualImportDiscFolderTitlePayload
-    // (listed with the OBJECT count below): 1305.
+    // (listed with the OBJECT count below): 1305. Its audio and subtitle
+    // tracks add ManualImportDiscAudioTrackPayload,
+    // ManualImportDiscSubtitleTrackPayload, ManualImportDiscAudioCodecValue
+    // and ManualImportDiscAudioLayoutValue (listed with the OBJECT and ENUM
+    // counts below): 1309.
     assert_eq!(
         public_types.len(),
-        1305,
+        1309,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2097,7 +2101,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A Blu-ray folder's titles in manual import: 683->685.
     assert!(public_type_names.contains(&"ManualImportDiscFolderPayload"));
     assert!(public_type_names.contains(&"ManualImportDiscFolderTitlePayload"));
-    assert_eq!(kind_count("OBJECT"), 685);
+    // Their audio and subtitle tracks: 685->687.
+    assert!(public_type_names.contains(&"ManualImportDiscAudioTrackPayload"));
+    assert!(public_type_names.contains(&"ManualImportDiscSubtitleTrackPayload"));
+    assert_eq!(kind_count("OBJECT"), 687);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2183,7 +2190,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("ENUM"), 305);
+    // A Blu-ray folder title's audio codec and layout: 305->307.
+    assert!(public_type_names.contains(&"ManualImportDiscAudioCodecValue"));
+    assert!(public_type_names.contains(&"ManualImportDiscAudioLayoutValue"));
+    assert_eq!(kind_count("ENUM"), 307);
     assert!(!public_type_names.contains(&"TranscodeSshForwardCheckValue"));
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
@@ -3481,8 +3491,11 @@ async fn graphql_introspection_begin_manual_import_selection_uses_input_object()
             "chapterCount",
             "clipCount",
             "angleCount",
-            "audioLanguages",
-            "subtitleLanguages",
+            "audioTracks",
+            "subtitleTracks",
+            "dolbyVision",
+            "sameClipsAs",
+            "sameClipsCopiedTitleId",
         ]
     );
 }

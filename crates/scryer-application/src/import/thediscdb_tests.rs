@@ -262,3 +262,113 @@ fn the_film_is_named_only_by_a_record_for_this_movie_with_one_main_title() {
     };
     assert!(main_title(&record(vec![missing]), Some("424242"), None).is_none());
 }
+
+/// A lookup that counts its calls, answers "not known" or an outage, and
+/// can be held until the test releases it.
+struct CountingLookup {
+    calls: std::sync::atomic::AtomicUsize,
+    outage: std::sync::atomic::AtomicBool,
+    gate: tokio::sync::Semaphore,
+}
+
+impl CountingLookup {
+    fn new(open: bool) -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self {
+            calls: Default::default(),
+            outage: Default::default(),
+            gate: tokio::sync::Semaphore::new(if open {
+                tokio::sync::Semaphore::MAX_PERMITS
+            } else {
+                0
+            }),
+        })
+    }
+
+    fn calls(&self) -> usize {
+        self.calls.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+#[async_trait]
+impl DiscDbLookup for CountingLookup {
+    async fn lookup(&self, _content_hash: &str) -> Result<Option<DiscDbRecord>, DiscDbOutage> {
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let _permit = self.gate.acquire().await.expect("gate open");
+        if self.outage.load(std::sync::atomic::Ordering::SeqCst) {
+            Err(DiscDbOutage)
+        } else {
+            Ok(None)
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_cache_keeps_an_answer_for_its_lifetime_and_never_an_outage() {
+    let inner = CountingLookup::new(true);
+    let cached = CachedDiscDbLookup::new(inner.clone());
+
+    inner
+        .outage
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(cached.lookup(HASH).await, Err(DiscDbOutage));
+    inner
+        .outage
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(
+        cached.lookup(HASH).await,
+        Ok(None),
+        "an outage is asked again"
+    );
+    assert_eq!(inner.calls(), 2);
+
+    assert_eq!(cached.lookup(&HASH.to_ascii_lowercase()).await, Ok(None));
+    assert_eq!(inner.calls(), 2, "the answer is reused, whatever the case");
+
+    tokio::time::advance(ANSWER_TTL).await;
+    assert_eq!(cached.lookup(HASH).await, Ok(None));
+    assert_eq!(inner.calls(), 3, "an expired answer is asked again");
+}
+
+#[tokio::test]
+async fn concurrent_lookups_of_one_disc_ask_once() {
+    let inner = CountingLookup::new(false);
+    let cached = std::sync::Arc::new(CachedDiscDbLookup::new(inner.clone()));
+    let first = tokio::spawn({
+        let cached = cached.clone();
+        async move { cached.lookup(HASH).await }
+    });
+    let second = tokio::spawn({
+        let cached = cached.clone();
+        async move { cached.lookup(HASH).await }
+    });
+    // Wait until the first lookup is inside the service before releasing it.
+    while inner.calls() == 0 {
+        tokio::task::yield_now().await;
+    }
+    inner.gate.add_permits(tokio::sync::Semaphore::MAX_PERMITS);
+    assert_eq!(first.await.expect("first"), Ok(None));
+    assert_eq!(second.await.expect("second"), Ok(None));
+    assert_eq!(inner.calls(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_cache_holds_a_bounded_number_of_answers() {
+    let inner = CountingLookup::new(true);
+    let cached = CachedDiscDbLookup::new(inner.clone());
+    for at in 0..=ANSWER_CAPACITY {
+        assert_eq!(cached.lookup(&format!("{at:032X}")).await, Ok(None));
+        tokio::time::advance(Duration::from_secs(1)).await;
+    }
+    assert_eq!(
+        cached.answers.lock().expect("answers").len(),
+        ANSWER_CAPACITY
+    );
+    // The oldest answer went; the newest stayed.
+    assert_eq!(
+        cached.lookup(&format!("{ANSWER_CAPACITY:032X}")).await,
+        Ok(None)
+    );
+    assert_eq!(inner.calls(), ANSWER_CAPACITY + 1);
+    assert_eq!(cached.lookup(&format!("{:032X}", 0)).await, Ok(None));
+    assert_eq!(inner.calls(), ANSWER_CAPACITY + 2);
+}
