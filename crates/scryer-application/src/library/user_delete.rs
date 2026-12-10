@@ -121,6 +121,22 @@ async fn policy_path_still_holds(path: &Path, kind: DeletePathKind, proof: &str)
 }
 
 impl PolicyMediaFileDeletePlan {
+    /// Whether this plan, prepared again for a file refused as changed,
+    /// keeps to `earlier`'s targets: it holds the catalog file at
+    /// `file_path` and no path `earlier` did not hold. No probe.
+    pub(crate) fn keeps_to_targets_of(&self, earlier: &Self, file_path: &str) -> bool {
+        let Ok(file) = normalize_absolute_path(&stored_path_to_path_buf(file_path)) else {
+            return false;
+        };
+        self.paths.iter().any(|path| path.path == file)
+            && self.paths.iter().all(|path| {
+                earlier
+                    .paths
+                    .iter()
+                    .any(|earlier| earlier.path == path.path)
+            })
+    }
+
     /// Whether any path's proof is of a form an earlier build wrote. Such a
     /// plan is prepared again from the file as it is, under the same catalog
     /// proof, rather than refused on every resume. No probe.

@@ -867,6 +867,44 @@ impl AppUseCase {
                 }
             }
         }
+        // A file an earlier pass refused because it changed since its plan
+        // was made is planned again from the file as it is, when it is still
+        // the subject's catalog file under the same catalog proof. The new
+        // plan is kept only when it covers that file and nothing the earlier
+        // plan did not; otherwise the earlier plan stands. Every guard below
+        // still runs, and a file that changes again is refused again.
+        for file in checkpoint.files.iter_mut().filter(|file| {
+            !file.completed
+                && file.error_reason.as_deref()
+                    == Some(crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED)
+        }) {
+            let Some(earlier) = file.plan.as_ref() else {
+                continue;
+            };
+            if !subject_files.iter().any(|current| {
+                current.id == file.file_id && catalog_proof(current) == file.catalog_proof
+            }) {
+                continue;
+            }
+            match self.prepare_policy_media_file_delete(&file.file_id).await {
+                Ok(plan) if plan.keeps_to_targets_of(earlier, &file.file_path) => {
+                    file.plan = Some(plan);
+                }
+                Ok(_) => {
+                    tracing::warn!(
+                        file_id = %file.file_id,
+                        "a changed lifecycle deletion target now covers other paths; its plan stands"
+                    );
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        file_id = %file.file_id,
+                        %error,
+                        "a changed lifecycle deletion target could not be planned again"
+                    );
+                }
+            }
+        }
         let mut guards = Vec::new();
         if reads_storage {
             // Capacity can change after each unlink. Until configured roots
