@@ -5421,10 +5421,38 @@ async fn disc_fixture_for(items: usize, encodes: bool) -> DiscFixture {
     disc_fixture_with(items, encodes, |disc| disc).await
 }
 
+/// What the disc job's transcode profile does with the copied title.
+#[derive(Clone, Copy)]
+enum DiscProfile {
+    /// Encodes the video to AV1 and converts the audio.
+    Encodes,
+    /// Copies the title as it is.
+    CopiesOnly,
+    /// Copies the video and converts the audio.
+    ConvertsAudioOnly,
+}
+
 /// A disc job like `disc_fixture_for`'s, its title as `edit` makes it.
 async fn disc_fixture_with(
     items: usize,
     encodes: bool,
+    edit: impl FnOnce(
+        crate::transcoding::jobs::disc::DiscRemux,
+    ) -> crate::transcoding::jobs::disc::DiscRemux,
+) -> DiscFixture {
+    let profile = if encodes {
+        DiscProfile::Encodes
+    } else {
+        DiscProfile::CopiesOnly
+    };
+    disc_fixture_using(items, profile, edit).await
+}
+
+/// A disc job queued with a profile that does what `profile` says, its
+/// title as `edit` makes it.
+async fn disc_fixture_using(
+    items: usize,
+    profile: DiscProfile,
     edit: impl FnOnce(
         crate::transcoding::jobs::disc::DiscRemux,
     ) -> crate::transcoding::jobs::disc::DiscRemux,
@@ -5438,23 +5466,32 @@ async fn disc_fixture_with(
     f.app.services.config.transcode_assembler = assembler.clone();
     f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
     f.app.services.config.transcode_scratch_floor = 0;
-    let profile = if encodes {
-        f.profile("Archive", TranscodeHardware::PreferGpu).await
-    } else {
-        f.app
-            .create_transcode_profile(
-                &f.admin,
-                TranscodeProfileDraft {
-                    name: "Copy".to_string(),
-                    encoder: TranscodeEncoder::RemoteWorker,
-                    level: crate::transcode_profiles::TranscodeLevel::Intermediate,
-                    video: None,
-                    audio: None,
-                },
-            )
-            .await
-            .expect("profile created")
-            .id
+    let copy_profile = |name: &str, audio| TranscodeProfileDraft {
+        name: name.to_string(),
+        encoder: TranscodeEncoder::RemoteWorker,
+        level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+        video: None,
+        audio,
+    };
+    let draft = match profile {
+        DiscProfile::Encodes => None,
+        DiscProfile::CopiesOnly => Some(copy_profile("Copy", None)),
+        DiscProfile::ConvertsAudioOnly => {
+            let mut audio = simple_audio();
+            audio.quality_preset = None;
+            audio.bitrate_per_channel_kbps = Some(64);
+            Some(copy_profile("Audio", Some(audio)))
+        }
+    };
+    let profile = match draft {
+        None => f.profile("Archive", TranscodeHardware::PreferGpu).await,
+        Some(draft) => {
+            f.app
+                .create_transcode_profile(&f.admin, draft)
+                .await
+                .expect("profile created")
+                .id
+        }
     };
     let worker = f.worker("Only", software_worker()).await;
     let disc = edit(synthetic_disc(disc_dir.path(), items));
@@ -5638,6 +5675,44 @@ impl MediaAnalyzer for DiscTitleAnalyzer {
             num_chapters: None,
             container_format: Some("Matroska".to_string()),
         })))
+    }
+}
+
+/// Reads every copied title as a Dolby Vision profile 8.1 picture over an
+/// HDR10 base layer.
+struct DolbyVisionTitleAnalyzer;
+
+#[async_trait::async_trait]
+impl MediaAnalyzer for DolbyVisionTitleAnalyzer {
+    async fn analyze_file(&self, path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
+        let MediaAnalysisOutcome::Valid(mut analysis) =
+            DiscTitleAnalyzer.analyze_file(path).await?
+        else {
+            unreachable!("the disc title analyzer reads every file");
+        };
+        let video = analysis
+            .details
+            .streams
+            .iter_mut()
+            .find(|stream| stream.kind == StreamKind::Video)
+            .expect("video");
+        video.metadata.color.primaries = Some(9);
+        video.metadata.color.transfer = Some(16);
+        video.metadata.color.matrix = Some(9);
+        video.metadata.color.full_range = Some(false);
+        video.metadata.hdr.hdr10 = Some(true);
+        video.metadata.hdr.dolby_vision = Some(true);
+        video.metadata.hdr.dovi = Some(scryer_media_types::DolbyVision {
+            profile: Some(8),
+            level: Some(6),
+            base_layer_compatibility_id: Some(1),
+            rpu_present: Some(true),
+            enhancement_layer_present: Some(false),
+            base_layer_present: Some(true),
+        });
+        analysis.dovi_profile = Some(8);
+        analysis.dovi_bl_compat_id = Some(1);
+        Ok(MediaAnalysisOutcome::Valid(analysis))
     }
 }
 
@@ -5891,9 +5966,40 @@ async fn a_dolby_vision_titles_copy_maps_the_layer_last_and_appends_it_with_the_
 }
 
 #[tokio::test]
-async fn a_dolby_vision_title_queued_with_a_converting_profile_ends_without_encoding() {
+async fn a_dolby_vision_title_queued_with_an_av1_profile_is_encoded_keeping_dolby_vision() {
     let mut d = disc_fixture_with(2, true, with_dolby_vision).await;
-    d.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+    d.f.app.services.library.media_analyzer = Arc::new(DolbyVisionTitleAnalyzer);
+    let before = folder_bytes(d.disc_dir.path());
+    d.copy_all(2).await;
+    let job = wait_for("the job to encode the title", || async {
+        let job = d.f.job(&d.job.id).await;
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == crate::transcoding::jobs::disc::DiscStage::Encode)
+            .then_some(job)
+    })
+    .await;
+    assert_eq!(job.state, TranscodeJobState::Queued);
+    assert_eq!(job.reason, None);
+    assert!(
+        job.plan.video.as_ref().expect("video").dolby_vision,
+        "the encode carries the title's Dolby Vision"
+    );
+    let title = d.scratch.path().join(&d.job.id).join("title.mkv");
+    assert!(title.exists(), "the title stays as the source");
+    // The only worker's ffmpeg does not list Dolby Vision for its encoder,
+    // so the encode is not given to it.
+    let starts = d.f.started().len();
+    d.f.pass().await;
+    assert_eq!(d.f.started().len(), starts, "no worker can carry it");
+    assert_eq!(d.f.job(&d.job.id).await.state, TranscodeJobState::Queued);
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+#[tokio::test]
+async fn a_dolby_vision_title_queued_with_a_profile_converting_only_audio_ends_without_encoding() {
+    let mut d = disc_fixture_using(2, DiscProfile::ConvertsAudioOnly, with_dolby_vision).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DolbyVisionTitleAnalyzer);
     let before = folder_bytes(d.disc_dir.path());
     d.copy_all(2).await;
     let job = d.settled().await;

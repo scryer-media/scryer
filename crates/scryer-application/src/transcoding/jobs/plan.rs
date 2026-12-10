@@ -2607,6 +2607,14 @@ mod tests {
         (error.validation_reason(), facts)
     }
 
+    /// One single-value fact as [`refused_setting`] lists it.
+    fn text_fact(key: &str, value: &str) -> String {
+        format!(
+            "{key}={:?}",
+            crate::RefusalFactValue::Text(value.to_string())
+        )
+    }
+
     fn audio_streams_planned(plan: &TranscodePlan) -> Vec<u32> {
         plan.tracks
             .iter()
@@ -3408,8 +3416,8 @@ mod tests {
             (
                 Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED),
                 vec![
-                    format!("{}=\"5\"", refusal::DOVI_PROFILE_FACT),
-                    format!("{}=\"0\"", refusal::DOVI_COMPATIBILITY_FACT),
+                    text_fact(refusal::DOVI_PROFILE_FACT, "5"),
+                    text_fact(refusal::DOVI_COMPATIBILITY_FACT, "0"),
                 ]
             )
         );
@@ -3444,7 +3452,7 @@ mod tests {
         let expect = |name: &str| {
             (
                 Some(refusal::DOLBY_VISION_SETTING_UNSUPPORTED),
-                vec![format!("{}={name:?}", refusal::SETTING_FACT)],
+                vec![text_fact(refusal::SETTING_FACT, name)],
             )
         };
         assert_eq!(
@@ -3491,7 +3499,7 @@ mod tests {
             ),
             (
                 Some(refusal::SETTING_UNSUPPORTED),
-                vec![format!("{}=\"video.hdr\"", refusal::SETTING_FACT)]
+                vec![text_fact(refusal::SETTING_FACT, "video.hdr")]
             )
         );
     }

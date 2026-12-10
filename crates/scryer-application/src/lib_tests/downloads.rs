@@ -30243,7 +30243,8 @@ async fn a_dolby_vision_disc_that_would_lose_its_layer_is_held() {
     use crate::error_reasons::import as reason;
     use crate::transcode_profiles::tests::{simple_audio, simple_video};
     use crate::transcode_profiles::{
-        TranscodeEncoder, TranscodeHardware, TranscodeLevel, TranscodeProfileDraft, TranscodeVideo,
+        TranscodeEncoder, TranscodeLevel, TranscodeProfileDraft, TranscodeVideo,
+        TranscodeVideoFormat,
     };
     let draft = |video, audio| TranscodeProfileDraft {
         name: "Convert".to_string(),
@@ -30254,10 +30255,10 @@ async fn a_dolby_vision_disc_that_would_lose_its_layer_is_held() {
     };
     for (case, profile, unclear, why) in [
         (
-            "video on the GPU only",
+            "video encoded to HEVC",
             draft(
                 Some(TranscodeVideo {
-                    hardware: TranscodeHardware::GpuOnly,
+                    format: TranscodeVideoFormat::Hevc,
                     ..simple_video()
                 }),
                 Some(simple_audio()),
