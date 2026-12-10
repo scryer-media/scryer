@@ -276,6 +276,94 @@ pub(crate) fn content_matches_proof(
         && content.sample_blake3 == proof.sample_blake3
 }
 
+/// What the disk service said of a file held to a report's stored content.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReportedContent {
+    /// The file holds the reported content.
+    Held,
+    /// The file holds other content, the report's content is of a form the
+    /// disk service does not take, or the file moved while it was read.
+    NotHeld,
+}
+
+/// Holds the file at `path` to the content a report stored, through the
+/// disk service: a live sample of the file, taken through one open handle
+/// that is read again after the windows so a file that moved in between is
+/// not taken for the content, against the stored sample. Only the stored
+/// form [`crate::fs_integrity::IMPORT_CONTENT_PROOF_SCHEME`] can be held to;
+/// any other is never the content. A file that cannot be read is an error.
+/// Probes: one open, two stats of the handle and the two sampled windows; at
+/// either verification depth, since the report stores a sample and no
+/// whole-file hash.
+pub(crate) async fn reported_content_at(
+    path: &std::path::Path,
+    content: &BlocklistContentIdentity,
+) -> AppResult<ReportedContent> {
+    if content.scheme != crate::fs_integrity::IMPORT_CONTENT_PROOF_SCHEME {
+        return Ok(ReportedContent::NotHeld);
+    }
+    let sample = crate::disk::ContentSample {
+        size_bytes: content.size_bytes,
+        sample_bytes: content.sample_bytes,
+        sample_blake3: content.sample_blake3.clone(),
+    };
+    let path = path.to_path_buf();
+    let check = tokio::task::spawn_blocking(move || {
+        Disk::process()
+            .check_sample_or_error_blocking(&path, &sample)
+            .map_err(|error| crate::fs_integrity::import_io_failure(&error, error.to_string()))
+    })
+    .await
+    .map_err(|error| AppError::Repository(format!("content check failed to join: {error}")))??;
+    Ok(match check {
+        crate::disk::Check::Same => ReportedContent::Held,
+        _ => ReportedContent::NotHeld,
+    })
+}
+
+/// The first of `contents`, stored bad-file content, that the file at `path`
+/// holds, through the disk service: one live sample of the file, taken as
+/// [`reported_content_at`] takes it, held to each stored sample. Stored
+/// forms other than [`crate::fs_integrity::IMPORT_CONTENT_PROOF_SCHEME`] are
+/// never held, and a file that moved while it was read holds none. A file
+/// that cannot be read is an error. Probes: one open, two stats of the
+/// handle and the two sampled windows, for all of them together.
+pub(crate) async fn reported_content_among(
+    path: &std::path::Path,
+    contents: &[&BlocklistContentIdentity],
+) -> AppResult<Option<usize>> {
+    let (indexes, samples): (Vec<usize>, Vec<crate::disk::ContentSample>) = contents
+        .iter()
+        .enumerate()
+        .filter(|(_, content)| content.scheme == crate::fs_integrity::IMPORT_CONTENT_PROOF_SCHEME)
+        .map(|(index, content)| {
+            (
+                index,
+                crate::disk::ContentSample {
+                    size_bytes: content.size_bytes,
+                    sample_bytes: content.sample_bytes,
+                    sample_blake3: content.sample_blake3.clone(),
+                },
+            )
+        })
+        .unzip();
+    if samples.is_empty() {
+        return Ok(None);
+    }
+    let path = path.to_path_buf();
+    let held = tokio::task::spawn_blocking(move || {
+        Disk::process()
+            .held_sample_or_error_blocking(&path, &samples)
+            .map_err(|error| crate::fs_integrity::import_io_failure(&error, error.to_string()))
+    })
+    .await
+    .map_err(|error| AppError::Repository(format!("content check failed to join: {error}")))??;
+    Ok(match held {
+        crate::disk::HeldSample::At(at) => Some(indexes[at]),
+        crate::disk::HeldSample::None | crate::disk::HeldSample::Changed => None,
+    })
+}
+
 /// Whether the reporter asked for the media the reported file holds: an
 /// approved request of theirs created the title and, for a series, covered
 /// the affected episodes' seasons or the affected special movie.
@@ -900,7 +988,7 @@ impl AppUseCase {
         if !u64::try_from(file.size_bytes).is_ok_and(|size| mark.is_len(size)) {
             return Err(changed());
         }
-        let proof = crate::fs_integrity::import_content_proof_async(&path)
+        let proof = crate::fs_integrity::recorded_content_proof_async(&path)
             .await
             .map_err(|_| changed())?;
         let (after, _) = crate::location::resolution::regular_file_snapshot(&path)
@@ -910,6 +998,47 @@ impl AppUseCase {
             return Err(changed());
         }
         Ok((before, proof))
+    }
+
+    /// The reported file's version, read before and after the disk service
+    /// holds the file to the report's stored content; refused as changed
+    /// when the content is not the reported content or the file changes
+    /// while it is read. Probes: the file's read before and after, and those
+    /// of [`reported_content_at`].
+    async fn inspect_media_issue_file_held_to(
+        &self,
+        file: &TitleMediaFile,
+        issue: &MediaIssue,
+    ) -> AppResult<String> {
+        let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
+        let changed = || {
+            AppError::validation_refused(
+                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
+                "the reported media file identity changed before approval",
+            )
+        };
+        let (before, mark) = crate::location::resolution::regular_file_snapshot(&path)
+            .await
+            .map_err(|_| changed())?;
+        if !u64::try_from(file.size_bytes).is_ok_and(|size| mark.is_len(size))
+            || !mark.is_len(issue.content.size_bytes)
+        {
+            return Err(changed());
+        }
+        if reported_content_at(&path, &issue.content)
+            .await
+            .map_err(|_| changed())?
+            != ReportedContent::Held
+        {
+            return Err(changed());
+        }
+        let (after, _) = crate::location::resolution::regular_file_snapshot(&path)
+            .await
+            .map_err(|_| changed())?;
+        if !Disk::process().version_holds(&after, &before) {
+            return Err(changed());
+        }
+        Ok(before)
     }
 
     /// Prove the reported file is still the one reported, in the same place
@@ -953,10 +1082,8 @@ impl AppUseCase {
                 "the reported media file changed before approval",
             ));
         }
-        let (version, proof) = self.inspect_media_issue_file(&file).await?;
-        if !Disk::process().version_holds(&version, &issue.file_version)
-            || !content_matches_proof(&issue.content, &proof)
-        {
+        let version = self.inspect_media_issue_file_held_to(&file, issue).await?;
+        if !Disk::process().version_holds(&version, &issue.file_version) {
             return Err(AppError::validation_refused(
                 crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
                 "the reported media file identity changed before approval",
@@ -1033,10 +1160,7 @@ impl AppUseCase {
                 continue;
             }
             let path = crate::stored_paths::stored_path_to_path_buf(&file_path);
-            let Ok(proof) = crate::fs_integrity::import_content_proof_async(&path).await else {
-                continue;
-            };
-            if content_matches_proof(&issue.content, &proof) {
+            if let Ok(ReportedContent::Held) = reported_content_at(&path, &issue.content).await {
                 matched.push(file_id);
             }
         }
@@ -1283,11 +1407,8 @@ impl AppUseCase {
         let Some(version) = version else {
             return Ok(None);
         };
-        if !linked {
-            let proof = crate::fs_integrity::import_content_proof_async(&path).await?;
-            if !content_matches_proof(&issue.content, &proof) {
-                return Ok(None);
-            }
+        if !linked && reported_content_at(&path, &issue.content).await? != ReportedContent::Held {
+            return Ok(None);
         }
         Ok(Some(MediaIssueDownloadCopy {
             path,
@@ -1760,6 +1881,50 @@ fn media_issue_request_covers_episode_scopes(
 mod tests {
     use super::*;
     use scryer_domain::MonitorSelection;
+
+    /// A file is held to a report's stored sample through the disk service:
+    /// the reported content is held, other content of the same length is
+    /// not, a stored form other than the sample is never held, and a file
+    /// that cannot be read is an error. The sample stored by the
+    /// application's sampler is the one the disk service takes.
+    #[tokio::test]
+    async fn a_file_is_held_to_the_reported_content_by_the_disk_service() {
+        let dir = tempfile::tempdir().unwrap();
+        let reported = dir.path().join("reported.mkv");
+        let other = dir.path().join("other.mkv");
+        let bytes: Vec<u8> = (0..3 * 1024 * 1024).map(|index| index as u8).collect();
+        std::fs::write(&reported, &bytes).unwrap();
+        let mut changed = bytes.clone();
+        changed[10] ^= 0xff;
+        std::fs::write(&other, &changed).unwrap();
+        let content = content_identity(
+            &crate::fs_integrity::recorded_content_proof_async(&reported)
+                .await
+                .unwrap(),
+        );
+        assert_eq!(
+            reported_content_at(&reported, &content).await.unwrap(),
+            ReportedContent::Held
+        );
+        assert_eq!(
+            reported_content_at(&other, &content).await.unwrap(),
+            ReportedContent::NotHeld
+        );
+        let unknown_form = BlocklistContentIdentity {
+            scheme: "another_form".to_string(),
+            ..content.clone()
+        };
+        assert_eq!(
+            reported_content_at(&reported, &unknown_form).await.unwrap(),
+            ReportedContent::NotHeld
+        );
+        assert!(
+            reported_content_at(&dir.path().join("absent.mkv"), &content)
+                .await
+                .is_err()
+        );
+        assert_eq!(std::fs::read(&reported).unwrap(), bytes);
+    }
 
     #[test]
     fn approved_request_must_cover_every_affected_episode_season() {

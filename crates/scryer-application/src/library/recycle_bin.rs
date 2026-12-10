@@ -991,7 +991,7 @@ pub(crate) async fn execute_new_conflict_recycle(
             "the reviewed source changed",
         ));
     }
-    let before = crate::fs_integrity::import_content_proof_async(source)
+    let before = crate::fs_integrity::recorded_content_proof_async(source)
         .await
         .map_err(|error| {
             AppError::validation_refused(
@@ -999,6 +999,7 @@ pub(crate) async fn execute_new_conflict_recycle(
                 format!("could not verify the reviewed source before recycling: {error}"),
             )
         })?;
+    let before = crate::media_issues::content_identity(&before);
     // Do not use the ordinary recycle path's copy-then-unlink fallback. It
     // cannot condition the final unlink on the reviewed source identity.
     let disk = Disk::process();
@@ -1028,12 +1029,12 @@ pub(crate) async fn execute_new_conflict_recycle(
     }
     match (
         reviewed_recycle_identity_matches(&payload, expected_source_version, linked_copy).await,
-        crate::fs_integrity::import_content_proof_async(&payload).await,
+        crate::media_issues::reported_content_at(&payload, &before).await,
     ) {
-        (Ok(true), Ok(after)) if after == before => {}
-        (identity, proof) => {
+        (Ok(true), Ok(crate::media_issues::ReportedContent::Held)) => {}
+        (identity, held) => {
             let rollback = disk.move_onto_free_name(&payload, source).await;
-            let detail = match (identity, proof) {
+            let detail = match (identity, held) {
                 (Ok(false), _) => "the source changed during the recycle move".to_string(),
                 (_, Err(error)) => format!("the recycled payload could not be verified: {error}"),
                 _ => "the recycled payload changed identity".to_string(),
@@ -1140,8 +1141,9 @@ pub(crate) async fn recover_reviewed_recycle(
             "the recycle payload no longer matches the reviewed file",
         ));
     }
-    let proof = crate::fs_integrity::import_content_proof_async(&payload).await?;
-    if !crate::media_issues::content_matches_proof(&issue.content, &proof) {
+    if crate::media_issues::reported_content_at(&payload, &issue.content).await?
+        != crate::media_issues::ReportedContent::Held
+    {
         return Err(AppError::validation_refused(
             crate::delete_refusal::PREVIEW_STALE,
             "the recycle payload no longer matches the reviewed content",
@@ -4635,7 +4637,7 @@ mod tests {
         let version = crate::location::resolution::file_version(&source)
             .await
             .unwrap();
-        let proof = crate::fs_integrity::import_content_proof_async(&source)
+        let proof = crate::fs_integrity::recorded_content_proof_async(&source)
             .await
             .unwrap();
         let receipt = prepare_conflict_recycle(&config, &source, manifest)

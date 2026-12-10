@@ -845,6 +845,56 @@ impl AppUseCase {
                 "lifecycle file targets changed; another evaluation is required",
             ));
         }
+        let mut guards = Vec::new();
+        if reads_storage {
+            // Capacity can change after each unlink. Until configured roots
+            // carry a portable volume identity, serialize all storage-pressure
+            // deletions rather than letting two roots on the same filesystem
+            // make decisions from the same stale measurement.
+            let Some(guard) = self
+                .runtime
+                .jobs
+                .interactive_operation_guards
+                .try_acquire("lifecycle-storage-deletion")
+                .await
+            else {
+                self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
+                    .await?;
+                return Ok(ActionResult::Held {
+                    reason: execution_reason::STORAGE_DELETION_IN_PROGRESS,
+                    detail: serde_json::to_value(checkpoint)
+                        .map_err(|error| AppError::Repository(error.to_string()))?,
+                });
+            };
+            guards.push(guard);
+        }
+        for file in &checkpoint.files {
+            let Some(guard) = self
+                .runtime
+                .jobs
+                .interactive_operation_guards
+                .try_acquire(&format!("media-file:{}", file.file_id))
+                .await
+            else {
+                if reads_storage {
+                    self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
+                        .await?;
+                    return Ok(ActionResult::Held {
+                        reason: execution_reason::STORAGE_DELETION_IN_PROGRESS,
+                        detail: serde_json::to_value(checkpoint)
+                            .map_err(|error| AppError::Repository(error.to_string()))?,
+                    });
+                }
+                return Err(AppError::Repository(
+                    "another deletion owns this media file".into(),
+                ));
+            };
+            guards.push(guard);
+        }
+        // Plans are prepared again only while every file's guard is held, so
+        // no other deletion of the file runs between the new plan and its
+        // use; a run held above keeps its saved plans and prepares them again
+        // when it resumes.
         // A plan an earlier build wrote holds proofs this build does not
         // read. Each such file, still the catalog's (above) and still of the
         // content any earlier hash recorded, has its plan prepared again;
@@ -904,52 +954,6 @@ impl AppUseCase {
                     );
                 }
             }
-        }
-        let mut guards = Vec::new();
-        if reads_storage {
-            // Capacity can change after each unlink. Until configured roots
-            // carry a portable volume identity, serialize all storage-pressure
-            // deletions rather than letting two roots on the same filesystem
-            // make decisions from the same stale measurement.
-            let Some(guard) = self
-                .runtime
-                .jobs
-                .interactive_operation_guards
-                .try_acquire("lifecycle-storage-deletion")
-                .await
-            else {
-                self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
-                    .await?;
-                return Ok(ActionResult::Held {
-                    reason: execution_reason::STORAGE_DELETION_IN_PROGRESS,
-                    detail: serde_json::to_value(checkpoint)
-                        .map_err(|error| AppError::Repository(error.to_string()))?,
-                });
-            };
-            guards.push(guard);
-        }
-        for file in &checkpoint.files {
-            let Some(guard) = self
-                .runtime
-                .jobs
-                .interactive_operation_guards
-                .try_acquire(&format!("media-file:{}", file.file_id))
-                .await
-            else {
-                if reads_storage {
-                    self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
-                        .await?;
-                    return Ok(ActionResult::Held {
-                        reason: execution_reason::STORAGE_DELETION_IN_PROGRESS,
-                        detail: serde_json::to_value(checkpoint)
-                            .map_err(|error| AppError::Repository(error.to_string()))?,
-                    });
-                }
-                return Err(AppError::Repository(
-                    "another deletion owns this media file".into(),
-                ));
-            };
-            guards.push(guard);
         }
         // Persist intent before either the monitoring or filesystem mutation.
         checkpoint.mutation_started = true;
