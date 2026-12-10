@@ -4517,6 +4517,8 @@ const cs: LocaleDictionary = {
     "Čeká na worker s kodérem profilu.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Čeká se na worker, jehož kodér zapisuje 10bitové video.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Čeká se na worker, jehož ffmpeg zapisuje Dolby Vision kodérem profilu.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Čeká se na worker dost nový na to, aby tuto úlohu spustil.",
   "transcoding.job.reason.attachmentsLost":

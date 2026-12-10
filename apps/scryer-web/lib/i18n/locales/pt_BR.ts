@@ -7742,6 +7742,8 @@ const pt_BR: LocaleDictionary = {
     "Aguardando um worker que tenha o codificador do perfil.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Aguardando um worker cujo codificador grave vídeo de 10 bits.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Aguardando um worker cujo ffmpeg grave Dolby Vision com o codificador do perfil.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Aguardando um worker recente o bastante para executar esta tarefa.",
   "transcoding.job.reason.attachmentsLost":

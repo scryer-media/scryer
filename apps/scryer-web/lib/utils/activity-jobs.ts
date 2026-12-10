@@ -727,6 +727,8 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
     "transcoding.job.reason.waitingForCapableWorker",
   TRANSCODE_JOB_WAITING_FOR_TEN_BIT_ENCODER:
     "transcoding.job.reason.waitingForTenBitEncoder",
+  TRANSCODE_JOB_WAITING_FOR_DOLBY_VISION_ENCODER:
+    "transcoding.job.reason.waitingForDolbyVisionEncoder",
   TRANSCODE_JOB_WAITING_FOR_NEWER_WORKER:
     "transcoding.job.reason.waitingForNewerWorker",
   TRANSCODE_JOB_ATTACHMENTS_LOST: "transcoding.job.reason.attachmentsLost",

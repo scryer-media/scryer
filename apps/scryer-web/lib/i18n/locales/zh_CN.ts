@@ -7177,6 +7177,8 @@ const zh_CN: LocaleDictionary = {
     "正在等待具备该配置文件编码器的工作节点。",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "正在等待编码器能写入 10 位视频的工作节点。",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "正在等待 ffmpeg 能以该配置文件的编码器写入 Dolby Vision 的工作节点。",
   "transcoding.job.reason.waitingForNewerWorker":
     "正在等待版本足够新、能运行此任务的工作节点。",
   "transcoding.job.reason.attachmentsLost": "编码后的文件缺少源文件中的附件。",

@@ -87,6 +87,10 @@ pub const WAITING_FOR_CAPABLE_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_CAPABLE_
 /// Waiting: a connected worker can run the profile's encoder, but none of
 /// them lists 10-bit output for it.
 pub const WAITING_FOR_TEN_BIT_ENCODER: &str = "TRANSCODE_JOB_WAITING_FOR_TEN_BIT_ENCODER";
+/// Waiting: the job keeps the source's Dolby Vision, and a connected worker
+/// can run the profile's encoder, but no worker's ffmpeg lists Dolby Vision
+/// coding for it.
+pub const WAITING_FOR_DOLBY_VISION_ENCODER: &str = "TRANSCODE_JOB_WAITING_FOR_DOLBY_VISION_ENCODER";
 /// Waiting: a connected worker can run the job, but none is known to read
 /// the pass fields it needs (a bit depth other than the source's, or
 /// attachments).
@@ -202,6 +206,7 @@ pub const ALL: &[&str] = &[
     WAITING_FOR_FREE_WORKER,
     WAITING_FOR_CAPABLE_WORKER,
     WAITING_FOR_TEN_BIT_ENCODER,
+    WAITING_FOR_DOLBY_VISION_ENCODER,
     WAITING_FOR_NEWER_WORKER,
     WAITING_IN_QUEUE,
     WAITING_FOR_WORKER_RETURN,

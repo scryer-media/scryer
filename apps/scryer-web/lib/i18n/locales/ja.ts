@@ -7676,6 +7676,8 @@ const ja: LocaleDictionary = {
     "プロファイルのエンコーダーを持つワーカーを待っています。",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "10 ビット映像を書き出せるエンコーダーを持つワーカーを待っています。",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "プロファイルのエンコーダーで Dolby Vision を書き出せる ffmpeg を持つワーカーを待っています。",
   "transcoding.job.reason.waitingForNewerWorker":
     "このジョブを実行できる新しいワーカーを待っています。",
   "transcoding.job.reason.attachmentsLost":

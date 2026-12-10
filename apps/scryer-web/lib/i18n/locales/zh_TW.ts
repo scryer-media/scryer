@@ -4240,6 +4240,8 @@ const zh_TW: LocaleDictionary = {
     "正在等待具備該設定檔編碼器的工作節點。",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "正在等待編碼器能寫入 10 位元視訊的工作節點。",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "正在等待 ffmpeg 能以該設定檔編碼器寫入 Dolby Vision 的工作節點。",
   "transcoding.job.reason.waitingForNewerWorker":
     "正在等待版本夠新、能執行此工作的工作節點。",
   "transcoding.job.reason.attachmentsLost":

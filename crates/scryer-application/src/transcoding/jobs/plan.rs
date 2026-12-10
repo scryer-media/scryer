@@ -2107,6 +2107,16 @@ impl EncoderDepths {
     fn writes_dolby_vision(&self, encoder: PlannedEncoder) -> bool {
         encoder.writes_dolby_vision() && self.dolby_vision.contains(encoder.ffmpeg_name())
     }
+
+    /// These depths, as if every listed encoder also listed its Dolby Vision
+    /// option: to tell a worker that lacks only that option from one that
+    /// cannot run the encoder at all.
+    pub fn with_every_dolby_vision(&self) -> Self {
+        Self {
+            depths: self.depths.clone(),
+            dolby_vision: self.depths.keys().cloned().collect(),
+        }
+    }
 }
 
 /// The depth beyond 8 bits an encoder must list to run the video: 10 when

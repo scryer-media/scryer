@@ -7736,6 +7736,8 @@ const de: LocaleDictionary = {
     "Wartet auf einen Worker mit dem Encoder des Profils.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Wartet auf einen Worker, dessen Encoder 10-Bit-Video schreibt.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Wartet auf einen Worker, dessen ffmpeg mit dem Encoder des Profils Dolby Vision schreibt.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Wartet auf einen Worker, der neu genug für diesen Auftrag ist.",
   "transcoding.job.reason.attachmentsLost":

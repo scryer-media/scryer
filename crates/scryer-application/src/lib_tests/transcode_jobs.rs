@@ -430,6 +430,16 @@ impl Fixture {
     /// A worker whose encoders all list `depths`.
     async fn worker_listing(&self, name: &str, check_in: WorkerCheckIn, depths: &[u8]) -> String {
         let capabilities = listed_capabilities(&check_in, depths);
+        self.worker_reporting(name, check_in, capabilities).await
+    }
+
+    /// A worker that checked in with `check_in` and reports `capabilities`.
+    async fn worker_reporting(
+        &self,
+        name: &str,
+        check_in: WorkerCheckIn,
+        capabilities: WorkerCapabilities,
+    ) -> String {
         let id = self
             .app
             .register_transcode_worker(&self.admin, name)
@@ -5988,12 +5998,66 @@ async fn a_dolby_vision_title_queued_with_an_av1_profile_is_encoded_keeping_dolb
     let title = d.scratch.path().join(&d.job.id).join("title.mkv");
     assert!(title.exists(), "the title stays as the source");
     // The only worker's ffmpeg does not list Dolby Vision for its encoder,
-    // so the encode is not given to it.
+    // so the encode is not given to it, and the job says so.
     let starts = d.f.started().len();
     d.f.pass().await;
     assert_eq!(d.f.started().len(), starts, "no worker can carry it");
     assert_eq!(d.f.job(&d.job.id).await.state, TranscodeJobState::Queued);
+    assert_eq!(
+        d.f.waiting_for(&job).await.as_deref(),
+        Some(refusal::WAITING_FOR_DOLBY_VISION_ENCODER)
+    );
+    // A pass that finds nothing new leaves the reason as it is.
+    d.f.pass().await;
+    assert_eq!(
+        d.f.waiting_for(&job).await.as_deref(),
+        Some(refusal::WAITING_FOR_DOLBY_VISION_ENCODER)
+    );
     assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+/// A Dolby Vision encode whose workers lack only the Dolby Vision listing
+/// waits with its own reason, and the first worker that lists it takes the
+/// job.
+#[tokio::test]
+async fn a_dolby_vision_encode_waits_for_a_worker_whose_ffmpeg_codes_it() {
+    let mut d = disc_fixture_with(2, true, with_dolby_vision).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DolbyVisionTitleAnalyzer);
+    d.copy_all(2).await;
+    let job = wait_for("the job to encode the title", || async {
+        let job = d.f.job(&d.job.id).await;
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == crate::transcoding::jobs::disc::DiscStage::Encode)
+            .then_some(job)
+    })
+    .await;
+    d.f.pass().await;
+    assert_eq!(
+        d.f.waiting_for(&job).await.as_deref(),
+        Some(refusal::WAITING_FOR_DOLBY_VISION_ENCODER)
+    );
+
+    let check_in = software_worker();
+    let mut capabilities = listed_capabilities(&check_in, &[8, 10]);
+    for encoder in &mut capabilities.ffmpeg.video_encoders {
+        encoder.dolby_vision = true;
+    }
+    let coder =
+        d.f.worker_reporting("Dolby Vision box", check_in, capabilities)
+            .await;
+    let starts = d.f.started().len();
+    d.f.pass().await;
+    let started = d.f.link.started.lock().unwrap().clone();
+    assert_eq!(started.len(), starts + 1, "the encode starts");
+    assert_eq!(started[starts].0, coder);
+    let video = started[starts]
+        .1
+        .pass
+        .video
+        .clone()
+        .expect("the video is encoded");
+    assert!(video.dolby_vision, "the encode carries Dolby Vision");
 }
 
 #[tokio::test]

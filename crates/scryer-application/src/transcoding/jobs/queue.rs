@@ -1154,6 +1154,9 @@ struct Capable {
     workers: Vec<(String, Option<PlannedEncoder>)>,
     /// None is able, but one would be with a deeper-than-8-bit encoder.
     lacks_only_depth: bool,
+    /// None is able, but one would be if its ffmpeg listed Dolby Vision
+    /// coding for the encoder.
+    lacks_only_dolby_vision: bool,
     /// None is able, but one would be if it read the newer pass fields.
     lacks_only_fields: bool,
 }
@@ -2958,10 +2961,29 @@ impl AppUseCase {
                                 plan::choose_encoder(&job.plan, check_in, None).is_some()
                             })
                         });
+                    // Whether a worker could run it but for its ffmpeg's
+                    // Dolby Vision listing.
+                    let lacks_only_dolby_vision = workers.is_empty()
+                        && !lacks_only_fields
+                        && job
+                            .plan
+                            .video
+                            .as_ref()
+                            .is_some_and(|video| video.dolby_vision)
+                        && eligible.iter().any(|view| {
+                            view.worker.check_in.as_ref().is_some_and(|check_in| {
+                                let listing = depths_by_id
+                                    .get(view.worker.id.as_str())
+                                    .map_or(&no_depths, |depths| depths.as_ref())
+                                    .with_every_dolby_vision();
+                                plan::choose_encoder(&job.plan, check_in, Some(&listing)).is_some()
+                            })
+                        });
                     Capable {
                         lacks_only_fields: workers.is_empty() && lacks_only_fields,
                         workers,
                         lacks_only_depth,
+                        lacks_only_dolby_vision,
                     }
                 });
             let failed_on = state.failed_on.get(&job_id);
@@ -3030,6 +3052,8 @@ impl AppUseCase {
                 refusal::WAITING_FOR_NEWER_WORKER
             } else if capable.lacks_only_depth {
                 refusal::WAITING_FOR_TEN_BIT_ENCODER
+            } else if capable.lacks_only_dolby_vision {
+                refusal::WAITING_FOR_DOLBY_VISION_ENCODER
             } else if capable.workers.is_empty() {
                 refusal::WAITING_FOR_CAPABLE_WORKER
             } else if waiting_before {

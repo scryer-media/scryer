@@ -7519,6 +7519,8 @@ const ko: LocaleDictionary = {
     "프로필의 인코더가 있는 워커를 기다리는 중입니다.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "10비트 영상을 쓸 수 있는 인코더가 있는 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "프로필의 인코더로 Dolby Vision을 쓸 수 있는 ffmpeg가 있는 워커를 기다리는 중입니다.",
   "transcoding.job.reason.waitingForNewerWorker":
     "이 작업을 실행할 만큼 최신인 워커를 기다리는 중입니다.",
   "transcoding.job.reason.attachmentsLost":

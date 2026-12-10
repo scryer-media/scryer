@@ -7607,6 +7607,8 @@ const nl: LocaleDictionary = {
     "Wacht op een worker met de encoder van het profiel.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Wacht op een worker waarvan de encoder 10-bits video schrijft.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Wacht op een worker waarvan ffmpeg Dolby Vision schrijft met de encoder van het profiel.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Wacht op een worker die nieuw genoeg is om deze taak uit te voeren.",
   "transcoding.job.reason.attachmentsLost":

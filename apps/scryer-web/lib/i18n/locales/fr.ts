@@ -7794,6 +7794,8 @@ const fr: LocaleDictionary = {
     "En attente d'un worker disposant de l'encodeur du profil.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "En attente d'un worker dont l'encodeur écrit de la vidéo 10 bits.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "En attente d'un worker dont le ffmpeg écrit du Dolby Vision avec l'encodeur du profil.",
   "transcoding.job.reason.waitingForNewerWorker":
     "En attente d'un worker assez récent pour exécuter cette tâche.",
   "transcoding.job.reason.attachmentsLost":

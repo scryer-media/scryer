@@ -2169,6 +2169,8 @@ const ru: LocaleDictionary = {
     "Ожидает обработчик с кодировщиком профиля.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Ожидает обработчик, чей кодировщик записывает 10-битное видео.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Ожидает обработчик, чей ffmpeg записывает Dolby Vision кодировщиком профиля.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Ожидает обработчик, достаточно новый для этой задачи.",
   "transcoding.job.reason.attachmentsLost":
