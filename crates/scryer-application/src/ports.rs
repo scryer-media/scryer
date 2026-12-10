@@ -10645,18 +10645,23 @@ pub trait ExternalImportSetupSecretDraftRepository: Send + Sync {
 
 #[async_trait]
 pub trait DownloadQueueCommandRepository: Send + Sync {
+    /// Queue a removal. `remove_data` asks the download client to delete the
+    /// download's files too. A removal already pending for the same item is
+    /// returned instead of a new one, and takes `remove_data` when it is set.
     async fn queue_delete_command(
         &self,
         client_id: Option<&str>,
         client_type: &str,
         download_client_item_id: &str,
         is_history: bool,
+        remove_data: bool,
         requested_by_user_id: Option<&str>,
     ) -> AppResult<crate::DownloadQueueCommandRecord>;
 
     /// Persist the already-resolved canonical identity alongside the legacy
     /// queue-command tuple. Implementations that do not yet store it retain
     /// the legacy queue behavior.
+    #[allow(clippy::too_many_arguments)]
     async fn queue_delete_command_for_download(
         &self,
         _canonical_download_id: Option<&DownloadId>,
@@ -10664,6 +10669,7 @@ pub trait DownloadQueueCommandRepository: Send + Sync {
         client_type: &str,
         download_client_item_id: &str,
         is_history: bool,
+        remove_data: bool,
         requested_by_user_id: Option<&str>,
     ) -> AppResult<crate::DownloadQueueCommandRecord> {
         self.queue_delete_command(
@@ -10671,6 +10677,7 @@ pub trait DownloadQueueCommandRepository: Send + Sync {
             client_type,
             download_client_item_id,
             is_history,
+            remove_data,
             requested_by_user_id,
         )
         .await

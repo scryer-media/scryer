@@ -2255,6 +2255,7 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: weaver_seeding_snapshot(job),
         client_job_protocol: weaver_client_job_protocol(job),
         attention_declared_extent: None,

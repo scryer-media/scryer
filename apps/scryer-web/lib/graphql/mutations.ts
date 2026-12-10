@@ -3531,6 +3531,15 @@ export const markTrackedDownloadFailedMutation = `mutation MarkTrackedDownloadFa
   }
 }`;
 
+export const retryTrackedDownloadImportMutation = `mutation RetryTrackedDownloadImport($input: RetryTrackedDownloadImportInput!) {
+  retryTrackedDownloadImport(input: $input) {
+    kind
+    downloadClientItemId
+    clientId
+    clientType
+  }
+}`;
+
 export const assignTrackedDownloadTitleMutation = `mutation AssignTrackedDownloadTitle($input: AssignTrackedDownloadTitleInput!) {
   assignTrackedDownloadTitle(input: $input) {
     kind

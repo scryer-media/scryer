@@ -328,6 +328,7 @@ fn download_history_item_from_terminal_row(
         tracked_status: None,
         tracked_status_messages: row.tracked_detail.into_iter().collect(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     })

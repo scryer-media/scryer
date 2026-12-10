@@ -15,6 +15,7 @@ type QueueRowResult = {
   statusLabel: string;
   canDismissImport: boolean;
   canResumeImportTracking: boolean;
+  canRetryImportNow: boolean;
   canPause: boolean;
   canResume: boolean;
 };
@@ -320,4 +321,25 @@ test("blocked warnings offer dismissal only when the canonical grab is known", (
     translate,
   );
   assert.equal(unknownGrab.canDismissImport, false);
+});
+
+test("retry now is offered only when the server offers it", () => {
+  const blocked = deriveQueueRowPresentation(blockedItem(), translate);
+  assert.equal(blocked.canRetryImportNow, false);
+  const waiting = deriveQueueRowPresentation(
+    blockedItem({
+      displayState: "IMPORT_PENDING",
+      trackedState: "IMPORT_PENDING",
+      importActions: {
+        manualImportInteractive: true,
+        manualImportDirect: false,
+        assignTitle: false,
+        ignore: false,
+        markFailed: true,
+        retryImportNow: true,
+      },
+    }),
+    translate,
+  );
+  assert.equal(waiting.canRetryImportNow, true);
 });

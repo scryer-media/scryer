@@ -589,6 +589,7 @@ const DOWNLOAD_QUEUE_ITEM_FIELDS = `
     importActions {
       dismissImportWarning
       resumeImportTracking
+      retryImportNow
       manualImportInteractive
       manualImportDirect
       assignTitle
@@ -6955,5 +6956,13 @@ export const posterPushTargetsQuery = `query PosterPushTargets {
   posterPushTargets {
     connectionId displayName provider silo enabled available pushed changed failed
     itemBadges { kind badged unsupported skipped changed failed }
+  }
+}`;
+
+export const downloadRemovalOptionsQuery = `query DownloadRemovalOptions($input: DownloadRemovalOptionsInput!) {
+  downloadRemovalOptions(input: $input) {
+    deleteFilesAvailable
+    deleteFilesUnavailableReason
+    deleteFilesByDefault
   }
 }`;

@@ -21,6 +21,12 @@ test("normalizes supported locale aliases and falls back to English", () => {
   assert.equal(normalizeLocale("nl-NL"), "nld");
   assert.equal(normalizeLocale("nl-BE"), "nld");
   assert.equal(normalizeLocale("cs-CZ"), "ces");
+  assert.equal(normalizeLocale("sv-SE"), "swe");
+  assert.equal(normalizeLocale("nb-NO"), "nor");
+  assert.equal(normalizeLocale("no"), "nor");
+  assert.equal(normalizeLocale("sr-Cyrl-RS"), "srp");
+  assert.equal(normalizeLocale("uk-UA"), "ukr");
+  assert.equal(normalizeLocale("el"), "ell");
   assert.equal(normalizeLocale("unknown"), "eng");
 });
 
@@ -48,6 +54,29 @@ test("offers Russian metadata using the canonical language code", () => {
   );
   for (const locale of ["rus", "ru", "ru-RU", "RU_ru"]) {
     assert.equal(metadataLanguageForUi(locale), "rus");
+  }
+});
+
+test("offers every newer interface language for metadata", () => {
+  for (const code of [
+    "dan",
+    "ell",
+    "fin",
+    "hun",
+    "nor",
+    "pol",
+    "ron",
+    "srp",
+    "swe",
+    "tur",
+    "ukr",
+  ]) {
+    assert.equal(
+      METADATA_LANGUAGES.some((language) => language.code === code),
+      true,
+      code,
+    );
+    assert.equal(metadataLanguageForUi(code), code);
   }
 });
 
@@ -99,6 +128,17 @@ test("every deferred locale has a valid loader", async () => {
     "rus",
     "nld",
     "ces",
+    "dan",
+    "ell",
+    "fin",
+    "hun",
+    "nor",
+    "pol",
+    "ron",
+    "srp",
+    "swe",
+    "tur",
+    "ukr",
   ];
   for (const locale of locales) {
     const dictionary = await loadLocaleDictionary(locale);

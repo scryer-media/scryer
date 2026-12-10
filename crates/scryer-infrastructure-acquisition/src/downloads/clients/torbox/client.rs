@@ -2655,6 +2655,7 @@ fn remote_queue_item(
             Vec::new()
         },
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }

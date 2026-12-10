@@ -792,6 +792,7 @@ pub(crate) fn queue_item_for(
             Vec::new()
         },
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }

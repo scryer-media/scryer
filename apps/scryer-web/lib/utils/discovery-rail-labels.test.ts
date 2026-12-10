@@ -41,7 +41,7 @@ test("every locale names every rail label with a sentence of its own", async () 
     "../i18n/locales",
   );
   const files = readdirSync(localesDir).filter((name) => name.endsWith(".ts"));
-  assert.equal(files.length, 14);
+  assert.equal(files.length, 25);
   for (const file of files) {
     const locale = (await import(path.join(localesDir, file)))
       .default as Record<string, string>;

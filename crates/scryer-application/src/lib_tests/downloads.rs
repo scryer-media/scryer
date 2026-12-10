@@ -920,6 +920,7 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -1011,6 +1012,7 @@ async fn list_download_queue_uses_live_queue_only_for_all_activity() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -1129,6 +1131,7 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -3362,6 +3365,7 @@ async fn list_download_import_page_uses_runtime_tracked_snapshot_cache() {
                 status_messages: vec!["moving files to nas".to_string()],
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
     let mut projected_item = history_item;
@@ -3508,6 +3512,7 @@ async fn download_import_page_renders_importing_state_from_runtime_snapshot() {
                 status_messages: vec!["Moving files to library.".to_string()],
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
     history_item.tracked_state = Some(TrackedDownloadState::Importing);
@@ -15354,6 +15359,7 @@ async fn list_download_history_page_includes_tracked_terminal_rows_when_client_h
                 status_messages: Vec::new(),
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
     tracked_history_item.facet = Some("movie".to_string());
@@ -15657,6 +15663,7 @@ async fn download_queue_subscription_bootstraps_from_runtime_cache_without_clien
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -15871,6 +15878,7 @@ async fn download_queue_commands_idle_poller_wakes_on_enqueue_and_recovers_on_it
             "nzbget",
             "emberfall-job",
             false,
+            false,
         )
         .await
         .expect("queue delete command");
@@ -15929,7 +15937,14 @@ async fn queue_delete_ends_bound_download_when_client_is_unavailable() {
     });
 
     let command = app
-        .delete_download_queue_item(&user, Some("client-bound"), "NZBGet", "bound-job", false)
+        .delete_download_queue_item(
+            &user,
+            Some("client-bound"),
+            "NZBGet",
+            "bound-job",
+            false,
+            false,
+        )
         .await
         .expect("queue delete command");
     assert_eq!(command.canonical_download_id, Some(canonical_download_id));
@@ -16085,6 +16100,7 @@ async fn completed_legacy_delete_heals_a_conflicting_reused_locator() {
             "weaver",
             "job-heal",
             false,
+            false,
             Some("admin"),
         )
         .await
@@ -16184,11 +16200,25 @@ async fn queue_delete_registry_miss_or_error_uses_legacy_command_and_still_execu
         base_app.with_test_overrides(|services| services.with_download_registry(registry.clone()));
 
     let missed = app
-        .delete_download_queue_item(&user, Some("client-miss"), "nzbget", "miss-job", false)
+        .delete_download_queue_item(
+            &user,
+            Some("client-miss"),
+            "nzbget",
+            "miss-job",
+            false,
+            false,
+        )
         .await
         .expect("queue legacy command after registry miss");
     let failed = app
-        .delete_download_queue_item(&user, Some("client-error"), "nzbget", "error-job", false)
+        .delete_download_queue_item(
+            &user,
+            Some("client-error"),
+            "nzbget",
+            "error-job",
+            false,
+            false,
+        )
         .await
         .expect("queue legacy command after registry error");
     assert_eq!(missed.canonical_download_id, None);
@@ -16827,6 +16857,111 @@ async fn ignoring_a_download_whose_import_settled_is_refused_with_its_reason() {
     );
     assert!(download_submissions.store.lock().await.is_empty());
     assert!(download_client.deleted_requests.lock().await.is_empty());
+}
+
+/// Retry now follows the same rule as its button: only an automatic import
+/// waiting out its retry backoff may run now. Anything else is refused with
+/// the reason code before the tracker is asked; inside the state the request
+/// reaches the tracker as its import retry.
+#[tokio::test]
+async fn retry_now_runs_only_an_import_waiting_out_its_backoff() {
+    crate::test_wait::within_deadline("retry an import now", async {
+        let download_client = Arc::new(StubDownloadClient::default());
+        let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+        let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+        let (tracked_tx, mut tracked_rx) = tokio::sync::mpsc::channel(4);
+        let (base_app, user) = bootstrap_with_cleanup_tracking(
+            download_client,
+            download_submissions,
+            pending_releases,
+        );
+        let app = base_app.with_test_overrides(|services| {
+            services.with_tracked_download_handle(
+                crate::tracked_downloads::TrackedDownloadHandle::new(tracked_tx),
+            )
+        });
+
+        let mut waiting =
+            queue_history_fixture_item("backoff-job-1", DownloadQueueState::Completed, 100);
+        waiting.title_id = None;
+        waiting.is_scryer_origin = true;
+        waiting.tracked_state = Some(TrackedDownloadState::ImportPending);
+        waiting.import_status = Some(ImportStatus::Pending);
+        waiting.import_type = Some(ImportType::SeriesDownload);
+        waiting.tracked_import_retry_at = Some("2026-12-09T20:00:00+00:00".to_string());
+        let mut about_to_run =
+            queue_history_fixture_item("pending-job-1", DownloadQueueState::Completed, 100);
+        about_to_run.title_id = None;
+        about_to_run.tracked_state = Some(TrackedDownloadState::ImportPending);
+        about_to_run.import_status = Some(ImportStatus::Pending);
+        publish_test_download_queue_snapshot(&app, vec![waiting.clone(), about_to_run.clone()])
+            .await;
+        assert!(
+            crate::integration::workflow::derive_download_queue_import_actions(&waiting)
+                .retry_import_now
+        );
+        assert!(
+            !crate::integration::workflow::derive_download_queue_import_actions(&about_to_run)
+                .retry_import_now
+        );
+
+        let error = app
+            .retry_tracked_download_import(
+                &user,
+                Some(&about_to_run.client_id),
+                &about_to_run.client_type,
+                &about_to_run.download_client_item_id,
+            )
+            .await
+            .expect_err("an import with no backoff is not waiting to be retried");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY),
+            "{error:?}"
+        );
+        assert!(
+            tracked_rx.try_recv().is_err(),
+            "a refusal never reaches the tracker"
+        );
+
+        let retry = {
+            let app = app.clone();
+            let user = user.clone();
+            let waiting = waiting.clone();
+            tokio::spawn(async move {
+                app.retry_tracked_download_import(
+                    &user,
+                    Some(&waiting.client_id),
+                    &waiting.client_type,
+                    &waiting.download_client_item_id,
+                )
+                .await
+            })
+        };
+        match tracked_rx
+            .recv()
+            .await
+            .expect("the tracker receives the retry")
+        {
+            crate::tracked_downloads::TrackedDownloadCommand::RetryImport { id, reply } => {
+                assert_eq!(
+                    id,
+                    crate::tracked_downloads::tracked_download_id(
+                        Some(&waiting.client_id),
+                        &waiting.client_type,
+                        &waiting.download_client_item_id,
+                    )
+                );
+                reply.send(Ok(())).expect("reply");
+            }
+            _ => panic!("expected the tracker's import retry"),
+        }
+        retry
+            .await
+            .expect("join")
+            .expect("an import waiting out its backoff runs now");
+    })
+    .await;
 }
 
 /// A settled download keeps a terminal outcome it already reached; the ignore
@@ -24247,6 +24382,7 @@ fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }
@@ -29527,3 +29663,257 @@ async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
 
 #[path = "downloads/transcode_placement.rs"]
 mod transcode_placement;
+
+// ── operator removal: deleting the download's files ───────────────────────
+
+/// A plugin provider whose `qbittorrent` clients take torrents and delete
+/// their own files, so an operator removal can ask for the files to go.
+struct OperatorRemovalTorrentProvider;
+
+impl DownloadClientPluginProvider for OperatorRemovalTorrentProvider {
+    fn client_for_config(
+        &self,
+        _: &scryer_domain::DownloadClientConfig,
+    ) -> Option<Arc<dyn DownloadClient>> {
+        Some(Arc::new(StubDownloadClient {
+            native_data_removal: true,
+            ..Default::default()
+        }))
+    }
+
+    fn available_provider_types(&self) -> Vec<String> {
+        vec!["qbittorrent".to_string(), "torrent-blackhole".to_string()]
+    }
+
+    fn accepted_inputs_for_provider(&self, _: &str) -> Vec<String> {
+        vec!["magnet_uri".to_string(), "torrent_file".to_string()]
+    }
+}
+
+const OPERATOR_REMOVAL_JOB: &str = "removal-job";
+
+struct OperatorRemovalFixture {
+    app: AppUseCase,
+    user: User,
+    download_client: Arc<StubDownloadClient>,
+    commands: Arc<TrackingDownloadQueueCommandRepo>,
+}
+
+/// One bound download sitting in `client_type`'s client `client_id`.
+async fn operator_removal_fixture(client_id: &str, client_type: &str) -> OperatorRemovalFixture {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
+    let (mut base_app, user) =
+        bootstrap_with_delete_queue(download_client.clone(), commands.clone());
+    base_app
+        .services
+        .integrations
+        .download_client_plugin_provider = crate::RuntimeFeature::enabled(Arc::new(
+        OperatorRemovalTorrentProvider,
+    )
+        as Arc<dyn DownloadClientPluginProvider>);
+    base_app
+        .services
+        .integrations
+        .download_client_configs
+        .create(scryer_domain::DownloadClientConfig {
+            id: client_id.to_string(),
+            name: client_id.to_string(),
+            client_type: client_type.to_string(),
+            config_json: "{}".to_string(),
+            client_priority: 0,
+            is_enabled: true,
+            status: Default::default(),
+            last_error: None,
+            last_seen_at: None,
+            proxy_config_id: None,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        })
+        .await
+        .expect("create download client config");
+    let registry = Arc::new(RecordingDownloadRegistry::default());
+    registry
+        .bind(
+            ClientJobLocator::new(Some(client_id), client_type, OPERATOR_REMOVAL_JOB),
+            scryer_domain::download_identity::DownloadId::new(),
+        )
+        .await;
+    let app = base_app.with_test_overrides(|services| {
+        services
+            .with_download_registry(registry.clone())
+            .with_download_submissions(Arc::new(TrackingDownloadSubmissionRepo::default()))
+    });
+    OperatorRemovalFixture {
+        app,
+        user,
+        download_client,
+        commands,
+    }
+}
+
+impl OperatorRemovalFixture {
+    /// Run every queued removal and return what the client was asked to do.
+    async fn run_queued(&self, command_id: &str) -> Vec<(String, bool)> {
+        let token = tokio_util::sync::CancellationToken::new();
+        let handle = tokio::spawn(start_background_download_delete_poller(
+            self.app.clone(),
+            token.child_token(),
+        ));
+        crate::test_wait::within_deadline(
+            "operator removal completes",
+            self.commands.wait_completed(command_id),
+        )
+        .await;
+        token.cancel();
+        handle.await.expect("delete poller should stop cleanly");
+        self.download_client
+            .deleted_requests
+            .lock()
+            .await
+            .iter()
+            .map(|(_, _, id, _, remove_data)| (id.clone(), *remove_data))
+            .collect()
+    }
+
+    async fn remove(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        remove_data: bool,
+    ) -> AppResult<DownloadQueueCommandRecord> {
+        self.app
+            .delete_download_queue_item(
+                &self.user,
+                Some(client_id),
+                client_type,
+                OPERATOR_REMOVAL_JOB,
+                false,
+                remove_data,
+            )
+            .await
+    }
+}
+
+#[tokio::test]
+async fn operator_removal_deletes_files_only_when_asked() {
+    for (client_id, client_type) in [
+        ("client-weaver", "weaver"),
+        ("client-sab", "sabnzbd"),
+        ("client-qbit", "qbittorrent"),
+    ] {
+        for remove_data in [true, false] {
+            let fixture = operator_removal_fixture(client_id, client_type).await;
+            let command = fixture
+                .remove(client_id, client_type, remove_data)
+                .await
+                .expect("queue removal");
+            assert_eq!(command.remove_data, remove_data, "{client_type}");
+            assert_eq!(
+                fixture.run_queued(&command.id).await,
+                vec![(OPERATOR_REMOVAL_JOB.to_string(), remove_data)],
+                "{client_type} remove_data={remove_data}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn operator_removal_refuses_to_delete_files_a_client_cannot_delete() {
+    for (client_id, client_type) in [
+        ("client-nzbget", "nzbget"),
+        ("client-blackhole", "torrent-blackhole"),
+    ] {
+        let fixture = operator_removal_fixture(client_id, client_type).await;
+        let error = fixture
+            .remove(client_id, client_type, true)
+            .await
+            .expect_err("deleting files is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::integration::DOWNLOAD_FILES_DELETE_UNSUPPORTED),
+            "{client_type}"
+        );
+        assert!(fixture.commands.queued.lock().await.is_empty());
+
+        let options = fixture
+            .app
+            .download_removal_options(
+                &fixture.user,
+                Some(client_id),
+                client_type,
+                OPERATOR_REMOVAL_JOB,
+            )
+            .await
+            .expect("removal options");
+        assert!(!options.delete_files_available);
+        assert!(!options.delete_files_by_default);
+        assert_eq!(
+            options.delete_files_unavailable_reason,
+            Some(crate::error_reasons::integration::DOWNLOAD_FILES_DELETE_UNSUPPORTED)
+        );
+    }
+}
+
+#[tokio::test]
+async fn operator_removal_without_a_binding_keeps_the_files() {
+    let fixture = operator_removal_fixture("client-weaver", "weaver").await;
+    let error = fixture
+        .app
+        .delete_download_queue_item(
+            &fixture.user,
+            Some("client-weaver"),
+            "weaver",
+            "unbound-job",
+            false,
+            true,
+        )
+        .await
+        .expect_err("files of an unknown download are not deleted");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::integration::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES)
+    );
+}
+
+#[tokio::test]
+async fn queued_removal_keeps_the_files_once_the_client_cannot_delete_them() {
+    // A removal queued before the client changed: the executor checks again
+    // and removes the entry alone.
+    let fixture = operator_removal_fixture("client-nzbget", "nzbget").await;
+    let id = fixture
+        .commands
+        .seed_pending(Some("client-nzbget"), "nzbget", OPERATOR_REMOVAL_JOB, false)
+        .await;
+    fixture
+        .commands
+        .queued
+        .lock()
+        .await
+        .iter_mut()
+        .for_each(|record| record.remove_data = true);
+    assert_eq!(
+        fixture.run_queued(&id).await,
+        vec![(OPERATOR_REMOVAL_JOB.to_string(), false)]
+    );
+}
+
+#[tokio::test]
+async fn removal_options_offer_file_deletion_for_a_client_that_deletes_its_files() {
+    let fixture = operator_removal_fixture("client-qbit", "qbittorrent").await;
+    let options = fixture
+        .app
+        .download_removal_options(
+            &fixture.user,
+            Some("client-qbit"),
+            "qbittorrent",
+            OPERATOR_REMOVAL_JOB,
+        )
+        .await
+        .expect("removal options");
+    assert!(options.delete_files_available);
+    assert_eq!(options.delete_files_unavailable_reason, None);
+    // No grab record ties the download to a title, so automatic cleanup has
+    // no "remove completed" setting to follow and the box starts unticked.
+    assert!(!options.delete_files_by_default);
+}

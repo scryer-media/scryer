@@ -3681,6 +3681,11 @@ pub struct DownloadQueueItem {
     /// How the title was resolved for tracking.
     #[serde(default)]
     pub tracked_match_type: Option<TitleMatchType>,
+    /// When the next automatic import attempt is due (RFC 3339), while an
+    /// attempt that could not finish waits out its backoff. `None` when no
+    /// automatic re-attempt is scheduled.
+    #[serde(default)]
+    pub tracked_import_retry_at: Option<String>,
     /// Torrent seeding observation from the latest client poll, plus the goals
     /// the grab resolved to. `None` for usenet and for clients that report
     /// nothing.

@@ -1072,6 +1072,8 @@ pub enum DownloadQueueActionKindValue {
     IgnoredTrackedDownload,
     /// A tracked download was marked failed.
     MarkedTrackedDownloadFailed,
+    /// A tracked download's waiting automatic import was set to run now.
+    RetriedTrackedDownloadImport,
     /// A title was assigned to a tracked download.
     AssignedTrackedDownloadTitle,
     /// A tracked download was paused.
@@ -1552,6 +1554,31 @@ pub struct DeleteDownloadInput {
     pub download_client_item_id: String,
     /// Whether deletion should use the provider's history path.
     pub is_history: bool,
+    /// Whether the download client should delete the download's files along
+    /// with its entry. Omitted or false keeps the files on disk.
+    pub remove_data: Option<bool>,
+}
+
+#[derive(InputObject)]
+/// Identity of a download whose removal options are read.
+pub struct DownloadRemovalOptionsInput {
+    /// Download-client identity, when the item is scoped to a configured client.
+    pub client_id: Option<ID>,
+    /// Download-client provider type.
+    pub client_type: String,
+    /// Provider-specific download item identity.
+    pub download_client_item_id: String,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What removing one download from its client may do with its files.
+pub struct DownloadRemovalOptionsPayload {
+    /// Whether the download client can be asked to delete the download's files with it.
+    pub delete_files_available: bool,
+    /// Reason code when the files cannot be deleted with the removal, or null.
+    pub delete_files_unavailable_reason: Option<String>,
+    /// Whether deleting the files starts selected, from the download client's "remove completed" setting.
+    pub delete_files_by_default: bool,
 }
 
 // --- Manual Import ---

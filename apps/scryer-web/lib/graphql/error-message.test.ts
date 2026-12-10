@@ -56,6 +56,17 @@ test("metadata gateway clock skew uses its translated reason, not server text", 
     "rus",
     "nld",
     "ces",
+    "dan",
+    "ell",
+    "fin",
+    "hun",
+    "nor",
+    "pol",
+    "ron",
+    "srp",
+    "swe",
+    "tur",
+    "ukr",
   ]) {
     await loadLocaleDictionary(language);
     const translated = userFacingGraphQlErrorMessage(
@@ -600,6 +611,17 @@ test("media review conditions translate in every supported language without pars
     "rus",
     "nld",
     "ces",
+    "dan",
+    "ell",
+    "fin",
+    "hun",
+    "nor",
+    "pol",
+    "ron",
+    "srp",
+    "swe",
+    "tur",
+    "ukr",
   ]) {
     await loadLocaleDictionary(language);
     for (const reason of reasons) {

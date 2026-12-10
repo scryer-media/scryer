@@ -2,12 +2,13 @@ import * as React from "react";
 import {
   ArrowDownToLine,
   ArrowUp,
-  ShieldBan,
   FileVideo,
   Hourglass,
+  ListX,
   Pencil,
   Puzzle,
-  Trash2,
+  Replace,
+  RotateCcw,
   TriangleAlert,
   X,
   Check,
@@ -162,6 +163,7 @@ export type DashboardPanelData = {
   onDismissRequest: (request: DashboardRequest) => void;
   onImportItem: (item: DownloadQueueItem) => void;
   onMarkImportFailed: (item: DownloadQueueItem) => void;
+  onRetryImportNow: (item: DownloadQueueItem) => void;
   onRemoveImportItem: (item: DownloadQueueItem) => void;
 };
 
@@ -773,6 +775,7 @@ export function ManualImportsPanel({
   busyItemId,
   onImport,
   onMarkFailed,
+  onRetryImportNow,
   onRemove,
   tier,
 }: {
@@ -782,6 +785,7 @@ export function ManualImportsPanel({
   busyItemId: string | null;
   onImport: (item: DownloadQueueItem) => void;
   onMarkFailed: (item: DownloadQueueItem) => void;
+  onRetryImportNow: (item: DownloadQueueItem) => void;
   onRemove: (item: DownloadQueueItem) => void;
 }) {
   const t = useTranslate();
@@ -807,6 +811,7 @@ export function ManualImportsPanel({
               busy={busyItemId === item.id}
               onImport={onImport}
               onMarkFailed={onMarkFailed}
+              onRetryImportNow={onRetryImportNow}
               onRemove={onRemove}
             />
           ))}
@@ -822,6 +827,7 @@ function ImportActivityRow({
   busy,
   onImport,
   onMarkFailed,
+  onRetryImportNow,
   onRemove,
 }: {
   item: DownloadQueueItem;
@@ -829,6 +835,7 @@ function ImportActivityRow({
   busy: boolean;
   onImport: (item: DownloadQueueItem) => void;
   onMarkFailed: (item: DownloadQueueItem) => void;
+  onRetryImportNow: (item: DownloadQueueItem) => void;
   onRemove: (item: DownloadQueueItem) => void;
 }) {
   const t = useTranslate();
@@ -898,24 +905,34 @@ function ImportActivityRow({
             <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
           </IconButton>
         ) : null}
-        {presentation.canMarkFailed ? (
+        {presentation.canRetryImportNow ? (
           <IconButton
             tone="neutral"
-            label={t("queue.markFailedSearchAgain")}
+            label={t("queue.retryImportNow")}
             disabled={busy}
-            onClick={() => onMarkFailed(item)}
+            onClick={() => onRetryImportNow(item)}
           >
-            <ShieldBan className="h-3.5 w-3.5" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           </IconButton>
         ) : null}
         <IconButton
-          tone="delete"
+          tone="neutral"
           label={t("queue.removeFromDownloader")}
           disabled={busy}
           onClick={() => onRemove(item)}
         >
-          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <ListX className="h-3.5 w-3.5" aria-hidden="true" />
         </IconButton>
+        {presentation.canMarkFailed ? (
+          <IconButton
+            tone="delete"
+            label={t("queue.markFailedSearchAgain")}
+            disabled={busy}
+            onClick={() => onMarkFailed(item)}
+          >
+            <Replace className="h-3.5 w-3.5" aria-hidden="true" />
+          </IconButton>
+        ) : null}
       </span>
     </li>
   );
