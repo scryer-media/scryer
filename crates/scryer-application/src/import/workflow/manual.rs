@@ -2169,7 +2169,9 @@ fn reusable_manual_archive_workspace(
 /// (answers are cached, so reopening the dialog asks again only after the
 /// cache lets the answer go). What holds the whole download in the import
 /// holds every folder here: more folders than the import reads, a folder
-/// that cannot be read, or more than one that could hold the film.
+/// that cannot be read, or more than one that could hold the film. Only as
+/// many folders as the import reads are read and listed; the rest are plain
+/// clips.
 pub(crate) async fn manual_import_disc_folder_titles(
     app: &AppUseCase,
     title: &scryer_domain::Title,
@@ -2183,7 +2185,10 @@ pub(crate) async fn manual_import_disc_folder_titles(
         use crate::error_reasons::import as reason;
         use crate::import::disc_folder_pick;
         use crate::media::disc_selection;
-        let folders = disc_folder_pick::folders_for_clips(
+        let disc_folder_pick::DiscFolders {
+            read: folders,
+            more,
+        } = disc_folder_pick::folders_for_clips(
             clips.iter().map(|(clip, size)| (clip.as_path(), *size)),
         );
         if folders.is_empty() {
@@ -2197,7 +2202,7 @@ pub(crate) async fn manual_import_disc_folder_titles(
             .filter(|(_, disc)| disc.as_ref().is_some_and(disc_selection::could_hold_film))
             .map(|(at, _)| at)
             .collect();
-        let download_hold = if roots.len() > disc_import::MAX_DISC_FOLDERS_READ {
+        let download_hold = if more {
             Some(reason::DISC_TITLE_UNCLEAR)
         } else if discs.iter().any(Option::is_none) {
             Some(reason::DISC_NAVIGATION_INCOMPLETE)
@@ -2972,7 +2977,9 @@ pub struct ManualImportFileResult {
     pub error_message: Option<String>,
     /// `MEDIA_PROBE_CONTAINER_TRUNCATED` when the file is shorter than its
     /// container declares: the hold on a failed file, a warning on one the
-    /// operator imported anyway.
+    /// operator imported anyway. For a disc title that did not land, the
+    /// disc's hold code, or `IMPORT_DISC_REMUX_QUEUED` when a disc job copies
+    /// it, which is not a failure.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason_code: Option<String>,
     /// For a file shorter than its container declares, the structure behind
@@ -3020,6 +3027,35 @@ fn with_container_truncation(
         result.declared_extent = declared_extent;
     }
     result
+}
+
+/// [`with_container_truncation`] for a movie file the canonical movie import
+/// judged, which also keeps any other import reason this release knows on a
+/// file that did not land: a disc hold's code, or `IMPORT_DISC_REMUX_QUEUED`
+/// when a disc job copies the picked title. A queued copy is not an error,
+/// so it carries no error code.
+fn with_movie_import_reason(
+    result: ManualImportFileResult,
+    reason_code: Option<&str>,
+    declared_extent: Option<scryer_media_types::DeclaredExtent>,
+) -> ManualImportFileResult {
+    let mut result = with_container_truncation(result, reason_code, declared_extent);
+    if !result.success
+        && result.reason_code.is_none()
+        && let Some(code) = crate::integration::workflow::known_import_reason_code(reason_code)
+    {
+        if code == crate::error_reasons::import::DISC_REMUX_QUEUED {
+            result.error_code = None;
+        }
+        result.reason_code = Some(code);
+    }
+    result
+}
+
+/// Whether a file result is a disc title whose copy a disc job runs: the
+/// import places it when the job ends.
+fn manual_file_disc_copy_queued(result: &ManualImportFileResult) -> bool {
+    result.reason_code.as_deref() == Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
 }
 
 fn manual_import_skipped_file_result(
@@ -3316,18 +3352,40 @@ pub(crate) async fn fail_active_manual_import_for_source(
 /// attempted succeeded and at least one file landed. Skipped mappings (movie
 /// samples/extras beside the primary) are deliberate non-imports and never
 /// count against completion; an import that attempted nothing is not complete.
+///
+/// A disc title whose copy a disc job runs is neither: the import is
+/// `Skipped`, as an automatic import that queues the copy is, and the job
+/// places the title through it when the copy ends. A real failure beside it
+/// still fails the import, and it is never `Completed` while the copy is
+/// open, so the job's placement is not taken as already done.
 fn manual_import_terminal_status_and_error(
     results: &[ManualImportFileResult],
 ) -> (ImportStatus, Option<ImportErrorCode>, Option<String>) {
     let attempted = results.iter().filter(|result| !result.skipped);
     let mut succeeded = 0usize;
     let mut first_failure = None;
+    let mut first_queued = None;
     for result in attempted {
         if result.success {
             succeeded += 1;
+        } else if manual_file_disc_copy_queued(result) {
+            first_queued.get_or_insert(result);
         } else if first_failure.is_none() {
             first_failure = Some(result);
         }
+    }
+
+    if let (None, Some(queued)) = (first_failure, first_queued) {
+        return (
+            ImportStatus::Skipped,
+            None,
+            queued
+                .error_message
+                .as_deref()
+                .map(str::trim)
+                .filter(|message| !message.is_empty())
+                .map(str::to_string),
+        );
     }
 
     match first_failure {
@@ -4388,7 +4446,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                         if success {
                             self_notified_results.insert(results.len());
                         }
-                        with_container_truncation(
+                        with_movie_import_reason(
                             manual_import_file_result(
                                 mapping,
                                 success,
@@ -6257,6 +6315,99 @@ mod manual_import_recovery_tests {
 
         let (status, ..) = manual_import_terminal_status_and_error(&[]);
         assert_eq!(status, ImportStatus::Failed);
+    }
+
+    /// The canonical movie import's result for a disc title: not landed,
+    /// with its reason code and message.
+    fn disc_movie_result(reason_code: &str, message: &str) -> ManualImportFileResult {
+        let mapping = ManualImportFileMapping {
+            file_path: "/downloads/Disc/BDMV/STREAM/00001.m2ts".to_string(),
+            episode_id: None,
+            episode_ids: Vec::new(),
+            series_movie_link_id: None,
+            disc_selection: None,
+            profile_slot: None,
+        };
+        with_movie_import_reason(
+            manual_import_file_result(
+                &mapping,
+                false,
+                None,
+                Some(ImportErrorCode::Unknown),
+                Some(message.to_string()),
+            ),
+            Some(reason_code),
+            None,
+        )
+    }
+
+    /// A disc title a disc job copies keeps `IMPORT_DISC_REMUX_QUEUED` and no
+    /// error code; the import is skipped, not failed, and the queue overlay
+    /// names the code.
+    #[test]
+    fn a_queued_disc_copy_is_skipped_with_its_reason_code() {
+        let queued = disc_movie_result(
+            crate::error_reasons::import::DISC_REMUX_QUEUED,
+            "a disc job copies the title",
+        );
+        assert_eq!(
+            queued.reason_code.as_deref(),
+            Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+        );
+        assert_eq!(queued.error_code, None);
+
+        let results = [queued, skipped_movie_extra("sample.mkv")];
+        let (status, code, message) = manual_import_terminal_status_and_error(&results);
+        assert_eq!(status, ImportStatus::Skipped);
+        assert_eq!(code, None);
+        assert_eq!(message.as_deref(), Some("a disc job copies the title"));
+
+        let mut record = completed_manual_import_record("qbittorrent", true);
+        let mut result: ManualImportExecutionResult =
+            serde_json::from_str(record.result_json.as_deref().unwrap()).unwrap();
+        result.status = status;
+        result.file_results = results.to_vec();
+        record.status = status;
+        record.result_json = Some(serde_json::to_string(&result).unwrap());
+        assert_eq!(
+            crate::import_record_result_overlay(&record)
+                .reason_code
+                .as_deref(),
+            Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+        );
+        assert!(completed_manual_import_recovery(&record).is_none());
+    }
+
+    /// A disc hold keeps its own code and still fails the import; a real
+    /// failure beside a queued copy fails it too.
+    #[test]
+    fn a_disc_hold_fails_with_its_reason_code() {
+        for code in [
+            crate::error_reasons::import::DISC_TITLE_UNCLEAR,
+            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
+        ] {
+            let held = disc_movie_result(code, "the disc is held");
+            assert_eq!(held.reason_code.as_deref(), Some(code));
+            assert_eq!(held.error_code, Some(ImportErrorCode::Unknown));
+            let (status, error_code, message) = manual_import_terminal_status_and_error(&[held]);
+            assert_eq!(status, ImportStatus::Failed, "{code}");
+            assert_eq!(error_code, Some(ImportErrorCode::Unknown));
+            assert_eq!(message.as_deref(), Some("the disc is held"));
+        }
+
+        let (status, _, message) = manual_import_terminal_status_and_error(&[
+            disc_movie_result(
+                crate::error_reasons::import::DISC_REMUX_QUEUED,
+                "a disc job copies the title",
+            ),
+            attempted("other.mkv", false, Some("no space left on device")),
+        ]);
+        assert_eq!(status, ImportStatus::Failed);
+        assert_eq!(message.as_deref(), Some("no space left on device"));
+
+        // A code this release does not know is not carried.
+        let unknown = disc_movie_result("SOMETHING_ELSE", "held");
+        assert_eq!(unknown.reason_code, None);
     }
 }
 

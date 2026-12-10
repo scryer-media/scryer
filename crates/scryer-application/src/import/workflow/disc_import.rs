@@ -138,10 +138,8 @@ pub(super) enum DiscStart {
     Held(Option<&'static str>),
 }
 
-/// The most Blu-ray folders read for one download. A download with more is
-/// a collection, which does not say which disc is the film.
 #[cfg(feature = "runtime-media-analysis")]
-pub(super) const MAX_DISC_FOLDERS_READ: usize = 4;
+use crate::import::disc_folder_pick::MAX_DISC_FOLDERS_READ;
 
 /// Starts the copy of the film of the disc folder that holds `clip`, the
 /// download's largest file:

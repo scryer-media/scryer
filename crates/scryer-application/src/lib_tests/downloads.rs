@@ -30421,6 +30421,13 @@ async fn a_picked_title_of_a_held_disc_is_copied_by_a_job() {
     let results = pick_disc_title(&fixture, &import_id, &clip, "00801").await;
     assert_eq!(results.len(), 1, "{results:?}");
     assert!(results[0].dest_path.is_none(), "{results:?}");
+    // The queued copy says so by its code and is not an error.
+    assert_eq!(
+        results[0].reason_code.as_deref(),
+        Some(crate::error_reasons::import::DISC_REMUX_QUEUED),
+        "{results:?}"
+    );
+    assert_eq!(results[0].error_code, None, "{results:?}");
 
     let jobs = open_transcode_jobs(&fixture).await;
     assert_eq!(jobs.len(), 1, "{jobs:?}");
@@ -30468,10 +30475,83 @@ async fn a_pick_naming_a_missing_title_queues_nothing() {
     let results = pick_disc_title(&fixture, &import_id, &clip, "00999").await;
     assert_eq!(results.len(), 1, "{results:?}");
     assert!(!results[0].success, "{results:?}");
+    assert_eq!(
+        results[0].reason_code.as_deref(),
+        Some(crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST),
+        "{results:?}"
+    );
     assert!(results[0].dest_path.is_none(), "{results:?}");
     assert!(open_transcode_jobs(&fixture).await.is_empty());
     assert!(primary_movie_files(&fixture).await.is_empty());
     assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// A download of more Blu-ray folders than the import reads: the listing
+/// reads only as many as the import would, holds each of them as unclear,
+/// and lists the rest as plain clips.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_download_of_more_discs_than_the_import_reads_lists_only_those_it_reads() {
+    use crate::import::disc_folder_pick::MAX_DISC_FOLDERS_READ;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let mut roots = Vec::new();
+    let mut clips = Vec::new();
+    for at in 0..=MAX_DISC_FOLDERS_READ {
+        let stem = format!("000{at}0");
+        let root = std::fs::canonicalize(write_disc_folder(
+            &fixture,
+            &format!("DISC{at}"),
+            &[stem.as_str()],
+        ))
+        .expect("canonical disc");
+        clips.push((
+            root.join("BDMV")
+                .join("STREAM")
+                .join(format!("{stem}.m2ts")),
+            4096,
+        ));
+        roots.push(root);
+    }
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install(
+        roots.iter().zip(&clips).map(|(root, (clip, _))| {
+            let stem = clip
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .expect("clip stem")
+                .to_string();
+            (
+                root.clone(),
+                synthetic_film_disc(&[("00800", 41.0, &[stem.as_str()])]),
+            )
+        }),
+    );
+
+    let listed = crate::import_workflow::manual_import_disc_folder_titles(
+        &fixture.app,
+        &fixture.title,
+        &clips,
+    )
+    .await;
+    assert_eq!(listed.len(), MAX_DISC_FOLDERS_READ, "{listed:?}");
+    for at in 0..MAX_DISC_FOLDERS_READ {
+        let folder = listed
+            .get(&at)
+            .expect("a folder the import reads is listed");
+        assert_eq!(
+            folder.hold_reason,
+            Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+        );
+        assert_eq!(folder.automatic_title_id, None);
+        assert_eq!(folder.titles.len(), 1, "its titles can still be picked");
+    }
+    assert!(!listed.contains_key(&MAX_DISC_FOLDERS_READ));
+    assert_eq!(
+        crate::import_workflow::disc_import::disc_read_override::reads(),
+        &roots[..MAX_DISC_FOLDERS_READ]
+    );
+    assert_eq!(tree_bytes(&download_dir), before, "the discs are only read");
 }
 
 /// A download of two discs that could each be the film: the listing holds

@@ -376,18 +376,29 @@ fn each_blu_ray_folder_stands_on_its_largest_clip() {
     let folders = folders_for_clips(clips.iter().map(|(clip, size)| (Path::new(*clip), *size)));
     // The first of the two equally large clips stands for the first disc.
     assert_eq!(
-        folders,
+        folders.read,
         [(1, PathBuf::from("/dl/One")), (3, PathBuf::from("/dl/Two"))]
     );
+    assert!(!folders.more);
 }
 
 #[test]
-fn the_folders_read_stop_at_the_preview_limit() {
-    let clips: Vec<PathBuf> = (0..PREVIEW_FOLDER_LIMIT + 4)
-        .map(|at| PathBuf::from(format!("/dl/Disc{at}/BDMV/STREAM/00001.m2ts")))
-        .collect();
+fn the_folders_read_stop_at_the_imports_limit() {
+    let discs = |count: usize| -> Vec<PathBuf> {
+        (0..count)
+            .map(|at| PathBuf::from(format!("/dl/Disc{at}/BDMV/STREAM/00001.m2ts")))
+            .collect()
+    };
+    let clips = discs(MAX_DISC_FOLDERS_READ);
     let folders = folders_for_clips(clips.iter().map(|clip| (clip.as_path(), 1)));
-    assert_eq!(folders.len(), PREVIEW_FOLDER_LIMIT);
+    assert_eq!(folders.read.len(), MAX_DISC_FOLDERS_READ);
+    assert!(!folders.more);
+
+    let clips = discs(MAX_DISC_FOLDERS_READ + 1);
+    let folders = folders_for_clips(clips.iter().map(|clip| (clip.as_path(), 1)));
+    assert_eq!(folders.read.len(), MAX_DISC_FOLDERS_READ);
+    assert_eq!(folders.read[0].1, PathBuf::from("/dl/Disc0"));
+    assert!(folders.more);
 }
 
 fn review_code(rejection: &crate::post_download_gate::ImportedFileRejection) -> &str {

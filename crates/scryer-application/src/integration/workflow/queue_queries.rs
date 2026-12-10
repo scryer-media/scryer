@@ -337,12 +337,16 @@ fn non_empty(value: Option<String>) -> Option<String> {
 }
 
 /// A stored import reason code, when it is one this release knows.
-fn known_import_reason_code(code: Option<&str>) -> Option<String> {
+pub(crate) fn known_import_reason_code(code: Option<&str>) -> Option<String> {
     let code = code?;
     crate::error_reasons::import::ALL
         .iter()
         .chain(crate::error_reasons::archive_extraction::ALL)
-        .chain(&[crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED])
+        .chain(&[
+            crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED,
+            // A disc pick that names a title the disc does not have.
+            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
+        ])
         .copied()
         .find(|known| *known == code)
         .map(str::to_owned)

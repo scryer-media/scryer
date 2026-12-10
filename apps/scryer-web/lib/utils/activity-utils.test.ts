@@ -244,6 +244,47 @@ test("a finished download without a seeding hold keeps the completed badge", () 
   assert.equal(row.statusLabel, translations["queue.state.completed"]);
 });
 
+test("a disc title a disc job is copying reads as importing, not failed", () => {
+  const queued = (displayState: string) =>
+    deriveQueueRowPresentation(
+      blockedItem({
+        displayState,
+        trackedState: "IMPORT_PENDING",
+        trackedMatchType: "SUBMISSION",
+        titleId: "title-1",
+        facet: "MOVIE",
+        importStatus: "SKIPPED",
+        attentionReasonCode: "IMPORT_DISC_REMUX_QUEUED",
+      }),
+      (key) =>
+        key === "error.reason.IMPORT_DISC_REMUX_QUEUED"
+          ? "The disc is being copied."
+          : key === "queue.state.importing"
+            ? "Importing"
+            : translate(key),
+    );
+
+  for (const displayState of ["IMPORT_FAILED", "IMPORT_BLOCKED"]) {
+    const row = queued(displayState);
+    assert.equal(row.displayStateKey, displayState);
+    assert.equal(row.statusBadgeKey, "IMPORTING");
+    assert.equal(row.statusLabel, "Importing");
+    assert.equal(row.failureReason, "The disc is being copied.");
+  }
+
+  // Any other code keeps the failure badge.
+  const failed = deriveQueueRowPresentation(
+    blockedItem({
+      displayState: "IMPORT_FAILED",
+      titleId: "title-1",
+      importStatus: "FAILED",
+      attentionReasonCode: "IMPORT_DISC_TITLE_UNCLEAR",
+    }),
+    translate,
+  );
+  assert.equal(failed.statusBadgeKey, "IMPORT_FAILED");
+});
+
 test("a warned download reads as a warning and shows the client's message", () => {
   // qBittorrent's `error` / `missingFiles` reach the queue as WARNING with the
   // client's own message, and must not be dressed up as a failed grab.

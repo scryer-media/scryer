@@ -21,10 +21,23 @@ use scryer_media_types::{DiscClip, DiscMetadata, DiscStreamTable, DiscTitle};
 #[cfg(any(feature = "runtime-media-analysis", test))]
 pub(crate) const LISTED_TITLE_LIMIT: usize = 20;
 
-/// The most disc folders read for one manual-import preview. A download with
-/// more is a collection; its further folders are listed as plain clips.
+/// The most Blu-ray folders read for one download, by the import and by the
+/// manual-import preview alike. A download with more is a collection, which
+/// does not say which disc is the film: the import holds it, and the preview
+/// lists the first ones under that hold and the rest as plain clips.
 #[cfg(any(feature = "runtime-media-analysis", test))]
-pub(crate) const PREVIEW_FOLDER_LIMIT: usize = 16;
+pub(crate) const MAX_DISC_FOLDERS_READ: usize = 4;
+
+/// The Blu-ray folders a preview reads, and whether the download has more.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct DiscFolders {
+    /// Each folder with the index of its largest clip, which stands for the
+    /// disc; at most [`MAX_DISC_FOLDERS_READ`].
+    pub(crate) read: Vec<(usize, PathBuf)>,
+    /// The download holds more Blu-ray folders than [`MAX_DISC_FOLDERS_READ`].
+    pub(crate) more: bool,
+}
 
 /// The codec of a disc audio stream, by its Blu-ray coding type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -275,12 +288,13 @@ fn first_stream_table(title: &DiscTitle) -> Option<&DiscStreamTable> {
 }
 
 /// The Blu-ray folders among `clips`, each with the index of its largest
-/// clip, which stands for the disc; at most [`PREVIEW_FOLDER_LIMIT`], in the
-/// order their first clip comes. Ties on size go to the earliest clip.
+/// clip, which stands for the disc; at most [`MAX_DISC_FOLDERS_READ`], in the
+/// order their first clip comes, and whether there are more. Ties on size go
+/// to the earliest clip.
 #[cfg(any(feature = "runtime-media-analysis", test))]
 pub(crate) fn folders_for_clips<'a>(
     clips: impl IntoIterator<Item = (&'a Path, i64)>,
-) -> Vec<(usize, PathBuf)> {
+) -> DiscFolders {
     let mut folders: Vec<(PathBuf, usize, i64)> = Vec::new();
     let mut by_root: HashMap<PathBuf, usize> = HashMap::new();
     for (index, (clip, size)) in clips.into_iter().enumerate() {
@@ -301,11 +315,15 @@ pub(crate) fn folders_for_clips<'a>(
             }
         }
     }
-    folders
-        .into_iter()
-        .take(PREVIEW_FOLDER_LIMIT)
-        .map(|(root, index, _)| (index, root))
-        .collect()
+    let more = folders.len() > MAX_DISC_FOLDERS_READ;
+    DiscFolders {
+        read: folders
+            .into_iter()
+            .take(MAX_DISC_FOLDERS_READ)
+            .map(|(root, index, _)| (index, root))
+            .collect(),
+        more,
+    }
 }
 
 /// What a folder whose disc could not be read lists.
