@@ -887,6 +887,8 @@ const pt_BR: LocaleDictionary = {
     "A cópia foi mantida no destino porque a origem não contém mais o arquivo.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Não foi possível saber se o destino existente é o próprio arquivo de origem. Nada foi removido. Se um caminho mantido for exibido, a origem está nele em vez de no próprio nome.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "O nome de destino já contém um arquivo que esta importação não colocou, e o conteúdo dele é diferente do da origem. Os dois arquivos foram mantidos.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "O destino existente é o próprio arquivo de origem, então remover a origem removeria a única cópia. Nada foi removido.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

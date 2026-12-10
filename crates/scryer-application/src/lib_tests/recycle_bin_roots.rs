@@ -2248,7 +2248,7 @@ async fn restoring_a_file_marked_bad_needs_confirmation_and_clears_the_mark() {
     let scratch = tempfile::tempdir().unwrap();
     let same_bytes = scratch.path().join("same-bytes.mkv");
     std::fs::write(&same_bytes, "synthetic-other-feature content").unwrap();
-    let proof = crate::fs_integrity::import_content_proof_async(&same_bytes)
+    let proof = crate::fs_integrity::recorded_content_proof_async(&same_bytes)
         .await
         .unwrap();
     blocklist.entries.lock().await.push(BlocklistEntry {
@@ -2318,7 +2318,7 @@ async fn a_failed_confirmed_restore_keeps_the_bad_file_mark() {
     let folder = root_a.join("Synthetic Other Feature (2002)");
     let original = folder.join("synthetic-other-feature.mkv");
     std::fs::write(&original, "synthetic-other-feature content").unwrap();
-    let proof = crate::fs_integrity::import_content_proof_async(&original)
+    let proof = crate::fs_integrity::recorded_content_proof_async(&original)
         .await
         .unwrap();
     let mut manifest = removal_manifest(&original);
@@ -2836,7 +2836,7 @@ impl DownloadCopyFixture {
         ];
         std::fs::write(&download_neighbours[0], "synthetic download neighbour").unwrap();
         std::fs::write(&download_neighbours[1], "synthetic other content").unwrap();
-        let proof = crate::fs_integrity::import_content_proof_async(&library_file)
+        let proof = crate::fs_integrity::recorded_content_proof_async(&library_file)
             .await
             .unwrap();
         let (version, _) = crate::location::resolution::regular_file_snapshot(&library_file)

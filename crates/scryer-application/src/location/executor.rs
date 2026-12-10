@@ -1395,7 +1395,9 @@ impl<'a> LocationOperationRunner<'a> {
             let destination = if let Some(resolution) = resolutions.get(source.as_str()) {
                 if !resolution.completed
                     || resolution.original_destination != original
-                    || !resolution.proof_is_current().await
+                    || !resolution
+                        .proof_is_current(operation.verification_depth)
+                        .await
                 {
                     return Err(AppError::validation_refused(crate::error_reasons::location::TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED, format!(
                         "The transferred file {} needs to be verified again before its catalog entry can be updated.",

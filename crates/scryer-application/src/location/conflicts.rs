@@ -1777,13 +1777,14 @@ async fn directory_identity(path: &std::path::Path) -> AppResult<Option<(u64, u6
     }
 }
 
-/// Whether two unix file versions name one file. Versions on other platforms
-/// carry no file number and are never one file.
+/// Whether two unix file versions are names of one hardlinked file, as the
+/// disk service groups them for a link count. Versions on other platforms
+/// carry no file number and are never grouped.
 fn same_inode_version(left: &str, right: &str) -> Sameness {
     if !cfg!(unix) {
         return Sameness::Different;
     }
-    StoredVersion::new(left).same_file(StoredVersion::new(right))
+    StoredVersion::new(left).link_group(StoredVersion::new(right))
 }
 
 /// Whether two unix file versions name one file with the recorded content.
@@ -1799,7 +1800,7 @@ fn same_content_version(left: &str, right: &str) -> Sameness {
 /// still fits the file is used instead of reading it again.
 async fn conflict_hash(path: &str, version: &str, row: Option<&str>) -> AppResult<String> {
     let native = stored_path_to_path_buf(path);
-    if super::resolution::file_version(&native).await? != version {
+    if !super::resolution::still_holds_version(&native, version).await {
         return Err(refused(
             refusal::FILE_CHANGED,
             "A file changed before its content could be verified",
@@ -1833,7 +1834,7 @@ async fn conflict_hash(path: &str, version: &str, row: Option<&str>) -> AppResul
             )));
         }
     };
-    if super::resolution::file_version(&native).await? != version {
+    if !super::resolution::still_holds_version(&native, version).await {
         return Err(refused(
             refusal::FILE_CHANGED,
             "A file changed while its content was verified",
@@ -1894,17 +1895,27 @@ async fn disposal_version_current(
     let source_absent = Disk::process().uncached(source).await.exists() == Some(false);
     if !source_absent {
         return Ok(!row.completed
-            && proof.after_versions.get(path) == Some(&actual)
+            && proof
+                .after_versions
+                .get(path)
+                .is_some_and(|after| super::resolution::version_still_holds(&actual, after))
             && super::hardlinks::link_count(&native)?.count() == Some(proof.before_link_count));
     }
     if row.completed {
         if let Some(recycle) = &proof.recycle {
             let payload = stored_path_to_path_buf(&recycle.recycled_path);
-            if super::resolution::file_version(&payload).await.ok() != row.destination_version {
+            let payload_holds = match row.destination_version.as_deref() {
+                Some(recorded) => super::resolution::still_holds_version(&payload, recorded).await,
+                None => super::resolution::file_version(&payload).await.is_err(),
+            };
+            if !payload_holds {
                 return Ok(false);
             }
         }
-        return Ok(proof.after_versions.get(path) == Some(&actual)
+        return Ok(proof
+            .after_versions
+            .get(path)
+            .is_some_and(|after| super::resolution::version_still_holds(&actual, after))
             && super::hardlinks::link_count(&native)?.count() == proof.after_link_count);
     }
     let mut expected_count = proof.before_link_count.saturating_sub(1);
@@ -1938,7 +1949,7 @@ async fn conflict_resolution_current(
     depth: VerificationDepth,
 ) -> AppResult<bool> {
     // A change time here is explained only by a recorded disposal below.
-    if row.proof_is_unchanged().await {
+    if row.proof_is_unchanged(depth).await {
         return Ok(true);
     }
     let Some(expected) = &row.destination_version else {
@@ -1959,7 +1970,7 @@ async fn conflict_resolution_current(
                 let actual =
                     super::resolution::file_version(&stored_path_to_path_buf(&row.source_path))
                         .await?;
-                if &actual != source_expected
+                if !super::resolution::version_still_holds(&actual, source_expected)
                     && !disposal_version_current(
                         &row.source_path,
                         source_expected,
@@ -1985,7 +1996,7 @@ async fn preview_version_current(
     depth: VerificationDepth,
 ) -> AppResult<bool> {
     let actual = super::resolution::file_version(&stored_path_to_path_buf(&file.path)).await?;
-    if actual == file.version {
+    if super::resolution::version_still_holds(&actual, &file.version) {
         return Ok(true);
     }
     if disposal_version_current(&file.path, &file.version, resolutions, depth).await? {
@@ -2013,7 +2024,7 @@ async fn preview_version_current(
                     same_inode_version(version, &file.version) != Sameness::Different
                 })
         }) {
-            if !row.proof_is_current().await
+            if !row.proof_is_current(depth).await
                 || same_inode_version(
                     &super::resolution::file_version(&stored_path_to_path_buf(
                         &row.destination_path,
@@ -2053,7 +2064,7 @@ async fn preview_version_current(
             // Removing this operation's incoming link changes only ctime on
             // the retained inode. Require its durable, current hardlink proof;
             // an unrelated ctime change never earns this exception.
-            if resolution.proof_is_current().await {
+            if resolution.proof_is_current(depth).await {
                 return Ok(true);
             }
         }
@@ -3038,7 +3049,7 @@ impl AppUseCase {
         let version = super::resolution::file_version(&native).await?;
         if !preview_version_current(file, resolutions, conflict, operation.verification_depth)
             .await?
-            || super::resolution::file_version(&native).await? != version
+            || !super::resolution::still_holds_version(&native, &version).await
         {
             return Err(refused(
                 refusal::FILE_CHANGED,
@@ -3560,11 +3571,14 @@ impl AppUseCase {
                                 .await?,
                             );
                             let index = disposal_index.expect("recorded disposal");
-                            if super::resolution::file_version(&source).await?.as_str()
-                                != resolutions[index]
+                            if !super::resolution::still_holds_version(
+                                &source,
+                                resolutions[index]
                                     .source_version
                                     .as_deref()
-                                    .expect("disposal version")
+                                    .expect("disposal version"),
+                            )
+                            .await
                             {
                                 return Err(refused(
                                     refusal::FILE_CHANGED,
@@ -3847,6 +3861,288 @@ mod hardlink_disposal_tests {
                 .await
                 .unwrap()
         );
+    }
+
+    fn stored(path: &std::path::Path) -> String {
+        path_to_stored_string(path)
+    }
+
+    async fn conflict_file(path: &std::path::Path, root: &std::path::Path) -> ConflictFile {
+        ConflictFile {
+            path: stored(path),
+            version: super::super::resolution::file_version(path).await.unwrap(),
+            size_bytes: std::fs::metadata(path).unwrap().len(),
+            media: path.extension().is_some_and(|extension| extension == "mkv"),
+            media_file_id: None,
+            root_path: stored(root),
+        }
+    }
+
+    async fn hardlink_proof(
+        path: &std::path::Path,
+        version: &str,
+        link_count: u64,
+        depth: VerificationDepth,
+    ) -> ConflictHardlinkProof {
+        let actual = super::super::resolution::file_version(path).await.unwrap();
+        ConflictHardlinkProof {
+            version: version.to_owned(),
+            full_blake3: match depth {
+                VerificationDepth::Full => {
+                    Some(conflict_hash(&stored(path), &actual, None).await.unwrap())
+                }
+                _ => None,
+            },
+            link_count,
+        }
+    }
+
+    /// The same version with its change time cleared, as a version read
+    /// before another name of the file was made or removed reads.
+    fn before_a_link_changed(version: &str) -> String {
+        let fields: Vec<&str> = version.split(':').collect();
+        assert_eq!(fields.len(), 7, "{version}");
+        format!("{}:0:0", fields[..5].join(":"))
+    }
+
+    /// A conflict cleanup that disposes of one name of a hardlinked pair in a
+    /// title folder that also holds files not linked to it completes: the
+    /// unrelated files are not part of the pair's link group, so they are
+    /// neither content-checked against it nor held to its link count. The
+    /// selected name goes, and the other name and every unrelated file stay.
+    #[tokio::test]
+    async fn a_conflict_cleanup_of_a_linked_pair_beside_unrelated_files_completes() {
+        use crate::location::model::{LocationExecutionMode, LocationOperationType};
+        for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
+            let temp = tempfile::tempdir().unwrap();
+            let base = std::fs::canonicalize(temp.path()).unwrap();
+            let root = base.join("root");
+            let folder = root.join("Fixture Title (2020)");
+            std::fs::create_dir_all(&folder).unwrap();
+            let selected = folder.join("selected.mkv");
+            let retained = folder.join("retained.mkv");
+            let unrelated = folder.join("unrelated.mkv");
+            let notes = folder.join("notes.nfo");
+            std::fs::write(&selected, b"linked movie").unwrap();
+            std::fs::hard_link(&selected, &retained).unwrap();
+            std::fs::write(&unrelated, b"unrelated movie").unwrap();
+            std::fs::write(&notes, b"fixture notes").unwrap();
+
+            let mut files = Vec::new();
+            for path in [&notes, &retained, &selected, &unrelated] {
+                files.push(conflict_file(path, &root).await);
+            }
+            let selected_version = files[2].version.clone();
+            let conflict = ConflictExecution {
+                roots: Vec::new(),
+                pending_import_ids: Vec::new(),
+                policy: ConflictPolicy::KeepOne,
+                leftovers: ConflictLeftovers::PreserveAll,
+                folders: vec![stored(&folder)],
+                files,
+                dispose_paths: vec![stored(&selected)],
+                primary_source: stored(&folder),
+                permanent_delete_confirmed: true,
+                permanent_delete_paths: vec![stored(&selected)],
+                hardlink_proofs: vec![hardlink_proof(&selected, &selected_version, 2, depth).await],
+            };
+            let plan = RootMoveExecutionPlan {
+                conflict: Some(conflict),
+                titles: vec![RootMoveTitleExecution {
+                    title_id: "synthetic-title".to_string(),
+                    title_name: "Fixture Title".to_string(),
+                    sequence: 0,
+                    class: TitleLocationClass::RootMove,
+                    source_library_id: "synthetic-library".to_string(),
+                    source_root_id: "synthetic-root".to_string(),
+                    source_folder_path: Some(stored(&folder)),
+                    destination_library_id: "synthetic-library".to_string(),
+                    destination_root_id: "synthetic-root".to_string(),
+                    destination_folder_path: Some(stored(&folder)),
+                    destination_root_path: Some(stored(&root)),
+                    source_root_path: Some(stored(&root)),
+                    same_volume: None,
+                    files: Vec::new(),
+                    deduplicated_sources: Vec::new(),
+                    renamed_destinations: Vec::new(),
+                    prune_directories: Vec::new(),
+                    warnings: Vec::new(),
+                    converted_facet: None,
+                    dropped_tag_prefixes: Vec::new(),
+                    merge_target_title_id: None,
+                }],
+                ..RootMoveExecutionPlan::default()
+            };
+            let operation = crate::location::test_support::queued_operation(
+                "synthetic-operation",
+                LocationOperationType::FolderKeepOne,
+                LocationExecutionMode::MoveWithScryer,
+                depth,
+            );
+            let store = std::sync::Arc::new(
+                crate::location::test_support::InMemoryLocationOperationStore::new(),
+            );
+            let (app, _) = crate::lib_tests::bootstrap();
+            let app = app.with_test_overrides({
+                let store = store.clone();
+                move |services| services.with_location_operation_repository(store)
+            });
+            app.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    crate::SETTINGS_SCOPE_MEDIA,
+                    crate::RECYCLE_BIN_ENABLED_KEY,
+                    None,
+                    "false".to_string(),
+                    crate::SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    None,
+                )
+                .await
+                .unwrap();
+
+            app.clean_up_folder_conflict(&operation, &plan)
+                .await
+                .unwrap_or_else(|error| panic!("{depth:?}: {error:?}"));
+
+            assert!(!selected.exists(), "{depth:?}");
+            assert_eq!(std::fs::read(&retained).unwrap(), b"linked movie");
+            assert_eq!(std::fs::read(&unrelated).unwrap(), b"unrelated movie");
+            assert_eq!(std::fs::read(&notes).unwrap(), b"fixture notes");
+            let rows = app
+                .services
+                .library
+                .location_operations
+                .file_resolutions("synthetic-operation", "synthetic-title")
+                .await
+                .unwrap();
+            let [row] = rows.as_slice() else {
+                panic!("{depth:?}: {rows:?}");
+            };
+            let proof = disposal_proof(row).expect("a disposal row");
+            assert!(row.completed, "{depth:?}");
+            assert_eq!(proof.after_link_count, Some(1));
+            assert_eq!(
+                proof.after_versions.keys().collect::<Vec<_>>(),
+                [&stored(&retained)]
+            );
+        }
+    }
+
+    /// A linked file whose change time moved because this operation linked
+    /// an incoming name to it is still current, though another, unrelated
+    /// file was disposed of in the same operation: that disposal is not of
+    /// its link group.
+    #[tokio::test]
+    async fn a_linked_file_stays_current_beside_an_unrelated_disposal() {
+        for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
+            let temp = tempfile::tempdir().unwrap();
+            let base = std::fs::canonicalize(temp.path()).unwrap();
+            let root = base.join("root");
+            let folder = root.join("Fixture Title (2020)");
+            let incoming = base.join("incoming");
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::create_dir_all(&incoming).unwrap();
+            let kept = folder.join("kept.mkv");
+            let source = incoming.join("kept.mkv");
+            let unrelated = folder.join("unrelated.mkv");
+            let disposed = folder.join("disposed.mkv");
+            std::fs::write(&kept, b"linked movie").unwrap();
+            std::fs::hard_link(&kept, &source).unwrap();
+            std::fs::write(&unrelated, b"unrelated movie").unwrap();
+            std::fs::write(&disposed, b"disposed movie").unwrap();
+
+            let mut file = conflict_file(&kept, &root).await;
+            file.version = before_a_link_changed(&file.version);
+            let unrelated_file = conflict_file(&unrelated, &root).await;
+            let disposed_version = super::super::resolution::file_version(&disposed)
+                .await
+                .unwrap();
+            std::fs::remove_file(&disposed).unwrap();
+            let linked = folder.join("kept.linked.mkv");
+            std::fs::hard_link(&source, &linked).unwrap();
+            let conflict = ConflictExecution {
+                roots: Vec::new(),
+                pending_import_ids: Vec::new(),
+                policy: ConflictPolicy::KeepOne,
+                leftovers: ConflictLeftovers::PreserveAll,
+                folders: vec![stored(&folder)],
+                files: vec![file.clone(), unrelated_file.clone()],
+                dispose_paths: Vec::new(),
+                primary_source: stored(&folder),
+                permanent_delete_confirmed: false,
+                permanent_delete_paths: Vec::new(),
+                hardlink_proofs: vec![hardlink_proof(&kept, &file.version, 2, depth).await],
+            };
+            let disposal = FileResolution {
+                operation_id: "synthetic-operation".into(),
+                title_id: "synthetic-title".into(),
+                source_path: stored(&disposed),
+                original_destination: stored(&disposed),
+                destination_path: stored(&disposed),
+                disposition: ResolutionDisposition::Disposal(DisposalProof {
+                    sequence: 1,
+                    before_link_count: 1,
+                    after_link_count: Some(0),
+                    after_versions: BTreeMap::new(),
+                    recycle: None,
+                }),
+                completed: true,
+                source_version: Some(disposed_version),
+                destination_version: None,
+                identity_hash: None,
+                warning: None,
+                reason_code: None,
+            };
+            let hardlink = FileResolution {
+                operation_id: "synthetic-operation".into(),
+                title_id: "synthetic-title".into(),
+                source_path: stored(&source),
+                original_destination: stored(&linked),
+                destination_path: stored(&linked),
+                disposition: ResolutionDisposition::Hardlink,
+                completed: true,
+                source_version: Some(
+                    super::super::resolution::file_version(&source)
+                        .await
+                        .unwrap(),
+                ),
+                destination_version: Some(
+                    super::super::resolution::file_version(&linked)
+                        .await
+                        .unwrap(),
+                ),
+                identity_hash: None,
+                warning: None,
+                reason_code: None,
+            };
+            let resolutions = [disposal, hardlink];
+
+            assert!(
+                preview_version_current(&file, &resolutions, &conflict, depth)
+                    .await
+                    .unwrap(),
+                "{depth:?}"
+            );
+            assert!(
+                preview_version_current(&unrelated_file, &resolutions, &conflict, depth)
+                    .await
+                    .unwrap(),
+                "{depth:?}"
+            );
+            // A further name the operation did not make is not explained.
+            let stray = folder.join("kept.stray.mkv");
+            std::fs::hard_link(&kept, &stray).unwrap();
+            assert!(
+                !preview_version_current(&file, &resolutions, &conflict, depth)
+                    .await
+                    .unwrap(),
+                "{depth:?}"
+            );
+            for path in [&kept, &source, &linked, &stray] {
+                assert_eq!(std::fs::read(path).unwrap(), b"linked movie");
+            }
+        }
     }
 
     /// A plan stored before the hash became optional decodes and encodes to

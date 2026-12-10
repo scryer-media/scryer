@@ -158,7 +158,7 @@ async fn import_completed_download_with_identity_policy_for_download(
         identity_policy,
         target_title_id,
         release_evidence,
-        canonical_download_id,
+        canonical.as_ref(),
     )
     .await?
     {

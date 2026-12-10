@@ -554,6 +554,24 @@ pub(super) async fn apply_import_pass_result(
     release_evidence: Option<&crate::import_workflow::ReleaseEvidence>,
 ) -> bool {
     let files_imported_this_pass = progress.success_rows_this_pass;
+    // A member refused where only the operator can settle what is on disk
+    // blocks the download as the same refusal of a single file does, however
+    // much else the pass placed.
+    if result.needs_reconciliation {
+        td.clear_import_execution_retry();
+        td.state = TrackedDownloadState::ImportBlocked;
+        td.status = TrackedDownloadStatus::Error;
+        let message = result
+            .error_message
+            .clone()
+            .unwrap_or_else(|| "Import needs manual reconciliation".into());
+        td.client_item.attention_reason = Some(message.clone());
+        td.client_item.attention_reason_code = result.reason_code.clone();
+        td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
+            message,
+        )];
+        return false;
+    }
     if result.decision == ImportDecision::Imported
         && crate::import_workflow::scene_subtitle_hold_from_fields(
             None,

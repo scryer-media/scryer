@@ -113,6 +113,11 @@ async fn import_series_download(
     let mut refused_count: usize = 0;
     let mut failed_count: usize = 0;
     let mut last_error: Option<String> = None;
+    // The reason codes of failed members: a refusal only an operator can
+    // settle, and the last other failure that named one.
+    let mut reconciliation_code: Option<String> = None;
+    let mut needs_reconciliation = false;
+    let mut last_failure_code: Option<String> = None;
     let mut rejection_reasons: BTreeMap<String, usize> = BTreeMap::new();
     let mut last_rejection_skip_reason: Option<ImportSkipReason> = None;
     let mut last_skipped_message: Option<String> = None;
@@ -292,6 +297,13 @@ async fn import_series_download(
                     title = %title.name,
                     "failed to import episode file"
                 );
+                let code = err.reason().map(str::to_string);
+                if err.requires_manual_reconciliation() {
+                    needs_reconciliation = true;
+                    reconciliation_code = code.or(reconciliation_code);
+                } else if code.is_some() {
+                    last_failure_code = code;
+                }
                 last_error = Some(err.to_string());
                 failed_count += 1;
             }
@@ -339,13 +351,18 @@ async fn import_series_download(
     // A download with a member held because it is truncated names that hold,
     // even when other members imported, so the queue can show it with the
     // container's declared extent.
-    let (reason_code, declared_extent) = match truncation_hold {
+    let (truncation_code, declared_extent) = match truncation_hold {
         Some(declared_extent) => (
             Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED.to_string()),
             declared_extent,
         ),
         None => (None, None),
     };
+    // A refusal only an operator can settle names the result, as it does a
+    // single file's; then a truncation hold, then the last failure's code.
+    let reason_code = reconciliation_code
+        .or(truncation_code)
+        .or(last_failure_code);
     let result = ImportResult {
         import_id: import_id.to_string(),
         decision,
@@ -368,12 +385,17 @@ async fn import_series_download(
         upgrade: false,
         upgrade_previous_path: None,
         reason_code,
-        needs_reconciliation: false,
+        needs_reconciliation,
         source_cleanup_failed: false,
         declared_extent,
     };
     let result_json = serde_json::to_string(&result).ok();
-    let status = completed_import_status_for_result(&result, status);
+    // A refusal an operator must settle is not queued again as a retry.
+    let status = if needs_reconciliation {
+        status
+    } else {
+        completed_import_status_for_result(&result, status)
+    };
     app.update_import_status_and_notify(import_id, status, result_json)
         .await?;
 

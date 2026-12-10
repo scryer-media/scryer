@@ -1524,10 +1524,6 @@ async fn plugin_has_native_data_removal(app: &AppUseCase, client_id: &str) -> bo
         .is_some_and(|client| client.supports_native_data_removal())
 }
 
-/// How much of each inventoried file is sampled for its content proof: the
-/// first and last 256 KiB. Enough to notice a replaced or rewritten file on a
-/// retry without re-reading every archive volume in full.
-const PAYLOAD_SAMPLE_BYTES: u64 = 256 * 1024;
 const PAYLOAD_INVENTORY_MAX_ENTRIES: usize = 10_000;
 const PAYLOAD_INVENTORY_MAX_DEPTH: usize = 8;
 /// A host payload cleanup that keeps failing is retried this many times before
@@ -1560,16 +1556,29 @@ struct HostPayloadCleanupReport {
 }
 
 /// One file Scryer expects to delete, captured before the first deletion and
-/// re-verified file by file on every attempt. A file that no longer matches
-/// its identity and content sample is not the file that was inventoried and
-/// is left alone.
+/// re-verified file by file on every attempt. A file the disk service says no
+/// longer fits its record is not the file that was inventoried and is left
+/// alone.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct PayloadInventoryEntry {
     path: String,
+    /// The disk service's opaque record of the file, from
+    /// [`crate::disk::Disk::record_of`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    record: Option<String>,
+    /// What an inventory an earlier build wrote holds instead of a record.
+    /// File numbers it may carry are not read.
+    #[serde(flatten, default, skip_serializing_if = "Option::is_none")]
+    earlier: Option<EarlierPayloadProof>,
+}
+
+/// The length, time and content sample an earlier build recorded of an
+/// inventoried file. Read only by [`earlier_entry_still_holds`].
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct EarlierPayloadProof {
     len: u64,
+    #[serde(default)]
     modified_unix_nanos: Option<i64>,
-    dev: Option<u64>,
-    ino: Option<u64>,
     sample_bytes: u64,
     sample_blake3: String,
 }
@@ -1650,6 +1659,7 @@ fn payload_directory_name_matches_release(name: &str, source_title: &str) -> boo
     !title.is_empty() && normalize(name) == title
 }
 
+#[cfg(test)]
 fn unix_nanos(time: Option<std::time::SystemTime>) -> Option<i64> {
     let time = time?;
     match time.duration_since(std::time::UNIX_EPOCH) {
@@ -1660,43 +1670,28 @@ fn unix_nanos(time: Option<std::time::SystemTime>) -> Option<i64> {
     }
 }
 
-#[cfg(unix)]
-fn file_device_and_inode(metadata: &std::fs::Metadata) -> (Option<u64>, Option<u64>) {
-    use std::os::unix::fs::MetadataExt;
-    (Some(metadata.dev()), Some(metadata.ino()))
+/// Whether a file an earlier build inventoried still holds what that build
+/// recorded, by the disk service's legacy check of that build's inventory:
+/// see [`crate::disk::Disk::legacy_payload_entry_fits_blocking`].
+/// Inventories written now carry the disk service's record instead. Probes:
+/// one read of the name, links not followed; where it fits, one open, two
+/// stats of the handle and the sample's reads.
+fn earlier_entry_still_holds(
+    path: &std::path::Path,
+    earlier: &EarlierPayloadProof,
+) -> crate::disk::Fit {
+    Disk::process().legacy_payload_entry_fits_blocking(
+        path,
+        earlier.len,
+        earlier.modified_unix_nanos,
+        earlier.sample_bytes,
+        &earlier.sample_blake3,
+    )
 }
 
-#[cfg(not(unix))]
-fn file_device_and_inode(_metadata: &std::fs::Metadata) -> (Option<u64>, Option<u64>) {
-    (None, None)
-}
-
-fn sample_file_proof(path: &std::path::Path, len: u64) -> std::io::Result<(u64, String)> {
-    use std::io::{Read, Seek, SeekFrom};
-    let mut file = Disk::process().open_blocking(path, crate::disk::Open::read())?;
-    let mut hasher = blake3::Hasher::new();
-    let head = len.min(PAYLOAD_SAMPLE_BYTES);
-    let mut buffer = vec![0u8; head as usize];
-    file.read_exact(&mut buffer)?;
-    hasher.update(&buffer);
-    let mut sampled = head;
-    if len > 2 * PAYLOAD_SAMPLE_BYTES {
-        file.seek(SeekFrom::End(-(PAYLOAD_SAMPLE_BYTES as i64)))?;
-        let mut tail = vec![0u8; PAYLOAD_SAMPLE_BYTES as usize];
-        file.read_exact(&mut tail)?;
-        hasher.update(&tail);
-        sampled += PAYLOAD_SAMPLE_BYTES;
-    } else if len > head {
-        let mut rest = Vec::new();
-        file.read_to_end(&mut rest)?;
-        hasher.update(&rest);
-        sampled = len;
-    }
-    Ok((sampled, hasher.finalize().to_hex().to_string()))
-}
-
-// disk-guard: the inventory records each file's raw device and inode numbers
-// on the cleanup row, and the owner's file identity is opaque.
+// disk-guard: the inventory walks the job directory with one listing and one
+// lstat per entry, and must see a symlink planted a moment ago; the owner's
+// readings may be reused for up to a second.
 #[allow(clippy::disallowed_methods)]
 pub(crate) fn inventory_payload_directory_blocking(
     target: &std::path::Path,
@@ -1754,17 +1749,14 @@ pub(crate) fn inventory_payload_directory_blocking(
                 inventory.retained.push(relative);
                 continue;
             }
-            let (sample_bytes, sample_blake3) = sample_file_proof(&path, metadata.len())
-                .map_err(|error| io_error("sample download payload file", &path, error))?;
-            let (dev, ino) = file_device_and_inode(&metadata);
+            let Some(record) = Disk::process().record_of(&metadata) else {
+                inventory.retained.push(relative);
+                continue;
+            };
             inventory.entries.push(PayloadInventoryEntry {
                 path: relative,
-                len: metadata.len(),
-                modified_unix_nanos: unix_nanos(metadata.modified().ok()),
-                dev,
-                ino,
-                sample_bytes,
-                sample_blake3,
+                record: Some(record),
+                earlier: None,
             });
         }
     }
@@ -1852,13 +1844,13 @@ fn canonical_payload_directory(target: &std::path::Path) -> AppResult<std::path:
     })
 }
 
-/// Deletes exactly the inventoried files that still match their recorded
-/// identity and content sample, then removes directories only once they are
-/// empty. Never a recursive delete: an unknown, changed, or symlinked entry
-/// keeps itself and every directory above it.
-// disk-guard: the identity check before each removal compares the raw device
-// and inode numbers the inventory recorded, from a current lstat.
-#[allow(clippy::disallowed_methods)]
+/// Deletes exactly the inventoried files the disk service says still fit
+/// their records, then removes directories only once they are empty. File
+/// numbers take no part. Never a recursive delete: an unknown, changed, or
+/// symlinked entry keeps itself and every directory above it. Probes per
+/// file: the location checks and one fresh read of the name, links not
+/// followed. An entry an earlier build wrote adds the sample's open and
+/// reads, see [`earlier_entry_still_holds`].
 fn remove_inventoried_payload_blocking(
     target: &std::path::Path,
     inventory: &PayloadInventory,
@@ -1880,36 +1872,24 @@ fn remove_inventoried_payload_blocking(
             retained.push(entry.path.clone());
             continue;
         }
-        let metadata = match std::fs::symlink_metadata(&path) {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => {
+        let fit = match (&entry.record, &entry.earlier) {
+            (Some(record), _) => disk.still_fits_record_blocking(&path, record),
+            (None, Some(earlier)) => earlier_entry_still_holds(&path, earlier),
+            (None, None) => crate::disk::Fit::Moved,
+        };
+        match fit {
+            crate::disk::Fit::Fits => {}
+            crate::disk::Fit::Gone => continue,
+            crate::disk::Fit::Moved => {
+                retained.push(entry.path.clone());
+                continue;
+            }
+            crate::disk::Fit::Unread(said) => {
                 return Err(AppError::Repository(format!(
-                    "failed to inspect download payload file {}: {error}",
+                    "failed to inspect download payload file {}: {said}",
                     path.display()
                 )));
             }
-        };
-        let (dev, ino) = file_device_and_inode(&metadata);
-        let identity_matches = !metadata.file_type().is_symlink()
-            && metadata.is_file()
-            && metadata.len() == entry.len
-            && unix_nanos(metadata.modified().ok()) == entry.modified_unix_nanos
-            && dev == entry.dev
-            && ino == entry.ino;
-        if !identity_matches {
-            retained.push(entry.path.clone());
-            continue;
-        }
-        let proof = sample_file_proof(&path, metadata.len()).map_err(|error| {
-            AppError::Repository(format!(
-                "failed to re-sample download payload file {}: {error}",
-                path.display()
-            ))
-        })?;
-        if proof != (entry.sample_bytes, entry.sample_blake3.clone()) {
-            retained.push(entry.path.clone());
-            continue;
         }
         // A Windows read-only attribute was always cleared for payload files.
         match disk.remove_blocking(&path, Remove::FileEvenReadOnly) {
@@ -3063,6 +3043,7 @@ async fn settle_unsettled_library_files(
     files: &[crate::UnsettledLibraryFile],
 ) -> Option<bool> {
     let mut same = false;
+    let depth = app.resolve_verification_depth().await;
     for file in files {
         let source = file.source();
         let library_path = file.library();
@@ -3070,7 +3051,7 @@ async fn settle_unsettled_library_files(
             .services
             .workflow
             .file_importer
-            .library_file_is_import_source(&source, &library_path)
+            .library_file_is_import_source(&source, &library_path, depth)
             .await
         {
             Ok(true) => {
@@ -3788,6 +3769,110 @@ mod move_import_source_cleanup_gate_tests {
             std::fs::read(directory.path().join("notes.unknown")).unwrap(),
             b"synthetic payload"
         );
+    }
+
+    /// Puts `bytes` at `path` as a new file the volume numbers anew, with
+    /// `path`'s modification time.
+    fn renumber_keeping_time(path: &std::path::Path, bytes: &[u8]) {
+        let modified = std::fs::metadata(path)
+            .and_then(|metadata| metadata.modified())
+            .expect("fixture time");
+        let twin = path.with_extension("twin");
+        std::fs::write(&twin, bytes).expect("write twin");
+        std::fs::File::options()
+            .write(true)
+            .open(&twin)
+            .and_then(|file| file.set_modified(modified))
+            .expect("keep the recorded time");
+        std::fs::rename(&twin, path).expect("renumber");
+    }
+
+    /// An inventoried file the volume gives a new number, with its recorded
+    /// length and time, still fits its record and is removed; one rewritten
+    /// in place keeps itself and its folder, as does a file Scryer does not
+    /// know. New inventories carry the disk service's record and no sample.
+    #[test]
+    fn payload_cleanup_removes_a_renumbered_file_and_keeps_a_rewritten_one() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let renumbered = directory.path().join("Movie.mkv");
+        let rewritten = directory.path().join("Movie.nfo");
+        let unknown = directory.path().join("notes.unknown");
+        std::fs::write(&renumbered, b"synthetic payload").expect("fixture");
+        std::fs::write(&rewritten, b"synthetic sidecar").expect("fixture");
+        std::fs::write(&unknown, b"keep me").expect("fixture");
+        let inventory =
+            super::inventory_payload_directory_blocking(directory.path()).expect("inventory");
+        assert_eq!(inventory.entries.len(), 2);
+        for entry in &inventory.entries {
+            assert!(entry.record.is_some() && entry.earlier.is_none(), "{entry:?}");
+        }
+        let stored = serde_json::to_value(&inventory).expect("inventory serializes");
+        let reloaded: super::PayloadInventory =
+            serde_json::from_value(stored).expect("the inventory loads");
+        assert_eq!(reloaded, inventory);
+
+        renumber_keeping_time(&renumbered, b"synthetic payload");
+        std::fs::write(&rewritten, b"other sidecar text").expect("rewrite");
+
+        let removed = super::remove_inventoried_payload_blocking(directory.path(), &reloaded, &[])
+            .expect("remove verified payload");
+        assert_eq!(removed.removed, 1);
+        assert!(!removed.directory_removed);
+        assert!(!renumbered.exists());
+        assert_eq!(std::fs::read(&rewritten).unwrap(), b"other sidecar text");
+        assert_eq!(std::fs::read(&unknown).unwrap(), b"keep me");
+    }
+
+    /// An inventory an earlier build wrote, with length, time, content sample
+    /// and file numbers per entry, still loads and is honoured: a renumbered
+    /// file of the recorded bytes and time is removed, its numbers not read,
+    /// and a file rewritten in place is kept.
+    #[test]
+    fn payload_cleanup_honours_an_inventory_an_earlier_build_wrote() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let renumbered = directory.path().join("Movie.mkv");
+        let rewritten = directory.path().join("Movie.nfo");
+        std::fs::write(&renumbered, b"synthetic payload").expect("fixture");
+        std::fs::write(&rewritten, b"synthetic sidecar").expect("fixture");
+        let earlier_entry = |path: &std::path::Path| {
+            let metadata = std::fs::metadata(path).expect("fixture");
+            // Fixtures shorter than both windows: that build hashed them whole.
+            let bytes = std::fs::read(path).expect("fixture");
+            assert!(bytes.len() as u64 <= 2 * crate::disk::LEGACY_PAYLOAD_SAMPLE_BYTES);
+            let (sample_bytes, sample_blake3) =
+                (bytes.len() as u64, blake3::hash(&bytes).to_hex().to_string());
+            serde_json::json!({
+                "path": path.file_name().unwrap().to_string_lossy(),
+                "len": metadata.len(),
+                "modified_unix_nanos": super::unix_nanos(metadata.modified().ok()),
+                "sample_bytes": sample_bytes,
+                "sample_blake3": sample_blake3,
+                "dev": 4_242_u64,
+                "ino": 9_191_u64,
+            })
+        };
+        let stored = serde_json::json!({
+            "target": directory.path().to_string_lossy(),
+            "entries": [earlier_entry(&renumbered), earlier_entry(&rewritten)],
+            "retained": [],
+            "directories": [],
+        });
+        let earlier: super::PayloadInventory =
+            serde_json::from_value(stored).expect("an earlier inventory loads");
+        assert_eq!(earlier.entries.len(), 2);
+        for entry in &earlier.entries {
+            assert!(entry.record.is_none() && entry.earlier.is_some(), "{entry:?}");
+        }
+
+        renumber_keeping_time(&renumbered, b"synthetic payload");
+        std::fs::write(&rewritten, b"other sidecar text").expect("rewrite");
+
+        let removed = super::remove_inventoried_payload_blocking(directory.path(), &earlier, &[])
+            .expect("remove verified payload");
+        assert_eq!(removed.removed, 1);
+        assert!(!removed.directory_removed);
+        assert!(!renumbered.exists());
+        assert_eq!(std::fs::read(&rewritten).unwrap(), b"other sidecar text");
     }
 
     #[test]

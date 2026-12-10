@@ -11629,6 +11629,8 @@ const cs: LocaleDictionary = {
     "Kopie byla v cíli ponechána, protože zdroj už soubor neobsahuje.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Nepodařilo se zjistit, zda existující cíl není samotný zdrojový soubor. Nic nebylo odstraněno. Pokud je zobrazena ponechaná cesta, zdroj je tam, a ne pod svým vlastním názvem.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "Cílový název už zabírá soubor, který tento import neumístil, a jeho obsah se liší od zdroje. Oba soubory byly ponechány.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "Existující cíl je samotný zdrojový soubor, takže odstraněním zdroje by zmizela jediná kopie. Nic nebylo odstraněno.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

@@ -15,15 +15,12 @@ pub struct UpgradeForTestInput<'a> {
     pub recycle_config: &'a crate::recycle_bin::RecycleBinConfig,
 }
 
-// disk-guard: test support; the snapshot records the raw device and inode
-// numbers, which the owner's readings keep opaque.
+// disk-guard: test support; the snapshot is read straight from the fixture,
+// as a test writes it.
 #[allow(clippy::disallowed_methods)]
 fn import_source_snapshot_for_test(
     path: &Path,
 ) -> crate::AppResult<scryer_domain::ImportSourceSnapshot> {
-    #[cfg(unix)]
-    use std::os::unix::fs::MetadataExt as _;
-
     let metadata = std::fs::metadata(path).map_err(|err| {
         crate::AppError::Repository(format!(
             "failed to stat test import source {}: {err}",
@@ -42,10 +39,11 @@ fn import_source_snapshot_for_test(
             file: scryer_domain::ImportFileIdentity {
                 len: metadata.len(),
                 modified: metadata.modified().ok(),
+                // File numbers are never compared; the importer writes zero.
                 #[cfg(unix)]
-                dev: metadata.dev(),
+                dev: 0,
                 #[cfg(unix)]
-                ino: metadata.ino(),
+                ino: 0,
             },
             kind: scryer_domain::ImportSourceIdentityKind::Regular,
         },
@@ -64,7 +62,7 @@ pub async fn bad_file_gate_refuses_for_test(
     title_id: &str,
     path: &Path,
 ) -> crate::AppResult<bool> {
-    let proof = crate::fs_integrity::import_content_proof_async(path).await?;
+    let proof = crate::fs_integrity::recorded_content_proof_async(path).await?;
     crate::post_download_gate::TitleBadFiles::for_title(title_id)
         .matches(app, title_id, &proof)
         .await

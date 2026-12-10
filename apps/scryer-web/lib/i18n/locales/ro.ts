@@ -1428,6 +1428,8 @@ const ro: LocaleDictionary = {
     "Copia a fost păstrată la destinație, deoarece sursa nu mai conține fișierul.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Nu s-a putut stabili dacă destinația existentă este chiar fișierul sursă. Nu s-a eliminat nimic. Dacă este afișată o cale păstrată, sursa se află acolo, nu sub propriul nume.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "Un fișier pe care acest import nu l-a plasat are deja numele destinației, iar conținutul lui diferă de cel al sursei. Ambele fișiere au fost păstrate.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "Destinația existentă este chiar fișierul sursă, așa că eliminarea sursei ar elimina singura copie. Nu s-a eliminat nimic.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

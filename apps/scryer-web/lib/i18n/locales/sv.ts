@@ -1410,6 +1410,8 @@ const sv: LocaleDictionary = {
     "Kopian behölls vid målet eftersom källan inte längre innehåller filen.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Det gick inte att avgöra om det befintliga målet är själva källfilen. Inget togs bort. Om en bevarad sökväg visas ligger källan där i stället för under sitt eget namn.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "En fil som den här importen inte placerade har redan målnamnet, och dess innehåll skiljer sig från källans. Båda filerna behölls.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "Det befintliga målet är själva källfilen, så att ta bort källan skulle ta bort den enda kopian. Inget togs bort.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

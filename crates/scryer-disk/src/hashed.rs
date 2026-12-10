@@ -200,16 +200,249 @@ impl HashAsk {
     }
 }
 
+/// Legacy: the window, at each end of a file, that download payload
+/// inventories written by earlier builds sampled. See
+/// [`Disk::legacy_payload_entry_fits_blocking`].
+pub const LEGACY_PAYLOAD_SAMPLE_BYTES: u64 = 256 * 1024;
+
 /// Whether a hash taken of the file `recorded` marks still describes the file
 /// `now` marks: both regular files of one length and one modification time.
 /// Nothing else decides it. No probe.
-fn still_fits(recorded: &Mark, now: &Mark) -> bool {
+pub(crate) fn still_fits(recorded: &Mark, now: &Mark) -> bool {
     recorded.kind() == Some(EntryKind::File)
         && now.kind() == Some(EntryKind::File)
         && recorded.len().is_some()
         && recorded.len() == now.len()
         && now.modified().is_some()
         && recorded.modified() == now.modified()
+}
+
+/// Whether `now` plainly does not fit the read `recorded`: both read in
+/// full, with another length or modification time. A hard link shares both
+/// with its file, so a name that differs so is somebody else's. This only
+/// keeps a name; it never proves one. No probe.
+pub(crate) fn plainly_unfit(recorded: &Mark, now: &Mark) -> bool {
+    recorded.len().is_some()
+        && now.len().is_some()
+        && (recorded.len() != now.len() || recorded.modified() != now.modified())
+}
+
+/// [`still_fits`] for a source held over one copy of it, where no stored
+/// hash is at stake: on a platform that stamps neither read with a time, a
+/// regular file of one length still fits. No probe.
+pub(crate) fn still_fits_while_copied(recorded: &Mark, now: &Mark) -> bool {
+    still_fits(recorded, now)
+        || (recorded.kind() == Some(EntryKind::File)
+            && now.kind() == Some(EntryKind::File)
+            && recorded.len().is_some()
+            && recorded.len() == now.len()
+            && recorded.modified().is_none()
+            && now.modified().is_none())
+}
+
+/// Whether a file still fits the record [`Disk::record_of`] wrote of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Fit {
+    /// A regular file of the recorded length and modification time.
+    Fits,
+    /// Something else: another length or time, not a regular file, or a
+    /// record this build cannot read.
+    Moved,
+    /// Nothing is at the name.
+    Gone,
+    /// The name did not read. The words say why.
+    Unread(String),
+}
+
+impl Disk {
+    /// An opaque record of the regular file `metadata` was read of, links not
+    /// followed, for a caller with no second file to hold it to later: see
+    /// [`Self::still_fits_record_blocking`]. None for anything else. No
+    /// probe.
+    pub fn record_of(&self, metadata: &std::fs::Metadata) -> Option<String> {
+        self.record_of_read(&Mark::of(metadata))
+    }
+
+    /// [`Self::record_of`] from a read this service made, links not
+    /// followed. No probe.
+    pub fn record_of_read(&self, read: &Mark) -> Option<String> {
+        (read.kind() == Some(EntryKind::File)).then(|| read.to_stored())
+    }
+
+    /// Whether `path` still holds the file `record`, from
+    /// [`Self::record_of`], was taken of, by [`still_fits`]: one length and
+    /// one modification time. File numbers take no part, so a file the
+    /// volume numbers anew still fits, and a file rewritten in place does
+    /// not. Probes: one read of `path`, links not followed.
+    pub fn still_fits_record_blocking(&self, path: &Path, record: &str) -> Fit {
+        let now = match self.fingerprint_blocking(path) {
+            Ok(now) => now,
+            Err(reading) if reading.exists() == Some(false) => return Fit::Gone,
+            Err(reading) => return Fit::Unread(reading.describe_absence().to_string()),
+        };
+        match Mark::from_stored(record) {
+            Some(recorded) if still_fits(&recorded, &now) => Fit::Fits,
+            _ => Fit::Moved,
+        }
+    }
+
+    /// Legacy: whether `path` still holds what a download payload inventory
+    /// written by an earlier build recorded of it, for inventories written
+    /// before they carried [`Self::record_of`]'s record. The name must fit
+    /// the recorded length and modification time by [`still_fits`], and its
+    /// content must match the recorded sample, taken as that build took it:
+    /// BLAKE3 over the first and last [`LEGACY_PAYLOAD_SAMPLE_BYTES`], or
+    /// over the whole of a file no longer than both windows. The sample is
+    /// read through one handle whose length and times are read again after
+    /// it; a file that moved in between, or anything that does not match,
+    /// is [`Fit::Moved`]. A sample that cannot be read is [`Fit::Unread`].
+    /// Probes: one read of `path`, links not followed; where it fits, one
+    /// open, two stats of the handle and the sample's reads.
+    pub fn legacy_payload_entry_fits_blocking(
+        &self,
+        path: &Path,
+        len: u64,
+        modified_unix_nanos: Option<i64>,
+        sample_bytes: u64,
+        sample_blake3: &str,
+    ) -> Fit {
+        let now = match self.fingerprint_blocking(path) {
+            Ok(now) => now,
+            Err(reading) if reading.exists() == Some(false) => return Fit::Gone,
+            Err(reading) => return Fit::Unread(reading.describe_absence().to_string()),
+        };
+        let modified = modified_unix_nanos.map_or("-".to_owned(), |nanos| {
+            let whole = nanos.unsigned_abs();
+            let (seconds, rest) = (
+                (whole / 1_000_000_000) as i64,
+                (whole % 1_000_000_000) as i64,
+            );
+            let (seconds, rest) = if nanos < 0 {
+                (-seconds, -rest)
+            } else {
+                (seconds, rest)
+            };
+            format!("{seconds}.{rest}")
+        });
+        let recorded = Mark::from_stored(&format!("mark1:f:{len}:{modified}:-:-:-:-:-"));
+        if !recorded.is_some_and(|recorded| still_fits(&recorded, &now)) {
+            return Fit::Moved;
+        }
+        match self.legacy_payload_sample(path, len) {
+            Ok(Some((sampled, blake3))) if sampled == sample_bytes && blake3 == sample_blake3 => {
+                Fit::Fits
+            }
+            Ok(_) => Fit::Moved,
+            Err(error) => Fit::Unread(format!(
+                "failed to re-sample download payload file {}: {error}",
+                path.display()
+            )),
+        }
+    }
+
+    /// The earlier build's payload sample of `path`, as bytes covered and
+    /// BLAKE3, `None` when the file's length is not `len` or it moved while
+    /// read.
+    fn legacy_payload_sample(&self, path: &Path, len: u64) -> io::Result<Option<(u64, String)>> {
+        use std::io::{Seek, SeekFrom};
+        let mut file = self.open_blocking(path, Open::read())?;
+        let mark = |file: &std::fs::File| {
+            self.call("handle_stat", || file.metadata())
+                .map(|metadata| (metadata.len(), Mark::of(&metadata)))
+        };
+        let (opened_len, opened) = mark(&file)?;
+        if opened_len != len {
+            return Ok(None);
+        }
+        let window = LEGACY_PAYLOAD_SAMPLE_BYTES;
+        let mut hasher = blake3::Hasher::new();
+        let head = len.min(window);
+        let mut buffer = vec![0u8; head as usize];
+        file.read_exact(&mut buffer)?;
+        hasher.update(&buffer);
+        let mut sampled = head;
+        if len > 2 * window {
+            file.seek(SeekFrom::End(-(window as i64)))?;
+            let mut tail = vec![0u8; window as usize];
+            file.read_exact(&mut tail)?;
+            hasher.update(&tail);
+            sampled += window;
+        } else if len > head {
+            let mut rest = Vec::new();
+            file.read_to_end(&mut rest)?;
+            hasher.update(&rest);
+            sampled = len;
+        }
+        let (_, closing) = mark(&file)?;
+        if !opened.compare(&closing).is_untouched() {
+            return Ok(None);
+        }
+        Ok(Some((sampled, hasher.finalize().to_hex().to_string())))
+    }
+
+    /// Whether `now`, a read this service made of a name, still fits
+    /// `record`, by [`still_fits`]. No probe.
+    pub fn read_fits_record(&self, now: &Mark, record: &str) -> bool {
+        Mark::from_stored(record).is_some_and(|recorded| still_fits(&recorded, now))
+    }
+
+    /// Whether two reads this service made of one name, before and after
+    /// something read the file, show it held in between: a regular file by
+    /// [`still_fits_while_copied`], any other entry of the same kind by its
+    /// length and modification time. File numbers never enter into it. No
+    /// probe.
+    pub fn held_between_reads(&self, before: &Mark, after: &Mark) -> bool {
+        if before.kind() == Some(EntryKind::File) {
+            return still_fits_while_copied(before, after);
+        }
+        before.kind() == after.kind() && before.compare(after).is_unwritten()
+    }
+
+    /// Whether a stored file version read now, `now`, still holds the one
+    /// `recorded` when it was proven. One symlink text holds. Where the
+    /// numbers say one file, the whole version must read alike, as it always
+    /// had to. Where they do not say, numbers are set aside and the file is
+    /// held to the record by its length and modification time, as
+    /// [`still_fits`] holds a file to a hash record. A version in a spelling
+    /// with no file number holds only when it reads alike. No probe.
+    pub fn version_holds(&self, now: &str, recorded: &str) -> bool {
+        use crate::stored_version::StoredVersion;
+        let (now_version, then) = (StoredVersion::new(now), StoredVersion::new(recorded));
+        if now_version.is_symlink() || then.is_symlink() {
+            return now == recorded;
+        }
+        if now_version.same_file(then) == crate::Sameness::Same {
+            return now == recorded;
+        }
+        self.version_fits(now, recorded)
+    }
+
+    /// Whether a stored file version read now, `now`, fits the one
+    /// `recorded` by length and modification time alone, as [`still_fits`]
+    /// holds a file to a hash record: file numbers and the change time,
+    /// which a rename moves, are set aside. One symlink text fits; a version
+    /// in a spelling with no file number fits only when it reads alike. No
+    /// probe.
+    pub fn version_fits(&self, now: &str, recorded: &str) -> bool {
+        use crate::stored_version::StoredVersion;
+        let (now_version, then) = (StoredVersion::new(now), StoredVersion::new(recorded));
+        if now_version.is_symlink() || then.is_symlink() {
+            return now == recorded;
+        }
+        match (now_version.length_and_time(), then.length_and_time()) {
+            (Some(now_facts), Some(then_facts)) => now_facts == then_facts,
+            (None, None) => now == recorded,
+            _ => false,
+        }
+    }
+
+    /// [`Self::still_fits_record_blocking`] on a blocking thread.
+    pub async fn still_fits_record(&self, path: impl Into<PathBuf>, record: &str) -> Fit {
+        let (disk, path, record) = (self.clone(), path.into(), record.to_owned());
+        tokio::task::spawn_blocking(move || disk.still_fits_record_blocking(&path, &record))
+            .await
+            .unwrap_or_else(|error| Fit::Unread(error.to_string()))
+    }
 }
 
 // ── The cache ────────────────────────────────────────────────────────────────

@@ -1403,6 +1403,8 @@ const nb: LocaleDictionary = {
     "Kopien ble beholdt på målet fordi kilden ikke lenger har filen.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Kunne ikke avgjøre om det eksisterende målet er selve kildefilen. Ingenting ble fjernet. Hvis en beholdt sti vises, ligger kilden der i stedet for under sitt eget navn.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "En fil som denne importen ikke plasserte, har allerede målnavnet, og innholdet avviker fra kildens. Begge filene ble beholdt.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "Det eksisterende målet er selve kildefilen, så å fjerne kilden ville fjerne den eneste kopien. Ingenting ble fjernet.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

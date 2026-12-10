@@ -978,6 +978,7 @@ async fn execute_resolved_episode_import(
                 .collect(),
             source_video,
             source_size,
+            crate::import_checks::verification_disk_depth(app),
             |file| covers_every_target.contains(file.id.as_str()),
         )
         .await

@@ -309,8 +309,15 @@ fn is_same_film(pair: &FilmPair) -> bool {
 /// a reason.
 ///
 /// Costs one read of the source, which the proof needs, and the disk
-/// service's own read of the new name.
-pub(crate) async fn place_film_link(source: &Path, destination: &Path) -> AppResult<()> {
+/// service's own read of the new name. Where that read gives the new name
+/// other file numbers, its content is held to the source's at `depth`, the
+/// operator's setting: one open and two handle stats of each name, read
+/// whole at full depth.
+pub(crate) async fn place_film_link(
+    source: &Path,
+    destination: &Path,
+    depth: crate::VerificationDepth,
+) -> AppResult<()> {
     let seen = Disk::process()
         .fingerprint(source)
         .await
@@ -333,6 +340,7 @@ pub(crate) async fn place_film_link(source: &Path, destination: &Path) -> AppRes
             crate::disk::placement::proven_link(),
             seen,
             LinkProof::Name,
+            crate::location::verify::disk_depth(depth),
         )
         .await;
     let refusal = match placed {
@@ -531,7 +539,8 @@ pub(crate) async fn link_into_other_side(
             })?;
     }
     let _permit = try_follow_destination(app, &destination).await?;
-    place_film_link(&source_path, &destination).await?;
+    let depth = app.resolve_verification_depth().await;
+    place_film_link(&source_path, &destination, depth).await?;
 
     let input = linked_row_input(source, &target.id, &destination);
     let claimed = app
@@ -744,26 +753,48 @@ pub(crate) async fn linked_pair_for_file(
     }))
 }
 
-/// Whether two names hold one file. Two reads, both needed for the answer.
-/// None when the answer is unknown: a name could not be read, or the disk
-/// cannot tell whether the two are one file. A name that is gone answers
-/// false.
-pub(crate) async fn names_share_file(first: &str, second: &str) -> Option<bool> {
+/// Whether two names hold one file, told in the order of evidence: numbers
+/// that say one file answer true; otherwise their content at `depth`, where
+/// content that differs proves two files and answers false. None when the
+/// answer is unknown: a name could not be read or changed while it was
+/// checked, or the content matched where the numbers cannot say whether the
+/// two are one file. A name that is gone answers false.
+///
+/// Probes: one read of each name; where the numbers do not say, one open
+/// and two handle stats of each, read whole at full depth and sampled
+/// otherwise.
+pub(crate) async fn names_share_file(
+    first: &str,
+    second: &str,
+    depth: crate::disk::Depth,
+) -> Option<bool> {
     let disk = Disk::process();
     let read = |reading: Result<crate::disk::Mark, crate::disk::PathReading>| match reading {
         Ok(mark) => Some(Some(mark)),
         Err(crate::disk::PathReading::Missing { .. }) => Some(None),
         Err(_) => None,
     };
-    let first = read(disk.fingerprint(&stored_path_to_path_buf(first)).await)?;
-    let second = read(disk.fingerprint(&stored_path_to_path_buf(second)).await)?;
-    let (Some(first), Some(second)) = (first, second) else {
+    let (first, second) = (
+        stored_path_to_path_buf(first),
+        stored_path_to_path_buf(second),
+    );
+    let first_read = read(disk.fingerprint(&first).await)?;
+    let second_read = read(disk.fingerprint(&second).await)?;
+    let (Some(first_read), Some(second_read)) = (first_read, second_read) else {
         return Some(false);
     };
-    match first.same_regular_file(&second) {
-        Sameness::Same => Some(true),
-        Sameness::Different => Some(false),
-        Sameness::CannotTell => None,
+    if first_read.kind() != Some(crate::disk::EntryKind::File)
+        || second_read.kind() != Some(crate::disk::EntryKind::File)
+    {
+        return Some(false);
+    }
+    match disk
+        .tell_pair(first, &first_read, second, &second_read, depth)
+        .await
+    {
+        crate::disk::Pair::OneFile => Some(true),
+        crate::disk::Pair::Differs => Some(false),
+        crate::disk::Pair::Matched | crate::disk::Pair::Unsettled(_) => None,
     }
 }
 
@@ -1066,7 +1097,9 @@ impl AppUseCase {
             // Both names already hold one file (a pair recorded again after it
             // was stopped or broken): record it without touching either name.
             (SideFile::One(series), SideFile::One(movie)) => {
-                match names_share_file(&series.file_path, &movie.file_path).await {
+                let depth =
+                    crate::location::verify::disk_depth(self.resolve_verification_depth().await);
+                match names_share_file(&series.file_path, &movie.file_path, depth).await {
                     Some(true) => {}
                     Some(false) => {
                         return Err(AppError::validation_refused(
@@ -1621,6 +1654,7 @@ impl AppUseCase {
             },
         };
         let mut seen = HashSet::new();
+        let depth = crate::location::verify::disk_depth(self.resolve_verification_depth().await);
         for record in records {
             let side = if record.series_title_id == title_id {
                 FilmSide::Series
@@ -1651,7 +1685,7 @@ impl AppUseCase {
             };
             let bytes_shared = match (&this_file, &other_file) {
                 (SideFile::One(this), Some(other)) => {
-                    names_share_file(&this.file_path, &other.file_path).await
+                    names_share_file(&this.file_path, &other.file_path, depth).await
                 }
                 _ => Some(false),
             };
@@ -1746,7 +1780,12 @@ impl AppUseCase {
         let mut both_paths = this_paths.clone();
         let other_preview = if visible {
             let bytes_shared = match &other_file {
-                Some(file) => names_share_file(&media_file.file_path, &file.file_path).await,
+                Some(file) => {
+                    let depth = crate::location::verify::disk_depth(
+                        self.resolve_verification_depth().await,
+                    );
+                    names_share_file(&media_file.file_path, &file.file_path, depth).await
+                }
                 None => Some(false),
             };
             let other_preview = match (&other_file, other_previews) {

@@ -58,6 +58,7 @@ pub(crate) mod backend;
 pub(crate) mod cache;
 pub mod capacity;
 mod copy;
+mod folder;
 mod hashed;
 mod links;
 mod mark;
@@ -90,19 +91,20 @@ pub use cache::DISK_STAT_REUSE;
 pub use copy::{CacheBypass, ReadBackHandle, ReadBackOpener, open_cache_bypassed};
 pub use copy::{
     Cancel, Check, ContentHasher, ContentHashes, Copied, CopyAdmission, CopyPermit, CrcKind, Depth,
-    Evidence, FILE_NAME_MAX_BYTES, HashRefusal, Landing, Phase, Progress, Proof,
+    Evidence, FILE_NAME_MAX_BYTES, HashRefusal, HeldSample, Landing, Phase, Progress, Proof,
     RESUMABLE_STAGING_SUFFIX, StagedCause, StagedCopied, StagedCopy, StagedCopyRefusal, StagedStep,
     Verdict, Watch, resumable_staging_path,
 };
+pub use folder::{ApprovedFolder, FolderStanding};
 pub use hashed::{
-    CheckSide, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, ReadTimes, StoreFuture,
-    StoredHash,
+    CheckSide, Fit, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash,
+    LEGACY_PAYLOAD_SAMPLE_BYTES, ReadTimes, StoreFuture, StoredHash,
 };
 pub use links::{
     BuiltFolderRemoval, LinkRead, LinkRemoval, LinkResolution, MissingPath, MissingPathPass,
     ResolvedLink, VolumeToken,
 };
-pub use mark::{Drift, EntryAlias, Mark, Sameness};
+pub use mark::{Drift, EntryAlias, Holding, Mark, Pair, Sameness, Witness};
 pub use place::{
     CannotLink, Done, Doubt, Fallback, FreeNameMove, Leftover, LinkAfter, LinkProof, LinkProven,
     Method, PlaceRefusal, Placed, Placement, ReadBefore, Refused, Side, Unproven, Verify,
@@ -110,7 +112,7 @@ pub use place::{
 pub use reading::{DiskError, EntryKind, FileIdentity, PathReading, reason};
 pub(crate) use reading::{DiskVerb, is_cross_device_error};
 pub use sample::{CONTENT_SAMPLE_BYTES, ContentSample, SampleStep, sample_reader};
-pub use stored_version::{StoredVersion, restore_target_state};
+pub use stored_version::{Since, StoredVersion, restore_target_state};
 pub use volume::VolumeClass;
 #[doc(hidden)]
 pub use volume::{configured_volumes, path_is_under_configured_root};
@@ -738,6 +740,9 @@ pub(crate) enum CopyFault {
     /// Not a failure: the source's name reads as owned by the user the code
     /// names.
     SourceOwner,
+    /// Not a failure: the source's name reads under the file number the code
+    /// names, as a mount that renumbers a file shows it.
+    SourceNumber,
     Write,
     Sync,
     /// The promotion of a staged copy, which leaves an empty reservation at
@@ -950,9 +955,12 @@ impl Disk {
             .await
     }
 
-    /// Read the current mark only if `path` still names the expected entry.
-    /// One fresh probe, with links left unresolved. Callers can check the
-    /// returned mark for any properties that must still hold.
+    /// Read the current mark only if its file numbers say `path` still names
+    /// the expected entry. `None` says only that they do not: a mount that
+    /// renumbers files, or one that numbers none, answers `None` too, so this
+    /// guards only a step that may be skipped. One fresh probe, with links
+    /// left unresolved. Callers can check the returned mark for any
+    /// properties that must still hold.
     pub fn fingerprint_if_same_entry_blocking(&self, path: &Path, expected: &Mark) -> Option<Mark> {
         self.fingerprint_blocking(path)
             .ok()

@@ -1424,6 +1424,8 @@ const pl: LocaleDictionary = {
     "Kopię zachowano w miejscu docelowym, ponieważ źródło nie zawiera już pliku.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Nie udało się ustalić, czy istniejący plik docelowy jest samym plikiem źródłowym. Niczego nie usunięto. Jeśli wyświetlono zachowaną ścieżkę, źródło znajduje się tam zamiast pod własną nazwą.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "Pod nazwą docelową jest już plik, którego ten import nie umieścił, a jego zawartość różni się od zawartości źródła. Oba pliki zostały zachowane.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "Istniejący plik docelowy jest samym plikiem źródłowym, więc usunięcie źródła usunęłoby jedyną kopię. Niczego nie usunięto.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

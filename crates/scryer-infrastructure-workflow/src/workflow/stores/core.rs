@@ -903,6 +903,12 @@ pub async fn queue_import_request_with_identity_for_download(
                 )
                 .await?
             {
+                fill_missing_canonical_download_id_tx(
+                    tx,
+                    &existing_id,
+                    canonical_download_id.as_deref(),
+                )
+                .await?;
                 return Ok(existing_id);
             }
             let import_sql = if has_download_id {
@@ -950,14 +956,19 @@ pub async fn queue_import_request_with_identity_for_download(
             .await?;
 
             if has_download_id {
-                return find_active_import_by_download_id_tx(
+                let id = find_active_import_by_download_id_tx(
                     tx,
                     normalized_client_id.as_deref(),
                     &source_system,
                     download_id.as_deref(),
                 )
                 .await?
-                .ok_or_else(|| AppError::Repository("failed to reload durable import".into()));
+                .ok_or_else(|| AppError::Repository("failed to reload durable import".into()))?;
+                // The insert lands on an active import that may predate the
+                // download's id.
+                fill_missing_canonical_download_id_tx(tx, &id, canonical_download_id.as_deref())
+                    .await?;
+                return Ok(id);
             }
 
             let row = SqlRuntime::fetch_optional(
@@ -1054,6 +1065,30 @@ async fn payload_keeping_library_holds_mark_tx(
     serde_json::to_string(&payload)
         .map(Some)
         .map_err(|error| AppError::Repository(error.to_string()))
+}
+
+/// Gives the import `id` the download's canonical id when it has none. An
+/// id it already holds is never replaced. One write, and only when an id is
+/// supplied.
+async fn fill_missing_canonical_download_id_tx(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    canonical_download_id: Option<&str>,
+) -> AppResult<()> {
+    let Some(canonical_download_id) = canonical_download_id else {
+        return Ok(());
+    };
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "UPDATE imports SET canonical_download_id = {}
+         WHERE id = {} AND canonical_download_id IS NULL",
+        &[
+            SqlArg::Text(canonical_download_id.to_string()),
+            SqlArg::Text(id.to_string()),
+        ],
+    )
+    .await?;
+    Ok(())
 }
 
 async fn find_active_import_by_download_id_tx(

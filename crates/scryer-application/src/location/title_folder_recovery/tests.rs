@@ -703,3 +703,33 @@ async fn a_name_and_size_match_is_proven_by_name_and_length_at_either_depth() {
         );
     }
 }
+
+/// A recovery receipt's leading file numbers never refuse it: new numbers
+/// leave the file's own version to decide by length and modification time,
+/// and the same numbers hold the whole version, change time included.
+#[cfg(unix)]
+#[test]
+fn a_recovery_version_is_held_without_its_numbers_refusing_it() {
+    let recorded = "7:42:1700000100:9:7:42:1000:1700000000:5:1700000100:9";
+    assert!(recovery_version_holds(recorded, recorded));
+    // Renumbered, same length and modification time: held.
+    assert!(recovery_version_holds(
+        "8:99:1700000300:1:8:99:1000:1700000000:5:1700000300:1",
+        recorded
+    ));
+    // Renumbered with another modification time or length: not held.
+    assert!(!recovery_version_holds(
+        "8:99:1700000300:1:8:99:1000:1700000001:5:1700000300:1",
+        recorded
+    ));
+    assert!(!recovery_version_holds(
+        "8:99:1700000300:1:8:99:1001:1700000000:5:1700000300:1",
+        recorded
+    ));
+    // The same file with a change time that moved: not held.
+    assert!(!recovery_version_holds(
+        "7:42:1700000200:0:7:42:1000:1700000000:5:1700000200:0",
+        recorded
+    ));
+    assert!(!recovery_version_holds("7:42", recorded));
+}

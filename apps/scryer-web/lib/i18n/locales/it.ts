@@ -883,6 +883,8 @@ const it: LocaleDictionary = {
     "La copia è stata mantenuta nella destinazione perché l'origine non contiene più il file.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Impossibile stabilire se la destinazione esistente sia lo stesso file di origine. Non è stato rimosso nulla. Se viene mostrato un percorso conservato, l'origine si trova lì invece che con il proprio nome.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "Il nome di destinazione è già occupato da un file che questa importazione non ha collocato, e il suo contenuto è diverso da quello dell'origine. Entrambi i file sono stati mantenuti.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "La destinazione esistente è lo stesso file di origine, quindi rimuovere l'origine eliminerebbe l'unica copia. Non è stato rimosso nulla.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

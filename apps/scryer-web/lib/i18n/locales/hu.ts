@@ -1416,6 +1416,8 @@ const hu: LocaleDictionary = {
     "A másolat a célhelyen maradt, mert a forrás már nem tartalmazza a fájlt.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Nem sikerült megállapítani, hogy a meglévő célfájl maga a forrásfájl-e. A Scryer semmit sem távolított el. Ha megőrzött útvonal látható, a forrás ott van a saját neve helyett.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "A célnéven már van egy fájl, amelyet nem ez az importálás helyezett el, és a tartalma eltér a forrásétól. Mindkét fájl megmaradt.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "A meglévő célfájl maga a forrásfájl, így a forrás eltávolítása az egyetlen példányt távolítaná el. A Scryer semmit sem távolított el.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

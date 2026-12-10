@@ -885,6 +885,8 @@ const fr: LocaleDictionary = {
     "La copie a été conservée à sa destination, car la source ne contient plus le fichier.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Impossible de déterminer si la destination existante est le fichier source lui-même. Rien n'a été supprimé. Si un chemin conservé est affiché, la source s'y trouve au lieu de se trouver sous son propre nom.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "Le nom de destination est déjà occupé par un fichier que cette importation n'a pas placé, et son contenu diffère de celui de la source. Les deux fichiers ont été conservés.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "La destination existante est le fichier source lui-même ; supprimer la source supprimerait donc la seule copie. Rien n'a été supprimé.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

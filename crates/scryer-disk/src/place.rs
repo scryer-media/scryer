@@ -23,11 +23,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::copy::{
-    Cause, Copied, CopyPermit, Evidence, Landing, Opening, Phase, Step, Watch, WriteFail, Writing,
-    resumable_staging_path, staged_name_is_free, write_copy,
+    Cause, Check, Copied, CopyPermit, Depth, Evidence, Landing, Opening, Phase, Step, Watch,
+    WriteFail, Writing, resumable_staging_path, staged_name_is_free, write_copy,
 };
 use super::mark::{LinkLane, Mark, UNKNOWN_LANE};
-use super::sample::{ContentSample, sample_reader};
 use super::{
     Disk, DiskError, DiskVerb, EntryKind, Link, LinkOutcome, Offloaded, Open, Parents, PathReading,
     Removal, Remove, Replace, SyncOutcome, offload, reason, staging_path_for, stored_paths,
@@ -447,7 +446,7 @@ struct Answered {
 struct PlacementAdmission<'a> {
     permit: Option<CopyPermit>,
     staged_free: bool,
-    prove: Option<(&'a Mark, LinkProof)>,
+    prove: Option<(&'a Mark, LinkProof, Depth)>,
     answered: Option<Answered>,
 }
 
@@ -572,9 +571,9 @@ impl Disk {
     /// file `seen` was read as before the link: the same volume and file
     /// number where both reads give a usable one. Only where neither does, a
     /// zero number on both sides or none, must the new name instead have
-    /// `seen`'s length and modification time and both names hash alike in
-    /// their first and last MiB, and [`Placed::proven_by`] says the content
-    /// proved it. Where one read gives a usable number and the other does
+    /// `seen`'s length and modification time and both names hold the same
+    /// content at `depth`, the operator's setting, and
+    /// [`Placed::proven_by`] says the content proved it. Where one read gives a usable number and the other does
     /// not, nothing proves the link. [`LinkProof::NameAndLength`] reads what
     /// the name resolves to as well. `seen` must be this service's own read:
     /// a stored mark, one that names a volume only, or one built from std
@@ -613,6 +612,7 @@ impl Disk {
         policy: Placement,
         seen: &Mark,
         proof: LinkProof,
+        depth: Depth,
     ) -> Result<Placed, PlaceRefusal> {
         self.place_admitted(
             source,
@@ -620,7 +620,7 @@ impl Disk {
             policy,
             &Watch::nobody(),
             PlacementAdmission {
-                prove: Some((seen, proof)),
+                prove: Some((seen, proof, depth)),
                 ..Default::default()
             },
         )
@@ -635,6 +635,7 @@ impl Disk {
         policy: Placement,
         seen: Mark,
         proof: LinkProof,
+        depth: Depth,
     ) -> Result<Placed, PlaceRefusal> {
         let (disk, source, dest) = (self.clone(), source.into(), dest.into());
         let answered = match self.roots_answer(&source, &dest).await {
@@ -649,7 +650,7 @@ impl Disk {
                 policy,
                 &nobody,
                 PlacementAdmission {
-                    prove: Some((&seen, proof)),
+                    prove: Some((&seen, proof, depth)),
                     answered,
                     ..Default::default()
                 },
@@ -1086,7 +1087,7 @@ pub(crate) struct Job<'a> {
     pub(crate) copied: RefCell<Option<Copied>>,
     /// What a hard link must prove to be once it is made; `None` for a link
     /// the caller proves, or does not.
-    pub(crate) prove: Option<(&'a Mark, LinkProof)>,
+    pub(crate) prove: Option<(&'a Mark, LinkProof, Depth)>,
     /// The link this job made and could not prove, when that is why it
     /// failed.
     pub(crate) unproven: RefCell<Option<Unproven>>,
@@ -1398,7 +1399,7 @@ impl Job<'_> {
         let refusal = match self.disk.hard_link_unclassified(self.source, self.dest) {
             Ok(()) => {
                 return match self.prove {
-                    Some((seen, proof)) => self.prove_link(seen, proof),
+                    Some((seen, proof, depth)) => self.prove_link(seen, proof, depth),
                     None => Ok(Done::HardLinked),
                 };
             }
@@ -1444,9 +1445,10 @@ impl Job<'_> {
     /// removed is one this job created.
     ///
     /// Where file numbers prove the link, the new name is read once. Where
-    /// neither read gives a usable one, both names' first and last MiB are
-    /// read as well: up to 4 MiB in all.
-    fn prove_link(&self, seen: &Mark, proof: LinkProof) -> Result<Done, Fail> {
+    /// they do not, missing or moved, both names' content is checked as
+    /// well, at `depth`: at [`Depth::Full`] both files are read whole;
+    /// otherwise each file's first and last MiB, up to 4 MiB in all.
+    fn prove_link(&self, seen: &Mark, proof: LinkProof, depth: Depth) -> Result<Done, Fail> {
         let (disk, dest) = (self.disk, self.dest);
         let read = disk.call("lstat", || disk.inner.backend.lstat(dest));
         let left_alone = |doubt: Doubt| {
@@ -1463,10 +1465,12 @@ impl Job<'_> {
             Ok(linked) => {
                 let lane = linked.link_of(seen);
                 // Not a regular file, so not removed as one, whoever made it.
-                // A regular file that is not the link and has another length
-                // or modification time than the source is another writer's.
+                // A regular file its numbers do not prove the link, and that
+                // plainly does not fit the read the caller made, is kept as
+                // another writer's: the record test never proves a link, it
+                // only keeps a name from being removed.
                 if linked.kind() != Some(EntryKind::File)
-                    || (lane == LinkLane::No && linked.differs_in_content_facts(seen))
+                    || (lane != LinkLane::Identity && crate::hashed::plainly_unfit(seen, &linked))
                 {
                     return left_alone(Doubt::OtherFile { linked });
                 }
@@ -1474,7 +1478,7 @@ impl Job<'_> {
                     LinkLane::No => Err(Doubt::OtherFile { linked }),
                     LinkLane::Identity => Ok(LinkProven::Identity),
                     // Only this lane reads the content.
-                    LinkLane::Content => match self.same_content() {
+                    LinkLane::Content => match self.same_content(depth) {
                         Ok(true) => Ok(LinkProven::Content),
                         Ok(false) => return left_alone(Doubt::OtherContent { linked }),
                         Err(error) => Err(Doubt::Unread(error)),
@@ -1535,19 +1539,26 @@ impl Job<'_> {
         Some(Doubt::OtherLength(resolved))
     }
 
-    /// Whether the source and the new name hash alike in their first and
-    /// last MiB and have one length, links not followed: the proof of a
-    /// link where no file number can give one.
-    fn same_content(&self) -> Result<bool, DiskError> {
-        let sample = |path: &Path| {
-            let mut file = self
-                .disk
-                .open_blocking(path, Open::read().without_following_links())?;
-            let unread = |error| DiskError::new(DiskVerb::Read, path, error);
-            let size_bytes = file.metadata().map_err(unread)?.len();
-            sample_reader(&mut file, size_bytes).map_err(|(_, error)| unread(error))
-        };
-        Ok(sample(self.source)? == sample(self.dest)?)
+    /// Whether the source and the new name hold the same content at `depth`,
+    /// the operator's setting: the proof of a link where file numbers do not
+    /// give one. A name that changed while it was read, or could not be
+    /// read, proves nothing.
+    ///
+    /// Probes: [`Disk::check_blocking`]'s, one open and two handle stats of
+    /// each name; at full depth each is read whole, otherwise its two
+    /// sampled windows.
+    fn same_content(&self, depth: Depth) -> Result<bool, DiskError> {
+        let unread =
+            |said: String| DiskError::new(DiskVerb::Read, self.dest, io::Error::other(said));
+        match self.disk.check_blocking(self.source, self.dest, depth) {
+            Check::Same => Ok(true),
+            Check::Differs => Ok(false),
+            Check::Changed => Err(unread(format!(
+                "{} changed while it was compared",
+                self.dest.display()
+            ))),
+            Check::Unread(said) => Err(unread(said)),
+        }
     }
 
     /// Reserves `path` so no other writer can take it, failing if it is
@@ -1947,49 +1958,31 @@ impl Job<'_> {
         self.same_sample(copy)
     }
 
+    /// The disk service's quick check of the copy against the source: the
+    /// one sampler every quick proof uses, each side held to the file it
+    /// began on. Probes: [`Disk::check_blocking`]'s at [`Depth::Quick`].
     fn same_sample(&self, copy: &Path) -> Result<(), Fail> {
-        let source = self.sample(self.source, Side::Source)?;
-        let copied = self.sample(copy, Side::Destination)?;
-        if source == copied {
-            return Ok(());
-        }
-        let describe = |path: &Path, sample: &ContentSample| {
-            format!(
-                "{} (size={} sample_bytes={} sample_blake3={})",
-                path.display(),
-                sample.size_bytes,
-                sample.sample_bytes,
-                sample.sample_blake3
+        let refused = |detail: String| {
+            Fail::new(
+                Refused::NotVerified,
+                io::ErrorKind::InvalidData,
+                format!("copy verification {detail}"),
             )
         };
-        Err(Fail::new(
-            Refused::NotVerified,
-            io::ErrorKind::InvalidData,
-            format!(
-                "copy verification failed: {} is not identical to {}",
-                describe(self.source, &source),
-                describe(copy, &copied)
-            ),
-        ))
-    }
-
-    fn sample(&self, path: &Path, side: Side) -> Result<ContentSample, Fail> {
-        let unread = |error: io::Error| Fail {
-            refused: Refused::NotVerified,
-            detail: io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "copy verification could not read {}: {error}",
-                    path.display()
-                ),
-            ),
-        };
-        let mut file = self
-            .disk
-            .open_blocking(path, Open::read())
-            .map_err(|error| unread(Fail::of(error, side).detail))?;
-        let size_bytes = file.metadata().map_err(unread)?.len();
-        sample_reader(&mut file, size_bytes).map_err(|(_, error)| unread(error))
+        match self.disk.check_blocking(self.source, copy, Depth::Quick) {
+            Check::Same => Ok(()),
+            Check::Differs => Err(refused(format!(
+                "failed: {} is not identical to {}",
+                self.source.display(),
+                copy.display()
+            ))),
+            Check::Changed => Err(refused(format!(
+                "failed: {} or {} changed while it was compared",
+                self.source.display(),
+                copy.display()
+            ))),
+            Check::Unread(said) => Err(refused(format!("could not read: {said}"))),
+        }
     }
 
     /// Renames through a uniquely named sibling so a case-only change lands

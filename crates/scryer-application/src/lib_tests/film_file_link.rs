@@ -328,7 +328,7 @@ async fn linking_content_the_empty_title_marked_bad_places_nothing_and_records_n
             "1080p",
         )
         .await;
-    let proof = crate::fs_integrity::import_content_proof_async(&series_path)
+    let proof = crate::fs_integrity::recorded_content_proof_async(&series_path)
         .await
         .expect("sample the film");
     let blocklist = Arc::new(MockBlocklistRepo::default());
@@ -812,7 +812,7 @@ async fn a_follow_of_content_the_paired_title_marked_bad_places_nothing_and_brea
             "1080p",
         )
         .await;
-    let proof = crate::fs_integrity::import_content_proof_async(&series_path)
+    let proof = crate::fs_integrity::recorded_content_proof_async(&series_path)
         .await
         .expect("sample the film");
     let blocklist = Arc::new(MockBlocklistRepo::default());

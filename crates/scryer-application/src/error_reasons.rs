@@ -6280,6 +6280,8 @@ pub mod import {
     pub const DESTINATION_ALIAS_UNKNOWN: &str = "IMPORT_DESTINATION_ALIAS_UNKNOWN";
     /// A copy that failed was kept at its destination, named by [`KEPT_PATH_FACT`], because the source no longer holds the file.
     pub const COPY_KEPT_SOURCE_GONE: &str = "IMPORT_COPY_KEPT_SOURCE_GONE";
+    /// A file this import did not record already holds the destination name, and its content is not the source's at the operator's verification depth. Both files were kept.
+    pub const DESTINATION_CONTENT_DIFFERS: &str = "IMPORT_DESTINATION_CONTENT_DIFFERS";
     /// The library file an import would replace could not be compared with the source, so it was left in place and the import is retried.
     pub const INCUMBENT_IDENTITY_UNDECIDED: &str = "IMPORT_INCUMBENT_IDENTITY_UNDECIDED";
     /// Automatic import of a download ran several passes in a row that ended the same way and imported nothing new, so it stopped retrying. Retrying the import starts the count again.
@@ -6484,6 +6486,7 @@ pub mod import {
         DESTINATION_IS_SOURCE,
         DESTINATION_ALIAS_UNKNOWN,
         COPY_KEPT_SOURCE_GONE,
+        DESTINATION_CONTENT_DIFFERS,
     ];
 
     /// The path where a failed copy was kept.

@@ -1824,6 +1824,67 @@ mod tests {
         }
     }
 
+    /// An import queued before its download's canonical id was known takes
+    /// the id when it is queued again with one, on both the source upsert and
+    /// the active download-id path. Queued again by its source with another
+    /// id, as a re-grab of the same client item is, it takes the new id; one
+    /// queued again with none keeps what it holds. The active download-id
+    /// path only fills an id the import lacks.
+    #[tokio::test]
+    async fn a_requeued_import_takes_a_missing_canonical_id_and_keeps_its_own() {
+        use scryer_domain::download_identity::DownloadId;
+        let store = store().await;
+        let first = DownloadId::new();
+        let other = DownloadId::new();
+        let submission = || {
+            Some(scryer_application::DownloadSubmissionIdentity {
+                download_id: Some("client-download-7".to_string()),
+            })
+        };
+        for (item, submission, kept) in [
+            ("requeued-by-source", None, other),
+            ("requeued-by-id", submission(), first),
+        ] {
+            let queue = |canonical: Option<DownloadId>| {
+                let submission = submission.clone();
+                let store = &store;
+                async move {
+                    store
+                        .queue_import_request_with_identity_for_download(
+                            source_identity(item),
+                            "manual_import".to_string(),
+                            "{}".to_string(),
+                            submission,
+                            canonical.as_ref(),
+                        )
+                        .await
+                }
+            };
+            let id = queue(None).await.expect("queue without an id");
+            assert_eq!(
+                store.canonical_download_id_for_import(&id).await.unwrap(),
+                None
+            );
+            assert_eq!(queue(Some(first)).await.expect("requeue with an id"), id);
+            assert_eq!(
+                store.canonical_download_id_for_import(&id).await.unwrap(),
+                Some(first)
+            );
+            assert_eq!(queue(Some(other)).await.expect("requeue with another"), id);
+            assert_eq!(
+                store.canonical_download_id_for_import(&id).await.unwrap(),
+                Some(kept),
+                "{item}"
+            );
+            assert_eq!(queue(None).await.expect("requeue without"), id);
+            assert_eq!(
+                store.canonical_download_id_for_import(&id).await.unwrap(),
+                Some(kept),
+                "{item}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn artifact_reads_find_canonical_rows_before_legacy_tuples() {
         let store = store().await;

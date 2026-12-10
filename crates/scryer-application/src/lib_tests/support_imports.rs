@@ -41,9 +41,6 @@ pub(super) struct CopyingFileImporter;
 pub(super) fn test_import_source_snapshot(
     path: &Path,
 ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
-    #[cfg(unix)]
-    use std::os::unix::fs::MetadataExt as _;
-
     let metadata = std::fs::metadata(path).map_err(|err| {
         AppError::Repository(format!(
             "failed to stat import source {}: {err}",
@@ -62,10 +59,11 @@ pub(super) fn test_import_source_snapshot(
             file: scryer_domain::ImportFileIdentity {
                 len: metadata.len(),
                 modified: metadata.modified().ok(),
+                // File numbers are never compared; the importer writes zero.
                 #[cfg(unix)]
-                dev: metadata.dev(),
+                dev: 0,
                 #[cfg(unix)]
-                ino: metadata.ino(),
+                ino: 0,
             },
             kind: scryer_domain::ImportSourceIdentityKind::Regular,
         },
@@ -93,14 +91,83 @@ impl FileImporter for CopyingFileImporter {
         mode: scryer_domain::ImportMode,
         expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
     ) -> AppResult<scryer_domain::ImportFileResult> {
+        let actual = test_import_source_snapshot(source)?;
         if let Some(expected_source) = expected_source {
-            let actual = test_import_source_snapshot(source)?;
-            if &actual != expected_source {
+            // As the importer: the source must still be of the gate's kind
+            // and hold the gate's content sample. Its length, times and
+            // numbers do not decide.
+            let same_source = actual.identity.kind == expected_source.identity.kind
+                && actual.proof == expected_source.proof;
+            if !same_source {
                 return Err(AppError::Repository(format!(
                     "import source changed after validation: {}",
                     source.display()
                 )));
             }
+        }
+
+        // As the real importer: a file already at the destination is adopted
+        // when it holds the source's content and refused, both kept, when it
+        // does not. A kept source's adopted pair leaves open whether the two
+        // names are one file, for the download's cleanup to settle; a move
+        // adopts with the source's removal guarded by the adopted mark.
+        if let Ok(existing) = std::fs::read(dest) {
+            let source_bytes = std::fs::read(source).map_err(|err| {
+                AppError::Repository(format!(
+                    "failed to read import source {}: {err}",
+                    source.display()
+                ))
+            })?;
+            if existing != source_bytes {
+                return Err(AppError::ManualReconciliationRefused {
+                    message: format!(
+                        "import destination appeared with different content: {}",
+                        dest.display()
+                    ),
+                    reason: crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS,
+                    facts: Vec::new(),
+                });
+            }
+            let moving = mode == scryer_domain::ImportMode::Move;
+            let source_cleanup = if moving {
+                let adopted = crate::disk::Disk::process()
+                    .fingerprint_blocking(dest)
+                    .map_err(|_| {
+                        AppError::Repository(format!(
+                            "failed to read import destination {}",
+                            dest.display()
+                        ))
+                    })?;
+                Some(scryer_domain::ImportSourceCleanupGuard {
+                    source_path: source.to_path_buf(),
+                    dest_path: dest.to_path_buf(),
+                    size_bytes: existing.len() as u64,
+                    source_identity: actual.identity.clone(),
+                    source_proof: None,
+                    dest_proof: None,
+                    depth: Some(scryer_domain::VerificationDepth::Quick),
+                    adopted_destination_mark: Some(adopted.to_stored()),
+                })
+            } else {
+                None
+            };
+            return Ok(scryer_domain::ImportFileResult {
+                strategy: if moving {
+                    scryer_domain::ImportStrategy::Move
+                } else {
+                    scryer_domain::ImportStrategy::Copy
+                },
+                source_path: source.to_path_buf(),
+                dest_path: dest.to_path_buf(),
+                size_bytes: existing.len() as u64,
+                destination_disposition:
+                    scryer_domain::ImportDestinationDisposition::AlreadyPresent,
+                source_disposition: scryer_domain::ImportSourceDisposition::Retained,
+                source_cleanup,
+                verification: None,
+                library_file_unsettled: !moving,
+                link_fallback: None,
+            });
         }
 
         if let Some(parent) = dest.parent() {
@@ -1824,14 +1891,22 @@ impl ImportRepository for TrackingImportRepo {
         identity: Option<DownloadSubmissionIdentity>,
         canonical: Option<&scryer_domain::download_identity::DownloadId>,
     ) -> AppResult<String> {
+        // As the store: an import found by its download id only takes an id
+        // it lacks; one queued by its source takes a supplied id, and keeps
+        // what it holds when none is supplied.
+        let by_download_id = identity
+            .as_ref()
+            .is_some_and(|identity| identity.download_id.is_some());
         let id = self
             .queue_import_request_with_identity(source, kind, payload, identity)
             .await?;
         if let Some(canonical) = canonical {
-            self.canonical_ids
-                .lock()
-                .await
-                .insert(id.clone(), *canonical);
+            let mut canonical_ids = self.canonical_ids.lock().await;
+            if by_download_id {
+                canonical_ids.entry(id.clone()).or_insert(*canonical);
+            } else {
+                canonical_ids.insert(id.clone(), *canonical);
+            }
         }
         Ok(id)
     }

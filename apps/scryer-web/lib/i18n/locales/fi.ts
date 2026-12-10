@@ -1402,6 +1402,8 @@ const fi: LocaleDictionary = {
     "Kopio jätettiin kohteeseen, koska lähteessä ei enää ole tiedostoa.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Ei voitu selvittää, onko olemassa oleva kohde itse lähdetiedosto. Mitään ei poistettu. Jos säilytetty polku näytetään, lähde on siellä eikä omalla nimellään.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "Kohdenimellä on jo tiedosto, jota tämä tuonti ei sijoittanut, ja sen sisältö eroaa lähteen sisällöstä. Molemmat tiedostot säilytettiin.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "Olemassa oleva kohde on itse lähdetiedosto, joten lähteen poistaminen poistaisi ainoan kopion. Mitään ei poistettu.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

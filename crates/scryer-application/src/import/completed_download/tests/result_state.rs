@@ -443,6 +443,80 @@ async fn success_for_a_new_source_resets_backoff() {
     );
 }
 
+/// A season pack whose pass placed every episode verifies, but the same pass
+/// with one member refused for the operator to reconcile blocks the download
+/// with that member's code. The episodes it placed keep their success rows,
+/// and the backoff is cleared rather than grown.
+#[tokio::test]
+async fn a_pack_with_a_member_to_reconcile_is_blocked_and_keeps_what_it_placed() {
+    let release = "Quiet.Harbour.S01.1080p.WEB-DL";
+    let full_pack_app = || {
+        build_app(
+            vec![build_title("title-1", "Quiet Harbour", MediaFacet::Series)],
+            vec![build_collection("season-1", "title-1", "1")],
+            vec![
+                build_episode("ep-1", "title-1", "season-1", "1", "1", None),
+                build_episode("ep-2", "title-1", "season-1", "1", "2", None),
+            ],
+            vec![build_artifact("dl-1", "ep-1", "quiet.harbour.s01e01.mkv")],
+        )
+    };
+
+    let app = full_pack_app();
+    let mut td = build_tracked_download("title-1", "series", release);
+    let (_, verified) = apply_pass_recording(
+        &app,
+        &mut td,
+        build_artifact("dl-1", "ep-2", "quiet.harbour.s01e02.mkv"),
+        pass_result(ImportDecision::Imported, None, release, &["ep-2"]),
+    )
+    .await;
+    assert!(verified, "the same pass without the refusal verifies");
+    assert_eq!(td.state, TrackedDownloadState::Imported);
+
+    let app = full_pack_app();
+    let mut td = build_tracked_download("title-1", "series", release);
+    td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
+        attempts: 2,
+        next_retry_at: Utc::now(),
+    });
+    let mut result = pass_result(ImportDecision::Imported, None, release, &["ep-2"]);
+    result.needs_reconciliation = true;
+    result.reason_code =
+        Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS.to_string());
+    result.error_message = Some("an extra file's destination holds other content".to_string());
+    let (progress, verified) = apply_pass_recording(
+        &app,
+        &mut td,
+        build_artifact("dl-1", "ep-2", "quiet.harbour.s01e02.mkv"),
+        result,
+    )
+    .await;
+
+    assert!(!verified);
+    assert_eq!(progress.new_units_this_pass, 1);
+    assert_eq!(td.state, TrackedDownloadState::ImportBlocked);
+    assert_eq!(td.status, TrackedDownloadStatus::Error);
+    assert_eq!(
+        td.client_item.attention_reason_code.as_deref(),
+        Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS)
+    );
+    assert_eq!(
+        td.client_item.attention_reason.as_deref(),
+        Some("an extra file's destination holds other content")
+    );
+    assert!(td.import_execution_retry.is_none());
+    let placed = recorded_import_successes(&app, &td, None)
+        .await
+        .expect("artifact evidence after the block");
+    assert_eq!(
+        import_pass_progress(&RecordedImportSuccesses::from_artifacts(&[]), &placed)
+            .new_units_this_pass,
+        2,
+        "both placed episodes keep their success rows"
+    );
+}
+
 /// When the expected episodes cannot be resolved, a pass that recorded a
 /// success row with no rejections is still accepted, even when that row only
 /// repeats an earlier success for the same source.

@@ -891,6 +891,70 @@ impl AppUseCase {
             };
             guards.push(guard);
         }
+        // Plans are prepared again only while every file's guard is held, so
+        // no other deletion of the file runs between the new plan and its
+        // use; a run held above keeps its saved plans and prepares them again
+        // when it resumes.
+        // A plan an earlier build wrote holds proofs this build does not
+        // read. Each such file, still the catalog's (above) and still of the
+        // content any earlier hash recorded, has its plan prepared again;
+        // otherwise its run would be refused on every resume.
+        for file in checkpoint.files.iter_mut().filter(|file| !file.completed) {
+            let Some(plan) = file.plan.as_ref() else {
+                continue;
+            };
+            if !plan.needs_preparing_again() || !plan.earlier_hashes_still_hold().await {
+                continue;
+            }
+            match self.prepare_policy_media_file_delete(&file.file_id).await {
+                Ok(plan) => file.plan = Some(plan),
+                Err(error) => {
+                    tracing::warn!(
+                        file_id = %file.file_id,
+                        %error,
+                        "an earlier lifecycle deletion plan could not be prepared again"
+                    );
+                }
+            }
+        }
+        // A file an earlier pass refused because it changed since its plan
+        // was made is planned again from the file as it is, when it is still
+        // the subject's catalog file under the same catalog proof. The new
+        // plan is kept only when it covers that file and nothing the earlier
+        // plan did not; otherwise the earlier plan stands. Every guard below
+        // still runs, and a file that changes again is refused again.
+        for file in checkpoint.files.iter_mut().filter(|file| {
+            !file.completed
+                && file.error_reason.as_deref()
+                    == Some(crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED)
+        }) {
+            let Some(earlier) = file.plan.as_ref() else {
+                continue;
+            };
+            if !subject_files.iter().any(|current| {
+                current.id == file.file_id && catalog_proof(current) == file.catalog_proof
+            }) {
+                continue;
+            }
+            match self.prepare_policy_media_file_delete(&file.file_id).await {
+                Ok(plan) if plan.keeps_to_targets_of(earlier, &file.file_path) => {
+                    file.plan = Some(plan);
+                }
+                Ok(_) => {
+                    tracing::warn!(
+                        file_id = %file.file_id,
+                        "a changed lifecycle deletion target now covers other paths; its plan stands"
+                    );
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        file_id = %file.file_id,
+                        %error,
+                        "a changed lifecycle deletion target could not be planned again"
+                    );
+                }
+            }
+        }
         // Persist intent before either the monitoring or filesystem mutation.
         checkpoint.mutation_started = true;
         self.save_scoped_deletion_checkpoint(run, &mut checkpoint)

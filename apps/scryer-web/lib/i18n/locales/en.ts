@@ -1388,6 +1388,8 @@ const en: LocaleDictionary = {
     "The copy was kept at its destination because the source no longer holds the file.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Could not tell whether the existing destination is the source file itself. Nothing was removed. If a kept path is shown, the source is there instead of at its own name.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "A file this import did not place already holds the destination name, and its content differs from the source's. Both files were kept.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "The existing destination is the source file itself, so removing the source would remove the only copy. Nothing was removed.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

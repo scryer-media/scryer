@@ -900,7 +900,15 @@ async fn a_placement_whose_root_does_not_answer_is_refused_before_it_runs() {
                 true => {
                     let linking = policy(Method::HardLink, Fallback::Copy);
                     let proof = LinkProof::NameAndLength;
-                    bounded(disk.place_proven(SOURCE, DEST, linking, seen.clone(), proof)).await
+                    bounded(disk.place_proven(
+                        SOURCE,
+                        DEST,
+                        linking,
+                        seen.clone(),
+                        proof,
+                        Depth::Quick,
+                    ))
+                    .await
                 }
             }
             .expect_err("refused");

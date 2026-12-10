@@ -203,6 +203,25 @@ pub enum Verdict {
     Unavailable,
 }
 
+/// Which of several kept samples a file still holds the content of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeldSample {
+    /// The first sample, by index, that the file's live sample matches.
+    At(usize),
+    /// None of them.
+    None,
+    /// The file changed while it was read, so nothing is told.
+    Changed,
+}
+
+/// Why a guarded sample was not taken.
+enum SampleShort {
+    /// The file changed while it was read.
+    Changed,
+    /// A step failed; the error keeps its kind.
+    Failed(io::Error),
+}
+
 /// What a content check found: [`Disk::check`], [`Disk::check_against`],
 /// [`Disk::check_blocking`], [`Disk::check_copy_source_blocking`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -695,7 +714,7 @@ pub(crate) fn write_copy(
     if let Some(seen) = writing.seen {
         let opened =
             opened_metadata.map_err(|error| fail(Step::SourceHandle, Cause::Io(error), false))?;
-        if !is_still(seen, &Mark::of(&opened)) {
+        if !fits_seen(seen, &Mark::of(&opened)) {
             let changed = io::Error::other("the source changed before the copy");
             let step = match opened.is_file() {
                 true => Step::SourceChanged,
@@ -808,10 +827,12 @@ pub(crate) fn write_copy(
     })
 }
 
-/// Whether `now` is still the regular file `seen` was read as: not shown to
-/// be another file, and its length, modification time and owner held.
-fn is_still(seen: &Mark, now: &Mark) -> bool {
-    now.kind() == Some(super::EntryKind::File) && seen.compare(now).is_unwritten_by_its_owner()
+/// Whether `now`, a later read of the source, is a regular file that the hash
+/// service's record test still fits to `seen`: the length and modification
+/// time `seen` recorded. It only ever stops a copy; which file `now` is, it
+/// does not say, and file numbers take no part. No probe.
+fn fits_seen(seen: &Mark, now: &Mark) -> bool {
+    now.kind() == Some(super::EntryKind::File) && super::hashed::still_fits_while_copied(seen, now)
 }
 
 /// Best effort: a filesystem that rejects a directory fsync is no reason to
@@ -993,9 +1014,14 @@ pub struct StagedCopy<'a> {
     /// The source as the caller read it. Its name is read again before each
     /// attempt and before the staged file takes the destination name, and
     /// the file each attempt opens is read through its handle; a source that
-    /// is no longer that regular file, at that length and modification time
-    /// and under that owner, stops the copy.
+    /// is no longer a regular file of the length and modification time `seen`
+    /// recorded stops the copy. Its file numbers only ever confirm: where the
+    /// name's numbers no longer say it is `seen`'s file once the copy is
+    /// whole, the source is held to what the copy streamed, at `depth`.
     pub seen: &'a Mark,
+    /// The operator's verification setting, for holding a source whose
+    /// numbers moved to what the copy streamed.
+    pub depth: Depth,
     /// Fsync the folder once the staged file is written.
     pub sync_folder: bool,
     /// Give the copy the source's permissions.
@@ -1079,6 +1105,13 @@ impl Disk {
     /// proves nothing: both are the caller's. Reports [`Phase::Copying`] at
     /// nothing once the staged file is open, and [`Phase::Finishing`] once
     /// its last byte is written. Blocks on the disk.
+    ///
+    /// The source's name is read before the attempt and once the staged file
+    /// is whole. Where the second read's file numbers do not say it is the
+    /// file `how.seen` marks, a mount may have renumbered it while the copy
+    /// ran: the source is then held to what the copy streamed, at
+    /// `how.depth`, one more open of the source and two stats of its handle,
+    /// read whole at [`Depth::Full`] and sampled otherwise.
     pub fn copy_staged_blocking(
         &self,
         source: &Path,
@@ -1134,7 +1167,7 @@ impl Disk {
         if watch.cancel.is_cancelled() {
             return Err((StagedStep::SourceBefore, StagedCause::Cancelled));
         }
-        let still = |step| {
+        let still = |step, streamed: Option<(&ContentHashes, &ContentSample)>| {
             let read = self.call("lstat", || self.inner.backend.lstat(source));
             #[cfg(test)]
             let read = self.fault(crate::CopyFault::SourceName).map_or(read, Err);
@@ -1143,15 +1176,31 @@ impl Disk {
                 if let Some(to) = self.fault(crate::CopyFault::SourceOwner) {
                     stat.extra.owner = to.raw_os_error().map(|owner| owner as u32);
                 }
+                if let Some(to) = self.fault(crate::CopyFault::SourceNumber) {
+                    stat.extra.inode = to.raw_os_error().map(|number| number as u64);
+                }
                 stat
             });
-            match read.map(|stat| is_still(how.seen, &Mark::of_stat(&stat))) {
-                Ok(true) => Ok(()),
-                Ok(false) => Err((step, StagedCause::SourceChanged)),
-                Err(error) => Err((step, StagedCause::Io(error))),
+            let now = match read {
+                Ok(stat) => Mark::of_stat(&stat),
+                Err(error) => return Err((step, StagedCause::Io(error))),
+            };
+            if !fits_seen(how.seen, &now) {
+                return Err((step, StagedCause::SourceChanged));
+            }
+            let Some((hashes, sample)) = streamed else {
+                return Ok(());
+            };
+            if how.seen.still_marks(&now) {
+                return Ok(());
+            }
+            match self.check_copy_source_blocking(source, hashes, sample, how.depth) {
+                Check::Same => Ok(()),
+                Check::Differs | Check::Changed => Err((step, StagedCause::SourceChanged)),
+                Check::Unread(said) => Err((step, StagedCause::Io(io::Error::other(said)))),
             }
         };
-        still(StagedStep::SourceBefore)?;
+        still(StagedStep::SourceBefore, None)?;
         let writing = Writing {
             opening: Opening::Fresh,
             hash: true,
@@ -1183,7 +1232,12 @@ impl Disk {
             };
             (step, cause)
         })?;
-        still(StagedStep::SourceAfter)?;
+        let streamed = written
+            .hashes
+            .as_ref()
+            .zip(written.streamed.as_ref())
+            .expect("a staged copy hashes and samples what it streams");
+        still(StagedStep::SourceAfter, Some(streamed))?;
         #[cfg(test)]
         let faulted = self.fault(crate::CopyFault::Promote).map(|error| {
             let _ = self.inner.backend.open(dest, crate::Open::create_new());
@@ -1514,6 +1568,67 @@ impl Disk {
         }
     }
 
+    /// Whether `path` still holds the content `sample` was taken of: a live
+    /// sample of it, taken as every sample is, against that one. Nothing is
+    /// changed. Probes: one open of the file, its length read through the
+    /// handle and its two sampled windows.
+    pub fn check_sample_blocking(&self, path: &Path, sample: &ContentSample) -> Check {
+        match self.sample_guarded(path) {
+            Ok(now) => judged(now == *sample),
+            Err(short) => short,
+        }
+    }
+
+    /// [`Self::check_sample_blocking`], with a read that fails returned as
+    /// its I/O error, kind kept and its words naming the step and the path,
+    /// so the caller can say why in its own terms. The answer is never
+    /// [`Check::Unread`]. Probes: as [`Self::check_sample_blocking`].
+    pub fn check_sample_or_error_blocking(
+        &self,
+        path: &Path,
+        sample: &ContentSample,
+    ) -> io::Result<Check> {
+        match self.sample_guarded_io(path) {
+            Ok(now) => Ok(judged(now == *sample)),
+            Err(SampleShort::Changed) => Ok(Check::Changed),
+            Err(SampleShort::Failed(error)) => Err(error),
+        }
+    }
+
+    /// A sample of `path` for a caller to keep and later hold the file to,
+    /// taken as every sample is, through one open handle read again after
+    /// the windows. `Ok(None)` for a file that moved while it was read: it
+    /// gives no sample. A read that fails is its I/O error, kind kept and its
+    /// words naming the step and the path. Probes: one open, two stats of the
+    /// handle and the two sampled windows.
+    pub fn take_sample_or_error_blocking(&self, path: &Path) -> io::Result<Option<ContentSample>> {
+        match self.sample_guarded_io(path) {
+            Ok(sample) => Ok(Some(sample)),
+            Err(SampleShort::Changed) => Ok(None),
+            Err(SampleShort::Failed(error)) => Err(error),
+        }
+    }
+
+    /// Which of `samples` `path` still holds the content of: one live
+    /// sample, taken as every sample is, held to each. Nothing is changed.
+    /// A read that fails is its I/O error, as in
+    /// [`Self::check_sample_or_error_blocking`]. Probes: as that check, once
+    /// for all of them.
+    pub fn held_sample_or_error_blocking(
+        &self,
+        path: &Path,
+        samples: &[ContentSample],
+    ) -> io::Result<HeldSample> {
+        match self.sample_guarded_io(path) {
+            Ok(now) => Ok(samples
+                .iter()
+                .position(|sample| *sample == now)
+                .map_or(HeldSample::None, HeldSample::At)),
+            Err(SampleShort::Changed) => Ok(HeldSample::Changed),
+            Err(SampleShort::Failed(error)) => Err(error),
+        }
+    }
+
     /// Whatever stopped the full read-back, the file still gets the quick
     /// proof, marked as a fallback with the reason.
     fn quick_floor(
@@ -1614,10 +1729,20 @@ impl Disk {
     /// once the sample is taken; a file that moved between the two is
     /// [`Check::Changed`]. Probes: one open and two stats of the handle.
     fn sample_guarded(&self, path: &Path) -> Result<ContentSample, Check> {
+        self.sample_guarded_io(path).map_err(|short| match short {
+            SampleShort::Changed => Check::Changed,
+            SampleShort::Failed(error) => Check::Unread(error.to_string()),
+        })
+    }
+
+    fn sample_guarded_io(&self, path: &Path) -> Result<ContentSample, SampleShort> {
         let failed = |step: &str, error: io::Error| {
-            Check::Unread(format!(
-                "repository: failed to {step} import content proof path: {}: {error}",
-                path.display()
+            SampleShort::Failed(io::Error::new(
+                error.kind(),
+                format!(
+                    "repository: failed to {step} import content proof path: {}: {error}",
+                    path.display()
+                ),
             ))
         };
         let mut file = self
@@ -1635,7 +1760,7 @@ impl Disk {
         })?;
         let (_, closing) = mark(&file)?;
         if !opened.compare(&closing).is_untouched() {
-            return Err(Check::Changed);
+            return Err(SampleShort::Changed);
         }
         Ok(sample)
     }

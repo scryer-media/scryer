@@ -1380,6 +1380,8 @@ const tr: LocaleDictionary = {
     "Kaynakta dosya artık olmadığı için kopya hedefinde tutuldu.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Mevcut hedefin kaynak dosyanın kendisi olup olmadığı anlaşılamadı. Hiçbir şey kaldırılmadı. Tutulan bir yol gösteriliyorsa kaynak kendi adında değil, oradadır.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "Bu içe aktarmanın yerleştirmediği bir dosya hedef adı zaten taşıyor ve içeriği kaynağınkinden farklı. Her iki dosya da korundu.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "Mevcut hedef kaynak dosyanın kendisi, bu yüzden kaynağı kaldırmak tek kopyayı kaldırır. Hiçbir şey kaldırılmadı.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

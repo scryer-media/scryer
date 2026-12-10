@@ -246,15 +246,17 @@ impl FullHash {
     }
 }
 
-/// The content facts the preview's quick check reads: the size and the sampled
-/// head/tail proof. They can rule a look-alike *out*; they never prove identity.
+/// The content facts the preview's quick check reads: the size and the disk
+/// service's quick check of a colliding pair, carried as a marker per side.
+/// They can rule a look-alike *out*; they never prove identity.
 /// Full-file BLAKE3 is the transfer's job, while both copies still exist (C4).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub struct ContentFacts {
     pub size_bytes: u64,
-    /// The sampled content proof digest (see [`crate::fs_integrity`]). `None`
-    /// when the preview did not read it — the file was unreadable, or the
-    /// sizes already differed and there was nothing to sample for.
+    /// The quick check's marker: two sides marked alike were found the same
+    /// by the disk service's quick check, two marked apart were not. `None`
+    /// when the preview did not check — the check could not settle the pair,
+    /// or the sizes already differed and there was nothing to check.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sampled_proof: Option<String>,
 }

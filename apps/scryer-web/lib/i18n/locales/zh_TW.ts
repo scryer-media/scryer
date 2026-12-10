@@ -10313,6 +10313,8 @@ const zh_TW: LocaleDictionary = {
     "因為來源已不再保有該檔案，副本已保留在目的地。",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "無法判斷現有目的地是否就是來源檔案本身。未移除任何內容。若顯示了保留路徑，來源會在該處而非其原本名稱。",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "目的地名稱已被一個並非由此匯入放置的檔案佔用，且其內容與來源不同。兩個檔案皆已保留。",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "現有目的地就是來源檔案本身，移除來源會移除唯一的副本。未移除任何內容。",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

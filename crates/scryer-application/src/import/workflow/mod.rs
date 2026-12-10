@@ -471,11 +471,12 @@ pub(crate) async fn settle_already_imported_source(
     source: &Path,
     library_path: &Path,
 ) -> AppResult<LibraryFileSameness> {
+    let depth = app.resolve_verification_depth().await;
     let sameness = app
         .services
         .workflow
         .file_importer
-        .library_file_sameness_without_set_aside(source, library_path)
+        .library_file_sameness_without_set_aside(source, library_path, depth)
         .await?;
     if sameness == LibraryFileSameness::Same {
         record_library_file_for_download(app, import_id, source, library_path).await?;
@@ -496,14 +497,16 @@ pub enum LibraryFileSameness {
 }
 
 /// Whether the library file at `library_path` is the download's file
-/// `source` itself, as [`settle_already_imported_source`] asks. The caller
-/// keeps any other work on `source` in this process from running meanwhile:
-/// the set-aside test moves the source for a moment.
+/// `source` itself, as [`settle_already_imported_source`] asks, content
+/// checked at `depth`, the operator's setting. The caller keeps any other
+/// work on `source` in this process from running meanwhile: the set-aside
+/// test moves the source for a moment.
 pub fn library_file_is_import_source_blocking(
     source: &Path,
     library_path: &Path,
+    depth: crate::VerificationDepth,
 ) -> AppResult<bool> {
-    library_file_sameness_blocking(source, library_path, true)
+    library_file_sameness_blocking(source, library_path, depth, true)
         .map(|sameness| sameness == LibraryFileSameness::Same)
 }
 
@@ -516,16 +519,27 @@ pub fn library_file_is_import_source_blocking(
 pub fn library_file_sameness_without_set_aside_blocking(
     source: &Path,
     library_path: &Path,
+    depth: crate::VerificationDepth,
 ) -> AppResult<LibraryFileSameness> {
-    library_file_sameness_blocking(source, library_path, false)
+    library_file_sameness_blocking(source, library_path, depth, false)
 }
 
+/// The two files told apart in the order of evidence: numbers that say one
+/// file with no other name are one entry; otherwise their content at
+/// `depth`, where content that differs proves two files with no rename;
+/// only a pair whose content matches goes on to the set-aside test.
+///
+/// Probes: one read of each file; where the numbers do not say, one open and
+/// two handle stats of each, read whole at full depth and sampled otherwise;
+/// for a matched pair, the set-aside test's two renames, one read and one
+/// listing.
 fn library_file_sameness_blocking(
     source: &Path,
     library_path: &Path,
+    depth: crate::VerificationDepth,
     set_aside: bool,
 ) -> AppResult<LibraryFileSameness> {
-    use crate::disk::{AsideRemoval, PutBackAside, Sameness};
+    use crate::disk::{AsideRemoval, Pair, PutBackAside, Sameness};
     use LibraryFileSameness::{Apart, Same, Unsettled};
     let unknown = |why: &str| AppError::RepositoryFailed {
         message: format!(
@@ -593,13 +607,22 @@ fn library_file_sameness_blocking(
     if !kept.has_other_names() && source_mark.same_file(&kept) == Sameness::Same {
         return Ok(Same);
     }
-    if !disk.adoption_needs_set_aside(source, &source_mark, library_path, &kept) {
-        return Ok(Apart);
+    let depth = crate::location::verify::disk_depth(depth);
+    match disk.tell_pair_blocking(source, &source_mark, library_path, &kept, depth) {
+        Pair::Differs => return Ok(Apart),
+        Pair::Unsettled(why) => return Err(unknown(&why)),
+        Pair::OneFile | Pair::Matched => {}
     }
     if !set_aside {
         return Ok(Unsettled);
     }
-    match disk.tell_apart_by_set_aside_blocking(source, &source_mark, library_path, &kept) {
+    match disk.tell_apart_by_set_aside_checked_blocking(
+        source,
+        &source_mark,
+        library_path,
+        &kept,
+        depth,
+    ) {
         AsideRemoval::Apart => Ok(Apart),
         AsideRemoval::SameEntry => Ok(Same),
         AsideRemoval::PutBackFailed { at, .. } | AsideRemoval::SetAsideMoved { at, .. } => {
