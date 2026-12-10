@@ -350,6 +350,8 @@ pub struct RootMoveFileMover {
     /// refuse a copy after it lands, so it persists the hashes itself once it
     /// has decided, through [`TitleFileMover::persist_deferred_hashes`].
     defer_hash_persist: bool,
+    /// What this operation has settled about its pairs of folders.
+    folders: FolderPairs,
 }
 
 impl RootMoveFileMover {
@@ -365,7 +367,15 @@ impl RootMoveFileMover {
             catalog: None,
             force_copies: false,
             defer_hash_persist: false,
+            folders: FolderPairs::default(),
         }
+    }
+
+    /// Share `folders` with the rest of the operation, so a pair of folders
+    /// settled once is not settled again for another file.
+    pub(crate) fn with_folder_pairs(mut self, folders: FolderPairs) -> Self {
+        self.folders = folders;
+        self
     }
 
     /// Take the cross-filesystem copy path whatever the devices say. Test-only;
@@ -482,6 +492,7 @@ impl TitleFileMover for RootMoveFileMover {
                 source,
                 destination,
                 super::verify::disk_depth(request.depth),
+                &self.folders,
             )
             .await?
         {
@@ -493,12 +504,13 @@ impl TitleFileMover for RootMoveFileMover {
             // have followed it — or a file that appeared from outside. Either
             // way it is proven against the source rather than replaced or
             // trusted.
-            super::resolution::compare_existing(
+            super::resolution::compare_existing_in(
                 source,
                 destination,
                 request.progress,
                 request.file.source_content.as_ref(),
                 request.depth,
+                &self.folders,
             )
             .await?
         } else {
@@ -549,6 +561,7 @@ async fn stage_same_filesystem_file(
     source: &Path,
     destination: &Path,
     depth: crate::disk::Depth,
+    folders: &FolderPairs,
 ) -> AppResult<bool> {
     let seen = Disk::process()
         .fingerprint(source)
@@ -589,7 +602,16 @@ async fn stage_same_filesystem_file(
                 "source and destination are the same path",
             ));
         }
-        return match shared_inode(source, destination, &seen, &destination_read, depth).await? {
+        return match shared_inode(
+            source,
+            destination,
+            &seen,
+            &destination_read,
+            depth,
+            folders,
+        )
+        .await?
+        {
             SharedInode::SecondLink => Ok(true),
             SharedInode::OneEntry => Err(one_entry_refusal()),
             SharedInode::Distinct => Ok(false),
@@ -718,13 +740,22 @@ pub(super) async fn shared_inode(
     source_read: &Mark,
     destination_read: &Mark,
     depth: crate::disk::Depth,
+    folders: &FolderPairs,
 ) -> AppResult<SharedInode> {
     let decision = shared_inode_decision(
         source_read.numbers_say_one_file(destination_read),
         destination_read.has_other_names(),
     );
     if decision == SharedInode::SecondLink
-        && !entries_apart(source, source_read, destination, destination_read, depth).await?
+        && !entries_apart(
+            source,
+            source_read,
+            destination,
+            destination_read,
+            depth,
+            folders,
+        )
+        .await?
     {
         return Ok(SharedInode::OneEntry);
     }
@@ -799,6 +830,11 @@ fn folded_parent(path: &Path) -> Option<PathBuf> {
 /// be one are when each folder's listing holds its own name exactly: a name
 /// a folder no longer answers for is no entry of its own.
 pub(super) async fn distinct_directory_entries(source: &Path, destination: &Path) -> bool {
+    // One name is never shown two entries by listing, so its folders are
+    // not read.
+    if source.file_name() == destination.file_name() {
+        return false;
+    }
     let (Some(source_parent), Some(destination_parent)) = (source.parent(), destination.parent())
     else {
         return false;
@@ -894,6 +930,8 @@ pub struct RootMoveReconciler<'a> {
     permissions: Arc<dyn PlacedContentPermissions>,
     merges: Option<&'a dyn TitleMergeRepository>,
     retirer: Arc<dyn MergedSourceRetirer>,
+    /// What this operation has settled about its pairs of folders.
+    folders: FolderPairs,
 }
 
 impl<'a> RootMoveReconciler<'a> {
@@ -909,7 +947,15 @@ impl<'a> RootMoveReconciler<'a> {
             permissions: Arc::new(NoPlacedContentPermissions),
             merges: None,
             retirer: Arc::new(NoMergedSourceRetirement),
+            folders: FolderPairs::default(),
         }
+    }
+
+    /// Share `folders` with the rest of the operation; see
+    /// [`RootMoveFileMover::with_folder_pairs`].
+    pub(crate) fn with_folder_pairs(mut self, folders: FolderPairs) -> Self {
+        self.folders = folders;
+        self
     }
 
     pub fn with_permissions(mut self, permissions: Arc<dyn PlacedContentPermissions>) -> Self {
@@ -1421,8 +1467,14 @@ impl TitleReconciler for RootMoveReconciler<'_> {
                     ));
                 }
                 let depth = super::verify::disk_depth(operation.verification_depth);
-                retire_linked_source(&source, &file.destination(), &file.source_path, depth)
-                    .await?;
+                retire_linked_source(
+                    &source,
+                    &file.destination(),
+                    &file.source_path,
+                    depth,
+                    &self.folders,
+                )
+                .await?;
                 continue;
             }
             let source = stored_path_to_path_buf(&file.source_path);
@@ -1708,6 +1760,7 @@ pub(super) async fn tell_entries_apart(
     destination: &Path,
     destination_read: &Mark,
     depth: crate::disk::Depth,
+    folders: &FolderPairs,
 ) -> AppResult<()> {
     if Resolved::of(source, destination).await.one_path() {
         return Err(AppError::validation_refused(
@@ -1715,7 +1768,16 @@ pub(super) async fn tell_entries_apart(
             "The source and destination are the same path.",
         ));
     }
-    match entries_apart(source, source_read, destination, destination_read, depth).await? {
+    match entries_apart(
+        source,
+        source_read,
+        destination,
+        destination_read,
+        depth,
+        folders,
+    )
+    .await?
+    {
         true => Ok(()),
         false => Err(one_entry_refusal()),
     }
@@ -1729,21 +1791,34 @@ pub(super) async fn tell_entries_apart(
 /// that could not be put back is refused with where it is; a read or rename
 /// that failed is an error. Nothing is removed.
 ///
-/// Probes: two follow-reads of the folders and at most one listing of each;
-/// where those do not tell, two renames, one read of the destination, one
-/// listing of its folder, and the content check of both where its numbers
-/// moved.
+/// Two names spelled alike are one entry exactly when their folders are one
+/// folder. So for such a pair the set-aside's answer settles the two folders
+/// for the rest of the operation in `folders`: two folders make every other
+/// pair of one name in them two entries, and one folder refuses every such
+/// pair, without another rename or listing.
+///
+/// Probes: for names spelled differently, two follow-reads of the folders
+/// and at most one listing of each. Where those do not tell, or for one name
+/// in folders `folders` has not settled, two renames, one read of the
+/// destination, one listing of its folder, and the content check of both
+/// where its numbers moved. None for one name in folders already settled.
 async fn entries_apart(
     source: &Path,
     source_read: &Mark,
     destination: &Path,
     destination_read: &Mark,
     depth: crate::disk::Depth,
+    folders: &FolderPairs,
 ) -> AppResult<bool> {
     if distinct_directory_entries(source, destination).await {
         return Ok(true);
     }
+    let pair = FolderPairs::pair_of(source, destination);
+    if let Some(two) = pair.as_ref().and_then(|pair| folders.settled(pair)) {
+        return Ok(two);
+    }
     use crate::disk::AsideRemoval;
+    folders.count_set_aside();
     let (from, to) = (source.to_path_buf(), destination.to_path_buf());
     let (from_read, to_read) = (source_read.clone(), destination_read.clone());
     let answer = tokio::task::spawn_blocking(move || {
@@ -1752,9 +1827,16 @@ async fn entries_apart(
     })
     .await
     .map_err(|error| AppError::Repository(format!("telling two entries apart failed: {error}")))?;
+    let settle = |two: bool| {
+        if let Some(pair) = pair.clone() {
+            folders.settle(pair, two);
+        }
+        two
+    };
     match answer {
-        AsideRemoval::Apart => Ok(true),
-        AsideRemoval::SameEntry | AsideRemoval::CannotTell => Ok(false),
+        AsideRemoval::Apart => Ok(settle(true)),
+        AsideRemoval::SameEntry => Ok(settle(false)),
+        AsideRemoval::CannotTell => Ok(false),
         AsideRemoval::PutBackFailed { at, .. } | AsideRemoval::SetAsideMoved { at, .. } => {
             Err(set_aside_source_kept(source, &at))
         }
@@ -1767,6 +1849,58 @@ async fn entries_apart(
             source.display(),
             destination.display()
         ))),
+    }
+}
+
+/// What one operation has settled about pairs of folders, each a source
+/// name's folder and a destination name's folder as spelled: two folders,
+/// or one folder under two spellings. Only the set-aside of a pair of names
+/// spelled alike settles a pair, since only for such a pair is "one entry"
+/// the same answer as "one folder". Held in memory for the life of the
+/// operation; clones share it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct FolderPairs {
+    settled: Arc<std::sync::Mutex<HashMap<(PathBuf, PathBuf), bool>>>,
+    set_asides: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl FolderPairs {
+    /// The pair of folders of two names spelled alike; `None` otherwise.
+    fn pair_of(source: &Path, destination: &Path) -> Option<(PathBuf, PathBuf)> {
+        let name = source.file_name()?;
+        if destination.file_name() != Some(name) {
+            return None;
+        }
+        Some((
+            source.parent()?.to_path_buf(),
+            destination.parent()?.to_path_buf(),
+        ))
+    }
+
+    fn settled(&self, pair: &(PathBuf, PathBuf)) -> Option<bool> {
+        self.settled
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(pair)
+            .copied()
+    }
+
+    fn settle(&self, pair: (PathBuf, PathBuf), two: bool) {
+        self.settled
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(pair, two);
+    }
+
+    fn count_set_aside(&self) {
+        self.set_asides
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// How many set-asides this operation ran to tell names apart.
+    #[cfg(test)]
+    pub(crate) fn set_asides(&self) -> usize {
+        self.set_asides.load(std::sync::atomic::Ordering::Relaxed)
     }
 }
 
@@ -1862,22 +1996,31 @@ async fn remove_copied_source(
 }
 
 /// Retire a source whose placement was a second link (or the same symlink), so
-/// no content hashes were recorded. Missing already is retired. The source
+/// no content hashes were recorded. A source that reads missing is first
+/// looked for at its set-aside name, where an interrupted retire leaves it:
+/// found there, it is put back and retired from the start, and one that cannot
+/// be put back is kept and refused. Missing at both names is already retired.
+/// Probes added by that: none while the source is there; when it reads
+/// missing, those of [`read_copied_source`]. The source
 /// goes only when the disk service reads both names as one regular file that
 /// has another name and the listing shows two entries, or when both are
-/// symbolic links to one target. A server that fakes a hard link with a
-/// symbolic link, or a volume whose reads cannot tell files apart, keeps it.
+/// symbolic links to one target. Where the numbers do not say one file, the
+/// source goes only as a copied source does: see
+/// [`retire_unnumbered_link_source`]. A server that fakes a hard link with a
+/// symbolic link keeps it.
 #[allow(clippy::disallowed_methods)] // disk-guard: symlink target comparison and removal
 async fn retire_linked_source(
     source: &Path,
     destination: &Path,
     source_path: &str,
     depth: crate::disk::Depth,
+    folders: &FolderPairs,
 ) -> AppResult<()> {
-    let source_read = match Disk::process().fingerprint(source).await {
-        Ok(read) => read,
-        Err(reading) if reading.exists() == Some(false) => return Ok(()),
-        Err(reading) => return Err(AppError::Repository(reading.absence().into())),
+    let Some(CopiedSource {
+        mark: source_read, ..
+    }) = read_copied_source(source).await?
+    else {
+        return Ok(());
     };
     let destination_read = Disk::process()
         .fingerprint(destination)
@@ -1898,24 +2041,136 @@ async fn retire_linked_source(
     };
     let same_file = source_read.numbers_say_one_file(&destination_read);
     if same_file
-        && shared_inode(source, destination, &source_read, &destination_read, depth).await?
+        && shared_inode(
+            source,
+            destination,
+            &source_read,
+            &destination_read,
+            depth,
+            folders,
+        )
+        .await?
             != SharedInode::SecondLink
     {
         // Removing the source would remove the only entry.
         return Err(one_entry_refusal());
     }
     if !same_file && !same_link {
-        return Err(AppError::validation_refused(
+        return retire_unnumbered_link_source(
+            source,
+            &source_read,
+            destination,
+            &destination_read,
+            source_path,
+            depth,
+            folders,
+        )
+        .await;
+    }
+    tokio::fs::remove_file(source)
+        .await
+        .map_err(|error| AppError::Repository(error.to_string()))
+}
+
+/// Retire a linked placement's source on a volume whose file numbers do not
+/// say the two names are one file, as a copied source is retired: both must
+/// be regular files whose content matches at `depth`, and the disk service's
+/// set-aside must then show the destination to be a separate entry before
+/// the set-aside source is removed. One entry under two spellings, content
+/// that differs, or anything the checks cannot settle keeps the source and
+/// refuses. The set-aside's answer settles the two folders in `folders` for
+/// a pair of names spelled alike, and a pair already settled as one folder
+/// is refused without another rename.
+///
+/// Probes, on this path only: the content check of both names (each opened
+/// and stat'ed twice, sampled, or read whole at [`crate::disk::Depth::Full`]);
+/// then [`crate::disk::Disk::remove_source_beside_checked`]'s rename, read of
+/// the destination, listing of its folder and removal, with one more rename
+/// to put the source back when it is not removed.
+async fn retire_unnumbered_link_source(
+    source: &Path,
+    source_read: &Mark,
+    destination: &Path,
+    destination_read: &Mark,
+    source_path: &str,
+    depth: crate::disk::Depth,
+    folders: &FolderPairs,
+) -> AppResult<()> {
+    let changed = || {
+        AppError::validation_refused(
             crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP,
             format!(
                 "source or destination changed before cleanup: {}",
                 source_path
             ),
-        ));
+        )
+    };
+    if source_read.kind() != Some(EntryKind::File)
+        || destination_read.kind() != Some(EntryKind::File)
+    {
+        return Err(changed());
     }
-    tokio::fs::remove_file(source)
+    if Disk::entry_alias_of(source, source_read, destination, destination_read)
+        == crate::disk::EntryAlias::Same
+    {
+        return Err(one_entry_refusal());
+    }
+    let pair = FolderPairs::pair_of(source, destination);
+    if pair.as_ref().and_then(|pair| folders.settled(pair)) == Some(false) {
+        return Err(one_entry_refusal());
+    }
+    let disk = Disk::process();
+    let check = disk
+        .check(
+            crate::disk::CheckSide::new(source),
+            crate::disk::CheckSide::new(destination),
+            depth,
+        )
+        .await;
+    if check != crate::disk::Check::Same {
+        return Err(changed());
+    }
+    let settle = |two: bool| {
+        if let Some(pair) = pair.clone() {
+            folders.settle(pair, two);
+        }
+    };
+    folders.count_set_aside();
+    use crate::disk::AsideRemoval;
+    match disk
+        .remove_source_beside_checked(source, source_read, destination, destination_read, depth)
         .await
-        .map_err(|error| AppError::Repository(error.to_string()))
+    {
+        AsideRemoval::Removed => {
+            settle(true);
+            Ok(())
+        }
+        AsideRemoval::SameEntry => {
+            settle(false);
+            Err(one_entry_refusal())
+        }
+        AsideRemoval::PutBackFailed { at, error } | AsideRemoval::SetAsideMoved { at, error } => {
+            tracing::error!(
+                source = %source.display(),
+                destination = %destination.display(),
+                at = %at.display(),
+                error = %error,
+                "a linked source set aside to tell it from its destination could not be put back"
+            );
+            Err(set_aside_source_kept(source, &at))
+        }
+        AsideRemoval::NotSetAside(error)
+        | AsideRemoval::NotRemoved(error)
+        | AsideRemoval::RemovalUnconfirmed(error) => Err(AppError::Repository(format!(
+            "failed to retire the linked source {}: {error}",
+            source.display()
+        ))),
+        AsideRemoval::AsideNameTaken { .. }
+        | AsideRemoval::DestinationUnread(_)
+        | AsideRemoval::DestinationChanged
+        | AsideRemoval::CannotTell
+        | AsideRemoval::Apart => Err(changed()),
+    }
 }
 
 /// The one line a merge leaves in the title's outcome.

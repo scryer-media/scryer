@@ -287,7 +287,7 @@ async fn no_copy_placement_refuses_a_self_move_without_removing_the_file() {
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("movie.mkv");
     write_file(&source, b"hello world");
-    stage_same_filesystem_file(&source, &source, Depth::Quick)
+    stage_same_filesystem_file(&source, &source, Depth::Quick, &FolderPairs::default())
         .await
         .expect_err("self move is unsafe");
     assert_eq!(std::fs::read(&source).unwrap(), b"hello world");
@@ -798,11 +798,13 @@ async fn a_quick_matched_destination_without_a_resolver_finishes_cleanup() {
 }
 
 /// A record written before content matches were kept carries no hashes and no
-/// match: it is still a rename or a second link, so its cleanup retires the
-/// source as a link and never removes it on the strength of a content check.
+/// match: it is still a link record. When the file numbers no longer say the
+/// two names are one file, its cleanup retires the source only after the disk
+/// service finds the destination holds the same content at the operation's
+/// depth, and the destination and a neighbour are kept.
 #[cfg(unix)]
 #[tokio::test]
-async fn an_old_record_without_hashes_or_a_match_is_still_a_link() {
+async fn an_old_record_without_hashes_or_a_match_retires_a_proven_source_as_a_link() {
     let temp = tempfile::tempdir().unwrap();
     let plan = single_title_plan(
         &temp.path().join("a"),
@@ -811,10 +813,12 @@ async fn an_old_record_without_hashes_or_a_match_is_still_a_link() {
         5,
     );
     let file = &plan.titles[0].files[0];
-    // Separate files with equal bytes: a content check would pass, so only
-    // the link branch's own guard keeps this source.
+    // Separate files with equal bytes: the numbers do not say "same", so the
+    // content check decides.
     write_file(&file.source(), b"first");
     write_file(&file.destination(), b"first");
+    let neighbour = file.source().with_file_name("neighbour.mkv");
+    write_file(&neighbour, b"other");
     let operation = queued_operation(
         "op-1",
         LocationOperationType::RootMove,
@@ -849,13 +853,10 @@ async fn an_old_record_without_hashes_or_a_match_is_still_a_link() {
     reconciler
         .clean_up_title(&operation, &plan.titles[0].to_planned_title())
         .await
-        .expect_err("two separate files are not a link");
-    assert_eq!(
-        std::fs::read(file.source()).unwrap(),
-        b"first",
-        "a link record never removes a separate source file"
-    );
+        .expect("a proven source is retired");
+    assert!(!file.source().exists(), "the proven source is retired");
     assert_eq!(std::fs::read(file.destination()).unwrap(), b"first");
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"other");
 }
 
 /// C4: the identity proof authorizes dropping the source only while both
@@ -2767,14 +2768,15 @@ async fn a_real_second_link_is_a_second_link() {
             &destination,
             &read_of(&source).await,
             &read_of(&destination).await,
-            Depth::Quick
+            Depth::Quick,
+            &FolderPairs::default()
         )
         .await
         .expect("told"),
         SharedInode::SecondLink
     );
     assert!(
-        stage_same_filesystem_file(&source, &destination, Depth::Quick)
+        stage_same_filesystem_file(&source, &destination, Depth::Quick, &FolderPairs::default())
             .await
             .expect("an existing second link is a placement")
     );
@@ -2797,14 +2799,15 @@ async fn an_alias_of_the_only_entry_is_never_a_second_link() {
             &alias,
             &read_of(&source).await,
             &read_of(&alias).await,
-            Depth::Quick
+            Depth::Quick,
+            &FolderPairs::default()
         )
         .await
         .expect("told"),
         SharedInode::OneEntry
     );
     // The staging path refuses it (canonicalize already matches here).
-    stage_same_filesystem_file(&source, &alias, Depth::Quick)
+    stage_same_filesystem_file(&source, &alias, Depth::Quick, &FolderPairs::default())
         .await
         .expect_err("an alias of the only entry is refused");
     assert_eq!(std::fs::read(&source).unwrap(), b"hello world");
@@ -2827,7 +2830,8 @@ async fn a_linked_file_reached_by_an_unlisted_spelling_is_one_entry() {
             &alias,
             &read_of(&source).await,
             &read_of(&alias).await,
-            Depth::Quick
+            Depth::Quick,
+            &FolderPairs::default()
         )
         .await
         .expect("told"),
@@ -2857,13 +2861,14 @@ async fn another_case_of_a_linked_name_is_one_entry() {
             &alias,
             &read_of(&source).await,
             &alias_read,
-            Depth::Quick
+            Depth::Quick,
+            &FolderPairs::default()
         )
         .await
         .expect("told"),
         SharedInode::OneEntry
     );
-    stage_same_filesystem_file(&source, &alias, Depth::Quick)
+    stage_same_filesystem_file(&source, &alias, Depth::Quick, &FolderPairs::default())
         .await
         .expect_err("another spelling of the only entry is refused");
     assert_eq!(std::fs::read(&source).unwrap(), b"hello world");
@@ -2929,6 +2934,309 @@ async fn folders_are_one_only_as_the_reads_or_the_spelling_say() {
     assert!(!distinct_entries_in(Sameness::Same, &source, &first.join("movie.mkv")).await);
 }
 
+/// Same-named hard links of many files in two folders, as a root move that
+/// keeps file names meets them: the first pair's set-aside shows the two
+/// folders are two, and every other pair in them is two entries without
+/// another set-aside. Every name is still there afterwards.
+#[cfg(unix)]
+#[tokio::test]
+async fn one_set_aside_settles_two_folders_for_every_same_named_link() {
+    let temp = tempfile::tempdir().unwrap();
+    let (first, second) = (temp.path().join("a"), temp.path().join("b"));
+    std::fs::create_dir(&first).unwrap();
+    std::fs::create_dir(&second).unwrap();
+    let names: Vec<String> = (0..6).map(|index| format!("episode-{index}.mkv")).collect();
+    for name in &names {
+        write_file(&first.join(name), name.as_bytes());
+        std::fs::hard_link(first.join(name), second.join(name)).unwrap();
+    }
+    let folders = FolderPairs::default();
+    for name in &names {
+        let (source, destination) = (first.join(name), second.join(name));
+        assert_eq!(
+            shared_inode(
+                &source,
+                &destination,
+                &read_of(&source).await,
+                &read_of(&destination).await,
+                Depth::Quick,
+                &folders,
+            )
+            .await
+            .expect("told"),
+            SharedInode::SecondLink,
+            "{name}"
+        );
+    }
+    assert_eq!(folders.set_asides(), 1);
+    for name in &names {
+        assert_eq!(std::fs::read(first.join(name)).unwrap(), name.as_bytes());
+        assert_eq!(std::fs::read(second.join(name)).unwrap(), name.as_bytes());
+    }
+}
+
+/// Many files in one folder reached under two spellings: the first file's
+/// set-aside shows the two spellings are one folder, and every other file
+/// under them is refused as one entry without another set-aside. Every file
+/// is still there afterwards.
+#[tokio::test]
+async fn one_folder_under_two_spellings_refuses_every_same_named_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("a");
+    std::fs::create_dir_all(folder.join("sub")).unwrap();
+    let names: Vec<String> = (0..6).map(|index| format!("episode-{index}.mkv")).collect();
+    for name in &names {
+        write_file(&folder.join(name), name.as_bytes());
+    }
+    let folders = FolderPairs::default();
+    for name in &names {
+        let (source, alias) = (folder.join(name), folder.join("sub").join("..").join(name));
+        assert!(
+            !entries_apart(
+                &source,
+                &read_of(&source).await,
+                &alias,
+                &read_of(&alias).await,
+                Depth::Quick,
+                &folders,
+            )
+            .await
+            .expect("told"),
+            "{name}"
+        );
+    }
+    assert_eq!(folders.set_asides(), 1);
+    for name in &names {
+        assert_eq!(std::fs::read(folder.join(name)).unwrap(), name.as_bytes());
+    }
+}
+
+/// A read as a volume that numbers names anew gives it: kind, length and
+/// times kept, no volume and no file number.
+fn renumbered(mark: &Mark) -> Mark {
+    let mut fields: Vec<String> = mark.to_stored().split(':').map(str::to_owned).collect();
+    fields[6] = "-".to_owned();
+    fields[7] = "-".to_owned();
+    Mark::from_stored(&fields.join(":")).expect("a stored mark")
+}
+
+/// A linked placement read where the numbers do not say one file: a second
+/// link whose names read unnumbered retires the source and keeps the
+/// destination, at both depths. A neighbour in each folder is untouched.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_renumbered_link_pair_retires_the_source_and_keeps_the_destination() {
+    for depth in [Depth::Quick, Depth::Full] {
+        let temp = tempfile::tempdir().unwrap();
+        let (first, second) = (temp.path().join("a"), temp.path().join("b"));
+        write_file(&first.join("movie.mkv"), b"linked content");
+        std::fs::create_dir_all(&second).unwrap();
+        std::fs::hard_link(first.join("movie.mkv"), second.join("movie.mkv")).unwrap();
+        write_file(&first.join("neighbour.mkv"), b"neighbour");
+        write_file(&second.join("neighbour.mkv"), b"neighbour");
+        let (source, destination) = (first.join("movie.mkv"), second.join("movie.mkv"));
+        let folders = FolderPairs::default();
+
+        retire_unnumbered_link_source(
+            &source,
+            &renumbered(&read_of(&source).await),
+            &destination,
+            &renumbered(&read_of(&destination).await),
+            "a/movie.mkv",
+            depth,
+            &folders,
+        )
+        .await
+        .expect("a proven second entry retires the source");
+
+        assert!(std::fs::symlink_metadata(&source).is_err(), "{depth:?}");
+        assert_eq!(std::fs::read(&destination).unwrap(), b"linked content");
+        assert_eq!(
+            std::fs::read(first.join("neighbour.mkv")).unwrap(),
+            b"neighbour"
+        );
+        assert_eq!(
+            std::fs::read(second.join("neighbour.mkv")).unwrap(),
+            b"neighbour"
+        );
+        assert_eq!(
+            std::fs::read_dir(&first).unwrap().count(),
+            1,
+            "nothing set aside is left behind at {depth:?}"
+        );
+    }
+}
+
+/// One folder reached under two spellings, read unnumbered, holds the only
+/// copy: the set-aside shows one entry, so the source stays and the cleanup
+/// is refused; a later file in the same folders is refused without another
+/// set-aside. A neighbour is untouched.
+#[tokio::test]
+async fn an_unnumbered_link_under_two_spellings_keeps_the_only_copy() {
+    for depth in [Depth::Quick, Depth::Full] {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("a");
+        std::fs::create_dir_all(folder.join("sub")).unwrap();
+        write_file(&folder.join("movie.mkv"), b"only copy");
+        write_file(&folder.join("later.mkv"), b"later copy");
+        write_file(&folder.join("neighbour.mkv"), b"neighbour");
+        let folders = FolderPairs::default();
+        for name in ["movie.mkv", "later.mkv"] {
+            let (source, alias) = (folder.join(name), folder.join("sub").join("..").join(name));
+            let error = retire_unnumbered_link_source(
+                &source,
+                &renumbered(&read_of(&source).await),
+                &alias,
+                &renumbered(&read_of(&alias).await),
+                name,
+                depth,
+                &folders,
+            )
+            .await
+            .expect_err("one entry is never retired");
+            assert_eq!(
+                error.validation_reason(),
+                Some(crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH),
+                "{name} at {depth:?}"
+            );
+        }
+        assert_eq!(folders.set_asides(), 1, "{depth:?}");
+        assert_eq!(
+            std::fs::read(folder.join("movie.mkv")).unwrap(),
+            b"only copy"
+        );
+        assert_eq!(
+            std::fs::read(folder.join("later.mkv")).unwrap(),
+            b"later copy"
+        );
+        assert_eq!(
+            std::fs::read(folder.join("neighbour.mkv")).unwrap(),
+            b"neighbour"
+        );
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 4, "{depth:?}");
+    }
+}
+
+/// A linked source an interrupted retire left at its set-aside name, beside a
+/// destination that is a separate file (the content lane) or a second link
+/// to it (the numbers lane): it is put back and retired from the start, the
+/// destination and a neighbour are kept, and nothing is left at the
+/// set-aside name, at both depths.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_linked_source_left_set_aside_is_put_back_and_retired() {
+    for second_link in [false, true] {
+        for depth in [Depth::Quick, Depth::Full] {
+            let temp = tempfile::tempdir().unwrap();
+            let (first, second) = (temp.path().join("a"), temp.path().join("b"));
+            let (source, destination) = (first.join("movie.mkv"), second.join("movie.mkv"));
+            write_file(&source, b"linked content");
+            std::fs::create_dir_all(&second).unwrap();
+            if second_link {
+                std::fs::hard_link(&source, &destination).unwrap();
+            } else {
+                write_file(&destination, b"linked content");
+            }
+            write_file(&first.join("neighbour.mkv"), b"neighbour");
+            let aside = crate::disk::aside_path_for(&source);
+            std::fs::rename(&source, &aside).unwrap();
+            let folders = FolderPairs::default();
+
+            retire_linked_source(&source, &destination, "a/movie.mkv", depth, &folders)
+                .await
+                .expect("the put-back source is retired");
+
+            let case = format!("second link {second_link} at {depth:?}");
+            assert!(std::fs::symlink_metadata(&source).is_err(), "{case}");
+            assert!(std::fs::symlink_metadata(&aside).is_err(), "{case}");
+            assert_eq!(std::fs::read(&destination).unwrap(), b"linked content");
+            assert_eq!(
+                std::fs::read(first.join("neighbour.mkv")).unwrap(),
+                b"neighbour"
+            );
+            assert_eq!(std::fs::read_dir(&first).unwrap().count(), 1, "{case}");
+        }
+    }
+}
+
+/// A linked source left at its set-aside name whose destination is gone,
+/// or is the same entry under another spelling: it is put back at its own
+/// name and nothing is removed. A neighbour is untouched.
+#[tokio::test]
+async fn a_linked_source_left_set_aside_without_a_second_entry_is_put_back_and_kept() {
+    for alias in [false, true] {
+        for depth in [Depth::Quick, Depth::Full] {
+            let temp = tempfile::tempdir().unwrap();
+            let folder = temp.path().join("a");
+            std::fs::create_dir_all(folder.join("sub")).unwrap();
+            let source = folder.join("movie.mkv");
+            write_file(&source, b"only copy");
+            write_file(&folder.join("neighbour.mkv"), b"neighbour");
+            let destination = if alias {
+                folder.join("sub").join("..").join("movie.mkv")
+            } else {
+                temp.path().join("b").join("movie.mkv")
+            };
+            let aside = crate::disk::aside_path_for(&source);
+            std::fs::rename(&source, &aside).unwrap();
+            let folders = FolderPairs::default();
+
+            retire_linked_source(&source, &destination, "a/movie.mkv", depth, &folders)
+                .await
+                .expect_err("one entry is never retired");
+
+            let case = format!("alias {alias} at {depth:?}");
+            assert_eq!(std::fs::read(&source).unwrap(), b"only copy", "{case}");
+            assert!(std::fs::symlink_metadata(&aside).is_err(), "{case}");
+            assert_eq!(
+                std::fs::read(folder.join("neighbour.mkv")).unwrap(),
+                b"neighbour"
+            );
+        }
+    }
+}
+
+/// Two separate files whose numbers do not say one file and whose content
+/// differs are both kept, and the cleanup is refused as changed, at both
+/// depths. A neighbour is untouched.
+#[tokio::test]
+async fn an_unnumbered_link_pair_with_other_content_keeps_both() {
+    for depth in [Depth::Quick, Depth::Full] {
+        let temp = tempfile::tempdir().unwrap();
+        let (first, second) = (temp.path().join("a"), temp.path().join("b"));
+        write_file(&first.join("movie.mkv"), b"source bytes");
+        write_file(&second.join("movie.mkv"), b"others bytes");
+        write_file(&first.join("neighbour.mkv"), b"neighbour");
+        let (source, destination) = (first.join("movie.mkv"), second.join("movie.mkv"));
+        let folders = FolderPairs::default();
+
+        let error = retire_unnumbered_link_source(
+            &source,
+            &renumbered(&read_of(&source).await),
+            &destination,
+            &renumbered(&read_of(&destination).await),
+            "a/movie.mkv",
+            depth,
+            &folders,
+        )
+        .await
+        .expect_err("other content is never retired");
+
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP),
+            "{depth:?}"
+        );
+        assert_eq!(folders.set_asides(), 0, "{depth:?}");
+        assert_eq!(std::fs::read(&source).unwrap(), b"source bytes");
+        assert_eq!(std::fs::read(&destination).unwrap(), b"others bytes");
+        assert_eq!(
+            std::fs::read(first.join("neighbour.mkv")).unwrap(),
+            b"neighbour"
+        );
+    }
+}
+
 /// Another spelling of the only entry, in a folder spelled another way, read
 /// on a volume whose reads tell neither the files nor the folders apart, is
 /// one entry and refused; the file is still there afterwards.
@@ -2950,12 +3258,19 @@ async fn an_alias_of_the_only_entry_where_the_reads_cannot_tell_is_refused() {
     );
     // Reads that do not say one file send the pair to its content.
     assert_eq!(
-        shared_inode(&source, &alias, &unnumbered, &unnumbered, Depth::Quick)
-            .await
-            .expect("told"),
+        shared_inode(
+            &source,
+            &alias,
+            &unnumbered,
+            &unnumbered,
+            Depth::Quick,
+            &FolderPairs::default()
+        )
+        .await
+        .expect("told"),
         SharedInode::Distinct
     );
-    stage_same_filesystem_file(&source, &alias, Depth::Quick)
+    stage_same_filesystem_file(&source, &alias, Depth::Quick, &FolderPairs::default())
         .await
         .expect_err("an alias of the only entry is refused");
     assert_eq!(std::fs::read(&source).unwrap(), b"hello world");

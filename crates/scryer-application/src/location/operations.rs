@@ -1374,12 +1374,18 @@ impl AppUseCase {
                 .unwrap_or_else(|| "source".into());
             contexts.insert(title.title_id.clone(), label);
         }
+        // One memory of settled folder pairs for the whole operation.
+        let folders = super::execution::FolderPairs::default();
         let copy_mover = RootMoveFileMover::new(Disk::process(), permissions.clone())
             .with_catalog(Arc::new(AppUseCaseRootMoveCatalog { app: self.clone() }))
-            .with_resolver(Arc::new(super::resolution::ConflictResolver::new(
-                self.services.library.location_operations.clone(),
-                contexts,
-            )));
+            .with_folder_pairs(folders.clone())
+            .with_resolver(Arc::new(
+                super::resolution::ConflictResolver::new(
+                    self.services.library.location_operations.clone(),
+                    contexts,
+                )
+                .with_folder_pairs(folders.clone()),
+            ));
         let mover: &dyn crate::location::executor::TitleFileMover = &copy_mover;
         let admission = RootMoveAdmission::new(plan, &catalog);
         let reconciler = RootMoveReconciler::new(
@@ -1387,6 +1393,7 @@ impl AppUseCase {
             &catalog,
             self.services.library.location_operations.as_ref(),
         )
+        .with_folder_pairs(folders)
         .with_permissions(permissions)
         // US7: the merge engine, and the delete path the retired source title is
         // handed to once the merge transaction commits.
@@ -3600,14 +3607,6 @@ pub(super) async fn collect_source_files(
     Ok((files, directories))
 }
 
-async fn sampled_proof_of(path: &Path) -> Option<scryer_domain::ImportContentProof> {
-    let path = path.to_path_buf();
-    tokio::task::spawn_blocking(move || crate::fs_integrity::import_content_proof(&path))
-        .await
-        .ok()?
-        .ok()
-}
-
 /// What already sits in the destination folder, for the collision planner
 /// (FR-072–075). An absent folder simply has nothing in it. Entries carry
 /// their size only; a sampled proof is read afterwards for the names that
@@ -3654,18 +3653,22 @@ pub(super) async fn read_destination_entries(
 
 /// The preview's quick check for every source file that collides by name
 /// with a destination entry (FR-072–FR-075): a `stat` on both sides, then the
-/// sampled head/tail proof of each when the sizes agree. Nothing is read end to
-/// end — a preview is an interactive screen, and identity is the transfer's
-/// call, proven in full while both copies still exist (FR-073, C4).
+/// disk service's quick check of the pair when the sizes agree. Nothing is
+/// read end to end — a preview is an interactive screen, and identity is the
+/// transfer's call, proven at the operator's depth while both copies still
+/// exist (FR-073, C4).
 ///
 /// For each colliding pair:
 ///
 /// - the same regular file on both sides (a case-only rename, a hardlink),
-///   proven by file numbers, is left unsampled, so it can never read as its
-///   own duplicate; a pair they cannot tell apart is sampled;
-/// - different sizes need no sample: the planner rules the pair out on size;
-/// - equal sizes get a sampled proof on each side; a side that cannot be read
-///   stays `None`, which the planner reports rather than guessing.
+///   proven by file numbers, is left unchecked, so it can never read as its
+///   own duplicate; a pair they cannot tell apart is checked;
+/// - different sizes need no check: the planner rules the pair out on size;
+/// - equal sizes get the disk service's check, its answer carried to the
+///   planner as one marker per side: the destination's own, which a source
+///   the check found the same takes too, and a marker of the source's own
+///   otherwise. A pair the check could not settle leaves the source `None`,
+///   which the planner reports rather than guessing.
 #[allow(clippy::disallowed_methods)] // disk-guard: raw dev/ino same-file check
 pub(crate) async fn quick_check_name_collisions(
     files: &mut [SourceFile],
@@ -3680,10 +3683,7 @@ pub(crate) async fn quick_check_name_collisions(
             .entry(case_rule.fold(&entry.name).into_owned())
             .or_insert(index);
     }
-    // A destination entry is sampled once, on its first collision: a second
-    // source file folding to the same name reuses the proof.
-    let mut sampled_destinations = std::collections::BTreeSet::new();
-    for file in files.iter_mut() {
+    for (position, file) in files.iter_mut().enumerate() {
         let name = file
             .relative_path
             .as_ref()
@@ -3712,12 +3712,12 @@ pub(crate) async fn quick_check_name_collisions(
         ) else {
             continue;
         };
-        // One file earns no sampled proof: two names for one file are never
-        // a duplicate. A pair the file numbers cannot tell apart, or whose
-        // names the disk service could not read, is sampled like two files:
-        // a side that does not read stays `None` for the planner to report,
+        // One file earns no check: two names for one file are never a
+        // duplicate. A pair the file numbers cannot tell apart, or whose
+        // names the disk service could not read, is checked like two files:
+        // a pair the check cannot settle stays `None` for the planner to report,
         // and the transfer proves the pair in full, one entry refused. A
-        // sample never removes anything: a source beside an existing
+        // check here never removes anything: a source beside an existing
         // destination is dropped only as `Identical`, which only
         // `compare_existing` sets, and that refuses a pair the reads cannot
         // tell apart unless both names are listed in one folder.
@@ -3737,13 +3737,27 @@ pub(crate) async fn quick_check_name_collisions(
         if source_len != destination_len {
             continue;
         }
-        file.sampled_proof = sampled_proof_of(&file.path)
+        let destination_marker = format!("destination-{index}");
+        match Disk::process()
+            .check(
+                crate::disk::CheckSide::new(file.path.as_path()),
+                crate::disk::CheckSide::new(destination.as_path()),
+                crate::disk::Depth::Quick,
+            )
             .await
-            .map(|proof| proof.sample_blake3);
-        if sampled_destinations.insert(index) {
-            existing.content.sampled_proof = sampled_proof_of(&destination)
-                .await
-                .map(|proof| proof.sample_blake3);
+        {
+            crate::disk::Check::Same => {
+                file.sampled_proof = Some(destination_marker.clone());
+                existing.content.sampled_proof = Some(destination_marker);
+            }
+            crate::disk::Check::Differs => {
+                file.sampled_proof = Some(format!("source-{position}"));
+                existing
+                    .content
+                    .sampled_proof
+                    .get_or_insert(destination_marker);
+            }
+            crate::disk::Check::Changed | crate::disk::Check::Unread(_) => {}
         }
     }
 }

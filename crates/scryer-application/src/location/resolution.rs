@@ -416,6 +416,8 @@ pub struct ConflictResolver {
     pub contexts: BTreeMap<String, String>,
     claims: Mutex<BTreeMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
     media_results: Mutex<BTreeMap<(String, String, PathBuf), MediaResultSender>>,
+    /// What this operation has settled about its pairs of folders.
+    folders: super::execution::FolderPairs,
 }
 
 impl ConflictResolver {
@@ -428,7 +430,15 @@ impl ConflictResolver {
             contexts,
             claims: Mutex::new(BTreeMap::new()),
             media_results: Mutex::new(BTreeMap::new()),
+            folders: super::execution::FolderPairs::default(),
         }
+    }
+
+    /// Share `folders` with the rest of the operation; see
+    /// [`super::execution::RootMoveFileMover::with_folder_pairs`].
+    pub(crate) fn with_folder_pairs(mut self, folders: super::execution::FolderPairs) -> Self {
+        self.folders = folders;
+        self
     }
 
     pub async fn resolve(
@@ -648,12 +658,13 @@ impl ConflictResolver {
                                 compared_before.saturating_add(total),
                             );
                         });
-                    let proof = compare_existing(
+                    let proof = compare_existing_in(
                         source,
                         &destination,
                         &comparison,
                         request.file.source_content.as_ref(),
                         request.depth,
+                        &self.folders,
                     )
                     .await?;
                     // Distinct occupied names are additional work, not retries.
@@ -1074,6 +1085,20 @@ pub async fn compare_existing(
     known: Option<&KnownSourceContent>,
     depth: VerificationDepth,
 ) -> AppResult<VerifiedFile> {
+    let folders = super::execution::FolderPairs::default();
+    compare_existing_in(source, destination, progress, known, depth, &folders).await
+}
+
+/// [`compare_existing`] within an operation that keeps what it has settled
+/// about its pairs of folders in `folders`.
+pub(crate) async fn compare_existing_in(
+    source: &Path,
+    destination: &Path,
+    progress: &CopyProgress,
+    known: Option<&KnownSourceContent>,
+    depth: VerificationDepth,
+    folders: &super::execution::FolderPairs,
+) -> AppResult<VerifiedFile> {
     // A source that is a symbolic link was copied as the file it names, so
     // it is compared as that file: the disk service reads it through the
     // link, so that every later read of the source is held to the same
@@ -1118,6 +1143,7 @@ pub async fn compare_existing(
             &source_read,
             &destination_read,
             disk_depth,
+            folders,
         )
         .await?
         {
@@ -1161,6 +1187,7 @@ pub async fn compare_existing(
             destination,
             &destination_read,
             disk_depth,
+            folders,
         )
         .await?;
         return Ok(VerifiedFile {
@@ -1222,6 +1249,7 @@ pub async fn compare_existing(
         destination,
         &destination_read,
         disk_depth,
+        folders,
     )
     .await?;
     Ok(VerifiedFile {

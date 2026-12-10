@@ -453,11 +453,12 @@ impl RootMoveExecutionPlan {
 pub struct SourceFile {
     /// Tracked media file id, or `None` for a companion asset.
     pub media_file_id: Option<String>,
-    /// The preview's sampled head/tail proof of this file, read only when a
+    /// The preview's quick-check marker of this file (see
+    /// [`crate::location::collisions::ContentFacts`]), set only when a
     /// same-sized destination entry shares its name (FR-073). Carried on the
     /// draft because planning performs no IO. `None` when nothing collided or
-    /// the file could not be sampled; the planner then leaves identity to the
-    /// transfer rather than guessing.
+    /// the check could not settle the pair; the planner then leaves identity
+    /// to the transfer rather than guessing.
     pub sampled_proof: Option<String>,
     pub path: PathBuf,
     /// Path relative to the title's folder. `None` when the file lives outside
