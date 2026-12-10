@@ -1156,7 +1156,7 @@ fn import_request_upsert_sql_for_backend(is_postgres: bool) -> String {
             rename_plan_json = excluded.rename_plan_json,
             result_json = NULL,
             download_id = excluded.download_id,
-            canonical_download_id = COALESCE(imports.canonical_download_id, excluded.canonical_download_id),
+            canonical_download_id = COALESCE(excluded.canonical_download_id, imports.canonical_download_id),
             import_transfer_phase = NULL,
             import_transfer_bytes = NULL,
             import_transfer_total_bytes = NULL,
@@ -3027,7 +3027,7 @@ mod tests {
         let sql = import_request_upsert_sql_for_backend(true);
 
         assert!(sql.contains(
-            "canonical_download_id = COALESCE(imports.canonical_download_id, excluded.canonical_download_id)"
+            "canonical_download_id = COALESCE(excluded.canonical_download_id, imports.canonical_download_id)"
         ));
     }
 }

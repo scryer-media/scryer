@@ -651,7 +651,7 @@ async fn an_import_matching_a_bad_file_is_refused_and_left_in_place() {
     let blocklist = Arc::new(MockBlocklistRepo::default());
     fixture.app.services.workflow.blocklist_repo = blocklist.clone();
     let (_directory, path) = bad_file_gate_source();
-    let proof = crate::fs_integrity::import_content_proof_async(&path)
+    let proof = crate::fs_integrity::recorded_content_proof_async(&path)
         .await
         .unwrap();
     blocklist.entries.lock().await.push(BlocklistEntry {

@@ -62,7 +62,7 @@ pub async fn bad_file_gate_refuses_for_test(
     title_id: &str,
     path: &Path,
 ) -> crate::AppResult<bool> {
-    let proof = crate::fs_integrity::import_content_proof_async(path).await?;
+    let proof = crate::fs_integrity::recorded_content_proof_async(path).await?;
     crate::post_download_gate::TitleBadFiles::for_title(title_id)
         .matches(app, title_id, &proof)
         .await

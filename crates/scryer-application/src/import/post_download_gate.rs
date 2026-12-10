@@ -201,17 +201,14 @@ impl TitleBadFiles {
         {
             return Some(rejection.recycle_reason);
         }
-        match self.identities(app).await {
+        let identities = match self.identities(app).await {
             Ok([]) => return None,
-            Ok(_) => {}
+            Ok(identities) => identities.iter().collect::<Vec<_>>(),
             Err(_) => return Some(media::BAD_FILE_LOOKUP_FAILED),
-        }
-        let Ok(proof) = crate::fs_integrity::import_content_proof_async(new_file).await else {
-            return Some(media::BAD_FILE_LOOKUP_FAILED);
         };
-        match self.matches(app, &self.title_id, &proof).await {
-            Ok(true) => Some(media::IMPORT_MATCHES_BAD_FILE),
-            Ok(false) => None,
+        match crate::media_issues::reported_content_among(new_file, &identities).await {
+            Ok(Some(_)) => Some(media::IMPORT_MATCHES_BAD_FILE),
+            Ok(None) => None,
             Err(_) => Some(media::BAD_FILE_LOOKUP_FAILED),
         }
     }

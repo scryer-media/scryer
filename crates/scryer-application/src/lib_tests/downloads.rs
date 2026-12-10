@@ -5681,7 +5681,20 @@ async fn import_completed_download_ignores_stale_item_id_import_when_request_ide
 }
 
 #[tokio::test]
-async fn import_series_duplicate_destination_requires_catalog_for_already_imported() {
+async fn an_uncataloged_identical_destination_is_adopted_then_already_imported() {
+    duplicate_destination_case(true).await;
+}
+
+#[tokio::test]
+async fn an_uncataloged_different_destination_is_refused_and_both_files_kept() {
+    duplicate_destination_case(false).await;
+}
+
+/// An uncataloged file already at a series import's destination: adopted by
+/// the import when it holds the source's content, refused with both files
+/// kept when it does not. Once a catalog row holds the destination, another
+/// download of the same content is already imported.
+async fn duplicate_destination_case(identical: bool) {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
@@ -5691,10 +5704,11 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
     let import_repo = Arc::new(TrackingImportRepo::default());
     let app = base_app.with_test_overrides(|services| {
         services
-            .with_imports(import_repo)
+            .with_imports(import_repo.clone())
             .with_file_importer(Arc::new(CopyingFileImporter))
             .with_media_files(media_files)
     });
+    let app = with_client_job_registry(&app);
 
     let library_dir = tempfile::tempdir().expect("library tempdir");
     register_import_fixture_root(&app, MediaFacet::Series, library_dir.path()).await;
@@ -5801,6 +5815,19 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
     std::fs::File::create(&dest_path)
         .and_then(|file| file.set_len(duplicate_size))
         .expect("write duplicate destination");
+    if !identical {
+        use std::io::{Seek, Write};
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&dest_path)
+            .expect("open destination");
+        file.seek(std::io::SeekFrom::Start(duplicate_size / 2))
+            .and_then(|_| file.write_all(b"different"))
+            .expect("make the destination differ");
+    }
+    let destination_bytes = std::fs::read(&dest_path).expect("read destination");
+    let neighbour = dest_path.with_file_name("keep-me.txt");
+    std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
 
     let mut completed = completed_download_fixture_item(
         "series-skip-1",
@@ -5815,14 +5842,56 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         ("*scryer_title_id".to_string(), title.id.clone()),
         ("*scryer_facet".to_string(), "series".to_string()),
     ];
+    observe_client_job(&app, &completed).await;
 
     let result = crate::import::import::import_completed_download(&app, &user, &completed)
         .await
         .expect("completed series import should run");
-
+    let rows_at_destination = || async {
+        app.services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list catalog rows")
+            .into_iter()
+            .filter(|file| Path::new(&file.file_path) == dest_path)
+            .count()
+    };
+    // Whatever the outcome, the source stays (the import keeps it), the
+    // destination's content is untouched and nothing beside it is.
+    assert!(source_path.exists(), "{result:?}");
+    assert_eq!(
+        std::fs::read(&dest_path).expect("read destination"),
+        destination_bytes
+    );
+    assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+    if !identical {
+        // The episode's refusal names the series result, and as one only the
+        // operator can settle it is recorded failed, not queued again.
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Failed,
+            "{result:?}"
+        );
+        assert_eq!(
+            result.reason_code.as_deref(),
+            Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS),
+            "{result:?}"
+        );
+        assert!(result.needs_reconciliation, "{result:?}");
+        assert!(
+            import_repo.records.lock().await.iter().any(
+                |record| record.id == result.import_id && record.status == ImportStatus::Failed
+            ),
+            "{result:?}"
+        );
+        assert_eq!(rows_at_destination().await, 0);
+        return;
+    }
     assert_eq!(
         result.decision,
-        scryer_domain::ImportDecision::Skipped,
+        scryer_domain::ImportDecision::Imported,
         "unexpected import result: {result:?}"
     );
     assert_eq!(
@@ -5830,40 +5899,15 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         vec![episode.id.clone()],
         "unexpected import result: {result:?}"
     );
-    assert_eq!(result.skip_reason, Some(ImportSkipReason::DuplicateFile));
-    assert!(
-        result
-            .error_message
-            .as_deref()
-            .is_some_and(|message| message.contains("destination exists with identical contents")),
-        "expected duplicate destination message, got {:?}",
-        result.error_message
-    );
-
-    let retry_result = crate::import::import::import_completed_download(&app, &user, &completed)
-        .await
-        .expect("uncataloged duplicate retry should run");
     assert_eq!(
-        retry_result.skip_reason,
-        Some(ImportSkipReason::DuplicateFile),
-        "uncataloged duplicate retry should not become already imported: {retry_result:?}"
+        rows_at_destination().await,
+        1,
+        "one catalog row for this import"
     );
-
-    app.services
-        .library
-        .media_files
-        .insert_media_file(&crate::InsertMediaFileInput {
-            title_id: title.id.clone(),
-            file_path: crate::stored_paths::path_to_stored_string(&dest_path),
-            size_bytes: duplicate_size as i64,
-            role: crate::MediaFileRole::Primary,
-            ..Default::default()
-        })
-        .await
-        .expect("insert catalog row for duplicate destination");
 
     let mut cataloged_completed = completed.clone();
     cataloged_completed.download_client_item_id = "series-skip-2".to_string();
+    observe_client_job(&app, &cataloged_completed).await;
     let cataloged_result =
         crate::import::import::import_completed_download(&app, &user, &cataloged_completed)
             .await
@@ -5883,6 +5927,12 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         cataloged_result.skip_reason,
         Some(ImportSkipReason::AlreadyImported)
     );
+    assert_eq!(rows_at_destination().await, 1);
+    assert_eq!(
+        std::fs::read(&dest_path).expect("read destination"),
+        destination_bytes
+    );
+    assert!(source_path.exists());
 }
 
 /// Every video file that landed under `root`, so a test can prove that a

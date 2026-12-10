@@ -8,7 +8,7 @@ use scryer_application::{
         Remove, Sameness, StagedCause, StagedCopy, StagedCopyRefusal, StagedStep, Unproven, Watch,
         Witness,
     },
-    fs_integrity::import_content_proof,
+    fs_integrity::recorded_content_proof,
     location::verify::persisted_hashes,
 };
 use scryer_domain::{
@@ -522,7 +522,7 @@ fn stable_import_source_snapshot(
         Some(fingerprint) => fingerprint.clone(),
         None => read_import_source_at_start(path, fingerprint_import_source)?,
     };
-    let proof = import_content_proof(path)?;
+    let proof = recorded_content_proof(path)?;
     ensure_same_source(path, &initial)?;
     Ok(ImportSourceSnapshot {
         identity: source_identity_from_fingerprint(&initial),
@@ -3914,7 +3914,7 @@ fn reconcile_existing_destination(
 /// more, on this failure only.
 fn adoption_unread(source: &Path, dest: &Path, said: &str) -> AppError {
     for (path, which) in [(source, "source"), (dest, "destination")] {
-        if let Err(error) = import_content_proof(path) {
+        if let Err(error) = recorded_content_proof(path) {
             return import_error_context(
                 &error,
                 format!(
@@ -4336,7 +4336,7 @@ fn import_file_blocking_at_depth(
     }
 }
 
-const IMPORT_FILE_WORKER_PROTOCOL_VERSION: u16 = 5;
+const IMPORT_FILE_WORKER_PROTOCOL_VERSION: u16 = 6;
 static IMPORT_FILE_WORKER_NONCE: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -6504,7 +6504,7 @@ mod tests {
             let neighbour = temp.path().join("Sample.Other.mkv");
             std::fs::write(&source, b"synthetic video bytes").expect("write source");
             std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
-            let gate = import_content_proof(&source).expect("gate sample");
+            let gate = recorded_content_proof(&source).expect("gate sample");
             let (fingerprint, seen) = read_import_source_marked(&source).expect("read source");
             let modified = std::fs::metadata(&source)
                 .and_then(|metadata| metadata.modified())

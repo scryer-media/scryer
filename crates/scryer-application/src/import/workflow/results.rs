@@ -1524,10 +1524,6 @@ async fn plugin_has_native_data_removal(app: &AppUseCase, client_id: &str) -> bo
         .is_some_and(|client| client.supports_native_data_removal())
 }
 
-/// How much of each inventoried file is sampled for its content proof: the
-/// first and last 256 KiB. Enough to notice a replaced or rewritten file on a
-/// retry without re-reading every archive volume in full.
-const PAYLOAD_SAMPLE_BYTES: u64 = 256 * 1024;
 const PAYLOAD_INVENTORY_MAX_ENTRIES: usize = 10_000;
 const PAYLOAD_INVENTORY_MAX_DEPTH: usize = 8;
 /// A host payload cleanup that keeps failing is retried this many times before
@@ -1663,6 +1659,7 @@ fn payload_directory_name_matches_release(name: &str, source_title: &str) -> boo
     !title.is_empty() && normalize(name) == title
 }
 
+#[cfg(test)]
 fn unix_nanos(time: Option<std::time::SystemTime>) -> Option<i64> {
     let time = time?;
     match time.duration_since(std::time::UNIX_EPOCH) {
@@ -1674,66 +1671,22 @@ fn unix_nanos(time: Option<std::time::SystemTime>) -> Option<i64> {
 }
 
 /// Whether a file an earlier build inventoried still holds what that build
-/// recorded: a regular file of the recorded length and time, holding the
-/// recorded content sample. Inventories written now carry the disk service's
-/// record instead. Probes: one read of the name, links not followed; where it
-/// fits, one open and the sample's reads.
+/// recorded, by the disk service's legacy check of that build's inventory:
+/// see [`crate::disk::Disk::legacy_payload_entry_fits_blocking`].
+/// Inventories written now carry the disk service's record instead. Probes:
+/// one read of the name, links not followed; where it fits, one open, two
+/// stats of the handle and the sample's reads.
 fn earlier_entry_still_holds(
     path: &std::path::Path,
     earlier: &EarlierPayloadProof,
-) -> AppResult<crate::disk::Fit> {
-    let mark = match Disk::process().fingerprint_blocking(path) {
-        Ok(mark) => mark,
-        Err(reading) if reading.exists() == Some(false) => return Ok(crate::disk::Fit::Gone),
-        Err(reading) => {
-            return Ok(crate::disk::Fit::Unread(
-                reading.describe_absence().to_string(),
-            ));
-        }
-    };
-    let version_matches = mark.kind() == Some(crate::disk::EntryKind::File)
-        && mark.is_len(earlier.len)
-        && unix_nanos(mark.modified()) == earlier.modified_unix_nanos;
-    if !version_matches {
-        return Ok(crate::disk::Fit::Moved);
-    }
-    let proof = sample_file_proof(path, earlier.len).map_err(|error| {
-        AppError::Repository(format!(
-            "failed to re-sample download payload file {}: {error}",
-            path.display()
-        ))
-    })?;
-    Ok(
-        if proof == (earlier.sample_bytes, earlier.sample_blake3.clone()) {
-            crate::disk::Fit::Fits
-        } else {
-            crate::disk::Fit::Moved
-        },
+) -> crate::disk::Fit {
+    Disk::process().legacy_payload_entry_fits_blocking(
+        path,
+        earlier.len,
+        earlier.modified_unix_nanos,
+        earlier.sample_bytes,
+        &earlier.sample_blake3,
     )
-}
-
-fn sample_file_proof(path: &std::path::Path, len: u64) -> std::io::Result<(u64, String)> {
-    use std::io::{Read, Seek, SeekFrom};
-    let mut file = Disk::process().open_blocking(path, crate::disk::Open::read())?;
-    let mut hasher = blake3::Hasher::new();
-    let head = len.min(PAYLOAD_SAMPLE_BYTES);
-    let mut buffer = vec![0u8; head as usize];
-    file.read_exact(&mut buffer)?;
-    hasher.update(&buffer);
-    let mut sampled = head;
-    if len > 2 * PAYLOAD_SAMPLE_BYTES {
-        file.seek(SeekFrom::End(-(PAYLOAD_SAMPLE_BYTES as i64)))?;
-        let mut tail = vec![0u8; PAYLOAD_SAMPLE_BYTES as usize];
-        file.read_exact(&mut tail)?;
-        hasher.update(&tail);
-        sampled += PAYLOAD_SAMPLE_BYTES;
-    } else if len > head {
-        let mut rest = Vec::new();
-        file.read_to_end(&mut rest)?;
-        hasher.update(&rest);
-        sampled = len;
-    }
-    Ok((sampled, hasher.finalize().to_hex().to_string()))
 }
 
 // disk-guard: the inventory walks the job directory with one listing and one
@@ -1921,7 +1874,7 @@ fn remove_inventoried_payload_blocking(
         }
         let fit = match (&entry.record, &entry.earlier) {
             (Some(record), _) => disk.still_fits_record_blocking(&path, record),
-            (None, Some(earlier)) => earlier_entry_still_holds(&path, earlier)?,
+            (None, Some(earlier)) => earlier_entry_still_holds(&path, earlier),
             (None, None) => crate::disk::Fit::Moved,
         };
         match fit {
@@ -3883,8 +3836,11 @@ mod move_import_source_cleanup_gate_tests {
         std::fs::write(&rewritten, b"synthetic sidecar").expect("fixture");
         let earlier_entry = |path: &std::path::Path| {
             let metadata = std::fs::metadata(path).expect("fixture");
+            // Fixtures shorter than both windows: that build hashed them whole.
+            let bytes = std::fs::read(path).expect("fixture");
+            assert!(bytes.len() as u64 <= 2 * crate::disk::LEGACY_PAYLOAD_SAMPLE_BYTES);
             let (sample_bytes, sample_blake3) =
-                super::sample_file_proof(path, metadata.len()).expect("sample");
+                (bytes.len() as u64, blake3::hash(&bytes).to_hex().to_string());
             serde_json::json!({
                 "path": path.file_name().unwrap().to_string_lossy(),
                 "len": metadata.len(),
