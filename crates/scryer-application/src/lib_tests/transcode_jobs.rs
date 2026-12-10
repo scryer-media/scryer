@@ -5817,6 +5817,10 @@ async fn a_copy_only_disc_job_fails_when_its_import_is_gone_and_keeps_the_disc()
         !d.scratch.path().join(&d.job.id).join("title.mkv").exists(),
         "the title is Scryer's scratch and goes with the job"
     );
+    assert!(
+        !d.scratch.path().join(&d.job.id).exists(),
+        "the ended job's emptied folder goes"
+    );
     assert_eq!(folder_bytes(d.disc_dir.path()), before);
 }
 
@@ -5840,6 +5844,10 @@ async fn a_copy_only_disc_job_ends_placed_when_its_import_already_placed_it() {
         )]
     );
     assert!(!d.scratch.path().join(&d.job.id).join("title.mkv").exists());
+    assert!(
+        !d.scratch.path().join(&d.job.id).exists(),
+        "the ended job's emptied folder goes"
+    );
     assert_eq!(folder_bytes(d.disc_dir.path()), before);
 }
 
@@ -6036,6 +6044,10 @@ async fn a_dolby_vision_layer_the_join_cannot_merge_ends_the_job() {
         Some("TRANSCODE_JOIN_SYNTHETIC")
     );
     assert!(!d.scratch.path().join(&d.job.id).join("title.mkv").exists());
+    assert!(
+        !d.scratch.path().join(&d.job.id).exists(),
+        "the ended job's emptied folder goes"
+    );
     assert_eq!(folder_bytes(d.disc_dir.path()), before);
 }
 
