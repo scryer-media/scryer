@@ -84,7 +84,7 @@ url = "2"
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Storage_FileSystem", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp"] }
 
 [dev-dependencies]
 application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.3", features = ["test-seams"] }
@@ -98,7 +98,7 @@ chrono-tz = "0.10.4"
 croner = "5.0.1"
 # Thread-local recorder for asserting emitted metric names, labels and values
 # without installing a global recorder.
-metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
 # The in-process SSH server double, so the end-to-end tunnel chain is tested
 # against a real SSH peer rather than a mock of one.
 scryer-tunnel = { workspace = true, features = ["test-support"] }
@@ -110,5 +110,5 @@ bytes = "1"
 http = "1"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
-h3 = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.2" }
-h3-quinn = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.2" }
+h3 = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.8" }
+h3-quinn = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.8" }
