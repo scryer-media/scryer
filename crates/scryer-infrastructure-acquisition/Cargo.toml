@@ -40,7 +40,7 @@ zstd = { version = "0.14", default-features = false }
 [dev-dependencies]
 # Thread-local recorder for asserting emitted metric names, labels and values
 # without installing a global recorder.
-metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
 # The in-process SSH server double, so tunnel tests prove egress really
 # travelled through a tunnel rather than merely failing to go direct.
 scryer-tunnel = { workspace = true, features = ["test-support"] }

@@ -63,8 +63,8 @@ flate2 = "1"
 percent-encoding = "2"
 toml = { workspace = true }
 metrics = { workspace = true }
-metrics-exporter-prometheus = { version = "0.18", default-features = false }
-metrics-util = { version = "0.20", default-features = false }
+metrics-exporter-prometheus = { version = "0.19", default-features = false }
+metrics-util = { version = "0.21", default-features = false }
 directories = "6"
 open = "5"
 governor = { workspace = true }
@@ -85,12 +85,12 @@ rmcp = { workspace = true }
 # first. `unprefixed_malloc_on_supported_platforms` is what makes jemalloc read
 # `MALLOC_CONF` rather than `_RJEM_MALLOC_CONF`.
 [target.'cfg(not(windows))'.dependencies]
-tikv-jemallocator = { version = "0.7", features = [
+tikv-jemallocator = { version = "0.8", features = [
     "profiling",
     "stats",
     "unprefixed_malloc_on_supported_platforms",
 ] }
-tikv-jemalloc-ctl = { version = "0.7", features = ["use_std"] }
+tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"] }
 
 [dev-dependencies]
 async-trait = { workspace = true }
@@ -98,7 +98,7 @@ async-trait = { workspace = true }
 # virtual time it advances rather than by wall-clock elapsed time.
 tokio = { workspace = true, features = ["test-util"] }
 chrono = { workspace = true }
-metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
 wiremock = { workspace = true }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "http2", "gzip", "brotli", "deflate"] }
 tempfile = "3"
@@ -125,7 +125,7 @@ libc = "0.2"
 # unused pages can be returned to the OS instead of retained through MEM_RESET.
 mimalloc = "0.1"
 libmimalloc-sys = { version = "0.1", features = ["extended"] }
-windows-sys = { version = "0.61.2", features = [
+windows-sys = { version = "0.101.0", features = [
   "Win32_Foundation",
   "Win32_System_Registry",
   # `SetConsoleCtrlHandler`, to clear an inherited ignore-Ctrl+C flag.
@@ -160,7 +160,7 @@ windows-sys = { version = "0.61.2", features = [
 # WebView2LoaderStatic.lib and links it statically, so scryer-tray.exe gains no
 # DLL dependency and the packaged file list is unchanged.
 webview2-com = "0.39"
-windows = { version = "0.62", default-features = false, features = [
+windows = { version = "0.101", default-features = false, features = [
   "Win32_Foundation",
   "Win32_System_Com",
 ] }
