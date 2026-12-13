@@ -1318,7 +1318,14 @@ impl MediaFileRepository for MockMediaFileRepo {
         if let Some(hook) = self.before_file_id_read.lock().unwrap().as_ref() {
             hook(file_id, &mut store);
         }
-        Ok(store.iter().find(|entry| entry.id == file_id).cloned())
+        // The store reads one file row and selects `NULL AS episode_id`.
+        Ok(store
+            .iter()
+            .find(|entry| entry.id == file_id)
+            .map(|entry| TitleMediaFile {
+                episode_id: None,
+                ..entry.clone()
+            }))
     }
 
     async fn get_media_file_by_path(&self, file_path: &str) -> AppResult<Option<TitleMediaFile>> {

@@ -277,6 +277,8 @@ impl crate::SubtitleProviderConfigRepository for StubSubtitleProviderConfigRepo 
 struct StubSearchControl {
     /// `(title, language)` of every search, in order.
     searches: Arc<std::sync::Mutex<Vec<(String, String)>>>,
+    /// `(season, episode)` of every search, in order.
+    episodes: Arc<std::sync::Mutex<Vec<(Option<i32>, Option<i32>)>>>,
     /// When set, only these languages have a subtitle; the default finds every
     /// language.
     found_languages: Arc<std::sync::Mutex<Option<HashSet<String>>>>,
@@ -285,6 +287,10 @@ struct StubSearchControl {
 impl StubSearchControl {
     fn searches(&self) -> Vec<(String, String)> {
         self.searches.lock().unwrap().clone()
+    }
+
+    fn episodes(&self) -> Vec<(Option<i32>, Option<i32>)> {
+        self.episodes.lock().unwrap().clone()
     }
 
     fn find_only(&self, languages: &[&str]) {
@@ -317,6 +323,11 @@ impl crate::SubtitleProviderClient for StubSubtitleProviderClient {
             .lock()
             .unwrap()
             .push((query.title.clone(), language.clone()));
+        self.control
+            .episodes
+            .lock()
+            .unwrap()
+            .push((query.season, query.episode));
         if self
             .control
             .found_languages
@@ -1207,6 +1218,51 @@ async fn search_reports_provider_unavailable_when_no_client_can_be_built() {
 }
 
 #[tokio::test]
+async fn search_asks_for_the_episode_a_series_file_is_linked_to() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let media_files = &fixture.app.services.library.media_files;
+    let title_id = media_files
+        .get_media_file_by_id(&fixture.series_media_file_id)
+        .await
+        .unwrap()
+        .unwrap()
+        .title_id;
+    let episode = fixture
+        .app
+        .create_episode(
+            &fixture.admin,
+            title_id,
+            None,
+            "standard".into(),
+            Some("2".into()),
+            Some("1".into()),
+            None,
+            None,
+            None,
+            None,
+            false,
+            false,
+        )
+        .await
+        .unwrap();
+    media_files
+        .link_file_to_episode(&fixture.series_media_file_id, &episode.id)
+        .await
+        .unwrap();
+
+    fixture
+        .app
+        .search_subtitles_for_media_file(
+            &subtitle_manager_for(&fixture.series_library_id),
+            &fixture.series_media_file_id,
+            Some("eng"),
+        )
+        .await
+        .expect("search a linked series file");
+    assert_eq!(fixture.search_control.episodes(), vec![(Some(1), Some(2))]);
+}
+
+#[tokio::test]
 async fn search_without_a_language_uses_the_configured_preferred_language() {
     let fixture = seed_fixture(true, StubProviders::Ready).await;
     let actor = subtitle_manager_for(&fixture.movie_library_id);
@@ -1382,6 +1438,11 @@ async fn manage_subtitles_appears_in_the_jwt_claim_vocabulary() {
 
 // The explicit episode action uses the same subtitle policy, but only a bounded selection.
 async fn seed_subtitle_batch() -> (SubtitleFixture, String, Vec<String>) {
+    seed_subtitle_batch_linking(2).await
+}
+
+/// Three episodes; the series file is linked to the first `linked` of them.
+async fn seed_subtitle_batch_linking(linked: usize) -> (SubtitleFixture, String, Vec<String>) {
     let mut fixture = seed_fixture(true, StubProviders::Ready).await;
     fixture.app = fixture.app.with_test_overrides(|services| {
         services.with_job_runs(Arc::new(RecordingJobRunRepo::default()))
@@ -1426,7 +1487,7 @@ async fn seed_subtitle_batch() -> (SubtitleFixture, String, Vec<String>) {
             .unwrap();
         episodes.push(episode.id);
     }
-    for episode in &episodes[..2] {
+    for episode in &episodes[..linked] {
         fixture
             .app
             .services
@@ -1467,6 +1528,25 @@ async fn wait_subtitle_batch(
     })
     .await
     .expect("subtitle batch should finish")
+}
+
+#[tokio::test]
+async fn subtitle_batch_asks_for_the_episode_a_series_file_is_linked_to() {
+    let (fixture, title_id, episodes) = seed_subtitle_batch_linking(1).await;
+    let mut events = fixture.app.runtime.jobs.job_run_tracker.subscribe();
+    let accepted = fixture
+        .app
+        .start_episode_subtitle_search(&fixture.admin, &title_id, episodes[..1].to_vec())
+        .await
+        .unwrap();
+    let done = wait_subtitle_batch(&mut events, &accepted.id).await;
+    assert_eq!(done.status, crate::JobRunStatus::Completed);
+    let searched = fixture.search_control.episodes();
+    assert!(!searched.is_empty());
+    assert!(
+        searched.iter().all(|asked| *asked == (Some(1), Some(1))),
+        "{searched:?}"
+    );
 }
 
 #[tokio::test]

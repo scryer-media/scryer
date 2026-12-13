@@ -256,8 +256,11 @@ impl AppUseCase {
             .filter(|id| !covered.contains(*id))
             .map(|id| ItemResult::simple(id.clone(), ItemStatus::MissingMedia))
             .collect();
-        let ids: std::collections::BTreeSet<_> =
-            files.into_iter().map(|file| file.media_file.id).collect();
+        // Each file with all of its episode links, not only the selected ones.
+        let ids: std::collections::BTreeMap<_, _> = files
+            .into_iter()
+            .map(|file| (file.media_file.id, file.episode_ids))
+            .collect();
         let total = results.len() + ids.len();
         // Keep both the persisted progress and work bounded even with many editions per episode.
         if total > MAX_EPISODES {
@@ -267,7 +270,7 @@ impl AppUseCase {
             ));
         }
         let mut search = AutomaticSubtitleSearch::default();
-        for id in ids {
+        for (id, episode_ids) in ids {
             let shutdown = self.restore_coordinator().shutdown_workers.clone();
             if shutdown.is_cancelled() {
                 return Err(AppError::temporary_unavailable(
@@ -278,7 +281,7 @@ impl AppUseCase {
             // Do not cancel a file write halfway through. Existing provider deadlines bound each file;
             // shutdown stops the next file and the provider pacing wait below is cancellation-aware.
             let item = self
-                .search_selected_episode_file(actor, title_id, &id, &mut search)
+                .search_selected_episode_file(actor, title_id, &id, &episode_ids, &mut search)
                 .await;
             results.push(match item {
                 Ok(item) => item,
@@ -308,6 +311,7 @@ impl AppUseCase {
         actor: &User,
         title_id: &str,
         id: &str,
+        episode_ids: &[String],
         search: &mut AutomaticSubtitleSearch,
     ) -> AppResult<ItemResult> {
         let title = self
@@ -326,7 +330,7 @@ impl AppUseCase {
             LibraryPermission::ManageSubtitles,
         )
         .await?;
-        let Some(mf) = self
+        let Some(mut mf) = self
             .services
             .library
             .media_files
@@ -335,6 +339,12 @@ impl AppUseCase {
         else {
             return Ok(ItemResult::simple(id.to_owned(), ItemStatus::MissingMedia));
         };
+        // The by-id read carries no episode; a single-episode file takes its link.
+        if mf.episode_id.is_none()
+            && let [episode_id] = episode_ids
+        {
+            mf.episode_id = Some(episode_id.clone());
+        }
         if mf.title_id != title.id
             || !crate::disk::Disk::process()
                 .follow(stored_path_to_path_buf(&mf.file_path))
