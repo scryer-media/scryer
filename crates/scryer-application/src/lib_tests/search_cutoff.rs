@@ -2459,6 +2459,7 @@ async fn a_queued_releases_announced_size_affects_fit_without_creating_score_upg
         cutoff_score: None,
         manual_override: false,
         applies_to_queue: true,
+        archival_tier_index: None,
     };
 
     let verdict = evaluate_admission(
@@ -2579,6 +2580,7 @@ async fn a_queued_release_the_profile_now_vetoes_still_holds_its_scope() {
         cutoff_score: None,
         manual_override: false,
         applies_to_queue: true,
+        archival_tier_index: None,
     };
     let verdict = evaluate_admission(
         &subject,

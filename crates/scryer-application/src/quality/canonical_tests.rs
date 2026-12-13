@@ -853,6 +853,7 @@ fn arr_file_evidence_matches_the_candidate_bar() {
             cutoff_score: None,
             manual_override: false,
             applies_to_queue: false,
+            archival_tier_index: None,
         },
     );
     assert!(!decision.is_admitted());
@@ -1481,6 +1482,7 @@ fn whatever_grab_admits_import_admits() {
         cutoff_score: None,
         manual_override: false,
         applies_to_queue: false,
+        archival_tier_index: None,
     };
     let import_policy = AdmissionPolicy::not_a_downgrade();
 

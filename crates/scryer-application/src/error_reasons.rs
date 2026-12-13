@@ -5613,7 +5613,12 @@ pub mod admission {
     /// an automatic grab is never submitted beside a download the client is
     /// still working, so it is refused before it is parked or sent.
     pub const QUEUED_ITEM_BLOCKS_UPGRADE: &str = "ADMISSION_QUEUED_ITEM_BLOCKS_UPGRADE";
-    pub const ALL: &[&str] = &[QUEUED_ITEM_BLOCKS_UPGRADE];
+    /// The candidate sits in a better tier than the quality profile's
+    /// archival quality, and the scope already holds a file, so the
+    /// replacement is refused: replacements never go above the archival
+    /// quality.
+    pub const ABOVE_ARCHIVAL_QUALITY: &str = "ADMISSION_ABOVE_ARCHIVAL_QUALITY";
+    pub const ALL: &[&str] = &[QUEUED_ITEM_BLOCKS_UPGRADE, ABOVE_ARCHIVAL_QUALITY];
 }
 
 /// What the archive workspace health check reports. Each result carries its

@@ -1619,6 +1619,7 @@ impl AppUseCase {
             // D18: the grab lanes, and only the grab lanes, treat in-flight
             // submissions as pseudo-incumbents.
             applies_to_queue: true,
+            archival_tier_index: upgrade_context.profile.criteria.archival_tier_index(),
         };
         // Tier, revision and score all out of the one derivation, so the parked
         // release cannot be compared by facts that disagree with each other.
