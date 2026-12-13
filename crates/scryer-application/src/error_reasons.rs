@@ -5850,7 +5850,16 @@ pub mod admission {
     /// or keeps waiting for another of its quality profiles, so it is not
     /// fetched a second time.
     pub const HELD_FOR_OTHER_PROFILE: &str = "ADMISSION_HELD_FOR_OTHER_PROFILE";
-    pub const ALL: &[&str] = &[QUEUED_ITEM_BLOCKS_UPGRADE, HELD_FOR_OTHER_PROFILE];
+    /// The candidate sits in a better tier than the quality profile's
+    /// archival quality, and the scope already holds a file, so the
+    /// replacement is refused: replacements never go above the archival
+    /// quality.
+    pub const ABOVE_ARCHIVAL_QUALITY: &str = "ADMISSION_ABOVE_ARCHIVAL_QUALITY";
+    pub const ALL: &[&str] = &[
+        QUEUED_ITEM_BLOCKS_UPGRADE,
+        HELD_FOR_OTHER_PROFILE,
+        ABOVE_ARCHIVAL_QUALITY,
+    ];
 }
 
 /// What the archive workspace health check reports. Each result carries its

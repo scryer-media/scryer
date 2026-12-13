@@ -32,6 +32,7 @@ fn policy() -> AdmissionPolicy {
         cutoff_score: None,
         manual_override: false,
         applies_to_queue: true,
+        archival_tier_index: None,
     }
 }
 

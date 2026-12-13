@@ -1382,6 +1382,7 @@ impl AppUseCase {
             cutoff_score: upgrade.profile.criteria.cutoff_score,
             manual_override: false,
             applies_to_queue: true,
+            archival_tier_index: upgrade.profile.criteria.archival_tier_index(),
         };
         if crate::acquisition_release_search::cutoff_refusal(
             candidate,
