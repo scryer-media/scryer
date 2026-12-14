@@ -5185,6 +5185,7 @@ const zh_TW: LocaleDictionary = {
   "episode.numberLabel": "集數",
   "episode.quality": "品質",
   "episode.missing": "缺失",
+  "episode.airingToday": "今日播出",
   "episode.notAired": "未播出",
   "episode.noBlockedReleases": "此劇集沒有記錄任何已阻止的釋出資源。",
   "episode.untitledRelease": "未命名釋出",

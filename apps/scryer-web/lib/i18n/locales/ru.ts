@@ -2942,6 +2942,7 @@ const ru: LocaleDictionary = {
   "episode.numberLabel": "Эпизод",
   "episode.quality": "Качество",
   "episode.missing": "Отсутствует",
+  "episode.airingToday": "Выходит сегодня",
   "episode.notAired": "Ещё не вышел",
   "episode.noBlockedReleases": "Для этого эпизода нет заблокированных релизов.",
   "episode.untitledRelease": "Релиз без названия",

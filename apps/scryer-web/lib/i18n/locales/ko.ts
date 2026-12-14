@@ -8467,6 +8467,7 @@ const ko: LocaleDictionary = {
   "episode.numberLabel": "에피소드",
   "episode.quality": "품질",
   "episode.missing": "누락됨",
+  "episode.airingToday": "오늘 방영",
   "episode.notAired": "미방영",
   "episode.noBlockedReleases": "이 에피소드에 기록된 차단된 릴리스가 없습니다.",
   "episode.untitledRelease": "제목 없는 릴리스",

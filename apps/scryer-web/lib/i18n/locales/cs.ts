@@ -5574,6 +5574,7 @@ const cs: LocaleDictionary = {
   "episode.numberLabel": "Epizoda",
   "episode.quality": "Kvalita",
   "episode.missing": "Chybí",
+  "episode.airingToday": "Dnes se vysílá",
   "episode.notAired": "Neodvysíláno",
   "episode.noBlockedReleases":
     "Pro tuto epizodu nejsou zaznamenána žádná blokovaná vydání.",

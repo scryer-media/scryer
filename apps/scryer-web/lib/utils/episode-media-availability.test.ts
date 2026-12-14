@@ -16,6 +16,7 @@ const translate = (key: string) =>
     "mediaFile.reviewRequired": "Review required",
     "episode.missing": "Missing",
     "episode.notAired": "Not aired",
+    "episode.airingToday": "Airing today",
     "calendar.notReleased": "Not released",
   })[key] ?? key;
 
@@ -72,7 +73,7 @@ test("a row without a file says whether the episode has aired", () => {
   const missing = { tone: "negative", label: "Missing", muted: true };
   assert.deepEqual(row("MISSING"), missing);
   assert.deepEqual(row("UNMONITORED"), missing);
-  assert.deepEqual(row("MISSING", {}, "2026-06-01"), missing);
+  assert.deepEqual(row("MISSING", {}, "2026-05-31"), missing);
   const unaired = { tone: "info", label: "Not aired", muted: true };
   assert.deepEqual(row("MISSING", {}, "2026-06-02"), unaired);
   assert.deepEqual(row("UNMONITORED", {}, null), unaired);
@@ -113,7 +114,7 @@ test("a calendar entry follows the rows, and a movie says not released", () => {
       today: "2026-06-01",
       isMovie,
     });
-  assert.equal(entry("MISSING", "2026-06-01T23:00:00").tone, "negative");
+  assert.equal(entry("MISSING", "2026-06-01T23:00:00").label, "Airing today");
   assert.equal(entry("UNMONITORED", "2026-05-01").label, "Missing");
   assert.equal(entry("MISSING", "2026-06-02").label, "Not aired");
   assert.equal(entry("MISSING", "2026-06-02", true).label, "Not released");
@@ -123,4 +124,25 @@ test("a calendar entry follows the rows, and a movie says not released", () => {
 
 test("today is the local calendar day, not a locale's date format", () => {
   assert.equal(localDateKey(new Date(2026, 0, 5, 23, 59)), "2026-01-05");
+});
+
+test("on the air date an episode without a file is airing today", () => {
+  const today = "2026-06-01";
+  const on = { airDate: today, today };
+  assert.deepEqual(
+    episodeRowAvailabilityPill(availability("MISSING"), translate, on),
+    { tone: "warning", label: "Airing today", muted: true },
+  );
+  assert.equal(
+    episodeRowAvailabilityPill(availability("AVAILABLE", "1080p"), translate, on)
+      .label,
+    "1080p",
+  );
+  assert.equal(
+    calendarAvailabilityPill(availability("MISSING"), translate, {
+      ...on,
+      isMovie: true,
+    }).label,
+    "Missing",
+  );
 });

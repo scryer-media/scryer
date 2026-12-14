@@ -53,7 +53,8 @@ export function episodeAvailabilityPill(
  * red is missing, blue is still to air.
  *
  * Without a file the row says whether the episode has aired; one with no air
- * date has not. Additional files are counted as "+N". With no primary file
+ * date has not. Air dates carry no time, so on the day itself it says "Airing
+ * today" instead of claiming either. Additional files are counted as "+N". With no primary file
  * beside them the badge is orange and names the largest picture.
  *
  * UNMONITORED is only ever reported for an episode with no file. Having a file
@@ -66,15 +67,25 @@ export function episodeRowAvailabilityPill(
   {
     airDate,
     today,
+    isMovie = false,
   }: {
     /** The episode's air date and today's, as YYYY-MM-DD. */
     airDate: string | null;
     today: string;
+    /** A movie has a day it becomes wanted, not a day it airs. */
+    isMovie?: boolean;
   },
 ): EpisodeRowAvailabilityPill {
   const pill = episodeAvailabilityPill(availability, translate);
   if (!pill || availability.state === "MISSING") {
-    const aired = !!airDate && airDate.slice(0, 10) <= today;
+    const day = airDate?.slice(0, 10);
+    if (day === today && !isMovie)
+      return {
+        tone: "warning",
+        label: translate("episode.airingToday"),
+        muted: true,
+      };
+    const aired = !!day && day <= today;
     return aired
       ? { tone: "negative", label: translate("episode.missing"), muted: true }
       : { tone: "info", label: translate("episode.notAired"), muted: true };
@@ -109,6 +120,7 @@ export function calendarAvailabilityPill(
   const pill = episodeRowAvailabilityPill(availability, translate, {
     airDate,
     today,
+    isMovie,
   });
   return isMovie && pill.tone === "info"
     ? { ...pill, label: translate("calendar.notReleased") }
