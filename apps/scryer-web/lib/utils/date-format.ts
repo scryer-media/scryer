@@ -18,7 +18,11 @@ function browserLocale(): string | undefined {
 
 function parseDate(value: string | null | undefined): Date | null {
   if (!value) return null;
-  const date = new Date(value);
+  // `new Date("2026-12-13")` is midnight UTC, the day before west of Greenwich.
+  // A date without a time is that day wherever the viewer is.
+  const date = new Date(
+    ISO_DATE_ONLY_PATTERN.test(value) ? `${value}T00:00:00` : value,
+  );
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
