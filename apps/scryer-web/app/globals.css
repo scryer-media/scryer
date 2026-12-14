@@ -1617,6 +1617,11 @@ body {
   letter-spacing: 0.02em;
   padding: 1px 6px;
 }
+/* State badges sit on the media type's colour, often close to their own. */
+.fc-scryer
+  .fc-scryer-event-badge:is(.is-positive, .is-warning, .is-negative, .is-info) {
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.75);
+}
 .fc-scryer .fc-scryer-event-badge.is-positive {
   background: var(--scry-success-solid);
   color: var(--scry-success-on-solid);
