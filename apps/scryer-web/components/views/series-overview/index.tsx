@@ -87,6 +87,11 @@ import { TitleListProvenance } from "@/components/common/title-list-provenance";
 import { TitleSettingsPanel } from "../title-settings-panel";
 import { movieTitlePlacesByLink } from "@/lib/utils/same-film";
 import { SeasonSection, SeriesMovieTimelineSection } from "./season-section";
+import { EpisodeBadgeShapesContext } from "./episode-badge-shapes";
+import {
+  episodeBadgeShapes,
+  localDateKey,
+} from "@/lib/utils/episode-media-availability";
 import type { TitleOptionUpdates } from "@/lib/types/title-options";
 import type { LibraryRecord } from "@/lib/types/titles";
 import { localizedTitleStatus } from "../overview-localization";
@@ -793,6 +798,15 @@ function SeriesOverviewViewImpl({
       return next;
     });
   }, []);
+
+  // Seasons load as they are opened; the widest badge of those loaded sets
+  // the width of all.
+  const today = localDateKey(new Date());
+  const badgeShapes = React.useMemo(
+    () =>
+      episodeBadgeShapes(Object.values(episodesByCollection).flat(), t, today),
+    [episodesByCollection, t, today],
+  );
 
   const toggleActionByKey = React.useMemo(
     () =>
@@ -1669,7 +1683,7 @@ function SeriesOverviewViewImpl({
             </CardHeader>
             <CardContent className="space-y-4">
               {timelineItems.length > 0 ? (
-                <>
+                <EpisodeBadgeShapesContext.Provider value={badgeShapes}>
                   {timelineItems.map((item) => {
                     if (item.kind === "seriesMovie") {
                       return (
@@ -1908,7 +1922,7 @@ function SeriesOverviewViewImpl({
                       />
                     );
                   })}
-                </>
+                </EpisodeBadgeShapesContext.Provider>
               ) : (
                 <p className="text-sm text-muted-foreground">
                   {t("title.noTrackedSeasons")}

@@ -133,3 +133,29 @@ export function localDateKey(date: Date): string {
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
 }
+
+export type EpisodeBadgeShape = { label: string; icon: boolean };
+
+/**
+ * The different badges among a title's episodes, which every row sizes itself
+ * to. A badge that needs attention also carries an icon.
+ */
+export function episodeBadgeShapes(
+  episodes: {
+    airDate: string | null;
+    mediaAvailability: EpisodeMediaAvailability;
+  }[],
+  translate: (key: string) => string,
+  today: string,
+): EpisodeBadgeShape[] {
+  const shapes = new Map<string, EpisodeBadgeShape>();
+  for (const episode of episodes) {
+    const { label, muted } = episodeRowAvailabilityPill(
+      episode.mediaAvailability,
+      translate,
+      { airDate: episode.airDate, today },
+    );
+    shapes.set(`${muted} ${label}`, { label, icon: !muted });
+  }
+  return [...shapes.values()];
+}

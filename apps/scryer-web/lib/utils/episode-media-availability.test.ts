@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   calendarAvailabilityPill,
+  episodeBadgeShapes,
   localDateKey,
   episodeAvailabilityPill,
   episodeRowAvailabilityPill,
@@ -144,5 +145,26 @@ test("on the air date an episode without a file is airing today", () => {
       isMovie: true,
     }).label,
     "Missing",
+  );
+});
+
+test("a title's badges are listed once each, with whether they carry an icon", () => {
+  const episode = (state: EpisodeMediaAvailability["state"]) => ({
+    airDate: "2026-01-01",
+    mediaAvailability: availability(state, "1080p"),
+  });
+  assert.deepEqual(
+    episodeBadgeShapes(
+      ["AVAILABLE", "MISSING", "AVAILABLE", "SCAN_FAILED"].map((state) =>
+        episode(state as EpisodeMediaAvailability["state"]),
+      ),
+      translate,
+      "2026-06-01",
+    ),
+    [
+      { label: "1080p", icon: false },
+      { label: "Missing", icon: false },
+      { label: "Scan failed", icon: true },
+    ],
   );
 });

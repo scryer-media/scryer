@@ -36,6 +36,7 @@ import {
   episodeRowAvailabilityPill,
   localDateKey,
 } from "@/lib/utils/episode-media-availability";
+import { EpisodeBadgeShapesContext } from "./episode-badge-shapes";
 import type {
   CollectionEpisode,
   EpisodeMediaFile,
@@ -94,7 +95,14 @@ function renderEpisodeTypeBadges(episode: CollectionEpisode, t: TranslateFn) {
   );
 }
 
-function renderEpisodeQualityBadge(episode: CollectionEpisode, t: TranslateFn) {
+function EpisodeQualityBadge({
+  episode,
+  t,
+}: {
+  episode: CollectionEpisode;
+  t: TranslateFn;
+}) {
+  const shapes = React.useContext(EpisodeBadgeShapesContext);
   const pill = episodeRowAvailabilityPill(episode.mediaAvailability, t, {
     airDate: episode.airDate,
     today: localDateKey(new Date()),
@@ -104,13 +112,26 @@ function renderEpisodeQualityBadge(episode: CollectionEpisode, t: TranslateFn) {
     <Badge
       id={selectorId("series-overview-episode-availability", episode.id)}
       tone={pill.tone}
-      className={cn(
-        "min-w-24 justify-center rounded-full px-2.5 [&>svg]:size-3.5",
-        pill.muted && "opacity-75",
-      )}
+      className={cn("rounded-full px-2.5", pill.muted && "opacity-75")}
     >
-      {pill.muted ? null : <Icon aria-hidden="true" />}
-      {pill.label}
+      {/* The title's other badges, unseen in the same cell, set one width. */}
+      <span className="inline-grid justify-items-center">
+        <span className="col-start-1 row-start-1 inline-flex items-center gap-1">
+          {pill.muted ? null : <Icon aria-hidden="true" className="size-3.5" />}
+          {pill.label}
+        </span>
+        {shapes.map((shape) => (
+          <span
+            key={`${shape.icon} ${shape.label}`}
+            aria-hidden="true"
+            data-label={shape.label}
+            className={cn(
+              "invisible col-start-1 row-start-1 after:content-[attr(data-label)]",
+              shape.icon && "pl-4.5",
+            )}
+          />
+        ))}
+      </span>
     </Badge>
   );
 }
@@ -122,7 +143,7 @@ function renderEpisodeQualityCell(
 ) {
   return (
     <div className="flex flex-col items-center gap-1">
-      {renderEpisodeQualityBadge(episode, t)}
+      <EpisodeQualityBadge episode={episode} t={t} />
       {queueItem ? <EpisodeQueueIndicator item={queueItem} /> : null}
     </div>
   );
