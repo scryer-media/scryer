@@ -36,7 +36,7 @@ import {
   writeStoredCalendarViewMode,
 } from "@/lib/utils/calendar-view-mode";
 import {
-  episodeAvailabilityPill,
+  calendarAvailabilityPill,
   type EpisodeMediaAvailability,
 } from "@/lib/utils/episode-media-availability";
 import { episodeTitleOrTba } from "@/lib/utils/episode-title";
@@ -431,9 +431,10 @@ export function CalendarEventHoverCard({
     ),
   );
   const badge = formatEpisodeBadge(episode, t);
-  const availabilityPill = episodeAvailabilityPill(
+  const availabilityPill = calendarAvailabilityPill(
     episode.mediaAvailability,
     t,
+    { airDate: episode.airDate, today: formatDateKey(new Date()), isMovie },
   );
   const airDate = formatAirDateLabel(episode.airDate, t);
 
@@ -477,11 +478,11 @@ export function CalendarEventHoverCard({
           {badge ? (
             <span className="fc-scryer-hover-card-meta-badge">{badge}</span>
           ) : null}
-          {availabilityPill ? (
-            <span className="fc-scryer-hover-card-meta-badge">
-              {availabilityPill.label}
-            </span>
-          ) : null}
+          <span
+            className={`fc-scryer-hover-card-meta-badge is-${availabilityPill.tone}`}
+          >
+            {availabilityPill.label}
+          </span>
           {!episode.monitored ? (
             <span className="fc-scryer-hover-card-meta-badge">
               {t("search.unmonitored")}
@@ -713,7 +714,15 @@ export function CalendarView({
     (arg: EventDisplayInfo) => {
       const ep = arg.event.extendedProps as CalendarEpisodeItem;
       const badge = formatEpisodeBadge(ep, t);
-      const availabilityPill = episodeAvailabilityPill(ep.mediaAvailability, t);
+      const availabilityPill = calendarAvailabilityPill(
+        ep.mediaAvailability,
+        t,
+        {
+          airDate: ep.airDate,
+          today: formatDateKey(new Date()),
+          isMovie: ep.titleFacet === "movie",
+        },
+      );
       const time = formatAirTime(ep.airDate);
 
       return (
@@ -734,26 +743,24 @@ export function CalendarView({
             </span>
             <div className="fc-scryer-event-title">{ep.titleName}</div>
           </div>
-          {badge || availabilityPill || time ? (
-            <div className="fc-scryer-event-meta">
-              {badge ? (
-                <span className="fc-scryer-event-badge">{badge}</span>
-              ) : null}
-              {ep.airDateEstimated ? (
-                <span className="fc-scryer-event-badge">
-                  {t("settings.movieAvailability.estimated")}
-                </span>
-              ) : null}
-              {availabilityPill ? (
-                <span className="fc-scryer-event-badge">
-                  {availabilityPill.label}
-                </span>
-              ) : null}
-              {time ? (
-                <span className="fc-scryer-event-time">{time}</span>
-              ) : null}
-            </div>
-          ) : null}
+          <div className="fc-scryer-event-meta">
+            {badge ? (
+              <span className="fc-scryer-event-badge">{badge}</span>
+            ) : null}
+            {ep.airDateEstimated ? (
+              <span className="fc-scryer-event-badge">
+                {t("settings.movieAvailability.estimated")}
+              </span>
+            ) : null}
+            <span
+              className={`fc-scryer-event-badge is-${availabilityPill.tone}`}
+            >
+              {availabilityPill.label}
+            </span>
+            {time ? (
+              <span className="fc-scryer-event-time">{time}</span>
+            ) : null}
+          </div>
         </div>
       );
     },

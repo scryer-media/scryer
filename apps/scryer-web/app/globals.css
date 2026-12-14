@@ -1603,6 +1603,7 @@ body {
 .fc-scryer .fc-scryer-event-meta {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
 }
@@ -1615,6 +1616,22 @@ body {
   font-weight: 700;
   letter-spacing: 0.02em;
   padding: 1px 6px;
+}
+.fc-scryer .fc-scryer-event-badge.is-positive {
+  background: var(--scry-success-solid);
+  color: var(--scry-success-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-warning {
+  background: var(--scry-warning-solid);
+  color: var(--scry-warning-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-negative {
+  background: var(--scry-danger-solid);
+  color: var(--scry-danger-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-info {
+  background: var(--scry-info-solid);
+  color: var(--scry-info-on-solid);
 }
 .fc-scryer .fc-scryer-event-time {
   color: rgb(255 255 255 / 0.78);
@@ -1706,6 +1723,22 @@ body {
   line-height: 1;
   padding: 0.28rem 0.45rem;
   text-transform: uppercase;
+}
+.fc-scryer-hover-card-meta-badge.is-positive {
+  background: var(--scry-success-solid);
+  color: var(--scry-success-on-solid);
+}
+.fc-scryer-hover-card-meta-badge.is-warning {
+  background: var(--scry-warning-solid);
+  color: var(--scry-warning-on-solid);
+}
+.fc-scryer-hover-card-meta-badge.is-negative {
+  background: var(--scry-danger-solid);
+  color: var(--scry-danger-on-solid);
+}
+.fc-scryer-hover-card-meta-badge.is-info {
+  background: var(--scry-info-solid);
+  color: var(--scry-info-on-solid);
 }
 .fc-scryer-hover-card-title {
   color: var(--popover-foreground);

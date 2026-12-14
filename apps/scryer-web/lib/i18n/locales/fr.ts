@@ -13783,6 +13783,7 @@ const fr: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Série",
+  "calendar.notReleased": "Pas encore sorti",
   "calendar.seasonEpisode": "Saison {{season}}, épisode {{episode}}",
   "calendar.episode": "Épisode {{episode}}",
   "calendar.library": "Bibliothèque : {{library}}",

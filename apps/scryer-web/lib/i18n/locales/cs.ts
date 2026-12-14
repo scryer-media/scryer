@@ -6307,6 +6307,7 @@ const cs: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Seriál",
+  "calendar.notReleased": "Zatím nevydáno",
   "calendar.seasonEpisode": "Řada {{season}}, epizoda {{episode}}",
   "calendar.episode": "Epizoda {{episode}}",
   "calendar.library": "Knihovna: {{library}}",

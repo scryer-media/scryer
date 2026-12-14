@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  calendarAvailabilityPill,
   localDateKey,
   episodeAvailabilityPill,
   episodeRowAvailabilityPill,
@@ -15,6 +16,7 @@ const translate = (key: string) =>
     "mediaFile.reviewRequired": "Review required",
     "episode.missing": "Missing",
     "episode.notAired": "Not aired",
+    "calendar.notReleased": "Not released",
   })[key] ?? key;
 
 function availability(
@@ -98,6 +100,25 @@ test("a row counts additional files and marks the ones with no primary", () => {
     label: "Pending scan +1",
     muted: false,
   });
+});
+
+test("a calendar entry follows the rows, and a movie says not released", () => {
+  const entry = (
+    state: EpisodeMediaAvailability["state"],
+    airDate: string,
+    isMovie = false,
+  ) =>
+    calendarAvailabilityPill(availability(state, "1080p"), translate, {
+      airDate,
+      today: "2026-06-01",
+      isMovie,
+    });
+  assert.equal(entry("MISSING", "2026-06-01T23:00:00").tone, "negative");
+  assert.equal(entry("UNMONITORED", "2026-05-01").label, "Missing");
+  assert.equal(entry("MISSING", "2026-06-02").label, "Not aired");
+  assert.equal(entry("MISSING", "2026-06-02", true).label, "Not released");
+  assert.equal(entry("UNMONITORED", "2026-05-01", true).tone, "negative");
+  assert.equal(entry("AVAILABLE", "2026-05-01", true).label, "1080p");
 });
 
 test("today is the local calendar day, not a locale's date format", () => {

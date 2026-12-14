@@ -5225,6 +5225,9 @@ export const calendarEpisodesQuery = `query CalendarEpisodes($startDate: Date!, 
     mediaAvailability {
       state
       primaryQualityLabel
+      hasPrimaryFile
+      additionalFileCount
+      additionalQualityLabel
     }
   }
 }`;

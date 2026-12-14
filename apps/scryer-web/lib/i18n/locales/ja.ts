@@ -13501,6 +13501,7 @@ const ja: LocaleDictionary = {
   "calendar.type.anime": "アニメ",
   "calendar.type.movie": "映画",
   "calendar.type.series": "シリーズ",
+  "calendar.notReleased": "未公開",
   "calendar.seasonEpisode": "シーズン {{season}}、エピソード {{episode}}",
   "calendar.episode": "エピソード {{episode}}",
   "calendar.library": "ライブラリ: {{library}}",

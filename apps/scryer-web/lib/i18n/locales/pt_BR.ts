@@ -13652,6 +13652,7 @@ const pt_BR: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Filme",
   "calendar.type.series": "Série",
+  "calendar.notReleased": "Não lançado",
   "calendar.seasonEpisode": "Temporada {{season}}, episódio {{episode}}",
   "calendar.episode": "Episódio {{episode}}",
   "calendar.library": "Biblioteca: {{library}}",

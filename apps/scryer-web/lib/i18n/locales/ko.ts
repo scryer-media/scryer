@@ -13164,6 +13164,7 @@ const ko: LocaleDictionary = {
   "calendar.type.anime": "애니메이션",
   "calendar.type.movie": "영화",
   "calendar.type.series": "시리즈",
+  "calendar.notReleased": "미공개",
   "calendar.seasonEpisode": "시즌 {{season}}, 에피소드 {{episode}}",
   "calendar.episode": "에피소드 {{episode}}",
   "calendar.library": "라이브러리: {{library}}",

@@ -12111,6 +12111,7 @@ const zh_CN: LocaleDictionary = {
   "calendar.type.anime": "动漫",
   "calendar.type.movie": "电影",
   "calendar.type.series": "剧集",
+  "calendar.notReleased": "未上映",
   "calendar.seasonEpisode": "第 {{season}} 季，第 {{episode}} 集",
   "calendar.episode": "第 {{episode}} 集",
   "calendar.library": "媒体库：{{library}}",

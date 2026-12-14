@@ -92,6 +92,29 @@ export function episodeRowAvailabilityPill(
   };
 }
 
+/**
+ * The badge of a calendar entry: the episode rows' rule, so a colour means the
+ * same on the calendar. A movie sits on the day it becomes wanted and has no
+ * air date to speak of, so before it the badge says "Not released".
+ */
+export function calendarAvailabilityPill(
+  availability: EpisodeMediaAvailability,
+  translate: (key: string) => string,
+  {
+    airDate,
+    today,
+    isMovie,
+  }: { airDate: string | null; today: string; isMovie: boolean },
+): EpisodeRowAvailabilityPill {
+  const pill = episodeRowAvailabilityPill(availability, translate, {
+    airDate,
+    today,
+  });
+  return isMovie && pill.tone === "info"
+    ? { ...pill, label: translate("calendar.notReleased") }
+    : pill;
+}
+
 /** The viewer's own calendar day as YYYY-MM-DD, whatever their locale. */
 export function localDateKey(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");

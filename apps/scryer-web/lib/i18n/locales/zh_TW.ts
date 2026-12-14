@@ -5850,6 +5850,7 @@ const zh_TW: LocaleDictionary = {
   "calendar.type.anime": "動漫",
   "calendar.type.movie": "電影",
   "calendar.type.series": "影集",
+  "calendar.notReleased": "未上映",
   "calendar.seasonEpisode": "第 {{season}} 季，第 {{episode}} 集",
   "calendar.episode": "第 {{episode}} 集",
   "calendar.library": "媒體庫：{{library}}",

@@ -13567,6 +13567,7 @@ const nl: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Serie",
+  "calendar.notReleased": "Nog niet uit",
   "calendar.seasonEpisode": "Seizoen {{season}}, aflevering {{episode}}",
   "calendar.episode": "Aflevering {{episode}}",
   "calendar.library": "Bibliotheek: {{library}}",

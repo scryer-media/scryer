@@ -13335,6 +13335,7 @@ const ru: LocaleDictionary = {
   "calendar.type.anime": "Аниме",
   "calendar.type.movie": "Фильм",
   "calendar.type.series": "Сериал",
+  "calendar.notReleased": "Ещё не вышел",
   "calendar.seasonEpisode": "Сезон {{season}}, эпизод {{episode}}",
   "calendar.episode": "Эпизод {{episode}}",
   "calendar.library": "Библиотека: {{library}}",
