@@ -317,6 +317,17 @@ function formatDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+function availabilityPillFor(
+  ep: CalendarEpisodeItem,
+  t: ReturnType<typeof useTranslate>,
+) {
+  return calendarAvailabilityPill(ep.mediaAvailability, t, {
+    airDate: ep.airDate,
+    today: formatDateKey(new Date()),
+    isMovie: ep.titleFacet === "movie",
+  });
+}
+
 function formatTooltip(
   ep: CalendarEpisodeItem,
   t: ReturnType<typeof useTranslate>,
@@ -348,6 +359,8 @@ function formatTooltip(
   if (!ep.monitored) {
     lines.push(t("calendar.notMonitored"));
   }
+  // The label replaces the card's text for screen readers, badge included.
+  lines.push(availabilityPillFor(ep, t).label);
   return lines.join("\n");
 }
 
@@ -714,15 +727,7 @@ export function CalendarView({
     (arg: EventDisplayInfo) => {
       const ep = arg.event.extendedProps as CalendarEpisodeItem;
       const badge = formatEpisodeBadge(ep, t);
-      const availabilityPill = calendarAvailabilityPill(
-        ep.mediaAvailability,
-        t,
-        {
-          airDate: ep.airDate,
-          today: formatDateKey(new Date()),
-          isMovie: ep.titleFacet === "movie",
-        },
-      );
+      const availabilityPill = availabilityPillFor(ep, t);
       const time = formatAirTime(ep.airDate);
 
       return (
