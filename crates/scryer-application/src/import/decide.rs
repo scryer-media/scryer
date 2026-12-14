@@ -581,8 +581,11 @@ pub(crate) fn disposition_for(
         // refusals' answer, and it burns nothing.
         | Reason::QueuedItemBlocksUpgrade { .. } => RejectionDisposition::Skip,
         // Reopening a scope whose profile forbids upgrades is pure churn: the
-        // search would find candidates the same guard refuses.
+        // search would find candidates the same guard refuses. The archival
+        // cap is the same shape: candidates above it are refused by rule,
+        // not by comparison.
         Reason::UpgradesDisabled
+        | Reason::AboveArchivalQuality { .. }
         // The release is fine — it just cannot be placed here without dropping
         // coverage. A double-episode file can be admitted per-member at grab but
         // refused as a span at import. Queue-aware admission keeps it from being
@@ -620,6 +623,7 @@ pub(crate) fn better_library_copy(
         | Reason::QueuedItemBlocksUpgrade { .. }
         | Reason::FormatCutoffReached { .. }
         | Reason::UpgradesDisabled
+        | Reason::AboveArchivalQuality { .. }
         | Reason::BroaderIncumbentSpan
         | Reason::SeasonIncomplete => return None,
     }
@@ -654,6 +658,7 @@ pub(crate) fn lost_library_comparison(reason: &crate::admission::AdmissionReject
         | Reason::QueuedItemBlocksUpgrade { .. }
         | Reason::FormatCutoffReached { .. }
         | Reason::UpgradesDisabled
+        | Reason::AboveArchivalQuality { .. }
         | Reason::BroaderIncumbentSpan
         | Reason::SeasonIncomplete => false,
     }
@@ -772,6 +777,14 @@ pub(crate) fn admission_rejection_to_import(
             format!(
                 "existing file {path} for {scope_label} cannot be replaced because the quality \
                  profile disallows upgrades"
+            ),
+        ),
+        Reason::AboveArchivalQuality { .. } => (
+            "policy_mismatch",
+            ImportSkipReason::PolicyMismatch,
+            format!(
+                "existing file {path} for {scope_label} cannot be replaced above the quality \
+                 profile's archival quality"
             ),
         ),
         Reason::QueuedEqualOrBetter { .. }

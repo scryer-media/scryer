@@ -272,6 +272,13 @@ impl QualityProfileCriteria {
             .then_some(tier)
     }
 
+    /// The tier index of the profile's archival quality, when one is set and
+    /// names one of the profile's tiers. Replacements never go above this
+    /// tier; an initial grab still may, per the archival quality help text.
+    pub(crate) fn archival_tier_index(&self) -> Option<usize> {
+        quality_tier_index(self, self.archival_quality.as_deref())
+    }
+
     /// Whether the tier cutoff applies at all: only while the quality tier
     /// is one of the profile's gates. The one place that ties the tier cutoff
     /// to a step.

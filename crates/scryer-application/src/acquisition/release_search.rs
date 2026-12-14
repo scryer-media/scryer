@@ -2650,6 +2650,7 @@ fn evaluate_auto_candidate_recording(
         // The grab lanes, and only the grab lanes, treat in-flight submissions
         // as pseudo-incumbents.
         applies_to_queue: true,
+        archival_tier_index: context.profile.criteria.archival_tier_index(),
     };
     let verdict = crate::admission::evaluate_admission(context.admission, candidate_facts, &policy);
     *decided_by = verdict.decided_by(context.admission, candidate_facts);
@@ -8083,6 +8084,7 @@ mod tests {
                         cutoff_score: None,
                         manual_override: false,
                         applies_to_queue: false,
+                        archival_tier_index: None,
                     },
                 );
                 assert!(verdict.is_admitted(), "{verdict:?}");
@@ -8129,6 +8131,7 @@ mod tests {
                     cutoff_score: None,
                     manual_override: false,
                     applies_to_queue: false,
+                    archival_tier_index: None,
                 },
             );
             assert!(matches!(
@@ -8243,6 +8246,7 @@ mod tests {
                 cutoff_score: None,
                 manual_override: false,
                 applies_to_queue: true,
+                archival_tier_index: None,
             };
             let (mut escaped, mut held_back) = (0, 0);
             for pipeline in pipelines {
