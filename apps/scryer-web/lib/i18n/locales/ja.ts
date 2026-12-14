@@ -8670,6 +8670,7 @@ const ja: LocaleDictionary = {
   "episode.numberLabel": "話数",
   "episode.quality": "品質",
   "episode.missing": "未取得",
+  "episode.notAired": "未放送",
   "episode.noBlockedReleases":
     "このエピソードに記録されたブロック済みリリースはありません。",
   "episode.untitledRelease": "無題のリリース",

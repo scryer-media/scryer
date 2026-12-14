@@ -280,7 +280,7 @@ async fn graphql_calendar_movie_availability_follows_its_file() {
     let query = r#"query($start: Date!, $end: Date!) {
         calendarEpisodes(startDate: $start, endDate: $end) {
             id titleId monitored
-            mediaAvailability { state primaryQualityLabel }
+            mediaAvailability { state primaryQualityLabel hasPrimaryFile }
         }
     }"#;
     let range = json!({ "start": "2020-01-01", "end": "2020-12-31" });
@@ -319,6 +319,7 @@ async fn graphql_calendar_movie_availability_follows_its_file() {
     assert_eq!(event["id"], format!("movie:{title_id}"));
     assert_eq!(event["mediaAvailability"]["state"], "AVAILABLE");
     assert_eq!(event["mediaAvailability"]["primaryQualityLabel"], "1080p");
+    assert_eq!(event["mediaAvailability"]["hasPrimaryFile"], true);
 }
 
 // ---------------------------------------------------------------------------

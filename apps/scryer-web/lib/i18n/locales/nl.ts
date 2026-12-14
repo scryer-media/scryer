@@ -8697,6 +8697,7 @@ const nl: LocaleDictionary = {
   "episode.numberLabel": "Aflevering",
   "episode.quality": "Kwaliteit",
   "episode.missing": "Ontbreekt",
+  "episode.notAired": "Nog niet uitgezonden",
   "episode.noBlockedReleases":
     "Geen geblokkeerde releases geregistreerd voor deze aflevering.",
   "episode.untitledRelease": "Naamloze release",

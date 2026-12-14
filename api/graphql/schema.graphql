@@ -6799,6 +6799,18 @@ type EpisodeMediaAvailabilityPayload {
 	Quality label of the primary file, or null before a file is available.
 	"""
 	primaryQualityLabel: String
+	"""
+	Whether the episode has a primary file.
+	"""
+	hasPrimaryFile: Boolean!
+	"""
+	Number of additional files kept beside the primary one, or without one.
+	"""
+	additionalFileCount: Int!
+	"""
+	Quality label of the additional file with the largest picture.
+	"""
+	additionalQualityLabel: String
 }
 
 """

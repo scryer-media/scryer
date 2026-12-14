@@ -4461,6 +4461,10 @@ pub struct EpisodeMediaAvailability {
     pub episode_id: String,
     pub state: EpisodeMediaAvailabilityState,
     pub primary_quality_label: Option<String>,
+    pub has_primary_file: bool,
+    pub additional_file_count: i32,
+    /// Quality label of the additional file with the largest picture.
+    pub additional_quality_label: Option<String>,
 }
 
 pub fn derive_primary_quality_label(

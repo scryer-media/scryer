@@ -581,6 +581,10 @@ impl MetadataQueries {
                         episode_id: event_id,
                         state: scryer_application::EpisodeMediaAvailabilityState::Available,
                         primary_quality_label: summary.resolution.map(calendar_movie_quality_label),
+                        // The summary is of the movie's primary file.
+                        has_primary_file: true,
+                        additional_file_count: 0,
+                        additional_quality_label: None,
                     },
                 );
             }

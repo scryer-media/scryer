@@ -32,7 +32,10 @@ import {
   seriesOverviewEpisodeRowId,
   seriesOverviewEpisodeSelectId,
 } from "@/lib/utils/dom-ids";
-import { episodeRowAvailabilityPill } from "@/lib/utils/episode-media-availability";
+import {
+  episodeRowAvailabilityPill,
+  localDateKey,
+} from "@/lib/utils/episode-media-availability";
 import type {
   CollectionEpisode,
   EpisodeMediaFile,
@@ -92,14 +95,17 @@ function renderEpisodeTypeBadges(episode: CollectionEpisode, t: TranslateFn) {
 }
 
 function renderEpisodeQualityBadge(episode: CollectionEpisode, t: TranslateFn) {
-  const pill = episodeRowAvailabilityPill(episode.mediaAvailability, t);
+  const pill = episodeRowAvailabilityPill(episode.mediaAvailability, t, {
+    airDate: episode.airDate,
+    today: localDateKey(new Date()),
+  });
   const Icon = pill.tone === "negative" ? CircleX : TriangleAlert;
   return (
     <Badge
       id={selectorId("series-overview-episode-availability", episode.id)}
       tone={pill.tone}
       className={cn(
-        "rounded-full px-2.5 [&>svg]:size-3.5",
+        "min-w-24 justify-center rounded-full px-2.5 [&>svg]:size-3.5",
         pill.muted && "opacity-75",
       )}
     >

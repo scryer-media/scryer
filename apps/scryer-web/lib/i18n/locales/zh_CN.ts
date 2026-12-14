@@ -7696,6 +7696,7 @@ const zh_CN: LocaleDictionary = {
   "episode.numberLabel": "集数",
   "episode.quality": "质量",
   "episode.missing": "缺失",
+  "episode.notAired": "未播出",
   "episode.noBlockedReleases": "此剧集没有记录任何已阻止的发布资源。",
   "episode.untitledRelease": "未命名发布",
   "episode.filler": "填充集",

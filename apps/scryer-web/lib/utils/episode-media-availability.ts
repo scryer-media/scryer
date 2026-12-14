@@ -7,6 +7,10 @@ export type EpisodeMediaAvailability = {
     | "MISSING"
     | "UNMONITORED";
   primaryQualityLabel: string | null;
+  hasPrimaryFile?: boolean;
+  additionalFileCount?: number;
+  /** Label of the additional file with the largest picture. */
+  additionalQualityLabel?: string | null;
 };
 
 export type EpisodeAvailabilityPill = {
@@ -14,7 +18,9 @@ export type EpisodeAvailabilityPill = {
   label: string;
 };
 
-export type EpisodeRowAvailabilityPill = EpisodeAvailabilityPill & {
+export type EpisodeRowAvailabilityPill = {
+  tone: EpisodeAvailabilityPill["tone"] | "info";
+  label: string;
   muted: boolean;
 };
 
@@ -43,7 +49,13 @@ export function episodeAvailabilityPill(
 }
 
 /**
- * Episode rows say when there is no file even for an unmonitored episode.
+ * The badge of an episode row, in the colours of the library's episode bar:
+ * red is missing, blue is still to air.
+ *
+ * Without a file the row says whether the episode has aired; one with no air
+ * date has not. Additional files are counted as "+N". With no primary file
+ * beside them the badge is orange and names the largest picture.
+ *
  * UNMONITORED is only ever reported for an episode with no file. Having a file
  * or not is the normal case for a season, so only states that need attention
  * stay at full strength.
@@ -51,14 +63,38 @@ export function episodeAvailabilityPill(
 export function episodeRowAvailabilityPill(
   availability: EpisodeMediaAvailability,
   translate: (key: string) => string,
+  {
+    airDate,
+    today,
+  }: {
+    /** The episode's air date and today's, as YYYY-MM-DD. */
+    airDate: string | null;
+    today: string;
+  },
 ): EpisodeRowAvailabilityPill {
   const pill = episodeAvailabilityPill(availability, translate);
   if (!pill || availability.state === "MISSING") {
-    return {
-      tone: "warning",
-      label: translate("episode.missing"),
-      muted: true,
-    };
+    const aired = !!airDate && airDate.slice(0, 10) <= today;
+    return aired
+      ? { tone: "negative", label: translate("episode.missing"), muted: true }
+      : { tone: "info", label: translate("episode.notAired"), muted: true };
   }
-  return { ...pill, muted: availability.state === "AVAILABLE" };
+  const muted = availability.state === "AVAILABLE";
+  const additional = availability.additionalFileCount ?? 0;
+  if (additional === 0) return { ...pill, muted };
+  const count = ` +${additional}`;
+  if (availability.hasPrimaryFile || !muted)
+    return { ...pill, label: pill.label + count, muted };
+  return {
+    tone: "warning",
+    label: (availability.additionalQualityLabel || pill.label) + count,
+    muted,
+  };
+}
+
+/** The viewer's own calendar day as YYYY-MM-DD, whatever their locale. */
+export function localDateKey(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 }

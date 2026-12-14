@@ -8336,6 +8336,7 @@ const en: LocaleDictionary = {
   "episode.numberLabel": "Episode",
   "episode.quality": "Quality",
   "episode.missing": "Missing",
+  "episode.notAired": "Not aired",
   "episode.noBlockedReleases": "No blocked releases recorded for this episode.",
   "episode.untitledRelease": "Untitled release",
   "episode.filler": "Filler",

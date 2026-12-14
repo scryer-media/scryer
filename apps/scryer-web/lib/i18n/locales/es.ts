@@ -8787,6 +8787,7 @@ const es: LocaleDictionary = {
   "episode.numberLabel": "Episodio",
   "episode.quality": "Calidad",
   "episode.missing": "Faltante",
+  "episode.notAired": "Sin emitir",
   "episode.noBlockedReleases":
     "No hay lanzamientos bloqueados registrados para este episodio.",
   "episode.untitledRelease": "Lanzamiento sin título",

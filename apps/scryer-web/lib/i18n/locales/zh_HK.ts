@@ -5181,6 +5181,7 @@ const zh_HK: LocaleDictionary = {
   "episode.numberLabel": "集數",
   "episode.quality": "質素",
   "episode.missing": "缺失",
+  "episode.notAired": "未播出",
   "episode.noBlockedReleases": "此劇集沒有記錄任何已阻止的發佈資源。",
   "episode.untitledRelease": "未命名發佈",
   "episode.filler": "填充集",

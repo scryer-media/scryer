@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  localDateKey,
   episodeAvailabilityPill,
   episodeRowAvailabilityPill,
   type EpisodeMediaAvailability,
@@ -13,6 +14,7 @@ const translate = (key: string) =>
     "mediaFile.scanFailed": "Scan failed",
     "mediaFile.reviewRequired": "Review required",
     "episode.missing": "Missing",
+    "episode.notAired": "Not aired",
   })[key] ?? key;
 
 function availability(
@@ -53,21 +55,51 @@ test("episode availability maps every compact state to its collapsed-row pill", 
   );
 });
 
-test("episode rows report files and missing episodes as muted", () => {
+const row = (
+  state: EpisodeMediaAvailability["state"],
+  files: Partial<EpisodeMediaAvailability> = {},
+  airDate: string | null = "2026-01-01",
+) =>
+  episodeRowAvailabilityPill(
+    { ...availability(state, "1080p"), ...files },
+    translate,
+    { airDate, today: "2026-06-01" },
+  );
+
+test("a row without a file says whether the episode has aired", () => {
+  const missing = { tone: "negative", label: "Missing", muted: true };
+  assert.deepEqual(row("MISSING"), missing);
+  assert.deepEqual(row("UNMONITORED"), missing);
+  assert.deepEqual(row("MISSING", {}, "2026-06-01"), missing);
+  const unaired = { tone: "info", label: "Not aired", muted: true };
+  assert.deepEqual(row("MISSING", {}, "2026-06-02"), unaired);
+  assert.deepEqual(row("UNMONITORED", {}, null), unaired);
+});
+
+test("a row counts additional files and marks the ones with no primary", () => {
+  assert.deepEqual(row("AVAILABLE", { hasPrimaryFile: true }), {
+    tone: "positive",
+    label: "1080p",
+    muted: true,
+  });
   assert.deepEqual(
-    episodeRowAvailabilityPill(availability("UNMONITORED"), translate),
-    { tone: "warning", label: "Missing", muted: true },
+    row("AVAILABLE", { hasPrimaryFile: true, additionalFileCount: 1 }),
+    { tone: "positive", label: "1080p +1", muted: true },
   );
   assert.deepEqual(
-    episodeRowAvailabilityPill(availability("MISSING"), translate),
-    { tone: "warning", label: "Missing", muted: true },
+    row("AVAILABLE", {
+      additionalFileCount: 2,
+      additionalQualityLabel: "4K",
+    }),
+    { tone: "warning", label: "4K +2", muted: true },
   );
-  assert.deepEqual(
-    episodeRowAvailabilityPill(availability("AVAILABLE", "720p"), translate),
-    { tone: "positive", label: "720p", muted: true },
-  );
-  assert.deepEqual(
-    episodeRowAvailabilityPill(availability("PENDING_SCAN"), translate),
-    { tone: "warning", label: "Pending scan", muted: false },
-  );
+  assert.deepEqual(row("PENDING_SCAN", { additionalFileCount: 1 }), {
+    tone: "warning",
+    label: "Pending scan +1",
+    muted: false,
+  });
+});
+
+test("today is the local calendar day, not a locale's date format", () => {
+  assert.equal(localDateKey(new Date(2026, 0, 5, 23, 59)), "2026-01-05");
 });

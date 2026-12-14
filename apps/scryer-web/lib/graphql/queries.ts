@@ -370,6 +370,9 @@ const SERIES_SIDE_PANEL_EPISODE_ROW_FIELDS = `
       mediaAvailability {
         state
         primaryQualityLabel
+        hasPrimaryFile
+        additionalFileCount
+        additionalQualityLabel
       }
       createdAt`;
 

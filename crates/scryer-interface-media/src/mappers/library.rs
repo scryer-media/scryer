@@ -945,6 +945,9 @@ pub fn from_episode_media_availability(
     EpisodeMediaAvailabilityPayload {
         state,
         primary_quality_label: availability.primary_quality_label,
+        has_primary_file: availability.has_primary_file,
+        additional_file_count: availability.additional_file_count,
+        additional_quality_label: availability.additional_quality_label,
     }
 }
 
@@ -956,6 +959,9 @@ pub fn fallback_episode_media_availability(monitored: bool) -> EpisodeMediaAvail
             EpisodeMediaAvailabilityStateValue::Unmonitored
         },
         primary_quality_label: None,
+        has_primary_file: false,
+        additional_file_count: 0,
+        additional_quality_label: None,
     }
 }
 

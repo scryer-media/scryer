@@ -302,6 +302,9 @@ export type CollectionEpisode = {
       | "MISSING"
       | "UNMONITORED";
     primaryQualityLabel: string | null;
+    hasPrimaryFile?: boolean;
+    additionalFileCount?: number;
+    additionalQualityLabel?: string | null;
   };
   createdAt: string;
 };

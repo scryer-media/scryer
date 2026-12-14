@@ -250,6 +250,14 @@ pub struct EpisodeMediaAvailabilityPayload {
     pub state: EpisodeMediaAvailabilityStateValue,
     /// Quality label of the primary file, or null before a file is available.
     pub primary_quality_label: Option<String>,
+    /// Whether the file behind the state is a primary one. A primary held for
+    /// review beside a usable additional file does not count.
+    pub has_primary_file: bool,
+    /// Number of additional files kept beside the primary one, or without one.
+    pub additional_file_count: i32,
+    /// Quality label of the additional file with the largest scanned picture.
+    /// Movie calendar entries report no additional files.
+    pub additional_quality_label: Option<String>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
