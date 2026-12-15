@@ -10,6 +10,7 @@ import {
 
 import { ColorField } from "@/components/common/color-picker-popover";
 import { TemplateTokenInput } from "@/components/common/template-token-input";
+import { AddNewButton } from "@/components/common/add-new-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -20,6 +21,11 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -129,6 +135,7 @@ export function SettingsPosterOverlayTemplateEditor({
   );
   const [selected, setSelected] = React.useState(0);
   const [svgOpen, setSvgOpen] = React.useState(false);
+  const [addOpen, setAddOpen] = React.useState(false);
   // The name is checked once a save is tried, and the field says so.
   const [saveTried, setSaveTried] = React.useState(false);
   const nameInputRef = React.useRef<HTMLInputElement>(null);
@@ -260,28 +267,42 @@ export function SettingsPosterOverlayTemplateEditor({
           {elements ? (
             <>
               <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-[var(--scry-ink2)]">
-                    {t("settings.overlays.addBadge")}
-                  </span>
-                  {badgeKindsFor(shape).map((kind) => (
-                    <Button
-                      key={kind}
-                      id={selectorId(
-                        "settings-poster-overlays-add-badge",
-                        kind,
-                      )}
-                      type="button"
-                      variant="secondary"
-                      size="sm"
+                <Popover open={addOpen} onOpenChange={setAddOpen}>
+                  <PopoverTrigger asChild>
+                    <AddNewButton
+                      id="settings-poster-overlays-add-badge"
+                      icon={Plus}
+                      label={t("settings.overlays.addBadge")}
                       disabled={busy}
-                      onClick={() => addElement(kind)}
+                    />
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-56 p-1">
+                    <ul
+                      className="flex flex-col"
+                      aria-label={t("settings.overlays.addBadge")}
                     >
-                      <Plus className="size-3.5" />
-                      {kindLabel(kind)}
-                    </Button>
-                  ))}
-                </div>
+                      {badgeKindsFor(shape).map((kind) => (
+                        <li key={kind}>
+                          <button
+                            type="button"
+                            id={selectorId(
+                              "settings-poster-overlays-add-badge",
+                              kind,
+                            )}
+                            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-[var(--scry-ink2)] transition-colors hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
+                            onClick={() => {
+                              addElement(kind);
+                              setAddOpen(false);
+                            }}
+                          >
+                            <Plus className="size-3.5 text-[var(--scry-accent)]" />
+                            {kindLabel(kind)}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </PopoverContent>
+                </Popover>
                 {elements.length === 0 ? (
                   <p className={MUTED_TEXT_CLASS}>
                     {t("settings.overlays.noBadges")}
@@ -646,10 +667,11 @@ function BadgeFields({
         <IconButton
           id="settings-poster-overlays-badge-remove"
           label={t("settings.overlays.removeBadge")}
+          tone="delete"
           disabled={busy}
           onClick={onRemove}
         >
-          <Trash2 className="size-4" />
+          <Trash2 className="h-4 w-4" />
         </IconButton>
       </div>
 

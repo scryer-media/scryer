@@ -438,6 +438,7 @@ export function SettingsCollectionPosters({
                 return (
                   <React.Fragment key={list.subscriptionId}>
                     <TableRow
+                      data-ui="settings-table-row"
                       id={`collection-poster-row-${list.subscriptionId}`}
                       className="cursor-pointer hover:bg-[var(--scry-hover)]"
                       aria-expanded={open}
