@@ -1562,6 +1562,7 @@ body {
   box-shadow: none;
 }
 .fc-scryer .fc-scryer-event-card {
+  container-type: inline-size;
   min-width: 0;
   padding: 7px 9px 7px 14px;
 }
@@ -1630,6 +1631,12 @@ body {
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
+}
+/* A card too narrow for its badges side by side stacks them in the middle. */
+@container (max-width: 120px) {
+  .fc-scryer .fc-scryer-event-meta {
+    justify-content: center;
+  }
 }
 .fc-scryer .fc-scryer-event-badge {
   flex: none;
