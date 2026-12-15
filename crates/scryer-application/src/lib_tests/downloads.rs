@@ -5844,6 +5844,8 @@ async fn duplicate_destination_case(identical: bool) {
     ];
     observe_client_job(&app, &completed).await;
 
+    // The source is sized, not real video: its probe agrees with its name.
+    let _probe = probe_agrees_with_the_name(1920, 1080);
     let result = crate::import::import::import_completed_download(&app, &user, &completed)
         .await
         .expect("completed series import should run");
@@ -5908,6 +5910,7 @@ async fn duplicate_destination_case(identical: bool) {
     let mut cataloged_completed = completed.clone();
     cataloged_completed.download_client_item_id = "series-skip-2".to_string();
     observe_client_job(&app, &cataloged_completed).await;
+    let _probe = probe_agrees_with_the_name(1920, 1080);
     let cataloged_result =
         crate::import::import::import_completed_download(&app, &user, &cataloged_completed)
             .await
@@ -14417,6 +14420,7 @@ async fn completed_import_retry_reuses_existing_additional_movie_file() {
             }))
             .with_media_files(media_files.clone())
     });
+    let app = with_client_job_registry(&app);
 
     let config =
         create_enabled_download_client_config(&app, &user, "Primary NZBGet", "nzbget").await;
@@ -14512,6 +14516,7 @@ async fn completed_import_retry_reuses_existing_additional_movie_file() {
     completed.client_id = config.id.clone();
     completed.parameters.clear();
     *download_client.completed_downloads.lock().await = vec![completed.clone()];
+    observe_client_job(&app, &completed).await;
 
     let _probe = probe_agrees_with_the_name(1280, 720);
     let first = crate::import_workflow::import_completed_download(&app, &user, &completed)
@@ -14655,6 +14660,7 @@ async fn completed_import_retry_from_a_new_source_folder_reuses_the_additional_c
             }))
             .with_media_files(media_files.clone())
     });
+    let app = with_client_job_registry(&app);
 
     let config =
         create_enabled_download_client_config(&app, &user, "Primary NZBGet", "nzbget").await;
@@ -14745,6 +14751,7 @@ async fn completed_import_retry_from_a_new_source_folder_reuses_the_additional_c
     let first_dir = tempfile::tempdir().expect("first extraction tempdir");
     let first_completed = extract_pass(first_dir.path());
     *download_client.completed_downloads.lock().await = vec![first_completed.clone()];
+    observe_client_job(&app, &first_completed).await;
 
     let _probe = probe_agrees_with_the_name(1280, 720);
     let first = crate::import_workflow::import_completed_download(&app, &user, &first_completed)
@@ -14760,6 +14767,7 @@ async fn completed_import_retry_from_a_new_source_folder_reuses_the_additional_c
     let second_dir = tempfile::tempdir().expect("second extraction tempdir");
     let second_completed = extract_pass(second_dir.path());
     *download_client.completed_downloads.lock().await = vec![second_completed.clone()];
+    observe_client_job(&app, &second_completed).await;
     let second = crate::import_workflow::import_completed_download(&app, &user, &second_completed)
         .await
         .expect("second additional movie import");
