@@ -245,6 +245,7 @@ test("the 0.23.4 tour shows each account only the additions it can use", () => {
     stepIds({
       canViewCatalog: true,
       canAccessActivity: true,
+      canViewLibraryInternals: true,
       canManageLibrarySettings: true,
       canManageCatalogSettings: true,
     }),
@@ -256,6 +257,10 @@ test("the 0.23.4 tour shows each account only the additions it can use", () => {
       "jobs",
       "notifications",
     ],
+  );
+  assert.ok(
+    !stepIds({ canAccessActivity: true }).includes("jobs"),
+    "someone who only resolves imports never sees the running jobs",
   );
   assert.deepEqual(stepIds({ canViewCatalog: true }), [
     "welcome",
@@ -304,6 +309,11 @@ test("a step's panel opens after its page, from the control that opens it", () =
     ["root-sidebar-nav", ":catalog"],
     opener,
   ]);
+  // A panel that is part of its page needs nothing to open it.
+  assert.deepEqual(
+    stepStops(step("running", { panel: { id: "runningJobs" } })),
+    [],
+  );
   assert.deepEqual(stepStops(step("plain")), []);
 });
 

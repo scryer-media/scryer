@@ -7458,11 +7458,11 @@ const nl: LocaleDictionary = {
   "activity.import": "Import",
   "activity.activity": "Activiteit",
   "activity.history": "Geschiedenis",
-  "activity.jobs": "Taken",
-  "activity.jobs.running": "Nu actief",
-  "activity.jobs.noRunning": "Er zijn geen actieve taken.",
-  "activity.jobs.noHistory":
-    "Geen afgeronde runs komen overeen met deze filters.",
+  "activity.running.title": "Actief in Scryer",
+  "activity.running.waiting": "Wachtende transcoderingen: {{count}}",
+  "activity.running.showAllFailures": "Alle mislukte taken tonen ({{count}})",
+  "activity.running.dismissAll": "Alles negeren",
+  "activity.running.openRun": "Bekijken in Taken",
   "activity.jobs.runsInScryer": "Draait in Scryer",
   "activity.jobs.runsOnWorker": "Draait op {{worker}}",
   "activity.jobs.finishesAt": "Verwacht klaar {{value}}",
@@ -7501,14 +7501,6 @@ const nl: LocaleDictionary = {
   "activity.jobs.services.nextWake": "Volgende start {{value}}",
   "activity.jobs.services.noActivity":
     "Geen activiteit sinds Scryer is gestart",
-  "activity.jobs.filter.kind": "Taak",
-  "activity.jobs.filter.allKinds": "Alle taken",
-  "activity.jobs.filter.state": "Status",
-  "activity.jobs.filter.starter": "Gestart door",
-  "activity.jobs.filter.servicePasses": "Dienstrondes tonen",
-  "activity.jobs.starter.user": "Een gebruiker",
-  "activity.jobs.starter.schedule": "Schema",
-  "activity.jobs.starter.system": "Scryer",
   "activity.jobs.progress.items": "{{done}} van {{total}} items",
   "activity.jobs.progress.files": "{{done}} van {{total}} bestanden",
   "activity.jobs.progress.titles": "{{done}} van {{total}} titels",
@@ -14425,9 +14417,9 @@ const nl: LocaleDictionary = {
   "tours.release0234.overlays.title": "Posteroverlays",
   "tours.release0234.overlays.body":
     "Scryer kan kwaliteitsbadges op je posters tekenen en ze naar je mediaservers sturen. Kies hier de bibliotheken en templates.",
-  "tours.release0234.jobs.title": "Taken in Activiteit",
+  "tours.release0234.jobs.title": "Lange taken staan in Activiteit",
   "tours.release0234.jobs.body":
-    "Bekijk wat Scryer op de achtergrond doet, wat wacht en wat klaar is.",
+    "Scans, verplaatsingen, transcoderingen en andere lange taken staan boven je downloads zolang ze lopen. Een mislukte taak blijft staan tot je die negeert.",
   "tours.release0234.notifications.title": "Meldingen op één plek",
   "tours.release0234.notifications.body":
     "De bel bewaart de berichten die je hebt gesloten en toont taken die nog op de achtergrond lopen.",

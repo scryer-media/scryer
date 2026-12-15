@@ -4662,3 +4662,20 @@ kind = "sql"
 file = "postgres/migrations/0377_release_0_23_4.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 378
+description = "job run failure dismissal"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0378_job_run_failure_dismissal.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0378_job_run_failure_dismissal.sql"
+engine = "postgres"
+scope = "all"

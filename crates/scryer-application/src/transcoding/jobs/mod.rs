@@ -536,6 +536,8 @@ pub trait TranscodeJobRepository: Send + Sync {
         limit: usize,
         offset: usize,
     ) -> AppResult<Vec<WaitingTranscodeJob>>;
+    /// How many jobs [`Self::list_waiting`] lists over every page.
+    async fn count_waiting(&self, queued_by: Option<&str>) -> AppResult<u64>;
     /// The run ids of the jobs that have not ended and have a run.
     async fn open_job_run_ids(&self) -> AppResult<Vec<String>>;
     /// Mark the listed jobs as stopped by a clean shutdown while Scryer ran
@@ -863,6 +865,10 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
             .collect();
         waiting.sort_by(|a, b| a.queued_at.cmp(&b.queued_at).then_with(|| a.id.cmp(&b.id)));
         Ok(waiting.into_iter().skip(offset).take(limit).collect())
+    }
+
+    async fn count_waiting(&self, queued_by: Option<&str>) -> AppResult<u64> {
+        Ok(self.list_waiting(queued_by, usize::MAX, 0).await?.len() as u64)
     }
 
     async fn open_job_run_ids(&self) -> AppResult<Vec<String>> {

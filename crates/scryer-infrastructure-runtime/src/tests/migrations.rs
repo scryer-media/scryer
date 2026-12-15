@@ -8324,3 +8324,74 @@ fn migration_0377_is_registered_for_sqlite_and_postgres() {
         }
     }
 }
+
+#[test]
+fn migration_0378_dismisses_old_failures_on_both_engines() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let db = manifest_dir
+        .parent()
+        .expect("crate should live under crates")
+        .join("scryer/src/db");
+    let manifest =
+        std::fs::read_to_string(db.join("migration_manifest.toml")).expect("manifest should load");
+    for file in [
+        "migrations/0378_job_run_failure_dismissal.sql",
+        "postgres/migrations/0378_job_run_failure_dismissal.sql",
+    ] {
+        assert!(manifest.contains(&format!("file = \"{file}\"")), "{file}");
+        let sql = std::fs::read_to_string(db.join(file)).expect("migration should load");
+        for expected in [
+            "ADD COLUMN dismissed_at",
+            "SET dismissed_at = updated_at",
+            "idx_workflow_operations_undismissed_failures",
+        ] {
+            assert!(sql.contains(expected), "{file} should contain {expected}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn migration_0378_counts_earlier_failures_as_dismissed() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let pool = pool_at_release_0_23_3(&directory, "failure-dismissal-0378.db").await;
+    sqlx::raw_sql(RELEASE_0_23_4_MIGRATION)
+        .execute(&pool)
+        .await
+        .expect("0377 should apply");
+    for (id, status) in [("old-failure", "failed"), ("old-success", "completed")] {
+        sqlx::query(
+            "INSERT INTO workflow_operations
+                 (id, operation_type, status, job_key, started_at, created_at, updated_at)
+             VALUES (?, 'transcode', ?, 'transcode', ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(status)
+        .bind("2026-12-01T00:00:00+00:00")
+        .bind("2026-12-01T00:00:00+00:00")
+        .bind("2026-12-01T00:05:00+00:00")
+        .execute(&pool)
+        .await
+        .expect("seed run");
+    }
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0378_job_run_failure_dismissal.sql"
+    ))
+    .execute(&pool)
+    .await
+    .expect("0378 should apply");
+    let rows: Vec<(String, Option<String>)> =
+        sqlx::query_as("SELECT id, dismissed_at FROM workflow_operations ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .expect("read runs");
+    assert_eq!(
+        rows,
+        [
+            (
+                "old-failure".to_string(),
+                Some("2026-12-01T00:05:00+00:00".to_string())
+            ),
+            ("old-success".to_string(), None),
+        ]
+    );
+}

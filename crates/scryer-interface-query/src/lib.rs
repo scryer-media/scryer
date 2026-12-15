@@ -3513,6 +3513,28 @@ impl JobAndDownloadQueries {
         Ok(runs.into_iter().map(from_job_run).collect())
     }
 
+    /// List failed runs of long-running jobs nobody dismissed, newest first. A
+    /// system settings manager sees every one, anyone else their own.
+    async fn failed_job_runs(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "Maximum runs to return; defaults to 50 and is clamped to 1 through 500."
+        )]
+        limit: Option<i32>,
+    ) -> GqlResult<Vec<JobRunPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let runs = app
+            .list_failed_long_running_job_runs(
+                &actor,
+                limit.unwrap_or(50).clamp(1, JOB_RUNS_MAX_LIMIT) as usize,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(runs.into_iter().map(from_job_run).collect())
+    }
+
     /// List the most recent run of each scheduled job; jobs that have never run are absent.
     async fn latest_job_runs(&self, ctx: &Context<'_>) -> GqlResult<Vec<JobRunPayload>> {
         let app = app_from_ctx(ctx)?;

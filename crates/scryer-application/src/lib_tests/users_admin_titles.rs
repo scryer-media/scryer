@@ -960,6 +960,59 @@ async fn job_history_reads_do_not_replay_domain_events_when_tracker_is_empty() {
 }
 
 #[tokio::test]
+async fn failed_long_running_runs_follow_their_owner_and_stay_until_dismissed() {
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let (base_app, admin) = bootstrap();
+    let app = base_app.with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    let mut member = admin.clone();
+    member.id = "member".to_string();
+    member.authorization.app = AppPermissionMask::from_permissions([AppPermission::ManageUsers]);
+    let now = chrono::Utc::now();
+    for (id, key, owner, age) in [
+        ("admin-scan", JobKey::LibraryScanMovies, &admin, 1),
+        ("member-transcode", JobKey::Transcode, &member, 2),
+        ("admin-health", JobKey::HealthChecks, &admin, 3),
+    ] {
+        job_runs
+            .seed(test_job_run_record(
+                id,
+                key,
+                JobRunStatus::Failed,
+                now - chrono::Duration::minutes(age),
+                Some(owner.id.clone()),
+            ))
+            .await;
+    }
+    let failed = async |user: &User| {
+        app.list_failed_long_running_job_runs(user, 50)
+            .await
+            .expect("list failures")
+            .into_iter()
+            .map(|run| run.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(failed(&admin).await, ["admin-scan", "member-transcode"]);
+    assert_eq!(failed(&member).await, ["member-transcode"]);
+
+    let both = ["admin-scan", "member-transcode"].map(str::to_string);
+    assert_eq!(
+        app.dismiss_failed_job_runs(&member, &both)
+            .await
+            .expect("dismiss"),
+        1,
+        "a member dismisses only their own"
+    );
+    assert_eq!(failed(&admin).await, ["admin-scan"]);
+    assert_eq!(
+        app.dismiss_failed_job_runs(&admin, &both)
+            .await
+            .expect("dismiss"),
+        1
+    );
+    assert!(failed(&admin).await.is_empty());
+}
+
+#[tokio::test]
 async fn latest_job_runs_report_each_job_even_when_another_fills_the_recent_window() {
     let job_runs = Arc::new(RecordingJobRunRepo::default());
     let (base_app, admin) = bootstrap();

@@ -706,6 +706,9 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
     let custom_job_id = run.custom_job_id().map(|id| id.to_string().into());
     JobRunPayload {
         service_pass: run.job_key.is_service_pass(),
+        long_running: run.job_key.is_long_running(),
+        title_id: run.activity.subject.title_id,
+        episode_id: run.activity.subject.episode_id,
         id: run.id.into(),
         job_key: JobKeyValue::from_application(run.job_key),
         custom_job_id,

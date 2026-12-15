@@ -89,6 +89,7 @@ import {
   parseFullHashBackfillFailures,
   scriptRunForJobRun,
 } from "@/lib/utils/job-runs";
+import { SystemServicesCard } from "@/components/views/system-services-card";
 import { defaultLibraryIdForFacet } from "@/lib/utils/library-scan-sessions";
 import { cn } from "@/lib/utils";
 
@@ -134,6 +135,7 @@ type SystemJobsViewState = {
   /** The latest run of each job, loaded per job rather than from a recent-runs window. */
   lastRunsByJob: Partial<Record<string, JobRun>>;
   selectedInstanceKey: string | null;
+  selectedJobKey: JobKey | null;
   selectedJobRunId: string | null;
   selectedJobHistory: JobRun[];
   /** Captured script output for a selected user-defined job; null for built-in jobs. */
@@ -603,6 +605,29 @@ function CustomJobCapturedOutput({
   );
 }
 
+/** A built-in job that is not in the job list, with nothing to run or plan. */
+function unscheduledJob(key: JobKey): JobDefinition {
+  return {
+    key,
+    customJobId: null,
+    displayName: key,
+    description: "",
+    category: "MAINTENANCE",
+    section: "MAINTENANCE",
+    manualTriggerAllowed: false,
+    usesLibraryScanProgress: false,
+    schedule: {
+      kind: "MANUAL",
+      description: "",
+      intervalSeconds: null,
+      initialDelaySeconds: null,
+      nextRunAt: null,
+      lastIdleCheckAt: null,
+      errorReason: null,
+    },
+  };
+}
+
 export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -628,6 +653,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
     activeRuns,
     lastRunsByJob,
     selectedInstanceKey,
+    selectedJobKey,
     selectedJobRunId,
     selectedJobHistory,
     selectedScriptRuns,
@@ -639,12 +665,22 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
     customJobEditor,
   } = state;
 
-  const selectedJob = useMemo(
+  const scheduledJob = useMemo(
     () =>
       [...jobs, ...customJobs.map((entry) => entry.job)].find(
         (job) => jobInstanceKey(job) === selectedInstanceKey,
       ) ?? null,
     [customJobs, jobs, selectedInstanceKey],
+  );
+  // A link can open a run of a job that is started elsewhere and has no
+  // schedule here, such as a transcode: the sheet then shows its runs alone.
+  const selectedJob = useMemo(
+    () =>
+      scheduledJob ??
+      (selectedJobKey && selectedJobKey !== "CUSTOM_JOB"
+        ? unscheduledJob(selectedJobKey)
+        : null),
+    [scheduledJob, selectedJobKey],
   );
 
   useEffect(() => {
@@ -1491,6 +1527,11 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             </div>
           </div>
         </section>
+        <SystemServicesCard
+          className={JOBS_PANEL_CLASS}
+          headerClassName={JOBS_PANEL_HEADER_CLASS}
+          titleClassName={JOBS_PANEL_TITLE_CLASS}
+        />
       </div>
 
       <Dialog
@@ -1540,33 +1581,35 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             <>
               <SheetHeader className="border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))]">
                 <SheetTitle className="text-[var(--scry-ink2)]">
-                  {selectedJob.displayName}
+                  {jobDisplayName(selectedJob, t)}
                 </SheetTitle>
                 <SheetDescription className={JOBS_MUTED_TEXT_CLASS}>
-                  {selectedJob.description}
+                  {jobDescription(selectedJob, t)}
                 </SheetDescription>
               </SheetHeader>
 
               <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
-                <div className={`${JOBS_INSET_CLASS} p-3`}>
-                  <p
-                    className={`text-xs uppercase tracking-wide ${JOBS_MUTED_TEXT_CLASS}`}
-                  >
-                    {t("jobs.schedule")}
-                  </p>
-                  <p className="mt-1 text-sm text-[var(--scry-ink2)]">
-                    {selectedJob.schedule.description}
-                  </p>
-                  <p className={`mt-1 text-xs ${JOBS_MUTED_TEXT_CLASS}`}>
-                    {t("jobs.nextRunPrefix", {
-                      value: formatDate(
-                        selectedJob.schedule.nextRunAt,
-                        t,
-                        dateTimeFormat,
-                      ),
-                    })}
-                  </p>
-                </div>
+                {scheduledJob && (
+                  <div className={`${JOBS_INSET_CLASS} p-3`}>
+                    <p
+                      className={`text-xs uppercase tracking-wide ${JOBS_MUTED_TEXT_CLASS}`}
+                    >
+                      {t("jobs.schedule")}
+                    </p>
+                    <p className="mt-1 text-sm text-[var(--scry-ink2)]">
+                      {selectedJob.schedule.description}
+                    </p>
+                    <p className={`mt-1 text-xs ${JOBS_MUTED_TEXT_CLASS}`}>
+                      {t("jobs.nextRunPrefix", {
+                        value: formatDate(
+                          selectedJob.schedule.nextRunAt,
+                          t,
+                          dateTimeFormat,
+                        ),
+                      })}
+                    </p>
+                  </div>
+                )}
 
                 <div className="flex gap-2">
                   {(() => {

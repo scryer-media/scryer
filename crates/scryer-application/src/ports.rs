@@ -9361,6 +9361,24 @@ pub trait JobRunRepository: Send + Sync {
         Ok(runs)
     }
 
+    /// Failed runs of `job_keys` nobody dismissed, newest first, and only
+    /// those `actor_user_id` started when given.
+    async fn list_undismissed_failed_job_runs(
+        &self,
+        job_keys: &[JobKey],
+        actor_user_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<JobRunRecord>>;
+
+    /// Dismiss the failed runs among `run_ids`, and only those
+    /// `actor_user_id` started when given. Returns how many were dismissed;
+    /// an id that is not an undismissed failed run changes nothing.
+    async fn dismiss_failed_job_runs(
+        &self,
+        run_ids: &[String],
+        actor_user_id: Option<&str>,
+    ) -> AppResult<u64>;
+
     /// Newest runs of `job_key` whose operation type is exactly
     /// `operation_type`, such as one user-defined job's runs.
     async fn list_job_runs_by_operation_type(

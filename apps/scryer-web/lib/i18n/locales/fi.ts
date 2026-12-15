@@ -7215,11 +7215,11 @@ const fi: LocaleDictionary = {
   "activity.import": "Tuonti",
   "activity.activity": "Toiminta",
   "activity.history": "Historia",
-  "activity.jobs": "Tehtävät",
-  "activity.jobs.running": "Käynnissä nyt",
-  "activity.jobs.noRunning": "Tehtäviä ei ole käynnissä.",
-  "activity.jobs.noHistory":
-    "Mikään päättynyt ajo ei vastaa näitä suodattimia.",
+  "activity.running.title": "Käynnissä Scryerissä",
+  "activity.running.waiting": "Odottavia transkoodauksia: {{count}}",
+  "activity.running.showAllFailures": "Näytä kaikki epäonnistuneet ({{count}})",
+  "activity.running.dismissAll": "Ohita kaikki",
+  "activity.running.openRun": "Näytä Tehtävissä",
   "activity.jobs.runsInScryer": "Ajetaan Scryerissä",
   "activity.jobs.runsOnWorker": "Ajetaan työntekijällä {{worker}}",
   "activity.jobs.finishesAt": "Arvioitu valmistuminen {{value}}",
@@ -7257,14 +7257,6 @@ const fi: LocaleDictionary = {
   "activity.jobs.services.nextWake": "Seuraava herätys {{value}}",
   "activity.jobs.services.noActivity":
     "Ei toimintaa Scryerin käynnistymisen jälkeen",
-  "activity.jobs.filter.kind": "Tehtävä",
-  "activity.jobs.filter.allKinds": "Kaikki tehtävät",
-  "activity.jobs.filter.state": "Tila",
-  "activity.jobs.filter.starter": "Käynnistäjä",
-  "activity.jobs.filter.servicePasses": "Näytä palvelukierrokset",
-  "activity.jobs.starter.user": "Käyttäjä",
-  "activity.jobs.starter.schedule": "Ajastus",
-  "activity.jobs.starter.system": "Scryer",
   "activity.jobs.progress.items": "Kohteet: {{done}}/{{total}}",
   "activity.jobs.progress.files": "Tiedostot: {{done}}/{{total}}",
   "activity.jobs.progress.titles": "Nimikkeet: {{done}}/{{total}}",
@@ -14689,9 +14681,9 @@ const fi: LocaleDictionary = {
   "tours.release0234.overlays.title": "Julisteiden peittokuvat",
   "tours.release0234.overlays.body":
     "Scryer voi piirtää laatumerkit julisteisiisi ja lähettää ne mediapalvelimillesi. Valitse kirjastot ja mallit täällä.",
-  "tours.release0234.jobs.title": "Tehtävät Toiminta-sivulla",
+  "tours.release0234.jobs.title": "Pitkät tehtävät näkyvät Toiminnassa",
   "tours.release0234.jobs.body":
-    "Näe, mitä Scryer tekee taustalla, mikä odottaa ja mikä on valmistunut.",
+    "Tarkistukset, siirrot, transkoodaukset ja muut pitkät tehtävät näkyvät latausten yläpuolella niiden ollessa käynnissä. Epäonnistunut tehtävä pysyy siinä, kunnes ohitat sen.",
   "tours.release0234.notifications.title": "Ilmoitukset yhdessä paikassa",
   "tours.release0234.notifications.body":
     "Kello säilyttää sulkemasi viestit ja näyttää taustalla yhä käynnissä olevat tehtävät.",

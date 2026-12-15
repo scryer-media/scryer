@@ -384,6 +384,27 @@ impl TranscodeJobRepository for TranscodeJobStore {
         .collect()
     }
 
+    async fn count_waiting(&self, queued_by: Option<&str>) -> AppResult<u64> {
+        let (by_user, args) = match queued_by {
+            Some(user_id) => (
+                "AND queued_by = {}",
+                vec![SqlArg::Text(user_id.to_string())],
+            ),
+            None => ("", Vec::new()),
+        };
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT COUNT(*) AS waiting FROM transcode_jobs
+                 WHERE job_run_id IS NULL AND state IN {WAITING_STATES} {by_user}"
+            ),
+            &args,
+        )
+        .await?;
+        let count = row.map_or(Ok(0), |row| row.i64("waiting"))?;
+        Ok(u64::try_from(count).unwrap_or(0))
+    }
+
     async fn open_job_run_ids(&self) -> AppResult<Vec<String>> {
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),

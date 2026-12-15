@@ -7396,11 +7396,11 @@ const el: LocaleDictionary = {
   "activity.import": "Εισαγωγή",
   "activity.activity": "Δραστηριότητα",
   "activity.history": "Ιστορικό",
-  "activity.jobs": "Εργασίες",
-  "activity.jobs.running": "Εκτελούνται τώρα",
-  "activity.jobs.noRunning": "Δεν εκτελούνται εργασίες.",
-  "activity.jobs.noHistory":
-    "Καμία ολοκληρωμένη εκτέλεση δεν ταιριάζει με αυτά τα φίλτρα.",
+  "activity.running.title": "Εκτελούνται στο Scryer",
+  "activity.running.waiting": "Διακωδικοποιήσεις σε αναμονή: {{count}}",
+  "activity.running.showAllFailures": "Εμφάνιση όλων των αποτυχιών ({{count}})",
+  "activity.running.dismissAll": "Απόρριψη όλων",
+  "activity.running.openRun": "Προβολή στις Εργασίες",
   "activity.jobs.runsInScryer": "Εκτελείται στο Scryer",
   "activity.jobs.runsOnWorker": "Εκτελείται σε: {{worker}}",
   "activity.jobs.finishesAt": "Αναμενόμενη ολοκλήρωση {{value}}",
@@ -7440,14 +7440,6 @@ const el: LocaleDictionary = {
   "activity.jobs.services.nextWake": "Επόμενη αφύπνιση {{value}}",
   "activity.jobs.services.noActivity":
     "Καμία δραστηριότητα από την εκκίνηση του Scryer",
-  "activity.jobs.filter.kind": "Εργασία",
-  "activity.jobs.filter.allKinds": "Όλες οι εργασίες",
-  "activity.jobs.filter.state": "Κατάσταση",
-  "activity.jobs.filter.starter": "Εκκίνηση από",
-  "activity.jobs.filter.servicePasses": "Εμφάνιση κύκλων υπηρεσιών",
-  "activity.jobs.starter.user": "Χρήστης",
-  "activity.jobs.starter.schedule": "Χρονοπρόγραμμα",
-  "activity.jobs.starter.system": "Scryer",
   "activity.jobs.progress.items": "{{done}} από {{total}} στοιχεία",
   "activity.jobs.progress.files": "{{done}} από {{total}} αρχεία",
   "activity.jobs.progress.titles": "{{done}} από {{total}} τίτλους",
@@ -15058,9 +15050,9 @@ const el: LocaleDictionary = {
   "tours.release0234.overlays.title": "Επικαλύψεις αφισών",
   "tours.release0234.overlays.body":
     "Το Scryer μπορεί να σχεδιάζει σήματα ποιότητας στις αφίσες σας και να τις στέλνει στους διακομιστές πολυμέσων σας. Επιλέξτε εδώ βιβλιοθήκες και πρότυπα.",
-  "tours.release0234.jobs.title": "Εργασίες στη Δραστηριότητα",
+  "tours.release0234.jobs.title": "Οι μεγάλες εργασίες στη Δραστηριότητα",
   "tours.release0234.jobs.body":
-    "Δείτε τι κάνει το Scryer στο παρασκήνιο, τι περιμένει και τι έχει ολοκληρωθεί.",
+    "Σαρώσεις, μετακινήσεις, διακωδικοποιήσεις και άλλες μεγάλες εργασίες εμφανίζονται πάνω από τις λήψεις σας όσο εκτελούνται. Όποια αποτύχει μένει εκεί μέχρι να την απορρίψετε.",
   "tours.release0234.notifications.title": "Ειδοποιήσεις σε ένα μέρος",
   "tours.release0234.notifications.body":
     "Το κουδούνι κρατά τα μηνύματα που κλείσατε και δείχνει εργασίες που εκτελούνται ακόμη στο παρασκήνιο.",

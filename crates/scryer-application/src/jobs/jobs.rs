@@ -1141,6 +1141,59 @@ impl AppUseCase {
             .collect())
     }
 
+    /// Failed runs of long-running jobs nobody dismissed, newest first. A
+    /// system settings manager sees every one, anyone else their own.
+    pub async fn list_failed_long_running_job_runs(
+        &self,
+        actor: &User,
+        limit: usize,
+    ) -> AppResult<Vec<JobRun>> {
+        let owner = self.job_run_owner_scope(actor).await?;
+        let runs = self
+            .services
+            .events
+            .job_runs
+            .list_undismissed_failed_job_runs(
+                &crate::jobs::LONG_RUNNING_JOB_KEYS,
+                owner,
+                limit.max(1),
+            )
+            .await?
+            .iter()
+            .map(|record| JobRun::from_record(record, None))
+            .collect();
+        if owner.is_none() {
+            return Ok(runs);
+        }
+        self.filter_interactive_job_runs_for_actor(actor, runs)
+            .await
+    }
+
+    /// Dismiss failed runs, so Activity stops showing them. They stay in the
+    /// job history. A system settings manager may dismiss any, anyone else
+    /// their own; other ids change nothing. Returns how many were dismissed.
+    pub async fn dismiss_failed_job_runs(
+        &self,
+        actor: &User,
+        run_ids: &[String],
+    ) -> AppResult<u64> {
+        let owner = self.job_run_owner_scope(actor).await?;
+        self.services
+            .events
+            .job_runs
+            .dismiss_failed_job_runs(run_ids, owner)
+            .await
+    }
+
+    /// Whose runs `actor` may act on: every user's (none) for a system
+    /// settings manager, otherwise only their own.
+    async fn job_run_owner_scope<'a>(&self, actor: &'a User) -> AppResult<Option<&'a str>> {
+        Ok((!self
+            .has_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
+            .await?)
+            .then_some(actor.id.as_str()))
+    }
+
     /// The most recent run of every listed job. A window of recent runs across
     /// all jobs is filled by the frequent ones, so a job's last run is read
     /// per job instead.

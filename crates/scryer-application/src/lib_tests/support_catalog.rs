@@ -97,6 +97,8 @@ pub(crate) struct RecordingJobRunRepo {
     lifecycle_action_job_receipts: Option<LifecycleActionJobReceipts>,
     pub(super) list_job_runs_calls: AtomicUsize,
     pub(super) list_job_runs_for_actor_calls: AtomicUsize,
+    /// Ids of the failed runs that were dismissed.
+    pub(super) dismissed: Mutex<HashSet<String>>,
     pub(super) list_active_job_runs_calls: AtomicUsize,
     /// Stands in for the sqlite writer gate: set it and every job-run write
     /// takes the same process-wide mutex a real sqlite write would.
@@ -262,6 +264,48 @@ impl JobRunRepository for RecordingJobRunRepo {
                 .collect(),
             limit,
         ))
+    }
+
+    async fn list_undismissed_failed_job_runs(
+        &self,
+        job_keys: &[JobKey],
+        actor_user_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<JobRunRecord>> {
+        let dismissed = self.dismissed.lock().await;
+        Ok(sorted_limited_job_runs(
+            self.runs
+                .lock()
+                .await
+                .iter()
+                .filter(|run| {
+                    run.status == JobRunStatus::Failed
+                        && job_keys.contains(&run.job_key)
+                        && !dismissed.contains(&run.id)
+                        && actor_user_id.is_none_or(|id| run.actor_user_id.as_deref() == Some(id))
+                })
+                .cloned()
+                .collect(),
+            limit,
+        ))
+    }
+
+    async fn dismiss_failed_job_runs(
+        &self,
+        run_ids: &[String],
+        actor_user_id: Option<&str>,
+    ) -> AppResult<u64> {
+        let mut dismissed = self.dismissed.lock().await;
+        let runs = self.runs.lock().await;
+        let mut count = 0;
+        for run in runs.iter().filter(|run| {
+            run_ids.contains(&run.id)
+                && run.status == JobRunStatus::Failed
+                && actor_user_id.is_none_or(|id| run.actor_user_id.as_deref() == Some(id))
+        }) {
+            count += u64::from(dismissed.insert(run.id.clone()));
+        }
+        Ok(count)
     }
 
     async fn list_active_job_runs(&self) -> AppResult<Vec<JobRunRecord>> {

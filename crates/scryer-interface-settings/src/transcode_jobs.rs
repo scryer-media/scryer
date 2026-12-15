@@ -1,10 +1,12 @@
-use async_graphql::{Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
+use async_graphql::{ComplexObject, Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
 use scryer_application::transcoding::jobs::{
     TranscodeExecutorKind, TranscodeJob, TranscodeJobQuery, TranscodeJobState, WaitingTranscodeJob,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_interface_media::types::{FromApplication, JobTriggerSourceValue, Long};
+use scryer_interface_media::types::{
+    FromApplication, JobSubjectPayload, JobTriggerSourceValue, Long,
+};
 
 use crate::transcode_records::TranscodeRecordPayload;
 
@@ -254,7 +256,7 @@ pub struct TranscodeJobPagePayload {
 /// A transcode job no run shows yet: queued or paused before its first
 /// start. Activity lists these beside the job runs.
 #[derive(SimpleObject)]
-#[graphql(name = "WaitingTranscodeJob")]
+#[graphql(name = "WaitingTranscodeJob", complex)]
 pub struct WaitingTranscodeJobPayload {
     /// The job's id.
     id: ID,
@@ -300,12 +302,40 @@ impl From<WaitingTranscodeJob> for WaitingTranscodeJobPayload {
 
 /// A page of the transcode jobs no run shows yet, in queue order.
 #[derive(SimpleObject)]
-#[graphql(name = "WaitingTranscodeJobPage")]
+#[graphql(name = "WaitingTranscodeJobPage", complex)]
 pub struct WaitingTranscodeJobPagePayload {
     /// The jobs on this page.
     jobs: Vec<WaitingTranscodeJobPayload>,
     /// Whether more jobs follow this page.
     has_more: bool,
+}
+
+#[ComplexObject]
+impl WaitingTranscodeJobPayload {
+    /// The title and episode the media file belongs to, or null when they are
+    /// not available to the caller.
+    async fn subject(&self, ctx: &Context<'_>) -> GqlResult<Option<JobSubjectPayload>> {
+        JobSubjectPayload::load(
+            ctx,
+            Some(&self.title_id),
+            self.episode_id.as_ref().map(|id| id.as_str()),
+        )
+        .await
+    }
+}
+
+#[ComplexObject]
+impl WaitingTranscodeJobPagePayload {
+    /// How many waiting jobs the caller sees over every page.
+    async fn total_count(&self, ctx: &Context<'_>) -> GqlResult<Long> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let count = app
+            .count_waiting_transcode_jobs(&actor)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(Long(i64::try_from(count).unwrap_or(i64::MAX)))
+    }
 }
 
 #[derive(Default)]

@@ -222,6 +222,10 @@ impl TranscodeJobRepository for CountingJobs {
         self.inner.list_waiting(queued_by, limit, offset).await
     }
 
+    async fn count_waiting(&self, queued_by: Option<&str>) -> AppResult<u64> {
+        self.inner.count_waiting(queued_by).await
+    }
+
     async fn open_job_run_ids(&self) -> AppResult<Vec<String>> {
         self.inner.open_job_run_ids().await
     }

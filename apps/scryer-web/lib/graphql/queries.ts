@@ -2760,7 +2760,11 @@ ${JOB_RUN_FIELDS}
   }
 }`;
 
-/** What the Jobs section of Activity shows for one run, and nothing more. */
+/**
+ * What Activity shows for one run, and nothing more. The title a run works on
+ * is asked for only where runs are loaded: over the event stream it would be
+ * read again for every progress event.
+ */
 export const ACTIVITY_JOB_RUN_FIELDS = `
   id
   jobKey
@@ -2796,22 +2800,23 @@ export const ACTIVITY_JOB_RUN_FIELDS = `
     cancellable
     pausable
   }
-  servicePass
+  longRunning
 `;
 
-export const activityActiveJobRunsQuery = `query ActivityActiveJobRuns {
-  activeJobRuns {
-${ACTIVITY_JOB_RUN_FIELDS}
+const JOB_SUBJECT_FIELDS = `
+  subject {
+    titleName
+    seasonNumber
+    episodeNumber
   }
-}`;
+`;
 
-export const activityJobRunHistoryQuery = `query ActivityJobRunHistory(
-  $limit: Int
-  $filter: JobRunHistoryFilterInput
-  $before: JobRunCursorInput
-) {
-  recentJobRuns(limit: $limit, filter: $filter, before: $before) {
-${ACTIVITY_JOB_RUN_FIELDS}
+export const activityRunningJobsQuery = `query ActivityRunningJobs($failedLimit: Int) {
+  activeJobRuns {
+${ACTIVITY_JOB_RUN_FIELDS}${JOB_SUBJECT_FIELDS}
+  }
+  failedJobRuns(limit: $failedLimit) {
+${ACTIVITY_JOB_RUN_FIELDS}${JOB_SUBJECT_FIELDS}
   }
 }`;
 
@@ -2821,18 +2826,27 @@ ${ACTIVITY_JOB_RUN_FIELDS}
   }
 }`;
 
-/** A page of the transcode jobs no run shows yet, as Activity lists them. */
-export const activityWaitingTranscodeJobsQuery = `query ActivityWaitingTranscodeJobs($limit: Int, $offset: Int) {
+/**
+ * The transcode jobs no run shows yet: how many there are, and a page of them
+ * only while Activity lists them.
+ */
+export const activityWaitingTranscodeJobsQuery = `query ActivityWaitingTranscodeJobs(
+  $limit: Int
+  $offset: Int
+  $withJobs: Boolean!
+) {
   waitingTranscodeJobs(limit: $limit, offset: $offset) {
-    jobs {
+    totalCount
+    hasMore
+    jobs @include(if: $withJobs) {
       id
       state
       reason
       waitingFor
       queuedAt
       startedBy
+${JOB_SUBJECT_FIELDS}
     }
-    hasMore
   }
 }`;
 

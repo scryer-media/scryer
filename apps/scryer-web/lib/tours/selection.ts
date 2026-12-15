@@ -54,7 +54,7 @@ export function stepRoute(step: TourStep | undefined): string | undefined {
 export function stepStops(step: TourStep | undefined): readonly TourTarget[] {
   return [
     ...(step?.path?.hops.map((hop) => hop.target) ?? []),
-    ...(step?.panel ? [step.panel.opener] : []),
+    ...(step?.panel?.opener ? [step.panel.opener] : []),
   ];
 }
 
@@ -218,9 +218,9 @@ export function registryProblems(
           );
         }
       }
-      if (step.panel && step.panel.opener.length === 0) {
+      if (step.panel?.opener?.length === 0) {
         problems.push(
-          `tour ${tour.id} step ${step.id} has a panel with no opener`,
+          `tour ${tour.id} step ${step.id} has a panel with an empty opener`,
         );
       }
       if (step.mobileTarget && step.mobileTarget.length === 0) {

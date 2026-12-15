@@ -1,6 +1,11 @@
 use super::{LibraryScanSummaryPayload, Long, MediaFacetValue};
-use async_graphql::{Enum, ID, InputObject, Json, SimpleObject};
+use async_graphql::{
+    ComplexObject, Context, Enum, ID, InputObject, Json, Result as GqlResult, SimpleObject,
+};
 use chrono::{DateTime, Utc};
+use scryer_interface_core::{
+    actor_from_ctx, app_from_ctx, loaders::loaders_from_ctx, to_gql_error,
+};
 
 /// Stable key identifying a scheduled or manually triggered job.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -503,6 +508,7 @@ pub struct JobDefinitionPayload {
 
 /// Current status and progress of one job run.
 #[derive(SimpleObject, Clone)]
+#[graphql(complex)]
 pub struct JobRunPayload {
     /// ID of the job run.
     pub id: ID,
@@ -556,4 +562,76 @@ pub struct JobRunPayload {
     /// Whether the run is a routine pass of a background service, which
     /// history can leave out with `excludeServicePasses`.
     pub service_pass: bool,
+    /// Whether the job is work on the library that takes a while and that
+    /// people wait for, which Activity shows.
+    pub long_running: bool,
+    /// The title the run works on, named by `subject` when selected.
+    #[graphql(skip)]
+    pub title_id: Option<String>,
+    /// The episode the run works on, named by `subject` when selected.
+    #[graphql(skip)]
+    pub episode_id: Option<String>,
+}
+
+#[ComplexObject]
+impl JobRunPayload {
+    /// What the run works on, or null when it names no title or the title is
+    /// not available to the caller.
+    async fn subject(&self, ctx: &Context<'_>) -> GqlResult<Option<JobSubjectPayload>> {
+        JobSubjectPayload::load(ctx, self.title_id.as_deref(), self.episode_id.as_deref()).await
+    }
+}
+
+/// The title a job works on, and the episode when it works on one.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "JobSubject")]
+pub struct JobSubjectPayload {
+    /// Name of the title.
+    pub title_name: String,
+    /// Season of the episode, or null for a whole title.
+    pub season_number: Option<String>,
+    /// Number of the episode in its season, or null for a whole title.
+    pub episode_number: Option<String>,
+}
+
+impl JobSubjectPayload {
+    /// Name a job's title and episode, through the request's loaders when
+    /// there are any, so the rows of a list share one read of each.
+    pub async fn load(
+        ctx: &Context<'_>,
+        title_id: Option<&str>,
+        episode_id: Option<&str>,
+    ) -> GqlResult<Option<Self>> {
+        let Some(title_id) = title_id else {
+            return Ok(None);
+        };
+        let (title, episode) = if let Some(loaders) = loaders_from_ctx(ctx) {
+            let title = loaders.title.load_one(title_id.to_owned()).await?;
+            let episode = match episode_id {
+                Some(id) => loaders.episode.load_one(id.to_owned()).await?,
+                None => None,
+            };
+            (title, episode)
+        } else {
+            let app = app_from_ctx(ctx)?;
+            let actor = actor_from_ctx(ctx)?;
+            let title = Box::pin(app.get_title(&actor, title_id))
+                .await
+                .map_err(to_gql_error)?;
+            let episode = match episode_id {
+                Some(id) => Box::pin(app.get_episode(&actor, id))
+                    .await
+                    .map_err(to_gql_error)?,
+                None => None,
+            };
+            (title, episode)
+        };
+        Ok(title.map(|title| Self {
+            title_name: title.name,
+            season_number: episode
+                .as_ref()
+                .and_then(|episode| episode.season_number.clone()),
+            episode_number: episode.and_then(|episode| episode.episode_number),
+        }))
+    }
 }

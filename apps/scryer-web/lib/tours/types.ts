@@ -59,8 +59,8 @@ export type TourPath = {
   hops: readonly TourHop[];
 };
 
-/** A panel a tour can open as a demonstration. */
-export type TourPanel = "notifications";
+/** A panel a tour can show as a demonstration. */
+export type TourPanel = "notifications" | "runningJobs";
 
 export type TourStep = {
   /** Unique within its tour; used for keys and diagnostics. */
@@ -92,11 +92,11 @@ export type TourStep = {
    */
   path?: TourPath;
   /**
-   * A panel the step opens on the page it is on: the step lights `opener`, the
-   * control that opens it, then shows the panel with sample content and points
-   * at `target` in it.
+   * A panel the step shows on the page it is on, with sample content, then
+   * points at `target` in it. With an `opener`, the control that opens the
+   * panel, the step lights that first.
    */
-  panel?: { id: TourPanel; opener: TourTarget };
+  panel?: { id: TourPanel; opener?: TourTarget };
   /**
    * Loads the code of the pages `path` opens. The tour calls it one step
    * ahead, so they open without a wait. Every step with a `path` has one.

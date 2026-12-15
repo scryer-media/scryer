@@ -7580,11 +7580,11 @@ const de: LocaleDictionary = {
   "activity.import": "Import",
   "activity.activity": "Aktivität",
   "activity.history": "Verlauf",
-  "activity.jobs": "Jobs",
-  "activity.jobs.running": "Läuft gerade",
-  "activity.jobs.noRunning": "Es laufen keine Jobs.",
-  "activity.jobs.noHistory":
-    "Keine abgeschlossenen Ausführungen entsprechen diesen Filtern.",
+  "activity.running.title": "Läuft in Scryer",
+  "activity.running.waiting": "Wartende Transkodierungen: {{count}}",
+  "activity.running.showAllFailures": "Alle Fehler anzeigen ({{count}})",
+  "activity.running.dismissAll": "Alle ausblenden",
+  "activity.running.openRun": "In Jobs ansehen",
   "activity.jobs.runsInScryer": "Läuft in Scryer",
   "activity.jobs.runsOnWorker": "Läuft auf {{worker}}",
   "activity.jobs.finishesAt": "Voraussichtlich fertig {{value}}",
@@ -7623,14 +7623,6 @@ const de: LocaleDictionary = {
   "activity.jobs.services.nextWake": "Nächster Start {{value}}",
   "activity.jobs.services.noActivity":
     "Keine Aktivität seit dem Start von Scryer",
-  "activity.jobs.filter.kind": "Job",
-  "activity.jobs.filter.allKinds": "Alle Jobs",
-  "activity.jobs.filter.state": "Status",
-  "activity.jobs.filter.starter": "Gestartet von",
-  "activity.jobs.filter.servicePasses": "Dienstdurchläufe anzeigen",
-  "activity.jobs.starter.user": "Einem Benutzer",
-  "activity.jobs.starter.schedule": "Zeitplan",
-  "activity.jobs.starter.system": "Scryer",
   "activity.jobs.progress.items": "{{done}} von {{total}} Elementen",
   "activity.jobs.progress.files": "{{done}} von {{total}} Dateien",
   "activity.jobs.progress.titles": "{{done}} von {{total}} Titeln",
@@ -14635,9 +14627,9 @@ const de: LocaleDictionary = {
   "tours.release0234.overlays.title": "Poster-Overlays",
   "tours.release0234.overlays.body":
     "Scryer kann Qualitätsabzeichen auf deine Poster zeichnen und sie an deine Medienserver übertragen. Bibliotheken und Vorlagen wählst du hier.",
-  "tours.release0234.jobs.title": "Jobs in der Aktivität",
+  "tours.release0234.jobs.title": "Lange Jobs stehen in der Aktivität",
   "tours.release0234.jobs.body":
-    "Sieh, was Scryer im Hintergrund tut, was wartet und was fertig ist.",
+    "Scans, Verschiebungen, Transkodierungen und andere lange Jobs erscheinen über deinen Downloads, solange sie laufen. Ein fehlgeschlagener Job bleibt dort, bis du ihn ausblendest.",
   "tours.release0234.notifications.title": "Benachrichtigungen an einem Ort",
   "tours.release0234.notifications.body":
     "Die Glocke bewahrt geschlossene Meldungen auf und zeigt Aufgaben, die noch im Hintergrund laufen.",

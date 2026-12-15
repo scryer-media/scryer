@@ -7613,11 +7613,11 @@ const es: LocaleDictionary = {
   "activity.import": "Importación",
   "activity.activity": "Actividad",
   "activity.history": "Historial",
-  "activity.jobs": "Tareas",
-  "activity.jobs.running": "En ejecución ahora",
-  "activity.jobs.noRunning": "No hay tareas en ejecución.",
-  "activity.jobs.noHistory":
-    "Ninguna ejecución finalizada coincide con estos filtros.",
+  "activity.running.title": "En ejecución en Scryer",
+  "activity.running.waiting": "Transcodificaciones en espera: {{count}}",
+  "activity.running.showAllFailures": "Mostrar todos los fallos ({{count}})",
+  "activity.running.dismissAll": "Descartar todo",
+  "activity.running.openRun": "Ver en Tareas",
   "activity.jobs.runsInScryer": "Se ejecuta en Scryer",
   "activity.jobs.runsOnWorker": "Se ejecuta en {{worker}}",
   "activity.jobs.finishesAt": "Finalización prevista {{value}}",
@@ -7657,14 +7657,6 @@ const es: LocaleDictionary = {
   "activity.jobs.services.nextWake": "Próximo inicio {{value}}",
   "activity.jobs.services.noActivity":
     "Sin actividad desde que se inició Scryer",
-  "activity.jobs.filter.kind": "Tarea",
-  "activity.jobs.filter.allKinds": "Todas las tareas",
-  "activity.jobs.filter.state": "Estado",
-  "activity.jobs.filter.starter": "Iniciada por",
-  "activity.jobs.filter.servicePasses": "Mostrar pasadas de servicios",
-  "activity.jobs.starter.user": "Un usuario",
-  "activity.jobs.starter.schedule": "Programación",
-  "activity.jobs.starter.system": "Scryer",
   "activity.jobs.progress.items": "{{done}} de {{total}} elementos",
   "activity.jobs.progress.files": "{{done}} de {{total}} archivos",
   "activity.jobs.progress.titles": "{{done}} de {{total}} títulos",
@@ -14694,9 +14686,9 @@ const es: LocaleDictionary = {
   "tours.release0234.overlays.title": "Superposiciones de pósteres",
   "tours.release0234.overlays.body":
     "Scryer puede dibujar insignias de calidad en tus pósteres y enviarlos a tus servidores multimedia. Elige aquí las bibliotecas y las plantillas.",
-  "tours.release0234.jobs.title": "Tareas en Actividad",
+  "tours.release0234.jobs.title": "Las tareas largas están en Actividad",
   "tours.release0234.jobs.body":
-    "Consulta qué hace Scryer en segundo plano, qué está en espera y qué ha terminado.",
+    "Los escaneos, traslados, transcodificaciones y otras tareas largas aparecen encima de tus descargas mientras se ejecutan. Si una falla, se queda ahí hasta que la descartes.",
   "tours.release0234.notifications.title": "Notificaciones en un solo lugar",
   "tours.release0234.notifications.body":
     "La campana guarda los mensajes que cerraste y muestra las tareas que siguen en segundo plano.",

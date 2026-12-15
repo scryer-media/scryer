@@ -588,6 +588,69 @@ impl JobRunRepository for WorkflowOperationStore {
             .collect()
     }
 
+    async fn list_undismissed_failed_job_runs(
+        &self,
+        job_keys: &[JobKey],
+        actor_user_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<JobRunRecord>> {
+        if job_keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        // The status and dismissal tests are literal, so the statement
+        // matches the partial index of undismissed failures, which is walked
+        // in start-time order. The job and owner tests are expressions, so
+        // their own indexes do not compete with it.
+        let mut sql = format!(
+            "SELECT * FROM workflow_operations
+             WHERE job_key IS NOT NULL AND status = 'failed' AND dismissed_at IS NULL
+               AND (job_key || '') IN ({})",
+            vec!["{}"; job_keys.len()].join(", ")
+        );
+        let mut args: Vec<SqlArg> = job_keys
+            .iter()
+            .map(|key| SqlArg::Text(key.as_str().to_owned()))
+            .collect();
+        if let Some(actor_user_id) = actor_user_id {
+            sql.push_str(" AND (actor_user_id || '') = {}");
+            args.push(SqlArg::Text(actor_user_id.to_owned()));
+        }
+        sql.push_str(" ORDER BY started_at DESC, id DESC LIMIT {}");
+        args.push(SqlArg::I64(limit.min(i64::MAX as usize) as i64));
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .into_iter()
+            .map(|row| workflow_operation_from_row(&row).and_then(job_run_record_from_workflow))
+            .collect()
+    }
+
+    async fn dismiss_failed_job_runs(
+        &self,
+        run_ids: &[String],
+        actor_user_id: Option<&str>,
+    ) -> AppResult<u64> {
+        let now = Utc::now();
+        let mut dismissed = 0;
+        for chunk in run_ids.chunks(DISMISS_CHUNK) {
+            let mut sql = format!(
+                "UPDATE workflow_operations SET dismissed_at = {{}}
+                 WHERE id IN ({}) AND job_key IS NOT NULL
+                   AND status = 'failed' AND dismissed_at IS NULL",
+                vec!["{}"; chunk.len()].join(", ")
+            );
+            let mut args = vec![SqlArg::Timestamp(now)];
+            args.extend(chunk.iter().map(|id| SqlArg::Text(id.clone())));
+            if let Some(actor_user_id) = actor_user_id {
+                sql.push_str(" AND actor_user_id = {}");
+                args.push(SqlArg::Text(actor_user_id.to_owned()));
+            }
+            dismissed +=
+                SqlRuntime::execute_write(&self.datastore, "dismiss_failed_job_runs", &sql, args)
+                    .await?;
+        }
+        Ok(dismissed)
+    }
+
     async fn list_latest_job_run_per_operation_type(
         &self,
         job_key: JobKey,
@@ -716,6 +779,9 @@ impl JobRunRepository for WorkflowOperationStore {
         reconcile_interrupted_job_runs(&self.datastore, excluded_run_ids).await
     }
 }
+
+/// Ids bound by one dismissal statement.
+const DISMISS_CHUNK: usize = 500;
 
 /// The typed progress columns, as a `SET` continuation.
 const PROGRESS_SET_SQL: &str = ",

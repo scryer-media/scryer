@@ -3692,6 +3692,23 @@ pub struct NullJobRunRepository;
 
 #[async_trait]
 impl JobRunRepository for NullJobRunRepository {
+    async fn list_undismissed_failed_job_runs(
+        &self,
+        _job_keys: &[JobKey],
+        _actor_user_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<JobRunRecord>> {
+        Ok(Vec::new())
+    }
+
+    async fn dismiss_failed_job_runs(
+        &self,
+        _run_ids: &[String],
+        _actor_user_id: Option<&str>,
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
+
     async fn create_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord> {
         Ok(run.clone())
     }

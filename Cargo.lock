@@ -6457,6 +6457,7 @@ dependencies = [
  "chrono",
  "scryer-application",
  "scryer-domain",
+ "scryer-interface-core",
  "scryer-media-types",
  "serde_json",
 ]

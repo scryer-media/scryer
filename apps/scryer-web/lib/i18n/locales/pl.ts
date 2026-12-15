@@ -7312,11 +7312,11 @@ const pl: LocaleDictionary = {
   "activity.import": "Import",
   "activity.activity": "Aktywność",
   "activity.history": "Historia",
-  "activity.jobs": "Zadania",
-  "activity.jobs.running": "Trwające teraz",
-  "activity.jobs.noRunning": "Żadne zadanie teraz nie trwa.",
-  "activity.jobs.noHistory":
-    "Żadne zakończone uruchomienie nie pasuje do tych filtrów.",
+  "activity.running.title": "Trwa w Scryerze",
+  "activity.running.waiting": "Oczekujące transkodowania: {{count}}",
+  "activity.running.showAllFailures": "Pokaż wszystkie błędy ({{count}})",
+  "activity.running.dismissAll": "Odrzuć wszystkie",
+  "activity.running.openRun": "Pokaż w Zadaniach",
   "activity.jobs.runsInScryer": "Działa w Scryerze",
   "activity.jobs.runsOnWorker": "Działa na {{worker}}",
   "activity.jobs.finishesAt": "Przewidywane zakończenie {{value}}",
@@ -7356,14 +7356,6 @@ const pl: LocaleDictionary = {
   "activity.jobs.services.nextWake": "Następne wybudzenie {{value}}",
   "activity.jobs.services.noActivity":
     "Brak aktywności od uruchomienia Scryera",
-  "activity.jobs.filter.kind": "Zadanie",
-  "activity.jobs.filter.allKinds": "Wszystkie zadania",
-  "activity.jobs.filter.state": "Stan",
-  "activity.jobs.filter.starter": "Uruchomione przez",
-  "activity.jobs.filter.servicePasses": "Pokaż przebiegi usług",
-  "activity.jobs.starter.user": "Użytkownik",
-  "activity.jobs.starter.schedule": "Harmonogram",
-  "activity.jobs.starter.system": "Scryer",
   "activity.jobs.progress.items": "Elementy: {{done}} z {{total}}",
   "activity.jobs.progress.files": "Pliki: {{done}} z {{total}}",
   "activity.jobs.progress.titles": "Tytuły: {{done}} z {{total}}",
@@ -14857,9 +14849,9 @@ const pl: LocaleDictionary = {
   "tours.release0234.overlays.title": "Nakładki na plakaty",
   "tours.release0234.overlays.body":
     "Scryer może rysować znaczki jakości na plakatach i wysyłać je na twoje serwery multimediów. Biblioteki i szablony wybierzesz tutaj.",
-  "tours.release0234.jobs.title": "Zadania w Aktywności",
+  "tours.release0234.jobs.title": "Długie zadania w Aktywności",
   "tours.release0234.jobs.body":
-    "Zobacz, co Scryer robi w tle, co czeka, a co już się zakończyło.",
+    "Skanowania, przenoszenia, transkodowania i inne długie zadania są widoczne nad pobieraniami, gdy trwają. Nieudane zadanie zostaje tam, dopóki go nie odrzucisz.",
   "tours.release0234.notifications.title": "Powiadomienia w jednym miejscu",
   "tours.release0234.notifications.body":
     "Dzwonek przechowuje zamknięte wiadomości i pokazuje zadania, które wciąż działają w tle.",

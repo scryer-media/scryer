@@ -1,10 +1,5 @@
 import type { Translate } from "@/components/root/types";
-import type {
-  Facet,
-  JobKey,
-  JobRunStatus,
-  JobTriggerSource,
-} from "@/lib/types";
+import type { JobKey, JobRunStatus, JobTriggerSource } from "@/lib/types";
 import {
   graphQlErrorExtension,
   userFacingGraphQlErrorMessage,
@@ -22,9 +17,16 @@ export type JobRunControl = "cancel" | "pause" | "resume";
 export type JobProgressUnit =
   "ITEMS" | "FILES" | "TITLES" | "BYTES" | "FRAMES" | "SECONDS";
 
-/** One run as the Jobs section of Activity shows it. */
 export type JobRunSourceMode = "LINK" | "MAPPED";
 
+/** The title a run works on, and the episode when it works on one. */
+export type JobSubject = {
+  titleName: string;
+  seasonNumber: string | null;
+  episodeNumber: string | null;
+};
+
+/** One run as Activity shows it. */
 export type ActivityJobRun = {
   id: string;
   jobKey: JobKey;
@@ -55,8 +57,10 @@ export type ActivityJobRun = {
    */
   sourceRead: { mode: JobRunSourceMode; fallback: string | null } | null;
   controls: { cancellable: boolean; pausable: boolean };
-  /** A routine pass of a background service, left out of history by default. */
-  servicePass: boolean;
+  /** Work people wait for, which Activity shows. */
+  longRunning: boolean;
+  /** What the run works on, or null when it names no title. */
+  subject: JobSubject | null;
   /**
    * The transcode job, for a job no run shows yet: queued or paused before
    * its first start. Its controls are the transcode job's own, and
@@ -111,6 +115,15 @@ function normalizeUnit(value: unknown): JobProgressUnit | null {
   }
 }
 
+function normalizeSubject(value: unknown): JobSubject | null {
+  if (!isRecord(value) || typeof value.titleName !== "string") return null;
+  return {
+    titleName: value.titleName,
+    seasonNumber: optionalString(value.seasonNumber),
+    episodeNumber: optionalString(value.episodeNumber),
+  };
+}
+
 export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
   if (
     !isRecord(value) ||
@@ -162,7 +175,8 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
       cancellable: controls.cancellable === true,
       pausable: controls.pausable === true,
     },
-    servicePass: value.servicePass === true,
+    longRunning: value.longRunning === true,
+    subject: normalizeSubject(value.subject),
     transcodeJobId: null,
     runOfTranscodeJob: optionalString(value.transcodeJobId),
   };
@@ -211,7 +225,8 @@ export function normalizeWaitingTranscodeJob(
     queue: waitingFor === null ? null : { position: null, waitingFor },
     sourceRead: null,
     controls: { cancellable: true, pausable: true },
-    servicePass: false,
+    longRunning: true,
+    subject: normalizeSubject(value.subject),
     transcodeJobId: value.id,
     runOfTranscodeJob: null,
   };
@@ -250,42 +265,13 @@ export function mergeActivityJobRuns(
   ];
 }
 
-/**
- * Run one read, then, if a refresh was asked for while it was in flight,
- * the refresh: a change seen during a read is never lost.
- */
-export async function readThenCatchUp(
-  read: () => Promise<void>,
-  refreshPending: () => boolean,
-  refresh: () => Promise<void>,
-): Promise<void> {
-  await read();
-  if (refreshPending()) await refresh();
-}
-
-/**
- * Fold a page of waiting transcode jobs into what is shown. The first page
- * replaces the list; a later page is appended, without a job the list
- * already holds.
- */
-export function applyWaitingTranscodePage(
-  current: readonly ActivityJobRun[],
-  page: readonly ActivityJobRun[],
-  offset: number,
-): ActivityJobRun[] {
-  if (offset === 0) return [...page];
-  const kept = current.slice(0, offset);
-  const seen = new Set(kept.map((job) => job.id));
-  return [...kept, ...page.filter((job) => !seen.has(job.id))];
-}
-
 export function normalizeActivityJobRuns(value: unknown): ActivityJobRun[] {
   return (Array.isArray(value) ? (value as unknown[]) : [])
     .map(normalizeActivityJobRun)
     .filter((run): run is ActivityJobRun => run !== null);
 }
 
-/** Whether a run has ended; an ended run leaves the running list for history. */
+/** Whether a run has ended; an ended run leaves the running list. */
 export function activityJobRunEnded(
   run: Pick<ActivityJobRun, "status" | "completedAt">,
 ): boolean {
@@ -316,289 +302,115 @@ export const JOB_TRIGGER_SOURCE_KEYS: Readonly<
   QUALITY_PROFILE: "jobs.triggerSource.qualityProfile",
 };
 
-/** Who or what started a run, as the starter filter groups it. */
-export type JobStarter =
-  "USER" | "SCHEDULE" | "RULE" | "QUALITY_PROFILE" | "SYSTEM";
-
-export const JOB_STARTERS: readonly JobStarter[] = [
-  "USER",
-  "SCHEDULE",
-  "RULE",
-  "QUALITY_PROFILE",
-  "SYSTEM",
-];
-
-const STARTER_SOURCES: Readonly<
-  Record<JobStarter, readonly JobTriggerSource[]>
-> = {
-  USER: ["MANUAL"],
-  SCHEDULE: ["SCHEDULED_STARTUP", "SCHEDULED_INTERVAL", "SCHEDULED_DAILY"],
-  RULE: ["RULE"],
-  QUALITY_PROFILE: ["QUALITY_PROFILE"],
-  SYSTEM: ["SYSTEM_INTERNAL"],
+/** What the block shows of the runs: the active ones and undismissed failures. */
+export type RunningJobsState = {
+  /** Active long-running runs, oldest first. */
+  active: readonly ActivityJobRun[];
+  /** Failed long-running runs nobody dismissed, newest first. */
+  failed: readonly ActivityJobRun[];
+  /** Runs seen to end, so a late progress event does not bring one back. */
+  ended: ReadonlySet<string>;
 };
 
-export const JOB_STARTER_KEYS: Readonly<Record<JobStarter, string>> = {
-  USER: "activity.jobs.starter.user",
-  SCHEDULE: "activity.jobs.starter.schedule",
-  RULE: "jobs.triggerSource.rule",
-  QUALITY_PROFILE: "jobs.triggerSource.qualityProfile",
-  SYSTEM: "activity.jobs.starter.system",
+export const EMPTY_RUNNING_JOBS: RunningJobsState = {
+  active: [],
+  failed: [],
+  ended: new Set(),
 };
-
-/** A state the state filter offers; running covers every not-yet-ended step. */
-export type JobStateFilter =
-  | "RUNNING"
-  | "PAUSED"
-  | "CANCELLING"
-  | "COMPLETED"
-  | "WARNING"
-  | "FAILED"
-  | "CANCELLED";
-
-export const JOB_STATE_FILTERS: readonly JobStateFilter[] = [
-  "RUNNING",
-  "PAUSED",
-  "CANCELLING",
-  "COMPLETED",
-  "WARNING",
-  "FAILED",
-  "CANCELLED",
-];
-
-const STATE_STATUSES: Readonly<
-  Record<JobStateFilter, readonly JobRunStatus[]>
-> = {
-  RUNNING: ["QUEUED", "DISCOVERING", "RUNNING"],
-  PAUSED: ["PAUSED"],
-  CANCELLING: ["CANCELLING"],
-  COMPLETED: ["COMPLETED"],
-  WARNING: ["WARNING"],
-  FAILED: ["FAILED"],
-  CANCELLED: ["CANCELLED"],
-};
-
-export const JOB_STATE_FILTER_KEYS: Readonly<Record<JobStateFilter, string>> = {
-  RUNNING: "jobs.status.running",
-  PAUSED: "jobs.status.paused",
-  CANCELLING: "jobs.status.cancelling",
-  COMPLETED: "jobs.status.completed",
-  WARNING: "jobs.status.warning",
-  FAILED: "jobs.status.failed",
-  CANCELLED: "jobs.status.cancelled",
-};
-
-const ENDED_STATUSES: readonly JobRunStatus[] = [
-  "COMPLETED",
-  "WARNING",
-  "FAILED",
-  "CANCELLED",
-];
 
 /**
- * The job kinds the kind filter offers, in the order shown. This is data the
- * server filters on, not a display of facets: facet-specific kinds are passed
- * through `useFacets().filter` with {@link jobKindFacet} before they are shown.
+ * Fold one run from the event stream into the block. A run that ends leaves
+ * the active ones, and one that failed joins the failures. Events do not name
+ * the title a run works on, so a run keeps the name it was loaded with.
  */
-export const JOB_KIND_OPTIONS: readonly JobKey[] = [
-  "LIBRARY_SCAN_MOVIES",
-  "LIBRARY_SCAN_SERIES",
-  "LIBRARY_SCAN_ANIME",
-  "BACKGROUND_LIBRARY_REFRESH_MOVIES",
-  "BACKGROUND_LIBRARY_REFRESH_SERIES",
-  "BACKGROUND_LIBRARY_REFRESH_ANIME",
-  "RSS_SYNC",
-  "WANTED_WALK",
-  "ACQUISITION_SEARCH",
-  "INTERACTIVE_RELEASE_SEARCH",
-  "RELEASE_GRAB",
-  "DOWNLOAD_IMPORT",
-  "MANUAL_IMPORT",
-  "PENDING_RELEASE_PROCESSING",
-  "SUBTITLE_SEARCH",
-  "TITLE_RENAME",
-  "LOCATION_OPERATION",
-  "TRANSCODE",
-  "MEDIA_FILE_RESCORE",
-  "MEDIA_FILE_DELETION",
-  "TITLE_DELETION",
-  "LIBRARY_DELETION",
-  "RECYCLE_BIN_RESTORE",
-  "RECYCLE_BIN_PURGE",
-  "LIFECYCLE_RULE_EVALUATION",
-  "LIST_SYNC",
-  "DISCOVERY_SYNC",
-  "MEDIA_SERVER_SIGNAL_SYNC",
-  "MEDIA_SERVER_PLAYBACK_RECONCILE",
-  "PROWLARR_SYNC",
-  "SOURCE_IMPORT",
-  "EXTERNAL_IMPORT_WARMUP",
-  "EXTERNAL_RULE_IMPORT",
-  "FULL_HASH_BACKFILL",
-  "TITLE_HYDRATION",
-  "TITLE_IMAGE_CACHE_REFRESH",
-  "ARTWORK_ENCODING",
-  "POSTER_OVERLAY_RECONCILE",
-  "STAGED_NZB_PRUNE",
-  "PLUGIN_REGISTRY_REFRESH",
-  "HOUSEKEEPING",
-  "HEALTH_CHECKS",
-  "AUTO_BACKUP",
-  "BACKUP_RESTORE",
-  "APPLICATION_UPGRADE",
-  "CUSTOM_JOB",
-];
-
-/** The facet a job kind works on, or null for kinds that span every facet. */
-export function jobKindFacet(jobKey: JobKey): Facet | null {
-  switch (jobKey) {
-    case "LIBRARY_SCAN_MOVIES":
-    case "BACKGROUND_LIBRARY_REFRESH_MOVIES":
-      return "MOVIE";
-    case "LIBRARY_SCAN_SERIES":
-    case "BACKGROUND_LIBRARY_REFRESH_SERIES":
-      return "SERIES";
-    case "LIBRARY_SCAN_ANIME":
-    case "BACKGROUND_LIBRARY_REFRESH_ANIME":
-      return "ANIME";
-    default:
-      return null;
+export function applyRunningJobEvent(
+  state: RunningJobsState,
+  run: ActivityJobRun,
+): RunningJobsState {
+  if (!run.longRunning) return state;
+  const known =
+    state.active.find((candidate) => candidate.id === run.id) ??
+    state.failed.find((candidate) => candidate.id === run.id);
+  const named = {
+    ...run,
+    subject: run.subject ?? known?.subject ?? null,
+  };
+  const others = state.active.filter((candidate) => candidate.id !== run.id);
+  if (!activityJobRunEnded(run)) {
+    if (state.ended.has(run.id)) return state;
+    return {
+      ...state,
+      active: [...others, named].sort((left, right) =>
+        left.startedAt.localeCompare(right.startedAt),
+      ),
+    };
   }
+  // A library scan reports its failure from its progress first and again, with
+  // the reason, once the run is closed. The later report updates a failure that
+  // is still listed, and leaves out one dismissed in between.
+  const listed = state.failed.some((candidate) => candidate.id === run.id);
+  let failed = state.failed;
+  if (run.status === "FAILED" && listed) {
+    failed = state.failed.map((candidate) =>
+      candidate.id === run.id
+        ? {
+            ...named,
+            errorText: named.errorText ?? candidate.errorText,
+            summaryText: named.summaryText ?? candidate.summaryText,
+            outcomeReason: named.outcomeReason ?? candidate.outcomeReason,
+          }
+        : candidate,
+    );
+  } else if (run.status === "FAILED" && !state.ended.has(run.id)) {
+    failed = [named, ...state.failed];
+  }
+  return {
+    active: others,
+    failed,
+    ended: new Set(state.ended).add(run.id),
+  };
 }
-
-export type ActivityJobFilters = {
-  kind: JobKey | null;
-  states: readonly JobStateFilter[];
-  starters: readonly JobStarter[];
-  /** Whether history shows routine passes of background services. */
-  servicePasses: boolean;
-};
-
-export const EMPTY_ACTIVITY_JOB_FILTERS: ActivityJobFilters = {
-  kind: null,
-  states: [],
-  starters: [],
-  servicePasses: false,
-};
 
 /**
- * Whether history leaves service passes out: when they are not asked for and
- * no kind is chosen, since choosing a service pass's kind asks for its runs.
+ * The block after a load. `events` are the runs the event stream sent while
+ * it was read; they are newer than it.
  */
-function hidesServicePasses(filters: ActivityJobFilters): boolean {
-  return !filters.servicePasses && filters.kind === null;
+export function loadedRunningJobs(
+  current: RunningJobsState,
+  active: readonly ActivityJobRun[],
+  failed: readonly ActivityJobRun[],
+  events: readonly ActivityJobRun[],
+): RunningJobsState {
+  // A run the events are about is decided by them, not by what was known.
+  const ended = new Set(current.ended);
+  for (const run of events) ended.delete(run.id);
+  return events.reduce(applyRunningJobEvent, {
+    active: active.filter((run) => run.longRunning && !ended.has(run.id)),
+    failed,
+    ended,
+  });
 }
 
-function selectedStatuses(states: readonly JobStateFilter[]): JobRunStatus[] {
-  return states.flatMap((state) => STATE_STATUSES[state]);
-}
-
-function selectedSources(starters: readonly JobStarter[]): JobTriggerSource[] {
-  return starters.flatMap((starter) => STARTER_SOURCES[starter]);
-}
-
-/** Whether a run passes the filters; an empty filter keeps every value. */
-export function matchesActivityJobFilters(
-  run: Pick<ActivityJobRun, "jobKey" | "status" | "triggerSource">,
-  filters: ActivityJobFilters,
+/** Whether an event is about a long-running run the block has not loaded. */
+export function isUnknownRunningJob(
+  state: RunningJobsState,
+  run: ActivityJobRun,
 ): boolean {
-  if (filters.kind !== null && run.jobKey !== filters.kind) return false;
-  if (
-    filters.states.length > 0 &&
-    !selectedStatuses(filters.states).includes(run.status)
-  ) {
-    return false;
-  }
   return (
-    filters.starters.length === 0 ||
-    selectedSources(filters.starters).includes(run.triggerSource)
+    run.longRunning &&
+    !activityJobRunEnded(run) &&
+    !state.ended.has(run.id) &&
+    !state.active.some((candidate) => candidate.id === run.id)
   );
 }
 
-export type JobRunHistoryFilterVariables = {
-  jobKey?: JobKey;
-  statuses: JobRunStatus[];
-  triggerSources?: JobTriggerSource[];
-  excludeServicePasses?: boolean;
-};
-
-/**
- * The server filter for the history list, which holds ended runs only. Null
- * when the chosen states are all ones a run is in before it ends, so there is
- * no history to ask for.
- */
-export function activityJobHistoryFilter(
-  filters: ActivityJobFilters,
-): JobRunHistoryFilterVariables | null {
-  const statuses =
-    filters.states.length === 0
-      ? [...ENDED_STATUSES]
-      : selectedStatuses(filters.states).filter((status) =>
-          ENDED_STATUSES.includes(status),
-        );
-  if (statuses.length === 0) return null;
-  return {
-    ...(filters.kind !== null ? { jobKey: filters.kind } : {}),
-    statuses,
-    ...(filters.starters.length > 0
-      ? { triggerSources: selectedSources(filters.starters) }
-      : {}),
-    ...(hidesServicePasses(filters) ? { excludeServicePasses: true } : {}),
-  };
-}
-
-/** The `before` cursor that asks for the page after `history`. */
-export function activityJobHistoryCursor(
-  history: readonly Pick<ActivityJobRun, "id" | "startedAt">[],
-): { startedAt: string; id: string } | null {
-  const last = history.at(-1);
-  return last ? { startedAt: last.startedAt, id: last.id } : null;
-}
-
-export type ActivityJobsState = {
-  active: ActivityJobRun[];
-  history: ActivityJobRun[];
-};
-
-function byStartedAt(left: ActivityJobRun, right: ActivityJobRun): number {
-  return left.startedAt.localeCompare(right.startedAt);
-}
-
-/**
- * Fold one run from the event stream into the section. The running list keeps
- * every active run and is filtered when shown, since the server lists them
- * all at once. A run that ended leaves it and, when it passes the filters and
- * history is shown, goes to the top of history. An event for a run history
- * already holds as ended is older than what is shown, so it changes nothing.
- */
-export function applyActivityJobEvent(
-  state: ActivityJobsState,
-  run: ActivityJobRun,
-  filters: ActivityJobFilters,
-  historyShown: boolean,
-): ActivityJobsState {
-  const active = state.active.filter((candidate) => candidate.id !== run.id);
-  if (activityJobRunEnded(run)) {
-    const keep =
-      historyShown &&
-      ENDED_STATUSES.includes(run.status) &&
-      matchesActivityJobFilters(run, filters) &&
-      !(run.servicePass && hidesServicePasses(filters));
-    const history = state.history.filter(
-      (candidate) => candidate.id !== run.id,
-    );
-    return {
-      active,
-      history: keep ? [run, ...history] : state.history,
-    };
-  }
-  if (state.history.some((candidate) => candidate.id === run.id)) {
-    return state;
-  }
-  return {
-    active: [...active, run].sort(byStartedAt),
-    history: state.history,
-  };
+/** A run's title, with the episode's number when it works on one. */
+export function jobSubjectText(subject: JobSubject | null): string | null {
+  if (subject === null) return null;
+  const { titleName, seasonNumber, episodeNumber } = subject;
+  if (seasonNumber === null || episodeNumber === null) return titleName;
+  const season = seasonNumber.padStart(2, "0");
+  return `${titleName} S${season}E${episodeNumber.padStart(2, "0")}`;
 }
 
 /**

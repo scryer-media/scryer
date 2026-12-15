@@ -7636,11 +7636,11 @@ const fr: LocaleDictionary = {
   "activity.import": "Importation",
   "activity.activity": "Activité",
   "activity.history": "Historique",
-  "activity.jobs": "Tâches",
-  "activity.jobs.running": "En cours",
-  "activity.jobs.noRunning": "Aucune tâche en cours.",
-  "activity.jobs.noHistory":
-    "Aucune exécution terminée ne correspond à ces filtres.",
+  "activity.running.title": "En cours dans Scryer",
+  "activity.running.waiting": "Transcodages en attente : {{count}}",
+  "activity.running.showAllFailures": "Afficher tous les échecs ({{count}})",
+  "activity.running.dismissAll": "Tout fermer",
+  "activity.running.openRun": "Voir dans Tâches",
   "activity.jobs.runsInScryer": "S’exécute dans Scryer",
   "activity.jobs.runsOnWorker": "S’exécute sur {{worker}}",
   "activity.jobs.finishesAt": "Fin prévue {{value}}",
@@ -7681,14 +7681,6 @@ const fr: LocaleDictionary = {
   "activity.jobs.services.nextWake": "Prochain réveil {{value}}",
   "activity.jobs.services.noActivity":
     "Aucune activité depuis le démarrage de Scryer",
-  "activity.jobs.filter.kind": "Tâche",
-  "activity.jobs.filter.allKinds": "Toutes les tâches",
-  "activity.jobs.filter.state": "État",
-  "activity.jobs.filter.starter": "Lancée par",
-  "activity.jobs.filter.servicePasses": "Afficher les passes des services",
-  "activity.jobs.starter.user": "Un utilisateur",
-  "activity.jobs.starter.schedule": "Planification",
-  "activity.jobs.starter.system": "Scryer",
   "activity.jobs.progress.items": "{{done}} sur {{total}} éléments",
   "activity.jobs.progress.files": "{{done}} sur {{total}} fichiers",
   "activity.jobs.progress.titles": "{{done}} sur {{total}} titres",
@@ -14749,9 +14741,9 @@ const fr: LocaleDictionary = {
   "tours.release0234.overlays.title": "Superpositions d'affiches",
   "tours.release0234.overlays.body":
     "Scryer peut dessiner des badges de qualité sur vos affiches et les envoyer à vos serveurs multimédias. Choisissez ici les bibliothèques et les modèles.",
-  "tours.release0234.jobs.title": "Les tâches dans Activité",
+  "tours.release0234.jobs.title": "Les tâches longues dans Activité",
   "tours.release0234.jobs.body":
-    "Voyez ce que Scryer fait en arrière-plan, ce qui attend et ce qui est terminé.",
+    "Les analyses, déplacements, transcodages et autres tâches longues s’affichent au-dessus de vos téléchargements pendant leur exécution. Une tâche en échec y reste jusqu’à ce que vous la fermiez.",
   "tours.release0234.notifications.title": "Vos notifications au même endroit",
   "tours.release0234.notifications.body":
     "La cloche conserve les messages que vous avez fermés et affiche les tâches encore en cours en arrière-plan.",

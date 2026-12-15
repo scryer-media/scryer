@@ -11961,6 +11961,16 @@ type JobRunPayload {
 	history can leave out with `excludeServicePasses`.
 	"""
 	servicePass: Boolean!
+	"""
+	Whether the job is work on the library that takes a while and that
+	people wait for, which Activity shows.
+	"""
+	longRunning: Boolean!
+	"""
+	What the run works on, or null when it names no title or the title is
+	not available to the caller.
+	"""
+	subject: JobSubject
 }
 
 """
@@ -12171,6 +12181,24 @@ enum JobSectionValue {
 	Maintenance jobs.
 	"""
 	MAINTENANCE
+}
+
+"""
+The title a job works on, and the episode when it works on one.
+"""
+type JobSubject {
+	"""
+	Name of the title.
+	"""
+	titleName: String!
+	"""
+	Season of the episode, or null for a whole title.
+	"""
+	seasonNumber: String
+	"""
+	Number of the episode in its season, or null for a whole title.
+	"""
+	episodeNumber: String
 }
 
 """
@@ -22523,6 +22551,17 @@ type MutationRoot {
 		id: ID!
 	): JobRunPayload!
 	"""
+	Dismiss failed runs, so `failedJobRuns` leaves them out; they stay in the
+	job history. A system settings manager may dismiss any, anyone else their
+	own. Other ids change nothing. Returns how many runs were dismissed.
+	"""
+	dismissFailedJobRuns(
+		"""
+		Ids of the failed runs.
+		"""
+		ids: [ID!]!
+	): Int!
+	"""
 	Create an indexer configuration with provider, routing, and search defaults.
 	"""
 	createIndexerConfig(
@@ -30301,6 +30340,16 @@ type QueryRoot {
 		The last run of the previous page; omitted starts at the newest run.
 		"""
 		before: JobRunCursorInput
+	): [JobRunPayload!]!
+	"""
+	List failed runs of long-running jobs nobody dismissed, newest first. A
+	system settings manager sees every one, anyone else their own.
+	"""
+	failedJobRuns(
+		"""
+		Maximum runs to return; defaults to 50 and is clamped to 1 through 500.
+		"""
+		limit: Int
 	): [JobRunPayload!]!
 	"""
 	List the most recent run of each scheduled job; jobs that have never run are absent.
@@ -45858,6 +45907,11 @@ type WaitingTranscodeJob {
 	What queued the job, as a job run's trigger.
 	"""
 	startedBy: JobTriggerSourceValue
+	"""
+	The title and episode the media file belongs to, or null when they are
+	not available to the caller.
+	"""
+	subject: JobSubject
 }
 
 """
@@ -45872,6 +45926,10 @@ type WaitingTranscodeJobPage {
 	Whether more jobs follow this page.
 	"""
 	hasMore: Boolean!
+	"""
+	How many waiting jobs the caller sees over every page.
+	"""
+	totalCount: Long!
 }
 
 """

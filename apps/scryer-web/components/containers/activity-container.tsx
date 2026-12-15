@@ -7,6 +7,7 @@ import { useSearchParams } from "react-router";
 import { AssignTrackedDownloadTitleDialog } from "@/components/dialogs/assign-tracked-download-title-dialog";
 import { useManualImportLauncher } from "@/components/common/manual-import-launcher";
 import { ActivityView } from "@/components/views/activity-view";
+import { RunningJobsContainer } from "@/components/containers/running-jobs-container";
 import { LocationOperationPanel } from "@/components/views/activity/location-operation-panel";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
@@ -120,8 +121,11 @@ function mergeDownloadClientFilterOptions(
 
 export const ActivityContainer = memo(function ActivityContainer({
   activitySection,
+  canManageSystemSettings = false,
 }: {
   activitySection: ActivityTab;
+  /** Who may cancel shared runs and open a run in System > Jobs. */
+  canManageSystemSettings?: boolean;
 }) {
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
@@ -826,6 +830,13 @@ export const ActivityContainer = memo(function ActivityContainer({
             <LocationOperationPanel
               operationId={locationOperationId}
               onDismiss={clearLocationOperation}
+            />
+          ) : null
+        }
+        runningJobs={
+          activeTab === "activity" ? (
+            <RunningJobsContainer
+              canManageSystemSettings={canManageSystemSettings}
             />
           ) : null
         }

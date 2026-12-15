@@ -366,20 +366,15 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
               target: ["root-sidebar-nav", "activity"],
               route: "/activity",
             },
-            {
-              labelKey: "activity.jobs",
-              target: ["root-sidebar-activity", "jobs"],
-              route: "/activity/jobs",
-            },
           ],
         },
-        load: () =>
-          Promise.all([
-            import("@/components/containers/activity-container"),
-            import("@/components/containers/activity-jobs-container"),
-          ]),
-        target: ["activity-jobs-runs"],
-        when: ({ permissions }) => permissions.canAccessActivity,
+        load: () => import("@/components/containers/activity-container"),
+        // The block hides when nothing runs, so the tour fills it.
+        panel: { id: "runningJobs" },
+        target: ["activity-running-jobs"],
+        // Anyone else lands on the imports, which have no such block.
+        when: ({ permissions }) =>
+          permissions.canAccessActivity && permissions.canViewLibraryInternals,
       },
       {
         id: "notifications",

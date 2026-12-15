@@ -7261,11 +7261,11 @@ const hu: LocaleDictionary = {
   "activity.import": "Importálás",
   "activity.activity": "Tevékenység",
   "activity.history": "Előzmények",
-  "activity.jobs": "Feladatok",
-  "activity.jobs.running": "Most fut",
-  "activity.jobs.noRunning": "Nem fut feladat.",
-  "activity.jobs.noHistory":
-    "Egyetlen befejezett futás sem felel meg ezeknek a szűrőknek.",
+  "activity.running.title": "Fut a Scryerben",
+  "activity.running.waiting": "Várakozó átkódolások: {{count}}",
+  "activity.running.showAllFailures": "Összes hiba megjelenítése ({{count}})",
+  "activity.running.dismissAll": "Összes elvetése",
+  "activity.running.openRun": "Megtekintés a Feladatokban",
   "activity.jobs.runsInScryer": "A Scryerben fut",
   "activity.jobs.runsOnWorker": "Itt fut: {{worker}}",
   "activity.jobs.finishesAt": "Várható befejezés: {{value}}",
@@ -7304,14 +7304,6 @@ const hu: LocaleDictionary = {
   "activity.jobs.services.nextWake": "Következő ébredés: {{value}}",
   "activity.jobs.services.noActivity":
     "Nincs tevékenység a Scryer indulása óta",
-  "activity.jobs.filter.kind": "Feladat",
-  "activity.jobs.filter.allKinds": "Minden feladat",
-  "activity.jobs.filter.state": "Állapot",
-  "activity.jobs.filter.starter": "Indította",
-  "activity.jobs.filter.servicePasses": "Szolgáltatásfutások megjelenítése",
-  "activity.jobs.starter.user": "Egy felhasználó",
-  "activity.jobs.starter.schedule": "Ütemezés",
-  "activity.jobs.starter.system": "Scryer",
   "activity.jobs.progress.items": "{{done}} / {{total}} elem",
   "activity.jobs.progress.files": "{{done}} / {{total}} fájl",
   "activity.jobs.progress.titles": "{{done}} / {{total}} cím",
@@ -14743,9 +14735,9 @@ const hu: LocaleDictionary = {
   "tours.release0234.overlays.title": "Poszter-overlayek",
   "tours.release0234.overlays.body":
     "A Scryer minőségjelvényeket rajzolhat a poszterekre, és elküldheti őket a médiaszerverekre. A könyvtárak és sablonok itt választhatók ki.",
-  "tours.release0234.jobs.title": "Feladatok a Tevékenységben",
+  "tours.release0234.jobs.title": "Hosszú feladatok a Tevékenységben",
   "tours.release0234.jobs.body":
-    "Itt látható, mit csinál a Scryer a háttérben, mi vár, és mi fejeződött be.",
+    "Az átvizsgálások, áthelyezések, átkódolások és más hosszú feladatok futás közben a letöltések fölött jelennek meg. A sikertelen feladat ott marad, amíg el nem veti.",
   "tours.release0234.notifications.title": "Értesítések egy helyen",
   "tours.release0234.notifications.body":
     "A harang megőrzi a bezárt üzeneteket, és mutatja a háttérben még futó feladatokat.",

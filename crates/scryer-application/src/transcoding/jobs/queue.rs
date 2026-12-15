@@ -1476,6 +1476,19 @@ impl AppUseCase {
         Ok(WaitingTranscodeJobList { jobs, has_more })
     }
 
+    /// How many jobs [`Self::waiting_transcode_jobs`] lists over every page.
+    pub async fn count_waiting_transcode_jobs(&self, actor: &User) -> AppResult<u64> {
+        let queued_by = (!self
+            .has_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?)
+            .then_some(actor.id.as_str());
+        self.services
+            .config
+            .transcode_jobs
+            .count_waiting(queued_by)
+            .await
+    }
+
     /// Changes to the jobs no run shows yet, for Activity to read its page
     /// again.
     pub fn subscribe_waiting_transcode_jobs(&self) -> tokio::sync::watch::Receiver<u64> {

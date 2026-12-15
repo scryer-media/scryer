@@ -491,6 +491,22 @@ pub enum JobKey {
     CustomJob,
 }
 
+/// Every job key [`JobKey::is_long_running`] is true for.
+pub const LONG_RUNNING_JOB_KEYS: [JobKey; 12] = [
+    JobKey::LibraryScanMovies,
+    JobKey::LibraryScanSeries,
+    JobKey::LibraryScanAnime,
+    JobKey::Transcode,
+    JobKey::LocationOperation,
+    JobKey::TitleRename,
+    JobKey::TitleDeletion,
+    JobKey::LibraryDeletion,
+    JobKey::MediaFileDeletion,
+    JobKey::MediaFileRescore,
+    JobKey::RecycleBinRestore,
+    JobKey::RecycleBinPurge,
+];
+
 /// Operation-type prefix of a user-defined job's runs.
 pub const CUSTOM_JOB_OPERATION_PREFIX: &str = "custom_job:";
 
@@ -1003,6 +1019,13 @@ impl JobKey {
             Self::TitleHydration,
         ]
         .into_iter()
+    }
+
+    /// Work on the library that takes a while and that people wait for:
+    /// scans, transcodes, moves and bulk changes. Activity shows these runs
+    /// while they are active and keeps their failures until dismissed.
+    pub fn is_long_running(self) -> bool {
+        LONG_RUNNING_JOB_KEYS.contains(&self)
     }
 
     pub fn uses_library_scan_progress(self) -> bool {

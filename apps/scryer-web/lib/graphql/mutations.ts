@@ -968,6 +968,10 @@ ${JOB_RUN_FIELDS}
   }
 }`;
 
+export const dismissFailedJobRunsMutation = `mutation DismissFailedJobRuns($ids: [ID!]!) {
+  dismissFailedJobRuns(ids: $ids)
+}`;
+
 export const cancelJobRunMutation = `mutation CancelJobRun($id: ID!) {
   cancelJobRun(id: $id) {
 ${ACTIVITY_JOB_RUN_FIELDS}

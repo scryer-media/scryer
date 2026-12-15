@@ -1323,6 +1323,131 @@ async fn job_run_history_can_leave_service_passes_out() {
 }
 
 #[tokio::test]
+async fn undismissed_failures_are_listed_until_dismissed() {
+    let (services, _db) = temp_services("workflow_operation_failure_dismissal").await;
+    let store = workflow_operation_store(&services);
+    let now = Utc::now();
+    let at = |seconds: i64| now - chrono::Duration::seconds(seconds);
+    let users = UserStore::new(services.datastore());
+    for user in ["user-a", "user-b"] {
+        seed_user(&users, user).await;
+    }
+    for (id, key, status, started, actor) in [
+        (
+            "f-1",
+            JobKey::Transcode,
+            JobRunStatus::Failed,
+            at(10),
+            "user-a",
+        ),
+        (
+            "f-2",
+            JobKey::Transcode,
+            JobRunStatus::Completed,
+            at(20),
+            "user-a",
+        ),
+        (
+            "f-3",
+            JobKey::LibraryScanMovies,
+            JobRunStatus::Failed,
+            at(30),
+            "user-b",
+        ),
+        (
+            "f-4",
+            JobKey::RssSync,
+            JobRunStatus::Failed,
+            at(40),
+            "user-a",
+        ),
+        (
+            "f-5",
+            JobKey::TitleRename,
+            JobRunStatus::Failed,
+            at(50),
+            "user-a",
+        ),
+    ] {
+        let run = test_job_run_record(id, key, status, started, started, Some(actor));
+        store.create_job_run(&run).await.expect("create run");
+    }
+    let keys = scryer_application::LONG_RUNNING_JOB_KEYS;
+    let list = async |actor: Option<&str>, limit: usize| {
+        store
+            .list_undismissed_failed_job_runs(&keys, actor, limit)
+            .await
+            .expect("list failures")
+            .into_iter()
+            .map(|run| run.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(list(None, 10).await, ["f-1", "f-3", "f-5"]);
+    assert_eq!(
+        list(None, 2).await,
+        ["f-1", "f-3"],
+        "the limit keeps the newest"
+    );
+    assert_eq!(list(Some("user-a"), 10).await, ["f-1", "f-5"]);
+
+    let ids = ["f-1", "f-2", "f-3", "missing"].map(str::to_string);
+    assert_eq!(
+        store
+            .dismiss_failed_job_runs(&ids, Some("user-a"))
+            .await
+            .expect("dismiss own"),
+        1,
+        "another user's failure and a completed run are left alone"
+    );
+    assert_eq!(list(None, 10).await, ["f-3", "f-5"]);
+    assert_eq!(
+        store
+            .dismiss_failed_job_runs(&ids, None)
+            .await
+            .expect("dismiss any"),
+        1
+    );
+    assert_eq!(list(None, 10).await, ["f-5"]);
+    assert_eq!(
+        store
+            .dismiss_failed_job_runs(&[], None)
+            .await
+            .expect("dismiss nothing"),
+        0
+    );
+    let history = store
+        .list_job_run_history(&Default::default(), None, 10)
+        .await
+        .expect("history");
+    assert_eq!(history.len(), 5, "dismissed runs stay in the history");
+
+    for owner in ["", " AND (actor_user_id || '') = 'user-a'"] {
+        let plan: Vec<String> =
+            sqlx::query_as::<_, (i64, i64, i64, String)>(sqlx::AssertSqlSafe(format!(
+                "EXPLAIN QUERY PLAN SELECT * FROM workflow_operations
+                 WHERE job_key IS NOT NULL AND status = 'failed' AND dismissed_at IS NULL
+                   AND (job_key || '') IN (?, ?){owner}
+                 ORDER BY started_at DESC, id DESC LIMIT ?"
+            )))
+            .bind("transcode")
+            .bind("title_rename")
+            .bind(10)
+            .fetch_all(&services.pool)
+            .await
+            .expect("plan")
+            .into_iter()
+            .map(|row| row.3)
+            .collect();
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("idx_workflow_operations_undismissed_failures"))
+                && !plan.iter().any(|step| step.contains("TEMP B-TREE")),
+            "failures are read from their index in order: {plan:?}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn job_run_history_filters_and_pages_newest_first() {
     let (services, _db) = temp_services("workflow_operation_history_filter").await;
     let store = workflow_operation_store(&services);

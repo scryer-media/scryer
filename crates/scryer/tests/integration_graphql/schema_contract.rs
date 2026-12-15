@@ -909,8 +909,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The removal dialog reads what removing one download may do with its
     // files through `downloadRemovalOptions`: 247.
     assert!(query_field_names.contains(&"downloadRemovalOptions"));
+    // Activity reads the failed runs nobody dismissed through
+    // `failedJobRuns`: 248.
+    assert!(query_field_names.contains(&"failedJobRuns"));
     assert_eq!(
-        query_field_count, 247,
+        query_field_count, 248,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1163,8 +1166,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Running an import that waits out its retry backoff now adds
     // `retryTrackedDownloadImport`: 366.
     assert!(mutation_field_names.contains(&"retryTrackedDownloadImport"));
+    // Activity dismisses failed runs through `dismissFailedJobRuns`: 366->367.
+    assert!(mutation_field_names.contains(&"dismissFailedJobRuns"));
     assert_eq!(
-        mutation_field_count, 366,
+        mutation_field_count, 367,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1990,9 +1995,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Removing a download with its files adds DownloadRemovalOptionsInput and
     // DownloadRemovalOptionsPayload, and running a waiting import now adds
     // RetryTrackedDownloadImportInput: 1306.
+    // What a job works on adds JobSubject: 1307.
     assert_eq!(
         public_types.len(),
-        1306,
+        1307,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2102,7 +2108,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"WaitingTranscodeJobPage"));
     // The removal dialog's options add DownloadRemovalOptionsPayload: 683->684.
     assert!(public_type_names.contains(&"DownloadRemovalOptionsPayload"));
-    assert_eq!(kind_count("OBJECT"), 684);
+    // What a job works on adds JobSubject: 684->685.
+    assert!(public_type_names.contains(&"JobSubject"));
+    assert_eq!(kind_count("OBJECT"), 685);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

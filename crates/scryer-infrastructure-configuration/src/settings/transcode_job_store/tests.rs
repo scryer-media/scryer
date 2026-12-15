@@ -499,6 +499,13 @@ async fn the_waiting_jobs_read_pages_in_queue_order_and_skips_started_and_ended_
         ids(store.list_waiting(Some("user-a"), 10, 0).await.unwrap()),
         ["job-5", "job-0"]
     );
+    for user in [None, Some("user-a"), Some("user-b"), Some("nobody")] {
+        assert_eq!(
+            store.count_waiting(user).await.unwrap() as usize,
+            store.list_waiting(user, 100, 0).await.unwrap().len(),
+            "the count covers what the list shows {user:?}"
+        );
+    }
     let paused = store
         .list_waiting(Some("user-b"), 10, 0)
         .await

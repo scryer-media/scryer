@@ -3,20 +3,16 @@ import test from "node:test";
 
 import en from "../i18n/locales/en.ts";
 import {
-  activityJobHistoryCursor,
-  activityJobHistoryFilter,
-  applyActivityJobEvent,
-  applyWaitingTranscodePage,
-  EMPTY_ACTIVITY_JOB_FILTERS,
+  applyRunningJobEvent,
+  EMPTY_RUNNING_JOBS,
   formatMediaTime,
   IMAGE_JOB_REASON_KEYS,
+  isUnknownRunningJob,
   JOB_RUN_OUTCOME_KEYS,
   JOB_RUN_PHASE_KEYS,
   JOB_RUN_REFUSAL_KEYS,
   JOB_RUN_SOURCE_FALLBACK_KEYS,
   JOB_RUN_STATUS_KEYS,
-  JOB_STARTER_KEYS,
-  JOB_STATE_FILTER_KEYS,
   JOB_TRIGGER_SOURCE_KEYS,
   jobRunCancelOffered,
   jobRunErrorMessage,
@@ -25,12 +21,12 @@ import {
   jobRunRefusalKey,
   jobRunSourceText,
   jobRunWaitingText,
-  matchesActivityJobFilters,
+  jobSubjectText,
+  loadedRunningJobs,
   mergeActivityJobRuns,
   normalizeActivityJobRun,
   normalizeWaitingTranscodeJob,
   normalizeWaitingTranscodeJobs,
-  readThenCatchUp,
   SSH_HOST_RUN_WAIT_KEYS,
   TRANSCODE_JOB_REASON_KEYS,
   waitingTranscodeJobRowId,
@@ -39,6 +35,12 @@ import {
 
 const dictionary = en as Record<string, string>;
 const t = (key: string) => dictionary[key] ?? key;
+
+const SUBJECT = {
+  titleName: "Synthetic Show",
+  seasonNumber: "1",
+  episodeNumber: "7",
+};
 
 function run(overrides: Partial<ActivityJobRun> = {}): ActivityJobRun {
   return {
@@ -64,7 +66,8 @@ function run(overrides: Partial<ActivityJobRun> = {}): ActivityJobRun {
     queue: null,
     sourceRead: null,
     controls: { cancellable: false, pausable: false },
-    servicePass: false,
+    longRunning: true,
+    subject: null,
     transcodeJobId: null,
     runOfTranscodeJob: null,
     ...overrides,
@@ -101,217 +104,102 @@ test("a run payload keeps its controls, worker and typed progress", () => {
   assert.equal(normalizeActivityJobRun({ id: "missing-key" }), null);
 });
 
-test("history asks only for ended runs in the chosen states and starters", () => {
-  assert.deepEqual(activityJobHistoryFilter(EMPTY_ACTIVITY_JOB_FILTERS), {
-    statuses: ["COMPLETED", "WARNING", "FAILED", "CANCELLED"],
-    excludeServicePasses: true,
-  });
-  assert.deepEqual(
-    activityJobHistoryFilter({
-      kind: "RSS_SYNC",
-      states: ["RUNNING", "FAILED"],
-      starters: ["SCHEDULE", "USER"],
-      servicePasses: false,
-    }),
-    {
-      jobKey: "RSS_SYNC",
-      statuses: ["FAILED"],
-      triggerSources: [
-        "SCHEDULED_STARTUP",
-        "SCHEDULED_INTERVAL",
-        "SCHEDULED_DAILY",
-        "MANUAL",
-      ],
-    },
-  );
-  // Only states a run is in before it ends: there is no history to ask for.
-  assert.equal(
-    activityJobHistoryFilter({
-      ...EMPTY_ACTIVITY_JOB_FILTERS,
-      states: ["RUNNING", "PAUSED", "CANCELLING"],
-    }),
-    null,
-  );
-});
+const ids = (rows: readonly ActivityJobRun[]) => rows.map((row) => row.id);
 
-test("the running filter groups every not-yet-ended step under running", () => {
-  const filters = {
-    ...EMPTY_ACTIVITY_JOB_FILTERS,
-    states: ["RUNNING" as const],
-  };
-  assert.equal(
-    matchesActivityJobFilters(run({ status: "QUEUED" }), filters),
-    true,
-  );
-  assert.equal(
-    matchesActivityJobFilters(run({ status: "DISCOVERING" }), filters),
-    true,
-  );
-  assert.equal(
-    matchesActivityJobFilters(run({ status: "PAUSED" }), filters),
-    false,
-  );
-  assert.equal(
-    matchesActivityJobFilters(run(), {
-      ...EMPTY_ACTIVITY_JOB_FILTERS,
-      starters: ["RULE"],
-    }),
-    false,
-  );
-});
-
-test("an ended run leaves the running list and heads history when it matches", () => {
-  const active = run();
-  const state = {
-    active: [active],
-    history: [
-      run({
-        id: "older",
-        status: "COMPLETED",
-        completedAt: "2026-12-01T09:00:00Z",
-      }),
-    ],
-  };
-  const ended = run({
-    status: "CANCELLED",
-    completedAt: "2026-12-01T10:05:00Z",
-    outcomeReason: "JOB_RUN_CANCELLED",
-  });
-
-  const next = applyActivityJobEvent(
-    state,
-    ended,
-    EMPTY_ACTIVITY_JOB_FILTERS,
-    true,
-  );
-  assert.deepEqual(next.active, []);
-  assert.deepEqual(
-    next.history.map((candidate) => candidate.id),
-    ["run-1", "older"],
-  );
-
-  const filtered = applyActivityJobEvent(
-    state,
-    ended,
-    { ...EMPTY_ACTIVITY_JOB_FILTERS, states: ["FAILED"] },
-    true,
-  );
-  assert.deepEqual(filtered.active, []);
-  assert.deepEqual(
-    filtered.history.map((candidate) => candidate.id),
-    ["older"],
-  );
-
-  const hidden = applyActivityJobEvent(
-    state,
-    ended,
-    EMPTY_ACTIVITY_JOB_FILTERS,
-    false,
-  );
-  assert.equal(hidden.history, state.history);
-});
-
-test("history leaves service passes out unless shown or their kind is chosen", () => {
-  assert.deepEqual(
-    activityJobHistoryFilter({
-      ...EMPTY_ACTIVITY_JOB_FILTERS,
-      servicePasses: true,
-    }),
-    { statuses: ["COMPLETED", "WARNING", "FAILED", "CANCELLED"] },
-  );
-  assert.deepEqual(
-    activityJobHistoryFilter({
-      ...EMPTY_ACTIVITY_JOB_FILTERS,
-      kind: "WANTED_WALK",
-    }),
-    {
-      jobKey: "WANTED_WALK",
-      statuses: ["COMPLETED", "WARNING", "FAILED", "CANCELLED"],
-    },
-  );
-
-  const walk = run({
-    id: "walk-1",
-    jobKey: "WANTED_WALK",
-    status: "COMPLETED",
-    completedAt: "2026-12-01T10:05:00Z",
-    servicePass: true,
-  });
-  const state = {
-    active: [run({ id: "walk-1", jobKey: "WANTED_WALK" })],
-    history: [],
-  };
-  const hidden = applyActivityJobEvent(
-    state,
-    walk,
-    EMPTY_ACTIVITY_JOB_FILTERS,
-    true,
-  );
-  assert.deepEqual(hidden.active, []);
-  assert.deepEqual(hidden.history, []);
-  const shown = applyActivityJobEvent(
-    state,
-    walk,
-    { ...EMPTY_ACTIVITY_JOB_FILTERS, servicePasses: true },
-    true,
-  );
-  assert.deepEqual(
-    shown.history.map((candidate) => candidate.id),
-    ["walk-1"],
-  );
-  assert.equal(
-    normalizeActivityJobRun({
-      id: "x",
-      jobKey: "WANTED_WALK",
-      servicePass: true,
-    })?.servicePass,
-    true,
-  );
-});
-
-test("a late progress event does not bring an ended run back", () => {
-  const ended = run({
-    status: "COMPLETED",
-    completedAt: "2026-12-01T10:05:00Z",
-  });
-  const state = { active: [], history: [ended] };
-  assert.equal(
-    applyActivityJobEvent(state, run(), EMPTY_ACTIVITY_JOB_FILTERS, true),
-    state,
-  );
-});
-
-test("active runs are kept in start order whatever the filters", () => {
-  const later = run({ id: "later", startedAt: "2026-12-01T11:00:00Z" });
-  const earlier = run({
-    id: "earlier",
+test("a run that fails moves to the failures and one that completes leaves", () => {
+  const scan = run({ id: "scan", subject: null });
+  const transcode = run({
+    id: "transcode",
     startedAt: "2026-12-01T09:00:00Z",
-    status: "CANCELLING",
+    subject: SUBJECT,
   });
-  const filters = {
-    ...EMPTY_ACTIVITY_JOB_FILTERS,
-    kind: "HOUSEKEEPING" as const,
-  };
-  let state = {
-    active: [] as ActivityJobRun[],
-    history: [] as ActivityJobRun[],
-  };
-  state = applyActivityJobEvent(state, later, filters, true);
-  state = applyActivityJobEvent(state, earlier, filters, true);
+  let state = [scan, transcode].reduce(
+    applyRunningJobEvent,
+    EMPTY_RUNNING_JOBS,
+  );
+  assert.deepEqual(ids(state.active), ["transcode", "scan"], "oldest first");
+
+  state = applyRunningJobEvent(state, run({ id: "scan", status: "COMPLETED" }));
+  assert.deepEqual(ids(state.active), ["transcode"]);
+  assert.deepEqual(state.failed, []);
+
+  // Events carry no title, so the failure keeps the one it was loaded with.
+  const failure = run({ id: "transcode", status: "FAILED", subject: null });
+  state = applyRunningJobEvent(state, failure);
+  assert.deepEqual(state.active, []);
+  assert.deepEqual(ids(state.failed), ["transcode"]);
+  assert.deepEqual(state.failed[0].subject, SUBJECT);
+
+  // Neither a late progress event nor the same failure again changes it once
+  // it was dismissed.
+  const dismissed = { ...state, failed: [] };
+  assert.equal(applyRunningJobEvent(dismissed, run({ id: "scan" })), dismissed);
+  assert.deepEqual(applyRunningJobEvent(dismissed, failure).failed, []);
+});
+
+test("a failure reported again with its reason shows the reason", () => {
+  const bare = run({ id: "scan", status: "FAILED" });
+  const explained = { ...bare, errorText: "The folder is missing." };
+  let state = applyRunningJobEvent(EMPTY_RUNNING_JOBS, bare);
+  state = applyRunningJobEvent(state, run({ id: "newer", status: "FAILED" }));
+  state = applyRunningJobEvent(state, explained);
+  assert.deepEqual(ids(state.failed), ["newer", "scan"], "it keeps its place");
+  assert.equal(state.failed[1].errorText, "The folder is missing.");
+
+  // A report without the reason does not take it away again.
+  state = applyRunningJobEvent(state, bare);
+  assert.equal(state.failed[1].errorText, "The folder is missing.");
+});
+
+test("routine jobs never reach the block", () => {
+  const sync = run({ id: "rss", longRunning: false });
+  assert.equal(
+    applyRunningJobEvent(EMPTY_RUNNING_JOBS, sync),
+    EMPTY_RUNNING_JOBS,
+  );
   assert.deepEqual(
-    state.active.map((candidate) => candidate.id),
-    ["earlier", "later"],
+    loadedRunningJobs(EMPTY_RUNNING_JOBS, [sync], [], []).active,
+    [],
   );
 });
 
-test("the history cursor is the last run shown", () => {
-  assert.equal(activityJobHistoryCursor([]), null);
-  assert.deepEqual(
-    activityJobHistoryCursor([
-      run({ id: "a", startedAt: "2026-12-01T11:00:00Z" }),
-      run({ id: "b", startedAt: "2026-12-01T10:00:00Z" }),
-    ]),
-    { startedAt: "2026-12-01T10:00:00Z", id: "b" },
+test("what happened while the block loaded is newer than the load", () => {
+  const started = run({ id: "started", startedAt: "2026-12-01T11:00:00Z" });
+  const failed = run({ id: "failed", status: "FAILED" });
+  const events = [started, failed];
+  const current = events.reduce(applyRunningJobEvent, EMPTY_RUNNING_JOBS);
+  // The load still says the failed run is active.
+  const loaded = loadedRunningJobs(
+    current,
+    [run({ id: "failed", subject: SUBJECT }), run({ id: "steady" })],
+    [run({ id: "older", status: "FAILED" })],
+    events,
+  );
+  assert.deepEqual(ids(loaded.active), ["steady", "started"]);
+  assert.deepEqual(ids(loaded.failed), ["failed", "older"]);
+  assert.deepEqual(loaded.failed[0].subject, SUBJECT);
+});
+
+test("only a long-running run the block has not loaded asks for its name", () => {
+  const state = applyRunningJobEvent(EMPTY_RUNNING_JOBS, run({ id: "known" }));
+  assert.equal(isUnknownRunningJob(state, run({ id: "known" })), false);
+  assert.equal(isUnknownRunningJob(state, run({ id: "new" })), true);
+  assert.equal(
+    isUnknownRunningJob(state, run({ id: "new", longRunning: false })),
+    false,
+  );
+  assert.equal(
+    isUnknownRunningJob(state, run({ id: "new", status: "COMPLETED" })),
+    false,
+  );
+});
+
+test("a run names its title, and its episode when it has one", () => {
+  assert.equal(jobSubjectText(null), null);
+  assert.equal(jobSubjectText(SUBJECT), "Synthetic Show S01E07");
+  assert.equal(
+    jobSubjectText({ ...SUBJECT, seasonNumber: null, episodeNumber: null }),
+    "Synthetic Show",
   );
 });
 
@@ -549,8 +437,6 @@ test("every key the section uses has English text", () => {
     IMAGE_JOB_REASON_KEYS,
     JOB_RUN_STATUS_KEYS,
     JOB_TRIGGER_SOURCE_KEYS,
-    JOB_STARTER_KEYS,
-    JOB_STATE_FILTER_KEYS,
   ]) {
     for (const key of Object.values(table)) {
       assert.ok(Object.hasOwn(dictionary, key), `missing ${key}`);
@@ -669,57 +555,6 @@ test("a waiting job whose run is listed shows only as that run", () => {
     mergeActivityJobRuns([started], waiting).map((row) => row.id),
     ["run-7", waitingTranscodeJobRowId("job-2")],
   );
-});
-
-test("a refresh asked for during a read runs once the read lands", async () => {
-  const calls: string[] = [];
-  let pending = false;
-  await readThenCatchUp(
-    async () => {
-      calls.push("read");
-      // A change is heard while the page is on its way.
-      pending = true;
-    },
-    () => pending,
-    async () => {
-      calls.push("refresh");
-      pending = false;
-    },
-  );
-  assert.deepEqual(calls, ["read", "refresh"]);
-
-  // With nothing heard, the read is all.
-  calls.length = 0;
-  await readThenCatchUp(
-    async () => {
-      calls.push("read");
-    },
-    () => pending,
-    async () => {
-      calls.push("refresh");
-    },
-  );
-  assert.deepEqual(calls, ["read"]);
-});
-
-test("a waiting page replaces the list at the start and appends after it", () => {
-  const page = (...ids: string[]) =>
-    normalizeWaitingTranscodeJobs(ids.map((id) => ({ id, state: "QUEUED" })));
-  const ids = (rows: readonly ActivityJobRun[]) =>
-    rows.map((row) => row.transcodeJobId);
-
-  const shown = applyWaitingTranscodePage([], page("a", "b"), 0);
-  assert.deepEqual(ids(shown), ["a", "b"]);
-  // The next page appends, leaving out a job already shown.
-  const more = applyWaitingTranscodePage(shown, page("b", "c"), 2);
-  assert.deepEqual(ids(more), ["a", "b", "c"]);
-  // A later page drops what followed its offset before it.
-  assert.deepEqual(ids(applyWaitingTranscodePage(more, page("d"), 1)), [
-    "a",
-    "d",
-  ]);
-  // A fresh first page replaces everything.
-  assert.deepEqual(ids(applyWaitingTranscodePage(more, page("e"), 0)), ["e"]);
 });
 
 test("media time reads as a clock", () => {

@@ -89,4 +89,22 @@ impl JobMutations {
             .map_err(to_gql_error)?;
         Ok(from_job_run(run))
     }
+
+    /// Dismiss failed runs, so `failedJobRuns` leaves them out; they stay in the
+    /// job history. A system settings manager may dismiss any, anyone else their
+    /// own. Other ids change nothing. Returns how many runs were dismissed.
+    async fn dismiss_failed_job_runs(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Ids of the failed runs.")] ids: Vec<ID>,
+    ) -> GqlResult<i32> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let ids: Vec<String> = ids.into_iter().map(|id| id.to_string()).collect();
+        let dismissed = app
+            .dismiss_failed_job_runs(&actor, &ids)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(i32::try_from(dismissed).unwrap_or(i32::MAX))
+    }
 }
