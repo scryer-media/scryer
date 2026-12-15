@@ -13130,8 +13130,8 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.templateName": "名称",
   "settings.overlays.templateNameRequired": "请为模板命名。",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "模板格式版本 {{version}}。字段：{{fields}}。",
+  "settings.overlays.templateFormatVersion": "模板格式版本 {{version}}",
+  "settings.overlays.templateFieldsTitle": "字段",
   "settings.overlays.validate": "检查模板",
   "settings.overlays.addBadge": "添加徽章",
   "settings.overlays.badges": "徽章",

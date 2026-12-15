@@ -14835,8 +14835,9 @@ const de: LocaleDictionary = {
   "settings.overlays.templateName": "Name",
   "settings.overlays.templateNameRequired": "Gib der Vorlage einen Namen.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Vorlagenformat Version {{version}}. Felder: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Vorlagenformat Version {{version}}",
+  "settings.overlays.templateFieldsTitle": "Felder",
   "settings.overlays.validate": "Vorlage prüfen",
   "settings.overlays.addBadge": "Abzeichen hinzufügen",
   "settings.overlays.badges": "Abzeichen",

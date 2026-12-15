@@ -1,14 +1,9 @@
 import * as React from "react";
-import {
-  ChevronDown,
-  Layers,
-  Loader2,
-  Plus,
-  Shuffle,
-  Trash2,
-} from "lucide-react";
+import { ChevronDown, Plus, Shuffle, Trash2 } from "lucide-react";
 
 import { ColorField } from "@/components/common/color-picker-popover";
+import { LazyCodeEditor } from "@/components/common/lazy-code-editor";
+import { LoadingMark } from "@/components/common/loading-mark";
 import { TemplateTokenInput } from "@/components/common/template-token-input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -33,7 +28,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import type { Translate } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useFacets } from "@/lib/facets/use-facets";
@@ -418,29 +412,47 @@ export function SettingsPosterOverlayTemplateEditor({
                 </button>
               </CollapsibleTrigger>
             ) : null}
-            <CollapsibleContent className="mt-2 space-y-1.5">
-              <Label htmlFor="settings-poster-overlays-template-svg">
-                {t("settings.overlays.templateSvg")}
-              </Label>
-              <Textarea
-                id="settings-poster-overlays-template-svg"
-                className="min-h-[240px] font-mono text-xs"
-                spellCheck={false}
-                value={draft.svg}
-                disabled={busy}
-                onChange={(event) =>
-                  setDraft((current) =>
-                    current ? { ...current, svg: event.target.value } : current,
-                  )
-                }
-              />
-              <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-                <Layers className="mr-1 inline size-3.5 align-[-2px]" />
-                {t("settings.overlays.templateHelp", {
-                  version: overview.templateSpecVersion,
-                  fields: overview.templateFields.join(", "),
-                })}
-              </p>
+            <CollapsibleContent className="mt-2 space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="settings-poster-overlays-template-svg-content">
+                  {t("settings.overlays.templateSvg")}
+                </Label>
+                <LazyCodeEditor
+                  id="settings-poster-overlays-template-svg"
+                  language="xml"
+                  value={draft.svg}
+                  readOnly={busy}
+                  minLines={14}
+                  maxLines={32}
+                  onChange={(svg) =>
+                    setDraft((current) =>
+                      current ? { ...current, svg } : current,
+                    )
+                  }
+                />
+                <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
+                  {t("settings.overlays.templateFormatVersion", {
+                    version: overview.templateSpecVersion,
+                  })}
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-[var(--scry-ink2)]">
+                  {t("settings.overlays.templateFieldsTitle")}
+                </span>
+                <ul
+                  id="settings-poster-overlays-template-fields"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {overview.templateFields.map((field) => (
+                    <li key={field}>
+                      <code className="rounded-md border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-1.5 py-0.5 font-[family-name:var(--font-code)] text-[11px] text-[var(--scry-muted2)]">
+                        {`{{${field}}}`}
+                      </code>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </CollapsibleContent>
           </Collapsible>
         </div>
@@ -1508,9 +1520,9 @@ function PreviewPanel({
           {t("settings.overlays.preview")}
         </span>
         {preview.loading ? (
-          <Loader2
-            className="size-4 animate-spin text-[var(--scry-muted3)]"
-            aria-label={t("settings.overlays.previewRendering")}
+          <LoadingMark
+            className="h-4 w-4"
+            label={t("settings.overlays.previewRendering")}
           />
         ) : null}
       </div>

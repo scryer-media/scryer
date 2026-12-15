@@ -8675,8 +8675,9 @@ const ro: LocaleDictionary = {
   "settings.overlays.templateName": "Nume",
   "settings.overlays.templateNameRequired": "Dați un nume șablonului.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Versiunea formatului de șablon: {{version}}. Câmpuri: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Versiunea formatului de șablon: {{version}}",
+  "settings.overlays.templateFieldsTitle": "Câmpuri",
   "settings.overlays.validate": "Verifică șablonul",
   "settings.overlays.addBadge": "Adaugă insignă",
   "settings.overlays.badges": "Insigne",

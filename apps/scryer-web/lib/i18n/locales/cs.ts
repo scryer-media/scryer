@@ -14451,8 +14451,8 @@ const cs: LocaleDictionary = {
   "settings.overlays.templateName": "Název",
   "settings.overlays.templateNameRequired": "Pojmenujte šablonu.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Formát šablony verze {{version}}. Pole: {{fields}}.",
+  "settings.overlays.templateFormatVersion": "Formát šablony verze {{version}}",
+  "settings.overlays.templateFieldsTitle": "Pole",
   "settings.overlays.validate": "Zkontrolovat šablonu",
   "settings.overlays.addBadge": "Přidat odznak",
   "settings.overlays.badges": "Odznaky",
