@@ -207,7 +207,7 @@ export function SettingsPosterOverlayTemplateEditor({
   return (
     <form
       id="settings-poster-overlays-template-form"
-      className="space-y-4 border-t border-[var(--scry-border3)] p-4 sm:p-5"
+      className="space-y-4 border-t border-[var(--scry-border3)] p-4"
       onSubmit={onSave}
     >
       <div className="space-y-1.5">
