@@ -1299,7 +1299,10 @@ async fn resolve_pending_overlapping_tx(
         args.push(SqlArg::Text(request.library_id.clone()));
         args.push(SqlArg::Text(request.identity_fingerprint.clone()));
         "status = 'pending' AND library_id = {} AND identity_fingerprint = {}".to_string()
-    } else if request.external_ids.is_empty() {
+    } else if request.external_ids.is_empty()
+        || (resolution.status == MediaRequestStatus::Rejected
+            && request.requested_monitor_type.as_deref() == Some("advanced"))
+    {
         args.push(SqlArg::Text(request.id.clone()));
         args.push(SqlArg::Text(
             MediaRequestStatus::Pending.as_str().to_string(),
@@ -1322,11 +1325,17 @@ async fn resolve_pending_overlapping_tx(
             args.push(SqlArg::Text(external_id.source.clone()));
             args.push(SqlArg::Text(external_id.value.clone()));
         }
+        let selection_filter = if resolution.status == MediaRequestStatus::Rejected {
+            "AND COALESCE(requested_monitor_type, '') <> 'advanced'"
+        } else {
+            ""
+        };
         format!(
             "status = {{}}
              AND library_id = {{}}
              AND facet = {{}}
              AND identity_fingerprint NOT LIKE 'list-movie:%'
+             {selection_filter}
              AND id IN (
                  SELECT DISTINCT request_id
                    FROM media_request_external_ids
