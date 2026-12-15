@@ -10,7 +10,6 @@ import {
 
 import { ColorField } from "@/components/common/color-picker-popover";
 import { TemplateTokenInput } from "@/components/common/template-token-input";
-import { AddNewButton } from "@/components/common/add-new-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -267,77 +266,81 @@ export function SettingsPosterOverlayTemplateEditor({
           {elements ? (
             <>
               <div className="space-y-2">
-                <Popover open={addOpen} onOpenChange={setAddOpen}>
-                  <PopoverTrigger asChild>
-                    <AddNewButton
-                      id="settings-poster-overlays-add-badge"
-                      icon={Plus}
-                      label={t("settings.overlays.addBadge")}
-                      disabled={busy}
-                    />
-                  </PopoverTrigger>
-                  <PopoverContent align="start" className="w-56 p-1">
-                    <ul
-                      className="flex flex-col"
-                      aria-label={t("settings.overlays.addBadge")}
-                    >
-                      {badgeKindsFor(shape).map((kind) => (
-                        <li key={kind}>
-                          <button
-                            type="button"
-                            id={selectorId(
-                              "settings-poster-overlays-add-badge",
-                              kind,
-                            )}
-                            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-[var(--scry-ink2)] transition-colors hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
-                            onClick={() => {
-                              addElement(kind);
-                              setAddOpen(false);
-                            }}
-                          >
-                            <Plus className="size-3.5 text-[var(--scry-accent)]" />
-                            {kindLabel(kind)}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </PopoverContent>
-                </Popover>
+                <ul
+                  id="settings-poster-overlays-badges"
+                  className="flex flex-wrap items-center gap-2"
+                  aria-label={t("settings.overlays.badges")}
+                >
+                  {elements.map((element, index) => (
+                    <li key={element.key}>
+                      <button
+                        type="button"
+                        id={selectorId(
+                          "settings-poster-overlays-badge",
+                          String(index),
+                        )}
+                        aria-pressed={index === selectedIndex}
+                        className={`rounded-[10px] border px-3 py-1.5 text-left text-xs transition-colors ${
+                          index === selectedIndex
+                            ? "border-[var(--scry-accent,#5b64ff)] bg-[rgba(91,100,255,0.16)] text-[var(--scry-ink2)]"
+                            : "border-[var(--scry-border3)] text-[var(--scry-muted3)] hover:text-[var(--scry-ink2)]"
+                        }`}
+                        onClick={() => setSelected(index)}
+                      >
+                        <span className="font-semibold">
+                          {kindLabel(badgeKind(element))}
+                        </span>
+                        <BadgeChipDetail element={element} />
+                      </button>
+                    </li>
+                  ))}
+                  <li>
+                    <Popover open={addOpen} onOpenChange={setAddOpen}>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          id="settings-poster-overlays-add-badge"
+                          disabled={busy}
+                          className="inline-flex items-center gap-1.5 rounded-[10px] border border-dashed border-[var(--scry-border3)] px-3 py-1.5 text-xs font-semibold text-[var(--scry-accent)] transition-colors hover:border-[var(--scry-accent)] hover:bg-[rgba(var(--scry-accent-rgb),0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] disabled:pointer-events-none disabled:opacity-50"
+                        >
+                          <Plus className="size-3.5" />
+                          {t("settings.overlays.addBadge")}
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent align="start" className="w-56 p-1">
+                        <ul
+                          className="flex flex-col"
+                          aria-label={t("settings.overlays.addBadge")}
+                        >
+                          {badgeKindsFor(shape).map((kind) => (
+                            <li key={kind}>
+                              <button
+                                type="button"
+                                id={selectorId(
+                                  "settings-poster-overlays-add-badge",
+                                  kind,
+                                )}
+                                className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-[var(--scry-ink2)] transition-colors hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
+                                onClick={() => {
+                                  addElement(kind);
+                                  setAddOpen(false);
+                                }}
+                              >
+                                <Plus className="size-3.5 text-[var(--scry-accent)]" />
+                                {kindLabel(kind)}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </PopoverContent>
+                    </Popover>
+                  </li>
+                </ul>
                 {elements.length === 0 ? (
                   <p className={MUTED_TEXT_CLASS}>
                     {t("settings.overlays.noBadges")}
                   </p>
-                ) : (
-                  <ul
-                    id="settings-poster-overlays-badges"
-                    className="flex flex-wrap gap-2"
-                    aria-label={t("settings.overlays.badges")}
-                  >
-                    {elements.map((element, index) => (
-                      <li key={element.key}>
-                        <button
-                          type="button"
-                          id={selectorId(
-                            "settings-poster-overlays-badge",
-                            String(index),
-                          )}
-                          aria-pressed={index === selectedIndex}
-                          className={`rounded-[10px] border px-3 py-1.5 text-left text-xs transition-colors ${
-                            index === selectedIndex
-                              ? "border-[var(--scry-accent,#5b64ff)] bg-[rgba(91,100,255,0.16)] text-[var(--scry-ink2)]"
-                              : "border-[var(--scry-border3)] text-[var(--scry-muted3)] hover:text-[var(--scry-ink2)]"
-                          }`}
-                          onClick={() => setSelected(index)}
-                        >
-                          <span className="font-semibold">
-                            {kindLabel(badgeKind(element))}
-                          </span>
-                          <BadgeChipDetail element={element} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                ) : null}
               </div>
 
               {selectedElement ? (
