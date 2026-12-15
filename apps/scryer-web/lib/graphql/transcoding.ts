@@ -419,10 +419,7 @@ export type TranscodeRecordPresetSource = "PROFILE" | "EFFORT_DEFAULT";
 export type TranscodeRecordHdr = "SDR" | "KEPT" | "KEPT_WITHOUT_METADATA";
 export type TranscodeRecordBitDepth = "SOURCE" | "EIGHT" | "TEN";
 export type TranscodeRecordArgumentsOrigin =
-  | "RUN_BY_SCRYER"
-  | "AWAITING_REPORT"
-  | "REPORTED_BY_WORKER"
-  | "NOT_REPORTED";
+  "RUN_BY_SCRYER" | "AWAITING_REPORT" | "REPORTED_BY_WORKER" | "NOT_REPORTED";
 export type TranscodeRecordExecutor =
   "SCRYER_FFMPEG" | "SSH_HOST" | "REMOTE_WORKER";
 export type TranscodeRecordContentType =

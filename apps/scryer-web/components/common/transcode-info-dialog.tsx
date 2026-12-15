@@ -73,10 +73,7 @@ export function TranscodeInfoButton({
         {t("transcoding.record.button")}
       </button>
       {open ? (
-        <TranscodeInfoDialog
-          mediaFileId={mediaFileId}
-          onOpenChange={setOpen}
-        />
+        <TranscodeInfoDialog mediaFileId={mediaFileId} onOpenChange={setOpen} />
       ) : null}
     </>
   );
@@ -142,10 +139,7 @@ function TranscodeInfoDialog({
         ) : record ? (
           <TranscodeRecordView record={record} t={t} />
         ) : (
-          <p
-            id="transcode-info-none"
-            className="text-sm text-muted-foreground"
-          >
+          <p id="transcode-info-none" className="text-sm text-muted-foreground">
             {t("transcoding.record.none")}
           </p>
         )}
@@ -415,10 +409,7 @@ function audioRows(
   return rows;
 }
 
-function choiceRows(
-  choices: TranscodeRecord["choices"],
-  t: Translate,
-): Row[] {
+function choiceRows(choices: TranscodeRecord["choices"], t: Translate): Row[] {
   const rows: Row[] = [];
   if (choices.encoder) {
     rows.push({
@@ -618,8 +609,8 @@ function toolRows(
           : origin === "NOT_REPORTED"
             ? t("transcoding.record.notReported")
             : FORK_DISTRIBUTIONS.has(tool.distribution)
-          ? t(`transcoding.record.distribution.${tool.distribution}`)
-          : t(`transcoding.workers.ffmpegSource.${tool.distribution}`),
+              ? t(`transcoding.record.distribution.${tool.distribution}`)
+              : t(`transcoding.workers.ffmpegSource.${tool.distribution}`),
     },
   ];
   const optional: Array<[string, string | number | null]> = [
@@ -667,7 +658,10 @@ function FieldTable({
       <Table density="dense">
         <TableBody>
           {rows.map((row, index) => (
-            <TableRow key={`${row.label}-${index}`} data-ui="transcode-info-row">
+            <TableRow
+              key={`${row.label}-${index}`}
+              data-ui="transcode-info-row"
+            >
               <TableCell className="w-56 align-top font-medium text-muted-foreground">
                 {row.label}
               </TableCell>

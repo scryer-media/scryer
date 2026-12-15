@@ -1210,8 +1210,7 @@ export function ActivityView({
         onReleaseHeldSources: () => requestReleaseHeldSources(queueItem),
         onMarkFailedSearchAgain: () =>
           requestMarkFailedConfirm(queueItem, false),
-        onMarkFailedOnly: () =>
-          requestMarkFailedConfirm(queueItem, true),
+        onMarkFailedOnly: () => requestMarkFailedConfirm(queueItem, true),
         onRequestDelete: () => {
           setRowBusy(rowId, true);
           setDeleteConfirmItem(queueItem);

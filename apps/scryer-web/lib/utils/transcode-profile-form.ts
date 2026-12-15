@@ -337,8 +337,7 @@ export function normalizeTranscodeProfileDraft(
     hardware: pick(draft.video.hardware, hardwareChoicesFor(encoder, level)),
     bitDepth: simple ? "TEN" : draft.video.bitDepth,
     effort: simple ? "SLOW" : draft.video.effort,
-    byContent:
-      simple || (level !== "EXPERT" && draft.video.byContent),
+    byContent: simple || (level !== "EXPERT" && draft.video.byContent),
   };
   const audio: AudioDraft = simple
     ? {

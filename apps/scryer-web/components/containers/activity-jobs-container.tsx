@@ -312,7 +312,10 @@ export const ActivityJobsContainer = memo(function ActivityJobsContainer({
       void refreshWaiting();
     },
     onError(error) {
-      console.error("[activity-jobs] waiting transcode subscription error:", error);
+      console.error(
+        "[activity-jobs] waiting transcode subscription error:",
+        error,
+      );
     },
   });
 
