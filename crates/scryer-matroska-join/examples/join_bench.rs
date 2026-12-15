@@ -159,6 +159,8 @@ fn job(dir: &Path) -> (JoinJob<FileInput>, Plan) {
         skip_packets: skip,
         keep_packets: keep,
         resume_timestamp: resume,
+        start: None,
+        end: None,
     };
     let job = JoinJob {
         segments: segments.into_iter().map(FileInput).collect(),

@@ -382,6 +382,8 @@ fn parse_spec(path: &str) -> JoinJob<FileInput> {
                     skip_packets: skip.parse().expect("skip"),
                     keep_packets: opt(keep),
                     resume_timestamp: opt(resume),
+                    start: None,
+                    end: None,
                 }),
             [] => {}
             _ => panic!("bad spec line: {line}"),

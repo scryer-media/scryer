@@ -261,6 +261,7 @@ mod job;
 mod join;
 mod pgs;
 mod reader;
+mod scan;
 mod tags;
 mod tap;
 mod verify;
@@ -275,6 +276,9 @@ mod tests;
 mod append_tests;
 
 #[cfg(test)]
+mod scan_tests;
+
+#[cfg(test)]
 mod dovi_tests;
 
 pub use append::{
@@ -287,14 +291,15 @@ pub use error::{
     RecordFault, TrackMismatch, reasons,
 };
 pub use job::{
-    AppendPlan, ChapterMark, Connection, DolbyVisionLayers, InputSource, JoinJob, JoinLimits,
-    MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k, TrackContinuation,
-    WorkingFile,
+    AppendPlan, Boundary, ChapterMark, Connection, DolbyVisionLayers, InputSource, JoinJob,
+    JoinLimits, MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k,
+    TrackContinuation, WorkingFile,
 };
 pub use join::{JoinReport, TrackReport, WRITING_APP, join, join_without_digests};
 #[cfg(any(test, feature = "test-support"))]
 pub use pgs::build as pgs_build;
 pub use pgs::{PgsForcedScan, PgsMalformed, pgs_all_forced};
+pub use scan::{PieceEnds, SegmentSpan, TrackEnd, segment_span, side_piece_ends};
 #[cfg(any(test, feature = "test-support"))]
 pub use tap::mp4_walk;
 pub use tap::{SourceTap, TapError, TapOptions, TapStats, tap_reasons};

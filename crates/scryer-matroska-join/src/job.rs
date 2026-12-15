@@ -52,6 +52,50 @@ pub struct TrackContinuation {
     /// kept block must carry, as the checkpoint recorded it. `None` skips
     /// this check; the ordering checks still run.
     pub resume_timestamp: Option<i64>,
+    /// After `skip_packets`, the blocks before this one are dropped as
+    /// well: the track starts at the first block that meets it. `None`
+    /// starts right after the skip.
+    pub start: Option<Boundary>,
+    /// The first block that meets this, and every block after it, is not
+    /// kept: the track ends just before it. A killed run's piece whose
+    /// track ends at [`Boundary::From`] may be cut before that block.
+    /// `None` ends where `keep_packets` says.
+    pub end: Option<Boundary>,
+}
+
+impl TrackContinuation {
+    /// Every block of `track`, from the start of the piece to its end.
+    pub fn whole(track: u64) -> Self {
+        Self {
+            track,
+            skip_packets: 0,
+            keep_packets: None,
+            resume_timestamp: None,
+            start: None,
+            end: None,
+        }
+    }
+}
+
+/// A block of one track of a side piece, found by what it is rather than
+/// by its place in the count: a piece made by a restart holds the same
+/// blocks of the source as the piece it continues, at the same timestamps,
+/// whatever came before them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Boundary {
+    /// The first key block with this timestamp.
+    KeyAt(i64),
+    /// The first block with this timestamp or a later one.
+    From(i64),
+}
+
+impl Boundary {
+    pub(crate) fn met_by(self, ts: i64, key: bool) -> bool {
+        match self {
+            Boundary::KeyAt(t) => key && ts == t,
+            Boundary::From(t) => ts >= t,
+        }
+    }
 }
 
 /// One piece of the side stream and its ledger entry for every track.

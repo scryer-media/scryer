@@ -129,6 +129,7 @@ fn side_file() -> SynthFile {
             0xF0,
         )],
         sized_segment: false,
+        cluster_ticks: None,
     }
 }
 
@@ -152,6 +153,8 @@ fn whole(track: u64) -> TrackContinuation {
         skip_packets: 0,
         keep_packets: None,
         resume_timestamp: None,
+        start: None,
+        end: None,
     }
 }
 
@@ -161,6 +164,8 @@ fn cont(track: u64, skip: u64, keep: Option<u64>, resume: Option<i64>) -> TrackC
         skip_packets: skip,
         keep_packets: keep,
         resume_timestamp: resume,
+        start: None,
+        end: None,
     }
 }
 

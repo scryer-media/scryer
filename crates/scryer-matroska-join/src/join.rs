@@ -462,6 +462,8 @@ fn join_keeping<S: InputSource, W: Write + Seek, K: Kept>(
             st.skip = c.skip_packets;
             st.keep = c.keep_packets;
             st.resume = c.resume_timestamp;
+            st.start = c.start;
+            st.end = c.end;
         }
         sides.push(SideCursor {
             piece: pi,
@@ -1094,6 +1096,12 @@ struct TrackState {
     skip: u64,
     keep: Option<u64>,
     resume: Option<i64>,
+    start: Option<crate::job::Boundary>,
+    end: Option<crate::job::Boundary>,
+    /// The start boundary was met (or there is none).
+    started: bool,
+    /// The end boundary was met.
+    ended: bool,
     /// Blocks of the track read from the piece.
     seen: u64,
     /// Blocks kept.
@@ -1105,7 +1113,14 @@ struct TrackState {
 
 impl TrackState {
     fn keep_reached(&self) -> bool {
-        self.keep.is_some_and(|k| self.kept >= k)
+        self.ended || self.keep.is_some_and(|k| self.kept >= k)
+    }
+
+    /// What a killed run's piece must hold of the track before its cut
+    /// tail: what the ledger keeps, or every block before a
+    /// [`crate::job::Boundary::From`] end.
+    fn cut_allowed(&self) -> bool {
+        self.keep_reached() || matches!(self.end, Some(crate::job::Boundary::From(_)))
     }
 }
 
@@ -1168,6 +1183,15 @@ impl<'a> SideCursor<'a> {
                     if st.seen <= st.skip {
                         continue;
                     }
+                    if !st.started {
+                        if st.start.is_some_and(|s| !s.met_by(b.ts, b.key)) {
+                            continue;
+                        }
+                        st.started = true;
+                    }
+                    if !st.ended && st.end.is_some_and(|e| e.met_by(b.ts, b.key)) {
+                        st.ended = true;
+                    }
                     if st.keep_reached() {
                         if st.after_keep.is_none() {
                             st.after_keep = Some(b.ts);
@@ -1206,7 +1230,7 @@ impl<'a> SideCursor<'a> {
                 Err(RawErr::Eof { at }) => {
                     // A killed run's piece: its cut tail is fine once every
                     // track has what the ledger keeps from it.
-                    if self.states.iter().all(TrackState::keep_reached) {
+                    if self.states.iter().all(TrackState::cut_allowed) {
                         self.finish();
                     } else {
                         return Err(JoinError::Truncated { input, at });
