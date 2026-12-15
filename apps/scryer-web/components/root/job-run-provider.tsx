@@ -8,6 +8,10 @@ import {
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { jobRunDisplayName } from "@/lib/i18n/native-jobs";
+import {
+  JobRunToastContext,
+  type JobRunToastContextValue,
+} from "@/lib/context/job-run-toast-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   acquisitionProgress,
@@ -46,20 +50,6 @@ const INTERACTIVE_JOB_RECONCILE_DELAYS_MS = [
 ] as const;
 const INTERACTIVE_JOB_RECONCILE_LIMIT = 25;
 const APPLICATION_UPGRADE_RUN_STORAGE_KEY = "scryer:application-upgrade-run";
-
-type JobRunToastContextValue = {
-  /** Every run the stream and the active-runs load have surfaced, newest state each. */
-  runs: JobRun[];
-  cancelAcquisitionSearch: (runId: string) => Promise<void>;
-  registerInteractiveJobRun: (
-    run: JobRun,
-    onTerminal?: (run: JobRun) => void,
-  ) => () => void;
-};
-
-const JobRunToastContext = React.createContext<JobRunToastContextValue | null>(
-  null,
-);
 
 // Jobs whose progress and outcome are shown where they were started, so the
 // shared job toast stays out of the way: library scans have their own toast,
