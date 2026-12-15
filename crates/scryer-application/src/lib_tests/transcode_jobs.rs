@@ -4433,6 +4433,22 @@ mod local_ffmpeg {
         })
         .await;
 
+        // A process started with transcoding turned off ran none of it, so
+        // its own clean stop marks nothing.
+        let disabled = disabled_instance(&lab.f);
+        disabled
+            .run_transcode_dispatcher(tokio_util::sync::CancellationToken::new())
+            .await;
+        disabled.stop_transcoding_for_shutdown().await;
+        assert!(
+            lab.f
+                .jobs
+                .take_clean_stops()
+                .await
+                .expect("read")
+                .is_empty()
+        );
+
         lab.f.app.stop_transcoding_for_shutdown().await;
         // Once stopping, no dispatch round starts anything.
         let other = lab.job_named("file-other").await;

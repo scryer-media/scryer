@@ -4848,8 +4848,13 @@ impl AppUseCase {
     /// A clean shutdown. From here on no job starts and no join begins, and
     /// each job Scryer is running part of itself is marked, so the next start
     /// takes it up again instead of failing it as one Scryer died under.
-    /// Done once: every caller waits for that one.
+    /// Done once: every caller waits for that one. While the host turned
+    /// transcoding off nothing ran here, so no job is marked: one an earlier
+    /// start died under must not look cleanly stopped.
     pub async fn stop_transcoding_for_shutdown(&self) {
+        if self.transcoding_disabled_by_environment() {
+            return;
+        }
         let queue = self.transcode_queue();
         queue
             .clean_stop

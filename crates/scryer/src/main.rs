@@ -3810,15 +3810,13 @@ fn transcoding_disabled_from_env() -> bool {
     let resolved = resolve_transcoding_disabled(raw.as_deref());
     if resolved.unrecognised {
         tracing::warn!(
-            variable = env,
             value = raw.as_deref().unwrap_or_default(),
-            "the value is neither true nor false; transcoding is turned off"
+            "{env} is neither true nor false; transcoding is turned off"
         );
     }
     if resolved.disabled {
         tracing::info!(
-            variable = env,
-            "transcoding is turned off by the environment; no transcoding work runs and nothing in Scryer turns it back on"
+            "transcoding is turned off by {env}; no transcoding work runs and nothing in Scryer turns it back on"
         );
     }
     resolved.disabled
