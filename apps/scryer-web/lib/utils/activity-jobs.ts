@@ -730,6 +730,8 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_PAUSED_BY_SCHEDULE: "transcoding.job.reason.pausedBySchedule",
   TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH:
     "transcoding.job.reason.pausedByPauseSwitch",
+  TRANSCODE_DISABLED_BY_ENVIRONMENT:
+    "transcoding.refusal.disabledByEnvironment",
   TRANSCODE_JOB_WAITING_FOR_SCHEDULE:
     "transcoding.job.reason.waitingForSchedule",
   TRANSCODE_JOB_WAITING_FOR_PAUSE_SWITCH:

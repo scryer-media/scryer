@@ -2096,7 +2096,7 @@ async fn bootstrap_application(
         });
     }
     // While the host turned transcoding off, nothing of it starts: no release
-    // lookup, no worker link, no auto-update and no dispatcher.
+    // lookup, no worker link and no auto-update, and nothing is dispatched.
     if !transcoding_disabled {
         // The newest transcode worker release, looked up only while a worker
         // is registered and at most once per freshness period. Lists read the
@@ -2326,7 +2326,9 @@ async fn bootstrap_application(
             tracing::warn!(error = %error, "could not reserve lifecycle searches; preserved interrupted jobs for the next restart");
         }
     }
-    if !transcoding_disabled {
+    {
+        // While the host turned transcoding off it only reads the open jobs
+        // once, to show them, and ends.
         // Started after the reconciler, so a run the first pass starts is
         // never taken for one the previous process left. Waits on its wake,
         // so it does nothing while no job is open.

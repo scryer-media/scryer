@@ -45,6 +45,7 @@ use super::{
 use crate::disk::{Disk, Remove};
 use crate::domain_events::DomainEventActor;
 use crate::import::workflow::disc_import::{EndedDiscCopy, settle_ended_disc_copies};
+use crate::transcoding::availability;
 use crate::transcoding::content::TitleContentSignals;
 use crate::transcoding::executors::ExecutorRef;
 use crate::transcoding::record::{EncoderInput, RecordExecutor, ToolIdentity, TranscodeRecord};
@@ -2020,7 +2021,6 @@ impl AppUseCase {
         match control {
             WaitingControl::Pause => self.pause_transcode_job_in(&mut state, id).await?,
             WaitingControl::Resume => {
-                self.ensure_transcoding_allowed()?;
                 if self.resume_transcode_job_in(&mut state, id).await? {
                     drop(state);
                     queue.ring();
@@ -2310,12 +2310,20 @@ impl AppUseCase {
         // back, and no clean-stop mark is used up, so a start without the
         // switch finds every job as it was left.
         if self.transcoding_disabled_by_environment() {
-            for job in store.list_open(MAX_OPEN_JOBS).await? {
+            let jobs = store.list_open(MAX_OPEN_JOBS).await?;
+            self.show_held_transcode_runs(state, &jobs).await?;
+            for job in jobs {
                 // A placement an earlier start left unchecked is settled by
                 // the next start that transcodes; until then it is not
                 // cancelled under that check.
                 if in_process_phase(&job) == Some(refusal::PHASE_PLACEMENT) {
                     state.placing.insert(job.id.clone());
+                }
+                if job.state == TranscodeJobState::Queued && !state.runs.contains_key(&job.id) {
+                    self.transcode_queue().waiting_for().insert(
+                        job.id.clone(),
+                        availability::refusal::DISABLED_BY_ENVIRONMENT,
+                    );
                 }
                 self.transcode_queue().note_disc_scratch(&job);
                 state.insert(job);
@@ -2493,12 +2501,7 @@ impl AppUseCase {
                 .await?;
         }
         for (job_id, record) in kept {
-            let controls =
-                AttachedControls::new(DomainEventActor::from(record.actor_user_id.clone()))
-                    .pause_hooks(Arc::new(TranscodeJobControl {
-                        app: self.clone(),
-                        job_id: job_id.clone(),
-                    }));
+            let controls = self.transcode_run_controls(&record, &job_id);
             runs.insert(job_id, self.attach_job_run(record, controls, false).await);
         }
         if !renewed.is_empty() {
@@ -2512,6 +2515,63 @@ impl AppUseCase {
             }
         }
         Ok(runs)
+    }
+
+    /// The controls of a started job's run, taken back with the run.
+    fn transcode_run_controls(
+        &self,
+        record: &crate::JobRunRecord,
+        job_id: &str,
+    ) -> AttachedControls {
+        AttachedControls::new(DomainEventActor::from(record.actor_user_id.clone())).pause_hooks(
+            Arc::new(TranscodeJobControl {
+                app: self.clone(),
+                job_id: job_id.to_string(),
+            }),
+        )
+    }
+
+    /// Show the runs of the started jobs while the host turned transcoding
+    /// off, in one read of the active runs: each waits, says why, and can
+    /// still be cancelled. Nothing is stored, so a start without the switch
+    /// finds every run as it was left. A run whose placement is not settled
+    /// keeps no controls, as a cancel could not reach its job.
+    async fn show_held_transcode_runs(
+        &self,
+        state: &mut QueueState,
+        jobs: &[TranscodeJob],
+    ) -> AppResult<()> {
+        let started: HashMap<&str, &TranscodeJob> = jobs
+            .iter()
+            .filter_map(|job| Some((job.job_run_id.as_deref()?, job)))
+            .collect();
+        if started.is_empty() {
+            return Ok(());
+        }
+        for mut record in self.services.events.job_runs.list_active_job_runs().await? {
+            if record.job_key != JobKey::Transcode {
+                continue;
+            }
+            let Some(job) = started.get(record.id.as_str()) else {
+                continue;
+            };
+            record.activity.transcode_job_id = Some(job.id.clone());
+            if job.state != TranscodeJobState::Paused {
+                record.status = JobRunStatus::Queued;
+                record.activity.queue = Some(JobRunQueueSlot {
+                    position: None,
+                    waiting_for: availability::refusal::DISABLED_BY_ENVIRONMENT.to_string(),
+                });
+            }
+            let controls = if in_process_phase(job) == Some(refusal::PHASE_PLACEMENT) {
+                AttachedControls::new(DomainEventActor::from(record.actor_user_id.clone()))
+            } else {
+                self.transcode_run_controls(&record, &job.id)
+            };
+            let run = self.attach_job_run(record, controls, false).await;
+            state.runs.insert(job.id.clone(), run);
+        }
+        Ok(())
     }
 
     /// Write a job's change to the store and to the queue.
@@ -3035,7 +3095,6 @@ impl AppUseCase {
     /// The resume hook's work: a paused job goes back to the queue. A job
     /// whose cancel was asked for stays where it is for the cancel.
     pub(crate) async fn resume_transcode_job_now(&self, job_id: &str) -> AppResult<()> {
-        self.ensure_transcoding_allowed()?;
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
@@ -3046,7 +3105,9 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Put a paused job back in the queue; whether it went back.
+    /// Put a paused job back in the queue; whether it went back. Refused while
+    /// the host turned transcoding off, except for a cancel, which resumes a
+    /// paused run to reach it and only stops.
     async fn resume_transcode_job_in(
         &self,
         state: &mut QueueState,
@@ -3059,6 +3120,7 @@ impl AppUseCase {
         {
             return Ok(false);
         }
+        self.ensure_transcoding_allowed()?;
         let Some(mut job) = state.jobs.get(job_id).cloned() else {
             return Err(not_found(job_id));
         };
@@ -3088,9 +3150,15 @@ impl AppUseCase {
     /// Run the dispatcher until `stop`, with the watch that ends a job whose
     /// source file was replaced, moved or deleted.
     pub async fn run_transcode_dispatcher(&self, stop: CancellationToken) {
-        // While the host turned transcoding off, nothing is dispatched and no
-        // open job is read or changed: they wait for a start without it.
+        // While the host turned transcoding off, nothing is dispatched. The
+        // open jobs are read once and not changed, so Activity shows that they
+        // wait and can cancel them.
         if self.transcoding_disabled_by_environment() {
+            let queue = self.transcode_queue();
+            let mut state = queue.state.lock().await;
+            if let Err(error) = self.load_transcode_queue(&mut state).await {
+                warn!(error = %error, "could not read the open transcode jobs");
+            }
             return;
         }
         let watch = {

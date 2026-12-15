@@ -6963,6 +6963,7 @@ fn disabled_instance(f: &Fixture) -> AppUseCase {
         .app
         .with_test_overrides(|services| services.with_transcoding_disabled_by_environment(true));
     app.services.config.transcode_queue = Arc::default();
+    app.runtime.jobs.job_run_tracker = crate::JobRunTracker::new();
     app
 }
 
@@ -7276,4 +7277,76 @@ async fn a_disabled_instance_reads_open_jobs_without_changing_them() {
     );
     assert_eq!(f.jobs.writes(), writes, "reading them writes nothing");
     assert_eq!(f.jobs.get(&job.id).await.unwrap().unwrap(), running);
+}
+
+#[tokio::test]
+async fn started_jobs_show_why_they_wait_on_a_disabled_instance_and_can_be_cancelled() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let mut jobs = Vec::new();
+    for (worker, file) in [("One", "file-a"), ("Two", "file-b"), ("Three", "file-c")] {
+        f.worker(worker, software_worker()).await;
+        jobs.push(f.queue(&f.media_file(file).await, &profile).await);
+    }
+    let waiting = f.queue(&f.media_file("file-d").await, &profile).await;
+    f.pass().await;
+    f.app
+        .pause_transcode_job(&f.admin, &jobs[1].id)
+        .await
+        .expect("paused");
+    let mut runs = Vec::new();
+    for job in &jobs {
+        runs.push(f.job(&job.id).await.job_run_id.expect("started"));
+    }
+    assert_eq!(f.job(&waiting.id).await.state, TranscodeJobState::Queued);
+    let writes = f.jobs.writes();
+    let stored_runs = format!("{:?}", f.transcode_runs().await);
+
+    let app = disabled_instance(&f);
+    app.run_transcode_dispatcher(tokio_util::sync::CancellationToken::new())
+        .await;
+    assert_eq!(f.jobs.writes(), writes, "showing the jobs writes none");
+    assert_eq!(
+        format!("{:?}", f.transcode_runs().await),
+        stored_runs,
+        "nor any run"
+    );
+    let off = crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT;
+    let tracker = &app.runtime.jobs.job_run_tracker;
+    let shown = tracker.active_run(&runs[0]).await.expect("shown");
+    assert_eq!(shown.status, JobRunStatus::Queued);
+    assert_eq!(
+        shown.activity.queue.expect("waits").waiting_for,
+        off,
+        "the run says why it waits"
+    );
+    let paused = tracker.active_run(&runs[1]).await.expect("shown");
+    assert_eq!(paused.status, JobRunStatus::Paused);
+    let listed = app
+        .waiting_transcode_jobs(&f.admin, None, 0)
+        .await
+        .expect("waiting jobs");
+    assert_eq!(
+        listed
+            .jobs
+            .iter()
+            .find(|job| job.id == waiting.id)
+            .expect("listed")
+            .waiting_for
+            .as_deref(),
+        Some(off)
+    );
+
+    // Resuming is refused; cancelling works, for a paused run too.
+    assert_disabled(app.resume_job_run(&f.admin, &runs[1]).await, "resume a run");
+    for (job, run) in jobs.iter().zip(&runs).take(2) {
+        app.cancel_job_run(&f.admin, run).await.expect("cancelled");
+        assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Cancelled);
+        assert!(
+            tracker.active_run(run).await.is_none(),
+            "the run ends with its job"
+        );
+    }
+    let left = f.job(&jobs[2].id).await;
+    assert_eq!(left.state, TranscodeJobState::Running, "left as it was");
 }
