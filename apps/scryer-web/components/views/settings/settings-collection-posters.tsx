@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Link } from "react-router";
 import { useClient } from "urql";
 
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -35,6 +36,7 @@ import {
   overlayErrorMessage,
   overlayPayloadError,
 } from "@/lib/utils/overlay-error-message";
+import { buildListsPath } from "@/lib/utils/routing";
 
 const PREVIEW_DELAY_MS = 400;
 const LOGO_TYPES = "image/png,image/jpeg,image/webp";
@@ -397,6 +399,14 @@ export function SettingsCollectionPosters({
     <section id="settings-collection-posters" className={panelClass}>
       <div className={headerClass}>
         <h3 className={titleClass}>{t("settings.collectionPosters.title")}</h3>
+        <Button asChild variant="primary" size="sm">
+          <Link
+            id="settings-collection-posters-lists"
+            to={buildListsPath("public")}
+          >
+            {t("nav.lists")}
+          </Link>
+        </Button>
       </div>
       <div className={`${bodyClass} space-y-2`}>
         <p className={mutedClass}>{t("settings.collectionPosters.help")}</p>
