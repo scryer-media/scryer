@@ -15082,7 +15082,7 @@ const da: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "En anden titel fra denne download er allerede ved at blive gjort til en filmfil for denne import. Dette valg blev ikke brugt: vent til den kopi er færdig, eller annuller den, og vælg så igen.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "Denne downloads disk har allerede placeret en filmfil i biblioteket, så der kopieres ikke flere titler fra den. Downloaden og filen i biblioteket beholdes.",
+    "Denne downloads disk har allerede placeret en filmfil i biblioteket, så der kopieres ikke flere titler fra den. Filen i biblioteket beholdes.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Denne download har allerede placeret denne film i biblioteket, så titlen kopieret fra dens disk blev ikke importeret igen. Filen i biblioteket blev beholdt.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
@@ -15348,7 +15348,7 @@ const da: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Originalfilen beholdes, når dens kodning er i biblioteket.",
   "transcoding.originalHelp.DELETE":
-    "Når dens kodning er verificeret og i biblioteket, fjernes originalfilen – til papirkurven, når den er slået til.",
+    "Når dens kodning er verificeret og i biblioteket, fjernes originalfilen – til papirkurven, når den er slået til. For en disk slettes hele downloaden permanent, inklusive ekstramateriale, når “Fjern fuldførte” er slået til for dens downloadklient. En torrent bliver først færdig med at seede.",
   "transcoding.mediaInfo.sectionSource": "Kodet fra",
   "transcoding.mediaInfo.kind": "Lavet af",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-transkodning",

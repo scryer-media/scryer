@@ -15104,7 +15104,7 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "A letöltés egy másik címéből már készül filmfájl ehhez az importáláshoz. Ez a választás nem lett felhasználva: várja meg, amíg a másolás befejeződik, vagy szakítsa meg, majd válasszon újra.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "Ennek a letöltésnek a lemeze már elhelyezett egy filmfájlt a könyvtárban, ezért róla több cím nem lesz másolva. A letöltés és a könyvtárban lévő fájl megmarad.",
+    "Ennek a letöltésnek a lemeze már elhelyezett egy filmfájlt a könyvtárban, ezért róla több cím nem lesz másolva. A könyvtárban lévő fájl megmarad.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Ez a letöltés már elhelyezte ezt a filmet a könyvtárban, ezért a lemezéről másolt cím nem lett újra importálva. A könyvtárban lévő fájl megmaradt.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
@@ -15371,7 +15371,7 @@ const hu: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Az eredeti fájl megmarad, miután a kódolt változata a könyvtárba került.",
   "transcoding.originalHelp.DELETE":
-    "Amint a kódolt változat ellenőrizve van és a könyvtárba került, a Scryer eltávolítja az eredeti fájlt (a lomtárba, ha az be van kapcsolva).",
+    "Amint a kódolt változat ellenőrizve van és a könyvtárba került, a Scryer eltávolítja az eredeti fájlt (a lomtárba, ha az be van kapcsolva). Lemez esetén a teljes letöltés véglegesen törlődik az extrákkal együtt, ha a „Befejezettek eltávolítása” be van kapcsolva a letöltőkliensénél. A torrent előbb befejezi a seedelést.",
   "transcoding.mediaInfo.sectionSource": "Kódolás forrása",
   "transcoding.mediaInfo.kind": "Készítette",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-átkódolás",

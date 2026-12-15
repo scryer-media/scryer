@@ -6333,7 +6333,7 @@ pub mod import {
     pub const DISC_DOLBY_VISION_NEEDS_REMUX: &str = "IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX";
     /// Another title of this download's disc, or the title of another of its discs, is already being copied into a movie file for this import, so this pick was not copied.
     pub const DISC_OTHER_TITLE_QUEUED: &str = "IMPORT_DISC_OTHER_TITLE_QUEUED";
-    /// This download's disc import already placed a movie file copied from the disc, so no other pick of the download is queued or copied. The download and the library file are kept.
+    /// This download's disc import already placed a movie file copied from the disc, so no other pick of the download is queued or copied. The library file is kept.
     pub const DISC_TITLE_ALREADY_PLACED: &str = "IMPORT_DISC_TITLE_ALREADY_PLACED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[

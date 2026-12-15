@@ -14694,7 +14694,7 @@ const ko: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "이 다운로드의 다른 타이틀을 이 가져오기용 영화 파일로 이미 만드는 중입니다. 이 선택은 사용되지 않았습니다. 그 작업이 끝날 때까지 기다리거나 취소한 뒤 다시 선택하세요.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "이 다운로드의 디스크가 이미 영화 파일을 라이브러리에 넣었으므로, 다른 타이틀은 복사하지 않습니다. 다운로드와 라이브러리 파일은 그대로 유지됩니다.",
+    "이 다운로드의 디스크가 이미 영화 파일을 라이브러리에 넣었으므로, 다른 타이틀은 복사하지 않습니다. 라이브러리 파일은 그대로 유지됩니다.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "이 다운로드가 이미 이 영화를 라이브러리에 넣었으므로, 디스크에서 복사한 타이틀은 다시 가져오지 않았습니다. 라이브러리 파일은 그대로 유지되었습니다.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -14960,7 +14960,7 @@ const ko: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "인코딩이 라이브러리에 들어간 뒤에도 원본 파일은 유지됩니다.",
   "transcoding.originalHelp.DELETE":
-    "인코딩이 검증되어 라이브러리에 들어가면 원본 파일은 제거되며, 휴지통이 켜져 있으면 휴지통으로 이동합니다.",
+    "인코딩이 검증되어 라이브러리에 들어가면 원본 파일은 제거되며, 휴지통이 켜져 있으면 휴지통으로 이동합니다. 디스크의 경우 다운로드 클라이언트에서 ‘완료 시 제거’가 켜져 있으면 부가 영상을 포함한 다운로드 전체가 영구 삭제됩니다. 토렌트는 먼저 시딩을 마칩니다.",
   "transcoding.mediaInfo.sectionSource": "인코딩 원본",
   "transcoding.mediaInfo.kind": "생성 방식",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 트랜스코딩",

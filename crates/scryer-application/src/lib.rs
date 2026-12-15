@@ -526,7 +526,9 @@ pub use import::disc_folder_pick::{
     DiscAudioCodec, DiscAudioLayout, DiscFolderAudioTrack, DiscFolderSubtitleTrack,
     DiscFolderTitle, DiscFolderTitles,
 };
-pub use import_workflow::disc_import::{disc_pick_refusal, manual_pick_payload_is_disc};
+pub use import_workflow::disc_import::{
+    disc_pick_refusal, ended_disc_copy_for_same_title, manual_pick_payload_is_disc,
+};
 pub(crate) use import_workflow::fail_active_manual_import_for_source;
 pub use import_workflow::film_link::{
     FilmLinkAddCandidate, LinkedFilmChoice, LinkedFilmDelete, LinkedFilmOther,
@@ -779,14 +781,14 @@ pub use ports::{
     AcquisitionScopeStateRepository, AcquisitionStateRepository, ArchiveExtractorClient,
     ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
     BackgroundIndexerSearchStrategyState, BlocklistRepository,
-    BuiltinDownloadClientConnectionTester, DISC_DOWNLOAD_KEPT_PAYLOAD_KEY, DatastoreInfo,
-    DelayProfileRepository, DiscDbLookup, DiscDbOutage, DiscDbRecord, DiscDbTitle,
-    DiscoveryAffinityTitle, DiscoveryContextTitle, DiscoveryHomeProjection, DomainEventRepository,
-    DownloadClient, DownloadClientConfigRepository, DownloadClientFeedbackScope,
-    DownloadClientListing, DownloadClientPluginProvider, DownloadClientSnapshotOutcome,
-    DownloadClientStatusRepository, DownloadImportSources, DownloadQueueCommandRepository,
-    DownloadRegistryRepository, DownloadSubmissionRepository, EmbyApiKeyExchange,
-    EmbyApiKeyExchangeCleanup, EmbyAvatar, EmbyConnectAddressStatus,
+    BuiltinDownloadClientConnectionTester, DISC_DOWNLOAD_KEPT_PAYLOAD_KEY,
+    DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY, DatastoreInfo, DelayProfileRepository, DiscDbLookup,
+    DiscDbOutage, DiscDbRecord, DiscDbTitle, DiscoveryAffinityTitle, DiscoveryContextTitle,
+    DiscoveryHomeProjection, DomainEventRepository, DownloadClient, DownloadClientConfigRepository,
+    DownloadClientFeedbackScope, DownloadClientListing, DownloadClientPluginProvider,
+    DownloadClientSnapshotOutcome, DownloadClientStatusRepository, DownloadImportSources,
+    DownloadQueueCommandRepository, DownloadRegistryRepository, DownloadSubmissionRepository,
+    EmbyApiKeyExchange, EmbyApiKeyExchangeCleanup, EmbyAvatar, EmbyConnectAddressStatus,
     EmbyConnectIdentityVerification, EmbyConnectServer, EmbyConnectUserType, EmbyServerIdentity,
     EmbyServerUser, ExternalIdentityVerifier, ExternalImportMonitorSnapshotRepository,
     ExternalImportSetupInstanceApiKeyDraft, ExternalImportSetupSecretDraft,
@@ -846,7 +848,7 @@ pub use ports::{
     TitleListProjection, TitleNameBucketQuery, TitleNameCandidate, TitleRepository,
     TitleRowProjection, TitleSqlPredicate, TotpRepository, UserExternalAccountRepository,
     UserRepository, VerifiedExternalIdentity, WebauthnRepository, WorkflowOperationInfo,
-    WorkflowOperationRepository,
+    WorkflowOperationRepository, disc_download_held,
 };
 pub use ports::{
     AudienceFavorite, AudienceFavoriteAccount, AudienceFavoriteAccountRead, AudienceFavoriteRead,

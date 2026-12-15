@@ -14783,7 +14783,7 @@ const en: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Another title of this download is already being turned into a movie file for this import. This pick was not used: wait for that copy to finish, or cancel it, then pick again.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "This download's disc already placed a movie file in the library, so no other title is copied from it. The download and the library file are kept.",
+    "This download's disc already placed a movie file in the library, so no other title is copied from it. The library file is kept.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "This download already placed this movie in the library, so the title copied from its disc was not imported again. The library file was kept.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -15051,7 +15051,7 @@ const en: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "The original file is kept after its encode is in the library.",
   "transcoding.originalHelp.DELETE":
-    "Once its encode is verified and in the library, the original file is removed, into the Recycle Bin when it is on.",
+    "Once its encode is verified and in the library, the original file is removed, into the Recycle Bin when it is on. For a disc, the whole download is deleted for good, extras included, when Remove Completed is on for its download client. A torrent finishes seeding first.",
   "transcoding.mediaInfo.sectionSource": "Encoded from",
   "transcoding.mediaInfo.kind": "Made by",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer transcode",

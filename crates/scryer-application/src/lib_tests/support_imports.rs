@@ -1648,14 +1648,13 @@ pub(super) struct TrackingImportRepo {
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
     serde_json::from_str::<serde_json::Value>(&record.payload_json).is_ok_and(|payload| {
-        payload["archive_processing_pending"] == true
-            || payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true
+        payload["archive_processing_pending"] == true || crate::disc_download_held(&payload)
     })
 }
 
 fn tracking_payload_keeps_disc(record: &ImportRecord) -> bool {
     serde_json::from_str::<serde_json::Value>(&record.payload_json)
-        .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true)
+        .is_ok_and(|payload| crate::disc_download_held(&payload))
 }
 
 #[async_trait]
@@ -1700,8 +1699,34 @@ impl ImportRepository for TrackingImportRepo {
         let mut payload: serde_json::Value =
             serde_json::from_str(&record.payload_json).unwrap_or_else(|_| serde_json::json!({}));
         payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] = true.into();
+        if let Some(object) = payload.as_object_mut() {
+            object.remove(crate::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY);
+        }
         record.payload_json = payload.to_string();
         Ok(())
+    }
+
+    async fn release_disc_download(&self, import_id: &str) -> AppResult<bool> {
+        let mut records = self.records.lock().await;
+        let Some(record) = records.iter_mut().find(|record| record.id == import_id) else {
+            return Ok(false);
+        };
+        let mut payload: serde_json::Value =
+            serde_json::from_str(&record.payload_json).unwrap_or_else(|_| serde_json::json!({}));
+        if record.status != ImportStatus::Completed
+            || payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] != true
+        {
+            return Ok(false);
+        }
+        if let Some(object) = payload.as_object_mut() {
+            object.remove("archive_processing_pending");
+            object.insert(
+                crate::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY.into(),
+                true.into(),
+            );
+        }
+        record.payload_json = payload.to_string();
+        Ok(true)
     }
 
     async fn record_archive_hold_reason(&self, import_id: &str, reason: &str) -> AppResult<()> {
@@ -1829,7 +1854,7 @@ impl ImportRepository for TrackingImportRepo {
             let payload =
                 serde_json::from_str::<serde_json::Value>(&record.payload_json).unwrap_or_default();
             answer.held |= payload["archive_processing_pending"] == true
-                || payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true;
+                || crate::disc_download_held(&payload);
             answer.library_holds_payload |= payload[crate::LIBRARY_HOLDS_PAYLOAD_KEY] == true;
             for file in crate::UnsettledLibraryFile::from_payload(&payload) {
                 if !answer.library_file_unsettled.contains(&file) {

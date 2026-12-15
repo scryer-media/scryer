@@ -15139,7 +15139,7 @@ const nl: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Een andere titel van deze download wordt voor deze import al omgezet in een filmbestand. Deze keuze is niet gebruikt: wacht tot die omzetting klaar is of annuleer haar, en kies daarna opnieuw.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "De schijf van deze download heeft al een filmbestand in de bibliotheek geplaatst, dus er wordt geen andere titel van gekopieerd. De download en het bestand in de bibliotheek blijven behouden.",
+    "De schijf van deze download heeft al een filmbestand in de bibliotheek geplaatst, dus er wordt geen andere titel van gekopieerd. Het bestand in de bibliotheek blijft behouden.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Deze download heeft deze film al in de bibliotheek geplaatst, dus de titel die van de schijf is gekopieerd is niet opnieuw geïmporteerd. Het bestand in de bibliotheek is behouden.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -15411,7 +15411,7 @@ const nl: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Het originele bestand blijft bewaard nadat de encode in de bibliotheek staat.",
   "transcoding.originalHelp.DELETE":
-    "Zodra de encode gecontroleerd is en in de bibliotheek staat, wordt het originele bestand verwijderd, naar de prullenbak als die aan staat.",
+    "Zodra de encode gecontroleerd is en in de bibliotheek staat, wordt het originele bestand verwijderd, naar de prullenbak als die aan staat. Bij een schijf wordt de hele download definitief verwijderd, inclusief extra's, als ‘Voltooide verwijderen’ aan staat voor de downloadclient. Een torrent wordt eerst uitgeseed.",
   "transcoding.mediaInfo.sectionSource": "Geëncodeerd uit",
   "transcoding.mediaInfo.kind": "Gemaakt door",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-transcodering",

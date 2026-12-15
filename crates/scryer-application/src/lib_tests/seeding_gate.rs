@@ -1758,7 +1758,8 @@ async fn host_cleanup_never_follows_a_symlinked_ancestor_planted_after_the_inven
     let (_root, payload) = host_payload_fixture(&app, &user, &client, &tracked).await;
     std::fs::create_dir(payload.join("Sub")).unwrap();
     std::fs::write(payload.join("Sub").join("clip.mkv"), b"clip").unwrap();
-    let inventory = crate::import::import::inventory_payload_directory_blocking(&payload).unwrap();
+    let inventory =
+        crate::import::import::inventory_payload_directory_blocking(&payload, false).unwrap();
     assert_eq!(inventory.entries.len(), 2);
     let completed = client.completed_downloads.lock().await[0].clone();
 
@@ -8831,6 +8832,14 @@ async fn keep_as_disc_download(imports: &TrackingImportRepo) {
     imports.keep_disc_download(&import_id).await.unwrap();
 }
 
+/// Let the tracked download's one disc import go, as its placement does when
+/// the quality profile deletes originals.
+async fn let_go_as_disc_download(imports: &TrackingImportRepo) {
+    keep_as_disc_download(imports).await;
+    let import_id = imports.records.lock().await[0].id.clone();
+    assert!(imports.release_disc_download(&import_id).await.unwrap());
+}
+
 /// A disc download whose import placed a copied title is never removed or
 /// changed by the cleanup of a terminal download, with or without a durable
 /// claim, for each client family; the same download without the mark is
@@ -8933,7 +8942,7 @@ async fn a_kept_disc_download_survives_terminal_cleanup_for_every_client_family(
 #[tokio::test]
 async fn a_durable_claim_removes_an_ordinary_download_but_never_a_kept_disc_one() {
     for client_type in ["sabnzbd", "qbittorrent"] {
-        for kept in [false, true] {
+        for (kept, let_go) in [(false, false), (true, false), (false, true)] {
             let client = Arc::new(StubDownloadClient::default());
             let (mut app, user, repository) = bootstrap_with_torrent_clients(client.clone());
             repository
@@ -8974,9 +8983,15 @@ async fn a_durable_claim_removes_an_ordinary_download_but_never_a_kept_disc_one(
                 );
             }
             let (_root, payload) = host_payload_fixture(&app, &user, &client, &tracked).await;
+            let disc_index = payload.join("BDMV").join("index.bdmv");
+            std::fs::create_dir(payload.join("BDMV")).unwrap();
+            std::fs::write(&disc_index, b"synthetic index").unwrap();
             let imports = record_completed_download_import(&mut app, &tracked).await;
             if kept {
                 keep_as_disc_download(&imports).await;
+            }
+            if let_go {
+                let_go_as_disc_download(&imports).await;
             }
             let record = cleanup_record_for(&tracked);
             assert!(record.title_id.is_some(), "the cleanup is attributed");
@@ -8998,6 +9013,7 @@ async fn a_durable_claim_removes_an_ordinary_download_but_never_a_kept_disc_one(
                 );
                 assert_eq!(pauses, 0, "{client_type}");
                 assert!(payload.join("movie.mkv").exists(), "{client_type}");
+                assert!(disc_index.exists(), "{client_type}");
             } else {
                 let ran = ran.expect("the claim runs");
                 assert_eq!(
@@ -9010,8 +9026,91 @@ async fn a_durable_claim_removes_an_ordinary_download_but_never_a_kept_disc_one(
                     deleted[0].4,
                     "{client_type}: removed with its files {deleted:?}"
                 );
+                if client_type == "sabnzbd" {
+                    // Scryer removes what this client leaves. Only a disc
+                    // that was let go loses its disc files with the rest.
+                    assert!(!payload.join("movie.mkv").exists(), "{let_go}");
+                    assert_eq!(disc_index.exists(), !let_go, "{let_go}");
+                    assert_eq!(payload.exists(), !let_go, "{let_go}");
+                }
             }
         }
+    }
+}
+
+/// A disc download that was let go is still kept by the rules that keep an
+/// ordinary imported download: "Remove completed" off, and a torrent short
+/// of its seeding goal.
+#[tokio::test]
+async fn a_disc_download_let_go_still_follows_the_removal_settings() {
+    use TerminalDownloadCleanupOutcome::{HeldForSeeding, NotConfigured};
+    for (client_type, remove_completed, ratio, expected) in [
+        ("sabnzbd", false, 5.0, NotConfigured),
+        ("qbittorrent", false, 5.0, NotConfigured),
+        ("qbittorrent", true, 0.1, HeldForSeeding),
+    ] {
+        let case = format!("{client_type} {remove_completed} {ratio}");
+        let client = Arc::new(StubDownloadClient::default());
+        let (mut app, user, repository) = bootstrap_with_torrent_clients(client.clone());
+        repository
+            .durable_cleanup
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        let config =
+            create_enabled_download_client_config(&app, &user, client_type, client_type).await;
+        set_download_client_cleanup_routing(
+            &app,
+            &user,
+            "movie",
+            &config.id,
+            remove_completed,
+            true,
+        )
+        .await;
+        let title = movie_title(&app, &user, "Disc Let Go").await;
+        let mut tracked = tracked_for(
+            &config.id,
+            client_type,
+            "let-go-job",
+            &title,
+            TrackedDownloadState::Imported,
+            true,
+        );
+        observed(
+            DownloadSeedingSnapshot {
+                can_remove: Some(ratio > 1.0),
+                can_move_files: Some(true),
+                seed_ratio: Some(ratio),
+                ..Default::default()
+            },
+            &mut tracked,
+        );
+        tracked.client_item.download_id = Some(tracked.download_id.to_wire());
+        client
+            .history_items
+            .lock()
+            .await
+            .push(tracked.client_item.clone());
+        repository.enrichment_goals.lock().await.insert(
+            ClientJobLocator::new(Some(&config.id), client_type, "let-go-job"),
+            persisted_goals(false),
+        );
+        let (_root, payload) = host_payload_fixture(&app, &user, &client, &tracked).await;
+        let imports = record_completed_download_import(&mut app, &tracked).await;
+        let_go_as_disc_download(&imports).await;
+        let record = cleanup_record_for(&tracked);
+        repository
+            .claimable_cleanup
+            .lock()
+            .await
+            .push(record.clone());
+
+        let ran = crate::import::import::run_claimed_download_cleanup(&app, record, None)
+            .await
+            .expect("the claim runs");
+
+        assert_eq!(ran.2, expected, "{case}");
+        assert!(client.delete_attempts.lock().await.is_empty(), "{case}");
+        assert!(payload.join("movie.mkv").exists(), "{case}");
     }
 }
 

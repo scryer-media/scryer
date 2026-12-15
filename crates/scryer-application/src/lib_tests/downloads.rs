@@ -30058,6 +30058,23 @@ async fn discs_with_the_quality_profile(
         .create_transcode_profile(&fixture.user, draft)
         .await
         .expect("profile created");
+    choose_for_originals(
+        fixture,
+        &profile.id,
+        crate::transcode_profiles::TranscodeOriginal::Keep,
+    )
+    .await;
+    profile.id
+}
+
+/// Set what the title's quality profile does with the originals of the
+/// transcode profile `transcode_profile_id`. The quality profile's id.
+#[cfg(feature = "runtime-media-analysis")]
+async fn choose_for_originals(
+    fixture: &DispositionFixture,
+    transcode_profile_id: &str,
+    original: crate::transcode_profiles::TranscodeOriginal,
+) -> String {
     let quality_profile = fixture
         .app
         .resolve_quality_profile_for_title(&fixture.title)
@@ -30072,12 +30089,12 @@ async fn discs_with_the_quality_profile(
         .transcode_profiles
         .set_quality_profile_transcoding(crate::transcode_profiles::QualityProfileTranscoding {
             quality_profile_id: quality_profile.id.clone(),
-            transcode_profile_id: profile.id.clone(),
-            original: crate::transcode_profiles::TranscodeOriginal::Keep,
+            transcode_profile_id: transcode_profile_id.to_string(),
+            original,
         })
         .await
         .expect("policy set");
-    profile.id
+    quality_profile.id
 }
 
 #[cfg(feature = "runtime-media-analysis")]
@@ -30277,13 +30294,14 @@ async fn a_clear_disc_is_copied_by_a_job_and_its_title_placed_by_the_import() {
         &result.import_id,
         &fixture.title.id,
         &title_file,
+        &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
     )
     .await
     .expect("placed");
     assert!(
         matches!(
             placed,
-            crate::import_workflow::disc_import::DiscImportPlacement::Placed
+            crate::import_workflow::disc_import::DiscImportPlacement::Placed { released: false }
         ),
         "{placed:?}"
     );
@@ -31204,16 +31222,144 @@ async fn place_disc_copy(
         import_id,
         &fixture.title.id,
         &title_file,
+        &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
     )
     .await
     .expect("placed");
     assert!(
         matches!(
             placed,
-            crate::import_workflow::disc_import::DiscImportPlacement::Placed
+            crate::import_workflow::disc_import::DiscImportPlacement::Placed { released: false }
         ),
         "{placed:?}"
     );
+}
+
+/// A disc download is let go only when its copy was queued to delete its
+/// original, the quality profile still says so, and the catalog lists the
+/// file the copy became. Every other case keeps it, and letting it go removes
+/// nothing by itself.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_placed_disc_download_is_let_go_only_when_the_profile_deletes_originals() {
+    use crate::import_workflow::disc_import::{DiscOriginalChoice, release_placed_disc_download};
+    use crate::transcode_profiles::TranscodeOriginal::{Delete, Keep};
+    // Queued with, the profile now, the queuing profile known, the placed
+    // file in the catalog, the cleanup told of the title, and whether the
+    // download is let go.
+    for (queued, now, named, cataloged, told, let_go) in [
+        (Some(Delete), Some(Delete), true, true, true, true),
+        (Some(Delete), Some(Keep), true, true, true, false),
+        (Some(Delete), None, true, true, true, false),
+        (Some(Keep), Some(Delete), true, true, true, false),
+        (None, Some(Delete), true, true, true, false),
+        (Some(Delete), Some(Delete), false, true, true, false),
+        (Some(Delete), Some(Delete), true, false, true, false),
+        (Some(Delete), Some(Delete), true, true, false, false),
+    ] {
+        let case = format!("{queued:?} {now:?} {named} {cataloged} {told}");
+        let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+        let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010"]))
+            .expect("canonical disc");
+        let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+        let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+        let before = tree_bytes(&download_dir);
+        let profile_id = copy_discs_with_the_quality_profile(&fixture).await;
+        let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+            root.clone(),
+            synthetic_film_disc(&[("00800", 41.0, &["00010"])]),
+        )]);
+        let import_id = queue_placeable_manual_import(&fixture).await;
+        pick_disc_title(&fixture, &import_id, &clip, "00800").await;
+        let jobs = open_transcode_jobs(&fixture).await;
+        place_disc_copy(&fixture, &import_id, &jobs[0]).await;
+        let held = |record: &scryer_domain::ImportRecord| {
+            crate::disc_download_held(&serde_json::from_str(&record.payload_json).expect("payload"))
+        };
+        assert!(held(&stored_record(&fixture, &import_id).await), "{case}");
+
+        let quality_profile_id = match now {
+            Some(original) => choose_for_originals(&fixture, &profile_id, original).await,
+            // Another quality profile than the one the choice is stored for.
+            None => {
+                choose_for_originals(&fixture, &profile_id, Delete).await;
+                "another-profile".to_string()
+            }
+        };
+        if !cataloged {
+            for file in primary_movie_files(&fixture).await {
+                fixture
+                    .app
+                    .services
+                    .library
+                    .media_files
+                    .delete_media_file(&file.id)
+                    .await
+                    .expect("the catalog row goes");
+            }
+        }
+        let download_id = scryer_domain::download_identity::DownloadId::new();
+        fixture
+            .import_repo
+            .canonical_ids
+            .lock()
+            .await
+            .insert(import_id.clone(), download_id);
+        fixture
+            .download_submissions
+            .cleanup_attribution_fails
+            .store(!told, std::sync::atomic::Ordering::Relaxed);
+        let released = release_placed_disc_download(
+            &fixture.app,
+            &import_id,
+            &DiscOriginalChoice {
+                original: queued,
+                quality_profile_id: named.then_some(quality_profile_id),
+            },
+        )
+        .await;
+
+        assert_eq!(released, let_go, "{case}");
+        // The removal settings are found by the title's facet, so a download
+        // is let go only with them.
+        let attributed = fixture
+            .download_submissions
+            .cleanup_attributions
+            .lock()
+            .await
+            .clone();
+        assert_eq!(
+            attributed,
+            if let_go {
+                vec![(
+                    download_id.to_string(),
+                    fixture.title.id.clone(),
+                    "movie".to_string(),
+                )]
+            } else {
+                Vec::new()
+            },
+            "{case}"
+        );
+        let record = stored_record(&fixture, &import_id).await;
+        assert_eq!(held(&record), !let_go, "{case}");
+        assert_eq!(
+            crate::disc_pick_refusal(
+                record.status,
+                Some(&record.payload_json),
+                record.result_json.as_deref(),
+                true,
+            )
+            .and_then(|refused| refused.validation_reason().map(str::to_string)),
+            Some(crate::error_reasons::import::DISC_TITLE_ALREADY_PLACED.to_string()),
+            "{case}: a placed disc still takes no other pick"
+        );
+        assert_eq!(
+            tree_bytes(&download_dir),
+            before,
+            "{case}: no file goes here"
+        );
+    }
 }
 
 /// A manual import of the fixture's download whose stored request can be

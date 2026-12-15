@@ -722,7 +722,7 @@ pub(crate) async fn sources_held_by_import_for_entry(
             continue;
         };
         answer.held |= payload["archive_processing_pending"].as_bool() == Some(true)
-            || payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() == Some(true);
+            || crate::disc_download_held(&payload);
         answer.library_holds_payload |=
             payload[crate::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
         for file in crate::UnsettledLibraryFile::from_payload(&payload) {

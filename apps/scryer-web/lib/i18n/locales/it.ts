@@ -15281,7 +15281,7 @@ const it: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Un altro titolo di questo download viene già trasformato in un file del film per questa importazione. Questa scelta non è stata usata: attendi la fine di quella copia oppure annullala, poi scegli di nuovo.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "Il disco di questo download ha già messo un file del film nella libreria, quindi non ne viene copiato nessun altro titolo. Il download e il file della libreria vengono mantenuti.",
+    "Il disco di questo download ha già messo un file del film nella libreria, quindi non ne viene copiato nessun altro titolo. Il file della libreria viene mantenuto.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Questo download ha già messo questo film nella libreria, quindi il titolo copiato dal suo disco non è stato importato di nuovo. Il file della libreria è stato mantenuto.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -15554,7 +15554,7 @@ const it: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Il file originale viene conservato dopo che la sua codifica è nella libreria.",
   "transcoding.originalHelp.DELETE":
-    "Quando la sua codifica è verificata e nella libreria, il file originale viene rimosso, nel cestino se è attivo.",
+    "Quando la sua codifica è verificata e nella libreria, il file originale viene rimosso, nel cestino se è attivo. Per un disco, l’intero download viene eliminato definitivamente, extra compresi, se “Rimuovi completati” è attivo per il suo client di download. Un torrent termina prima il seeding.",
   "transcoding.mediaInfo.sectionSource": "Codificato da",
   "transcoding.mediaInfo.kind": "Creato da",
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodifica di Scryer",

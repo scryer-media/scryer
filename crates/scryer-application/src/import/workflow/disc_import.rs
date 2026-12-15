@@ -1,12 +1,15 @@
 //! A disc import's copied title goes into the library through the import it
 //! came from, as any downloaded movie file does. The disc download itself is
-//! only ever read.
+//! only ever read here. Once its title is in the library and the quality
+//! profile deletes originals, it is handed to the download cleanup, which
+//! removes it only when the removal settings say so.
 
 use super::{
     ImportVideoFile, ManualImportRequestPayload, ReleaseEvidence,
     StoredCompletedImportRequestPayload, base_completed_import_result, import_movie_download,
     resolve_live_manual_import_source,
 };
+use crate::transcode_profiles::TranscodeOriginal;
 use crate::{AppError, AppResult, AppUseCase, ClientJobLocator};
 use chrono::Utc;
 use scryer_domain::{
@@ -17,23 +20,23 @@ use std::path::Path;
 /// What placing a disc import's title came to.
 #[derive(Debug)]
 pub(crate) enum DiscImportPlacement {
-    /// The import placed the title.
-    Placed,
-    /// The import had placed it already, before Scryer stopped.
-    AlreadyPlaced,
+    /// The import placed the title, or had placed it already before Scryer
+    /// stopped. `released` says its download was handed to the cleanup.
+    Placed { released: bool },
     /// The import judged the title and did not place it; its result says why.
     NotPlaced(Box<ImportResult>),
 }
 
 /// Place the copied title `output` of the disc import `import_id` in the
 /// title `title_id`. The file is Scryer's own, in its scratch, and is moved
-/// into the library. The download keeps its sources: no cleanup removes the
-/// disc download because of this import.
+/// into the library. The download keeps its sources unless `original` lets
+/// them go once the title is placed.
 pub(crate) async fn complete_disc_import(
     app: &AppUseCase,
     import_id: &str,
     title_id: &str,
     output: &Path,
+    original: &DiscOriginalChoice,
 ) -> AppResult<DiscImportPlacement> {
     let imports = &app.services.workflow.imports;
     let record = imports.get_import_by_id(import_id).await?.ok_or_else(|| {
@@ -44,12 +47,16 @@ pub(crate) async fn complete_disc_import(
     })?;
     if record.status == ImportStatus::Completed {
         // A stop after the import was written may have left the download
-        // unmarked and its row unsettled; both are safe to repeat.
-        if let Err(error) = imports.keep_disc_download(import_id).await {
+        // unmarked and its row unsettled; both are safe to repeat. One that
+        // was already let go is not held again.
+        if !disc_download_released(&record)
+            && let Err(error) = imports.keep_disc_download(import_id).await
+        {
             tracing::warn!(import_id, error = %error, "could not keep an already placed disc import's download");
         }
+        let released = release_placed_disc_download(app, import_id, original).await;
         settle_placed_disc_download(app, import_id, SettleRow::Now).await;
-        return Ok(DiscImportPlacement::AlreadyPlaced);
+        return Ok(DiscImportPlacement::Placed { released });
     }
     let source = disc_import_source(app, &record).await?;
     let title = app
@@ -145,8 +152,169 @@ pub(crate) async fn complete_disc_import(
         }
         return Ok(DiscImportPlacement::NotPlaced(Box::new(result)));
     }
+    let released = release_placed_disc_download(app, import_id, original).await;
     settle_placed_disc_download(app, import_id, SettleRow::Now).await;
-    Ok(DiscImportPlacement::Placed)
+    Ok(DiscImportPlacement::Placed { released })
+}
+
+/// What was chosen for the disc a title is copied from.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct DiscOriginalChoice {
+    /// The choice the copy was queued with.
+    pub(crate) original: Option<TranscodeOriginal>,
+    /// The quality profile that queued it.
+    pub(crate) quality_profile_id: Option<String>,
+}
+
+/// Whether the import placed its disc title and let its download go.
+pub(crate) fn disc_download_released(record: &crate::ImportRecord) -> bool {
+    serde_json::from_str::<serde_json::Value>(&record.payload_json)
+        .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY] == true)
+}
+
+/// Let the cleanup have the disc download of the placed import `import_id`,
+/// and say whether it has it. The download is let go only when all of this
+/// holds:
+///
+/// - the copy was queued to delete its original, and the quality profile
+///   that queued it still says so;
+/// - the import placed this copy, and the catalog lists the file it placed
+///   for that movie.
+///
+/// The cleanup then removes it only when "Remove completed" is on for its
+/// client and, for a torrent, its seeding goal is met. Anything that cannot
+/// be read, and every other case, keeps the download.
+pub(crate) async fn release_placed_disc_download(
+    app: &AppUseCase,
+    import_id: &str,
+    original: &DiscOriginalChoice,
+) -> bool {
+    if original.original != Some(TranscodeOriginal::Delete) {
+        return false;
+    }
+    let Some(quality_profile_id) = original.quality_profile_id.as_deref() else {
+        return false;
+    };
+    let released = async {
+        let still_deletes = app
+            .services
+            .config
+            .transcode_profiles
+            .list_quality_profile_transcodings()
+            .await?
+            .into_iter()
+            .any(|choice| {
+                choice.quality_profile_id == quality_profile_id
+                    && choice.original == TranscodeOriginal::Delete
+            });
+        if !still_deletes {
+            return Ok::<bool, AppError>(false);
+        }
+        let Some(title) = placed_title(app, import_id).await? else {
+            return Ok(false);
+        };
+        let Some(download_id) = app
+            .services
+            .workflow
+            .imports
+            .canonical_download_id_for_import(import_id)
+            .await?
+        else {
+            return Ok(false);
+        };
+        // The removal settings are looked up by the title's facet. A download
+        // added outside Scryer has none until an import gives it its title.
+        app.services
+            .workflow
+            .download_submissions
+            .set_download_cleanup_attribution(&download_id, &title.id, title.facet.as_str())
+            .await?;
+        app.services
+            .workflow
+            .imports
+            .release_disc_download(import_id)
+            .await
+    }
+    .await;
+    match released {
+        Ok(released) => {
+            if released {
+                tracing::info!(
+                    import_id,
+                    "a disc download's title is in the library; the download follows the removal settings"
+                );
+            }
+            released
+        }
+        Err(error) => {
+            tracing::warn!(import_id, error = %error, "could not let a placed disc import's download go; it is kept");
+            false
+        }
+    }
+}
+
+/// The movie the import `import_id` placed a file for, when the catalog lists
+/// that file for it.
+async fn placed_title(
+    app: &AppUseCase,
+    import_id: &str,
+) -> AppResult<Option<scryer_domain::Title>> {
+    let Some(result) = app
+        .services
+        .workflow
+        .imports
+        .get_import_by_id(import_id)
+        .await?
+        .filter(|record| record.status == ImportStatus::Completed)
+        .and_then(|record| {
+            serde_json::from_str::<ImportResult>(record.result_json.as_deref()?).ok()
+        })
+        .filter(|result| result.decision == ImportDecision::Imported)
+    else {
+        return Ok(None);
+    };
+    let (Some(title_id), Some(placed)) = (result.title_id, result.dest_path) else {
+        return Ok(None);
+    };
+    let cataloged = app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_path(&placed)
+        .await?
+        .is_some_and(|file| file.title_id == title_id);
+    if !cataloged {
+        return Ok(None);
+    }
+    app.services.catalog.titles.get_by_id(&title_id).await
+}
+
+/// Whether an import of a disc download, given its stored status and result,
+/// ended its own copy without a file for the movie that the stored result
+/// `placed` placed. Such an import has no more use for the download. One
+/// that runs, waits for a copy, is completed, or is for another movie does.
+pub fn ended_disc_copy_for_same_title(
+    status: &str,
+    result_json: Option<&str>,
+    placed: &str,
+) -> bool {
+    #[derive(serde::Deserialize)]
+    struct Titled {
+        title_id: Option<String>,
+    }
+    let title = |json: &str| {
+        serde_json::from_str::<Titled>(json)
+            .ok()
+            .and_then(|result| result.title_id)
+    };
+    let Some(result) = result_json else {
+        return false;
+    };
+    ImportStatus::parse(status)
+        .is_some_and(|status| !status.is_active() && status != ImportStatus::Completed)
+        && recorded_disc_copy_end(result).is_some()
+        && !result_waits_for_disc_copy(result)
+        && title(result).is_some_and(|ended| title(placed).as_deref() == Some(&ended))
 }
 
 /// The tracked-state reason a disc download's row is recorded imported
@@ -177,9 +345,9 @@ pub(crate) enum SettleRow {
 
 /// Record the disc download of the placed import `import_id` as imported:
 /// durably, so a restart restores the row imported, then on the tracked row.
-/// The import's mark keeps every cleanup from removing or changing the
-/// download, so its row ends with nothing left to do. A failure is logged;
-/// the import's own recovery asks again.
+/// While the import's mark holds the download, no cleanup removes or changes
+/// it, so its row ends with nothing left to do. A failure is logged; the
+/// import's own recovery asks again.
 pub(crate) async fn settle_placed_disc_download(app: &AppUseCase, import_id: &str, how: SettleRow) {
     let imports = &app.services.workflow.imports;
     let record = match imports.get_import_by_id(import_id).await {
@@ -440,7 +608,7 @@ const DISC_OTHER_TITLE_QUEUED_MESSAGE: &str = "Another title of this download is
 
 /// The word for a pick refused because the download's disc import already
 /// placed its movie file.
-const DISC_TITLE_ALREADY_PLACED_PICK_MESSAGE: &str = "This download's disc already placed a movie file in the library, so no other title is copied from it. The download and the library file are kept.";
+const DISC_TITLE_ALREADY_PLACED_PICK_MESSAGE: &str = "This download's disc already placed a movie file in the library, so no other title is copied from it. The library file is kept.";
 
 /// Whether a manual pick may be queued over `existing`, an import of the same
 /// download, and the refusal when it may not. Decided from the stored import

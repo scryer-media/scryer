@@ -15074,7 +15074,7 @@ const ja: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "このダウンロードの別のタイトルが、このインポート用にすでに動画ファイルへ変換されています。この選択は使用されませんでした。その変換が終わるのを待つか取り消してから、もう一度選択してください。",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "このダウンロードのディスクはすでに映画ファイルをライブラリに配置しているため、ほかのタイトルはコピーされません。ダウンロードとライブラリのファイルはそのまま残されます。",
+    "このダウンロードのディスクはすでに映画ファイルをライブラリに配置しているため、ほかのタイトルはコピーされません。ライブラリのファイルはそのまま残されます。",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "このダウンロードはすでにこの映画をライブラリに配置しているため、ディスクからコピーしたタイトルは再度インポートされませんでした。ライブラリのファイルはそのまま残されています。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -15346,7 +15346,7 @@ const ja: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "エンコードがライブラリに入った後も元のファイルは残ります。",
   "transcoding.originalHelp.DELETE":
-    "エンコードが検証されてライブラリに入ると、元のファイルは削除されます。ごみ箱が有効な場合はごみ箱に移動します。",
+    "エンコードが検証されてライブラリに入ると、元のファイルは削除されます。ごみ箱が有効な場合はごみ箱に移動します。ディスクの場合、ダウンロードクライアントで「完了時に削除」が有効なら、特典を含むダウンロード全体が完全に削除されます。トレントは先にシードを完了します。",
   "transcoding.mediaInfo.sectionSource": "エンコード元",
   "transcoding.mediaInfo.kind": "作成元",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer のトランスコード",

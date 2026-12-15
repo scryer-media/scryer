@@ -15112,7 +15112,7 @@ const nb: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "En annen tittel fra denne nedlastingen blir allerede gjort om til en filmfil for denne importen. Dette valget ble ikke brukt: vent til kopieringen er ferdig, eller avbryt den, og velg deretter på nytt.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "Disken i denne nedlastingen har allerede plassert en filmfil i biblioteket, så ingen andre titler kopieres fra den. Nedlastingen og filen i biblioteket beholdes.",
+    "Disken i denne nedlastingen har allerede plassert en filmfil i biblioteket, så ingen andre titler kopieres fra den. Filen i biblioteket beholdes.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Denne nedlastingen har allerede plassert denne filmen i biblioteket, så tittelen som ble kopiert fra disken ble ikke importert på nytt. Filen i biblioteket ble beholdt.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
@@ -15377,7 +15377,7 @@ const nb: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Originalfilen beholdes etter at kodingen er i biblioteket.",
   "transcoding.originalHelp.DELETE":
-    "Når kodingen er verifisert og i biblioteket, fjernes originalfilen, til papirkurven når den er slått på.",
+    "Når kodingen er verifisert og i biblioteket, fjernes originalfilen, til papirkurven når den er slått på. For en disk slettes hele nedlastingen permanent, inkludert ekstramateriale, når «Fjern fullførte» er slått på for nedlastingsklienten. En torrent blir først ferdig med å seede.",
   "transcoding.mediaInfo.sectionSource": "Kodet fra",
   "transcoding.mediaInfo.kind": "Laget av",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-omkoding",

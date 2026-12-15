@@ -13549,7 +13549,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "此下载的另一个标题已在为本次导入转换为影片文件。此选择未被使用：请等待该转换完成或将其取消，然后重新选择。",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "此下载的光盘已将一个电影文件放入媒体库，因此不会再从中复制其他标题。下载和媒体库中的文件均保留。",
+    "此下载的光盘已将一个电影文件放入媒体库，因此不会再从中复制其他标题。媒体库中的文件会保留。",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "此下载已将这部电影放入媒体库，因此未再次导入从其光盘复制的标题。媒体库中的文件已保留。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -13797,7 +13797,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.original.DELETE": "删除原始文件",
   "transcoding.originalHelp.KEEP": "编码进入媒体库后，原始文件会保留。",
   "transcoding.originalHelp.DELETE":
-    "编码经过验证并进入媒体库后，原始文件会被移除；回收站开启时移入回收站。",
+    "编码经过验证并进入媒体库后，原始文件会被移除；回收站开启时移入回收站。对于光盘，如果其下载客户端开启了“移除已完成”，整个下载（包括花絮）会被永久删除。种子会先完成做种。",
   "transcoding.mediaInfo.sectionSource": "编码来源",
   "transcoding.mediaInfo.kind": "生成方式",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 转码",

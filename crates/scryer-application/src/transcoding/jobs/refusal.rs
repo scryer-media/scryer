@@ -284,13 +284,16 @@ pub const IMPORT_REASON_FACT: &str = "importReason";
 /// The media file a placed transcode became.
 pub const PLACED_MEDIA_FILE_FACT: &str = "placedMediaFile";
 /// What happened to the original once its transcode was placed:
-/// [`ORIGINAL_KEPT`] or [`ORIGINAL_REMOVED`].
+/// [`ORIGINAL_KEPT`], [`ORIGINAL_REMOVED`] or [`ORIGINAL_LEFT_TO_CLEANUP`].
 pub const ORIGINAL_FACT: &str = "original";
 /// [`ORIGINAL_FACT`]: the original stays next to its transcode.
 pub const ORIGINAL_KEPT: &str = "KEPT";
 /// [`ORIGINAL_FACT`]: the original was removed the way a replaced file is,
 /// through the recycle bin when it is on.
 pub const ORIGINAL_REMOVED: &str = "REMOVED";
+/// [`ORIGINAL_FACT`]: the original is a disc download, which the download
+/// cleanup removes when the removal settings and the seeding goal allow it.
+pub const ORIGINAL_LEFT_TO_CLEANUP: &str = "LEFT_TO_CLEANUP";
 
 /// The part of a job Scryer runs itself that panicked or was running when
 /// Scryer stopped: [`PHASE_PASS`], [`PHASE_JOIN`] or [`PHASE_PLACEMENT`].

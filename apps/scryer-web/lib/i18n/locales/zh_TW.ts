@@ -13582,7 +13582,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "此下載的另一個標題已在為本次匯入轉換成影片檔案。此選擇未被使用：請等待該轉換完成或將其取消，然後重新選擇。",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "此下載的光碟已將一個電影檔案放入媒體庫，因此不會再從中複製其他標題。下載和媒體庫中的檔案均保留。",
+    "此下載的光碟已將一個電影檔案放入媒體庫，因此不會再從中複製其他標題。媒體庫中的檔案會保留。",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "此下載已將這部電影放入媒體庫，因此未再次匯入從其光碟複製的標題。媒體庫中的檔案已保留。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -13830,7 +13830,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.original.DELETE": "刪除原始檔案",
   "transcoding.originalHelp.KEEP": "編碼進入媒體庫後，原始檔案會保留。",
   "transcoding.originalHelp.DELETE":
-    "編碼經過驗證並進入媒體庫後，原始檔案會被移除；資源回收筒開啟時移入資源回收筒。",
+    "編碼經過驗證並進入媒體庫後，原始檔案會被移除；資源回收筒開啟時移入資源回收筒。對於光碟，如果其下載用戶端開啟了「移除已完成」，整個下載（包括花絮）會被永久刪除。種子會先完成做種。",
   "transcoding.mediaInfo.sectionSource": "編碼來源",
   "transcoding.mediaInfo.kind": "生成方式",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 轉碼",

@@ -172,19 +172,22 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   Operator waits for that copy to end, or cancels its transcode job, then
   picks again; a copy that failed or was cancelled takes a new pick. Once a
   copy placed its file, every later pick of the download is refused with
-  `IMPORT_DISC_TITLE_ALREADY_PLACED`: the placed file and the download stay
-  as they are.
+  `IMPORT_DISC_TITLE_ALREADY_PLACED`: the placed file stays as it is.
   When that copy ends without its file, the import reads
   `IMPORT_DISC_REMUX_ENDED`; when it places it, the import is imported.
   While a copy is queued or runs the download row reads as importing and
   asks for no attention. A copy whose title
   this download already placed is not placed again: the import is imported
   and the row carries `IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD`, with the
-  library file kept. Once a disc import queues a copy, Scryer keeps the disc
-  download for good: no automatic cleanup, seeding-goal stop or removal
-  touches it, and releasing the import's hold is refused with
-  `WORKFLOW_DISC_DOWNLOAD_KEPT`. Operator removes it from the queue by hand
-  when it is no longer wanted.
+  library file kept. Once a disc import queues a copy, Scryer holds the
+  disc download: cleanup and seeding-goal stops leave it alone, and releasing
+  the import's hold is refused with `WORKFLOW_DISC_DOWNLOAD_KEPT`. The hold
+  ends only when the copied movie is in the library and the quality profile's
+  "Original file" is Delete, both when the copy was queued and when it was
+  placed. The download is then treated as any imported one: "Remove
+  completed" on its client decides, a torrent first meets its seeding goal,
+  and the whole download goes, extras included, without the recycle bin.
+  Otherwise the download stays until operator takes it off the queue by hand.
 - `MEDIA_PROBE_CONTAINER_TRUNCATED`: a file is shorter than its container
   declares, so the import is held for review. `attentionDeclaredExtent`
   gives `structure`, `declaredEnd`, `fileLength` and `missingBytes`. In a

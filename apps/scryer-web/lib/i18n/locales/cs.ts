@@ -14891,7 +14891,7 @@ const cs: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Jiný titul z tohoto stahování se pro tento import už převádí na soubor filmu. Tento výběr nebyl použit: počkejte, až převod skončí, nebo jej zrušte, a pak vyberte znovu.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "Disk tohoto stahování už do knihovny umístil soubor filmu, takže se z něj žádný další titul nekopíruje. Stahování i soubor v knihovně zůstávají zachovány.",
+    "Disk tohoto stahování už do knihovny umístil soubor filmu, takže se z něj žádný další titul nekopíruje. Soubor v knihovně zůstává zachován.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Toto stahování už tento film do knihovny umístilo, takže titul zkopírovaný z jeho disku nebyl importován znovu. Soubor v knihovně zůstal zachován.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -15158,7 +15158,7 @@ const cs: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Původní soubor zůstane zachován i poté, co je jeho kódovaná verze v knihovně.",
   "transcoding.originalHelp.DELETE":
-    "Jakmile je kódovaná verze ověřena a v knihovně, původní soubor se odstraní, do koše, je-li zapnutý.",
+    "Jakmile je kódovaná verze ověřena a v knihovně, původní soubor se odstraní, do koše, je-li zapnutý. U disku se natrvalo smaže celé stahování včetně bonusů, je-li u jeho klienta pro stahování zapnuto „Odebrat dokončené“. Torrent nejprve dokončí seedování.",
   "transcoding.mediaInfo.sectionSource": "Zakódováno z",
   "transcoding.mediaInfo.kind": "Vytvořeno",
   "transcoding.mediaInfo.kind.TRANSCODE": "Překódování ve Scryeru",

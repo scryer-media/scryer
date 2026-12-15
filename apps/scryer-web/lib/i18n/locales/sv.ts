@@ -15137,7 +15137,7 @@ const sv: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "En annan titel i den här nedladdningen håller redan på att bli en filmfil för den här importen. Det här valet användes inte: vänta tills kopieringen är klar, eller avbryt den, och välj sedan igen.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "Skivan i den här nedladdningen har redan lagt en filmfil i biblioteket, så ingen annan titel kopieras från den. Nedladdningen och filen i biblioteket behålls.",
+    "Skivan i den här nedladdningen har redan lagt en filmfil i biblioteket, så ingen annan titel kopieras från den. Filen i biblioteket behålls.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Den här nedladdningen har redan lagt den här filmen i biblioteket, så titeln som kopierades från dess skiva importerades inte igen. Filen i biblioteket behölls.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
@@ -15402,7 +15402,7 @@ const sv: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Originalfilen behålls när dess kodning finns i biblioteket.",
   "transcoding.originalHelp.DELETE":
-    "När dess kodning är verifierad och finns i biblioteket tas originalfilen bort, till papperskorgen när den är påslagen.",
+    "När dess kodning är verifierad och finns i biblioteket tas originalfilen bort, till papperskorgen när den är påslagen. För en skiva raderas hela nedladdningen permanent, inklusive extramaterial, när ”Ta bort slutförda” är på för dess nedladdningsklient. En torrent seedar klart först.",
   "transcoding.mediaInfo.sectionSource": "Kodad från",
   "transcoding.mediaInfo.kind": "Skapad av",
   "transcoding.mediaInfo.kind.TRANSCODE": "Omkodning i Scryer",

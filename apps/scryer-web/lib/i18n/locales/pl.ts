@@ -15212,7 +15212,7 @@ const pl: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Inny tytuł z tego pobrania jest już zamieniany w plik filmu na potrzeby tego importu. Ten wybór nie został użyty: poczekaj na zakończenie kopiowania lub je anuluj, a potem wybierz ponownie.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "Płyta tego pobrania umieściła już plik filmu w bibliotece, więc żaden inny tytuł nie jest z niej kopiowany. Pobranie i plik w bibliotece zostają zachowane.",
+    "Płyta tego pobrania umieściła już plik filmu w bibliotece, więc żaden inny tytuł nie jest z niej kopiowany. Plik w bibliotece zostaje zachowany.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "To pobranie umieściło już ten film w bibliotece, więc tytuł skopiowany z jego płyty nie został zaimportowany ponownie. Plik w bibliotece został zachowany.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
@@ -15477,7 +15477,7 @@ const pl: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Oryginalny plik jest zachowywany, gdy jego kodowanie trafi do biblioteki.",
   "transcoding.originalHelp.DELETE":
-    "Gdy kodowanie zostanie zweryfikowane i trafi do biblioteki, oryginalny plik jest usuwany (do kosza, jeśli kosz jest włączony).",
+    "Gdy kodowanie zostanie zweryfikowane i trafi do biblioteki, oryginalny plik jest usuwany (do kosza, jeśli kosz jest włączony). W przypadku płyty całe pobranie, wraz z dodatkami, jest trwale usuwane, gdy „Usuwaj ukończone” jest włączone dla jego klienta pobierania. Torrent najpierw kończy seedowanie.",
   "transcoding.mediaInfo.sectionSource": "Zakodowano z",
   "transcoding.mediaInfo.kind": "Utworzone przez",
   "transcoding.mediaInfo.kind.TRANSCODE": "Transkodowanie Scryera",

@@ -434,6 +434,10 @@ pub(super) type EnrichmentCall = (&'static str, Vec<ClientJobLocator>);
 
 #[derive(Default, Clone)]
 pub(super) struct TrackingDownloadSubmissionRepo {
+    /// The title and facet each download's cleanup was given, in order.
+    pub(super) cleanup_attributions: Arc<Mutex<Vec<(String, String, String)>>>,
+    /// Refuse to give a download's cleanup its title.
+    pub(super) cleanup_attribution_fails: Arc<std::sync::atomic::AtomicBool>,
     pub(super) grabbed_names_gate: Arc<Mutex<Option<NotifyHandshake>>>,
     pub(super) enrichment_canonical_reads: Arc<std::sync::atomic::AtomicUsize>,
     pub(super) enrichment_calls: Arc<Mutex<Vec<EnrichmentCall>>>,
@@ -1249,6 +1253,26 @@ impl TrackingDownloadSubmissionRepo {
 
 #[async_trait]
 impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
+    async fn set_download_cleanup_attribution(
+        &self,
+        id: &scryer_domain::download_identity::DownloadId,
+        title_id: &str,
+        facet: &str,
+    ) -> AppResult<()> {
+        if self
+            .cleanup_attribution_fails
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            return Err(AppError::Repository("the store is unavailable".into()));
+        }
+        self.cleanup_attributions.lock().await.push((
+            id.to_string(),
+            title_id.to_string(),
+            facet.to_string(),
+        ));
+        Ok(())
+    }
+
     async fn record_grabbed_file_names(
         &self,
         _download_id: &scryer_domain::download_identity::DownloadId,

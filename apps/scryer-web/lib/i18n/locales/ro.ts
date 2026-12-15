@@ -15391,7 +15391,7 @@ const ro: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Un alt titlu din această descărcare este deja transformat într-un fișier film pentru acest import. Această alegere nu a fost folosită: așteptați să se termine copierea sau anulați-o, apoi alegeți din nou.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "Discul acestei descărcări a pus deja un fișier de film în bibliotecă, așa că nu se mai copiază niciun alt titlu de pe el. Descărcarea și fișierul din bibliotecă sunt păstrate.",
+    "Discul acestei descărcări a pus deja un fișier de film în bibliotecă, așa că nu se mai copiază niciun alt titlu de pe el. Fișierul din bibliotecă este păstrat.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Această descărcare a pus deja acest film în bibliotecă, așa că titlul copiat de pe discul ei nu a fost importat din nou. Fișierul din bibliotecă a fost păstrat.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
@@ -15659,7 +15659,7 @@ const ro: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Fișierul original este păstrat după ce codificarea sa ajunge în bibliotecă.",
   "transcoding.originalHelp.DELETE":
-    "După ce codificarea sa este verificată și ajunge în bibliotecă, fișierul original este eliminat, în coșul de reciclare când acesta este activat.",
+    "După ce codificarea sa este verificată și ajunge în bibliotecă, fișierul original este eliminat, în coșul de reciclare când acesta este activat. Pentru un disc, întreaga descărcare este ștearsă definitiv, inclusiv materialele bonus, când „Elimină finalizatele” este activat pentru clientul ei de descărcare. Un torrent termină mai întâi seedingul.",
   "transcoding.mediaInfo.sectionSource": "Codificat din",
   "transcoding.mediaInfo.kind": "Realizat de",
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodare Scryer",

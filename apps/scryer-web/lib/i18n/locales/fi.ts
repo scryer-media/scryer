@@ -15045,7 +15045,7 @@ const fi: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Tämän latauksen toisesta nimikkeestä tehdään jo elokuvatiedostoa tätä tuontia varten. Tätä valintaa ei käytetty: odota, että kopiointi valmistuu, tai peruuta se ja valitse sitten uudelleen.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "Tämän latauksen levy on jo tuonut elokuvatiedoston kirjastoon, joten siltä ei kopioida muita nimikkeitä. Lataus ja kirjaston tiedosto säilytetään.",
+    "Tämän latauksen levy on jo tuonut elokuvatiedoston kirjastoon, joten siltä ei kopioida muita nimikkeitä. Kirjaston tiedosto säilytetään.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Tämä lataus on jo tuonut tämän elokuvan kirjastoon, joten sen levyltä kopioitua nimikettä ei tuotu uudelleen. Kirjaston tiedosto säilytettiin.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
@@ -15311,7 +15311,7 @@ const fi: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Alkuperäinen tiedosto säilytetään, kun sen koodaus on kirjastossa.",
   "transcoding.originalHelp.DELETE":
-    "Kun koodaus on tarkistettu ja kirjastossa, alkuperäinen tiedosto poistetaan, roskakoriin, jos se on käytössä.",
+    "Kun koodaus on tarkistettu ja kirjastossa, alkuperäinen tiedosto poistetaan, roskakoriin, jos se on käytössä. Levyn kohdalla koko lataus lisämateriaaleineen poistetaan pysyvästi, kun ”Poista valmistuneet” on käytössä sen latausohjelmalle. Torrent jaetaan ensin loppuun.",
   "transcoding.mediaInfo.sectionSource": "Koodattu lähteestä",
   "transcoding.mediaInfo.kind": "Tekijä",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryerin transkoodaus",

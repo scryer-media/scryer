@@ -15284,7 +15284,7 @@ const de: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Ein anderer Titel dieses Downloads wird für diesen Import bereits in eine Filmdatei umgewandelt. Diese Auswahl wurde nicht verwendet: Warten Sie, bis diese Umwandlung abgeschlossen ist, oder brechen Sie sie ab, und wählen Sie dann erneut.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "Die Disc dieses Downloads hat bereits eine Filmdatei in die Bibliothek gelegt, daher wird kein weiterer Titel von ihr kopiert. Der Download und die Datei in der Bibliothek bleiben erhalten.",
+    "Die Disc dieses Downloads hat bereits eine Filmdatei in die Bibliothek gelegt, daher wird kein weiterer Titel von ihr kopiert. Die Datei in der Bibliothek bleibt erhalten.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Dieser Download hat diesen Film bereits in die Bibliothek gelegt, daher wurde der von seiner Disc kopierte Titel nicht erneut importiert. Die Datei in der Bibliothek wurde behalten.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -15555,7 +15555,7 @@ const de: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Die Originaldatei bleibt erhalten, nachdem ihre Kodierung in der Bibliothek ist.",
   "transcoding.originalHelp.DELETE":
-    "Sobald die Kodierung geprüft und in der Bibliothek ist, wird die Originaldatei entfernt, in den Papierkorb, wenn er aktiviert ist.",
+    "Sobald die Kodierung geprüft und in der Bibliothek ist, wird die Originaldatei entfernt, in den Papierkorb, wenn er aktiviert ist. Bei einer Disc wird der gesamte Download samt Extras endgültig gelöscht, wenn „Abgeschlossene entfernen“ für seinen Download-Client aktiviert ist. Ein Torrent wird zuerst fertig geseedet.",
   "transcoding.mediaInfo.sectionSource": "Kodiert aus",
   "transcoding.mediaInfo.kind": "Erstellt durch",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-Transkodierung",

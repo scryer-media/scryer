@@ -10065,8 +10065,22 @@ pub const ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY: &str = "archive_processing_released
 /// it. While any import of a download carries it, no cleanup removes the
 /// download, its client entry or its files; only the operator's own removal
 /// does. Nothing clears it, and an operator's release of held sources is
-/// refused for it.
+/// refused for it. [`DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY`] beside it ends the
+/// hold and leaves the mark.
 pub const DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: &str = "disc_download_kept";
+
+/// Import payload key set beside [`DISC_DOWNLOAD_KEPT_PAYLOAD_KEY`] once the
+/// copied title is in the library and the quality profile deletes originals.
+/// The download is then cleaned up as any imported download is: the client's
+/// "Remove completed" and the seeding gate still decide. A requeue or a new
+/// copy of the import drops it, which holds the download again.
+pub const DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY: &str = "disc_download_released";
+
+/// Whether an import payload holds a disc download against every cleanup.
+pub fn disc_download_held(payload: &serde_json::Value) -> bool {
+    payload[DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() == Some(true)
+        && payload[DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY].as_bool() != Some(true)
+}
 
 /// Import payload key set when the download's file turned out to be the
 /// library file itself. While any import of a download carries it, the
@@ -10168,6 +10182,19 @@ pub trait ImportRepository: Send + Sync {
         Err(AppError::Repository(
             "disc download preservation is unavailable".into(),
         ))
+    }
+
+    /// End the hold of the disc import `import_id`, which placed its title,
+    /// so the download is cleaned up as any imported download is. In one
+    /// transaction under the download's retry lock: the import, and every
+    /// other import of the same download whose own disc copy for the same
+    /// title ended without a file, get `DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY`,
+    /// and a cleanup settled as retained because of the hold is due again.
+    /// `false`, changing nothing, when the import is not completed, carries
+    /// no disc mark, or has no canonical download. An import already released
+    /// answers `true` without a write.
+    async fn release_disc_download(&self, _import_id: &str) -> AppResult<bool> {
+        Ok(false)
     }
 
     /// Record why an import that already holds its sources is holding them.

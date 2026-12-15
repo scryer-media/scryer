@@ -15340,7 +15340,7 @@ const es: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Otro título de esta descarga ya se está convirtiendo en un archivo de película para esta importación. Esta selección no se usó: espera a que termine esa conversión o cancélala, y vuelve a elegir.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "El disco de esta descarga ya colocó un archivo de película en la biblioteca, así que no se copia ningún otro título de él. Se conservan la descarga y el archivo de la biblioteca.",
+    "El disco de esta descarga ya colocó un archivo de película en la biblioteca, así que no se copia ningún otro título de él. Se conserva el archivo de la biblioteca.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Esta descarga ya colocó esta película en la biblioteca, así que el título copiado de su disco no se volvió a importar. Se conservó el archivo de la biblioteca.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -15611,7 +15611,7 @@ const es: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "El archivo original se conserva después de que su codificación esté en la biblioteca.",
   "transcoding.originalHelp.DELETE":
-    "Cuando su codificación esté verificada y en la biblioteca, el archivo original se retirará, a la papelera de reciclaje si está activada.",
+    "Cuando su codificación esté verificada y en la biblioteca, el archivo original se retirará, a la papelera de reciclaje si está activada. En el caso de un disco, toda la descarga se elimina de forma definitiva, extras incluidos, si «Eliminar completados» está activado en su cliente de descarga. Un torrent termina antes de compartirse.",
   "transcoding.mediaInfo.sectionSource": "Codificado a partir de",
   "transcoding.mediaInfo.kind": "Creado por",
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodificación de Scryer",

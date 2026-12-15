@@ -14842,7 +14842,7 @@ const tr: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Bu indirmenin başka bir başlığı bu içe aktarma için zaten film dosyasına dönüştürülüyor. Bu seçim kullanılmadı: kopyalamanın bitmesini bekleyin ya da iptal edin, sonra yeniden seçin.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "Bu indirmenin diski kitaplığa zaten bir film dosyası yerleştirdi, bu yüzden ondan başka bir başlık kopyalanmaz. İndirme ve kitaplıktaki dosya korunur.",
+    "Bu indirmenin diski kitaplığa zaten bir film dosyası yerleştirdi, bu yüzden ondan başka bir başlık kopyalanmaz. Kitaplıktaki dosya korunur.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Bu indirme bu filmi zaten kitaplığa yerleştirdi, bu yüzden diskinden kopyalanan başlık yeniden içe aktarılmadı. Kitaplıktaki dosya korundu.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
@@ -15105,7 +15105,7 @@ const tr: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Kodlanmış hâli kitaplığa girdikten sonra özgün dosya korunur.",
   "transcoding.originalHelp.DELETE":
-    "Kodlanmış hâli doğrulanıp kitaplığa girdiğinde özgün dosya kaldırılır; açıksa geri dönüşüm kutusuna gider.",
+    "Kodlanmış hâli doğrulanıp kitaplığa girdiğinde özgün dosya kaldırılır; açıksa geri dönüşüm kutusuna gider. Bir disk söz konusuysa, indirme istemcisinde “Tamamlananları kaldır” açıkken ekstralar dahil tüm indirme kalıcı olarak silinir. Torrent önce seed etmeyi tamamlar.",
   "transcoding.mediaInfo.sectionSource": "Kodlandığı kaynak",
   "transcoding.mediaInfo.kind": "Yapan",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer dönüştürmesi",

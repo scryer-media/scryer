@@ -15403,7 +15403,7 @@ const fr: LocaleDictionary = {
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Un autre titre de ce téléchargement est déjà en cours de conversion en fichier de film pour cette importation. Ce choix n'a pas été utilisé : attendez la fin de cette conversion ou annulez-la, puis choisissez à nouveau.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
-    "Le disque de ce téléchargement a déjà placé un fichier de film dans la bibliothèque, aucun autre titre n'en est donc copié. Le téléchargement et le fichier de la bibliothèque sont conservés.",
+    "Le disque de ce téléchargement a déjà placé un fichier de film dans la bibliothèque, aucun autre titre n'en est donc copié. Le fichier de la bibliothèque est conservé.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Ce téléchargement a déjà placé ce film dans la bibliothèque, le titre copié depuis son disque n'a donc pas été importé à nouveau. Le fichier de la bibliothèque a été conservé.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -15675,7 +15675,7 @@ const fr: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Le fichier d’origine est conservé une fois son encodage dans la bibliothèque.",
   "transcoding.originalHelp.DELETE":
-    "Une fois son encodage vérifié et dans la bibliothèque, le fichier d’origine est retiré, vers la corbeille si elle est activée.",
+    "Une fois son encodage vérifié et dans la bibliothèque, le fichier d’origine est retiré, vers la corbeille si elle est activée. Pour un disque, tout le téléchargement est supprimé définitivement, bonus compris, si « Supprimer les terminés » est activé pour son client de téléchargement. Un torrent termine d’abord son partage.",
   "transcoding.mediaInfo.sectionSource": "Encodé à partir de",
   "transcoding.mediaInfo.kind": "Créé par",
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodage Scryer",

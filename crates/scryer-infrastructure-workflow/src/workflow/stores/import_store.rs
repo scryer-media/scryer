@@ -32,7 +32,7 @@ pub(super) fn import_delivery_pending(row: &SqlRow) -> AppResult<bool> {
 }
 
 /// Whether the import is a disc import that placed, or will place, a file
-/// copied from the download, which keeps the download for good.
+/// copied from the download, and holds the download against cleanup.
 pub(super) fn import_keeps_disc_download(row: &SqlRow) -> AppResult<bool> {
     let payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
         .map_err(|_| AppError::Repository("import preservation metadata is unavailable".into()))?;
@@ -54,7 +54,7 @@ fn payload_holds_sources(payload: &serde_json::Value) -> bool {
 }
 
 fn payload_keeps_disc_download(payload: &serde_json::Value) -> bool {
-    payload[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() == Some(true)
+    scryer_application::disc_download_held(payload)
 }
 
 /// Identities per import lookup query: far below SQLite's 1000-deep expression
@@ -176,11 +176,87 @@ impl ImportRepository for ImportStore {
                     .as_object_mut()
                     .ok_or_else(|| AppError::Repository("invalid import payload".into()))?
                     .insert(scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY.into(), serde_json::Value::Bool(true));
+                // A new copy holds a download an earlier one let go.
+                if let Some(object) = payload.as_object_mut() {
+                    object.remove(scryer_application::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY);
+                }
                 let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                 let payload = json_arg_for_tx(tx, Some(&encoded))?;
                 SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                     &[payload, SqlArg::Text(import_id)]).await?;
                 Ok(())
+            })
+        }).await
+    }
+
+    async fn release_disc_download(&self, import_id: &str) -> AppResult<bool> {
+        let import_id = import_id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "release_disc_download", move |tx| {
+            let import_id = import_id.clone();
+            Box::pin(async move {
+                let Some(row) = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
+                    "SELECT canonical_download_id FROM imports WHERE id = {}",
+                    &[SqlArg::Text(import_id.clone())]).await?
+                else {
+                    return Ok(false);
+                };
+                // Without a canonical download there is no lock to take, so
+                // the download stays held.
+                let Some(download_id) = row.opt_text("canonical_download_id")? else {
+                    return Ok(false);
+                };
+                lock_retry_download(tx, &download_id).await?;
+                let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx),
+                    "SELECT id, status, payload_json, result_json FROM imports WHERE canonical_download_id = {}",
+                    &[SqlArg::Text(download_id.clone())]).await?;
+                let mut imports = Vec::with_capacity(rows.len());
+                for row in &rows {
+                    let payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
+                        .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
+                    imports.push((row.text("id")?, row.text("status")?, payload, json_text_from_row(row, "result_json")?));
+                }
+                let Some((_, status, payload, result)) = imports.iter().find(|(id, ..)| id == &import_id) else {
+                    return Ok(false);
+                };
+                if status != "completed"
+                    || payload[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() != Some(true)
+                {
+                    return Ok(false);
+                }
+                if !payload_keeps_disc_download(payload) {
+                    return Ok(true);
+                }
+                let placed = result.clone().unwrap_or_default();
+                for (id, status, mut payload, result) in imports {
+                    let released = id == import_id
+                        || (payload_keeps_disc_download(&payload)
+                            && scryer_application::ended_disc_copy_for_same_title(
+                                &status,
+                                result.as_deref(),
+                                &placed,
+                            ));
+                    if !released {
+                        continue;
+                    }
+                    let object = payload.as_object_mut().ok_or_else(|| AppError::Repository("invalid import payload".into()))?;
+                    // The disc import set this beside its mark.
+                    object.remove("archive_processing_pending");
+                    object.remove(scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY);
+                    object.insert(scryer_application::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY.into(), serde_json::Value::Bool(true));
+                    let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                    let payload = json_arg_for_tx(tx, Some(&encoded))?;
+                    SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
+                        &[payload, SqlArg::Text(id)]).await?;
+                }
+                // A cleanup that ran between the placement and this release
+                // settled as retained because of the hold. It decides again,
+                // by the removal settings.
+                let now = Utc::now();
+                SqlRuntime::execute(SqlExec::Tx(tx),
+                    "UPDATE download_cleanup SET status = 'pending', outcome = NULL, next_attempt_at = {}, updated_at = {}
+                     WHERE download_id = {} AND status = 'completed' AND outcome = 'policy_retained'",
+                    &[SqlArg::Timestamp(now), SqlArg::Timestamp(now), SqlArg::Text(download_id)]).await?;
+                Ok(true)
             })
         }).await
     }

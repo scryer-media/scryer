@@ -5421,19 +5421,33 @@ impl AppUseCase {
 
     /// Place a disc job's finished file through the import it came from.
     /// After a stop in the middle of that, the import is only asked whether
-    /// it placed the file. The disc download is kept either way.
+    /// it placed the file. The disc download is kept unless the job was
+    /// queued to delete its original, which hands it to the cleanup.
     async fn place_disc_title(
         &self,
         job: &TranscodeJob,
         import_id: &str,
         mode: PlacementMode,
     ) -> Result<Vec<RefusalFact>, super::place::PlacementFailure> {
-        use crate::import::workflow::disc_import::{DiscImportPlacement, complete_disc_import};
-        let kept = || {
+        use crate::import::workflow::disc_import::{
+            DiscImportPlacement, DiscOriginalChoice, SettleRow, complete_disc_import,
+            release_placed_disc_download, settle_placed_disc_download,
+        };
+        let facts = |released: bool| {
             vec![RefusalFact::new(
                 refusal::ORIGINAL_FACT,
-                refusal::ORIGINAL_KEPT,
+                if released {
+                    refusal::ORIGINAL_LEFT_TO_CLEANUP
+                } else {
+                    refusal::ORIGINAL_KEPT
+                },
             )]
+        };
+        let original = DiscOriginalChoice {
+            original: super::original_choice_for(job),
+            quality_profile_id: (job.started_by == Some(JobTriggerSource::QualityProfile))
+                .then(|| job.started_by_ref_id.clone())
+                .flatten(),
         };
         if mode == PlacementMode::SettleDead {
             return match self
@@ -5446,13 +5460,9 @@ impl AppUseCase {
                 Ok(Some(record)) if record.status == scryer_domain::ImportStatus::Completed => {
                     // Scryer may have stopped before the download's row was
                     // told; telling it again changes nothing once it was.
-                    crate::import::workflow::disc_import::settle_placed_disc_download(
-                        self,
-                        import_id,
-                        crate::import::workflow::disc_import::SettleRow::Later,
-                    )
-                    .await;
-                    Ok(kept())
+                    let released = release_placed_disc_download(self, import_id, &original).await;
+                    settle_placed_disc_download(self, import_id, SettleRow::Later).await;
+                    Ok(facts(released))
                 }
                 Ok(_) => Err(died_while_placing(None)),
                 Err(error) => Err(died_while_placing(Some(error.to_string()))),
@@ -5482,8 +5492,8 @@ impl AppUseCase {
                 super::place::dolby_vision_kept(Some(expected), analysis.dovi_profile)?;
             }
         }
-        match complete_disc_import(self, import_id, &job.title_id, &output).await {
-            Ok(DiscImportPlacement::Placed | DiscImportPlacement::AlreadyPlaced) => Ok(kept()),
+        match complete_disc_import(self, import_id, &job.title_id, &output, &original).await {
+            Ok(DiscImportPlacement::Placed { released }) => Ok(facts(released)),
             Ok(DiscImportPlacement::NotPlaced(result)) => Err(super::place::PlacementFailure {
                 code: refusal::OUTPUT_REJECTED,
                 facts: result
