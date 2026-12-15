@@ -708,6 +708,15 @@ export const SettingsContainer = memo(function SettingsContainer({
                           {t("settings.pluginBeta")}
                         </Badge>
                       ) : null}
+                      {settingsSection === "transcoding" ? (
+                        <Badge
+                          id="settings-transcoding-beta"
+                          tone="warning"
+                          className="text-[11px]"
+                        >
+                          {t("settings.pluginBeta")}
+                        </Badge>
+                      ) : null}
                     </h1>
                     {!usesAutomationHeader &&
                     !usesIntegrationsHeader &&

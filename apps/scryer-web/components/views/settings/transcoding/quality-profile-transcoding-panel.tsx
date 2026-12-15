@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -174,8 +175,11 @@ function QualityProfileTranscodingChoice({
     <section id={PANEL_ID} className={className}>
       <div className="space-y-4">
         <div className="space-y-1">
-          <h3 className="text-[15px] font-semibold text-foreground">
+          <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-foreground">
             {t("transcoding.title")}
+            <Badge id={`${PANEL_ID}-beta`} tone="warning">
+              {t("settings.pluginBeta")}
+            </Badge>
           </h3>
           <p className="max-w-[640px] text-xs text-muted-foreground">
             {t("transcoding.qualityProfile.help")}
