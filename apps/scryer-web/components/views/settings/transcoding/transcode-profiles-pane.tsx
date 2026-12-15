@@ -38,7 +38,6 @@ import {
   TRANSCODE_AUDIO_ACTIONS,
   TRANSCODE_AUDIO_BITRATES_PER_CHANNEL_KBPS,
   TRANSCODE_AUDIO_CHANNELS,
-  TRANSCODE_AUDIO_FORMATS,
   TRANSCODE_AUDIO_LANGUAGES,
   TRANSCODE_BIT_DEPTHS,
   TRANSCODE_EFFORTS,
@@ -53,9 +52,12 @@ import {
   draftFromTranscodeProfile,
   emptyTranscodeProfileDraft,
   hardwareChoicesFor,
+  audioFormatsFor,
   hdrChoicesFor,
   normalizeTranscodeProfileDraft,
   resolutionsFor,
+  shownExpertFields,
+  transcodeSettingCarriedOut,
   transcodeProfileInput,
   videoFormatsFor,
   type AudioDraft,
@@ -617,7 +619,7 @@ function ProfileEditor({
               label={t("transcoding.field.resolution")}
               help={t("transcoding.help.resolution")}
               value={video.resolution}
-              options={resolutionsFor(level)}
+              options={resolutionsFor(level, video.resolution)}
               optionLabel={(value) => t(`transcoding.resolution.${value}`)}
               disabled={disabled}
               onChange={(resolution) => onChangeVideo({ resolution })}
@@ -648,7 +650,7 @@ function ProfileEditor({
                   id={id("video-hdr")}
                   label={t("transcoding.field.hdr")}
                   value={video.hdr}
-                  options={hdrChoicesFor(level)}
+                  options={hdrChoicesFor(level, video.hdr)}
                   optionLabel={(value) => t(`transcoding.hdr.${value}`)}
                   disabled={disabled}
                   onChange={(hdr) => onChangeVideo({ hdr })}
@@ -770,7 +772,11 @@ function ProfileEditor({
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
-                {FFMPEG_VIDEO_FIELDS.map((name) => (
+                {shownExpertFields(
+                  "video.ffmpeg",
+                  FFMPEG_VIDEO_FIELDS,
+                  video.ffmpeg,
+                ).map((name) => (
                   <ExpertTextField
                     key={name}
                     id={id("ffmpeg-video", name)}
@@ -784,17 +790,20 @@ function ProfileEditor({
                     }
                   />
                 ))}
-                <label className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    id={id("ffmpeg-video", "deinterlace")}
-                    checked={video.deinterlace}
-                    disabled={disabled}
-                    onCheckedChange={(checked) =>
-                      onChangeVideo({ deinterlace: checked === true })
-                    }
-                  />
-                  {t("transcoding.expert.deinterlace")}
-                </label>
+                {transcodeSettingCarriedOut("video.ffmpeg.deinterlace") ||
+                video.deinterlace ? (
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      id={id("ffmpeg-video", "deinterlace")}
+                      checked={video.deinterlace}
+                      disabled={disabled}
+                      onCheckedChange={(checked) =>
+                        onChangeVideo({ deinterlace: checked === true })
+                      }
+                    />
+                    {t("transcoding.expert.deinterlace")}
+                  </label>
+                ) : null}
               </div>
             )}
           </div>
@@ -844,7 +853,7 @@ function ProfileEditor({
                   id={id("audio-format")}
                   label={t("transcoding.field.format")}
                   value={audio.format}
-                  options={TRANSCODE_AUDIO_FORMATS}
+                  options={audioFormatsFor(audio.format)}
                   optionLabel={(value) => t(`transcoding.audioFormat.${value}`)}
                   disabled={disabled}
                   onChange={(format) => onChangeAudio({ format })}
@@ -904,7 +913,11 @@ function ProfileEditor({
               {t("transcoding.help.expertBlank")}
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
-              {FFMPEG_AUDIO_FIELDS.map((name) => (
+              {shownExpertFields(
+                "audio.ffmpeg",
+                FFMPEG_AUDIO_FIELDS,
+                audio.ffmpeg,
+              ).map((name) => (
                 <ExpertTextField
                   key={name}
                   id={id("ffmpeg-audio", name)}

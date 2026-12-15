@@ -6,6 +6,7 @@
 //! the original. This module stores and validates both; nothing here runs an
 //! encode, and the keep-or-delete choice is a stored setting only.
 
+pub mod not_carried_out;
 pub mod refusal;
 
 use async_trait::async_trait;
@@ -475,7 +476,23 @@ impl TranscodeProfileDraft {
         if let Some(audio) = &self.audio {
             self.validate_audio(audio)?;
         }
-        Ok(())
+        self.ensure_carried_out()
+    }
+
+    /// Refuse a setting that holds a value no transcode carries out yet, so
+    /// a profile is never saved with one. A saved profile that holds one
+    /// still loads, and saves once the setting is changed.
+    fn ensure_carried_out(&self) -> AppResult<()> {
+        let video = self.video.iter().flat_map(not_carried_out::in_video);
+        let audio = self.audio.iter().flat_map(not_carried_out::in_audio);
+        match video.chain(audio).next() {
+            Some(field) => Err(refused(
+                refusal::SETTING_NOT_CARRIED_OUT,
+                field,
+                format!("A transcode cannot carry out the profile's {field} setting yet."),
+            )),
+            None => Ok(()),
+        }
     }
 
     fn validate_video(&self, video: &TranscodeVideo) -> AppResult<()> {

@@ -15261,6 +15261,10 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} をダウンロード中: {{total}} 中 {{downloaded}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} を展開中…",
+  "transcoding.managedFfmpeg.lingering":
+    "Scryer が停止した ffmpeg（{{time}}）がまだ終了していません。終了するまで Scryer の ffmpeg で他のジョブは実行されません。",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Scryer が停止した ffmpeg（{{time}}、プロセス {{pid}}）がまだ終了していません。終了するまで Scryer の ffmpeg で他のジョブは実行されません。",
   "transcoding.managedFfmpeg.lastFailure":
     "前回の試行は失敗しました ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自動でアップデート",
@@ -15304,6 +15308,16 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "{{version}} を再インストール",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "この Scryer の ffmpeg ビルドには glibc {{required}} 以降が必要ですが、このマシンの glibc は {{host}} のため、何もインストールされませんでした。",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryer の ffmpeg {{version}} はダウンロードされましたが起動しなかったため、インストールされませんでした。",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryer の ffmpeg {{version}} はダウンロードされましたが起動しなかったため、使用されていません。引き続き {{kept}} を使用します。",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryer の ffmpeg {{version}} はダウンロードされましたが、Scryer が必要とするより古いバージョンを報告したため、インストールされませんでした。",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryer の ffmpeg {{version}} はダウンロードされましたが、Scryer が必要とするより古いバージョンを報告したため、使用されていません。引き続き {{kept}} を使用します。",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryer の ffmpeg に停止を指示しましたが終了していないため、この実行は ffmpeg を待たずに終了しました。終了するまで Scryer の ffmpeg で他のジョブは実行されません。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer の ffmpeg をインストールできませんでした。詳細はサーバーログを確認してください。",
   "transcoding.settings.addWindow": "時間帯を追加",
@@ -15612,6 +15626,8 @@ const ja: LocaleDictionary = {
     "元のファイルを残すか削除するかを選択してください。",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} はこのレベルでは使用できません。",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} はまだどのトランスコードでも実行できません。別の値を選ぶか、空にしてください。",
   "transcoding.refusal.settingRequired": "{{field}} は必須です。",
   "transcoding.refusal.tooManyWindows":
     "スケジュールに設定できる時間帯は最大 {{max}} 個です。",

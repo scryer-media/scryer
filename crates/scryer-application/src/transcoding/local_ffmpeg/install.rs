@@ -100,6 +100,14 @@ pub struct InstallFailure {
     pub host_glibc: Option<String>,
     /// The glibc the build needs, beside [`refusal::GLIBC_TOO_OLD`].
     pub required_glibc: Option<String>,
+    /// The release the install or update was for; `None` for a lookup.
+    pub version: Option<String>,
+    /// The installed release that stays in use, beside
+    /// [`refusal::NEW_BINARY_CHECK_FAILED`].
+    pub kept_version: Option<String>,
+    /// Why the new binary failed its check, beside
+    /// [`refusal::NEW_BINARY_CHECK_FAILED`].
+    pub check_reason: Option<String>,
     attempt: Attempt,
 }
 
@@ -171,6 +179,9 @@ pub struct ManagedFfmpegStatus {
     /// `false` on a small host: Scryer's own ffmpeg cannot be turned on
     /// there.
     pub available: bool,
+    /// An ffmpeg a run stopped that has not ended: no other local run
+    /// starts until it has.
+    pub lingering: Option<super::LingeringFfmpeg>,
 }
 
 /// What Scryer holds in memory about the managed ffmpeg's installs. A
@@ -274,6 +285,12 @@ impl InstallState {
             at: Utc::now(),
             host_glibc: refusal_fact(error, refusal::HOST_GLIBC_FACT),
             required_glibc: refusal_fact(error, refusal::REQUIRED_GLIBC_FACT),
+            version: match &attempt {
+                Attempt::Lookup => None,
+                Attempt::Install(version) => Some(version.to_string()),
+            },
+            kept_version: refusal_fact(error, refusal::KEPT_VERSION_FACT),
+            check_reason: refusal_fact(error, refusal::CHECK_REASON_FACT),
             attempt,
         };
         self.with(|live| live.last_failure = Some(failure));
@@ -427,6 +444,7 @@ impl AppUseCase {
                 .local
                 .host_tier()
                 .transcodes_locally(),
+            lingering: self.transcode_queue().local.lingering(),
         })
     }
 
@@ -727,12 +745,13 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let state = self.managed_install();
         let dir = self.managed_ffmpeg_dir();
-        let recorded = self
+        let recorded_version = self
             .installed_managed_ffmpeg()
             .await?
-            .map(|(installed, _)| binary_file_name(&installed));
+            .map(|(installed, _)| installed);
+        let recorded = recorded_version.as_ref().map(binary_file_name);
         pipeline::ensure_dir(&dir).await?;
-        pipeline::sweep_leftovers(&dir, recorded).await;
+        pipeline::sweep_leftovers(&dir, recorded.clone()).await;
         let report = |progress: InstallProgress| state.with(|live| live.progress = Some(progress));
         let binary = pipeline::install_release(pipeline::InstallRequest {
             dir: &dir,
@@ -744,6 +763,14 @@ impl AppUseCase {
             progress: &report,
         })
         .await?;
+        // The new binary runs its own check before anything switches to it:
+        // one that fails is not recorded or made active, and the installed
+        // binary stays as it is.
+        let probe = check_new_binary(&binary).await;
+        if let Some(reason) = probe.refused {
+            pipeline::sweep_leftovers(&dir, recorded).await;
+            return Err(new_binary_check_failed(version, recorded_version, reason));
+        }
         self.record_managed_install(version, target)
             .await
             .map_err(|error| {
@@ -756,10 +783,14 @@ impl AppUseCase {
             .config
             .managed_ffmpeg
             .set_active_ffmpeg(Some(binary.clone()));
+        // The check stands for the dispatcher's probe of the new binary.
+        self.transcode_queue().local.passed_probe(probe);
         self.ring_transcode_queue();
         // The replaced binary and any leftover go once the new one is
-        // recorded and active; a binary still running on Windows stays until
-        // the next sweep.
+        // recorded and active. A pass already running keeps its ffmpeg: on
+        // Unix the running process keeps the removed file, and on Windows a
+        // binary still running cannot be removed and stays until the next
+        // sweep. The next run of that job starts the new binary.
         pipeline::sweep_leftovers(&dir, Some(binary_file_name(version))).await;
         Ok(())
     }
@@ -785,6 +816,51 @@ impl AppUseCase {
             .with(|live| live.installed = Some(Some(record)));
         Ok(())
     }
+}
+
+/// Run the new binary's own check: the probe the dispatcher runs on the
+/// active ffmpeg, its version line and then its listings.
+#[cfg(not(all(test, not(unix))))]
+async fn check_new_binary(binary: &std::path::Path) -> super::probe::LocalProbe {
+    super::probe::probe_local_ffmpeg(binary, super::probe::PROBE_COMMAND_TIMEOUT).await
+}
+
+/// The synthetic releases tests install are shell scripts, which only a
+/// Unix host runs; elsewhere a test's binary passes its check as it is.
+#[cfg(all(test, not(unix)))]
+async fn check_new_binary(binary: &std::path::Path) -> super::probe::LocalProbe {
+    super::probe::LocalProbe {
+        path: binary.to_path_buf(),
+        refused: None,
+        version: Some("ffmpeg version 9.1-synthetic".to_string()),
+        capabilities: None,
+    }
+}
+
+/// The refusal for a new binary that did not pass its check.
+fn new_binary_check_failed(
+    version: &ForkVersion,
+    kept: Option<ForkVersion>,
+    reason: &'static str,
+) -> AppError {
+    let kept = kept.filter(|kept| kept != version);
+    let mut facts = vec![
+        crate::RefusalFact::new(refusal::VERSION_FACT, version.to_string()),
+        crate::RefusalFact::new(refusal::CHECK_REASON_FACT, reason),
+    ];
+    let message = match &kept {
+        Some(kept) => {
+            facts.push(crate::RefusalFact::new(
+                refusal::KEPT_VERSION_FACT,
+                kept.to_string(),
+            ));
+            format!(
+                "Scryer's ffmpeg {version} did not pass its check ({reason}); {kept} stays in use"
+            )
+        }
+        None => format!("Scryer's ffmpeg {version} did not pass its check ({reason})"),
+    };
+    AppError::validation_refused_with_facts(refusal::NEW_BINARY_CHECK_FAILED, message, facts)
 }
 
 /// Whether `name` is a staging file the disk service builds:

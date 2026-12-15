@@ -15575,6 +15575,10 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Se descarcă {{version}}: {{downloaded}} din {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Se despachetează {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "Un ffmpeg oprit de Scryer ({{time}}) nu s-a încheiat. Nicio altă sarcină nu rulează pe ffmpeg-ul Scryer până nu se încheie.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Un ffmpeg oprit de Scryer ({{time}}, procesul {{pid}}) nu s-a încheiat. Nicio altă sarcină nu rulează pe ffmpeg-ul Scryer până nu se încheie.",
   "transcoding.managedFfmpeg.lastFailure":
     "Ultima încercare a eșuat ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Actualizare automată",
@@ -15618,6 +15622,16 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Reinstalează {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Această versiune a ffmpeg-ului Scryer necesită glibc {{required}} sau mai nou, iar această mașină are glibc {{host}}, așa că nu s-a instalat nimic.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "ffmpeg-ul Scryer {{version}} a fost descărcat, dar nu a pornit, așa că nu a fost instalat.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "ffmpeg-ul Scryer {{version}} a fost descărcat, dar nu a pornit, așa că nu este folosit. {{kept}} rămâne în uz.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "ffmpeg-ul Scryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie Scryer, așa că nu a fost instalat.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "ffmpeg-ul Scryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie Scryer, așa că nu este folosit. {{kept}} rămâne în uz.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "ffmpeg-ului Scryer i s-a cerut să se oprească și nu s-a încheiat, așa că această rulare s-a încheiat fără el. Nicio altă sarcină nu rulează pe ffmpeg-ul Scryer până nu se încheie.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg-ul Scryer nu a putut fi instalat. Jurnalul serverului conține detaliile.",
   "transcoding.settings.addWindow": "Adaugă un interval",
@@ -15933,6 +15947,8 @@ const ro: LocaleDictionary = {
     "Alegeți dacă fișierul original este păstrat sau șters.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} nu este disponibil la acest nivel.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} nu poate fi încă aplicat de nicio transcodare. Alege altă valoare sau golește câmpul.",
   "transcoding.refusal.settingRequired": "{{field}} este obligatoriu.",
   "transcoding.refusal.tooManyWindows":
     "Numărul maxim de intervale dintr-un program este {{max}}.",

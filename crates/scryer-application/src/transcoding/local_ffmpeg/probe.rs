@@ -129,7 +129,10 @@ async fn run_listing(path: &Path, args: Vec<String>, limit: Duration) -> Option<
         }),
         Ok((_, Err(_))) => None,
         Err(_) => {
-            let _ = child.kill().await;
+            // Killed and not waited for: one stuck in the kernel cannot be
+            // reaped, and the probe must still end. The runtime reaps it
+            // once it ends.
+            let _ = child.start_kill();
             None
         }
     }

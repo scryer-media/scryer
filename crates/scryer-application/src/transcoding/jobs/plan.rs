@@ -14,11 +14,12 @@ use serde::{Deserialize, Serialize};
 
 use super::notice::{self, PlanNotice};
 use super::refusal;
+use crate::transcode_profiles::not_carried_out;
 use crate::transcode_profiles::{
-    TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels, TranscodeAudioFormat,
-    TranscodeAudioLanguages, TranscodeBitDepth, TranscodeEffort, TranscodeEncoder,
-    TranscodeHardware, TranscodeHdr, TranscodeLosslessAudio, TranscodeProfile,
-    TranscodeQualityPreset, TranscodeResolution, TranscodeVideo, TranscodeVideoFormat,
+    TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels, TranscodeAudioLanguages,
+    TranscodeBitDepth, TranscodeEffort, TranscodeEncoder, TranscodeHardware, TranscodeHdr,
+    TranscodeLosslessAudio, TranscodeProfile, TranscodeQualityPreset, TranscodeResolution,
+    TranscodeVideo, TranscodeVideoFormat,
 };
 use crate::transcoding::workers::WorkerCheckIn;
 use crate::transcoding::workers::capabilities::WorkerFfmpegCapabilities;
@@ -1418,17 +1419,21 @@ fn plan_video(
     source: &AnalysisDetails,
 ) -> AppResult<PlannedVideo> {
     let (width, height) = stream.picture_size();
-    if let Some(target) = resolution_height(settings.resolution)
-        && height.is_none_or(|height| height > target)
-    {
-        // Scaling down is not carried out yet; a source already at or below
-        // the target size is encoded at its own size.
-        return Err(unsupported("video.resolution"));
-    }
     let hdr_format = stream.hdr_format();
     let is_hdr = hdr_format.is_some();
-    if settings.hdr == TranscodeHdr::ToSdr && is_hdr {
-        return Err(unsupported("video.hdr"));
+    for field in not_carried_out::in_video(settings) {
+        let needed = match field {
+            // A source already at or below the target size is encoded at
+            // its own size.
+            not_carried_out::RESOLUTION => resolution_height(settings.resolution)
+                .is_some_and(|target| height.is_none_or(|height| height > target)),
+            // An SDR source has nothing to convert.
+            not_carried_out::HDR => is_hdr,
+            _ => true,
+        };
+        if needed {
+            return Err(unsupported(field));
+        }
     }
     let dolby_vision = keeps_dolby_vision(settings.hdr) && has_dolby_vision(stream);
     if dolby_vision {
@@ -1565,22 +1570,6 @@ fn plan_video(
             && pinned.is_some_and(|encoder| !encoder.keeps_rate_cap(cap.buffer_kbits.is_some()))
         {
             return Err(unsupported("video.ffmpeg.maxBitrateKbps"));
-        }
-        for (set, name) in [
-            (ffmpeg.tune.is_some(), "video.ffmpeg.tune"),
-            (ffmpeg.pixel_format.is_some(), "video.ffmpeg.pixelFormat"),
-            (ffmpeg.tone_map.is_some(), "video.ffmpeg.toneMap"),
-            (ffmpeg.scaler.is_some(), "video.ffmpeg.scaler"),
-            (ffmpeg.deinterlace, "video.ffmpeg.deinterlace"),
-            (
-                ffmpeg.encoder_params.is_some(),
-                "video.ffmpeg.encoderParams",
-            ),
-            (ffmpeg.extra_args.is_some(), "video.ffmpeg.extraArgs"),
-        ] {
-            if set {
-                return Err(unsupported(name));
-            }
         }
     }
     // 8-bit output is made by software encoders only.
@@ -1885,8 +1874,8 @@ fn plan_audio(
         tracks.extend(audio.iter().map(|(stream, _)| PlannedTrack::copy(*stream)));
         return Ok(());
     };
-    if settings.format == TranscodeAudioFormat::Aac {
-        return Err(unsupported("audio.format"));
+    if let Some(field) = not_carried_out::in_audio(settings).next() {
+        return Err(unsupported(field));
     }
     if settings.languages == TranscodeAudioLanguages::OriginalAndUser {
         keep_audio_languages(&mut audio, keep_languages);
@@ -1901,22 +1890,6 @@ fn plan_audio(
             return Err(unsupported("audio.ffmpeg.encoder"));
         }
         total_bitrate_kbps = ffmpeg.bitrate_kbps;
-        for (set, name) in [
-            (ffmpeg.vbr.is_some(), "audio.ffmpeg.vbr"),
-            (
-                ffmpeg.frame_duration.is_some(),
-                "audio.ffmpeg.frameDuration",
-            ),
-            (ffmpeg.application.is_some(), "audio.ffmpeg.application"),
-            (ffmpeg.downmix.is_some(), "audio.ffmpeg.downmix"),
-            (ffmpeg.loudness.is_some(), "audio.ffmpeg.loudness"),
-            (ffmpeg.track_rule.is_some(), "audio.ffmpeg.trackRule"),
-            (ffmpeg.extra_args.is_some(), "audio.ffmpeg.extraArgs"),
-        ] {
-            if set {
-                return Err(unsupported(name));
-            }
-        }
     }
     let per_channel_kbps = u32::from(settings.bitrate_per_channel_kbps.unwrap_or(
         match settings.quality_preset {
@@ -4102,6 +4075,96 @@ mod tests {
             let (reason, facts) = refused_setting(error);
             assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
             assert!(facts.iter().any(|fact| fact.contains(setting)), "{facts:?}");
+        }
+    }
+
+    /// Every setting on the shared list is refused, by its own name, for a
+    /// source that needs it: a 2160p HDR10 picture with stereo audio. Each
+    /// one that is not needed (a source no larger than the target, an SDR
+    /// source) is planned.
+    #[test]
+    fn every_setting_not_carried_out_is_refused_for_a_source_that_needs_it() {
+        use crate::transcode_profiles::{FfmpegAudioSettings, FfmpegVideoSettings};
+        let mut needs = dolby_vision_stream(16, None);
+        needs.width = Some(3840);
+        needs.height = Some(2160);
+        let needs = source(vec![needs, audio_stream(None)]);
+        for field in not_carried_out::all() {
+            let mut video = intermediate_video();
+            let mut audio = crate::transcode_profiles::tests::simple_audio();
+            let ffmpeg = |set: fn(&mut FfmpegVideoSettings)| {
+                let mut settings = FfmpegVideoSettings::default();
+                set(&mut settings);
+                Some(settings)
+            };
+            let ffmpeg_audio = |set: fn(&mut FfmpegAudioSettings)| {
+                let mut settings = FfmpegAudioSettings::default();
+                set(&mut settings);
+                Some(settings)
+            };
+            match field {
+                "video.resolution" => video.resolution = TranscodeResolution::P1080,
+                "video.hdr" => video.hdr = TranscodeHdr::ToSdr,
+                "video.ffmpeg.tune" => video.ffmpeg = ffmpeg(|s| s.tune = Some("grain".into())),
+                "video.ffmpeg.pixelFormat" => {
+                    video.ffmpeg = ffmpeg(|s| s.pixel_format = Some("yuv420p10le".into()))
+                }
+                "video.ffmpeg.toneMap" => {
+                    video.ffmpeg = ffmpeg(|s| s.tone_map = Some("hable".into()))
+                }
+                "video.ffmpeg.scaler" => {
+                    video.ffmpeg = ffmpeg(|s| s.scaler = Some("lanczos".into()))
+                }
+                "video.ffmpeg.deinterlace" => video.ffmpeg = ffmpeg(|s| s.deinterlace = true),
+                "video.ffmpeg.encoderParams" => {
+                    video.ffmpeg = ffmpeg(|s| s.encoder_params = Some("tune=0".into()))
+                }
+                "video.ffmpeg.extraArgs" => {
+                    video.ffmpeg = ffmpeg(|s| s.extra_args = Some("-an".into()))
+                }
+                "audio.format" => {
+                    audio.format = crate::transcode_profiles::TranscodeAudioFormat::Aac
+                }
+                "audio.ffmpeg.vbr" => audio.ffmpeg = ffmpeg_audio(|s| s.vbr = Some("on".into())),
+                "audio.ffmpeg.frameDuration" => {
+                    audio.ffmpeg = ffmpeg_audio(|s| s.frame_duration = Some("20".into()))
+                }
+                "audio.ffmpeg.application" => {
+                    audio.ffmpeg = ffmpeg_audio(|s| s.application = Some("audio".into()))
+                }
+                "audio.ffmpeg.downmix" => {
+                    audio.ffmpeg = ffmpeg_audio(|s| s.downmix = Some("dpl2".into()))
+                }
+                "audio.ffmpeg.loudness" => {
+                    audio.ffmpeg = ffmpeg_audio(|s| s.loudness = Some("I=-23".into()))
+                }
+                "audio.ffmpeg.trackRule" => {
+                    audio.ffmpeg = ffmpeg_audio(|s| s.track_rule = Some("first".into()))
+                }
+                "audio.ffmpeg.extraArgs" => {
+                    audio.ffmpeg = ffmpeg_audio(|s| s.extra_args = Some("-vn".into()))
+                }
+                other => panic!("{other} needs a case here"),
+            }
+            let error =
+                compose(&profile(video.clone(), audio.clone()), &needs, &[]).expect_err(field);
+            assert_eq!(
+                refused_setting(error),
+                (
+                    Some(refusal::SETTING_UNSUPPORTED),
+                    vec![text_fact(refusal::SETTING_FACT, field)]
+                ),
+                "{field}"
+            );
+            if matches!(field, "video.resolution" | "video.hdr") {
+                // A 1080p SDR source needs neither.
+                compose(
+                    &profile(video, audio),
+                    &source(vec![video_stream(Some(10)), audio_stream(None)]),
+                    &[],
+                )
+                .unwrap_or_else(|error| panic!("{field}: {error}"));
+            }
         }
     }
 

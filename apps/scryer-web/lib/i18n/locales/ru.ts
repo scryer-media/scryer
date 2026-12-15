@@ -15424,6 +15424,10 @@ const ru: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Загрузка {{version}}: {{downloaded}} из {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Распаковка {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "ffmpeg, остановленный Scryer ({{time}}), не завершился. Пока он не завершится, другие задания на ffmpeg от Scryer не запускаются.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "ffmpeg, остановленный Scryer ({{time}}, процесс {{pid}}), не завершился. Пока он не завершится, другие задания на ffmpeg от Scryer не запускаются.",
   "transcoding.managedFfmpeg.lastFailure":
     "Последняя попытка не удалась ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Обновлять автоматически",
@@ -15467,6 +15471,16 @@ const ru: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Переустановить {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Этой сборке ffmpeg от Scryer нужна glibc {{required}} или новее, а в этой системе glibc {{host}}, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "ffmpeg {{version}} от Scryer загружен, но не запустился, поэтому не установлен.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "ffmpeg {{version}} от Scryer загружен, но не запустился, поэтому не используется. По-прежнему используется {{kept}}.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "ffmpeg {{version}} от Scryer загружен, но сообщает версию старше, чем нужна Scryer, поэтому не установлен.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "ffmpeg {{version}} от Scryer загружен, но сообщает версию старше, чем нужна Scryer, поэтому не используется. По-прежнему используется {{kept}}.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "ffmpeg от Scryer получил команду остановиться, но не завершился, поэтому этот запуск закончился без него. Пока он не завершится, другие задания на ffmpeg от Scryer не запускаются.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не удалось установить ffmpeg от Scryer. Подробности — в журнале сервера.",
   "transcoding.settings.addWindow": "Добавить окно",
@@ -15780,6 +15794,8 @@ const ru: LocaleDictionary = {
     "Выберите, сохранять исходный файл или удалять.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}}: недоступно на этом уровне.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}}: пока ни одно перекодирование не может это выполнить. Выберите другое значение или очистите поле.",
   "transcoding.refusal.settingRequired": "{{field}}: обязательный параметр.",
   "transcoding.refusal.tooManyWindows":
     "В расписании может быть не более {{max}} окон.",

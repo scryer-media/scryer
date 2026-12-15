@@ -77,6 +77,35 @@ export const TRANSCODE_AUDIO_LANGUAGES: readonly TranscodeAudioLanguages[] = [
 ];
 export const RAV1E_TUNES: readonly Rav1eTune[] = ["PSYCHOVISUAL", "PSNR"];
 
+/**
+ * Settings no transcode carries out yet, by their path in the profile input:
+ * the server refuses to save a profile that sets one
+ * (`TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT`), and the editor does not
+ * offer them. `video.resolution` covers every size but the source's,
+ * `video.hdr` covers `TO_SDR`, and `audio.format` covers `AAC`; the rest are
+ * expert settings. The list is `crates/scryer-application/src/
+ * transcode_profiles/not_carried_out.rs`, whose test reads this one.
+ */
+export const TRANSCODE_SETTINGS_NOT_CARRIED_OUT = [
+  "video.resolution",
+  "video.hdr",
+  "video.ffmpeg.tune",
+  "video.ffmpeg.pixelFormat",
+  "video.ffmpeg.toneMap",
+  "video.ffmpeg.scaler",
+  "video.ffmpeg.deinterlace",
+  "video.ffmpeg.encoderParams",
+  "video.ffmpeg.extraArgs",
+  "audio.format",
+  "audio.ffmpeg.vbr",
+  "audio.ffmpeg.frameDuration",
+  "audio.ffmpeg.application",
+  "audio.ffmpeg.downmix",
+  "audio.ffmpeg.loudness",
+  "audio.ffmpeg.trackRule",
+  "audio.ffmpeg.extraArgs",
+] as const;
+
 /** The video formats an encoder makes. */
 export function videoFormatsFor(
   encoder: TranscodeEncoder,
@@ -84,20 +113,84 @@ export function videoFormatsFor(
   return encoder === "IN_SCRYER" ? ["AV_1"] : ["AV_1", "HEVC"];
 }
 
-/** The output sizes a level offers; Simple stops at 1080p. */
-export function resolutionsFor(
-  level: TranscodeLevel,
-): readonly TranscodeResolution[] {
-  return level === "SIMPLE"
-    ? ["SAME_AS_SOURCE", "P1080", "P720", "P480"]
-    : ["SAME_AS_SOURCE", "P2160", "P1080", "P720", "P480"];
+const NOT_CARRIED_OUT: ReadonlySet<string> = new Set(
+  TRANSCODE_SETTINGS_NOT_CARRIED_OUT,
+);
+
+/** Whether a transcode carries out the setting at `path` when it is set. */
+export function transcodeSettingCarriedOut(path: string): boolean {
+  return !NOT_CARRIED_OUT.has(path);
 }
 
-/** The HDR handling a level offers; Simple decides it automatically. */
-export function hdrChoicesFor(level: TranscodeLevel): readonly TranscodeHdr[] {
-  return level === "SIMPLE"
-    ? ["AUTOMATIC"]
-    : ["KEEP", "KEEP_DROP_DOLBY_VISION", "TO_SDR"];
+/**
+ * The choices to offer: those a transcode carries out, and `current` when it
+ * is one the level takes but no transcode carries out, so a profile saved
+ * with it opens showing it and can be moved off it.
+ */
+function offered<T>(
+  all: readonly T[],
+  carriedOut: readonly T[],
+  current: T | undefined,
+): readonly T[] {
+  return current !== undefined &&
+    all.includes(current) &&
+    !carriedOut.includes(current)
+    ? [...carriedOut, current]
+    : carriedOut;
+}
+
+/**
+ * The output sizes to offer. Simple takes sizes up to 1080p and the other
+ * levels up to 2160p, but no transcode scales yet, so only the source's size
+ * is offered (`video.resolution`).
+ */
+export function resolutionsFor(
+  level: TranscodeLevel,
+  current?: TranscodeResolution,
+): readonly TranscodeResolution[] {
+  const all: readonly TranscodeResolution[] =
+    level === "SIMPLE"
+      ? ["SAME_AS_SOURCE", "P1080", "P720", "P480"]
+      : ["SAME_AS_SOURCE", "P2160", "P1080", "P720", "P480"];
+  return offered(all, ["SAME_AS_SOURCE"], current);
+}
+
+/**
+ * The HDR handling to offer; Simple decides it automatically. No transcode
+ * tone maps to SDR yet (`video.hdr`).
+ */
+export function hdrChoicesFor(
+  level: TranscodeLevel,
+  current?: TranscodeHdr,
+): readonly TranscodeHdr[] {
+  if (level === "SIMPLE") return ["AUTOMATIC"];
+  return offered<TranscodeHdr>(
+    ["KEEP", "KEEP_DROP_DOLBY_VISION", "TO_SDR"],
+    ["KEEP", "KEEP_DROP_DOLBY_VISION"],
+    current,
+  );
+}
+
+/** The audio formats to offer. No transcode encodes AAC yet (`audio.format`). */
+export function audioFormatsFor(
+  current?: TranscodeAudioFormat,
+): readonly TranscodeAudioFormat[] {
+  return offered(TRANSCODE_AUDIO_FORMATS, ["OPUS"], current);
+}
+
+/**
+ * The expert settings to show: those a transcode carries out, and any other
+ * that holds a value, so it can be cleared.
+ */
+export function shownExpertFields<K extends string>(
+  path: string,
+  keys: readonly K[],
+  values: Record<K, string>,
+): readonly K[] {
+  return keys.filter(
+    (key) =>
+      transcodeSettingCarriedOut(`${path}.${key}`) || values[key].trim() !== "",
+  );
 }
 
 /** The hardware choices an encoder offers; encoding in Scryer has none. */
@@ -332,8 +425,11 @@ export function normalizeTranscodeProfileDraft(
   const video: VideoDraft = {
     ...draft.video,
     format: pick(draft.video.format, videoFormatsFor(encoder)),
-    resolution: pick(draft.video.resolution, resolutionsFor(level)),
-    hdr: pick(draft.video.hdr, hdrChoicesFor(level)),
+    resolution: pick(
+      draft.video.resolution,
+      resolutionsFor(level, draft.video.resolution),
+    ),
+    hdr: pick(draft.video.hdr, hdrChoicesFor(level, draft.video.hdr)),
     hardware: pick(draft.video.hardware, hardwareChoicesFor(encoder, level)),
     bitDepth: simple ? "TEN" : draft.video.bitDepth,
     effort: simple ? "SLOW" : draft.video.effort,

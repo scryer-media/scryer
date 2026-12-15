@@ -15526,6 +15526,10 @@ const es: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Descargando {{version}}: {{downloaded}} de {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Descomprimiendo {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "Un ffmpeg que Scryer detuvo ({{time}}) no ha terminado. Ningún otro trabajo se ejecuta en el ffmpeg de Scryer hasta que termine.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Un ffmpeg que Scryer detuvo ({{time}}, proceso {{pid}}) no ha terminado. Ningún otro trabajo se ejecuta en el ffmpeg de Scryer hasta que termine.",
   "transcoding.managedFfmpeg.lastFailure":
     "El último intento falló ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Actualizar automáticamente",
@@ -15569,6 +15573,16 @@ const es: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Reinstalar {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Esta compilación del ffmpeg de Scryer necesita glibc {{required}} o posterior y este equipo tiene glibc {{host}}, así que no se instaló nada.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "El ffmpeg {{version}} de Scryer se descargó pero no se pudo ejecutar, así que no se instaló.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "El ffmpeg {{version}} de Scryer se descargó pero no se pudo ejecutar, así que no se usa. {{kept}} sigue en uso.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "El ffmpeg {{version}} de Scryer se descargó pero indica una versión anterior a la que Scryer necesita, así que no se instaló.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "El ffmpeg {{version}} de Scryer se descargó pero indica una versión anterior a la que Scryer necesita, así que no se usa. {{kept}} sigue en uso.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Se pidió al ffmpeg de Scryer que se detuviera y no ha terminado, así que esta ejecución terminó sin él. Ningún otro trabajo se ejecuta en el ffmpeg de Scryer hasta que termine.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "No se pudo instalar el ffmpeg de Scryer. El registro del servidor tiene los detalles.",
   "transcoding.settings.addWindow": "Añadir franja",
@@ -15885,6 +15899,8 @@ const es: LocaleDictionary = {
     "Elige si el archivo original se conserva o se elimina.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} no está disponible en este nivel.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "Ninguna transcodificación puede aplicar todavía {{field}}. Elige otro valor o déjalo vacío.",
   "transcoding.refusal.settingRequired": "{{field}} es obligatorio.",
   "transcoding.refusal.tooManyWindows":
     "Un horario puede tener como máximo {{max}} franjas.",

@@ -15075,6 +15075,10 @@ const cs: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Stahuje se {{version}}: {{downloaded}} z {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Rozbaluje se {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "ffmpeg, který Scryer zastavil ({{time}}), dosud neskončil. Dokud neskončí, na ffmpeg Scryeru neběží žádná jiná úloha.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "ffmpeg, který Scryer zastavil ({{time}}, proces {{pid}}), dosud neskončil. Dokud neskončí, na ffmpeg Scryeru neběží žádná jiná úloha.",
   "transcoding.managedFfmpeg.lastFailure":
     "Poslední pokus selhal ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Aktualizovat automaticky",
@@ -15118,6 +15122,16 @@ const cs: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Znovu nainstalovat {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Toto sestavení ffmpeg Scryeru vyžaduje glibc {{required}} nebo novější, ale tento počítač má glibc {{host}}, takže nebylo nic nainstalováno.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "ffmpeg Scryeru {{version}} byl stažen, ale nespustil se, proto nebyl nainstalován.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "ffmpeg Scryeru {{version}} byl stažen, ale nespustil se, proto nebyl použit. Dál se používá {{kept}}.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "ffmpeg Scryeru {{version}} byl stažen, ale hlásí starší verzi, než Scryer potřebuje, proto nebyl nainstalován.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "ffmpeg Scryeru {{version}} byl stažen, ale hlásí starší verzi, než Scryer potřebuje, proto nebyl použit. Dál se používá {{kept}}.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "ffmpeg Scryeru dostal pokyn k ukončení a dosud neskončil, proto tento běh skončil bez něj. Dokud neskončí, na ffmpeg Scryeru neběží žádná jiná úloha.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg Scryeru se nepodařilo nainstalovat. Podrobnosti jsou v protokolu serveru.",
   "transcoding.settings.addWindow": "Přidat okno",
@@ -15430,6 +15444,8 @@ const cs: LocaleDictionary = {
     "Zvolte, zda se původní soubor ponechá, nebo smaže.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} na této úrovni není k dispozici.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} zatím žádný převod neumí provést. Zvolte jinou hodnotu nebo nastavení vymažte.",
   "transcoding.refusal.settingRequired": "{{field}} je povinné.",
   "transcoding.refusal.tooManyWindows":
     "Rozvrh může obsahovat nejvýše {{max}} oken.",

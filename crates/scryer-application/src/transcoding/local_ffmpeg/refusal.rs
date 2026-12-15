@@ -71,11 +71,32 @@ pub const VERIFICATION_NOT_COMPILED: &str = "TRANSCODE_LOCAL_FFMPEG_VERIFICATION
 pub const GLIBC_TOO_OLD: &str = "TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD";
 /// An install or update failed for a reason with no code of its own.
 pub const INSTALL_FAILED: &str = "TRANSCODE_LOCAL_FFMPEG_INSTALL_FAILED";
+/// The new release's binary was verified and unpacked, but did not pass
+/// its own check (its version line and listings), so it was not made
+/// active: the installed one, if any, stays in use. The release travels as
+/// [`VERSION_FACT`], the one kept as [`KEPT_VERSION_FACT`], and why the
+/// check failed ([`PROBE_FAILED`] or [`FFMPEG_TOO_OLD`]) as
+/// [`CHECK_REASON_FACT`].
+pub const NEW_BINARY_CHECK_FAILED: &str = "TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED";
 
 /// The host's glibc version, beside [`GLIBC_TOO_OLD`].
 pub const HOST_GLIBC_FACT: &str = "hostGlibc";
 /// The glibc version the release's build needs, beside [`GLIBC_TOO_OLD`].
 pub const REQUIRED_GLIBC_FACT: &str = "requiredGlibc";
+/// ffmpeg was told to stop (the job was cancelled, stalled or failed
+/// around it) and had not ended [`DEFAULT_STOP_WAIT`](super::run::DEFAULT_STOP_WAIT)
+/// later, as when it is stuck reading a share that went away. The run ends
+/// without it, and Scryer starts no other local run until that ffmpeg has
+/// ended: a run given to it meanwhile goes back to the queue with this code.
+pub const STOP_TIMED_OUT: &str = "TRANSCODE_LOCAL_FFMPEG_STOP_TIMED_OUT";
+/// The release an install or update was for, beside
+/// [`NEW_BINARY_CHECK_FAILED`].
+pub const VERSION_FACT: &str = "version";
+/// The installed release that stays in use, beside
+/// [`NEW_BINARY_CHECK_FAILED`]; absent when none is installed.
+pub const KEPT_VERSION_FACT: &str = "keptVersion";
+/// Why the new binary's check failed, beside [`NEW_BINARY_CHECK_FAILED`].
+pub const CHECK_REASON_FACT: &str = "checkReason";
 
 /// Every reason owned by the local ffmpeg executor.
 pub const ALL: &[&str] = &[
@@ -103,6 +124,8 @@ pub const ALL: &[&str] = &[
     VERIFICATION_NOT_COMPILED,
     GLIBC_TOO_OLD,
     INSTALL_FAILED,
+    NEW_BINARY_CHECK_FAILED,
+    STOP_TIMED_OUT,
 ];
 
 /// The reasons a run ends with when it could not start: the job goes back
@@ -115,6 +138,7 @@ pub const NOT_HELD: &[&str] = &[
     NO_SCRATCH,
     RUN_DIR_UNUSABLE,
     START_FAILED,
+    STOP_TIMED_OUT,
 ];
 
 #[cfg(test)]

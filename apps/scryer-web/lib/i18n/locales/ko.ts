@@ -14878,6 +14878,10 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} 다운로드 중: {{total}} 중 {{downloaded}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} 압축 해제 중…",
+  "transcoding.managedFfmpeg.lingering":
+    "Scryer가 중지한 ffmpeg({{time}})가 아직 종료되지 않았습니다. 종료될 때까지 Scryer ffmpeg에서 다른 작업은 실행되지 않습니다.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Scryer가 중지한 ffmpeg({{time}}, 프로세스 {{pid}})가 아직 종료되지 않았습니다. 종료될 때까지 Scryer ffmpeg에서 다른 작업은 실행되지 않습니다.",
   "transcoding.managedFfmpeg.lastFailure":
     "마지막 시도가 실패했습니다({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "자동 업데이트",
@@ -14921,6 +14925,16 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "{{version}} 다시 설치",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "이 Scryer ffmpeg 빌드에는 glibc {{required}} 이상이 필요하지만 이 컴퓨터의 glibc는 {{host}}이므로 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryer ffmpeg {{version}}을(를) 다운로드했지만 실행되지 않아 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryer ffmpeg {{version}}을(를) 다운로드했지만 실행되지 않아 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryer ffmpeg {{version}}을(를) 다운로드했지만 Scryer에 필요한 것보다 오래된 버전으로 보고되어 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryer ffmpeg {{version}}을(를) 다운로드했지만 Scryer에 필요한 것보다 오래된 버전으로 보고되어 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryer ffmpeg에 중지를 요청했지만 종료되지 않아 이 실행은 ffmpeg 없이 끝났습니다. 종료될 때까지 Scryer ffmpeg에서 다른 작업은 실행되지 않습니다.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer ffmpeg를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
   "transcoding.settings.addWindow": "시간대 추가",
@@ -15227,6 +15241,8 @@ const ko: LocaleDictionary = {
     "원본 파일을 유지할지 삭제할지 선택하세요.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}}은(는) 이 수준에서 사용할 수 없습니다.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}}은(는) 아직 어떤 트랜스코딩에서도 적용할 수 없습니다. 다른 값을 선택하거나 비워 두세요.",
   "transcoding.refusal.settingRequired": "{{field}}은(는) 필수입니다.",
   "transcoding.refusal.tooManyWindows":
     "일정에는 시간대를 최대 {{max}}개까지 둘 수 있습니다.",

@@ -13717,6 +13717,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "正在下载 {{version}}：{{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "正在解压 {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "Scryer 停止的一个 ffmpeg（{{time}}）尚未结束。在它结束之前，Scryer 的 ffmpeg 不会运行其他任务。",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Scryer 停止的一个 ffmpeg（{{time}}，进程 {{pid}}）尚未结束。在它结束之前，Scryer 的 ffmpeg 不会运行其他任务。",
   "transcoding.managedFfmpeg.lastFailure":
     "上次尝试失败（{{time}}）：{{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自动更新",
@@ -13759,6 +13763,16 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "重新安装 {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "此 Scryer 的 ffmpeg 构建需要 glibc {{required}} 或更高版本，而本机的 glibc 为 {{host}}，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryer 的 ffmpeg {{version}} 已下载，但无法运行，因此未安装。",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryer 的 ffmpeg {{version}} 已下载，但无法运行，因此未启用。继续使用 {{kept}}。",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未安装。",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未启用。继续使用 {{kept}}。",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "已要求 Scryer 的 ffmpeg 停止，但它尚未结束，因此本次运行在没有它的情况下结束。在它结束之前，Scryer 的 ffmpeg 不会运行其他任务。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "无法安装 Scryer 的 ffmpeg。详细信息请查看服务器日志。",
   "transcoding.settings.addWindow": "添加时段",
@@ -14038,6 +14052,8 @@ const zh_CN: LocaleDictionary = {
     "此机器太小，无法在其上转码。请选择在其他机器上运行的编码器。",
   "transcoding.refusal.originalNotChosen": "请选择保留还是删除原始文件。",
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此级别不可用。",
+  "transcoding.refusal.settingNotCarriedOut":
+    "目前还没有转码能执行 {{field}}。请选择其他值或将其清空。",
   "transcoding.refusal.settingRequired": "{{field}} 为必填项。",
   "transcoding.refusal.tooManyWindows": "时间表最多可包含 {{max}} 个时段。",
   "transcoding.refusal.unnamedSetting": "某项设置",

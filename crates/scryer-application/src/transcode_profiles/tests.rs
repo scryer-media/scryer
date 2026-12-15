@@ -98,8 +98,7 @@ fn each_level_accepts_its_own_settings() {
         preset: Some("6".to_string()),
         film_grain: Some(8),
         keyframe_interval: Some(240),
-        pixel_format: Some("yuv420p10le".to_string()),
-        extra_args: Some("-svtav1-params tune=0".to_string()),
+        max_bitrate_kbps: Some(20_000),
         ..FfmpegVideoSettings::default()
     });
     worker.audio.as_mut().unwrap().ffmpeg = Some(FfmpegAudioSettings {
@@ -606,4 +605,84 @@ fn content_tuning_is_on_for_simple_a_choice_for_intermediate_and_off_for_expert(
     );
     expert.video.as_mut().unwrap().by_content = false;
     expert.validate().expect("Expert takes its own settings");
+}
+
+#[test]
+fn a_setting_no_transcode_carries_out_is_refused_by_its_field() {
+    #[allow(clippy::type_complexity)]
+    let cases: Vec<(TranscodeLevel, fn(&mut TranscodeProfileDraft), &str)> = vec![
+        (
+            TranscodeLevel::Simple,
+            |d| d.video.as_mut().unwrap().resolution = TranscodeResolution::P1080,
+            "video.resolution",
+        ),
+        (
+            TranscodeLevel::Intermediate,
+            |d| d.video.as_mut().unwrap().resolution = TranscodeResolution::P2160,
+            "video.resolution",
+        ),
+        (
+            TranscodeLevel::Intermediate,
+            |d| d.video.as_mut().unwrap().hdr = TranscodeHdr::ToSdr,
+            "video.hdr",
+        ),
+        (
+            TranscodeLevel::Intermediate,
+            |d| d.audio.as_mut().unwrap().format = TranscodeAudioFormat::Aac,
+            "audio.format",
+        ),
+        (
+            TranscodeLevel::Expert,
+            |d| {
+                d.video.as_mut().unwrap().ffmpeg = Some(FfmpegVideoSettings {
+                    deinterlace: true,
+                    ..Default::default()
+                })
+            },
+            "video.ffmpeg.deinterlace",
+        ),
+        (
+            TranscodeLevel::Expert,
+            |d| {
+                d.video.as_mut().unwrap().ffmpeg = Some(FfmpegVideoSettings {
+                    pixel_format: Some("yuv420p10le".to_string()),
+                    ..Default::default()
+                })
+            },
+            "video.ffmpeg.pixelFormat",
+        ),
+        (
+            TranscodeLevel::Expert,
+            |d| {
+                d.video.as_mut().unwrap().ffmpeg = Some(FfmpegVideoSettings {
+                    extra_args: Some("-svtav1-params tune=0".to_string()),
+                    ..Default::default()
+                })
+            },
+            "video.ffmpeg.extraArgs",
+        ),
+        (
+            TranscodeLevel::Expert,
+            |d| {
+                d.audio.as_mut().unwrap().ffmpeg = Some(FfmpegAudioSettings {
+                    downmix: Some("dpl2".to_string()),
+                    ..Default::default()
+                })
+            },
+            "audio.ffmpeg.downmix",
+        ),
+    ];
+    for (level, change, field) in cases {
+        let mut draft = match level {
+            TranscodeLevel::Simple => simple_draft("Simple"),
+            TranscodeLevel::Intermediate => intermediate_draft(TranscodeEncoder::RemoteWorker),
+            TranscodeLevel::Expert => expert_draft(TranscodeEncoder::RemoteWorker),
+        };
+        change(&mut draft);
+        assert_eq!(
+            refusal_of(&draft),
+            (refusal::SETTING_NOT_CARRIED_OUT, Some(field.to_string())),
+            "{field}"
+        );
+    }
 }

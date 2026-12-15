@@ -26,6 +26,8 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_PROFILE_SETTING_NOT_AT_LEVEL:
     "transcoding.refusal.settingNotAtLevel",
   TRANSCODE_PROFILE_SETTING_REQUIRED: "transcoding.refusal.settingRequired",
+  TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT:
+    "transcoding.refusal.settingNotCarriedOut",
   TRANSCODE_PROFILE_QUALITY_OUT_OF_RANGE:
     "transcoding.refusal.qualityOutOfRange",
   TRANSCODE_PROFILE_AUDIO_BITRATE_NOT_OFFERED:
@@ -198,6 +200,10 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.managedFfmpegGlibcTooOld",
   TRANSCODE_LOCAL_FFMPEG_INSTALL_FAILED:
     "transcoding.refusal.managedFfmpegInstallFailed",
+  TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED:
+    "transcoding.refusal.managedFfmpegNewBinaryDidNotRun",
+  TRANSCODE_LOCAL_FFMPEG_STOP_TIMED_OUT:
+    "transcoding.refusal.localFfmpegStopTimedOut",
   TRANSCODE_LOCAL_FFMPEG_VERIFICATION_NOT_COMPILED:
     "transcoding.refusal.managedFfmpegVerificationNotCompiled",
 };
@@ -264,6 +270,7 @@ export const TRANSCODE_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
 const FIELD_REASONS = new Set([
   "TRANSCODE_PROFILE_SETTING_NOT_AT_LEVEL",
   "TRANSCODE_PROFILE_SETTING_REQUIRED",
+  "TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT",
   "TRANSCODE_PROFILE_EXPERT_VALUE_INVALID",
 ]);
 
@@ -632,11 +639,26 @@ export function transcodeManagedFfmpegFailureMessage(
     message: string;
     hostGlibc: string | null;
     requiredGlibc: string | null;
+    version: string | null;
+    keptVersion: string | null;
+    checkReason: string | null;
   },
   t: Translate,
 ): string {
   if (!Object.hasOwn(TRANSCODE_REFUSAL_KEYS, failure.code)) {
     return failure.message;
+  }
+  if (failure.code === "TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED") {
+    // A check that ran and found the build too old reads differently from
+    // one that did not run; any other reason reads as the one that did not.
+    const tooOld =
+      failure.checkReason === "TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD";
+    const kept = failure.keptVersion;
+    const key = tooOld
+      ? "transcoding.refusal.managedFfmpegNewBinaryTooOld"
+      : "transcoding.refusal.managedFfmpegNewBinaryDidNotRun";
+    const version = failure.version ?? "?";
+    return kept ? t(`${key}Kept`, { version, kept }) : t(key, { version });
   }
   return transcodeExecutorRefusalMessage(
     failure.code,

@@ -538,7 +538,56 @@ test("a managed ffmpeg failure follows its stored code", () => {
     message: "server words",
     hostGlibc: null,
     requiredGlibc: null,
+    version: null,
+    keptVersion: null,
+    checkReason: null,
   });
+  // A new binary that failed its check names its release, and the one kept.
+  const check = {
+    ...failure("TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED"),
+    version: "9.1-scryer.4",
+    keptVersion: "9.1-scryer.3",
+    checkReason: "TRANSCODE_LOCAL_FFMPEG_PROBE_FAILED",
+  };
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(check, t),
+    en["transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept"]
+      .replace("{{version}}", "9.1-scryer.4")
+      .replace("{{kept}}", "9.1-scryer.3"),
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      { ...check, checkReason: "TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD" },
+      t,
+    ),
+    en["transcoding.refusal.managedFfmpegNewBinaryTooOldKept"]
+      .replace("{{version}}", "9.1-scryer.4")
+      .replace("{{kept}}", "9.1-scryer.3"),
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      {
+        ...check,
+        keptVersion: null,
+        checkReason: "TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD",
+      },
+      t,
+    ),
+    en["transcoding.refusal.managedFfmpegNewBinaryTooOld"].replace(
+      "{{version}}",
+      "9.1-scryer.4",
+    ),
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      { ...check, keptVersion: null, checkReason: null },
+      t,
+    ),
+    en["transcoding.refusal.managedFfmpegNewBinaryDidNotRun"].replace(
+      "{{version}}",
+      "9.1-scryer.4",
+    ),
+  );
   assert.equal(
     transcodeManagedFfmpegFailureMessage(
       failure("TRANSCODE_LOCAL_FFMPEG_ARCHIVE_UNSAFE"),

@@ -15393,6 +15393,10 @@ const pl: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Pobieranie {{version}}: {{downloaded}} z {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Rozpakowywanie {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "ffmpeg zatrzymany przez Scryera ({{time}}) się nie zakończył. Dopóki się nie zakończy, żadne inne zadanie nie działa na ffmpeg Scryera.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "ffmpeg zatrzymany przez Scryera ({{time}}, proces {{pid}}) się nie zakończył. Dopóki się nie zakończy, żadne inne zadanie nie działa na ffmpeg Scryera.",
   "transcoding.managedFfmpeg.lastFailure":
     "Ostatnia próba nie powiodła się ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Aktualizuj automatycznie",
@@ -15436,6 +15440,16 @@ const pl: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Zainstaluj ponownie {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Ta kompilacja ffmpeg Scryera wymaga glibc {{required}} lub nowszej, a ten komputer ma glibc {{host}}, więc nic nie zainstalowano.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "ffmpeg Scryera {{version}} został pobrany, ale się nie uruchomił, więc nie został zainstalowany.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "ffmpeg Scryera {{version}} został pobrany, ale się nie uruchomił, więc nie jest używany. Nadal używany jest {{kept}}.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "ffmpeg Scryera {{version}} został pobrany, ale zgłasza wersję starszą, niż wymaga Scryer, więc nie został zainstalowany.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "ffmpeg Scryera {{version}} został pobrany, ale zgłasza wersję starszą, niż wymaga Scryer, więc nie jest używany. Nadal używany jest {{kept}}.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "ffmpeg Scryera otrzymał polecenie zatrzymania i się nie zakończył, więc ten przebieg zakończył się bez niego. Dopóki się nie zakończy, żadne inne zadanie nie działa na ffmpeg Scryera.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Nie udało się zainstalować ffmpeg Scryera. Szczegóły są w dzienniku serwera.",
   "transcoding.settings.addWindow": "Dodaj okno",
@@ -15752,6 +15766,8 @@ const pl: LocaleDictionary = {
     "Wybierz, czy oryginalny plik ma zostać zachowany, czy usunięty.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} nie jest dostępne na tym poziomie.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} nie może jeszcze zostać wykonane przez żadne transkodowanie. Wybierz inną wartość lub wyczyść pole.",
   "transcoding.refusal.settingRequired": "{{field}} jest wymagane.",
   "transcoding.refusal.tooManyWindows":
     "Harmonogram może zawierać co najwyżej tyle okien: {{max}}.",

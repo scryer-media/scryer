@@ -15604,6 +15604,10 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Λήψη {{version}}: {{downloaded}} από {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Αποσυμπίεση {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "Ένα ffmpeg που σταμάτησε το Scryer ({{time}}) δεν έχει τερματιστεί. Καμία άλλη εργασία δεν εκτελείται στο ffmpeg του Scryer μέχρι να τερματιστεί.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Ένα ffmpeg που σταμάτησε το Scryer ({{time}}, διεργασία {{pid}}) δεν έχει τερματιστεί. Καμία άλλη εργασία δεν εκτελείται στο ffmpeg του Scryer μέχρι να τερματιστεί.",
   "transcoding.managedFfmpeg.lastFailure":
     "Η τελευταία προσπάθεια απέτυχε ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Αυτόματη ενημέρωση",
@@ -15647,6 +15651,16 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Επανεγκατάσταση {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Αυτή η έκδοση του ffmpeg του Scryer χρειάζεται glibc {{required}} ή νεότερο, και αυτό το μηχάνημα έχει glibc {{host}}, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν εγκαταστάθηκε.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν εγκαταστάθηκε.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Το ffmpeg του Scryer κλήθηκε να σταματήσει και δεν έχει τερματιστεί, οπότε αυτή η εκτέλεση τελείωσε χωρίς αυτό. Καμία άλλη εργασία δεν εκτελείται στο ffmpeg του Scryer μέχρι να τερματιστεί.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Δεν ήταν δυνατή η εγκατάσταση του ffmpeg του Scryer. Οι λεπτομέρειες υπάρχουν στο αρχείο καταγραφής του διακομιστή.",
   "transcoding.settings.addWindow": "Προσθήκη παραθύρου",
@@ -15963,6 +15977,8 @@ const el: LocaleDictionary = {
     "Επιλέξτε αν το πρωτότυπο αρχείο θα διατηρηθεί ή θα διαγραφεί.",
   "transcoding.refusal.settingNotAtLevel":
     "Το πεδίο {{field}} δεν είναι διαθέσιμο σε αυτό το επίπεδο.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "Το πεδίο {{field}} δεν μπορεί ακόμη να εφαρμοστεί από καμία μετατροπή. Επιλέξτε άλλη τιμή ή αφήστε το κενό.",
   "transcoding.refusal.settingRequired":
     "Το πεδίο {{field}} είναι υποχρεωτικό.",
   "transcoding.refusal.tooManyWindows":

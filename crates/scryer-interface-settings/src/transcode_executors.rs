@@ -550,6 +550,17 @@ pub struct TranscodeManagedFfmpegFailurePayload {
     /// The glibc version the build needs, beside
     /// `TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`.
     required_glibc: Option<String>,
+    /// The release the install or update was for; absent for a check of
+    /// the latest release.
+    version: Option<String>,
+    /// The installed release that stays in use, beside
+    /// `TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED`; absent when none
+    /// is installed.
+    kept_version: Option<String>,
+    /// Why the new binary failed its check, beside
+    /// `TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED`: a
+    /// `TRANSCODE_LOCAL_FFMPEG_` reason code.
+    check_reason: Option<String>,
 }
 
 impl From<InstallFailure> for TranscodeManagedFfmpegFailurePayload {
@@ -560,6 +571,9 @@ impl From<InstallFailure> for TranscodeManagedFfmpegFailurePayload {
             at: failure.at,
             host_glibc: failure.host_glibc,
             required_glibc: failure.required_glibc,
+            version: failure.version,
+            kept_version: failure.kept_version,
+            check_reason: failure.check_reason,
         }
     }
 }
@@ -601,6 +615,20 @@ pub struct TranscodeManagedFfmpegPayload {
     /// False on a host too small to transcode itself, where it cannot be
     /// turned on.
     available: bool,
+    /// An ffmpeg a run stopped that has not ended (code
+    /// `TRANSCODE_LOCAL_FFMPEG_STOP_TIMED_OUT`): no other job runs on
+    /// Scryer's own ffmpeg until it has. Null when there is none.
+    lingering: Option<TranscodeLingeringFfmpegPayload>,
+}
+
+/// An ffmpeg a run stopped that has not ended.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeLingeringFfmpeg")]
+pub struct TranscodeLingeringFfmpegPayload {
+    /// When the run ended without it.
+    since: DateTime<Utc>,
+    /// Its process id; null when the system gave none.
+    pid: Option<i64>,
 }
 
 impl From<ManagedFfmpegStatus> for TranscodeManagedFfmpegPayload {
@@ -619,6 +647,12 @@ impl From<ManagedFfmpegStatus> for TranscodeManagedFfmpegPayload {
             last_failure: status.last_failure.map(Into::into),
             enabled: status.enabled,
             available: status.available,
+            lingering: status
+                .lingering
+                .map(|lingering| TranscodeLingeringFfmpegPayload {
+                    since: lingering.since,
+                    pid: lingering.pid.map(i64::from),
+                }),
         }
     }
 }

@@ -15328,6 +15328,10 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} downloaden: {{downloaded}} van {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} uitpakken…",
+  "transcoding.managedFfmpeg.lingering":
+    "Een ffmpeg die Scryer stopte ({{time}}) is niet beëindigd. Er draait geen andere taak op Scryers ffmpeg tot hij beëindigd is.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Een ffmpeg die Scryer stopte ({{time}}, proces {{pid}}) is niet beëindigd. Er draait geen andere taak op Scryers ffmpeg tot hij beëindigd is.",
   "transcoding.managedFfmpeg.lastFailure":
     "De laatste poging is mislukt ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatisch bijwerken",
@@ -15371,6 +15375,16 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "{{version}} opnieuw installeren",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Deze build van Scryers ffmpeg heeft glibc {{required}} of nieuwer nodig en dit systeem heeft glibc {{host}}, dus er is niets geïnstalleerd.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryers ffmpeg {{version}} is gedownload maar startte niet, dus is niet geïnstalleerd.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryers ffmpeg {{version}} is gedownload maar startte niet, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan Scryer nodig heeft, dus is niet geïnstalleerd.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan Scryer nodig heeft, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryers ffmpeg moest stoppen maar is niet beëindigd, dus deze run is zonder hem geëindigd. Er draait geen andere taak op Scryers ffmpeg tot hij beëindigd is.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kon niet worden geïnstalleerd. Het serverlogboek bevat de details.",
   "transcoding.settings.addWindow": "Tijdvak toevoegen",
@@ -15683,6 +15697,8 @@ const nl: LocaleDictionary = {
     "Kies of het originele bestand behouden of verwijderd wordt.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} is op dit niveau niet beschikbaar.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} kan nog door geen enkele transcode worden uitgevoerd. Kies een andere waarde of maak het veld leeg.",
   "transcoding.refusal.settingRequired": "{{field}} is verplicht.",
   "transcoding.refusal.tooManyWindows":
     "Een schema kan maximaal {{max}} tijdvakken bevatten.",

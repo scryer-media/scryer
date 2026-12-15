@@ -15294,6 +15294,10 @@ const nb: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Laster ned {{version}}: {{downloaded}} av {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Pakker ut {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "En ffmpeg som Scryer stoppet ({{time}}), har ikke avsluttet. Ingen andre jobber kjører på Scryers ffmpeg før den har avsluttet.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "En ffmpeg som Scryer stoppet ({{time}}, prosess {{pid}}), har ikke avsluttet. Ingen andre jobber kjører på Scryers ffmpeg før den har avsluttet.",
   "transcoding.managedFfmpeg.lastFailure":
     "Siste forsøk mislyktes ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Oppdater automatisk",
@@ -15337,6 +15341,16 @@ const nb: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Installer {{version}} på nytt",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Dette bygget av Scryers ffmpeg krever glibc {{required}} eller nyere, og denne maskinen har glibc {{host}}, så ingenting ble installert.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryers ffmpeg {{version}} ble lastet ned, men kunne ikke kjøre, så den ble ikke installert.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryers ffmpeg {{version}} ble lastet ned, men kunne ikke kjøre, så den blir ikke brukt. {{kept}} brukes fortsatt.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryers ffmpeg {{version}} ble lastet ned, men oppgir en eldre versjon enn Scryer trenger, så den ble ikke installert.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryers ffmpeg {{version}} ble lastet ned, men oppgir en eldre versjon enn Scryer trenger, så den blir ikke brukt. {{kept}} brukes fortsatt.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryers ffmpeg ble bedt om å stoppe og har ikke avsluttet, så denne kjøringen endte uten den. Ingen andre jobber kjører på Scryers ffmpeg før den har avsluttet.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunne ikke installeres. Serverloggen har detaljene.",
   "transcoding.settings.addWindow": "Legg til tidsvindu",
@@ -15643,6 +15657,8 @@ const nb: LocaleDictionary = {
     "Velg om originalfilen skal beholdes eller slettes.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} er ikke tilgjengelig på dette nivået.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} kan ennå ikke utføres av noen transkoding. Velg en annen verdi, eller tøm feltet.",
   "transcoding.refusal.settingRequired": "{{field}} er påkrevd.",
   "transcoding.refusal.tooManyWindows":
     "En tidsplan kan ha høyst {{max}} tidsvinduer.",

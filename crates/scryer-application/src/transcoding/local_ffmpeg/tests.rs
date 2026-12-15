@@ -100,6 +100,23 @@ fn run_folders_an_earlier_run_left_go_by_exact_names_and_neighbours_stay() {
     assert_eq!(run::run_of("run-1b"), None);
 }
 
+/// An ffmpeg a run stopped that has not ended holds the executor from new
+/// jobs, whatever else holds it, until it ends.
+#[test]
+fn a_lingering_ffmpeg_holds_the_executor_until_it_ends() {
+    let runs = LocalRuns::default();
+    assert!(!runs.with(|state| state.held()));
+    let lingering = LingeringFfmpeg {
+        since: Utc::now(),
+        pid: Some(4242),
+    };
+    runs.with(|state| state.lingering = Some(lingering));
+    assert!(runs.with(|state| state.held()));
+    assert_eq!(runs.lingering(), Some(lingering));
+    runs.with(|state| state.lingering = None);
+    assert!(!runs.with(|state| state.held()));
+}
+
 #[cfg(unix)]
 mod scripts {
     use std::os::unix::fs::PermissionsExt;
@@ -469,6 +486,66 @@ mod scripts {
         assert_eq!(result.end.code, PassEnd::PassStalled.code());
         assert_eq!(result.hold, None);
         assert!(names(&bench.job_dir()).is_empty());
+    }
+
+    /// An ffmpeg that does not end when stopped, and keeps its log open: a
+    /// process stuck in the kernel on a share that went away, which a kill
+    /// cannot reap. The run still ends, names it, and hands it back.
+    #[tokio::test]
+    async fn a_stopped_ffmpeg_that_does_not_end_is_handed_back_and_the_run_ends() {
+        let bench = Bench::new();
+        let ffmpeg = bench.ffmpeg(
+            "printf 'frame=1\\nout_time_us=1000000\\nprogress=continue\\n' >&2\n\
+             printf 'segment zero' > v0000.mkv\n\
+             printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
+             exec sleep 600",
+        );
+        let sink = Sink::default();
+        let limits = LocalPassLimits {
+            stop_wait: Duration::from_millis(1),
+            kill_ignored: true,
+            ..limits()
+        };
+        for cancelled in [true, false] {
+            let (cancel, cancel_rx) = watch::channel(false);
+            let run = async {
+                if cancelled {
+                    bench.run(&ffmpeg, limits, &sink, cancel_rx).await
+                } else {
+                    // A stall stops it: no progress after the first line.
+                    bench
+                        .run(
+                            &ffmpeg,
+                            LocalPassLimits {
+                                stall: Duration::from_secs(1),
+                                ..limits
+                            },
+                            &sink,
+                            cancel_rx,
+                        )
+                        .await
+                }
+            };
+            let stop = async {
+                if cancelled {
+                    bounded(sink.piece_kept.notified()).await;
+                    cancel.send_replace(true);
+                }
+            };
+            let (mut result, ()) = tokio::join!(run, stop);
+            let mut child = result.lingering.take().expect("handed back");
+            // It is still there: the run ended without it.
+            assert!(child.try_wait().expect("try wait").is_none());
+            if cancelled {
+                assert_eq!(result.end.outcome, TranscodePassOutcome::Cancelled);
+            } else {
+                assert_eq!(result.end.outcome, TranscodePassOutcome::Failed);
+                assert_eq!(result.end.code, refusal::STOP_TIMED_OUT);
+            }
+            assert_eq!(result.hold, None);
+            child.start_kill().expect("kill");
+            bounded(child.wait()).await.expect("ended");
+        }
     }
 
     #[tokio::test]

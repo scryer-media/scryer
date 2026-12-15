@@ -14969,6 +14969,10 @@ const en: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Downloading {{version}}: {{downloaded}} of {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Unpacking {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "An ffmpeg that Scryer stopped ({{time}}) has not ended. No other job runs on Scryer's ffmpeg until it does.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "An ffmpeg that Scryer stopped ({{time}}, process {{pid}}) has not ended. No other job runs on Scryer's ffmpeg until it does.",
   "transcoding.managedFfmpeg.lastFailure":
     "The last attempt failed ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Update automatically",
@@ -15012,6 +15016,16 @@ const en: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Reinstall {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "This build of Scryer's ffmpeg needs glibc {{required}} or newer, and this machine has glibc {{host}}, so nothing was installed.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryer's ffmpeg {{version}} was downloaded but did not run, so it was not installed.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryer's ffmpeg {{version}} was downloaded but did not run, so it was not used. {{kept}} stays in use.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryer's ffmpeg {{version}} was downloaded but reports a version older than Scryer needs, so it was not installed.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryer's ffmpeg {{version}} was downloaded but reports a version older than Scryer needs, so it was not used. {{kept}} stays in use.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryer's ffmpeg was told to stop and has not ended, so this run ended without it. No other job runs on Scryer's ffmpeg until it does.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer's ffmpeg could not be installed. The server log has the details.",
   "transcoding.settings.addWindow": "Add window",
@@ -15319,6 +15333,8 @@ const en: LocaleDictionary = {
     "Choose whether the original file is kept or deleted.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} is not available at this level.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} cannot be carried out by a transcode yet. Choose another value or clear it.",
   "transcoding.refusal.settingRequired": "{{field}} is required.",
   "transcoding.refusal.tooManyWindows":
     "A schedule can hold at most {{max}} windows.",

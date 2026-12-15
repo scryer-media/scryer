@@ -64,6 +64,8 @@ pub const DEFAULT_POLL: Duration = Duration::from_secs(5);
 pub const DEFAULT_SPACE_EVERY: Duration = Duration::from_secs(60);
 /// How often the pass's encoded time is reported as the job's progress.
 pub const DEFAULT_PROGRESS_EVERY: Duration = Duration::from_secs(5);
+/// How long a stopped ffmpeg is waited for before the run ends without it.
+pub const DEFAULT_STOP_WAIT: Duration = Duration::from_secs(30);
 /// The longest line of ffmpeg's log kept; the rest of a longer one is
 /// dropped.
 const LOG_LINE: usize = 4096;
@@ -97,6 +99,13 @@ pub struct LocalPassLimits {
     /// Below this many free bytes in Scryer's scratch a running pass is
     /// stopped (0: no floor).
     pub scratch_floor: u64,
+    /// How long a stopped ffmpeg is waited for; one still there after it is
+    /// handed back in [`LocalPassResult::lingering`].
+    pub stop_wait: Duration,
+    /// Set by a test: stopping ffmpeg sends it nothing, as a kill that does
+    /// not take on a process stuck in the kernel.
+    #[cfg(test)]
+    pub kill_ignored: bool,
 }
 
 impl Default for LocalPassLimits {
@@ -107,15 +116,22 @@ impl Default for LocalPassLimits {
             space_every: DEFAULT_SPACE_EVERY,
             progress_every: DEFAULT_PROGRESS_EVERY,
             scratch_floor: crate::transcoding::jobs::SCRATCH_FREE_FLOOR,
+            stop_wait: DEFAULT_STOP_WAIT,
+            #[cfg(test)]
+            kill_ignored: false,
         }
     }
 }
 
 /// How a run ended, and whether the executor is held from its next job.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct LocalPassResult {
     pub end: TranscodePassEnd,
     pub hold: Option<HostHold>,
+    /// The ffmpeg that was told to stop and had not ended
+    /// [`LocalPassLimits::stop_wait`] later; the executor takes no other run
+    /// until it has.
+    pub lingering: Option<tokio::process::Child>,
 }
 
 /// Reads Scryer's scratch free space.
@@ -137,11 +153,16 @@ fn not_held(reason: &'static str, detail: String, until_probe: bool) -> LocalPas
             facts: Vec::new(),
             until_probe,
         }),
+        lingering: None,
     }
 }
 
 fn plain(end: TranscodePassEnd) -> LocalPassResult {
-    LocalPassResult { end, hold: None }
+    LocalPassResult {
+        end,
+        hold: None,
+        lingering: None,
+    }
 }
 
 /// Where the local ffmpeg reads a pass's source: the file where Scryer
@@ -357,9 +378,14 @@ pub async fn run_local_pass<S: ScratchSpace>(
 
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
+    let lingering = CancellationToken::new();
     let mut process = Watched {
         child,
         status: None,
+        stop_wait: limits.stop_wait,
+        lingering: lingering.clone(),
+        #[cfg(test)]
+        kill_ignored: limits.kill_ignored,
     };
     let watch = PassWatch::default();
     let abort = CancellationToken::new();
@@ -367,12 +393,17 @@ pub async fn run_local_pass<S: ScratchSpace>(
     let stall = limits.stall.max(Duration::from_secs(1));
     let (side_failed, side_failed_rx) = watch::channel(None);
 
-    let side = copy_side(
-        stdout,
-        side_writer,
-        command.attachments,
-        &watch,
-        &side_failed,
+    // An ffmpeg that does not end when stopped can keep its pipes open: what
+    // reads them gives up once it is known to linger, keeping what it read.
+    let side = until_lingering(
+        &lingering,
+        copy_side(
+            stdout,
+            side_writer,
+            command.attachments,
+            &watch,
+            &side_failed,
+        ),
     );
     let site = LocalSegments {
         dir: &dir,
@@ -397,7 +428,7 @@ pub async fn run_local_pass<S: ScratchSpace>(
         }
         result
     };
-    let errors = async {
+    let errors = until_lingering(&lingering, async {
         let Some(stderr) = stderr else {
             return String::new();
         };
@@ -409,7 +440,7 @@ pub async fn run_local_pass<S: ScratchSpace>(
         })
         .await;
         tail
-    };
+    });
     let main = async {
         let mut reported = 0u64;
         let mut next_progress = Instant::now() + limits.progress_every;
@@ -449,6 +480,9 @@ pub async fn run_local_pass<S: ScratchSpace>(
         .await
     };
     let (side, segments, tail, ended) = tokio::join!(side, segments, errors, main);
+    let side = side.unwrap_or_default();
+    let tail = tail.unwrap_or_default();
+    let lingers = lingering.is_cancelled();
 
     let around = Around {
         scratch_low: watch.scratch_low.load(Ordering::SeqCst),
@@ -477,6 +511,19 @@ pub async fn run_local_pass<S: ScratchSpace>(
     {
         code = jobs_refusal::FFMPEG_CRASHED.to_string();
         facts = crash;
+    }
+    if lingers {
+        // The run ends without its ffmpeg. A cancel stays a cancel; any
+        // other end is named by the ffmpeg that would not stop.
+        if outcome != TranscodePassOutcome::Cancelled {
+            outcome = TranscodePassOutcome::Failed;
+            code = refusal::STOP_TIMED_OUT.to_string();
+            facts = Vec::new();
+        }
+        detail.push_str(&format!(
+            "ffmpeg had not ended {}s after it was told to stop\n",
+            limits.stop_wait.as_secs()
+        ));
     }
     let hold = if pass_end == PassEnd::PassScratchLow {
         Some(HostHold {
@@ -529,6 +576,18 @@ pub async fn run_local_pass<S: ScratchSpace>(
             exit_code,
         },
         hold,
+        lingering: lingers.then_some(process.child),
+    }
+}
+
+/// `work`'s output, or `None` once `lingering` is cancelled first.
+async fn until_lingering<T>(
+    lingering: &CancellationToken,
+    work: impl Future<Output = T>,
+) -> Option<T> {
+    tokio::select! {
+        out = work => Some(out),
+        () = lingering.cancelled() => None,
     }
 }
 
@@ -537,6 +596,11 @@ pub async fn run_local_pass<S: ScratchSpace>(
 struct Watched {
     child: tokio::process::Child,
     status: Option<ExitStatus>,
+    stop_wait: Duration,
+    /// Cancelled when ffmpeg had not ended `stop_wait` after it was killed.
+    lingering: CancellationToken,
+    #[cfg(test)]
+    kill_ignored: bool,
 }
 
 impl PassProcess for Watched {
@@ -548,8 +612,22 @@ impl PassProcess for Watched {
         waited
     }
 
+    /// Kill ffmpeg and wait for it, for at most `stop_wait`: one stuck in
+    /// the kernel (on a share that went away) cannot be reaped, and the run
+    /// must still end.
     async fn stop(&mut self) {
-        let _ = self.child.kill().await;
+        #[cfg(test)]
+        let kill = !self.kill_ignored;
+        #[cfg(not(test))]
+        let kill = true;
+        if kill {
+            let _ = self.child.start_kill();
+        }
+        match tokio::time::timeout(self.stop_wait, self.child.wait()).await {
+            Ok(Ok(status)) => self.status = Some(status),
+            Ok(Err(_)) => {}
+            Err(_) => self.lingering.cancel(),
+        }
     }
 }
 

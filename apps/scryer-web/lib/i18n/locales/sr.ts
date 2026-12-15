@@ -15287,6 +15287,10 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Преузимање {{version}}: {{downloaded}} од {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Распакивање {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "ffmpeg који је Scryer зауставио ({{time}}) није се завршио. Док се не заврши, ниједан други посао не ради на Scryer-овом ffmpeg-у.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "ffmpeg који је Scryer зауставио ({{time}}, процес {{pid}}) није се завршио. Док се не заврши, ниједан други посао не ради на Scryer-овом ffmpeg-у.",
   "transcoding.managedFfmpeg.lastFailure":
     "Последњи покушај није успео ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Ажурирај аутоматски",
@@ -15330,6 +15334,16 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Поново инсталирај {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Овој верзији Scryer-овог ffmpeg-а потребан је glibc {{required}} или новији, а овај рачунар има glibc {{host}}, па ништа није инсталирано.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryer-ов ffmpeg {{version}} је преузет, али није покренут, па није инсталиран.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryer-ов ffmpeg {{version}} је преузет, али није покренут, па се не користи. И даље се користи {{kept}}.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што Scryer захтева, па није инсталиран.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што Scryer захтева, па се не користи. И даље се користи {{kept}}.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryer-ов ffmpeg је добио налог да стане и није се завршио, па се ово покретање завршило без њега. Док се не заврши, ниједан други посао не ради на Scryer-овом ffmpeg-у.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer-ов ffmpeg није могао да се инсталира. Детаљи су у дневнику сервера.",
   "transcoding.settings.addWindow": "Додај прозор",
@@ -15638,6 +15652,8 @@ const sr: LocaleDictionary = {
     "Изаберите да ли се оригинална датотека задржава или брише.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} није доступно на овом нивоу.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} још ниједно транскодирање не може да изврши. Изаберите другу вредност или испразните поље.",
   "transcoding.refusal.settingRequired": "{{field}} је обавезно.",
   "transcoding.refusal.tooManyWindows":
     "Распоред може да садржи највише прозора: {{max}}.",
