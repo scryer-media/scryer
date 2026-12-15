@@ -8504,10 +8504,6 @@ const pl: LocaleDictionary = {
   "settings.overlays.navTemplates": "Szablony bibliotek",
   "settings.overlays.navCollections": "Listy i kolekcje",
   "settings.overlays.navSync": "Ustawienia synchronizacji",
-  "settings.overlays.collectionsDescription":
-    "Plakaty list wyświetlanych w Plex jako kolekcje. Na stronie „Listy” wybierz, które listy staną się kolekcjami i w jakiej kolejności.",
-  "settings.overlays.description":
-    "Znaczki jakości (rozdzielczość, HDR, dźwięk, edycja) rysowane na plakatach na podstawie plików multimedialnych danego tytułu. Oryginały są zachowywane, a plakaty odbudowują się automatycznie po importach i ulepszeniach.",
   "settings.overlays.loadError": "Nie udało się wczytać ustawień nakładek.",
   "settings.overlays.saveError": "Nie udało się zapisać zmiany.",
   "settings.overlays.revertError": "Nie udało się przywrócić plakatów.",
@@ -8517,7 +8513,7 @@ const pl: LocaleDictionary = {
     "Plakaty z nakładkami we włączonych bibliotekach: {{rendered}} z {{total}}.",
   "settings.overlays.failedCount": "Nieudane renderowania: {{count}}.",
   "settings.overlays.noArtworkCount":
-    "Bez grafiki plakatu do rysowania: {{count}}; zostaną wyrenderowane, gdy metadane dostarczą plakat.",
+    "Bez grafiki plakatu do rysowania: {{count}}.",
   "settings.overlays.rebuild": "Odbuduj teraz",
   "settings.overlays.rebuildQueued":
     "Rozpoczęto odbudowę nakładek. Niezmienione plakaty są pomijane.",
@@ -8526,7 +8522,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.passQueued": "Odbudowa w kolejce.",
   "settings.overlays.pushTitle": "Serwery multimediów",
   "settings.overlays.pushHelp":
-    "Wysyła każdy plakat z nakładką do elementu, z którym jego tytuł jest dopasowany na serwerze. Plakaty w Plex są blokowane, a Plex jest pozostawiany w spokoju w zaplanowanych godzinach konserwacji. Do połączenia Jellyfin wykrytego jako Silo plakaty są wysyłane przez własne API Silo. Plakat, który później zmienisz na serwerze, pozostaje nietknięty. Wyłączenie serwera przywraca każdy plakat bez nakładki.",
+    "Plakat, który później zmienisz na serwerze, pozostaje nietknięty. Wyłączenie serwera przywraca każdy plakat bez nakładki.",
   "settings.overlays.pushFor": "Wysyłaj plakaty do {{server}}",
   "settings.overlays.pushOn": "Plakaty będą wysyłane do {{server}}.",
   "settings.overlays.pushOff":
@@ -8609,8 +8605,6 @@ const pl: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "Nie udało się oszacować miejsca na dysku.",
   "settings.overlays.episodeStillsTitle": "Kadry odcinków",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer przechowuje kopię kadru każdego odcinka, na której rysuje nakładki odcinków. Liczenie odczytuje każdy odcinek w tych bibliotekach, więc działa tylko na żądanie.",
   "settings.overlays.episodeStillsFailed":
     "Nieudane pobrania: {{count}}. Najczęściej: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Brak nieudanych pobrań.",
@@ -8627,7 +8621,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Odliczanie do usunięcia",
   "settings.overlays.countdownTemplate": "Szablon odliczania",
   "settings.overlays.countdownTemplateHelp":
-    "Rysuje znaczek mówiący, kiedy tytuł zniknie, na plakatach z datą w Scryerze i na serwerach multimediów. Karty tytułowe odcinków zachowują wbudowany jednowierszowy znaczek.",
+    "Karty tytułowe odcinków zachowują wbudowany jednowierszowy znaczek.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Wstęga narożna, prawy górny róg",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -8641,7 +8635,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Renderowanie",
   "settings.overlays.reconcileHours": "Kontrola zabezpieczająca (godziny)",
   "settings.overlays.reconcileHelp":
-    "Jak często każdy plakat jest ponownie sprawdzany pod kątem pominiętych zmian i nowej grafiki. Kontrole działają tylko w nocy, między 3:00 a 9:00.",
+    "Kontrole działają tylko w nocy, między 3:00 a 9:00.",
   "settings.overlays.settingsSaved": "Zapisano ustawienia nakładek.",
   "settings.overlays.settingsInvalid": "Wpisz liczbę w obu ustawieniach.",
   "settings.overlays.templatesTitle": "Szablony",
@@ -8667,7 +8661,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.ratingSources": "Źródła",
   "settings.overlays.ratingSourcesNone": "Wybierz źródła",
   "settings.overlays.ratingsHelp":
-    "Każde źródło dostaje kafelek ze swoim logo i oceną. Kafelki źródeł, od których tytuł nie ma oceny, są pomijane, a pozostałe się zsuwają. Podgląd pokazuje oceny tytułu z podglądu.",
+    "Kafelki źródeł, od których tytuł nie ma oceny, są pomijane, a pozostałe się zsuwają.",
   "settings.overlays.ratingLayout": "Logo",
   "settings.overlays.ratingLayoutAbove": "Nad oceną",
   "settings.overlays.ratingLayoutBeside": "Obok oceny",
@@ -8726,7 +8720,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.showWhen": "Pokazuj, gdy",
   "settings.overlays.hideWhen": "Ukrywaj, gdy",
   "settings.overlays.conditionHelp":
-    "Znaczek jest pokazywany dla wartości zaznaczonych w „Pokazuj, gdy”, z wyjątkiem zaznaczonych w „Ukrywaj, gdy”. Ukrywanie ma pierwszeństwo.",
+    "Znaczek jest pokazywany dla wartości zaznaczonych w „Pokazuj, gdy”, z wyjątkiem zaznaczonych w „Ukrywaj, gdy”.",
   "settings.overlays.conditionTextOnly":
     "Te warunki używają składni, której listy rozwijane nie potrafią pokazać, więc edytuje się je jako tekst: pole (ma wartość), pole=a|b lub pole!=a|b, z ; między klauzulami.",
   "settings.overlays.conditionField": "Pokazuj dla",
@@ -13514,9 +13508,9 @@ const pl: LocaleDictionary = {
   "settings.collectionPosters.on": "Wł.",
   "settings.collectionPosters.off": "Wył.",
   "settings.collectionPosters.help":
-    "Plakaty, które Scryer rysuje dla list pokazywanych w Plex jako kolekcje: logo dostawcy na wybranym kolorze, z nazwą listy lub krótszą etykietą. Scryer ponownie przesyła plakat tylko wtedy, gdy zmienisz tutaj jego projekt; plakat zmieniony w Plex pozostaje do tego czasu nietknięty.",
+    "Scryer ponownie przesyła plakat tylko wtedy, gdy zmienisz tutaj jego projekt; plakat zmieniony w Plex pozostaje do tego czasu nietknięty.",
   "settings.collectionPosters.empty":
-    "Żadne listy nie są jeszcze pokazywane w Plex jako kolekcje. Włącz to dla wybranej listy na stronie „Listy”.",
+    "Żadne listy nie są jeszcze pokazywane w Plex jako kolekcje.",
   "settings.collectionPosters.enabled": "Rysuj plakat tej kolekcji",
   "settings.collectionPosters.background": "Tło",
   "settings.collectionPosters.label": "Etykieta",
@@ -14580,7 +14574,7 @@ const pl: LocaleDictionary = {
     "Przeszukuje indeksery pod kątem poszukiwanych elementów, na które przyszła pora.",
   "jobs.builtin.PosterOverlayReconcile.name": "Przebieg nakładek plakatów",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Aktualizuje każdą nakładkę plakatu zgodnie z jej tytułem i biblioteką.",
+    "Kontrola zabezpieczająca. Aktualizuje każdą nakładkę plakatu zgodnie z jej tytułem i biblioteką.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Uzgadnianie odtwarzania na serwerach multimediów",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14623,6 +14617,8 @@ const pl: LocaleDictionary = {
     "Tempo wyznacza harmonogram, osobno dla każdego indeksera (cel: 15 minut)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Według interwału z ustawień napisów",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Według ustawień synchronizacji nakładek, 03:00–09:00 czasu lokalnego hosta",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na grafiki.",
   "providerConfig.Known_provider": "Znany dostawca",

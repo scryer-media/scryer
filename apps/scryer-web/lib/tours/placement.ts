@@ -58,6 +58,29 @@ export function spotlightRect(
   return { top, left, width: right - left, height: bottom - top };
 }
 
+/** Space an entry needs above and below it in the menu to be left in place. */
+const MENU_MARGIN = 48;
+
+/**
+ * Where to scroll the menu to show an entry. A menu that shows the entry clear
+ * of its edges stays where it is; otherwise the entry goes to the middle, so
+ * its neighbours show on both sides. `offset` is the entry's distance from the
+ * top of the menu's content, and `scrollTop` where the menu is now.
+ */
+export function menuScrollTop(
+  entry: { offset: number; height: number },
+  menu: { height: number; contentHeight: number; scrollTop: number },
+): number {
+  const clamp = (top: number) =>
+    Math.round(Math.min(Math.max(top, 0), menu.contentHeight - menu.height));
+  if (menu.contentHeight <= menu.height) return 0;
+  const current = clamp(menu.scrollTop);
+  const above = entry.offset - current;
+  const below = menu.height - above - entry.height;
+  if (above >= MENU_MARGIN && below >= MENU_MARGIN) return current;
+  return clamp(entry.offset - (menu.height - entry.height) / 2);
+}
+
 /** How much of a target the card may lie over before the target is moved. */
 export const MAX_COVERED_SHARE = 1 / 3;
 

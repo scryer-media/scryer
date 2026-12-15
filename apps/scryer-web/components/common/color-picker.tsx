@@ -14,7 +14,8 @@ import { useTranslate } from "@/lib/context/translate-context";
 type ColorMode = "rgb" | "hsl";
 
 type Props = {
-  idPrefix?: string;
+  title: string;
+  idPrefix: string;
   value: string;
   onPreview: (value: string) => void;
   onApply: (value: string) => void;
@@ -154,8 +155,9 @@ function ColorChannelInput({
   );
 }
 
-export default function HighlightColorPicker({
-  idPrefix = "settings-profile-highlight",
+export default function ColorPicker({
+  title,
+  idPrefix,
   value,
   onPreview,
   onApply,
@@ -182,9 +184,7 @@ export default function HighlightColorPicker({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div className="font-medium text-[var(--scry-ink2)]">
-            {t("profile.highlightColorCustom")}
-          </div>
+          <div className="font-medium text-[var(--scry-ink2)]">{title}</div>
           <div className="font-mono text-xs uppercase text-[var(--scry-muted2)]">
             {hex}
           </div>

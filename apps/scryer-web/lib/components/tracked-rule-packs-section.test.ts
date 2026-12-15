@@ -45,20 +45,26 @@ test("non-customizable packs hide Copy as custom while omitted metadata preserve
     logLevel: "silent",
   });
   try {
-    const [module, uiSettingsModule, translateModule, i18nModule] =
-      await Promise.all([
-        server.ssrLoadModule(
-          "/components/views/settings/tracked-rule-packs-section.tsx",
-        ),
-        server.ssrLoadModule("/lib/context/ui-settings-context.tsx"),
-        server.ssrLoadModule("/lib/context/translate-context.tsx"),
-        server.ssrLoadModule("/lib/i18n/index.ts"),
-      ]);
+    const [
+      module,
+      uiSettingsModule,
+      uiSettingsContextModule,
+      translateModule,
+      i18nModule,
+    ] = await Promise.all([
+      server.ssrLoadModule(
+        "/components/views/settings/tracked-rule-packs-section.tsx",
+      ),
+      server.ssrLoadModule("/lib/context/ui-settings-context.tsx"),
+      server.ssrLoadModule("/lib/context/ui-settings-react-context.ts"),
+      server.ssrLoadModule("/lib/context/translate-context.tsx"),
+      server.ssrLoadModule("/lib/i18n/index.ts"),
+    ]);
     const Component = module.TrackedRulePacksSection as ComponentType<
       Record<string, unknown>
     >;
     const UiSettingsContext =
-      uiSettingsModule.UiSettingsContext as React.Context<unknown>;
+      uiSettingsContextModule.UiSettingsContext as React.Context<unknown>;
     const TranslateContext =
       translateModule.TranslateContext as React.Context<unknown>;
     let language = "eng";

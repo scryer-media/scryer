@@ -1,6 +1,6 @@
 import { LifecycleRulesIcon } from "@/components/common/lifecycle-rules-icon";
 import * as React from "react";
-import { useTours } from "@/components/tours/tour-provider";
+import { useTours } from "@/lib/context/tours-context";
 import type { LucideIcon } from "lucide-react";
 import type {
   ActivitySection,
@@ -71,6 +71,10 @@ import {
 import { useTheme } from "next-themes";
 import { Link, useLocation } from "react-router";
 import { INDEXER_SETTINGS_TAB_ITEMS } from "@/components/views/settings/indexer-settings-tabs";
+import {
+  isPosterOverlaysSection,
+  POSTER_OVERLAY_TABS,
+} from "@/components/views/settings/poster-overlay-tabs";
 import {
   buildIndexerSettingsPath,
   buildRulesPath,
@@ -174,9 +178,7 @@ function isSettingsNavEntryActive(
     );
   }
   if (entryId === "posterOverlays") {
-    return POSTER_OVERLAY_SUB_PAGES.some(
-      (entry) => entry.id === settingsSection,
-    );
+    return isPosterOverlaysSection(settingsSection);
   }
   return entryId === settingsSection;
 }
@@ -325,13 +327,19 @@ const PROMOTED_SETTINGS_SHORTCUT_IDS = new Set<SettingsSection>(
 /// keeps the Settings entry dark. Ownership runs through the same predicate the
 /// shortcuts light themselves with, so an entry standing in for more than one
 /// section covers all of them here too.
-function isPromotedSettingsSection(settingsSection: SettingsSection): boolean {
+function promotedSettingsEntry(
+  settingsSection: SettingsSection,
+): SettingsSection | null {
   for (const entryId of PROMOTED_SETTINGS_SHORTCUT_IDS) {
     if (isSettingsNavEntryActive(entryId, settingsSection)) {
-      return true;
+      return entryId;
     }
   }
-  return false;
+  return null;
+}
+
+function isPromotedSettingsSection(settingsSection: SettingsSection): boolean {
+  return promotedSettingsEntry(settingsSection) !== null;
 }
 const DEFAULT_SETTINGS_SECTION_ORDER: SettingsSection[] = [
   "general",
@@ -569,19 +577,6 @@ const SYSTEM_SUB_PAGES: Array<{ id: SystemSection; labelKey: string }> = [
 const LOGS_SUB_PAGES: Array<{ id: LogsSection; labelKey: string }> = [
   { id: "logs", labelKey: "nav.serviceLogs" },
   { id: "audit", labelKey: "nav.auditLogs" },
-];
-
-/// The Poster overlays entry's subpages, each its own settings section.
-const POSTER_OVERLAY_SUB_PAGES: Array<{
-  id: SettingsSection;
-  labelKey: string;
-}> = [
-  { id: "posterOverlays", labelKey: "settings.overlays.navTemplates" },
-  {
-    id: "posterOverlayCollections",
-    labelKey: "settings.overlays.navCollections",
-  },
-  { id: "posterOverlaySync", labelKey: "settings.overlays.navSync" },
 ];
 
 const ACTIVITY_SUB_PAGES: Array<{ id: ActivitySection; labelKey: string }> = [
@@ -827,6 +822,29 @@ function RootSidebarContent({
     ReadonlySet<string>
   >(readCollapsedTopNavGroups);
   React.useEffect(() => setThemeMounted(true), []);
+  // A tour points at entries in any section, so it opens the ones the viewer
+  // had collapsed, and they stay open once it ends.
+  if (activeTourId !== null && collapsedTopNavGroups.size > 0) {
+    setCollapsedTopNavGroups(new Set());
+  }
+  React.useEffect(() => {
+    if (activeTourId !== null) persistCollapsedTopNavGroups(new Set());
+  }, [activeTourId]);
+  // A tour walks from entry to entry. The submenus it opens on the way stay
+  // open until it ends, so nothing in the menu folds away as it moves on.
+  const [tourSubnavs, setTourSubnavs] = React.useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const promotedEntry =
+    view === "settings" ? promotedSettingsEntry(settingsSection) : null;
+  const openSubnav = promotedEntry ? `settings/${promotedEntry}` : view;
+  if (activeTourId === null) {
+    if (tourSubnavs.size > 0) setTourSubnavs(new Set());
+  } else if (!tourSubnavs.has(openSubnav)) {
+    setTourSubnavs(new Set([...tourSubnavs, openSubnav]));
+  }
+  const isPromotedSubnavOpen = (entryId: SettingsSection) =>
+    promotedEntry === entryId || tourSubnavs.has(`settings/${entryId}`);
   const toggleTopNavGroup = React.useCallback((groupId: string) => {
     setCollapsedTopNavGroups((previous) => {
       const next = new Set(previous);
@@ -1291,10 +1309,7 @@ function RootSidebarContent({
         </SidebarHeader>
         <SidebarContent className="overflow-y-auto px-3 pb-3 [scrollbar-color:var(--scry-border2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[var(--scry-border2)] [&::-webkit-scrollbar-thumb]:bg-clip-content">
           {groupedTopNav.map((group) => {
-            // A tour points at entries in any section, so all of them are open
-            // while it runs; the viewer's own choice returns afterwards.
-            const isCollapsed =
-              activeTourId === null && collapsedTopNavGroups.has(group.id);
+            const isCollapsed = collapsedTopNavGroups.has(group.id);
             const groupContentId = selectorId("root-sidebar-group", group.id);
 
             return (
@@ -1394,8 +1409,7 @@ function RootSidebarContent({
                               </SidebarMenuButton>
                             </SidebarMenuItem>
                             {item.id === "indexers" &&
-                            view === "settings" &&
-                            settingsSection === "indexers" ? (
+                            isPromotedSubnavOpen(item.id) ? (
                               <SidebarGroupContent>
                                 <SidebarMenuSub className={SUB_NAV_MENU_CLASS}>
                                   {INDEXER_SETTINGS_TABS.map((tab) => {
@@ -1406,6 +1420,7 @@ function RootSidebarContent({
                                         <SidebarMenuSubButton
                                           asChild
                                           isActive={
+                                            promotedEntry === "indexers" &&
                                             activeIndexerSettingsTab === tab
                                           }
                                           className={SUB_NAV_BUTTON_CLASS}
@@ -1432,31 +1447,31 @@ function RootSidebarContent({
                               </SidebarGroupContent>
                             ) : null}
                             {item.id === "posterOverlays" &&
-                            view === "settings" &&
-                            isSettingsNavEntryActive(
-                              item.id,
-                              settingsSection,
-                            ) ? (
+                            isPromotedSubnavOpen(item.id) ? (
                               <SidebarGroupContent>
                                 <SidebarMenuSub className={SUB_NAV_MENU_CLASS}>
-                                  {POSTER_OVERLAY_SUB_PAGES.map((entry) => (
-                                    <SidebarMenuSubItem key={entry.id}>
+                                  {POSTER_OVERLAY_TABS.map((entry) => (
+                                    <SidebarMenuSubItem key={entry.section}>
                                       <SidebarMenuSubButton
                                         id={selectorId(
                                           "root-sidebar-poster-overlays",
-                                          entry.id,
+                                          entry.section,
                                         )}
-                                        isActive={settingsSection === entry.id}
+                                        isActive={
+                                          view === "settings" &&
+                                          settingsSection === entry.section
+                                        }
                                         className={SUB_NAV_BUTTON_CLASS}
                                         onClick={(event) => {
                                           handleNavigate(
                                             event,
                                             "settings",
-                                            entry.id,
+                                            entry.section,
                                           );
                                         }}
                                       >
-                                        {t(entry.labelKey)}
+                                        <entry.icon className="h-3.5 w-3.5 shrink-0" />
+                                        <span>{t(entry.labelKey)}</span>
                                       </SidebarMenuSubButton>
                                     </SidebarMenuSubItem>
                                   ))}
@@ -1464,11 +1479,7 @@ function RootSidebarContent({
                               </SidebarGroupContent>
                             ) : null}
                             {item.id === "rules" &&
-                            view === "settings" &&
-                            isSettingsNavEntryActive(
-                              "rules",
-                              settingsSection,
-                            ) ? (
+                            isPromotedSubnavOpen(item.id) ? (
                               <SidebarGroupContent>
                                 <SidebarMenuSub className={SUB_NAV_MENU_CLASS}>
                                   {RULES_SECTIONS.filter(
@@ -1483,6 +1494,7 @@ function RootSidebarContent({
                                         <SidebarMenuSubButton
                                           asChild
                                           isActive={
+                                            promotedEntry === "rules" &&
                                             activeRulesSection === section
                                           }
                                           className={SUB_NAV_BUTTON_CLASS}
@@ -1608,9 +1620,10 @@ function RootSidebarContent({
                       // leaves the Settings subnav closed.
                       const shouldShowChildren =
                         hasExpandableChildren &&
-                        (isSettingsTop
-                          ? isActiveSettingsSection
-                          : view === item.id);
+                        (tourSubnavs.has(item.id) ||
+                          (isSettingsTop
+                            ? isActiveSettingsSection
+                            : view === item.id));
                       if (
                         !isMediaSection &&
                         !isSettingsTop &&
@@ -1829,7 +1842,10 @@ function RootSidebarContent({
                                           "root-sidebar-system",
                                           entry.id,
                                         )}
-                                        isActive={systemSection === entry.id}
+                                        isActive={
+                                          view === "system" &&
+                                          systemSection === entry.id
+                                        }
                                         className={SUB_NAV_BUTTON_CLASS}
                                         onClick={(event) => {
                                           handleNavigate(

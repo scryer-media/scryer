@@ -1407,6 +1407,9 @@ impl AppUseCase {
                 "a custom job run needs the id of the scheduled script to run".to_string(),
             ));
         }
+        if job_key == JobKey::PosterOverlayReconcile {
+            return self.start_manual_overlay_pass(actor).await;
+        }
         let hash_start = if job_key == JobKey::FullHashBackfill {
             let guard = self.runtime.jobs.full_hash_start_lock.lock().await;
             if self.runtime.jobs.full_hash_shutdown.is_cancelled() {
@@ -1905,7 +1908,7 @@ impl AppUseCase {
             .await;
     }
 
-    async fn ensure_job_can_start(
+    pub(crate) async fn ensure_job_can_start(
         &self,
         job_key: JobKey,
         library_id: Option<&str>,

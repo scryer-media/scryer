@@ -1,8 +1,14 @@
 import { userFacingGraphQlErrorMessage } from "../graphql/error-message.ts";
 import * as React from "react";
 import { useTheme } from "next-themes";
-import { useClient, type OperationResult } from "urql";
+import { useClient } from "urql";
 import { setMyUiSettingsMutation } from "@/lib/graphql/mutations";
+import {
+  UiSettingsContext,
+  type AppearanceChange,
+  type UiSettingsContextValue,
+  type UiSettingsSaveResult,
+} from "@/lib/context/ui-settings-react-context";
 import { myUiSettingsQuery } from "@/lib/graphql/queries";
 import { AUTH_SESSION_CHANGED_EVENT, getAuthToken } from "@/lib/hooks/use-auth";
 import { getRuntimeBasePath } from "@/lib/runtime-config";
@@ -37,35 +43,6 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   dashboardLayouts: [],
   tours: [],
 };
-
-type AppearanceChange = Partial<
-  Pick<UiSettings, "palette" | "theme" | "highlightColor">
->;
-
-type UiSettingsContextValue = {
-  appearanceSettings: UiSettings;
-  appearanceSaving: boolean;
-  changeAppearance: (
-    change: AppearanceChange,
-  ) => Promise<"saved" | "failed" | "cancelled">;
-  uiSettings: UiSettings;
-  uiSettingsLoading: boolean;
-  uiSettingsLoaded: boolean;
-  uiSettingsLoadError: string | null;
-  setUiSettings: (settings: UiSettings) => void;
-  refreshUiSettings: () => Promise<void>;
-  saveUiSettings: (
-    build: (latest: UiSettings) => SetMyUiSettingsInput,
-  ) => Promise<UiSettingsSaveResult>;
-};
-
-export type UiSettingsSaveResult = OperationResult<
-  { setMyUiSettings?: UiSettings },
-  { input: SetMyUiSettingsInput }
->;
-
-export const UiSettingsContext =
-  React.createContext<UiSettingsContextValue | null>(null);
 
 function normalizeUiSettings(
   settings: Partial<UiSettings> | null | undefined,

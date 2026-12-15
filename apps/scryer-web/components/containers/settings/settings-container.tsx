@@ -23,7 +23,6 @@ import {
   Download,
   FolderCog,
   Inbox,
-  Layers,
   Puzzle,
   Rss,
   Server,
@@ -38,6 +37,11 @@ import {
   Users,
 } from "lucide-react";
 import { INDEXER_SETTINGS_TAB_ITEMS } from "@/components/views/settings/indexer-settings-tabs";
+import {
+  isPosterOverlaysSection,
+  POSTER_OVERLAY_TABS,
+} from "@/components/views/settings/poster-overlay-tabs";
+import { RulePaneTabs } from "@/components/views/settings/rule-pane-tabs";
 import { UnderlineTabLink } from "@/components/common/underline-filter-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -472,28 +476,18 @@ export const SettingsContainer = memo(function SettingsContainer({
                                       ? t("settings.subtitles")
                                       : settingsSection === "transcoding"
                                         ? t("transcoding.title")
-                                        : settingsSection === "posterOverlays"
-                                          ? t("settings.overlays.navTemplates")
-                                          : settingsSection ===
-                                              "posterOverlayCollections"
-                                            ? t(
-                                                "settings.overlays.navCollections",
-                                              )
-                                            : settingsSection ===
-                                                "posterOverlaySync"
-                                              ? t("settings.overlays.navSync")
+                                        : isPosterOverlaysSection(
+                                              settingsSection,
+                                            )
+                                          ? t("settings.overlays.title")
+                                          : settingsSection === "delayProfiles"
+                                            ? t("settings.delayProfiles")
+                                            : settingsSection === "titleTags"
+                                              ? t("settings.titleTags")
                                               : settingsSection ===
-                                                  "delayProfiles"
-                                                ? t("settings.delayProfiles")
-                                                : settingsSection ===
-                                                    "titleTags"
-                                                  ? t("settings.titleTags")
-                                                  : settingsSection ===
-                                                      "acquisition"
-                                                    ? t("settings.acquisition")
-                                                    : t(
-                                                        "settings.qualityProfiles",
-                                                      );
+                                                  "acquisition"
+                                                ? t("settings.acquisition")
+                                                : t("settings.qualityProfiles");
   const primarySettingsNav = [
     {
       section: "profile" as const,
@@ -559,6 +553,7 @@ export const SettingsContainer = memo(function SettingsContainer({
     settingsSection === "indexers" ||
     settingsSection === "proxies" ||
     settingsSection === "mediaServers" ||
+    isPosterOverlaysSection(settingsSection) ||
     settingsSection === "notifications";
   const usesAccessHeader =
     settingsSection === "security" || settingsSection === "users";
@@ -577,10 +572,6 @@ export const SettingsContainer = memo(function SettingsContainer({
         return Captions;
       case "transcoding":
         return Clapperboard;
-      case "posterOverlays":
-      case "posterOverlayCollections":
-      case "posterOverlaySync":
-        return Layers;
       case "acquisition":
         return Rss;
       case "indexers":
@@ -606,8 +597,15 @@ export const SettingsContainer = memo(function SettingsContainer({
         );
     }
   })();
-  const pageLabel = settingsSectionLabel;
-  const PageIcon = SettingsSectionIcon;
+  // An Overlays tab heads its page with its own name and icon, one breadcrumb
+  // below Overlays.
+  const posterOverlayTab = POSTER_OVERLAY_TABS.find(
+    (tab) => tab.section === settingsSection,
+  );
+  const pageLabel = posterOverlayTab
+    ? t(posterOverlayTab.labelKey)
+    : settingsSectionLabel;
+  const PageIcon = posterOverlayTab?.icon ?? SettingsSectionIcon;
   const breadcrumbRootLabel = usesAutomationHeader
     ? t("nav.group.automation")
     : usesIntegrationsHeader
@@ -675,6 +673,12 @@ export const SettingsContainer = memo(function SettingsContainer({
               <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
                 <span>{breadcrumbRootLabel}</span>
                 <ChevronRight className="h-3.5 w-3.5" />
+                {posterOverlayTab ? (
+                  <>
+                    <span>{settingsSectionLabel}</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </>
+                ) : null}
                 <span className="font-semibold text-[var(--scry-accent-text)]">
                   {pageLabel}
                 </span>
@@ -762,6 +766,17 @@ export const SettingsContainer = memo(function SettingsContainer({
               </div>
               {settingsSection === "indexers" ? (
                 <IndexerSettingsTabs activeTab={indexerSettingsTab} t={t} />
+              ) : null}
+              {posterOverlayTab ? (
+                <div className="mb-6">
+                  <RulePaneTabs
+                    id="settings-poster-overlays-subnav"
+                    tabIdPrefix="settings-poster-overlays-subnav"
+                    ariaLabel={t("settings.overlays.title")}
+                    tabs={POSTER_OVERLAY_TABS}
+                    activeSection={settingsSection}
+                  />
+                </div>
               ) : null}
               <GutterPanelContext.Provider
                 value={showReferenceRail ? referencePanelContext : null}
@@ -863,9 +878,7 @@ export const SettingsContainer = memo(function SettingsContainer({
                     <SettingsSubtitlesContainer
                       providerCatalogVersion={providerCatalogVersions.SUBTITLE}
                     />
-                  ) : settingsSection === "posterOverlays" ||
-                    settingsSection === "posterOverlayCollections" ||
-                    settingsSection === "posterOverlaySync" ? (
+                  ) : isPosterOverlaysSection(settingsSection) ? (
                     <SettingsPosterOverlaysContainer
                       canManageCatalogSettings={canManageCatalogSettings}
                       pane={

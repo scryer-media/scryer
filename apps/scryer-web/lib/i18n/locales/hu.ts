@@ -8455,10 +8455,6 @@ const hu: LocaleDictionary = {
   "settings.overlays.navTemplates": "Könyvtársablonok",
   "settings.overlays.navCollections": "Listák és gyűjtemények",
   "settings.overlays.navSync": "Szinkronizálási beállítások",
-  "settings.overlays.collectionsDescription":
-    "A Plexben gyűjteményként megjelenő listák poszterei. Azt, hogy mely listákból legyen gyűjtemény, és milyen sorrendben, a Listák oldalon választhatja ki.",
-  "settings.overlays.description":
-    "Minőségjelvények (felbontás, HDR, hang, változat), amelyek az egyes címek saját médiafájljai alapján kerülnek a poszterekre. Az eredetik megmaradnak, és a poszterek importálás és minőségjavítás után automatikusan újraépülnek.",
   "settings.overlays.loadError":
     "Nem sikerült betölteni az overlay-beállításokat.",
   "settings.overlays.saveError": "A módosítást nem sikerült menteni.",
@@ -8469,7 +8465,7 @@ const hu: LocaleDictionary = {
     "Az engedélyezett könyvtárakban {{rendered}} / {{total}} poszteren van overlay.",
   "settings.overlays.failedCount": "{{count}} renderelése sikertelen.",
   "settings.overlays.noArtworkCount":
-    "{{count}} címnek még nincs posztere, amelyre rajzolni lehetne; akkor renderelődnek, amikor a metaadatok posztert biztosítanak.",
+    "{{count}} címnek még nincs posztere, amelyre rajzolni lehetne.",
   "settings.overlays.rebuild": "Újraépítés most",
   "settings.overlays.rebuildQueued":
     "Az overlayek újraépítése elindult. A változatlan poszterek kimaradnak.",
@@ -8478,7 +8474,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.passQueued": "Újraépítés sorba állítva.",
   "settings.overlays.pushTitle": "Médiaszerverek",
   "settings.overlays.pushHelp":
-    "Minden overlayes posztert feltölt arra az elemre, amelyhez a címe a szerveren egyeztetve van. A Scryer zárolja a Plex-posztereket, és a Plex ütemezett karbantartási óráiban nem nyúl a Plexhez. A Siloként észlelt Jellyfin-kapcsolatra a Scryer a Silo saját API-ján keresztül tölt fel. Ha később a szerveren módosít egy posztert, az érintetlen marad. Egy szerver kikapcsolásakor a Scryer minden posztert overlay nélkül tesz vissza.",
+    "Ha később a szerveren módosít egy posztert, az érintetlen marad. Egy szerver kikapcsolásakor a Scryer minden posztert overlay nélkül tesz vissza.",
   "settings.overlays.pushFor": "Poszterek feltöltése ide: {{server}}",
   "settings.overlays.pushOn": "A Scryer feltölti a postereket ide: {{server}}.",
   "settings.overlays.pushOff":
@@ -8561,8 +8557,6 @@ const hu: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "A lemezterületet nem sikerült megbecsülni.",
   "settings.overlays.episodeStillsTitle": "Epizód-állóképek",
-  "settings.overlays.episodeStillsHelp":
-    "A Scryer minden epizód állóképéből másolatot tart, hogy epizód-overlayeket rajzolhasson rá. A számlálás ezeknek a könyvtáraknak minden epizódját beolvassa, ezért csak kérésre fut.",
   "settings.overlays.episodeStillsFailed":
     "Sikertelen lekérések: {{count}}. Leggyakoribb ok: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Nincs sikertelen lekérés.",
@@ -8579,7 +8573,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Törlési visszaszámlálás",
   "settings.overlays.countdownTemplate": "Visszaszámlálási sablon",
   "settings.overlays.countdownTemplateHelp":
-    "Ez rajzolja a jelvényt, amely megmutatja, mikor távozik egy cím; a dátummal ellátott posztereken a Scryerben és a médiaszervereken. Az epizód-címkártyák a beépített egysoros jelvényt tartják meg.",
+    "Az epizód-címkártyák a beépített egysoros jelvényt tartják meg.",
   "settings.overlays.countdownStyle.cornerRibbon": "Sarokszalag, jobbra fent",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Sarokszalag, balra fent",
@@ -8592,7 +8586,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Renderelés",
   "settings.overlays.reconcileHours": "Biztonsági ellenőrzés (óra)",
   "settings.overlays.reconcileHelp":
-    "Milyen gyakran ellenőrizze újra a Scryer az összes posztert kimaradt változások és új grafikák után kutatva. Az ellenőrzések csak éjszaka, hajnali 3 és reggel 9 óra között futnak.",
+    "Az ellenőrzések csak éjszaka, hajnali 3 és reggel 9 óra között futnak.",
   "settings.overlays.settingsSaved": "Overlay-beállítások mentve.",
   "settings.overlays.settingsInvalid":
     "Mindkét beállításhoz adjon meg egy számot.",
@@ -8620,7 +8614,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.ratingSources": "Források",
   "settings.overlays.ratingSourcesNone": "Válasszon forrásokat",
   "settings.overlays.ratingsHelp":
-    "Minden forrás kap egy csempét a logójával és a pontszámával. Azoknak a forrásoknak a csempéi, amelyektől egy címnek nincs pontszáma, kimaradnak, a többi pedig összezárul. Az előnézet az előnézeti cím pontszámait mutatja.",
+    "Azoknak a forrásoknak a csempéi, amelyektől egy címnek nincs pontszáma, kimaradnak, a többi pedig összezárul.",
   "settings.overlays.ratingLayout": "Logó",
   "settings.overlays.ratingLayoutAbove": "A pontszám fölött",
   "settings.overlays.ratingLayoutBeside": "A pontszám mellett",
@@ -8675,7 +8669,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.showWhen": "Megjelenítés, ha",
   "settings.overlays.hideWhen": "Elrejtés, ha",
   "settings.overlays.conditionHelp":
-    "A jelvény a Megjelenítés, ha alatt bejelölt értékeknél jelenik meg, kivéve az Elrejtés, ha alatt bejelölteket. Az elrejtés az erősebb.",
+    "A jelvény a Megjelenítés, ha alatt bejelölt értékeknél jelenik meg, kivéve az Elrejtés, ha alatt bejelölteket.",
   "settings.overlays.conditionTextOnly":
     "Ezek a feltételek olyan szintaxist használnak, amelyet a legördülő listák nem tudnak megjeleníteni, ezért szövegként szerkeszthetők: egy mező (van értéke), mező=a|b vagy mező!=a|b, a tagmondatok között ; jellel.",
   "settings.overlays.conditionField": "Megjelenítés ehhez:",
@@ -13404,9 +13398,9 @@ const hu: LocaleDictionary = {
   "settings.collectionPosters.on": "Be",
   "settings.collectionPosters.off": "Ki",
   "settings.collectionPosters.help":
-    "Poszterek, amelyeket a Scryer a Plexben gyűjteményként megjelenő listákhoz rajzol: a szolgáltató logója egy Ön által választott színen, a lista nevével vagy egy rövidebb felirattal. A Scryer csak akkor tölti fel újra a posztert, ha itt módosítja a kinézetét; a Plexben módosított poszter addig érintetlen marad.",
+    "A Scryer csak akkor tölti fel újra a posztert, ha itt módosítja a kinézetét; a Plexben módosított poszter addig érintetlen marad.",
   "settings.collectionPosters.empty":
-    "Még egyetlen lista sem jelenik meg gyűjteményként a Plexben. Kapcsoljon be egyet a Listák oldalon, a listájánál.",
+    "Még egyetlen lista sem jelenik meg gyűjteményként a Plexben.",
   "settings.collectionPosters.enabled": "A gyűjtemény poszterének rajzolása",
   "settings.collectionPosters.background": "Háttér",
   "settings.collectionPosters.label": "Felirat",
@@ -14464,7 +14458,7 @@ const hu: LocaleDictionary = {
     "Az esedékes keresett elemek keresése az indexelőkben.",
   "jobs.builtin.PosterOverlayReconcile.name": "Poszteroverlay-menet",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Minden poszteroverlay naprakésszé tétele a címe és a könyvtára alapján.",
+    "Biztonsági ellenőrzés. Minden poszteroverlay naprakésszé tétele a címe és a könyvtára alapján.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Médiaszerver-lejátszás egyeztetése",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14507,6 +14501,8 @@ const hu: LocaleDictionary = {
     "Az ütemező indexelőnként adagolja (15 perces cél)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "A feliratbeállítások időköze alapján",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Az overlay-szinkronizálás beállításai alapján, 03:00–09:00 között a gazdagép helyi idejében",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "A függő képek kódolása. A Futtatás most felülírja az éjszakai időablakot. Függő képekre vár.",
   "providerConfig.Known_provider": "Ismert szolgáltató",

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useClient } from "urql";
 
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
-import { useTours } from "@/components/tours/tour-provider";
+import { useTours } from "@/lib/context/tours-context";
 import { RunningJobsView } from "@/components/views/activity/running-jobs-view";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";

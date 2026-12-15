@@ -341,7 +341,8 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         limit: usize,
         excluded_facets: &[String],
     ) -> AppResult<Vec<String>> {
-        unimplemented!("only settings are stored")
+        // No title is in a library with overlays on.
+        Ok(Vec::new())
     }
 
     async fn list_states(
@@ -349,7 +350,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         after_title_id: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<PosterOverlayState>> {
-        unimplemented!("only settings are stored")
+        Ok(Vec::new())
     }
 
     async fn list_titles_to_unpresent(
@@ -387,7 +388,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     }
 
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts> {
-        unimplemented!("only settings are stored")
+        Ok(PosterOverlayStatusCounts::default())
     }
 
     async fn count_library_titles(&self, library_id: &str) -> AppResult<u64> {
@@ -489,7 +490,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         limit: usize,
         _frozen_facets: &[String],
     ) -> AppResult<Vec<PosterPushState>> {
-        unimplemented!("only settings are stored")
+        Ok(Vec::new())
     }
 
     async fn active_output_hash(&self, title_id: &str) -> AppResult<Option<String>> {
@@ -561,7 +562,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         _after_title_id: Option<&str>,
         _limit: usize,
     ) -> AppResult<Vec<String>> {
-        unimplemented!("only settings are stored")
+        Ok(Vec::new())
     }
 
     async fn list_countdown_pushed_title_ids(
@@ -570,7 +571,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         _after_title_id: Option<&str>,
         _limit: usize,
     ) -> AppResult<Vec<String>> {
-        unimplemented!("only settings are stored")
+        Ok(Vec::new())
     }
 
     async fn preview_library_posters(
@@ -635,7 +636,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         _now: DateTime<Utc>,
         _limit: usize,
     ) -> AppResult<Vec<EpisodeMasterDueRetry>> {
-        unimplemented!("only settings are stored")
+        Ok(Vec::new())
     }
 
     async fn list_episode_master_candidates(
@@ -681,7 +682,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         _after_title_id: Option<&str>,
         _limit: usize,
     ) -> AppResult<Vec<String>> {
-        unimplemented!("only settings are stored")
+        Ok(Vec::new())
     }
 
     async fn load_episode_media_facts_for_titles(
@@ -743,7 +744,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         _after_title_id: Option<&str>,
         _limit: usize,
     ) -> AppResult<Vec<String>> {
-        unimplemented!("only settings are stored")
+        Ok(Vec::new())
     }
 
     async fn list_item_states_for_connection(
@@ -783,7 +784,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         &self,
         _subscription_ids: &[String],
     ) -> AppResult<HashMap<String, PlexCollectionMemberSummary>> {
-        unimplemented!("only settings are stored")
+        Ok(HashMap::new())
     }
 
     async fn write_plex_collection_members(
@@ -814,7 +815,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     }
 
     async fn list_plex_collection_slots(&self) -> AppResult<Vec<(String, i64)>> {
-        unimplemented!("only settings are stored")
+        Ok(Vec::new())
     }
 
     async fn replace_plex_collection_slots(&self, _slots: &[(String, i64)]) -> AppResult<()> {
@@ -822,7 +823,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     }
 
     async fn list_plex_collection_titles(&self) -> AppResult<Vec<PlexCollectionTitle>> {
-        unimplemented!("only settings are stored")
+        Ok(Vec::new())
     }
 
     async fn write_plex_collection_titles(

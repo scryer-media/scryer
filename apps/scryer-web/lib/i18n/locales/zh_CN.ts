@@ -12628,7 +12628,7 @@ const zh_CN: LocaleDictionary = {
   "jobs.builtin.WantedWalk.description": "在索引器中搜索已到期的待寻项目。",
   "jobs.builtin.PosterOverlayReconcile.name": "海报叠加层更新",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "让每个海报叠加层与其标题和媒体库保持一致。",
+    "兜底检查。让每个海报叠加层与其标题和媒体库保持一致。",
   "jobs.builtin.MediaServerPlaybackReconcile.name": "媒体服务器播放对账",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
     "将媒体库中的标题和剧集与各媒体服务器上的条目匹配。",
@@ -12665,6 +12665,8 @@ const zh_CN: LocaleDictionary = {
   "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
     "由计划器依索引器调节（目标 15 分钟）",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "依字幕设置的间隔",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "依叠加层同步设置，主机本地时间 03:00–09:00",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "编码待处理的图片。“立即执行”会跳过夜间时段限制。正在等待待处理的图片。",
   "providerConfig.Known_provider": "已知提供方",
@@ -13058,10 +13060,6 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.navTemplates": "媒体库模板",
   "settings.overlays.navCollections": "列表与合集",
   "settings.overlays.navSync": "同步",
-  "settings.overlays.collectionsDescription":
-    "在 Plex 中显示为合集的列表的海报。在列表页面选择哪些列表成为合集以及它们的顺序。",
-  "settings.overlays.description":
-    "根据每部作品自己的媒体文件，在海报上绘制质量徽章（分辨率、HDR、音频、版本）。原图会保留，导入和升级后海报会自动重建。",
   "settings.overlays.loadError": "无法加载叠加层设置。",
   "settings.overlays.saveError": "无法保存更改。",
   "settings.overlays.revertError": "无法还原海报。",
@@ -13070,8 +13068,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.counts":
     "已启用媒体库的 {{total}} 张海报中有 {{rendered}} 张带有叠加层。",
   "settings.overlays.failedCount": "{{count}} 张无法绘制。",
-  "settings.overlays.noArtworkCount":
-    "{{count}} 张还没有可供绘制的海报图像；元数据提供海报后就会绘制。",
+  "settings.overlays.noArtworkCount": "{{count}} 张还没有可供绘制的海报图像。",
   "settings.overlays.rebuild": "立即重建",
   "settings.overlays.rebuildQueued": "已开始重建叠加层。未改变的海报会被跳过。",
   "settings.overlays.passRunning":
@@ -13079,7 +13076,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.passQueued": "重建已排队。",
   "settings.overlays.pushTitle": "媒体服务器",
   "settings.overlays.pushHelp":
-    "将每张带叠加层的海报上传到服务器上与该作品匹配的条目。Plex 海报会被锁定，并且在 Plex 计划维护时段内不会动 Plex。被检测为 Silo 的 Jellyfin 连接通过 Silo 自己的 API 接收海报。之后在服务器上改过的海报将保持不动。关闭某个服务器会把不带叠加层的海报还给它。",
+    "之后在服务器上改过的海报将保持不动。关闭某个服务器会把不带叠加层的海报还给它。",
   "settings.overlays.pushFor": "向 {{server}} 推送海报",
   "settings.overlays.pushOn": "海报将推送到 {{server}}。",
   "settings.overlays.pushOff": "不带叠加层的海报将还原到 {{server}}。",
@@ -13148,8 +13145,6 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.diskEstimateLoading": "正在估算磁盘空间…",
   "settings.overlays.diskEstimateError": "无法估算磁盘空间。",
   "settings.overlays.episodeStillsTitle": "单集剧照",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer 会保留每一集剧照的副本，用于绘制单集叠加层。统计会读取这些媒体库中的每一集，因此只在你要求时运行。",
   "settings.overlays.episodeStillsFailed":
     "获取失败：{{count}}。最常见原因：{{reason}}",
   "settings.overlays.episodeStillsNoFailures": "没有获取失败的剧照。",
@@ -13163,8 +13158,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.builtinTemplate": "内置",
   "settings.overlays.countdownTitle": "删除倒计时",
   "settings.overlays.countdownTemplate": "倒计时模板",
-  "settings.overlays.countdownTemplateHelp":
-    "在 Scryer 和媒体服务器的海报上绘制显示作品何时删除的徽章。剧集标题卡保留内置的单行徽章。",
+  "settings.overlays.countdownTemplateHelp": "剧集标题卡保留内置的单行徽章。",
   "settings.overlays.countdownStyle.cornerRibbon": "右上角丝带",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "左上角丝带",
   "settings.overlays.countdownStyle.flag": "旗帜",
@@ -13176,7 +13170,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.renderingTitle": "绘制",
   "settings.overlays.reconcileHours": "兜底检查（小时）",
   "settings.overlays.reconcileHelp":
-    "每张海报重新检查遗漏的更改和新图像的频率。检查只在夜间凌晨 3 点到上午 9 点之间进行。",
+    "检查只在夜间凌晨 3 点到上午 9 点之间进行。",
   "settings.overlays.settingsSaved": "叠加层设置已保存。",
   "settings.overlays.settingsInvalid": "请为两项设置都输入数字。",
   "settings.overlays.templatesTitle": "模板",
@@ -13201,7 +13195,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.ratingSources": "来源",
   "settings.overlays.ratingSourcesNone": "选择来源",
   "settings.overlays.ratingsHelp":
-    "每个来源都有一个显示其徽标和分数的图块。作品没有分数的来源，其图块会被省略，其余图块随之靠拢。预览显示预览作品的分数。",
+    "作品没有分数的来源，其图块会被省略，其余图块随之靠拢。",
   "settings.overlays.ratingLayout": "徽标",
   "settings.overlays.ratingLayoutAbove": "分数上方",
   "settings.overlays.ratingLayoutBeside": "分数旁边",
@@ -13256,7 +13250,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.showWhen": "显示条件",
   "settings.overlays.hideWhen": "隐藏条件",
   "settings.overlays.conditionHelp":
-    "徽章会在“显示条件”中勾选的值上显示，但“隐藏条件”中勾选的值除外。隐藏优先。",
+    "徽章会在“显示条件”中勾选的值上显示，但“隐藏条件”中勾选的值除外。",
   "settings.overlays.conditionTextOnly":
     "这些条件使用了下拉菜单无法显示的语法，因此以文本形式编辑：字段（有值）、字段=a|b 或 字段!=a|b，子句之间用 ; 分隔。",
   "settings.overlays.conditionField": "显示于",
@@ -13325,9 +13319,8 @@ const zh_CN: LocaleDictionary = {
   "settings.collectionPosters.on": "开",
   "settings.collectionPosters.off": "关",
   "settings.collectionPosters.help":
-    "Scryer 为在 Plex 中显示为合集的列表绘制的海报：在您选择的颜色上放置提供方徽标，并配上列表名称或更短的标签。只有在此处更改设计时，Scryer 才会重新上传海报；在此之前，在 Plex 中改过的海报保持不动。",
-  "settings.collectionPosters.empty":
-    "还没有列表在 Plex 中显示为合集。请在列表页面的对应列表中开启。",
+    "只有在此处更改设计时，Scryer 才会重新上传海报；在此之前，在 Plex 中改过的海报保持不动。",
+  "settings.collectionPosters.empty": "还没有列表在 Plex 中显示为合集。",
   "settings.collectionPosters.enabled": "绘制此合集的海报",
   "settings.collectionPosters.background": "背景",
   "settings.collectionPosters.label": "标签",

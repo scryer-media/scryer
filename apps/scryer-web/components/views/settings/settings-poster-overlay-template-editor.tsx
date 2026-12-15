@@ -8,6 +8,8 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { ColorField } from "@/components/common/color-picker-popover";
+import { TemplateTokenInput } from "@/components/common/template-token-input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -27,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import type { Translate } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useFacets } from "@/lib/facets/use-facets";
 import type {
@@ -34,11 +37,17 @@ import type {
   OverlayPreviewFacet,
   OverlayPreviewState,
   OverlaySample,
+  OverlaySampleOption,
   OverlaySampleOptions,
   OverlayTemplateDraft,
   OverlayTemplateValidation,
 } from "@/lib/types/poster-overlays";
 import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  matchOverlayFields,
+  overlayFieldAtCursor,
+  splitOverlayText,
+} from "@/lib/utils/overlay-text-template";
 import {
   RATING_SOURCES,
   badgeKind,
@@ -52,6 +61,7 @@ import {
   newElement,
   parseBadgeCondition,
   parseOverlay,
+  ratingField,
   serializeOverlay,
   type BadgeCondition,
   type ConditionField,
@@ -197,7 +207,7 @@ export function SettingsPosterOverlayTemplateEditor({
   return (
     <form
       id="settings-poster-overlays-template-form"
-      className="space-y-4 border-t border-[var(--scry-border3)] p-4 sm:p-5"
+      className="space-y-4 border-t border-[var(--scry-border3)] p-4"
       onSubmit={onSave}
     >
       <div className="space-y-1.5">
@@ -288,6 +298,9 @@ export function SettingsPosterOverlayTemplateEditor({
                   busy={busy}
                   title={kindLabel(badgeKind(selectedElement))}
                   sampleOptions={overview.sampleOptions}
+                  templateFields={overview.templateFields}
+                  shape={shape}
+                  sample={sample}
                   conditionFields={conditionFieldsFor(shape)}
                   onChange={(patch, clamp) =>
                     updateElement(selectedIndex, patch, clamp)
@@ -448,12 +461,121 @@ function BadgeChipDetail({ element }: { element: OverlayElement }) {
   return detail ? <span className="ml-1.5 opacity-80">{detail}</span> : null;
 }
 
+/**
+ * The fields a badge's text can show in a template of `shape`, each described
+ * by what it is and what it writes for the sample, or for its best value where
+ * the sample leaves it empty. An episode has no status, ratings or deletion
+ * countdown of its own.
+ */
+function describeTextFields(
+  templateFields: readonly string[],
+  shape: OverlayCanvasShape,
+  options: OverlaySampleOptions,
+  sample: OverlaySample,
+  t: Translate,
+): { field: string; label: string }[] {
+  const pick = (values: readonly OverlaySampleOption[], token: string) =>
+    values.find((value) => value.token === token) ?? values[0];
+  const pair = (
+    name: string,
+    labelName: string,
+    kind: string,
+    option: OverlaySampleOption | undefined,
+  ): [string, [string, string | undefined]][] => [
+    [labelName, [kind, option?.label]],
+    [name, [kind, option?.token]],
+  ];
+  const edition = sample.edition.trim() || "Extended";
+  const days = sample.lifecycleDaysLeft || "3";
+  const countdown = t("settings.overlays.badgeKindCountdown");
+  const described = new Map<string, [kind: string, example?: string]>([
+    ...pair(
+      "resolution",
+      "resolution_label",
+      t("settings.overlays.badgeKindResolution"),
+      pick(options.resolutions, sample.resolution),
+    ),
+    ...pair(
+      "hdr",
+      "hdr_label",
+      t("settings.overlays.badgeKindHdr"),
+      pick(options.hdr, sample.hdr),
+    ),
+    ...pair(
+      "audio_codec",
+      "audio_label",
+      t("settings.overlays.badgeKindAudio"),
+      pick(options.audio, sample.audio),
+    ),
+    [
+      "audio_channels",
+      [
+        t("settings.overlays.sampleChannels"),
+        sample.audioChannels || options.audioChannels[0],
+      ],
+    ],
+    ...pair(
+      "video_codec",
+      "video_codec_label",
+      t("settings.overlays.badgeKindCodec"),
+      pick(options.videoCodec, sample.videoCodec),
+    ),
+    ...pair(
+      "source",
+      "source_label",
+      t("settings.overlays.badgeKindSource"),
+      pick(options.source, sample.source),
+    ),
+    ...pair(
+      "edition",
+      "edition_label",
+      t("settings.overlays.badgeKindEdition"),
+      { token: editionToken(edition), label: edition.toUpperCase() },
+    ),
+  ]);
+  if (shape === "POSTER") {
+    for (const [field, value] of pair(
+      "series_status",
+      "series_status_label",
+      t("settings.overlays.badgeKindStatus"),
+      pick(options.seriesStatus, sample.seriesStatus),
+    )) {
+      described.set(field, value);
+    }
+    for (const source of RATING_SOURCES) {
+      described.set(ratingField(source.token), [
+        `${t("settings.overlays.badgeKindRatings")} · ${source.label}`,
+      ]);
+    }
+    described.set("lifecycle_days_text", [countdown, countdownText(days)]);
+    described.set("lifecycle_days_left", [countdown, days]);
+    described.set("lifecycle_date", [countdown, "YYYY-MM-DD"]);
+  }
+  return [...described]
+    .filter(([field]) => templateFields.includes(field))
+    .map(([field, [kind, example]]) => ({
+      field,
+      label: example ? `${kind} · ${example}` : kind,
+    }));
+}
+
+/** The countdown as the server writes it on a poster. */
+function countdownText(days: string): string {
+  if (days === "0") return "Leaving today";
+  if (days === "1") return "Leaving tomorrow";
+  return `Leaving in ${days} days`;
+}
+
 type BadgeFieldsProps = {
   element: OverlayElement;
   index: number;
   busy: boolean;
   title: string;
   sampleOptions: OverlaySampleOptions;
+  /** Every field the server fills in. */
+  templateFields: readonly string[];
+  shape: OverlayCanvasShape;
+  sample: OverlaySample;
   /** The fields a condition can test in this template's shape. */
   conditionFields: readonly ConditionField[];
   onChange: (patch: Partial<OverlayElement>, clamp?: boolean) => void;
@@ -466,11 +588,22 @@ function BadgeFields({
   busy,
   title,
   sampleOptions,
+  templateFields,
+  shape,
+  sample,
   conditionFields,
   onChange,
   onRemove,
 }: BadgeFieldsProps) {
   const t = useTranslate();
+  const knownFields = React.useMemo(
+    () => new Set(templateFields),
+    [templateFields],
+  );
+  const textFields = React.useMemo(
+    () => describeTextFields(templateFields, shape, sampleOptions, sample, t),
+    [templateFields, shape, sampleOptions, sample, t],
+  );
   const id = (field: string) =>
     selectorId("settings-poster-overlays-badge-field", `${index}-${field}`);
 
@@ -504,10 +637,31 @@ function BadgeFields({
             <Label htmlFor={id("text")}>
               {t("settings.overlays.badgeText")}
             </Label>
-            <Input
+            <TemplateTokenInput
               id={id("text")}
               value={element.text}
               disabled={busy}
+              spellCheck={false}
+              getSegments={(text) => splitOverlayText(text, knownFields)}
+              getSuggestions={(text, cursor) => {
+                const typed = overlayFieldAtCursor(text, cursor);
+                if (!typed) return null;
+                return {
+                  key: `${typed.open}:${typed.query}`,
+                  items: matchOverlayFields(textFields, typed.query).map(
+                    ({ field, label }) => ({
+                      key: field,
+                      code: `{{${field}}}`,
+                      label,
+                      insert: {
+                        text: `{{${field}}}`,
+                        start: typed.start,
+                        end: typed.end,
+                      },
+                    }),
+                  ),
+                };
+              }}
               onChange={(event) => onChange({ text: event.target.value })}
             />
             <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
@@ -594,26 +748,24 @@ function BadgeFields({
           <Label htmlFor={id("text-color")}>
             {t("settings.overlays.textColor")}
           </Label>
-          <Input
+          <ColorField
             id={id("text-color")}
-            type="color"
-            className="h-9 p-1"
+            label={t("settings.overlays.textColor")}
             value={element.textColor}
             disabled={busy}
-            onChange={(event) => onChange({ textColor: event.target.value })}
+            onChange={(textColor) => onChange({ textColor })}
           />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={id("background")}>
             {t("settings.overlays.backgroundColor")}
           </Label>
-          <Input
+          <ColorField
             id={id("background")}
-            type="color"
-            className="h-9 p-1"
+            label={t("settings.overlays.backgroundColor")}
             value={element.background}
             disabled={busy}
-            onChange={(event) => onChange({ background: event.target.value })}
+            onChange={(background) => onChange({ background })}
           />
         </div>
         <div className={`space-y-1.5 ${element.ratings ? "hidden" : ""}`}>

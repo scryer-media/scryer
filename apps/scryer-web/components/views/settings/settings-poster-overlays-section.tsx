@@ -68,7 +68,11 @@ const PANEL_CLASS =
 const PANEL_HEADER_CLASS =
   "flex flex-wrap items-center justify-between gap-2 border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
 const PANEL_TITLE_CLASS = "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const PANEL_BODY_CLASS = "p-4 sm:p-5";
+// Same side padding as the header, so a panel's text lines up with its title.
+const PANEL_BODY_CLASS = "p-4";
+// One setting per row: what it does on the left, its control on the right.
+const SETTING_ROW_CLASS = "flex justify-between gap-x-8 gap-y-3 px-4 py-3.5";
+const SETTING_TEXT_CLASS = "min-w-0 max-w-[640px] space-y-1";
 const MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
 /** The page's subpages: library templates, list collections, and sync settings. */
@@ -168,9 +172,6 @@ export function SettingsPosterOverlaysSection({
   if (pane === "collections") {
     return (
       <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
-        <p className={MUTED_TEXT_CLASS}>
-          {t("settings.overlays.collectionsDescription")}
-        </p>
         <SettingsCollectionPosters
           panelClass={PANEL_CLASS}
           headerClass={PANEL_HEADER_CLASS}
@@ -234,8 +235,6 @@ export function SettingsPosterOverlaysSection({
 
   return (
     <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
-      <p className={MUTED_TEXT_CLASS}>{t("settings.overlays.description")}</p>
-
       {pane === "sync" ? (
         <>
           <section className={PANEL_CLASS}>
@@ -319,13 +318,13 @@ export function SettingsPosterOverlaysSection({
               </h3>
             </div>
             <div
-              className={`${PANEL_BODY_CLASS} flex items-center justify-between gap-3 border-b border-[var(--scry-border3)]`}
+              className={`${SETTING_ROW_CLASS} items-center border-b border-[var(--scry-border3)]`}
             >
-              <div className="min-w-0 space-y-0.5">
+              <div className={SETTING_TEXT_CLASS}>
                 <Label htmlFor="settings-poster-overlays-show-deletion-dates">
                   {t("settings.overlays.showDeletionDates")}
                 </Label>
-                <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
+                <p className={`text-xs text-pretty ${MUTED_TEXT_CLASS}`}>
                   {t("settings.overlays.showDeletionDatesHelp")}
                 </p>
               </div>
@@ -338,16 +337,22 @@ export function SettingsPosterOverlaysSection({
             </div>
             <form
               id="settings-poster-overlays-settings-form"
-              className={`${PANEL_BODY_CLASS} grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end`}
+              className={`${SETTING_ROW_CLASS} flex-col sm:flex-row sm:items-center`}
               onSubmit={onSaveSettings}
             >
-              <div className="space-y-1.5">
+              <div className={SETTING_TEXT_CLASS}>
                 <Label htmlFor="settings-poster-overlays-reconcile">
                   {t("settings.overlays.reconcileHours")}
                 </Label>
+                <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
+                  {t("settings.overlays.reconcileHelp")}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
                 <Input
                   id="settings-poster-overlays-reconcile"
                   type="number"
+                  className="w-24"
                   min={0.25}
                   step={0.25}
                   value={settingsDraft.reconcileHours}
@@ -359,17 +364,14 @@ export function SettingsPosterOverlaysSection({
                     }))
                   }
                 />
-                <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-                  {t("settings.overlays.reconcileHelp")}
-                </p>
+                <Button
+                  id="settings-poster-overlays-settings-save"
+                  type="submit"
+                  disabled={disabled}
+                >
+                  {t("label.save")}
+                </Button>
               </div>
-              <Button
-                id="settings-poster-overlays-settings-save"
-                type="submit"
-                disabled={disabled}
-              >
-                {t("label.save")}
-              </Button>
             </form>
           </section>
 
@@ -874,9 +876,6 @@ function EpisodeStillsProgress({
         </Button>
       </div>
       <div className={`${PANEL_BODY_CLASS} space-y-3`}>
-        <p className={MUTED_TEXT_CLASS}>
-          {t("settings.overlays.episodeStillsHelp")}
-        </p>
         {failuresError ? (
           <p className="text-destructive">
             {t("settings.overlays.episodeStillsLoadError")}
@@ -963,7 +962,11 @@ function PushTargetsPanel({
         </h3>
       </div>
       <div className={`${PANEL_BODY_CLASS} space-y-3`}>
-        <p className={MUTED_TEXT_CLASS}>{t("settings.overlays.pushHelp")}</p>
+        {targets && targets.length > 0 ? (
+          <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
+            {t("settings.overlays.pushHelp")}
+          </p>
+        ) : null}
         {loadError ? (
           <p
             id="settings-poster-overlays-push-load-error"

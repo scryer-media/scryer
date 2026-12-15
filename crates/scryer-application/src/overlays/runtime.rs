@@ -227,6 +227,7 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
     // Never on startup: the first pass waits for the nightly window.
     let mut next_reconcile = next_reconcile_instant(&app, None);
     services.set_next_wake(ServiceKey::PosterOverlays, wall_clock_at(next_reconcile));
+    advertise_next_pass(&app, next_reconcile).await;
     let mut poll_events = true;
 
     loop {
@@ -264,13 +265,25 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
         tokio::select! {
             _ = token.cancelled() => return,
             _ = tokio::time::sleep_until(next_reconcile) => {
-                let mut pass = start_pass_run(&app, JobTriggerSource::ScheduledDaily).await;
+                let mut pass = start_pass_run(&app, JobTriggerSource::ScheduledInterval).await;
+                if pass.is_none() {
+                    // The jobs view shows this visit in place of a run.
+                    app.runtime
+                        .jobs
+                        .job_run_tracker
+                        .record_idle_check(
+                            JobKey::PosterOverlayReconcile,
+                            app.runtime.environment.now(),
+                        )
+                        .await;
+                }
                 let reconciled = reconcile(&app, &mut pass).await;
                 let collections = sync_collections(&app).await;
                 if let Ok(settings) = repository.get_settings().await {
                     reconcile_every = Duration::from_secs(settings.reconcile_interval_seconds);
                 }
                 next_reconcile = next_reconcile_instant(&app, Some(reconcile_every));
+                advertise_next_pass(&app, next_reconcile).await;
                 end_pass_run(&services, pass, reconciled, collections, wall_clock_at(next_reconcile)).await;
             }
             _ = overlays.collections_wake.notified() => {
@@ -286,7 +299,17 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
                 let library_wide = async {
                     let mut pass = start_pass_run(&app, JobTriggerSource::SystemInternal).await;
                     let reconciled = reconcile(&app, &mut pass).await;
-                    end_pass_run(&services, pass, reconciled, None, wall_clock_at(next_reconcile)).await;
+                    // Run by hand, the safety-net check does all a scheduled
+                    // one does.
+                    let by_hand = pass.as_ref().is_some_and(|run| {
+                        run.record().trigger_source == JobTriggerSource::Manual
+                    });
+                    let collections = if by_hand {
+                        sync_collections(&app).await
+                    } else {
+                        None
+                    };
+                    end_pass_run(&services, pass, reconciled, collections, wall_clock_at(next_reconcile)).await;
                 };
                 let titles_ran = std::sync::atomic::AtomicBool::new(false);
                 let titles_pass = || {
@@ -360,6 +383,14 @@ fn next_reconcile_instant(app: &AppUseCase, every: Option<Duration>) -> tokio::t
         // days) is tried again a day later rather than run now.
         .unwrap_or(Duration::from_secs(24 * 60 * 60));
     tokio::time::Instant::now() + wait
+}
+
+/// Show the next scheduled pass on the jobs page. In memory only.
+async fn advertise_next_pass(app: &AppUseCase, next_reconcile: tokio::time::Instant) {
+    if let Some(at) = wall_clock_at(next_reconcile) {
+        app.advertise_job_next_run_at(JobKey::PosterOverlayReconcile, at)
+            .await;
+    }
 }
 
 /// Why a library-wide pass failed: its error text and reason code.
@@ -520,12 +551,23 @@ async fn overlay_pass_may_have_work(app: &AppUseCase) -> bool {
 }
 
 /// Register a library-wide pass as a run, when it may have work; a pass with
-/// nothing to do runs the same way but records no run. The pass has no point
+/// nothing to do runs the same way but records no run. A run an operator
+/// started by hand is taken over instead, work or not. The pass has no point
 /// it can stop at, so the run is not cancellable.
 pub(crate) async fn start_pass_run(
     app: &AppUseCase,
     trigger_source: JobTriggerSource,
 ) -> Option<crate::JobRunHandle> {
+    if let Some(handle) = match app.poster_overlays() {
+        Some(overlays) => overlays.take_requested_run().await,
+        None => None,
+    } {
+        app.runtime
+            .jobs
+            .service_tracker
+            .working(ServiceKey::PosterOverlays, Some(handle.id()));
+        return Some(handle);
+    }
     if !overlay_pass_may_have_work(app).await {
         return None;
     }

@@ -8432,10 +8432,6 @@ const nb: LocaleDictionary = {
   "settings.overlays.navTemplates": "Bibliotekmaler",
   "settings.overlays.navCollections": "Lister og samlinger",
   "settings.overlays.navSync": "Synkroniseringsinnstillinger",
-  "settings.overlays.collectionsDescription":
-    "Plakater for listene som vises som samlinger i Plex. Velg hvilke lister som blir samlinger, og rekkefølgen deres, på Lister-siden.",
-  "settings.overlays.description":
-    "Kvalitetsmerker (oppløsning, HDR, lyd, utgave) tegnet over plakater ut fra hver tittels egne mediefiler. Originalene beholdes, og plakatene bygges automatisk på nytt etter importer og oppgraderinger.",
   "settings.overlays.loadError":
     "Innstillingene for overlegg kunne ikke lastes inn.",
   "settings.overlays.saveError": "Endringen kunne ikke lagres.",
@@ -8446,7 +8442,7 @@ const nb: LocaleDictionary = {
     "{{rendered}} av {{total}} plakater i aktiverte biblioteker har overlegg.",
   "settings.overlays.failedCount": "{{count}} kunne ikke gjengis.",
   "settings.overlays.noArtworkCount":
-    "{{count}} mangler ennå plakatbilde å tegne på og gjengis når metadataene gir en plakat.",
+    "{{count}} mangler ennå plakatbilde å tegne på.",
   "settings.overlays.rebuild": "Bygg på nytt nå",
   "settings.overlays.rebuildQueued":
     "Ny bygging av overlegg er startet. Uendrede plakater hoppes over.",
@@ -8455,7 +8451,7 @@ const nb: LocaleDictionary = {
   "settings.overlays.passQueued": "Ny bygging lagt i kø.",
   "settings.overlays.pushTitle": "Medieservere",
   "settings.overlays.pushHelp":
-    "Laster opp hver plakat med overlegg til elementet tittelen er koblet til på serveren. Plex-plakater låses, og Plex blir latt i fred i de planlagte vedlikeholdstimene. En Jellyfin-tilkobling som gjenkjennes som Silo, får plakatene gjennom Silos eget API. En plakat du endrer på serveren etterpå, blir latt i fred. Slår du av en server, settes hver plakat tilbake uten overlegg.",
+    "En plakat du endrer på serveren etterpå, blir latt i fred. Slår du av en server, settes hver plakat tilbake uten overlegg.",
   "settings.overlays.pushFor": "Send plakater til {{server}}",
   "settings.overlays.pushOn": "Plakater blir sendt til {{server}}.",
   "settings.overlays.pushOff":
@@ -8542,8 +8538,6 @@ const nb: LocaleDictionary = {
   "settings.overlays.diskEstimateLoading": "Beregner diskplass…",
   "settings.overlays.diskEstimateError": "Diskplassen kunne ikke beregnes.",
   "settings.overlays.episodeStillsTitle": "Stillbilder for episoder",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer beholder en kopi av stillbildet for hver episode å tegne episodeoverlegg på. Opptellingen leser alle episoder i disse bibliotekene, så den kjører bare når du ber om det.",
   "settings.overlays.episodeStillsFailed":
     "Kunne ikke hentes: {{count}}. Vanligste årsak: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Ingen mislykkede hentinger.",
@@ -8559,7 +8553,7 @@ const nb: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Nedtelling til sletting",
   "settings.overlays.countdownTemplate": "Mal for nedtelling",
   "settings.overlays.countdownTemplateHelp":
-    "Tegner merket som sier når en tittel forsvinner, på daterte plakater i Scryer og på medieservere. Tittelkort for episoder beholder det innebygde merket på én linje.",
+    "Tittelkort for episoder beholder det innebygde merket på én linje.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Hjørnebånd, øverst til høyre",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -8573,7 +8567,7 @@ const nb: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Gjengivelse",
   "settings.overlays.reconcileHours": "Sikkerhetssjekk (timer)",
   "settings.overlays.reconcileHelp":
-    "Hvor ofte alle plakater sjekkes på nytt for endringer som ble gått glipp av, og nye bilder. Sjekkene kjører bare om natten, mellom kl. 3 og 9.",
+    "Sjekkene kjører bare om natten, mellom kl. 3 og 9.",
   "settings.overlays.settingsSaved": "Innstillingene for overlegg er lagret.",
   "settings.overlays.settingsInvalid":
     "Skriv inn et tall for begge innstillingene.",
@@ -8600,7 +8594,7 @@ const nb: LocaleDictionary = {
   "settings.overlays.ratingSources": "Kilder",
   "settings.overlays.ratingSourcesNone": "Velg kilder",
   "settings.overlays.ratingsHelp":
-    "Hver kilde får en flis med logo og poengsum. Fliser for kilder en tittel ikke har poengsum fra, utelates, og resten rykker sammen. Forhåndsvisningen viser poengsummene til forhåndsvisningstittelen.",
+    "Fliser for kilder en tittel ikke har poengsum fra, utelates, og resten rykker sammen.",
   "settings.overlays.ratingLayout": "Logo",
   "settings.overlays.ratingLayoutAbove": "Over poengsummen",
   "settings.overlays.ratingLayoutBeside": "Ved siden av poengsummen",
@@ -8656,7 +8650,7 @@ const nb: LocaleDictionary = {
   "settings.overlays.showWhen": "Vis når",
   "settings.overlays.hideWhen": "Skjul når",
   "settings.overlays.conditionHelp":
-    "Merket vises for verdiene som er krysset av under Vis når, unntatt dem som er krysset av under Skjul når. Skjul vinner.",
+    "Merket vises for verdiene som er krysset av under Vis når, unntatt dem som er krysset av under Skjul når.",
   "settings.overlays.conditionTextOnly":
     "Disse betingelsene bruker syntaks nedtrekkslistene ikke kan vise, så de redigeres som tekst: et felt (det har en verdi), felt=a|b eller felt!=a|b, med ; mellom leddene.",
   "settings.overlays.conditionField": "Vis for",
@@ -13424,9 +13418,9 @@ const nb: LocaleDictionary = {
   "settings.collectionPosters.on": "På",
   "settings.collectionPosters.off": "Av",
   "settings.collectionPosters.help":
-    "Plakater Scryer tegner for listene som vises i Plex som samlinger: leverandørens logo på en farge du velger, med listens navn eller en kortere etikett. Scryer laster bare opp en plakat på nytt når du endrer utformingen her; en plakat som er endret i Plex, får være i fred til da.",
+    "Scryer laster bare opp en plakat på nytt når du endrer utformingen her; en plakat som er endret i Plex, får være i fred til da.",
   "settings.collectionPosters.empty":
-    "Ingen lister vises i Plex som samlinger ennå. Slå på en fra listen dens på Lister-siden.",
+    "Ingen lister vises i Plex som samlinger ennå.",
   "settings.collectionPosters.enabled": "Tegn plakaten for denne samlingen",
   "settings.collectionPosters.background": "Bakgrunn",
   "settings.collectionPosters.label": "Etikett",
@@ -14479,7 +14473,7 @@ const nb: LocaleDictionary = {
     "Søk i indeksere etter de ønskede elementene som står for tur.",
   "jobs.builtin.PosterOverlayReconcile.name": "Oppdatering av plakatoverlegg",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Oppdater alle plakatoverlegg etter tittelen og biblioteket sitt.",
+    "Sikkerhetssjekk. Oppdater alle plakatoverlegg etter tittelen og biblioteket sitt.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Avstemming av avspilling på medieservere",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14522,6 +14516,8 @@ const nb: LocaleDictionary = {
     "Planlagt i takt per indekser (mål: 15 minutter)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Basert på intervallet i undertekstinnstillingene",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Basert på synkroniseringsinnstillingene for overlegg, 03:00–09:00 lokal tid på verten",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Kod ventende bilder. Kjør nå overstyrer nattvinduet. Venter på ventende bilder.",
   "providerConfig.Known_provider": "Kjent leverandør",

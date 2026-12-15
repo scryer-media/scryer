@@ -431,3 +431,81 @@ async fn a_failed_overlay_pass_run_records_the_failure_reason() {
         Some(crate::error_reasons::jobs::TASK_FAILED)
     );
 }
+
+/// An app whose overlays have nothing to bring up to date, with its runs and
+/// an administrator.
+async fn idle_overlay_app() -> (AppUseCase, Arc<RecordingJobRunRepo>, User) {
+    let (app, _, _, job_runs, user) = walk_app();
+    let store = Arc::new(super::overlay_settings_store::SettingsOnlyOverlayStore::default());
+    let overlays = super::overlay_settings_store::settings_only_overlays(store);
+    overlays
+        .refresh_enabled_flag()
+        .await
+        .expect("no library has overlays");
+    let app = app.with_test_overrides(|services| services.with_poster_overlays(Some(overlays)));
+    (app, job_runs, user)
+}
+
+#[tokio::test]
+async fn the_overlay_safety_net_check_is_listed_as_a_job() {
+    let (app, _, user) = idle_overlay_app().await;
+
+    let jobs = app.list_jobs(&user).await.expect("jobs");
+
+    let job = jobs
+        .iter()
+        .find(|job| job.key == JobKey::PosterOverlayReconcile)
+        .expect("the safety-net check is listed");
+    assert!(job.manual_trigger_allowed);
+    assert_eq!(job.schedule.kind, crate::JobScheduleKind::Interval);
+}
+
+#[tokio::test]
+async fn the_overlay_worker_shows_its_next_check_and_takes_a_run_started_by_hand() {
+    let (app, job_runs, user) = idle_overlay_app().await;
+
+    // Started before the worker runs: the run waits for it.
+    let run = app
+        .trigger_job(&user, JobKey::PosterOverlayReconcile)
+        .await
+        .expect("the check starts by hand");
+    assert_eq!(run.trigger_source, JobTriggerSource::Manual);
+    assert_eq!(run.actor_user_id.as_deref(), Some(user.id.as_str()));
+    let again = app
+        .trigger_job(&user, JobKey::PosterOverlayReconcile)
+        .await
+        .expect_err("a second start is refused while the first is open");
+    assert_eq!(
+        again.reason(),
+        Some(crate::error_reasons::jobs::ALREADY_RUNNING)
+    );
+
+    let token = tokio_util::sync::CancellationToken::new();
+    let worker = tokio::spawn(crate::overlays::start_poster_overlay_worker(
+        app.clone(),
+        token.clone(),
+    ));
+    let ended = wait_for("the worker to end the run", || async {
+        job_runs
+            .get_job_run(&run.id)
+            .await
+            .unwrap()
+            .filter(|record| record.completed_at.is_some())
+    })
+    .await;
+    assert_eq!(ended.status, JobRunStatus::Completed);
+    assert_eq!(job_runs.runs.lock().await.len(), 1, "one run for one pass");
+
+    let jobs = app.list_jobs(&user).await.expect("jobs");
+    assert!(
+        jobs.iter()
+            .find(|job| job.key == JobKey::PosterOverlayReconcile)
+            .and_then(|job| job.schedule.next_run_at)
+            .is_some(),
+        "the next check is shown"
+    );
+    token.cancel();
+    within_deadline("the worker to stop", worker)
+        .await
+        .expect("the worker does not panic");
+}

@@ -8267,10 +8267,6 @@ const en: LocaleDictionary = {
   "settings.overlays.navTemplates": "Library templates",
   "settings.overlays.navCollections": "Lists & collections",
   "settings.overlays.navSync": "Sync settings",
-  "settings.overlays.collectionsDescription":
-    "Posters for the lists shown in Plex as collections. Choose which lists become collections, and their order, from the Lists page.",
-  "settings.overlays.description":
-    "Quality badges (resolution, HDR, audio, edition) drawn over posters from each title's own media files. Originals are kept, and posters rebuild automatically after imports and upgrades.",
   "settings.overlays.loadError": "Overlay settings could not be loaded.",
   "settings.overlays.saveError": "The change could not be saved.",
   "settings.overlays.revertError": "Posters could not be reverted.",
@@ -8280,7 +8276,7 @@ const en: LocaleDictionary = {
     "{{rendered}} of {{total}} posters in enabled libraries carry overlays.",
   "settings.overlays.failedCount": "{{count}} failed to render.",
   "settings.overlays.noArtworkCount":
-    "{{count}} have no poster artwork to draw on yet; they render once metadata provides a poster.",
+    "{{count}} have no poster artwork to draw on yet.",
   "settings.overlays.rebuild": "Rebuild now",
   "settings.overlays.rebuildQueued":
     "Overlay rebuild started. Unchanged posters are skipped.",
@@ -8289,7 +8285,7 @@ const en: LocaleDictionary = {
   "settings.overlays.passQueued": "Rebuild queued.",
   "settings.overlays.pushTitle": "Media servers",
   "settings.overlays.pushHelp":
-    "Uploads each overlaid poster to the item its title is matched to on the server. Plex posters are locked, and Plex is left alone during its scheduled maintenance hours. A Jellyfin connection detected as Silo is pushed to through Silo's own API. A poster you change on the server afterwards is left alone. Turning a server off puts back each poster without its overlay.",
+    "A poster you change on the server is left alone. Turning a server off puts back each poster without its overlay.",
   "settings.overlays.pushFor": "Push posters to {{server}}",
   "settings.overlays.pushOn": "Posters will be pushed to {{server}}.",
   "settings.overlays.pushOff":
@@ -8372,8 +8368,6 @@ const en: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "The disk space could not be estimated.",
   "settings.overlays.episodeStillsTitle": "Episode stills",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer keeps a copy of each episode's still to draw episode overlays on. Counting reads every episode in these libraries, so it runs only when you ask.",
   "settings.overlays.episodeStillsFailed":
     "Failed to fetch: {{count}}. Most often: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "No failed fetches.",
@@ -8390,7 +8384,7 @@ const en: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Deletion countdown",
   "settings.overlays.countdownTemplate": "Countdown template",
   "settings.overlays.countdownTemplateHelp":
-    "Draws the badge that says when a title leaves, on dated posters in Scryer and on media servers. Episode title cards keep the built-in one-line badge.",
+    "Episode title cards keep the built-in one-line badge.",
   "settings.overlays.countdownStyle.cornerRibbon": "Corner ribbon, top right",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Corner ribbon, top left",
@@ -8403,7 +8397,7 @@ const en: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Rendering",
   "settings.overlays.reconcileHours": "Safety-net check (hours)",
   "settings.overlays.reconcileHelp":
-    "How often every poster is rechecked for missed changes and new artwork. Checks run only overnight, between 3 and 9 AM.",
+    "Checks run only overnight, between 3 and 9 AM.",
   "settings.overlays.settingsSaved": "Overlay settings saved.",
   "settings.overlays.settingsInvalid": "Enter a number for both settings.",
   "settings.overlays.templatesTitle": "Templates",
@@ -8429,7 +8423,7 @@ const en: LocaleDictionary = {
   "settings.overlays.ratingSources": "Sources",
   "settings.overlays.ratingSourcesNone": "Choose sources",
   "settings.overlays.ratingsHelp":
-    "Each source gets a tile with its logo and score. Tiles for sources a title has no score from are left out and the rest close up. The preview shows the preview title's scores.",
+    "Tiles for sources a title has no score from are left out and the rest close up.",
   "settings.overlays.ratingLayout": "Logo",
   "settings.overlays.ratingLayoutAbove": "Above the score",
   "settings.overlays.ratingLayoutBeside": "Beside the score",
@@ -8485,7 +8479,7 @@ const en: LocaleDictionary = {
   "settings.overlays.showWhen": "Show when",
   "settings.overlays.hideWhen": "Hide when",
   "settings.overlays.conditionHelp":
-    "The badge shows for the values ticked under Show when, except those ticked under Hide when. Hide wins.",
+    "The badge shows for the values ticked under Show when, except those ticked under Hide when.",
   "settings.overlays.conditionTextOnly":
     "These conditions use syntax the dropdowns cannot show, so they are edited as text: a field (it has a value), field=a|b, or field!=a|b, with ; between clauses.",
   "settings.overlays.conditionField": "Show for",
@@ -13130,9 +13124,9 @@ const en: LocaleDictionary = {
   "settings.collectionPosters.on": "On",
   "settings.collectionPosters.off": "Off",
   "settings.collectionPosters.help":
-    "Posters Scryer draws for the lists shown in Plex as collections: the provider's logo on a colour of your choice, with the list's name or a shorter label. Scryer uploads a poster again only when you change its design here; a poster changed in Plex is left alone until then.",
+    "Scryer uploads a poster again only when you change its design here; a poster changed in Plex is left alone until then.",
   "settings.collectionPosters.empty":
-    "No lists are shown in Plex as collections yet. Switch one on from its list on the Lists page.",
+    "No lists are shown in Plex as collections yet.",
   "settings.collectionPosters.enabled": "Draw this collection's poster",
   "settings.collectionPosters.background": "Background",
   "settings.collectionPosters.label": "Label",
@@ -14159,7 +14153,7 @@ const en: LocaleDictionary = {
     "Search indexers for the wanted items that are due.",
   "jobs.builtin.PosterOverlayReconcile.name": "Poster Overlay Pass",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Bring every poster overlay up to date with its title and library.",
+    "Safety-net check. Bring every poster overlay up to date with its title and library.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Media Server Playback Reconciliation",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14202,6 +14196,8 @@ const en: LocaleDictionary = {
     "Scheduler-paced per indexer (15-minute target)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Based on subtitle settings interval",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Based on overlay sync settings, 03:00–09:00 host local time",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Encode pending artwork. Run now overrides the nightly window. Waiting for pending artwork.",
   "providerConfig.Known_provider": "Known provider",

@@ -755,7 +755,7 @@ impl JobKey {
             Self::ManualImport => "Import the files chosen in Manual Import.",
             Self::WantedWalk => "Search indexers for the wanted items that are due.",
             Self::PosterOverlayReconcile => {
-                "Bring every poster overlay up to date with its title and library."
+                "Safety-net check. Bring every poster overlay up to date with its title and library."
             }
             Self::MediaServerPlaybackReconcile => {
                 "Match library titles and episodes to their items on each media server."
@@ -847,7 +847,8 @@ impl JobKey {
             | Self::FullHashBackfill
             | Self::LifecycleRuleEvaluation
             | Self::MediaServerSignalSync
-            | Self::ListSync => JobScheduleKind::Interval,
+            | Self::ListSync
+            | Self::PosterOverlayReconcile => JobScheduleKind::Interval,
             Self::DiscoverySync => JobScheduleKind::StartupAndInterval,
             Self::AutoBackup | Self::ArtworkEncoding => JobScheduleKind::DailyAtTime,
             Self::LibraryScanMovies
@@ -872,7 +873,6 @@ impl JobKey {
             | Self::DownloadImport
             | Self::ManualImport
             | Self::WantedWalk
-            | Self::PosterOverlayReconcile
             | Self::MediaServerPlaybackReconcile
             | Self::TitleHydration
             | Self::BackupRestore
@@ -922,7 +922,9 @@ impl JobKey {
             Self::DownloadImport => "When a download completes",
             Self::ManualImport => "When a manual import is queued",
             Self::WantedWalk => "On the wanted walk interval",
-            Self::PosterOverlayReconcile => "Nightly in the artwork window, or when requested",
+            Self::PosterOverlayReconcile => {
+                "Based on overlay sync settings, 03:00–09:00 host local time"
+            }
             Self::MediaServerPlaybackReconcile => "At startup and every 24 hours",
             Self::TitleHydration => "When titles are due for a metadata refresh",
             Self::BackupRestore => "When a backup is restored",
@@ -988,7 +990,6 @@ impl JobKey {
                 | Self::DownloadImport
                 | Self::ManualImport
                 | Self::WantedWalk
-                | Self::PosterOverlayReconcile
                 | Self::MediaServerPlaybackReconcile
                 | Self::TitleHydration
                 | Self::BackupRestore
@@ -1041,7 +1042,7 @@ impl JobKey {
     }
 }
 
-pub const ALL_JOB_KEYS: [JobKey; 21] = [
+pub const ALL_JOB_KEYS: [JobKey; 22] = [
     JobKey::LibraryScanMovies,
     JobKey::LibraryScanSeries,
     JobKey::LibraryScanAnime,
@@ -1063,6 +1064,7 @@ pub const ALL_JOB_KEYS: [JobKey; 21] = [
     JobKey::LifecycleRuleEvaluation,
     JobKey::MediaServerSignalSync,
     JobKey::ListSync,
+    JobKey::PosterOverlayReconcile,
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

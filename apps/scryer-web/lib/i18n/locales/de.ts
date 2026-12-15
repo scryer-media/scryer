@@ -14273,7 +14273,7 @@ const de: LocaleDictionary = {
     "Die fälligen gesuchten Elemente in den Indexern suchen.",
   "jobs.builtin.PosterOverlayReconcile.name": "Poster-Overlay-Durchlauf",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Jedes Poster-Overlay auf den Stand seines Titels und seiner Bibliothek bringen.",
+    "Sicherheitsprüfung. Jedes Poster-Overlay auf den Stand seines Titels und seiner Bibliothek bringen.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Wiedergabeabgleich mit Medienservern",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14316,6 +14316,8 @@ const de: LocaleDictionary = {
     "Vom Planer pro Indexer getaktet (Ziel: 15 Minuten)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Nach dem Intervall der Untertiteleinstellungen",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Nach den Overlay-Synchronisierungseinstellungen, 03:00–09:00 Ortszeit des Hosts",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet auf ausstehende Bilder.",
   "providerConfig.Known_provider": "Bekannter Anbieter",
@@ -14746,10 +14748,6 @@ const de: LocaleDictionary = {
   "settings.overlays.navTemplates": "Bibliotheksvorlagen",
   "settings.overlays.navCollections": "Listen & Sammlungen",
   "settings.overlays.navSync": "Synchronisierung",
-  "settings.overlays.collectionsDescription":
-    "Poster für die Listen, die in Plex als Sammlungen angezeigt werden. Welche Listen zu Sammlungen werden und in welcher Reihenfolge, legst du auf der Seite Listen fest.",
-  "settings.overlays.description":
-    "Qualitätsabzeichen (Auflösung, HDR, Audio, Edition), die aus den eigenen Mediendateien jedes Titels auf die Poster gezeichnet werden. Die Originale bleiben erhalten, und Poster werden nach Importen und Upgrades automatisch neu erstellt.",
   "settings.overlays.loadError":
     "Die Einstellungen für Overlays konnten nicht geladen werden.",
   "settings.overlays.saveError":
@@ -14762,7 +14760,7 @@ const de: LocaleDictionary = {
     "{{rendered}} von {{total}} Postern in aktivierten Bibliotheken tragen Overlays.",
   "settings.overlays.failedCount": "{{count}} konnten nicht gezeichnet werden.",
   "settings.overlays.noArtworkCount":
-    "{{count}} haben noch kein Posterbild, auf das gezeichnet werden kann; sie werden gezeichnet, sobald die Metadaten ein Poster liefern.",
+    "{{count}} haben noch kein Posterbild, auf das gezeichnet werden kann.",
   "settings.overlays.rebuild": "Jetzt neu erstellen",
   "settings.overlays.rebuildQueued":
     "Neuaufbau der Overlays gestartet. Unveränderte Poster werden übersprungen.",
@@ -14771,7 +14769,7 @@ const de: LocaleDictionary = {
   "settings.overlays.passQueued": "Neuaufbau in der Warteschlange.",
   "settings.overlays.pushTitle": "Medienserver",
   "settings.overlays.pushHelp":
-    "Lädt jedes Poster mit Overlay zu dem Eintrag hoch, dem sein Titel auf dem Server zugeordnet ist. Plex-Poster werden gesperrt, und während der geplanten Wartungszeiten von Plex bleibt Plex unberührt. Eine als Silo erkannte Jellyfin-Verbindung wird über die eigene API von Silo beliefert. Ein Poster, das du danach auf dem Server änderst, bleibt unberührt. Wird ein Server ausgeschaltet, erhält er jedes Poster ohne Overlay zurück.",
+    "Ein Poster, das du danach auf dem Server änderst, bleibt unberührt. Wird ein Server ausgeschaltet, erhält er jedes Poster ohne Overlay zurück.",
   "settings.overlays.pushFor": "Poster an {{server}} übertragen",
   "settings.overlays.pushOn": "Poster werden an {{server}} übertragen.",
   "settings.overlays.pushOff":
@@ -14849,8 +14847,6 @@ const de: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "Der Speicherplatz konnte nicht geschätzt werden.",
   "settings.overlays.episodeStillsTitle": "Episodenbilder",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer behält eine Kopie des Bildes jeder Episode, um darauf Episoden-Overlays zu zeichnen. Das Zählen liest jede Episode dieser Bibliotheken und läuft daher nur auf Anfrage.",
   "settings.overlays.episodeStillsFailed":
     "Abruf fehlgeschlagen: {{count}}. Am häufigsten: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Keine fehlgeschlagenen Abrufe.",
@@ -14867,7 +14863,7 @@ const de: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Lösch-Countdown",
   "settings.overlays.countdownTemplate": "Countdown-Vorlage",
   "settings.overlays.countdownTemplateHelp":
-    "Zeichnet das Abzeichen, das zeigt, wann ein Titel entfernt wird, auf Poster in Scryer und auf Medienservern. Episodenkarten behalten das integrierte einzeilige Abzeichen.",
+    "Episodenkarten behalten das integrierte einzeilige Abzeichen.",
   "settings.overlays.countdownStyle.cornerRibbon": "Eckband oben rechts",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "Eckband oben links",
   "settings.overlays.countdownStyle.flag": "Fahne",
@@ -14879,7 +14875,7 @@ const de: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Darstellung",
   "settings.overlays.reconcileHours": "Sicherheitsprüfung (Stunden)",
   "settings.overlays.reconcileHelp":
-    "Wie oft jedes Poster auf verpasste Änderungen und neue Bilder geprüft wird. Die Prüfung läuft nur nachts, zwischen 3 und 9 Uhr.",
+    "Die Prüfung läuft nur nachts, zwischen 3 und 9 Uhr.",
   "settings.overlays.settingsSaved": "Overlay-Einstellungen gespeichert.",
   "settings.overlays.settingsInvalid":
     "Gib für beide Einstellungen eine Zahl ein.",
@@ -14906,7 +14902,7 @@ const de: LocaleDictionary = {
   "settings.overlays.ratingSources": "Quellen",
   "settings.overlays.ratingSourcesNone": "Quellen auswählen",
   "settings.overlays.ratingsHelp":
-    "Jede Quelle erhält eine Kachel mit ihrem Logo und ihrer Wertung. Kacheln für Quellen, von denen ein Titel keine Wertung hat, entfallen, und die übrigen rücken zusammen. Die Vorschau zeigt die Wertungen des Vorschautitels.",
+    "Kacheln für Quellen, von denen ein Titel keine Wertung hat, entfallen, und die übrigen rücken zusammen.",
   "settings.overlays.ratingLayout": "Logo",
   "settings.overlays.ratingLayoutAbove": "Über der Wertung",
   "settings.overlays.ratingLayoutBeside": "Neben der Wertung",
@@ -14962,7 +14958,7 @@ const de: LocaleDictionary = {
   "settings.overlays.showWhen": "Anzeigen bei",
   "settings.overlays.hideWhen": "Ausblenden bei",
   "settings.overlays.conditionHelp":
-    "Das Abzeichen erscheint für die unter Anzeigen bei angehakten Werte, außer denen, die unter Ausblenden bei angehakt sind. Ausblenden hat Vorrang.",
+    "Das Abzeichen erscheint für die unter Anzeigen bei angehakten Werte, außer denen, die unter Ausblenden bei angehakt sind.",
   "settings.overlays.conditionTextOnly":
     "Diese Bedingungen verwenden eine Syntax, die die Auswahllisten nicht darstellen können, daher werden sie als Text bearbeitet: ein Feld (es hat einen Wert), feld=a|b oder feld!=a|b, mit ; zwischen den Klauseln.",
   "settings.overlays.conditionField": "Anzeigen für",
@@ -15040,9 +15036,9 @@ const de: LocaleDictionary = {
   "settings.collectionPosters.on": "Ein",
   "settings.collectionPosters.off": "Aus",
   "settings.collectionPosters.help":
-    "Poster, die Scryer für die in Plex als Sammlungen angezeigten Listen zeichnet: das Logo des Anbieters auf einer Farbe deiner Wahl, mit dem Namen der Liste oder einer kürzeren Bezeichnung. Scryer lädt ein Poster nur dann erneut hoch, wenn du hier sein Design änderst; ein in Plex geändertes Poster bleibt bis dahin unberührt.",
+    "Scryer lädt ein Poster nur dann erneut hoch, wenn du hier sein Design änderst; ein in Plex geändertes Poster bleibt bis dahin unberührt.",
   "settings.collectionPosters.empty":
-    "Noch keine Listen werden in Plex als Sammlungen angezeigt. Schalte eine über ihre Liste auf der Seite Listen ein.",
+    "Noch keine Listen werden in Plex als Sammlungen angezeigt.",
   "settings.collectionPosters.enabled": "Poster dieser Sammlung zeichnen",
   "settings.collectionPosters.background": "Hintergrund",
   "settings.collectionPosters.label": "Bezeichnung",

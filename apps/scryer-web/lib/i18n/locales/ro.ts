@@ -8583,10 +8583,6 @@ const ro: LocaleDictionary = {
   "settings.overlays.navTemplates": "Șabloane de bibliotecă",
   "settings.overlays.navCollections": "Liste și colecții",
   "settings.overlays.navSync": "Setări de sincronizare",
-  "settings.overlays.collectionsDescription":
-    "Postere pentru listele afișate în Plex ca colecții. Alegeți din pagina „Liste” ce liste devin colecții și în ce ordine.",
-  "settings.overlays.description":
-    "Insigne de calitate (rezoluție, HDR, audio, ediție) desenate peste postere pe baza fișierelor media proprii ale fiecărui titlu. Originalele sunt păstrate, iar posterele se reconstruiesc automat după importuri și îmbunătățiri.",
   "settings.overlays.loadError":
     "Setările de suprapunere nu au putut fi încărcate.",
   "settings.overlays.saveError": "Modificarea nu a putut fi salvată.",
@@ -8598,7 +8594,7 @@ const ro: LocaleDictionary = {
     "{{rendered}} din {{total}} postere din bibliotecile activate au suprapuneri.",
   "settings.overlays.failedCount": "Randare eșuată: {{count}}.",
   "settings.overlays.noArtworkCount":
-    "Fără imagine de poster pe care să se deseneze încă: {{count}}; se randează după ce metadatele furnizează un poster.",
+    "Fără imagine de poster pe care să se deseneze încă: {{count}}.",
   "settings.overlays.rebuild": "Reconstruiește acum",
   "settings.overlays.rebuildQueued":
     "Reconstruirea suprapunerilor a pornit. Posterele neschimbate sunt omise.",
@@ -8607,7 +8603,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.passQueued": "Reconstruirea a fost pusă în coadă.",
   "settings.overlays.pushTitle": "Servere media",
   "settings.overlays.pushHelp":
-    "Încarcă fiecare poster cu suprapunere la elementul de pe server cu care este potrivit titlul său. Posterele Plex sunt blocate, iar Plex nu este accesat în orele sale programate de întreținere. O conexiune Jellyfin detectată ca Silo primește posterele prin API-ul propriu al Silo. Un poster pe care îl schimbați ulterior pe server este lăsat neatins. Oprirea unui server pune la loc fiecare poster fără suprapunere.",
+    "Un poster pe care îl schimbați ulterior pe server este lăsat neatins. Oprirea unui server pune la loc fiecare poster fără suprapunere.",
   "settings.overlays.pushFor": "Trimite posterele la {{server}}",
   "settings.overlays.pushOn": "Posterele vor fi trimise la {{server}}.",
   "settings.overlays.pushOff":
@@ -8690,8 +8686,6 @@ const ro: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "Spațiul pe disc nu a putut fi estimat.",
   "settings.overlays.episodeStillsTitle": "Cadre ale episoadelor",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer păstrează o copie a cadrului fiecărui episod pentru a desena pe el suprapunerile. Numărarea citește fiecare episod din aceste biblioteci, așa că rulează doar când cereți.",
   "settings.overlays.episodeStillsFailed":
     "Cadre nedescărcate: {{count}}. Cel mai des: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Nicio descărcare eșuată.",
@@ -8708,7 +8702,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Numărătoare inversă până la ștergere",
   "settings.overlays.countdownTemplate": "Șablon de numărătoare inversă",
   "settings.overlays.countdownTemplateHelp":
-    "Desenează insigna care arată când pleacă un titlu, pe posterele datate din Scryer și de pe serverele media. Cardurile de titlu ale episoadelor păstrează insigna integrată pe un singur rând.",
+    "Cardurile de titlu ale episoadelor păstrează insigna integrată pe un singur rând.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Panglică de colț, dreapta sus",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -8722,7 +8716,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Randare",
   "settings.overlays.reconcileHours": "Verificare de siguranță (ore)",
   "settings.overlays.reconcileHelp":
-    "Cât de des este reverificat fiecare poster pentru modificări ratate și imagini noi. Verificările rulează doar noaptea, între 3 și 9 AM.",
+    "Verificările rulează doar noaptea, între 3 și 9 AM.",
   "settings.overlays.settingsSaved": "Setările de suprapunere au fost salvate.",
   "settings.overlays.settingsInvalid":
     "Introduceți un număr pentru ambele setări.",
@@ -8749,7 +8743,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.ratingSources": "Surse",
   "settings.overlays.ratingSourcesNone": "Alege sursele",
   "settings.overlays.ratingsHelp":
-    "Fiecare sursă primește o casetă cu logoul și scorul ei. Casetele pentru sursele de la care un titlu nu are scor sunt omise, iar restul se strâng. Previzualizarea arată scorurile titlului de previzualizare.",
+    "Casetele pentru sursele de la care un titlu nu are scor sunt omise, iar restul se strâng.",
   "settings.overlays.ratingLayout": "Logo",
   "settings.overlays.ratingLayoutAbove": "Deasupra scorului",
   "settings.overlays.ratingLayoutBeside": "Lângă scor",
@@ -8809,7 +8803,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.showWhen": "Afișează când",
   "settings.overlays.hideWhen": "Ascunde când",
   "settings.overlays.conditionHelp":
-    "Insigna apare pentru valorile bifate la „Afișează când”, cu excepția celor bifate la „Ascunde când”. Ascunderea are prioritate.",
+    "Insigna apare pentru valorile bifate la „Afișează când”, cu excepția celor bifate la „Ascunde când”.",
   "settings.overlays.conditionTextOnly":
     "Aceste condiții folosesc o sintaxă pe care listele derulante nu o pot afișa, așa că sunt editate ca text: un câmp (are o valoare), field=a|b sau field!=a|b, cu ; între clauze.",
   "settings.overlays.conditionField": "Afișează pentru",
@@ -13678,9 +13672,9 @@ const ro: LocaleDictionary = {
   "settings.collectionPosters.on": "Pornit",
   "settings.collectionPosters.off": "Oprit",
   "settings.collectionPosters.help":
-    "Postere desenate de Scryer pentru listele afișate în Plex ca colecții: sigla furnizorului pe o culoare la alegere, cu numele listei sau o etichetă mai scurtă. Scryer încarcă din nou un poster doar când îi schimbați designul aici; un poster modificat în Plex rămâne neatins până atunci.",
+    "Scryer încarcă din nou un poster doar când îi schimbați designul aici; un poster modificat în Plex rămâne neatins până atunci.",
   "settings.collectionPosters.empty":
-    "Încă nu este afișată nicio listă în Plex ca o colecție. Activați opțiunea pentru o listă de pe pagina Liste.",
+    "Încă nu este afișată nicio listă în Plex ca o colecție.",
   "settings.collectionPosters.enabled": "Desenează posterul acestei colecții",
   "settings.collectionPosters.background": "Fundal",
   "settings.collectionPosters.label": "Etichetă",
@@ -14749,7 +14743,7 @@ const ro: LocaleDictionary = {
   "jobs.builtin.PosterOverlayReconcile.name":
     "Trecerea suprapunerilor de poster",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Aduce la zi fiecare suprapunere de poster cu titlul și biblioteca sa.",
+    "Verificare de siguranță. Aduce la zi fiecare suprapunere de poster cu titlul și biblioteca sa.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Reconcilierea redării serverelor media",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14792,6 +14786,8 @@ const ro: LocaleDictionary = {
     "Ritm stabilit de planificator per indexator (țintă de 15 minute)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Conform intervalului din setările de subtitrări",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Conform setărilor de sincronizare a suprapunerilor, 03:00–09:00, ora locală a gazdei",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă imagini în așteptare.",
   "providerConfig.Known_provider": "Furnizor cunoscut",

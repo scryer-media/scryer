@@ -11,7 +11,8 @@ export type RulePaneTab<Section extends string> = {
   to: string;
 };
 
-/// The tab strip across the top of a rules page whose panes are routes. Page
+/// The tab strip across the top of a page whose panes are routes: the rules
+/// pages and Overlays. Page
 /// actions, such as the starter rules and input reference buttons, sit at the
 /// strip's right end.
 export function RulePaneTabs<Section extends string>({

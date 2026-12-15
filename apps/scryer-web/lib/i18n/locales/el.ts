@@ -8600,10 +8600,6 @@ const el: LocaleDictionary = {
   "settings.overlays.navTemplates": "Πρότυπα βιβλιοθήκης",
   "settings.overlays.navCollections": "Λίστες και συλλογές",
   "settings.overlays.navSync": "Ρυθμίσεις συγχρονισμού",
-  "settings.overlays.collectionsDescription":
-    "Αφίσες για τις λίστες που εμφανίζονται στο Plex ως συλλογές. Επιλέξτε ποιες λίστες γίνονται συλλογές, και τη σειρά τους, από τη σελίδα Λίστες.",
-  "settings.overlays.description":
-    "Σήματα ποιότητας (ανάλυση, HDR, ήχος, έκδοση) σχεδιασμένα πάνω στις αφίσες από τα ίδια τα αρχεία πολυμέσων κάθε τίτλου. Τα πρωτότυπα διατηρούνται, και οι αφίσες αναδημιουργούνται αυτόματα μετά από εισαγωγές και αναβαθμίσεις.",
   "settings.overlays.loadError":
     "Δεν ήταν δυνατή η φόρτωση των ρυθμίσεων επικαλύψεων.",
   "settings.overlays.saveError": "Δεν ήταν δυνατή η αποθήκευση της αλλαγής.",
@@ -8613,8 +8609,7 @@ const el: LocaleDictionary = {
   "settings.overlays.counts":
     "{{rendered}} από {{total}} αφίσες στις ενεργές βιβλιοθήκες έχουν επικαλύψεις.",
   "settings.overlays.failedCount": "Απέτυχε η απόδοση: {{count}}.",
-  "settings.overlays.noArtworkCount":
-    "Χωρίς εικόνα αφίσας ακόμα: {{count}}· θα αποδοθούν μόλις τα μεταδεδομένα δώσουν αφίσα.",
+  "settings.overlays.noArtworkCount": "Χωρίς εικόνα αφίσας ακόμα: {{count}}.",
   "settings.overlays.rebuild": "Αναδημιουργία τώρα",
   "settings.overlays.rebuildQueued":
     "Η αναδημιουργία επικαλύψεων ξεκίνησε. Οι αμετάβλητες αφίσες παραλείπονται.",
@@ -8623,7 +8618,7 @@ const el: LocaleDictionary = {
   "settings.overlays.passQueued": "Η αναδημιουργία μπήκε στην ουρά.",
   "settings.overlays.pushTitle": "Διακομιστές πολυμέσων",
   "settings.overlays.pushHelp":
-    "Ανεβάζει κάθε αφίσα με επικάλυψη στο στοιχείο του διακομιστή με το οποίο είναι αντιστοιχισμένος ο τίτλος της. Οι αφίσες του Plex κλειδώνονται, και το Plex μένει ανέγγιχτο κατά τις προγραμματισμένες ώρες συντήρησής του. Σε μια σύνδεση Jellyfin που εντοπίζεται ως Silo, η αποστολή γίνεται μέσω του API του ίδιου του Silo. Μια αφίσα που αλλάζετε αργότερα στον διακομιστή μένει ανέγγιχτη. Η απενεργοποίηση ενός διακομιστή επαναφέρει κάθε αφίσα χωρίς την επικάλυψή της.",
+    "Μια αφίσα που αλλάζετε αργότερα στον διακομιστή μένει ανέγγιχτη. Η απενεργοποίηση ενός διακομιστή επαναφέρει κάθε αφίσα χωρίς την επικάλυψή της.",
   "settings.overlays.pushFor": "Αποστολή αφισών σε: {{server}}",
   "settings.overlays.pushOn": "Οι αφίσες θα αποστέλλονται σε: {{server}}.",
   "settings.overlays.pushOff":
@@ -8708,8 +8703,6 @@ const el: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "Δεν ήταν δυνατή η εκτίμηση του χώρου στον δίσκο.",
   "settings.overlays.episodeStillsTitle": "Καρέ επεισοδίων",
-  "settings.overlays.episodeStillsHelp":
-    "Το Scryer κρατά αντίγραφο του καρέ κάθε επεισοδίου για να σχεδιάζει πάνω του επικαλύψεις επεισοδίων. Η καταμέτρηση διαβάζει κάθε επεισόδιο αυτών των βιβλιοθηκών, γι' αυτό εκτελείται μόνο όταν το ζητήσετε.",
   "settings.overlays.episodeStillsFailed":
     "Αποτυχίες ανάκτησης: {{count}}. Συχνότερη αιτία: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Καμία αποτυχημένη ανάκτηση.",
@@ -8726,7 +8719,7 @@ const el: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Αντίστροφη μέτρηση διαγραφής",
   "settings.overlays.countdownTemplate": "Πρότυπο αντίστροφης μέτρησης",
   "settings.overlays.countdownTemplateHelp":
-    "Σχεδιάζει το σήμα που δείχνει πότε φεύγει ένας τίτλος, στις αφίσες με ημερομηνία στο Scryer και στους διακομιστές πολυμέσων. Οι κάρτες τίτλου επεισοδίων κρατούν το ενσωματωμένο σήμα μίας γραμμής.",
+    "Οι κάρτες τίτλου επεισοδίων κρατούν το ενσωματωμένο σήμα μίας γραμμής.",
   "settings.overlays.countdownStyle.cornerRibbon": "Κορδέλα γωνίας, πάνω δεξιά",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Κορδέλα γωνίας, πάνω αριστερά",
@@ -8739,7 +8732,7 @@ const el: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Απόδοση",
   "settings.overlays.reconcileHours": "Έλεγχος ασφαλείας (ώρες)",
   "settings.overlays.reconcileHelp":
-    "Πόσο συχνά ελέγχεται ξανά κάθε αφίσα για αλλαγές που χάθηκαν και νέες εικόνες. Οι έλεγχοι εκτελούνται μόνο τη νύχτα, μεταξύ 3 και 9 π.μ.",
+    "Οι έλεγχοι εκτελούνται μόνο τη νύχτα, μεταξύ 3 και 9 π.μ.",
   "settings.overlays.settingsSaved": "Οι ρυθμίσεις επικαλύψεων αποθηκεύτηκαν.",
   "settings.overlays.settingsInvalid":
     "Εισαγάγετε αριθμό και για τις δύο ρυθμίσεις.",
@@ -8767,7 +8760,7 @@ const el: LocaleDictionary = {
   "settings.overlays.ratingSources": "Πηγές",
   "settings.overlays.ratingSourcesNone": "Επιλογή πηγών",
   "settings.overlays.ratingsHelp":
-    "Κάθε πηγή παίρνει ένα πλακίδιο με το λογότυπο και τη βαθμολογία της. Τα πλακίδια για πηγές από τις οποίες ένας τίτλος δεν έχει βαθμολογία παραλείπονται και τα υπόλοιπα πλησιάζουν μεταξύ τους. Η προεπισκόπηση δείχνει τις βαθμολογίες του τίτλου προεπισκόπησης.",
+    "Τα πλακίδια για πηγές από τις οποίες ένας τίτλος δεν έχει βαθμολογία παραλείπονται και τα υπόλοιπα πλησιάζουν μεταξύ τους.",
   "settings.overlays.ratingLayout": "Λογότυπο",
   "settings.overlays.ratingLayoutAbove": "Πάνω από τη βαθμολογία",
   "settings.overlays.ratingLayoutBeside": "Δίπλα στη βαθμολογία",
@@ -8824,7 +8817,7 @@ const el: LocaleDictionary = {
   "settings.overlays.showWhen": "Εμφάνιση όταν",
   "settings.overlays.hideWhen": "Απόκρυψη όταν",
   "settings.overlays.conditionHelp":
-    "Το σήμα εμφανίζεται για τις τιμές που είναι επιλεγμένες στο Εμφάνιση όταν, εκτός από όσες είναι επιλεγμένες στο Απόκρυψη όταν. Η απόκρυψη υπερισχύει.",
+    "Το σήμα εμφανίζεται για τις τιμές που είναι επιλεγμένες στο Εμφάνιση όταν, εκτός από όσες είναι επιλεγμένες στο Απόκρυψη όταν.",
   "settings.overlays.conditionTextOnly":
     "Αυτές οι συνθήκες χρησιμοποιούν σύνταξη που δεν μπορούν να δείξουν τα αναπτυσσόμενα μενού, γι' αυτό η επεξεργασία τους γίνεται ως κείμενο: ένα πεδίο (έχει τιμή), field=a|b ή field!=a|b, με ; μεταξύ των όρων.",
   "settings.overlays.conditionField": "Εμφάνιση για",
@@ -13701,9 +13694,9 @@ const el: LocaleDictionary = {
   "settings.collectionPosters.on": "Ενεργή",
   "settings.collectionPosters.off": "Ανενεργή",
   "settings.collectionPosters.help":
-    "Αφίσες που σχεδιάζει το Scryer για τις λίστες που εμφανίζονται στο Plex ως συλλογές: το λογότυπο του παρόχου σε χρώμα της επιλογής σας, με το όνομα της λίστας ή μια συντομότερη ετικέτα. Το Scryer ανεβάζει ξανά μια αφίσα μόνο όταν αλλάζετε τον σχεδιασμό της εδώ· μια αφίσα που άλλαξε στο Plex μένει ως έχει μέχρι τότε.",
+    "Το Scryer ανεβάζει ξανά μια αφίσα μόνο όταν αλλάζετε τον σχεδιασμό της εδώ· μια αφίσα που άλλαξε στο Plex μένει ως έχει μέχρι τότε.",
   "settings.collectionPosters.empty":
-    "Δεν εμφανίζεται ακόμα καμία λίστα στο Plex ως συλλογή. Ενεργοποιήστε την εμφάνιση για μια λίστα από τη σελίδα της, στις Λίστες.",
+    "Δεν εμφανίζεται ακόμα καμία λίστα στο Plex ως συλλογή.",
   "settings.collectionPosters.enabled":
     "Σχεδίαση της αφίσας αυτής της συλλογής",
   "settings.collectionPosters.background": "Φόντο",
@@ -14772,7 +14765,7 @@ const el: LocaleDictionary = {
     "Αναζήτηση στους indexer για τα ζητούμενα στοιχεία που είναι προς αναζήτηση.",
   "jobs.builtin.PosterOverlayReconcile.name": "Κύκλος επικαλύψεων αφισών",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Ενημέρωση κάθε επικάλυψης αφίσας σύμφωνα με τον τίτλο και τη βιβλιοθήκη της.",
+    "Έλεγχος ασφαλείας. Ενημέρωση κάθε επικάλυψης αφίσας σύμφωνα με τον τίτλο και τη βιβλιοθήκη της.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Εναρμόνιση αναπαραγωγής διακομιστών πολυμέσων",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14815,6 +14808,8 @@ const el: LocaleDictionary = {
     "Ρυθμός από τον χρονοπρογραμματιστή ανά indexer (στόχος 15 λεπτά)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Βάσει του διαστήματος των ρυθμίσεων υποτίτλων",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Βάσει των ρυθμίσεων συγχρονισμού επικαλύψεων, 03:00–09:00 τοπική ώρα κεντρικού υπολογιστή",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Κωδικοποίηση εκκρεμών εικόνων. Η Εκτέλεση τώρα παρακάμπτει το νυχτερινό παράθυρο. Αναμονή για εκκρεμείς εικόνες.",
   "providerConfig.Known_provider": "Γνωστός πάροχος",

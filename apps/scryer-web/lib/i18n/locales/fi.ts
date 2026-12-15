@@ -8402,10 +8402,6 @@ const fi: LocaleDictionary = {
   "settings.overlays.navTemplates": "Kirjaston mallit",
   "settings.overlays.navCollections": "Listat ja kokoelmat",
   "settings.overlays.navSync": "Synkronointiasetukset",
-  "settings.overlays.collectionsDescription":
-    "Julisteet listoille, jotka näkyvät Plexissä kokoelmina. Valitse Listat-sivulla, mistä listoista tulee kokoelmia ja missä järjestyksessä.",
-  "settings.overlays.description":
-    "Laatumerkit (resoluutio, HDR, ääni, versio), jotka piirretään julisteiden päälle kunkin nimikkeen omista mediatiedostoista. Alkuperäiset säilytetään, ja julisteet rakennetaan automaattisesti uudelleen tuontien ja parannusten jälkeen.",
   "settings.overlays.loadError": "Peittokuva-asetuksia ei voitu ladata.",
   "settings.overlays.saveError": "Muutosta ei voitu tallentaa.",
   "settings.overlays.revertError": "Julisteita ei voitu palauttaa.",
@@ -8415,7 +8411,7 @@ const fi: LocaleDictionary = {
     "Käytössä olevien kirjastojen julisteista peittokuvat on {{rendered}}/{{total}}.",
   "settings.overlays.failedCount": "Piirtäminen epäonnistui: {{count}}.",
   "settings.overlays.noArtworkCount":
-    "Ilman julistekuvaa, jonka päälle piirtää: {{count}}; ne piirretään, kun metatiedot antavat julisteen.",
+    "Ilman julistekuvaa, jonka päälle piirtää: {{count}}.",
   "settings.overlays.rebuild": "Rakenna uudelleen nyt",
   "settings.overlays.rebuildQueued":
     "Peittokuvien uudelleenrakennus aloitettu. Muuttumattomat julisteet ohitetaan.",
@@ -8424,7 +8420,7 @@ const fi: LocaleDictionary = {
   "settings.overlays.passQueued": "Uudelleenrakennus lisätty jonoon.",
   "settings.overlays.pushTitle": "Mediapalvelimet",
   "settings.overlays.pushHelp":
-    "Lähettää jokaisen peittokuvalla varustetun julisteen palvelimella siihen kohteeseen, johon nimike on yhdistetty. Plexin julisteet lukitaan, eikä Plexiin kosketa sen ajastettujen ylläpitotuntien aikana. Silo-palvelimeksi tunnistettuun Jellyfin-yhteyteen lähetetään Silon oman API:n kautta. Julistetta, jota muutat palvelimella myöhemmin, ei muuteta. Palvelimen poistaminen käytöstä palauttaa jokaisen julisteen ilman peittokuvaa.",
+    "Julistetta, jota muutat palvelimella myöhemmin, ei muuteta. Palvelimen poistaminen käytöstä palauttaa jokaisen julisteen ilman peittokuvaa.",
   "settings.overlays.pushFor": "Lähetä julisteet palvelimelle {{server}}",
   "settings.overlays.pushOn": "Julisteet lähetetään palvelimelle {{server}}.",
   "settings.overlays.pushOff":
@@ -8511,8 +8507,6 @@ const fi: LocaleDictionary = {
   "settings.overlays.diskEstimateLoading": "Arvioidaan levytilaa…",
   "settings.overlays.diskEstimateError": "Levytilaa ei voitu arvioida.",
   "settings.overlays.episodeStillsTitle": "Jaksojen pysäytyskuvat",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer säilyttää kopion jokaisen jakson pysäytyskuvasta jaksojen peittokuvien piirtämistä varten. Laskenta lukee näiden kirjastojen jokaisen jakson, joten se ajetaan vain pyynnöstäsi.",
   "settings.overlays.episodeStillsFailed":
     "Haku epäonnistui: {{count}}. Yleisin syy: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Ei epäonnistuneita hakuja.",
@@ -8528,7 +8522,7 @@ const fi: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Poiston lähtölaskenta",
   "settings.overlays.countdownTemplate": "Lähtölaskennan malli",
   "settings.overlays.countdownTemplateHelp":
-    "Piirtää merkin, joka kertoo, milloin nimike poistuu, päivätyille julisteille Scryerissä ja mediapalvelimilla. Jaksojen nimikortit säilyttävät sisäänrakennetun yksirivisen merkin.",
+    "Jaksojen nimikortit säilyttävät sisäänrakennetun yksirivisen merkin.",
   "settings.overlays.countdownStyle.cornerRibbon": "Kulmanauha, oikea yläkulma",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Kulmanauha, vasen yläkulma",
@@ -8540,8 +8534,7 @@ const fi: LocaleDictionary = {
     "Tätä lähtölaskennan mallia ei ole enää olemassa. Valitse toinen.",
   "settings.overlays.renderingTitle": "Piirtäminen",
   "settings.overlays.reconcileHours": "Varmistustarkistus (tuntia)",
-  "settings.overlays.reconcileHelp":
-    "Kuinka usein jokainen juliste tarkistetaan uudelleen ohi menneiden muutosten ja uuden kuvituksen varalta. Tarkistukset ajetaan vain yöllä klo 3–9.",
+  "settings.overlays.reconcileHelp": "Tarkistukset ajetaan vain yöllä klo 3–9.",
   "settings.overlays.settingsSaved": "Peittokuva-asetukset tallennettu.",
   "settings.overlays.settingsInvalid": "Anna luku molempiin asetuksiin.",
   "settings.overlays.templatesTitle": "Mallit",
@@ -8567,7 +8560,7 @@ const fi: LocaleDictionary = {
   "settings.overlays.ratingSources": "Lähteet",
   "settings.overlays.ratingSourcesNone": "Valitse lähteet",
   "settings.overlays.ratingsHelp":
-    "Jokainen lähde saa ruudun logollaan ja arvosanallaan. Lähteiden ruudut, joilta nimikkeellä ei ole arvosanaa, jätetään pois ja loput siirtyvät yhteen. Esikatselu näyttää esikatselunimikkeen arvosanat.",
+    "Lähteiden ruudut, joilta nimikkeellä ei ole arvosanaa, jätetään pois ja loput siirtyvät yhteen.",
   "settings.overlays.ratingLayout": "Logo",
   "settings.overlays.ratingLayoutAbove": "Arvosanan yläpuolella",
   "settings.overlays.ratingLayoutBeside": "Arvosanan vieressä",
@@ -8623,7 +8616,7 @@ const fi: LocaleDictionary = {
   "settings.overlays.showWhen": "Näytä, kun",
   "settings.overlays.hideWhen": "Piilota, kun",
   "settings.overlays.conditionHelp":
-    "Merkki näytetään kohdassa Näytä, kun valituille arvoille, paitsi kohdassa Piilota, kun valituille. Piilotus voittaa.",
+    "Merkki näytetään kohdassa Näytä, kun valituille arvoille, paitsi kohdassa Piilota, kun valituille.",
   "settings.overlays.conditionTextOnly":
     "Nämä ehdot käyttävät syntaksia, jota pudotusvalikot eivät pysty näyttämään, joten niitä muokataan tekstinä: kenttä (sillä on arvo), kenttä=a|b tai kenttä!=a|b, lausekkeiden välissä ;.",
   "settings.overlays.conditionField": "Näytä kentälle",
@@ -13367,9 +13360,9 @@ const fi: LocaleDictionary = {
   "settings.collectionPosters.on": "Päällä",
   "settings.collectionPosters.off": "Pois",
   "settings.collectionPosters.help":
-    "Julisteet, jotka Scryer piirtää Plexissä kokoelmina näytettäville listoille: palvelun logo valitsemallasi värillä sekä listan nimi tai lyhyempi teksti. Scryer lähettää julisteen uudelleen vain, kun muutat sen ulkoasua täällä; Plexissä muutettuun julisteeseen ei kosketa siihen asti.",
+    "Scryer lähettää julisteen uudelleen vain, kun muutat sen ulkoasua täällä; Plexissä muutettuun julisteeseen ei kosketa siihen asti.",
   "settings.collectionPosters.empty":
-    "Yhtään listaa ei vielä näytetä Plexissä kokoelmana. Ota se käyttöön listan kohdalta Listat-sivulla.",
+    "Yhtään listaa ei vielä näytetä Plexissä kokoelmana.",
   "settings.collectionPosters.enabled": "Piirrä tämän kokoelman juliste",
   "settings.collectionPosters.background": "Tausta",
   "settings.collectionPosters.label": "Teksti",
@@ -14412,7 +14405,7 @@ const fi: LocaleDictionary = {
     "Hae hakupalveluista erääntyneitä haluttuja kohteita.",
   "jobs.builtin.PosterOverlayReconcile.name": "Julistepäällysteiden kierros",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Päivitä jokainen julistepäällyste vastaamaan nimikettään ja kirjastoaan.",
+    "Varmistustarkistus. Päivitä jokainen julistepäällyste vastaamaan nimikettään ja kirjastoaan.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Mediapalvelimen toistojen täsmäytys",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14455,6 +14448,8 @@ const fi: LocaleDictionary = {
     "Ajastimen tahdittama hakupalveluittain (tavoite 15 minuuttia)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Tekstitysasetusten aikavälin mukaan",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Päällysteiden synkronointiasetusten mukaan klo 03.00–09.00 isännän paikallista aikaa",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan odottavia kuvia.",
   "providerConfig.Known_provider": "Tunnettu palvelu",
