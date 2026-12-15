@@ -172,6 +172,18 @@ pub const DOLBY_VISION_SETTING_UNSUPPORTED: &str = "TRANSCODE_JOB_DOLBY_VISION_S
 /// the library. `expectedDoviProfile` holds the profile expected and
 /// `doviProfile` the one found, when there is one.
 pub const DOLBY_VISION_LOST: &str = "TRANSCODE_JOB_DOLBY_VISION_LOST";
+/// The source video is interlaced, and an encode does not deinterlace yet,
+/// so it would keep the combing. The job is not started; copying the video
+/// is unaffected. `stream` names the video and `fieldOrder` gives its
+/// order. When the analysis read the pictures, `pictures` and
+/// `interlacedPictures` say how many it read and how many were interlaced:
+/// at least as many as were progressive.
+pub const SOURCE_INTERLACED: &str = "TRANSCODE_JOB_SOURCE_INTERLACED";
+/// The analysis did not read the source video's pictures and its sequence
+/// header allows interlacing, so it cannot tell whether the pictures are
+/// interlaced, and an encode is not started. `stream` names the video and
+/// `codec` its codec; analyzing the file again settles it.
+pub const SOURCE_SCAN_UNKNOWN: &str = "TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -231,6 +243,8 @@ pub const ALL: &[&str] = &[
     DOLBY_VISION_SOURCE_UNSUPPORTED,
     DOLBY_VISION_SETTING_UNSUPPORTED,
     DOLBY_VISION_LOST,
+    SOURCE_INTERLACED,
+    SOURCE_SCAN_UNKNOWN,
 ];
 
 /// The profile setting a transcode cannot carry out yet.
@@ -268,6 +282,13 @@ pub const GUARD_STREAM_FACT: &str = "guardStream";
 pub const STREAM_FACT: &str = "stream";
 /// The codec of the stream a refusal is about, by mediaprobe's name.
 pub const CODEC_FACT: &str = "codec";
+/// The source video's field order, as the analysis gives it:
+/// `interlaced`, `top_first` or `bottom_first`.
+pub const FIELD_ORDER_FACT: &str = "fieldOrder";
+/// How many of the source video's pictures the analysis read.
+pub const PICTURES_FACT: &str = "pictures";
+/// How many of the pictures read were interlaced.
+pub const INTERLACED_PICTURES_FACT: &str = "interlacedPictures";
 /// The source video's width and height, for a setting its size rules out.
 pub const WIDTH_FACT: &str = "width";
 /// See [`WIDTH_FACT`].
@@ -363,6 +384,9 @@ pub const ALL_FACTS: &[&str] = &[
     DOVI_PROFILE_FACT,
     EXPECTED_DOVI_PROFILE_FACT,
     DOVI_COMPATIBILITY_FACT,
+    FIELD_ORDER_FACT,
+    PICTURES_FACT,
+    INTERLACED_PICTURES_FACT,
 ];
 
 #[cfg(test)]

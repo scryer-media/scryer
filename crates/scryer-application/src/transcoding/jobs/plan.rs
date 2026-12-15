@@ -1021,8 +1021,10 @@ pub fn compose_from(
             }
             StreamKind::Video if Some(index) == main_video => match &profile.video {
                 Some(settings) => {
+                    let scan = picture_scan_check(index, stream)?;
                     video = Some(plan_video(index, stream, settings, source)?);
                     notices.extend(encode_notices(stream, source));
+                    notices.extend(scan);
                 }
                 None => tracks.push(PlannedTrack::copy(index)),
             },
@@ -1258,12 +1260,6 @@ fn encode_notices(stream: &StreamDetail, source: &AnalysisDetails) -> Vec<PlanNo
                 .with_list(notice::CAPTION_STANDARDS_FACT, standards),
         );
     }
-    if let Some(order) = stream.metadata.field_order.as_deref()
-        && matches!(order, "interlaced" | "top_first" | "bottom_first")
-    {
-        notices
-            .push(PlanNotice::new(notice::INTERLACED_SOURCE).with(notice::FIELD_ORDER_FACT, order));
-    }
     if stream.hdr_format().is_some() {
         let colour = colour_of(stream).unwrap_or_default();
         let mut missing = Vec::new();
@@ -1409,6 +1405,93 @@ fn main_video_index(source: &AnalysisDetails) -> Option<u32> {
                 .position(|stream| stream.kind == StreamKind::Video && !is_attached_picture(stream))
         })
         .and_then(|index| u32::try_from(index).ok())
+}
+
+/// Whether an encode of the video may start, by how its pictures are
+/// scanned: an encode does not deinterlace, so interlaced pictures would
+/// keep their combing and the job is refused for review instead. The
+/// analysis counts the coded pictures it read: most of those it could
+/// decide being interlaced refuses; otherwise the encode goes ahead, with a
+/// notice when not every picture read is progressive. Without pictures
+/// read, a declared interlaced order refuses, as unknown when the codec's
+/// pictures are ones the analysis reads (an older analysis, whose order
+/// came from the sequence header alone), and no order at all gets the
+/// notice.
+fn picture_scan_check(index: u32, stream: &StreamDetail) -> AppResult<Option<PlanNotice>> {
+    use scryer_media_types::Codec;
+    let codec = stream.codec.as_ref();
+    if matches!(codec, Some(Codec::Av1 | Codec::Vp8 | Codec::Vp9)) {
+        // These codecs have no field coding.
+        return Ok(None);
+    }
+    let order = stream.metadata.field_order.as_deref();
+    let interlaced_order = order.filter(|order| *order != "progressive");
+    let interlaced = |pictures: &[RefusalFact]| {
+        let mut facts = vec![
+            RefusalFact::new(refusal::STREAM_FACT, index.to_string()),
+            RefusalFact::new(
+                refusal::FIELD_ORDER_FACT,
+                interlaced_order.unwrap_or("interlaced"),
+            ),
+        ];
+        facts.extend_from_slice(pictures);
+        AppError::validation_refused_with_facts(
+            refusal::SOURCE_INTERLACED,
+            "The source video is interlaced, and a transcode does not deinterlace yet.",
+            facts,
+        )
+    };
+    let undecided = |scan: Option<&scryer_media_types::PictureScan>| {
+        let mut notice =
+            PlanNotice::new(notice::SCAN_UNDECIDED).with(notice::STREAM_FACT, index.to_string());
+        if let Some(scan) = scan {
+            notice = notice
+                .with(notice::PICTURES_FACT, scan.pictures.to_string())
+                .with(
+                    notice::PROGRESSIVE_PICTURES_FACT,
+                    scan.progressive.to_string(),
+                )
+                .with(
+                    notice::INTERLACED_PICTURES_FACT,
+                    scan.interlaced.to_string(),
+                );
+        }
+        notice
+    };
+    match &stream.metadata.picture_scan {
+        Some(scan) if scan.interlaced > 0 && scan.interlaced >= scan.progressive => {
+            Err(interlaced(&[
+                RefusalFact::new(refusal::PICTURES_FACT, scan.pictures.to_string()),
+                RefusalFact::new(
+                    refusal::INTERLACED_PICTURES_FACT,
+                    scan.interlaced.to_string(),
+                ),
+            ]))
+        }
+        Some(scan) if scan.progressive == scan.pictures => Ok(None),
+        Some(scan) => Ok(Some(undecided(Some(scan)))),
+        None if order == Some("progressive") => Ok(None),
+        None if interlaced_order.is_some()
+            && matches!(
+                codec,
+                Some(Codec::H264 | Codec::Hevc | Codec::Mpeg1Video | Codec::Mpeg2Video)
+            ) =>
+        {
+            Err(AppError::validation_refused_with_facts(
+                refusal::SOURCE_SCAN_UNKNOWN,
+                "The analysis did not read the source video's pictures, so it cannot tell whether they are interlaced.",
+                vec![
+                    RefusalFact::new(refusal::STREAM_FACT, index.to_string()),
+                    RefusalFact::new(
+                        refusal::CODEC_FACT,
+                        codec.map(Codec::as_str).unwrap_or("unknown"),
+                    ),
+                ],
+            ))
+        }
+        None if interlaced_order.is_some() => Err(interlaced(&[])),
+        None => Ok(Some(undecided(None))),
+    }
 }
 
 fn plan_video(
@@ -2606,6 +2689,7 @@ mod tests {
             ..Default::default()
         };
         stream.metadata.bit_depth = bit_depth;
+        stream.metadata.field_order = Some("progressive".into());
         stream
     }
 
@@ -4430,6 +4514,120 @@ mod tests {
     }
 
     #[test]
+    fn an_encode_of_interlaced_pictures_is_refused_and_one_left_open_noted() {
+        let encode = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        let scan = |pictures, progressive, interlaced| {
+            let mut scan = scryer_media_types::PictureScan::default();
+            scan.pictures = pictures;
+            scan.progressive = progressive;
+            scan.interlaced = interlaced;
+            scan
+        };
+        let with =
+            |codec: &str, order: Option<&str>, read: Option<scryer_media_types::PictureScan>| {
+                let mut picture = video_stream(Some(10));
+                picture.codec = Some(codec.into());
+                picture.metadata.field_order = order.map(str::to_string);
+                picture.metadata.picture_scan = read;
+                source(vec![picture, audio_stream(None)])
+            };
+        let scan_notices = |source: &AnalysisDetails| {
+            let plan = compose(&encode, source, &[]).expect("planned");
+            plan.notices
+                .into_iter()
+                .filter(|notice| notice.code == notice::SCAN_UNDECIDED)
+                .map(|notice| {
+                    notice
+                        .facts
+                        .iter()
+                        .map(|fact| {
+                            format!("{}={}", fact.key, fact.value.clone().unwrap_or_default())
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        };
+        let refused = |source: &AnalysisDetails| {
+            refused_setting(compose(&encode, source, &[]).expect_err("refused"))
+        };
+
+        // Every picture read progressive, whatever the sequence declares.
+        let progressive = with("h264", Some("interlaced"), Some(scan(16, 16, 0)));
+        assert!(scan_notices(&progressive).is_empty());
+        // Mostly interlaced pictures are refused, with the counts.
+        let combed = with("h264", Some("top_first"), Some(scan(16, 4, 12)));
+        assert_eq!(
+            refused(&combed),
+            (
+                Some(refusal::SOURCE_INTERLACED),
+                vec![
+                    text_fact(refusal::STREAM_FACT, "0"),
+                    text_fact(refusal::FIELD_ORDER_FACT, "top_first"),
+                    text_fact(refusal::PICTURES_FACT, "16"),
+                    text_fact(refusal::INTERLACED_PICTURES_FACT, "12"),
+                ]
+            )
+        );
+        let even = with("mpeg2video", Some("interlaced"), Some(scan(4, 2, 2)));
+        assert_eq!(refused(&even).0, Some(refusal::SOURCE_INTERLACED));
+        // A stray interlaced picture, or pictures the bitstream leaves open,
+        // go ahead with a notice.
+        let stray = with("h264", Some("interlaced"), Some(scan(16, 15, 1)));
+        assert_eq!(
+            scan_notices(&stray),
+            vec![vec![
+                "stream=0".to_string(),
+                "pictures=16".into(),
+                "progressivePictures=15".into(),
+                "interlacedPictures=1".into(),
+            ]]
+        );
+        let open = with("h264", Some("interlaced"), Some(scan(16, 0, 0)));
+        assert_eq!(scan_notices(&open).len(), 1);
+
+        // Without pictures read: a declared progressive order goes ahead, a
+        // declared interlaced one is refused (as unknown for a codec whose
+        // pictures the analysis reads), and none at all is noted.
+        assert!(scan_notices(&with("vc1", Some("progressive"), None)).is_empty());
+        assert_eq!(
+            refused(&with("vc1", Some("bottom_first"), None)),
+            (
+                Some(refusal::SOURCE_INTERLACED),
+                vec![
+                    text_fact(refusal::STREAM_FACT, "0"),
+                    text_fact(refusal::FIELD_ORDER_FACT, "bottom_first"),
+                ]
+            )
+        );
+        assert_eq!(
+            refused(&with("h264", Some("interlaced"), None)),
+            (
+                Some(refusal::SOURCE_SCAN_UNKNOWN),
+                vec![
+                    text_fact(refusal::STREAM_FACT, "0"),
+                    text_fact(refusal::CODEC_FACT, "h264"),
+                ]
+            )
+        );
+        assert_eq!(
+            scan_notices(&with("vc1", None, None)),
+            vec![vec!["stream=0".to_string()]]
+        );
+        // These codecs code progressive frames only.
+        for codec in ["av1", "vp8", "vp9"] {
+            assert!(scan_notices(&with(codec, None, None)).is_empty(), "{codec}");
+        }
+        // Copying the video copies its fields as they are.
+        let mut copy = encode.clone();
+        copy.video = None;
+        assert!(compose(&copy, &combed, &[]).is_ok());
+        assert!(compose(&copy, &with("h264", Some("interlaced"), None), &[]).is_ok());
+    }
+
+    #[test]
     fn an_encode_notes_what_it_drops_from_the_source() {
         let mut picture = video_stream(Some(10));
         picture.metadata.id = Some("0".into());
@@ -4437,7 +4635,6 @@ mod tests {
         picture.metadata.hdr.pq = Some(true);
         picture.metadata.hdr.hdr10 = Some(true);
         picture.metadata.color.transfer = Some(16);
-        picture.metadata.field_order = Some("top_first".into());
         let mut with_captions = source(vec![picture, audio_stream(None)]);
         with_captions.caption_services = vec![scryer_media_types::CaptionService {
             stream_id: "0".into(),
@@ -4460,13 +4657,12 @@ mod tests {
             vec![
                 notice::LOSES_HDR10_PLUS,
                 notice::LOSES_EMBEDDED_CAPTIONS,
-                notice::INTERLACED_SOURCE,
                 notice::HDR_COLOUR_INCOMPLETE,
             ]
         );
         assert_eq!(plan.notices[1].facts[0].values, vec!["CEA-608".to_string()]);
         assert_eq!(
-            plan.notices[3].facts[0].values,
+            plan.notices[2].facts[0].values,
             vec!["primaries".to_string(), "matrix".to_string()]
         );
 

@@ -22,9 +22,12 @@ pub const LOSES_EMBEDDED_CAPTIONS: &str = "TRANSCODE_PLAN_LOSES_EMBEDDED_CAPTION
 /// names the source stream when the analysis gives the cover as one.
 pub const COVER_NOT_CARRIED: &str = "TRANSCODE_PLAN_COVER_NOT_CARRIED";
 
-/// The source video is interlaced; the encode is not deinterlaced and the
-/// output is not marked interlaced. `fieldOrder` gives the source's order.
-pub const INTERLACED_SOURCE: &str = "TRANSCODE_PLAN_INTERLACED_SOURCE";
+/// The analysis could not tell whether every picture of the source video
+/// is progressive, and the encode goes ahead; it would keep any combing.
+/// `stream` names the video. When the analysis read pictures, `pictures`,
+/// `progressivePictures` and `interlacedPictures` count them; the rest were
+/// left open by the bitstream.
+pub const SCAN_UNDECIDED: &str = "TRANSCODE_PLAN_SCAN_UNDECIDED";
 /// The source video is HDR but leaves part of its colour description out;
 /// the encode writes only what the source states. `missingColour` lists
 /// the parts.
@@ -38,7 +41,7 @@ pub const ALL: &[&str] = &[
     LOSES_HDR10_PLUS,
     LOSES_EMBEDDED_CAPTIONS,
     COVER_NOT_CARRIED,
-    INTERLACED_SOURCE,
+    SCAN_UNDECIDED,
     HDR_COLOUR_INCOMPLETE,
     HDR_MASTERING_NOT_WRITTEN,
 ];
@@ -57,8 +60,12 @@ pub const CAPTION_STANDARDS_FACT: &str = "captionStandards";
 /// The source stream a notice is about, by its index.
 pub const STREAM_FACT: &str = "stream";
 
-/// The source's field order, as the analysis gives it.
-pub const FIELD_ORDER_FACT: &str = "fieldOrder";
+/// How many of the source video's pictures the analysis read.
+pub const PICTURES_FACT: &str = "pictures";
+/// How many of the pictures read were progressive.
+pub const PROGRESSIVE_PICTURES_FACT: &str = "progressivePictures";
+/// How many of the pictures read were interlaced.
+pub const INTERLACED_PICTURES_FACT: &str = "interlacedPictures";
 /// The parts of the colour description the source leaves out.
 pub const MISSING_COLOUR_FACT: &str = "missingColour";
 /// The run's encoder, by its ffmpeg name.
@@ -68,7 +75,9 @@ pub const ENCODER_FACT: &str = "encoder";
 pub const ALL_FACTS: &[&str] = &[
     CAPTION_STANDARDS_FACT,
     STREAM_FACT,
-    FIELD_ORDER_FACT,
+    PICTURES_FACT,
+    PROGRESSIVE_PICTURES_FACT,
+    INTERLACED_PICTURES_FACT,
     MISSING_COLOUR_FACT,
     ENCODER_FACT,
 ];
