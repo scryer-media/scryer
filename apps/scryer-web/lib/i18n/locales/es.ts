@@ -14946,8 +14946,9 @@ const es: LocaleDictionary = {
   "settings.overlays.templateName": "Nombre",
   "settings.overlays.templateNameRequired": "Ponle un nombre a la plantilla.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Formato de plantilla versión {{version}}. Campos: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Formato de plantilla versión {{version}}",
+  "settings.overlays.templateFieldsTitle": "Campos",
   "settings.overlays.validate": "Comprobar plantilla",
   "settings.overlays.addBadge": "Añadir insignia",
   "settings.overlays.badges": "Insignias",

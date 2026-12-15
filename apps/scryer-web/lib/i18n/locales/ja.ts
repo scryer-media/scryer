@@ -14679,8 +14679,9 @@ const ja: LocaleDictionary = {
   "settings.overlays.templateNameRequired":
     "テンプレートに名前を付けてください。",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "テンプレート形式バージョン {{version}}。フィールド: {{fields}}。",
+  "settings.overlays.templateFormatVersion":
+    "テンプレート形式バージョン {{version}}",
+  "settings.overlays.templateFieldsTitle": "フィールド",
   "settings.overlays.validate": "テンプレートを確認",
   "settings.overlays.addBadge": "バッジを追加",
   "settings.overlays.badges": "バッジ",

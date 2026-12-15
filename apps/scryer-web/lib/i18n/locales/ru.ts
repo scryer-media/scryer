@@ -14841,8 +14841,9 @@ const ru: LocaleDictionary = {
   "settings.overlays.templateName": "Название",
   "settings.overlays.templateNameRequired": "Дайте шаблону название.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Версия формата шаблона {{version}}. Поля: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Версия формата шаблона {{version}}",
+  "settings.overlays.templateFieldsTitle": "Поля",
   "settings.overlays.validate": "Проверить шаблон",
   "settings.overlays.addBadge": "Добавить значок",
   "settings.overlays.badges": "Значки",

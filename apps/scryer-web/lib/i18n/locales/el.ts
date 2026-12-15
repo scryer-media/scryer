@@ -8743,8 +8743,9 @@ const el: LocaleDictionary = {
   "settings.overlays.templateName": "Όνομα",
   "settings.overlays.templateNameRequired": "Δώστε όνομα στο πρότυπο.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Έκδοση μορφής προτύπου {{version}}. Πεδία: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Έκδοση μορφής προτύπου {{version}}",
+  "settings.overlays.templateFieldsTitle": "Πεδία",
   "settings.overlays.validate": "Έλεγχος προτύπου",
   "settings.overlays.addBadge": "Προσθήκη σήματος",
   "settings.overlays.badges": "Σήματα",

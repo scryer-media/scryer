@@ -14885,8 +14885,9 @@ const it: LocaleDictionary = {
   "settings.overlays.templateName": "Nome",
   "settings.overlays.templateNameRequired": "Dai un nome al modello.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Formato del modello versione {{version}}. Campi: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Formato del modello versione {{version}}",
+  "settings.overlays.templateFieldsTitle": "Campi",
   "settings.overlays.validate": "Verifica modello",
   "settings.overlays.addBadge": "Aggiungi badge",
   "settings.overlays.badges": "Badge",

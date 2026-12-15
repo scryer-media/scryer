@@ -8407,8 +8407,9 @@ const en: LocaleDictionary = {
   "settings.overlays.templateName": "Name",
   "settings.overlays.templateNameRequired": "Give the template a name.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Template format version {{version}}. Fields: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Template format version {{version}}",
+  "settings.overlays.templateFieldsTitle": "Fields",
   "settings.overlays.validate": "Check template",
   "settings.overlays.addBadge": "Add badge",
   "settings.overlays.badges": "Badges",

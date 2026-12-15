@@ -14850,8 +14850,9 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.templateName": "Nome",
   "settings.overlays.templateNameRequired": "Dê um nome ao modelo.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Formato de modelo versão {{version}}. Campos: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Formato de modelo versão {{version}}",
+  "settings.overlays.templateFieldsTitle": "Campos",
   "settings.overlays.validate": "Verificar modelo",
   "settings.overlays.addBadge": "Adicionar selo",
   "settings.overlays.badges": "Selos",

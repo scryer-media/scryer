@@ -8558,8 +8558,9 @@ const sr: LocaleDictionary = {
   "settings.overlays.templateName": "Име",
   "settings.overlays.templateNameRequired": "Дајте шаблону име.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Верзија формата шаблона {{version}}. Поља: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Верзија формата шаблона {{version}}",
+  "settings.overlays.templateFieldsTitle": "Поља",
   "settings.overlays.validate": "Провери шаблон",
   "settings.overlays.addBadge": "Додај значку",
   "settings.overlays.badges": "Значке",
