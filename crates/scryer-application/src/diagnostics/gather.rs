@@ -75,6 +75,36 @@ fn count_by_type(items: impl IntoIterator<Item = (String, bool)>) -> Value {
     )
 }
 
+/// One indexer's health label, from what Scryer records about it: whether it
+/// is switched off or backing off, its searches in the trailing 24 hours, and
+/// the error its last failed request left (a later success clears it).
+///
+/// The 24-hour counts are in memory and restart with the process, so an
+/// indexer with a recorded error and no searches since then still reads as
+/// `failing`, and one with neither reads as `unknown`.
+pub(super) fn indexer_health(
+    indexer: &scryer_domain::IndexerConfig,
+    stats: Option<&crate::IndexerQueryStats>,
+    now: chrono::DateTime<chrono::Utc>,
+) -> &'static str {
+    if !indexer.is_enabled {
+        return "disabled";
+    }
+    if indexer.disabled_until.is_some_and(|until| until > now) {
+        return "backing_off";
+    }
+    let (successful, failed) = stats.map_or((0, 0), |stats| {
+        (stats.successful_last_24h, stats.failed_last_24h)
+    });
+    let last_error = indexer.last_error_code.is_some() || indexer.last_error_at.is_some();
+    match (successful > 0, failed > 0 || last_error) {
+        (false, true) => "failing",
+        (true, true) => "degraded",
+        (true, false) => "ok",
+        (false, false) => "unknown",
+    }
+}
+
 fn tally(items: impl IntoIterator<Item = String>) -> Value {
     let mut counts: BTreeMap<String, u64> = BTreeMap::new();
     for item in items {
@@ -605,6 +635,12 @@ impl AppUseCase {
                 .list(None)
                 .await
                 .map(|indexers| {
+                    let stats = self.services.integrations.indexer_stats.all_stats();
+                    let stats = stats
+                        .iter()
+                        .map(|stats| (stats.indexer_id.as_str(), stats))
+                        .collect::<std::collections::HashMap<_, _>>();
+                    let now = chrono::Utc::now();
                     json!({
                         "total": indexers.len(),
                         "by_provider_type": count_by_type(indexers.iter().map(|indexer| {
@@ -614,7 +650,7 @@ impl AppUseCase {
                         "auto_search_enabled": indexers.iter().filter(|i| i.enable_auto_search).count(),
                         "with_proxy": indexers.iter().filter(|i| i.proxy_config_id.is_some()).count(),
                         "health_status": tally(indexers.iter().map(|indexer| {
-                            indexer.last_health_status.clone().unwrap_or_else(|| "unknown".to_string())
+                            indexer_health(indexer, stats.get(indexer.id.as_str()).copied(), now).to_string()
                         })),
                         "last_error_codes": tally(indexers.iter().filter_map(|indexer| indexer.last_error_code.clone())),
                     })

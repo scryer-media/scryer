@@ -2754,3 +2754,142 @@ async fn uncataloged_existing_upgrade_destination_survives_insert_failure() {
         "the incumbent must remain before a completed swap"
     );
 }
+
+// ---------------------------------------------------------------------------
+// A title folder that is still a link
+// ---------------------------------------------------------------------------
+
+/// Every entry under `dir`, never followed, with each file's bytes.
+#[cfg(unix)]
+fn tree_of(dir: &Path) -> Vec<(PathBuf, Option<Vec<u8>>)> {
+    let mut tree = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        for entry in std::fs::read_dir(&folder).expect("list") {
+            let path = entry.expect("entry").path();
+            let kind = std::fs::symlink_metadata(&path).expect("kind").file_type();
+            if kind.is_dir() {
+                pending.push(path.clone());
+                tree.push((path, None));
+            } else {
+                tree.push((path.clone(), Some(std::fs::read(&path).expect("bytes"))));
+            }
+        }
+    }
+    tree.sort();
+    tree
+}
+
+/// A library root holding a title folder that is a link to a folder
+/// outside it, the old file inside, and the root installed on the disk.
+#[cfg(unix)]
+struct LinkedTitleFolder {
+    _dirs: [tempfile::TempDir; 4],
+    root: PathBuf,
+    folder: PathBuf,
+    target: PathBuf,
+    source: PathBuf,
+    recycle: PathBuf,
+}
+
+#[cfg(unix)]
+impl LinkedTitleFolder {
+    fn new() -> Self {
+        let dirs = [(); 4].map(|()| tempfile::tempdir().expect("tempdir"));
+        let [root, outside, sources, recycle] =
+            [0, 1, 2, 3].map(|at| std::fs::canonicalize(dirs[at].path()).expect("resolve"));
+        let target = outside.join("store").join("Fixture Film (2024)");
+        std::fs::create_dir_all(&target).expect("target");
+        std::fs::write(target.join("Fixture.Film.720p.mkv"), b"old fixture film").expect("old");
+        let folder = root.join("Fixture Film (2024)");
+        std::os::unix::fs::symlink(&target, &folder).expect("link");
+        let source = sources.join("Fixture.Film.1080p.mkv");
+        std::fs::write(&source, b"new fixture film, better").expect("source");
+        scryer_application::disk::Disk::process().set_volumes([(
+            root.clone(),
+            scryer_application::disk::VolumeClass::LibraryRoot,
+        )]);
+        Self {
+            _dirs: dirs,
+            root,
+            folder,
+            target,
+            source,
+            recycle,
+        }
+    }
+
+    /// Convert the title folder into a real folder of links, as a library
+    /// scan does.
+    fn convert(&self) {
+        std::fs::remove_file(&self.folder).expect("unlink");
+        std::fs::create_dir(&self.folder).expect("folder");
+        for entry in std::fs::read_dir(&self.target).expect("list") {
+            let entry = entry.expect("entry");
+            std::os::unix::fs::symlink(entry.path(), self.folder.join(entry.file_name()))
+                .expect("file link");
+        }
+    }
+}
+
+/// An upgrade into a title folder that is still a link is refused with the
+/// link reason before anything moves; once the folder is converted the same
+/// upgrade goes through.
+#[cfg(unix)]
+#[tokio::test]
+async fn upgrade_into_a_linked_title_folder_is_refused_until_it_is_converted() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let title = seed_title(&ctx, "title-linked-folder").await;
+    let actor = test_actor();
+    let fixture = LinkedTitleFolder::new();
+    let old_path = fixture.folder.join("Fixture.Film.720p.mkv");
+    let new_dest = fixture.folder.join("Fixture.Film.1080p.mkv");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 16, 400).await;
+    let recycle_config = make_recycle_config(&fixture.recycle, &fixture.root);
+    let root = fixture.root.to_string_lossy().into_owned();
+    let before = tree_of(&fixture.target);
+    let upgrade = || {
+        execute_upgrade_for_test(
+            &app,
+            UpgradeForTestInput {
+                actor: &actor,
+                title: &title,
+                existing_file: &existing,
+                source_path: &fixture.source,
+                dest_path: &new_dest,
+                parsed: scryer_application::parse_release_metadata("Fixture.Film.1080p.WEB-DL"),
+                final_score: 650,
+                target_episode_ids: &[],
+                media_root: Some(&root),
+                recycle_config: &recycle_config,
+            },
+        )
+    };
+
+    let Err(error) = upgrade().await else {
+        panic!("an upgrade behind a link is refused");
+    };
+    assert_eq!(
+        error.reason(),
+        Some(scryer_application::disk::reason::DISK_LINK_NOT_FOLLOWED),
+        "{error:?}"
+    );
+    assert_eq!(tree_of(&fixture.target), before);
+    assert!(fixture.source.exists());
+    assert_eq!(tree_of(&fixture.recycle), Vec::new());
+
+    fixture.convert();
+    let upgraded = upgrade().await.expect("upgraded after conversion");
+    assert!(matches!(upgraded, UpgradeResult::Upgraded(_)));
+    assert_eq!(
+        std::fs::read(&new_dest).expect("placed"),
+        b"new fixture film, better"
+    );
+    assert!(std::fs::symlink_metadata(&new_dest).unwrap().is_file());
+    assert_eq!(
+        tree_of(&fixture.target),
+        before,
+        "the link's target keeps its file"
+    );
+}

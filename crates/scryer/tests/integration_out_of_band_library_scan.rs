@@ -803,6 +803,7 @@ async fn resolve_pending_import_creates_title_and_clears_movie_row_without_scann
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
+        linked_target: None,
         created_at: now.clone(),
         updated_at: now,
     };
@@ -894,6 +895,7 @@ async fn resolve_pending_import_refuses_a_new_title_in_a_disabled_facet() {
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
+        linked_target: None,
         created_at: now.clone(),
         updated_at: now,
     };
@@ -1015,6 +1017,7 @@ async fn resolve_pending_import_rejects_stale_movie_row_already_bound_to_title()
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
+        linked_target: None,
         created_at: now.clone(),
         updated_at: now,
     };
@@ -1103,6 +1106,7 @@ async fn resolving_existing_title_pending_import_does_not_clear_existing_title_f
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
+        linked_target: None,
         created_at: now.clone(),
         updated_at: now,
     };

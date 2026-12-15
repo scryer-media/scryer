@@ -553,3 +553,101 @@ fn a_blocking_check_tells_apart_a_rewrite_that_keeps_the_length() {
         );
     }
 }
+
+/// A source held over one copy fits its earlier read by length and time; on
+/// a platform that stamps neither read with a time, by its length alone. A
+/// stored hash is never held that way: one read with no time does not fit.
+#[test]
+fn a_copied_source_with_no_time_on_either_read_fits_by_its_length() {
+    use crate::hashed::{still_fits, still_fits_while_copied};
+    let read = |len: u64, modified: Option<std::time::SystemTime>, inode: u64| {
+        Mark::of_stat(&RawStat {
+            len,
+            modified,
+            extra: Extra {
+                device: Some(1),
+                inode: Some(inode),
+                ..Default::default()
+            },
+            ..super::mark::numbered(Some(1), Some(inode))
+        })
+    };
+    let at_rest = Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(40));
+    assert!(still_fits_while_copied(
+        &read(9, None, 3),
+        &read(9, None, 4)
+    ));
+    assert!(!still_fits(&read(9, None, 3), &read(9, None, 4)));
+    assert!(!still_fits_while_copied(
+        &read(9, None, 3),
+        &read(10, None, 3)
+    ));
+    assert!(!still_fits_while_copied(
+        &read(9, at_rest, 3),
+        &read(9, None, 3)
+    ));
+    assert!(!still_fits_while_copied(
+        &read(9, None, 3),
+        &read(9, at_rest, 3)
+    ));
+    assert!(still_fits_while_copied(
+        &read(9, at_rest, 3),
+        &read(9, at_rest, 8)
+    ));
+}
+
+/// Two reads of one name around a read of the file hold it unchanged by its
+/// length and time alone: new file numbers never make it another file, and
+/// a write that moves its time or length does.
+#[test]
+fn a_file_held_between_two_reads_ignores_its_numbers() {
+    let read = |len: u64, secs: u64, inode: u64| {
+        Mark::of_stat(&RawStat {
+            len,
+            modified: Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs)),
+            extra: Extra {
+                device: Some(1),
+                inode: Some(inode),
+                ..Default::default()
+            },
+            ..super::mark::numbered(Some(1), Some(inode))
+        })
+    };
+    let disk = Disk::process();
+    assert!(disk.held_between_reads(&read(9, 40, 3), &read(9, 40, 3)));
+    assert!(disk.held_between_reads(&read(9, 40, 3), &read(9, 40, 8)));
+    assert!(!disk.held_between_reads(&read(9, 40, 3), &read(9, 41, 3)));
+    assert!(!disk.held_between_reads(&read(9, 40, 3), &read(10, 40, 3)));
+}
+
+#[test]
+fn a_stored_version_holds_by_its_numbers_only_when_they_say_one_file() {
+    let disk = Disk::process();
+    let recorded = "7:42:1000:1700000000:5:1700000100:9";
+    // The same numbers: the whole version holds it, change time included.
+    assert!(disk.version_holds(recorded, recorded));
+    assert!(!disk.version_holds("7:42:1000:1700000000:5:1700000200:0", recorded));
+    // New numbers say nothing: length and modification time decide.
+    assert!(disk.version_holds("8:99:1000:1700000000:5:1700000300:1", recorded));
+    assert!(!disk.version_holds("8:99:1000:1700000001:5:1700000100:9", recorded));
+    assert!(!disk.version_holds("8:99:1001:1700000000:5:1700000100:9", recorded));
+    // A symlink and a spelling with no file number hold only as text.
+    assert!(disk.version_holds("symlink:a:Ok(1)", "symlink:a:Ok(1)"));
+    assert!(!disk.version_holds("symlink:b:Ok(1)", "symlink:a:Ok(1)"));
+    assert!(!disk.version_holds("symlink:a:Ok(1)", recorded));
+    assert!(disk.version_holds("1000:unix-nanos:5", "1000:unix-nanos:5"));
+    assert!(!disk.version_holds("1000:unix-nanos:6", "1000:unix-nanos:5"));
+    assert!(!disk.version_holds("1000:unix-nanos:5", recorded));
+}
+
+#[test]
+fn a_stored_version_fits_by_length_and_time_whatever_its_numbers() {
+    let disk = Disk::process();
+    let recorded = "7:42:1000:1700000000:5:1700000100:9";
+    // A rename moves the change time; it still fits.
+    assert!(disk.version_fits("7:42:1000:1700000000:5:1700000200:0", recorded));
+    assert!(disk.version_fits("8:99:1000:1700000000:5:1700000300:1", recorded));
+    assert!(!disk.version_fits("7:42:1000:1700000000:6:1700000100:9", recorded));
+    assert!(!disk.version_fits("7:42:999:1700000000:5:1700000100:9", recorded));
+    assert!(!disk.version_fits("symlink:a:Ok(1)", recorded));
+}

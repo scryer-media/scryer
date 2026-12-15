@@ -157,44 +157,51 @@ fn configured_roots_match(left: &Path, right: &Path) -> bool {
 /// imported instead.
 ///
 /// The catalog size gates the probe: a replacement of a different size, which
-/// is every real upgrade, reads nothing. Only an equal size costs the sampled
-/// content proof of both files (size plus first and last windows, never a
-/// full read). A file that is gone holds nothing, so it is different; any
-/// other failure to read either file leaves the answer undecided, and the
-/// caller must not replace the library file on it.
+/// is every real upgrade, reads nothing. Only an equal size costs the disk
+/// service's check of both files at `depth`, the operator's verification
+/// setting: both read whole at full depth, their sampled windows otherwise.
+/// A file that changed while it was read leaves the answer undecided. A
+/// file that could not be read is read once more, a link followed: one that
+/// is gone holds nothing, so it is different; anything else leaves the
+/// answer undecided, and the caller must not replace the library file on it.
 pub(crate) async fn incumbent_source_identity(
     existing_file: &TitleMediaFile,
     source_path: &Path,
     source_size: i64,
+    depth: crate::disk::Depth,
 ) -> IncumbentIdentity {
-    if source_size <= 0 || existing_file.size_bytes != source_size {
+    if !incumbent_size_may_match(existing_file, source_size) {
         return IncumbentIdentity::Different;
     }
     let incumbent_path = stored_path_to_path_buf(&existing_file.file_path);
-    let source_path = source_path.to_path_buf();
-    tokio::task::spawn_blocking(move || {
-        let source = crate::fs_integrity::import_content_proof(&source_path);
-        let incumbent = crate::fs_integrity::import_content_proof(&incumbent_path);
-        match (source, incumbent) {
-            (Ok(source), Ok(incumbent)) => {
-                if source.size_bytes == incumbent.size_bytes
-                    && source.sample_blake3 == incumbent.sample_blake3
-                {
-                    IncumbentIdentity::Identical
-                } else {
-                    IncumbentIdentity::Different
+    let disk = crate::disk::Disk::process();
+    match disk
+        .check(
+            crate::disk::CheckSide::new(source_path),
+            crate::disk::CheckSide::new(incumbent_path.as_path()),
+            depth,
+        )
+        .await
+    {
+        crate::disk::Check::Same => IncumbentIdentity::Identical,
+        crate::disk::Check::Differs => IncumbentIdentity::Different,
+        crate::disk::Check::Changed => IncumbentIdentity::Undecided,
+        crate::disk::Check::Unread(_) => {
+            // The check opens each name through its links, so a dead link
+            // reads as gone, as the file it names is.
+            for path in [source_path, incumbent_path.as_path()] {
+                if disk.follow(path).await.exists() == Some(false) {
+                    return IncumbentIdentity::Different;
                 }
             }
-            (Err(error), _) | (_, Err(error))
-                if error.reason() == Some(crate::error_reasons::import::FILE_NOT_FOUND) =>
-            {
-                IncumbentIdentity::Different
-            }
-            _ => IncumbentIdentity::Undecided,
+            IncumbentIdentity::Undecided
         }
-    })
-    .await
-    .unwrap_or(IncumbentIdentity::Undecided)
+    }
+}
+
+/// Whether the catalog size lets a library file hold the source's bytes.
+fn incumbent_size_may_match(existing_file: &TitleMediaFile, source_size: i64) -> bool {
+    source_size > 0 && existing_file.size_bytes == source_size
 }
 
 /// Whether a library file holds an import source's bytes.
@@ -220,18 +227,31 @@ pub(crate) enum SupersededSourceIdentity<'a> {
 }
 
 /// Compares the source with every superseded library file. Only same-size
-/// files are read. Any identical file that `settles` accepts settles the
-/// answer; an identical file it refuses counts as different. Otherwise any
-/// file that could not be compared leaves it undecided.
+/// files are read, at the depth `depth` resolves to, which is awaited once
+/// and only when a same-size file is there to compare. Any identical file
+/// that `settles` accepts settles the answer; an identical file it refuses
+/// counts as different. Otherwise any file that could not be compared leaves
+/// it undecided.
 pub(crate) async fn superseded_source_identity<'a>(
     superseded: Vec<&'a TitleMediaFile>,
     source_path: &Path,
     source_size: i64,
+    depth: impl std::future::Future<Output = crate::disk::Depth>,
     settles: impl Fn(&TitleMediaFile) -> bool,
 ) -> SupersededSourceIdentity<'a> {
     let mut undecided = None;
+    let mut depth = Some(depth);
+    let mut resolved = None;
     for existing_file in superseded {
-        match incumbent_source_identity(existing_file, source_path, source_size).await {
+        if !incumbent_size_may_match(existing_file, source_size) {
+            continue;
+        }
+        let depth = match (resolved, depth.take()) {
+            (Some(depth), _) => depth,
+            (None, Some(pending)) => *resolved.insert(pending.await),
+            (None, None) => unreachable!("the depth is resolved on its first use"),
+        };
+        match incumbent_source_identity(existing_file, source_path, source_size, depth).await {
             IncumbentIdentity::Identical if settles(existing_file) => {
                 return SupersededSourceIdentity::Identical(existing_file);
             }
@@ -477,7 +497,8 @@ pub(crate) async fn replace_paired_film_file(
         std::sync::Arc::new(film_link::try_follow_destination(app, &dest_path).await?);
     // Placed and proven before anything is written or recycled: a link that
     // cannot be made leaves the paired title exactly as it was.
-    film_link::place_film_link(&new_source, &import_path).await?;
+    let depth = app.resolve_verification_depth().await;
+    film_link::place_film_link(&new_source, &import_path, depth).await?;
 
     let input = film_link::linked_row_input(new_file, &other.id, &import_path);
     let associations = crate::MediaFileAssociations {
@@ -1462,9 +1483,15 @@ async fn prepare_replacement_before_old_removal(
     )
     .await
     .map_err(|err| {
-        AppError::Repository(format!(
-            "upgrade import failed before old file removal: {err}"
-        ))
+        let message = format!("upgrade import failed before old file removal: {err}");
+        // A title folder still a link keeps its reason, so the import waits
+        // for a scan to convert it instead of retrying.
+        match err.reason() {
+            Some(reason @ crate::disk::reason::DISK_LINK_NOT_FOLLOWED) => {
+                AppError::RepositoryFailed { message, reason }
+            }
+            _ => AppError::Repository(message),
+        }
     })?;
 
     let media_file_input = InsertMediaFileInput {
@@ -3065,6 +3092,11 @@ mod old_link_tests {
 #[cfg(test)]
 mod incumbent_identity_tests {
     use super::*;
+    use crate::disk::Depth;
+
+    fn quick() -> std::future::Ready<Depth> {
+        std::future::ready(Depth::Quick)
+    }
 
     fn library_row(id: &str, path: &Path, size_bytes: i64) -> TitleMediaFile {
         TitleMediaFile {
@@ -3081,7 +3113,7 @@ mod incumbent_identity_tests {
     }
 
     #[tokio::test]
-    async fn identity_is_identical_only_when_the_sampled_proofs_agree() {
+    async fn identity_is_identical_only_when_the_disk_check_agrees() {
         let dir = tempfile::tempdir().expect("tempdir");
         let source = dir.path().join("source.mkv");
         let size = write_fixture(&source, b"quiet harbour episode bytes");
@@ -3090,12 +3122,45 @@ mod incumbent_identity_tests {
         let other = dir.path().join("other.mkv");
         write_fixture(&other, b"quiet harbour episode BYTES");
 
+        for depth in [Depth::Quick, Depth::Full] {
+            assert_eq!(
+                incumbent_source_identity(&library_row("same", &same, size), &source, size, depth)
+                    .await,
+                IncumbentIdentity::Identical
+            );
+            assert_eq!(
+                incumbent_source_identity(
+                    &library_row("other", &other, size),
+                    &source,
+                    size,
+                    depth
+                )
+                .await,
+                IncumbentIdentity::Different
+            );
+        }
+    }
+
+    /// Two files that differ only between the sampled windows tie at quick
+    /// depth and differ at full depth, which reads both whole.
+    #[tokio::test]
+    async fn identity_at_full_depth_reads_the_whole_of_both_files() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let bytes = vec![b'q'; crate::disk::CONTENT_SAMPLE_BYTES * 3];
+        let source = dir.path().join("source.mkv");
+        let size = write_fixture(&source, &bytes);
+        let mut middle = bytes.clone();
+        middle[crate::disk::CONTENT_SAMPLE_BYTES + 17] = b'z';
+        let other = dir.path().join("other.mkv");
+        write_fixture(&other, &middle);
+        let row = library_row("other", &other, size);
+
         assert_eq!(
-            incumbent_source_identity(&library_row("same", &same, size), &source, size).await,
+            incumbent_source_identity(&row, &source, size, Depth::Quick).await,
             IncumbentIdentity::Identical
         );
         assert_eq!(
-            incumbent_source_identity(&library_row("other", &other, size), &source, size).await,
+            incumbent_source_identity(&row, &source, size, Depth::Full).await,
             IncumbentIdentity::Different
         );
     }
@@ -3108,7 +3173,13 @@ mod incumbent_identity_tests {
         let gone = dir.path().join("gone.mkv");
 
         assert_eq!(
-            incumbent_source_identity(&library_row("gone", &gone, size), &source, size).await,
+            incumbent_source_identity(
+                &library_row("gone", &gone, size),
+                &source,
+                size,
+                Depth::Quick
+            )
+            .await,
             IncumbentIdentity::Different
         );
     }
@@ -3123,8 +3194,13 @@ mod incumbent_identity_tests {
         std::fs::create_dir(&unreadable).expect("create folder in the file's place");
 
         assert_eq!(
-            incumbent_source_identity(&library_row("unreadable", &unreadable, size), &source, size)
-                .await,
+            incumbent_source_identity(
+                &library_row("unreadable", &unreadable, size),
+                &source,
+                size,
+                Depth::Quick
+            )
+            .await,
             IncumbentIdentity::Undecided
         );
     }
@@ -3142,7 +3218,8 @@ mod incumbent_identity_tests {
             incumbent_source_identity(
                 &library_row("unreadable", &unreadable, size + 1),
                 &source,
-                size
+                size,
+                Depth::Quick
             )
             .await,
             IncumbentIdentity::Different
@@ -3161,8 +3238,14 @@ mod incumbent_identity_tests {
         let first_row = library_row("first", &first, size);
         let second_row = library_row("second", &second, size);
 
-        match superseded_source_identity(vec![&first_row, &second_row], &source, size, |_| true)
-            .await
+        match superseded_source_identity(
+            vec![&first_row, &second_row],
+            &source,
+            size,
+            quick(),
+            |_| true,
+        )
+        .await
         {
             SupersededSourceIdentity::Identical(file) => assert_eq!(file.id, "second"),
             other => panic!("expected the second incumbent to be identical, got {other:?}"),
@@ -3181,8 +3264,14 @@ mod incumbent_identity_tests {
         let unreadable_row = library_row("unreadable", &unreadable, size);
         let same_row = library_row("same", &same, size);
 
-        match superseded_source_identity(vec![&unreadable_row, &same_row], &source, size, |_| true)
-            .await
+        match superseded_source_identity(
+            vec![&unreadable_row, &same_row],
+            &source,
+            size,
+            quick(),
+            |_| true,
+        )
+        .await
         {
             SupersededSourceIdentity::Identical(file) => assert_eq!(file.id, "same"),
             other => panic!("expected the readable twin to settle it, got {other:?}"),
@@ -3201,8 +3290,14 @@ mod incumbent_identity_tests {
         let other_row = library_row("other", &other, size);
         let unreadable_row = library_row("unreadable", &unreadable, size);
 
-        match superseded_source_identity(vec![&other_row, &unreadable_row], &source, size, |_| true)
-            .await
+        match superseded_source_identity(
+            vec![&other_row, &unreadable_row],
+            &source,
+            size,
+            quick(),
+            |_| true,
+        )
+        .await
         {
             SupersededSourceIdentity::Undecided(file) => assert_eq!(file.id, "unreadable"),
             other => panic!("expected an undecided answer, got {other:?}"),
@@ -3225,7 +3320,7 @@ mod incumbent_identity_tests {
         write_fixture(&partial, b"quiet harbour episode bytes");
         let partial_row = library_row("partial", &partial, size);
 
-        match superseded_source_identity(vec![&partial_row], &source, size, |file| {
+        match superseded_source_identity(vec![&partial_row], &source, size, quick(), |file| {
             file.id != "partial"
         })
         .await

@@ -201,17 +201,14 @@ impl TitleBadFiles {
         {
             return Some(rejection.recycle_reason);
         }
-        match self.identities(app).await {
+        let identities = match self.identities(app).await {
             Ok([]) => return None,
-            Ok(_) => {}
+            Ok(identities) => identities.iter().collect::<Vec<_>>(),
             Err(_) => return Some(media::BAD_FILE_LOOKUP_FAILED),
-        }
-        let Ok(proof) = crate::fs_integrity::import_content_proof_async(new_file).await else {
-            return Some(media::BAD_FILE_LOOKUP_FAILED);
         };
-        match self.matches(app, &self.title_id, &proof).await {
-            Ok(true) => Some(media::IMPORT_MATCHES_BAD_FILE),
-            Ok(false) => None,
+        match crate::media_issues::reported_content_among(new_file, &identities).await {
+            Ok(Some(_)) => Some(media::IMPORT_MATCHES_BAD_FILE),
+            Ok(None) => None,
             Err(_) => Some(media::BAD_FILE_LOOKUP_FAILED),
         }
     }
@@ -471,12 +468,6 @@ fn source_snapshot_change_detail(
     if before.identity.file.modified != after.identity.file.modified {
         changed.push("modification time");
     }
-    #[cfg(unix)]
-    if before.identity.file.dev != after.identity.file.dev
-        || before.identity.file.ino != after.identity.file.ino
-    {
-        changed.push("file identity");
-    }
     if before.identity.kind != after.identity.kind {
         changed.push("source kind or symlink target");
     }
@@ -486,16 +477,16 @@ fn source_snapshot_change_detail(
     format!("changed fields: {}", changed.join(", "))
 }
 
-fn only_source_modification_time_changed(
+/// Whether two snapshots of an import source are one version of it, decided
+/// on content: one sampled content proof, which carries the length, and one
+/// kind and link target. Neither file numbers nor the modification time
+/// decide: a volume that numbers a file anew, or a writer that only stamps
+/// its time, has not changed what was probed.
+fn same_source_snapshot(
     before: &scryer_domain::ImportSourceSnapshot,
     after: &scryer_domain::ImportSourceSnapshot,
 ) -> bool {
-    if before.identity.file.modified == after.identity.file.modified {
-        return false;
-    }
-    let mut same_version = before.clone();
-    same_version.identity.file.modified = after.identity.file.modified;
-    same_version == *after
+    before.identity.kind == after.identity.kind && before.proof == after.proof
 }
 
 /// Longest engine error text quoted per failing rule in the operator message.
@@ -1915,8 +1906,7 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
             }
         }
     }
-    let mut retry_snapshot = None;
-    loop {
+    {
         let source_snapshot_before = app
             .services
             .workflow
@@ -1924,14 +1914,6 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
             .snapshot_import_source(path)
             .await
             .map_err(|err| import_source_snapshot_unavailable_rejection(path, err))?;
-        if let Some(expected) = retry_snapshot.as_ref()
-            && expected != &source_snapshot_before
-        {
-            return Err(import_source_changed_rejection(
-                path,
-                source_snapshot_change_detail(expected, &source_snapshot_before),
-            ));
-        }
 
         let decision = probe_and_validate_with_disc_selection(
             app,
@@ -1968,20 +1950,9 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
             .snapshot_import_source(path)
             .await
             .map_err(|err| import_source_snapshot_unavailable_rejection(path, err))?;
-        if source_snapshot_after != source_snapshot_before {
-            // A timestamp-only finalization must not reuse the old probe.
-            // Re-run every validation once against the new version. A second
-            // change, different sampled proof, or different identity still defers.
-            if retry_snapshot.is_none()
-                && only_source_modification_time_changed(
-                    &source_snapshot_before,
-                    &source_snapshot_after,
-                )
-            {
-                retry_snapshot = Some(source_snapshot_after);
-                tracing::info!(path = %path.display(), "import source modification time changed; validating the new source version once");
-                continue;
-            }
+        if !same_source_snapshot(&source_snapshot_before, &source_snapshot_after) {
+            // Other sampled content, or another kind or link target, is
+            // another version than the one probed, and defers the import.
             return Err(import_source_changed_rejection(
                 path,
                 source_snapshot_change_detail(&source_snapshot_before, &source_snapshot_after),
@@ -2970,6 +2941,57 @@ mod tests {
     use super::*;
     use scryer_domain::Episode;
     use std::assert_matches;
+
+    fn snapshot_of(len: u64, numbers: u64, sample: &str) -> scryer_domain::ImportSourceSnapshot {
+        let _ = numbers;
+        scryer_domain::ImportSourceSnapshot {
+            identity: scryer_domain::ImportSourceIdentity {
+                file: scryer_domain::ImportFileIdentity {
+                    len,
+                    modified: Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(7)),
+                    #[cfg(unix)]
+                    dev: numbers,
+                    #[cfg(unix)]
+                    ino: numbers + 1,
+                },
+                kind: scryer_domain::ImportSourceIdentityKind::Regular,
+            },
+            proof: scryer_domain::ImportContentProof {
+                size_bytes: len,
+                sample_bytes: len,
+                sample_blake3: sample.to_string(),
+            },
+        }
+    }
+
+    /// Two reads of one source that differ only in the file numbers the
+    /// volume gave, or in the modification time, are one version, as a
+    /// snapshot an earlier build stored with numbers is; a changed length or
+    /// sample is not.
+    #[test]
+    fn source_snapshots_that_differ_only_in_file_numbers_are_one_version() {
+        let probed = snapshot_of(9, 41, "harbour-sample");
+        let renumbered = snapshot_of(9, 977, "harbour-sample");
+        assert!(same_source_snapshot(&probed, &renumbered));
+        assert_eq!(
+            source_snapshot_change_detail(&probed, &renumbered),
+            "changed fields: "
+        );
+
+        assert!(!same_source_snapshot(
+            &probed,
+            &snapshot_of(10, 41, "harbour-sample")
+        ));
+        assert!(!same_source_snapshot(
+            &probed,
+            &snapshot_of(9, 41, "other-sample")
+        ));
+        // A source whose time alone moved holds the content probed.
+        let mut touched = renumbered.clone();
+        touched.identity.file.modified =
+            Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(8));
+        assert!(same_source_snapshot(&probed, &touched));
+    }
 
     #[cfg(feature = "runtime-media-analysis")]
     #[tokio::test]

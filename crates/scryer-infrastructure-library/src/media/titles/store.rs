@@ -6168,18 +6168,20 @@ fn build_title_catalog_page_sql(
     (sql, args)
 }
 
-/// The primary-file test that tells a title with nothing on disk from one with
+/// The file test that tells a title with nothing on disk from one with
 /// something.
 ///
-/// "On disk" is the same notion the size column already counts: a primary file that
-/// is not parked in the recycle bin or staged as an upgrade replacement. A file
-/// whose scan failed or that needs review therefore counts as present here, and
-/// shows up under [`title_catalog_needs_attention_predicate`] instead.
-fn title_catalog_live_primary_file_exists(dialect: TitleCatalogSqlDialect, alias: &str) -> String {
+/// "On disk" is the same notion the size column already counts: a file of any
+/// role that is not parked in the recycle bin or staged as an upgrade
+/// replacement. A movie whose only file is an alternate cut, which a scan
+/// records as Additional, therefore holds a file here; whether acquisition
+/// still wants its Primary is the Wanted page's question. A file whose scan
+/// failed or that needs review also counts as present, and shows up under
+/// [`title_catalog_needs_attention_predicate`] instead.
+fn title_catalog_live_file_exists(dialect: TitleCatalogSqlDialect, alias: &str) -> String {
     format!(
         "EXISTS (SELECT 1 FROM media_files {alias} \
           WHERE {alias}.title_id = titles.id \
-            AND {alias}.role = 'primary' \
             AND {})",
         title_catalog_live_media_file_predicate(dialect, alias)
     )
@@ -6231,7 +6233,7 @@ fn title_catalog_presence_predicate(
     presence: TitleCatalogPresence,
     dialect: TitleCatalogSqlDialect,
 ) -> String {
-    let file_exists = title_catalog_live_primary_file_exists(dialect, "catalog_presence_file");
+    let file_exists = title_catalog_live_file_exists(dialect, "catalog_presence_file");
     match presence {
         TitleCatalogPresence::Missing => format!("NOT {file_exists}"),
         TitleCatalogPresence::Partial => format!(
@@ -11309,10 +11311,9 @@ mod tests {
             missing.contains("NOT EXISTS (SELECT 1 FROM media_files"),
             "{missing}"
         );
-        assert!(
-            missing.contains("catalog_presence_file.role = 'primary'"),
-            "{missing}"
-        );
+        // A file of any role is a file on disk, so an alternate cut recorded as
+        // Additional keeps its movie out of Missing.
+        assert!(!missing.contains("catalog_presence_file.role"), "{missing}");
         // Missing asks nothing about episodes, so it must not carry that lookup.
         assert!(!missing.contains("FROM episodes"), "{missing}");
 

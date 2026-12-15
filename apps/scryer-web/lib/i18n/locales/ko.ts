@@ -874,6 +874,8 @@ const ko: LocaleDictionary = {
     "소스에 더 이상 파일이 없어 복사본을 대상 위치에 유지했습니다.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "기존 대상이 소스 파일 자체인지 확인할 수 없습니다. 아무것도 제거하지 않았습니다. 유지된 경로가 표시되면 소스는 원래 이름 대신 그 위치에 있습니다.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "이 가져오기가 배치하지 않은 파일이 이미 대상 이름에 있으며, 그 내용이 소스와 다릅니다. 두 파일을 모두 유지했습니다.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "기존 대상이 소스 파일 자체라서 소스를 제거하면 유일한 사본이 사라집니다. 아무것도 제거하지 않았습니다.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -1381,6 +1383,8 @@ const ko: LocaleDictionary = {
     "추적 중인 다운로드를 찾을 수 없습니다.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "가져오기가 차단되었거나 실패한 다운로드만 무시할 수 있습니다.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "재시도를 기다리는 가져오기만 지금 재시도할 수 있습니다.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "터널 MTU가 허용 범위를 벗어났습니다.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -1538,6 +1542,16 @@ const ko: LocaleDictionary = {
     "폴더 소유 충돌은 연결하거나 채택할 수 없습니다.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "연결된 폴더는 스캔하기 전에 소유를 명시적으로 해결해야 합니다.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "연결된 폴더가 라이브러리 폴더 안을 가리키므로 변환하지 않았습니다.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "연결된 폴더가 다른 타이틀의 폴더 안을 가리키므로 변환하지 않았습니다.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "연결된 폴더의 대상을 읽을 수 없어 변환하지 않았습니다.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "이 라이브러리의 저장소는 링크를 지원하지 않아 연결된 폴더를 변환하지 않았습니다.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "연결된 폴더를 링크로 이루어진 폴더로 변환할 수 없습니다.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "수명 주기 삭제 파일이 변경되었습니다. 다시 평가해야 합니다.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
@@ -3631,6 +3645,12 @@ const ko: LocaleDictionary = {
     "신뢰할 수 있는 프록시 정책이 올바르지 않습니다.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "시딩 프로필이 올바르지 않습니다.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "이 다운로드 클라이언트는 다운로드의 파일을 삭제할 수 없습니다.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "가져오기가 아직 이 다운로드의 파일을 사용 중입니다. 파일 없이 제거하거나 나중에 다시 시도하세요.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "이 다운로드의 파일은 라이브러리 파일이거나 그럴 수 있으므로 함께 삭제할 수 없습니다.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "플러그인 디스크립터가 이 SDK와 호환되지 않습니다.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -7657,6 +7677,9 @@ const ko: LocaleDictionary = {
   "queue.state.failed": "실패",
   "queue.state.ignored": "무시됨",
   "queue.state.unknown": "알 수 없음",
+  "queue.retryImportNow": "지금 가져오기 재시도",
+  "queue.retryImportNowSuccess": "곧 가져오기가 실행됩니다.",
+  "queue.retryImportNowFailed": "가져오기를 재시도하지 못했습니다.",
   "queue.manualImport": "수동 가져오기",
   "queue.manualImporting": "대기열에 추가 중…",
   "queue.transfer.copying": "복사 중",
@@ -7821,7 +7844,18 @@ const ko: LocaleDictionary = {
   "queue.bulkDeleteFailed": "선택한 다운로드를 삭제하지 못했습니다.",
   "queue.bulkDeleteConfirmTitle": "선택한 항목을 다운로더에서 제거",
   "queue.bulkDeleteConfirmDescription":
-    "선택한 다운로드 {{count}}개를 다운로더에서 제거할까요? 제거에 성공하면 무시됩니다.",
+    "선택한 다운로드 {{count}}개를 다운로더에서 제거할까요? 파일은 디스크에 남습니다. 제거에 성공하면 무시됩니다.",
+  "queue.removeDialog.deleteFiles": "다운로드한 파일 삭제",
+  "queue.removeDialog.filesDeleted":
+    "다운로드 클라이언트가 이 다운로드와 함께 파일도 삭제합니다.",
+  "queue.removeDialog.filesKept":
+    "다운로드의 파일은 디스크에 남습니다. 다운로더의 항목만 제거됩니다.",
+  "queue.seedingWarning.unmet":
+    "이 토렌트는 시드 목표를 달성하지 않았습니다. 제거하면 시드가 바로 중단됩니다.",
+  "queue.seedingWarning.unknown":
+    "Scryer는 이 토렌트가 시드 목표를 달성했는지 알 수 없습니다. 제거하면 시드가 바로 중단됩니다.",
+  "queue.markFailedConfirmDescription":
+    "릴리스가 차단 목록에 추가되고 다운로드 클라이언트가 이 다운로드와 파일을 삭제합니다.",
   "queue.manualUnavailableForResult":
     "이 결과는 수동 대기열 추가를 지원하지 않습니다.",
   "queue.belowMinimumSeeders": "이 인덱서의 최소 시더 수에 못 미칩니다.",

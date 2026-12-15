@@ -50,30 +50,126 @@ struct PolicyDeletePathProof {
     proof: String,
 }
 
-// disk-guard: the deletion proof holds the raw device and inode numbers.
-#[allow(clippy::disallowed_methods)]
-async fn policy_path_proof(path: &Path) -> AppResult<String> {
-    let metadata = tokio::fs::symlink_metadata(path).await.map_err(|error| {
+/// The proof of a regular file: the disk service's opaque record of it.
+const POLICY_RECORD_PROOF: &str = "record:";
+/// The proof of a link, which is removed as a link: the target it names.
+const POLICY_LINK_PROOF: &str = "link:";
+
+/// What a lifecycle deletion plan holds of one path when it is made: a
+/// regular file's record from the disk service, or a link's target. File
+/// numbers take no part. Probes: one read of the path, links not followed;
+/// for a link, one read of the link.
+async fn policy_path_proof(path: &Path, kind: DeletePathKind) -> AppResult<String> {
+    let cannot = |said: &str| {
         AppError::Repository(format!(
-            "cannot inspect deletion target {}: {error}",
+            "cannot inspect deletion target {}: {said}",
             path.display()
         ))
-    })?;
-    #[cfg(unix)]
-    let identity = {
-        use std::os::unix::fs::MetadataExt;
-        format!("{}:{}", metadata.dev(), metadata.ino())
     };
-    #[cfg(not(unix))]
-    let identity = format!("{:?}", metadata.created());
-    Ok(format!(
-        "{}:{:?}:{}:{}",
-        metadata.len(),
-        metadata.modified(),
-        metadata.file_type().is_symlink(),
-        identity
-    ))
+    match kind {
+        DeletePathKind::Symlink => {
+            let target = Disk::process()
+                .read_link(path)
+                .await
+                .map_err(|error| cannot(&error.words().to_string()))?;
+            Ok(format!("{POLICY_LINK_PROOF}{}", target.to_string_lossy()))
+        }
+        DeletePathKind::File => {
+            let read = Disk::process()
+                .fingerprint(path)
+                .await
+                .map_err(|reading| cannot(&reading.describe_absence()))?;
+            match Disk::process().record_of_read(&read) {
+                Some(record) => Ok(format!("{POLICY_RECORD_PROOF}{record}")),
+                None => Err(cannot("it is not a regular file")),
+            }
+        }
+        DeletePathKind::Directory => Err(cannot("it is a directory")),
+    }
 }
+
+/// Whether a plan's proof is of the form this build writes. A plan holding
+/// another form, written by an earlier build, is prepared again before it is
+/// run; see [`PolicyMediaFileDeletePlan::needs_preparing_again`].
+fn policy_proof_is_current(proof: &str) -> bool {
+    proof.starts_with(POLICY_RECORD_PROOF) || proof.starts_with(POLICY_LINK_PROOF)
+}
+
+/// Whether `path` still holds what the plan's `proof` recorded of it: a
+/// file is held to its record by the disk service, and a link to the target
+/// it named. A proof of another form holds nothing. Probes: one read of the
+/// path, links not followed; for a link, one read of the link.
+async fn policy_path_still_holds(path: &Path, kind: DeletePathKind, proof: &str) -> bool {
+    match kind {
+        DeletePathKind::File => {
+            let Some(record) = proof.strip_prefix(POLICY_RECORD_PROOF) else {
+                return false;
+            };
+            Disk::process().still_fits_record(path, record).await == crate::disk::Fit::Fits
+        }
+        DeletePathKind::Symlink => {
+            let Some(recorded) = proof.strip_prefix(POLICY_LINK_PROOF) else {
+                return false;
+            };
+            Disk::process()
+                .read_link(path)
+                .await
+                .is_ok_and(|target| target.to_string_lossy() == recorded)
+        }
+        DeletePathKind::Directory => false,
+    }
+}
+
+impl PolicyMediaFileDeletePlan {
+    /// Whether this plan, prepared again for a file refused as changed,
+    /// keeps to `earlier`'s targets: it holds the catalog file at
+    /// `file_path` and no path `earlier` did not hold. No probe.
+    pub(crate) fn keeps_to_targets_of(&self, earlier: &Self, file_path: &str) -> bool {
+        let Ok(file) = normalize_absolute_path(&stored_path_to_path_buf(file_path)) else {
+            return false;
+        };
+        self.paths.iter().any(|path| path.path == file)
+            && self.paths.iter().all(|path| {
+                earlier
+                    .paths
+                    .iter()
+                    .any(|earlier| earlier.path == path.path)
+            })
+    }
+
+    /// Whether any path's proof is of a form an earlier build wrote. Such a
+    /// plan is prepared again from the file as it is, under the same catalog
+    /// proof, rather than refused on every resume. No probe.
+    pub(crate) fn needs_preparing_again(&self) -> bool {
+        self.paths
+            .iter()
+            .any(|path| !policy_proof_is_current(&path.proof))
+    }
+
+    /// Whether every whole-file hash an earlier build recorded in this plan
+    /// still describes its file, before the plan is prepared again: a file
+    /// whose content moved since is not prepared again, and its run stays
+    /// refused. Earlier forms that hold no content say nothing here; the
+    /// catalog proof the run checks still holds the file. Probes, for each
+    /// hashed path only: the hash service's, one stat when a hash it holds
+    /// still fits and a whole read otherwise.
+    pub(crate) async fn earlier_hashes_still_hold(&self) -> bool {
+        for path in &self.paths {
+            let Some(recorded) = path.proof.strip_prefix(EARLIER_CONTENT_PROOF) else {
+                continue;
+            };
+            let side = crate::disk::CheckSide::new(&path.path);
+            if Disk::process().check_against(side, Some(recorded)).await != crate::disk::Check::Same
+            {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+/// The proof an earlier build wrote of a regular file: its whole-file BLAKE3.
+const EARLIER_CONTENT_PROOF: &str = "content:";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeletePreview {
@@ -1041,7 +1137,7 @@ impl AppUseCase {
             }
             paths.push(PolicyDeletePathProof {
                 path: entry.path.clone(),
-                proof: policy_path_proof(&entry.path).await?,
+                proof: policy_path_proof(&entry.path, entry.delete_kind).await?,
             });
         }
         Ok(PolicyMediaFileDeletePlan {
@@ -1075,7 +1171,7 @@ impl AppUseCase {
                 ));
             };
             if entry.delete_kind == DeletePathKind::Directory
-                || policy_path_proof(&entry.path).await? != expected.proof
+                || !policy_path_still_holds(&entry.path, entry.delete_kind, &expected.proof).await
             {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED,
@@ -1219,7 +1315,7 @@ impl AppUseCase {
                 None => return Err(Self::hardlinked_file_refusal()),
             }
         };
-        if version != issue.file_version {
+        if !crate::location::resolution::version_still_holds(&version, &issue.file_version) {
             return Err(changed());
         }
         crate::location::title_folder_recovery::inspect_path(&path, false).await?;
@@ -3135,6 +3231,78 @@ async fn delete_single_path(entry: &DeleteManifestEntry) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A planned file is held to the record its plan took of it, whatever
+    /// number the volume gives it later: a file of the recorded length and
+    /// time still holds. Different bytes, a plan an earlier build wrote, and
+    /// a missing file are all refused.
+    #[tokio::test]
+    async fn a_policy_proof_holds_a_file_to_its_record_and_not_its_number() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let path = temp.path().join("Synthetic Movie.mkv");
+        std::fs::write(&path, b"planned synthetic bytes").expect("write file");
+        let proof = policy_path_proof(&path, DeletePathKind::File)
+            .await
+            .expect("proof");
+        assert!(proof.starts_with(POLICY_RECORD_PROOF), "{proof}");
+        assert!(policy_proof_is_current(&proof));
+
+        let modified = std::fs::metadata(&path)
+            .and_then(|metadata| metadata.modified())
+            .expect("fixture time");
+        let twin = temp.path().join("twin.mkv");
+        std::fs::write(&twin, b"planned synthetic bytes").expect("write twin");
+        std::fs::File::options()
+            .write(true)
+            .open(&twin)
+            .and_then(|file| file.set_modified(modified))
+            .expect("keep the recorded time");
+        std::fs::rename(&twin, &path).expect("renumber file");
+        assert!(policy_path_still_holds(&path, DeletePathKind::File, &proof).await);
+
+        std::fs::write(&path, b"replaced bytes").expect("replace file");
+        assert!(!policy_path_still_holds(&path, DeletePathKind::File, &proof).await);
+
+        // Forms earlier builds stored: length, time, link flag and numbers,
+        // and a whole-file hash. Neither holds; each marks its plan to be
+        // prepared again.
+        for stored in [
+            "23:Ok(SystemTime { tv_sec: 1, tv_nsec: 0 }):false:16777220:4242",
+            "content:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+        ] {
+            let earlier: PolicyDeletePathProof = serde_json::from_value(serde_json::json!({
+                "path": path,
+                "proof": stored,
+            }))
+            .expect("an earlier plan loads");
+            assert!(!policy_path_still_holds(&path, DeletePathKind::File, &earlier.proof).await);
+            let plan = PolicyMediaFileDeletePlan {
+                fingerprint: "synthetic".into(),
+                paths: vec![earlier],
+            };
+            assert!(plan.needs_preparing_again(), "{stored}");
+        }
+
+        std::fs::remove_file(&path).expect("remove file");
+        assert!(!policy_path_still_holds(&path, DeletePathKind::File, &proof).await);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_policy_proof_holds_a_link_to_its_target() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let link = temp.path().join("Synthetic Movie.mkv");
+        std::os::unix::fs::symlink("/synthetic/target-a.mkv", &link).expect("link");
+        let proof = policy_path_proof(&link, DeletePathKind::Symlink)
+            .await
+            .expect("proof");
+        assert!(policy_path_still_holds(&link, DeletePathKind::Symlink, &proof).await);
+        assert!(!policy_path_still_holds(&link, DeletePathKind::File, &proof).await);
+
+        std::fs::remove_file(&link).expect("remove link");
+        std::os::unix::fs::symlink("/synthetic/target-b.mkv", &link).expect("relink");
+        assert!(!policy_path_still_holds(&link, DeletePathKind::Symlink, &proof).await);
+    }
 
     fn test_root_entry(path: &Path) -> RootFolderEntry {
         RootFolderEntry {

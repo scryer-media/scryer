@@ -785,6 +785,8 @@ const zh_CN: LocaleDictionary = {
     "因为来源已不再保有该文件，副本已保留在目的地。",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "无法判断现有目的地是否就是来源文件本身。未移除任何内容。若显示了保留路径，来源会在该处而非其原本名称。",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "目的地名称已被一个并非由此导入放置的文件占用，且其内容与来源不同。两个文件均已保留。",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "现有目的地就是来源文件本身，移除来源会移除唯一的副本。未移除任何内容。",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -1262,6 +1264,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND": "找不到追踪中的下载。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "只有导入被封锁或失败的下载可以忽略。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "只有等待重试的导入才能立即重试。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE": "通道 MTU 超出允许范围。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
     "WireGuard 界面地址无效。",
@@ -1401,6 +1405,16 @@ const zh_CN: LocaleDictionary = {
     "文件夹归属冲突无法绑定或接管。",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "已链接的文件夹在扫描前需要明确解决归属。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "已链接的文件夹指向媒体库文件夹内部，因此未转换。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "已链接的文件夹指向另一个作品的文件夹内部，因此未转换。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "无法读取已链接文件夹的目标，因此未转换。",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "此媒体库的存储不支持链接，因此已链接的文件夹未转换。",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "无法将已链接的文件夹转换为由链接组成的文件夹。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "生命周期要删除的文件已变更；需要重新评估。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
@@ -3256,6 +3270,12 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
     "受信任 Proxy 原则无效。",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID": "做种配置文件无效。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "此下载客户端无法删除下载的文件。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "导入仍在使用此下载的文件。请在保留文件的情况下移除，或稍后再试。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "此下载的文件是或可能是媒体库文件，因此不能随下载一起删除。",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "插件描述与此 SDK 不相容。",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -7305,6 +7325,9 @@ const zh_CN: LocaleDictionary = {
   "queue.state.failed": "失败",
   "queue.state.ignored": "已忽略",
   "queue.state.unknown": "未知",
+  "queue.retryImportNow": "立即重试导入",
+  "queue.retryImportNowSuccess": "导入即将开始。",
+  "queue.retryImportNowFailed": "无法重试导入。",
   "queue.manualImport": "手动导入",
   "queue.manualImporting": "正在加入队列…",
   "queue.transfer.copying": "正在复制",
@@ -7455,7 +7478,17 @@ const zh_CN: LocaleDictionary = {
   "queue.bulkDeleteFailed": "删除选择的下载失败。",
   "queue.bulkDeleteConfirmTitle": "从下载器中移除选择项目",
   "queue.bulkDeleteConfirmDescription":
-    "确定要从下载器中移除选择的 {{count}} 个下载？移除成功后它们将被忽略。",
+    "确定要从下载器中移除选择的 {{count}} 个下载？它们的文件会保留在磁盘上。移除成功后它们将被忽略。",
+  "queue.removeDialog.deleteFiles": "删除已下载的文件",
+  "queue.removeDialog.filesDeleted": "下载客户端会连同此下载一起删除其文件。",
+  "queue.removeDialog.filesKept":
+    "下载的文件会保留在磁盘上。只移除下载器中的条目。",
+  "queue.seedingWarning.unmet":
+    "此种子尚未达到做种目标。移除后会立即停止做种。",
+  "queue.seedingWarning.unknown":
+    "Scryer 无法判断此种子是否已达到做种目标。移除后会立即停止做种。",
+  "queue.markFailedConfirmDescription":
+    "该发布会被加入屏蔽列表，下载客户端会删除此下载及其文件。",
   "queue.manualUnavailableForResult": "此结果不支持手动入队。",
   "queue.belowMinimumSeeders": "做种数低于该索引器的最低要求。",
   "importHistory.retry": "重试导入",

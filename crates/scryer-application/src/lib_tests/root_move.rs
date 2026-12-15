@@ -3404,10 +3404,6 @@ mod name_collisions {
             .with_path(path_to_stored_string(path))
     }
 
-    fn sample_of(bytes: &[u8]) -> String {
-        blake3::hash(bytes).to_hex().to_string()
-    }
-
     fn pair(dir: &Path, source_bytes: &[u8], destination_bytes: &[u8]) -> (PathBuf, PathBuf) {
         let source = dir.join("src").join("episode.mkv");
         let destination = dir.join("dst").join("episode.mkv");
@@ -3418,10 +3414,11 @@ mod name_collisions {
         (source, destination)
     }
 
-    /// FR-073: a same-sized pair under one name is sampled on both sides, and
-    /// identical content yields the same proof — the planner's "may merge".
+    /// FR-073: a same-sized pair under one name is checked by the disk
+    /// service, and identical content gives both sides one marker — the
+    /// planner's "may merge".
     #[tokio::test]
-    async fn a_same_sized_pair_is_sampled_on_both_sides() {
+    async fn a_same_sized_pair_is_checked_and_marked_alike() {
         let dir = tempfile::tempdir().unwrap();
         let (source, destination) = pair(dir.path(), b"same bytes", b"same bytes");
         let mut files = vec![source_file("mf-src", &source)];
@@ -3429,18 +3426,14 @@ mod name_collisions {
 
         quick_check_name_collisions(&mut files, &mut entries).await;
 
-        let proof = sample_of(b"same bytes");
-        assert_eq!(files[0].sampled_proof.as_deref(), Some(proof.as_str()));
-        assert_eq!(
-            entries[0].content.sampled_proof.as_deref(),
-            Some(proof.as_str())
-        );
+        assert!(files[0].sampled_proof.is_some());
+        assert_eq!(files[0].sampled_proof, entries[0].content.sampled_proof);
     }
 
-    /// Same size, different bytes: both sides are sampled and the proofs
+    /// Same size, different bytes: both sides are marked and the markers
     /// disagree, which is all the planner needs to rule the pair different.
     #[tokio::test]
-    async fn a_same_sized_pair_with_different_bytes_yields_different_proofs() {
+    async fn a_same_sized_pair_with_different_bytes_yields_different_markers() {
         let dir = tempfile::tempdir().unwrap();
         let (source, destination) = pair(dir.path(), b"same length", b"SAME LENGTH");
         let mut files = vec![source_file("mf-src", &source)];
@@ -3448,14 +3441,8 @@ mod name_collisions {
 
         quick_check_name_collisions(&mut files, &mut entries).await;
 
-        assert_eq!(
-            files[0].sampled_proof.as_deref(),
-            Some(sample_of(b"same length").as_str())
-        );
-        assert_eq!(
-            entries[0].content.sampled_proof.as_deref(),
-            Some(sample_of(b"SAME LENGTH").as_str())
-        );
+        assert!(files[0].sampled_proof.is_some());
+        assert!(entries[0].content.sampled_proof.is_some());
         assert_ne!(files[0].sampled_proof, entries[0].content.sampled_proof);
     }
 
@@ -3499,8 +3486,8 @@ mod name_collisions {
 
     /// Two source files that land on one destination name (the shape a
     /// case-sensitive volume produces under a case-insensitive rule): the
-    /// destination is sampled once, and the second file neither resets that
-    /// proof nor is sampled itself when its size rules it out.
+    /// first file's check marks the destination, and the second file neither
+    /// resets that marker nor is read itself when its size rules it out.
     #[tokio::test]
     async fn two_source_files_folding_to_one_destination_name_share_its_sample() {
         let dir = tempfile::tempdir().unwrap();
@@ -3521,12 +3508,8 @@ mod name_collisions {
 
         quick_check_name_collisions(&mut files, &mut entries).await;
 
-        let proof = sample_of(b"bytes");
-        assert_eq!(files[0].sampled_proof.as_deref(), Some(proof.as_str()));
-        assert_eq!(
-            entries[0].content.sampled_proof.as_deref(),
-            Some(proof.as_str())
-        );
+        assert!(files[0].sampled_proof.is_some());
+        assert_eq!(files[0].sampled_proof, entries[0].content.sampled_proof);
         assert_eq!(files[1].sampled_proof, None);
     }
 

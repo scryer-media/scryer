@@ -885,6 +885,8 @@ const fr: LocaleDictionary = {
     "La copie a été conservée à sa destination, car la source ne contient plus le fichier.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Impossible de déterminer si la destination existante est le fichier source lui-même. Rien n'a été supprimé. Si un chemin conservé est affiché, la source s'y trouve au lieu de se trouver sous son propre nom.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "Le nom de destination est déjà occupé par un fichier que cette importation n'a pas placé, et son contenu diffère de celui de la source. Les deux fichiers ont été conservés.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "La destination existante est le fichier source lui-même ; supprimer la source supprimerait donc la seule copie. Rien n'a été supprimé.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -1397,6 +1399,8 @@ const fr: LocaleDictionary = {
     "Le téléchargement suivi est introuvable.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Seul un téléchargement dont l'importation est bloquée ou en échec peut être ignoré.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Seule une importation en attente d’une nouvelle tentative peut être réessayée maintenant.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "La MTU du tunnel est hors de la plage autorisée.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -1556,6 +1560,16 @@ const fr: LocaleDictionary = {
     "Les conflits de propriété de dossier ne peuvent être ni associés ni adoptés.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Un dossier lié nécessite une résolution explicite de sa propriété avant l'analyse.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Le dossier lié pointe vers un dossier de bibliothèque ; il n'a donc pas été converti.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Le dossier lié pointe vers le dossier d'un autre titre ; il n'a donc pas été converti.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "La cible du dossier lié est illisible ; il n'a donc pas été converti.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Le stockage de cette bibliothèque ne prend pas en charge les liens ; le dossier lié n'a donc pas été converti.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Le dossier lié n'a pas pu être converti en dossier de liens.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Le fichier de suppression de cycle de vie a changé ; une nouvelle évaluation est requise.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
@@ -3573,6 +3587,12 @@ const fr: LocaleDictionary = {
     "La politique des proxys de confiance n'est pas valide.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "Le profil de partage n'est pas valide.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "Ce client de téléchargement ne peut pas supprimer les fichiers d'un téléchargement.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "Une importation utilise encore les fichiers de ce téléchargement. Retirez-le sans ses fichiers ou réessayez plus tard.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "Les fichiers de ce téléchargement sont ou pourraient être des fichiers de la bibliothèque : ils ne peuvent pas être supprimés avec lui.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "Le descripteur du plugin est incompatible avec ce SDK.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -7940,6 +7960,9 @@ const fr: LocaleDictionary = {
   "queue.state.failed": "Échoué",
   "queue.state.ignored": "Ignoré",
   "queue.state.unknown": "Inconnu",
+  "queue.retryImportNow": "Réessayer l’importation maintenant",
+  "queue.retryImportNowSuccess": "L’importation va démarrer sous peu.",
+  "queue.retryImportNowFailed": "Échec de la nouvelle tentative d’importation.",
   "queue.manualImport": "Importation manuelle",
   "queue.manualImporting": "Ajout à la file…",
   "queue.transfer.copying": "Copie",
@@ -8116,7 +8139,18 @@ const fr: LocaleDictionary = {
     "Impossible de supprimer les téléchargements sélectionnés.",
   "queue.bulkDeleteConfirmTitle": "Retirer la sélection du téléchargeur",
   "queue.bulkDeleteConfirmDescription":
-    "Retirer les {{count}} téléchargements sélectionnés du téléchargeur ? Ils seront ignorés une fois le retrait réussi.",
+    "Retirer les {{count}} téléchargements sélectionnés du téléchargeur ? Leurs fichiers restent sur le disque. Ils seront ignorés une fois le retrait réussi.",
+  "queue.removeDialog.deleteFiles": "Supprimer les fichiers téléchargés",
+  "queue.removeDialog.filesDeleted":
+    "Le client de téléchargement supprime aussi les fichiers de ce téléchargement.",
+  "queue.removeDialog.filesKept":
+    "Les fichiers du téléchargement restent sur le disque. Seule l'entrée du téléchargeur est retirée.",
+  "queue.seedingWarning.unmet":
+    "Ce torrent n'a pas atteint son objectif de partage. Le retirer arrête le partage immédiatement.",
+  "queue.seedingWarning.unknown":
+    "Scryer ne peut pas savoir si ce torrent a atteint son objectif de partage. Le retirer arrête le partage immédiatement.",
+  "queue.markFailedConfirmDescription":
+    "La release est ajoutée à la liste de blocage et le client de téléchargement supprime ce téléchargement et ses fichiers.",
   "queue.manualUnavailableForResult":
     "La mise en file manuelle n’est pas disponible pour ce résultat.",
   "queue.belowMinimumSeeders":

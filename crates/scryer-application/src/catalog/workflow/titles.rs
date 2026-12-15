@@ -2217,6 +2217,8 @@ impl AppUseCase {
                     &identity.client_type,
                     &identity.item_id,
                     false,
+                    // Cancelling a deleted title's download keeps its files.
+                    false,
                     actor.user_id.as_deref(),
                 )
                 .await

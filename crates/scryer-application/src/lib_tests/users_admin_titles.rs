@@ -1225,6 +1225,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
         },
@@ -1270,6 +1271,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
         },
@@ -1315,6 +1317,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
         },
@@ -2722,6 +2725,7 @@ async fn explicit_queue_removal_recovers_password_retry_fenced_download() {
                     &locator.client_type,
                     &locator.item_id,
                     false,
+                    false,
                 )
                 .await
                 .unwrap();
@@ -2844,6 +2848,7 @@ async fn recovery_row_removal_requires_permission_in_the_titles_library() {
                     &locator.client_type,
                     &locator.item_id,
                     false,
+                    false,
                 )
                 .await
                 .unwrap_err();
@@ -2873,6 +2878,7 @@ async fn recovery_row_removal_requires_permission_in_the_titles_library() {
                     locator.client_id.as_deref(),
                     &locator.client_type,
                     &locator.item_id,
+                    false,
                     false,
                 )
                 .await

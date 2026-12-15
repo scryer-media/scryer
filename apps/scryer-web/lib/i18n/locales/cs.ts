@@ -415,6 +415,8 @@ const cs: LocaleDictionary = {
     "Sledované stahování nebylo nalezeno.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Ignorovat lze jen stahování, jehož import je zablokovaný nebo selhal.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Nyní lze opakovat pouze import, který čeká na další pokus.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "MTU tunelu je mimo povolený rozsah.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -571,6 +573,16 @@ const cs: LocaleDictionary = {
     "Konflikty vlastnictví složek nelze přiřadit ani převzít.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Propojená složka vyžaduje před skenováním výslovné vyřešení vlastnictví.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Propojená složka odkazuje do složky knihovny, proto nebyla převedena.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Propojená složka odkazuje do složky jiného titulu, proto nebyla převedena.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Cíl propojené složky nelze přečíst, proto nebyla převedena.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Úložiště této knihovny nepodporuje odkazy, proto propojená složka nebyla převedena.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Propojenou složku se nepodařilo převést na složku odkazů.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
     "Toto stahování nemá ověřenou historii stažení ze Scryeru. Nebylo přidáno na seznam blokovaných ani smazáno a nebylo požádáno o vyhledání náhrady.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
@@ -1193,6 +1205,12 @@ const cs: LocaleDictionary = {
     "Zásady důvěryhodných proxy jsou neplatné.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "Profil seedování je neplatný.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "Tento klient pro stahování neumí smazat soubory stažení.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "Soubory tohoto stažení stále používá import. Odeberte ho bez nich, nebo to zkuste později.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "Soubory tohoto stažení jsou nebo mohou být soubory knihovny, proto je s ním nelze smazat.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "Deskriptor pluginu není kompatibilní s tímto SDK.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -4658,6 +4676,9 @@ const cs: LocaleDictionary = {
   "queue.state.failed": "Selhalo",
   "queue.state.ignored": "Ignorováno",
   "queue.state.unknown": "Neznámý",
+  "queue.retryImportNow": "Opakovat import nyní",
+  "queue.retryImportNowSuccess": "Import se brzy spustí.",
+  "queue.retryImportNowFailed": "Opakování importu se nezdařilo.",
   "queue.manualImport": "Ruční import",
   "queue.manualImporting": "Zařazování do fronty…",
   "queue.transfer.copying": "Kopírování",
@@ -4818,7 +4839,18 @@ const cs: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Smazání vybraných stažení se nezdařilo.",
   "queue.bulkDeleteConfirmTitle": "Odebrat vybraná z klienta pro stahování",
   "queue.bulkDeleteConfirmDescription":
-    "Odebrat vybraná stažení z klienta pro stahování: {{count}}? Po úspěšném odebrání budou ignorována.",
+    "Odebrat vybraná stažení z klienta pro stahování: {{count}}? Jejich soubory zůstanou na disku. Po úspěšném odebrání budou ignorována.",
+  "queue.removeDialog.deleteFiles": "Smazat stažené soubory",
+  "queue.removeDialog.filesDeleted":
+    "Klient pro stahování smaže spolu se stažením i jeho soubory.",
+  "queue.removeDialog.filesKept":
+    "Soubory stažení zůstanou na disku. Odebere se jen záznam v klientovi pro stahování.",
+  "queue.seedingWarning.unmet":
+    "Tento torrent nesplnil cíl seedování. Jeho odebráním se seedování hned ukončí.",
+  "queue.seedingWarning.unknown":
+    "Scryer nedokáže zjistit, zda tento torrent splnil cíl seedování. Jeho odebráním se seedování hned ukončí.",
+  "queue.markFailedConfirmDescription":
+    "Vydání se přidá na blocklist a klient pro stahování smaže toto stažení i jeho soubory.",
   "queue.manualUnavailableForResult":
     "Ruční fronta pro tento výsledek není dostupná.",
   "queue.belowMinimumSeeders":
@@ -11642,6 +11674,8 @@ const cs: LocaleDictionary = {
     "Kopie byla v cíli ponechána, protože zdroj už soubor neobsahuje.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Nepodařilo se zjistit, zda existující cíl není samotný zdrojový soubor. Nic nebylo odstraněno. Pokud je zobrazena ponechaná cesta, zdroj je tam, a ne pod svým vlastním názvem.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "Cílový název už zabírá soubor, který tento import neumístil, a jeho obsah se liší od zdroje. Oba soubory byly ponechány.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "Existující cíl je samotný zdrojový soubor, takže odstraněním zdroje by zmizela jediná kopie. Nic nebylo odstraněno.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

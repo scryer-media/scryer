@@ -211,6 +211,17 @@ pub fn normalize_metadata_language_code(code: &str) -> Option<String> {
             | "nld"
             | "ces"
             | "rus"
+            | "dan"
+            | "ell"
+            | "fin"
+            | "hun"
+            | "nor"
+            | "pol"
+            | "ron"
+            | "srp"
+            | "swe"
+            | "tur"
+            | "ukr"
     )
     .then_some(normalized)
 }
@@ -448,6 +459,7 @@ mod tests {
     fn normalizes_only_metadata_picker_languages() {
         for language in [
             "eng", "spa", "fra", "deu", "ita", "por", "kor", "zho", "jpn", "nld", "ces", "rus",
+            "dan", "ell", "fin", "hun", "nor", "pol", "ron", "srp", "swe", "tur", "ukr",
         ] {
             assert_eq!(
                 normalize_metadata_language_code(&language.to_ascii_uppercase()).as_deref(),
@@ -455,7 +467,7 @@ mod tests {
             );
         }
 
-        for language in ["en", "en-US", "ru", "ukr", "pob", "und", "", "  "] {
+        for language in ["en", "en-US", "ru", "nob", "heb", "pob", "und", "", "  "] {
             assert_eq!(
                 normalize_metadata_language_code(language),
                 None,

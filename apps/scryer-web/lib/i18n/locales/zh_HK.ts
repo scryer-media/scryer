@@ -832,6 +832,12 @@ const zh_HK: LocaleDictionary = {
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
     "受信任 Proxy 原則無效。",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID": "做種設定檔無效。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "此下載用戶端無法刪除下載的檔案。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "匯入仍在使用此下載的檔案。請在保留檔案的情況下移除，或稍後再試。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "此下載的檔案是或可能是媒體庫檔案，因此不能隨下載一併刪除。",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "插件描述與此 SDK 不相容。",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -4369,6 +4375,9 @@ const zh_HK: LocaleDictionary = {
   "queue.state.failed": "失敗",
   "queue.state.ignored": "已忽略",
   "queue.state.unknown": "未知",
+  "queue.retryImportNow": "立即重試導入",
+  "queue.retryImportNowSuccess": "導入即將開始。",
+  "queue.retryImportNowFailed": "無法重試導入。",
   "queue.manualImport": "手動導入",
   "queue.manualImporting": "正在加入隊列…",
   "queue.transfer.copying": "正在複製",
@@ -4520,7 +4529,17 @@ const zh_HK: LocaleDictionary = {
   "queue.bulkDeleteFailed": "刪除選取的下載失敗。",
   "queue.bulkDeleteConfirmTitle": "從下載器中移除選取項目",
   "queue.bulkDeleteConfirmDescription":
-    "確定要從下載器中移除選取的 {{count}} 個下載？移除成功後它們將被忽略。",
+    "確定要從下載器中移除選取的 {{count}} 個下載？它們的檔案會保留在磁碟上。移除成功後它們將被忽略。",
+  "queue.removeDialog.deleteFiles": "刪除已下載的檔案",
+  "queue.removeDialog.filesDeleted": "下載用戶端會連同此下載一併刪除其檔案。",
+  "queue.removeDialog.filesKept":
+    "下載的檔案會保留在磁碟上。只會移除下載器中的項目。",
+  "queue.seedingWarning.unmet":
+    "此種子尚未達到做種目標。移除後會立即停止做種。",
+  "queue.seedingWarning.unknown":
+    "Scryer 無法判斷此種子是否已達到做種目標。移除後會立即停止做種。",
+  "queue.markFailedConfirmDescription":
+    "該發佈會被加入封鎖清單，下載用戶端會刪除此下載及其檔案。",
   "queue.manualUnavailableForResult": "此結果不支援手動入隊。",
   "queue.belowMinimumSeeders": "做種數低於該索引器的最低要求。",
   "importHistory.retry": "重試導入",
@@ -10321,6 +10340,8 @@ const zh_HK: LocaleDictionary = {
     "因為來源已不再保有該檔案，副本已保留在目的地。",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "無法判斷現有目的地是否就是來源檔案本身。未移除任何內容。若顯示了保留路徑，來源會在該處而非其原本名稱。",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "目的地名稱已被一個並非由此匯入放置的檔案佔用，且其內容與來源不同。兩個檔案均已保留。",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "現有目的地就是來源檔案本身，移除來源會移除唯一的副本。未移除任何內容。",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -10798,6 +10819,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND": "找不到追蹤中的下載。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "只有導入被封鎖或失敗的下載可以忽略。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "只有等待重試的導入才能立即重試。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE": "通道 MTU 超出允許範圍。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
     "WireGuard 界面地址無效。",
@@ -10939,6 +10962,16 @@ const zh_HK: LocaleDictionary = {
     "資料夾歸屬衝突無法綁定或接管。",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "已連結的資料夾在掃描前需要明確解決歸屬。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "已連結的資料夾指向媒體庫資料夾內部，因此未有轉換。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "已連結的資料夾指向另一個作品的資料夾內部，因此未有轉換。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "無法讀取已連結資料夾的目標，因此未有轉換。",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "此媒體庫的儲存空間不支援連結，因此已連結的資料夾未有轉換。",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "無法將已連結的資料夾轉換為由連結組成的資料夾。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "生命週期要刪除的文件已變更；需要重新評估。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

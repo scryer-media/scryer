@@ -1814,8 +1814,8 @@ async fn import_source_size(source_video: &Path) -> AppResult<i64> {
 }
 
 /// The library row an earlier additional import created from these source
-/// bytes, when that copy still exists and its sampled content proof matches
-/// the source.
+/// bytes, when that copy still exists and the disk service's check finds the
+/// source's content in it.
 ///
 /// `additional_import_dest_path` mints a fresh " (N)" name whenever the previous
 /// one is taken, and `check_not_already_imported` only inspects the chosen
@@ -1826,9 +1826,12 @@ async fn import_source_size(source_video: &Path) -> AppResult<i64> {
 /// The source path does not identify the bytes: an archived release is
 /// extracted into a freshly named workspace on every pass. Candidates are the
 /// title's additional copies of the same catalog size, those recorded from
-/// the same source path first so the common retry costs one proof. Size alone
-/// would also match different bytes, so the head/tail sampled proof (never a
-/// full read) has to agree too. A copy that is gone is simply no match; any
+/// the same source path first so the common retry costs one check. Size alone
+/// would also match different bytes, so the disk service's check of the
+/// source and the copy, at the operator's verification depth, has to agree
+/// too: their sampled windows, or both read whole at full depth. The setting
+/// is read only when a candidate is there to check. A copy that is gone is
+/// simply no match; any
 /// other failure to read the evidence is an error, so the caller backs off
 /// instead of minting another destination on unverified state.
 ///
@@ -1874,8 +1877,8 @@ async fn existing_additional_import_media_file(
     }
 
     let source_video = source_video.to_path_buf();
+    let depth = crate::import_checks::verification_disk_depth(app).await;
     tokio::task::spawn_blocking(move || {
-        let mut source_proof = None;
         for candidate in candidates {
             let copy_path = Path::new(&candidate.file_path);
             match Disk::process().follow_blocking(copy_path) {
@@ -1891,20 +1894,34 @@ async fn existing_additional_import_media_file(
                     )));
                 }
             }
-            let source_proof = match source_proof.as_ref() {
-                Some(proof) => proof,
-                None => {
-                    source_proof.insert(crate::fs_integrity::import_content_proof(&source_video)?)
+            match Disk::process().check_blocking(&source_video, copy_path, depth) {
+                crate::disk::Check::Same => {
+                    return Ok(Some(PriorAdditionalImport {
+                        file: candidate,
+                        placed_by_this_download: false,
+                    }));
                 }
-            };
-            let copy_proof = crate::fs_integrity::import_content_proof(copy_path)?;
-            if copy_proof.size_bytes == source_proof.size_bytes
-                && copy_proof.sample_blake3 == source_proof.sample_blake3
-            {
-                return Ok(Some(PriorAdditionalImport {
-                    file: candidate,
-                    placed_by_this_download: false,
-                }));
+                crate::disk::Check::Differs => {}
+                crate::disk::Check::Changed => {
+                    return Err(AppError::RepositoryFailed {
+                        reason: crate::error_reasons::import::IO_FAILED,
+                        message: format!(
+                            "{} or the earlier additional import {} changed while they were compared",
+                            source_video.display(),
+                            copy_path.display()
+                        ),
+                    });
+                }
+                crate::disk::Check::Unread(said) => {
+                    return Err(AppError::RepositoryFailed {
+                        reason: crate::error_reasons::import::IO_FAILED,
+                        message: format!(
+                            "could not compare {} with the earlier additional import {}: {said}",
+                            source_video.display(),
+                            copy_path.display()
+                        ),
+                    });
+                }
             }
         }
         Ok(None)
@@ -2963,6 +2980,7 @@ async fn import_movie_download(
                 superseded.iter().collect(),
                 &source_video,
                 source_size,
+                crate::import_checks::verification_disk_depth(app),
                 |_| true,
             )
             .await
@@ -3991,6 +4009,7 @@ async fn import_series_movie_download(
                 superseded.iter().collect(),
                 &source_video,
                 source_size,
+                crate::import_checks::verification_disk_depth(app),
                 |_| true,
             )
             .await

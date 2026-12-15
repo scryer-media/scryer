@@ -963,6 +963,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -4751,6 +4752,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -4996,6 +4998,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -12509,6 +12512,7 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -20738,6 +20742,7 @@ async fn a_saved_pack_waits_while_an_episode_it_covers_is_downloading() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];

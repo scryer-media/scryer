@@ -873,6 +873,10 @@ pub struct DownloadQueueCommandRecord {
     pub client_type: String,
     pub download_client_item_id: String,
     pub is_history: bool,
+    /// The operator asked the download client to delete the download's files
+    /// along with its entry. False keeps the files on disk.
+    #[serde(default)]
+    pub remove_data: bool,
     pub status: scryer_domain::DownloadQueueDeleteStatus,
     pub error_text: Option<String>,
     pub requested_by_user_id: Option<String>,
@@ -1247,6 +1251,18 @@ pub struct DownloadHistoryPage {
     pub has_more: bool,
     pub total_count: usize,
     pub available_clients: Vec<DownloadClientFilterOption>,
+}
+
+/// What an operator's removal of one download may do with its files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DownloadRemovalOptions {
+    /// The download client can be asked to delete the download's files.
+    pub delete_files_available: bool,
+    /// Why the files cannot be deleted with the removal, when they cannot.
+    pub delete_files_unavailable_reason: Option<&'static str>,
+    /// Whether "delete the files" starts ticked: the download client's
+    /// "remove completed" setting for the download's library and facet.
+    pub delete_files_by_default: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -1938,15 +1954,16 @@ pub struct TitleReleaseDateWindow {
 /// second place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TitleCatalogPresence {
-    /// Nothing usable is on disk: no primary file at all.
+    /// Nothing usable is on disk: no live file of any role.
     Missing,
-    /// Something is on disk and the run is not finished: a live primary file, and at
-    /// least one monitored episode that has aired without one.
+    /// Something is on disk and the run is not finished: a live file, and at least
+    /// one monitored episode that has aired without a primary one.
     ///
     /// A movie holds a single file, so it is never partial.
     Partial,
-    /// Everything monitored is on disk: a live primary file, and no monitored episode
-    /// that has aired without one.
+    /// Everything monitored is on disk: a live file, and no monitored episode that
+    /// has aired without a primary one. A movie whose only file is an alternate
+    /// cut recorded as Additional counts here.
     ///
     /// Episodes nobody monitors, and ones that have not aired yet, are not outstanding
     /// work, so a title holding an unmonitored backlog or waiting on an announced
@@ -2434,6 +2451,10 @@ pub struct LibraryScanUnmatchedItem {
     /// folder-shaped items and for rows recorded before the column existed;
     /// readers fall back to a filesystem stat rather than backfilling.
     pub size_bytes: Option<i64>,
+    /// For a refused linked folder conversion, the targets its links read
+    /// when it was refused, so a later refresh can tell whether a link was
+    /// pointed elsewhere since. `None` for every other item.
+    pub linked_target: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }

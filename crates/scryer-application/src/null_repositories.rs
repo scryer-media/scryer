@@ -1281,6 +1281,7 @@ impl DownloadQueueCommandRepository for NullDownloadQueueCommandRepository {
         _: &str,
         _: &str,
         _: bool,
+        _: bool,
         _: Option<&str>,
     ) -> AppResult<DownloadQueueCommandRecord> {
         Err(AppError::Repository(

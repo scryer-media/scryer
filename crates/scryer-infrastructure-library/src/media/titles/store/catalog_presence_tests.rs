@@ -349,6 +349,68 @@ async fn presence_states_partition_the_catalogue_and_match_the_page() {
     );
 }
 
+/// A movie whose only file is an alternate cut holds it as Additional. That is a
+/// file on disk, so the movie is complete rather than missing, while a file of
+/// either role in the recycle bin still counts for nothing.
+#[tokio::test]
+async fn a_movie_holding_only_an_additional_file_is_not_missing() {
+    let store = seeded_catalogue().await;
+    for (id, path) in [
+        (
+            "file-movie-alternate-cut",
+            "/media/Movies/Missing/movie.extended.cut.mkv",
+        ),
+        (
+            "file-movie-alternate-cut-recycled",
+            "/media/Movies/Missing/.scryer-recycle/movie.extended.cut.mkv",
+        ),
+    ] {
+        insert_file(&store.datastore, id, "movie-missing", path, "complete").await;
+    }
+    run(
+        &store.datastore,
+        "UPDATE media_files SET role = 'additional' WHERE title_id = 'movie-missing'",
+        Vec::new(),
+    )
+    .await;
+
+    let missing = names_for(&store, presence_filter(vec![TitleCatalogPresence::Missing])).await;
+    assert!(
+        !missing.contains(&"movie-missing".to_string()),
+        "{missing:?}"
+    );
+    let complete = names_for(
+        &store,
+        presence_filter(vec![TitleCatalogPresence::Complete]),
+    )
+    .await;
+    assert!(
+        complete.contains(&"movie-missing".to_string()),
+        "{complete:?}"
+    );
+
+    let counts = catalog(&store, TitleCatalogFilter::default())
+        .await
+        .filter_counts;
+    assert_eq!(counts.missing, EXPECTED_MISSING.len() - 1);
+    assert_eq!(counts.partial, EXPECTED_PARTIAL.len());
+    assert_eq!(counts.complete, EXPECTED_COMPLETE.len() + 1);
+
+    // With the live copy gone, only the recycled one is left and the movie holds
+    // nothing again.
+    run(
+        &store.datastore,
+        "DELETE FROM media_files WHERE id = 'file-movie-alternate-cut'",
+        Vec::new(),
+    )
+    .await;
+    let missing = names_for(&store, presence_filter(vec![TitleCatalogPresence::Missing])).await;
+    assert!(
+        missing.contains(&"movie-missing".to_string()),
+        "{missing:?}"
+    );
+}
+
 /// Attention asks the same question of the same rows presence does, so a failed scan
 /// whose file is not on disk does not keep a title flagged.
 #[tokio::test]

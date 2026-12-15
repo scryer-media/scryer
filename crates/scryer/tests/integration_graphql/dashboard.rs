@@ -794,6 +794,7 @@ async fn seed_pending_import_row(
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes,
+        linked_target: None,
         created_at: created_at.to_string(),
         updated_at: created_at.to_string(),
     };

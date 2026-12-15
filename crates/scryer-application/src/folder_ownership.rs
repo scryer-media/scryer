@@ -731,6 +731,13 @@ pub(crate) async fn reclaim_stale_title_folder(
     {
         return Ok(false);
     }
+    // A scan's linked folders in this folder are checked only now, after
+    // every check on the claim has passed, and converted once it is recorded.
+    crate::library::linked_adoption::adopt_pending(
+        app,
+        Some(&stored_path_to_path_buf(&folder_path)),
+    )
+    .await?;
     let write = crate::TitleFolderWrite::assign(&title.id, &folder_path)
         .expecting(title.folder_path.clone());
     match app
@@ -746,6 +753,7 @@ pub(crate) async fn reclaim_stale_title_folder(
         Err(error) if title_folder_write_lost(&error) => return Ok(false),
         Err(error) => return Err(error),
     }
+    convert_linked_folders(&stored_path_to_path_buf(&folder_path)).await;
     title.folder_path =
         Some(recorded_folder_after_claim(app, &title.id, folder_path.clone()).await?);
     tracing::info!(
@@ -755,6 +763,28 @@ pub(crate) async fn reclaim_stale_title_folder(
         "re-pointed stale title folder ownership to the scanned folder"
     );
     Ok(true)
+}
+
+/// Check and convert a scan's linked folders in `folder`, which a title
+/// already records and so owns: one left a link by an earlier conversion is
+/// tried again under the same checks.
+pub(crate) async fn adopt_recorded_folder_links(app: &AppUseCase, folder: &Path) -> AppResult<()> {
+    crate::library::linked_adoption::adopt_pending(app, Some(folder)).await?;
+    convert_linked_folders(folder).await;
+    Ok(())
+}
+
+/// Convert a scan's linked folders in `folder`, which the catalog now
+/// records for a title. One that cannot be converted stays a link the title
+/// owns; the claim stands.
+async fn convert_linked_folders(folder: &Path) {
+    if let Err(error) = crate::library::linked_adoption::convert_adopted(Some(folder)).await {
+        tracing::warn!(
+            folder = %folder.display(),
+            error = %error,
+            "a title recorded its folder, but a linked folder in it stays a link"
+        );
+    }
 }
 
 /// Whether a title folder write was refused because the catalog moved on
@@ -1474,13 +1504,20 @@ async fn claim_title_folder_with_layout(
     let started = std::time::Instant::now();
     ensure_folder_available_to_title(app, title, folder_path).await?;
     let available_ms = elapsed_ms(started);
-    if non_empty_folder_path(title.folder_path.as_deref()).is_some() {
+    if let Some(recorded) = non_empty_folder_path(title.folder_path.as_deref()) {
+        if crate::stored_paths::folder_paths_match(recorded, &path_to_stored_string(folder_path)) {
+            adopt_recorded_folder_links(app, folder_path).await?;
+        }
         return Ok(());
     }
 
     let stage = std::time::Instant::now();
     let mut reservation = ensure_unowned_folder_claimable(app, title, folder_path, layout).await?;
+    // A scan's linked folders in this folder are checked only now, after
+    // every check on the claim has passed, and converted once it is recorded.
+    crate::library::linked_adoption::adopt_pending(app, Some(folder_path)).await?;
     let claimable_ms = elapsed_ms(stage);
+    let claimed = folder_path;
     let folder_path = path_to_stored_string(folder_path);
     let stage = std::time::Instant::now();
     assign_claimed_title_folder(
@@ -1489,6 +1526,7 @@ async fn claim_title_folder_with_layout(
         &mut reservation,
     )
     .await?;
+    convert_linked_folders(claimed).await;
     let write_ms = elapsed_ms(stage);
     let folder = folder_path.clone();
     let stage = std::time::Instant::now();

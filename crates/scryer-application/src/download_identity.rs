@@ -1061,6 +1061,7 @@ mod tests {
             client_type: locator.client_type.clone(),
             download_client_item_id: locator.item_id.clone(),
             is_history: false,
+            remove_data: false,
             status: scryer_domain::DownloadQueueDeleteStatus::Completed,
             error_text: None,
             requested_by_user_id: None,

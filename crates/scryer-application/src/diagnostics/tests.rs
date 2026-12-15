@@ -494,6 +494,84 @@ fn indexer(
     }
 }
 
+fn query_stats(successful: u32, failed: u32) -> crate::IndexerQueryStats {
+    crate::IndexerQueryStats {
+        indexer_id: "indexer-a".to_string(),
+        indexer_name: "Synthetic Indexer".to_string(),
+        queries_last_24h: successful + failed,
+        successful_last_24h: successful,
+        failed_last_24h: failed,
+        grabs_last_24h: 0,
+        last_query_at: None,
+        api_requests_today: 0,
+        api_requests_window_started_at: None,
+        api_requests_observed_since: None,
+        api_current: None,
+        api_max: None,
+        grab_current: None,
+        grab_max: None,
+    }
+}
+
+#[test]
+fn indexer_health_reads_switches_recent_searches_and_the_last_error() {
+    use super::gather::indexer_health;
+
+    let now = Utc.with_ymd_and_hms(2026, 11, 10, 19, 0, 0).unwrap();
+    let mut clean = indexer(
+        "indexer-a",
+        "Synthetic Indexer",
+        "newznab",
+        "https://indexer.invalid",
+        "key",
+    );
+    clean.last_error_code = None;
+    let mut errored = clean.clone();
+    errored.last_error_code = Some("INDEXER_SYNTHETIC_FAILURE".to_string());
+
+    // No searches since startup and no recorded error.
+    assert_eq!(indexer_health(&clean, None, now), "unknown");
+    assert_eq!(
+        indexer_health(&clean, Some(&query_stats(0, 0)), now),
+        "unknown"
+    );
+    assert_eq!(indexer_health(&clean, Some(&query_stats(4, 0)), now), "ok");
+    // Every search failing, as 19 of 19 would.
+    assert_eq!(
+        indexer_health(&clean, Some(&query_stats(0, 19)), now),
+        "failing"
+    );
+    assert_eq!(
+        indexer_health(&clean, Some(&query_stats(3, 2)), now),
+        "degraded"
+    );
+    // A recorded error outlives the in-memory counts.
+    assert_eq!(indexer_health(&errored, None, now), "failing");
+    assert_eq!(
+        indexer_health(&errored, Some(&query_stats(3, 0)), now),
+        "degraded"
+    );
+
+    let mut backing_off = errored.clone();
+    backing_off.disabled_until = Some(now + chrono::Duration::minutes(5));
+    assert_eq!(
+        indexer_health(&backing_off, Some(&query_stats(0, 19)), now),
+        "backing_off"
+    );
+    backing_off.disabled_until = Some(now - chrono::Duration::minutes(5));
+    assert_eq!(
+        indexer_health(&backing_off, Some(&query_stats(0, 19)), now),
+        "failing"
+    );
+
+    let mut disabled = errored;
+    disabled.is_enabled = false;
+    assert_eq!(
+        indexer_health(&disabled, Some(&query_stats(0, 19)), now),
+        "disabled"
+    );
+}
+
 fn unpack(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
     let tar = zstd::decode_all(bytes).expect("zstd");
     let mut archive = tar::Archive::new(tar.as_slice());
@@ -779,6 +857,7 @@ scryer_smg_enrolled{instance=\"5ca1ab1e-0000-4000-8000-00000000c0de\"} 1\n";
         summary["indexers"]["last_error_codes"]["INDEXER_SYNTHETIC_FAILURE"],
         2
     );
+    assert_eq!(summary["indexers"]["health_status"]["failing"], 2);
     assert_eq!(
         summary["download_clients"]["by_client_type"]["sabnzbd"]["enabled"],
         1

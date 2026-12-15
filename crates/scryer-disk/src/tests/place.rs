@@ -69,6 +69,7 @@ fn job<'a>(disk: &'a Disk, source: &'a Path, dest: &'a Path, policy: Placement) 
         left: Default::default(),
         source_read: Default::default(),
         folder_is_dir: false,
+        judged: false,
         wrote_dest: Default::default(),
         claims: Default::default(),
     }
@@ -899,7 +900,15 @@ async fn a_placement_whose_root_does_not_answer_is_refused_before_it_runs() {
                 true => {
                     let linking = policy(Method::HardLink, Fallback::Copy);
                     let proof = LinkProof::NameAndLength;
-                    bounded(disk.place_proven(SOURCE, DEST, linking, seen.clone(), proof)).await
+                    bounded(disk.place_proven(
+                        SOURCE,
+                        DEST,
+                        linking,
+                        seen.clone(),
+                        proof,
+                        Depth::Quick,
+                    ))
+                    .await
                 }
             }
             .expect_err("refused");

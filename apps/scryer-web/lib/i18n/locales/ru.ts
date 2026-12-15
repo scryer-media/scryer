@@ -2297,6 +2297,9 @@ const ru: LocaleDictionary = {
   "queue.state.failed": "Ошибка",
   "queue.state.ignored": "Игнорируется",
   "queue.state.unknown": "Неизвестно",
+  "queue.retryImportNow": "Повторить импорт сейчас",
+  "queue.retryImportNowSuccess": "Импорт скоро начнётся.",
+  "queue.retryImportNowFailed": "Не удалось повторить импорт.",
   "queue.manualImport": "Ручной импорт",
   "queue.manualImporting": "Постановка в очередь…",
   "queue.transfer.copying": "Копирование",
@@ -2449,7 +2452,18 @@ const ru: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Не удалось удалить выбранные загрузки.",
   "queue.bulkDeleteConfirmTitle": "Удалить выбранные загрузки из клиента",
   "queue.bulkDeleteConfirmDescription":
-    "Удалить {{count}} выбранных загрузок из клиента? После успешного удаления они будут проигнорированы.",
+    "Удалить {{count}} выбранных загрузок из клиента? Их файлы останутся на диске. После успешного удаления они будут проигнорированы.",
+  "queue.removeDialog.deleteFiles": "Удалить загруженные файлы",
+  "queue.removeDialog.filesDeleted":
+    "Клиент загрузки удалит файлы этой загрузки вместе с ней.",
+  "queue.removeDialog.filesKept":
+    "Файлы загрузки останутся на диске. Удаляется только запись в клиенте загрузки.",
+  "queue.seedingWarning.unmet":
+    "Этот торрент не достиг цели раздачи. Удаление сразу остановит раздачу.",
+  "queue.seedingWarning.unknown":
+    "Scryer не может определить, достиг ли этот торрент цели раздачи. Удаление сразу остановит раздачу.",
+  "queue.markFailedConfirmDescription":
+    "Релиз добавляется в чёрный список, а клиент загрузки удаляет эту загрузку и её файлы.",
   "queue.manualUnavailableForResult":
     "Ручная обработка недоступна для этого результата.",
   "importHistory.retry": "Повторить импорт",
@@ -7125,6 +7139,12 @@ const ru: LocaleDictionary = {
     "Недопустимая политика доверенных прокси.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "Недопустимый профиль сидирования.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "Этот клиент загрузки не может удалить файлы загрузки.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "Импорт всё ещё использует файлы этой загрузки. Удалите её без файлов или повторите попытку позже.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "Файлы этой загрузки являются или могут быть файлами библиотеки, поэтому их нельзя удалить вместе с ней.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "Дескриптор плагина несовместим с этим SDK.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -8288,6 +8308,8 @@ const ru: LocaleDictionary = {
     "Копия оставлена в месте назначения: исходный файл больше не содержит этих данных.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Не удалось определить, не является ли существующее место назначения самим исходным файлом. Ничего не удалено. Если указан путь сохранения, исходный файл находится там, а не на своём месте.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "В месте назначения уже есть файл, который этот импорт не размещал, и его содержимое отличается от исходного. Оба файла сохранены.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "Существующее место назначения — это сам исходный файл, поэтому удаление источника удалило бы единственную копию. Ничего не удалено.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -8795,6 +8817,8 @@ const ru: LocaleDictionary = {
     "Отслеживаемая загрузка не найдена.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Игнорировать можно только загрузку, импорт которой заблокирован или завершился ошибкой.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Сейчас можно повторить только импорт, ожидающий повторной попытки.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "MTU туннеля вне допустимого диапазона.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -8953,6 +8977,16 @@ const ru: LocaleDictionary = {
     "Папки с конфликтами принадлежности нельзя привязать или присвоить.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Перед сканированием связанной папки требуется явно разрешить вопрос её принадлежности.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Связанная папка указывает внутрь папки библиотеки, поэтому она не была преобразована.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Связанная папка указывает внутрь папки другого тайтла, поэтому она не была преобразована.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Не удаётся прочитать цель связанной папки, поэтому она не была преобразована.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Хранилище этой библиотеки не поддерживает ссылки, поэтому связанная папка не была преобразована.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Не удалось преобразовать связанную папку в папку со ссылками.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Файл для удаления по правилам жизненного цикла изменился; требуется повторная оценка.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

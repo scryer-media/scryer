@@ -58,7 +58,9 @@ pub(crate) mod backend;
 pub(crate) mod cache;
 pub mod capacity;
 mod copy;
+mod folder;
 mod hashed;
+mod links;
 mod mark;
 mod place;
 mod reading;
@@ -79,22 +81,30 @@ use backend::{DiskBackend, SystemBackend};
 use cache::{StatCache, key_of};
 use volume::Volumes;
 
-pub use aside::{AsideRemoval, PUT_BACK_RETRY_PAUSES, PutBackAside, aside_path_for};
+pub use aside::{
+    AsideRemoval, LinkFolderPlan, LinkSwap, LinkSwapNames, LinkSwapSettle, PUT_BACK_RETRY_PAUSES,
+    PutBackAside, aside_path_for,
+};
 pub use backend::SyncOutcome;
 pub use cache::DISK_STAT_REUSE;
 #[doc(hidden)]
 pub use copy::{CacheBypass, ReadBackHandle, ReadBackOpener, open_cache_bypassed};
 pub use copy::{
     Cancel, Check, ContentHasher, ContentHashes, Copied, CopyAdmission, CopyPermit, CrcKind, Depth,
-    Evidence, FILE_NAME_MAX_BYTES, HashRefusal, Landing, Phase, Progress, Proof,
+    Evidence, FILE_NAME_MAX_BYTES, HashRefusal, HeldSample, Landing, Phase, Progress, Proof,
     RESUMABLE_STAGING_SUFFIX, StagedCause, StagedCopied, StagedCopy, StagedCopyRefusal, StagedStep,
     Verdict, Watch, resumable_staging_path,
 };
+pub use folder::{ApprovedFolder, FolderStanding};
 pub use hashed::{
-    CheckSide, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, ReadTimes, StoreFuture,
-    StoredHash,
+    CheckSide, Fit, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash,
+    LEGACY_PAYLOAD_SAMPLE_BYTES, ReadTimes, StoreFuture, StoredHash,
 };
-pub use mark::{Drift, EntryAlias, Mark, Sameness};
+pub use links::{
+    BuiltFolderRemoval, LinkRead, LinkRemoval, LinkResolution, MissingPath, MissingPathPass,
+    ResolvedLink, VolumeToken,
+};
+pub use mark::{Drift, EntryAlias, Holding, Mark, Pair, Sameness, Witness};
 pub use place::{
     CannotLink, Done, Doubt, Fallback, FreeNameMove, Leftover, LinkAfter, LinkProof, LinkProven,
     Method, PlaceRefusal, Placed, Placement, ReadBefore, Refused, Side, Unproven, Verify,
@@ -102,7 +112,7 @@ pub use place::{
 pub use reading::{DiskError, EntryKind, FileIdentity, PathReading, reason};
 pub(crate) use reading::{DiskVerb, is_cross_device_error};
 pub use sample::{CONTENT_SAMPLE_BYTES, ContentSample, SampleStep, sample_reader};
-pub use stored_version::{StoredVersion, restore_target_state};
+pub use stored_version::{Since, StoredVersion, restore_target_state};
 pub use volume::VolumeClass;
 #[doc(hidden)]
 pub use volume::{configured_volumes, path_is_under_configured_root};
@@ -125,6 +135,41 @@ pub struct SystemClock;
 impl DiskClock for SystemClock {
     fn now(&self) -> DateTime<Utc> {
         Utc::now()
+    }
+}
+
+thread_local! {
+    /// Set while a write this service already judged takes its own steps, or
+    /// while the service moves, links or makes names for its own work (names
+    /// set aside, a linked folder converted): writes inside are not judged
+    /// again.
+    static JUDGED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `steps` with the writes in them already judged; see
+/// [`Disk::judge_write`].
+pub(crate) fn already_judged<T>(steps: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            JUDGED.with(|judged| judged.set(self.0));
+        }
+    }
+    let _restore = Restore(JUDGED.with(|judged| judged.replace(true)));
+    steps()
+}
+
+/// Whether two resolved paths name the same place. Volumes on macOS and
+/// Windows are case-insensitive by default, and resolving gives the case on
+/// disk, which a configured spelling need not share.
+fn same_spelling(left: &Path, right: &Path) -> bool {
+    if cfg!(any(windows, target_os = "macos")) {
+        stored_paths::paths_match_ignoring_case(
+            &stored_paths::path_to_stored_string(left),
+            &stored_paths::path_to_stored_string(right),
+        )
+    } else {
+        left == right
     }
 }
 
@@ -497,9 +542,28 @@ pub struct Listed {
 
 /// One entry of a visit. Its kind is read only when asked: from the listing
 /// where it carries one, else with one probe that does not follow a link.
+/// Where the folder's filesystem lists a link as a regular file, a listed
+/// regular file's kind is read with that probe too.
 pub struct Visited {
     path: PathBuf,
     raw: Box<dyn backend::RawVisit>,
+    links: Arc<ListedLinks>,
+}
+
+/// Whether one listed folder's filesystem reports links as links, asked of
+/// the disk only once a listed regular file's kind is wanted.
+struct ListedLinks {
+    disk: Disk,
+    dir: PathBuf,
+    hidden: std::sync::OnceLock<bool>,
+}
+
+impl ListedLinks {
+    fn hidden(&self) -> bool {
+        *self
+            .hidden
+            .get_or_init(|| self.disk.listings_hide_links(&self.dir))
+    }
 }
 
 impl Visited {
@@ -516,7 +580,12 @@ impl Visited {
     }
 
     pub fn kind(&self) -> Result<EntryKind, DiskError> {
-        (self.raw.kind()).map_err(|error| DiskError::new(DiskVerb::Read, &self.path, error))
+        let listed =
+            (self.raw.kind()).map_err(|error| DiskError::new(DiskVerb::Read, &self.path, error))?;
+        if listed != EntryKind::File || !self.links.hidden() {
+            return Ok(listed);
+        }
+        self.links.disk.own_kind_blocking(&self.path)
     }
 
     /// The entry's own length, a link's included: a link is never followed.
@@ -596,13 +665,20 @@ fn is_plain_name(name: &std::ffi::OsStr) -> bool {
 
 /// Pass each entry of the open directory `dir` to `each` until it stops.
 fn walk(
+    disk: &Disk,
     dir: &Path,
     mut entries: backend::DirEntries,
     mut each: impl FnMut(Result<Visited, DiskError>) -> ControlFlow<()>,
 ) {
+    let links = Arc::new(ListedLinks {
+        disk: disk.clone(),
+        dir: dir.to_path_buf(),
+        hidden: std::sync::OnceLock::new(),
+    });
     let visited = |raw: Box<dyn backend::RawVisit>| Visited {
         path: dir.join(raw.name()),
         raw,
+        links: links.clone(),
     };
     let failed = |error| DiskError::new(DiskVerb::List, dir, error);
     let _ = entries.try_for_each(|entry| each(entry.map(visited).map_err(failed)));
@@ -664,6 +740,9 @@ pub(crate) enum CopyFault {
     /// Not a failure: the source's name reads as owned by the user the code
     /// names.
     SourceOwner,
+    /// Not a failure: the source's name reads under the file number the code
+    /// names, as a mount that renumbers a file shows it.
+    SourceNumber,
     Write,
     Sync,
     /// The promotion of a staged copy, which leaves an empty reservation at
@@ -876,9 +955,12 @@ impl Disk {
             .await
     }
 
-    /// Read the current mark only if `path` still names the expected entry.
-    /// One fresh probe, with links left unresolved. Callers can check the
-    /// returned mark for any properties that must still hold.
+    /// Read the current mark only if its file numbers say `path` still names
+    /// the expected entry. `None` says only that they do not: a mount that
+    /// renumbers files, or one that numbers none, answers `None` too, so this
+    /// guards only a step that may be skipped. One fresh probe, with links
+    /// left unresolved. Callers can check the returned mark for any
+    /// properties that must still hold.
     pub fn fingerprint_if_same_entry_blocking(&self, path: &Path, expected: &Mark) -> Option<Mark> {
         self.fingerprint_blocking(path)
             .ok()
@@ -950,11 +1032,17 @@ impl Disk {
         let raw = raw
             .collect::<io::Result<Vec<_>>>()
             .map_err(|error| DiskError::new(DiskVerb::List, dir, error))?;
+        // A regular file the listing alone names may be a link where the
+        // filesystem lists links as files: read it, link not followed.
+        let doubted =
+            |entry: &backend::RawEntry| entry.stat.is_none() && entry.kind == Some(EntryKind::File);
+        let hidden = raw.iter().any(doubted) && self.listings_hide_links(dir);
         let observed_at = self.inner.clock.now();
         let listed: Vec<Listed> = raw
             .into_iter()
             .map(|entry| {
                 let reading = match (entry.stat, entry.kind) {
+                    _ if hidden && doubted(&entry) => self.lstat(&dir.join(&entry.name)),
                     (Some(stat), _) => stat.reading(observed_at),
                     (None, Some(kind)) => PathReading::Known {
                         kind,
@@ -1023,7 +1111,7 @@ impl Disk {
         dir: &Path,
         each: impl FnMut(Result<Visited, DiskError>) -> ControlFlow<()>,
     ) -> Result<(), DiskError> {
-        walk(dir, self.open_dir_blocking(dir)?, each);
+        walk(self, dir, self.open_dir_blocking(dir)?, each);
         Ok(())
     }
 
@@ -1049,7 +1137,7 @@ impl Disk {
         });
         match opened {
             Ok(backend::FolderOpen::Opened(entries)) => {
-                walk(dir, entries, each);
+                walk(self, dir, entries, each);
                 FolderVisit::Listed
             }
             Ok(backend::FolderOpen::Link) => FolderVisit::Link,
@@ -1156,8 +1244,8 @@ impl Disk {
                 disk.open_dir_blocking(dir)
             })
             .await?;
-        self.run(DiskVerb::List, dir, None, move |_, dir| {
-            walk(dir, entries, |entry| each(&mut state, entry));
+        self.run(DiskVerb::List, dir, None, move |disk, dir| {
+            walk(disk, dir, entries, |entry| each(&mut state, entry));
             Ok(state)
         })
         .await
@@ -1199,6 +1287,120 @@ impl Disk {
             disk.canonicalize_blocking(path)
         })
         .await
+    }
+
+    /// Whether `folder`, under a library root, lies behind a link below that
+    /// root: a folder on the way to it is a link or a junction. The root
+    /// itself may be a link, or be reached through one; only what is below
+    /// it counts. A path under no library root is never behind a link here.
+    ///
+    /// A resolved path that differs from the root's joined with the spelled
+    /// one is only a reason to look: letter case, Unicode form, short names
+    /// and `..` make it differ with no link anywhere. The folders that are
+    /// there below the root are then read, links not followed, from the
+    /// root down, and only one that is a link or a junction refuses.
+    ///
+    /// `Err` is [`backend::Refused::BehindLink`]. A folder that cannot be
+    /// resolved or read for another reason is left to the write, which
+    /// meets the same failure.
+    ///
+    /// Probes: none for a path under no library root, or for the root
+    /// itself. Otherwise one resolve of `folder`, and one more for each
+    /// folder on the way that is not there yet, up to the nearest one that
+    /// is. The root is resolved once per install of the roots, and once
+    /// more when a folder does not match it, in case the root was pointed
+    /// elsewhere since. Only when it still does not match: one read of each
+    /// folder below the root down to that one, stopping at the first link,
+    /// each answered from the path cache when it read that name within
+    /// [`DISK_STAT_REUSE`].
+    pub(crate) fn behind_link_blocking(&self, folder: &Path) -> io::Result<()> {
+        let volume = read(&self.inner.volumes)
+            .resolve(folder)
+            .filter(|volume| volume.class == VolumeClass::LibraryRoot)
+            .map(|volume| (volume.root.clone(), volume.resolved.clone()));
+        let Some((root, root_resolved)) = volume else {
+            return Ok(());
+        };
+        let below: Vec<_> = folder
+            .components()
+            .skip(root.components().count())
+            .collect();
+        let backend = &self.inner.backend;
+        let mut depth = below.len();
+        let real = loop {
+            if depth == 0 {
+                // Nothing below the root is there yet.
+                return Ok(());
+            }
+            let at: PathBuf = root.join(below[..depth].iter().collect::<PathBuf>());
+            match self.call("canonicalize", || backend.canonicalize(&at)) {
+                Ok(real) => break real,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => depth -= 1,
+                Err(_) => return Ok(()),
+            }
+        };
+        let spelled: PathBuf = below[..depth].iter().collect();
+        let leads_there =
+            |resolved_root: &Path| same_spelling(&real, &resolved_root.join(&spelled));
+        let resolve_root = || {
+            let resolved = self
+                .call("canonicalize", || backend.canonicalize(&root))
+                .ok();
+            *root_resolved
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner()) = resolved.clone();
+            resolved
+        };
+        let held = root_resolved
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .clone();
+        let fresh = held.is_none();
+        let Some(resolved_root) = held.or_else(resolve_root) else {
+            return Ok(());
+        };
+        if leads_there(&resolved_root) {
+            return Ok(());
+        }
+        // A root read earlier may have been pointed elsewhere since.
+        let resolved_root = match fresh {
+            true => Some(resolved_root),
+            false => resolve_root(),
+        };
+        match resolved_root {
+            Some(resolved_root) if !leads_there(&resolved_root) => {
+                // Confirm: a folder below the root that is a link.
+                let mut at = root.clone();
+                for component in &below[..depth] {
+                    at.push(component);
+                    if self.fresh_blocking(&at).is(EntryKind::Symlink) {
+                        return Err(backend::Refused::BehindLink.into());
+                    }
+                }
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Refuses a write at `at` whose `folder` lies behind a link below its
+    /// library root ([`Self::behind_link_blocking`]), unless it runs as part
+    /// of a write already judged ([`already_judged`]).
+    pub(crate) fn judge_write(
+        &self,
+        folder: Option<&Path>,
+        verb: DiskVerb,
+        at: &Path,
+    ) -> Result<(), DiskError> {
+        if JUDGED.with(std::cell::Cell::get) {
+            return Ok(());
+        }
+        match folder.filter(|folder| !folder.as_os_str().is_empty()) {
+            Some(folder) => self
+                .behind_link_blocking(folder)
+                .map_err(|error| DiskError::new(verb, at, error)),
+            None => Ok(()),
+        }
     }
 
     /// Where the link at `path` points.
@@ -1266,6 +1468,7 @@ impl Disk {
         source: &Path,
         dest: &Path,
     ) -> Result<MoveOutcome, DiskError> {
+        self.judge_write(dest.parent(), DiskVerb::Move, dest)?;
         let result = self.rename_exclusive(source, dest);
         self.inner.cache.evict_subtree(&key_of(source));
         self.inner.cache.evict_subtree(&key_of(dest));
@@ -1297,6 +1500,7 @@ impl Disk {
         source: &Path,
         dest: &Path,
     ) -> Result<MoveOutcome, DiskError> {
+        self.judge_write(dest.parent(), DiskVerb::Move, dest)?;
         let result = self.call("rename", || self.inner.backend.rename(source, dest));
         self.inner.cache.evict_subtree(&key_of(source));
         self.inner.cache.evict_subtree(&key_of(dest));
@@ -1352,6 +1556,7 @@ impl Disk {
         source: &Path,
         dest: &Path,
     ) -> Result<MoveOutcome, DiskError> {
+        self.judge_write(dest.parent(), DiskVerb::Move, dest)?;
         let result = self.call("rename_claimed", || {
             self.inner.backend.rename_claimed(source, dest)
         });
@@ -1388,6 +1593,7 @@ impl Disk {
         dest: &Path,
         link: Link,
     ) -> Result<LinkOutcome, DiskError> {
+        self.judge_write(dest.parent(), DiskVerb::Link, dest)?;
         let backend = &self.inner.backend;
         let result = match link {
             Link::Hard => self.call("hard_link", || backend.hard_link(source, dest)),
@@ -1438,6 +1644,7 @@ impl Disk {
         parents: Parents,
         access: Access,
     ) -> Result<(), DiskError> {
+        self.judge_write(Some(path), DiskVerb::CreateDir, path)?;
         let backend = &self.inner.backend;
         let result = match parents {
             Parents::Create => self.call("create_dir_all", || backend.create_dir_all(path, access)),
@@ -1500,6 +1707,19 @@ impl Disk {
     /// `durable`, refused as [`Self::write_durable_blocking`] refuses an
     /// unconfirmed sync.
     pub fn write_staged_blocking(
+        &self,
+        path: &Path,
+        bytes: &[u8],
+        replace: Replace,
+        access: Access,
+        staging: Staging,
+        durable: bool,
+    ) -> Result<SyncOutcome, DiskError> {
+        self.judge_write(path.parent(), DiskVerb::Write, path)?;
+        already_judged(|| self.write_staged_judged(path, bytes, replace, access, staging, durable))
+    }
+
+    fn write_staged_judged(
         &self,
         path: &Path,
         bytes: &[u8],
@@ -1831,6 +2051,7 @@ impl Disk {
         replace: Replace,
         access: Access,
     ) -> Result<(), DiskError> {
+        self.judge_write(path.parent(), DiskVerb::Write, path)?;
         let result = self.call("write", || {
             self.inner.backend.write(path, bytes, replace, access)
         });
@@ -1862,8 +2083,9 @@ impl Disk {
         parents: Parents,
         access: Access,
     ) -> Result<Staged, DiskError> {
+        self.judge_write(dest.parent(), DiskVerb::Write, dest)?;
         if parents == Parents::Create {
-            self.create_parent(dest)?;
+            already_judged(|| self.create_parent(dest))?;
         }
         let staged = staging_path_for(dest);
         let open = Open::create_new().with_access(access);
@@ -2061,6 +2283,38 @@ impl Disk {
             }
             other => Some(other),
         }
+    }
+
+    /// Whether listings of the folder `dir` may report a link as a regular
+    /// file. Asked of the disk once per configured root, kept once it
+    /// answered, and once per listing elsewhere. A filesystem that does not
+    /// answer is taken to list links as links, as before it was asked.
+    pub(crate) fn listings_hide_links(&self, dir: &Path) -> bool {
+        let root = read(&self.inner.volumes)
+            .resolve(dir)
+            .map(|volume| (volume.root.clone(), volume.learned.clone()));
+        let ask = |at: &Path| {
+            self.call("statfs", || self.inner.backend.listings_hide_links(at))
+                .ok()
+        };
+        match root {
+            Some((root, learned)) => match learned.links_hidden.get() {
+                Some(hidden) => *hidden,
+                None => {
+                    ask(&root).inspect(|hidden| {
+                        let _ = learned.links_hidden.set(*hidden);
+                    }) == Some(true)
+                }
+            },
+            None => ask(dir) == Some(true),
+        }
+    }
+
+    /// The kind of what is at `path` itself, a link not followed: one probe.
+    fn own_kind_blocking(&self, path: &Path) -> Result<EntryKind, DiskError> {
+        self.call("lstat", || self.inner.backend.lstat(path))
+            .map(|stat| stat.kind)
+            .map_err(|error| DiskError::new(DiskVerb::Read, path, error))
     }
 
     fn traits(&self, path: &Path) -> volume::VolumeTraits {

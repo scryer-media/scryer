@@ -30,7 +30,7 @@ use scryer_plugin_sdk::{
     SubtitleSyncOptions,
 };
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -10645,18 +10645,23 @@ pub trait ExternalImportSetupSecretDraftRepository: Send + Sync {
 
 #[async_trait]
 pub trait DownloadQueueCommandRepository: Send + Sync {
+    /// Queue a removal. `remove_data` asks the download client to delete the
+    /// download's files too. A removal already pending for the same item is
+    /// returned instead of a new one, and takes `remove_data` when it is set.
     async fn queue_delete_command(
         &self,
         client_id: Option<&str>,
         client_type: &str,
         download_client_item_id: &str,
         is_history: bool,
+        remove_data: bool,
         requested_by_user_id: Option<&str>,
     ) -> AppResult<crate::DownloadQueueCommandRecord>;
 
     /// Persist the already-resolved canonical identity alongside the legacy
     /// queue-command tuple. Implementations that do not yet store it retain
     /// the legacy queue behavior.
+    #[allow(clippy::too_many_arguments)]
     async fn queue_delete_command_for_download(
         &self,
         _canonical_download_id: Option<&DownloadId>,
@@ -10664,6 +10669,7 @@ pub trait DownloadQueueCommandRepository: Send + Sync {
         client_type: &str,
         download_client_item_id: &str,
         is_history: bool,
+        remove_data: bool,
         requested_by_user_id: Option<&str>,
     ) -> AppResult<crate::DownloadQueueCommandRecord> {
         self.queue_delete_command(
@@ -10671,6 +10677,7 @@ pub trait DownloadQueueCommandRepository: Send + Sync {
             client_type,
             download_client_item_id,
             is_history,
+            remove_data,
             requested_by_user_id,
         )
         .await
@@ -10989,10 +10996,11 @@ pub trait FileImporter: Send + Sync {
         &self,
         source: &Path,
         library_path: &Path,
+        depth: VerificationDepth,
     ) -> AppResult<bool> {
         let (source, library_path) = (source.to_path_buf(), library_path.to_path_buf());
         tokio::task::spawn_blocking(move || {
-            crate::library_file_is_import_source_blocking(&source, &library_path)
+            crate::library_file_is_import_source_blocking(&source, &library_path, depth)
         })
         .await
         .map_err(|error| AppError::Repository(format!("library file check failed: {error}")))?
@@ -11008,10 +11016,11 @@ pub trait FileImporter: Send + Sync {
         &self,
         source: &Path,
         library_path: &Path,
+        depth: VerificationDepth,
     ) -> AppResult<crate::LibraryFileSameness> {
         let (source, library_path) = (source.to_path_buf(), library_path.to_path_buf());
         tokio::task::spawn_blocking(move || {
-            crate::library_file_sameness_without_set_aside_blocking(&source, &library_path)
+            crate::library_file_sameness_without_set_aside_blocking(&source, &library_path, depth)
         })
         .await
         .map_err(|error| AppError::Repository(format!("library file check failed: {error}")))?
@@ -11230,6 +11239,21 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<()>;
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>>;
+
+    /// The volume each of `file_ids` was last seen alive on, as the disk
+    /// service's opaque token, for the files that have one recorded.
+    async fn media_file_link_volumes(
+        &self,
+        _file_ids: &[String],
+    ) -> AppResult<HashMap<String, String>> {
+        Ok(HashMap::new())
+    }
+
+    /// Record the volume each file was seen alive on, by file id, in one
+    /// write.
+    async fn record_media_file_link_volumes(&self, _volumes: &[(String, String)]) -> AppResult<()> {
+        Ok(())
+    }
 
     /// Whether the title owns any live media file, the files
     /// [`Self::list_media_files_for_title`] would list. SQL stores answer

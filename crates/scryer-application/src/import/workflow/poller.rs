@@ -158,7 +158,7 @@ async fn import_completed_download_with_identity_policy_for_download(
         identity_policy,
         target_title_id,
         release_evidence,
-        canonical_download_id,
+        canonical.as_ref(),
     )
     .await?
     {
@@ -726,6 +726,9 @@ pub(crate) fn completed_import_error_skip_reason(error: &AppError) -> Option<Imp
     } else if error
         .validation_reason()
         .is_some_and(title_folder_refusal_needs_operator)
+        // A title folder still a link takes nothing until a library scan or
+        // refresh converts it into a real folder.
+        || error.reason() == Some(crate::disk::reason::DISK_LINK_NOT_FOLLOWED)
     {
         Some(ImportSkipReason::TitleFolderConflict)
     } else {
@@ -785,6 +788,14 @@ mod poller_tests {
             "cannot inspect title folder",
         );
         assert_eq!(completed_import_error_skip_reason(&unreadable), None);
+        let linked = AppError::RepositoryFailed {
+            message: "the title folder is a link".into(),
+            reason: crate::disk::reason::DISK_LINK_NOT_FOLLOWED,
+        };
+        assert_eq!(
+            completed_import_error_skip_reason(&linked),
+            Some(ImportSkipReason::TitleFolderConflict)
+        );
     }
 
     #[test]

@@ -411,6 +411,7 @@ pub fn from_download_queue_item(item: DownloadQueueItem) -> DownloadQueueItemPay
             mark_failed: actions.mark_failed,
             dismiss_import_warning: actions.dismiss_import_warning,
             resume_import_tracking: actions.resume_import_tracking,
+            retry_import_now: actions.retry_import_now,
         },
         seeding_state,
         seed_ratio: seeding.seed_ratio,

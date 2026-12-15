@@ -920,6 +920,7 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -1011,6 +1012,7 @@ async fn list_download_queue_uses_live_queue_only_for_all_activity() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -1129,6 +1131,7 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -3362,6 +3365,7 @@ async fn list_download_import_page_uses_runtime_tracked_snapshot_cache() {
                 status_messages: vec!["moving files to nas".to_string()],
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
     let mut projected_item = history_item;
@@ -3508,6 +3512,7 @@ async fn download_import_page_renders_importing_state_from_runtime_snapshot() {
                 status_messages: vec!["Moving files to library.".to_string()],
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
     history_item.tracked_state = Some(TrackedDownloadState::Importing);
@@ -5676,7 +5681,20 @@ async fn import_completed_download_ignores_stale_item_id_import_when_request_ide
 }
 
 #[tokio::test]
-async fn import_series_duplicate_destination_requires_catalog_for_already_imported() {
+async fn an_uncataloged_identical_destination_is_adopted_then_already_imported() {
+    duplicate_destination_case(true).await;
+}
+
+#[tokio::test]
+async fn an_uncataloged_different_destination_is_refused_and_both_files_kept() {
+    duplicate_destination_case(false).await;
+}
+
+/// An uncataloged file already at a series import's destination: adopted by
+/// the import when it holds the source's content, refused with both files
+/// kept when it does not. Once a catalog row holds the destination, another
+/// download of the same content is already imported.
+async fn duplicate_destination_case(identical: bool) {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
@@ -5686,10 +5704,11 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
     let import_repo = Arc::new(TrackingImportRepo::default());
     let app = base_app.with_test_overrides(|services| {
         services
-            .with_imports(import_repo)
+            .with_imports(import_repo.clone())
             .with_file_importer(Arc::new(CopyingFileImporter))
             .with_media_files(media_files)
     });
+    let app = with_client_job_registry(&app);
 
     let library_dir = tempfile::tempdir().expect("library tempdir");
     register_import_fixture_root(&app, MediaFacet::Series, library_dir.path()).await;
@@ -5796,6 +5815,19 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
     std::fs::File::create(&dest_path)
         .and_then(|file| file.set_len(duplicate_size))
         .expect("write duplicate destination");
+    if !identical {
+        use std::io::{Seek, Write};
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&dest_path)
+            .expect("open destination");
+        file.seek(std::io::SeekFrom::Start(duplicate_size / 2))
+            .and_then(|_| file.write_all(b"different"))
+            .expect("make the destination differ");
+    }
+    let destination_bytes = std::fs::read(&dest_path).expect("read destination");
+    let neighbour = dest_path.with_file_name("keep-me.txt");
+    std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
 
     let mut completed = completed_download_fixture_item(
         "series-skip-1",
@@ -5810,14 +5842,56 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         ("*scryer_title_id".to_string(), title.id.clone()),
         ("*scryer_facet".to_string(), "series".to_string()),
     ];
+    observe_client_job(&app, &completed).await;
 
     let result = crate::import::import::import_completed_download(&app, &user, &completed)
         .await
         .expect("completed series import should run");
-
+    let rows_at_destination = || async {
+        app.services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list catalog rows")
+            .into_iter()
+            .filter(|file| Path::new(&file.file_path) == dest_path)
+            .count()
+    };
+    // Whatever the outcome, the source stays (the import keeps it), the
+    // destination's content is untouched and nothing beside it is.
+    assert!(source_path.exists(), "{result:?}");
+    assert_eq!(
+        std::fs::read(&dest_path).expect("read destination"),
+        destination_bytes
+    );
+    assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+    if !identical {
+        // The episode's refusal names the series result, and as one only the
+        // operator can settle it is recorded failed, not queued again.
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Failed,
+            "{result:?}"
+        );
+        assert_eq!(
+            result.reason_code.as_deref(),
+            Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS),
+            "{result:?}"
+        );
+        assert!(result.needs_reconciliation, "{result:?}");
+        assert!(
+            import_repo.records.lock().await.iter().any(
+                |record| record.id == result.import_id && record.status == ImportStatus::Failed
+            ),
+            "{result:?}"
+        );
+        assert_eq!(rows_at_destination().await, 0);
+        return;
+    }
     assert_eq!(
         result.decision,
-        scryer_domain::ImportDecision::Skipped,
+        scryer_domain::ImportDecision::Imported,
         "unexpected import result: {result:?}"
     );
     assert_eq!(
@@ -5825,40 +5899,15 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         vec![episode.id.clone()],
         "unexpected import result: {result:?}"
     );
-    assert_eq!(result.skip_reason, Some(ImportSkipReason::DuplicateFile));
-    assert!(
-        result
-            .error_message
-            .as_deref()
-            .is_some_and(|message| message.contains("destination exists with identical contents")),
-        "expected duplicate destination message, got {:?}",
-        result.error_message
-    );
-
-    let retry_result = crate::import::import::import_completed_download(&app, &user, &completed)
-        .await
-        .expect("uncataloged duplicate retry should run");
     assert_eq!(
-        retry_result.skip_reason,
-        Some(ImportSkipReason::DuplicateFile),
-        "uncataloged duplicate retry should not become already imported: {retry_result:?}"
+        rows_at_destination().await,
+        1,
+        "one catalog row for this import"
     );
-
-    app.services
-        .library
-        .media_files
-        .insert_media_file(&crate::InsertMediaFileInput {
-            title_id: title.id.clone(),
-            file_path: crate::stored_paths::path_to_stored_string(&dest_path),
-            size_bytes: duplicate_size as i64,
-            role: crate::MediaFileRole::Primary,
-            ..Default::default()
-        })
-        .await
-        .expect("insert catalog row for duplicate destination");
 
     let mut cataloged_completed = completed.clone();
     cataloged_completed.download_client_item_id = "series-skip-2".to_string();
+    observe_client_job(&app, &cataloged_completed).await;
     let cataloged_result =
         crate::import::import::import_completed_download(&app, &user, &cataloged_completed)
             .await
@@ -5878,6 +5927,12 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         cataloged_result.skip_reason,
         Some(ImportSkipReason::AlreadyImported)
     );
+    assert_eq!(rows_at_destination().await, 1);
+    assert_eq!(
+        std::fs::read(&dest_path).expect("read destination"),
+        destination_bytes
+    );
+    assert!(source_path.exists());
 }
 
 /// Every video file that landed under `root`, so a test can prove that a
@@ -6224,6 +6279,58 @@ fn write_hd_pack_video(dir: &Path, file_name: &str, resolution: u32) -> std::pat
     path
 }
 
+/// `app` with a download registry that binds a client job when it is
+/// observed, as the download poller does for every job it sees before the
+/// job completes.
+fn with_client_job_registry(app: &AppUseCase) -> AppUseCase {
+    let registry = Arc::new(RecordingDownloadRegistry::default());
+    app.with_test_overrides(|services| services.with_download_registry(registry))
+}
+
+/// Observe a completed client job the way the download poller does, binding
+/// it to its download and returning that download's id.
+async fn observe_client_job(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+) -> scryer_domain::download_identity::DownloadId {
+    match app
+        .services
+        .workflow
+        .download_registry
+        .resolve_observation(&crate::download_identity::observed_completed_job(completed))
+        .await
+        .expect("observe the client job")
+    {
+        ObservationResolution::Resolved { download_id, .. } => download_id,
+        other => panic!("the client job should bind: {other:?}"),
+    }
+}
+
+/// Queue a manual import of `completed` under its download, as the manual
+/// import selection does, and return the import's id.
+async fn queue_manual_import_for_download(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+    download_id: &scryer_domain::download_identity::DownloadId,
+) -> String {
+    app.services
+        .workflow
+        .imports
+        .queue_import_request_with_identity_for_download(
+            ClientJobLocator::new(
+                Some(completed.client_id.as_str()),
+                &completed.client_type,
+                &completed.download_client_item_id,
+            ),
+            ImportType::ManualImport.as_str().to_string(),
+            "{}".to_string(),
+            None,
+            Some(download_id),
+        )
+        .await
+        .expect("queue the manual import")
+}
+
 fn series_pack_completed_download(
     item_id: &str,
     title_id: &str,
@@ -6417,6 +6524,7 @@ async fn regrab_import_records_a_visible_result_for_each_attempt() {
         import_artifacts,
         ..
     } = fixture;
+    let app = with_client_job_registry(&app);
     let source = tempfile::tempdir().unwrap();
     let filename = "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv";
     let payload = write_pack_video(source.path(), filename);
@@ -6432,6 +6540,8 @@ async fn regrab_import_records_a_visible_result_for_each_attempt() {
     for attempt in 0..3 {
         let download_id = scryer_domain::download_identity::DownloadId::new();
         completed.download_id = Some(download_id.to_wire());
+        // Each grab is a new download the poller binds the client job to.
+        assert_eq!(observe_client_job(&app, &completed).await, download_id);
         let result = {
             let _probe = probe_agrees_with_the_name(1920, 1080);
             tokio::time::timeout(
@@ -7927,6 +8037,7 @@ async fn automatic_mixed_pack_with_better_incumbent(missing_incumbent: bool) {
         ..Default::default()
     })
     .await;
+    let app = with_client_job_registry(&app);
     let second_episode =
         create_second_pack_episode(&app, &user, &title.id, episode.collection_id.clone()).await;
 
@@ -7941,6 +8052,7 @@ async fn automatic_mixed_pack_with_better_incumbent(missing_incumbent: bool) {
         "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
         initial_source.path(),
     );
+    observe_client_job(&app, &initial).await;
     let initial_result = {
         let _probe = probe_agrees_with_the_name(1920, 1080);
         crate::import::import::import_completed_download(&app, &user, &initial)
@@ -7988,6 +8100,7 @@ async fn automatic_mixed_pack_with_better_incumbent(missing_incumbent: bool) {
         "Fail.Closed.Pack.S01.1080p.WEB-DL",
         mixed_source.path(),
     );
+    observe_client_job(&app, &mixed).await;
     let result = {
         let _probes = probe_sequence_agrees_with_the_names([(1280, 720), (1920, 1080)]);
         crate::import::import::import_completed_download(&app, &user, &mixed)
@@ -9480,11 +9593,16 @@ async fn manual_import_of_a_file_already_in_place_is_satisfied_not_failed() {
     }];
     let source_root =
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root"));
+    // Both manual imports are queued under the download's id, as a manual
+    // import selection queues them.
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    let first_import = queue_manual_import_for_download(&app, &completed, &download_id).await;
+    let second_import = queue_manual_import_for_download(&app, &completed, &download_id).await;
 
     let first = crate::import_workflow::execute_manual_import(
         &app,
         &user,
-        "manual-import-lands-the-file",
+        &first_import,
         &title.id,
         Some(&completed),
         mappings.clone(),
@@ -9499,7 +9617,7 @@ async fn manual_import_of_a_file_already_in_place_is_satisfied_not_failed() {
     let second = crate::import_workflow::execute_manual_import(
         &app,
         &user,
-        "manual-import-already-in-place",
+        &second_import,
         &title.id,
         Some(&completed),
         mappings,
@@ -15358,6 +15476,7 @@ async fn list_download_history_page_includes_tracked_terminal_rows_when_client_h
                 status_messages: Vec::new(),
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
     tracked_history_item.facet = Some("movie".to_string());
@@ -15661,6 +15780,7 @@ async fn download_queue_subscription_bootstraps_from_runtime_cache_without_clien
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -15875,6 +15995,7 @@ async fn download_queue_commands_idle_poller_wakes_on_enqueue_and_recovers_on_it
             "nzbget",
             "emberfall-job",
             false,
+            false,
         )
         .await
         .expect("queue delete command");
@@ -15933,7 +16054,14 @@ async fn queue_delete_ends_bound_download_when_client_is_unavailable() {
     });
 
     let command = app
-        .delete_download_queue_item(&user, Some("client-bound"), "NZBGet", "bound-job", false)
+        .delete_download_queue_item(
+            &user,
+            Some("client-bound"),
+            "NZBGet",
+            "bound-job",
+            false,
+            false,
+        )
         .await
         .expect("queue delete command");
     assert_eq!(command.canonical_download_id, Some(canonical_download_id));
@@ -16089,6 +16217,7 @@ async fn completed_legacy_delete_heals_a_conflicting_reused_locator() {
             "weaver",
             "job-heal",
             false,
+            false,
             Some("admin"),
         )
         .await
@@ -16188,11 +16317,25 @@ async fn queue_delete_registry_miss_or_error_uses_legacy_command_and_still_execu
         base_app.with_test_overrides(|services| services.with_download_registry(registry.clone()));
 
     let missed = app
-        .delete_download_queue_item(&user, Some("client-miss"), "nzbget", "miss-job", false)
+        .delete_download_queue_item(
+            &user,
+            Some("client-miss"),
+            "nzbget",
+            "miss-job",
+            false,
+            false,
+        )
         .await
         .expect("queue legacy command after registry miss");
     let failed = app
-        .delete_download_queue_item(&user, Some("client-error"), "nzbget", "error-job", false)
+        .delete_download_queue_item(
+            &user,
+            Some("client-error"),
+            "nzbget",
+            "error-job",
+            false,
+            false,
+        )
         .await
         .expect("queue legacy command after registry error");
     assert_eq!(missed.canonical_download_id, None);
@@ -16831,6 +16974,111 @@ async fn ignoring_a_download_whose_import_settled_is_refused_with_its_reason() {
     );
     assert!(download_submissions.store.lock().await.is_empty());
     assert!(download_client.deleted_requests.lock().await.is_empty());
+}
+
+/// Retry now follows the same rule as its button: only an automatic import
+/// waiting out its retry backoff may run now. Anything else is refused with
+/// the reason code before the tracker is asked; inside the state the request
+/// reaches the tracker as its import retry.
+#[tokio::test]
+async fn retry_now_runs_only_an_import_waiting_out_its_backoff() {
+    crate::test_wait::within_deadline("retry an import now", async {
+        let download_client = Arc::new(StubDownloadClient::default());
+        let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+        let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+        let (tracked_tx, mut tracked_rx) = tokio::sync::mpsc::channel(4);
+        let (base_app, user) = bootstrap_with_cleanup_tracking(
+            download_client,
+            download_submissions,
+            pending_releases,
+        );
+        let app = base_app.with_test_overrides(|services| {
+            services.with_tracked_download_handle(
+                crate::tracked_downloads::TrackedDownloadHandle::new(tracked_tx),
+            )
+        });
+
+        let mut waiting =
+            queue_history_fixture_item("backoff-job-1", DownloadQueueState::Completed, 100);
+        waiting.title_id = None;
+        waiting.is_scryer_origin = true;
+        waiting.tracked_state = Some(TrackedDownloadState::ImportPending);
+        waiting.import_status = Some(ImportStatus::Pending);
+        waiting.import_type = Some(ImportType::SeriesDownload);
+        waiting.tracked_import_retry_at = Some("2026-12-09T20:00:00+00:00".to_string());
+        let mut about_to_run =
+            queue_history_fixture_item("pending-job-1", DownloadQueueState::Completed, 100);
+        about_to_run.title_id = None;
+        about_to_run.tracked_state = Some(TrackedDownloadState::ImportPending);
+        about_to_run.import_status = Some(ImportStatus::Pending);
+        publish_test_download_queue_snapshot(&app, vec![waiting.clone(), about_to_run.clone()])
+            .await;
+        assert!(
+            crate::integration::workflow::derive_download_queue_import_actions(&waiting)
+                .retry_import_now
+        );
+        assert!(
+            !crate::integration::workflow::derive_download_queue_import_actions(&about_to_run)
+                .retry_import_now
+        );
+
+        let error = app
+            .retry_tracked_download_import(
+                &user,
+                Some(&about_to_run.client_id),
+                &about_to_run.client_type,
+                &about_to_run.download_client_item_id,
+            )
+            .await
+            .expect_err("an import with no backoff is not waiting to be retried");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY),
+            "{error:?}"
+        );
+        assert!(
+            tracked_rx.try_recv().is_err(),
+            "a refusal never reaches the tracker"
+        );
+
+        let retry = {
+            let app = app.clone();
+            let user = user.clone();
+            let waiting = waiting.clone();
+            tokio::spawn(async move {
+                app.retry_tracked_download_import(
+                    &user,
+                    Some(&waiting.client_id),
+                    &waiting.client_type,
+                    &waiting.download_client_item_id,
+                )
+                .await
+            })
+        };
+        match tracked_rx
+            .recv()
+            .await
+            .expect("the tracker receives the retry")
+        {
+            crate::tracked_downloads::TrackedDownloadCommand::RetryImport { id, reply } => {
+                assert_eq!(
+                    id,
+                    crate::tracked_downloads::tracked_download_id(
+                        Some(&waiting.client_id),
+                        &waiting.client_type,
+                        &waiting.download_client_item_id,
+                    )
+                );
+                reply.send(Ok(())).expect("reply");
+            }
+            _ => panic!("expected the tracker's import retry"),
+        }
+        retry
+            .await
+            .expect("join")
+            .expect("an import waiting out its backoff runs now");
+    })
+    .await;
 }
 
 /// A settled download keeps a terminal outcome it already reached; the ignore
@@ -24326,6 +24574,7 @@ fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }
@@ -30624,4 +30873,258 @@ async fn a_pick_in_a_download_of_two_discs_copies_from_the_picked_files_disc() {
         "the pick reads only its own disc: {reads:?}"
     );
     assert_eq!(tree_bytes(&download_dir), before, "the discs are only read");
+}
+
+// ── operator removal: deleting the download's files ───────────────────────
+
+/// A plugin provider whose `qbittorrent` clients take torrents and delete
+/// their own files, so an operator removal can ask for the files to go.
+struct OperatorRemovalTorrentProvider;
+
+impl DownloadClientPluginProvider for OperatorRemovalTorrentProvider {
+    fn client_for_config(
+        &self,
+        _: &scryer_domain::DownloadClientConfig,
+    ) -> Option<Arc<dyn DownloadClient>> {
+        Some(Arc::new(StubDownloadClient {
+            native_data_removal: true,
+            ..Default::default()
+        }))
+    }
+
+    fn available_provider_types(&self) -> Vec<String> {
+        vec!["qbittorrent".to_string(), "torrent-blackhole".to_string()]
+    }
+
+    fn accepted_inputs_for_provider(&self, _: &str) -> Vec<String> {
+        vec!["magnet_uri".to_string(), "torrent_file".to_string()]
+    }
+}
+
+const OPERATOR_REMOVAL_JOB: &str = "removal-job";
+
+struct OperatorRemovalFixture {
+    app: AppUseCase,
+    user: User,
+    download_client: Arc<StubDownloadClient>,
+    commands: Arc<TrackingDownloadQueueCommandRepo>,
+}
+
+/// One bound download sitting in `client_type`'s client `client_id`.
+async fn operator_removal_fixture(client_id: &str, client_type: &str) -> OperatorRemovalFixture {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
+    let (mut base_app, user) =
+        bootstrap_with_delete_queue(download_client.clone(), commands.clone());
+    base_app
+        .services
+        .integrations
+        .download_client_plugin_provider = crate::RuntimeFeature::enabled(Arc::new(
+        OperatorRemovalTorrentProvider,
+    )
+        as Arc<dyn DownloadClientPluginProvider>);
+    base_app
+        .services
+        .integrations
+        .download_client_configs
+        .create(scryer_domain::DownloadClientConfig {
+            id: client_id.to_string(),
+            name: client_id.to_string(),
+            client_type: client_type.to_string(),
+            config_json: "{}".to_string(),
+            client_priority: 0,
+            is_enabled: true,
+            status: Default::default(),
+            last_error: None,
+            last_seen_at: None,
+            proxy_config_id: None,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        })
+        .await
+        .expect("create download client config");
+    let registry = Arc::new(RecordingDownloadRegistry::default());
+    registry
+        .bind(
+            ClientJobLocator::new(Some(client_id), client_type, OPERATOR_REMOVAL_JOB),
+            scryer_domain::download_identity::DownloadId::new(),
+        )
+        .await;
+    let app = base_app.with_test_overrides(|services| {
+        services
+            .with_download_registry(registry.clone())
+            .with_download_submissions(Arc::new(TrackingDownloadSubmissionRepo::default()))
+    });
+    OperatorRemovalFixture {
+        app,
+        user,
+        download_client,
+        commands,
+    }
+}
+
+impl OperatorRemovalFixture {
+    /// Run every queued removal and return what the client was asked to do.
+    async fn run_queued(&self, command_id: &str) -> Vec<(String, bool)> {
+        let token = tokio_util::sync::CancellationToken::new();
+        let handle = tokio::spawn(start_background_download_delete_poller(
+            self.app.clone(),
+            token.child_token(),
+        ));
+        crate::test_wait::within_deadline(
+            "operator removal completes",
+            self.commands.wait_completed(command_id),
+        )
+        .await;
+        token.cancel();
+        handle.await.expect("delete poller should stop cleanly");
+        self.download_client
+            .deleted_requests
+            .lock()
+            .await
+            .iter()
+            .map(|(_, _, id, _, remove_data)| (id.clone(), *remove_data))
+            .collect()
+    }
+
+    async fn remove(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        remove_data: bool,
+    ) -> AppResult<DownloadQueueCommandRecord> {
+        self.app
+            .delete_download_queue_item(
+                &self.user,
+                Some(client_id),
+                client_type,
+                OPERATOR_REMOVAL_JOB,
+                false,
+                remove_data,
+            )
+            .await
+    }
+}
+
+#[tokio::test]
+async fn operator_removal_deletes_files_only_when_asked() {
+    for (client_id, client_type) in [
+        ("client-weaver", "weaver"),
+        ("client-sab", "sabnzbd"),
+        ("client-qbit", "qbittorrent"),
+    ] {
+        for remove_data in [true, false] {
+            let fixture = operator_removal_fixture(client_id, client_type).await;
+            let command = fixture
+                .remove(client_id, client_type, remove_data)
+                .await
+                .expect("queue removal");
+            assert_eq!(command.remove_data, remove_data, "{client_type}");
+            assert_eq!(
+                fixture.run_queued(&command.id).await,
+                vec![(OPERATOR_REMOVAL_JOB.to_string(), remove_data)],
+                "{client_type} remove_data={remove_data}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn operator_removal_refuses_to_delete_files_a_client_cannot_delete() {
+    for (client_id, client_type) in [
+        ("client-nzbget", "nzbget"),
+        ("client-blackhole", "torrent-blackhole"),
+    ] {
+        let fixture = operator_removal_fixture(client_id, client_type).await;
+        let error = fixture
+            .remove(client_id, client_type, true)
+            .await
+            .expect_err("deleting files is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::integration::DOWNLOAD_FILES_DELETE_UNSUPPORTED),
+            "{client_type}"
+        );
+        assert!(fixture.commands.queued.lock().await.is_empty());
+
+        let options = fixture
+            .app
+            .download_removal_options(
+                &fixture.user,
+                Some(client_id),
+                client_type,
+                OPERATOR_REMOVAL_JOB,
+            )
+            .await
+            .expect("removal options");
+        assert!(!options.delete_files_available);
+        assert!(!options.delete_files_by_default);
+        assert_eq!(
+            options.delete_files_unavailable_reason,
+            Some(crate::error_reasons::integration::DOWNLOAD_FILES_DELETE_UNSUPPORTED)
+        );
+    }
+}
+
+#[tokio::test]
+async fn operator_removal_without_a_binding_keeps_the_files() {
+    let fixture = operator_removal_fixture("client-weaver", "weaver").await;
+    let error = fixture
+        .app
+        .delete_download_queue_item(
+            &fixture.user,
+            Some("client-weaver"),
+            "weaver",
+            "unbound-job",
+            false,
+            true,
+        )
+        .await
+        .expect_err("files of an unknown download are not deleted");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::integration::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES)
+    );
+}
+
+#[tokio::test]
+async fn queued_removal_keeps_the_files_once_the_client_cannot_delete_them() {
+    // A removal queued before the client changed: the executor checks again
+    // and removes the entry alone.
+    let fixture = operator_removal_fixture("client-nzbget", "nzbget").await;
+    let id = fixture
+        .commands
+        .seed_pending(Some("client-nzbget"), "nzbget", OPERATOR_REMOVAL_JOB, false)
+        .await;
+    fixture
+        .commands
+        .queued
+        .lock()
+        .await
+        .iter_mut()
+        .for_each(|record| record.remove_data = true);
+    assert_eq!(
+        fixture.run_queued(&id).await,
+        vec![(OPERATOR_REMOVAL_JOB.to_string(), false)]
+    );
+}
+
+#[tokio::test]
+async fn removal_options_offer_file_deletion_for_a_client_that_deletes_its_files() {
+    let fixture = operator_removal_fixture("client-qbit", "qbittorrent").await;
+    let options = fixture
+        .app
+        .download_removal_options(
+            &fixture.user,
+            Some("client-qbit"),
+            "qbittorrent",
+            OPERATOR_REMOVAL_JOB,
+        )
+        .await
+        .expect("removal options");
+    assert!(options.delete_files_available);
+    assert_eq!(options.delete_files_unavailable_reason, None);
+    // No grab record ties the download to a title, so automatic cleanup has
+    // no "remove completed" setting to follow and the box starts unticked.
+    assert!(!options.delete_files_by_default);
 }

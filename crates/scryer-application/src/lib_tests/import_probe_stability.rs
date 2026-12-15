@@ -24,7 +24,8 @@ async fn probe_stability_metadata_matrix() {
             "append",
             "sample",
         ] {
-            // The application's native version key includes inode identity on Unix.
+            // A file put in place under a new number, with the same length,
+            // time and content, is the same version: numbers decide nothing.
             if case == "inode" && !cfg!(unix) {
                 continue;
             }
@@ -116,7 +117,7 @@ async fn probe_stability_metadata_matrix() {
                     release.send(()).unwrap();
                 }
             );
-            let should_reject = matches!(case, "inode" | "append" | "sample");
+            let should_reject = matches!(case, "append" | "sample");
             match decision {
                 Ok(_) => assert!(!should_reject, "{case}"),
                 Err(rejection) => {
@@ -650,7 +651,7 @@ async fn an_import_matching_a_bad_file_is_refused_and_left_in_place() {
     let blocklist = Arc::new(MockBlocklistRepo::default());
     fixture.app.services.workflow.blocklist_repo = blocklist.clone();
     let (_directory, path) = bad_file_gate_source();
-    let proof = crate::fs_integrity::import_content_proof_async(&path)
+    let proof = crate::fs_integrity::recorded_content_proof_async(&path)
         .await
         .unwrap();
     blocklist.entries.lock().await.push(BlocklistEntry {

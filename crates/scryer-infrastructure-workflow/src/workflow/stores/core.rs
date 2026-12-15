@@ -46,7 +46,7 @@ const APPEND_DOMAIN_EVENT_INSERT_SQL: &str = "INSERT INTO domain_events (
          ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
 pub const DOWNLOAD_SUBMISSION_COLUMNS: &str = "id, title_id, facet, download_client_id, download_client_type, download_client_item_id, source_hint, source_provider_id, source_provider_name, source_kind, source_title, info_hash, release_size_bytes, release_listing_json, request_signature, purpose, episode_id, collection_id, series_movie_link_id, profile_slot";
 pub const IMPORT_COLUMNS: &str = "id, source_client_id, source_system, source_ref, import_type, status, payload_json, result_json, download_id, import_transfer_phase, import_transfer_bytes, import_transfer_total_bytes, import_transfer_started_at, import_transfer_updated_at, started_at, finished_at, created_at, updated_at";
-pub const DOWNLOAD_QUEUE_COMMAND_COLUMNS: &str = "id, action, canonical_download_id, client_id, client_type, download_client_item_id, is_history, status, error_text, requested_by_user_id, started_at, finished_at, created_at, updated_at";
+pub const DOWNLOAD_QUEUE_COMMAND_COLUMNS: &str = "id, action, canonical_download_id, client_id, client_type, download_client_item_id, is_history, remove_data, status, error_text, requested_by_user_id, started_at, finished_at, created_at, updated_at";
 
 #[derive(Clone)]
 pub struct NewWorkflowOperation {
@@ -903,6 +903,12 @@ pub async fn queue_import_request_with_identity_for_download(
                 )
                 .await?
             {
+                fill_missing_canonical_download_id_tx(
+                    tx,
+                    &existing_id,
+                    canonical_download_id.as_deref(),
+                )
+                .await?;
                 return Ok(existing_id);
             }
             let import_sql = if has_download_id {
@@ -950,14 +956,19 @@ pub async fn queue_import_request_with_identity_for_download(
             .await?;
 
             if has_download_id {
-                return find_active_import_by_download_id_tx(
+                let id = find_active_import_by_download_id_tx(
                     tx,
                     normalized_client_id.as_deref(),
                     &source_system,
                     download_id.as_deref(),
                 )
                 .await?
-                .ok_or_else(|| AppError::Repository("failed to reload durable import".into()));
+                .ok_or_else(|| AppError::Repository("failed to reload durable import".into()))?;
+                // The insert lands on an active import that may predate the
+                // download's id.
+                fill_missing_canonical_download_id_tx(tx, &id, canonical_download_id.as_deref())
+                    .await?;
+                return Ok(id);
             }
 
             let row = SqlRuntime::fetch_optional(
@@ -1054,6 +1065,30 @@ async fn payload_keeping_library_holds_mark_tx(
     serde_json::to_string(&payload)
         .map(Some)
         .map_err(|error| AppError::Repository(error.to_string()))
+}
+
+/// Gives the import `id` the download's canonical id when it has none. An
+/// id it already holds is never replaced. One write, and only when an id is
+/// supplied.
+async fn fill_missing_canonical_download_id_tx(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    canonical_download_id: Option<&str>,
+) -> AppResult<()> {
+    let Some(canonical_download_id) = canonical_download_id else {
+        return Ok(());
+    };
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "UPDATE imports SET canonical_download_id = {}
+         WHERE id = {} AND canonical_download_id IS NULL",
+        &[
+            SqlArg::Text(canonical_download_id.to_string()),
+            SqlArg::Text(id.to_string()),
+        ],
+    )
+    .await?;
+    Ok(())
 }
 
 async fn find_active_import_by_download_id_tx(
@@ -2637,6 +2672,7 @@ pub fn download_queue_command_from_row(row: &SqlRow) -> AppResult<DownloadQueueC
         client_type: row.text("client_type")?,
         download_client_item_id: row.text("download_client_item_id")?,
         is_history: row.bool("is_history")?,
+        remove_data: row.bool("remove_data")?,
         status: DownloadQueueDeleteStatus::parse(&status).ok_or_else(|| {
             AppError::Repository(format!("unknown download queue command status: {status}"))
         })?,

@@ -193,6 +193,7 @@ async fn seed_conflict(
         error_message: None,
         search_attempts: vec![],
         size_bytes: None,
+        linked_target: None,
         created_at: now.clone(),
         updated_at: now,
     };

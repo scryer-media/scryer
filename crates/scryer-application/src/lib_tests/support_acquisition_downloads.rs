@@ -3591,6 +3591,7 @@ impl TrackingDownloadQueueCommandRepo {
             client_type: client_type.to_string(),
             download_client_item_id: download_client_item_id.to_string(),
             is_history,
+            remove_data: false,
             status: scryer_domain::DownloadQueueDeleteStatus::Queued,
             error_text: None,
             requested_by_user_id: Some("admin".to_string()),
@@ -3620,6 +3621,7 @@ impl DownloadQueueCommandRepository for TrackingDownloadQueueCommandRepo {
         client_type: &str,
         download_client_item_id: &str,
         is_history: bool,
+        remove_data: bool,
         requested_by_user_id: Option<&str>,
     ) -> AppResult<DownloadQueueCommandRecord> {
         let id = self
@@ -3631,6 +3633,7 @@ impl DownloadQueueCommandRepository for TrackingDownloadQueueCommandRepo {
             .find(|record| record.id == id)
             .expect("seeded queued delete command");
         record.requested_by_user_id = requested_by_user_id.map(str::to_string);
+        record.remove_data |= remove_data;
         Ok(record.clone())
     }
 
@@ -3641,6 +3644,7 @@ impl DownloadQueueCommandRepository for TrackingDownloadQueueCommandRepo {
         client_type: &str,
         download_client_item_id: &str,
         is_history: bool,
+        remove_data: bool,
         requested_by_user_id: Option<&str>,
     ) -> AppResult<DownloadQueueCommandRecord> {
         let id = self
@@ -3653,6 +3657,7 @@ impl DownloadQueueCommandRepository for TrackingDownloadQueueCommandRepo {
             .expect("seeded queued delete command");
         record.canonical_download_id = canonical_download_id.copied();
         record.requested_by_user_id = requested_by_user_id.map(str::to_string);
+        record.remove_data |= remove_data;
         Ok(record.clone())
     }
 

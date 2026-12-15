@@ -887,6 +887,8 @@ const pt_BR: LocaleDictionary = {
     "A cópia foi mantida no destino porque a origem não contém mais o arquivo.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Não foi possível saber se o destino existente é o próprio arquivo de origem. Nada foi removido. Se um caminho mantido for exibido, a origem está nele em vez de no próprio nome.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "O nome de destino já contém um arquivo que esta importação não colocou, e o conteúdo dele é diferente do da origem. Os dois arquivos foram mantidos.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "O destino existente é o próprio arquivo de origem, então remover a origem removeria a única cópia. Nada foi removido.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -1401,6 +1403,8 @@ const pt_BR: LocaleDictionary = {
     "O download acompanhado não foi encontrado.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Somente um download cuja importação está bloqueada ou falhou pode ser ignorado.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Somente uma importação aguardando nova tentativa pode ser tentada novamente agora.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "O MTU do túnel está fora do intervalo permitido.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -1561,6 +1565,16 @@ const pt_BR: LocaleDictionary = {
     "Conflitos de titularidade de pasta não podem ser vinculados nem adotados.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "A pasta vinculada exige uma resolução explícita de titularidade antes da verificação.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "A pasta vinculada aponta para dentro de uma pasta da biblioteca, por isso não foi convertida.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "A pasta vinculada aponta para dentro da pasta de outro título, por isso não foi convertida.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Não é possível ler o destino da pasta vinculada, por isso ela não foi convertida.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "O armazenamento desta biblioteca não suporta links, por isso a pasta vinculada não foi convertida.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Não foi possível converter a pasta vinculada em uma pasta de links.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "O arquivo da exclusão do ciclo de vida mudou; é necessária uma nova avaliação.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
@@ -3689,6 +3703,12 @@ const pt_BR: LocaleDictionary = {
     "A política de proxies confiáveis é inválida.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "O perfil de semeadura é inválido.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "Este cliente de download não consegue excluir os arquivos de um download.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "Uma importação ainda está usando os arquivos deste download. Remova-o sem eles ou tente novamente mais tarde.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "Os arquivos deste download são ou podem ser arquivos da biblioteca, então não podem ser excluídos com ele.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "O descritor do plugin é incompatível com este SDK.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -7886,6 +7906,9 @@ const pt_BR: LocaleDictionary = {
   "queue.state.failed": "Falhou",
   "queue.state.ignored": "Ignorado",
   "queue.state.unknown": "Desconhecido",
+  "queue.retryImportNow": "Tentar importação novamente agora",
+  "queue.retryImportNowSuccess": "A importação será executada em instantes.",
+  "queue.retryImportNowFailed": "Falha ao tentar a importação novamente.",
   "queue.manualImport": "Importar manualmente",
   "queue.manualImporting": "Adicionando à fila…",
   "queue.transfer.copying": "Copiando",
@@ -8054,7 +8077,18 @@ const pt_BR: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Falha ao excluir os downloads selecionados.",
   "queue.bulkDeleteConfirmTitle": "Remover os selecionados do downloader",
   "queue.bulkDeleteConfirmDescription":
-    "Remover {{count}} downloads selecionados do downloader? Eles serão ignorados depois que a remoção for concluída.",
+    "Remover {{count}} downloads selecionados do downloader? Os arquivos deles ficam no disco. Eles serão ignorados depois que a remoção for concluída.",
+  "queue.removeDialog.deleteFiles": "Excluir arquivos baixados",
+  "queue.removeDialog.filesDeleted":
+    "O cliente de download exclui os arquivos deste download junto com ele.",
+  "queue.removeDialog.filesKept":
+    "Os arquivos do download ficam no disco. Só a entrada no downloader é removida.",
+  "queue.seedingWarning.unmet":
+    "Este torrent não atingiu sua meta de seed. Removê-lo interrompe o seed agora.",
+  "queue.seedingWarning.unknown":
+    "O Scryer não consegue saber se este torrent atingiu sua meta de seed. Removê-lo interrompe o seed agora.",
+  "queue.markFailedConfirmDescription":
+    "A release entra na lista de bloqueio e o cliente de download exclui este download e seus arquivos.",
   "queue.manualUnavailableForResult":
     "A fila manual não está disponível para este resultado.",
   "queue.belowMinimumSeeders":

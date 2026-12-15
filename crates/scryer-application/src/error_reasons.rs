@@ -344,6 +344,20 @@ pub mod library {
     /// Linked folder requires explicit ownership resolution before scanning.
     pub const LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING: &str =
         "LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING";
+    /// A linked title folder points at a library root, at a folder that holds
+    /// one, or at a folder inside one, so it is not converted.
+    pub const LINKED_FOLDER_TARGET_IN_LIBRARY: &str = "LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY";
+    /// A linked title folder points at a title's recorded folder, at a folder
+    /// inside one, or at a folder that holds one, so it is not converted.
+    pub const LINKED_FOLDER_TARGET_IN_TITLE_FOLDER: &str =
+        "LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER";
+    /// The folder a linked title folder points at cannot be read.
+    pub const LINKED_FOLDER_TARGET_UNAVAILABLE: &str = "LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE";
+    /// The library's filesystem cannot hold the links a linked title folder
+    /// is converted into.
+    pub const LINKED_FOLDER_LINKS_NOT_SUPPORTED: &str = "LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED";
+    /// Converting a linked title folder failed and was undone.
+    pub const LINKED_FOLDER_CONVERSION_FAILED: &str = "LIBRARY_LINKED_FOLDER_CONVERSION_FAILED";
     /// Automatic title discovery depth limit reached.
     pub const AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED: &str =
         "LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED";
@@ -482,6 +496,11 @@ pub mod library {
         SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
         MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER,
         LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING,
+        LINKED_FOLDER_TARGET_IN_LIBRARY,
+        LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
+        LINKED_FOLDER_TARGET_UNAVAILABLE,
+        LINKED_FOLDER_LINKS_NOT_SUPPORTED,
+        LINKED_FOLDER_CONVERSION_FAILED,
         AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED,
         DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY,
         TITLE_REQUIRED,
@@ -4955,6 +4974,10 @@ pub mod integration {
     /// The tracked download is not in a state that can be ignored: only a
     /// download whose import is blocked or failed can be.
     pub const TRACKED_DOWNLOAD_NOT_IGNORABLE: &str = "INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE";
+    /// The tracked download's automatic import is not waiting out a retry
+    /// backoff, so there is no waiting attempt to run now.
+    pub const TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY: &str =
+        "INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY";
     /// Max queries per minute must be at least 1, or empty for no budget.
     pub const MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE: &str =
         "INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE";
@@ -5048,9 +5071,20 @@ pub mod integration {
     pub const WIREGUARD_ADDRESS_INVALID: &str = "INTEGRATION_WIREGUARD_ADDRESS_INVALID";
     /// The seeding profile is invalid.
     pub const SEEDING_PROFILE_INVALID: &str = "INTEGRATION_SEEDING_PROFILE_INVALID";
+    /// The download client cannot be asked to delete a download's files.
+    pub const DOWNLOAD_FILES_DELETE_UNSUPPORTED: &str =
+        "INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED";
+    /// The download's files are, or may be, the library's own files.
+    pub const DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES: &str =
+        "INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES";
+    /// An import is still using the download's files.
+    pub const DOWNLOAD_FILES_IN_USE: &str = "INTEGRATION_DOWNLOAD_FILES_IN_USE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SEEDING_PROFILE_INVALID,
+        DOWNLOAD_FILES_DELETE_UNSUPPORTED,
+        DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES,
+        DOWNLOAD_FILES_IN_USE,
         INDEXER_PROVIDER_UNAVAILABLE,
         PLUGIN_RETURNED_INVALID_CONFIG_FIELDS,
         INDEXER_SETTINGS_CHANGED_DURING_VALIDATION,
@@ -5157,6 +5191,7 @@ pub mod integration {
         TRACKED_DOWNLOAD_NOT_FOUND,
         TRACKED_DOWNLOAD_BUSY_PROCESSING,
         TRACKED_DOWNLOAD_NOT_IGNORABLE,
+        TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY,
         IMPORT_TRACKING_STATE_NOT_ELIGIBLE,
         IMPORT_TRACKING_DOWNLOAD_CHANGED,
         IMPORT_TRACKING_ALREADY_RESOLVED,
@@ -6245,6 +6280,8 @@ pub mod import {
     pub const DESTINATION_ALIAS_UNKNOWN: &str = "IMPORT_DESTINATION_ALIAS_UNKNOWN";
     /// A copy that failed was kept at its destination, named by [`KEPT_PATH_FACT`], because the source no longer holds the file.
     pub const COPY_KEPT_SOURCE_GONE: &str = "IMPORT_COPY_KEPT_SOURCE_GONE";
+    /// A file this import did not record already holds the destination name, and its content is not the source's at the operator's verification depth. Both files were kept.
+    pub const DESTINATION_CONTENT_DIFFERS: &str = "IMPORT_DESTINATION_CONTENT_DIFFERS";
     /// The library file an import would replace could not be compared with the source, so it was left in place and the import is retried.
     pub const INCUMBENT_IDENTITY_UNDECIDED: &str = "IMPORT_INCUMBENT_IDENTITY_UNDECIDED";
     /// Automatic import of a download ran several passes in a row that ended the same way and imported nothing new, so it stopped retrying. Retrying the import starts the count again.
@@ -6491,6 +6528,7 @@ pub mod import {
         DESTINATION_IS_SOURCE,
         DESTINATION_ALIAS_UNKNOWN,
         COPY_KEPT_SOURCE_GONE,
+        DESTINATION_CONTENT_DIFFERS,
     ];
 
     /// The path where a failed copy was kept.

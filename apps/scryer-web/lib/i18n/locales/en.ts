@@ -232,6 +232,12 @@ const en: LocaleDictionary = {
     "The trusted proxy policy is invalid.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "The seeding profile is invalid.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "This download client cannot delete a download's files.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "An import is still using this download's files. Remove it without them, or try again later.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "This download's files are or may be library files, so they cannot be deleted with it.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "The plugin descriptor is incompatible with this SDK.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -1382,6 +1388,8 @@ const en: LocaleDictionary = {
     "The copy was kept at its destination because the source no longer holds the file.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Could not tell whether the existing destination is the source file itself. Nothing was removed. If a kept path is shown, the source is there instead of at its own name.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "A file this import did not place already holds the destination name, and its content differs from the source's. Both files were kept.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "The existing destination is the source file itself, so removing the source would remove the only copy. Nothing was removed.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -1888,6 +1896,8 @@ const en: LocaleDictionary = {
     "Tracked download was not found.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Only a download whose import is blocked or failed can be ignored.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Only an import waiting to retry can be retried now.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "The tunnel MTU is outside the allowed range.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -2045,6 +2055,16 @@ const en: LocaleDictionary = {
     "Folder ownership conflicts cannot be bound or adopted.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Linked folder requires explicit ownership resolution before scanning.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "The linked folder points into a library folder, so it was not converted.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "The linked folder points into another title's folder, so it was not converted.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "The linked folder's target cannot be read, so it was not converted.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "This library's storage cannot hold links, so the linked folder was not converted.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "The linked folder could not be converted into a folder of links.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Lifecycle deletion file changed; re-evaluation required.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
@@ -7398,6 +7418,9 @@ const en: LocaleDictionary = {
   "queue.state.failed": "Failed",
   "queue.state.ignored": "Ignored",
   "queue.state.unknown": "Unknown",
+  "queue.retryImportNow": "Retry import now",
+  "queue.retryImportNowSuccess": "The import will run shortly.",
+  "queue.retryImportNowFailed": "Failed to retry the import.",
   "queue.manualImport": "Manual Import",
   "queue.manualImporting": "Queueing…",
   "queue.transfer.copying": "Copying",
@@ -7563,7 +7586,18 @@ const en: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Failed to delete selected downloads.",
   "queue.bulkDeleteConfirmTitle": "Remove selected from downloader",
   "queue.bulkDeleteConfirmDescription":
-    "Remove {{count}} selected downloads from the downloader? They will be ignored after removal succeeds.",
+    "Remove {{count}} selected downloads from the downloader? Their files stay on disk. They will be ignored after removal succeeds.",
+  "queue.removeDialog.deleteFiles": "Delete downloaded files",
+  "queue.removeDialog.filesDeleted":
+    "The download client deletes this download's files along with it.",
+  "queue.removeDialog.filesKept":
+    "The download's files stay on disk. Only the downloader's entry is removed.",
+  "queue.seedingWarning.unmet":
+    "This torrent has not met its seeding goal. Removing it stops seeding now.",
+  "queue.seedingWarning.unknown":
+    "Scryer cannot tell whether this torrent has met its seeding goal. Removing it stops seeding now.",
+  "queue.markFailedConfirmDescription":
+    "The release is blocklisted and the download client deletes this download and its files.",
   "queue.manualUnavailableForResult":
     "Manual queue unavailable for this result.",
   "queue.belowMinimumSeeders": "Too few seeders for this indexer's minimum.",

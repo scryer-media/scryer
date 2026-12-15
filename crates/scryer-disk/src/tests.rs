@@ -91,6 +91,12 @@ struct Scripted {
     /// A path whose open to read hands back a handle on a folder, as a name
     /// swapped for one between its reading and its open would.
     opens_as_folder: Mutex<Option<PathBuf>>,
+    /// What a link read of a path answers; the path itself when absent.
+    link_targets: Mutex<HashMap<PathBuf, PathBuf>>,
+    /// Whether listings report links as regular files.
+    hides_links: Mutex<bool>,
+    /// What a resolve of a path answers; the path itself when absent.
+    resolved: Mutex<HashMap<PathBuf, PathBuf>>,
 }
 
 impl Scripted {
@@ -120,6 +126,20 @@ impl Scripted {
                 })
                 .collect(),
         );
+    }
+    /// A resolve of `path` answers `resolved`.
+    fn resolves_to(&self, path: &str, resolved: &str) {
+        self.resolved
+            .lock()
+            .unwrap()
+            .insert(PathBuf::from(path), PathBuf::from(resolved));
+    }
+    /// A link read of `path` answers `target`.
+    fn links_to(&self, path: &str, target: &str) {
+        self.link_targets
+            .lock()
+            .unwrap()
+            .insert(PathBuf::from(path), PathBuf::from(target));
     }
     fn holds(&self, path: &str, bytes: &[u8]) {
         self.contents
@@ -329,11 +349,18 @@ impl DiskBackend for Scripted {
         Ok(!listing.is_empty())
     }
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
-        self.record("canonicalize", path)
-            .map(|()| path.to_path_buf())
+        self.record("canonicalize", path)?;
+        let scripted = self.resolved.lock().unwrap().get(path).cloned();
+        Ok(scripted.unwrap_or_else(|| path.to_path_buf()))
     }
     fn read_link(&self, path: &Path) -> io::Result<PathBuf> {
-        self.record("read_link", path).map(|()| path.to_path_buf())
+        self.record("read_link", path)?;
+        let scripted = self.link_targets.lock().unwrap().get(path).cloned();
+        Ok(scripted.unwrap_or_else(|| path.to_path_buf()))
+    }
+    fn listings_hide_links(&self, dir: &Path) -> io::Result<bool> {
+        self.record("statfs", dir)?;
+        Ok(*self.hides_links.lock().unwrap())
     }
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         self.record("remove_file", path)
@@ -491,10 +518,12 @@ fn p(path: &str) -> PathBuf {
 }
 
 mod aside;
+mod behind_link;
 mod copying;
 mod guard;
 mod hashed;
 mod link;
+mod links;
 mod mark;
 mod place;
 mod stored_version;
@@ -3534,4 +3563,112 @@ fn a_positioned_write_through_a_read_handle_fails_on_the_path() {
         .expect_err("a read-only handle takes no bytes");
     assert_eq!((error.verb(), error.path()), (DiskVerb::Write, &*path));
     assert_eq!(std::fs::read(&path).expect("fixture"), b"kept");
+}
+
+#[test]
+fn an_approved_folder_stands_until_its_path_resolves_elsewhere_or_it_is_renumbered() {
+    let scratch = tempfile::tempdir().expect("scratch");
+    let folder = scratch.path().join("library");
+    std::fs::create_dir(&folder).expect("folder");
+    let disk = Disk::with_seams(Arc::new(SystemBackend), Arc::new(SystemClock));
+
+    let approved = disk.approve_folder_blocking(&folder).expect("approve");
+    assert_eq!(approved.path(), &*folder);
+    assert_eq!(
+        approved.resolved(),
+        &*std::fs::canonicalize(&folder).expect("resolved")
+    );
+    std::fs::write(folder.join("placed.mkv"), b"synthetic").expect("placed");
+    assert_eq!(
+        disk.approved_folder_standing_blocking(&approved)
+            .expect("standing"),
+        FolderStanding::Same,
+        "a file landing in the folder does not change the folder"
+    );
+
+    // What crosses a process boundary reads back as the same approval.
+    let stored = FolderApproval::of(&approved);
+    assert_eq!(
+        disk.approved_folder_standing_blocking(&stored.read_back())
+            .expect("standing of a stored approval"),
+        FolderStanding::Same
+    );
+    assert!(
+        ApprovedFolder::from_stored(folder.clone(), folder.clone(), "not a mark").is_none(),
+        "text the service did not write is no approval"
+    );
+
+    // Another folder at the same path, as a union mount shows one folder
+    // under other numbers: the path still resolves where it did.
+    let other = scratch.path().join("library-other");
+    std::fs::create_dir(&other).expect("other folder");
+    let old = scratch.path().join("library-old");
+    std::fs::rename(&folder, &old).expect("move approved folder away");
+    std::fs::rename(&other, &folder).expect("another folder takes the name");
+    assert_eq!(
+        disk.approved_folder_standing_blocking(&approved)
+            .expect("standing"),
+        FolderStanding::Renumbered
+    );
+
+    // The name becomes a link to another place.
+    #[cfg(unix)]
+    {
+        std::fs::remove_dir(&folder).expect("remove folder");
+        std::os::unix::fs::symlink(&old, &folder).expect("link");
+        assert_eq!(
+            disk.approved_folder_standing_blocking(&approved)
+                .expect("standing"),
+            FolderStanding::Elsewhere {
+                resolved: std::fs::canonicalize(&old).expect("resolved"),
+            }
+        );
+    }
+}
+
+/// An approval as a caller carries it to another process.
+struct FolderApproval {
+    path: PathBuf,
+    resolved: PathBuf,
+    read: String,
+}
+
+impl FolderApproval {
+    fn of(approved: &ApprovedFolder) -> Self {
+        Self {
+            path: approved.path().to_path_buf(),
+            resolved: approved.resolved().to_path_buf(),
+            read: approved.to_stored(),
+        }
+    }
+
+    fn read_back(&self) -> ApprovedFolder {
+        ApprovedFolder::from_stored(self.path.clone(), self.resolved.clone(), &self.read)
+            .expect("a stored approval reads back")
+    }
+}
+
+#[test]
+fn only_an_existing_directory_is_approved() {
+    let scratch = tempfile::tempdir().expect("scratch");
+    let disk = Disk::with_seams(Arc::new(SystemBackend), Arc::new(SystemClock));
+
+    let file = scratch.path().join("file.mkv");
+    std::fs::write(&file, b"synthetic").expect("file");
+    let error = disk
+        .approve_folder_blocking(&file)
+        .expect_err("a file is not a folder");
+    assert_eq!(error.path(), &*file);
+
+    let missing = scratch.path().join("missing");
+    disk.approve_folder_blocking(&missing)
+        .expect_err("a missing folder is not approved");
+
+    // An approved folder that is gone does not stand.
+    let folder = scratch.path().join("library");
+    std::fs::create_dir(&folder).expect("folder");
+    let approved = disk.approve_folder_blocking(&folder).expect("approve");
+    std::fs::remove_dir(&folder).expect("remove folder");
+    disk.approved_folder_standing_blocking(&approved)
+        .expect_err("a removed folder has no standing");
 }

@@ -883,6 +883,8 @@ const it: LocaleDictionary = {
     "La copia è stata mantenuta nella destinazione perché l'origine non contiene più il file.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Impossibile stabilire se la destinazione esistente sia lo stesso file di origine. Non è stato rimosso nulla. Se viene mostrato un percorso conservato, l'origine si trova lì invece che con il proprio nome.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "Il nome di destinazione è già occupato da un file che questa importazione non ha collocato, e il suo contenuto è diverso da quello dell'origine. Entrambi i file sono stati mantenuti.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "La destinazione esistente è lo stesso file di origine, quindi rimuovere l'origine eliminerebbe l'unica copia. Non è stato rimosso nulla.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -1398,6 +1400,8 @@ const it: LocaleDictionary = {
     "Download monitorato non trovato.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Si può ignorare solo un download la cui importazione è bloccata o non riuscita.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Solo un'importazione in attesa di un nuovo tentativo può essere riprovata ora.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "L'MTU del tunnel è fuori dall'intervallo consentito.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -1557,6 +1561,16 @@ const it: LocaleDictionary = {
     "I conflitti di proprietà delle cartelle non possono essere collegati o adottati.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "La cartella collegata richiede una risoluzione esplicita della proprietà prima della scansione.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "La cartella collegata punta all'interno di una cartella della libreria, quindi non è stata convertita.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "La cartella collegata punta all'interno della cartella di un altro titolo, quindi non è stata convertita.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Impossibile leggere la destinazione della cartella collegata, quindi non è stata convertita.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "L'archiviazione di questa libreria non supporta i collegamenti, quindi la cartella collegata non è stata convertita.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Impossibile convertire la cartella collegata in una cartella di collegamenti.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Il file dell'eliminazione del ciclo di vita è cambiato; è necessaria una nuova valutazione.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
@@ -3678,6 +3692,12 @@ const it: LocaleDictionary = {
     "Il criterio dei proxy attendibili non è valido.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "Il profilo di seeding non è valido.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "Questo client di download non può eliminare i file di un download.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "Un'importazione sta ancora usando i file di questo download. Rimuovilo senza i file o riprova più tardi.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "I file di questo download sono o potrebbero essere file della libreria, quindi non possono essere eliminati con esso.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "Il descrittore del plugin non è compatibile con questo SDK.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -7886,6 +7906,9 @@ const it: LocaleDictionary = {
   "queue.state.failed": "Fallito",
   "queue.state.ignored": "Ignorato",
   "queue.state.unknown": "Sconosciuto",
+  "queue.retryImportNow": "Riprova importazione ora",
+  "queue.retryImportNowSuccess": "L'importazione partirà a breve.",
+  "queue.retryImportNowFailed": "Impossibile riprovare l'importazione.",
   "queue.manualImport": "Importazione manuale",
   "queue.manualImporting": "Aggiunta alla coda…",
   "queue.transfer.copying": "Copia",
@@ -8059,7 +8082,18 @@ const it: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Impossibile eliminare i download selezionati.",
   "queue.bulkDeleteConfirmTitle": "Rimuovi i selezionati dal downloader",
   "queue.bulkDeleteConfirmDescription":
-    "Rimuovere {{count}} download selezionati dal downloader? Verranno ignorati una volta completata la rimozione.",
+    "Rimuovere {{count}} download selezionati dal downloader? I loro file restano sul disco. Verranno ignorati una volta completata la rimozione.",
+  "queue.removeDialog.deleteFiles": "Elimina i file scaricati",
+  "queue.removeDialog.filesDeleted":
+    "Il client di download elimina anche i file di questo download.",
+  "queue.removeDialog.filesKept":
+    "I file del download restano sul disco. Viene rimossa solo la voce nel downloader.",
+  "queue.seedingWarning.unmet":
+    "Questo torrent non ha raggiunto il suo obiettivo di seeding. Rimuoverlo interrompe subito il seeding.",
+  "queue.seedingWarning.unknown":
+    "Scryer non può sapere se questo torrent ha raggiunto il suo obiettivo di seeding. Rimuoverlo interrompe subito il seeding.",
+  "queue.markFailedConfirmDescription":
+    "La release viene aggiunta alla blocklist e il client di download elimina questo download e i suoi file.",
   "queue.manualUnavailableForResult":
     "L'accodamento manuale non è disponibile per questo risultato.",
   "queue.belowMinimumSeeders":

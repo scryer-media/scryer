@@ -92,7 +92,7 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | section | keys |
 |---|---|
 | `quality_profiles` | total, global_scoring_persona, profiles[{pseudonym, global_default, criteria}] |
-| `indexers` | total, by_provider_type{type:{enabled,disabled}}, interactive_search_enabled, auto_search_enabled, with_proxy, health_status, last_error_codes |
+| `indexers` | total, by_provider_type{type:{enabled,disabled}}, interactive_search_enabled, auto_search_enabled, with_proxy, health_status{`ok`, `degraded`, `failing`, `backing_off`, `disabled`, `unknown`: count; from searches in the last 24 hours and the last recorded error; `unknown` means no search since startup and no recorded error}, last_error_codes |
 | `download_clients` | total, by_client_type, status, with_remote_path_mappings |
 | `libraries` | total, by_facet, root_folders, root_folders_by_facet, by_added_quality_profile_count{added quality profiles: libraries} (libraries that add none are not listed) |
 | `rule_sets` | user{total,enabled,by_phase}, managed{total,enabled,disabled_reason_codes}, packs[...] |

@@ -2,16 +2,17 @@ import { canRetryDownloadPassword } from "@/lib/hooks/use-download-password-retr
 import { canReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
 import {
   ArrowDownToLine,
-  ShieldBan,
   EyeOff,
   Eye,
   CircleOff,
   Link2,
+  ListX,
   PackageOpen,
   Pause,
   Play,
+  Replace,
+  RotateCcw,
   Trash2,
-  XCircle,
 } from "lucide-react";
 import { memo } from "react";
 
@@ -60,6 +61,7 @@ export type QueueRowItemProps = {
   onPause: () => void;
   onResume: () => void;
   onManualImport: () => void;
+  onRetryImportNow: () => void;
   onAssignTitle: () => void;
   onIgnore: () => void;
   onSetImportDismissed: () => void;
@@ -89,6 +91,7 @@ export const QueueRowItem = memo(function QueueRowItem({
   onPause,
   onResume,
   onManualImport,
+  onRetryImportNow,
   onAssignTitle,
   onIgnore,
   onSetImportDismissed,
@@ -261,6 +264,30 @@ export const QueueRowItem = memo(function QueueRowItem({
             </span>
           </Button>
         )}
+        {row.canRetryImportNow && (
+          <Button
+            id={selectorId(
+              "activity",
+              activeTab,
+              "retry-import-now",
+              rowSelectorKey,
+            )}
+            type="button"
+            size="sm"
+            variant="secondary"
+            className={`flex-1 ${rowActionVisualClass}`}
+            disabled={isRowFullyBusy}
+            onClick={() => {
+              if (isActionLoading || isRowBlocked) {
+                return;
+              }
+              onRetryImportNow();
+            }}
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <span>{t("queue.retryImportNow")}</span>
+          </Button>
+        )}
         {row.canAssignTitle && (
           <Button
             id={selectorId(
@@ -363,6 +390,25 @@ export const QueueRowItem = memo(function QueueRowItem({
             <span>{t("queue.releaseHeldSources")}</span>
           </Button>
         )}
+        {/* Least to most disruptive: the entry only, then a blocklist that
+            searches for a replacement, then one that does not. */}
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          id={selectorId("activity", activeTab, "delete", rowSelectorKey)}
+          className={`flex-1 ${rowActionVisualClass}`}
+          disabled={isRowFullyBusy}
+          onClick={() => {
+            if (isActionLoading || isRowBlocked) {
+              return;
+            }
+            onRequestDelete();
+          }}
+        >
+          <ListX className="h-4 w-4" aria-hidden="true" />
+          <span>{t("queue.removeFromDownloader")}</span>
+        </Button>
         {row.canMarkFailed && (
           <Button
             type="button"
@@ -377,7 +423,7 @@ export const QueueRowItem = memo(function QueueRowItem({
               onMarkFailedSearchAgain();
             }}
           >
-            <ShieldBan className="h-4 w-4" aria-hidden="true" />
+            <Replace className="h-4 w-4" aria-hidden="true" />
             <span>{t("queue.markFailedSearchAgain")}</span>
           </Button>
         )}
@@ -385,7 +431,7 @@ export const QueueRowItem = memo(function QueueRowItem({
           <Button
             type="button"
             size="sm"
-            variant="secondary"
+            variant="destructive"
             className={`flex-1 ${rowActionVisualClass}`}
             disabled={isRowFullyBusy}
             onClick={() => {
@@ -395,27 +441,10 @@ export const QueueRowItem = memo(function QueueRowItem({
               onMarkFailedOnly();
             }}
           >
-            <XCircle className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
             <span>{t("queue.markFailedOnly")}</span>
           </Button>
         )}
-        <Button
-          type="button"
-          size="sm"
-          variant="destructive"
-          id={selectorId("activity", activeTab, "delete", rowSelectorKey)}
-          className={`flex-1 ${rowActionVisualClass}`}
-          disabled={isRowFullyBusy}
-          onClick={() => {
-            if (isActionLoading || isRowBlocked) {
-              return;
-            }
-            onRequestDelete();
-          }}
-        >
-          <Trash2 className="h-4 w-4" />
-          <span>{t("label.delete")}</span>
-        </Button>
       </div>
     </div>
   );

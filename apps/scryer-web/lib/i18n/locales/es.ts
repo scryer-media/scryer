@@ -889,6 +889,8 @@ const es: LocaleDictionary = {
     "La copia se conservó en su destino porque el origen ya no contiene el archivo.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "No se pudo saber si el destino existente es el propio archivo de origen. No se eliminó nada. Si se muestra una ruta conservada, el origen está allí en lugar de con su propio nombre.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "El nombre de destino ya lo ocupa un archivo que esta importación no colocó, y su contenido difiere del del origen. Se conservaron ambos archivos.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "El destino existente es el propio archivo de origen, así que eliminar el origen eliminaría la única copia. No se eliminó nada.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -1401,6 +1403,8 @@ const es: LocaleDictionary = {
     "No se encontró la descarga rastreada.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Solo se puede ignorar una descarga cuya importación esté bloqueada o haya fallado.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Solo se puede reintentar ahora una importación que espera un nuevo intento.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "La MTU del túnel está fuera del rango permitido.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -1560,6 +1564,16 @@ const es: LocaleDictionary = {
     "Los conflictos de propiedad de carpetas no se pueden asociar ni adoptar.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "La carpeta vinculada requiere resolver explícitamente su propiedad antes de escanear.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "La carpeta vinculada apunta dentro de una carpeta de la biblioteca, por lo que no se convirtió.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "La carpeta vinculada apunta dentro de la carpeta de otro título, por lo que no se convirtió.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "No se puede leer el destino de la carpeta vinculada, por lo que no se convirtió.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "El almacenamiento de esta biblioteca no admite enlaces, por lo que la carpeta vinculada no se convirtió.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "No se pudo convertir la carpeta vinculada en una carpeta de enlaces.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "El archivo de la eliminación del ciclo de vida cambió; se requiere una nueva evaluación.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
@@ -3694,6 +3708,12 @@ const es: LocaleDictionary = {
     "La política de proxies de confianza no es válida.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "El perfil de compartición no es válido.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "Este cliente de descarga no puede eliminar los archivos de una descarga.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "Una importación aún está usando los archivos de esta descarga. Quítala sin ellos o inténtalo más tarde.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "Los archivos de esta descarga son o pueden ser archivos de la biblioteca, así que no se pueden eliminar con ella.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "El descriptor del plugin no es compatible con este SDK.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -7910,6 +7930,9 @@ const es: LocaleDictionary = {
   "queue.state.failed": "Fallido",
   "queue.state.ignored": "Ignorado",
   "queue.state.unknown": "Desconocido",
+  "queue.retryImportNow": "Reintentar importación ahora",
+  "queue.retryImportNowSuccess": "La importación se ejecutará en breve.",
+  "queue.retryImportNowFailed": "No se pudo reintentar la importación.",
   "queue.manualImport": "Importar manualmente",
   "queue.manualImporting": "Añadiendo a la cola…",
   "queue.transfer.copying": "Copiando",
@@ -8081,7 +8104,18 @@ const es: LocaleDictionary = {
     "No se pudieron eliminar las descargas seleccionadas.",
   "queue.bulkDeleteConfirmTitle": "Quitar las seleccionadas del descargador",
   "queue.bulkDeleteConfirmDescription":
-    "¿Quitar {{count}} descargas seleccionadas del descargador? Se ignorarán cuando la eliminación se complete.",
+    "¿Quitar {{count}} descargas seleccionadas del descargador? Sus archivos se quedan en el disco. Se ignorarán cuando la eliminación se complete.",
+  "queue.removeDialog.deleteFiles": "Eliminar los archivos descargados",
+  "queue.removeDialog.filesDeleted":
+    "El cliente de descarga elimina los archivos de esta descarga junto con ella.",
+  "queue.removeDialog.filesKept":
+    "Los archivos de la descarga se quedan en el disco. Solo se quita la entrada del descargador.",
+  "queue.seedingWarning.unmet":
+    "Este torrent no ha alcanzado su objetivo de siembra. Al quitarlo, deja de sembrar ahora.",
+  "queue.seedingWarning.unknown":
+    "Scryer no puede saber si este torrent ha alcanzado su objetivo de siembra. Al quitarlo, deja de sembrar ahora.",
+  "queue.markFailedConfirmDescription":
+    "La release se añade a la lista de bloqueo y el cliente de descarga elimina esta descarga y sus archivos.",
   "queue.manualUnavailableForResult":
     "La cola manual no está disponible para este resultado.",
   "queue.belowMinimumSeeders":

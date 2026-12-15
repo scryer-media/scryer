@@ -46,6 +46,32 @@ pub struct WalkedDirectory {
     symlinked_subdirs: HashSet<PathBuf>,
 }
 
+/// The linked folders a walk listed, outermost only: a link inside a linked
+/// folder is reproduced with the folder that holds it.
+#[derive(Clone, Debug, Default)]
+pub struct LinkedSubdirs(Vec<PathBuf>);
+
+impl LinkedSubdirs {
+    /// Keep the linked folders `walked` listed. Reads nothing.
+    pub fn note(&mut self, walked: &WalkedDirectory) {
+        self.0.extend(walked.symlinked_subdirs.iter().cloned());
+    }
+
+    /// The linked folders noted, sorted, without those inside another.
+    pub fn into_outermost(mut self) -> Vec<PathBuf> {
+        self.0.sort();
+        self.0.dedup();
+        let mut outermost: Vec<PathBuf> = Vec::with_capacity(self.0.len());
+        for path in self.0 {
+            // Sorted by component, a folder's descendants follow it at once.
+            if !outermost.last().is_some_and(|kept| path.starts_with(kept)) {
+                outermost.push(path);
+            }
+        }
+        outermost
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct FilesystemWalker {
     read_behavior: WalkReadBehavior,

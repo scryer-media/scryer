@@ -2475,11 +2475,12 @@ impl AppUseCase {
         let recycled_file =
             crate::recycle_bin::recycled_payload_path(&context.entry_dir, &context.manifest)
                 .await?;
-        let proof = crate::fs_integrity::import_content_proof_async(&recycled_file).await?;
-        Ok(identities
-            .iter()
-            .find(|(_, identity)| crate::media_issues::content_matches_proof(identity, &proof))
-            .map(|(id, _)| id.clone()))
+        let contents: Vec<_> = identities.iter().map(|(_, identity)| identity).collect();
+        Ok(
+            crate::media_issues::reported_content_among(&recycled_file, &contents)
+                .await?
+                .map(|at| identities[at].0.clone()),
+        )
     }
 
     /// Refuse restoring an item that matches a bad file unless the operator

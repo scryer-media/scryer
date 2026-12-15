@@ -878,6 +878,8 @@ const nl: LocaleDictionary = {
     "De kopie is op de bestemming bewaard, omdat de bron het bestand niet meer bevat.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Kon niet bepalen of de bestaande bestemming het bronbestand zelf is. Er is niets verwijderd. Als een bewaard pad wordt getoond, staat de bron daar in plaats van onder zijn eigen naam.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "De bestemmingsnaam bevat al een bestand dat deze import niet heeft geplaatst, en de inhoud ervan verschilt van die van de bron. Beide bestanden zijn bewaard.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "De bestaande bestemming is het bronbestand zelf, dus de bron verwijderen zou de enige kopie verwijderen. Er is niets verwijderd.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -1387,6 +1389,8 @@ const nl: LocaleDictionary = {
     "De gevolgde download is niet gevonden.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Alleen een download waarvan de import geblokkeerd of mislukt is, kan worden genegeerd.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Alleen een import die op een nieuwe poging wacht, kan nu opnieuw worden geprobeerd.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "De MTU van de tunnel valt buiten het toegestane bereik.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -1546,6 +1550,16 @@ const nl: LocaleDictionary = {
     "Conflicten over mapeigendom kunnen niet worden gekoppeld of overgenomen.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Een gekoppelde map vereist een expliciete eigendomsbeslissing voordat er wordt gescand.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "De gekoppelde map verwijst naar een bibliotheekmap en is daarom niet omgezet.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "De gekoppelde map verwijst naar de map van een andere titel en is daarom niet omgezet.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Het doel van de gekoppelde map kan niet worden gelezen en is daarom niet omgezet.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "De opslag van deze bibliotheek ondersteunt geen koppelingen, daarom is de gekoppelde map niet omgezet.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "De gekoppelde map kon niet worden omgezet in een map met koppelingen.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Het bestand voor verwijdering door de levenscyclus is gewijzigd; opnieuw beoordelen is nodig.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
@@ -3653,6 +3667,12 @@ const nl: LocaleDictionary = {
     "Het beleid voor vertrouwde proxy's is ongeldig.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "Het seedingprofiel is ongeldig.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "Deze downloadclient kan de bestanden van een download niet verwijderen.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "Een import gebruikt de bestanden van deze download nog. Verwijder hem zonder de bestanden of probeer het later opnieuw.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "De bestanden van deze download zijn of kunnen bibliotheekbestanden zijn, dus ze kunnen niet met de download worden verwijderd.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "De plugindescriptor is niet compatibel met deze SDK.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -7752,6 +7772,9 @@ const nl: LocaleDictionary = {
   "queue.state.failed": "Mislukt",
   "queue.state.ignored": "Genegeerd",
   "queue.state.unknown": "Onbekend",
+  "queue.retryImportNow": "Import nu opnieuw proberen",
+  "queue.retryImportNowSuccess": "De import start binnenkort.",
+  "queue.retryImportNowFailed": "Import opnieuw proberen mislukt.",
   "queue.manualImport": "Handmatige import",
   "queue.manualImporting": "In wachtrij zetten…",
   "queue.transfer.copying": "Kopiëren",
@@ -7920,7 +7943,18 @@ const nl: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Geselecteerde downloads verwijderen mislukt.",
   "queue.bulkDeleteConfirmTitle": "Geselecteerde uit downloader verwijderen",
   "queue.bulkDeleteConfirmDescription":
-    "{{count}} geselecteerde downloads uit de downloader verwijderen? Ze worden genegeerd nadat verwijdering is gelukt.",
+    "{{count}} geselecteerde downloads uit de downloader verwijderen? Hun bestanden blijven op de schijf staan. Ze worden genegeerd nadat verwijdering is gelukt.",
+  "queue.removeDialog.deleteFiles": "Gedownloade bestanden verwijderen",
+  "queue.removeDialog.filesDeleted":
+    "De downloadclient verwijdert de bestanden van deze download mee.",
+  "queue.removeDialog.filesKept":
+    "De bestanden van de download blijven op de schijf staan. Alleen het item in de downloader wordt verwijderd.",
+  "queue.seedingWarning.unmet":
+    "Deze torrent heeft zijn seeddoel niet gehaald. Verwijderen stopt het seeden meteen.",
+  "queue.seedingWarning.unknown":
+    "Scryer kan niet zien of deze torrent zijn seeddoel heeft gehaald. Verwijderen stopt het seeden meteen.",
+  "queue.markFailedConfirmDescription":
+    "De release wordt op de blokkeerlijst gezet en de downloadclient verwijdert deze download en zijn bestanden.",
   "queue.manualUnavailableForResult":
     "Handmatige wachtrij niet beschikbaar voor dit resultaat.",
   "queue.belowMinimumSeeders":

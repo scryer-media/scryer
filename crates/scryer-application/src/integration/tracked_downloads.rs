@@ -272,6 +272,9 @@ pub struct TrackedDownloadQueueMetadata {
     pub status_messages: Vec<String>,
     pub match_type: TitleMatchType,
     pub import_hold: Option<ImportHold>,
+    /// When the next automatic import attempt is due, while one waits out its
+    /// backoff.
+    pub import_retry_at: Option<DateTime<Utc>>,
 }
 
 impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
@@ -292,6 +295,7 @@ impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
                 .collect(),
             match_type: value.match_type,
             import_hold: value.import_hold,
+            import_retry_at: value.import_retry_at(),
         }
     }
 }
@@ -367,6 +371,21 @@ impl TrackedDownload {
         self.manual_failure_cleanup = false;
         self.burned_by_import_gate = false;
         self.failed_without_grab_recheck = None;
+    }
+
+    /// When the next automatic import re-attempt is due, while one is
+    /// scheduled: the later of the no-video probe and the execution-failure
+    /// retry, since the attempt waits for both.
+    pub(crate) fn import_retry_at(&self) -> Option<DateTime<Utc>> {
+        let no_video = self
+            .no_video_import_retry
+            .as_ref()
+            .map(|retry| retry.next_retry_at);
+        let execution = self
+            .import_execution_retry
+            .as_ref()
+            .map(|retry| retry.next_retry_at);
+        no_video.max(execution)
     }
 
     /// Whether an automatic import re-attempt is still inside its backoff
@@ -4880,6 +4899,7 @@ mod tests {
             tracked_status: None,
             tracked_status_messages: vec![],
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
         }
@@ -5159,6 +5179,36 @@ mod tests {
         tracked.no_video_import_retry = Some(no_video_retry_state(1, now + Duration::seconds(30)));
         assert!(tracked.import_retry_deferred(now));
         assert!(!tracked.import_retry_deferred(now + Duration::seconds(30)));
+    }
+
+    #[test]
+    fn the_queue_snapshot_carries_when_the_next_import_attempt_is_due() {
+        let mut tracked = build_tracked_download("dl-retry-at");
+        let now = Utc::now();
+        assert_eq!(
+            TrackedDownloadQueueMetadata::from(&tracked).import_retry_at,
+            None
+        );
+
+        tracked.schedule_import_execution_retry(now, |_, _| String::new());
+        assert_eq!(
+            TrackedDownloadQueueMetadata::from(&tracked).import_retry_at,
+            Some(now + Duration::seconds(30))
+        );
+
+        // The attempt waits for both retry families, so the later one is due.
+        tracked.no_video_import_retry = Some(no_video_retry_state(1, now + Duration::minutes(5)));
+        assert_eq!(
+            TrackedDownloadQueueMetadata::from(&tracked).import_retry_at,
+            Some(now + Duration::minutes(5))
+        );
+
+        // Reaching the retry limit stops the automatic attempts.
+        tracked.block_import_after_retry_limit("stopped");
+        assert_eq!(
+            TrackedDownloadQueueMetadata::from(&tracked).import_retry_at,
+            None
+        );
     }
 
     #[test]

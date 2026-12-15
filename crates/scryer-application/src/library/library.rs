@@ -90,6 +90,8 @@ mod scan_title_finalize;
 #[path = "scan/title_scan.rs"]
 mod scan_title_scan;
 
+#[cfg(test)]
+pub(crate) use scan_candidates::create_title_without_hydration_for_library_scan;
 use scan_candidates::{
     heal_scanned_title_root_folder_id, process_movie_full_scan_candidate,
     process_movie_refresh_candidate, process_resolved_movie_full_scan_candidate,
@@ -167,6 +169,9 @@ pub(crate) struct LibraryScanTitleWork {
     /// Whether a first scan of the title judges which Library numbering its
     /// files were named in. Off only where the files' names are Scryer's own.
     judge_library_layout: bool,
+    /// Linked folders the walk that listed this work's files found in the
+    /// title's folder; the title walk converts them.
+    linked_folders: Vec<std::path::PathBuf>,
 }
 
 impl LibraryScanTitleWork {
@@ -326,6 +331,11 @@ fn merge_library_scan_title_work(
             }
 
             existing.scope.merge(work.scope);
+            for linked in work.linked_folders {
+                if !existing.linked_folders.contains(&linked) {
+                    existing.linked_folders.push(linked);
+                }
+            }
 
             if let (
                 LibraryScanTitleFacetPlan::Movie(existing_cleanup),

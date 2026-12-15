@@ -886,6 +886,8 @@ const ja: LocaleDictionary = {
     "ソースにファイルがなくなったため、コピーは移動先に保持されました。",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "既存の移動先がソースファイル自体かどうかを判断できませんでした。何も削除されていません。保持されたパスが表示されている場合、ソースは元の名前ではなくそのパスにあります。",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "このインポートが配置していないファイルがすでに移動先の名前にあり、その内容がソースと異なります。両方のファイルを保持しました。",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "既存の移動先はソースファイル自体のため、ソースを削除すると唯一のコピーが失われます。何も削除されていません。",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -1400,6 +1402,8 @@ const ja: LocaleDictionary = {
     "追跡中のダウンロードが見つかりませんでした。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "無視できるのは、インポートがブロックされたか失敗したダウンロードのみです。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "今すぐ再試行できるのは、再試行を待っているインポートのみです。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "トンネルの MTU が許容範囲外です。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -1560,6 +1564,16 @@ const ja: LocaleDictionary = {
     "フォルダーの所有権の競合は、割り当ても採用もできません。",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "リンクされたフォルダーは、スキャンする前に所有権を明示的に解決する必要があります。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "リンクされたフォルダーがライブラリフォルダー内を指しているため、変換されませんでした。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "リンクされたフォルダーが別のタイトルのフォルダー内を指しているため、変換されませんでした。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "リンクされたフォルダーのリンク先を読み取れないため、変換されませんでした。",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "このライブラリのストレージはリンクに対応していないため、リンクされたフォルダーは変換されませんでした。",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "リンクされたフォルダーを、リンクを収めたフォルダーに変換できませんでした。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "ライフサイクルによる削除対象のファイルが変更されました。再評価が必要です。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
@@ -3689,6 +3703,12 @@ const ja: LocaleDictionary = {
     "信頼済みプロキシのポリシーが無効です。",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "シードプロファイルが無効です。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "このダウンロードクライアントはダウンロードのファイルを削除できません。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "インポートがまだこのダウンロードのファイルを使用しています。ファイルを残して削除するか、後でもう一度お試しください。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "このダウンロードのファイルはライブラリのファイルであるか、その可能性があるため、一緒に削除できません。",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "プラグイン記述子はこの SDK と互換性がありません。",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -7819,6 +7839,9 @@ const ja: LocaleDictionary = {
   "queue.state.failed": "失敗",
   "queue.state.ignored": "無視",
   "queue.state.unknown": "不明",
+  "queue.retryImportNow": "今すぐインポートを再試行",
+  "queue.retryImportNowSuccess": "まもなくインポートが実行されます。",
+  "queue.retryImportNowFailed": "インポートを再試行できませんでした。",
   "queue.manualImport": "手動インポート",
   "queue.manualImporting": "キューイング中…",
   "queue.transfer.copying": "コピー中",
@@ -7985,7 +8008,18 @@ const ja: LocaleDictionary = {
   "queue.bulkDeleteFailed": "選択したダウンロードを削除できませんでした。",
   "queue.bulkDeleteConfirmTitle": "選択した項目をダウンローダーから削除",
   "queue.bulkDeleteConfirmDescription":
-    "選択した {{count}} 件のダウンロードをダウンローダーから削除しますか？削除に成功すると、それらは無視されます。",
+    "選択した {{count}} 件のダウンロードをダウンローダーから削除しますか？ファイルはディスクに残ります。削除に成功すると、それらは無視されます。",
+  "queue.removeDialog.deleteFiles": "ダウンロードしたファイルを削除",
+  "queue.removeDialog.filesDeleted":
+    "ダウンロードクライアントはこのダウンロードと一緒にファイルも削除します。",
+  "queue.removeDialog.filesKept":
+    "ダウンロードのファイルはディスクに残ります。ダウンローダーの項目だけが削除されます。",
+  "queue.seedingWarning.unmet":
+    "このトレントはシード目標を達成していません。削除するとすぐにシードが止まります。",
+  "queue.seedingWarning.unknown":
+    "このトレントがシード目標を達成したかどうか Scryer には判断できません。削除するとすぐにシードが止まります。",
+  "queue.markFailedConfirmDescription":
+    "リリースはブロックリストに追加され、ダウンロードクライアントはこのダウンロードとそのファイルを削除します。",
   "queue.manualUnavailableForResult":
     "この結果では手動キューイングを利用できません。",
   "queue.belowMinimumSeeders": "このインデクサーの最小シーダー数に足りません。",
