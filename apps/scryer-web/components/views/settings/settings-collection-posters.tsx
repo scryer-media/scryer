@@ -3,6 +3,7 @@ import { useClient } from "urql";
 
 import { ChevronDown, ChevronRight } from "lucide-react";
 
+import { ColorField } from "@/components/common/color-picker-popover";
 import type { PlexCollectionList } from "@/components/views/lists/plex-collection-setting";
 import { ProviderTile } from "@/components/views/lists/provider-tile";
 import { Badge } from "@/components/ui/badge";
@@ -236,21 +237,15 @@ function CollectionPosterRow({ list, limits, onSaved }: PosterRowProps) {
             <Label htmlFor={`${idBase}-background`}>
               {t("settings.collectionPosters.background")}
             </Label>
-            <div className="flex items-center gap-2">
-              <input
-                id={`${idBase}-background`}
-                type="color"
-                value={draft.background}
-                disabled={busy}
-                onChange={(event) =>
-                  update({ background: event.target.value.toUpperCase() })
-                }
-                className="h-9 w-14 cursor-pointer rounded border border-[var(--scry-border2)] bg-transparent"
-              />
-              <span className="font-mono text-[12px] text-[var(--scry-muted)]">
-                {draft.background}
-              </span>
-            </div>
+            <ColorField
+              id={`${idBase}-background`}
+              label={t("settings.collectionPosters.background")}
+              value={draft.background}
+              disabled={busy}
+              onChange={(background) =>
+                update({ background: background.toUpperCase() })
+              }
+            />
           </div>
           <div className="min-w-[12rem] flex-1 space-y-1">
             <Label htmlFor={`${idBase}-label`}>
