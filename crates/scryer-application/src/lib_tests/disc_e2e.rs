@@ -17,12 +17,25 @@
 //! Optional: `SCRYER_DISC_E2E_PROFILE` (`remux`, the default, or `av1`),
 //! `SCRYER_DISC_E2E_RUNTIME_MINUTES` (the movie's runtime, default 135),
 //! `SCRYER_DISC_E2E_ENCODE_MINUTES` (for `av1`: how long the encode runs
-//! before the job is cancelled, default 45) and `SCRYER_DISC_E2E_HOURS`
-//! (the bound on the whole run, default 8).
+//! before the job is cancelled, default 45), `SCRYER_DISC_E2E_FINISH` (for
+//! `av1`: `1` lets the encode finish and the file be placed instead),
+//! `SCRYER_DISC_E2E_PICK` (a playlist id, `00800`: the automatic import is
+//! expected to hold the disc, and the copy starts from the operator's pick
+//! of that title in manual import), `SCRYER_DISC_E2E_REFERENCE` (a placed
+//! copy of the same title, whose video timeline and audio block counts the
+//! placed file must match) and `SCRYER_DISC_E2E_HOURS` (the bound on the
+//! whole run, default 8).
+//!
+//! The placed file is read once more with the walk in `disc_e2e_inspect`:
+//! its frame count, every seam's video step and audio gap, Dolby Vision on
+//! every frame, and its chapter times. That report is `inspect.json`.
 
 use super::*;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+#[path = "disc_e2e_inspect.rs"]
+mod inspect;
 
 use crate::transcoding::jobs::{
     AssembledFile, AssemblyFailure, AssemblyRequest, DiscAppendFailure, DiscAppendFault,
@@ -43,6 +56,9 @@ struct Env {
     mode: Mode,
     runtime_minutes: i32,
     encode_limit: Duration,
+    finish_encode: bool,
+    pick: Option<String>,
+    reference: Option<PathBuf>,
     bound: Duration,
 }
 
@@ -65,6 +81,11 @@ fn env() -> Option<Env> {
         },
         runtime_minutes: number("SCRYER_DISC_E2E_RUNTIME_MINUTES", 135) as i32,
         encode_limit: Duration::from_secs(number("SCRYER_DISC_E2E_ENCODE_MINUTES", 45) * 60),
+        finish_encode: std::env::var("SCRYER_DISC_E2E_FINISH").as_deref() == Ok("1"),
+        pick: std::env::var("SCRYER_DISC_E2E_PICK")
+            .ok()
+            .filter(|pick| !pick.is_empty()),
+        reference: var("SCRYER_DISC_E2E_REFERENCE"),
         bound: Duration::from_secs(number("SCRYER_DISC_E2E_HOURS", 8) * 3600),
     })
 }
@@ -699,12 +720,158 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
     );
     write_json(&env.out.join("import-result.json"), &result);
     let mut checks = Vec::new();
-    check(
-        &mut checks,
-        "import queues the disc job",
-        result.reason_code.as_deref() == Some(crate::error_reasons::import::DISC_REMUX_QUEUED),
-        format!("{:?} {:?}", result.decision, result.reason_code),
-    );
+    if let Some(pick) = env.pick.as_deref() {
+        let open = app
+            .services
+            .config
+            .transcode_jobs
+            .list_open(100)
+            .await
+            .expect("open jobs");
+        let held = open.is_empty()
+            && result.reason_code.as_deref()
+                != Some(crate::error_reasons::import::DISC_REMUX_QUEUED);
+        check(
+            &mut checks,
+            "the automatic import holds the disc and queues no job",
+            held,
+            format!(
+                "{:?} {:?} {:?}, {} open jobs",
+                result.decision,
+                result.reason_code,
+                result.error_message,
+                open.len()
+            ),
+        );
+        if !held {
+            stop.cancel();
+            panic!("the automatic import did not hold the disc: {result:?}");
+        }
+        // The manual import, as the operator sends it: the dialog opens a
+        // selection whose largest clip lists the disc's titles, the pick
+        // names one of them, and the queued record runs as the manual-import
+        // poller runs it, as the user who asked for it.
+        app.services
+            .identity
+            .users
+            .create(user.clone())
+            .await
+            .expect("seed the manual import's actor");
+        let preview = crate::begin_manual_import_selection(
+            &app,
+            &user,
+            &completed.client_id,
+            &completed.client_type,
+            &completed.download_client_item_id,
+            &title.id,
+            false,
+            true,
+        )
+        .await
+        .expect("the manual import dialog opens");
+        let disc_file = preview.files.iter().find(|file| file.disc_folder.is_some());
+        let folder = disc_file.and_then(|file| file.disc_folder.as_ref());
+        let picked = folder.and_then(|folder| folder.titles.iter().find(|title| title.id == pick));
+        write_json(
+            &env.out.join("listing.json"),
+            &serde_json::json!({
+                "files": preview.files.len(),
+                "disc_clip": disc_file.map(|file| file.file_name.clone()),
+                "hold_reason": folder.and_then(|folder| folder.hold_reason),
+                "automatic_title_id": folder.and_then(|folder| folder.automatic_title_id.clone()),
+                "title_count": folder.map(|folder| folder.title_count),
+                "titles": folder.map(|folder| folder.titles.iter().map(|title| serde_json::json!({
+                    "id": title.id,
+                    "seconds": title.duration_seconds,
+                    "clips": title.clip_count,
+                    "chapters": title.chapter_count,
+                    "angles": title.angle_count,
+                    "audio": title.audio.len(),
+                    "subtitles": title.subtitles.len(),
+                    "dolby_vision": title.dolby_vision,
+                })).collect::<Vec<_>>()),
+            }),
+        );
+        check(
+            &mut checks,
+            "the pick dialog lists the picked title",
+            picked.is_some(),
+            format!(
+                "hold {:?}, {pick}: {:?}",
+                folder.and_then(|folder| folder.hold_reason),
+                picked.map(|title| (title.duration_seconds, title.clip_count, title.dolby_vision))
+            ),
+        );
+        let candidate_id = disc_file
+            .expect("the dialog lists a disc clip")
+            .candidate_id
+            .clone();
+        let queued = app
+            .queue_manual_import_selection(
+                &user,
+                preview.selection_id.clone(),
+                vec![crate::ManualImportCandidateMapping {
+                    candidate_id,
+                    episode_ids: Vec::new(),
+                    series_movie_link_id: None,
+                    disc_selection: Some(scryer_media_types::DiscSelection {
+                        title_id: Some(pick.to_string()),
+                        episode_mappings: Vec::new(),
+                    }),
+                    profile_slot: None,
+                }],
+            )
+            .await
+            .expect("the pick is queued");
+        let record = app
+            .services
+            .workflow
+            .imports
+            .get_import_by_id(&queued.import_id)
+            .await
+            .expect("the manual import's record")
+            .expect("the manual import's record exists");
+        let payload: crate::ManualImportRequestPayload =
+            serde_json::from_str(&record.payload_json).expect("the queued payload");
+        let (status, result_json) =
+            crate::execute_queued_manual_import(&app, &queued.import_id, &payload)
+                .await
+                .expect("the manual import runs");
+        app.update_import_status_and_notify(&queued.import_id, status, result_json.clone())
+            .await
+            .expect("the manual import's result is stored");
+        let executed = result_json
+            .as_deref()
+            .and_then(|json| serde_json::from_str::<crate::ManualImportExecutionResult>(json).ok());
+        let results = executed
+            .as_ref()
+            .map(|executed| executed.file_results.clone())
+            .unwrap_or_default();
+        write_json(
+            &env.out.join("pick-result.json"),
+            &serde_json::json!({
+                "status": format!("{status:?}"),
+                "download_id": record.download_id.as_ref().map(|id| format!("{id:?}")),
+                "results": format!("{results:?}"),
+            }),
+        );
+        check(
+            &mut checks,
+            "the pick queues the disc job",
+            results.len() == 1
+                && results[0].reason_code.as_deref()
+                    == Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+                && results[0].error_code.is_none(),
+            format!("{status:?} {results:?}"),
+        );
+    } else {
+        check(
+            &mut checks,
+            "import queues the disc job",
+            result.reason_code.as_deref() == Some(crate::error_reasons::import::DISC_REMUX_QUEUED),
+            format!("{:?} {:?}", result.decision, result.reason_code),
+        );
+    }
     let jobs = app
         .services
         .config
@@ -768,7 +935,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         }
         if encoding && now.state == TranscodeJobState::Running {
             let since = *encode_started.get_or_insert_with(Instant::now);
-            if env.mode == Mode::Av1 && since.elapsed() >= env.encode_limit {
+            if env.mode == Mode::Av1 && !env.finish_encode && since.elapsed() >= env.encode_limit {
                 // The finished segments are copied aside before the cancel
                 // removes them with the job's folder.
                 let kept = env.out.join("segments");
@@ -838,7 +1005,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
             .collect::<Vec<_>>()
     };
 
-    if env.mode == Mode::Av1 {
+    if env.mode == Mode::Av1 && !env.finish_encode {
         check(
             &mut checks,
             "the encode was cancelled by the product's cancel",
@@ -946,24 +1113,58 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
                 (duration - disc_duration).abs() <= 1.0,
                 format!("file {duration:.3}s, disc {disc_duration:.3}s"),
             );
+            let (expected_codec, codec_name) = match env.mode {
+                Mode::Remux => ("hevc", "the video is 2160p HEVC"),
+                Mode::Av1 => ("av1", "the video is 2160p AV1"),
+            };
             check(
                 &mut checks,
-                "the video is 2160p HEVC",
-                video.is_some_and(|video| codec(video) == "hevc" && video.height == Some(2160)),
+                codec_name,
+                video.is_some_and(|video| {
+                    codec(video) == expected_codec && video.height == Some(2160)
+                }),
                 format!(
                     "{:?}",
                     video.map(|video| (codec(video), video.width, video.height))
                 ),
             );
             let dovi = video.and_then(|video| video.metadata.hdr.dovi.clone());
-            check(
-                &mut checks,
-                "the video carries a Dolby Vision profile 7 record with its enhancement layer",
-                dovi.as_ref().is_some_and(|dovi| {
-                    dovi.profile == Some(7) && dovi.enhancement_layer_present == Some(true)
-                }),
-                format!("{dovi:?}"),
-            );
+            match env.mode {
+                Mode::Remux if disc.has_dolby_vision() => check(
+                    &mut checks,
+                    "the video carries a Dolby Vision profile 7 record with its enhancement layer",
+                    dovi.as_ref().is_some_and(|dovi| {
+                        dovi.profile == Some(7) && dovi.enhancement_layer_present == Some(true)
+                    }),
+                    format!("{dovi:?}"),
+                ),
+                Mode::Remux => check(
+                    &mut checks,
+                    "the disc title has no Dolby Vision layer and the video no Dolby Vision record",
+                    dovi.is_none(),
+                    format!("{dovi:?}"),
+                ),
+                Mode::Av1 => check(
+                    &mut checks,
+                    "the video carries a Dolby Vision profile 10 record",
+                    dovi.as_ref().is_some_and(|dovi| dovi.profile == Some(10)),
+                    format!("{dovi:?}"),
+                ),
+            }
+            if env.mode == Mode::Av1 {
+                check(
+                    &mut checks,
+                    "the AV1 video is 10-bit (probe)",
+                    video.is_some_and(|video| {
+                        video
+                            .metadata
+                            .pixel_format
+                            .as_deref()
+                            .is_some_and(|format| format.contains("10"))
+                    }),
+                    format!("{:?}", video.map(|video| &video.metadata.pixel_format)),
+                );
+            }
             check(
                 &mut checks,
                 "the video is HDR10",
@@ -1033,6 +1234,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
                 &env.out.join("placed.json"),
                 &serde_json::json!({"path": path, "bytes": size}),
             );
+            inspect_placed(&env, &disc, &path, &mut checks).await;
         }
         let left: Vec<String> = std::fs::read_dir(&scratch)
             .map(|entries| {
@@ -1063,6 +1265,312 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
     );
     eprintln!("[e2e] total {:.1} minutes", total.as_secs_f64() / 60.0);
     write_json(&env.out.join("checks.json"), &checks);
+    let failed: Vec<&str> = checks
+        .iter()
+        .filter(|check| !check.passed)
+        .map(|check| check.name)
+        .collect();
+    assert!(failed.is_empty(), "failed checks: {failed:?}");
+}
+
+/// The placed file read once more with the test's own walk: its frames,
+/// seams, Dolby Vision on every frame and chapter times, against the disc
+/// title, and against a reference copy of the title when one is given.
+async fn inspect_placed(
+    env: &Env,
+    disc: &crate::transcoding::jobs::disc::DiscRemux,
+    path: &Path,
+    checks: &mut Vec<Check>,
+) {
+    let read = |path: PathBuf| async move {
+        let started = Instant::now();
+        let file = tokio::task::spawn_blocking(move || inspect::inspect(&path))
+            .await
+            .expect("inspection")
+            .expect("the file reads");
+        eprintln!("[e2e] inspected in {:.1}s", started.elapsed().as_secs_f64());
+        file
+    };
+    let file = read(path.to_path_buf()).await;
+    let scale = file.timestamp_scale;
+    let tick_ms = scale as f64 / 1e6;
+    let ns_45k = |ticks: u64| ticks as f64 * 200_000.0 / 9.0;
+    let windows: Vec<u64> = disc
+        .items
+        .iter()
+        .map(|item| u64::from(item.out_45k.saturating_sub(item.in_45k)))
+        .collect();
+    let title_ns = ns_45k(windows.iter().sum());
+    let mut seams_ns = Vec::new();
+    let mut at = 0u64;
+    for window in &windows[..windows.len().saturating_sub(1)] {
+        at += window;
+        seams_ns.push(ns_45k(at));
+    }
+    let video = file
+        .tracks
+        .values()
+        .find(|track| track.kind == 1)
+        .expect("a video track");
+    let frame = inspect::frame_ticks(video, scale).expect("a frame duration");
+    let frame_ms = frame * tick_ms;
+    let expected_frames = title_ns / 1e6 / frame_ms;
+    let frames = video.blocks;
+    check(
+        checks,
+        "the frame count is the title's length in frames, to within one per play item",
+        (frames as f64 - expected_frames).abs() <= windows.len() as f64,
+        format!(
+            "{frames} frames, title {:.3}s at {frame_ms:.4} ms per frame is {expected_frames:.2}, {} items",
+            title_ns / 1e9,
+            windows.len()
+        ),
+    );
+    let first = video.times.iter().min().copied().unwrap_or(0);
+    let last = video.times.iter().max().copied().unwrap_or(0);
+    let end_ms = last as f64 * tick_ms + frame_ms;
+    check(
+        checks,
+        "the video starts at zero and ends within one frame of the title's length",
+        first == 0 && (end_ms - title_ns / 1e6).abs() <= frame_ms,
+        format!(
+            "first {first} ticks, end {end_ms:.3} ms, title {:.3} ms",
+            title_ns / 1e6
+        ),
+    );
+    let (irregular, listed) = inspect::irregular_video_steps(&file, &seams_ns, 32);
+    check(
+        checks,
+        "every video presentation step is one frame (to one tick; at a seam, to half a frame)",
+        irregular == 0,
+        format!("{irregular} irregular steps, first {listed:?}"),
+    );
+    let audio = inspect::audio_irregularities(&file, tick_ms + 0.01, 100_000);
+    let seam_gaps = inspect::seam_gaps(&file, &seams_ns);
+    let mut seam_faults = Vec::new();
+    for gaps in &seam_gaps {
+        if let Some(video_ms) = gaps.video_ms
+            && video_ms.abs() >= frame_ms / 2.0
+        {
+            seam_faults.push(format!("seam {} video {video_ms:.3} ms", gaps.seam));
+        }
+        // The join's contract, on the output grid: a seam's audio overlaps
+        // the last block kept, at its rounded duration, by at most one
+        // tick, so by under two ticks against the frame's true length; the
+        // gap stays under one frame plus a tick.
+        for (((number, mean_ms, _, _), gap), grid) in
+            audio.iter().zip(&gaps.audio_ms).zip(&gaps.audio_grid_ms)
+        {
+            match (gap, grid) {
+                (Some(gap), Some(grid))
+                    if *grid < -(tick_ms + 0.01)
+                        || *gap < -(2.0 * tick_ms + 0.01)
+                        || *gap > mean_ms + tick_ms =>
+                {
+                    seam_faults.push(format!(
+                        "seam {} track {number} {gap:.3} ms (grid {grid:.3} ms)",
+                        gaps.seam
+                    ));
+                }
+                (Some(_), Some(_)) => {}
+                _ => seam_faults.push(format!("seam {} track {number} not measured", gaps.seam)),
+            }
+        }
+    }
+    let gap_line = |gaps: &inspect::SeamGaps| {
+        format!(
+            "#{} at {:.3}s: video {} | audio {}",
+            gaps.seam,
+            gaps.at_ms / 1e3,
+            gaps.video_ms
+                .map_or_else(|| "-".to_string(), |ms| format!("{ms:+.3}")),
+            gaps.audio_ms
+                .iter()
+                .zip(&gaps.audio_grid_ms)
+                .map(|(gap, grid)| {
+                    let ms = |v: &Option<f64>| {
+                        v.map_or_else(|| "-".to_string(), |ms| format!("{ms:+.3}"))
+                    };
+                    format!("{}/{}", ms(gap), ms(grid))
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        )
+    };
+    for gaps in &seam_gaps {
+        eprintln!("[e2e] seam {}", gap_line(gaps));
+    }
+    check(
+        checks,
+        "every seam: video within half a frame, audio overlap at most one tick on the output grid and a gap under one frame",
+        seam_faults.is_empty(),
+        format!(
+            "{} seams, tick {tick_ms} ms; faults {seam_faults:?}",
+            seam_gaps.len()
+        ),
+    );
+    // Audio steps away from the seams are each the track's mean step to
+    // within one tick; any other step is a gap or overlap inside an item.
+    let near_seam = |at_ms: f64| {
+        seams_ns
+            .iter()
+            .any(|seam| (seam / 1e6 - at_ms).abs() <= 2.0 * frame_ms)
+    };
+    let inner: Vec<String> = audio
+        .iter()
+        .flat_map(|(number, _, _, listed)| {
+            listed
+                .iter()
+                .filter(|(at_ms, _)| !near_seam(*at_ms))
+                .map(move |(at_ms, step)| {
+                    format!("track {number} at {at_ms:.3} ms step {step:.3} ms")
+                })
+        })
+        .collect();
+    check(
+        checks,
+        "no audio gap or overlap away from the seams",
+        inner.is_empty(),
+        format!(
+            "{} found, first {:?}; mean steps {:?}",
+            inner.len(),
+            inner.iter().take(16).collect::<Vec<_>>(),
+            audio
+                .iter()
+                .map(|(number, mean, count, _)| (number, *mean, *count))
+                .collect::<Vec<_>>()
+        ),
+    );
+    match env.mode {
+        Mode::Av1 => {
+            check(
+                checks,
+                "every AV1 frame carries a Dolby Vision RPU (T.35 metadata OBU)",
+                video.rpu_frames == frames && frames > 0,
+                format!("{} of {frames} frames", video.rpu_frames),
+            );
+            check(
+                checks,
+                "the av1C says 10-bit and the track maps a Dolby Vision profile 10 record",
+                video.av1_bit_depth == Some(10) && video.dv_profile == Some(10),
+                format!("{:?} {:?}", video.av1_bit_depth, video.mappings),
+            );
+        }
+        Mode::Remux if disc.has_dolby_vision() => check(
+            checks,
+            "every HEVC frame carries a Dolby Vision RPU and its enhancement layer",
+            video.rpu_frames == frames
+                && (video.el_frames == frames || video.addition_blocks == frames)
+                && frames > 0,
+            format!(
+                "RPU {}, EL NAL {} and BlockAdditions {} of {frames} frames; {:?}",
+                video.rpu_frames, video.el_frames, video.addition_blocks, video.mappings
+            ),
+        ),
+        Mode::Remux => {}
+    }
+    let disc_chapters: Vec<f64> = disc
+        .chapters
+        .iter()
+        .map(|chapter| ns_45k(chapter.at_45k))
+        .collect();
+    let chapter_error_ms = file
+        .chapters_ns
+        .iter()
+        .zip(&disc_chapters)
+        .map(|(file, disc)| ((*file as f64) - disc).abs() / 1e6)
+        .fold(0.0f64, f64::max);
+    check(
+        checks,
+        "the chapter starts are the disc title's to within a millisecond",
+        file.chapters_ns.len() == disc_chapters.len() && chapter_error_ms < 1.0,
+        format!(
+            "{} chapters in the file, {} on the disc, largest difference {chapter_error_ms:.6} ms",
+            file.chapters_ns.len(),
+            disc_chapters.len()
+        ),
+    );
+    let tracks: Vec<&inspect::Track> = file.tracks.values().collect();
+    let mut report = serde_json::json!({
+        "timestamp_scale": scale,
+        "frame_ms": frame_ms,
+        "tracks": tracks,
+        "chapters_ns": file.chapters_ns,
+        "disc_chapters_ns": disc_chapters,
+        "seams": seam_gaps,
+        "audio_irregular_steps": audio.iter().map(|(number, mean, count, listed)| serde_json::json!({
+            "track": number, "mean_step_ms": mean, "count": count,
+            "first": listed.iter().take(64).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+        "video_timeline": inspect::video_timeline_digest(&file),
+    });
+    if let Some(reference) = &env.reference {
+        let other = read(reference.clone()).await;
+        let ours = inspect::video_timeline_digest(&file);
+        let theirs = inspect::video_timeline_digest(&other);
+        check(
+            checks,
+            "the video timeline (every frame's time) is the reference copy's",
+            ours.is_some() && ours == theirs && other.timestamp_scale == scale,
+            format!("{ours:?} against {theirs:?}"),
+        );
+        let counts = |file: &inspect::Inspected| {
+            file.tracks
+                .values()
+                .filter(|track| track.kind != 1)
+                .map(|track| (track.codec_id.clone(), track.blocks))
+                .collect::<Vec<_>>()
+        };
+        check(
+            checks,
+            "every audio and subtitle track has the reference copy's block count",
+            counts(&file) == counts(&other),
+            format!("{:?} against {:?}", counts(&file), counts(&other)),
+        );
+        report["reference_video_timeline"] = serde_json::json!(theirs);
+    }
+    write_json(&env.out.join("inspect.json"), &report);
+}
+
+/// The inspection alone, over a file an earlier run placed: ignored, and
+/// skipped unless `SCRYER_DISC_E2E_INSPECT` (the placed file),
+/// `SCRYER_DISC_E2E_DISC_JOB` (that run's `disc-job.json`) and
+/// `SCRYER_DISC_E2E_OUT` (where `inspect.json` goes) are set.
+/// `SCRYER_DISC_E2E_PROFILE` and `SCRYER_DISC_E2E_REFERENCE` apply as in
+/// the full run.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "reads a real placed file; see the test's doc"]
+async fn a_placed_disc_title_is_inspected() {
+    let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
+    let (Some(path), Some(job), Some(out)) = (
+        var("SCRYER_DISC_E2E_INSPECT"),
+        var("SCRYER_DISC_E2E_DISC_JOB"),
+        var("SCRYER_DISC_E2E_OUT"),
+    ) else {
+        eprintln!("[e2e] skipped: SCRYER_DISC_E2E_INSPECT is not set");
+        return;
+    };
+    let disc: crate::transcoding::jobs::disc::DiscRemux =
+        serde_json::from_slice(&std::fs::read(job).expect("the disc job")).expect("parses");
+    let env = Env {
+        root: PathBuf::new(),
+        ffmpeg: PathBuf::new(),
+        join: PathBuf::new(),
+        out,
+        mode: match std::env::var("SCRYER_DISC_E2E_PROFILE").as_deref() {
+            Ok("av1") => Mode::Av1,
+            _ => Mode::Remux,
+        },
+        runtime_minutes: 0,
+        encode_limit: Duration::ZERO,
+        finish_encode: true,
+        pick: None,
+        reference: var("SCRYER_DISC_E2E_REFERENCE"),
+        bound: Duration::ZERO,
+    };
+    let mut checks = Vec::new();
+    inspect_placed(&env, &disc, &path, &mut checks).await;
+    write_json(&env.out.join("inspect-checks.json"), &checks);
     let failed: Vec<&str> = checks
         .iter()
         .filter(|check| !check.passed)
