@@ -34,6 +34,9 @@
 //!   one output tick before the end of the last frame kept, or before that
 //!   frame's start, is dropped. Audio never overlaps itself by more than
 //!   that rounding tick, and the gap a seam leaves is under one frame.
+//!   TrueHD decodes only from a major sync: when an item's first kept unit
+//!   is not one, the last unit before `IN`, if it is a major sync, is kept
+//!   too, at the item's start.
 //! - **PGS subtitles:** a display set is kept when presented in
 //!   `[IN, OUT)`. When the display sets before `IN` leave something on
 //!   screen, the run from the last epoch start or acquisition point is
@@ -57,8 +60,28 @@
 //! - non-seamless connection and title start: the same overlap bounds and a
 //!   gap of at most [`SeamTolerance::cut_max_gap_ns`].
 //!
+//! # Missing frames
+//!
+//! Within each item, every video and audio track must have a frame, and
+//! the step between consecutive kept frames (in presentation order for
+//! video, the base layer for Dolby Vision) must stay within what the
+//! codec's own framing allows, measured against the item's shortest
+//! step:
+//!
+//! - audio: the shortest step plus one output tick. Disc audio codecs
+//!   have frames of one length, so the steps differ only by the rounding
+//!   to ticks; a longer step is a lost frame.
+//! - video: 1.5 times the shortest step (plus one tick). Pulldown shows a
+//!   frame for at most 1.5 periods, so a longer step is a lost frame. An
+//!   item that truly mixes rates, with many steps of two and three periods,
+//!   is held to three times the shortest step instead.
+//!
+//! Video must also run to the item's end: from its last frame to the end
+//! is at most the same step.
+//!
 //! [`Appender::finish`] then checks that every video track ends within one
-//! frame of the title's duration.
+//! frame of the title's duration, and that no audio track stops further
+//! short of it than [`SeamTolerance::end_max_short_ns`].
 //!
 //! # Output
 //!
@@ -84,7 +107,8 @@
 //! the output and the record it is given, and only to the length the record
 //! says was appended.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet, VecDeque};
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
 use crate::dovi;
@@ -109,6 +133,29 @@ use crate::tap::{R, W};
 const MAGIC: &[u8; 8] = b"SMJAPND\x01";
 /// Video packets held past an item's out-time before its video ends.
 const VIDEO_HOLD: usize = 8;
+/// Kept video frames waiting to be put in presentation order for the
+/// missing-frame check: twice the 16 frames the H.264 and HEVC decoded
+/// picture buffers hold, so B-frame reordering stays inside it.
+const VIDEO_REORDER: usize = 32;
+/// The missing-frame bounds for video, in halves of the item's shortest
+/// step (one output tick added to it, for rounding). Blu-ray video has a
+/// fixed frame rate, and its pulldown shows a frame for two or three
+/// fields, or two or three repeats at 720p: at most 1.5 times the shortest
+/// period. A longer step is a lost frame. Measured on real discs (1080p and
+/// UHD, 23.976 fps), every step within an item is 41 or 42 ms.
+const VIDEO_STEP_HALVES: i64 = 3;
+/// A clip that truly mixes rates (native 59.94p beside 2:3 repeats) has
+/// steps of one, two and three periods; there the bound is three periods.
+const VIDEO_MIXED_HALVES: i64 = 6;
+/// The item mixes rates when its steps over the 1.5 period bound are at
+/// least this many and at least one in [`VIDEO_MIXED_SHARE`] of its steps.
+/// Every step of a 2:3 section is a long one (two or three periods), so
+/// two thirds of a second of it reaches the count. Fewer lost frames than
+/// this can never make an item look mixed, however short it is, and in a
+/// long item it takes one lost frame in every sixteen steps.
+const VIDEO_MIXED_MIN_LONG: u64 = 16;
+/// See [`VIDEO_MIXED_MIN_LONG`].
+const VIDEO_MIXED_SHARE: u64 = 16;
 /// The most display sets and bytes re-emitted at an item's start.
 const CARRY_MAX_BLOCKS: usize = 32;
 const CARRY_MAX_BYTES: usize = 32 << 20;
@@ -319,11 +366,93 @@ struct ItemTrack {
     last_dur_ns: Option<i64>,
     seen: Option<i64>,
     step_ns: Option<i64>,
+    // the missing-frame check, output ticks: kept video frames not yet in
+    // presentation order, the last frame in it, the shortest positive step
+    // and the longest step with the frame before it
+    order: BinaryHeap<Reverse<i64>>,
+    shown: Option<i64>,
+    min_step: Option<i64>,
+    max_step: Option<(i64, i64)>,
+    /// Video only: how many steps of each length.
+    steps: BTreeMap<i64, u64>,
+    // truehd: the last unit before the in-time, when it is a major sync
+    lead: Option<Block>,
     // pgs
     chain: Vec<Block>,
     chain_bytes: usize,
     decided: bool,
     on_screen: Option<Composition>,
+}
+
+impl ItemTrack {
+    /// Records the step from a kept frame at `prev` to the next at `ts`.
+    fn step(&mut self, prev: i64, ts: i64) {
+        let d = ts.saturating_sub(prev);
+        if d > 0 && self.min_step.is_none_or(|m| d < m) {
+            self.min_step = Some(d);
+        }
+        if self.max_step.is_none_or(|(m, _)| d > m) {
+            self.max_step = Some((d, prev));
+        }
+    }
+
+    /// Takes a kept video frame in decode order, and steps the frames no
+    /// later frame can precede in presentation order.
+    fn present(&mut self, ts: i64) {
+        self.order.push(Reverse(ts));
+        self.step_shown(VIDEO_REORDER);
+    }
+
+    /// Steps the waiting video frames, in presentation order, until
+    /// `keep` wait.
+    fn step_shown(&mut self, keep: usize) {
+        while self.order.len() > keep {
+            let Some(Reverse(next)) = self.order.pop() else {
+                break;
+            };
+            match self.shown {
+                // Presented before a frame already stepped: it reordered
+                // further than the window, and is not measured.
+                Some(s) if next < s => {}
+                Some(s) => {
+                    self.step(s, next);
+                    if next > s {
+                        *self.steps.entry(next - s).or_default() += 1;
+                    }
+                    self.shown = Some(next);
+                }
+                None => self.shown = Some(next),
+            }
+        }
+    }
+
+    /// The first missing-frame fault of the item, in output ticks:
+    /// `(due, found, allowed step)`.
+    fn missing(&self, class: Class) -> Option<(i64, i64, i64)> {
+        let (min, (max, at)) = (self.min_step?, self.max_step?);
+        let allowed = match class {
+            Class::Video => self.video_step_allowed(min),
+            _ => min.saturating_add(1),
+        };
+        (max > allowed).then(|| (at.saturating_add(min), at.saturating_add(max), allowed))
+    }
+
+    /// The longest step a video track may show in this item, in ticks.
+    fn video_step_allowed(&self, min: i64) -> i64 {
+        let halves = |h: i64| (h.saturating_mul(min.saturating_add(1)) + 1) / 2;
+        let strict = halves(VIDEO_STEP_HALVES);
+        let total: u64 = self.steps.values().sum();
+        let long: u64 = self
+            .steps
+            .range(strict.saturating_add(1)..)
+            .map(|(_, n)| n)
+            .sum();
+        if long >= VIDEO_MIXED_MIN_LONG && long.saturating_mul(VIDEO_MIXED_SHARE) >= total {
+            halves(VIDEO_MIXED_HALVES)
+        } else {
+            strict
+        }
+    }
 }
 
 /// The header and cluster state once the first item's header is written.
@@ -530,14 +659,21 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
         let scale = to_i64(i128::from(setup.scale))?;
         let total = self.starts[self.plan.items.len()];
         let title_ns = to_i64(div_round(x9(total), 9))?;
+        let short = i64::try_from(self.plan.tolerance.end_max_short_ns).unwrap_or(i64::MAX);
         for (j, t) in setup.tracks.iter().enumerate() {
-            if t.class != Class::Video {
-                continue;
-            }
             let st = &self.states[j];
             let found = st.prev_end_ns.unwrap_or(0);
-            let allowed = frame_ns(t, st).unwrap_or(scale).max(scale);
-            if (found - title_ns).abs() > allowed {
+            let (allowed, off) = match t.class {
+                Class::Video => {
+                    let allowed = frame_ns(t, st).unwrap_or(scale).max(scale);
+                    (allowed, (found - title_ns).abs() > allowed)
+                }
+                // The title's end is a cut: audio may stop short of it,
+                // never run past it (no frame starts at or after OUT).
+                Class::Audio => (short, title_ns.saturating_sub(found) > short),
+                Class::Pgs | Class::Other => continue,
+            };
+            if off {
                 return Err(JoinError::AppendDurationMismatch {
                     track: j as u64 + 1,
                     expected_ns: title_ns,
@@ -765,7 +901,14 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
                     {
                         it.last_dur_ns = Some((b.ts - lp).saturating_mul(sink.scale));
                     }
-                    if !at_or_after(b.ts, scale, in45) || at_or_after(b.ts, scale, out45) {
+                    let truehd = t.codec_id == b"A_TRUEHD";
+                    if !at_or_after(b.ts, scale, in45) {
+                        if truehd && it.first.is_none() {
+                            it.lead = truehd_major_sync(&b).then_some(b);
+                        }
+                        continue;
+                    }
+                    if at_or_after(b.ts, scale, out45) {
                         continue;
                     }
                     let ts = shift(b.ts)?;
@@ -777,6 +920,9 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
                             .prev_end_ns
                             .is_some_and(|pe| start_ns.saturating_add(sink.scale) < pe);
                         if overlaps || st.written.is_some_and(|w| ts < w) {
+                            if truehd && truehd_major_sync(&b) {
+                                it.lead = Some(b);
+                            }
                             continue;
                         }
                     } else if let Some(w) = st.written
@@ -789,7 +935,28 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
                             timestamp: ts,
                         });
                     }
+                    if let Some(lead) = it.lead.take()
+                        && it.first.is_none()
+                        && !truehd_major_sync(&b)
+                    {
+                        // TrueHD decodes only from a major sync. When the
+                        // item's first unit is not one, the major sync just
+                        // before the in-time (less than one 0.83 ms unit
+                        // before it) is kept too, at the item's start, so
+                        // the units up to the next major sync are not lost.
+                        let at = shift(lead.ts)?
+                            .max(tk_ticks)
+                            .max(st.written.unwrap_or(i64::MIN))
+                            .min(ts);
+                        let d = block_dur_ns(&lead, t.default_duration_ns, scale);
+                        it.first = Some(at);
+                        it.last_start = Some(at);
+                        sink.emit(st, j, lead, at, d.unwrap_or(0))?;
+                    }
                     let d = block_dur_ns(&b, t.default_duration_ns, scale);
+                    if let Some(prev) = it.last_start {
+                        it.step(prev, ts);
+                    }
                     it.first.get_or_insert(ts);
                     it.last_start = Some(ts);
                     it.last_piece_ts = Some(b.ts);
@@ -896,9 +1063,10 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
         let seamless = k > 0 && item.connection.is_seamless();
         let mut item_seams = vec![];
         for (j, t) in tracks.iter().enumerate() {
-            let (it, st) = (&its[j], &mut states[j]);
+            let (it, st) = (&mut its[j], &mut states[j]);
             let (start, end) = match t.class {
                 Class::Video => {
+                    it.step_shown(0);
                     if t.default_duration_ns.is_none()
                         && let (Some(m), Some(s2)) = (it.max_pts, it.second_pts)
                     {
@@ -945,6 +1113,42 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
                     allowed_overlap_ns: overlap,
                     allowed_gap_ns: gap,
                 });
+            }
+            // A track the seam check let through (a short item at a cut)
+            // still needs a frame in the item.
+            if it.first.is_none() {
+                return Err(JoinError::AppendFramesMissing {
+                    item: k,
+                    track: j as u64 + 1,
+                    expected_ns: tk_ns,
+                    found_ns: None,
+                    allowed_ns: 0,
+                });
+            }
+            if let Some((due, found, allowed)) = it.missing(t.class) {
+                return Err(JoinError::AppendFramesMissing {
+                    item: k,
+                    track: j as u64 + 1,
+                    expected_ns: due.saturating_mul(scale_ns),
+                    found_ns: Some(found.saturating_mul(scale_ns)),
+                    allowed_ns: allowed.saturating_mul(scale_ns),
+                });
+            }
+            // Video runs to the item's end: a lost last frame leaves more
+            // than one step to it, which a cut's seam tolerance would hide.
+            if t.class == Class::Video
+                && let (Some(min), Some(last)) = (it.min_step, it.max_pts)
+            {
+                let allowed = it.video_step_allowed(min);
+                if tk1_ticks.saturating_sub(last) > allowed {
+                    return Err(JoinError::AppendFramesMissing {
+                        item: k,
+                        track: j as u64 + 1,
+                        expected_ns: last.saturating_add(min).saturating_mul(scale_ns),
+                        found_ns: Some(tk1_ns),
+                        allowed_ns: allowed.saturating_mul(scale_ns),
+                    });
+                }
             }
             item_seams.push((j as u64 + 1, gap_ns));
             if let Some(e) = end {
@@ -1401,7 +1605,13 @@ fn video_unit<O: Write + Seek>(
                     timestamp: h.ts,
                 })?;
         let d = block_dur_ns(&h, t.default_duration_ns, w.scale);
+        let h_ts = h.ts;
         sink.emit(st, j, h, ts, d.unwrap_or(0))?;
+        // A frame presented at or after the out-time is the next item's
+        // (kept only as a reference): the seam check judges it.
+        if !at_or_after(h_ts, w.scale, w.out45) {
+            it.present(ts);
+        }
         it.first = Some(it.first.map_or(ts, |f| f.min(ts)));
         match it.max_pts {
             None => it.max_pts = Some(ts),
@@ -1719,6 +1929,12 @@ fn seam_bounds(
     }
 }
 
+/// Whether a TrueHD access unit starts with a major sync, the only place
+/// a decoder can start.
+fn truehd_major_sync(b: &Block) -> bool {
+    b.data().get(4..8) == Some(&[0xF8, 0x72, 0x6F, 0xBA])
+}
+
 /// One frame of a video or audio track, in ns.
 fn frame_ns(t: &OutTrack, st: &TrackState) -> Option<i64> {
     t.default_duration_ns
@@ -1931,6 +2147,7 @@ fn fingerprint(plan: &AppendPlan, layers: Option<&DolbyVisionLayers>) -> [u8; 32
     w.u8(u8::from(plan.title.is_some()));
     w.bytes(plan.title.as_deref().unwrap_or("").as_bytes());
     w.u64(plan.tolerance.cut_max_gap_ns);
+    w.u64(plan.tolerance.end_max_short_ns);
     let l = &plan.limits;
     for v in [
         l.max_header_element_bytes,

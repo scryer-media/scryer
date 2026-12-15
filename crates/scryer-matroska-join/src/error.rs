@@ -65,9 +65,13 @@ pub mod reasons {
     /// A track's gap or overlap at a seam between two play items is past its tolerance.
     pub const TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED: &str =
         "TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED";
-    /// A video track ends further than one frame from the title's duration.
+    /// A video track ends further than one frame from the title's duration,
+    /// or an audio track stops further short of it than the tolerance.
     pub const TRANSCODE_JOIN_APPEND_DURATION_MISMATCH: &str =
         "TRANSCODE_JOIN_APPEND_DURATION_MISMATCH";
+    /// A video or audio track has no frame in a play item, or frames
+    /// missing between two it kept.
+    pub const TRANSCODE_JOIN_APPEND_FRAMES_MISSING: &str = "TRANSCODE_JOIN_APPEND_FRAMES_MISSING";
     /// An audio track's timestamps go backwards on the appended timeline.
     pub const TRANSCODE_JOIN_APPEND_NOT_MONOTONIC: &str = "TRANSCODE_JOIN_APPEND_NOT_MONOTONIC";
     /// The progress record belongs to another plan or cannot be read as one.
@@ -118,6 +122,7 @@ pub mod reasons {
         TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
         TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED,
         TRANSCODE_JOIN_APPEND_DURATION_MISMATCH,
+        TRANSCODE_JOIN_APPEND_FRAMES_MISSING,
         TRANSCODE_JOIN_APPEND_NOT_MONOTONIC,
         TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
         TRANSCODE_JOIN_APPEND_RECORD_IO,
@@ -384,12 +389,24 @@ pub enum JoinError {
         allowed_overlap_ns: i64,
         allowed_gap_ns: i64,
     },
-    /// Video track `track` ends at `found_ns` where the title runs
-    /// `expected_ns`, more than `allowed_ns` apart.
+    /// Track `track` ends at `found_ns` where the title runs
+    /// `expected_ns`: a video track more than `allowed_ns` either way, an
+    /// audio track more than `allowed_ns` short.
     AppendDurationMismatch {
         track: u64,
         expected_ns: i64,
         found_ns: i64,
+        allowed_ns: i64,
+    },
+    /// In play item `item`, output track number `track` (video or audio)
+    /// has no frame where one was due by `expected_ns` on the title. The
+    /// next frame starts at `found_ns`, more than `allowed_ns` after the
+    /// frame before it; `None`: the item has no frame of the track at all.
+    AppendFramesMissing {
+        item: usize,
+        track: u64,
+        expected_ns: i64,
+        found_ns: Option<i64>,
         allowed_ns: i64,
     },
     /// In play item `item`, audio track `track` has a packet at
@@ -458,6 +475,7 @@ impl JoinError {
             Self::AppendTrackMismatch { .. } => TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
             Self::AppendSeamCheckFailed { .. } => TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED,
             Self::AppendDurationMismatch { .. } => TRANSCODE_JOIN_APPEND_DURATION_MISMATCH,
+            Self::AppendFramesMissing { .. } => TRANSCODE_JOIN_APPEND_FRAMES_MISSING,
             Self::AppendNotMonotonic { .. } => TRANSCODE_JOIN_APPEND_NOT_MONOTONIC,
             Self::AppendRecordMismatch { .. } => TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
             Self::AppendRecordIo { .. } => TRANSCODE_JOIN_APPEND_RECORD_IO,
@@ -632,8 +650,29 @@ impl fmt::Display for JoinError {
                 allowed_ns,
             } => write!(
                 f,
-                "video track {track} ends at {found_ns} ns, the title runs {expected_ns} ns \
+                "track {track} ends at {found_ns} ns, the title runs {expected_ns} ns \
                  (allowed difference {allowed_ns} ns)"
+            ),
+            Self::AppendFramesMissing {
+                item,
+                track,
+                expected_ns,
+                found_ns: Some(found_ns),
+                allowed_ns,
+            } => write!(
+                f,
+                "play item {item} is missing frames of track {track}: one was due by \
+                 {expected_ns} ns, the next starts at {found_ns} ns (allowed step {allowed_ns} ns)"
+            ),
+            Self::AppendFramesMissing {
+                item,
+                track,
+                expected_ns,
+                found_ns: None,
+                ..
+            } => write!(
+                f,
+                "play item {item} has no frame of track {track}; one was due from {expected_ns} ns"
             ),
             Self::AppendNotMonotonic {
                 item,

@@ -21,10 +21,10 @@ use scryer_application::transcoding::jobs::{
 };
 use scryer_matroska_join::reasons::{
     TRANSCODE_JOIN_APPEND_DURATION_MISMATCH, TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED,
-    TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH, TRANSCODE_JOIN_APPEND_PLAN_INVALID,
-    TRANSCODE_JOIN_APPEND_RECORD_MISMATCH, TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED,
-    TRANSCODE_JOIN_APPEND_TRACK_MISMATCH, TRANSCODE_JOIN_INPUT_UNREADABLE,
-    TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+    TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH, TRANSCODE_JOIN_APPEND_FRAMES_MISSING,
+    TRANSCODE_JOIN_APPEND_PLAN_INVALID, TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
+    TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED, TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+    TRANSCODE_JOIN_INPUT_UNREADABLE, TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
 };
 use scryer_matroska_join::{
     AppendPlan, Appender, ChapterMark, Connection, DolbyVisionLayers, InputSource, JoinError,
@@ -91,9 +91,9 @@ impl TranscodeAssembler for MatroskaJoinAssembler {
 
 fn append_failure(code: &str, track: Option<u32>, detail: String) -> DiscAppendFailure {
     let fault = match code {
-        TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED | TRANSCODE_JOIN_APPEND_DURATION_MISMATCH => {
-            DiscAppendFault::SeamCheck
-        }
+        TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED
+        | TRANSCODE_JOIN_APPEND_DURATION_MISMATCH
+        | TRANSCODE_JOIN_APPEND_FRAMES_MISSING => DiscAppendFault::SeamCheck,
         TRANSCODE_JOIN_APPEND_TRACK_MISMATCH => DiscAppendFault::Tracks,
         TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH | TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED => {
             DiscAppendFault::DolbyVision
@@ -112,7 +112,8 @@ fn join_failure(error: &JoinError) -> DiscAppendFailure {
     let track = match error {
         JoinError::AppendTrackMismatch { track, .. }
         | JoinError::AppendSeamCheckFailed { track, .. }
-        | JoinError::AppendDurationMismatch { track, .. } => u32::try_from(*track).ok(),
+        | JoinError::AppendDurationMismatch { track, .. }
+        | JoinError::AppendFramesMissing { track, .. } => u32::try_from(*track).ok(),
         _ => None,
     };
     append_failure(error.reason(), track, error.to_string())
@@ -732,7 +733,7 @@ mod tests {
                 chapters: vec![],
                 forced_subtitle: None,
                 stage: DiscStage::Remux,
-                clips: vec![],
+                clip_records: Default::default(),
                 appended: 0,
                 dolby_vision_layer: None,
             }
@@ -904,6 +905,23 @@ mod tests {
                 .expect_err("too short");
             assert_eq!(failure.fault, DiscAppendFault::SeamCheck, "{failure:?}");
             std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[test]
+        fn missing_frames_are_a_seam_check_failure_naming_the_track() {
+            let failure = join_failure(&JoinError::AppendFramesMissing {
+                item: 3,
+                track: 2,
+                expected_ns: 1_000,
+                found_ns: None,
+                allowed_ns: 0,
+            });
+            assert_eq!(failure.fault, DiscAppendFault::SeamCheck);
+            assert_eq!(failure.track, Some(2));
+            assert_eq!(
+                failure.code.as_deref(),
+                Some(TRANSCODE_JOIN_APPEND_FRAMES_MISSING)
+            );
         }
 
         /// A one-item title of video and TrueHD audio.

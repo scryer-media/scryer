@@ -1168,3 +1168,372 @@ fn a_piece_lists_its_tracks_from_its_header() {
         .collect();
     assert_eq!(listed, vec![(1, "V_AV1"), (2, "A_AC3"), (3, "S_HDMV/PGS")]);
 }
+
+/// A five-second item, for audio that stops well short of the title's end.
+const LONG: Clip = Clip {
+    in_ms: 1000,
+    out_ms: 6000,
+};
+
+fn frames_missing(r: Result<(Vec<u8>, AppendReport), JoinError>) -> (usize, u64, i64, Option<i64>) {
+    match r {
+        Err(e @ JoinError::AppendFramesMissing { .. }) => {
+            assert_eq!(e.reason(), reasons::TRANSCODE_JOIN_APPEND_FRAMES_MISSING);
+            let JoinError::AppendFramesMissing {
+                item,
+                track,
+                expected_ns,
+                found_ns,
+                ..
+            } = e
+            else {
+                unreachable!()
+            };
+            (item, track, expected_ns, found_ns)
+        }
+        other => panic!("expected missing frames, got {other:?}"),
+    }
+}
+
+#[test]
+fn audio_missing_frames_inside_an_item_is_refused() {
+    // The audio of the first item stops at 1.5 s on its clip and goes on
+    // at 2.5 s: the seams on either side are clean.
+    let mut a = audio(C0.in_ms - 96, 1500);
+    a.extend(audio(2500, C0.out_ms + 96));
+    let pieces = [
+        piece_with(tracks(0), gop_video(C0), a, None),
+        plain_piece(C1, 1),
+    ];
+    // The last frame before the hole starts at 1.472 s on the clip, 0.472 s
+    // on the title; the next at 2.5 s, 1.5 s on the title.
+    assert_eq!(
+        frames_missing(run(two(Connection::Seamless5), &pieces)),
+        (0, 2, 512_000_000, Some(1_500_000_000))
+    );
+}
+
+#[test]
+fn video_missing_frames_inside_an_item_is_refused() {
+    // Four frames between two key frames are gone.
+    let v = gop_video(C0)
+        .into_iter()
+        .filter(|p| !(2040..=2160).contains(&p.ts))
+        .collect();
+    let pieces = [piece_with(tracks(0), v, frame_audio(C0), None)];
+    assert_eq!(
+        frames_missing(run(plan(vec![item(C0, Connection::Cut)]), &pieces)),
+        (0, 1, 1_040_000_000, Some(1_200_000_000))
+    );
+}
+
+#[test]
+fn variable_frame_rate_video_is_not_a_hole() {
+    // Frames shown for one, two and three frame periods in turn, as a clip
+    // that mixes rates shows them, regular again near the out-time.
+    let c = LONG;
+    let mut times = range(c.in_ms - 4 * FRAME, c.in_ms, FRAME);
+    let mut t = c.in_ms;
+    for step in [1, 2, 1, 3].iter().cycle() {
+        if t >= c.out_ms - 400 {
+            break;
+        }
+        times.push(t);
+        t += step * FRAME;
+    }
+    times.extend(range(t, c.out_ms + 4 * FRAME, FRAME));
+    let v = times
+        .iter()
+        .map(|&t| SynthPacket::simple(1, t, t == c.in_ms, synth::packet_bytes(1, t as u64, 24)))
+        .collect();
+    let pieces = [piece_with(tracks(0), v, frame_audio(c), None)];
+    let (bytes, _) = run(plan(vec![item(c, Connection::Cut)]), &pieces).unwrap();
+    let kept: Vec<i64> = times
+        .iter()
+        .filter(|&&t| t >= c.in_ms && t < c.out_ms)
+        .map(|t| t - c.in_ms)
+        .collect();
+    assert_eq!(ts(&bytes, 1), kept);
+}
+
+#[test]
+fn a_track_with_no_frame_in_a_short_item_is_refused() {
+    // The second item has no audio. At a cut the gap it leaves is inside
+    // the cut tolerance, so the seam check alone would let it through.
+    let pieces = [
+        plain_piece(C0, 0),
+        piece_with(tracks(0x100), gop_video(C1), vec![], None),
+    ];
+    assert_eq!(
+        frames_missing(run(two(Connection::Cut), &pieces)),
+        (1, 2, 2_000_000_000, None)
+    );
+}
+
+#[test]
+fn audio_stopping_far_short_of_the_title_end_is_refused() {
+    let pieces = [piece_with(
+        tracks(0),
+        gop_video(LONG),
+        audio(LONG.in_ms - 96, LONG.in_ms + 1000),
+        None,
+    )];
+    match run(plan(vec![item(LONG, Connection::Cut)]), &pieces) {
+        Err(e @ JoinError::AppendDurationMismatch { .. }) => {
+            assert_eq!(e.reason(), reasons::TRANSCODE_JOIN_APPEND_DURATION_MISMATCH);
+            let JoinError::AppendDurationMismatch {
+                track,
+                expected_ns,
+                found_ns,
+                allowed_ns,
+            } = e
+            else {
+                unreachable!()
+            };
+            assert_eq!(
+                (track, expected_ns, found_ns, allowed_ns),
+                (2, 5_000_000_000, 1_024_000_000, 2_000_000_000)
+            );
+        }
+        other => panic!("expected a duration mismatch, got {other:?}"),
+    }
+}
+
+#[test]
+fn audio_ending_a_little_early_at_the_title_end_is_accepted() {
+    // Disc audio may stop before the last frame of video: 1.33 s on one
+    // real disc, a frame or two on most.
+    for stop in [LONG.out_ms - 1330, LONG.out_ms - 64] {
+        let pieces = [piece_with(
+            tracks(0),
+            gop_video(LONG),
+            audio(LONG.in_ms - 96, stop),
+            None,
+        )];
+        let (bytes, _) = run(plan(vec![item(LONG, Connection::Cut)]), &pieces).unwrap();
+        let last = *ts(&bytes, 2).last().unwrap();
+        assert!(last < stop - LONG.in_ms && last >= stop - LONG.in_ms - AFRAME);
+    }
+}
+
+/// TrueHD access units (1/1200 s) from `first_us` on the clip's clock,
+/// rounded to ms, a major sync every 120 units from the first; `sync_at`
+/// marks more.
+fn truehd_units(first_us: i64, to_ms: i64, sync_at: &[i64]) -> Vec<SynthPacket> {
+    (0..)
+        .map(|k: i64| (k, first_us + k * 2500 / 3))
+        .take_while(|(_, us)| *us < to_ms * 1000)
+        .map(|(k, us)| {
+            let mut d = vec![0x80, 0x10, (k >> 8) as u8, k as u8, 0, 0, 0, 0, 0xAA];
+            if k % 120 == 0 || sync_at.contains(&k) {
+                d[4..8].copy_from_slice(&[0xF8, 0x72, 0x6F, 0xBA]);
+            }
+            SynthPacket::simple(2, (us + 500).div_euclid(1000), true, d)
+        })
+        .collect()
+}
+
+fn truehd_tracks() -> Vec<SynthTrack> {
+    let mut t = tracks(0);
+    t[1] = SynthTrack::truehd(2, 2);
+    t
+}
+
+fn is_sync(p: &ReadPacket) -> bool {
+    p.data.get(4..8) == Some(&[0xF8, 0x72, 0x6F, 0xBA])
+}
+
+#[test]
+fn a_truehd_major_sync_just_before_the_in_time_is_kept_when_the_next_unit_is_not_one() {
+    // The clip's first unit, a major sync, starts 0.667 ms before the
+    // in-time and rounds to the tick before it; the unit after it is not a
+    // major sync, so nothing up to the next one decodes without it.
+    let units = truehd_units(C0.in_ms * 1000 - 667, C0.out_ms + 10, &[]);
+    let in_window = units
+        .iter()
+        .filter(|p| p.ts >= C0.in_ms && p.ts < C0.out_ms)
+        .count();
+    assert!(!is_sync_packet(&units[1]) && units[0].ts < C0.in_ms);
+    let pieces = [piece_with(truehd_tracks(), gop_video(C0), units, None)];
+    let (bytes, _) = run(plan(vec![item(C0, Connection::Cut)]), &pieces).unwrap();
+    let kept = packets(&bytes, 2);
+    assert_eq!(kept.len(), in_window + 1);
+    assert!(
+        is_sync(&kept[0]),
+        "the title's TrueHD starts with a major sync"
+    );
+    assert_eq!(kept[0].ts, 0);
+    assert_eq!(kept[0].data[2..4], [0, 0]);
+}
+
+#[test]
+fn a_truehd_item_starting_on_a_major_sync_keeps_only_its_window() {
+    // The second unit is a major sync too, as at every seamless seam of
+    // the measured discs: the unit before the in-time stays out.
+    let units = truehd_units(C0.in_ms * 1000 - 667, C0.out_ms + 10, &[1]);
+    let in_window = units
+        .iter()
+        .filter(|p| p.ts >= C0.in_ms && p.ts < C0.out_ms)
+        .count();
+    let pieces = [piece_with(truehd_tracks(), gop_video(C0), units, None)];
+    let (bytes, _) = run(plan(vec![item(C0, Connection::Cut)]), &pieces).unwrap();
+    let kept = packets(&bytes, 2);
+    assert_eq!(kept.len(), in_window);
+    assert!(is_sync(&kept[0]));
+    assert_eq!(kept[0].data[2..4], [0, 1]);
+}
+
+fn is_sync_packet(p: &SynthPacket) -> bool {
+    p.data.get(4..8) == Some(&[0xF8, 0x72, 0x6F, 0xBA])
+}
+
+/// Video presented every `pattern` periods in turn (a period of
+/// `period_us`), from four frames before the in-time to past the
+/// out-time, rounded to ms; the key frame at the in-time. `lose` drops the
+/// frames presented at those ms on the clip.
+fn paced(c: Clip, period_us: i64, pattern: &[i64], lose: &[i64]) -> Vec<SynthPacket> {
+    let mut times: Vec<i64> = (1..=4)
+        .rev()
+        .map(|n| c.in_ms - (n * period_us + 500) / 1000)
+        .collect();
+    let mut cum = 0;
+    for p in pattern.iter().cycle() {
+        let t = c.in_ms + (cum + 500) / 1000;
+        if t >= c.out_ms + 4 * period_us / 1000 {
+            break;
+        }
+        times.push(t);
+        cum += p * period_us;
+    }
+    times
+        .into_iter()
+        .filter(|t| !lose.contains(t))
+        .map(|t| SynthPacket::simple(1, t, t == c.in_ms, synth::packet_bytes(1, t as u64, 24)))
+        .collect()
+}
+
+fn paced_tracks(frame_us: i64) -> Vec<SynthTrack> {
+    let mut t = tracks(0);
+    t[0].default_duration_ns = Some(frame_us as u64 * 1000);
+    t
+}
+
+const P24: i64 = 1_001_000 / 24;
+const P60: i64 = 1_001_000 / 60;
+
+fn one_item(
+    c: Clip,
+    tracks: Vec<SynthTrack>,
+    video: Vec<SynthPacket>,
+) -> Result<(Vec<u8>, AppendReport), JoinError> {
+    run(
+        plan(vec![item(c, Connection::Cut)]),
+        &[piece_with(tracks, video, frame_audio(c), None)],
+    )
+}
+
+#[test]
+fn film_rate_and_59_94_video_without_losses_is_accepted() {
+    for period in [P24, P60] {
+        one_item(C0, paced_tracks(period), paced(C0, period, &[1], &[])).unwrap();
+    }
+}
+
+#[test]
+fn one_frame_lost_in_film_rate_video_is_refused() {
+    // 23.976 fps: steps of 41 and 42 ms; the frame at 2.001 s is lost.
+    let v = paced(C0, P24, &[1], &[2001]);
+    let (item, track, _, found) = frames_missing(one_item(C0, paced_tracks(P24), v));
+    assert_eq!((item, track, found), (0, 1, Some(1_043_000_000)));
+}
+
+#[test]
+fn one_frame_lost_in_59_94_video_is_refused() {
+    // Steps of 16 and 17 ms; the frame at 2.001 s is lost.
+    let v = paced(C0, P60, &[1], &[2001]);
+    let (item, track, _, found) = frames_missing(one_item(C0, paced_tracks(P60), v));
+    assert_eq!((item, track, found), (0, 1, Some(1_018_000_000)));
+}
+
+#[test]
+fn one_frame_lost_beside_a_reorder_group_is_refused() {
+    // Decode order: each anchor, then the two B-frames before it; the
+    // B-frame at 2.04 s is lost.
+    let mut v = vec![];
+    let mut a = C0.in_ms;
+    while a < C0.out_ms + 9 * FRAME {
+        for t in [a, a - 2 * FRAME, a - FRAME] {
+            if t >= C0.in_ms && t != 2040 {
+                v.push(SynthPacket::simple(
+                    1,
+                    t,
+                    t == C0.in_ms,
+                    synth::packet_bytes(1, t as u64, 24),
+                ));
+            }
+        }
+        a += 3 * FRAME;
+    }
+    assert_eq!(
+        frames_missing(run(
+            plan(vec![item(C0, Connection::Cut)]),
+            &[piece_with(tracks(0), v, frame_audio(C0), None)]
+        )),
+        (0, 1, 1_040_000_000, Some(1_080_000_000))
+    );
+}
+
+#[test]
+fn pulldown_at_59_94_is_accepted() {
+    // 2:3 repeats: frames shown for two and three 59.94 periods in turn.
+    let v = paced(C0, P60, &[2, 3], &[]);
+    one_item(C0, paced_tracks(2 * P60), v).unwrap();
+}
+
+#[test]
+fn a_clip_mixing_native_59_94_and_pulldown_is_accepted() {
+    // Native 59.94 for 0.6 s, 2:3 repeats for 0.8 s, native again to the
+    // end. Every 2:3 step is a long one: about a fifth of the item's steps.
+    let native = paced(C0, P60, &[1], &[]);
+    let pulled = paced(C0, P60, &[2, 3], &[]);
+    let (from, to) = (C0.in_ms + 600, C0.in_ms + 1400);
+    let mut v: Vec<SynthPacket> = native
+        .iter()
+        .filter(|p| p.ts < from)
+        .cloned()
+        .chain(pulled.into_iter().filter(|p| p.ts >= from && p.ts < to))
+        .collect();
+    let resume = v.last().unwrap().ts + 50;
+    v.extend(native.into_iter().filter(|p| p.ts >= resume));
+    one_item(C0, paced_tracks(P60), v).unwrap();
+}
+
+#[test]
+fn one_frame_lost_in_a_short_item_is_refused() {
+    let short = Clip {
+        in_ms: 1000,
+        out_ms: 1200,
+    };
+    let v = gop_video(short)
+        .into_iter()
+        .filter(|p| p.ts != 1080)
+        .collect();
+    assert_eq!(
+        frames_missing(one_item(short, tracks(0), v)),
+        (0, 1, 80_000_000, Some(120_000_000))
+    );
+}
+
+#[test]
+fn the_last_frame_lost_before_a_cut_is_refused() {
+    // The seam's cut tolerance would let the gap through.
+    let v = gop_video(C0).into_iter().filter(|p| p.ts != 2960).collect();
+    let pieces = [
+        piece_with(tracks(0), v, frame_audio(C0), None),
+        plain_piece(C1, 1),
+    ];
+    assert_eq!(
+        frames_missing(run(two(Connection::Cut), &pieces)),
+        (0, 1, 1_960_000_000, Some(2_000_000_000))
+    );
+}

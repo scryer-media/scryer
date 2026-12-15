@@ -242,12 +242,19 @@ pub struct SeamTolerance {
     /// streams. Seamless connections accept less than half a video frame
     /// either way, and an audio gap under one audio frame.
     pub cut_max_gap_ns: u64,
+    /// How far short of the title's end an audio track may stop. The end
+    /// of a title is a cut: a disc need not carry every audio stream to
+    /// the last frame of video. Measured on real discs, a UHD disc's DTS
+    /// tracks stop 1.33 s before its title's end; past this, audio was
+    /// lost.
+    pub end_max_short_ns: u64,
 }
 
 impl Default for SeamTolerance {
     fn default() -> Self {
         Self {
             cut_max_gap_ns: 1_000_000_000,
+            end_max_short_ns: 2_000_000_000,
         }
     }
 }
