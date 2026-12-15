@@ -3,6 +3,7 @@ import type {
   TourGate,
   TourGateContext,
   TourStep,
+  TourTarget,
 } from "./types.ts";
 
 /** A gate lets a step or tour through only when it answers `true`. */
@@ -44,6 +45,17 @@ function withCatalog(step: TourStep, catalogView: string): TourStep {
 /** The page a step is about, or undefined for one that stays where it is. */
 export function stepRoute(step: TourStep | undefined): string | undefined {
   return step?.path?.hops.at(-1)?.route;
+}
+
+/**
+ * What a step lights on the way to its target, in order: the menu entries that
+ * lead to its page, then the control that opens its panel.
+ */
+export function stepStops(step: TourStep | undefined): readonly TourTarget[] {
+  return [
+    ...(step?.path?.hops.map((hop) => hop.target) ?? []),
+    ...(step?.panel ? [step.panel.opener] : []),
+  ];
 }
 
 /**
@@ -205,6 +217,11 @@ export function registryProblems(
             `tour ${tour.id} step ${step.id} opens ${stepRoute(step)} without loading it ahead`,
           );
         }
+      }
+      if (step.panel && step.panel.opener.length === 0) {
+        problems.push(
+          `tour ${tour.id} step ${step.id} has a panel with no opener`,
+        );
       }
       if (step.mobileTarget && step.mobileTarget.length === 0) {
         problems.push(

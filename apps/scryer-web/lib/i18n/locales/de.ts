@@ -14649,6 +14649,9 @@ const de: LocaleDictionary = {
   "tours.next": "Weiter",
   "tours.done": "Fertig",
   "tours.searchInvitation": "Jetzt bist du dran. Such nach etwas.",
+  "tours.sampleNotification.title": "Das ist eine Testbenachrichtigung",
+  "tours.sampleNotification.body":
+    "Geschlossene Meldungen landen hier, damit du sie später lesen kannst.",
   "tours.saveFailed":
     "Der Fortschritt der Tour konnte nicht gespeichert werden, daher erscheint sie möglicherweise erneut.",
   "error.reason.FILM_LINK_OTHER_TITLE_BUSY":

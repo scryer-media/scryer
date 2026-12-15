@@ -388,7 +388,11 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.release0234.notifications.title",
         bodyKey: "tours.release0234.notifications.body",
         icon: "notifications",
-        target: ["notification-center-trigger"],
+        panel: {
+          id: "notifications",
+          opener: ["notification-center-trigger"],
+        },
+        target: ["notification-center-preview"],
       },
     ],
   },

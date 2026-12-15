@@ -30,6 +30,7 @@ import {
   type TourRect,
   type TourSize,
 } from "@/lib/tours/placement";
+import { stepStops } from "@/lib/tours/selection";
 import { tourArrow, type TourArrow } from "@/lib/tours/arrow";
 import type { TourIcon, TourPath, TourStep } from "@/lib/tours/types";
 import { useTourTarget } from "./use-tour-target";
@@ -56,8 +57,8 @@ export type TourOverlayProps = {
   steps: readonly TourStep[];
   index: number;
   /**
-   * How many menu entries of the step's path have been opened; the next one is
-   * pointed at until all have, and then the step's own target is.
+   * How many of the step's stops (`stepStops`) have been opened; the next one
+   * is pointed at until all have, and then the step's own target is.
    */
   hop: number;
   onOpenHop: () => void;
@@ -99,18 +100,17 @@ export default function TourOverlay({
   const nextButtonRef = React.useRef<HTMLButtonElement>(null);
 
   const step = steps[index];
-  const hops = step?.path?.hops ?? [];
-  const entry = hops[hop];
+  const entry = stepStops(step)[hop];
   const { rect, elementId } = useTourTarget(
-    entry ? entry.target : step?.target,
+    entry ?? step?.target,
     entry ? undefined : step?.fallbackTarget,
     (target) => (cardRect ? coveredShare(cardRect, target, viewport) : 0),
   );
   // The menu entry that was opened last stays lit beside the target, so the
   // viewer sees where to find the page again.
-  const via = useTourTarget(hops[hop - 1]?.target);
+  const via = useTourTarget(step?.path?.hops[hop - 1]?.target);
 
-  // Each menu entry is held long enough for the arrow to land on it, counted
+  // Each stop is held long enough for the arrow to land on it, counted
   // from when its menu has finished opening; then its page opens, whether or
   // not the entry was ever on screen.
   const openHop = React.useEffectEvent(onOpenHop);

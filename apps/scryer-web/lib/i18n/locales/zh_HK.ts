@@ -12933,6 +12933,8 @@ const zh_HK: LocaleDictionary = {
   "tours.next": "下一步",
   "tours.done": "完成",
   "tours.searchInvitation": "現在輪到你了，搜尋點甚麼吧。",
+  "tours.sampleNotification.title": "這是一則測試通知",
+  "tours.sampleNotification.body": "你關閉的訊息會出現在這裏，方便稍後查看。",
   "tours.saveFailed": "無法儲存導覽進度，此導覽可能會再次出現。",
   "deletePreview.linkedFilm.heading": "此電影檔案與 {{names}} 共用。",
   "deletePreview.linkedFilm.anotherTitle": "另一個項目",

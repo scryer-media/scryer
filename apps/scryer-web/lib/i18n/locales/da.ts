@@ -14746,6 +14746,9 @@ const da: LocaleDictionary = {
   "tours.next": "Næste",
   "tours.done": "Færdig",
   "tours.searchInvitation": "Nu er det din tur. Søg efter noget.",
+  "tours.sampleNotification.title": "Dette er en testnotifikation",
+  "tours.sampleNotification.body":
+    "Beskeder, du lukker, havner her, så du kan læse dem senere.",
   "tours.saveFailed":
     "Dine fremskridt i rundvisningen kunne ikke gemmes, så denne rundvisning kan blive vist igen.",
   "deletePreview.linkedFilm.heading": "Denne filmfil deles med {{names}}.",

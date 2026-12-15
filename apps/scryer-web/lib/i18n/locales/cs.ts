@@ -14210,6 +14210,9 @@ const cs: LocaleDictionary = {
   "tours.next": "Další",
   "tours.done": "Hotovo",
   "tours.searchInvitation": "Teď je řada na vás. Něco vyhledejte.",
+  "tours.sampleNotification.title": "Toto je zkušební oznámení",
+  "tours.sampleNotification.body":
+    "Zavřené zprávy najdete zde, takže si je můžete přečíst později.",
   "tours.saveFailed":
     "Průběh prohlídky se nepodařilo uložit, takže se může zobrazit znovu.",
   "deletePreview.linkedFilm.heading": "Tento soubor filmu sdílí i {{names}}.",

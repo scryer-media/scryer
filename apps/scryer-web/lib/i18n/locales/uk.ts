@@ -14785,6 +14785,9 @@ const uk: LocaleDictionary = {
   "tours.next": "Далі",
   "tours.done": "Готово",
   "tours.searchInvitation": "Тепер ваша черга. Знайдіть щось.",
+  "tours.sampleNotification.title": "Це тестове сповіщення",
+  "tours.sampleNotification.body":
+    "Закриті повідомлення потрапляють сюди, щоб ви могли прочитати їх пізніше.",
   "tours.saveFailed":
     "Не вдалося зберегти ваш прогрес огляду, тож цей огляд може з'явитися знову.",
   "deletePreview.linkedFilm.heading": "Цей файл фільму спільний із {{names}}.",

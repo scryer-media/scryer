@@ -14766,6 +14766,9 @@ const sr: LocaleDictionary = {
   "tours.next": "Даље",
   "tours.done": "Готово",
   "tours.searchInvitation": "Сада сте ви на реду. Претражите нешто.",
+  "tours.sampleNotification.title": "Ово је пробно обавештење",
+  "tours.sampleNotification.body":
+    "Поруке које затворите стижу овде, па их можете прочитати касније.",
   "tours.saveFailed":
     "Напредак обиласка није могао да се сачува, па се овај обилазак може поново појавити.",
   "deletePreview.linkedFilm.heading":

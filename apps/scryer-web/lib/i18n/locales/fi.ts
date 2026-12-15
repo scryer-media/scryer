@@ -14703,6 +14703,9 @@ const fi: LocaleDictionary = {
   "tours.next": "Seuraava",
   "tours.done": "Valmis",
   "tours.searchInvitation": "Nyt on sinun vuorosi. Hae jotain.",
+  "tours.sampleNotification.title": "Tämä on testi-ilmoitus",
+  "tours.sampleNotification.body":
+    "Sulkemasi viestit päätyvät tänne, joten voit lukea ne myöhemmin.",
   "tours.saveFailed":
     "Esittelyn edistymistä ei voitu tallentaa, joten tämä esittely voi näkyä uudelleen.",
   "deletePreview.linkedFilm.heading":

@@ -14757,6 +14757,9 @@ const hu: LocaleDictionary = {
   "tours.next": "Tovább",
   "tours.done": "Kész",
   "tours.searchInvitation": "Most Önön a sor. Keressen valamit.",
+  "tours.sampleNotification.title": "Ez egy tesztértesítés",
+  "tours.sampleNotification.body":
+    "A bezárt üzenetek ide kerülnek, így később is elolvashatja őket.",
   "tours.saveFailed":
     "A bemutató állását nem sikerült menteni, ezért a bemutató újra megjelenhet.",
   "deletePreview.linkedFilm.heading":

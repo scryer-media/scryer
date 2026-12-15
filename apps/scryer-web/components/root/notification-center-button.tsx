@@ -8,11 +8,13 @@ import {
   X,
 } from "lucide-react";
 
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { useClient } from "urql";
 
 import { TitleToastCard } from "@/components/root/catalog-add-toast";
 
+import { useTours } from "@/components/tours/tour-provider";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -38,6 +40,7 @@ import {
   notificationCenter,
   toServerTone,
   type DismissedNotification,
+  type NotificationCenterSnapshot,
   type NotificationTone,
   type ServerToastHistoryEntry,
 } from "@/lib/notification-center";
@@ -253,14 +256,22 @@ function NotificationCenterBody({
 }: {
   onNavigate: (path: string) => void;
 }) {
-  const t = useTranslate();
-  const { dismissed, background } = useNotificationCenterSnapshot();
+  const snapshot = useNotificationCenterSnapshot();
 
   // Everything listed while the flyout is open has been seen.
   React.useEffect(() => {
     notificationCenter.markAllSeen();
-  }, [dismissed]);
+  }, [snapshot.dismissed]);
 
+  return <NotificationList {...snapshot} onNavigate={onNavigate} />;
+}
+
+function NotificationList({
+  dismissed,
+  background,
+  onNavigate,
+}: NotificationCenterSnapshot & { onNavigate: (path: string) => void }) {
+  const t = useTranslate();
   return (
     <div className="flex-1 space-y-6 overflow-y-auto p-4">
       {background.length === 0 && dismissed.length === 0 ? (
@@ -315,6 +326,51 @@ function NotificationCenterBody({
   );
 }
 
+const FLYOUT_CLASS =
+  "w-full gap-0 border-l border-[var(--scry-border2)] shadow-[0_18px_48px_rgba(0,0,0,0.34)] sm:w-[424px] sm:max-w-[424px]";
+const FLYOUT_HEADER_CLASS = "border-b border-[var(--scry-border2)] pr-12";
+
+/**
+ * The flyout as a tour shows it: sliding in with one sample message, which is
+ * never recorded. It is a picture of the flyout, not a dialog, so it takes
+ * neither clicks nor the focus from the tour.
+ */
+function NotificationCenterPreview() {
+  const t = useTranslate();
+  const [openedAt] = React.useState(() => Date.now());
+  return createPortal(
+    <div
+      id="notification-center-preview"
+      inert
+      className={cn(
+        "bg-background animate-in slide-in-from-right fixed inset-y-0 right-0 z-50 flex h-full flex-col duration-300 ease-out motion-reduce:animate-none",
+        FLYOUT_CLASS,
+      )}
+    >
+      <SheetHeader className={FLYOUT_HEADER_CLASS}>
+        <h2 className="text-foreground font-semibold">
+          {t("notifications.title")}
+        </h2>
+      </SheetHeader>
+      <NotificationList
+        dismissed={[
+          {
+            key: "tour-sample",
+            tone: "success",
+            title: t("tours.sampleNotification.title"),
+            description: t("tours.sampleNotification.body"),
+            at: openedAt,
+            seen: true,
+          },
+        ]}
+        background={[]}
+        onNavigate={() => undefined}
+      />
+    </div>,
+    document.body,
+  );
+}
+
 /**
  * The header's bell: a count of unseen dismissed toasts and background tasks,
  * opening a flyout from the right that leaves the page usable behind it.
@@ -326,6 +382,7 @@ export function NotificationCenterButton() {
   const [open, setOpen] = React.useState(false);
   const navigate = useNavigate();
   const count = notificationBadgeCount(snapshot);
+  const isPreviewed = useTours().shownPanel === "notifications";
 
   const label =
     count > 0
@@ -361,10 +418,10 @@ export function NotificationCenterButton() {
       </SheetTrigger>
       <SheetContent
         side="right"
-        className="w-full gap-0 border-l border-[var(--scry-border2)] shadow-[0_18px_48px_rgba(0,0,0,0.34)] sm:w-[424px] sm:max-w-[424px]"
+        className={FLYOUT_CLASS}
         data-testid="notification-center"
       >
-        <SheetHeader className="border-b border-[var(--scry-border2)] pr-12">
+        <SheetHeader className={FLYOUT_HEADER_CLASS}>
           <SheetTitle>{t("notifications.title")}</SheetTitle>
           <SheetDescription className="sr-only">
             {t("notifications.emptyHint")}
@@ -377,6 +434,7 @@ export function NotificationCenterButton() {
           }}
         />
       </SheetContent>
+      {isPreviewed ? <NotificationCenterPreview /> : null}
     </Sheet>
   );
 }

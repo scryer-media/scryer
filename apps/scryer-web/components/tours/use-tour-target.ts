@@ -183,6 +183,7 @@ export function useTourTarget(
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
     window.addEventListener("transitionend", schedule, true);
+    window.addEventListener("animationend", schedule, true);
     measure();
 
     return () => {
@@ -192,6 +193,7 @@ export function useTourTarget(
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);
       window.removeEventListener("transitionend", schedule, true);
+      window.removeEventListener("animationend", schedule, true);
     };
   }, [id, fallbackId, key]);
 

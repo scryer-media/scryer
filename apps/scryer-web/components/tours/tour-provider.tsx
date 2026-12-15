@@ -17,10 +17,15 @@ import { TOUR_REGISTRY } from "@/lib/tours/registry";
 import {
   nextTourToOffer,
   stepRoute,
+  stepStops,
   toursSettledBy,
   visibleSteps,
 } from "@/lib/tours/selection";
-import type { TourDefinition, TourGateContext } from "@/lib/tours/types";
+import type {
+  TourDefinition,
+  TourGateContext,
+  TourPanel,
+} from "@/lib/tours/types";
 import type {
   RecordMyUiToursInput,
   UiSettings,
@@ -35,13 +40,16 @@ type ToursContextValue = {
   startTour: (tourId: string) => void;
   /** The tour on screen, or null. */
   activeTourId: string | null;
+  /** The panel the tour is showing with sample content, or null. */
+  shownPanel: TourPanel | null;
   /** A tour has just left the viewer at the search, which says so. */
   isSearchInvited: boolean;
 };
 
 /**
- * Where the viewer is: the step, and how many menu entries of its path have
- * been opened. All of them opened means the step is on its page.
+ * Where the viewer is: the step, and how many of the stops on the way to its
+ * target (`stepStops`) have been opened. All of them opened means the step is
+ * where it points.
  */
 const NO_POSITION = { tourId: "", index: 0, hop: 0 };
 
@@ -124,11 +132,12 @@ export function TourProvider({
       : 0;
   const step = steps[index];
 
-  const hops = step?.path?.hops ?? [];
+  const stopCount = stepStops(step).length;
   const hop =
     activeTour && position.tourId === activeTour.id
-      ? Math.min(position.hop, hops.length)
+      ? Math.min(position.hop, stopCount)
       : 0;
+  const shownPanel = hop >= stopCount ? (step?.panel?.id ?? null) : null;
 
   // The next page's code loads while this step is read, so the page is there
   // when the viewer moves on.
@@ -175,21 +184,22 @@ export function TourProvider({
     if (!activeTour) return;
     const next = steps[nextIndex];
     const route = stepRoute(next);
-    const onPage = route === undefined || location.pathname === route;
+    const stops = stepStops(next).length;
+    const onPage = location.pathname === route;
     const direct = !walk || isMobile || onPage;
     setPosition({
       tourId: activeTour.id,
       index: nextIndex,
-      hop: direct ? (next?.path?.hops.length ?? 0) : 0,
+      hop: direct ? stops : 0,
     });
     if (direct && route !== undefined && !onPage) navigate(route);
   };
-  // Opens the menu entry the step is pointing at.
+  // Opens what the step is pointing at: a menu entry's page, or its panel.
   const openHop = () => {
-    const entry = hops[hop];
-    if (!activeTour || !entry) return;
+    if (!activeTour || hop >= stopCount) return;
     setPosition({ tourId: activeTour.id, index, hop: hop + 1 });
-    if (location.pathname !== entry.route) navigate(entry.route);
+    const route = step?.path?.hops[hop]?.route;
+    if (route !== undefined && location.pathname !== route) navigate(route);
   };
 
   const contextValue = React.useMemo<ToursContextValue>(
@@ -199,9 +209,10 @@ export function TourProvider({
         setReplay(tourId);
       },
       activeTourId: activeTour?.id ?? null,
+      shownPanel,
       isSearchInvited: searchInvited,
     }),
-    [activeTour, searchInvited],
+    [activeTour, shownPanel, searchInvited],
   );
 
   return (

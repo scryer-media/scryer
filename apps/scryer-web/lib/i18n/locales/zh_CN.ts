@@ -12971,6 +12971,8 @@ const zh_CN: LocaleDictionary = {
   "tours.next": "下一步",
   "tours.done": "完成",
   "tours.searchInvitation": "现在轮到你了，搜索点什么吧。",
+  "tours.sampleNotification.title": "这是一条测试通知",
+  "tours.sampleNotification.body": "您关闭的消息会出现在这里，方便稍后查看。",
   "tours.saveFailed": "无法保存导览进度，此导览可能会再次出现。",
   "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
     "另一个标题正在进行其他更改。请在完成后重试。",

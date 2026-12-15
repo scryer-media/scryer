@@ -14083,6 +14083,9 @@ const ko: LocaleDictionary = {
   "tours.done": "완료",
   "tours.searchInvitation":
     "이제 직접 해 볼 차례입니다. 무엇이든 검색해 보세요.",
+  "tours.sampleNotification.title": "테스트 알림입니다",
+  "tours.sampleNotification.body":
+    "닫은 메시지는 여기에 모이므로 나중에 읽을 수 있습니다.",
   "tours.saveFailed":
     "둘러보기 진행 상황을 저장하지 못해 이 둘러보기가 다시 표시될 수 있습니다.",
   "error.reason.FILM_LINK_OTHER_TITLE_BUSY":

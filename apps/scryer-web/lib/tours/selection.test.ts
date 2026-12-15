@@ -10,6 +10,7 @@ import {
   nextTourToOffer,
   registryProblems,
   stepRoute,
+  stepStops,
   toursSettledBy,
   visibleSteps,
 } from "./selection.ts";
@@ -293,6 +294,17 @@ test("no shipped step stops at the sidebar instead of opening the page", () => {
       );
     }
   }
+});
+
+test("a step's panel opens after its page, from the control that opens it", () => {
+  const opener = ["notification-center-trigger"];
+  const panel = { id: "notifications" as const, opener };
+  assert.deepEqual(stepStops(step("bell", { panel })), [opener]);
+  assert.deepEqual(stepStops(step("bell", { panel, path: pathTo("/lists") })), [
+    ["root-sidebar-nav", ":catalog"],
+    opener,
+  ]);
+  assert.deepEqual(stepStops(step("plain")), []);
 });
 
 test("registry problems name a path that cannot be walked", () => {

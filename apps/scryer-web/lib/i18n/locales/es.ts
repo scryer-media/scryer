@@ -14708,6 +14708,9 @@ const es: LocaleDictionary = {
   "tours.next": "Siguiente",
   "tours.done": "Listo",
   "tours.searchInvitation": "Ahora te toca a ti. Busca algo.",
+  "tours.sampleNotification.title": "Esta es una notificación de prueba",
+  "tours.sampleNotification.body":
+    "Los mensajes que cierras llegan aquí para que puedas leerlos más tarde.",
   "tours.saveFailed":
     "No se pudo guardar el progreso del recorrido, así que podría volver a aparecer.",
   "error.reason.FILM_LINK_OTHER_TITLE_BUSY":

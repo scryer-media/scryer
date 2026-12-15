@@ -15046,6 +15046,9 @@ const ro: LocaleDictionary = {
   "tours.next": "Înainte",
   "tours.done": "Gata",
   "tours.searchInvitation": "Acum e rândul dumneavoastră. Căutați ceva.",
+  "tours.sampleNotification.title": "Aceasta este o notificare de test",
+  "tours.sampleNotification.body":
+    "Mesajele pe care le închideți ajung aici, ca să le puteți citi mai târziu.",
   "tours.saveFailed":
     "Progresul turului nu a putut fi salvat, așa că acest tur poate apărea din nou.",
   "deletePreview.linkedFilm.heading":

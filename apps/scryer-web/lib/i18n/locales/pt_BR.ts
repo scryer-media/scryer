@@ -14611,6 +14611,9 @@ const pt_BR: LocaleDictionary = {
   "tours.next": "Próximo",
   "tours.done": "Concluir",
   "tours.searchInvitation": "Agora é a sua vez. Pesquise alguma coisa.",
+  "tours.sampleNotification.title": "Esta é uma notificação de teste",
+  "tours.sampleNotification.body":
+    "As mensagens que você fecha vêm para cá, para que possa lê-las depois.",
   "tours.saveFailed":
     "Não foi possível salvar o progresso do tour, então ele pode aparecer novamente.",
   "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
