@@ -36,7 +36,10 @@ import {
   episodeRowAvailabilityPill,
   localDateKey,
 } from "@/lib/utils/episode-media-availability";
-import { EpisodeBadgeShapesContext } from "./episode-badge-shapes";
+import {
+  EpisodeBadgeDayContext,
+  EpisodeBadgeShapesContext,
+} from "./episode-badge-shapes";
 import type {
   CollectionEpisode,
   EpisodeMediaFile,
@@ -103,9 +106,10 @@ function EpisodeQualityBadge({
   t: TranslateFn;
 }) {
   const shapes = React.useContext(EpisodeBadgeShapesContext);
+  const day = React.useContext(EpisodeBadgeDayContext);
   const pill = episodeRowAvailabilityPill(episode.mediaAvailability, t, {
     airDate: episode.airDate,
-    today: localDateKey(new Date()),
+    today: day ?? localDateKey(new Date()),
   });
   const Icon = pill.tone === "negative" ? CircleX : TriangleAlert;
   return (

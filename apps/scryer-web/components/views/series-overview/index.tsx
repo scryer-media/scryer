@@ -88,7 +88,10 @@ import { TitleListProvenance } from "@/components/common/title-list-provenance";
 import { TitleSettingsPanel } from "../title-settings-panel";
 import { movieTitlePlacesByLink } from "@/lib/utils/same-film";
 import { SeasonSection, SeriesMovieTimelineSection } from "./season-section";
-import { EpisodeBadgeShapesContext } from "./episode-badge-shapes";
+import {
+  EpisodeBadgeDayContext,
+  EpisodeBadgeShapesContext,
+} from "./episode-badge-shapes";
 import { episodeBadgeShapes } from "@/lib/utils/episode-media-availability";
 import type { TitleOptionUpdates } from "@/lib/types/title-options";
 import type { LibraryRecord } from "@/lib/types/titles";
@@ -1681,246 +1684,256 @@ function SeriesOverviewViewImpl({
             </CardHeader>
             <CardContent className="space-y-4">
               {timelineItems.length > 0 ? (
-                <EpisodeBadgeShapesContext.Provider value={badgeShapes}>
-                  {timelineItems.map((item) => {
-                    if (item.kind === "seriesMovie") {
+                <EpisodeBadgeDayContext.Provider value={today}>
+                  <EpisodeBadgeShapesContext.Provider value={badgeShapes}>
+                    {timelineItems.map((item) => {
+                      if (item.kind === "seriesMovie") {
+                        return (
+                          <SeriesMovieTimelineSection
+                            key={item.key}
+                            link={item.link}
+                            sameFilmPlaces={sameFilmPlacesByLink.get(
+                              item.link.id,
+                            )}
+                            sameFilmPairings={title?.sameFilmElsewhere?.filter(
+                              (pairing) =>
+                                pairing.seriesMovieLinkId === item.link.id &&
+                                pairing.seriesTitleId === title.id &&
+                                pairing.movieTitleId !== null,
+                            )}
+                            onFilmLinkChanged={
+                              canManageTitle
+                                ? onSeriesMovieTagsChanged
+                                : undefined
+                            }
+                            expanded={expandedKeys.has(item.key)}
+                            onToggle={toggleActionByKey.get(item.key)!}
+                            mediaFilesByEpisode={mediaFilesByEpisode}
+                            mediaFilesBySeriesMovieLink={
+                              mediaFilesBySeriesMovieLink
+                            }
+                            onLoadSeriesMovieDetail={onLoadSeriesMovieDetail}
+                            subtitleDownloads={subtitleDownloads}
+                            libraryId={title?.libraryId ?? null}
+                            onRefreshSubtitles={onRefreshSubtitles}
+                            seriesMovieSearchResultsByLink={
+                              seriesMovieSearchResultsByLink
+                            }
+                            seriesMovieSearchLoadingByLink={
+                              seriesMovieSearchLoadingByLink
+                            }
+                            seriesMovieSearchAttemptedByLink={
+                              seriesMovieSearchAttemptedByLink
+                            }
+                            searchBlockedBySeriesMovie={
+                              searchBlockedBySeriesMovie
+                            }
+                            onRunSeriesMovieSearch={
+                              canManageTitle
+                                ? handleRunSeriesMovieSearch
+                                : undefined
+                            }
+                            onQueueFromSeriesMovieSearch={
+                              canManageTitle
+                                ? handleQueueFromSeriesMovieSearch
+                                : undefined
+                            }
+                            onQueueAdditionalFromSeriesMovieSearch={
+                              canManageTitle
+                                ? handleQueueAdditionalFromSeriesMovieSearch
+                                : undefined
+                            }
+                            onAutoSearchSeriesMovie={
+                              canManageTitle && onAutoSearchSeriesMovie
+                                ? handleAutoSearchSeriesMovie
+                                : undefined
+                            }
+                            onSetSeriesMovieMonitored={
+                              canManageTitle
+                                ? onSetSeriesMovieMonitored
+                                : undefined
+                            }
+                            onSeriesMovieTagsChanged={
+                              canManageTitle
+                                ? onSeriesMovieTagsChanged
+                                : undefined
+                            }
+                            onDeleteFile={
+                              canManageTitle ? onDeleteFile : undefined
+                            }
+                            onMakePrimaryFile={
+                              canManageTitle ? onMakePrimaryFile : undefined
+                            }
+                            primaryMovieFileUpdatingId={
+                              primaryMovieFileUpdatingId
+                            }
+                            autoSearchSeriesMovieLoadingByLink={
+                              autoSearchSeriesMovieLoadingByLink
+                            }
+                          />
+                        );
+                      }
+
+                      const { collection } = item;
+                      const sortedEpisodes =
+                        sortedEpisodesByCollection[collection.id] ??
+                        emptyEpisodes;
+
+                      if (
+                        isSpecialsCollection(collection) &&
+                        (collection.episodeRecordsTotal ?? 0) === 0 &&
+                        sortedEpisodes.length === 0
+                      ) {
+                        return null;
+                      }
+
                       return (
-                        <SeriesMovieTimelineSection
+                        <SeasonSection
                           key={item.key}
-                          link={item.link}
-                          sameFilmPlaces={sameFilmPlacesByLink.get(
-                            item.link.id,
-                          )}
-                          sameFilmPairings={title?.sameFilmElsewhere?.filter(
-                            (pairing) =>
-                              pairing.seriesMovieLinkId === item.link.id &&
-                              pairing.seriesTitleId === title.id &&
-                              pairing.movieTitleId !== null,
-                          )}
-                          onFilmLinkChanged={
-                            canManageTitle
-                              ? onSeriesMovieTagsChanged
-                              : undefined
-                          }
+                          collection={collection}
+                          episodes={sortedEpisodes}
+                          episodesReady={collection.id in episodesByCollection}
+                          facet={title.facet}
                           expanded={expandedKeys.has(item.key)}
                           onToggle={toggleActionByKey.get(item.key)!}
+                          initiallyOpenEpisodeId={initialEpisodeId}
                           mediaFilesByEpisode={mediaFilesByEpisode}
-                          mediaFilesBySeriesMovieLink={
-                            mediaFilesBySeriesMovieLink
+                          onLoadEpisodeDetail={onLoadEpisodeDetail}
+                          activeDownloadEpisodeIds={activeDownloadEpisodeIds}
+                          downloadQueueItemByEpisodeId={
+                            primaryQueueItemByEpisodeId
                           }
-                          onLoadSeriesMovieDetail={onLoadSeriesMovieDetail}
                           subtitleDownloads={subtitleDownloads}
                           libraryId={title?.libraryId ?? null}
                           onRefreshSubtitles={onRefreshSubtitles}
-                          seriesMovieSearchResultsByLink={
-                            seriesMovieSearchResultsByLink
-                          }
-                          seriesMovieSearchLoadingByLink={
-                            seriesMovieSearchLoadingByLink
-                          }
-                          seriesMovieSearchAttemptedByLink={
-                            seriesMovieSearchAttemptedByLink
-                          }
-                          searchBlockedBySeriesMovie={
-                            searchBlockedBySeriesMovie
-                          }
-                          onRunSeriesMovieSearch={
-                            canManageTitle
-                              ? handleRunSeriesMovieSearch
-                              : undefined
-                          }
-                          onQueueFromSeriesMovieSearch={
-                            canManageTitle
-                              ? handleQueueFromSeriesMovieSearch
-                              : undefined
-                          }
-                          onQueueAdditionalFromSeriesMovieSearch={
-                            canManageTitle
-                              ? handleQueueAdditionalFromSeriesMovieSearch
-                              : undefined
-                          }
-                          onAutoSearchSeriesMovie={
-                            canManageTitle && onAutoSearchSeriesMovie
-                              ? handleAutoSearchSeriesMovie
-                              : undefined
-                          }
-                          onSetSeriesMovieMonitored={
-                            canManageTitle
-                              ? onSetSeriesMovieMonitored
-                              : undefined
-                          }
-                          onSeriesMovieTagsChanged={
-                            canManageTitle
-                              ? onSeriesMovieTagsChanged
-                              : undefined
-                          }
-                          onDeleteFile={
-                            canManageTitle ? onDeleteFile : undefined
-                          }
                           onMakePrimaryFile={
                             canManageTitle ? onMakePrimaryFile : undefined
+                          }
+                          onAssignFileToEpisode={
+                            canManageTitle ? onAssignFileToEpisode : undefined
                           }
                           primaryMovieFileUpdatingId={
                             primaryMovieFileUpdatingId
                           }
-                          autoSearchSeriesMovieLoadingByLink={
-                            autoSearchSeriesMovieLoadingByLink
+                          releaseBlocklistEntries={releaseBlocklistEntries}
+                          clearingReleaseBlocklistEntryId={
+                            clearingReleaseBlocklistEntryId
                           }
+                          onClearReleaseBlocklistEntry={
+                            canManageTitle
+                              ? onClearReleaseBlocklistEntry
+                              : undefined
+                          }
+                          searchResultsByEpisode={
+                            episodePanel.searchResultsByEpisode
+                          }
+                          searchIndexerProgressByEpisode={
+                            episodePanel.searchIndexerProgressByEpisode
+                          }
+                          searchLoadingByEpisode={
+                            episodePanel.searchLoadingByEpisode
+                          }
+                          searchBlockedByEpisode={searchBlockedByEpisode}
+                          autoSearchLoadingByEpisode={
+                            episodePanel.autoSearchLoadingByEpisode
+                          }
+                          onRunEpisodeSearch={
+                            canManageTitle ? handleRunEpisodeSearch : undefined
+                          }
+                          onOpenEpisodeHistory={
+                            canManageTitle
+                              ? handleOpenEpisodeHistory
+                              : undefined
+                          }
+                          onOpenSeasonHistory={
+                            canManageTitle ? handleOpenSeasonHistory : undefined
+                          }
+                          onQueueFromEpisodeSearch={
+                            canManageTitle
+                              ? handleQueueFromEpisodeSearch
+                              : undefined
+                          }
+                          onQueueAdditionalFromEpisodeSearch={
+                            canManageTitle
+                              ? handleQueueAdditionalFromEpisodeSearch
+                              : undefined
+                          }
+                          onAutoSearchEpisode={
+                            canManageTitle ? handleAutoSearchEpisode : undefined
+                          }
+                          onSetCollectionMonitored={
+                            canManageTitle
+                              ? onSetCollectionMonitored
+                              : undefined
+                          }
+                          onSetEpisodeMonitored={
+                            canManageTitle ? onSetEpisodeMonitored : undefined
+                          }
+                          seasonSearchResults={
+                            seasonSearchResultsByCollection?.[collection.id]
+                          }
+                          seasonSearchLoading={
+                            seasonSearchLoadingByCollection?.[collection.id] ===
+                            true
+                          }
+                          onRunSeasonSearch={seasonSearchActionByKey.get(
+                            item.key,
+                          )}
+                          seasonInteractiveSearchLoading={
+                            seasonInteractiveSearchLoadingByCollection?.[
+                              collection.id
+                            ] === true
+                          }
+                          onRunSeasonInteractiveSearch={seasonInteractiveSearchActionByKey.get(
+                            item.key,
+                          )}
+                          seasonSearchIndexerProgress={
+                            seasonSearchIndexerProgressByCollection?.[
+                              collection.id
+                            ]
+                          }
+                          searchBlocked={
+                            searchBlockedByCollection[collection.id] === true
+                          }
+                          onQueueFromSeasonSearch={
+                            canManageTitle ? onQueueFromSeasonSearch : undefined
+                          }
+                          onDeleteFile={
+                            canManageTitle ? onDeleteFile : undefined
+                          }
+                          selectedEpisodeIds={
+                            episodeSelectionEnabled
+                              ? selectedEpisodeIds
+                              : undefined
+                          }
+                          pendingEpisodeIds={
+                            episodeSelectionEnabled
+                              ? pendingEpisodeIds
+                              : undefined
+                          }
+                          onToggleEpisodeSelected={
+                            episodeSelectionEnabled
+                              ? handleToggleEpisodeSelected
+                              : undefined
+                          }
+                          onSetSeasonSelected={
+                            episodeSelectionEnabled
+                              ? handleSetSeasonSelected
+                              : undefined
+                          }
+                          onToggleUnloadedSeasonSelected={
+                            episodeSelectionEnabled && onLoadCollectionEpisodes
+                              ? handleToggleUnloadedSeasonSelected
+                              : undefined
+                          }
+                          seasonSelectionQueued={queuedSeasonSelections.has(
+                            collection.id,
+                          )}
                         />
                       );
-                    }
-
-                    const { collection } = item;
-                    const sortedEpisodes =
-                      sortedEpisodesByCollection[collection.id] ??
-                      emptyEpisodes;
-
-                    if (
-                      isSpecialsCollection(collection) &&
-                      (collection.episodeRecordsTotal ?? 0) === 0 &&
-                      sortedEpisodes.length === 0
-                    ) {
-                      return null;
-                    }
-
-                    return (
-                      <SeasonSection
-                        key={item.key}
-                        collection={collection}
-                        episodes={sortedEpisodes}
-                        episodesReady={collection.id in episodesByCollection}
-                        facet={title.facet}
-                        expanded={expandedKeys.has(item.key)}
-                        onToggle={toggleActionByKey.get(item.key)!}
-                        initiallyOpenEpisodeId={initialEpisodeId}
-                        mediaFilesByEpisode={mediaFilesByEpisode}
-                        onLoadEpisodeDetail={onLoadEpisodeDetail}
-                        activeDownloadEpisodeIds={activeDownloadEpisodeIds}
-                        downloadQueueItemByEpisodeId={
-                          primaryQueueItemByEpisodeId
-                        }
-                        subtitleDownloads={subtitleDownloads}
-                        libraryId={title?.libraryId ?? null}
-                        onRefreshSubtitles={onRefreshSubtitles}
-                        onMakePrimaryFile={
-                          canManageTitle ? onMakePrimaryFile : undefined
-                        }
-                        onAssignFileToEpisode={
-                          canManageTitle ? onAssignFileToEpisode : undefined
-                        }
-                        primaryMovieFileUpdatingId={primaryMovieFileUpdatingId}
-                        releaseBlocklistEntries={releaseBlocklistEntries}
-                        clearingReleaseBlocklistEntryId={
-                          clearingReleaseBlocklistEntryId
-                        }
-                        onClearReleaseBlocklistEntry={
-                          canManageTitle
-                            ? onClearReleaseBlocklistEntry
-                            : undefined
-                        }
-                        searchResultsByEpisode={
-                          episodePanel.searchResultsByEpisode
-                        }
-                        searchIndexerProgressByEpisode={
-                          episodePanel.searchIndexerProgressByEpisode
-                        }
-                        searchLoadingByEpisode={
-                          episodePanel.searchLoadingByEpisode
-                        }
-                        searchBlockedByEpisode={searchBlockedByEpisode}
-                        autoSearchLoadingByEpisode={
-                          episodePanel.autoSearchLoadingByEpisode
-                        }
-                        onRunEpisodeSearch={
-                          canManageTitle ? handleRunEpisodeSearch : undefined
-                        }
-                        onOpenEpisodeHistory={
-                          canManageTitle ? handleOpenEpisodeHistory : undefined
-                        }
-                        onOpenSeasonHistory={
-                          canManageTitle ? handleOpenSeasonHistory : undefined
-                        }
-                        onQueueFromEpisodeSearch={
-                          canManageTitle
-                            ? handleQueueFromEpisodeSearch
-                            : undefined
-                        }
-                        onQueueAdditionalFromEpisodeSearch={
-                          canManageTitle
-                            ? handleQueueAdditionalFromEpisodeSearch
-                            : undefined
-                        }
-                        onAutoSearchEpisode={
-                          canManageTitle ? handleAutoSearchEpisode : undefined
-                        }
-                        onSetCollectionMonitored={
-                          canManageTitle ? onSetCollectionMonitored : undefined
-                        }
-                        onSetEpisodeMonitored={
-                          canManageTitle ? onSetEpisodeMonitored : undefined
-                        }
-                        seasonSearchResults={
-                          seasonSearchResultsByCollection?.[collection.id]
-                        }
-                        seasonSearchLoading={
-                          seasonSearchLoadingByCollection?.[collection.id] ===
-                          true
-                        }
-                        onRunSeasonSearch={seasonSearchActionByKey.get(
-                          item.key,
-                        )}
-                        seasonInteractiveSearchLoading={
-                          seasonInteractiveSearchLoadingByCollection?.[
-                            collection.id
-                          ] === true
-                        }
-                        onRunSeasonInteractiveSearch={seasonInteractiveSearchActionByKey.get(
-                          item.key,
-                        )}
-                        seasonSearchIndexerProgress={
-                          seasonSearchIndexerProgressByCollection?.[
-                            collection.id
-                          ]
-                        }
-                        searchBlocked={
-                          searchBlockedByCollection[collection.id] === true
-                        }
-                        onQueueFromSeasonSearch={
-                          canManageTitle ? onQueueFromSeasonSearch : undefined
-                        }
-                        onDeleteFile={canManageTitle ? onDeleteFile : undefined}
-                        selectedEpisodeIds={
-                          episodeSelectionEnabled
-                            ? selectedEpisodeIds
-                            : undefined
-                        }
-                        pendingEpisodeIds={
-                          episodeSelectionEnabled
-                            ? pendingEpisodeIds
-                            : undefined
-                        }
-                        onToggleEpisodeSelected={
-                          episodeSelectionEnabled
-                            ? handleToggleEpisodeSelected
-                            : undefined
-                        }
-                        onSetSeasonSelected={
-                          episodeSelectionEnabled
-                            ? handleSetSeasonSelected
-                            : undefined
-                        }
-                        onToggleUnloadedSeasonSelected={
-                          episodeSelectionEnabled && onLoadCollectionEpisodes
-                            ? handleToggleUnloadedSeasonSelected
-                            : undefined
-                        }
-                        seasonSelectionQueued={queuedSeasonSelections.has(
-                          collection.id,
-                        )}
-                      />
-                    );
-                  })}
-                </EpisodeBadgeShapesContext.Provider>
+                    })}
+                  </EpisodeBadgeShapesContext.Provider>
+                </EpisodeBadgeDayContext.Provider>
               ) : (
                 <p className="text-sm text-muted-foreground">
                   {t("title.noTrackedSeasons")}

@@ -405,6 +405,7 @@ export function CalendarEventHoverCard({
   onMouseLeave: () => void;
 }) {
   const t = useTranslate();
+  const today = useLocalDay();
   const { episode, anchor } = preview;
   const [failedImages, setFailedImages] = useState<string[]>([]);
   // The episode's own still first, then its title's background, then a poster.
@@ -450,7 +451,7 @@ export function CalendarEventHoverCard({
   const availabilityPill = calendarAvailabilityPill(
     episode.mediaAvailability,
     t,
-    { airDate: episode.airDate, today: formatDateKey(new Date()), isMovie },
+    { airDate: episode.airDate, today, isMovie },
   );
   const airDate = formatAirDateLabel(episode.airDate, t);
 
