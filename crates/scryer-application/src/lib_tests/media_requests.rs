@@ -2370,6 +2370,69 @@ fn advanced_monitor_selection() -> scryer_domain::MonitorSelection {
 }
 
 #[tokio::test]
+async fn dismiss_advanced_season_request_leaves_another_season_approvable() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut input = media_request_input(library_id, 9060);
+    input.facet = MediaFacet::Series;
+    input.requested_monitor_type = Some("advanced".to_string());
+    input.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+        seasons: vec![1],
+        series_movies: vec![],
+    });
+    harness
+        .app
+        .submit_media_request(&harness.user, input.clone())
+        .await
+        .unwrap();
+    let mut other_requester = User::new_admin("other-requester");
+    other_requester.authorization = harness.user.authorization.clone();
+    input.requested_monitor_selection.as_mut().unwrap().seasons = vec![5];
+    harness
+        .app
+        .submit_media_request(&other_requester, input)
+        .await
+        .unwrap();
+
+    let requests = harness.media_requests.requests.lock().await.clone();
+    assert_ne!(requests[0].id, requests[1].id);
+    assert_eq!(
+        harness
+            .app
+            .dismiss_media_request(&harness.manager, &requests[0].id)
+            .await
+            .unwrap(),
+        1
+    );
+    assert!(harness.titles.store.lock().await.is_empty());
+    let pending = harness
+        .media_requests
+        .get(&requests[1].id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(pending.status, MediaRequestStatus::Pending);
+    assert_eq!(pending.requested_monitor_selection.unwrap().seasons, [5]);
+
+    harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &requests[1].id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("the other season remains independently approvable");
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(requests[0].status, MediaRequestStatus::Rejected);
+    assert_eq!(requests[1].status, MediaRequestStatus::Approved);
+}
+
+#[tokio::test]
 async fn submit_advanced_series_request_persists_the_monitor_selection() {
     let harness = bootstrap_media_request_app();
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
