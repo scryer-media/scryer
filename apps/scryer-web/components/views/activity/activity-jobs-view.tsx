@@ -1,18 +1,39 @@
-import { memo, useMemo } from "react";
-import { Pause, Play, X } from "lucide-react";
+import { memo, useMemo, useState, type ReactNode } from "react";
+import {
+  ActivitySquare,
+  ChevronRight,
+  Filter,
+  Pause,
+  Play,
+  X,
+} from "lucide-react";
 
+import { LoadingMark } from "@/components/common/loading-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { SingleSelectField } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
+import {
+  Table,
+  TableActionsHead,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useFacets } from "@/lib/facets/use-facets";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { jobRunDisplayName } from "@/lib/i18n/native-jobs";
 import type { JobKey, JobRunStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import {
   JOB_KIND_OPTIONS,
   JOB_RUN_STATUS_KEYS,
@@ -30,9 +51,7 @@ import {
   type ActivityJobFilters,
   type ActivityJobRun,
   type JobRunControl,
-  type JobStarter,
   type JobProgressUnit,
-  type JobStateFilter,
   formatMediaTime,
 } from "@/lib/utils/activity-jobs";
 import {
@@ -48,6 +67,22 @@ import { selectorId } from "@/lib/utils/dom-ids";
 type Translate = ReturnType<typeof useTranslate>;
 
 const ALL_KINDS = "__all__";
+
+/** The frame the other Activity tables sit in. */
+const TABLE_SHELL_CLASS = "overflow-hidden rounded-xl border border-border/60";
+
+/**
+ * Below this container width a table row folds into a stacked card, as the
+ * history table does, so a phone never scrolls sideways.
+ */
+const STACKED_TABLE = "@max-[60rem]/jobs:block";
+const STACKED_ROW =
+  "@max-[60rem]/jobs:grid @max-[60rem]/jobs:grid-cols-[minmax(0,1fr)_auto] @max-[60rem]/jobs:gap-x-3 @max-[60rem]/jobs:gap-y-2 @max-[60rem]/jobs:p-3 @max-[60rem]/jobs:[&>td]:min-w-0 @max-[60rem]/jobs:[&>td]:p-0";
+const STACKED_FULL = "@max-[60rem]/jobs:col-span-2";
+/** The status leads a wide row, beside the name; stacked, it sits top right. */
+const STACKED_STATUS =
+  "align-top @max-[60rem]/jobs:col-start-2 @max-[60rem]/jobs:row-start-1 @max-[60rem]/jobs:text-right";
+const STACKED_ONLY = "hidden @max-[60rem]/jobs:inline";
 
 export type ActivityJobsViewState = {
   /** Background services, or null when the caller is not shown them. */
@@ -95,6 +130,12 @@ function runName(
   t: Translate,
 ): string {
   return jobRunDisplayName(run, t);
+}
+
+function runPlace(run: ActivityJobRun, t: Translate): string {
+  return run.worker
+    ? t("activity.jobs.runsOnWorker", { worker: run.worker })
+    : t("activity.jobs.runsInScryer");
 }
 
 const PROGRESS_KEYS: Readonly<
@@ -153,6 +194,61 @@ function progressPercent(run: ActivityJobRun): number | null {
   return Math.min(100, (done / total) * 100);
 }
 
+function TableMessage({
+  id,
+  colSpan,
+  loading,
+  children,
+}: {
+  id: string;
+  colSpan: number;
+  loading: boolean;
+  children: string;
+}) {
+  return (
+    <TableRow>
+      <TableCell
+        id={id}
+        colSpan={colSpan}
+        className="py-6 text-sm text-muted-foreground"
+      >
+        {loading ? (
+          <span className="inline-flex items-center gap-2">
+            <LoadingMark className="h-4 w-4" />
+            {children}
+          </span>
+        ) : (
+          children
+        )}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+function SectionHeading({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count?: number;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="mb-2 flex min-h-7 flex-wrap items-center gap-2">
+      <h2 className="text-[15px] font-semibold text-[var(--scry-ink2)]">
+        {title}
+      </h2>
+      {count !== undefined && count > 0 && (
+        <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+          {count.toLocaleString()}
+        </span>
+      )}
+      {children}
+    </div>
+  );
+}
+
 const RunningJobRow = memo(function RunningJobRow({
   run,
   busy,
@@ -176,58 +272,113 @@ const RunningJobRow = memo(function RunningJobRow({
   // A transcode job no run shows yet has not started anywhere.
   const notStarted = run.transcodeJobId !== null;
   const rowId = selectorId("activity-job-run", run.id);
+  const startedAt = formatUiDateTime(run.startedAt, dateTimeFormat, {
+    fallback: run.startedAt,
+  });
+  const progressDetail = [phaseKey ? t(phaseKey) : null, progress]
+    .filter((part) => part !== null)
+    .join(" · ");
+  const showProgress = !notStarted && (progress !== null || !paused);
+  const showPause = run.controls.pausable && !paused && !cancelling;
+  const showResume = run.controls.pausable && paused;
+  const showCancel =
+    jobRunCancelOffered(run, canManageSystemSettings) && !cancelling;
   return (
-    <li
-      id={rowId}
-      data-status={run.status}
-      className="space-y-2 rounded-[12px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-[var(--scry-ink3)]">
-              {runName(run, t)}
-            </span>
-            <Badge tone={statusTone(run.status)}>
-              {t(JOB_RUN_STATUS_KEYS[run.status])}
-            </Badge>
-          </div>
-          <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-            {!notStarted && (
-              <span>
-                {run.worker
-                  ? t("activity.jobs.runsOnWorker", { worker: run.worker })
-                  : t("activity.jobs.runsInScryer")}
-              </span>
-            )}
-            <span>{t(JOB_TRIGGER_SOURCE_KEYS[run.triggerSource])}</span>
-            <span>
-              {t(notStarted ? "activity.jobs.queuedAt" : "jobs.startedAt", {
-                value: formatUiDateTime(run.startedAt, dateTimeFormat, {
-                  fallback: run.startedAt,
-                }),
-              })}
-            </span>
-          </div>
-          {waiting && (
-            <p
-              id={`${rowId}-waiting`}
-              className="break-words text-xs text-muted-foreground"
-            >
-              {waiting}
-            </p>
-          )}
-          {source && (
-            <p
-              id={`${rowId}-source`}
-              className="break-words text-xs text-muted-foreground"
-            >
-              {source}
-            </p>
-          )}
+    <TableRow id={rowId} data-status={run.status} className={STACKED_ROW}>
+      <TableCell className={STACKED_STATUS}>
+        <Badge tone={statusTone(run.status)}>
+          {t(JOB_RUN_STATUS_KEYS[run.status])}
+        </Badge>
+      </TableCell>
+      <TableCell className="align-top">
+        <div className="font-medium text-[var(--scry-ink2)]">
+          {runName(run, t)}
         </div>
-        <div className="flex gap-2">
-          {run.controls.pausable && !paused && !cancelling && (
+        <div className="mt-0.5 text-xs text-muted-foreground">
+          {[
+            notStarted ? null : runPlace(run, t),
+            t(JOB_TRIGGER_SOURCE_KEYS[run.triggerSource]),
+          ]
+            .filter((part) => part !== null)
+            .join(" · ")}
+        </div>
+        {waiting && (
+          <p
+            id={`${rowId}-waiting`}
+            className="mt-0.5 break-words text-xs text-muted-foreground"
+          >
+            {waiting}
+          </p>
+        )}
+        {source && (
+          <p
+            id={`${rowId}-source`}
+            className="mt-0.5 break-words text-xs text-muted-foreground"
+          >
+            {source}
+          </p>
+        )}
+      </TableCell>
+      <TableCell
+        className={cn(
+          "align-top",
+          STACKED_FULL,
+          !showProgress && "@max-[60rem]/jobs:hidden",
+        )}
+      >
+        {showProgress && (
+          <div className="space-y-1 pt-1.5">
+            <Progress
+              value={percent ?? 0}
+              indeterminate={percent === null && !paused && !cancelling}
+              className="h-1.5"
+            />
+            {(progressDetail || run.progress.estimatedFinishAt) && (
+              <div className="flex flex-wrap justify-between gap-x-2 text-xs text-muted-foreground">
+                {progressDetail && <span>{progressDetail}</span>}
+                {run.progress.estimatedFinishAt && !paused && (
+                  <span>
+                    {t("activity.jobs.finishesAt", {
+                      value: formatUiDateTime(
+                        run.progress.estimatedFinishAt,
+                        dateTimeFormat,
+                        { fallback: run.progress.estimatedFinishAt },
+                      ),
+                    })}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </TableCell>
+      <TableCell
+        className={cn(
+          "align-top text-xs text-muted-foreground @min-[60rem]/jobs:pt-2.5",
+          STACKED_FULL,
+        )}
+      >
+        {notStarted ? (
+          t("activity.jobs.queuedAt", { value: startedAt })
+        ) : (
+          <>
+            <span className={STACKED_ONLY}>
+              {t("jobs.startedAt", { value: startedAt })}
+            </span>
+            <span className="@max-[60rem]/jobs:hidden">{startedAt}</span>
+          </>
+        )}
+      </TableCell>
+      <TableCell
+        className={cn(
+          "align-top",
+          STACKED_FULL,
+          !(showPause || showResume || showCancel) &&
+            "@max-[60rem]/jobs:hidden",
+        )}
+      >
+        <div className="flex flex-wrap justify-center gap-2 @max-[60rem]/jobs:justify-start">
+          {showPause && (
             <Button
               id={`${rowId}-pause`}
               variant="outline"
@@ -239,7 +390,7 @@ const RunningJobRow = memo(function RunningJobRow({
               {t("activity.jobs.pause")}
             </Button>
           )}
-          {run.controls.pausable && paused && (
+          {showResume && (
             <Button
               id={`${rowId}-resume`}
               variant="outline"
@@ -251,7 +402,7 @@ const RunningJobRow = memo(function RunningJobRow({
               {t("activity.jobs.resume")}
             </Button>
           )}
-          {jobRunCancelOffered(run, canManageSystemSettings) && !cancelling && (
+          {showCancel && (
             <Button
               id={`${rowId}-cancel`}
               variant="destructive"
@@ -264,35 +415,8 @@ const RunningJobRow = memo(function RunningJobRow({
             </Button>
           )}
         </div>
-      </div>
-      {!notStarted && (progress !== null || !paused) && (
-        <div className="space-y-1">
-          <Progress
-            value={percent ?? 0}
-            indeterminate={percent === null && !paused && !cancelling}
-            className="h-1.5"
-          />
-          <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-            <span>
-              {[phaseKey ? t(phaseKey) : null, progress]
-                .filter((part) => part !== null)
-                .join(" · ")}
-            </span>
-            {run.progress.estimatedFinishAt && !paused && (
-              <span>
-                {t("activity.jobs.finishesAt", {
-                  value: formatUiDateTime(
-                    run.progress.estimatedFinishAt,
-                    dateTimeFormat,
-                    { fallback: run.progress.estimatedFinishAt },
-                  ),
-                })}
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-    </li>
+      </TableCell>
+    </TableRow>
   );
 });
 
@@ -309,39 +433,114 @@ const HistoryJobRow = memo(function HistoryJobRow({
     : (run.errorText ?? run.summaryText ?? null);
   const endedAt = run.completedAt ?? run.startedAt;
   return (
-    <li
+    <TableRow
       id={selectorId("activity-job-history", run.id)}
       data-status={run.status}
-      className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--scry-border2)] py-2 last:border-b-0"
+      className={STACKED_ROW}
     >
-      <div className="min-w-0 space-y-0.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-[var(--scry-ink2)]">
-            {runName(run, t)}
-          </span>
-          <Badge tone={statusTone(run.status)}>
-            {t(JOB_RUN_STATUS_KEYS[run.status])}
-          </Badge>
+      <TableCell className={STACKED_STATUS}>
+        <Badge tone={statusTone(run.status)}>
+          {t(JOB_RUN_STATUS_KEYS[run.status])}
+        </Badge>
+      </TableCell>
+      <TableCell className="align-top">
+        <div className="font-medium text-[var(--scry-ink2)]">
+          {runName(run, t)}
         </div>
         {reason && (
-          <p className="break-words text-xs text-muted-foreground">{reason}</p>
+          <p
+            className={cn(
+              "mt-0.5 break-words text-xs",
+              run.status === "FAILED"
+                ? "text-[var(--scry-danger-text)]"
+                : "text-muted-foreground",
+            )}
+          >
+            {reason}
+          </p>
         )}
-      </div>
-      <div className="text-right text-xs text-muted-foreground">
-        <div>
-          {formatUiDateTime(endedAt, dateTimeFormat, { fallback: endedAt })}
-        </div>
-        <div>
-          {run.worker
-            ? t("activity.jobs.runsOnWorker", { worker: run.worker })
-            : t("activity.jobs.runsInScryer")}
-          {" · "}
-          {t(JOB_TRIGGER_SOURCE_KEYS[run.triggerSource])}
-        </div>
-      </div>
-    </li>
+      </TableCell>
+      <TableCell
+        className={cn(
+          "align-top text-xs text-muted-foreground @min-[60rem]/jobs:pt-2.5",
+          STACKED_FULL,
+          "@max-[60rem]/jobs:col-span-1",
+        )}
+      >
+        {t(JOB_TRIGGER_SOURCE_KEYS[run.triggerSource])}
+        {" · "}
+        {runPlace(run, t)}
+      </TableCell>
+      <TableCell className="align-top text-xs whitespace-nowrap text-muted-foreground @min-[60rem]/jobs:pt-2.5 @max-[60rem]/jobs:text-right">
+        {formatUiDateTime(endedAt, dateTimeFormat, { fallback: endedAt })}
+      </TableCell>
+    </TableRow>
   );
 });
+
+/** One titled group of checkboxes, styled as the other Activity filters. */
+function CheckboxFilterSection<T extends string>({
+  id,
+  title,
+  options,
+  selected,
+  onChange,
+}: {
+  id: string;
+  title: string;
+  options: readonly { value: T; label: string }[];
+  selected: readonly T[];
+  onChange: (values: T[]) => void;
+}) {
+  return (
+    <div
+      id={id}
+      role="group"
+      aria-label={title}
+      className="flex flex-col gap-2"
+    >
+      <p className="text-xs font-medium text-muted-foreground">{title}</p>
+      <div className="flex flex-col gap-1">
+        {options.map((option) => {
+          const checked = selected.includes(option.value);
+          return (
+            <label
+              key={option.value}
+              className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-accent/50"
+            >
+              <Checkbox
+                id={`${id}-${option.value}`}
+                checked={checked}
+                size="compact"
+                onCheckedChange={() =>
+                  onChange(
+                    options
+                      .map((each) => each.value)
+                      .filter((value) =>
+                        value === option.value
+                          ? !checked
+                          : selected.includes(value),
+                      ),
+                  )
+                }
+              />
+              <span>{option.label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function activeFilterCount(filters: ActivityJobFilters): number {
+  return (
+    (filters.kind === null ? 0 : 1) +
+    filters.states.length +
+    filters.starters.length +
+    (filters.servicePasses ? 1 : 0)
+  );
+}
 
 function JobFilters({
   filters,
@@ -351,6 +550,7 @@ function JobFilters({
   onFiltersChange: (filters: ActivityJobFilters) => void;
 }) {
   const t = useTranslate();
+  const [open, setOpen] = useState(false);
   const { filter: filterVisibleFacets } = useFacets();
   const kindOptions = useMemo(() => {
     const kinds = filterVisibleFacets(JOB_KIND_OPTIONS, jobKindFacet);
@@ -369,103 +569,97 @@ function JobFilters({
       })),
     ];
   }, [filterVisibleFacets, filters.kind, t]);
-  const stateLabel =
-    filters.states.length === 0
-      ? t("activity.jobs.filter.allStates")
-      : filters.states
-          .map((state) => t(JOB_STATE_FILTER_KEYS[state]))
-          .join(", ");
-  const starterLabel =
-    filters.starters.length === 0
-      ? t("activity.jobs.filter.allStarters")
-      : filters.starters
-          .map((starter) => t(JOB_STARTER_KEYS[starter]))
-          .join(", ");
+  const count = activeFilterCount(filters);
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <SingleSelectField
-        id="activity-jobs-filter-kind"
-        label={t("activity.jobs.filter.kind")}
-        size="compact"
-        chrome="toolbar"
-        className="min-w-52"
-        value={filters.kind ?? ALL_KINDS}
-        options={kindOptions}
-        onValueChange={(value) =>
-          onFiltersChange({
-            ...filters,
-            kind: value === ALL_KINDS ? null : (value as JobKey),
-          })
-        }
-      />
-      <div className="space-y-1.5">
-        <span className="text-sm font-medium">
-          {t("activity.jobs.filter.state")}
-        </span>
-        <MultiSelectDropdown
-          id="activity-jobs-filter-state"
-          optionIdPrefix="activity-jobs-filter-state"
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          id="activity-jobs-filter-button"
+          type="button"
+          variant="outline"
+          size="sm"
+          className="inline-flex items-center gap-2"
+        >
+          <Filter className="h-4 w-4" />
+          <span>{t("label.filters")}</span>
+          {count > 0 && (
+            <span className="rounded-full bg-[rgba(var(--scry-accent-rgb),0.2)] px-1.5 text-xs font-semibold tabular-nums text-[var(--scry-accent-text)]">
+              {count}
+            </span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        id="activity-jobs-filters"
+        align="end"
+        className="flex max-h-[min(80vh,40rem)] w-72 flex-col gap-4 overflow-y-auto p-4"
+      >
+        <SingleSelectField
+          id="activity-jobs-filter-kind"
+          label={t("activity.jobs.filter.kind")}
+          labelClassName="text-xs font-medium text-muted-foreground"
           size="compact"
-          chrome="toolbar"
-          triggerLabel={stateLabel}
-          ariaLabel={t("activity.jobs.filter.state")}
+          value={filters.kind ?? ALL_KINDS}
+          options={kindOptions}
+          onValueChange={(value) =>
+            onFiltersChange({
+              ...filters,
+              kind: value === ALL_KINDS ? null : (value as JobKey),
+            })
+          }
+        />
+        <CheckboxFilterSection
+          id="activity-jobs-filter-state"
+          title={t("activity.jobs.filter.state")}
           options={JOB_STATE_FILTERS.map((state) => ({
             value: state,
             label: t(JOB_STATE_FILTER_KEYS[state]),
           }))}
-          selectedValues={[...filters.states]}
-          onSelectedValuesChange={(values) =>
-            onFiltersChange({
-              ...filters,
-              states: JOB_STATE_FILTERS.filter((state) =>
-                values.includes(state),
-              ) as JobStateFilter[],
-            })
-          }
+          selected={filters.states}
+          onChange={(states) => onFiltersChange({ ...filters, states })}
         />
-      </div>
-      <div className="space-y-1.5">
-        <span className="text-sm font-medium">
-          {t("activity.jobs.filter.starter")}
-        </span>
-        <MultiSelectDropdown
+        <CheckboxFilterSection
           id="activity-jobs-filter-starter"
-          optionIdPrefix="activity-jobs-filter-starter"
-          size="compact"
-          chrome="toolbar"
-          triggerLabel={starterLabel}
-          ariaLabel={t("activity.jobs.filter.starter")}
+          title={t("activity.jobs.filter.starter")}
           options={JOB_STARTERS.map((starter) => ({
             value: starter,
             label: t(JOB_STARTER_KEYS[starter]),
           }))}
-          selectedValues={[...filters.starters]}
-          onSelectedValuesChange={(values) =>
-            onFiltersChange({
-              ...filters,
-              starters: JOB_STARTERS.filter((starter) =>
-                values.includes(starter),
-              ) as JobStarter[],
-            })
-          }
+          selected={filters.starters}
+          onChange={(starters) => onFiltersChange({ ...filters, starters })}
         />
-      </div>
-      <div className="flex h-9 items-center gap-2">
-        <Switch
-          id="activity-jobs-filter-service-passes"
-          checked={filters.servicePasses}
-          onCheckedChange={(checked) =>
-            onFiltersChange({ ...filters, servicePasses: checked })
-          }
-        />
-        <label
-          htmlFor="activity-jobs-filter-service-passes"
-          className="text-sm"
-        >
-          {t("activity.jobs.filter.servicePasses")}
+        <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-accent/50">
+          <Checkbox
+            id="activity-jobs-filter-service-passes"
+            checked={filters.servicePasses}
+            size="compact"
+            onCheckedChange={(checked) =>
+              onFiltersChange({ ...filters, servicePasses: checked === true })
+            }
+          />
+          <span>{t("activity.jobs.filter.servicePasses")}</span>
         </label>
-      </div>
-    </div>
+        {count > 0 && (
+          <Button
+            id="activity-jobs-filter-clear"
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="self-start"
+            onClick={() =>
+              onFiltersChange({
+                kind: null,
+                states: [],
+                starters: [],
+                servicePasses: false,
+              })
+            }
+          >
+            {t("pageFilters.clearAll")}
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -484,6 +678,14 @@ function serviceTone(
   }
 }
 
+/** The order the state counts are listed in, the most pressing first. */
+const SERVICE_STATE_ORDER: readonly ServiceState[] = [
+  "FAILING",
+  "WORKING",
+  "WAITING",
+  "IDLE",
+];
+
 const ServiceRow = memo(function ServiceRow({
   service,
 }: {
@@ -493,21 +695,27 @@ const ServiceRow = memo(function ServiceRow({
   const dateTimeFormat = useUiDateTimeFormat();
   const time = (value: string) =>
     formatUiDateTime(value, dateTimeFormat, { fallback: value });
+  const idle = service.state === "IDLE";
   return (
     <li
       id={selectorId("activity-service", service.key)}
       data-state={service.state}
-      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2"
+      className="min-w-0 border-b border-border/60 px-3 py-2"
     >
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="font-medium text-[var(--scry-ink3)]">
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={cn(
+            "min-w-0 truncate text-[13px] font-medium",
+            idle ? "text-[var(--scry-body)]" : "text-[var(--scry-ink2)]",
+          )}
+        >
           {t(SERVICE_NAME_KEYS[service.key])}
         </span>
         <Badge tone={serviceTone(service.state)}>
           {t(SERVICE_STATE_KEYS[service.state])}
         </Badge>
       </div>
-      <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+      <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-[var(--scry-faint)]">
         <span>
           {service.lastActivityAt
             ? t("activity.jobs.services.lastActivity", {
@@ -524,7 +732,9 @@ const ServiceRow = memo(function ServiceRow({
         )}
       </div>
       {service.state === "FAILING" && service.lastError && (
-        <p className="w-full text-xs text-destructive">{service.lastError}</p>
+        <p className="mt-1 break-words text-xs text-[var(--scry-danger-text)]">
+          {service.lastError}
+        </p>
       )}
     </li>
   );
@@ -532,34 +742,58 @@ const ServiceRow = memo(function ServiceRow({
 
 function ServicesCard({ services }: { services: readonly ServiceStatus[] }) {
   const t = useTranslate();
+  // Only failing services move to the top. The others keep their places, or the
+  // rows would jump whenever a service starts or stops working.
+  const sorted = useMemo(
+    () => [
+      ...services.filter((service) => service.state === "FAILING"),
+      ...services.filter((service) => service.state !== "FAILING"),
+    ],
+    [services],
+  );
+  const counts = useMemo(() => {
+    const byState = new Map<ServiceState, number>();
+    for (const service of services) {
+      byState.set(service.state, (byState.get(service.state) ?? 0) + 1);
+    }
+    return SERVICE_STATE_ORDER.flatMap((state) => {
+      const count = byState.get(state) ?? 0;
+      return count > 0 ? [{ state, count }] : [];
+    });
+  }, [services]);
   return (
-    <Card
-      id="activity-jobs-services-card"
-      className="rounded-[14px] border-[var(--scry-border2)] shadow-none"
-    >
-      <CardContent className="space-y-2 p-4 sm:p-5">
-        <h2 className="text-base font-semibold text-[var(--scry-ink3)]">
-          {t("activity.jobs.services.title")}
-        </h2>
+    <section id="activity-jobs-services-card" className="min-w-0">
+      <SectionHeading title={t("activity.jobs.services.title")}>
+        <div className="flex flex-wrap gap-1.5">
+          {counts.map(({ state, count }) => (
+            <Badge key={state} tone={serviceTone(state)}>
+              {t(SERVICE_STATE_KEYS[state])}
+              <span className="tabular-nums">{count}</span>
+            </Badge>
+          ))}
+        </div>
+      </SectionHeading>
+      <div className={TABLE_SHELL_CLASS}>
         {services.length === 0 ? (
           <p
             id="activity-services-empty"
-            className="text-sm text-muted-foreground"
+            className="inline-flex items-center gap-2 px-3 py-6 text-sm text-muted-foreground"
           >
+            <LoadingMark className="h-4 w-4" />
             {t("label.loading")}
           </p>
         ) : (
           <ul
             id="activity-services"
-            className="divide-y divide-[var(--scry-border2)]"
+            className="-mb-px grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-1"
           >
-            {services.map((service) => (
+            {sorted.map((service) => (
               <ServiceRow key={service.key} service={service} />
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -586,89 +820,184 @@ export const ActivityJobsView = memo(function ActivityJobsView({
     onLoadMore,
     onControl,
   } = state;
+  const title = t("activity.jobs");
   return (
-    <div id="activity-jobs-view" className="space-y-4">
-      {services !== null && <ServicesCard services={services} />}
-      <JobFilters filters={filters} onFiltersChange={onFiltersChange} />
-      <Card
-        id="activity-jobs-running-card"
-        className="rounded-[14px] border-[var(--scry-border2)] shadow-none"
+    <div className="min-w-0 flex-1 overflow-y-auto bg-transparent">
+      <div
+        id="activity-jobs-view"
+        className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]"
       >
-        <CardContent className="space-y-3 p-4 sm:p-5">
-          <h2 className="text-base font-semibold text-[var(--scry-ink3)]">
-            {t("activity.jobs.running")}
-          </h2>
-          {activeRuns.length === 0 ? (
-            <p
-              id="activity-jobs-running-empty"
-              className="text-sm text-muted-foreground"
-            >
-              {activeLoading
-                ? t("label.loading")
-                : t("activity.jobs.noRunning")}
-            </p>
-          ) : (
-            <ul id="activity-jobs-running" className="space-y-2">
-              {activeRuns.map((run) => (
-                <RunningJobRow
-                  key={run.id}
-                  run={run}
-                  busy={busyRunIds.has(run.id)}
-                  canManageSystemSettings={canManageSystemSettings}
-                  onControl={onControl}
-                />
-              ))}
-            </ul>
+        <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
+          <span>{t("nav.group.automation")}</span>
+          <ChevronRight className="h-3.5 w-3.5" />
+          <span className="font-semibold text-[var(--scry-accent-text)]">
+            {title}
+          </span>
+        </div>
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
+              <ActivitySquare className="h-[23px] w-[23px]" />
+            </div>
+            <h1 className="min-w-0 text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
+              {title}
+            </h1>
+          </div>
+        </div>
+        <div className="mb-3 flex justify-end">
+          <JobFilters filters={filters} onFiltersChange={onFiltersChange} />
+        </div>
+        <div
+          className={cn(
+            "grid min-w-0 gap-6",
+            services !== null &&
+              "2xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:items-start",
           )}
-          {waitingHasMore && (
-            <Button
-              id="activity-jobs-waiting-load-more"
-              variant="outline"
-              size="sm"
-              disabled={waitingLoading}
-              onClick={onLoadMoreWaiting}
-            >
-              {t("activity.loadMore")}
-            </Button>
-          )}
-        </CardContent>
-      </Card>
-      {history !== null && (
-        <Card className="rounded-[14px] border-[var(--scry-border2)] shadow-none">
-          <CardContent className="space-y-3 p-4 sm:p-5">
-            <h2 className="text-base font-semibold text-[var(--scry-ink3)]">
-              {t("jobs.recentRuns")}
-            </h2>
-            {history.length === 0 ? (
-              <p
-                id="activity-jobs-history-empty"
-                className="text-sm text-muted-foreground"
-              >
-                {historyLoading
-                  ? t("jobs.loadingRecentRuns")
-                  : t("activity.jobs.noHistory")}
-              </p>
-            ) : (
-              <ul id="activity-jobs-history">
-                {history.map((run) => (
-                  <HistoryJobRow key={run.id} run={run} />
-                ))}
-              </ul>
+        >
+          <div
+            id="activity-jobs-runs"
+            className="@container/jobs flex min-w-0 flex-col gap-6"
+          >
+            <section id="activity-jobs-running-card" className="min-w-0">
+              <SectionHeading
+                title={t("activity.jobs.running")}
+                count={activeRuns.length}
+              />
+              <div className={TABLE_SHELL_CLASS}>
+                <Table
+                  overflow="clip"
+                  layout="fixed"
+                  density="dense"
+                  className={STACKED_TABLE}
+                >
+                  <TableHeader className="@max-[60rem]/jobs:hidden">
+                    <TableRow>
+                      <TableHead className="w-32">
+                        {t("label.status")}
+                      </TableHead>
+                      <TableHead>{t("activity.jobs.filter.kind")}</TableHead>
+                      <TableHead className="w-[24%]">
+                        {t("queue.progress")}
+                      </TableHead>
+                      <TableHead className="w-44">
+                        {t("jobs.custom.started")}
+                      </TableHead>
+                      <TableActionsHead className="w-60">
+                        {t("label.actions")}
+                      </TableActionsHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody
+                    id={
+                      activeRuns.length > 0
+                        ? "activity-jobs-running"
+                        : undefined
+                    }
+                    className={STACKED_TABLE}
+                  >
+                    {activeRuns.length === 0 ? (
+                      <TableMessage
+                        id="activity-jobs-running-empty"
+                        colSpan={5}
+                        loading={activeLoading}
+                      >
+                        {activeLoading
+                          ? t("label.loading")
+                          : t("activity.jobs.noRunning")}
+                      </TableMessage>
+                    ) : (
+                      activeRuns.map((run) => (
+                        <RunningJobRow
+                          key={run.id}
+                          run={run}
+                          busy={busyRunIds.has(run.id)}
+                          canManageSystemSettings={canManageSystemSettings}
+                          onControl={onControl}
+                        />
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              {waitingHasMore && (
+                <Button
+                  id="activity-jobs-waiting-load-more"
+                  variant="outline"
+                  size="sm"
+                  className="mt-3"
+                  disabled={waitingLoading}
+                  onClick={onLoadMoreWaiting}
+                >
+                  {t("activity.loadMore")}
+                </Button>
+              )}
+            </section>
+            {history !== null && (
+              <section id="activity-jobs-history-card" className="min-w-0">
+                <SectionHeading title={t("jobs.recentRuns")} />
+                <div className={TABLE_SHELL_CLASS}>
+                  <Table
+                    overflow="clip"
+                    layout="fixed"
+                    density="dense"
+                    className={STACKED_TABLE}
+                  >
+                    <TableHeader className="@max-[60rem]/jobs:hidden">
+                      <TableRow>
+                        <TableHead className="w-32">
+                          {t("label.status")}
+                        </TableHead>
+                        <TableHead>{t("activity.jobs.filter.kind")}</TableHead>
+                        <TableHead className="w-[24%]">
+                          {t("activity.jobs.filter.starter")}
+                        </TableHead>
+                        <TableHead className="w-44">
+                          {t("history.date")}
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody
+                      id={
+                        history.length > 0 ? "activity-jobs-history" : undefined
+                      }
+                      className={STACKED_TABLE}
+                    >
+                      {history.length === 0 ? (
+                        <TableMessage
+                          id="activity-jobs-history-empty"
+                          colSpan={4}
+                          loading={historyLoading}
+                        >
+                          {historyLoading
+                            ? t("jobs.loadingRecentRuns")
+                            : t("activity.jobs.noHistory")}
+                        </TableMessage>
+                      ) : (
+                        history.map((run) => (
+                          <HistoryJobRow key={run.id} run={run} />
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+                {historyHasMore && history.length > 0 && (
+                  <Button
+                    id="activity-jobs-history-load-more"
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    disabled={historyLoading}
+                    onClick={onLoadMore}
+                  >
+                    {t("activity.loadMore")}
+                  </Button>
+                )}
+              </section>
             )}
-            {historyHasMore && history.length > 0 && (
-              <Button
-                id="activity-jobs-history-load-more"
-                variant="outline"
-                size="sm"
-                disabled={historyLoading}
-                onClick={onLoadMore}
-              >
-                {t("activity.loadMore")}
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      )}
+          </div>
+          {services !== null && <ServicesCard services={services} />}
+        </div>
+      </div>
     </div>
   );
 });

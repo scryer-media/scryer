@@ -378,9 +378,7 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
             import("@/components/containers/activity-container"),
             import("@/components/containers/activity-jobs-container"),
           ]),
-        // Only an account that manages the system sees the services.
-        target: ["activity-jobs-services-card"],
-        fallbackTarget: ["activity-jobs-running-card"],
+        target: ["activity-jobs-runs"],
         when: ({ permissions }) => permissions.canAccessActivity,
       },
       {
