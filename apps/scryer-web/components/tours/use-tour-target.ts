@@ -3,26 +3,14 @@ import type { TourRect } from "@/lib/tours/placement";
 import type { TourTarget } from "@/lib/tours/types";
 import { selectorId } from "@/lib/utils/dom-ids";
 
-/** How long a step waits for its target to render before showing without it. */
-export const TARGET_WAIT_MS = 1200;
-/**
- * The wait for a target on a page the step has just opened: the page's code
- * and data load first, and giving up early would drop the spotlight only to
- * bring it back a moment later.
- */
-export const ROUTE_TARGET_WAIT_MS = 4000;
-
 export type TourTargetState = {
-  /** The target's viewport rectangle, or null when the step shows without one. */
+  /** The target's viewport rectangle, or null while it is not showing. */
   rect: TourRect | null;
-  /** The search is over: the target was found, or the step goes on without it. */
-  settled: boolean;
-  /**
-   * The id of the element `rect` belongs to. While a new target is awaited
-   * the rect is still the old element's, and this says so.
-   */
+  /** The id of the element `rect` belongs to. */
   elementId: string | null;
 };
+
+const NOT_SHOWING: TourTargetState = { rect: null, elementId: null };
 
 function visibleRect(element: Element): TourRect | null {
   const box = element.getBoundingClientRect();
@@ -67,97 +55,82 @@ function sameRect(a: TourRect | null, b: TourRect | null): boolean {
 }
 
 /**
- * Finds a step's target by its durable id and follows it: the spotlight moves
- * with scrolling, resizing and layout shifts. A target that is not rendered
- * yet (a route still loading) is waited for up to `waitMs`; one that never appears,
- * or is hidden, leaves the step to show centered without a spotlight. A
- * `fallback` is spotlighted while the target is hidden, and the spotlight
- * moves to the target once it shows.
+ * Finds a target by its durable id and follows it: the spotlight moves with
+ * scrolling, resizing and layout shifts, and appears once a target on a page
+ * that is still loading renders. Nothing waits for it: until then, or if it
+ * never shows, the rectangle is null. A `fallback` is spotlighted while the
+ * target is hidden.
  *
- * Mount once per step (key the caller by step) so each search starts fresh.
- * When the target changes within a step, the spotlight stays on the old one
- * until the new one appears, so it glides across instead of blinking out.
+ * Each element is brought into view once, when it first shows. `isHidden`
+ * says whether something lies over a rectangle that is otherwise in view; the
+ * element is then moved to the top of its page.
  */
 export function useTourTarget(
   target: TourTarget | undefined,
-  reduceMotion: boolean,
   fallback?: TourTarget,
-  waitMs: number = TARGET_WAIT_MS,
+  isHidden?: (rect: TourRect) => boolean,
 ): TourTargetState {
   const id = target && target.length > 0 ? selectorId(...target) : null;
   const fallbackId =
     id !== null && fallback && fallback.length > 0
       ? selectorId(...fallback)
       : null;
-  const [state, setState] = React.useState<TourTargetState>(() => ({
-    rect: null,
-    settled: id === null,
-    elementId: null,
-  }));
+  const key = `${id ?? ""}|${fallbackId ?? ""}`;
+  const [found, setFound] = React.useState({ key, state: NOT_SHOWING });
+  const hiddenRef = React.useRef(isHidden);
+  React.useLayoutEffect(() => {
+    hiddenRef.current = isHidden;
+  }, [isHidden]);
 
-  React.useEffect(() => {
+  // Measured before paint, so a target already on the page is lit in the same
+  // frame as the step that points at it.
+  React.useLayoutEffect(() => {
     if (id === null) return;
     let element: HTMLElement | null = null;
+    let scrolledTo: HTMLElement | null = null;
     let frame = 0;
-    let scrolled = false;
-    let found = false;
-    let resizeObserver: ResizeObserver | null = null;
 
-    const publish = (next: TourTargetState) =>
-      setState((current) =>
-        current.settled === next.settled &&
-        current.elementId === next.elementId &&
-        sameRect(current.rect, next.rect)
+    const publish = (state: TourTargetState) =>
+      setFound((current) =>
+        current.key === key &&
+        current.state.elementId === state.elementId &&
+        sameRect(current.state.rect, state.rect)
           ? current
-          : next,
+          : { key, state },
       );
 
     const measure = () => {
       frame = 0;
       const next = pickElement(id, fallbackId);
       if (next !== element) {
-        resizeObserver?.disconnect();
+        resizeObserver.disconnect();
         element = next;
-        if (element) resizeObserver?.observe(element);
+        if (element) resizeObserver.observe(element);
       }
-      if (!element) {
-        // A target that went away takes its spotlight with it.
-        if (found) publish({ rect: null, settled: true, elementId: null });
-        return;
-      }
-      const rect = visibleRect(element);
-      if (rect && !scrolled) {
-        scrolled = true;
-        // On its way into view it is found: the wait must not give up on it
-        // while it scrolls.
-        found = true;
-        const offscreen =
-          rect.top < 0 ||
-          rect.left < 0 ||
-          rect.top + rect.height > window.innerHeight ||
-          rect.left + rect.width > window.innerWidth;
-        if (offscreen) {
-          element.scrollIntoView({
-            block: "center",
+      let rect = element ? visibleRect(element) : null;
+      if (element && rect && scrolledTo !== element) {
+        scrolledTo = element;
+        // Instant: a scroll the viewer has to sit through is only a delay. A
+        // long target is not scrolled to fit, which would push its page's
+        // heading out of view.
+        const bringIntoView = (block: ScrollLogicalPosition) => {
+          element?.scrollIntoView({
+            block,
             inline: "nearest",
-            behavior: reduceMotion ? "auto" : "smooth",
+            behavior: "instant",
           });
-          schedule();
-          return;
-        }
+          rect = element ? visibleRect(element) : null;
+        };
+        if (rect.height <= window.innerHeight / 2) bringIntoView("nearest");
+        if (rect.top < 0 || hiddenRef.current?.(rect)) bringIntoView("start");
       }
-      if (rect) {
-        found = true;
-        publish({ rect, settled: true, elementId: element.id });
-      } else if (found) {
-        publish({ rect: null, settled: true, elementId: null });
-      }
+      publish(element && rect ? { rect, elementId: element.id } : NOT_SHOWING);
     };
     const schedule = () => {
       if (frame === 0) frame = window.requestAnimationFrame(measure);
     };
 
-    resizeObserver = new ResizeObserver(schedule);
+    const resizeObserver = new ResizeObserver(schedule);
     const mutationObserver = new MutationObserver(schedule);
     // Attributes too: a closed panel opening is a class change, not a new node.
     mutationObserver.observe(document.body, {
@@ -168,21 +141,17 @@ export function useTourTarget(
     });
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
-    // A new target that never shows lets go of the one before it as well.
-    const giveUp = window.setTimeout(() => {
-      if (!found) publish({ rect: null, settled: true, elementId: null });
-    }, waitMs);
-    schedule();
+    measure();
 
     return () => {
-      window.clearTimeout(giveUp);
       if (frame !== 0) window.cancelAnimationFrame(frame);
-      resizeObserver?.disconnect();
+      resizeObserver.disconnect();
       mutationObserver.disconnect();
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);
     };
-  }, [id, fallbackId, reduceMotion, waitMs]);
+  }, [id, fallbackId, key]);
 
-  return state;
+  // What was found for the step before is not this step's target.
+  return id !== null && found.key === key ? found.state : NOT_SHOWING;
 }

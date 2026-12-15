@@ -14607,8 +14607,7 @@ const it: LocaleDictionary = {
     "Download e importazioni mentre avvengono, e tutto ciò che richiede una tua decisione.",
   "tours.onboarding.indexers.title": "Indexer e client di download",
   "tours.onboarding.indexers.body":
-    "Scryer ha bisogno di almeno un indexer per trovare le release e di un client di download per scaricarle. I client di download sono subito sotto.",
-  "tours.onboarding.indexers.action": "Aggiungi un indexer",
+    "Scryer ha bisogno di almeno un indexer per trovare le release e di un client di download per scaricarle. I client di download sono la voce successiva del menu.",
   "tours.onboarding.qualityProfiles.title": "Profili qualità",
   "tours.onboarding.qualityProfiles.body":
     "Un profilo di qualità stabilisce quali qualità può avere un titolo e quando Scryer continua a cercare una release migliore.",
@@ -14624,6 +14623,25 @@ const it: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugin",
   "tours.onboarding.plugins.body":
     "I plugin aggiungono indexer, client di download e servizi di notifica. Installali e aggiornali qui.",
+  "tours.release0234.welcome.title": "Novità di Scryer 0.23.4",
+  "tours.release0234.welcome.body":
+    "Una rapida occhiata alle principali novità di questa versione. Puoi saltarla in qualsiasi momento.",
+  "tours.release0234.qualityProfiles.title":
+    "Conserva un titolo in più qualità",
+  "tours.release0234.qualityProfiles.body":
+    "Una libreria ora può conservare un file per ciascuno di più profili qualità, ad esempio 4K e 1080p dello stesso titolo. Aggiungili qui, in Profili qualità aggiuntivi.",
+  "tours.release0234.filters.title": "Filtri da salvare",
+  "tours.release0234.filters.body":
+    "Crea un filtro con delle condizioni e salvalo per dopo. I filtri salvati funzionano nei tuoi cataloghi, in Scopri, Ricercati, Calendario e Storico.",
+  "tours.release0234.overlays.title": "Overlay dei poster",
+  "tours.release0234.overlays.body":
+    "Scryer può disegnare badge di qualità sui tuoi poster e inviarli ai tuoi media server. Scegli qui le librerie e i modelli.",
+  "tours.release0234.jobs.title": "Job in Attività",
+  "tours.release0234.jobs.body":
+    "Guarda che cosa fa Scryer in background, che cosa è in attesa e che cosa è terminato.",
+  "tours.release0234.notifications.title": "Notifiche in un unico posto",
+  "tours.release0234.notifications.body":
+    "La campanella conserva i messaggi che hai chiuso e mostra le attività ancora in corso in background.",
   "tours.stepOf": "Passaggio {{current}} di {{total}}",
   "tours.skip": "Salta il tour",
   "tours.back": "Indietro",

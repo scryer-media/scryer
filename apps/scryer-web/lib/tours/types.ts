@@ -8,6 +8,11 @@ export type TourGateContext = {
   permissions: ReturnType<typeof usePermissions>;
   /** The viewport is phone-sized and the sidebar is folded away. */
   isMobile: boolean;
+  /**
+   * The first catalog this account sees (`movies`, `series` or `anime`), or
+   * null when it sees none.
+   */
+  catalogView: string | null;
 };
 
 export type TourGate = (context: TourGateContext) => boolean;
@@ -20,7 +25,7 @@ export type TourGate = (context: TourGateContext) => boolean;
  */
 export type TourTarget = readonly string[];
 
-/** Illustrations a step may show in its card when it has no spotlight. */
+/** Illustrations a step may show in its card. */
 export type TourIcon =
   | "sparkles"
   | "search"
@@ -47,8 +52,8 @@ export type TourStep = {
   bodyKey: string;
   icon?: TourIcon;
   /**
-   * Element to spotlight. When it is absent, or does not appear in time, the
-   * card shows centered on its own; the step still reads correctly.
+   * Element to spotlight. Until it shows, or when it never does, the page is
+   * only dimmed; the step still reads correctly.
    */
   target?: TourTarget;
   /**
@@ -61,19 +66,23 @@ export type TourStep = {
    * panel which is closed on a narrower screen.
    */
   fallbackTarget?: TourTarget;
-  /** Route to open before the step shows, when its target lives elsewhere. */
+  /**
+   * The page the step is about, opened as the step starts. `:catalog` stands
+   * for the first catalog the viewer sees; a step that names it is left out
+   * for a viewer with none.
+   */
   route?: string;
   /**
-   * The navigation entry that opens `route`. Before the page changes, the card
-   * points at it, so the viewer sees how the tour got there and can find the
-   * page again. Left out on a phone, where the sidebar is folded away.
+   * Loads the code of `route`'s page. The tour calls it one step ahead, so the
+   * page opens without a wait. Every step with a `route` has one.
+   */
+  load?: () => Promise<unknown>;
+  /**
+   * The navigation entry that opens `route`. It stays lit beside the target,
+   * so the viewer can find the page again. Left out on a phone, where the
+   * sidebar is folded away.
    */
   via?: TourTarget;
-  /**
-   * A button that opens a route and ends the tour as completed, e.g. "Open
-   * request rules" on the last stop of a highlight tour.
-   */
-  action?: { labelKey: string; route: string };
   /** The step is left out when this returns false. */
   when?: TourGate;
 };

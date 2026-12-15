@@ -14663,8 +14663,7 @@ const fi: LocaleDictionary = {
     "Lataukset ja tuonnit sitä mukaa kuin ne tapahtuvat, sekä kaikki, mikä vaatii päätöstäsi.",
   "tours.onboarding.indexers.title": "Hakupalvelut ja latauspalvelut",
   "tours.onboarding.indexers.body":
-    "Scryer tarvitsee vähintään yhden hakupalvelun julkaisujen löytämiseen ja latauspalvelun niiden noutamiseen. Latauspalvelut ovat heti alapuolella.",
-  "tours.onboarding.indexers.action": "Lisää hakupalvelu",
+    "Scryer tarvitsee vähintään yhden hakupalvelun julkaisujen löytämiseen ja latauspalvelun niiden noutamiseen. Latauspalvelut ovat valikon seuraava kohta.",
   "tours.onboarding.qualityProfiles.title": "Laatuprofiilit",
   "tours.onboarding.qualityProfiles.body":
     "Laatuprofiili määrää, mitä laatuja nimikkeellä voi olla ja milloin Scryer jatkaa paremman julkaisun etsimistä.",
@@ -14680,6 +14679,24 @@ const fi: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Liitännäiset",
   "tours.onboarding.plugins.body":
     "Liitännäiset lisäävät hakupalveluita, latauspalveluita ja ilmoituspalveluita. Asenna ja päivitä ne täällä.",
+  "tours.release0234.welcome.title": "Uutta Scryerin versiossa 0.23.4",
+  "tours.release0234.welcome.body":
+    "Nopea katsaus tämän julkaisun tärkeimpiin uutuuksiin. Voit ohittaa sen milloin tahansa.",
+  "tours.release0234.qualityProfiles.title": "Säilytä nimike useassa laadussa",
+  "tours.release0234.qualityProfiles.body":
+    "Kirjasto voi nyt säilyttää tiedoston jokaiselle usealle laatuprofiilille, esimerkiksi saman nimikkeen 4K- ja 1080p-versiot. Lisää ne täällä kohdassa Lisälaatuprofiilit.",
+  "tours.release0234.filters.title": "Tallennettavat suodattimet",
+  "tours.release0234.filters.body":
+    "Kokoa suodatin ehdoista ja tallenna se. Tallennetut suodattimet toimivat luetteloissa sekä sivuilla Löydä, Halutut, Kalenteri ja Historia.",
+  "tours.release0234.overlays.title": "Julisteiden peittokuvat",
+  "tours.release0234.overlays.body":
+    "Scryer voi piirtää laatumerkit julisteisiisi ja lähettää ne mediapalvelimillesi. Valitse kirjastot ja mallit täällä.",
+  "tours.release0234.jobs.title": "Tehtävät Toiminta-sivulla",
+  "tours.release0234.jobs.body":
+    "Näe, mitä Scryer tekee taustalla, mikä odottaa ja mikä on valmistunut.",
+  "tours.release0234.notifications.title": "Ilmoitukset yhdessä paikassa",
+  "tours.release0234.notifications.body":
+    "Kello säilyttää sulkemasi viestit ja näyttää taustalla yhä käynnissä olevat tehtävät.",
   "tours.stepOf": "Vaihe {{current}}/{{total}}",
   "tours.skip": "Ohita esittely",
   "tours.back": "Takaisin",

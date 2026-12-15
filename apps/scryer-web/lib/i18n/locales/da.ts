@@ -14705,8 +14705,7 @@ const da: LocaleDictionary = {
     "Downloads og importer, mens de sker, og alt, der kræver en beslutning fra dig.",
   "tours.onboarding.indexers.title": "Indeksere og downloadklienter",
   "tours.onboarding.indexers.body":
-    "Scryer skal bruge mindst én indekser til at finde udgivelser og en downloadklient til at hente dem. Downloadklienter findes lige nedenfor.",
-  "tours.onboarding.indexers.action": "Tilføj en indekser",
+    "Scryer skal bruge mindst én indekser til at finde udgivelser og en downloadklient til at hente dem. Downloadklienter er det næste punkt i menuen.",
   "tours.onboarding.qualityProfiles.title": "Kvalitetsprofiler",
   "tours.onboarding.qualityProfiles.body":
     "En kvalitetsprofil bestemmer, hvilke kvaliteter en titel må have, og hvornår Scryer bliver ved med at lede efter en bedre udgivelse.",
@@ -14722,6 +14721,25 @@ const da: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins tilføjer indeksere, downloadklienter og notifikationstjenester. Installer og opdater dem her.",
+  "tours.release0234.welcome.title": "Nyheder i Scryer 0.23.4",
+  "tours.release0234.welcome.body":
+    "Et hurtigt kig på de vigtigste nyheder i denne udgave. Du kan springe det over når som helst.",
+  "tours.release0234.qualityProfiles.title":
+    "Behold en titel i flere kvaliteter",
+  "tours.release0234.qualityProfiles.body":
+    "Et bibliotek kan nu beholde en fil for hver af flere kvalitetsprofiler, f.eks. 4K og 1080p af samme titel. Tilføj dem her under Ekstra kvalitetsprofiler.",
+  "tours.release0234.filters.title": "Filtre, du kan gemme",
+  "tours.release0234.filters.body":
+    "Byg et filter af betingelser, og gem det til senere. Gemte filtre virker i dine kataloger, Opdagelse, Ønskede, Kalender og Historik.",
+  "tours.release0234.overlays.title": "Plakat-overlays",
+  "tours.release0234.overlays.body":
+    "Scryer kan tegne kvalitetsmærkater på dine plakater og sende dem til dine medieservere. Vælg biblioteker og skabeloner her.",
+  "tours.release0234.jobs.title": "Job i Aktivitet",
+  "tours.release0234.jobs.body":
+    "Se, hvad Scryer laver i baggrunden, hvad der venter, og hvad der er færdigt.",
+  "tours.release0234.notifications.title": "Notifikationer på ét sted",
+  "tours.release0234.notifications.body":
+    "Klokken gemmer de beskeder, du har lukket, og viser opgaver, der stadig kører i baggrunden.",
   "tours.stepOf": "Trin {{current}} af {{total}}",
   "tours.skip": "Spring rundvisningen over",
   "tours.back": "Tilbage",

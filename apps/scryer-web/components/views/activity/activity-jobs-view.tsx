@@ -584,7 +584,7 @@ export const ActivityJobsView = memo(function ActivityJobsView({
     onControl,
   } = state;
   return (
-    <div className="space-y-4">
+    <div id="activity-jobs-view" className="space-y-4">
       {services !== null && <ServicesCard services={services} />}
       <JobFilters filters={filters} onFiltersChange={onFiltersChange} />
       <Card className="rounded-[14px] border-[var(--scry-border2)] shadow-none">

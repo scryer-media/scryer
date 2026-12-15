@@ -14042,8 +14042,7 @@ const ko: LocaleDictionary = {
     "진행 중인 다운로드와 가져오기, 그리고 결정이 필요한 항목을 보여 줍니다.",
   "tours.onboarding.indexers.title": "인덱서와 다운로드 클라이언트",
   "tours.onboarding.indexers.body":
-    "릴리스를 찾으려면 인덱서가 하나 이상, 받으려면 다운로드 클라이언트가 필요합니다. 다운로드 클라이언트는 바로 아래에 있습니다.",
-  "tours.onboarding.indexers.action": "인덱서 추가",
+    "릴리스를 찾으려면 인덱서가 하나 이상, 받으려면 다운로드 클라이언트가 필요합니다. 다운로드 클라이언트는 메뉴의 다음 항목입니다.",
   "tours.onboarding.qualityProfiles.title": "품질 프로필",
   "tours.onboarding.qualityProfiles.body":
     "품질 프로필은 타이틀에 허용할 품질과 Scryer가 더 나은 릴리스를 계속 찾을 조건을 정합니다.",
@@ -14059,6 +14058,24 @@ const ko: LocaleDictionary = {
   "tours.onboarding.plugins.title": "플러그인",
   "tours.onboarding.plugins.body":
     "플러그인은 인덱서, 다운로드 클라이언트, 알림 서비스를 추가합니다. 여기서 설치하고 업데이트하세요.",
+  "tours.release0234.welcome.title": "Scryer 0.23.4의 새로운 기능",
+  "tours.release0234.welcome.body":
+    "이번 릴리스의 주요 추가 기능을 간단히 살펴봅니다. 언제든지 건너뛸 수 있습니다.",
+  "tours.release0234.qualityProfiles.title": "한 타이틀을 여러 품질로 보관",
+  "tours.release0234.qualityProfiles.body":
+    "이제 라이브러리는 같은 타이틀의 4K와 1080p처럼 여러 품질 프로필마다 파일을 하나씩 보관할 수 있습니다. 여기 추가 품질 프로필에서 추가하세요.",
+  "tours.release0234.filters.title": "저장할 수 있는 필터",
+  "tours.release0234.filters.body":
+    "조건으로 필터를 만들어 저장해 두세요. 저장한 필터는 카탈로그, 추천, 찾는 항목, 캘린더, 기록에서 사용할 수 있습니다.",
+  "tours.release0234.overlays.title": "포스터 오버레이",
+  "tours.release0234.overlays.body":
+    "Scryer가 포스터에 품질 배지를 그려 미디어 서버로 보낼 수 있습니다. 라이브러리와 템플릿을 여기에서 선택하세요.",
+  "tours.release0234.jobs.title": "활동의 작업",
+  "tours.release0234.jobs.body":
+    "Scryer가 백그라운드에서 하는 일, 대기 중인 일, 끝난 일을 확인하세요.",
+  "tours.release0234.notifications.title": "한곳에 모인 알림",
+  "tours.release0234.notifications.body":
+    "종 아이콘은 닫은 메시지를 보관하고 백그라운드에서 아직 실행 중인 작업을 보여 줍니다.",
   "tours.stepOf": "{{total}}단계 중 {{current}}단계",
   "tours.skip": "둘러보기 건너뛰기",
   "tours.back": "뒤로",

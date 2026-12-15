@@ -14717,8 +14717,7 @@ const hu: LocaleDictionary = {
     "Letöltések és importálások, ahogy történnek, és minden, amiről Önnek kell döntenie.",
   "tours.onboarding.indexers.title": "Indexelők és letöltőkliensek",
   "tours.onboarding.indexers.body":
-    "A Scryernek legalább egy indexelő kell a kiadások megtalálásához, és egy letöltőkliens a letöltésükhöz. A letöltőkliensek közvetlenül alatta találhatók.",
-  "tours.onboarding.indexers.action": "Indexelő hozzáadása",
+    "A Scryernek legalább egy indexelő kell a kiadások megtalálásához, és egy letöltőkliens a letöltésükhöz. A letöltőkliensek a menü következő pontja.",
   "tours.onboarding.qualityProfiles.title": "Minőségi profilok",
   "tours.onboarding.qualityProfiles.body":
     "A minőségi profil határozza meg, milyen minőségű lehet egy cím, és meddig keres a Scryer jobb kiadást.",
@@ -14734,6 +14733,24 @@ const hu: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Bővítmények",
   "tours.onboarding.plugins.body":
     "A bővítmények indexelőket, letöltőklienseket és értesítési szolgáltatásokat adnak hozzá. Itt telepítheti és frissítheti őket.",
+  "tours.release0234.welcome.title": "A Scryer 0.23.4 újdonságai",
+  "tours.release0234.welcome.body":
+    "Gyors áttekintés a kiadás fő újdonságairól. Bármikor kihagyható.",
+  "tours.release0234.qualityProfiles.title": "Egy cím több minőségben",
+  "tours.release0234.qualityProfiles.body":
+    "Egy könyvtár mostantól több minőségi profilhoz is megtarthat egy-egy fájlt, például ugyanannak a címnek a 4K és 1080p változatát. Itt, a További minőségi profilok alatt adhatók hozzá.",
+  "tours.release0234.filters.title": "Menthető szűrők",
+  "tours.release0234.filters.body":
+    "Állítson össze szűrőt feltételekből, és mentse el későbbre. A mentett szűrők a katalógusokban, valamint a Felfedezés, Keresett, Naptár és Előzmények oldalon is működnek.",
+  "tours.release0234.overlays.title": "Poszter-overlayek",
+  "tours.release0234.overlays.body":
+    "A Scryer minőségjelvényeket rajzolhat a poszterekre, és elküldheti őket a médiaszerverekre. A könyvtárak és sablonok itt választhatók ki.",
+  "tours.release0234.jobs.title": "Feladatok a Tevékenységben",
+  "tours.release0234.jobs.body":
+    "Itt látható, mit csinál a Scryer a háttérben, mi vár, és mi fejeződött be.",
+  "tours.release0234.notifications.title": "Értesítések egy helyen",
+  "tours.release0234.notifications.body":
+    "A harang megőrzi a bezárt üzeneteket, és mutatja a háttérben még futó feladatokat.",
   "tours.stepOf": "Lépés: {{current}}/{{total}}",
   "tours.skip": "Bemutató kihagyása",
   "tours.back": "Vissza",

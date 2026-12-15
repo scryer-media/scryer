@@ -12907,8 +12907,7 @@ const zh_TW: LocaleDictionary = {
     "即時顯示下載和匯入，以及需要你決定的事項。",
   "tours.onboarding.indexers.title": "索引器與下載使用者端",
   "tours.onboarding.indexers.body":
-    "Scryer 至少需要一個索引器來尋找發行版本，還需要一個下載使用者端來下載。下載使用者端就在下方。",
-  "tours.onboarding.indexers.action": "新增索引器",
+    "Scryer 至少需要一個索引器來尋找發行版本，還需要一個下載使用者端來下載。下載使用者端是選單中的下一項。",
   "tours.onboarding.qualityProfiles.title": "品質配置",
   "tours.onboarding.qualityProfiles.body":
     "品質配置決定影片可接受哪些品質，以及 Scryer 何時繼續尋找更好的發行版本。",
@@ -12924,6 +12923,24 @@ const zh_TW: LocaleDictionary = {
   "tours.onboarding.plugins.title": "外掛",
   "tours.onboarding.plugins.body":
     "外掛可加入索引器、下載使用者端和通知服務。在這裡安裝和更新它們。",
+  "tours.release0234.welcome.title": "Scryer 0.23.4 新功能",
+  "tours.release0234.welcome.body":
+    "快速了解此版本的主要新增功能。您可以隨時略過。",
+  "tours.release0234.qualityProfiles.title": "以多種品質保留同一作品",
+  "tours.release0234.qualityProfiles.body":
+    "媒體庫現在可以為多個品質設定檔各保留一個檔案，例如同一作品的 4K 和 1080p 版本。在這裡的「附加品質設定檔」中新增。",
+  "tours.release0234.filters.title": "可儲存的篩選",
+  "tours.release0234.filters.body":
+    "用條件組合出篩選並儲存備用。已儲存的篩選可用於媒體目錄、探索、待尋、日曆和歷史記錄。",
+  "tours.release0234.overlays.title": "海報疊加層",
+  "tours.release0234.overlays.body":
+    "Scryer 可以在海報上繪製品質徽章，並推送到您的媒體伺服器。在這裡選擇媒體庫和範本。",
+  "tours.release0234.jobs.title": "活動中的工作",
+  "tours.release0234.jobs.body":
+    "查看 Scryer 在背景執行的工作、等待中的工作和已完成的工作。",
+  "tours.release0234.notifications.title": "通知集中在一處",
+  "tours.release0234.notifications.body":
+    "鈴鐺會保留您關閉的訊息，並顯示仍在背景執行的工作。",
   "tours.stepOf": "第 {{current}} 步，共 {{total}} 步",
   "tours.skip": "略過導覽",
   "tours.back": "上一步",

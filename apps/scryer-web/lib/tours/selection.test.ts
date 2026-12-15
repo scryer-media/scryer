@@ -21,6 +21,7 @@ function step(id: string, extra: Partial<TourStep> = {}): TourStep {
 
 const context = {
   isMobile: false,
+  catalogView: "movies",
   permissions: { canRequestMedia: true, canManageConfig: false },
 } as unknown as TourGateContext;
 
@@ -175,6 +176,7 @@ test("onboarding shows each account only the stops it can open", () => {
   ): string[] =>
     visibleSteps(tour, {
       isMobile,
+      catalogView: "movies",
       permissions,
     } as unknown as TourGateContext).map((item) => item.id);
 
@@ -209,14 +211,52 @@ test("onboarding shows each account only the stops it can open", () => {
     }),
     ["welcome", "search", "libraries", "discover", "lists"],
   );
-  // On a phone the sidebar stops drop out; the page stops remain.
-  assert.deepEqual(stepIds(admin, true), [
+  // Each stop opens its own page, so a phone gets the same tour.
+  assert.deepEqual(stepIds(admin, true), stepIds(admin));
+});
+
+test("the 0.23.4 tour shows each account only the additions it can use", () => {
+  const tour = TOUR_REGISTRY.find((item) => item.id === "release-0.23.4");
+  assert.ok(tour);
+  const stepIds = (permissions: Record<string, boolean>): string[] =>
+    visibleSteps(tour, {
+      isMobile: false,
+      catalogView: "movies",
+      permissions,
+    } as unknown as TourGateContext).map((item) => item.id);
+  assert.deepEqual(
+    stepIds({
+      canViewCatalog: true,
+      canAccessActivity: true,
+      canManageLibrarySettings: true,
+      canManageCatalogSettings: true,
+    }),
+    [
+      "welcome",
+      "quality-profiles",
+      "filters",
+      "overlays",
+      "jobs",
+      "notifications",
+    ],
+  );
+  assert.deepEqual(stepIds({ canViewCatalog: true }), [
     "welcome",
-    "search",
-    "quality-profiles",
+    "filters",
     "notifications",
-    "plugins",
   ]);
+});
+
+test("a catalog step opens the viewer's first catalog, and needs one", () => {
+  const tour: TourDefinition = {
+    id: "onboarding",
+    kind: "onboarding",
+    steps: [step("welcome"), step("library", { route: "/:catalog/settings" })],
+  };
+  const routes = (catalogView: string | null) =>
+    visibleSteps(tour, { ...context, catalogView }).map((item) => item.route);
+  assert.deepEqual(routes("anime"), [undefined, "/anime/settings"]);
+  assert.deepEqual(routes(null), [undefined]);
 });
 
 test("a step points at the navigation it goes through only where the sidebar shows", () => {
@@ -240,6 +280,17 @@ test("a step points at the navigation it goes through only where the sidebar sho
   assert.equal(onPhone?.route, "/settings/quality-profiles");
 });
 
+test("no shipped step stops at the sidebar instead of opening the page", () => {
+  for (const tour of TOUR_REGISTRY) {
+    for (const entry of tour.steps) {
+      assert.ok(
+        !entry.target?.[0]?.startsWith("root-sidebar"),
+        `tour ${tour.id} step ${entry.id} only points at the sidebar`,
+      );
+    }
+  }
+});
+
 test("every shipped step that changes page names the navigation it uses", () => {
   for (const tour of TOUR_REGISTRY) {
     for (const entry of tour.steps) {
@@ -258,7 +309,12 @@ test("registry problems name a via with no route and an empty via", () => {
         kind: "onboarding",
         steps: [
           step("a", { via: ["root-sidebar-nav", "settings"] }),
-          step("b", { route: "/settings/plugins", via: [] }),
+          step("b", {
+            route: "/settings/plugins",
+            load: async () => undefined,
+            via: [],
+          }),
+          step("c", { route: "/lists" }),
         ],
       },
     ],
@@ -267,6 +323,7 @@ test("registry problems name a via with no route and an empty via", () => {
   assert.deepEqual(problems, [
     "tour onboarding step a points via navigation but opens no route",
     "tour onboarding step b has an empty via",
+    "tour onboarding step c opens /lists without loading it ahead",
   ]);
 });
 

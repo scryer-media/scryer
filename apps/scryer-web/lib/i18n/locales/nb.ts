@@ -14734,8 +14734,7 @@ const nb: LocaleDictionary = {
     "Nedlastinger og importer etter hvert som de skjer, og alt som trenger en beslutning fra deg.",
   "tours.onboarding.indexers.title": "Indeksere og nedlastingsklienter",
   "tours.onboarding.indexers.body":
-    "Scryer trenger minst én indekser for å finne utgivelser og en nedlastingsklient for å hente dem. Nedlastingsklientene finner du rett nedenfor.",
-  "tours.onboarding.indexers.action": "Legg til en indekser",
+    "Scryer trenger minst én indekser for å finne utgivelser og en nedlastingsklient for å hente dem. Nedlastingsklientene er neste punkt i menyen.",
   "tours.onboarding.qualityProfiles.title": "Kvalitetsprofiler",
   "tours.onboarding.qualityProfiles.body":
     "En kvalitetsprofil bestemmer hvilke kvaliteter en tittel kan ha, og når Scryer fortsetter å lete etter en bedre utgivelse.",
@@ -14751,6 +14750,25 @@ const nb: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Programtillegg",
   "tours.onboarding.plugins.body":
     "Programtillegg legger til indeksere, nedlastingsklienter og varslingstjenester. Installer og oppdater dem her.",
+  "tours.release0234.welcome.title": "Nytt i Scryer 0.23.4",
+  "tours.release0234.welcome.body":
+    "En rask titt på hovednyhetene i denne utgaven. Du kan hoppe over den når som helst.",
+  "tours.release0234.qualityProfiles.title":
+    "Behold en tittel i flere kvaliteter",
+  "tours.release0234.qualityProfiles.body":
+    "Et bibliotek kan nå beholde en fil for hver av flere kvalitetsprofiler, for eksempel 4K og 1080p av samme tittel. Legg dem til her, under Ekstra kvalitetsprofiler.",
+  "tours.release0234.filters.title": "Filtre du kan lagre",
+  "tours.release0234.filters.body":
+    "Bygg et filter av betingelser og lagre det til senere. Lagrede filtre virker i katalogene dine, Utforsk, Ønsket, Kalender og Historikk.",
+  "tours.release0234.overlays.title": "Plakatoverlegg",
+  "tours.release0234.overlays.body":
+    "Scryer kan tegne kvalitetsmerker på plakatene dine og sende dem til medieserverne dine. Velg biblioteker og maler her.",
+  "tours.release0234.jobs.title": "Jobber i Aktivitet",
+  "tours.release0234.jobs.body":
+    "Se hva Scryer gjør i bakgrunnen, hva som venter, og hva som er ferdig.",
+  "tours.release0234.notifications.title": "Varsler på ett sted",
+  "tours.release0234.notifications.body":
+    "Bjellen tar vare på meldingene du har lukket, og viser oppgaver som fortsatt kjører i bakgrunnen.",
   "tours.stepOf": "Trinn {{current}} av {{total}}",
   "tours.skip": "Hopp over omvisningen",
   "tours.back": "Tilbake",

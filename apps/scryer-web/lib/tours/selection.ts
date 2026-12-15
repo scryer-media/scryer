@@ -16,6 +16,9 @@ export const MAX_TOURS_PER_RECORD = 32;
 /** Tour ids the server accepts: 1 to 64 lowercase letters, digits, dots or hyphens. */
 const TOUR_ID_PATTERN = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 
+/** Stands for the viewer's first catalog in a step's route. */
+const CATALOG_PARAM = ":catalog";
+
 /**
  * The steps of a tour this viewer can use, in order, each pointing at the
  * element this viewer's layout has: on a phone, `mobileTarget` when it has one.
@@ -25,8 +28,21 @@ export function visibleSteps(
   context: TourGateContext,
 ): TourStep[] {
   return tour.steps
-    .filter((step) => passes(step.when, context))
-    .map((step) => {
+    .filter(
+      (step) =>
+        passes(step.when, context) &&
+        (context.catalogView !== null || !step.route?.includes(CATALOG_PARAM)),
+    )
+    .map((definition) => {
+      const step = definition.route?.includes(CATALOG_PARAM)
+        ? {
+            ...definition,
+            route: definition.route.replace(
+              CATALOG_PARAM,
+              context.catalogView ?? "",
+            ),
+          }
+        : definition;
       if (!context.isMobile) return step;
       const { via: _foldedAway, ...rest } = step;
       return step.mobileTarget ? { ...rest, target: step.mobileTarget } : rest;
@@ -128,7 +144,6 @@ export function registryProblems(
       }
       stepIds.add(step.id);
       const keys = [step.titleKey, step.bodyKey];
-      if (step.action) keys.push(step.action.labelKey);
       for (const key of keys) {
         if (!hasKey(key)) {
           problems.push(
@@ -151,6 +166,11 @@ export function registryProblems(
       }
       if (step.via && step.via.length === 0) {
         problems.push(`tour ${tour.id} step ${step.id} has an empty via`);
+      }
+      if (step.route && !step.load) {
+        problems.push(
+          `tour ${tour.id} step ${step.id} opens ${step.route} without loading it ahead`,
+        );
       }
       if (step.via && !step.route) {
         problems.push(

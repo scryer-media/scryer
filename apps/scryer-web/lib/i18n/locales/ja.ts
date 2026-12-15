@@ -14406,8 +14406,7 @@ const ja: LocaleDictionary = {
     "ダウンロードとインポートの進行状況、そしてあなたの判断が必要なものが表示されます。",
   "tours.onboarding.indexers.title": "インデクサーとダウンロードクライアント",
   "tours.onboarding.indexers.body":
-    "リリースを探すには少なくとも 1 つのインデクサーが、取得するにはダウンロードクライアントが必要です。ダウンロードクライアントはすぐ下にあります。",
-  "tours.onboarding.indexers.action": "インデクサーを追加",
+    "リリースを探すには少なくとも 1 つのインデクサーが、取得するにはダウンロードクライアントが必要です。ダウンロードクライアントはメニューの次の項目です。",
   "tours.onboarding.qualityProfiles.title": "品質プロファイル",
   "tours.onboarding.qualityProfiles.body":
     "品質プロファイルは、タイトルに許可する品質と、Scryer がより良いリリースを探し続ける条件を決めます。",
@@ -14423,6 +14422,24 @@ const ja: LocaleDictionary = {
   "tours.onboarding.plugins.title": "プラグイン",
   "tours.onboarding.plugins.body":
     "プラグインはインデクサー、ダウンロードクライアント、通知サービスを追加します。ここでインストールと更新ができます。",
+  "tours.release0234.welcome.title": "Scryer 0.23.4 の新機能",
+  "tours.release0234.welcome.body":
+    "このリリースの主な追加機能を簡単に紹介します。いつでもスキップできます。",
+  "tours.release0234.qualityProfiles.title": "1 つのタイトルを複数の品質で保持",
+  "tours.release0234.qualityProfiles.body":
+    "同じタイトルの 4K と 1080p のように、ライブラリは複数の品質プロファイルごとにファイルを保持できるようになりました。ここの「追加の品質プロファイル」で追加します。",
+  "tours.release0234.filters.title": "保存できるフィルター",
+  "tours.release0234.filters.body":
+    "条件を組み合わせてフィルターを作り、保存できます。保存したフィルターは、カタログ、ディスカバリー、ウォンテッド、カレンダー、履歴で使えます。",
+  "tours.release0234.overlays.title": "ポスターオーバーレイ",
+  "tours.release0234.overlays.body":
+    "Scryer はポスターに品質バッジを描画し、メディアサーバーに送信できます。対象のライブラリとテンプレートはここで選びます。",
+  "tours.release0234.jobs.title": "アクティビティのジョブ",
+  "tours.release0234.jobs.body":
+    "Scryer がバックグラウンドで実行していること、待機中のもの、完了したものを確認できます。",
+  "tours.release0234.notifications.title": "通知を 1 か所に",
+  "tours.release0234.notifications.body":
+    "ベルには閉じたメッセージが残り、バックグラウンドで実行中のタスクも表示されます。",
   "tours.stepOf": "ステップ {{current}} / {{total}}",
   "tours.skip": "ツアーをスキップ",
   "tours.back": "戻る",

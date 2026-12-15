@@ -14570,8 +14570,7 @@ const pt_BR: LocaleDictionary = {
     "Downloads e importações em tempo real, e tudo o que precisa de uma decisão sua.",
   "tours.onboarding.indexers.title": "Indexadores e clientes de download",
   "tours.onboarding.indexers.body":
-    "O Scryer precisa de pelo menos um indexador para encontrar lançamentos e de um cliente de download para baixá-los. Os clientes de download ficam logo abaixo.",
-  "tours.onboarding.indexers.action": "Adicionar um indexador",
+    "O Scryer precisa de pelo menos um indexador para encontrar lançamentos e de um cliente de download para baixá-los. Os clientes de download são o próximo item do menu.",
   "tours.onboarding.qualityProfiles.title": "Perfis de qualidade",
   "tours.onboarding.qualityProfiles.body":
     "Um perfil de qualidade define quais qualidades um título pode ter e quando o Scryer continua procurando um lançamento melhor.",
@@ -14587,6 +14586,25 @@ const pt_BR: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins adicionam indexadores, clientes de download e serviços de notificação. Instale e atualize-os aqui.",
+  "tours.release0234.welcome.title": "Novidades do Scryer 0.23.4",
+  "tours.release0234.welcome.body":
+    "Uma olhada rápida nas principais novidades desta versão. Você pode pular a qualquer momento.",
+  "tours.release0234.qualityProfiles.title":
+    "Mantenha um título em mais de uma qualidade",
+  "tours.release0234.qualityProfiles.body":
+    "Uma biblioteca agora pode manter um arquivo para cada um de vários perfis de qualidade, como 4K e 1080p do mesmo título. Adicione-os aqui, em Perfis de qualidade adicionais.",
+  "tours.release0234.filters.title": "Filtros que você pode salvar",
+  "tours.release0234.filters.body":
+    "Monte um filtro com condições e salve-o para depois. Os filtros salvos funcionam nos seus catálogos, em Descoberta, Procurados, Calendário e Histórico.",
+  "tours.release0234.overlays.title": "Sobreposições de pôsteres",
+  "tours.release0234.overlays.body":
+    "O Scryer pode desenhar selos de qualidade nos seus pôsteres e enviá-los aos seus servidores de mídia. Escolha aqui as bibliotecas e os modelos.",
+  "tours.release0234.jobs.title": "Tarefas em Atividade",
+  "tours.release0234.jobs.body":
+    "Veja o que o Scryer está fazendo em segundo plano, o que está na espera e o que já terminou.",
+  "tours.release0234.notifications.title": "Notificações em um só lugar",
+  "tours.release0234.notifications.body":
+    "O sino guarda as mensagens que você fechou e mostra as tarefas que ainda estão em segundo plano.",
   "tours.stepOf": "Etapa {{current}} de {{total}}",
   "tours.skip": "Pular tour",
   "tours.back": "Voltar",

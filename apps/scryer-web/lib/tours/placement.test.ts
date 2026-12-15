@@ -2,69 +2,57 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  TOUR_TARGET_GAP,
-  TOUR_TIGHT_GAP,
   TOUR_VIEWPORT_MARGIN,
-  placeTourCard,
+  cardHides,
   spotlightRect,
+  tourCardRect,
 } from "./placement.ts";
 
 const viewport = { width: 1440, height: 900 };
-const card = { width: 420, height: 240 };
+const card = { width: 448, height: 260 };
 
-test("without a target the card is a centered lightbox", () => {
-  assert.deepEqual(placeTourCard(viewport, card, null), {
-    side: "center",
-    left: 510,
-    top: 330,
+test("the card sits at the bottom middle of the viewport", () => {
+  assert.deepEqual(tourCardRect(viewport, card), {
+    top: 900 - TOUR_VIEWPORT_MARGIN - 260,
+    left: 496,
+    width: 448,
+    height: 260,
   });
 });
 
-test("a target clear of the middle leaves the card centered", () => {
-  const sidebarItem = { top: 120, left: 16, width: 220, height: 36 };
-  assert.equal(placeTourCard(viewport, card, sidebarItem).side, "center");
-});
-
-test("a target behind the middle moves the card to the roomier side", () => {
-  const middleTarget = { top: 300, left: 600, width: 240, height: 60 };
-  const placement = placeTourCard(viewport, card, middleTarget);
-  const spot = spotlightRect(middleTarget);
-  assert.equal(placement.side, "below");
-  assert.equal(placement.top, spot.top + spot.height + TOUR_TARGET_GAP);
-  assert.equal(placement.left, 510);
-});
-
-test("a tall centered target sends the card beside it", () => {
-  const tall = { top: 40, left: 520, width: 300, height: 820 };
-  const placement = placeTourCard(viewport, card, tall);
-  assert.equal(placement.side, "right");
-  assert.ok(
-    placement.left + card.width <= viewport.width - TOUR_VIEWPORT_MARGIN,
+test("a spotlight is its target grown by the padding", () => {
+  assert.deepEqual(
+    spotlightRect({ top: 100, left: 200, width: 300, height: 40 }, viewport),
+    { top: 94, left: 194, width: 312, height: 52 },
   );
 });
 
-test("a side too short for the arrow still takes the card clear of the target", () => {
-  // A wide table across the middle of a laptop screen: the card fits below it
-  // only without the arrow's gap, which beats covering the table.
-  const laptop = { width: 1024, height: 768 };
-  const table = { top: 208, left: 254, width: 740, height: 251 };
-  const placement = placeTourCard(laptop, { width: 448, height: 240 }, table);
-  const spot = spotlightRect(table);
-  assert.equal(placement.side, "below");
-  assert.equal(placement.top, spot.top + spot.height + TOUR_TIGHT_GAP);
+test("a spotlight on a target longer than the screen stays on screen", () => {
+  const spot = spotlightRect(
+    { top: 200, left: 224, width: 1216, height: 4000 },
+    viewport,
+  );
+  assert.ok(spot);
+  assert.equal(spot.top, 194);
+  assert.ok(spot.top + spot.height < viewport.height);
+  assert.ok(spot.left + spot.width < viewport.width);
 });
 
-test("with no room on any side the card stays centered over the page", () => {
-  const phone = { width: 375, height: 700 };
-  const everything = { top: 10, left: 10, width: 355, height: 680 };
+test("a target off screen has no spotlight", () => {
   assert.equal(
-    placeTourCard(phone, { width: 343, height: 260 }, everything).side,
-    "center",
+    spotlightRect({ top: 77, left: 1460, width: 320, height: 800 }, viewport),
+    null,
   );
 });
 
-test("a card wider than a phone keeps its margin", () => {
-  const phone = { width: 375, height: 700 };
-  const placement = placeTourCard(phone, { width: 343, height: 260 }, null);
-  assert.equal(placement.left, TOUR_VIEWPORT_MARGIN);
+test("the card hides a target only when most of it is behind the card", () => {
+  const placed = tourCardRect(viewport, card);
+  const sidebarEntry = { top: 800, left: 12, width: 199, height: 36 };
+  const longPage = { top: 208, left: 254, width: 1156, height: 4000 };
+  const lowSection = { top: 560, left: 686, width: 730, height: 240 };
+  const nearTheTop = { top: 120, left: 686, width: 730, height: 240 };
+  assert.equal(cardHides(placed, sidebarEntry), false);
+  assert.equal(cardHides(placed, longPage), false);
+  assert.equal(cardHides(placed, lowSection), true);
+  assert.equal(cardHides(placed, nearTheTop), false);
 });

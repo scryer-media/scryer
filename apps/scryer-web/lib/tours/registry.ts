@@ -1,8 +1,11 @@
-import type { TourDefinition, TourGate } from "./types.ts";
+import type { TourDefinition } from "./types.ts";
 
-// Sidebar stops have nothing to point at on a phone, where the sidebar is
-// folded away, so they are left out there.
-const onDesktop: TourGate = ({ isMobile }) => !isMobile;
+/** A settings page's code comes in two parts: the settings frame and the page. */
+const loadSettingsPage = (page: () => Promise<unknown>) =>
+  Promise.all([
+    import("@/components/containers/settings/settings-container"),
+    page(),
+  ]);
 
 /**
  * Every guided tour the web offers. Add a tour or a step here; the engine,
@@ -15,6 +18,8 @@ const onDesktop: TourGate = ({ isMobile }) => !isMobile;
  *   it. A materially new tour gets a new id.
  * - Steps point at durable `selectorId` ids only, and every key they name
  *   must exist in the English dictionary (the registry test checks both).
+ * - A step about a page opens that page (`route`) and points at what matters on
+ *   it (`target`), never only at the sidebar entry that leads there (`via`).
  * - A step's gate matches the gate of what it points at, so a viewer is never
  *   shown a stop they cannot open.
  */
@@ -42,60 +47,77 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.onboarding.libraries.title",
         bodyKey: "tours.onboarding.libraries.body",
         icon: "library",
-        target: ["root-sidebar-group", "catalogs"],
-        when: (context) =>
-          onDesktop(context) && context.permissions.canViewCatalog,
+        route: "/:catalog",
+        load: () => import("@/components/containers/media-content-container"),
+        via: ["root-sidebar-group", "catalogs"],
+        target: ["title-context-list-drawer"],
+        when: ({ permissions }) => permissions.canViewCatalog,
       },
       {
         id: "discover",
         titleKey: "tours.onboarding.discover.title",
         bodyKey: "tours.onboarding.discover.body",
         icon: "discover",
-        target: ["root-sidebar-group", "discover"],
-        when: (context) =>
-          onDesktop(context) &&
-          (context.permissions.canRequestMedia ||
-            context.permissions.canManageTitle),
+        route: "/discovery",
+        load: () => import("@/components/containers/discovery-container"),
+        via: ["root-sidebar-group", "discover"],
+        target: ["discovery-view"],
+        when: ({ permissions }) =>
+          permissions.canRequestMedia || permissions.canManageTitle,
       },
       {
         id: "lists",
         titleKey: "tours.onboarding.lists.title",
         bodyKey: "tours.onboarding.lists.body",
         icon: "lists",
-        target: ["root-sidebar-nav", "lists"],
-        when: (context) =>
-          onDesktop(context) && context.permissions.canAccessLists,
+        route: "/lists",
+        load: () => import("@/components/containers/lists-container"),
+        via: ["root-sidebar-nav", "lists"],
+        target: ["lists-catalog"],
+        when: ({ permissions }) => permissions.canAccessLists,
       },
       {
         id: "activity",
         titleKey: "tours.onboarding.activity.title",
         bodyKey: "tours.onboarding.activity.body",
         icon: "activity",
-        target: ["root-sidebar-nav", "activity"],
-        when: (context) =>
-          onDesktop(context) && context.permissions.canAccessActivity,
+        route: "/activity",
+        load: () => import("@/components/containers/activity-container"),
+        via: ["root-sidebar-nav", "activity"],
+        target: ["activity-view", "activity"],
+        when: ({ permissions }) => permissions.canAccessActivity,
       },
       {
         id: "indexers",
         titleKey: "tours.onboarding.indexers.title",
         bodyKey: "tours.onboarding.indexers.body",
         icon: "system",
-        target: ["root-sidebar-settings-shortcut", "indexers"],
-        action: {
-          labelKey: "tours.onboarding.indexers.action",
-          route: "/integrations/indexers",
-        },
-        when: (context) =>
-          onDesktop(context) && context.permissions.canManageSystemSettings,
+        route: "/integrations/indexers",
+        load: () =>
+          loadSettingsPage(
+            () =>
+              import("@/components/containers/settings/settings-indexers-container"),
+          ),
+        via: ["root-sidebar-settings-shortcut", "indexers"],
+        target: ["settings-indexers-section"],
+        // A phone's page is too short to scroll the table clear of the card.
+        mobileTarget: ["settings-indexers-subnav"],
+        when: ({ permissions }) => permissions.canManageSystemSettings,
       },
       {
         id: "media-servers",
         titleKey: "tours.onboarding.mediaServers.title",
         bodyKey: "tours.onboarding.mediaServers.body",
         icon: "library",
-        target: ["root-sidebar-settings-shortcut", "mediaservers"],
-        when: (context) =>
-          onDesktop(context) && context.permissions.canManageSystemSettings,
+        route: "/integrations/media-servers",
+        load: () =>
+          loadSettingsPage(
+            () =>
+              import("@/components/containers/settings/settings-media-servers-container"),
+          ),
+        via: ["root-sidebar-settings-shortcut", "mediaservers"],
+        target: ["settings-media-servers-section"],
+        when: ({ permissions }) => permissions.canManageSystemSettings,
       },
       {
         id: "quality-profiles",
@@ -103,18 +125,29 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         bodyKey: "tours.onboarding.qualityProfiles.body",
         icon: "settings",
         route: "/settings/quality-profiles",
+        load: () =>
+          loadSettingsPage(
+            () =>
+              import("@/components/containers/settings/settings-quality-profiles-container"),
+          ),
         via: ["root-sidebar-nav", "settings"],
         target: ["settings-quality-profiles-table-card"],
-        when: (context) => context.permissions.canManageCatalogSettings,
+        when: ({ permissions }) => permissions.canManageCatalogSettings,
       },
       {
         id: "rules",
         titleKey: "tours.onboarding.rules.title",
         bodyKey: "tours.onboarding.rules.body",
         icon: "rules",
-        target: ["root-sidebar-settings-shortcut", "rules"],
-        when: (context) =>
-          onDesktop(context) && context.permissions.canManageCatalogSettings,
+        route: "/automation/rules/scoring",
+        load: () =>
+          loadSettingsPage(
+            () =>
+              import("@/components/containers/settings/settings-rules-container"),
+          ),
+        via: ["root-sidebar-settings-shortcut", "rules"],
+        target: ["settings-rules-section"],
+        when: ({ permissions }) => permissions.canManageCatalogSettings,
       },
       {
         id: "notifications",
@@ -122,12 +155,17 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         bodyKey: "tours.onboarding.notifications.body",
         icon: "notifications",
         route: "/integrations/notifications",
+        load: () =>
+          loadSettingsPage(
+            () =>
+              import("@/components/containers/settings/settings-notifications-container"),
+          ),
         via: ["root-sidebar-settings-shortcut", "notifications"],
         // The notification plugins tray: docked beside the page on a wide
         // screen, behind its button on a narrower one.
         target: ["settings-plugins-panel"],
         fallbackTarget: ["settings-plugins-panel-toggle"],
-        when: (context) => context.permissions.canManageSystemSettings,
+        when: ({ permissions }) => permissions.canManageSystemSettings,
       },
       {
         id: "plugins",
@@ -135,9 +173,82 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         bodyKey: "tours.onboarding.plugins.body",
         icon: "plugins",
         route: "/settings/plugins",
+        load: () =>
+          loadSettingsPage(
+            () =>
+              import("@/components/containers/settings/settings-plugins-container"),
+          ),
         via: ["root-sidebar-nav", "settings"],
         target: ["settings-plugins-installed-table"],
-        when: (context) => context.permissions.canManageSystemSettings,
+        when: ({ permissions }) => permissions.canManageSystemSettings,
+      },
+    ],
+  },
+  {
+    id: "release-0.23.4",
+    kind: "highlights",
+    release: "0.23.4",
+    steps: [
+      {
+        id: "welcome",
+        titleKey: "tours.release0234.welcome.title",
+        bodyKey: "tours.release0234.welcome.body",
+        icon: "sparkles",
+      },
+      {
+        id: "quality-profiles",
+        titleKey: "tours.release0234.qualityProfiles.title",
+        bodyKey: "tours.release0234.qualityProfiles.body",
+        icon: "library",
+        route: "/:catalog/settings/library",
+        load: () => import("@/components/containers/media-content-container"),
+        via: ["root-sidebar-group", "catalogs"],
+        target: ["library-additional-quality-profiles"],
+        when: ({ permissions }) => permissions.canManageLibrarySettings,
+      },
+      {
+        id: "filters",
+        titleKey: "tours.release0234.filters.title",
+        bodyKey: "tours.release0234.filters.body",
+        icon: "search",
+        route: "/calendar",
+        load: () => import("@/components/containers/calendar-container"),
+        via: ["root-sidebar-nav", "calendar"],
+        target: ["page-filters-open"],
+        when: ({ permissions }) => permissions.canViewCatalog,
+      },
+      {
+        id: "overlays",
+        titleKey: "tours.release0234.overlays.title",
+        bodyKey: "tours.release0234.overlays.body",
+        icon: "settings",
+        route: "/settings/overlays",
+        load: () =>
+          loadSettingsPage(
+            () =>
+              import("@/components/containers/settings/settings-poster-overlays-container"),
+          ),
+        via: ["root-sidebar-settings-shortcut", "posteroverlays"],
+        target: ["settings-poster-overlays-section"],
+        when: ({ permissions }) => permissions.canManageCatalogSettings,
+      },
+      {
+        id: "jobs",
+        titleKey: "tours.release0234.jobs.title",
+        bodyKey: "tours.release0234.jobs.body",
+        icon: "activity",
+        route: "/activity/jobs",
+        load: () => import("@/components/containers/activity-jobs-container"),
+        via: ["root-sidebar-nav", "activity"],
+        target: ["activity-jobs-view"],
+        when: ({ permissions }) => permissions.canAccessActivity,
+      },
+      {
+        id: "notifications",
+        titleKey: "tours.release0234.notifications.title",
+        bodyKey: "tours.release0234.notifications.body",
+        icon: "notifications",
+        target: ["notification-center-trigger"],
       },
     ],
   },

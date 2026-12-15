@@ -12931,8 +12931,7 @@ const zh_CN: LocaleDictionary = {
     "实时显示下载和导入，以及需要你决定的事项。",
   "tours.onboarding.indexers.title": "索引器和下载客户端",
   "tours.onboarding.indexers.body":
-    "Scryer 至少需要一个索引器来查找发布，还需要一个下载客户端来下载。下载客户端就在下方。",
-  "tours.onboarding.indexers.action": "添加索引器",
+    "Scryer 至少需要一个索引器来查找发布，还需要一个下载客户端来下载。下载客户端是菜单中的下一项。",
   "tours.onboarding.qualityProfiles.title": "质量配置",
   "tours.onboarding.qualityProfiles.body":
     "质量配置决定影视可以接受哪些质量，以及 Scryer 何时继续寻找更好的发布。",
@@ -12948,6 +12947,24 @@ const zh_CN: LocaleDictionary = {
   "tours.onboarding.plugins.title": "插件",
   "tours.onboarding.plugins.body":
     "插件可添加索引器、下载客户端和通知服务。在这里安装和更新它们。",
+  "tours.release0234.welcome.title": "Scryer 0.23.4 新功能",
+  "tours.release0234.welcome.body":
+    "快速了解此版本的主要新增功能。您可以随时跳过。",
+  "tours.release0234.qualityProfiles.title": "以多种质量保留同一作品",
+  "tours.release0234.qualityProfiles.body":
+    "媒体库现在可以为多个质量配置文件各保留一个文件，例如同一作品的 4K 和 1080p 版本。在此处的“附加质量配置文件”中添加。",
+  "tours.release0234.filters.title": "可保存的筛选",
+  "tours.release0234.filters.body":
+    "用条件组合出筛选并保存备用。已保存的筛选可用于媒体目录、探索、待寻、日历和历史记录。",
+  "tours.release0234.overlays.title": "海报叠加层",
+  "tours.release0234.overlays.body":
+    "Scryer 可以在海报上绘制质量徽章，并推送到您的媒体服务器。在此选择媒体库和模板。",
+  "tours.release0234.jobs.title": "活动中的任务",
+  "tours.release0234.jobs.body":
+    "查看 Scryer 在后台执行的任务、等待中的任务和已完成的任务。",
+  "tours.release0234.notifications.title": "通知集中在一处",
+  "tours.release0234.notifications.body":
+    "铃铛会保留您关闭的消息，并显示仍在后台运行的任务。",
   "tours.stepOf": "第 {{current}} 步，共 {{total}} 步",
   "tours.skip": "跳过导览",
   "tours.back": "上一步",

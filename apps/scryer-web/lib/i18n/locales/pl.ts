@@ -14831,8 +14831,7 @@ const pl: LocaleDictionary = {
     "Pobierania i importy na bieżąco oraz wszystko, co wymaga twojej decyzji.",
   "tours.onboarding.indexers.title": "Indeksery i klienci pobierania",
   "tours.onboarding.indexers.body":
-    "Scryer potrzebuje co najmniej jednego indeksera, aby znajdować wydania, i klienta pobierania, aby je pobierać. Klienci pobierania są tuż poniżej.",
-  "tours.onboarding.indexers.action": "Dodaj indekser",
+    "Scryer potrzebuje co najmniej jednego indeksera, aby znajdować wydania, i klienta pobierania, aby je pobierać. Klienci pobierania to następna pozycja w menu.",
   "tours.onboarding.qualityProfiles.title": "Profile jakości",
   "tours.onboarding.qualityProfiles.body":
     "Profil jakości określa, jakie jakości może mieć tytuł i kiedy Scryer nadal szuka lepszego wydania.",
@@ -14848,6 +14847,24 @@ const pl: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Wtyczki",
   "tours.onboarding.plugins.body":
     "Wtyczki dodają indeksery, klientów pobierania i usługi powiadomień. Instaluj je i aktualizuj tutaj.",
+  "tours.release0234.welcome.title": "Co nowego w Scryerze 0.23.4",
+  "tours.release0234.welcome.body":
+    "Szybki przegląd głównych nowości w tym wydaniu. Możesz go pominąć w każdej chwili.",
+  "tours.release0234.qualityProfiles.title": "Trzymaj tytuł w kilku jakościach",
+  "tours.release0234.qualityProfiles.body":
+    "Biblioteka może teraz przechowywać plik dla każdego z kilku profili jakości, na przykład 4K i 1080p tego samego tytułu. Dodaj je tutaj, w sekcji Dodatkowe profile jakości.",
+  "tours.release0234.filters.title": "Filtry, które możesz zapisać",
+  "tours.release0234.filters.body":
+    "Zbuduj filtr z warunków i zapisz go na później. Zapisane filtry działają w katalogach oraz na stronach Odkrywaj, Poszukiwane, Kalendarz i Historia.",
+  "tours.release0234.overlays.title": "Nakładki na plakaty",
+  "tours.release0234.overlays.body":
+    "Scryer może rysować znaczki jakości na plakatach i wysyłać je na twoje serwery multimediów. Biblioteki i szablony wybierzesz tutaj.",
+  "tours.release0234.jobs.title": "Zadania w Aktywności",
+  "tours.release0234.jobs.body":
+    "Zobacz, co Scryer robi w tle, co czeka, a co już się zakończyło.",
+  "tours.release0234.notifications.title": "Powiadomienia w jednym miejscu",
+  "tours.release0234.notifications.body":
+    "Dzwonek przechowuje zamknięte wiadomości i pokazuje zadania, które wciąż działają w tle.",
   "tours.stepOf": "Krok {{current}} z {{total}}",
   "tours.skip": "Pomiń przewodnik",
   "tours.back": "Wstecz",

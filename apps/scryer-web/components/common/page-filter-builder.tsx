@@ -40,6 +40,7 @@ export function PageFilterBuilder({
     <Popover>
       <PopoverTrigger asChild>
         <button
+          id="page-filters-open"
           type="button"
           title={compact ? label : undefined}
           data-testid="page-filter-builder"

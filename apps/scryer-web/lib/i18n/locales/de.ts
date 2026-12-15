@@ -14608,8 +14608,7 @@ const de: LocaleDictionary = {
     "Downloads und Importe in Echtzeit, und alles, was eine Entscheidung von dir braucht.",
   "tours.onboarding.indexers.title": "Indexer und Download-Clients",
   "tours.onboarding.indexers.body":
-    "Scryer braucht mindestens einen Indexer, um Releases zu finden, und einen Download-Client, um sie zu laden. Die Download-Clients stehen direkt darunter.",
-  "tours.onboarding.indexers.action": "Indexer hinzufügen",
+    "Scryer braucht mindestens einen Indexer, um Releases zu finden, und einen Download-Client, um sie zu laden. Die Download-Clients sind der nächste Eintrag im Menü.",
   "tours.onboarding.qualityProfiles.title": "Qualitätsprofile",
   "tours.onboarding.qualityProfiles.body":
     "Ein Qualitätsprofil legt fest, welche Qualitäten ein Titel haben darf und wann Scryer weiter nach einem besseren Release sucht.",
@@ -14625,6 +14624,25 @@ const de: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins fügen Indexer, Download-Clients und Benachrichtigungsdienste hinzu. Hier installierst und aktualisierst du sie.",
+  "tours.release0234.welcome.title": "Neu in Scryer 0.23.4",
+  "tours.release0234.welcome.body":
+    "Ein kurzer Blick auf die wichtigsten Neuerungen dieser Version. Du kannst ihn jederzeit überspringen.",
+  "tours.release0234.qualityProfiles.title":
+    "Einen Titel in mehreren Qualitäten behalten",
+  "tours.release0234.qualityProfiles.body":
+    "Eine Bibliothek kann jetzt für jedes von mehreren Qualitätsprofilen eine Datei behalten, etwa 4K und 1080p desselben Titels. Füge sie hier unter „Zusätzliche Qualitätsprofile“ hinzu.",
+  "tours.release0234.filters.title": "Filter zum Speichern",
+  "tours.release0234.filters.body":
+    "Stelle einen Filter aus Bedingungen zusammen und speichere ihn. Gespeicherte Filter funktionieren in deinen Katalogen, in Entdecken, Gesucht, Kalender und Verlauf.",
+  "tours.release0234.overlays.title": "Poster-Overlays",
+  "tours.release0234.overlays.body":
+    "Scryer kann Qualitätsabzeichen auf deine Poster zeichnen und sie an deine Medienserver übertragen. Bibliotheken und Vorlagen wählst du hier.",
+  "tours.release0234.jobs.title": "Jobs in der Aktivität",
+  "tours.release0234.jobs.body":
+    "Sieh, was Scryer im Hintergrund tut, was wartet und was fertig ist.",
+  "tours.release0234.notifications.title": "Benachrichtigungen an einem Ort",
+  "tours.release0234.notifications.body":
+    "Die Glocke bewahrt geschlossene Meldungen auf und zeigt Aufgaben, die noch im Hintergrund laufen.",
   "tours.stepOf": "Schritt {{current}} von {{total}}",
   "tours.skip": "Tour überspringen",
   "tours.back": "Zurück",

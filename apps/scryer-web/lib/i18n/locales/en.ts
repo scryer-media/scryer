@@ -14412,8 +14412,7 @@ const en: LocaleDictionary = {
     "Downloads and imports as they happen, and anything that needs a decision from you.",
   "tours.onboarding.indexers.title": "Indexers and download clients",
   "tours.onboarding.indexers.body":
-    "Scryer needs at least one indexer to find releases and a download client to fetch them. Download clients are just below.",
-  "tours.onboarding.indexers.action": "Add an indexer",
+    "Scryer needs at least one indexer to find releases and a download client to fetch them. Download clients are the next entry in the menu.",
   "tours.onboarding.qualityProfiles.title": "Quality profiles",
   "tours.onboarding.qualityProfiles.body":
     "A quality profile sets which qualities a title may have and when Scryer keeps looking for a better release.",
@@ -14429,6 +14428,25 @@ const en: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins add indexers, download clients and notification services. Install and update them here.",
+  "tours.release0234.welcome.title": "What's new in Scryer 0.23.4",
+  "tours.release0234.welcome.body":
+    "A quick look at the main additions in this release. You can skip it at any time.",
+  "tours.release0234.qualityProfiles.title":
+    "Keep a title in more than one quality",
+  "tours.release0234.qualityProfiles.body":
+    "A library can now keep a file for each of several quality profiles, such as 4K and 1080p of the same title. Add them here, under Additional quality profiles.",
+  "tours.release0234.filters.title": "Filters you can save",
+  "tours.release0234.filters.body":
+    "Build a filter from conditions and save it for later. Saved filters work on your catalogs, Discovery, Wanted, Calendar and History.",
+  "tours.release0234.overlays.title": "Poster overlays",
+  "tours.release0234.overlays.body":
+    "Scryer can draw quality badges on your posters and push them to your media servers. Choose the libraries and templates here.",
+  "tours.release0234.jobs.title": "Jobs in Activity",
+  "tours.release0234.jobs.body":
+    "See what Scryer is doing in the background, what is waiting and what has finished.",
+  "tours.release0234.notifications.title": "Notifications in one place",
+  "tours.release0234.notifications.body":
+    "The bell keeps the messages you dismissed and shows tasks still running in the background.",
   "tours.stepOf": "Step {{current}} of {{total}}",
   "tours.skip": "Skip tour",
   "tours.back": "Back",

@@ -15005,8 +15005,7 @@ const ro: LocaleDictionary = {
     "Descărcările și importurile pe măsură ce au loc și tot ce necesită o decizie din partea dvs.",
   "tours.onboarding.indexers.title": "Indexatori și clienți de descărcare",
   "tours.onboarding.indexers.body":
-    "Scryer are nevoie de cel puțin un indexator pentru a găsi lansări și de un client de descărcare pentru a le descărca. Clienții de descărcare sunt chiar mai jos.",
-  "tours.onboarding.indexers.action": "Adaugă un indexator",
+    "Scryer are nevoie de cel puțin un indexator pentru a găsi lansări și de un client de descărcare pentru a le descărca. Clienții de descărcare sunt următorul element din meniu.",
   "tours.onboarding.qualityProfiles.title": "Profiluri de calitate",
   "tours.onboarding.qualityProfiles.body":
     "Un profil de calitate stabilește ce calități poate avea un titlu și când Scryer continuă să caute o lansare mai bună.",
@@ -15022,6 +15021,25 @@ const ro: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Pluginuri",
   "tours.onboarding.plugins.body":
     "Pluginurile adaugă indexatori, clienți de descărcare și servicii de notificare. Instalați-le și actualizați-le aici.",
+  "tours.release0234.welcome.title": "Noutăți în Scryer 0.23.4",
+  "tours.release0234.welcome.body":
+    "O privire rapidă asupra principalelor noutăți din această versiune. O puteți omite oricând.",
+  "tours.release0234.qualityProfiles.title":
+    "Păstrați un titlu în mai multe calități",
+  "tours.release0234.qualityProfiles.body":
+    "O bibliotecă poate păstra acum câte un fișier pentru fiecare dintre mai multe profiluri de calitate, de exemplu 4K și 1080p ale aceluiași titlu. Adăugați-le aici, la Profiluri de calitate suplimentare.",
+  "tours.release0234.filters.title": "Filtre pe care le puteți salva",
+  "tours.release0234.filters.body":
+    "Construiți un filtru din condiții și salvați-l pentru mai târziu. Filtrele salvate funcționează în cataloage, Descoperire, Dorite, Calendar și Istoric.",
+  "tours.release0234.overlays.title": "Suprapuneri pe postere",
+  "tours.release0234.overlays.body":
+    "Scryer poate desena insigne de calitate pe postere și le poate trimite către serverele media. Alegeți aici bibliotecile și șabloanele.",
+  "tours.release0234.jobs.title": "Sarcini în Activitate",
+  "tours.release0234.jobs.body":
+    "Vedeți ce face Scryer în fundal, ce așteaptă și ce s-a încheiat.",
+  "tours.release0234.notifications.title": "Notificări într-un singur loc",
+  "tours.release0234.notifications.body":
+    "Clopoțelul păstrează mesajele pe care le-ați închis și arată sarcinile care rulează încă în fundal.",
   "tours.stepOf": "Pasul {{current}} din {{total}}",
   "tours.skip": "Sari peste tur",
   "tours.back": "Înapoi",

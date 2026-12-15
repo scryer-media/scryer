@@ -14759,8 +14759,7 @@ const sv: LocaleDictionary = {
     "Nedladdningar och importer medan de pågår, och allt som behöver ett beslut från dig.",
   "tours.onboarding.indexers.title": "Indexerare och nedladdningsklienter",
   "tours.onboarding.indexers.body":
-    "Scryer behöver minst en indexerare för att hitta utgåvor och en nedladdningsklient för att hämta dem. Nedladdningsklienterna finns strax nedanför.",
-  "tours.onboarding.indexers.action": "Lägg till en indexerare",
+    "Scryer behöver minst en indexerare för att hitta utgåvor och en nedladdningsklient för att hämta dem. Nedladdningsklienterna är nästa post i menyn.",
   "tours.onboarding.qualityProfiles.title": "Kvalitetsprofiler",
   "tours.onboarding.qualityProfiles.body":
     "En kvalitetsprofil anger vilka kvaliteter en titel får ha och när Scryer fortsätter leta efter en bättre utgåva.",
@@ -14776,6 +14775,25 @@ const sv: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugin",
   "tours.onboarding.plugins.body":
     "Plugin lägger till indexerare, nedladdningsklienter och aviseringstjänster. Installera och uppdatera dem här.",
+  "tours.release0234.welcome.title": "Nyheter i Scryer 0.23.4",
+  "tours.release0234.welcome.body":
+    "En snabb titt på de viktigaste nyheterna i den här versionen. Du kan hoppa över den när som helst.",
+  "tours.release0234.qualityProfiles.title":
+    "Behåll en titel i flera kvaliteter",
+  "tours.release0234.qualityProfiles.body":
+    "Ett bibliotek kan nu behålla en fil för var och en av flera kvalitetsprofiler, till exempel 4K och 1080p av samma titel. Lägg till dem här, under Ytterligare kvalitetsprofiler.",
+  "tours.release0234.filters.title": "Filter du kan spara",
+  "tours.release0234.filters.body":
+    "Bygg ett filter av villkor och spara det till senare. Sparade filter fungerar i dina kataloger, Upptäck, Önskade, Kalender och Historik.",
+  "tours.release0234.overlays.title": "Affischöverlägg",
+  "tours.release0234.overlays.body":
+    "Scryer kan rita kvalitetsmärken på dina affischer och skicka dem till dina medieservrar. Välj bibliotek och mallar här.",
+  "tours.release0234.jobs.title": "Jobb i Aktivitet",
+  "tours.release0234.jobs.body":
+    "Se vad Scryer gör i bakgrunden, vad som väntar och vad som är klart.",
+  "tours.release0234.notifications.title": "Aviseringar på ett ställe",
+  "tours.release0234.notifications.body":
+    "Klockan sparar meddelandena du har stängt och visar uppgifter som fortfarande körs i bakgrunden.",
   "tours.stepOf": "Steg {{current}} av {{total}}",
   "tours.skip": "Hoppa över rundturen",
   "tours.back": "Tillbaka",

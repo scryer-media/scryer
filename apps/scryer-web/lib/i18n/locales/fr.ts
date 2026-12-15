@@ -14722,8 +14722,7 @@ const fr: LocaleDictionary = {
     "Les téléchargements et importations en direct, et tout ce qui attend une décision de votre part.",
   "tours.onboarding.indexers.title": "Indexeurs et clients de téléchargement",
   "tours.onboarding.indexers.body":
-    "Scryer a besoin d'au moins un indexeur pour trouver des releases et d'un client de téléchargement pour les récupérer. Les clients de téléchargement sont juste en dessous.",
-  "tours.onboarding.indexers.action": "Ajouter un indexeur",
+    "Scryer a besoin d'au moins un indexeur pour trouver des releases et d'un client de téléchargement pour les récupérer. Les clients de téléchargement sont l'entrée suivante du menu.",
   "tours.onboarding.qualityProfiles.title": "Profils de qualité",
   "tours.onboarding.qualityProfiles.body":
     "Un profil de qualité fixe les qualités qu'un titre peut avoir et le moment où Scryer continue à chercher une meilleure release.",
@@ -14739,6 +14738,25 @@ const fr: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Les plugins ajoutent des indexeurs, des clients de téléchargement et des services de notification. Installez-les et mettez-les à jour ici.",
+  "tours.release0234.welcome.title": "Nouveautés de Scryer 0.23.4",
+  "tours.release0234.welcome.body":
+    "Un rapide aperçu des principaux ajouts de cette version. Vous pouvez le passer à tout moment.",
+  "tours.release0234.qualityProfiles.title":
+    "Gardez un titre en plusieurs qualités",
+  "tours.release0234.qualityProfiles.body":
+    "Une bibliothèque peut désormais garder un fichier pour chacun de plusieurs profils de qualité, par exemple 4K et 1080p du même titre. Ajoutez-les ici, sous Profils de qualité supplémentaires.",
+  "tours.release0234.filters.title": "Des filtres à enregistrer",
+  "tours.release0234.filters.body":
+    "Composez un filtre à partir de conditions et enregistrez-le. Les filtres enregistrés fonctionnent dans vos catalogues, Découverte, À rechercher, Calendrier et Historique.",
+  "tours.release0234.overlays.title": "Superpositions d'affiches",
+  "tours.release0234.overlays.body":
+    "Scryer peut dessiner des badges de qualité sur vos affiches et les envoyer à vos serveurs multimédias. Choisissez ici les bibliothèques et les modèles.",
+  "tours.release0234.jobs.title": "Les tâches dans Activité",
+  "tours.release0234.jobs.body":
+    "Voyez ce que Scryer fait en arrière-plan, ce qui attend et ce qui est terminé.",
+  "tours.release0234.notifications.title": "Vos notifications au même endroit",
+  "tours.release0234.notifications.body":
+    "La cloche conserve les messages que vous avez fermés et affiche les tâches encore en cours en arrière-plan.",
   "tours.stepOf": "Étape {{current}} sur {{total}}",
   "tours.skip": "Passer la visite",
   "tours.back": "Retour",

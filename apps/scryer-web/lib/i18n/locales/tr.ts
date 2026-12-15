@@ -14463,8 +14463,7 @@ const tr: LocaleDictionary = {
     "Gerçekleştikleri anda indirmeler ve içe aktarmalar, ayrıca sizden karar bekleyen her şey.",
   "tours.onboarding.indexers.title": "İndeksleyiciler ve indirme istemcileri",
   "tours.onboarding.indexers.body":
-    "Scryer'ın sürüm bulmak için en az bir indeksleyiciye ve onları çekmek için bir indirme istemcisine ihtiyacı var. İndirme istemcileri hemen aşağıda.",
-  "tours.onboarding.indexers.action": "İndeksleyici ekle",
+    "Scryer'ın sürüm bulmak için en az bir indeksleyiciye ve onları çekmek için bir indirme istemcisine ihtiyacı var. İndirme istemcileri menüdeki bir sonraki öğedir.",
   "tours.onboarding.qualityProfiles.title": "Kalite profilleri",
   "tours.onboarding.qualityProfiles.body":
     "Kalite profili bir yapımın hangi kalitelerde olabileceğini ve Scryer'ın daha iyi bir sürüm aramayı ne zamana kadar sürdüreceğini belirler.",
@@ -14480,6 +14479,25 @@ const tr: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Eklentiler",
   "tours.onboarding.plugins.body":
     "Eklentiler indeksleyiciler, indirme istemcileri ve bildirim hizmetleri ekler. Onları buradan kurun ve güncelleyin.",
+  "tours.release0234.welcome.title": "Scryer 0.23.4'teki yenilikler",
+  "tours.release0234.welcome.body":
+    "Bu sürümdeki başlıca yeniliklere hızlı bir bakış. İstediğiniz zaman atlayabilirsiniz.",
+  "tours.release0234.qualityProfiles.title":
+    "Bir yapımı birden fazla kalitede tutun",
+  "tours.release0234.qualityProfiles.body":
+    "Bir kitaplık artık birkaç kalite profilinin her biri için bir dosya tutabilir; örneğin aynı yapımın 4K ve 1080p sürümleri. Bunları burada, Ek kalite profilleri altında ekleyin.",
+  "tours.release0234.filters.title": "Kaydedebileceğiniz filtreler",
+  "tours.release0234.filters.body":
+    "Koşullardan bir filtre oluşturup sonrası için kaydedin. Kayıtlı filtreler kataloglarınızda, Keşfet, Aranan, Takvim ve Geçmiş sayfalarında çalışır.",
+  "tours.release0234.overlays.title": "Afiş kaplamaları",
+  "tours.release0234.overlays.body":
+    "Scryer afişlerinize kalite rozetleri çizebilir ve bunları medya sunucularınıza gönderebilir. Kitaplıkları ve şablonları buradan seçin.",
+  "tours.release0234.jobs.title": "Etkinlik'te işler",
+  "tours.release0234.jobs.body":
+    "Scryer'ın arka planda ne yaptığını, nelerin beklediğini ve nelerin bittiğini görün.",
+  "tours.release0234.notifications.title": "Bildirimler tek yerde",
+  "tours.release0234.notifications.body":
+    "Zil, kapattığınız mesajları saklar ve arka planda hâlâ çalışan görevleri gösterir.",
   "tours.stepOf": "Adım {{current}} / {{total}}",
   "tours.skip": "Turu atla",
   "tours.back": "Geri",

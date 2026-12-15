@@ -14170,8 +14170,7 @@ const cs: LocaleDictionary = {
     "Stahování a importy tak, jak probíhají, a vše, co čeká na vaše rozhodnutí.",
   "tours.onboarding.indexers.title": "Indexery a klienti pro stahování",
   "tours.onboarding.indexers.body":
-    "Scryer potřebuje alespoň jeden indexer k hledání vydání a klienta pro stahování, který je stáhne. Klienti pro stahování jsou hned pod ním.",
-  "tours.onboarding.indexers.action": "Přidat indexer",
+    "Scryer potřebuje alespoň jeden indexer k hledání vydání a klienta pro stahování, který je stáhne. Klienti pro stahování jsou hned další položka v nabídce.",
   "tours.onboarding.qualityProfiles.title": "Profily kvality",
   "tours.onboarding.qualityProfiles.body":
     "Profil kvality určuje, jaké kvality může titul mít a kdy má Scryer dál hledat lepší vydání.",
@@ -14187,6 +14186,24 @@ const cs: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Pluginy",
   "tours.onboarding.plugins.body":
     "Pluginy přidávají indexery, klienty pro stahování a služby oznámení. Zde je instalujete a aktualizujete.",
+  "tours.release0234.welcome.title": "Co je nového ve Scryeru 0.23.4",
+  "tours.release0234.welcome.body":
+    "Rychlý pohled na hlavní novinky tohoto vydání. Můžete ho kdykoli přeskočit.",
+  "tours.release0234.qualityProfiles.title": "Mějte titul ve více kvalitách",
+  "tours.release0234.qualityProfiles.body":
+    "Knihovna teď může uchovávat soubor pro každý z několika profilů kvality, například 4K i 1080p téhož titulu. Přidejte je zde v části Doplňkové profily kvality.",
+  "tours.release0234.filters.title": "Filtry, které si uložíte",
+  "tours.release0234.filters.body":
+    "Sestavte filtr z podmínek a uložte si ho. Uložené filtry fungují v katalozích, v Objevování, Požadovaných, Kalendáři i Historii.",
+  "tours.release0234.overlays.title": "Překryvy plakátů",
+  "tours.release0234.overlays.body":
+    "Scryer umí na plakáty kreslit odznaky kvality a odesílat je na vaše mediální servery. Knihovny a šablony vyberete zde.",
+  "tours.release0234.jobs.title": "Úlohy v Aktivitě",
+  "tours.release0234.jobs.body":
+    "Podívejte se, co Scryer dělá na pozadí, co čeká a co už skončilo.",
+  "tours.release0234.notifications.title": "Oznámení na jednom místě",
+  "tours.release0234.notifications.body":
+    "Zvonek uchovává zprávy, které jste zavřeli, a ukazuje úlohy, které stále běží na pozadí.",
   "tours.stepOf": "Krok {{current}} z {{total}}",
   "tours.skip": "Přeskočit prohlídku",
   "tours.back": "Zpět",
