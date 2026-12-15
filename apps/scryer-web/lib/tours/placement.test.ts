@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   MAX_COVERED_SHARE,
   coveredShare,
+  menuScrollTop,
   spotlightRect,
   tourCardRect,
 } from "./placement.ts";
@@ -63,4 +64,30 @@ test("the covered share says which targets the card is in the way of", () => {
   assert.ok(covered(longPage) <= MAX_COVERED_SHARE);
   assert.equal(covered(behindTheCard), 1);
   assert.equal(covered(belowTheScreen), 1);
+});
+
+test("the menu scrolls only to an entry that is not clear of its edges", () => {
+  const menu = { height: 400, contentHeight: 1000, scrollTop: 0 };
+  const entry = (offset: number) => ({ offset, height: 40 });
+  assert.equal(menuScrollTop(entry(200), menu), 0);
+  // Below the fold, and above it: the entry goes to the middle.
+  assert.equal(menuScrollTop(entry(600), menu), 420);
+  assert.equal(menuScrollTop(entry(300), { ...menu, scrollTop: 500 }), 120);
+  // Cut by the bottom edge.
+  assert.equal(menuScrollTop(entry(350), menu), 170);
+  // No further than the menu's ends.
+  assert.equal(menuScrollTop(entry(10), { ...menu, scrollTop: 500 }), 0);
+  assert.equal(menuScrollTop(entry(960), menu), 600);
+  // Asked again from where it ended, it stays.
+  assert.equal(menuScrollTop(entry(960), { ...menu, scrollTop: 600 }), 600);
+});
+
+test("a menu that fits does not scroll", () => {
+  assert.equal(
+    menuScrollTop(
+      { offset: 370, height: 30 },
+      { height: 400, contentHeight: 400, scrollTop: 0 },
+    ),
+    0,
+  );
 });

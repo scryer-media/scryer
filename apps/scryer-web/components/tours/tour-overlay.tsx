@@ -101,14 +101,19 @@ export default function TourOverlay({
 
   const step = steps[index];
   const entry = stepStops(step)[hop];
-  const { rect, elementId } = useTourTarget(
-    entry ?? step?.target,
-    entry ? undefined : step?.fallbackTarget,
-    (target) => (cardRect ? coveredShare(cardRect, target, viewport) : 0),
-  );
+  const menuMotion = reduceMotion ? "instant" : "smooth";
+  const { rect, elementId } = useTourTarget(entry ?? step?.target, {
+    fallback: entry ? undefined : step?.fallbackTarget,
+    coveredShareOf: (target) =>
+      cardRect ? coveredShare(cardRect, target, viewport) : 0,
+    menuMotion,
+  });
   // The menu entry that was opened last stays lit beside the target, so the
-  // viewer sees where to find the page again.
-  const via = useTourTarget(step?.path?.hops[hop - 1]?.target);
+  // viewer sees where to find the page again. While the next entry is pointed
+  // at, the menu scrolls to that one instead.
+  const via = useTourTarget(step?.path?.hops[hop - 1]?.target, {
+    menuMotion: entry ? "none" : menuMotion,
+  });
 
   // Each stop is held long enough for the arrow to land on it, counted
   // from when its menu has finished opening; then its page opens, whether or
