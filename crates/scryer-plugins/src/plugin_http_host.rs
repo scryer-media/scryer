@@ -1406,8 +1406,29 @@ fn execute_request_with_extra_headers(
     let mut request = request.clone();
     let mut body = body;
     let mut extra_headers = extra_headers.to_vec();
+    // Cookies set by an origin during a redirect response must be available to
+    // the next request to that same origin (for example, phpBB login sessions).
+    // Keep this jar local to the redirect chain so cookies cannot leak between
+    // independent plugin requests.
+    let mut redirect_cookies = BTreeMap::<String, String>::new();
     let mut hops = 0;
     loop {
+        if !redirect_cookies.is_empty() {
+            let cookie_header = redirect_cookies
+                .iter()
+                .map(|(name, value)| format!("{name}={value}"))
+                .collect::<Vec<_>>()
+                .join("; ");
+            if let Some((_, existing)) = request
+                .headers
+                .iter_mut()
+                .find(|(name, _)| name.eq_ignore_ascii_case("cookie"))
+            {
+                *existing = format!("{existing}; {cookie_header}");
+            } else {
+                request.headers.insert("Cookie".into(), cookie_header);
+            }
+        }
         let response = execute_single_request_with_extra_headers(
             &client,
             &request,
@@ -1445,6 +1466,9 @@ fn execute_request_with_extra_headers(
         // than letting reqwest resolve a redirect outside the egress guard.
         client = redirects.client_for(next.as_str())?;
         if response.url().origin() != next.origin() {
+            // A cookie is scoped to its origin here; never forward it to a
+            // different origin, even when that origin is an allowed redirect.
+            redirect_cookies.clear();
             let keep_header = |name: &str| {
                 !CROSS_ORIGIN_REDIRECT_STRIPPED_HEADERS
                     .iter()
@@ -1452,6 +1476,22 @@ fn execute_request_with_extra_headers(
             };
             request.headers.retain(|name, _| keep_header(name));
             extra_headers.retain(|(name, _)| keep_header(name));
+        } else {
+            for value in response.headers().get_all(reqwest::header::SET_COOKIE).iter() {
+                let Ok(cookie) = value.to_str() else { continue };
+                let Some((pair, _attributes)) = cookie.split_once(';') else {
+                    if let Some((name, value)) = cookie.split_once('=') {
+                        redirect_cookies.insert(name.trim().to_string(), value.trim().to_string());
+                    }
+                    continue;
+                };
+                if let Some((name, value)) = pair.split_once('=') {
+                    let name = name.trim();
+                    if !name.is_empty() {
+                        redirect_cookies.insert(name.to_string(), value.trim().to_string());
+                    }
+                }
+            }
         }
         let keep_header = |name: &str| {
             !name.eq_ignore_ascii_case("host")
