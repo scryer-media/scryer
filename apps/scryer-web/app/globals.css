@@ -1616,28 +1616,26 @@ body {
   color: var(--scry-danger-text);
 }
 /* On the card's colours the thin icon washes out: a soft shadow behind it, a
-   heavier line and a stronger colour. Phones keep the plain icon. */
-@media (min-width: 769px) {
-  .fc-scryer .fc-scryer-event-monitoring-icon {
-    background: radial-gradient(
-      closest-side,
-      rgb(0 0 0 / 0.75) 50%,
-      rgb(0 0 0 / 0.42) 76%,
-      rgb(0 0 0 / 0)
-    );
-    border-radius: 50%;
-    margin: -3px -4px -4px;
-    padding: 4px;
-  }
-  .fc-scryer .fc-scryer-event-monitoring-icon svg {
-    stroke-width: 2.75;
-  }
-  .fc-scryer .fc-scryer-event-monitoring-icon.is-monitored {
-    color: #3dff9a;
-  }
-  .fc-scryer .fc-scryer-event-monitoring-icon.is-unmonitored {
-    color: #ff5a5f;
-  }
+   heavier line and a stronger colour, on every screen size. */
+.fc-scryer .fc-scryer-event-monitoring-icon {
+  background: radial-gradient(
+    closest-side,
+    rgb(0 0 0 / 0.75) 50%,
+    rgb(0 0 0 / 0.42) 76%,
+    rgb(0 0 0 / 0)
+  );
+  border-radius: 50%;
+  margin: -3px -4px -4px;
+  padding: 4px;
+}
+.fc-scryer .fc-scryer-event-monitoring-icon svg {
+  stroke-width: 2.75;
+}
+.fc-scryer .fc-scryer-event-monitoring-icon.is-monitored {
+  color: #3dff9a;
+}
+.fc-scryer .fc-scryer-event-monitoring-icon.is-unmonitored {
+  color: #ff5a5f;
 }
 .fc-scryer .fc-scryer-event-title {
   color: #fff;
@@ -1939,8 +1937,9 @@ body {
     gap: 0.2rem;
     margin-bottom: 0;
   }
+  /* The icon's shadow padding is 4px, so the phone's tighter row takes it back. */
   .fc-scryer .fc-scryer-event-monitoring-icon {
-    margin-top: 0;
+    margin-top: -4px;
   }
   .fc-scryer .fc-scryer-event-monitoring-icon svg {
     height: 0.58rem;
