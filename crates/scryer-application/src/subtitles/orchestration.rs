@@ -1047,11 +1047,7 @@ impl AppUseCase {
         media_file_id: &str,
         language: Option<&str>,
     ) -> AppResult<SubtitleSearchOutcome> {
-        let media_file = self
-            .services
-            .library
-            .media_files
-            .get_media_file_by_id(media_file_id)
+        let media_file = subtitle_media_file(self, media_file_id)
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
@@ -1194,11 +1190,7 @@ impl AppUseCase {
             machine_translated,
         } = request;
 
-        let media_file = self
-            .services
-            .library
-            .media_files
-            .get_media_file_by_id(&media_file_id)
+        let media_file = subtitle_media_file(self, &media_file_id)
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
@@ -1899,6 +1891,28 @@ fn parsed_episode_context(parsed: &ParsedReleaseMetadata) -> SubtitleEpisodeCont
     }
 }
 
+/// `get_media_file_by_id` carries no episode link, so a file linked to exactly
+/// one episode takes it from its links. A multi-episode file keeps the
+/// release-name fallback.
+async fn subtitle_media_file(
+    app: &AppUseCase,
+    media_file_id: &str,
+) -> AppResult<Option<crate::TitleMediaFile>> {
+    let media_files = &app.services.library.media_files;
+    let Some(mut media_file) = media_files.get_media_file_by_id(media_file_id).await? else {
+        return Ok(None);
+    };
+    if media_file.episode_id.is_none()
+        && let [episode_id] = media_files
+            .score_evaluation_episode_ids(&media_file)
+            .await?
+            .as_slice()
+    {
+        media_file.episode_id = Some(episode_id.clone());
+    }
+    Ok(Some(media_file))
+}
+
 async fn media_file_episode_context(
     app: &AppUseCase,
     title: &Title,
@@ -2273,11 +2287,7 @@ async fn run_subtitle_search_for_file(
                 "title not found",
             )
         })?;
-    let mf = app
-        .services
-        .library
-        .media_files
-        .get_media_file_by_id(media_file_id)
+    let mf = subtitle_media_file(app, media_file_id)
         .await?
         .ok_or_else(|| {
             crate::AppError::not_found_reason(
@@ -2430,7 +2440,7 @@ async fn search_automatic_subtitles_for_file(
         }
         guard = app.runtime.jobs.interactive_operation_guards.acquire(&guard_key) => guard,
     };
-    let current_file = app
+    let mut current_file = app
         .services
         .library
         .media_files
@@ -2443,6 +2453,10 @@ async fn search_automatic_subtitles_for_file(
                 "Media file no longer exists in this title",
             )
         })?;
+    // The by-id read carries no episode; keep the one the caller resolved.
+    if current_file.episode_id.is_none() {
+        current_file.episode_id = mf.episode_id.clone();
+    }
     let mf = &current_file;
     let current_title = app
         .services
