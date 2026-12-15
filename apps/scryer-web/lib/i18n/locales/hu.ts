@@ -14756,6 +14756,7 @@ const hu: LocaleDictionary = {
   "tours.back": "Vissza",
   "tours.next": "Tovább",
   "tours.done": "Kész",
+  "tours.searchInvitation": "Most Önön a sor. Keressen valamit.",
   "tours.saveFailed":
     "A bemutató állását nem sikerült menteni, ezért a bemutató újra megjelenhet.",
   "deletePreview.linkedFilm.heading":

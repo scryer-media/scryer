@@ -14799,6 +14799,7 @@ const sv: LocaleDictionary = {
   "tours.back": "Tillbaka",
   "tours.next": "Nästa",
   "tours.done": "Klar",
+  "tours.searchInvitation": "Nu är det din tur. Sök efter något.",
   "tours.saveFailed":
     "Det gick inte att spara dina framsteg i rundturen, så den kan visas igen.",
   "deletePreview.linkedFilm.heading": "Den här filmfilen delas med {{names}}.",

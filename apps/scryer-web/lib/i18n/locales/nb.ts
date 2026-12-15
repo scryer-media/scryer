@@ -14774,6 +14774,7 @@ const nb: LocaleDictionary = {
   "tours.back": "Tilbake",
   "tours.next": "Neste",
   "tours.done": "Ferdig",
+  "tours.searchInvitation": "Nå er det din tur. Søk etter noe.",
   "tours.saveFailed":
     "Fremdriften i omvisningen kunne ikke lagres, så denne omvisningen kan dukke opp igjen.",
   "deletePreview.linkedFilm.heading": "Denne filmfilen deles med {{names}}.",

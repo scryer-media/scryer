@@ -14762,6 +14762,7 @@ const fr: LocaleDictionary = {
   "tours.back": "Retour",
   "tours.next": "Suivant",
   "tours.done": "Terminé",
+  "tours.searchInvitation": "À vous de jouer. Recherchez quelque chose.",
   "tours.saveFailed":
     "La progression de la visite n’a pas pu être enregistrée ; elle pourrait réapparaître.",
   "error.reason.FILM_LINK_OTHER_TITLE_BUSY":

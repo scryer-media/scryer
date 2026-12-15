@@ -14503,6 +14503,7 @@ const tr: LocaleDictionary = {
   "tours.back": "Geri",
   "tours.next": "İleri",
   "tours.done": "Bitti",
+  "tours.searchInvitation": "Şimdi sıra sizde. Bir şey arayın.",
   "tours.saveFailed":
     "Tur ilerlemeniz kaydedilemedi, bu yüzden bu tur yeniden görünebilir.",
   "deletePreview.linkedFilm.heading":

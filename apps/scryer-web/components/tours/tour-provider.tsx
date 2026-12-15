@@ -11,6 +11,7 @@ import {
   useIsMobile,
 } from "@/lib/hooks/use-mobile";
 import { usePermissions } from "@/lib/hooks/use-permissions";
+import { useSearchContext } from "@/lib/context/search-context";
 import { useCatalogFacets } from "@/lib/facets/use-facets";
 import { TOUR_REGISTRY } from "@/lib/tours/registry";
 import {
@@ -34,6 +35,8 @@ type ToursContextValue = {
   startTour: (tourId: string) => void;
   /** The tour on screen, or null. */
   activeTourId: string | null;
+  /** A tour has just left the viewer at the search, which says so. */
+  isSearchInvited: boolean;
 };
 
 /**
@@ -86,6 +89,17 @@ export function TourProvider({
   );
   const [replay, setReplay] = React.useState<string | null>(null);
   const [position, setPosition] = React.useState(NO_POSITION);
+
+  // The invitation lasts until the search it opened is closed.
+  const { isGlobalSearchPanelOpen, openGlobalSearchPanel } = useSearchContext();
+  const [searchInvited, setSearchInvited] = React.useState(false);
+  const [searchWasOpen, setSearchWasOpen] = React.useState(
+    isGlobalSearchPanelOpen,
+  );
+  if (searchWasOpen !== isGlobalSearchPanelOpen) {
+    setSearchWasOpen(isGlobalSearchPanelOpen);
+    if (!isGlobalSearchPanelOpen) setSearchInvited(false);
+  }
 
   const recorded = React.useMemo(() => {
     const ids = new Set(endedHere);
@@ -148,6 +162,13 @@ export function TourProvider({
     [activeTour, client, recorded, registry, setUiSettings, t],
   );
 
+  const finish = () => {
+    end("COMPLETED");
+    if (activeTour?.finish !== "search") return;
+    setSearchInvited(true);
+    openGlobalSearchPanel(true);
+  };
+
   // Forward, a step walks through the menu to its page. Going back, or on a
   // phone, where the menu is folded away, its page opens at once.
   const goTo = (nextIndex: number, walk: boolean) => {
@@ -178,8 +199,9 @@ export function TourProvider({
         setReplay(tourId);
       },
       activeTourId: activeTour?.id ?? null,
+      isSearchInvited: searchInvited,
     }),
-    [activeTour],
+    [activeTour, searchInvited],
   );
 
   return (
@@ -195,11 +217,10 @@ export function TourProvider({
             hop={hop}
             onOpenHop={openHop}
             docked={isMobile}
+            leadsOn={activeTour.finish !== undefined}
             onBack={() => goTo(Math.max(0, index - 1), false)}
             onNext={() =>
-              index >= steps.length - 1
-                ? end("COMPLETED")
-                : goTo(index + 1, true)
+              index >= steps.length - 1 ? finish() : goTo(index + 1, true)
             }
             onSkip={() => end("SKIPPED")}
           />

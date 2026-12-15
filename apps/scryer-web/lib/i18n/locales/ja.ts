@@ -14445,6 +14445,7 @@ const ja: LocaleDictionary = {
   "tours.back": "戻る",
   "tours.next": "次へ",
   "tours.done": "完了",
+  "tours.searchInvitation": "次はあなたの番です。何か検索してみましょう。",
   "tours.saveFailed":
     "ツアーの進行状況を保存できなかったため、このツアーが再度表示される場合があります。",
   "error.reason.FILM_LINK_OTHER_TITLE_BUSY":

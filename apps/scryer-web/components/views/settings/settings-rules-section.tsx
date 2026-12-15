@@ -755,6 +755,7 @@ export function SettingsRulesSection({
     >
       <div
         ref={sidePanelColumnRef}
+        id="settings-rules-content"
         className="mx-auto w-full max-w-[1280px] space-y-4"
       >
         {/* The library and reference only help write rules, so their buttons

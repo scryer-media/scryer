@@ -94,6 +94,7 @@ import {
   hasAnyAppPermission,
   hasAnyLibraryPermission,
 } from "@/lib/utils/permissions";
+import { TourSearchInvitation } from "@/components/tours/tour-search-invitation";
 import { globalSearchMetadataResultId, selectorId } from "@/lib/utils/dom-ids";
 import {
   AddToCatalogDialog,
@@ -1465,6 +1466,7 @@ export const RootHeader = React.memo(function RootHeader({
                         onMouseDown={(event) => event.stopPropagation()}
                         onKeyDown={handleSearchPanelKeyDown}
                       >
+                        <TourSearchInvitation />
                         <div className="flex items-center gap-[13px] border-b border-[var(--scry-border)] px-[18px] py-4">
                           <div className="relative flex h-12 min-w-0 flex-1 items-center gap-3 rounded-[14px] border-2 border-primary/70 bg-[var(--scry-bg)] px-4 shadow-none dark:shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.10)]">
                             <Search className="h-[22px] w-[22px] shrink-0 text-primary" />

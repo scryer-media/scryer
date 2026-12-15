@@ -15045,6 +15045,7 @@ const ro: LocaleDictionary = {
   "tours.back": "Înapoi",
   "tours.next": "Înainte",
   "tours.done": "Gata",
+  "tours.searchInvitation": "Acum e rândul dumneavoastră. Căutați ceva.",
   "tours.saveFailed":
     "Progresul turului nu a putut fi salvat, așa că acest tur poate apărea din nou.",
   "deletePreview.linkedFilm.heading":

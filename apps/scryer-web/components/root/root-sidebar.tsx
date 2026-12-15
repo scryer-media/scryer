@@ -1,5 +1,6 @@
 import { LifecycleRulesIcon } from "@/components/common/lifecycle-rules-icon";
 import * as React from "react";
+import { useTours } from "@/components/tours/tour-provider";
 import type { LucideIcon } from "lucide-react";
 import type {
   ActivitySection,
@@ -822,6 +823,7 @@ function RootSidebarContent({
     themeMounted && resolvedTheme === "light"
       ? publicAssetUrl("scryer-lockup-dark.webp")
       : publicAssetUrl("scryer-lockup-light.webp");
+  const { activeTourId } = useTours();
   const [collapsedTopNavGroups, setCollapsedTopNavGroups] = React.useState<
     ReadonlySet<string>
   >(readCollapsedTopNavGroups);
@@ -1290,7 +1292,10 @@ function RootSidebarContent({
         </SidebarHeader>
         <SidebarContent className="overflow-y-auto px-3 pb-3 [scrollbar-color:var(--scry-border2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[var(--scry-border2)] [&::-webkit-scrollbar-thumb]:bg-clip-content">
           {groupedTopNav.map((group) => {
-            const isCollapsed = collapsedTopNavGroups.has(group.id);
+            // A tour points at entries in any section, so all of them are open
+            // while it runs; the viewer's own choice returns afterwards.
+            const isCollapsed =
+              activeTourId === null && collapsedTopNavGroups.has(group.id);
             const groupContentId = selectorId("root-sidebar-group", group.id);
 
             return (
@@ -1298,7 +1303,6 @@ function RootSidebarContent({
                 {group.label ? (
                   <SidebarGroupLabel asChild className="h-auto p-0">
                     <button
-                      id={selectorId("root-sidebar-group-toggle", group.id)}
                       type="button"
                       className="flex w-full items-center justify-between rounded-md px-1 py-1.5 text-left text-[10.5px] font-bold uppercase tracking-[0.13em] text-[var(--scry-faint3)] hover:text-[var(--scry-ink2)] focus-visible:ring-2 focus-visible:ring-ring"
                       aria-controls={groupContentId}

@@ -63,6 +63,8 @@ export type TourOverlayProps = {
   onOpenHop: () => void;
   /** Keeps the card at the bottom of the screen instead of its middle. */
   docked: boolean;
+  /** The last step leads on to something, which takes the focus when it ends. */
+  leadsOn: boolean;
   reduceMotion: boolean;
   onBack: () => void;
   onNext: () => void;
@@ -82,6 +84,7 @@ export default function TourOverlay({
   hop,
   onOpenHop,
   docked,
+  leadsOn,
   reduceMotion,
   onBack,
   onNext,
@@ -100,12 +103,7 @@ export default function TourOverlay({
   const entry = hops[hop];
   const { rect, elementId } = useTourTarget(
     entry ? entry.target : step?.target,
-    // A menu section the viewer has collapsed stands in for its entries.
-    entry && step?.path
-      ? hop === 0
-        ? ["root-sidebar-group-toggle", step.path.section]
-        : undefined
-      : step?.fallbackTarget,
+    entry ? undefined : step?.fallbackTarget,
     (target) => (cardRect ? coveredShare(cardRect, target, viewport) : 0),
   );
   // The menu entry that was opened last stays lit beside the target, so the
@@ -130,7 +128,7 @@ export default function TourOverlay({
 
   const spot = rect ? spotlightRect(rect, viewport) : null;
   const viaSpot = via.rect ? spotlightRect(via.rect, viewport) : null;
-  const isLast = index === steps.length - 1;
+  const isLast = index === steps.length - 1 && !leadsOn;
   const Icon = TOUR_ICONS[step.icon ?? "sparkles"];
   // While the way to the page is being shown, Next goes straight along it.
   const goNext = entry ? onOpenHop : onNext;
@@ -169,6 +167,9 @@ export default function TourOverlay({
           data-testid="guided-tour-dialog"
           data-tour-step={step.id}
           onPointerDownOutside={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => {
+            if (leadsOn && index === steps.length - 1) event.preventDefault();
+          }}
           onInteractOutside={(event) => event.preventDefault()}
           onKeyDown={(event) => {
             if (event.key === "ArrowRight") {

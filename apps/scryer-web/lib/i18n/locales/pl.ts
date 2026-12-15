@@ -14870,6 +14870,7 @@ const pl: LocaleDictionary = {
   "tours.back": "Wstecz",
   "tours.next": "Dalej",
   "tours.done": "Gotowe",
+  "tours.searchInvitation": "Teraz Twoja kolej. Wyszukaj coś.",
   "tours.saveFailed":
     "Nie udało się zapisać postępu przewodnika, więc może on pojawić się ponownie.",
   "deletePreview.linkedFilm.heading":

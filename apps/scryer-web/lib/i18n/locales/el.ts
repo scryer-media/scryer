@@ -15071,6 +15071,7 @@ const el: LocaleDictionary = {
   "tours.back": "Πίσω",
   "tours.next": "Επόμενο",
   "tours.done": "Τέλος",
+  "tours.searchInvitation": "Τώρα είναι η σειρά σας. Αναζητήστε κάτι.",
   "tours.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της προόδου της περιήγησης, οπότε αυτή η περιήγηση μπορεί να εμφανιστεί ξανά.",
   "deletePreview.linkedFilm.heading":

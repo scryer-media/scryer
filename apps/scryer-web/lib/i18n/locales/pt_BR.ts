@@ -14610,6 +14610,7 @@ const pt_BR: LocaleDictionary = {
   "tours.back": "Voltar",
   "tours.next": "Próximo",
   "tours.done": "Concluir",
+  "tours.searchInvitation": "Agora é a sua vez. Pesquise alguma coisa.",
   "tours.saveFailed":
     "Não foi possível salvar o progresso do tour, então ele pode aparecer novamente.",
   "error.reason.FILM_LINK_OTHER_TITLE_BUSY":

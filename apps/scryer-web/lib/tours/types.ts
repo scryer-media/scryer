@@ -112,6 +112,11 @@ export type TourDefinition = {
    * newest unseen highlights tour is the one offered.
    */
   release?: string;
+  /**
+   * Where the tour leaves the viewer once its last step is done. `search`
+   * opens the app's search and invites them to use it.
+   */
+  finish?: "search";
   /** The tour is not offered when this returns false. */
   when?: TourGate;
   steps: readonly TourStep[];

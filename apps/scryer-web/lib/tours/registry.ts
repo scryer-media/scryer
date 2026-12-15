@@ -19,7 +19,8 @@ const loadSettingsPage = (page: () => Promise<unknown>) =>
  * - Steps point at durable `selectorId` ids only, and every key they name
  *   must exist in the English dictionary (the registry test checks both).
  * - A step about a page shows the way to it through the menu (`path`), opens
- *   it, and points at what matters on it (`target`).
+ *   it, and points at what matters on it (`target`). The target is a card or a
+ *   control, not a page's full-width frame, which would light empty margins.
  * - A step's gate matches the gate of what it points at, so a viewer is never
  *   shown a stop they cannot open.
  */
@@ -27,6 +28,7 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
   {
     id: "onboarding",
     kind: "onboarding",
+    finish: "search",
     steps: [
       {
         id: "welcome",
@@ -77,7 +79,7 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
           ],
         },
         load: () => import("@/components/containers/discovery-container"),
-        target: ["discovery-view"],
+        target: ["discovery-hero"],
         when: ({ permissions }) =>
           permissions.canRequestMedia || permissions.canManageTitle,
       },
@@ -215,7 +217,7 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
             () =>
               import("@/components/containers/settings/settings-rules-container"),
           ),
-        target: ["settings-rules-section"],
+        target: ["settings-rules-content"],
         when: ({ permissions }) => permissions.canManageCatalogSettings,
       },
       {
@@ -348,7 +350,7 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
             () =>
               import("@/components/containers/settings/settings-poster-overlays-container"),
           ),
-        target: ["settings-poster-overlays-section"],
+        target: ["settings-poster-overlays-libraries"],
         when: ({ permissions }) => permissions.canManageCatalogSettings,
       },
       {
@@ -376,7 +378,9 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
             import("@/components/containers/activity-container"),
             import("@/components/containers/activity-jobs-container"),
           ]),
-        target: ["activity-jobs-view"],
+        // Only an account that manages the system sees the services.
+        target: ["activity-jobs-services-card"],
+        fallbackTarget: ["activity-jobs-running-card"],
         when: ({ permissions }) => permissions.canAccessActivity,
       },
       {

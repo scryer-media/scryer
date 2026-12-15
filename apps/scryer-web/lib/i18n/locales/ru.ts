@@ -14566,6 +14566,7 @@ const ru: LocaleDictionary = {
   "tours.back": "Назад",
   "tours.next": "Далее",
   "tours.done": "Готово",
+  "tours.searchInvitation": "Теперь ваша очередь. Найдите что-нибудь.",
   "tours.saveFailed":
     "Не удалось сохранить прогресс обзора, поэтому он может появиться снова.",
   "deletePreview.linkedFilm.heading": "Этот файл фильма общий с {{names}}.",

@@ -533,7 +533,10 @@ const ServiceRow = memo(function ServiceRow({
 function ServicesCard({ services }: { services: readonly ServiceStatus[] }) {
   const t = useTranslate();
   return (
-    <Card className="rounded-[14px] border-[var(--scry-border2)] shadow-none">
+    <Card
+      id="activity-jobs-services-card"
+      className="rounded-[14px] border-[var(--scry-border2)] shadow-none"
+    >
       <CardContent className="space-y-2 p-4 sm:p-5">
         <h2 className="text-base font-semibold text-[var(--scry-ink3)]">
           {t("activity.jobs.services.title")}
@@ -587,7 +590,10 @@ export const ActivityJobsView = memo(function ActivityJobsView({
     <div id="activity-jobs-view" className="space-y-4">
       {services !== null && <ServicesCard services={services} />}
       <JobFilters filters={filters} onFiltersChange={onFiltersChange} />
-      <Card className="rounded-[14px] border-[var(--scry-border2)] shadow-none">
+      <Card
+        id="activity-jobs-running-card"
+        className="rounded-[14px] border-[var(--scry-border2)] shadow-none"
+      >
         <CardContent className="space-y-3 p-4 sm:p-5">
           <h2 className="text-base font-semibold text-[var(--scry-ink3)]">
             {t("activity.jobs.running")}

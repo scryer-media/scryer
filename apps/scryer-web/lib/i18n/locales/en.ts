@@ -14452,6 +14452,7 @@ const en: LocaleDictionary = {
   "tours.back": "Back",
   "tours.next": "Next",
   "tours.done": "Done",
+  "tours.searchInvitation": "Now it's your turn. Search for something.",
   "tours.saveFailed":
     "Your tour progress could not be saved, so this tour may appear again.",
   "deletePreview.linkedFilm.heading":

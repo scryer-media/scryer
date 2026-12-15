@@ -382,7 +382,10 @@ export function SettingsPosterOverlaysSection({
         </>
       ) : (
         <>
-          <section className={PANEL_CLASS}>
+          <section
+            id="settings-poster-overlays-libraries"
+            className={PANEL_CLASS}
+          >
             <div className={PANEL_HEADER_CLASS}>
               <h3 className={PANEL_TITLE_CLASS}>
                 {t("settings.overlays.librariesTitle")}

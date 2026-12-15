@@ -14438,6 +14438,7 @@ const nl: LocaleDictionary = {
   "tours.back": "Terug",
   "tours.next": "Volgende",
   "tours.done": "Klaar",
+  "tours.searchInvitation": "Nu ben jij aan de beurt. Zoek iets op.",
   "tours.saveFailed":
     "De voortgang van de rondleiding kon niet worden opgeslagen, dus deze kan opnieuw verschijnen.",
   "deletePreview.linkedFilm.heading":

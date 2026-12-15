@@ -58,6 +58,7 @@ import { sectionLabelForFacet, viewFromFacet } from "@/lib/facets/helpers";
 import { useSearchContext } from "@/lib/context/search-context";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { overviewTitlePath } from "@/lib/utils/routing";
+import { TourSearchInvitation } from "@/components/tours/tour-search-invitation";
 import { globalSearchMetadataResultId, selectorId } from "@/lib/utils/dom-ids";
 import {
   AddToCatalogDialog,
@@ -1047,6 +1048,7 @@ export function MobileSearchOverlay({
         className="flex min-h-0 w-full max-w-[920px] flex-1 flex-col overflow-hidden rounded-[18px] border border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] shadow-[0_30px_90px_rgba(0,0,0,0.62)]"
         onMouseDown={(event) => event.stopPropagation()}
       >
+        <TourSearchInvitation />
         {/* Sticky search header */}
         <div
           data-slot="mobile-global-search-header"

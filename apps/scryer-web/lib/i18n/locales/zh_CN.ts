@@ -12970,6 +12970,7 @@ const zh_CN: LocaleDictionary = {
   "tours.back": "上一步",
   "tours.next": "下一步",
   "tours.done": "完成",
+  "tours.searchInvitation": "现在轮到你了，搜索点什么吧。",
   "tours.saveFailed": "无法保存导览进度，此导览可能会再次出现。",
   "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
     "另一个标题正在进行其他更改。请在完成后重试。",
