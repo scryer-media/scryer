@@ -588,6 +588,24 @@ test("folder conflict refusals use stable reasons when server sentences change",
   }
 });
 
+test("a refused disc pick shows the disc's own reason, not the server sentence", async () => {
+  for (const reason of [
+    "IMPORT_DISC_TITLE_ALREADY_PLACED",
+    "IMPORT_DISC_OTHER_TITLE_QUEUED",
+  ]) {
+    const expected = t(`error.reason.${reason}`, "eng");
+    assert.notEqual(expected, `error.reason.${reason}`);
+    assert.equal(userFacingGraphQlErrorMessage(coded(reason), "Failed"), expected);
+    await loadLocaleDictionary("deu");
+    assert.equal(
+      userFacingGraphQlErrorMessage(coded(reason), "Failed", (key) =>
+        t(key, "deu"),
+      ),
+      t(`error.reason.${reason}`, "deu"),
+    );
+  }
+});
+
 test("media review conditions translate in every supported language without parsing prose", async () => {
   const reasons = [
     "MEDIA_UNVERIFIED_REPLACEMENT",

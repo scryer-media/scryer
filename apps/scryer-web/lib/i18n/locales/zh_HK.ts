@@ -1316,7 +1316,8 @@ const zh_HK: LocaleDictionary = {
   "mediaInfo.discImportMovie": "導入電影",
   "mediaInfo.discSkip": "略過 (未分配)",
   "mediaInfo.discAutomaticChoice": "自動選擇最長標題",
-  "mediaInfo.discFolderImport": "請選擇此 Blu-ray 資料夾中哪個標題是正片。只會導入該標題。",
+  "mediaInfo.discFolderImport":
+    "請選擇此 Blu-ray 資料夾中哪個標題是正片。只會導入該標題。",
   "mediaInfo.discFolderHeld": "自動導入暫緩了此光碟：{{reason}}",
   "mediaInfo.discFolderAutomatic": "自動選擇",
   "mediaInfo.discFolderMoreTitles":
@@ -4289,7 +4290,8 @@ const zh_HK: LocaleDictionary = {
     "光碟正片的某個部分與其餘部分的軌道不同，因此沒有產生影片檔案。光碟保持不變。",
   "transcoding.job.reason.discSourceChanged":
     "任務加入隊列後，光碟的影片檔案有所改變，因此沒有產生影片檔案。導入已暫停，等待檢查。",
-  "transcoding.job.reason.discAppendFailed": "將光碟正片的一部分加入影片檔案失敗。光碟保持不變。",
+  "transcoding.job.reason.discAppendFailed":
+    "將光碟正片的一部分加入影片檔案失敗。光碟保持不變。",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "光碟正片的杜比視界無法帶入影片檔案：其圖層無法合併，或轉碼配置只轉換音訊。沒有製作影片檔案。光碟保持不變。",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
@@ -13549,7 +13551,10 @@ const zh_HK: LocaleDictionary = {
     "此光碟上僅有的長標題會停在靜止畫面或等待輸入。",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
     "此光碟不是 Blu-ray。只有 Blu-ray 光碟可以轉換為電影檔案。",
-  "error.reason.IMPORT_DISC_REMUX_QUEUED": "正在將光碟轉換成影片檔案。完成後導入會繼續。",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "正在將光碟轉換成影片檔案。完成後導入會繼續。",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "光碟未能轉換成影片檔案：複製在完成前已結束。請在手動導入中檢查，重新複製或選擇其他標題。",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "此標題的質素配置沒有轉碼配置，因此無法將光碟轉換成影片檔案。請在質素配置中選擇一個，或在手動導入中檢查。",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
@@ -13560,6 +13565,12 @@ const zh_HK: LocaleDictionary = {
     "此光碟的正片帶有杜比視界，但 Scryer 無法判斷由哪個串流承載，因此沒有複製光碟。請在手動導入中檢查。",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "此光碟的正片帶有杜比視界，而此標題的轉碼配置會令其遺失：它只轉換音訊，或以無法保留杜比視界的設定編碼影像。請選擇使用 SVT-AV1 或 libaom 編碼 10 位元 AV1 的轉碼配置，或只複製的轉碼配置，或在手動導入中檢查。",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "此下載的另一個標題已在為本次導入轉換成影片檔案。此選擇未被使用：請等待該轉換完成或將其取消，然後重新選擇。",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "此下載的光碟已將一個電影檔案放入媒體庫，因此不會再從中複製其他標題。下載和媒體庫中的檔案均會保留。",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "此下載已將這部電影放入媒體庫，因此沒有再次匯入從其光碟複製的標題。媒體庫中的檔案已保留。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品沒有該質素設定檔，或該質素設定檔已對此作品關閉。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

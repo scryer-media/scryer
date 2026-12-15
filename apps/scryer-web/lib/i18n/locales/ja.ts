@@ -4326,7 +4326,8 @@ const ja: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "最も長いタイトルを自動選択",
   "mediaInfo.discFolderImport":
     "この Blu-ray フォルダーのどのタイトルが本編かを選んでください。そのタイトルだけがインポートされます。",
-  "mediaInfo.discFolderHeld": "自動インポートはこのディスクを保留しています: {{reason}}",
+  "mediaInfo.discFolderHeld":
+    "自動インポートはこのディスクを保留しています: {{reason}}",
   "mediaInfo.discFolderAutomatic": "自動選択",
   "mediaInfo.discFolderMoreTitles":
     "ディスクの {{count}} 個のタイトルのうち、映画本編になり得る長さのものは {{shown}} 個です。それ以外は表示されません。",
@@ -4336,12 +4337,14 @@ const ja: LocaleDictionary = {
   "mediaInfo.discFolderSubtitles": "字幕: {{languages}}",
   "mediaInfo.discFolderDolbyVision": "Dolby Vision",
   "mediaInfo.discFolderSameClips": "{{titles}} と同じクリップを再生します",
-  "mediaInfo.discFolderFullestStreams": "最も完全なストリーム一覧。自動インポートはこれをコピーします",
+  "mediaInfo.discFolderFullestStreams":
+    "最も完全なストリーム一覧。自動インポートはこれをコピーします",
   "mediaInfo.discAudioOtherCodec": "その他のコーデック",
   "mediaInfo.discAudioLayout.MONO": "モノラル",
   "mediaInfo.discAudioLayout.STEREO": "ステレオ",
   "mediaInfo.discAudioLayout.MULTI_CHANNEL": "マルチチャンネル",
-  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "ステレオ + マルチチャンネル",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL":
+    "ステレオ + マルチチャンネル",
   "mediaInfo.discNoTitles":
     "サポートされているディスクのタイトルが見つかりませんでした。ソースはそのまま残ります。",
   "scoring.mandatoryRejection": "必須条件を満たしていません",
@@ -15056,6 +15059,8 @@ const ja: LocaleDictionary = {
     "このディスクは Blu-ray ではありません。映画ファイルに変換できるのは Blu-ray ディスクだけです。",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "ディスクを動画ファイルに変換しています。完了するとインポートが続行されます。",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "ディスクは動画ファイルに変換されませんでした。コピーが完了する前に終了しました。手動インポートで確認して、もう一度コピーするか別のタイトルを選んでください。",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "タイトルの品質プロファイルにトランスコードプロファイルがないため、ディスクを動画ファイルに変換できません。品質プロファイルで選ぶか、手動インポートで確認してください。",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
@@ -15066,6 +15071,12 @@ const ja: LocaleDictionary = {
     "このディスクの本編は Dolby Vision ですが、どのストリームがそれを運んでいるか Scryer が判断できないため、ディスクはコピーされませんでした。手動インポートで確認してください。",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "このディスクの本編は Dolby Vision ですが、タイトルのトランスコードプロファイルでは失われます。音声のみを変換するか、Dolby Vision を引き継げない設定で映像をエンコードするためです。SVT-AV1 または libaom で 10 ビット AV1 にエンコードするトランスコードプロファイルか、コピーのみのものを選ぶか、手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "このダウンロードの別のタイトルが、このインポート用にすでに動画ファイルへ変換されています。この選択は使用されませんでした。その変換が終わるのを待つか取り消してから、もう一度選択してください。",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "このダウンロードのディスクはすでに映画ファイルをライブラリに配置しているため、ほかのタイトルはコピーされません。ダウンロードとライブラリのファイルはそのまま残されます。",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "このダウンロードはすでにこの映画をライブラリに配置しているため、ディスクからコピーしたタイトルは再度インポートされませんでした。ライブラリのファイルはそのまま残されています。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "このタイトルにはその品質プロファイルがないか、このタイトルではオフになっています。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

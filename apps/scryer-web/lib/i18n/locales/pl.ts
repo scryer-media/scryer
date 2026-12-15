@@ -1626,6 +1626,8 @@ const pl: LocaleDictionary = {
     "Nie znaleziono rekordu ponowienia importu.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatyczne ponawianie importu zatrzymano: kolejne próby nie przyniosły postępu. Ponów import po usunięciu przyczyny.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Dysk nie został zamieniony na plik filmu: jego kopiowanie zakończyło się przed ukończeniem. Sprawdź go w sekcji „Import ręczny”, aby skopiować go ponownie lub wybrać inny tytuł.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
     "Zapisany wybór płyty zmienił się przed opublikowaniem metadanych importu.",
   "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
@@ -2637,6 +2639,8 @@ const pl: LocaleDictionary = {
     "Przekroczono limit mapowań odcinków płyty.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Odcinek płyty należy do innego tytułu lub już nie istnieje.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Tytuł płyty można wybrać tylko dla obrazu ISO lub folderu Blu-ray.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Wybór płyty wymaga obrazu ISO.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4894,6 +4898,27 @@ const pl: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Importuj film",
   "mediaInfo.discSkip": "Pomiń (nieprzypisane)",
   "mediaInfo.discAutomaticChoice": "Automatycznie najdłuższy tytuł",
+  "mediaInfo.discFolderImport":
+    "Wybierz, który tytuł tego folderu Blu-ray jest filmem. Zaimportowany zostanie tylko ten tytuł.",
+  "mediaInfo.discFolderHeld":
+    "Automatyczny import wstrzymuje tę płytę: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Wybór automatyczny",
+  "mediaInfo.discFolderMoreTitles":
+    "{{shown}} z {{count}} tytułów płyty jest wystarczająco długich, by być filmem; pozostałe nie są wyświetlane.",
+  "mediaInfo.discFolderTitleFacts":
+    "Rozdziały {{chapters}} · Klipy {{clips}} · Kąty {{angles}}",
+  "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Napisy: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Odtwarza te same klipy co {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Najpełniejsza lista ścieżek, kopiowana przez automatyczny import",
+  "mediaInfo.discAudioOtherCodec": "Inny kodek",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Wielokanałowy",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL":
+    "Stereo + wielokanałowy",
   "mediaInfo.discNoTitles":
     "Nie znaleziono obsługiwanych tytułów płyty. Źródło pozostanie na miejscu.",
   "scoring.mandatoryRejection": "Niespełnione wymaganie obowiązkowe",
@@ -6535,6 +6560,10 @@ const pl: LocaleDictionary = {
     "Wyłącz typ mediów dla wszystkich. Znika on z nawigacji, odkrywania, wyszukiwania i list wyboru, a jego wyszukiwania, skanowania i odświeżania się zatrzymują. Tytuły, które już masz, pozostają dostępne.",
   "settings.disabledFacetsLastEnabled":
     "Co najmniej jeden typ mediów musi pozostać włączony.",
+  "settings.thediscdbLookupLabel":
+    "Pytaj TheDiscDB, który tytuł na Blu-ray jest filmem",
+  "settings.thediscdbLookupHelp":
+    "Gdy automatyczny import dotyczy folderu płyty Blu-ray, Scryer wysyła do TheDiscDB, usługi zewnętrznej, odcisk utworzony z rozmiarów plików wideo płyty, aby ustalić, który tytuł jest filmem. Nic więcej o Twojej bibliotece ani o płycie nie jest wysyłane.",
   "settings.srrdbFilenameRecoveryLabel":
     "Odzyskuj zaciemnione nazwy plików z srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7459,6 +7488,8 @@ const pl: LocaleDictionary = {
     "Oczekiwanie na proces roboczy z koderem wymaganym przez profil.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Oczekiwanie na proces roboczy, którego koder zapisuje 10-bitowe wideo.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Oczekiwanie na proces roboczy, którego ffmpeg zapisuje Dolby Vision koderem z profilu.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Oczekiwanie na proces roboczy na tyle nowy, by mógł wykonać to zadanie.",
   "transcoding.job.reason.attachmentsLost":
@@ -7497,9 +7528,28 @@ const pl: LocaleDictionary = {
     "Transkod zatrzymał się na wewnętrznym błędzie Scryera.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg uległ awarii podczas kodowania, więc transkodu nie ponowiono. Oryginał pozostawiono bez zmian.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Dwie części filmu z płyty nie połączyły się czysto, więc nie utworzono pliku filmu. Płyta pozostała bez zmian.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Część filmu z płyty nie ma tych samych ścieżek co reszta, więc nie utworzono pliku filmu. Płyta pozostała bez zmian.",
+  "transcoding.job.reason.discSourceChanged":
+    "Pliki wideo płyty zmieniły się po dodaniu zadania do kolejki, więc nie utworzono pliku filmu. Import czeka na przegląd.",
+  "transcoding.job.reason.discAppendFailed":
+    "Nie udało się dodać części filmu z płyty do pliku filmu. Płyta pozostała bez zmian.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Film z płyty ma Dolby Vision, którego nie dało się przenieść do pliku filmu: jego warstw nie dało się połączyć albo profil transkodowania konwertuje tylko audio. Nie utworzono pliku filmu. Płyta pozostała bez zmian.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Dolby Vision tego pliku nie da się przenieść do kodowania AV1. Można to zrobić tylko z profilami Dolby Vision 7 i 8 w HEVC. Wybierz profil transkodowania, który zachowuje HDR i pomija Dolby Vision.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Ten plik ma Dolby Vision, które przenosi tylko 10-bitowe kodowanie AV1 przez SVT-AV1 lub libaom, a ustawienia profilu transkodowania to wykluczają.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Transkodowanie utraciło Dolby Vision ze źródła, więc plik nie został dodany do biblioteki.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Koder nie potrafi zapisać Dolby Vision: zapisują je tylko SVT-AV1 i libaom, w 10 bitach.",
   "transcoding.job.phase.encoding": "Kodowanie",
   "transcoding.job.phase.assembling": "Łączenie części",
   "transcoding.job.phase.placing": "Weryfikacja i umieszczanie",
+  "transcoding.job.phase.appending": "Dodawanie części płyty",
   "transcoding.job.source.mapped":
     "Odczytuje źródło z magazynu zmapowanego na hoście procesu roboczego.",
   "transcoding.job.source.link": "Odczytuje źródło przez łącze.",
@@ -15127,10 +15177,44 @@ const pl: LocaleDictionary = {
     "Warunki, które tu nie mają zastosowania: {{count}}",
   "savedFilters.savedOn": "Zapisany na stronie {{page}}",
   "savedFilters.defaultFor": "Domyślny na:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Płyta nie wskazuje, który z jej tytułów jest filmem. Przejrzyj ją w Imporcie ręcznym.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Ścieżki audio i napisów filmu nie są takie same we wszystkich częściach płyty albo jednej z nich nie da się przenieść. Przejrzyj ją w Imporcie ręcznym.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Płyta jest nadal zabezpieczona przed kopiowaniem, więc nie można jej odczytać.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Brakuje indeksu płyty lub jednej z jej list odtwarzania albo nie można ich odczytać.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "Film na tej płycie ma więcej niż jeden kąt kamery. Przejrzyj ją w Imporcie ręcznym.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Ta płyta uruchamia swoje tytuły z programów Java, więc filmu nie da się znaleźć automatycznie. Przejrzyj ją w Imporcie ręcznym.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Jedyne długie tytuły na tej płycie zatrzymują się na nieruchomym obrazie lub czekają na działanie użytkownika.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Ta płyta nie jest płytą Blu-ray. Tylko płyty Blu-ray można zamienić w plik filmu.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Płyta jest zamieniana w plik filmu. Import będzie kontynuowany, gdy to się skończy.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Profil jakości tytułu nie ma profilu transkodowania, więc płyty nie można zamienić w plik filmu. Wybierz go w profilu jakości albo przejrzyj płytę w Imporcie ręcznym.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Części filmu na tej płycie nie da się czysto wyciąć z jej klipu. Przejrzyj ją w Imporcie ręcznym.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Film na tej płycie jest podzielony na więcej części, niż Scryer może odczytać jako jedno źródło. Przejrzyj ją w Imporcie ręcznym.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Film z tej płyty ma Dolby Vision, ale Scryer nie potrafi ustalić, który strumień je zawiera, więc płyta nie została skopiowana. Przejrzyj ją w Imporcie ręcznym.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Film z tej płyty ma Dolby Vision, a profil transkodowania tytułu by je utracił: konwertuje tylko audio albo koduje wideo z ustawieniami, które nie mogą przenieść Dolby Vision. Wybierz profil transkodowania, który koduje 10-bitowe AV1 przez SVT-AV1 lub libaom, albo taki, który tylko kopiuje, lub przejrzyj płytę w Imporcie ręcznym.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Ten tytuł nie ma tego profilu jakości lub profil jest wyłączony dla tego tytułu.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
     "Miejsce docelowe pliku jest już zajęte przez inny profil jakości tego tytułu, więc to pobranie czeka na import ręczny.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Inny tytuł z tego pobrania jest już zamieniany w plik filmu na potrzeby tego importu. Ten wybór nie został użyty: poczekaj na zakończenie kopiowania lub je anuluj, a potem wybierz ponownie.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Płyta tego pobrania umieściła już plik filmu w bibliotece, więc żaden inny tytuł nie jest z niej kopiowany. Pobranie i plik w bibliotece zostają zachowane.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "To pobranie umieściło już ten film w bibliotece, więc tytuł skopiowany z jego płyty nie został zaimportowany ponownie. Plik w bibliotece został zachowany.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
     "Plik biblioteki, który zostałby zastąpiony, należy do innego profilu jakości tego tytułu, więc pozostawiono go na miejscu.",
   "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
@@ -15375,6 +15459,8 @@ const pl: LocaleDictionary = {
   "transcoding.profile.new": "Nowy profil",
   "transcoding.profile.notWholeNumber": "{{field}} musi być liczbą całkowitą.",
   "transcoding.profile.saved": "Zapisano profil transkodowania.",
+  "transcoding.profile.remux":
+    "Remux: wideo i audio są kopiowane bez zmian do pliku Matroska. Nic nie jest ponownie kodowane.",
   "transcoding.profile.video": "Wideo",
   "transcoding.profile.videoCopied": "Wideo jest kopiowane bez zmian.",
   "transcoding.qualityProfile.help":
@@ -15630,8 +15716,6 @@ const pl: LocaleDictionary = {
     "Ten wybór sprzętu nie jest dostępny dla tego kodera.",
   "transcoding.refusal.nameRequired": "Podaj nazwę.",
   "transcoding.refusal.nameTooLong": "Nazwa jest za długa.",
-  "transcoding.refusal.nothingToConvert":
-    "Włącz wideo lub audio: profil musi coś konwertować.",
   "transcoding.refusal.profileInUse":
     "Profil jakości używa tego profilu transkodowania. Najpierw wyczyść ten wybór.",
   "transcoding.refusal.profileNameTaken":

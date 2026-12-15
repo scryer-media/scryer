@@ -15388,6 +15388,8 @@ const fr: LocaleDictionary = {
     "Ce disque n'est pas un Blu-ray. Seuls les disques Blu-ray peuvent être convertis en fichier de film.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Le disque est en cours de conversion en fichier de film. L'importation reprendra une fois la conversion terminée.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Le disque n'a pas été converti en fichier de film : sa copie s'est arrêtée avant la fin. Vérifiez-le dans Importation manuelle pour le copier à nouveau ou choisir un autre titre.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Le profil de qualité du titre n'a pas de profil de transcodage ; le disque ne peut donc pas être converti en fichier de film. Choisissez-en un dans le profil de qualité, ou vérifiez-le dans Importation manuelle.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
@@ -15398,6 +15400,12 @@ const fr: LocaleDictionary = {
     "Le film de ce disque est en Dolby Vision, mais Scryer ne peut pas savoir quel flux le porte ; le disque n'a donc pas été copié. Vérifiez-le dans Importation manuelle.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Le film de ce disque est en Dolby Vision, et le profil de transcodage du titre le ferait perdre : il ne convertit que l'audio, ou il encode la vidéo avec des réglages qui ne peuvent pas conserver le Dolby Vision. Choisissez un profil de transcodage qui encode en AV1 10 bits avec SVT-AV1 ou libaom, ou qui copie seulement, ou vérifiez-le dans Importation manuelle.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Un autre titre de ce téléchargement est déjà en cours de conversion en fichier de film pour cette importation. Ce choix n'a pas été utilisé : attendez la fin de cette conversion ou annulez-la, puis choisissez à nouveau.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Le disque de ce téléchargement a déjà placé un fichier de film dans la bibliothèque, aucun autre titre n'en est donc copié. Le téléchargement et le fichier de la bibliothèque sont conservés.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Ce téléchargement a déjà placé ce film dans la bibliothèque, le titre copié depuis son disque n'a donc pas été importé à nouveau. Le fichier de la bibliothèque a été conservé.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Ce titre n'a pas ce profil de qualité, ou il est désactivé pour ce titre.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

@@ -3800,7 +3800,8 @@ const zh_CN: LocaleDictionary = {
   "mediaInfo.discImportMovie": "导入电影",
   "mediaInfo.discSkip": "跳过 (未分配)",
   "mediaInfo.discAutomaticChoice": "自动选择最长标题",
-  "mediaInfo.discFolderImport": "请选择此 Blu-ray 文件夹中哪个标题是正片。只会导入该标题。",
+  "mediaInfo.discFolderImport":
+    "请选择此 Blu-ray 文件夹中哪个标题是正片。只会导入该标题。",
   "mediaInfo.discFolderHeld": "自动导入暂缓了此光盘：{{reason}}",
   "mediaInfo.discFolderAutomatic": "自动选择",
   "mediaInfo.discFolderMoreTitles":
@@ -3811,7 +3812,8 @@ const zh_CN: LocaleDictionary = {
   "mediaInfo.discFolderSubtitles": "字幕：{{languages}}",
   "mediaInfo.discFolderDolbyVision": "Dolby Vision",
   "mediaInfo.discFolderSameClips": "与 {{titles}} 播放相同的片段",
-  "mediaInfo.discFolderFullestStreams": "最完整的音视频轨列表，自动导入会复制它",
+  "mediaInfo.discFolderFullestStreams":
+    "最完整的音视频轨列表，自动导入会复制它",
   "mediaInfo.discAudioOtherCodec": "其他编解码器",
   "mediaInfo.discAudioLayout.MONO": "单声道",
   "mediaInfo.discAudioLayout.STEREO": "立体声",
@@ -7240,7 +7242,8 @@ const zh_CN: LocaleDictionary = {
     "光盘正片的某个部分与其余部分的轨道不同，因此没有生成影片文件。光盘保持不变。",
   "transcoding.job.reason.discSourceChanged":
     "任务加入队列后，光盘的视频文件发生了变化，因此没有生成影片文件。导入已暂停，等待检查。",
-  "transcoding.job.reason.discAppendFailed": "将光盘正片的一部分添加到影片文件失败。光盘保持不变。",
+  "transcoding.job.reason.discAppendFailed":
+    "将光盘正片的一部分添加到影片文件失败。光盘保持不变。",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "光盘正片的杜比视界无法带入影片文件：其图层无法合并，或转码配置只转换音频。未生成影片文件。光盘保持不变。",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
@@ -13529,7 +13532,10 @@ const zh_CN: LocaleDictionary = {
     "此光盘上仅有的长标题会停在静止画面或等待输入。",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
     "此光盘不是 Blu-ray。只有 Blu-ray 光盘可以转换为电影文件。",
-  "error.reason.IMPORT_DISC_REMUX_QUEUED": "正在将光盘转换为影片文件。完成后导入将继续。",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "正在将光盘转换为影片文件。完成后导入将继续。",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "光盘未能转换为影片文件：复制在完成前就结束了。请在手动导入中检查，重新复制或选择其他标题。",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "该标题的质量配置没有转码配置，因此无法将光盘转换为影片文件。请在质量配置中选择一个，或在手动导入中检查。",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
@@ -13540,6 +13546,12 @@ const zh_CN: LocaleDictionary = {
     "此光盘的正片带有杜比视界，但 Scryer 无法判断它由哪个流承载，因此未复制光盘。请在手动导入中检查。",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "此光盘的正片带有杜比视界，而该标题的转码配置会使其丢失：它只转换音频，或以无法保留杜比视界的设置编码视频。请选择使用 SVT-AV1 或 libaom 编码 10 位 AV1 的转码配置，或只复制的转码配置，或在手动导入中检查。",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "此下载的另一个标题已在为本次导入转换为影片文件。此选择未被使用：请等待该转换完成或将其取消，然后重新选择。",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "此下载的光盘已将一个电影文件放入媒体库，因此不会再从中复制其他标题。下载和媒体库中的文件均保留。",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "此下载已将这部电影放入媒体库，因此未再次导入从其光盘复制的标题。媒体库中的文件已保留。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品没有该质量配置文件，或该质量配置文件已对此作品关闭。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

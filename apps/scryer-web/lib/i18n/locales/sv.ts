@@ -1610,6 +1610,8 @@ const sv: LocaleDictionary = {
     "Importposten för det nya försöket hittades inte.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiska nya importförsök har stoppats: upprepade försök gav inga framsteg. Försök importera igen när orsaken är åtgärdad.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Skivan gjordes inte om till en filmfil: kopieringen avslutades innan den var klar. Granska den i Manuell import för att kopiera den igen eller välja en annan titel.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
     "Det sparade skivvalet ändrades innan importens metadata publicerades.",
   "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
@@ -2609,6 +2611,8 @@ const sv: LocaleDictionary = {
     "Gränsen för mappningar av skivavsnitt har överskridits.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Skivavsnittet hör till en annan titel eller finns inte längre.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "En disktitel kan bara väljas för en ISO-avbildning eller en Blu-ray-mapp.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Skivval kräver en ISO-avbildning.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4850,6 +4854,26 @@ const sv: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Importera film",
   "mediaInfo.discSkip": "Hoppa över (ej tilldelad)",
   "mediaInfo.discAutomaticChoice": "Automatiskt den längsta titeln",
+  "mediaInfo.discFolderImport":
+    "Välj vilken titel i den här Blu-ray-mappen som är filmen. Bara den titeln importeras.",
+  "mediaInfo.discFolderHeld":
+    "Automatisk import håller kvar den här skivan: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Automatiskt val",
+  "mediaInfo.discFolderMoreTitles":
+    "{{shown}} av skivans {{count}} titlar är tillräckligt långa för att vara filmen; resten visas inte.",
+  "mediaInfo.discFolderTitleFacts":
+    "Kapitel {{chapters}} · Klipp {{clips}} · Vinklar {{angles}}",
+  "mediaInfo.discFolderAudio": "Ljud: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Undertexter: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Spelar samma klipp som {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Den mest kompletta spårlistan, kopieras av automatisk import",
+  "mediaInfo.discAudioOtherCodec": "Annan codec",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Flerkanal",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + flerkanal",
   "mediaInfo.discNoTitles":
     "Inga titlar som stöds hittades på skivan. Källan lämnas kvar.",
   "scoring.mandatoryRejection": "Obligatoriskt krav uppfylldes inte",
@@ -6460,6 +6484,10 @@ const sv: LocaleDictionary = {
   "settings.disabledFacetsHelp":
     "Stäng av en medietyp för alla. Den försvinner från navigering, Upptäck, sökning och väljare, och dess sökningar, genomsökningar och uppdateringar stoppas. Titlar du redan har går fortfarande att nå.",
   "settings.disabledFacetsLastEnabled": "Minst en medietyp måste vara på.",
+  "settings.thediscdbLookupLabel":
+    "Fråga TheDiscDB vilken titel på en Blu-ray som är filmen",
+  "settings.thediscdbLookupHelp":
+    "När en automatisk import är en Blu-ray-skivmapp skickar Scryer ett fingeravtryck som bygger på storlekarna på skivans videofiler till TheDiscDB, en tredjepartstjänst, för att ta reda på vilken titel som är filmen. Inget annat om ditt bibliotek eller skivan skickas.",
   "settings.srrdbFilenameRecoveryLabel":
     "Återställ förvrängda filnamn från srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7383,6 +7411,8 @@ const sv: LocaleDictionary = {
     "Väntar på en arbetare som har profilens kodare.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Väntar på en arbetare vars kodare skriver 10-bitarsvideo.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Väntar på en arbetare vars ffmpeg skriver Dolby Vision med profilens kodare.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Väntar på en arbetare som är tillräckligt ny för att köra det här jobbet.",
   "transcoding.job.reason.attachmentsLost":
@@ -7420,9 +7450,28 @@ const sv: LocaleDictionary = {
     "Omkodningen stoppades av ett internt fel i Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg kraschade under kodningen, så omkodningen provades inte igen. Originalet lämnades orört.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Två delar av skivans film fogades inte ihop rent, så ingen filmfil skapades. Skivan lämnades som den var.",
+  "transcoding.job.reason.discTrackMismatch":
+    "En del av skivans film har inte samma spår som resten, så ingen filmfil skapades. Skivan lämnades som den var.",
+  "transcoding.job.reason.discSourceChanged":
+    "Skivans videofiler ändrades efter att jobbet köades, så ingen filmfil skapades. Importen hålls kvar för granskning.",
+  "transcoding.job.reason.discAppendFailed":
+    "Det gick inte att lägga till en del av skivans film i filmfilen. Skivan lämnades som den var.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Skivans film har Dolby Vision som inte kunde föras över till filmfilen: dess lager kunde inte fogas ihop, eller så konverterar omkodningsprofilen bara ljudet. Ingen filmfil skapades. Skivan lämnades som den var.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Den här filens Dolby Vision kan inte föras över till en AV1-kodning. Det kan bara Dolby Vision-profil 7 och 8 i HEVC. Välj en omkodningsprofil som behåller HDR och tar bort Dolby Vision.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Den här filen har Dolby Vision, som bara en 10-bitars AV1-kodning med SVT-AV1 eller libaom kan bära, och omkodningsprofilens inställningar utesluter det.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Omkodningen förlorade källans Dolby Vision, så den lades inte till i biblioteket.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Kodaren kan inte skriva Dolby Vision: bara SVT-AV1 och libaom skriver det, med 10 bitar.",
   "transcoding.job.phase.encoding": "Kodar",
   "transcoding.job.phase.assembling": "Fogar ihop delar",
   "transcoding.job.phase.placing": "Verifierar och placerar",
+  "transcoding.job.phase.appending": "Lägger till skivdelar",
   "transcoding.job.source.mapped":
     "Läser källan från lagring som är mappad på arbetarens värd.",
   "transcoding.job.source.link": "Läser källan över länken.",
@@ -15053,10 +15102,44 @@ const sv: LocaleDictionary = {
   "savedFilters.skippedHere": "Villkor som inte gäller här: {{count}}",
   "savedFilters.savedOn": "Sparat på {{page}}",
   "savedFilters.defaultFor": "Standard på:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Skivan anger inte vilken av dess titlar som är filmen. Granska den i Manuell import.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Filmens ljud- och undertextspår är inte desamma i alla delar av skivan, eller så kan ett av dem inte föras över. Granska den i Manuell import.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Skivan är fortfarande kopieringsskyddad, så den kan inte läsas.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Skivans index eller en av dess spellistor saknas eller kan inte läsas.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "Filmen på den här skivan har mer än en kameravinkel. Granska den i Manuell import.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Den här skivan startar sina titlar från Java-program, så filmen kan inte hittas automatiskt. Granska den i Manuell import.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "De enda långa titlarna på den här skivan stannar på en stillbild eller väntar på inmatning.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Den här skivan är inte en Blu-ray. Bara Blu-ray-skivor kan göras om till en filmfil.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Skivan görs om till en filmfil. Importen fortsätter när det är klart.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Titelns kvalitetsprofil har ingen omkodningsprofil, så skivan kan inte göras om till en filmfil. Välj en i kvalitetsprofilen, eller granska den i Manuell import.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "En del av filmen på den här skivan kan inte skäras ut rent ur sitt klipp. Granska den i Manuell import.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Filmen på den här skivan är uppdelad i fler bitar än Scryer kan läsa som en källa. Granska den i Manuell import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Filmen på den här skivan har Dolby Vision, men Scryer kan inte avgöra vilken ström som bär det, så skivan kopierades inte. Granska den i Manuell import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Filmen på den här skivan har Dolby Vision, och titelns omkodningsprofil skulle förlora det: den konverterar bara ljudet, eller kodar videon med inställningar som inte kan bära Dolby Vision. Välj en omkodningsprofil som kodar 10-bitars AV1 med SVT-AV1 eller libaom, eller en som bara kopierar, eller granska den i Manuell import.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Titeln har inte den kvalitetsprofilen, eller så är den avstängd för titeln.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
     "Filens mål är redan reserverat för en annan av titelns kvalitetsprofiler, så nedladdningen väntar på manuell import.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "En annan titel i den här nedladdningen håller redan på att bli en filmfil för den här importen. Det här valet användes inte: vänta tills kopieringen är klar, eller avbryt den, och välj sedan igen.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Skivan i den här nedladdningen har redan lagt en filmfil i biblioteket, så ingen annan titel kopieras från den. Nedladdningen och filen i biblioteket behålls.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Den här nedladdningen har redan lagt den här filmen i biblioteket, så titeln som kopierades från dess skiva importerades inte igen. Filen i biblioteket behölls.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
     "Biblioteksfilen som detta skulle ersätta hålls för en annan av titelns kvalitetsprofiler, så den lämnades kvar.",
   "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
@@ -15301,6 +15384,8 @@ const sv: LocaleDictionary = {
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.notWholeNumber": "{{field}} måste vara ett heltal.",
   "transcoding.profile.saved": "Omkodningsprofilen har sparats.",
+  "transcoding.profile.remux":
+    "Remux: både video och ljud kopieras oförändrade till en Matroska-fil. Inget kodas om.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Videon kopieras oförändrad.",
   "transcoding.qualityProfile.help":
@@ -15547,8 +15632,6 @@ const sv: LocaleDictionary = {
     "Det hårdvaruvalet erbjuds inte för den här kodaren.",
   "transcoding.refusal.nameRequired": "Ange ett namn.",
   "transcoding.refusal.nameTooLong": "Namnet är för långt.",
-  "transcoding.refusal.nothingToConvert":
-    "Slå på video eller ljud: en profil måste konvertera något.",
   "transcoding.refusal.profileInUse":
     "En kvalitetsprofil använder den här omkodningsprofilen. Rensa det valet först.",
   "transcoding.refusal.profileNameTaken":

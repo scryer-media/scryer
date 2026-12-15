@@ -14876,6 +14876,8 @@ const cs: LocaleDictionary = {
     "Tento disk není Blu-ray. Na filmový soubor lze převést jen disky Blu-ray.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Disk se převádí na soubor filmu. Import bude pokračovat, až to bude hotové.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Disk nebyl převeden na soubor filmu: jeho kopírování skončilo dřív, než bylo hotové. Zkontrolujte jej v Ručním importu a zkopírujte jej znovu, nebo vyberte jiný titul.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Profil kvality titulu nemá profil překódování, proto disk nelze převést na soubor filmu. Vyberte jej v profilu kvality, nebo disk zkontrolujte v Ručním importu.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
@@ -14886,6 +14888,12 @@ const cs: LocaleDictionary = {
     "Film na tomto disku má Dolby Vision, ale Scryer nedokáže určit, který stream ho nese, proto disk nebyl zkopírován. Zkontrolujte jej v Ručním importu.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Film na tomto disku má Dolby Vision a profil překódování titulu by o něj přišel: převádí jen zvuk, nebo kóduje video s nastavením, které Dolby Vision nepřenese. Vyberte profil překódování, který kóduje 10bitové AV1 pomocí SVT-AV1 nebo libaom, nebo takový, který pouze kopíruje, případně disk zkontrolujte v Ručním importu.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Jiný titul z tohoto stahování se pro tento import už převádí na soubor filmu. Tento výběr nebyl použit: počkejte, až převod skončí, nebo jej zrušte, a pak vyberte znovu.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Disk tohoto stahování už do knihovny umístil soubor filmu, takže se z něj žádný další titul nekopíruje. Stahování i soubor v knihovně zůstávají zachovány.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Toto stahování už tento film do knihovny umístilo, takže titul zkopírovaný z jeho disku nebyl importován znovu. Soubor v knihovně zůstal zachován.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

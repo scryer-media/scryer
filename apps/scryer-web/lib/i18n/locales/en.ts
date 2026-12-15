@@ -14768,6 +14768,8 @@ const en: LocaleDictionary = {
     "This disc is not a Blu-ray. Only Blu-ray discs can be turned into a movie file.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "The disc is being turned into a movie file. The import continues when it is done.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "The disc was not turned into a movie file: its copy ended before it finished. Review it in Manual Import to copy it again or pick another title.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "The title's quality profile has no transcode profile, so the disc cannot be turned into a movie file. Choose one in the quality profile, or review it in Manual Import.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
@@ -14778,6 +14780,12 @@ const en: LocaleDictionary = {
     "This disc's film has Dolby Vision, but Scryer cannot tell which stream carries it, so the disc was not copied. Review it in Manual Import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "This disc's film has Dolby Vision, and the title's transcode profile would lose it: it converts only the audio, or it encodes the video with settings that cannot carry Dolby Vision. Choose a transcode profile that encodes 10-bit AV1 with SVT-AV1 or libaom, or one that only copies, or review it in Manual Import.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Another title of this download is already being turned into a movie file for this import. This pick was not used: wait for that copy to finish, or cancel it, then pick again.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "This download's disc already placed a movie file in the library, so no other title is copied from it. The download and the library file are kept.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "This download already placed this movie in the library, so the title copied from its disc was not imported again. The library file was kept.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "This title does not have that quality profile, or it is switched off for this title.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

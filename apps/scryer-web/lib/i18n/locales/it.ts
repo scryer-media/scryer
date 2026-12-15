@@ -15266,6 +15266,8 @@ const it: LocaleDictionary = {
     "Questo disco non è un Blu-ray. Solo i dischi Blu-ray possono essere convertiti in un file di film.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Il disco viene trasformato in un file del film. L'importazione riprenderà al termine.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Il disco non è stato trasformato in un file del film: la sua copia si è interrotta prima di finire. Controllalo in Importazione manuale per copiarlo di nuovo o scegliere un altro titolo.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Il profilo qualità del titolo non ha un profilo di transcodifica, quindi il disco non può essere trasformato in un file del film. Scegline uno nel profilo qualità, oppure controllalo in Importazione manuale.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
@@ -15276,6 +15278,12 @@ const it: LocaleDictionary = {
     "Il film su questo disco ha il Dolby Vision, ma Scryer non riesce a capire quale flusso lo contiene, quindi il disco non è stato copiato. Controllalo in Importazione manuale.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Il film su questo disco ha il Dolby Vision e il profilo di transcodifica del titolo lo perderebbe: converte solo l'audio, oppure codifica il video con impostazioni che non possono conservare il Dolby Vision. Scegli un profilo di transcodifica che codifichi AV1 a 10 bit con SVT-AV1 o libaom, oppure uno che si limiti a copiare, oppure controllalo in Importazione manuale.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Un altro titolo di questo download viene già trasformato in un file del film per questa importazione. Questa scelta non è stata usata: attendi la fine di quella copia oppure annullala, poi scegli di nuovo.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Il disco di questo download ha già messo un file del film nella libreria, quindi non ne viene copiato nessun altro titolo. Il download e il file della libreria vengono mantenuti.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Questo download ha già messo questo film nella libreria, quindi il titolo copiato dal suo disco non è stato importato di nuovo. Il file della libreria è stato mantenuto.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Questo titolo non ha quel profilo qualità, oppure è disattivato per questo titolo.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

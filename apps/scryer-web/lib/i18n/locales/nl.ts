@@ -15124,6 +15124,8 @@ const nl: LocaleDictionary = {
     "Deze schijf is geen Blu-ray. Alleen Blu-ray-schijven kunnen in een filmbestand worden omgezet.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "De schijf wordt omgezet in een filmbestand. De import gaat verder zodra dat klaar is.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "De schijf is niet omgezet in een filmbestand: de kopie stopte voordat die klaar was. Controleer hem in Handmatige import om hem opnieuw te kopiëren of een andere titel te kiezen.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Het kwaliteitsprofiel van de titel heeft geen transcodeerprofiel, dus de schijf kan niet worden omgezet in een filmbestand. Kies er een in het kwaliteitsprofiel, of controleer hem in Handmatige import.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
@@ -15134,6 +15136,12 @@ const nl: LocaleDictionary = {
     "De film op deze schijf heeft Dolby Vision, maar Scryer kan niet bepalen welke stream het bevat, dus de schijf is niet gekopieerd. Controleer hem in Handmatige import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "De film op deze schijf heeft Dolby Vision, en het transcodeerprofiel van de titel zou het verliezen: het zet alleen de audio om, of het codeert de video met instellingen die Dolby Vision niet kunnen meenemen. Kies een transcodeerprofiel dat 10-bits AV1 codeert met SVT-AV1 of libaom, of een dat alleen kopieert, of controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Een andere titel van deze download wordt voor deze import al omgezet in een filmbestand. Deze keuze is niet gebruikt: wacht tot die omzetting klaar is of annuleer haar, en kies daarna opnieuw.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "De schijf van deze download heeft al een filmbestand in de bibliotheek geplaatst, dus er wordt geen andere titel van gekopieerd. De download en het bestand in de bibliotheek blijven behouden.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Deze download heeft deze film al in de bibliotheek geplaatst, dus de titel die van de schijf is gekopieerd is niet opnieuw geïmporteerd. Het bestand in de bibliotheek is behouden.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Deze titel heeft dat kwaliteitsprofiel niet, of het staat uit voor deze titel.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

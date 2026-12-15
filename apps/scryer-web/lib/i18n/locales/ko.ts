@@ -4255,7 +4255,8 @@ const ko: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "자동으로 가장 긴 타이틀",
   "mediaInfo.discFolderImport":
     "이 Blu-ray 폴더에서 어느 타이틀이 본편인지 선택하세요. 그 타이틀만 가져옵니다.",
-  "mediaInfo.discFolderHeld": "자동 가져오기가 이 디스크를 보류했습니다: {{reason}}",
+  "mediaInfo.discFolderHeld":
+    "자동 가져오기가 이 디스크를 보류했습니다: {{reason}}",
   "mediaInfo.discFolderAutomatic": "자동 선택",
   "mediaInfo.discFolderMoreTitles":
     "디스크의 타이틀 {{count}}개 중 영화 본편이 될 만큼 긴 것은 {{shown}}개입니다. 나머지는 표시되지 않습니다.",
@@ -4265,7 +4266,8 @@ const ko: LocaleDictionary = {
   "mediaInfo.discFolderSubtitles": "자막: {{languages}}",
   "mediaInfo.discFolderDolbyVision": "Dolby Vision",
   "mediaInfo.discFolderSameClips": "{{titles}}과(와) 같은 클립을 재생합니다",
-  "mediaInfo.discFolderFullestStreams": "가장 완전한 스트림 목록, 자동 가져오기가 복사함",
+  "mediaInfo.discFolderFullestStreams":
+    "가장 완전한 스트림 목록, 자동 가져오기가 복사함",
   "mediaInfo.discAudioOtherCodec": "기타 코덱",
   "mediaInfo.discAudioLayout.MONO": "모노",
   "mediaInfo.discAudioLayout.STEREO": "스테레오",
@@ -14677,6 +14679,8 @@ const ko: LocaleDictionary = {
     "이 디스크는 Blu-ray가 아닙니다. Blu-ray 디스크만 영화 파일로 변환할 수 있습니다.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "디스크를 영화 파일로 만드는 중입니다. 완료되면 가져오기가 계속됩니다.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "디스크가 영화 파일로 만들어지지 않았습니다. 복사가 끝나기 전에 종료되었습니다. 수동 가져오기에서 확인하여 다시 복사하거나 다른 타이틀을 선택하세요.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "타이틀의 품질 프로필에 트랜스코딩 프로필이 없어 디스크를 영화 파일로 만들 수 없습니다. 품질 프로필에서 선택하거나 수동 가져오기에서 확인하세요.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
@@ -14687,6 +14691,12 @@ const ko: LocaleDictionary = {
     "이 디스크의 본편은 Dolby Vision이지만 어느 스트림에 담겨 있는지 Scryer가 알 수 없어 디스크를 복사하지 않았습니다. 수동 가져오기에서 확인하세요.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "이 디스크의 본편은 Dolby Vision이며, 타이틀의 트랜스코딩 프로필로는 Dolby Vision이 사라집니다. 오디오만 변환하거나 Dolby Vision을 옮길 수 없는 설정으로 비디오를 인코딩하기 때문입니다. SVT-AV1 또는 libaom으로 10비트 AV1을 인코딩하는 트랜스코딩 프로필이나 복사만 하는 프로필을 선택하거나 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "이 다운로드의 다른 타이틀을 이 가져오기용 영화 파일로 이미 만드는 중입니다. 이 선택은 사용되지 않았습니다. 그 작업이 끝날 때까지 기다리거나 취소한 뒤 다시 선택하세요.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "이 다운로드의 디스크가 이미 영화 파일을 라이브러리에 넣었으므로, 다른 타이틀은 복사하지 않습니다. 다운로드와 라이브러리 파일은 그대로 유지됩니다.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "이 다운로드가 이미 이 영화를 라이브러리에 넣었으므로, 디스크에서 복사한 타이틀은 다시 가져오지 않았습니다. 라이브러리 파일은 그대로 유지되었습니다.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

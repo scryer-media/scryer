@@ -15325,6 +15325,8 @@ const es: LocaleDictionary = {
     "Este disco no es un Blu-ray. Solo los discos Blu-ray se pueden convertir en un archivo de película.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "El disco se está convirtiendo en un archivo de película. La importación continuará cuando termine.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "El disco no se convirtió en un archivo de película: su copia terminó antes de completarse. Revísalo en Importar manualmente para copiarlo de nuevo o elegir otro título.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "El perfil de calidad del título no tiene perfil de transcodificación, así que el disco no se puede convertir en un archivo de película. Elige uno en el perfil de calidad o revísalo en Importar manualmente.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
@@ -15335,6 +15337,12 @@ const es: LocaleDictionary = {
     "La película de este disco tiene Dolby Vision, pero Scryer no puede saber qué flujo lo lleva, así que el disco no se copió. Revísalo en Importar manualmente.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "La película de este disco tiene Dolby Vision y el perfil de transcodificación del título lo perdería: solo convierte el audio o codifica el vídeo con ajustes que no pueden conservar el Dolby Vision. Elige un perfil de transcodificación que codifique AV1 de 10 bits con SVT-AV1 o libaom, uno que solo copie, o revísalo en Importar manualmente.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Otro título de esta descarga ya se está convirtiendo en un archivo de película para esta importación. Esta selección no se usó: espera a que termine esa conversión o cancélala, y vuelve a elegir.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "El disco de esta descarga ya colocó un archivo de película en la biblioteca, así que no se copia ningún otro título de él. Se conservan la descarga y el archivo de la biblioteca.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Esta descarga ya colocó esta película en la biblioteca, así que el título copiado de su disco no se volvió a importar. Se conservó el archivo de la biblioteca.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Este título no tiene ese perfil de calidad, o está desactivado para este título.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

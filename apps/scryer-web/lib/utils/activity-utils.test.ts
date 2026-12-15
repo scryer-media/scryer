@@ -14,6 +14,7 @@ type QueueRowResult = {
   statusBadgeKey: string;
   statusLabel: string;
   canDismissImport: boolean;
+  canDirectManualImport: boolean;
   canResumeImportTracking: boolean;
   canRetryImportNow: boolean;
   canPause: boolean;
@@ -246,7 +247,7 @@ test("a finished download without a seeding hold keeps the completed badge", () 
 });
 
 test("a disc title a disc job is copying reads as importing, not failed", () => {
-  const queued = (displayState: string) =>
+  const queued = (displayState: "IMPORT_FAILED" | "IMPORT_BLOCKED") =>
     deriveQueueRowPresentation(
       blockedItem({
         displayState,
@@ -265,7 +266,7 @@ test("a disc title a disc job is copying reads as importing, not failed", () => 
             : translate(key),
     );
 
-  for (const displayState of ["IMPORT_FAILED", "IMPORT_BLOCKED"]) {
+  for (const displayState of ["IMPORT_FAILED", "IMPORT_BLOCKED"] as const) {
     const row = queued(displayState);
     assert.equal(row.displayStateKey, displayState);
     assert.equal(row.statusBadgeKey, "IMPORTING");
@@ -284,6 +285,38 @@ test("a disc title a disc job is copying reads as importing, not failed", () => 
     translate,
   );
   assert.equal(failed.statusBadgeKey, "IMPORT_FAILED");
+});
+
+test("a disc copy that ended without its file reads as the held import it is", () => {
+  const row = deriveQueueRowPresentation(
+    blockedItem({
+      displayState: "IMPORT_FAILED",
+      trackedState: "IMPORT_BLOCKED",
+      trackedMatchType: "SUBMISSION",
+      titleId: "title-1",
+      facet: "MOVIE",
+      importStatus: "SKIPPED",
+      attentionReasonCode: "IMPORT_DISC_REMUX_ENDED",
+      importActions: {
+        dismissImportWarning: true,
+        manualImportInteractive: false,
+        manualImportDirect: true,
+        assignTitle: true,
+        ignore: true,
+        markFailed: true,
+      },
+    }),
+    (key) =>
+      key === "error.reason.IMPORT_DISC_REMUX_ENDED"
+        ? "The copy ended."
+        : translate(key),
+  );
+
+  assert.equal(row.statusBadgeKey, "IMPORT_FAILED");
+  assert.equal(row.failureReason, "The copy ended.");
+  // The actions stay the server's: the operator can review it again.
+  assert.equal(row.canDirectManualImport, true);
+  assert.equal(row.canDismissImport, true);
 });
 
 test("a warned download reads as a warning and shows the client's message", () => {
