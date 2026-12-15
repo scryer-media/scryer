@@ -15300,8 +15300,6 @@ const sv: LocaleDictionary = {
     "Värden för den här servern har stängt av omkodning med {{variable}}. Den kan inte slås på från Scryer.",
   "transcoding.refusal.disabledByEnvironment":
     "Omkodning är avstängd på den här servern av dess värd.",
-  "transcoding.previewNotice":
-    "Omkodning är i förhandsversion. De här inställningarna sparas, men inget konverterar eller raderar filer än.",
   "transcoding.tab.settings": "Inställningar",
   "transcoding.tab.profiles": "Profiler",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",

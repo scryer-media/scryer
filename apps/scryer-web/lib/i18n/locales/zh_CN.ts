@@ -13704,8 +13704,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.disabledByEnvironment":
     "此服务器的托管方已通过 {{variable}} 关闭转码，无法在 Scryer 中开启。",
   "transcoding.refusal.disabledByEnvironment": "此服务器的托管方已关闭转码。",
-  "transcoding.previewNotice":
-    "转码处于预览阶段。这些设置会被保存，但目前还不会转换或删除任何文件。",
   "transcoding.tab.settings": "设置",
   "transcoding.tab.profiles": "配置",
   "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",

@@ -15244,8 +15244,6 @@ const da: LocaleDictionary = {
     "Værten for denne server har slået transkodning fra med {{variable}}. Den kan ikke slås til fra Scryer.",
   "transcoding.refusal.disabledByEnvironment":
     "Transkodning er slået fra på denne server af dens vært.",
-  "transcoding.previewNotice":
-    "Transkodning er i prøveversion. Disse indstillinger gemmes, men intet konverterer eller sletter filer endnu.",
   "transcoding.tab.settings": "Indstillinger",
   "transcoding.tab.profiles": "Profiler",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",

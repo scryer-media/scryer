@@ -15287,8 +15287,6 @@ const uk: LocaleDictionary = {
     "Хостинг цього сервера вимкнув перекодування за допомогою {{variable}}. Увімкнути його у Scryer не можна.",
   "transcoding.refusal.disabledByEnvironment":
     "Перекодування на цьому сервері вимкнув його хостинг.",
-  "transcoding.previewNotice":
-    "Перекодування в режимі попереднього перегляду. Ці налаштування зберігаються, але поки файли не конвертуються й не видаляються.",
   "transcoding.tab.settings": "Налаштування",
   "transcoding.tab.profiles": "Профілі",
   "transcoding.managedFfmpeg.title": "ffmpeg від Scryer",

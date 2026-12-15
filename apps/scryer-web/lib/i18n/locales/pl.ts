@@ -15372,8 +15372,6 @@ const pl: LocaleDictionary = {
     "Host tego serwera wyłączył transkodowanie za pomocą {{variable}}. Nie można go włączyć w Scryerze.",
   "transcoding.refusal.disabledByEnvironment":
     "Transkodowanie zostało wyłączone na tym serwerze przez jego hosta.",
-  "transcoding.previewNotice":
-    "Transkodowanie jest w wersji zapoznawczej. Te ustawienia są zapisywane, ale nic jeszcze nie konwertuje ani nie usuwa plików.",
   "transcoding.tab.settings": "Ustawienia",
   "transcoding.tab.profiles": "Profile",
   "transcoding.managedFfmpeg.title": "ffmpeg Scryera",

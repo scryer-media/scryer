@@ -15002,8 +15002,6 @@ const tr: LocaleDictionary = {
     "Bu sunucunun barındırıcısı dönüştürmeyi {{variable}} ile kapattı. Scryer içinden açılamaz.",
   "transcoding.refusal.disabledByEnvironment":
     "Dönüştürme, bu sunucuda barındırıcısı tarafından kapatıldı.",
-  "transcoding.previewNotice":
-    "Dönüştürme önizleme aşamasında. Bu ayarlar kaydedilir, ancak henüz hiçbir dosya dönüştürülmez veya silinmez.",
   "transcoding.tab.settings": "Ayarlar",
   "transcoding.tab.profiles": "Profiller",
   "transcoding.managedFfmpeg.title": "Scryer'ın ffmpeg'i",

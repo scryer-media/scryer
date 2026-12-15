@@ -10,7 +10,6 @@ import { TranscodeManagedFfmpegPanel } from "@/components/views/settings/transco
 import { TranscodeProfilesPane } from "@/components/views/settings/transcoding/transcode-profiles-pane";
 import { TranscodeSshHostsPanel } from "@/components/views/settings/transcoding/transcode-ssh-hosts-panel";
 import { TranscodeWorkersPanel } from "@/components/views/settings/transcoding/transcode-workers-panel";
-import { TranscodingPreviewNotice } from "@/components/views/settings/transcoding/transcoding-preview-notice";
 import { TranscodingSettingsPane } from "@/components/views/settings/transcoding/transcoding-settings-pane";
 import { useInstanceFeaturesLoaded } from "@/lib/context/instance-features-context";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -91,7 +90,6 @@ export function SettingsTranscodingContainer() {
 
   return (
     <div id="settings-transcoding" className="space-y-5">
-      <TranscodingPreviewNotice id="settings-transcoding-preview-notice" />
       <RulePaneTabs
         id="settings-transcoding-tabs"
         tabIdPrefix="settings-transcoding-tab"

@@ -15584,8 +15584,6 @@ const el: LocaleDictionary = {
     "Ο πάροχος φιλοξενίας αυτού του διακομιστή απενεργοποίησε τη διακωδικοποίηση με το {{variable}}. Δεν μπορεί να ενεργοποιηθεί από το Scryer.",
   "transcoding.refusal.disabledByEnvironment":
     "Η διακωδικοποίηση έχει απενεργοποιηθεί σε αυτόν τον διακομιστή από τον πάροχο φιλοξενίας του.",
-  "transcoding.previewNotice":
-    "Η διακωδικοποίηση είναι σε προεπισκόπηση. Αυτές οι ρυθμίσεις αποθηκεύονται, αλλά τίποτα δεν μετατρέπει ή διαγράφει αρχεία ακόμα.",
   "transcoding.tab.settings": "Ρυθμίσεις",
   "transcoding.tab.profiles": "Προφίλ",
   "transcoding.managedFfmpeg.title": "Το ffmpeg του Scryer",

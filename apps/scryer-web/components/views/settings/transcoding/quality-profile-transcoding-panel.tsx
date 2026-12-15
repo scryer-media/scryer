@@ -10,7 +10,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { TranscodingPreviewNotice } from "@/components/views/settings/transcoding/transcoding-preview-notice";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
@@ -185,7 +184,6 @@ function QualityProfileTranscodingChoice({
             {t("transcoding.qualityProfile.help")}
           </p>
         </div>
-        <TranscodingPreviewNotice id={`${PANEL_ID}-preview-notice`} />
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoadingMark className="h-4 w-4" />

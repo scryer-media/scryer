@@ -14949,8 +14949,6 @@ const en: LocaleDictionary = {
     "This server's host turned transcoding off with {{variable}}. It cannot be turned on from Scryer.",
   "transcoding.refusal.disabledByEnvironment":
     "Transcoding is turned off on this server by its host.",
-  "transcoding.previewNotice":
-    "Transcoding is in preview. These settings are saved, but nothing converts or deletes files yet.",
   "transcoding.tab.settings": "Settings",
   "transcoding.tab.profiles": "Profiles",
   "transcoding.managedFfmpeg.title": "Scryer's ffmpeg",

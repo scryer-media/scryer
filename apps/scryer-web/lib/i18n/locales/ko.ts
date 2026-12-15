@@ -14858,8 +14858,6 @@ const ko: LocaleDictionary = {
     "이 서버의 호스트가 {{variable}}(으)로 트랜스코딩을 껐습니다. Scryer에서 켤 수 없습니다.",
   "transcoding.refusal.disabledByEnvironment":
     "이 서버의 호스트가 트랜스코딩을 껐습니다.",
-  "transcoding.previewNotice":
-    "트랜스코딩은 미리 보기 단계입니다. 이 설정은 저장되지만 아직 파일을 변환하거나 삭제하지 않습니다.",
   "transcoding.tab.settings": "설정",
   "transcoding.tab.profiles": "프로필",
   "transcoding.managedFfmpeg.title": "Scryer ffmpeg",

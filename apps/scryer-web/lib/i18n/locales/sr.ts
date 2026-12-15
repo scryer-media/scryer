@@ -15267,8 +15267,6 @@ const sr: LocaleDictionary = {
     "Домаћин овог сервера је искључио транскодирање помоћу {{variable}}. Не може да се укључи из Scryer-а.",
   "transcoding.refusal.disabledByEnvironment":
     "Транскодирање је на овом серверу искључио његов домаћин.",
-  "transcoding.previewNotice":
-    "Транскодирање је у прегледној фази. Ова подешавања се чувају, али још ништа не конвертује нити брише датотеке.",
   "transcoding.tab.settings": "Подешавања",
   "transcoding.tab.profiles": "Профили",
   "transcoding.managedFfmpeg.title": "Scryer-ов ffmpeg",

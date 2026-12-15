@@ -15554,8 +15554,6 @@ const ro: LocaleDictionary = {
     "Gazda acestui server a dezactivat transcodarea cu {{variable}}. Nu poate fi activată din Scryer.",
   "transcoding.refusal.disabledByEnvironment":
     "Transcodarea a fost dezactivată pe acest server de gazda sa.",
-  "transcoding.previewNotice":
-    "Transcodarea este în previzualizare. Aceste setări sunt salvate, dar încă nimic nu convertește sau șterge fișiere.",
   "transcoding.tab.settings": "Setări",
   "transcoding.tab.profiles": "Profiluri",
   "transcoding.managedFfmpeg.title": "ffmpeg-ul Scryer",

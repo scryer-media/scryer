@@ -15241,8 +15241,6 @@ const ja: LocaleDictionary = {
     "このサーバーのホストが {{variable}} でトランスコードを無効にしています。Scryer から有効にすることはできません。",
   "transcoding.refusal.disabledByEnvironment":
     "このサーバーのホストがトランスコードを無効にしています。",
-  "transcoding.previewNotice":
-    "トランスコードはプレビュー版です。設定は保存されますが、まだファイルの変換や削除は行われません。",
   "transcoding.tab.settings": "設定",
   "transcoding.tab.profiles": "プロファイル",
   "transcoding.managedFfmpeg.title": "Scryer の ffmpeg",

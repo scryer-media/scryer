@@ -15205,8 +15205,6 @@ const fi: LocaleDictionary = {
     "Tämän palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä muuttujalla {{variable}}. Sitä ei voi ottaa käyttöön Scryerissä.",
   "transcoding.refusal.disabledByEnvironment":
     "Palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä tällä palvelimella.",
-  "transcoding.previewNotice":
-    "Transkoodaus on esikatseluvaiheessa. Nämä asetukset tallennetaan, mutta mikään ei vielä muunna tai poista tiedostoja.",
   "transcoding.tab.settings": "Asetukset",
   "transcoding.tab.profiles": "Profiilit",
   "transcoding.managedFfmpeg.title": "Scryerin ffmpeg",

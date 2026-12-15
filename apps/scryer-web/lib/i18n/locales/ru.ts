@@ -15405,8 +15405,6 @@ const ru: LocaleDictionary = {
     "Хостинг этого сервера отключил перекодирование с помощью {{variable}}. Включить его в Scryer нельзя.",
   "transcoding.refusal.disabledByEnvironment":
     "Перекодирование на этом сервере отключено его хостингом.",
-  "transcoding.previewNotice":
-    "Перекодирование находится в режиме предварительного просмотра. Эти настройки сохраняются, но пока ничто не преобразует и не удаляет файлы.",
   "transcoding.tab.settings": "Настройки",
   "transcoding.tab.profiles": "Профили",
   "transcoding.managedFfmpeg.title": "ffmpeg от Scryer",

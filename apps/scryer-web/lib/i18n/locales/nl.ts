@@ -15307,8 +15307,6 @@ const nl: LocaleDictionary = {
     "De host van deze server heeft transcoderen uitgeschakeld met {{variable}}. Het kan niet vanuit Scryer worden ingeschakeld.",
   "transcoding.refusal.disabledByEnvironment":
     "Transcoderen is op deze server uitgeschakeld door de host.",
-  "transcoding.previewNotice":
-    "Transcoderen is een preview. Deze instellingen worden opgeslagen, maar er worden nog geen bestanden omgezet of verwijderd.",
   "transcoding.tab.settings": "Instellingen",
   "transcoding.tab.profiles": "Profielen",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",

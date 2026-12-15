@@ -15412,8 +15412,6 @@ const pt_BR: LocaleDictionary = {
     "O provedor deste servidor desativou a transcodificação com {{variable}}. Ela não pode ser ativada pelo Scryer.",
   "transcoding.refusal.disabledByEnvironment":
     "O provedor deste servidor desativou a transcodificação.",
-  "transcoding.previewNotice":
-    "A transcodificação está em prévia. Estas configurações são salvas, mas nada converte nem exclui arquivos ainda.",
   "transcoding.tab.settings": "Configurações",
   "transcoding.tab.profiles": "Perfis",
   "transcoding.managedFfmpeg.title": "ffmpeg do Scryer",

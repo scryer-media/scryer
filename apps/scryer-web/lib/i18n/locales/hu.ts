@@ -15266,8 +15266,6 @@ const hu: LocaleDictionary = {
     "A kiszolgáló üzemeltetője a(z) {{variable}} változóval kikapcsolta az átkódolást. A Scryerből nem kapcsolható be.",
   "transcoding.refusal.disabledByEnvironment":
     "Az átkódolást ezen a kiszolgálón az üzemeltetője kikapcsolta.",
-  "transcoding.previewNotice":
-    "Az átkódolás előzetes állapotban van. A Scryer menti ezeket a beállításokat, de egyelőre semmi sem konvertál vagy töröl fájlokat.",
   "transcoding.tab.settings": "Beállítások",
   "transcoding.tab.profiles": "Profilok",
   "transcoding.managedFfmpeg.title": "A Scryer ffmpeg-je",

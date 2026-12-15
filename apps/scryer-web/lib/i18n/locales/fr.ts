@@ -15570,8 +15570,6 @@ const fr: LocaleDictionary = {
     "L'hébergeur de ce serveur a désactivé le transcodage avec {{variable}}. Il ne peut pas être activé depuis Scryer.",
   "transcoding.refusal.disabledByEnvironment":
     "Le transcodage a été désactivé sur ce serveur par son hébergeur.",
-  "transcoding.previewNotice":
-    "Le transcodage est en préversion. Ces paramètres sont enregistrés, mais rien ne convertit ni ne supprime encore de fichiers.",
   "transcoding.tab.settings": "Paramètres",
   "transcoding.tab.profiles": "Profils",
   "transcoding.managedFfmpeg.title": "ffmpeg de Scryer",

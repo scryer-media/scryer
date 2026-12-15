@@ -15055,8 +15055,6 @@ const cs: LocaleDictionary = {
     "Hostitel tohoto serveru vypnul překódování pomocí {{variable}}. Ve Scryeru jej nelze zapnout.",
   "transcoding.refusal.disabledByEnvironment":
     "Překódování na tomto serveru vypnul jeho hostitel.",
-  "transcoding.previewNotice":
-    "Překódování je ve verzi preview. Tato nastavení se ukládají, ale zatím nic soubory nepřevádí ani nemaže.",
   "transcoding.tab.settings": "Nastavení",
   "transcoding.tab.profiles": "Profily",
   "transcoding.managedFfmpeg.title": "ffmpeg Scryeru",
