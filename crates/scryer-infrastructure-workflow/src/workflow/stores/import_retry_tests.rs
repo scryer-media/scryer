@@ -1205,3 +1205,400 @@ async fn nzbget_password_holds_block_actual_cleanup_claim_after_store_restart() 
         );
     }
 }
+
+/// The cleanup row of a download, as the claim leaves it.
+async fn cleanup_row_of(store: &ImportStore) -> (String, Option<String>, String, i64) {
+    let row = SqlRuntime::fetch_optional(
+        store.datastore.read_exec(),
+        "SELECT status, outcome, updated_at, attempts FROM download_cleanup",
+        &[],
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    (
+        row.text("status").unwrap(),
+        row.opt_text("outcome").unwrap(),
+        row.text("updated_at").unwrap(),
+        row.opt_i64("attempts").unwrap().unwrap_or_default(),
+    )
+}
+
+/// A disc import's kept mark holds the download's sources for good: its
+/// cleanup is finished once as retained, removing nothing, and no later claim
+/// or tick writes it again; an operator's release is refused, and neither
+/// the archive hold's end, a retry nor a requeue replacing the payload drops
+/// it. The same download without the mark is cleaned at once.
+#[tokio::test]
+async fn disc_kept_mark_holds_the_download_through_release_retry_and_requeue() {
+    let (store, cleanup, claim, _) = retry_fixture().await;
+    store.keep_disc_download(&claim.import_id).await.unwrap();
+    // Asking again is the same mark.
+    store.keep_disc_download(&claim.import_id).await.unwrap();
+    // A disc import that placed its file carries the delivery hold too,
+    // which never ends on its own: the download is retained all the same.
+    store
+        .set_archive_processing_pending(&claim.import_id, true)
+        .await
+        .unwrap();
+    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+    assert!(
+        store
+            .archive_processing_pending_for_download(&claim.download_id)
+            .await
+            .unwrap()
+    );
+    assert_matches!(
+        cleanup.claim_download_cleanup(&claim.download_id).await.unwrap(),
+        DownloadCleanupClaim::Settled { outcome } if outcome == "policy_retained"
+    );
+    let retained = cleanup_row_of(&store).await;
+    assert_eq!(retained.0, "completed");
+    assert_eq!(retained.1.as_deref(), Some("policy_retained"));
+    assert_eq!(retained.3, 0, "a retained cleanup was never claimed");
+    // Nothing is due, and a later claim answers the same outcome without a
+    // write.
+    assert!(cleanup.list_due_download_cleanup(100).await.unwrap().is_empty());
+    assert_matches!(
+        cleanup.claim_download_cleanup(&claim.download_id).await.unwrap(),
+        DownloadCleanupClaim::Settled { outcome } if outcome == "policy_retained"
+    );
+    assert_eq!(cleanup_row_of(&store).await, retained);
+
+    // The archive hold's own end leaves the mark.
+    store
+        .set_archive_processing_pending(&claim.import_id, true)
+        .await
+        .unwrap();
+    store
+        .set_archive_processing_pending(&claim.import_id, false)
+        .await
+        .unwrap();
+    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+
+    // An operator's release is refused by its code, and changes nothing.
+    store
+        .update_import_status(
+            &claim.import_id,
+            ImportStatus::Completed,
+            Some(r#"{"decision":"imported"}"#.into()),
+        )
+        .await
+        .unwrap();
+    let refused = store
+        .release_archive_holds(
+            &claim.source,
+            Some(&claim.download_id),
+            std::slice::from_ref(&claim.import_id),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::error_reasons::WORKFLOW_DISC_DOWNLOAD_KEPT)
+    );
+    assert_eq!(
+        payload_of(&store, &claim.import_id).await[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],
+        true
+    );
+
+    // A requeue replacing the payload keeps it.
+    let requeued = store
+        .queue_import_request_with_identity_for_download(
+            source_identity("job-1"),
+            "movie_download".into(),
+            "{\"requeued\":true}".into(),
+            None,
+            Some(&claim.download_id),
+        )
+        .await
+        .unwrap();
+    assert_eq!(requeued, claim.import_id);
+    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+    // The requeue leaves the cleanup retained, and a claim after it removes
+    // nothing.
+    assert_matches!(
+        cleanup.claim_download_cleanup(&claim.download_id).await.unwrap(),
+        DownloadCleanupClaim::Settled { outcome } if outcome == "policy_retained"
+    );
+    assert_eq!(cleanup_row_of(&store).await, retained);
+    // A tracked state that moves puts the cleanup back to pending once; its
+    // next claim retains it again and removes nothing.
+    cleanup
+        .record_identity_tracked_state_for_download(
+            Some(&claim.download_id),
+            &scryer_application::DownloadSubmissionIdentity::default(),
+            Some(&claim.source),
+            "imported",
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(cleanup_row_of(&store).await.0, "pending");
+    assert_matches!(
+        cleanup.claim_download_cleanup(&claim.download_id).await.unwrap(),
+        DownloadCleanupClaim::Settled { outcome } if outcome == "policy_retained"
+    );
+    let again = cleanup_row_of(&store).await;
+    assert_eq!((again.0.as_str(), again.1.as_deref(), again.3), ("completed", Some("policy_retained"), 0));
+
+    // A retry replacing the payload keeps it.
+    let (store, cleanup, claim, expected) = retry_fixture().await;
+    store.keep_disc_download(&claim.import_id).await.unwrap();
+    assert!(
+        store
+            .claim_import_retry(&claim, expected, "{\"replacement\":true}")
+            .await
+            .unwrap()
+            .is_claimed()
+    );
+    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+    assert_matches!(
+        cleanup.claim_download_cleanup(&claim.download_id).await.unwrap(),
+        DownloadCleanupClaim::Deferred
+    );
+
+    // Without the mark the same download is cleaned.
+    let (_store, cleanup, claim, _) = retry_fixture().await;
+    assert_matches!(
+        cleanup.claim_download_cleanup(&claim.download_id).await.unwrap(),
+        DownloadCleanupClaim::Claimed(_)
+    );
+}
+
+/// A cleanup that already owns the download is not overtaken by the mark:
+/// the mark is refused, and the disc job is not queued.
+#[tokio::test]
+async fn disc_kept_mark_is_refused_while_a_cleanup_owns_the_download() {
+    let (store, cleanup, claim, _) = retry_fixture().await;
+    assert_matches!(
+        cleanup.claim_download_cleanup(&claim.download_id).await.unwrap(),
+        DownloadCleanupClaim::Claimed(_)
+    );
+    let refused = store.keep_disc_download(&claim.import_id).await.unwrap_err();
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED)
+    );
+    assert_ne!(
+        payload_of(&store, &claim.import_id).await[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],
+        true
+    );
+}
+
+/// An unreadable payload is never read as "not kept": a requeue over it
+/// carries the mark.
+#[tokio::test]
+async fn requeue_over_an_unreadable_payload_keeps_the_download() {
+    let (store, _cleanup, claim, _) = retry_fixture().await;
+    let StoreDatastore::Sqlite { pool, .. } = &store.datastore else {
+        panic!("SQLite fixture")
+    };
+    sqlx::query("UPDATE imports SET payload_json = 'not json' WHERE id = ?")
+        .bind(&claim.import_id)
+        .execute(pool)
+        .await
+        .unwrap();
+    store
+        .queue_import_request_with_identity_for_download(
+            source_identity("job-1"),
+            "movie_download".into(),
+            "{\"requeued\":true}".into(),
+            None,
+            Some(&claim.download_id),
+        )
+        .await
+        .unwrap();
+    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+}
+
+/// A tracked state written without the submission's identity keeps the
+/// download id the row already holds; one that names an id replaces it.
+#[tokio::test]
+async fn identity_state_written_without_an_id_keeps_the_rows_download_id() {
+    let (store, cleanup, claim, _) = retry_fixture().await;
+    let download_id_of = || async {
+        SqlRuntime::fetch_optional(
+            store.datastore.read_exec(),
+            "SELECT download_id, tracked_state FROM download_identity_states WHERE canonical_download_id = {}",
+            &[SqlArg::Text(claim.download_id.to_string())],
+        )
+        .await
+        .unwrap()
+        .map(|row| (row.opt_text("download_id").unwrap(), row.text("tracked_state").unwrap()))
+    };
+    for (identity, state) in [
+        (Some("nzo-1"), "import_blocked"),
+        (None, "imported"),
+    ] {
+        cleanup
+            .record_identity_tracked_state_for_download(
+                Some(&claim.download_id),
+                &scryer_application::DownloadSubmissionIdentity {
+                    download_id: identity.map(str::to_string),
+                },
+                Some(&claim.source),
+                state,
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+    }
+    assert_eq!(
+        download_id_of().await,
+        Some((Some("nzo-1".to_string()), "imported".to_string()))
+    );
+    cleanup
+        .record_identity_tracked_state_for_download(
+            Some(&claim.download_id),
+            &scryer_application::DownloadSubmissionIdentity {
+                download_id: Some("nzo-2".into()),
+            },
+            Some(&claim.source),
+            "failed",
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        download_id_of().await,
+        Some((Some("nzo-2".to_string()), "failed".to_string()))
+    );
+}
+
+/// A manual pick payload of the download `job-1`, mapping `file_path`.
+fn manual_pick_payload(file_path: &str, title_id: &str) -> String {
+    serde_json::json!({
+        "requested_by_user_id": null,
+        "title_id": title_id,
+        "download_client_item_id": "job-1",
+        "client_id": "client-1",
+        "client_type": "nzbget",
+        "files": [{ "file_path": file_path }],
+        "requested_at": "2026-12-15T00:00:00Z",
+    })
+    .to_string()
+}
+
+const DISC_CLIP: &str = "/downloads/Film.2020.BluRay/BDMV/STREAM/00800.m2ts";
+
+async fn queue_manual_pick(store: &ImportStore, file_path: &str, title_id: &str) -> AppResult<String> {
+    store
+        .queue_import_request_with_identity_for_download(
+            source_identity("job-1"),
+            "manual_import".into(),
+            manual_pick_payload(file_path, title_id),
+            None,
+            None,
+        )
+        .await
+}
+
+/// A disc import that placed its film is never reopened by a later pick, and
+/// one that waits for its copy takes no other pick: the queue refuses with
+/// the disc's own code and leaves the import as it was. A copy that ended
+/// without its file takes a new pick.
+#[tokio::test]
+async fn a_disc_pick_never_reopens_or_overwrites_its_import() {
+    let store = store().await;
+    let id = queue_manual_pick(&store, DISC_CLIP, "title-a").await.unwrap();
+
+    // A second pick while the first is still pending is refused.
+    let refused = queue_manual_pick(&store, DISC_CLIP, "title-b").await.unwrap_err();
+    assert_eq!(
+        refused.validation_reason(),
+        Some(scryer_application::error_reasons::import::DISC_OTHER_TITLE_QUEUED)
+    );
+
+    // The copy is queued and the download kept: still refused.
+    let StoreDatastore::Sqlite { pool, .. } = &store.datastore else {
+        panic!("SQLite fixture")
+    };
+    sqlx::query("UPDATE imports SET payload_json = json_set(payload_json, '$.disc_download_kept', json('true')) WHERE id = ?")
+        .bind(&id)
+        .execute(pool)
+        .await
+        .unwrap();
+    // An automatic result names the wait itself; a manual one, as stored,
+    // names it on the picked file.
+    for waiting in [
+        r#"{"reason_code":"IMPORT_DISC_REMUX_QUEUED"}"#,
+        r#"{"status":"skipped","error_code":null,"requires_reconciliation":false,"file_results":[{"file_path":"/downloads/Film.2020.BluRay/BDMV/STREAM/00001.m2ts","success":false,"skipped":false,"error_code":null,"reason_code":"IMPORT_DISC_REMUX_QUEUED"}]}"#,
+    ] {
+        store
+            .update_import_status(&id, ImportStatus::Skipped, Some(waiting.into()))
+            .await
+            .unwrap();
+        let refused = queue_manual_pick(&store, DISC_CLIP, "title-b").await.unwrap_err();
+        assert_eq!(
+            refused.validation_reason(),
+            Some(scryer_application::error_reasons::import::DISC_OTHER_TITLE_QUEUED),
+            "{waiting}"
+        );
+    }
+
+    // The copy ended without its file: a new pick queues on the same import.
+    store
+        .update_import_status(
+            &id,
+            ImportStatus::Skipped,
+            Some(r#"{"reason_code":"IMPORT_DISC_REMUX_ENDED"}"#.into()),
+        )
+        .await
+        .unwrap();
+    assert_eq!(queue_manual_pick(&store, DISC_CLIP, "title-b").await.unwrap(), id);
+
+    // Placed: every later pick is refused, and the import keeps its title,
+    // its status and its result.
+    store
+        .update_import_status(&id, ImportStatus::Completed, Some(r#"{"decision":"imported"}"#.into()))
+        .await
+        .unwrap();
+    let before = store.get_import_by_id(&id).await.unwrap().unwrap();
+    for pick in [DISC_CLIP, "/downloads/Film.2020.BluRay/extras.mkv"] {
+        let refused = queue_manual_pick(&store, pick, "title-c").await.unwrap_err();
+        assert_eq!(
+            refused.validation_reason(),
+            Some(scryer_application::error_reasons::import::DISC_TITLE_ALREADY_PLACED)
+        );
+    }
+    let after = store.get_import_by_id(&id).await.unwrap().unwrap();
+    assert_eq!(after.status, ImportStatus::Completed);
+    assert_eq!(after.payload_json, before.payload_json);
+    assert_eq!(after.result_json, before.result_json);
+    assert_eq!(after.updated_at, before.updated_at);
+    assert_eq!(payload_of(&store, &id).await["title_id"], "title-b");
+}
+
+/// An ordinary pick is unchanged: a new pick over a pending one replaces it.
+#[tokio::test]
+async fn an_ordinary_pick_still_replaces_a_pending_one() {
+    let store = store().await;
+    let id = queue_manual_pick(&store, "/downloads/Film.mkv", "title-a").await.unwrap();
+    assert_eq!(queue_manual_pick(&store, "/downloads/Film.mkv", "title-b").await.unwrap(), id);
+    assert_eq!(payload_of(&store, &id).await["title_id"], "title-b");
+}
+
+/// Two disc picks queued at the same moment: exactly one lands, the other is
+/// refused, and the import holds the one that landed.
+#[tokio::test]
+async fn two_disc_picks_queued_at_once_land_only_once() {
+    let store = store().await;
+    let (a, b) = tokio::join!(
+        queue_manual_pick(&store, DISC_CLIP, "title-a"),
+        queue_manual_pick(&store, DISC_CLIP, "title-b"),
+    );
+    let (landed, refused, title) = match (a, b) {
+        (Ok(id), Err(error)) => (id, error, "title-a"),
+        (Err(error), Ok(id)) => (id, error, "title-b"),
+        other => panic!("exactly one pick must land: {other:?}"),
+    };
+    assert_eq!(
+        refused.validation_reason(),
+        Some(scryer_application::error_reasons::import::DISC_OTHER_TITLE_QUEUED)
+    );
+    assert_eq!(payload_of(&store, &landed).await["title_id"], title);
+}

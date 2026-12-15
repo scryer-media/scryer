@@ -40,9 +40,11 @@ pub struct DiscRemux {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub forced_subtitle: Option<u32>,
     pub stage: DiscStage,
-    /// The clip files in `BDMV/STREAM` as the import listed them, by name
-    /// and size. Each run lists the folder once and compares.
-    pub clips: Vec<DiscClipFile>,
+    /// Per clip the title plays, by its path relative to [`Self::root`] as
+    /// [`DiscItem::clip_path`] names it: the disk service's record of the
+    /// file it reads, taken when the job is queued. Each item's clip is
+    /// held to its record before the item is added.
+    pub clip_records: std::collections::BTreeMap<String, String>,
     /// How many play items, from the first, the title's file holds.
     pub appended: u32,
     /// The packet id of the Dolby Vision enhancement layer every clip
@@ -54,26 +56,48 @@ pub struct DiscRemux {
 }
 
 impl DiscRemux {
-    /// Whether every clip file the import listed is still in the disc's
-    /// `BDMV/STREAM` folder at the size it had. Blocking; one listing of the
-    /// folder.
-    #[cfg(feature = "runtime-media-analysis")]
-    pub(crate) fn clips_unchanged_blocking(&self) -> std::io::Result<bool> {
-        let found: std::collections::HashMap<String, u64> =
-            crate::media::disc_folder::stream_files_blocking(std::path::Path::new(&self.root))?
-                .into_iter()
-                .collect();
-        Ok(self
-            .clips
-            .iter()
-            .all(|clip| found.get(&clip.name) == Some(&clip.size)))
+    /// Record each clip the title plays, through any links, once per
+    /// clip. `Err` is the first clip that has no record, with why: the disk
+    /// service's [`crate::disk::Fit`]. Blocking; one probe per distinct
+    /// clip.
+    pub(crate) fn record_clips_blocking(
+        &mut self,
+        disk: &crate::disk::Disk,
+    ) -> Result<(), (String, crate::disk::Fit)> {
+        let root = crate::stored_paths::stored_path_to_path_buf(&self.root);
+        let mut records = std::collections::BTreeMap::new();
+        for item in &self.items {
+            if records.contains_key(&item.clip_path) {
+                continue;
+            }
+            let record = disk
+                .record_followed_blocking(&root.join(&item.clip_path))
+                .map_err(|fit| (item.clip_path.clone(), fit))?;
+            records.insert(item.clip_path.clone(), record);
+        }
+        self.clip_records = records;
+        Ok(())
     }
 
-    /// Without the disc reader no disc job is queued; there is nothing to
-    /// compare.
-    #[cfg(not(feature = "runtime-media-analysis"))]
-    pub(crate) fn clips_unchanged_blocking(&self) -> std::io::Result<bool> {
-        Ok(true)
+    /// Whether the clip play item `item` was copied from still holds the
+    /// file recorded of it when the job was queued, as the disk service
+    /// judges it. An item or clip with no record did not read. Blocking;
+    /// one probe.
+    pub(crate) fn item_clip_fit_blocking(
+        &self,
+        disk: &crate::disk::Disk,
+        item: usize,
+    ) -> crate::disk::Fit {
+        let Some(item) = self.items.get(item) else {
+            return crate::disk::Fit::Unread(format!("the title has no play item {item}"));
+        };
+        let Some(record) = self.clip_records.get(&item.clip_path) else {
+            return crate::disk::Fit::Unread(format!(
+                "no record was taken of clip {}",
+                item.clip_path
+            ));
+        };
+        disk.still_fits_record_followed_blocking(&self.extent(item).path, record)
     }
 
     /// The play item copied next: the first the title's file does not
@@ -106,6 +130,14 @@ impl DiscRemux {
     /// The largest number of bytes one play item reads.
     pub fn largest_item_bytes(&self) -> u64 {
         self.items.iter().map(|item| item.length).max().unwrap_or(0)
+    }
+
+    /// The bytes of the items not yet added to the title.
+    pub fn unappended_bytes(&self) -> u64 {
+        self.items
+            .iter()
+            .skip(self.next_item())
+            .fold(0u64, |sum, item| sum.saturating_add(item.length))
     }
 }
 
@@ -218,13 +250,6 @@ pub struct DiscChapter {
     pub at_45k: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-}
-
-/// A clip file of the disc, by name and size.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DiscClipFile {
-    pub name: String,
-    pub size: u64,
 }
 
 /// Blu-ray LPCM audio.

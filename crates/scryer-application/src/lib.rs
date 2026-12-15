@@ -527,6 +527,7 @@ pub use import::disc_folder_pick::{
     DiscFolderTitle, DiscFolderTitles,
 };
 pub(crate) use import_workflow::fail_active_manual_import_for_source;
+pub use import_workflow::disc_import::{disc_pick_refusal, manual_pick_payload_is_disc};
 pub use import_workflow::film_link::{
     FilmLinkAddCandidate, LinkedFilmChoice, LinkedFilmDelete, LinkedFilmOther,
     LinkedFilmOtherPreview, LinkedFilmPreview, LinkedFilmRemoval, film_link_failure_code,
@@ -774,7 +775,7 @@ pub use escalation_backoff::DownloadClientStatus as DownloadClientBackoffStatus;
 pub use null_repositories::{NullMediaServerSignalRepository, NullMediaServerSignalSource};
 pub use ports::{
     ARCHIVE_HOLD_REASON_PAYLOAD_KEY, ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY,
-    AcquisitionScopeStateRepository, AcquisitionStateRepository, ArchiveExtractorClient,
+    DISC_DOWNLOAD_KEPT_PAYLOAD_KEY, AcquisitionScopeStateRepository, AcquisitionStateRepository, ArchiveExtractorClient,
     ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
     BackgroundIndexerSearchStrategyState, BlocklistRepository,
     BuiltinDownloadClientConnectionTester, DatastoreInfo, DelayProfileRepository, DiscDbLookup,
@@ -796,16 +797,17 @@ pub use ports::{
     ImageProxyRepository, ImageProxySourceRecord, ImportArtifactRepository,
     ImportFileExecutionContext, ImportFilePermissions, ImportFileTransferProgress,
     ImportFileTransferProgressSender, ImportRepository, ImportRetryClaim, ImportRetryClaimOutcome,
-    ImportRetryFinishOutcome, ImportedMediaFileSource, IndexerAccountingContext,
-    IndexerArtifactResolver, IndexerCapsSnapshotRefresher, IndexerClient, IndexerConfigRepository,
-    IndexerDispatchGate, IndexerGrabClient, IndexerGrabSelection, IndexerLoginChallenge,
-    IndexerManagementClient, IndexerPluginProvider, IndexerSearchCandidateWrite,
-    IndexerSearchLearningBatch, IndexerSearchLearningContext, IndexerSearchLearningKey,
-    IndexerSearchLearningRecord, IndexerSearchLearningRepository, IndexerSearchListing,
-    IndexerSearchListingClaim, IndexerSearchListingReader, IndexerSearchListingScope,
-    IndexerSearchListingStrategy, IndexerSearchRunWrite, IndexerStatsTracker, IndexerSystemBackoff,
-    JellyfinServerUser, JobRunRepository, LIBRARY_HOLDS_PAYLOAD_KEY, LibraryProbeRepository,
-    LibraryRepository, LibraryScanUnmatchedItemRepository, LifecycleActionJobReceiptClaim,
+    ImportRetryFinishOutcome, ImportStatusUpdate, ImportedMediaFileSource,
+    IndexerAccountingContext, IndexerArtifactResolver, IndexerCapsSnapshotRefresher, IndexerClient,
+    IndexerConfigRepository, IndexerDispatchGate, IndexerGrabClient, IndexerGrabSelection,
+    IndexerLoginChallenge, IndexerManagementClient, IndexerPluginProvider,
+    IndexerSearchCandidateWrite, IndexerSearchLearningBatch, IndexerSearchLearningContext,
+    IndexerSearchLearningKey, IndexerSearchLearningRecord, IndexerSearchLearningRepository,
+    IndexerSearchListing, IndexerSearchListingClaim, IndexerSearchListingReader,
+    IndexerSearchListingScope, IndexerSearchListingStrategy, IndexerSearchRunWrite,
+    IndexerStatsTracker, IndexerSystemBackoff, JellyfinServerUser, JobRunRepository,
+    LIBRARY_HOLDS_PAYLOAD_KEY, LibraryProbeRepository, LibraryRepository,
+    LibraryScanUnmatchedItemRepository, LifecycleActionJobReceiptClaim,
     LifecycleActionJobReceiptTransition, LifecycleActionRunRepository,
     LifecycleActionStepCandidateKey, LifecycleActionStepClaim, LifecycleActionStepRepository,
     LifecycleCandidateMatch, LifecycleCandidateQuery, LifecycleCandidateRepository,

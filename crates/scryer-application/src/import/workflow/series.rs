@@ -27,6 +27,7 @@ fn base_completed_import_result(
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
     }
@@ -386,6 +387,7 @@ async fn import_series_download(
         upgrade_previous_path: None,
         reason_code,
         needs_reconciliation,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent,
     };

@@ -1099,6 +1099,20 @@ pub fn compose_from(
     })
 }
 
+/// Whether `profile` would leave `source` as it is: it copies the video and
+/// every audio track, and the file is already Matroska, the container a
+/// transcode writes. Such a file gets no job, so its original-file setting
+/// never acts on it. A file in another container is still remuxed.
+pub fn changes_nothing(profile: &TranscodeProfile, source: &AnalysisDetails) -> bool {
+    profile.video.is_none()
+        && profile.audio.is_none()
+        && source
+            .container_format
+            .as_deref()
+            .and_then(PlannedSourceFormat::from_container)
+            == Some(PlannedSourceFormat::Matroska)
+}
+
 /// The cover pictures among a source's attachments, as ffmpeg reads them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SourceCovers {
@@ -2827,7 +2841,7 @@ mod tests {
             chapters: Vec::new(),
             forced_subtitle: None,
             stage: DiscStage::Remux,
-            clips: Vec::new(),
+            clip_records: Default::default(),
             appended: 0,
             dolby_vision_layer: None,
         };

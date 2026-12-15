@@ -1,8 +1,8 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use chrono::Utc;
-use scryer_application::transcoding::jobs::TranscodePass;
 use scryer_application::transcoding::jobs::plan::{PlannedSourceFormat, PlannedTrack};
+use scryer_application::transcoding::jobs::{SourceExtent, TranscodePass};
 use scryer_transcode_link::accept::{Authorized, Closer};
 use scryer_transcode_link::api::Route;
 use scryer_transcode_link::messages::CacheFacts;

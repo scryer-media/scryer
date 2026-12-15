@@ -551,6 +551,8 @@ fn canonical_tracked_state_key(canonical_download_id: &DownloadId) -> String {
 #[derive(Clone, Copy)]
 pub(super) enum IdentityStateConflict {
     /// The write names the download's identity: every identity column moves.
+    /// A write naming no download id keeps the one the row holds, so a state
+    /// written without the submission's identity never erases it.
     ReplaceIdentity,
     /// The write moves only the state; the identity the row was created with
     /// stays.
@@ -582,7 +584,7 @@ pub(super) async fn upsert_identity_state_tx(
     let on_conflict = match write.conflict {
         IdentityStateConflict::ReplaceIdentity => {
             "canonical_download_id = excluded.canonical_download_id,
-             download_id = excluded.download_id,
+             download_id = COALESCE(excluded.download_id, download_identity_states.download_id),
              client_id = excluded.client_id,
              client_type = excluded.client_type,
              download_client_item_id = excluded.download_client_item_id,

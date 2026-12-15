@@ -68,6 +68,10 @@ impl From<TranscodeJobStateValue> for TranscodeJobState {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "TranscodeExecutor")]
 pub enum TranscodeExecutorValue {
+    /// Scryer's own managed ffmpeg.
+    ScryerFfmpeg,
+    /// An SSH transcode host.
+    SshHost,
     /// An enrolled remote worker, over the worker link.
     RemoteWorker,
 }
@@ -75,6 +79,8 @@ pub enum TranscodeExecutorValue {
 impl From<TranscodeExecutorKind> for TranscodeExecutorValue {
     fn from(value: TranscodeExecutorKind) -> Self {
         match value {
+            TranscodeExecutorKind::ScryerFfmpeg => Self::ScryerFfmpeg,
+            TranscodeExecutorKind::SshHost => Self::SshHost,
             TranscodeExecutorKind::RemoteWorker => Self::RemoteWorker,
         }
     }
@@ -154,8 +160,9 @@ pub struct TranscodeJobPayload {
     profile_id: ID,
     /// The revision of the transcode profile the job was planned from.
     profile_revision: Long,
-    /// The kind of executor the job runs on.
-    executor: TranscodeExecutorValue,
+    /// The kind of executor the job was last given to; null until it first
+    /// starts.
+    executor: Option<TranscodeExecutorValue>,
     /// Where the job is.
     state: TranscodeJobStateValue,
     /// The worker the job is given to, while it has one.
@@ -222,7 +229,7 @@ impl From<TranscodeJob> for TranscodeJobPayload {
             episode_id: job.episode_id.map(ID),
             profile_id: ID(job.profile_id),
             profile_revision: Long(job.profile_revision),
-            executor: job.executor.into(),
+            executor: (job.run > 0).then(|| job.executor.into()),
             state: job.state.into(),
             worker_id: job.worker_id.map(ID),
             run: Long(i64::from(job.run)),

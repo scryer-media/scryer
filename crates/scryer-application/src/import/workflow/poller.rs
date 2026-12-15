@@ -683,6 +683,7 @@ async fn finalize_completed_import_error(
         }),
         reason_code: error.reason().map(str::to_string),
         needs_reconciliation: requires_reconciliation,
+        disc_copy_end: None,
         release_burned: false,
         release_refused: false,
         title_id: completed_import_request_title_id(request),

@@ -17,9 +17,8 @@
 //! connecting or ending a pass, the settings changing) rings its wake, and
 //! the dispatcher otherwise waits for the next instant the schedule changes.
 //!
-//! Remote workers are the only executor served now. [`TranscodeExecutorKind`]
-//! names the executor a job runs on, so an SSH host or the Scryer process
-//! itself can be added beside it.
+//! A job runs on a remote worker, an SSH host or Scryer's own managed
+//! ffmpeg; [`TranscodeExecutorKind`] names the kind it was last given to.
 
 pub mod disc;
 pub mod notice;
@@ -39,6 +38,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
 pub(crate) use place::PlacementRequest;
+pub(crate) use queue::scratch_free_bytes;
 #[cfg(test)]
 pub(crate) use place::{
     PlacedTranscode, PlacementFailure, place_transcode_output, transcode_destination,
@@ -67,9 +67,14 @@ pub const MAX_LIST_LIMIT: usize = 500;
 /// The list page size when none is asked for.
 pub const DEFAULT_LIST_LIMIT: usize = 50;
 
-/// Where a job's encode runs.
+/// Where a job's encode runs: the kind of executor the job was last given
+/// to. A job that has not started yet holds `RemoteWorker`, and its run is 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TranscodeExecutorKind {
+    /// Scryer's own managed ffmpeg, in the Scryer process's host.
+    ScryerFfmpeg,
+    /// ffmpeg on an SSH transcode host.
+    SshHost,
     /// ffmpeg on an enrolled remote worker, over the worker link.
     RemoteWorker,
 }
@@ -77,14 +82,28 @@ pub enum TranscodeExecutorKind {
 impl TranscodeExecutorKind {
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::ScryerFfmpeg => "scryer_ffmpeg",
+            Self::SshHost => "ssh_host",
             Self::RemoteWorker => "remote_worker",
         }
     }
 
     pub fn from_stored(value: &str) -> Option<Self> {
         match value {
+            "scryer_ffmpeg" => Some(Self::ScryerFfmpeg),
+            "ssh_host" => Some(Self::SshHost),
             "remote_worker" => Some(Self::RemoteWorker),
             _ => None,
+        }
+    }
+
+    /// The kind of the executor the dispatcher knows by `executor_id`, by
+    /// the rule the run record names it with.
+    pub fn of(executor_id: &str) -> Self {
+        match crate::transcoding::record::RecordExecutor::of(executor_id) {
+            crate::transcoding::record::RecordExecutor::ScryerFfmpeg => Self::ScryerFfmpeg,
+            crate::transcoding::record::RecordExecutor::SshHost => Self::SshHost,
+            crate::transcoding::record::RecordExecutor::RemoteWorker => Self::RemoteWorker,
         }
     }
 }

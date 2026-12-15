@@ -41177,6 +41177,14 @@ What runs a transcode job's ffmpeg.
 """
 enum TranscodeExecutor {
 	"""
+	Scryer's own managed ffmpeg.
+	"""
+	SCRYER_FFMPEG
+	"""
+	An SSH transcode host.
+	"""
+	SSH_HOST
+	"""
 	An enrolled remote worker, over the worker link.
 	"""
 	REMOTE_WORKER
@@ -41301,9 +41309,10 @@ type TranscodeJob {
 	"""
 	profileRevision: Long!
 	"""
-	The kind of executor the job runs on.
+	The kind of executor the job was last given to; null until it first
+	starts.
 	"""
-	executor: TranscodeExecutor!
+	executor: TranscodeExecutor
 	"""
 	Where the job is.
 	"""

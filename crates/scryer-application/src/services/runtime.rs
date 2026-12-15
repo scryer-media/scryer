@@ -406,6 +406,39 @@ impl DownloadQueueSnapshotCache {
         self.schedule_commit();
     }
 
+    /// Stage `item` in place of the row it names, after `merge` has read
+    /// that row as it is staged now (`None` when there is none) into it.
+    pub async fn stage_upsert_over(
+        &self,
+        mut item: DownloadQueueItem,
+        merge: impl FnOnce(Option<&DownloadQueueItem>, &mut DownloadQueueItem),
+    ) {
+        let mut pending = self.pending.lock().await;
+        if pending.is_none() {
+            let (items, positions) =
+                index_download_queue_items(self.state.read().await.items.to_vec());
+            *pending = Some(PendingDownloadQueueSnapshot {
+                items,
+                positions,
+                updated_at: Utc::now(),
+                clear_refresh_error: false,
+            });
+        }
+        let snapshot = pending.as_mut().expect("pending snapshot initialized");
+        let key = download_queue_cache_identity(&item);
+        let index = snapshot.positions.get(&key).copied();
+        merge(index.map(|index| &snapshot.items[index]), &mut item);
+        if let Some(index) = index {
+            snapshot.items[index] = item;
+        } else {
+            snapshot.positions.insert(key, snapshot.items.len());
+            snapshot.items.push(item);
+        }
+        snapshot.updated_at = Utc::now();
+        drop(pending);
+        self.schedule_commit();
+    }
+
     pub async fn stage_import_record(
         &self,
         record: &scryer_domain::ImportRecord,
@@ -472,6 +505,9 @@ impl DownloadQueueSnapshotCache {
             .finished_at
             .clone()
             .or_else(|| Some(record.updated_at.clone()));
+        // The row now shows the import's result: whether it asks for the
+        // operator follows from that, not from the row it was before.
+        crate::integration::workflow::refresh_download_queue_item_attention(item);
         snapshot.updated_at = Utc::now();
         drop(pending);
         self.schedule_commit();

@@ -38,6 +38,15 @@ fn build_download_queue_status_detail(item: &DownloadQueueItem) -> String {
     push_queue_status_detail(&mut values, &mut seen, item.import_error_message.as_deref());
     values.join("\n")
 }
+/// Whether the item is a disc import whose title a disc job is copying, or
+/// is queued to copy.
+fn waits_for_disc_copy(item: &DownloadQueueItem) -> bool {
+    matches!(
+        item.import_status,
+        Some(ImportStatus::Skipped | ImportStatus::Failed)
+    ) && item.attention_reason_code.as_deref()
+        == Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+}
 fn base_download_queue_display_state(item: &DownloadQueueItem) -> DownloadDisplayState {
     if matches!(item.tracked_state, Some(TrackedDownloadState::Ignored | TrackedDownloadState::ImportDismissed)) {
         return DownloadDisplayState::Ignored;
@@ -45,6 +54,12 @@ fn base_download_queue_display_state(item: &DownloadQueueItem) -> DownloadDispla
 
     if item.state == DownloadQueueState::Failed {
         return DownloadDisplayState::Failed;
+    }
+
+    // A disc title whose copy a disc job runs is an import in progress: the
+    // job places it when the copy ends.
+    if waits_for_disc_copy(item) {
+        return DownloadDisplayState::Importing;
     }
 
     match item.import_status {
@@ -549,10 +564,19 @@ fn annotate_download_queue_item(
             item.client_type = primary_client.client_type.clone();
         }
     }
-    item.attention_required = matches!(
-        classify_download_queue_item(&item).bucket,
-        DownloadQueueBucket::Import | DownloadQueueBucket::HistoryFailed
-    );
+    refresh_download_queue_item_attention(&mut item);
+    item
+}
+/// Whether the row asks for the operator, from what it shows now. A row
+/// changed after it was read, such as by an import's stored result, is
+/// judged again here so it never keeps the answer of its earlier state.
+pub(crate) fn refresh_download_queue_item_attention(item: &mut DownloadQueueItem) {
+    // A disc copy that is queued or running asks nothing of the operator.
+    item.attention_required = !waits_for_disc_copy(item)
+        && matches!(
+            classify_download_queue_item(item).bucket,
+            DownloadQueueBucket::Import | DownloadQueueBucket::HistoryFailed
+        );
     if item.attention_reason.is_none() {
         item.attention_reason = if item.attention_required {
             Some("requires attention".to_string())
@@ -560,7 +584,6 @@ fn annotate_download_queue_item(
             None
         };
     }
-    item
 }
 fn download_queue_projection_key(item: &DownloadQueueItem) -> String {
     if item.client_id.trim().is_empty() {

@@ -250,11 +250,13 @@ struct AppScratchSpace;
 
 impl ScratchSpace for AppScratchSpace {
     async fn free_bytes(&self, scratch: &Path) -> Option<u64> {
-        match crate::disk::capacity::StorageCapacity::process()
-            .refresh(scratch.to_path_buf(), SCRATCH_SPACE_READ_TIMEOUT)
-            .await
+        match crate::transcoding::jobs::scratch_free_bytes(
+            scratch,
+            SCRATCH_SPACE_READ_TIMEOUT,
+        )
+        .await
         {
-            Ok(space) => Some(space.available_bytes),
+            Ok(free) => Some(free),
             Err(error) => {
                 warn!(error = %error, "could not read the transcode scratch's free space");
                 None

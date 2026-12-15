@@ -178,6 +178,7 @@ async fn run_import(
                     error_message: Some(error.to_string()),
                     reason_code: error.reason().map(str::to_string),
                     needs_reconciliation: false,
+                    disc_copy_end: None,
                     source_cleanup_failed: true,
                     release_burned: false,
                     release_refused: false,
@@ -418,6 +419,7 @@ async fn carry_out_import_rejection(
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
     };
@@ -1779,6 +1781,7 @@ async fn hold_replacement_for_manual_resolution(
             .or((code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED).then_some(code))
             .map(str::to_owned),
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent,
     };
@@ -2184,6 +2187,7 @@ async fn import_additional_movie_download(
             upgrade_previous_path: None,
             reason_code: None,
             needs_reconciliation: false,
+            disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
         };
@@ -2312,6 +2316,7 @@ async fn import_additional_movie_download(
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
     };
@@ -2481,16 +2486,7 @@ async fn import_movie_download(
             &quality_profile.id,
         )
         .await?;
-        let (detail, message) = match started {
-            disc_import::DiscStart::Queued => (
-                Some(crate::error_reasons::import::DISC_REMUX_QUEUED),
-                "This download is a disc folder. Its film is being copied into one movie file, which this import places when the copy ends.",
-            ),
-            disc_import::DiscStart::Held(detail) => (
-                detail,
-                "This download is a disc folder, not a single movie file. Automatic import is held; use Manual Import to review it.",
-            ),
-        };
+        let (detail, message) = started.hold();
         return hold_replacement_for_manual_resolution(
             app,
             title,
@@ -2698,6 +2694,7 @@ async fn import_movie_download(
                 upgrade_previous_path: None,
                 reason_code: None,
                 needs_reconciliation: false,
+                disc_copy_end: None,
                 source_cleanup_failed: false,
                 declared_extent: None,
             };
@@ -2822,6 +2819,7 @@ async fn import_movie_download(
             upgrade_previous_path: None,
             reason_code: None,
             needs_reconciliation: false,
+            disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
         };
@@ -3109,6 +3107,7 @@ async fn import_movie_download(
                     upgrade_previous_path: outcome.previous_path.clone(),
                     reason_code: truncation_reason.map(str::to_string),
                     needs_reconciliation: false,
+                    disc_copy_end: None,
                     source_cleanup_failed: false,
                     declared_extent: truncation_extent,
                 };
@@ -3395,6 +3394,7 @@ async fn import_movie_download(
         upgrade_previous_path: None,
         reason_code: truncation_reason.map(str::to_string),
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: truncation_extent,
     };
@@ -3626,16 +3626,7 @@ async fn import_series_movie_download(
             &quality_profile.id,
         )
         .await?;
-        let (detail, message) = match started {
-            disc_import::DiscStart::Queued => (
-                Some(crate::error_reasons::import::DISC_REMUX_QUEUED),
-                "This download is a disc folder. Its film is being copied into one movie file, which this import places when the copy ends.",
-            ),
-            disc_import::DiscStart::Held(detail) => (
-                detail,
-                "This download is a disc folder, not a single movie file. Automatic import is held; use Manual Import to review it.",
-            ),
-        };
+        let (detail, message) = started.hold();
         return hold_replacement_for_manual_resolution(
             app,
             title,
@@ -3848,6 +3839,7 @@ async fn import_series_movie_download(
                 upgrade_previous_path: None,
                 reason_code: None,
                 needs_reconciliation: false,
+                disc_copy_end: None,
                 source_cleanup_failed: false,
                 declared_extent: None,
             };
@@ -4175,6 +4167,7 @@ async fn import_series_movie_download(
                         upgrade_previous_path: outcome.previous_path.clone(),
                         reason_code: None,
                         needs_reconciliation: false,
+                        disc_copy_end: None,
                         source_cleanup_failed: false,
                         declared_extent: None,
                     };
@@ -4251,6 +4244,7 @@ async fn import_series_movie_download(
                         upgrade_previous_path: None,
                         reason_code: None,
                         needs_reconciliation: false,
+                        disc_copy_end: None,
                         source_cleanup_failed: false,
                         declared_extent: None,
                     };
@@ -4496,6 +4490,7 @@ async fn import_series_movie_download(
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
     };

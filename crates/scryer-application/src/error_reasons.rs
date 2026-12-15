@@ -6319,6 +6319,8 @@ pub mod import {
     pub const DISC_FORMAT_UNSUPPORTED: &str = "IMPORT_DISC_FORMAT_UNSUPPORTED";
     /// The disc's film is clear and its quality profile names a transcode profile, so a transcode job turns it into one Matroska file; the import is processing until that job places it.
     pub const DISC_REMUX_QUEUED: &str = "IMPORT_DISC_REMUX_QUEUED";
+    /// The transcode job that copied the disc's film ended without placing it: it failed, was refused or was cancelled. The import is held as it was before the copy, for the operator to copy it again or pick a title in Manual Import; the result's `disc_copy_end` carries the job and its own reason.
+    pub const DISC_REMUX_ENDED: &str = "IMPORT_DISC_REMUX_ENDED";
     /// The disc's film is clear, but the title's quality profile names no transcode profile, so nothing can turn the disc into one file and the import is held.
     pub const DISC_NO_REMUX_POLICY: &str = "IMPORT_DISC_NO_REMUX_POLICY";
     /// A play item of the chosen title starts or ends inside a program sequence of its clip other than the one it plays, so it cannot be copied as one byte range. Carries [`DISC_PLAY_ITEM_FACT`].
@@ -6329,6 +6331,10 @@ pub mod import {
     pub const DISC_DOLBY_VISION_UNCLEAR: &str = "IMPORT_DISC_DOLBY_VISION_UNCLEAR";
     /// The chosen title has Dolby Vision and the transcode profile would lose it: the profile copies the video and converts the audio, or it keeps Dolby Vision but encodes with settings that rule out every encoder that writes it (a format other than AV1, GPU only, a pinned encoder other than SVT-AV1 or libaom, or 8 bits). A profile that copies every track, or encodes to 10-bit AV1 with SVT-AV1 or libaom, keeps it, so the title is held rather than written without it.
     pub const DISC_DOLBY_VISION_NEEDS_REMUX: &str = "IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX";
+    /// Another title of this download's disc, or the title of another of its discs, is already being copied into a movie file for this import, so this pick was not copied.
+    pub const DISC_OTHER_TITLE_QUEUED: &str = "IMPORT_DISC_OTHER_TITLE_QUEUED";
+    /// This download's disc import already placed a movie file copied from the disc, so no other pick of the download is queued or copied. The download and the library file are kept.
+    pub const DISC_TITLE_ALREADY_PLACED: &str = "IMPORT_DISC_TITLE_ALREADY_PLACED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         DISC_TITLE_UNCLEAR,
@@ -6340,11 +6346,14 @@ pub mod import {
         DISC_STILL_OR_INTERACTIVE,
         DISC_FORMAT_UNSUPPORTED,
         DISC_REMUX_QUEUED,
+        DISC_REMUX_ENDED,
         DISC_NO_REMUX_POLICY,
         DISC_SEAM_UNALIGNED,
         DISC_LAYOUT_TOO_LARGE,
         DISC_DOLBY_VISION_UNCLEAR,
         DISC_DOLBY_VISION_NEEDS_REMUX,
+        DISC_OTHER_TITLE_QUEUED,
+        DISC_TITLE_ALREADY_PLACED,
         INCUMBENT_OTHER_QUALITY_PROFILE,
         DESTINATION_OTHER_QUALITY_PROFILE,
         QUALITY_PROFILE_NOT_ON_TITLE,

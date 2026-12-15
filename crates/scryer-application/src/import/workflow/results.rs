@@ -298,6 +298,7 @@ async fn execute_history_retry(
                 // that found the library file is the source's own entry, is
                 // never taken for an import however much this attempt placed.
                 needs_reconciliation: error.requires_manual_reconciliation(),
+                disc_copy_end: None,
                 release_burned: false,
                 release_refused: false,
                 title_id: release_evidence
@@ -617,6 +618,39 @@ pub(crate) async fn should_remove_terminal_download(
     }
 }
 
+/// What the imports of a download say about its sources, for a cleanup
+/// without a claim of its own: read by its canonical id, or by its client
+/// entry when Scryer holds none. `None` when an import holds them, or when
+/// that could not be read, so nothing is removed or changed.
+async fn unclaimed_cleanup_sources(
+    app: &AppUseCase,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+    client_id: &str,
+    client_type: &str,
+    download_client_item_id: &str,
+) -> Option<crate::DownloadImportSources> {
+    let read = match canonical_download_id {
+        Some(download_id) => sources_held_by_import(app, download_id).await,
+        None => {
+            let locator = crate::ClientJobLocator::new(
+                Some(client_id).filter(|id| !id.trim().is_empty()),
+                client_type,
+                download_client_item_id,
+            );
+            sources_held_by_import_for_entry(app, &locator).await
+        }
+    };
+    match read {
+        Ok(sources) if sources.held => None,
+        Ok(sources) => Some(sources),
+        Err(error) => {
+            tracing::warn!(download_id = ?canonical_download_id, client_type, download_client_item_id, error = %error,
+                "could not tell whether the download's sources are still held; cleanup deferred until they read");
+            None
+        }
+    }
+}
+
 /// Remove a terminal download's entry from its client, subject to the
 /// seeding-aware gate.
 ///
@@ -783,6 +817,24 @@ async fn reconcile_terminal_download_cleanup(
                         Some(report(decision.reason, Some(SeedingReleaseAction::Removed)));
                 }
                 scryer_domain::SeedGoalMetAction::StopSeeding => {
+                    // Stopping changes the client's entry, so a download whose
+                    // sources an import holds is left seeding as it is.
+                    if record.is_none()
+                        && unclaimed_cleanup_sources(
+                            app,
+                            canonical_download_id,
+                            client_id,
+                            client_type,
+                            download_client_item_id,
+                        )
+                        .await
+                        .is_none()
+                    {
+                        return TerminalDownloadCleanup::gated(
+                            TerminalDownloadCleanupOutcome::RetryableFailure,
+                            report(decision.reason, None),
+                        );
+                    }
                     let stopped = stop_seeding_for_terminal_download(
                         app,
                         client_id,
@@ -881,22 +933,21 @@ async fn reconcile_terminal_download_cleanup(
     // no write.
     let mut library_holds_payload = library_holds_payload;
     let mut library_file_unsettled = library_file_unsettled.to_vec();
-    if record.is_none()
-        && let Some(download_id) = canonical_download_id
-    {
-        match sources_held_by_import(app, download_id).await {
-            Ok(sources) if sources.held => {
-                return TerminalDownloadCleanup::bare(
-                    TerminalDownloadCleanupOutcome::RetryableFailure,
-                );
-            }
-            Ok(sources) => {
+    if record.is_none() {
+        match unclaimed_cleanup_sources(
+            app,
+            canonical_download_id,
+            client_id,
+            client_type,
+            download_client_item_id,
+        )
+        .await
+        {
+            Some(sources) => {
                 library_holds_payload |= sources.library_holds_payload;
                 library_file_unsettled.extend(sources.library_file_unsettled);
             }
-            Err(error) => {
-                tracing::warn!(%download_id, error = %error,
-                    "could not tell whether the download's sources are still held; cleanup deferred until they read");
+            None => {
                 return TerminalDownloadCleanup::bare(
                     TerminalDownloadCleanupOutcome::RetryableFailure,
                 );

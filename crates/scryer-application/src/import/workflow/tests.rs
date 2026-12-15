@@ -1207,6 +1207,7 @@ mod tests {
             upgrade_previous_path: None,
             reason_code: None,
             needs_reconciliation: false,
+            disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
         };
@@ -1383,6 +1384,7 @@ mod tests {
             upgrade_previous_path: None,
             reason_code: None,
             needs_reconciliation: false,
+            disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
         };
@@ -1423,6 +1425,7 @@ mod tests {
             upgrade_previous_path: None,
             reason_code: None,
             needs_reconciliation: false,
+            disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
         };

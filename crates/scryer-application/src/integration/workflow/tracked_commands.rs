@@ -363,7 +363,11 @@ fn apply_tracked_download_activity_projection(
             item.state = DownloadQueueState::Completed;
             item.progress_percent = 100;
             item.remaining_seconds = Some(0);
-            item.attention_required = true;
+            // A disc title whose copy is queued or running is held only
+            // until that copy ends: it stays an import in progress, and asks
+            // nothing of the operator.
+            let copying_disc = waits_for_disc_copy(item);
+            item.attention_required = !copying_disc;
             // The block is authoritative over any *finished automatic* import
             // record (a stale Failed/Skipped/Completed must not repaint the
             // row), but a manual import the operator just queued or that is
@@ -391,7 +395,8 @@ fn apply_tracked_download_activity_projection(
                 && item
                     .import_type
                     .is_some_and(|import_type| import_type != ImportType::ManualImport);
-            let keep_import_status = (matches!(
+            let keep_import_status = copying_disc
+                || (matches!(
                 item.import_status,
                 Some(ImportStatus::Pending | ImportStatus::Running | ImportStatus::Processing)
             ) && !stopped_automatic_import)
@@ -417,11 +422,65 @@ fn apply_tracked_download_activity_projection(
 fn tracked_download_queue_snapshot(item: &TrackedDownload) -> TrackedDownloadQueueMetadata {
     TrackedDownloadQueueMetadata::from(item)
 }
-fn tracked_download_activity_queue_item(item: &TrackedDownload) -> DownloadQueueItem {
-    let tracked = tracked_download_queue_snapshot(item);
-    let mut item = tracked.client_item.clone();
-    apply_tracked_download_activity_projection(&mut item, &tracked);
-    item
+/// A tracked download's queue row, laid over the row the queue holds when it
+/// is staged.
+struct TrackedActivityItem(TrackedDownloadQueueMetadata);
+
+impl TrackedActivityItem {
+    /// The row from the tracker alone.
+    fn queue_item(&self) -> DownloadQueueItem {
+        let mut item = self.0.client_item.clone();
+        apply_tracked_download_activity_projection(&mut item, &self.0);
+        item
+    }
+
+    /// The row from the tracker over `staged`, the row the queue holds: an
+    /// import's stored result reaches the queue when it is written, and the
+    /// tracker never holds it. The poll lays the tracker over a row read with
+    /// that result in the same order, so the row published now is the row the
+    /// next poll publishes.
+    fn queue_item_over(&self, staged: Option<&DownloadQueueItem>) -> DownloadQueueItem {
+        let mut item = self.0.client_item.clone();
+        if let Some(staged) = staged {
+            carry_stored_import_result(staged, &mut item);
+            refresh_download_queue_item_attention(&mut item);
+        }
+        apply_tracked_download_activity_projection(&mut item, &self.0);
+        item
+    }
+}
+
+/// Carry onto `item` the finished import `staged` shows from its stored
+/// record. A record names its import type, and the tracker's projection only
+/// ever clears that; a running import's status is the tracker's own, so only
+/// a finished one is carried.
+fn carry_stored_import_result(staged: &DownloadQueueItem, item: &mut DownloadQueueItem) {
+    let finished = matches!(
+        staged.import_status,
+        Some(ImportStatus::Completed | ImportStatus::Failed | ImportStatus::Skipped)
+    );
+    if !finished || staged.import_type.is_none() || item.import_type.is_some() {
+        return;
+    }
+    item.import_status = staged.import_status;
+    item.import_type = staged.import_type;
+    item.import_transfer_phase = staged.import_transfer_phase;
+    item.import_transfer_bytes = staged.import_transfer_bytes;
+    item.import_transfer_total_bytes = staged.import_transfer_total_bytes;
+    item.import_transfer_started_at.clone_from(&staged.import_transfer_started_at);
+    item.import_transfer_updated_at.clone_from(&staged.import_transfer_updated_at);
+    item.imported_at.clone_from(&staged.imported_at);
+    if staged.import_error_message.is_some() {
+        item.import_error_code = staged.import_error_code;
+        item.import_error_message.clone_from(&staged.import_error_message);
+        item.attention_reason.clone_from(&staged.attention_reason);
+        item.attention_reason_code.clone_from(&staged.attention_reason_code);
+        item.attention_declared_extent.clone_from(&staged.attention_declared_extent);
+    }
+}
+
+fn tracked_download_activity_queue_item(item: &TrackedDownload) -> TrackedActivityItem {
+    TrackedActivityItem(tracked_download_queue_snapshot(item))
 }
 fn overlay_tracked_download_activity_items(
     tracker: &crate::tracked_downloads::TrackedDownloadService,
@@ -460,14 +519,18 @@ fn overlay_tracked_download_activity_items(
 async fn publish_runtime_tracked_download_and_activity_item(
     app: &AppUseCase,
     tracker: &crate::tracked_downloads::TrackedDownloadService,
-    item: Option<DownloadQueueItem>,
+    item: Option<TrackedActivityItem>,
 ) {
     publish_runtime_tracked_download_snapshot_cache(app, tracker).await;
-    if let Some(item) = item {
+    if let Some(activity) = item {
+        // Keyed as the poll keys it, by the projected row.
+        let base = activity.queue_item();
         app.runtime
             .acquisition
             .download_queue_snapshot
-            .stage_upserts(vec![item])
+            .stage_upsert_over(base, |staged, item| {
+                *item = activity.queue_item_over(staged);
+            })
             .await;
     }
 }
@@ -2829,11 +2892,12 @@ async fn handle_tracked_download_command(
             source_identity: _,
             canonical_download_id,
             record_completed_at,
+            proven_by_placement,
             reply,
         } => {
             use crate::tracked_downloads::{
                 ManualImportRecoveryOutcome, ManualImportRecoveryVerdict,
-                manual_import_recovery_verdict,
+                manual_import_recovery_verdict, placed_import_recovery_verdict,
             };
 
             // Only the canonical download the record names can be recovered;
@@ -2860,8 +2924,12 @@ async fn handle_tracked_download_command(
             // merely reuses the item id (see `manual_import_recovery_verdict`),
             // and an already-imported download is reported as unchanged so the
             // caller does not keep acting on it every tick.
-            if manual_import_recovery_verdict(tracked, record_completed_at)
-                != ManualImportRecoveryVerdict::MarkImported
+            let verdict = if proven_by_placement {
+                placed_import_recovery_verdict(tracked, record_completed_at)
+            } else {
+                manual_import_recovery_verdict(tracked, record_completed_at)
+            };
+            if verdict != ManualImportRecoveryVerdict::MarkImported
             {
                 let _ = reply.send(Ok(ManualImportRecoveryOutcome::Unchanged));
                 return;

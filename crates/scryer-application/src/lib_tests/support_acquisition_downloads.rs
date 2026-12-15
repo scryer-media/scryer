@@ -462,6 +462,18 @@ pub(super) struct TrackingDownloadSubmissionRepo {
     pub(super) identity_state_reasons: Arc<Mutex<HashMap<String, String>>>,
     pub(super) identity_state_details: Arc<Mutex<HashMap<String, String>>>,
     pub(super) tracked_states: TrackedDownloadStates,
+    /// Every `record_identity_tracked_state_for_download` call as
+    /// (canonical download, source, state, reason), in order.
+    pub(super) download_tracked_states: Arc<
+        Mutex<
+            Vec<(
+                Option<scryer_domain::download_identity::DownloadId>,
+                Option<ClientJobLocator>,
+                String,
+                Option<String>,
+            )>,
+        >,
+    >,
     pub(super) pending_cleanup: Arc<Mutex<HashSet<scryer_domain::download_identity::DownloadId>>>,
     pub(super) settled_cleanup:
         Arc<Mutex<HashMap<scryer_domain::download_identity::DownloadId, String>>>,
@@ -1665,6 +1677,25 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
             .await
             .get(&download_source_identity_key(identity))
             .cloned())
+    }
+
+    async fn record_identity_tracked_state_for_download(
+        &self,
+        canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+        identity: &DownloadSubmissionIdentity,
+        source_identity: Option<&ClientJobLocator>,
+        tracked_state: &str,
+        reason: Option<&str>,
+        detail: Option<&str>,
+    ) -> AppResult<()> {
+        self.download_tracked_states.lock().await.push((
+            canonical_download_id.copied(),
+            source_identity.cloned(),
+            tracked_state.to_string(),
+            reason.map(str::to_string),
+        ));
+        self.record_identity_tracked_state(identity, source_identity, tracked_state, reason, detail)
+            .await
     }
 
     async fn record_identity_tracked_state(

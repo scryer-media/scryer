@@ -21,6 +21,9 @@ pub const EXECUTOR_UNAVAILABLE: &str = "TRANSCODE_JOB_EXECUTOR_UNAVAILABLE";
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
 /// The media file's container is not one a transcode reads.
 pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
+/// The profile copies the video and every audio track and the media file
+/// is already Matroska, so a transcode would change nothing.
+pub const NOTHING_TO_CHANGE: &str = "TRANSCODE_JOB_NOTHING_TO_CHANGE";
 /// The media file has attachments, no track beside the video to carry them
 /// in the side stream, and a container whose header the join cannot read
 /// them from (only Matroska's); `guard` holds the pass builder's code.
@@ -180,6 +183,7 @@ pub const ALL: &[&str] = &[
     EXECUTOR_UNAVAILABLE,
     SOURCE_NOT_ANALYZED,
     SOURCE_FORMAT_UNSUPPORTED,
+    NOTHING_TO_CHANGE,
     ATTACHMENTS_WITHOUT_SIDE_TRACK,
     ATTACHMENTS_LOST,
     SUBTITLE_UNSUPPORTED,
@@ -312,6 +316,9 @@ pub const DISC_ITEM_FACT: &str = "discItem";
 /// The track of a disc job's piece a refusal is about, by its position in
 /// the piece from 0.
 pub const DISC_TRACK_FACT: &str = "discTrack";
+/// The clip of a disc job a refusal is about, by its path in the disc
+/// folder (`BDMV/STREAM/00010.m2ts`).
+pub const DISC_CLIP_FACT: &str = "discClip";
 /// A Dolby Vision profile number, as a record states it.
 pub const DOVI_PROFILE_FACT: &str = "doviProfile";
 /// The Dolby Vision profile a job's output was to have.
@@ -349,6 +356,7 @@ pub const ALL_FACTS: &[&str] = &[
     SIGNAL_FACT,
     DISC_ITEM_FACT,
     DISC_TRACK_FACT,
+    DISC_CLIP_FACT,
     DOVI_PROFILE_FACT,
     EXPECTED_DOVI_PROFILE_FACT,
     DOVI_COMPATIBILITY_FACT,

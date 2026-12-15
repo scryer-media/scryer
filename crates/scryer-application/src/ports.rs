@@ -10059,6 +10059,14 @@ pub const ARCHIVE_HOLD_REASON_PAYLOAD_KEY: &str = "archive_processing_hold_reaso
 /// interrupted release can be told apart from an import that never held.
 pub const ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY: &str = "archive_processing_released";
 
+/// Import payload key set on a disc import before its disc job is queued:
+/// the job reads the disc download, and the import places a file copied from
+/// it. While any import of a download carries it, no cleanup removes the
+/// download, its client entry or its files; only the operator's own removal
+/// does. Nothing clears it, and an operator's release of held sources is
+/// refused for it.
+pub const DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: &str = "disc_download_kept";
+
 /// Import payload key set when the download's file turned out to be the
 /// library file itself. While any import of a download carries it, the
 /// download's client entry is removed without its data.
@@ -10127,6 +10135,18 @@ pub struct DownloadImportSources {
     pub library_file_unsettled: Vec<UnsettledLibraryFile>,
 }
 
+/// One import's new status and result, for
+/// [`ImportRepository::update_import_statuses`].
+#[derive(Clone, Debug)]
+pub struct ImportStatusUpdate {
+    pub import_id: String,
+    pub status: ImportStatus,
+    pub result_json: Option<String>,
+    /// Leave the import as it is when it is already completed, decided in
+    /// the same statement as the write.
+    pub keep_completed: bool,
+}
+
 #[async_trait]
 pub trait ImportRepository: Send + Sync {
     async fn set_archive_processing_pending(
@@ -10136,6 +10156,16 @@ pub trait ImportRepository: Send + Sync {
     ) -> AppResult<()> {
         Err(AppError::Repository(
             "archive source preservation is unavailable".into(),
+        ))
+    }
+
+    /// Mark the disc import `import_id` with `DISC_DOWNLOAD_KEPT_PAYLOAD_KEY`,
+    /// under the download's retry lock. Refused when a source cleanup already
+    /// owns the download. A store that cannot keep the mark refuses, so no
+    /// disc job starts without it.
+    async fn keep_disc_download(&self, _import_id: &str) -> AppResult<()> {
+        Err(AppError::Repository(
+            "disc download preservation is unavailable".into(),
         ))
     }
 
@@ -10333,6 +10363,23 @@ pub trait ImportRepository: Send + Sync {
         status: ImportStatus,
         result_json: Option<String>,
     ) -> AppResult<()>;
+
+    /// [`Self::update_import_status`] for several imports, in one write.
+    async fn update_import_statuses(&self, updates: &[ImportStatusUpdate]) -> AppResult<()> {
+        for update in updates {
+            if update.keep_completed
+                && self
+                    .get_import_by_id(&update.import_id)
+                    .await?
+                    .is_some_and(|record| record.status == ImportStatus::Completed)
+            {
+                continue;
+            }
+            self.update_import_status(&update.import_id, update.status, update.result_json.clone())
+                .await?;
+        }
+        Ok(())
+    }
 
     async fn update_import_transfer_progress(
         &self,

@@ -1642,11 +1642,20 @@ pub(super) struct TrackingImportRepo {
     pub(super) retry_finished_states: Arc<Mutex<Vec<TrackedDownloadState>>>,
     /// Held-source reads of one download.
     pub(super) held_reads_per_download: Arc<std::sync::atomic::AtomicUsize>,
+    /// Refuse to mark a disc download kept, as a store that cannot would.
+    pub(super) keep_disc_download_fails: Arc<std::sync::atomic::AtomicBool>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
+    serde_json::from_str::<serde_json::Value>(&record.payload_json).is_ok_and(|payload| {
+        payload["archive_processing_pending"] == true
+            || payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true
+    })
+}
+
+fn tracking_payload_keeps_disc(record: &ImportRecord) -> bool {
     serde_json::from_str::<serde_json::Value>(&record.payload_json)
-        .is_ok_and(|payload| payload["archive_processing_pending"] == true)
+        .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true)
 }
 
 #[async_trait]
@@ -1672,6 +1681,25 @@ impl ImportRepository for TrackingImportRepo {
                 object.remove(crate::ARCHIVE_HOLD_REASON_PAYLOAD_KEY);
             }
         }
+        record.payload_json = payload.to_string();
+        Ok(())
+    }
+
+    async fn keep_disc_download(&self, import_id: &str) -> AppResult<()> {
+        if self
+            .keep_disc_download_fails
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository("disc download mark failed".into()));
+        }
+        let mut records = self.records.lock().await;
+        let record = records
+            .iter_mut()
+            .find(|record| record.id == import_id)
+            .ok_or_else(|| AppError::NotFound(format!("import record {import_id}")))?;
+        let mut payload: serde_json::Value =
+            serde_json::from_str(&record.payload_json).unwrap_or_else(|_| serde_json::json!({}));
+        payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] = true.into();
         record.payload_json = payload.to_string();
         Ok(())
     }
@@ -1719,6 +1747,12 @@ impl ImportRepository for TrackingImportRepo {
                 ));
             }
             let listed = import_ids.contains(&record.id);
+            if tracking_payload_keeps_disc(record) {
+                return Err(AppError::validation_refused(
+                    "WORKFLOW_DISC_DOWNLOAD_KEPT",
+                    "a disc import of this download keeps its sources",
+                ));
+            }
             if listed && record.status != ImportStatus::Completed {
                 return Err(AppError::Validation("the import changed".into()));
             }
@@ -1776,9 +1810,7 @@ impl ImportRepository for TrackingImportRepo {
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let canonical_ids = self.canonical_ids.lock().await;
         Ok(self.records.lock().await.iter().any(|record| {
-            canonical_ids.get(&record.id) == Some(download_id)
-                && serde_json::from_str::<serde_json::Value>(&record.payload_json)
-                    .is_ok_and(|payload| payload["archive_processing_pending"] == true)
+            canonical_ids.get(&record.id) == Some(download_id) && tracking_payload_has_hold(record)
         }))
     }
 
@@ -1796,7 +1828,8 @@ impl ImportRepository for TrackingImportRepo {
             }
             let payload =
                 serde_json::from_str::<serde_json::Value>(&record.payload_json).unwrap_or_default();
-            answer.held |= payload["archive_processing_pending"] == true;
+            answer.held |= payload["archive_processing_pending"] == true
+                || payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true;
             answer.library_holds_payload |= payload[crate::LIBRARY_HOLDS_PAYLOAD_KEY] == true;
             for file in crate::UnsettledLibraryFile::from_payload(&payload) {
                 if !answer.library_file_unsettled.contains(&file) {

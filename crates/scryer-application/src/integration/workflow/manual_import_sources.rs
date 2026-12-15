@@ -231,6 +231,11 @@ impl AppUseCase {
             .filter(|candidate| mapped_candidate_ids.contains(candidate.id.as_str()))
             .collect::<Vec<_>>();
         drop(mapped_candidate_ids);
+        // A pick that maps a clip of a Blu-ray folder is a disc pick.
+        let pick_is_disc = mapped_candidates.iter().any(|candidate| {
+            let path = crate::stored_paths::stored_path_to_path_buf(&candidate.canonical_path);
+            crate::import::disc_folder_pick::blu_ray_folder_root(&path).is_some()
+        });
         for candidate in mapped_candidates {
             let source = crate::stored_paths::stored_path_to_path_buf(&candidate.canonical_path);
             let qualified = crate::import_workflow::qualify_manual_import_video_under_roots(
@@ -247,6 +252,15 @@ impl AppUseCase {
             }
         }
 
+        // A disc import that placed its file, or waits for its copy, takes
+        // no other pick: refused by its own code, never answered with the
+        // import already queued. The queue's transaction decides it again.
+        self.require_disc_pick_allowed(
+            &source_identity,
+            selection.canonical_download_id.as_ref(),
+            pick_is_disc,
+        )
+        .await?;
         let active_manual_import = crate::import_workflow::find_active_manual_import_for_source(
             self,
             Some(client_id),

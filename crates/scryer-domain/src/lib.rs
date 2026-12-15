@@ -4278,6 +4278,10 @@ pub struct ImportResult {
     /// whatever the attempt recorded before it stopped.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub needs_reconciliation: bool,
+    /// For an import whose disc copy ended without placing its title, how
+    /// the copy's job ended; `None` otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disc_copy_end: Option<DiscCopyEnd>,
     /// The attempt placed and cataloged its files, and then the removal of
     /// their sources could not finish. It is never taken as imported: until
     /// a later pass settles whether the download's file is the library file,
@@ -4304,6 +4308,20 @@ pub struct ImportResult {
     /// path; `None` for an in-place upgrade or a first import. In-process only.
     #[serde(skip)]
     pub upgrade_previous_path: Option<String>,
+}
+
+/// How the disc job that copied an import's title ended, when it ended
+/// without placing it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiscCopyEnd {
+    /// The job.
+    pub job_id: String,
+    /// How it ended, as the job store names it: `failed`, `refused` or
+    /// `cancelled`.
+    pub state: String,
+    /// The job's own reason code; `None` for a cancel, which has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason_code: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

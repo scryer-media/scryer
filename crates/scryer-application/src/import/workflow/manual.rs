@@ -2270,6 +2270,10 @@ pub async fn begin_manual_import_selection(
     let authorized =
         authorize_manual_import_source(app, actor, client_id, &client_type, source_ref, title_id)
             .await?;
+    // A disc import of the download that placed its file, or waits for its
+    // copy, refuses with its own code whatever the live row says.
+    app.require_disc_pick_allowed(&authorized.identity, None, false)
+        .await?;
     // Same gate the queue row's Manual Import button is drawn from, so the two
     // can never disagree about which downloads may be imported by hand.
     app.require_manual_import_eligible_source(&authorized.identity)
@@ -3114,6 +3118,10 @@ pub struct ManualImportExecutionResult {
     pub next_retry_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub file_results: Vec<ManualImportFileResult>,
+    /// For a picked disc title whose copy ended without placing it, how the
+    /// copy's job ended; `None` otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disc_copy_end: Option<scryer_domain::DiscCopyEnd>,
     pub completed_at: DateTime<Utc>,
 }
 fn manual_import_error_from_skip_reason(skip_reason: Option<ImportSkipReason>) -> ImportErrorCode {
@@ -3181,6 +3189,7 @@ pub(crate) fn manual_import_result_json(
         retry_attempts: 0,
         next_retry_at: None,
         file_results,
+        disc_copy_end: None,
         completed_at: Utc::now(),
     })
     .ok()
@@ -3208,6 +3217,7 @@ fn manual_import_pending_result_json(
         retry_attempts,
         next_retry_at,
         file_results,
+        disc_copy_end: None,
         completed_at: Utc::now(),
     })
     .ok()
@@ -5138,6 +5148,7 @@ async fn recover_completed_manual_imports(
                 source_identity.clone(),
                 canonical_download_id,
                 recovery.record_completed_at,
+                recovery.proven_by_placement,
             )
             .await
         {
@@ -5179,6 +5190,9 @@ struct CompletedManualImportRecovery {
     /// `updated_at`. Only a tracked download the client finished before this
     /// may be terminalized on the strength of the record.
     record_completed_at: DateTime<Utc>,
+    /// The record placed a file copied from this very download, a disc
+    /// import, which proves the import whatever the tracked row restored.
+    proven_by_placement: bool,
 }
 
 fn import_record_completed_at(record: &ImportRecord) -> Option<DateTime<Utc>> {
@@ -5200,8 +5214,10 @@ fn completed_manual_import_recovery(
     if record.import_type != ImportType::ManualImport || record.status != ImportStatus::Completed {
         return None;
     }
-    let result =
-        serde_json::from_str::<ManualImportExecutionResult>(record.result_json.as_deref()?).ok()?;
+    let result_json = record.result_json.as_deref()?;
+    let Ok(result) = serde_json::from_str::<ManualImportExecutionResult>(result_json) else {
+        return placed_disc_pick_recovery(record, result_json);
+    };
     // Skipped mappings (movie samples/extras beside the primary) were never
     // attempted; only attempted mappings must have succeeded.
     let attempted = result
@@ -5239,6 +5255,46 @@ fn completed_manual_import_recovery(
             &record.source_ref,
         ),
         record_completed_at,
+        proven_by_placement: false,
+    })
+}
+
+/// A picked disc title is placed by the canonical movie import, which
+/// records its own result on the manual record. A placed one, or one whose
+/// movie already held the file this download placed, recovers its download
+/// like any completed manual import.
+fn placed_disc_pick_recovery(
+    record: &ImportRecord,
+    result_json: &str,
+) -> Option<CompletedManualImportRecovery> {
+    let result = serde_json::from_str::<ImportResult>(result_json).ok()?;
+    let kept = serde_json::from_str::<serde_json::Value>(&record.payload_json)
+        .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
+    let placed = result.decision == ImportDecision::Imported
+        || (result.skip_reason == Some(ImportSkipReason::AlreadyImported)
+            && result.reason_code.as_deref()
+                == Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD));
+    if !kept
+        || !placed
+        || result.import_id != record.id
+        || record.source_system.trim().is_empty()
+        || record.source_ref.trim().is_empty()
+    {
+        return None;
+    }
+    let client_id = record
+        .source_client_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())?;
+    Some(CompletedManualImportRecovery {
+        source_identity: ClientJobLocator::new(
+            Some(client_id),
+            &record.source_system,
+            &record.source_ref,
+        ),
+        record_completed_at: import_record_completed_at(record)?,
+        proven_by_placement: true,
     })
 }
 
@@ -5329,6 +5385,7 @@ impl ManualCleanupRetry {
             retry_attempts,
             next_retry_at: None,
             file_results: self.file_results.clone(),
+            disc_copy_end: None,
             completed_at: Utc::now(),
         })
         .ok()
@@ -5382,6 +5439,7 @@ impl QueuedManualImportOutcome {
             upgrade_previous_path: None,
             reason_code: None,
             needs_reconciliation: false,
+            disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
         };
@@ -5946,6 +6004,7 @@ mod manual_import_recovery_tests {
                 declared_extent: None,
                 reason_code: None,
             }],
+            disc_copy_end: None,
             completed_at: Utc::now(),
         };
         ImportRecord {
@@ -6381,6 +6440,22 @@ mod manual_import_recovery_tests {
             Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
         );
         assert!(completed_manual_import_recovery(&record).is_none());
+
+        // The stored result names the wait on its file only; another pick of
+        // the kept download is refused by it.
+        let kept =
+            serde_json::json!({ crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: true }).to_string();
+        assert_eq!(
+            crate::disc_pick_refusal(
+                record.status,
+                Some(&kept),
+                record.result_json.as_deref(),
+                false,
+            )
+            .and_then(|refusal| refusal.validation_reason().map(str::to_string))
+            .as_deref(),
+            Some(crate::error_reasons::import::DISC_OTHER_TITLE_QUEUED)
+        );
     }
 
     /// A disc hold keeps its own code and still fails the import; a real

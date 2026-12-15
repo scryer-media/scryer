@@ -43,6 +43,12 @@ pub(crate) async fn complete_disc_import(
         )
     })?;
     if record.status == ImportStatus::Completed {
+        // A stop after the import was written may have left the download
+        // unmarked and its row unsettled; both are safe to repeat.
+        if let Err(error) = imports.keep_disc_download(import_id).await {
+            tracing::warn!(import_id, error = %error, "could not keep an already placed disc import's download");
+        }
+        settle_placed_disc_download(app, import_id, SettleRow::Now).await;
         return Ok(DiscImportPlacement::AlreadyPlaced);
     }
     let source = disc_import_source(app, &record).await?;
@@ -61,6 +67,9 @@ pub(crate) async fn complete_disc_import(
     imports
         .set_archive_processing_pending(import_id, true)
         .await?;
+    // A disc import queued before the mark existed gets it before its file
+    // lands: from here the library holds a file copied from the download.
+    imports.keep_disc_download(import_id).await?;
     let _location_guard = app
         .acquire_location_title_mutation(
             &crate::location::ownership_guard::COMPLETED_IMPORT_ENTRY,
@@ -118,13 +127,376 @@ pub(crate) async fn complete_disc_import(
         }
     };
     if result.decision != ImportDecision::Imported {
+        if placed_by_this_download(&result) {
+            // The title already holds the file this download placed: the
+            // import is complete, and this copy is not used.
+            let settled = ImportResult {
+                error_message: Some(DISC_TITLE_ALREADY_PLACED_MESSAGE.to_string()),
+                ..result
+            };
+            app.update_import_status_and_notify(
+                import_id,
+                ImportStatus::Completed,
+                serde_json::to_string(&settled).ok(),
+            )
+            .await?;
+            settle_placed_disc_download(app, import_id, SettleRow::Now).await;
+            return Ok(DiscImportPlacement::NotPlaced(Box::new(settled)));
+        }
         return Ok(DiscImportPlacement::NotPlaced(Box::new(result)));
     }
-    apply_original_choice_to_disc_download(app, import_id).await;
+    settle_placed_disc_download(app, import_id, SettleRow::Now).await;
     Ok(DiscImportPlacement::Placed)
 }
 
-async fn apply_original_choice_to_disc_download(_app: &AppUseCase, _import_id: &str) {}
+/// The tracked-state reason a disc download's row is recorded imported
+/// under once its import placed the copied title.
+pub(crate) const DISC_IMPORT_PLACED_TRACKED_STATE_REASON: &str = "disc_import_placed";
+
+/// The import's word for a disc title whose movie already holds the file
+/// this download placed.
+const DISC_TITLE_ALREADY_PLACED_MESSAGE: &str = "This download already placed a file for this movie, so the title copied from its disc was not imported. The file in the library was kept.";
+
+/// Whether the import judged that the movie already holds a file this
+/// download placed.
+fn placed_by_this_download(result: &ImportResult) -> bool {
+    result.skip_reason == Some(scryer_domain::ImportSkipReason::AlreadyImported)
+        && result.reason_code.as_deref()
+            == Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD)
+}
+
+/// How [`settle_placed_disc_download`] tells the tracked row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SettleRow {
+    /// Wait for the tracked-download service's answer.
+    Now,
+    /// Ask without waiting, for a caller that may run before that service
+    /// does, as the settling of a job that died with Scryer can.
+    Later,
+}
+
+/// Record the disc download of the placed import `import_id` as imported:
+/// durably, so a restart restores the row imported, then on the tracked row.
+/// The import's mark keeps every cleanup from removing or changing the
+/// download, so its row ends with nothing left to do. A failure is logged;
+/// the import's own recovery asks again.
+pub(crate) async fn settle_placed_disc_download(app: &AppUseCase, import_id: &str, how: SettleRow) {
+    let imports = &app.services.workflow.imports;
+    let record = match imports.get_import_by_id(import_id).await {
+        Ok(Some(record)) => record,
+        Ok(None) => return,
+        Err(error) => {
+            tracing::warn!(import_id, error = %error, "could not read a placed disc import to settle its download");
+            return;
+        }
+    };
+    let locator = ClientJobLocator::new(
+        record.source_client_id.as_deref(),
+        &record.source_system,
+        &record.source_ref,
+    );
+    let canonical_download_id = match imports.canonical_download_id_for_import(import_id).await {
+        Ok(id) => id,
+        Err(error) => {
+            tracing::warn!(import_id, error = %error, "could not read a placed disc import's download");
+            None
+        }
+    };
+    // Without the import's canonical id the store finds the download by
+    // its client entry's live binding.
+    if let Err(error) = app
+        .services
+        .workflow
+        .download_submissions
+        .record_identity_tracked_state_for_download(
+            canonical_download_id.as_ref(),
+            &crate::DownloadSubmissionIdentity::default(),
+            Some(&locator),
+            scryer_domain::TrackedDownloadState::Imported.as_str(),
+            Some(DISC_IMPORT_PLACED_TRACKED_STATE_REASON),
+            None,
+        )
+        .await
+    {
+        tracing::warn!(import_id, error = %error, "could not record a placed disc import's download as imported");
+    }
+    app.runtime
+        .acquisition
+        .invalidate_download_registry_observations();
+    let Some(handle) = app.runtime.acquisition.tracked_download_handle.clone() else {
+        return;
+    };
+    let completed_at = Utc::now();
+    let mark = async move {
+        if let Err(error) = handle
+            .mark_imported_if_awaiting_import_for_download(
+                locator,
+                canonical_download_id,
+                completed_at,
+                true,
+            )
+            .await
+        {
+            tracing::warn!(error = %error, "could not mark a placed disc import's download imported");
+        }
+    };
+    match how {
+        SettleRow::Now => mark.await,
+        SettleRow::Later => {
+            tokio::spawn(mark);
+        }
+    }
+}
+
+/// The import's word for a disc copy that ended without its file.
+const DISC_COPY_ENDED_MESSAGE: &str = "This download is a disc folder. Its film's copy ended before the movie file was made, so nothing was imported. Use Manual Import to copy it again or pick another title.";
+
+/// A disc job that ended without placing its title, and the import it copied
+/// for.
+#[derive(Debug, Clone)]
+pub(crate) struct EndedDiscCopy {
+    pub import_id: String,
+    pub end: scryer_domain::DiscCopyEnd,
+}
+
+/// Settle the imports whose disc copies ended without placing their titles.
+///
+/// An import that still waits for the copy (its copy queued, or another
+/// title refused while it ran), or that an earlier end of the same job
+/// settled, now says the copy ended, with the job's end beside the code.
+/// Anything else is left as it is: an import the copy placed, one the
+/// import judged and recorded itself, or one a later attempt rewrote. The
+/// import stays held as it was before the copy: its status, the download's
+/// sources and the release's standing do not change. One read and one write
+/// for all of them. Runs under the transcode queue's lock, as every write of
+/// a wait does, so the two never cross.
+pub(crate) async fn settle_ended_disc_copies(
+    app: &AppUseCase,
+    ended: &[EndedDiscCopy],
+) -> AppResult<()> {
+    if ended.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<String> = ended.iter().map(|copy| copy.import_id.clone()).collect();
+    let records = app
+        .services
+        .workflow
+        .imports
+        .get_imports_by_ids(&ids)
+        .await?;
+    let ends: std::collections::HashMap<&str, &scryer_domain::DiscCopyEnd> = ended
+        .iter()
+        .map(|copy| (copy.import_id.as_str(), &copy.end))
+        .collect();
+    let updates: Vec<crate::ImportStatusUpdate> = records
+        .iter()
+        .filter(|record| record.status != ImportStatus::Completed)
+        .filter_map(|record| {
+            let end = ends.get(record.id.as_str())?;
+            let result_json = ended_disc_copy_result(
+                record.import_type,
+                record.result_json.as_deref()?,
+                Some(end),
+            )?;
+            Some(crate::ImportStatusUpdate {
+                import_id: record.id.clone(),
+                status: record.status,
+                result_json: Some(result_json),
+                keep_completed: true,
+            })
+        })
+        .collect();
+    if updates.is_empty() {
+        return Ok(());
+    }
+    for update in &updates {
+        tracing::info!(
+            import_id = %update.import_id,
+            "a disc copy ended without its file; the import is held for review"
+        );
+    }
+    app.update_import_statuses_and_notify(updates).await
+}
+
+/// Whether a stored reason waits for the import's disc copy: its copy is
+/// queued, or another pick was refused while the copy ran.
+fn waits_for_disc_copy(reason_code: Option<&str>) -> bool {
+    use crate::error_reasons::import as reason;
+    matches!(
+        reason_code,
+        Some(code) if code == reason::DISC_REMUX_QUEUED || code == reason::DISC_OTHER_TITLE_QUEUED
+    )
+}
+
+/// Whether a stored reason is settled by `end`: it waits for the copy, or
+/// the same job's end settled it before.
+fn settles_with(
+    reason_code: Option<&str>,
+    copy_end: Option<&scryer_domain::DiscCopyEnd>,
+    end: Option<&scryer_domain::DiscCopyEnd>,
+) -> bool {
+    use crate::error_reasons::import as reason;
+    if waits_for_disc_copy(reason_code) {
+        return true;
+    }
+    reason_code == Some(reason::DISC_REMUX_ENDED)
+        && copy_end
+            .zip(end)
+            .is_some_and(|(earlier, end)| earlier.job_id == end.job_id)
+}
+
+/// The reasons of a stored result, read without the rest of it: the
+/// automatic result's own, and a manual result's per file.
+#[derive(serde::Deserialize)]
+struct StoredReasons {
+    reason_code: Option<String>,
+    #[serde(default)]
+    file_results: Vec<StoredFileReason>,
+}
+
+#[derive(serde::Deserialize)]
+struct StoredFileReason {
+    reason_code: Option<String>,
+}
+
+/// Whether `result_json` says the import waits for its disc copy. Such a
+/// write goes through [`AppUseCase::write_disc_import_wait`].
+pub(crate) fn result_waits_for_disc_copy(result_json: &str) -> bool {
+    serde_json::from_str::<StoredReasons>(result_json).is_ok_and(|reasons| {
+        waits_for_disc_copy(reasons.reason_code.as_deref())
+            || reasons
+                .file_results
+                .iter()
+                .any(|file| waits_for_disc_copy(file.reason_code.as_deref()))
+    })
+}
+
+/// The disc copy's end recorded on a stored result that says it ended.
+pub(crate) fn recorded_disc_copy_end(result_json: &str) -> Option<scryer_domain::DiscCopyEnd> {
+    #[derive(serde::Deserialize)]
+    struct Recorded {
+        disc_copy_end: Option<scryer_domain::DiscCopyEnd>,
+    }
+    serde_json::from_str::<Recorded>(result_json)
+        .ok()?
+        .disc_copy_end
+}
+
+/// `json`, an import's result, with its wait for the disc copy turned into
+/// the copy's end, or `None` when it does not wait for it. `end` is the
+/// job's end when it is known.
+pub(crate) fn ended_disc_copy_result(
+    import_type: ImportType,
+    json: &str,
+    end: Option<&scryer_domain::DiscCopyEnd>,
+) -> Option<String> {
+    use crate::error_reasons::import as reason;
+    if import_type == ImportType::ManualImport
+        && let Ok(mut result) = serde_json::from_str::<super::ManualImportExecutionResult>(json)
+    {
+        let earlier = result.disc_copy_end.clone();
+        let top = settles_with(result.reason_code.as_deref(), earlier.as_ref(), end);
+        let mut any = top;
+        for file in &mut result.file_results {
+            if settles_with(file.reason_code.as_deref(), earlier.as_ref(), end) {
+                file.reason_code = Some(reason::DISC_REMUX_ENDED.to_string());
+                file.error_message = Some(DISC_COPY_ENDED_MESSAGE.to_string());
+                any = true;
+            }
+        }
+        if !any {
+            return None;
+        }
+        if top {
+            result.reason_code = Some(reason::DISC_REMUX_ENDED.to_string());
+        }
+        // A skipped manual import's own sentence is its queued file's: it
+        // says the copy ended as that file now does. A failure beside the
+        // copy fails the import and keeps that failure's sentence.
+        if top || result.status == ImportStatus::Skipped {
+            result.error_message = Some(DISC_COPY_ENDED_MESSAGE.to_string());
+        }
+        result.disc_copy_end = end.cloned();
+        return serde_json::to_string(&result).ok();
+    }
+    let mut result = serde_json::from_str::<ImportResult>(json).ok()?;
+    if !settles_with(
+        result.reason_code.as_deref(),
+        result.disc_copy_end.as_ref(),
+        end,
+    ) {
+        return None;
+    }
+    result.reason_code = Some(reason::DISC_REMUX_ENDED.to_string());
+    result.error_message = Some(DISC_COPY_ENDED_MESSAGE.to_string());
+    result.disc_copy_end = end.cloned();
+    result.completed_at = Utc::now();
+    serde_json::to_string(&result).ok()
+}
+
+/// The word for a pick refused, or held, while another pick of the same
+/// download waits for its disc copy.
+const DISC_OTHER_TITLE_QUEUED_MESSAGE: &str = "Another title of this download is already being turned into a movie file for this import. This pick was not used: wait for that copy to finish, or cancel it, then pick again.";
+
+/// The word for a pick refused because the download's disc import already
+/// placed its movie file.
+const DISC_TITLE_ALREADY_PLACED_PICK_MESSAGE: &str = "This download's disc already placed a movie file in the library, so no other title is copied from it. The download and the library file are kept.";
+
+/// Whether a manual pick may be queued over `existing`, an import of the same
+/// download, and the refusal when it may not. Decided from the stored import
+/// alone, so the queue's own transaction can decide it again where it claims
+/// the import, and two picks queued at once cannot both land:
+///
+/// - an import whose disc copy placed its file is never reopened;
+/// - an import that waits for its disc copy, or runs a pick of a disc that
+///   copies, takes no other pick until that ends.
+///
+/// `pick_is_disc` says the new pick maps a clip of a Blu-ray folder; a
+/// running import is then refused before its own copy has started. An
+/// import whose copy failed or was cancelled takes a new pick as before.
+pub fn disc_pick_refusal(
+    status: ImportStatus,
+    payload_json: Option<&str>,
+    result_json: Option<&str>,
+    pick_is_disc: bool,
+) -> Option<AppError> {
+    use crate::error_reasons::import as reason;
+    let kept = payload_json
+        .and_then(|payload| serde_json::from_str::<serde_json::Value>(payload).ok())
+        .is_some_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
+    if kept && status == ImportStatus::Completed {
+        return Some(AppError::validation_refused(
+            reason::DISC_TITLE_ALREADY_PLACED,
+            DISC_TITLE_ALREADY_PLACED_PICK_MESSAGE,
+        ));
+    }
+    let result =
+        result_json.and_then(|result| serde_json::from_str::<serde_json::Value>(result).ok());
+    // An active import that asks for reconciliation takes a new pick, as it
+    // always has.
+    let reconciles = result
+        .as_ref()
+        .is_some_and(|result| result["requires_reconciliation"] == true);
+    if (kept && (status.is_active() || result_json.is_some_and(result_waits_for_disc_copy)))
+        || (pick_is_disc && status.is_active() && !reconciles)
+    {
+        return Some(AppError::validation_refused(
+            reason::DISC_OTHER_TITLE_QUEUED,
+            DISC_OTHER_TITLE_QUEUED_MESSAGE,
+        ));
+    }
+    None
+}
+
+/// Whether a manual pick payload maps a clip of a Blu-ray folder.
+pub fn manual_pick_payload_is_disc(payload_json: &str) -> bool {
+    serde_json::from_str::<ManualImportRequestPayload>(payload_json).is_ok_and(|payload| {
+        payload.files.iter().any(|file| {
+            let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
+            crate::import::disc_folder_pick::blu_ray_folder_root(&path).is_some()
+        })
+    })
+}
 
 /// What an import does with a download whose largest file is a clip of a
 /// disc folder.
@@ -136,6 +508,27 @@ pub(super) enum DiscStart {
     Queued,
     /// The import is held for review; the reason, when there is one.
     Held(Option<&'static str>),
+}
+
+impl DiscStart {
+    /// The reason and the sentence the import is held with.
+    pub(super) fn hold(&self) -> (Option<&'static str>, &'static str) {
+        use crate::error_reasons::import as reason;
+        match self {
+            Self::Queued => (
+                Some(reason::DISC_REMUX_QUEUED),
+                "This download is a disc folder. Its film is being copied into one movie file, which this import places when the copy ends.",
+            ),
+            Self::Held(Some(code)) if *code == reason::DISC_OTHER_TITLE_QUEUED => (
+                Some(reason::DISC_OTHER_TITLE_QUEUED),
+                DISC_OTHER_TITLE_QUEUED_MESSAGE,
+            ),
+            Self::Held(detail) => (
+                *detail,
+                "This download is a disc folder, not a single movie file. Automatic import is held; use Manual Import to review it.",
+            ),
+        }
+    }
 }
 
 #[cfg(feature = "runtime-media-analysis")]
@@ -198,29 +591,65 @@ pub(super) async fn start_disc_import(
         {
             return Ok(DiscStart::Held(Some(reason::DISC_DOLBY_VISION_NEEDS_REMUX)));
         }
-        let queued = app
-            .queue_disc_import_job(
-                crate::transcoding::jobs::DiscImportJob {
-                    import_id: import_id.to_string(),
-                    title_id: title.id.clone(),
-                    facet: Some(title.facet.clone()),
-                    disc: remux,
-                },
-                &policy.transcode_profile_id,
-                crate::transcoding::jobs::TranscodeJobOrigin {
-                    queued_by: (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
-                    original: Some(policy.original),
-                    trigger: crate::JobTriggerSource::QualityProfile,
-                    trigger_ref_id: Some(quality_profile_id.to_string()),
-                },
-            )
-            .await;
+        // One disc copy per import. A retry of the pick that copy makes waits
+        // for it; any other pick is refused, never answered by a copy of
+        // another title.
+        let wanted = (remux.root.clone(), remux.title_id.clone());
+        let same_copy = |open: Option<(String, String)>| open.map(|open| open == wanted);
+        let open = app.open_disc_import_copy(import_id).await?;
+        let queued = match same_copy(open) {
+            Some(false) => return Ok(DiscStart::Held(Some(reason::DISC_OTHER_TITLE_QUEUED))),
+            Some(true) => Ok(()),
+            // The download is kept before its copy can start, and no copy
+            // starts without the mark.
+            None => match app
+                .services
+                .workflow
+                .imports
+                .keep_disc_download(import_id)
+                .await
+            {
+                Err(error) => Err(error),
+                Ok(()) => app
+                    .queue_disc_import_job(
+                        crate::transcoding::jobs::DiscImportJob {
+                            import_id: import_id.to_string(),
+                            title_id: title.id.clone(),
+                            facet: Some(title.facet.clone()),
+                            disc: remux,
+                        },
+                        &policy.transcode_profile_id,
+                        crate::transcoding::jobs::TranscodeJobOrigin {
+                            queued_by: (!actor.is_system_execution_actor())
+                                .then(|| actor.id.clone()),
+                            original: Some(policy.original),
+                            trigger: crate::JobTriggerSource::QualityProfile,
+                            trigger_ref_id: Some(quality_profile_id.to_string()),
+                        },
+                    )
+                    .await
+                    .map(drop),
+            },
+        };
         match queued {
-            Ok(_) => {}
-            // A retry of an import whose copy is still open waits for it.
+            Ok(()) => {}
+            // Another start of this import queued its copy meanwhile.
             Err(error)
                 if error.validation_reason()
-                    == Some(crate::transcoding::jobs::refusal::ALREADY_QUEUED) => {}
+                    == Some(crate::transcoding::jobs::refusal::ALREADY_QUEUED) =>
+            {
+                if same_copy(app.open_disc_import_copy(import_id).await?) != Some(true) {
+                    return Ok(DiscStart::Held(Some(reason::DISC_OTHER_TITLE_QUEUED)));
+                }
+            }
+            // A clip the title plays did not read: the disc cannot be read
+            // whole, which may hide the film.
+            Err(error)
+                if error.validation_reason()
+                    == Some(crate::transcoding::jobs::refusal::SOURCE_UNREADABLE) =>
+            {
+                return Ok(DiscStart::Held(Some(reason::DISC_NAVIGATION_INCOMPLETE)));
+            }
             Err(error) => return Err(error),
         }
         app.services
@@ -524,5 +953,111 @@ pub(crate) mod disc_read_override {
         fn drop(&mut self) {
             INSTALLED.with(|slot| slot.borrow_mut().take());
         }
+    }
+}
+
+#[cfg(test)]
+mod ended_copy_tests {
+    use super::*;
+    use crate::error_reasons::import as reason;
+
+    const QUEUED: &str = "This download is a disc folder. Its film is being copied into one movie file, which this import places when the copy ends.";
+
+    /// A manual import result as the pick stores it: its own sentence is the
+    /// queued file's, beside a second file result when `failure` names one.
+    fn manual_result(status: &str, top_message: &str, failure: Option<&str>) -> String {
+        let mut files = vec![serde_json::json!({
+            "file_path": "/synthetic/Quillon.2026.1080p.BluRay-SYNTH/BDMV/STREAM/00010.m2ts",
+            "episode_id": null, "episode_ids": [], "series_movie_link_id": null,
+            "success": false, "skipped": false, "dest_path": null,
+            "error_code": null, "error_message": QUEUED,
+            "reason_code": reason::DISC_REMUX_QUEUED,
+        })];
+        if let Some(failure) = failure {
+            files.push(serde_json::json!({
+                "file_path": "/synthetic/Quillon.2026.1080p.BluRay-SYNTH/other.mkv",
+                "episode_id": null, "episode_ids": [], "series_movie_link_id": null,
+                "success": false, "skipped": false, "dest_path": null,
+                "error_code": "unknown", "error_message": failure,
+            }));
+        }
+        serde_json::json!({
+            "import_id": "import-1", "client_type": "sabnzbd",
+            "download_client_item_id": "nzo-1", "title_id": "title-1",
+            "status": status, "error_code": null, "error_message": top_message,
+            "requires_reconciliation": false, "retry_attempts": 0, "next_retry_at": null,
+            "file_results": files, "completed_at": "2026-12-15T09:27:42Z",
+        })
+        .to_string()
+    }
+
+    fn end() -> scryer_domain::DiscCopyEnd {
+        scryer_domain::DiscCopyEnd {
+            job_id: "job-1".to_string(),
+            state: "cancelled".to_string(),
+            reason_code: None,
+        }
+    }
+
+    /// A cancelled copy of a picked title: the manual import's own sentence
+    /// stops saying the film is being copied, as its file's does.
+    #[test]
+    fn a_skipped_manual_import_says_its_copy_ended() {
+        let json = ended_disc_copy_result(
+            ImportType::ManualImport,
+            &manual_result("skipped", QUEUED, None),
+            Some(&end()),
+        )
+        .expect("the import waited for the copy");
+        let ended: super::super::ManualImportExecutionResult =
+            serde_json::from_str(&json).expect("a manual result");
+        assert_eq!(ended.status, ImportStatus::Skipped);
+        assert_eq!(
+            ended.file_results[0].reason_code.as_deref(),
+            Some(reason::DISC_REMUX_ENDED)
+        );
+        assert_eq!(
+            ended.error_message.as_deref(),
+            Some(DISC_COPY_ENDED_MESSAGE)
+        );
+        assert_eq!(ended.disc_copy_end, Some(end()));
+    }
+
+    /// A failure beside the copy failed the import: its sentence stays.
+    #[test]
+    fn a_failed_manual_import_keeps_its_failure_sentence() {
+        let failure = "the other file could not be read";
+        let json = ended_disc_copy_result(
+            ImportType::ManualImport,
+            &manual_result("failed", failure, Some(failure)),
+            Some(&end()),
+        )
+        .expect("the import waited for the copy");
+        let ended: super::super::ManualImportExecutionResult =
+            serde_json::from_str(&json).expect("a manual result");
+        assert_eq!(ended.error_message.as_deref(), Some(failure));
+        assert_eq!(
+            ended.file_results[0].error_message.as_deref(),
+            Some(DISC_COPY_ENDED_MESSAGE)
+        );
+    }
+
+    /// Each way a disc import starts holds it with its own code and
+    /// sentence; another title already copying is not worded as a disc held
+    /// for review.
+    #[test]
+    fn each_disc_start_is_held_with_its_own_code_and_sentence() {
+        let (code, queued) = DiscStart::Queued.hold();
+        assert_eq!(code, Some(reason::DISC_REMUX_QUEUED));
+        assert_eq!(queued, QUEUED);
+        let (code, other) = DiscStart::Held(Some(reason::DISC_OTHER_TITLE_QUEUED)).hold();
+        assert_eq!(code, Some(reason::DISC_OTHER_TITLE_QUEUED));
+        let (code, unclear) = DiscStart::Held(Some(reason::DISC_TITLE_UNCLEAR)).hold();
+        assert_eq!(code, Some(reason::DISC_TITLE_UNCLEAR));
+        let (code, plain) = DiscStart::Held(None).hold();
+        assert_eq!(code, None);
+        assert_eq!(unclear, plain);
+        assert_ne!(other, plain);
+        assert_ne!(other, queued);
     }
 }

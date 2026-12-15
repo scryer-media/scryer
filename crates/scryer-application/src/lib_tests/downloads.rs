@@ -1377,6 +1377,7 @@ async fn local_password_retry_action_requires_current_identity_failure_and_libra
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
     };
@@ -2709,6 +2710,7 @@ async fn a_manual_import_beside_an_unresolved_reconciliation_is_not_taken_as_imp
         error_message: Some("the library file is the import source's own entry".to_string()),
         reason_code: Some(crate::error_reasons::import::DESTINATION_IS_SOURCE.to_string()),
         needs_reconciliation: true,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         release_burned: false,
         release_refused: false,
@@ -2731,6 +2733,7 @@ async fn a_manual_import_beside_an_unresolved_reconciliation_is_not_taken_as_imp
     // The same result once settled is proof again.
     let settled = scryer_domain::ImportResult {
         needs_reconciliation: false,
+        disc_copy_end: None,
         ..refused
     };
     let (status, _) =
@@ -2792,6 +2795,7 @@ async fn a_queued_manual_import_pass_runs_as_a_manual_import_job() {
         error_message: Some("the library file is the import source's own entry".to_string()),
         reason_code: Some(crate::error_reasons::import::DESTINATION_IS_SOURCE.to_string()),
         needs_reconciliation: true,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         release_burned: false,
         release_refused: false,
@@ -30182,6 +30186,11 @@ async fn a_clear_disc_is_copied_by_a_job_and_its_title_placed_by_the_import() {
     assert!(!result.release_burned, "{result:?}");
     assert!(result.dest_path.is_none(), "{result:?}");
     assert_eq!(
+        rejected_import_events(&fixture).await,
+        0,
+        "a queued copy is an import in progress, not a rejection"
+    );
+    assert_eq!(
         crate::import_workflow::disc_import::disc_read_override::reads(),
         [root.clone()],
         "one disc read"
@@ -30229,9 +30238,23 @@ async fn a_clear_disc_is_copied_by_a_job_and_its_title_placed_by_the_import() {
         "the download keeps its sources: {}",
         record.payload_json
     );
+    // The disc download is kept before its job is queued, for good.
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&record.payload_json).expect("payload")
+            [crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],
+        true
+    );
     assert!(primary_movie_files(&fixture).await.is_empty());
     assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
 
+    // The import's download, as a grab with an identity records it.
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    fixture
+        .import_repo
+        .canonical_ids
+        .lock()
+        .await
+        .insert(result.import_id.clone(), download_id);
     // The job's copied title, in Scryer's scratch, is placed by the import.
     let scratch = tempfile::tempdir().expect("scratch");
     let title_file = scratch.path().join(&job.id).join("title.mkv");
@@ -30267,6 +30290,233 @@ async fn a_clear_disc_is_copied_by_a_job_and_its_title_placed_by_the_import() {
         !title_file.exists(),
         "the working file is moved into the library"
     );
+    let (record, placed) = stored_import_result(&fixture, &result.import_id).await;
+    assert_eq!(record.status, scryer_domain::ImportStatus::Completed);
+    assert_eq!(placed.decision, scryer_domain::ImportDecision::Imported);
+    assert_eq!(placed.disc_copy_end, None);
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+    // The download reads as imported, and a restart restores that, while
+    // its sources stay held.
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&record.payload_json).expect("payload")
+            [crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],
+        true
+    );
+    let recorded = fixture
+        .download_submissions
+        .download_tracked_states
+        .lock()
+        .await
+        .clone();
+    assert!(
+        recorded.iter().any(|(download, _, state, reason)| {
+            *download == Some(download_id)
+                && state == "imported"
+                && reason.as_deref()
+                    == Some(crate::import_workflow::disc_import::DISC_IMPORT_PLACED_TRACKED_STATE_REASON)
+        }),
+        "the download's durable state is imported: {recorded:?}"
+    );
+}
+
+/// The stored automatic result of the import `import_id`.
+#[cfg(feature = "runtime-media-analysis")]
+async fn stored_import_result(
+    fixture: &DispositionFixture,
+    import_id: &str,
+) -> (scryer_domain::ImportRecord, scryer_domain::ImportResult) {
+    let record = fixture
+        .import_repo
+        .get_import_by_id(import_id)
+        .await
+        .expect("read")
+        .expect("the import");
+    let result = serde_json::from_str(record.result_json.as_deref().expect("a result"))
+        .expect("an automatic import's result");
+    (record, result)
+}
+
+/// The import of the clear disc at `root` queues its copy; the queued job.
+#[cfg(feature = "runtime-media-analysis")]
+async fn queue_clear_disc_copy(
+    fixture: &DispositionFixture,
+    root: &std::path::Path,
+) -> (
+    scryer_domain::ImportResult,
+    crate::transcoding::jobs::TranscodeJob,
+) {
+    let root = root.to_path_buf();
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root,
+        synthetic_film_disc(&[("00800", 41.0, &["00010", "00011"])]),
+    )]);
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let result = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await
+    .expect("the import runs to a decision");
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(crate::error_reasons::import::DISC_REMUX_QUEUED),
+        "{result:?}"
+    );
+    let mut jobs = open_transcode_jobs(fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    (result, jobs.remove(0))
+}
+
+/// A disc copy cancelled before it placed its title settles the import that
+/// queued it: the record stops reading as a copy in progress and says how
+/// the copy ended. The download keeps its sources, nothing is blocklisted,
+/// and the import run again queues a new copy beside the ended one.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_cancelled_disc_copy_settles_its_import() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let before = tree_bytes(&download_dir);
+    let (queued, job) = queue_clear_disc_copy(&fixture, &root).await;
+
+    fixture
+        .app
+        .cancel_transcode_job_now(&job.id)
+        .await
+        .expect("cancelled");
+
+    let (record, settled) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_ne!(
+        settled.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED),
+        "the import still reads as copying after its job ended: {settled:?}"
+    );
+    assert_eq!(
+        settled.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED)
+    );
+    assert_eq!(
+        settled.disc_copy_end,
+        Some(scryer_domain::DiscCopyEnd {
+            job_id: job.id.clone(),
+            state: "cancelled".to_string(),
+            reason_code: None,
+        })
+    );
+    assert_eq!(record.status, scryer_domain::ImportStatus::Skipped);
+    assert!(!settled.release_burned, "{settled:?}");
+    assert!(
+        record
+            .payload_json
+            .contains("\"archive_processing_pending\":true"),
+        "the download keeps its sources: {}",
+        record.payload_json
+    );
+    assert_eq!(
+        crate::integration::workflow::import_record_result_overlay(&record)
+            .reason_code
+            .as_deref(),
+        Some(reason::DISC_REMUX_ENDED)
+    );
+    assert!(fixture.blocklist_repo.entries.lock().await.is_empty());
+    assert!(open_transcode_jobs(&fixture).await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+
+    // The import run again queues a new copy under its own record; the ended
+    // one keeps saying how its copy ended.
+    let (requeued, again) = queue_clear_disc_copy(&fixture, &root).await;
+    assert_ne!(again.id, job.id, "a new job, not the ended one");
+    assert_eq!(again.subject.import_id(), Some(requeued.import_id.as_str()));
+    let (_, waiting) = stored_import_result(&fixture, &requeued.import_id).await;
+    assert_eq!(
+        waiting.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED)
+    );
+    assert_eq!(waiting.disc_copy_end, None);
+    let (_, ended) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_eq!(ended.reason_code.as_deref(), Some(reason::DISC_REMUX_ENDED));
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// A picked disc title whose copy is cancelled settles the manual import
+/// the same way, on the manual import's own result; picking the title again
+/// queues a new copy.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_cancelled_copy_of_a_picked_disc_title_settles_its_manual_import() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+    let import_id = queue_manual_import(&fixture).await;
+    pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let job = jobs[0].clone();
+
+    fixture
+        .app
+        .cancel_transcode_job_now(&job.id)
+        .await
+        .expect("cancelled");
+
+    let record = fixture
+        .import_repo
+        .get_import_by_id(&import_id)
+        .await
+        .expect("read")
+        .expect("the import");
+    // The picked title's import result is the one the manual import keeps.
+    let settled: scryer_domain::ImportResult =
+        serde_json::from_str(record.result_json.as_deref().expect("a result"))
+            .unwrap_or_else(|error| panic!("{error}: {:?}", record.result_json));
+    assert_eq!(
+        settled.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED),
+        "{settled:?}"
+    );
+    assert_eq!(
+        settled.disc_copy_end,
+        Some(scryer_domain::DiscCopyEnd {
+            job_id: job.id.clone(),
+            state: "cancelled".to_string(),
+            reason_code: None,
+        })
+    );
+    assert!(!settled.release_burned, "{settled:?}");
+    assert_ne!(record.status, scryer_domain::ImportStatus::Completed);
+    assert_eq!(
+        crate::integration::workflow::import_record_result_overlay(&record)
+            .reason_code
+            .as_deref(),
+        Some(reason::DISC_REMUX_ENDED)
+    );
+    assert!(fixture.blocklist_repo.entries.lock().await.is_empty());
+    assert!(open_transcode_jobs(&fixture).await.is_empty());
+
+    // Picking the title again queues a new copy.
+    let results = pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    assert_eq!(
+        results[0].reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED),
+        "{results:?}"
+    );
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    assert_ne!(jobs[0].id, job.id, "a new job, not the ended one");
+
     assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
 }
 
@@ -30705,6 +30955,479 @@ async fn a_picked_title_of_a_held_disc_is_copied_by_a_job() {
     );
     assert!(primary_movie_files(&fixture).await.is_empty());
     assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// While an import's disc copy is open, a second pick of the same title
+/// answers "queued" again, and a pick of another title is refused by its
+/// code: the open copy stays the only one and still copies the first pick.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_second_pick_of_another_title_is_refused_while_the_first_is_copied() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+    let import_id = queue_manual_import(&fixture).await;
+    let copying = |jobs: Vec<crate::transcoding::jobs::TranscodeJob>| {
+        jobs.iter()
+            .map(|job| job.disc.as_ref().expect("a disc job").title_id.clone())
+            .collect::<Vec<_>>()
+    };
+
+    for (pick, why) in [
+        ("00801", reason::DISC_REMUX_QUEUED),
+        ("00801", reason::DISC_REMUX_QUEUED),
+        ("00800", reason::DISC_OTHER_TITLE_QUEUED),
+    ] {
+        let results = pick_disc_title(&fixture, &import_id, &clip, pick).await;
+        assert_eq!(results.len(), 1, "{pick}: {results:?}");
+        assert!(results[0].dest_path.is_none(), "{pick}: {results:?}");
+        assert_eq!(
+            results[0].reason_code.as_deref(),
+            Some(why),
+            "{pick}: {results:?}"
+        );
+        assert_eq!(
+            copying(open_transcode_jobs(&fixture).await),
+            ["00801"],
+            "{pick}"
+        );
+    }
+    assert!(primary_movie_files(&fixture).await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// An import's record and its automatic result, as stored.
+#[cfg(feature = "runtime-media-analysis")]
+async fn stored_record(
+    fixture: &DispositionFixture,
+    import_id: &str,
+) -> scryer_domain::ImportRecord {
+    fixture
+        .import_repo
+        .get_import_by_id(import_id)
+        .await
+        .expect("read")
+        .expect("the import")
+}
+
+/// A copy that ends before its import has written that it waits for it
+/// leaves the import saying how the copy ended, never that it is being
+/// copied: the late write finds no open copy.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_copy_that_ended_before_its_import_wrote_its_wait_is_recorded_as_ended() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let (queued, job) = queue_clear_disc_copy(&fixture, &root).await;
+    let wait = stored_record(&fixture, &queued.import_id).await.result_json;
+    // The import as it stood before its result was written: running.
+    fixture
+        .import_repo
+        .update_import_status(
+            &queued.import_id,
+            scryer_domain::ImportStatus::Processing,
+            None,
+        )
+        .await
+        .expect("running");
+
+    fixture
+        .app
+        .cancel_transcode_job_now(&job.id)
+        .await
+        .expect("cancelled");
+    // The import's own write of its wait arrives after the end.
+    fixture
+        .app
+        .update_import_status_and_notify(
+            &queued.import_id,
+            scryer_domain::ImportStatus::Skipped,
+            wait,
+        )
+        .await
+        .expect("written");
+
+    let (record, result) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_eq!(record.status, scryer_domain::ImportStatus::Skipped);
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED),
+        "{result:?}"
+    );
+    assert_eq!(
+        result.disc_copy_end,
+        Some(scryer_domain::DiscCopyEnd {
+            job_id: job.id.clone(),
+            state: "cancelled".to_string(),
+            reason_code: None,
+        })
+    );
+}
+
+/// A retry that found the copy open writes its wait after the copy ended
+/// and settled the import: the import keeps saying how the copy ended.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_retry_whose_wait_lands_after_the_copy_ended_keeps_the_end() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let (queued, job) = queue_clear_disc_copy(&fixture, &root).await;
+    // The retry's answer, taken while the copy was open: the same wait.
+    let retry_wait = stored_record(&fixture, &queued.import_id).await.result_json;
+
+    fixture
+        .app
+        .cancel_transcode_job_now(&job.id)
+        .await
+        .expect("cancelled");
+    let (_, settled) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_eq!(
+        settled.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED)
+    );
+
+    fixture
+        .app
+        .update_import_status_and_notify(
+            &queued.import_id,
+            scryer_domain::ImportStatus::Skipped,
+            retry_wait,
+        )
+        .await
+        .expect("written");
+    let (_, result) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED),
+        "{result:?}"
+    );
+    assert_eq!(
+        result.disc_copy_end.as_ref().map(|end| end.job_id.as_str()),
+        Some(job.id.as_str())
+    );
+    assert!(open_transcode_jobs(&fixture).await.is_empty());
+}
+
+/// A wait written after the copy placed the title never rewrites the
+/// imported record.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_late_wait_never_rewrites_an_imported_disc_import() {
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let (queued, job) = queue_clear_disc_copy(&fixture, &root).await;
+    let wait = stored_record(&fixture, &queued.import_id).await.result_json;
+    place_disc_copy(&fixture, &queued.import_id, &job).await;
+    let placed = stored_record(&fixture, &queued.import_id).await;
+    assert_eq!(placed.status, scryer_domain::ImportStatus::Completed);
+
+    let rejected = rejected_import_events(&fixture).await;
+
+    fixture
+        .app
+        .update_import_status_and_notify(
+            &queued.import_id,
+            scryer_domain::ImportStatus::Skipped,
+            wait,
+        )
+        .await
+        .expect("written");
+    let record = stored_record(&fixture, &queued.import_id).await;
+    assert_eq!(record.status, scryer_domain::ImportStatus::Completed);
+    assert_eq!(record.result_json, placed.result_json);
+    // An import left as it was is not reported rejected either.
+    assert_eq!(rejected_import_events(&fixture).await, rejected);
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+async fn rejected_import_events(fixture: &DispositionFixture) -> usize {
+    fixture
+        .app
+        .services
+        .events
+        .domain_events
+        .list(&DomainEventFilter {
+            event_types: Some(vec![DomainEventType::ImportRejected]),
+            title_id: Some(fixture.title.id.clone()),
+            facet: None,
+            stream_id: None,
+            media_request_ids: None,
+            after_sequence: Some(0),
+            before_sequence: None,
+            limit: 100,
+        })
+        .await
+        .expect("events")
+        .len()
+}
+
+/// Place the copied title of `job` through the import `import_id`, as the
+/// job does when its copy is joined.
+#[cfg(feature = "runtime-media-analysis")]
+async fn place_disc_copy(
+    fixture: &DispositionFixture,
+    import_id: &str,
+    job: &crate::transcoding::jobs::TranscodeJob,
+) {
+    let scratch = tempfile::tempdir().expect("scratch");
+    let title_file = scratch.path().join(&job.id).join("title.mkv");
+    std::fs::create_dir_all(title_file.parent().expect("job folder")).expect("job folder");
+    std::fs::write(&title_file, b"synthetic copied title").expect("title");
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_file_importer(Arc::new(GuardedMoveImporter)));
+    let placed = crate::import_workflow::disc_import::complete_disc_import(
+        &app,
+        import_id,
+        &fixture.title.id,
+        &title_file,
+    )
+    .await
+    .expect("placed");
+    assert!(
+        matches!(
+            placed,
+            crate::import_workflow::disc_import::DiscImportPlacement::Placed
+        ),
+        "{placed:?}"
+    );
+}
+
+/// A manual import of the fixture's download whose stored request can be
+/// placed: it names the download and carries its release evidence.
+#[cfg(feature = "runtime-media-analysis")]
+async fn queue_placeable_manual_import(fixture: &DispositionFixture) -> String {
+    let import_id = queue_manual_import(fixture).await;
+    let payload = crate::import_workflow::ManualImportRequestPayload {
+        requested_by_user_id: Some(fixture.user.id.clone()),
+        title_id: Some(fixture.title.id.clone()),
+        download_client_item_id: fixture.completed.download_client_item_id.clone(),
+        client_id: Some(fixture.completed.client_id.clone()),
+        client_type: fixture.completed.client_type.clone(),
+        files: Vec::new(),
+        selection_id: None,
+        release_evidence: Some(
+            crate::import_workflow::ReleaseEvidence::DownloaderObservation {
+                release_name: Some("Quillon.2026.1080p.BluRay-SYNTH".to_string()),
+                profile_slot: scryer_domain::ProfileSlot::main(),
+            },
+        ),
+        trusted_source_root: None,
+        archive_workspace_root: None,
+        requested_at: Utc::now().to_rfc3339(),
+    };
+    let mut records = fixture.import_repo.records.lock().await;
+    let record = records
+        .iter_mut()
+        .find(|record| record.id == import_id)
+        .expect("the manual import");
+    record.payload_json = serde_json::to_string(&payload).expect("payload");
+    drop(records);
+    import_id
+}
+
+/// A picked title is copied, a pick of another title is refused while it
+/// is, and the copy then fails: the import says the copy ended, not that
+/// another title is being copied.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_refused_second_pick_reads_as_ended_when_the_first_copy_fails() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+    let import_id = queue_manual_import(&fixture).await;
+    pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    let refused = pick_disc_title(&fixture, &import_id, &clip, "00800").await;
+    assert_eq!(
+        refused[0].reason_code.as_deref(),
+        Some(reason::DISC_OTHER_TITLE_QUEUED)
+    );
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+
+    fixture
+        .app
+        .cancel_transcode_job_now(&jobs[0].id)
+        .await
+        .expect("cancelled");
+
+    let record = stored_record(&fixture, &import_id).await;
+    let overlay = crate::integration::workflow::import_record_result_overlay(&record);
+    assert_eq!(
+        overlay.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED),
+        "{:?}",
+        record.result_json
+    );
+    assert_ne!(record.status, scryer_domain::ImportStatus::Completed);
+}
+
+/// A pick of another title refused while the first copies does not hold
+/// that copy back: it is placed and the import reads imported.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_refused_second_pick_does_not_stop_the_first_copy_placing() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+    let import_id = queue_placeable_manual_import(&fixture).await;
+    pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    let refused = pick_disc_title(&fixture, &import_id, &clip, "00800").await;
+    assert_eq!(
+        refused[0].reason_code.as_deref(),
+        Some(reason::DISC_OTHER_TITLE_QUEUED)
+    );
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+
+    place_disc_copy(&fixture, &import_id, &jobs[0]).await;
+    let record = stored_record(&fixture, &import_id).await;
+    assert_eq!(record.status, scryer_domain::ImportStatus::Completed);
+    assert_eq!(primary_movie_files(&fixture).await.len(), 1);
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// A selection opened before a disc pick and queued after it is refused by
+/// the disc's own code, never answered with the import already queued, and
+/// the import is never reopened: while the copy waits it reads
+/// `IMPORT_DISC_OTHER_TITLE_QUEUED`, once placed
+/// `IMPORT_DISC_TITLE_ALREADY_PLACED`. Opening Manual Import is refused the
+/// same way, whatever the live row says.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_late_disc_pick_is_refused_and_never_reopens_the_import() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+    let begin = || {
+        crate::begin_manual_import_selection(
+            &fixture.app,
+            &fixture.user,
+            &fixture.completed.client_id,
+            &fixture.completed.client_type,
+            &fixture.completed.download_client_item_id,
+            &fixture.title.id,
+            false,
+            true,
+        )
+    };
+    // The second dialog is opened before the first pick is queued.
+    let preview = begin().await.expect("the dialog opens");
+    let candidate_id = preview
+        .files
+        .iter()
+        .find(|file| file.disc_folder.is_some())
+        .expect("the dialog lists the disc clip")
+        .candidate_id
+        .clone();
+    let late_pick = || {
+        fixture.app.queue_manual_import_selection(
+            &fixture.user,
+            preview.selection_id.clone(),
+            vec![crate::ManualImportCandidateMapping {
+                candidate_id: candidate_id.clone(),
+                episode_ids: Vec::new(),
+                series_movie_link_id: None,
+                disc_selection: Some(scryer_media_types::DiscSelection {
+                    title_id: Some("00800".to_string()),
+                    episode_mappings: Vec::new(),
+                }),
+                profile_slot: None,
+            }],
+        )
+    };
+    let import_id = queue_placeable_manual_import(&fixture).await;
+    pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+
+    let waiting = stored_record(&fixture, &import_id).await;
+    for refused in [
+        late_pick()
+            .await
+            .expect_err("a pick while the copy waits is refused"),
+        begin()
+            .await
+            .err()
+            .expect("the dialog is refused while the copy waits"),
+    ] {
+        assert_eq!(
+            refused.validation_reason(),
+            Some(reason::DISC_OTHER_TITLE_QUEUED)
+        );
+    }
+    let unchanged = stored_record(&fixture, &import_id).await;
+    assert_eq!(unchanged.status, waiting.status);
+    assert_eq!(unchanged.payload_json, waiting.payload_json);
+    assert_eq!(open_transcode_jobs(&fixture).await.len(), 1);
+
+    place_disc_copy(&fixture, &import_id, &jobs[0]).await;
+    let placed = stored_record(&fixture, &import_id).await;
+    assert_eq!(placed.status, scryer_domain::ImportStatus::Completed);
+    for refused in [
+        late_pick()
+            .await
+            .expect_err("a pick after the placement is refused"),
+        begin()
+            .await
+            .err()
+            .expect("the dialog is refused after the placement"),
+    ] {
+        assert_eq!(
+            refused.validation_reason(),
+            Some(reason::DISC_TITLE_ALREADY_PLACED)
+        );
+    }
+    let after = stored_record(&fixture, &import_id).await;
+    assert_eq!(after.status, scryer_domain::ImportStatus::Completed);
+    assert_eq!(after.payload_json, placed.payload_json);
+    assert_eq!(after.result_json, placed.result_json);
+    assert!(
+        open_transcode_jobs(&fixture)
+            .await
+            .iter()
+            .all(|job| job.id == jobs[0].id),
+        "no other title is copied"
+    );
+    assert_eq!(primary_movie_files(&fixture).await.len(), 1);
 }
 
 /// A pick naming a title the disc does not have is refused for review, and
