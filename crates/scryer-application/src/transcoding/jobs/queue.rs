@@ -1212,6 +1212,23 @@ async fn remove_disc_title_files(scratch: Option<&Path>, job_id: &str) {
     }
 }
 
+/// Remove an ended job's own folder in the scratch, `<scratch>/<job id>`,
+/// when nothing is left in it. A folder that still holds anything, or that a
+/// run still clears, is kept; so is any name that is not a direct child of
+/// the scratch folder.
+async fn remove_empty_job_folder(scratch: Option<&Path>, job_id: &str) {
+    let Some(root) = scratch else {
+        return;
+    };
+    let dir = root.join(job_id);
+    if dir.parent() != Some(root) || !inside_transcode_scratch(root, &dir) {
+        return;
+    }
+    if let Err(error) = Disk::process().remove(&dir, Remove::EmptyDir).await {
+        debug!(job_id, reason = error.reason(), error = %error, "kept a transcode job's scratch folder");
+    }
+}
+
 /// The failure of a placement Scryer stopped in the middle of, when the file
 /// was not found placed. `detail` says why the check could not be made.
 fn died_while_placing(detail: Option<String>) -> super::place::PlacementFailure {
@@ -2444,6 +2461,7 @@ impl AppUseCase {
         if job.disc.is_some() {
             remove_disc_title_files(self.transcode_scratch(), &job.id).await;
         }
+        remove_empty_job_folder(self.transcode_scratch(), &job.id).await;
         let outcome_reason = run_outcome_reason(reason, &facts);
         job.placement_settle = false;
         job.state = end;
@@ -3695,6 +3713,20 @@ impl AppUseCase {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
+        let ended = state.jobs.get(job_id).is_none_or(|job| {
+            matches!(
+                job.state,
+                TranscodeJobState::Placed
+                    | TranscodeJobState::Failed
+                    | TranscodeJobState::Refused
+                    | TranscodeJobState::Cancelled
+            )
+        });
+        if ended {
+            // The job ended while this run still cleared its folder, as a
+            // cancel does; the run is over, so what it left is gone now.
+            remove_empty_job_folder(self.transcode_scratch(), job_id).await;
+        }
         let Some(job) = state.jobs.get(job_id).cloned() else {
             return Ok(TranscodeRunAnswer::Drop {
                 job_id: job_id.to_string(),
@@ -5186,6 +5218,7 @@ impl AppUseCase {
                 if job.disc.is_some() {
                     remove_disc_title_files(self.transcode_scratch(), job_id).await;
                 }
+                remove_empty_job_folder(self.transcode_scratch(), job_id).await;
                 job.state = TranscodeJobState::Placed;
                 job.placement_settle = false;
                 job.reason = None;
@@ -5504,6 +5537,42 @@ mod tests {
         remove_scratch_file(Some(&scratch), "job-a", &piece.to_string_lossy()).await;
         assert!(!piece.exists());
         assert!(library.exists());
+    }
+
+    #[tokio::test]
+    async fn an_ended_jobs_folder_goes_only_when_empty_and_its_neighbours_stay() {
+        let folder = Folder::new("job-folder");
+        let scratch = folder.0.join("scratch");
+        let empty_library = folder.0.join("library");
+        let busy = scratch.join("job-b");
+        let busy_file = busy.join("r1-v0.mkv");
+        let sibling = scratch.join("job-c");
+        let scratch_file = scratch.join("unrelated.bin");
+        let nested = scratch.join("job-a").join("inner");
+        std::fs::create_dir_all(&busy).unwrap();
+        std::fs::create_dir_all(&sibling).unwrap();
+        std::fs::write(&busy_file, b"synthetic").unwrap();
+        std::fs::write(&scratch_file, b"synthetic").unwrap();
+
+        remove_empty_job_folder(None, "job-c").await;
+        assert!(sibling.exists(), "nothing goes without a scratch folder");
+        remove_empty_job_folder(Some(&scratch), "job-b").await;
+        assert!(busy_file.exists(), "a folder that holds a file is kept");
+        for name in ["../library", "", ".", "job-a/inner", "/"] {
+            std::fs::create_dir_all(&nested).unwrap();
+            remove_empty_job_folder(Some(&scratch), name).await;
+            assert!(empty_library.exists(), "{name:?} climbed out of scratch");
+            assert!(nested.exists(), "{name:?} is not a direct child");
+            assert!(scratch.exists(), "{name:?} removed the scratch folder");
+        }
+        std::fs::remove_dir(&nested).unwrap();
+
+        remove_empty_job_folder(Some(&scratch), "job-a").await;
+        remove_empty_job_folder(Some(&scratch), "job-missing").await;
+        assert!(!scratch.join("job-a").exists(), "the empty folder goes");
+        assert!(sibling.exists(), "another job's folder stays");
+        assert!(busy_file.exists());
+        assert!(scratch_file.exists());
     }
 
     #[test]

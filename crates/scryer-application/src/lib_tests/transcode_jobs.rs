@@ -4077,14 +4077,13 @@ mod local_ffmpeg {
             .expect("cancelled");
 
         assert_eq!(lab.f.job(&job.id).await.state, TranscodeJobState::Cancelled);
-        wait_until("the local run to end and its folder to go", || async {
-            !lab.f.app.transcode_queue().local.runs(&job.id)
-                && lab
-                    .job_dir_left(&job.id)
-                    .iter()
-                    .all(|name| !name.starts_with("run-"))
-        })
+        let job_dir = lab.dir.path().join("scryer-scratch").join(&job.id);
+        wait_until(
+            "the local run to end and the job's folder to go",
+            || async { !lab.f.app.transcode_queue().local.runs(&job.id) && !job_dir.exists() },
+        )
         .await;
+        assert!(lab.dir.path().join("scryer-scratch").exists());
         assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
     }
 
@@ -5827,6 +5826,10 @@ async fn a_copy_only_disc_job_fails_when_its_import_is_gone_and_keeps_the_disc()
         !d.scratch.path().join(&d.job.id).join("title.mkv").exists(),
         "the title is Scryer's scratch and goes with the job"
     );
+    assert!(
+        !d.scratch.path().join(&d.job.id).exists(),
+        "the ended job's emptied folder goes"
+    );
     assert_eq!(folder_bytes(d.disc_dir.path()), before);
 }
 
@@ -5850,6 +5853,10 @@ async fn a_copy_only_disc_job_ends_placed_when_its_import_already_placed_it() {
         )]
     );
     assert!(!d.scratch.path().join(&d.job.id).join("title.mkv").exists());
+    assert!(
+        !d.scratch.path().join(&d.job.id).exists(),
+        "the ended job's emptied folder goes"
+    );
     assert_eq!(folder_bytes(d.disc_dir.path()), before);
 }
 
@@ -6100,6 +6107,10 @@ async fn a_dolby_vision_layer_the_join_cannot_merge_ends_the_job() {
         Some("TRANSCODE_JOIN_SYNTHETIC")
     );
     assert!(!d.scratch.path().join(&d.job.id).join("title.mkv").exists());
+    assert!(
+        !d.scratch.path().join(&d.job.id).exists(),
+        "the ended job's emptied folder goes"
+    );
     assert_eq!(folder_bytes(d.disc_dir.path()), before);
 }
 
