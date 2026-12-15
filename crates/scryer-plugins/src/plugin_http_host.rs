@@ -1411,23 +1411,28 @@ fn execute_request_with_extra_headers(
     // Keep this jar local to the redirect chain so cookies cannot leak between
     // independent plugin requests.
     let mut redirect_cookies = BTreeMap::<String, String>::new();
+    let mut original_cookie = request
+        .headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("cookie"))
+        .map(|(_, value)| value.clone());
+    request.headers.retain(|name, _| !name.eq_ignore_ascii_case("cookie"));
     let mut hops = 0;
     loop {
-        if !redirect_cookies.is_empty() {
-            let cookie_header = redirect_cookies
+        request.headers.retain(|name, _| !name.eq_ignore_ascii_case("cookie"));
+        let mut cookie_parts = Vec::new();
+        if let Some(cookie) = original_cookie.as_deref() {
+            cookie_parts.push(cookie.to_string());
+        }
+        cookie_parts.extend(
+            redirect_cookies
                 .iter()
-                .map(|(name, value)| format!("{name}={value}"))
-                .collect::<Vec<_>>()
-                .join("; ");
-            if let Some((_, existing)) = request
+                .map(|(name, value)| format!("{name}={value}")),
+        );
+        if !cookie_parts.is_empty() {
+            request
                 .headers
-                .iter_mut()
-                .find(|(name, _)| name.eq_ignore_ascii_case("cookie"))
-            {
-                *existing = format!("{existing}; {cookie_header}");
-            } else {
-                request.headers.insert("Cookie".into(), cookie_header);
-            }
+                .insert("Cookie".into(), cookie_parts.join("; "));
         }
         let response = execute_single_request_with_extra_headers(
             &client,
@@ -1469,6 +1474,7 @@ fn execute_request_with_extra_headers(
             // A cookie is scoped to its origin here; never forward it to a
             // different origin, even when that origin is an allowed redirect.
             redirect_cookies.clear();
+            original_cookie = None;
             let keep_header = |name: &str| {
                 !CROSS_ORIGIN_REDIRECT_STRIPPED_HEADERS
                     .iter()
@@ -2516,6 +2522,54 @@ mod tests {
                 "{status}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn direct_plugin_redirects_forward_set_cookie_to_same_origin_hop() {
+        use wiremock::{Mock, MockServer, ResponseTemplate, matchers::{header, path}};
+
+        let origin = MockServer::start().await;
+        Mock::given(path("/login"))
+            .respond_with(
+                ResponseTemplate::new(302)
+                    .insert_header("Location", "/account")
+                    .insert_header("Set-Cookie", "phpbb_session=authenticated; Path=/; HttpOnly"),
+            )
+            .expect(1)
+            .mount(&origin)
+            .await;
+        Mock::given(path("/account"))
+            .and(header("cookie", "phpbb_session=authenticated"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("authenticated"))
+            .expect(1)
+            .mount(&origin)
+            .await;
+
+        let url = format!("{}/login", origin.uri());
+        let body = tokio::task::spawn_blocking(move || {
+            let host = PluginHttpHost::new(
+                vec!["127.0.0.1".into()],
+                scryer_outbound_http::PluginEgressPolicy::default(),
+                None,
+                None,
+                Some(64 * 1024),
+            );
+            host.request(
+                "redirect-cookie-fixture",
+                PluginHttpRequest {
+                    url,
+                    method: Some("POST".into()),
+                    headers: BTreeMap::new(),
+                },
+                Some(b"username=test".to_vec()),
+                Duration::from_secs(30),
+            )
+        })
+        .await
+        .expect("redirect task should join")
+        .expect("redirect chain should succeed");
+
+        assert_eq!(body, b"authenticated");
     }
 
     #[tokio::test]
