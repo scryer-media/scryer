@@ -15684,6 +15684,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "Deixe um campo em branco para usar o padrão do codificador.",
   "transcoding.help.qualityScale": "10 é a maior qualidade e o maior arquivo.",
+  "transcoding.help.audioOpus": "O áudio é codificado em Opus.",
   "transcoding.help.resolution":
     "“Igual à origem” mantém o tamanho original do quadro.",
   "transcoding.help.simpleVideo":

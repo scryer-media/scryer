@@ -530,6 +530,10 @@ function ProfileEditor({
   const expert = level === "EXPERT";
   const inScryer = encoder === "IN_SCRYER";
   const id = (...parts: string[]) => selectorId(EDITOR_ID, ...parts);
+  // A setting with one choice is not offered as a picker; a saved value no
+  // transcode carries out adds its own choice, so it can be changed.
+  const resolutions = resolutionsFor(level, video.resolution);
+  const audioFormats = audioFormatsFor(audio.format);
 
   return (
     <form
@@ -614,16 +618,22 @@ function ProfileEditor({
               disabled={disabled}
               onChange={(format) => onChangeVideo({ format })}
             />
-            <ChoiceField
-              id={id("video-resolution")}
-              label={t("transcoding.field.resolution")}
-              help={t("transcoding.help.resolution")}
-              value={video.resolution}
-              options={resolutionsFor(level, video.resolution)}
-              optionLabel={(value) => t(`transcoding.resolution.${value}`)}
-              disabled={disabled}
-              onChange={(resolution) => onChangeVideo({ resolution })}
-            />
+            {resolutions.length > 1 ? (
+              <ChoiceField
+                id={id("video-resolution")}
+                label={t("transcoding.field.resolution")}
+                help={t("transcoding.help.resolution")}
+                value={video.resolution}
+                options={resolutions}
+                optionLabel={(value) => t(`transcoding.resolution.${value}`)}
+                disabled={disabled}
+                onChange={(resolution) => onChangeVideo({ resolution })}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground sm:col-span-2">
+                {t("transcoding.help.resolution")}
+              </p>
+            )}
             {simple ? (
               <ChoiceField
                 id={id("video-quality")}
@@ -849,15 +859,23 @@ function ProfileEditor({
               />
             ) : (
               <>
-                <ChoiceField
-                  id={id("audio-format")}
-                  label={t("transcoding.field.format")}
-                  value={audio.format}
-                  options={audioFormatsFor(audio.format)}
-                  optionLabel={(value) => t(`transcoding.audioFormat.${value}`)}
-                  disabled={disabled}
-                  onChange={(format) => onChangeAudio({ format })}
-                />
+                {audioFormats.length > 1 ? (
+                  <ChoiceField
+                    id={id("audio-format")}
+                    label={t("transcoding.field.format")}
+                    value={audio.format}
+                    options={audioFormats}
+                    optionLabel={(value) =>
+                      t(`transcoding.audioFormat.${value}`)
+                    }
+                    disabled={disabled}
+                    onChange={(format) => onChangeAudio({ format })}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground sm:col-span-2">
+                    {t("transcoding.help.audioOpus")}
+                  </p>
+                )}
                 <ChoiceField<number>
                   id={id("audio-bitrate")}
                   label={t("transcoding.field.bitratePerChannel")}

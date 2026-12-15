@@ -15843,6 +15843,7 @@ const fr: LocaleDictionary = {
     "Laissez un champ vide pour utiliser la valeur par défaut de l’encodeur.",
   "transcoding.help.qualityScale":
     "10 correspond à la meilleure qualité et au fichier le plus gros.",
+  "transcoding.help.audioOpus": "L’audio est encodé en Opus.",
   "transcoding.help.resolution":
     "« Identique à la source » conserve la taille d’image d’origine.",
   "transcoding.help.simpleVideo":

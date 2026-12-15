@@ -13968,6 +13968,7 @@ const zh_HK: LocaleDictionary = {
     "Scryer 會區分動漫、動畫與真人內容，並加入編碼器為該類畫面提供的調校。質素、位元率和速度保持你的設定不變。",
   "transcoding.help.expertBlank": "欄位留空即使用編碼器的預設值。",
   "transcoding.help.qualityScale": "10 為最高質素，檔案也最大。",
+  "transcoding.help.audioOpus": "音訊編碼為 Opus。",
   "transcoding.help.resolution": "「與來源相同」會保留原始畫面尺寸。",
   "transcoding.help.simpleVideo":
     "在「簡單」級別下，HDR 自動處理，位元深度、編碼強度和硬件由 Scryer 選擇。",

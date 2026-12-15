@@ -13949,6 +13949,7 @@ const zh_CN: LocaleDictionary = {
     "Scryer 会区分动漫、动画与真人内容，并加入编码器为该类画面提供的调校。质量、码率和速度保持你的设置不变。",
   "transcoding.help.expertBlank": "字段留空即使用编码器的默认值。",
   "transcoding.help.qualityScale": "10 为最高质量，文件也最大。",
+  "transcoding.help.audioOpus": "音频编码为 Opus。",
   "transcoding.help.resolution": "“与来源相同”会保留原始画面尺寸。",
   "transcoding.help.simpleVideo":
     "在“简单”级别下，HDR 自动处理，位深、编码强度和硬件由 Scryer 选择。",

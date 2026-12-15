@@ -15475,6 +15475,7 @@ const fi: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "Jätä kenttä tyhjäksi käyttääksesi kooderin oletusta.",
   "transcoding.help.qualityScale": "10 on korkein laatu ja suurin tiedosto.",
+  "transcoding.help.audioOpus": "Ääni koodataan Opus-muotoon.",
   "transcoding.help.resolution":
     "Sama kuin lähde säilyttää alkuperäisen kuvakoon.",
   "transcoding.help.simpleVideo":

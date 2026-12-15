@@ -15858,6 +15858,7 @@ const el: LocaleDictionary = {
     "Αφήστε ένα πεδίο κενό για να χρησιμοποιηθεί η προεπιλογή του κωδικοποιητή.",
   "transcoding.help.qualityScale":
     "Το 10 είναι η υψηλότερη ποιότητα και το μεγαλύτερο αρχείο.",
+  "transcoding.help.audioOpus": "Ο ήχος κωδικοποιείται σε Opus.",
   "transcoding.help.resolution":
     "Η επιλογή «Ίδιο με την πηγή» διατηρεί το αρχικό μέγεθος καρέ.",
   "transcoding.help.simpleVideo":

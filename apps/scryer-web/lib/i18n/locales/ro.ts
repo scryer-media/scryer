@@ -15828,6 +15828,7 @@ const ro: LocaleDictionary = {
     "Lăsați un câmp gol pentru a folosi valoarea implicită a codificatorului.",
   "transcoding.help.qualityScale":
     "10 este cea mai înaltă calitate și cel mai mare fișier.",
+  "transcoding.help.audioOpus": "Sunetul este codificat în Opus.",
   "transcoding.help.resolution":
     "„La fel ca sursa” păstrează dimensiunea originală a cadrului.",
   "transcoding.help.simpleVideo":

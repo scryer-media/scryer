@@ -15511,6 +15511,7 @@ const ja: LocaleDictionary = {
     "空欄にするとエンコーダーの既定値を使います。",
   "transcoding.help.qualityScale":
     "10 が最高品質で、ファイルも最大になります。",
+  "transcoding.help.audioOpus": "音声は Opus でエンコードされます。",
   "transcoding.help.resolution":
     "「元と同じ」を選ぶと元のフレームサイズを保ちます。",
   "transcoding.help.simpleVideo":

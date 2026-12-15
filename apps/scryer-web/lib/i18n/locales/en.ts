@@ -15216,6 +15216,7 @@ const en: LocaleDictionary = {
     "Leave a field blank to use the encoder's default.",
   "transcoding.help.qualityScale":
     "10 is the highest quality and the largest file.",
+  "transcoding.help.audioOpus": "Audio is encoded as Opus.",
   "transcoding.help.resolution":
     "Same as source keeps the original frame size.",
   "transcoding.help.simpleVideo":

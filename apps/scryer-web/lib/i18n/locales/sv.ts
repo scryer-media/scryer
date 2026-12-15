@@ -15567,6 +15567,7 @@ const sv: LocaleDictionary = {
     "Lämna ett fält tomt för att använda kodarens standard.",
   "transcoding.help.qualityScale":
     "10 är den högsta kvaliteten och den största filen.",
+  "transcoding.help.audioOpus": "Ljudet kodas som Opus.",
   "transcoding.help.resolution":
     "Samma som källan behåller den ursprungliga bildstorleken.",
   "transcoding.help.simpleVideo":

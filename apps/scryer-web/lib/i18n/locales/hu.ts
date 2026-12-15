@@ -15538,6 +15538,7 @@ const hu: LocaleDictionary = {
     "A kódoló alapértelmezésének használatához hagyja üresen a mezőt.",
   "transcoding.help.qualityScale":
     "A 10 a legjobb minőség és a legnagyobb fájl.",
+  "transcoding.help.audioOpus": "A hang Opus formátumba kódolódik.",
   "transcoding.help.resolution":
     "Az „Ugyanaz, mint a forrás” megtartja az eredeti képméretet.",
   "transcoding.help.simpleVideo":

@@ -15557,6 +15557,7 @@ const uk: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "Залиште поле порожнім, щоб використати типове значення кодувальника.",
   "transcoding.help.qualityScale": "10 — найвища якість і найбільший файл.",
+  "transcoding.help.audioOpus": "Звук кодується в Opus.",
   "transcoding.help.resolution":
     "«Як у джерела» зберігає оригінальний розмір кадру.",
   "transcoding.help.simpleVideo":

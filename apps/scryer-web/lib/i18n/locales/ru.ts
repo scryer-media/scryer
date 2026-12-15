@@ -15675,6 +15675,7 @@ const ru: LocaleDictionary = {
     "Оставьте поле пустым, чтобы использовать значение кодировщика по умолчанию.",
   "transcoding.help.qualityScale":
     "10 — наивысшее качество и самый большой файл.",
+  "transcoding.help.audioOpus": "Звук кодируется в Opus.",
   "transcoding.help.resolution":
     "«Как в источнике» сохраняет исходный размер кадра.",
   "transcoding.help.simpleVideo":

@@ -15540,6 +15540,7 @@ const nb: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "La et felt stå tomt for å bruke koderens standard.",
   "transcoding.help.qualityScale": "10 er høyeste kvalitet og største fil.",
+  "transcoding.help.audioOpus": "Lyden kodes som Opus.",
   "transcoding.help.resolution":
     "Samme som kilden beholder den opprinnelige bildestørrelsen.",
   "transcoding.help.simpleVideo":

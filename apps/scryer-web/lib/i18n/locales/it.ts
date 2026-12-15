@@ -15724,6 +15724,7 @@ const it: LocaleDictionary = {
     "Lascia un campo vuoto per usare il valore predefinito dell’encoder.",
   "transcoding.help.qualityScale":
     "10 è la qualità più alta e il file più grande.",
+  "transcoding.help.audioOpus": "L'audio viene codificato in Opus.",
   "transcoding.help.resolution":
     "«Come l’origine» mantiene la dimensione originale dell’immagine.",
   "transcoding.help.simpleVideo":

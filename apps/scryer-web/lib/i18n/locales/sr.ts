@@ -15536,6 +15536,7 @@ const sr: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "Оставите поље празно да бисте користили подразумевану вредност кодера.",
   "transcoding.help.qualityScale": "10 је највиши квалитет и највећа датотека.",
+  "transcoding.help.audioOpus": "Звук се кодира у Opus.",
   "transcoding.help.resolution":
     "Опција „Исто као извор“ задржава оригиналну величину кадра.",
   "transcoding.help.simpleVideo":

@@ -15325,6 +15325,7 @@ const cs: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "Ponechte pole prázdné, chcete-li použít výchozí hodnotu kodéru.",
   "transcoding.help.qualityScale": "10 je nejvyšší kvalita a největší soubor.",
+  "transcoding.help.audioOpus": "Zvuk se kóduje do formátu Opus.",
   "transcoding.help.resolution":
     "Volba Stejné jako zdroj zachová původní velikost obrazu.",
   "transcoding.help.simpleVideo":

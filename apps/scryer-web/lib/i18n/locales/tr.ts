@@ -15272,6 +15272,7 @@ const tr: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "Kodlayıcının varsayılanını kullanmak için bir alanı boş bırakın.",
   "transcoding.help.qualityScale": "10 en yüksek kalite ve en büyük dosyadır.",
+  "transcoding.help.audioOpus": "Ses Opus olarak kodlanır.",
   "transcoding.help.resolution":
     "Kaynakla aynı seçeneği özgün kare boyutunu korur.",
   "transcoding.help.simpleVideo":

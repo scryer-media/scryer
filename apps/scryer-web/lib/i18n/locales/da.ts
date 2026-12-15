@@ -15513,6 +15513,7 @@ const da: LocaleDictionary = {
     "Lad et felt være tomt for at bruge encoderens standard.",
   "transcoding.help.qualityScale":
     "10 er den højeste kvalitet og den største fil.",
+  "transcoding.help.audioOpus": "Lyden kodes som Opus.",
   "transcoding.help.resolution":
     "Samme som kilden beholder den oprindelige billedstørrelse.",
   "transcoding.help.simpleVideo":

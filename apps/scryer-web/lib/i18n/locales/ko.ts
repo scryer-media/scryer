@@ -15125,6 +15125,7 @@ const ko: LocaleDictionary = {
     "필드를 비워 두면 인코더 기본값을 사용합니다.",
   "transcoding.help.qualityScale":
     "10이 가장 높은 품질이며 파일도 가장 큽니다.",
+  "transcoding.help.audioOpus": "오디오는 Opus로 인코딩됩니다.",
   "transcoding.help.resolution":
     "‘원본과 동일’은 원래 프레임 크기를 유지합니다.",
   "transcoding.help.simpleVideo":

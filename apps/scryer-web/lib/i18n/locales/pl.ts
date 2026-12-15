@@ -15647,6 +15647,7 @@ const pl: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "Pozostaw pole puste, aby użyć wartości domyślnej kodera.",
   "transcoding.help.qualityScale": "10 to najwyższa jakość i największy plik.",
+  "transcoding.help.audioOpus": "Dźwięk jest kodowany do formatu Opus.",
   "transcoding.help.resolution":
     "Opcja „Jak w źródle” zachowuje oryginalny rozmiar klatki.",
   "transcoding.help.simpleVideo":

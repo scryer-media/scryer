@@ -15579,6 +15579,7 @@ const nl: LocaleDictionary = {
     "Laat een veld leeg om de standaardwaarde van de encoder te gebruiken.",
   "transcoding.help.qualityScale":
     "10 is de hoogste kwaliteit en het grootste bestand.",
+  "transcoding.help.audioOpus": "Audio wordt gecodeerd als Opus.",
   "transcoding.help.resolution":
     "‘Zelfde als bron’ behoudt de oorspronkelijke beeldgrootte.",
   "transcoding.help.simpleVideo":
