@@ -580,9 +580,19 @@ impl Visited {
     }
 
     pub fn kind(&self) -> Result<EntryKind, DiskError> {
+        self.kind_by_name_first(|_| false)
+    }
+
+    /// [`Self::kind`], except that a listed regular file whose name
+    /// `named_a_file` says is a file is taken as listed, with no probe: where
+    /// the folder's listings hide links, a link so named then reads as a file.
+    pub fn kind_by_name_first(
+        &self,
+        named_a_file: impl FnOnce(&Path) -> bool,
+    ) -> Result<EntryKind, DiskError> {
         let listed =
             (self.raw.kind()).map_err(|error| DiskError::new(DiskVerb::Read, &self.path, error))?;
-        if listed != EntryKind::File || !self.links.hidden() {
+        if listed != EntryKind::File || named_a_file(&self.path) || !self.links.hidden() {
             return Ok(listed);
         }
         self.links.disk.own_kind_blocking(&self.path)
@@ -675,10 +685,26 @@ fn walk(
         dir: dir.to_path_buf(),
         hidden: std::sync::OnceLock::new(),
     });
-    let visited = |raw: Box<dyn backend::RawVisit>| Visited {
-        path: dir.join(raw.name()),
-        raw,
-        links: links.clone(),
+    #[cfg(any(test, feature = "test-support"))]
+    let links_as_files = read(&disk.inner.volumes)
+        .learned(dir)
+        .is_some_and(|learned| {
+            learned
+                .links_listed_as_files
+                .load(std::sync::atomic::Ordering::Relaxed)
+        });
+    let visited = |raw: Box<dyn backend::RawVisit>| {
+        #[cfg(any(test, feature = "test-support"))]
+        let raw: Box<dyn backend::RawVisit> = if links_as_files {
+            Box::new(test_support::LinkListedAsFile(raw))
+        } else {
+            raw
+        };
+        Visited {
+            path: dir.join(raw.name()),
+            raw,
+            links: links.clone(),
+        }
     };
     let failed = |error| DiskError::new(DiskVerb::List, dir, error);
     let _ = entries.try_for_each(|entry| each(entry.map(visited).map_err(failed)));
@@ -882,6 +908,8 @@ impl Disk {
     /// What `path` resolves to through any links. Never cached: a link's
     /// target can be anywhere.
     pub fn follow_blocking(&self, path: &Path) -> PathReading {
+        #[cfg(any(test, feature = "test-support"))]
+        test_support::count_followed(self, path);
         let result = self.call("stat", || self.inner.backend.stat(path));
         PathReading::from_result(&result, self.inner.clock.now())
     }
@@ -2312,6 +2340,12 @@ impl Disk {
 
     /// The kind of what is at `path` itself, a link not followed: one probe.
     fn own_kind_blocking(&self, path: &Path) -> Result<EntryKind, DiskError> {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(learned) = read(&self.inner.volumes).learned(path) {
+            learned
+                .own_kind_reads
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
         self.call("lstat", || self.inner.backend.lstat(path))
             .map(|stat| stat.kind)
             .map_err(|error| DiskError::new(DiskVerb::Read, path, error))
@@ -2730,6 +2764,75 @@ pub mod test_support {
         let ticket = volume::Ticket::new(learned, key_of(path), false);
         ticket.timed_out();
         Some(SilencedRoot(ticket))
+    }
+
+    /// The reads a configured root counts; see [`count_reads`].
+    pub struct RootReads(Arc<volume::Learned>);
+
+    /// Counts the reads made under the configured root `path` is under, for
+    /// as long as the root stays installed. `None` when `path` is under no
+    /// configured root.
+    pub fn count_reads(disk: &Disk, path: &Path) -> Option<RootReads> {
+        read(&disk.inner.volumes).learned(path).map(RootReads)
+    }
+
+    /// [`count_reads`], with the root held as a share whose listings show
+    /// every link as a regular file, as macOS's SMB client does. Reads of a
+    /// name itself still show the link. `None` as for [`count_reads`], or
+    /// when the root already answered whether its listings hide links.
+    pub fn list_links_as_files(disk: &Disk, path: &Path) -> Option<RootReads> {
+        let reads = count_reads(disk, path)?;
+        reads.0.links_hidden.set(true).ok()?;
+        reads
+            .0
+            .links_listed_as_files
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        Some(reads)
+    }
+
+    impl RootReads {
+        /// The reads of a listed entry's own kind made under the root.
+        pub fn own_kind_reads(&self) -> usize {
+            self.0
+                .own_kind_reads
+                .load(std::sync::atomic::Ordering::Relaxed)
+        }
+
+        /// The reads through links of paths under the root.
+        pub fn followed_reads(&self) -> usize {
+            self.0
+                .followed_reads
+                .load(std::sync::atomic::Ordering::Relaxed)
+        }
+    }
+
+    /// Counts a read of `path` through links.
+    pub(crate) fn count_followed(disk: &Disk, path: &Path) {
+        if let Some(learned) = read(&disk.inner.volumes).learned(path) {
+            learned
+                .followed_reads
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// A listed entry as such a share lists it: a link as a regular file.
+    pub(crate) struct LinkListedAsFile(pub(crate) Box<dyn backend::RawVisit>);
+
+    impl backend::RawVisit for LinkListedAsFile {
+        fn name(&self) -> std::ffi::OsString {
+            self.0.name()
+        }
+
+        fn kind(&self) -> io::Result<EntryKind> {
+            self.0.kind().map(|kind| match kind {
+                EntryKind::Symlink => EntryKind::File,
+                kind => kind,
+            })
+        }
+
+        fn len(&self) -> io::Result<u64> {
+            self.0.len()
+        }
     }
 
     impl Drop for SilencedRoot {

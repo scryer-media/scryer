@@ -7729,13 +7729,33 @@ async fn movie_full_scan_ignores_empty_folder_without_creating_pending_import() 
     assert_eq!(ignored.total, 0);
 }
 
+/// A file whose metadata cannot be read is recorded as an ignored item. A
+/// file with nothing at its name is not: it is judged as one not found.
+#[cfg(unix)]
 #[tokio::test]
 async fn title_scan_records_unreadable_file_skip_as_ignored_pending_import() {
+    use std::os::unix::fs::PermissionsExt;
+
     let tempdir = tempfile::tempdir().expect("tempdir");
     let series_root = tempdir.path().join("series");
     let title_folder = series_root.join("scan-title");
-    std::fs::create_dir_all(&title_folder).expect("create title folder");
-    let missing_file = title_folder.join("scan-title - S01E01.mkv");
+    let locked = title_folder.join("Season 01");
+    std::fs::create_dir_all(&locked).expect("create title folder");
+    let missing_file = locked.join("scan-title - S01E01.mkv");
+    std::fs::write(&missing_file, b"episode").expect("write episode");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+    struct Unlock(PathBuf);
+    impl Drop for Unlock {
+        fn drop(&mut self) {
+            let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+        }
+    }
+    let _unlock = Unlock(locked.clone());
+    if std::fs::metadata(&missing_file).is_ok() {
+        // Permissions do not bind this user.
+        return;
+    }
+    let gone_file = title_folder.join("scan-title - S01E02.mkv");
 
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
@@ -7786,9 +7806,10 @@ async fn title_scan_records_unreadable_file_skip_as_ignored_pending_import() {
         .scan_title_library_with_discovered_files(
             &user,
             title.clone(),
-            vec![build_test_library_file(
-                missing_file.to_string_lossy().as_ref(),
-            )],
+            vec![
+                build_test_library_file(missing_file.to_string_lossy().as_ref()),
+                build_test_library_file(gone_file.to_string_lossy().as_ref()),
+            ],
         )
         .await
         .expect("title scan should complete with skipped unreadable file");
@@ -12347,12 +12368,13 @@ async fn resolve_pending_movie_directory_retries_until_every_file_is_attached() 
     );
     let remaining_items = unmatched_items.items().await;
     assert!(remaining_items.iter().all(|pending| pending.id != item.id));
-    assert!(remaining_items.iter().any(|pending| {
-        pending.item_path == second.to_string_lossy()
-            && pending.status == PendingImportStatus::Ignored
-            && pending.reason_code
-                == crate::library_scan_unmatched::LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE
-    }));
+    // The file missing on the first attempt was judged not found, not
+    // recorded as unreadable.
+    assert!(
+        remaining_items
+            .iter()
+            .all(|pending| pending.item_path != second.to_string_lossy())
+    );
     let media_files = app
         .services
         .library
@@ -17001,7 +17023,8 @@ async fn series_full_scan_converts_a_linked_season_folder_of_a_real_title_folder
 }
 
 /// A scanner that walks the real folders, following links as the
-/// filesystem scanner does, and says which listed folders were links.
+/// filesystem scanner does, and says which listed folders were links. Its
+/// walks with metrics decide files by name, as the filesystem scanner's do.
 #[cfg(unix)]
 #[derive(Default)]
 struct WalkingLibraryScanner;
@@ -17009,15 +17032,23 @@ struct WalkingLibraryScanner;
 #[cfg(unix)]
 impl WalkingLibraryScanner {
     fn walk(root: &str) -> AppResult<LibraryDirectoryScanResult> {
+        Self::walk_as(root, false)
+    }
+
+    fn walk_as(root: &str, by_name: bool) -> AppResult<LibraryDirectoryScanResult> {
         let mut linked = crate::filesystem_walk::LinkedSubdirs::default();
         let mut paths = Vec::new();
-        crate::filesystem_walk::FilesystemWalker::new()
-            .supported_video_files_only()
-            .walk_with(Path::new(root), |walked| {
-                linked.note(&walked);
-                paths.extend(walked.files.iter().cloned());
-                Ok(true)
-            })?;
+        let walker = crate::filesystem_walk::FilesystemWalker::new().supported_video_files_only();
+        let walker = if by_name {
+            walker.decide_files_by_name()
+        } else {
+            walker
+        };
+        walker.walk_with(Path::new(root), |walked| {
+            linked.note(&walked);
+            paths.extend(walked.files.iter().cloned());
+            Ok(true)
+        })?;
         paths.sort();
         let paths = paths.iter().map(PathBuf::as_path).collect::<Vec<_>>();
         Ok(LibraryDirectoryScanResult {
@@ -17036,14 +17067,14 @@ impl LibraryScanner for WalkingLibraryScanner {
     }
 
     async fn scan_library_with_metrics(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
-        Self::walk(root)
+        Self::walk_as(root, true)
     }
 
     async fn scan_directory_with_metrics(
         &self,
         root: &str,
     ) -> AppResult<LibraryDirectoryScanResult> {
-        Self::walk(root)
+        Self::walk_as(root, true)
     }
 
     async fn scan_library_batched(
@@ -17556,4 +17587,307 @@ async fn overlapping_scans_convert_a_linked_folder_once_and_record_no_refusal() 
         target.join("Example.Film.Alpha.2026.1080p.mkv")
     );
     assert!(unmatched_items.items().await.is_empty());
+}
+
+/// `Fixture Show/Season 01` with a real episode file and two links to files
+/// gone from a folder still holding others, on a series root whose listings
+/// show links as regular files.
+#[cfg(unix)]
+struct SharedDeadLinks {
+    fixture: LinkedSeriesFixture,
+    show: PathBuf,
+    tracked: PathBuf,
+    untracked: PathBuf,
+    reads: crate::disk::test_support::RootReads,
+}
+
+#[cfg(unix)]
+impl SharedDeadLinks {
+    async fn new() -> Self {
+        let fixture = LinkedSeriesFixture::new().await;
+        let show = fixture.root.join("Fixture Show");
+        let season = show.join("Season 01");
+        std::fs::create_dir_all(&season).unwrap();
+        std::fs::write(season.join("Fixture.Show.S01E01.mkv"), b"one").unwrap();
+        let seeding = fixture.outside.join("Seeding");
+        std::fs::create_dir_all(&seeding).unwrap();
+        std::fs::write(seeding.join("Other.Release.mkv"), b"other").unwrap();
+        let tracked = season.join("Fixture.Show.S01E02.mkv");
+        std::os::unix::fs::symlink(seeding.join("Fixture.Show.S01E02.mkv"), &tracked).unwrap();
+        let untracked = season.join("Fixture.Show.S01E03.mkv");
+        std::os::unix::fs::symlink(seeding.join("Fixture.Show.S01E03.mkv"), &untracked).unwrap();
+        fixture.app.install_disk_volumes().await;
+        let reads = crate::disk::test_support::list_links_as_files(
+            &crate::disk::Disk::process(),
+            &fixture.root,
+        )
+        .expect("the series root");
+        Self {
+            fixture,
+            show,
+            tracked,
+            untracked,
+            reads,
+        }
+    }
+
+    /// The ignored items left for files whose metadata could not be read.
+    async fn unreadable_items(&self) -> Vec<String> {
+        self.fixture
+            .unmatched_items
+            .items()
+            .await
+            .into_iter()
+            .filter(|item| {
+                item.reason_code
+                    == crate::library_scan_unmatched::LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE
+            })
+            .map(|item| item.item_path)
+            .collect()
+    }
+}
+
+/// A title scan on such a root judges a tracked dead link as a scan on a
+/// filesystem that shows links does: retired when its target is gone from
+/// the volume it was seen on, kept otherwise. An untracked dead link leaves
+/// nothing behind, and no listed name is read.
+#[cfg(unix)]
+async fn shared_series_dead_link_scan(seen: SeenOn) -> bool {
+    let shared = SharedDeadLinks::new().await;
+    let app = &shared.fixture.app;
+    let title =
+        create_series_title_owning(app, &shared.fixture.user, "Fixture Show", &shared.show).await;
+    let file_id = app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: shared.tracked.to_string_lossy().to_string(),
+            size_bytes: 3,
+            quality_label: Some("1080p".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("seed episode file");
+    if let Some(volume) = seen_on_token(seen, &shared.fixture.outside).await {
+        app.services
+            .library
+            .media_files
+            .record_media_file_link_volumes(&[(file_id, volume)])
+            .await
+            .expect("seed the volume the file was seen on");
+    }
+
+    app.scan_title_library(&shared.fixture.user, &title.id)
+        .await
+        .expect("series title scan should succeed");
+
+    assert!(shared.unreadable_items().await.is_empty());
+    assert_eq!(shared.reads.own_kind_reads(), 0);
+    for link in [&shared.tracked, &shared.untracked] {
+        assert!(std::fs::symlink_metadata(link).unwrap().is_symlink());
+    }
+    tracked_paths(app, &title.id)
+        .await
+        .contains(&shared.tracked.to_string_lossy().to_string())
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_title_scan_where_listings_hide_links_retires_a_dead_link_gone_from_its_volume() {
+    assert!(!shared_series_dead_link_scan(SeenOn::ItsVolume).await);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_title_scan_where_listings_hide_links_keeps_a_dead_link_out_of_reach() {
+    assert!(shared_series_dead_link_scan(SeenOn::AnotherVolume).await);
+    assert!(shared_series_dead_link_scan(SeenOn::Never).await);
+}
+
+/// A library scan on such a root completes its file progress with dead
+/// links among the files it listed.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_library_scan_where_listings_hide_links_completes_with_dead_links_listed() {
+    let shared = SharedDeadLinks::new().await;
+    let app = &shared.fixture.app;
+    create_series_title_owning(app, &shared.fixture.user, "Fixture Show", &shared.show).await;
+
+    let session = app
+        .trigger_library_scan_by_id(
+            &shared.fixture.user,
+            &scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        )
+        .await
+        .expect("trigger series scan");
+    let completed =
+        wait_for_projected_library_scan_session_matching(app, &session.session_id, |session| {
+            session.status.is_terminal()
+        })
+        .await;
+
+    assert!(completed.file_total_known);
+    assert_eq!(completed.file_progress.total, 3);
+    assert_eq!(
+        completed.file_progress.completed + completed.file_progress.failed,
+        completed.file_progress.total
+    );
+    assert!(shared.unreadable_items().await.is_empty());
+}
+
+/// A movie scan on such a root retires a tracked dead link gone from its
+/// volume, leaves nothing for an untracked one, and keeps the live file.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_movie_scan_where_listings_hide_links_judges_dead_links_as_files_not_found() {
+    let fixture = LinkedLibraryFixture::new();
+    let (app, user, unmatched_items) = fixture.app().await;
+    let app = walking(app);
+    let folder = fixture.root.join("Example Film Alpha (2026)");
+    std::fs::create_dir_all(&folder).unwrap();
+    let live = folder.join("Example.Film.Alpha.2026.1080p.mkv");
+    std::fs::write(&live, b"film").unwrap();
+    let seeding = fixture.outside.join("Seeding");
+    std::fs::create_dir_all(&seeding).unwrap();
+    std::fs::write(seeding.join("Other.Release.mkv"), b"other").unwrap();
+    let tracked = folder.join("Example.Film.Alpha.2026.2160p.mkv");
+    std::os::unix::fs::symlink(seeding.join("Example.Film.Alpha.2026.2160p.mkv"), &tracked)
+        .unwrap();
+    let untracked = folder.join("Example.Film.Alpha.2026.720p.mkv");
+    std::os::unix::fs::symlink(seeding.join("Example.Film.Alpha.2026.720p.mkv"), &untracked)
+        .unwrap();
+    app.install_disk_volumes().await;
+    let reads = crate::disk::test_support::list_links_as_files(
+        &crate::disk::Disk::process(),
+        &fixture.root,
+    )
+    .expect("the movie root");
+    let title = create_movie_title_with_folder(&app, &user, "Example Film Alpha", &folder).await;
+    let file_id = app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: tracked.to_string_lossy().to_string(),
+            size_bytes: 3,
+            quality_label: Some("2160p".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("seed movie media file");
+    let volume = seen_on_token(SeenOn::ItsVolume, &fixture.outside)
+        .await
+        .expect("the outside volume");
+    app.services
+        .library
+        .media_files
+        .record_media_file_link_volumes(&[(file_id, volume)])
+        .await
+        .expect("seed the volume the file was seen on");
+
+    app.scan_title_library(&user, &title.id)
+        .await
+        .expect("movie title scan should succeed");
+
+    assert_eq!(
+        tracked_paths(&app, &title.id).await,
+        vec![live.to_string_lossy().to_string()]
+    );
+    let unreadable = unmatched_items
+        .items()
+        .await
+        .into_iter()
+        .filter(|item| {
+            item.reason_code
+                == crate::library_scan_unmatched::LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE
+        })
+        .count();
+    assert_eq!(unreadable, 0);
+    assert_eq!(reads.own_kind_reads(), 0);
+    for link in [&tracked, &untracked] {
+        assert!(std::fs::symlink_metadata(link).unwrap().is_symlink());
+    }
+}
+
+/// A rescan of tracked files with no volume recorded records the volume of
+/// each from the scan's own read of it: it reads through links no more than
+/// a rescan of the same files with their volumes recorded.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_rescan_records_the_volume_of_tracked_files_from_its_own_read() {
+    let fixture = LinkedSeriesFixture::new().await;
+    let show = fixture.root.join("Fixture Show");
+    let season = show.join("Season 01");
+    std::fs::create_dir_all(&season).unwrap();
+    let files =
+        ["Fixture.Show.S01E01.mkv", "Fixture.Show.S01E02.mkv"].map(|name| season.join(name));
+    for file in &files {
+        std::fs::write(file, b"episode").unwrap();
+    }
+    fixture.app.install_disk_volumes().await;
+    let title =
+        create_series_title_owning(&fixture.app, &fixture.user, "Fixture Show", &show).await;
+    let mut ids = Vec::new();
+    for file in &files {
+        ids.push(
+            fixture
+                .app
+                .services
+                .library
+                .media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: file.to_string_lossy().to_string(),
+                    size_bytes: 7,
+                    quality_label: Some("1080p".to_string()),
+                    ..Default::default()
+                })
+                .await
+                .expect("seed episode file"),
+        );
+    }
+    let recorded = || async {
+        fixture
+            .app
+            .services
+            .library
+            .media_files
+            .media_file_link_volumes(&ids)
+            .await
+            .expect("read volumes")
+    };
+    assert!(recorded().await.is_empty());
+
+    let mut followed = Vec::new();
+    for _ in 0..2 {
+        let reads =
+            crate::disk::test_support::count_reads(&crate::disk::Disk::process(), &fixture.root)
+                .expect("the series root");
+        let before = reads.followed_reads();
+        fixture
+            .app
+            .scan_title_library(&fixture.user, &title.id)
+            .await
+            .expect("series title scan should succeed");
+        followed.push(reads.followed_reads() - before);
+    }
+
+    let volume = seen_on_token(SeenOn::ItsVolume, &fixture.root).await;
+    let recorded = recorded().await;
+    for id in &ids {
+        assert_eq!(recorded.get(id).cloned(), volume);
+    }
+    assert_eq!(followed[0], followed[1], "no read for the volumes");
+    // The count sees a read for a volume.
+    let reads =
+        crate::disk::test_support::count_reads(&crate::disk::Disk::process(), &fixture.root)
+            .expect("the series root");
+    let before = reads.followed_reads();
+    crate::disk::Disk::process()
+        .follow_with_volume(&files[0])
+        .await;
+    assert_eq!(reads.followed_reads(), before + 1);
 }

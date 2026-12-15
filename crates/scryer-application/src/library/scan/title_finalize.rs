@@ -15,6 +15,15 @@ struct ExistingScannedMediaFile<'a> {
     should_invalidate_full_hashes: bool,
 }
 
+/// What a movie walk's reads of its files found, for the cleanup after it.
+#[derive(Default)]
+pub(super) struct MovieScanReads {
+    /// The volume each file read was on.
+    pub(super) volumes: HashMap<String, crate::disk::VolumeToken>,
+    /// Files with nothing at their name.
+    pub(super) gone: HashSet<String>,
+}
+
 /// Add verified Arr evidence to existing files in one write per title.
 #[derive(Default)]
 pub(super) struct ScannedArrAdoptions {
@@ -1016,6 +1025,7 @@ pub(super) async fn finalize_movie_scan_file(
     mode: LibraryScanTitleWalkMode,
     arr_match: Option<ArrSnapshotFileMatch>,
     arr_adoptions: &mut ScannedArrAdoptions,
+    reads: &mut MovieScanReads,
 ) -> AppResult<()> {
     let file_path = stored_path_to_path_buf(&file.path);
     let file_stem = file_path
@@ -1027,9 +1037,20 @@ pub(super) async fn finalize_movie_scan_file(
     let snapshot = if let Some(snapshot) = file_source_snapshot_from_library_file(file) {
         snapshot
     } else {
-        match file_source_snapshot_from_path(&file_path).await {
-            Ok(snapshot) => snapshot,
-            Err(error) => {
+        match file_source_snapshot_and_volume_from_path(&file_path).await {
+            Ok((snapshot, volume)) => {
+                if let Some(volume) = volume {
+                    reads.volumes.insert(file.path.clone(), volume);
+                }
+                snapshot
+            }
+            // Nothing at the name: a link that leads nowhere, which a listing
+            // that hides links shows as a file. The cleanup judges it.
+            Err(failed) if failed.kind == std::io::ErrorKind::NotFound => {
+                reads.gone.insert(file.path.clone());
+                return Ok(());
+            }
+            Err(super::scan_title_files::FileSourceReadError { error, .. }) => {
                 warn!(
                     error = %error,
                     title_id = %title.id,

@@ -112,8 +112,9 @@ pub(crate) use scan_title_files::{
     file_source_snapshot_from_library_file, file_source_snapshot_from_path,
 };
 use scan_title_files::{
-    TitleScanLayoutSummary, classify_title_scan_layout, merge_title_scan_option_tags,
-    title_media_file_matches_snapshot, title_media_file_quick_proof_changed,
+    TitleScanLayoutSummary, classify_title_scan_layout, file_source_snapshot_and_volume_from_path,
+    merge_title_scan_option_tags, title_media_file_matches_snapshot,
+    title_media_file_quick_proof_changed,
 };
 use scan_title_finalize::finalize_movie_scan_file;
 pub(crate) use scan_title_finalize::{ScannedEpisodeCompletions, finalize_title_scan_file};
