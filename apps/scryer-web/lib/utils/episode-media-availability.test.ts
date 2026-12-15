@@ -95,7 +95,7 @@ test("a row counts additional files and marks the ones with no primary", () => {
       additionalFileCount: 2,
       additionalQualityLabel: "4K",
     }),
-    { tone: "warning", label: "4K +2", muted: true },
+    { tone: "additional", label: "4K +2", muted: true },
   );
   assert.deepEqual(row("PENDING_SCAN", { additionalFileCount: 1 }), {
     tone: "warning",
@@ -132,11 +132,14 @@ test("on the air date an episode without a file is airing today", () => {
   const on = { airDate: today, today };
   assert.deepEqual(
     episodeRowAvailabilityPill(availability("MISSING"), translate, on),
-    { tone: "warning", label: "Airing today", muted: true },
+    { tone: "today", label: "Airing today", muted: true },
   );
   assert.equal(
-    episodeRowAvailabilityPill(availability("AVAILABLE", "1080p"), translate, on)
-      .label,
+    episodeRowAvailabilityPill(
+      availability("AVAILABLE", "1080p"),
+      translate,
+      on,
+    ).label,
     "1080p",
   );
   assert.equal(

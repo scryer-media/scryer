@@ -9,7 +9,7 @@ export type EpisodeMediaAvailability = {
   primaryQualityLabel: string | null;
   hasPrimaryFile?: boolean;
   additionalFileCount?: number;
-  /** Label of the additional file with the largest picture. */
+  /** Label of the additional file with the highest resolution. */
   additionalQualityLabel?: string | null;
 };
 
@@ -19,7 +19,8 @@ export type EpisodeAvailabilityPill = {
 };
 
 export type EpisodeRowAvailabilityPill = {
-  tone: EpisodeAvailabilityPill["tone"] | "info";
+  /** `additional` (lime) is only additional files, `today` (yellow) an episode airing today. */
+  tone: EpisodeAvailabilityPill["tone"] | "info" | "additional" | "today";
   label: string;
   muted: boolean;
 };
@@ -55,7 +56,7 @@ export function episodeAvailabilityPill(
  * Without a file the row says whether the episode has aired; one with no air
  * date has not. Air dates carry no time, so on the day itself it says "Airing
  * today" instead of claiming either. Additional files are counted as "+N". With no primary file
- * beside them the badge is orange and names the largest picture.
+ * beside them the badge is lime and names the additional file with the highest resolution.
  *
  * UNMONITORED is only ever reported for an episode with no file. Having a file
  * or not is the normal case for a season, so only states that need attention
@@ -81,7 +82,7 @@ export function episodeRowAvailabilityPill(
     const day = airDate?.slice(0, 10);
     if (day === today && !isMovie)
       return {
-        tone: "warning",
+        tone: "today",
         label: translate("episode.airingToday"),
         muted: true,
       };
@@ -97,7 +98,7 @@ export function episodeRowAvailabilityPill(
   if (availability.hasPrimaryFile || !muted)
     return { ...pill, label: pill.label + count, muted };
   return {
-    tone: "warning",
+    tone: "additional",
     label: (availability.additionalQualityLabel || pill.label) + count,
     muted,
   };

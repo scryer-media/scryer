@@ -111,8 +111,19 @@ function EpisodeQualityBadge({
   return (
     <Badge
       id={selectorId("series-overview-episode-availability", episode.id)}
-      tone={pill.tone}
-      className={cn("rounded-full px-2.5", pill.muted && "opacity-75")}
+      tone={
+        pill.tone === "additional" || pill.tone === "today"
+          ? "neutral"
+          : pill.tone
+      }
+      className={cn(
+        "rounded-full px-2.5",
+        pill.tone === "additional" &&
+          "border-[var(--scry-lime-border)] bg-[var(--scry-lime-bg)] text-[var(--scry-lime-text)]",
+        pill.tone === "today" &&
+          "border-[var(--scry-yellow-border)] bg-[var(--scry-yellow-bg)] text-[var(--scry-yellow-text)]",
+        pill.muted && "opacity-75",
+      )}
     >
       {/* The title's other badges, unseen in the same cell, set one width. */}
       <span className="inline-grid justify-items-center">
