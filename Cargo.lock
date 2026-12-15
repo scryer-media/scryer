@@ -2657,7 +2657,7 @@ dependencies = [
 [[package]]
 name = "h3"
 version = "0.0.8"
-source = "git+https://github.com/scryer-media/proxy-tunnels.git?tag=v0.8.8#7ad773aa294cd83e97fa645ad47d64ea25d1a0ec"
+source = "git+https://github.com/scryer-media/proxy-tunnels.git?tag=v0.8.9#ea66c282ff6b6e0e3e68e1b0eb2c9b2cd716b36e"
 dependencies = [
  "bytes",
  "fastrand",
@@ -2670,7 +2670,7 @@ dependencies = [
 [[package]]
 name = "h3-quinn"
 version = "0.0.10"
-source = "git+https://github.com/scryer-media/proxy-tunnels.git?tag=v0.8.8#7ad773aa294cd83e97fa645ad47d64ea25d1a0ec"
+source = "git+https://github.com/scryer-media/proxy-tunnels.git?tag=v0.8.9#ea66c282ff6b6e0e3e68e1b0eb2c9b2cd716b36e"
 dependencies = [
  "bytes",
  "futures",
@@ -4484,7 +4484,7 @@ dependencies = [
 [[package]]
 name = "pageant"
 version = "0.2.5"
-source = "git+https://github.com/scryer-media/russh.git?tag=v0.66.0-scryer.3#4db221ad0a6c6ae02bfc1e66be451cc60db52fd2"
+source = "git+https://github.com/scryer-media/russh.git?tag=v0.66.0-scryer.4#9edcf6382da20717ba93cd21c634aca420a72f5b"
 dependencies = [
  "base16ct",
  "byteorder",
@@ -4939,8 +4939,8 @@ dependencies = [
 
 [[package]]
 name = "proxy-tunnels"
-version = "0.8.8"
-source = "git+https://github.com/scryer-media/proxy-tunnels.git?tag=v0.8.8#7ad773aa294cd83e97fa645ad47d64ea25d1a0ec"
+version = "0.8.9"
+source = "git+https://github.com/scryer-media/proxy-tunnels.git?tag=v0.8.9#ea66c282ff6b6e0e3e68e1b0eb2c9b2cd716b36e"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -5582,8 +5582,8 @@ dependencies = [
 
 [[package]]
 name = "russh"
-version = "0.66.0"
-source = "git+https://github.com/scryer-media/russh.git?tag=v0.66.0-scryer.3#4db221ad0a6c6ae02bfc1e66be451cc60db52fd2"
+version = "0.66.0+scryer.4"
+source = "git+https://github.com/scryer-media/russh.git?tag=v0.66.0-scryer.4#9edcf6382da20717ba93cd21c634aca420a72f5b"
 dependencies = [
  "aws-lc-rs",
  "aws-lc-sys",
@@ -5611,7 +5611,7 @@ dependencies = [
 [[package]]
 name = "russh-cryptovec"
 version = "0.62.0"
-source = "git+https://github.com/scryer-media/russh.git?tag=v0.66.0-scryer.3#4db221ad0a6c6ae02bfc1e66be451cc60db52fd2"
+source = "git+https://github.com/scryer-media/russh.git?tag=v0.66.0-scryer.4#9edcf6382da20717ba93cd21c634aca420a72f5b"
 dependencies = [
  "log",
  "nix",
@@ -5622,7 +5622,7 @@ dependencies = [
 [[package]]
 name = "russh-ssh-key"
 version = "0.7.0-rc.12"
-source = "git+https://github.com/scryer-media/russh.git?tag=v0.66.0-scryer.3#4db221ad0a6c6ae02bfc1e66be451cc60db52fd2"
+source = "git+https://github.com/scryer-media/russh.git?tag=v0.66.0-scryer.4#9edcf6382da20717ba93cd21c634aca420a72f5b"
 dependencies = [
  "argon2",
  "aws-lc-rs",
@@ -5639,7 +5639,7 @@ dependencies = [
 [[package]]
 name = "russh-util"
 version = "0.52.0"
-source = "git+https://github.com/scryer-media/russh.git?tag=v0.66.0-scryer.3#4db221ad0a6c6ae02bfc1e66be451cc60db52fd2"
+source = "git+https://github.com/scryer-media/russh.git?tag=v0.66.0-scryer.4#9edcf6382da20717ba93cd21c634aca420a72f5b"
 dependencies = [
  "tokio",
  "wasm-bindgen",
