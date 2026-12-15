@@ -4325,6 +4325,8 @@ const it: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Titolo più lungo automatico",
   "mediaInfo.discFolderImport":
     "Scegli quale titolo di questa cartella Blu-ray è il film. Viene importato solo quel titolo.",
+  "mediaInfo.discFolderTranscodingOff":
+    "La transcodifica non è disponibile su questo server, quindi qui non si può scegliere un titolo del disco.",
   "mediaInfo.discFolderHeld":
     "L'importazione automatica trattiene questo disco: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Scelta automatica",
@@ -15270,6 +15272,8 @@ const it: LocaleDictionary = {
     "Il disco non è stato trasformato in un file del film: la sua copia si è interrotta prima di finire. Controllalo in Importazione manuale per copiarlo di nuovo o scegliere un altro titolo.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Il profilo qualità del titolo non ha un profilo di transcodifica, quindi il disco non può essere trasformato in un file del film. Scegline uno nel profilo qualità, oppure controllalo in Importazione manuale.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Questo download è una cartella del disco e la transcodifica è disattivata su questo server, quindi non può essere trasformato in un file del film. Il download viene conservato per la verifica.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Una parte del film su questo disco non può essere tagliata in modo pulito dalla sua clip. Controllalo in Importazione manuale.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15426,6 +15430,10 @@ const it: LocaleDictionary = {
   "transcoding.title": "Transcodifica",
   "transcoding.unavailable":
     "La transcodifica è disponibile quando le funzionalità sperimentali sono attive.",
+  "transcoding.disabledByEnvironment":
+    "L'host di questo server ha disattivato la transcodifica con {{variable}}. Non può essere attivata da Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "La transcodifica è stata disattivata su questo server dal suo host.",
   "transcoding.previewNotice":
     "La transcodifica è in anteprima. Queste impostazioni vengono salvate, ma per ora nessun file viene convertito o eliminato.",
   "transcoding.tab.settings": "Impostazioni",

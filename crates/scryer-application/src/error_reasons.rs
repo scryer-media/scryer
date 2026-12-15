@@ -6335,6 +6335,8 @@ pub mod import {
     pub const DISC_OTHER_TITLE_QUEUED: &str = "IMPORT_DISC_OTHER_TITLE_QUEUED";
     /// This download's disc import already placed a movie file copied from the disc, so no other pick of the download is queued or copied. The library file is kept.
     pub const DISC_TITLE_ALREADY_PLACED: &str = "IMPORT_DISC_TITLE_ALREADY_PLACED";
+    /// The download is a Blu-ray folder, but the host that runs Scryer turned transcoding off with `SCRYER_DISABLE_TRANSCODING`, so nothing can turn the disc into a movie file and the import is held for review. The download and its files are kept.
+    pub const DISC_TRANSCODING_DISABLED: &str = "IMPORT_DISC_TRANSCODING_DISABLED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         DISC_TITLE_UNCLEAR,
@@ -6354,6 +6356,7 @@ pub mod import {
         DISC_DOLBY_VISION_NEEDS_REMUX,
         DISC_OTHER_TITLE_QUEUED,
         DISC_TITLE_ALREADY_PLACED,
+        DISC_TRANSCODING_DISABLED,
         INCUMBENT_OTHER_QUALITY_PROFILE,
         DESTINATION_OTHER_QUALITY_PROFILE,
         QUALITY_PROFILE_NOT_ON_TITLE,
@@ -7189,6 +7192,10 @@ mod tests {
                 crate::transcode_profiles::refusal::ALL,
             ),
             ("TRANSCODE_SCHEDULE_", crate::transcoding::refusal::ALL),
+            (
+                "TRANSCODE_DISABLED_",
+                crate::transcoding::availability::refusal::ALL,
+            ),
             (
                 "TRANSCODE_WORKER_",
                 crate::transcoding::workers::refusal::ALL,

@@ -4881,6 +4881,8 @@ const hu: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Automatikus: leghosszabb cím",
   "mediaInfo.discFolderImport":
     "Válassza ki, hogy ennek a Blu-ray mappának melyik címe a film. Csak az a cím lesz importálva.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Az átkódolás nem érhető el ezen a kiszolgálón, ezért itt nem választható lemezcím.",
   "mediaInfo.discFolderHeld":
     "Az automatikus importálás visszatartja ezt a lemezt: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatikus választás",
@@ -15089,6 +15091,8 @@ const hu: LocaleDictionary = {
     "A lemezből filmfájl készül. Az importálás akkor folytatódik, amikor elkészül.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "A cím minőségi profiljához nem tartozik átkódolási profil, ezért a lemezből nem készíthető filmfájl. Válasszon egyet a minőségi profilban, vagy ellenőrizze a Kézi importálásban.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Ez a letöltés egy lemezmappa, és az átkódolás ki van kapcsolva ezen a kiszolgálón, ezért nem készíthető belőle filmfájl. A letöltés ellenőrzésre megmarad.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "A lemezen lévő film egy része nem vágható ki tisztán a klipjéből. Ellenőrizze a Kézi importálásban.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15245,6 +15249,10 @@ const hu: LocaleDictionary = {
   "transcoding.title": "Átkódolás",
   "transcoding.unavailable":
     "Az átkódolás a kísérleti funkciók bekapcsolásával érhető el.",
+  "transcoding.disabledByEnvironment":
+    "A kiszolgáló üzemeltetője a(z) {{variable}} változóval kikapcsolta az átkódolást. A Scryerből nem kapcsolható be.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Az átkódolást ezen a kiszolgálón az üzemeltetője kikapcsolta.",
   "transcoding.previewNotice":
     "Az átkódolás előzetes állapotban van. A Scryer menti ezeket a beállításokat, de egyelőre semmi sem konvertál vagy töröl fájlokat.",
   "transcoding.tab.settings": "Beállítások",

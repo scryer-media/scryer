@@ -1318,6 +1318,8 @@ const zh_HK: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "自動選擇最長標題",
   "mediaInfo.discFolderImport":
     "請選擇此 Blu-ray 資料夾中哪個標題是正片。只會導入該標題。",
+  "mediaInfo.discFolderTranscodingOff":
+    "此伺服器無法使用轉碼，因此無法在這裏選擇光碟標題。",
   "mediaInfo.discFolderHeld": "自動導入暫緩了此光碟：{{reason}}",
   "mediaInfo.discFolderAutomatic": "自動選擇",
   "mediaInfo.discFolderMoreTitles":
@@ -13557,6 +13559,8 @@ const zh_HK: LocaleDictionary = {
     "光碟未能轉換成影片檔案：複製在完成前已結束。請在手動導入中檢查，重新複製或選擇其他標題。",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "此標題的質素配置沒有轉碼配置，因此無法將光碟轉換成影片檔案。請在質素配置中選擇一個，或在手動導入中檢查。",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "此下載是光碟資料夾，而此伺服器已關閉轉碼，因此無法將其轉換成影片檔案。下載會保留以供檢查。",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "此光碟正片的某個部分無法從其片段中乾淨地切出。請在手動導入中檢查。",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -13702,6 +13706,9 @@ const zh_HK: LocaleDictionary = {
   "notifications.clearAll": "全部清除",
   "transcoding.title": "轉碼",
   "transcoding.unavailable": "開啓實驗性功能後即可使用轉碼。",
+  "transcoding.disabledByEnvironment":
+    "此伺服器的託管方已透過 {{variable}} 關閉轉碼，無法在 Scryer 中開啓。",
+  "transcoding.refusal.disabledByEnvironment": "此伺服器的託管方已關閉轉碼。",
   "transcoding.previewNotice":
     "轉碼處於預覽階段。這些設定會被儲存，但目前還不會轉換或刪除任何檔案。",
   "transcoding.tab.settings": "設定",

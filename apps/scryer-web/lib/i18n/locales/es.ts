@@ -4341,6 +4341,8 @@ const es: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Título más largo automático",
   "mediaInfo.discFolderImport":
     "Elige qué título de esta carpeta Blu-ray es la película. Solo se importa ese título.",
+  "mediaInfo.discFolderTranscodingOff":
+    "La transcodificación no está disponible en este servidor, así que aquí no se puede elegir un título del disco.",
   "mediaInfo.discFolderHeld":
     "La importación automática retiene este disco: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Elección automática",
@@ -15329,6 +15331,8 @@ const es: LocaleDictionary = {
     "El disco no se convirtió en un archivo de película: su copia terminó antes de completarse. Revísalo en Importar manualmente para copiarlo de nuevo o elegir otro título.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "El perfil de calidad del título no tiene perfil de transcodificación, así que el disco no se puede convertir en un archivo de película. Elige uno en el perfil de calidad o revísalo en Importar manualmente.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Esta descarga es una carpeta de disco y la transcodificación está desactivada en este servidor, así que no se puede convertir en un archivo de película. La descarga se conserva para revisarla.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Una parte de la película de este disco no se puede cortar limpiamente de su clip. Revísalo en Importar manualmente.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15483,6 +15487,10 @@ const es: LocaleDictionary = {
   "transcoding.title": "Transcodificación",
   "transcoding.unavailable":
     "La transcodificación está disponible cuando las funciones experimentales están activadas.",
+  "transcoding.disabledByEnvironment":
+    "El proveedor de este servidor desactivó la transcodificación con {{variable}}. No se puede activar desde Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "El proveedor de este servidor desactivó la transcodificación.",
   "transcoding.previewNotice":
     "La transcodificación está en vista previa. Estos ajustes se guardan, pero todavía nada convierte ni elimina archivos.",
   "transcoding.tab.settings": "Ajustes",

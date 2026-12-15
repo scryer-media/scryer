@@ -9,6 +9,7 @@ import {
   discTitleLabel,
   formatDiscDuration,
 } from "@/lib/utils/disc-review";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import { importHoldReasonKey } from "@/lib/utils/download-queue";
 import type {
   ManualDiscFolder,
@@ -165,6 +166,9 @@ export function ManualDiscFolderSelectionControl({
   onChange,
 }: FolderProps) {
   const t = useTranslate();
+  // A disc folder becomes a movie file through a transcode job, so its title
+  // is picked only while transcoding is offered.
+  const transcodingAvailable = useTranscodingAvailable();
   const holdKey = folder.holdReasonCode
     ? importHoldReasonKey(folder.holdReasonCode)
     : null;
@@ -178,27 +182,31 @@ export function ManualDiscFolderSelectionControl({
           })}
         </p>
       )}
-      <label className="flex flex-col gap-1">
-        {t("mediaInfo.discImportMovie")}
-        <select
-          className="rounded border bg-background p-2"
-          value={value?.titleId ?? ""}
-          onChange={(event) =>
-            onChange(
-              event.target.value
-                ? { titleId: event.target.value, episodeMappings: [] }
-                : null,
-            )
-          }
-        >
-          <option value="">{t("mediaInfo.discSkip")}</option>
-          {folder.titles.map((title) => (
-            <option key={title.id} value={title.id}>
-              {discFolderTitleLabel(title, folder, t)}
-            </option>
-          ))}
-        </select>
-      </label>
+      {transcodingAvailable ? (
+        <label className="flex flex-col gap-1">
+          {t("mediaInfo.discImportMovie")}
+          <select
+            className="rounded border bg-background p-2"
+            value={value?.titleId ?? ""}
+            onChange={(event) =>
+              onChange(
+                event.target.value
+                  ? { titleId: event.target.value, episodeMappings: [] }
+                  : null,
+              )
+            }
+          >
+            <option value="">{t("mediaInfo.discSkip")}</option>
+            {folder.titles.map((title) => (
+              <option key={title.id} value={title.id}>
+                {discFolderTitleLabel(title, folder, t)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <p>{t("mediaInfo.discFolderTranscodingOff")}</p>
+      )}
       {!folder.titles.length && <p>{t("mediaInfo.discNoTitles")}</p>}
       {folder.titleCount > folder.titles.length && (
         <p className="text-muted-foreground">

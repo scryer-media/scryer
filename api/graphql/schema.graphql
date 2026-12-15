@@ -11203,6 +11203,12 @@ type InstanceFeaturesPayload {
 	manage a library of.
 	"""
 	viewableFacets: [MediaFacetValue!]!
+	"""
+	Whether the host that runs Scryer turned transcoding off for this
+	instance with `SCRYER_DISABLE_TRANSCODING`. Nothing saved in Scryer
+	turns it back on.
+	"""
+	transcodingDisabledByEnvironment: Boolean!
 }
 
 """

@@ -4856,6 +4856,8 @@ const sr: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Аутоматски најдужи наслов",
   "mediaInfo.discFolderImport":
     "Изаберите који наслов ове Blu-ray фасцикле је филм. Увози се само тај наслов.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Транскодирање није доступно на овом серверу, па овде не може да се изабере наслов диска.",
   "mediaInfo.discFolderHeld": "Аутоматски увоз задржава овај диск: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Аутоматски избор",
   "mediaInfo.discFolderMoreTitles":
@@ -15093,6 +15095,8 @@ const sr: LocaleDictionary = {
     "Диск се претвара у датотеку филма. Увоз се наставља када се то заврши.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Профил квалитета наслова нема профил транскодирања, па диск не може да се претвори у датотеку филма. Изаберите један у профилу квалитета или прегледајте диск у Ручном увозу.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Ово преузимање је фасцикла диска, а транскодирање је искључено на овом серверу, па не може да се претвори у датотеку филма. Преузимање се чува ради прегледа.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Део филма на овом диску не може чисто да се исече из свог клипа. Прегледајте га у Ручном увозу.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15246,6 +15250,10 @@ const sr: LocaleDictionary = {
   "transcoding.title": "Транскодирање",
   "transcoding.unavailable":
     "Транскодирање је доступно када су експерименталне функције укључене.",
+  "transcoding.disabledByEnvironment":
+    "Домаћин овог сервера је искључио транскодирање помоћу {{variable}}. Не може да се укључи из Scryer-а.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Транскодирање је на овом серверу искључио његов домаћин.",
   "transcoding.previewNotice":
     "Транскодирање је у прегледној фази. Ова подешавања се чувају, али још ништа не конвертује нити брише датотеке.",
   "transcoding.tab.settings": "Подешавања",

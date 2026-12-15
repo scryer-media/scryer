@@ -4855,6 +4855,8 @@ const da: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Automatisk længste titel",
   "mediaInfo.discFolderImport":
     "Vælg, hvilken titel i denne Blu-ray-mappe der er filmen. Kun den titel importeres.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Transkodning er ikke tilgængelig på denne server, så der kan ikke vælges en disktitel her.",
   "mediaInfo.discFolderHeld":
     "Automatisk import holder denne disk tilbage: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatisk valg",
@@ -15067,6 +15069,8 @@ const da: LocaleDictionary = {
     "Disken bliver lavet om til en filmfil. Importen fortsætter, når det er færdigt.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Titlens kvalitetsprofil har ingen transkodningsprofil, så disken kan ikke laves om til en filmfil. Vælg en i kvalitetsprofilen, eller gennemgå den i Manuel import.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Denne download er en diskmappe, og transkodning er slået fra på denne server, så den kan ikke laves om til en filmfil. Downloaden beholdes til gennemgang.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "En del af filmen på denne disk kan ikke skæres rent ud af sit klip. Gennemgå den i Manuel import.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15222,6 +15226,10 @@ const da: LocaleDictionary = {
   "transcoding.title": "Transkodning",
   "transcoding.unavailable":
     "Transkodning er tilgængelig, når eksperimentelle funktioner er slået til.",
+  "transcoding.disabledByEnvironment":
+    "Værten for denne server har slået transkodning fra med {{variable}}. Den kan ikke slås til fra Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Transkodning er slået fra på denne server af dens vært.",
   "transcoding.previewNotice":
     "Transkodning er i prøveversion. Disse indstillinger gemmes, men intet konverterer eller sletter filer endnu.",
   "transcoding.tab.settings": "Indstillinger",

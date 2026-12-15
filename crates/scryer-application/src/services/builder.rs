@@ -184,6 +184,14 @@ impl AppServicesBuilder {
         self
     }
 
+    /// Turn transcoding off for the instance, as `SCRYER_DISABLE_TRANSCODING`
+    /// asks. Set after [`Self::with_runtime_environment`], which starts from
+    /// transcoding allowed.
+    pub fn with_transcoding_disabled_by_environment(mut self, disabled: bool) -> Self {
+        self.runtime.environment.transcoding_disabled_by_environment = disabled;
+        self
+    }
+
     pub fn with_download_client_category_snapshot_store(
         mut self,
         store: DownloadClientCategorySnapshotStore,

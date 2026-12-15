@@ -4853,6 +4853,8 @@ const uk: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Автоматично найдовший заголовок",
   "mediaInfo.discFolderImport":
     "Виберіть, який тайтл цієї теки Blu-ray є фільмом. Імпортується лише цей тайтл.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Перекодування на цьому сервері недоступне, тому тут не можна вибрати тайтл диска.",
   "mediaInfo.discFolderHeld":
     "Автоматичний імпорт затримує цей диск: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Автоматичний вибір",
@@ -15111,6 +15113,8 @@ const uk: LocaleDictionary = {
     "Диск перетворюється на файл фільму. Імпорт продовжиться, коли це завершиться.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Профіль якості тайтлу не має профілю перекодування, тому диск не можна перетворити на файл фільму. Виберіть його в профілі якості або перегляньте диск у Ручному імпорті.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Це завантаження — тека диска, а перекодування на цьому сервері вимкнено, тому його не можна перетворити на файл фільму. Завантаження збережено для перегляду.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Частину фільму на цьому диску не можна чисто вирізати з її кліпу. Перегляньте його в Ручному імпорті.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15265,6 +15269,10 @@ const uk: LocaleDictionary = {
   "transcoding.title": "Перекодування",
   "transcoding.unavailable":
     "Перекодування доступне, коли ввімкнено експериментальні функції.",
+  "transcoding.disabledByEnvironment":
+    "Хостинг цього сервера вимкнув перекодування за допомогою {{variable}}. Увімкнути його у Scryer не можна.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Перекодування на цьому сервері вимкнув його хостинг.",
   "transcoding.previewNotice":
     "Перекодування в режимі попереднього перегляду. Ці налаштування зберігаються, але поки файли не конвертуються й не видаляються.",
   "transcoding.tab.settings": "Налаштування",

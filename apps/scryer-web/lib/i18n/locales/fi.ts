@@ -4860,6 +4860,8 @@ const fi: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Automaattisesti pisin toistonimike",
   "mediaInfo.discFolderImport":
     "Valitse, mikä tämän Blu-ray-kansion nimike on elokuva. Vain se nimike tuodaan.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Transkoodaus ei ole käytettävissä tällä palvelimella, joten levyn nimikettä ei voi valita tässä.",
   "mediaInfo.discFolderHeld":
     "Automaattinen tuonti pysäyttää tämän levyn: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automaattinen valinta",
@@ -15030,6 +15032,8 @@ const fi: LocaleDictionary = {
     "Levystä tehdään elokuvatiedostoa. Tuonti jatkuu, kun se on valmis.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Nimikkeen laatuprofiililla ei ole transkoodausprofiilia, joten levystä ei voi tehdä elokuvatiedostoa. Valitse sellainen laatuprofiiliin tai tarkista levy Manuaalisessa tuonnissa.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Tämä lataus on levykansio, ja transkoodaus on poistettu käytöstä tällä palvelimella, joten siitä ei voi tehdä elokuvatiedostoa. Lataus säilytetään tarkistusta varten.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Osaa tämän levyn elokuvasta ei voi leikata siististi leikkeestään. Tarkista se Manuaalisessa tuonnissa.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15184,6 +15188,10 @@ const fi: LocaleDictionary = {
   "transcoding.title": "Transkoodaus",
   "transcoding.unavailable":
     "Transkoodaus on käytettävissä, kun kokeelliset ominaisuudet ovat käytössä.",
+  "transcoding.disabledByEnvironment":
+    "Tämän palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä muuttujalla {{variable}}. Sitä ei voi ottaa käyttöön Scryerissä.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä tällä palvelimella.",
   "transcoding.previewNotice":
     "Transkoodaus on esikatseluvaiheessa. Nämä asetukset tallennetaan, mutta mikään ei vielä muunna tai poista tiedostoja.",
   "transcoding.tab.settings": "Asetukset",

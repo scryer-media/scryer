@@ -4809,6 +4809,8 @@ const en: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Automatic longest title",
   "mediaInfo.discFolderImport":
     "Choose which title of this Blu-ray folder is the film. Only that title is imported.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Transcoding is not available on this server, so a disc title cannot be picked here.",
   "mediaInfo.discFolderHeld": "Automatic import holds this disc: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatic choice",
   "mediaInfo.discFolderMoreTitles":
@@ -14772,6 +14774,8 @@ const en: LocaleDictionary = {
     "The disc was not turned into a movie file: its copy ended before it finished. Review it in Manual Import to copy it again or pick another title.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "The title's quality profile has no transcode profile, so the disc cannot be turned into a movie file. Choose one in the quality profile, or review it in Manual Import.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "This download is a disc folder, and transcoding is turned off on this server, so it cannot be turned into a movie file. The download is kept for review.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "A part of the film on this disc cannot be cut cleanly from its clip. Review it in Manual Import.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -14926,6 +14930,10 @@ const en: LocaleDictionary = {
   "transcoding.title": "Transcoding",
   "transcoding.unavailable":
     "Transcoding is available when experimental features are on.",
+  "transcoding.disabledByEnvironment":
+    "This server's host turned transcoding off with {{variable}}. It cannot be turned on from Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Transcoding is turned off on this server by its host.",
   "transcoding.previewNotice":
     "Transcoding is in preview. These settings are saved, but nothing converts or deletes files yet.",
   "transcoding.tab.settings": "Settings",

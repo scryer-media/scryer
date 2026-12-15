@@ -2800,6 +2800,9 @@ pub struct AppRuntimeEnvironmentState {
     pub(crate) config_dir: Arc<PathBuf>,
     pub(crate) performance_snapshot: Arc<OnceCell<RuntimePerformanceSnapshot>>,
     fixed_now: Arc<std::sync::RwLock<Option<DateTime<Utc>>>>,
+    /// The host turned transcoding off with `SCRYER_DISABLE_TRANSCODING`,
+    /// read once at startup. Nothing saved overrides it.
+    pub(crate) transcoding_disabled_by_environment: bool,
 }
 
 impl AppRuntimeEnvironmentState {
@@ -2821,6 +2824,7 @@ impl AppRuntimeEnvironmentState {
             config_dir: Arc::new(config_dir.into()),
             performance_snapshot: Arc::new(OnceCell::new()),
             fixed_now: Arc::new(std::sync::RwLock::new(None)),
+            transcoding_disabled_by_environment: false,
         }
     }
 

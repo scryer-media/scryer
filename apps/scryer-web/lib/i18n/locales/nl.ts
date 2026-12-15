@@ -4285,6 +4285,8 @@ const nl: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Automatisch langste titel",
   "mediaInfo.discFolderImport":
     "Kies welke titel van deze Blu-ray-map de film is. Alleen die titel wordt geïmporteerd.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Transcoderen is niet beschikbaar op deze server, dus hier kan geen schijftitel worden gekozen.",
   "mediaInfo.discFolderHeld":
     "Automatische import houdt deze schijf vast: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatische keuze",
@@ -15128,6 +15130,8 @@ const nl: LocaleDictionary = {
     "De schijf is niet omgezet in een filmbestand: de kopie stopte voordat die klaar was. Controleer hem in Handmatige import om hem opnieuw te kopiëren of een andere titel te kiezen.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Het kwaliteitsprofiel van de titel heeft geen transcodeerprofiel, dus de schijf kan niet worden omgezet in een filmbestand. Kies er een in het kwaliteitsprofiel, of controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Deze download is een schijfmap en transcoderen is op deze server uitgeschakeld, dus hij kan niet worden omgezet in een filmbestand. De download blijft bewaard ter controle.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Een deel van de film op deze schijf kan niet netjes uit zijn clip worden geknipt. Controleer hem in Handmatige import.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15285,6 +15289,10 @@ const nl: LocaleDictionary = {
   "transcoding.title": "Transcoderen",
   "transcoding.unavailable":
     "Transcoderen is beschikbaar wanneer experimentele functies zijn ingeschakeld.",
+  "transcoding.disabledByEnvironment":
+    "De host van deze server heeft transcoderen uitgeschakeld met {{variable}}. Het kan niet vanuit Scryer worden ingeschakeld.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Transcoderen is op deze server uitgeschakeld door de host.",
   "transcoding.previewNotice":
     "Transcoderen is een preview. Deze instellingen worden opgeslagen, maar er worden nog geen bestanden omgezet of verwijderd.",
   "transcoding.tab.settings": "Instellingen",

@@ -1607,6 +1607,7 @@ impl AppUseCase {
         profile_id: &str,
         origin: TranscodeJobOrigin,
     ) -> AppResult<TranscodeJob> {
+        self.ensure_transcoding_allowed()?;
         let file = self
             .services
             .library
@@ -1729,6 +1730,7 @@ impl AppUseCase {
         profile_id: &str,
         origin: TranscodeJobOrigin,
     ) -> AppResult<TranscodeJob> {
+        self.ensure_transcoding_allowed()?;
         let profile = self
             .services
             .config
@@ -2018,6 +2020,7 @@ impl AppUseCase {
         match control {
             WaitingControl::Pause => self.pause_transcode_job_in(&mut state, id).await?,
             WaitingControl::Resume => {
+                self.ensure_transcoding_allowed()?;
                 if self.resume_transcode_job_in(&mut state, id).await? {
                     drop(state);
                     queue.ring();
@@ -2113,6 +2116,7 @@ impl AppUseCase {
         profile: &crate::transcode_profiles::TranscodeProfile,
         origin: TranscodeJobOrigin,
     ) -> AppResult<RuleTranscodeQueueing> {
+        self.ensure_transcoding_allowed()?;
         let mut outcome = RuleTranscodeQueueing::default();
         if files.is_empty() {
             return Ok(outcome);
@@ -2301,6 +2305,24 @@ impl AppUseCase {
             return Ok(());
         }
         let store = &self.services.config.transcode_jobs;
+        // While the host turned transcoding off, the open jobs are only read:
+        // nothing an earlier start left is ended, settled, assembled or taken
+        // back, and no clean-stop mark is used up, so a start without the
+        // switch finds every job as it was left.
+        if self.transcoding_disabled_by_environment() {
+            for job in store.list_open(MAX_OPEN_JOBS).await? {
+                // A placement an earlier start left unchecked is settled by
+                // the next start that transcodes; until then it is not
+                // cancelled under that check.
+                if in_process_phase(&job) == Some(refusal::PHASE_PLACEMENT) {
+                    state.placing.insert(job.id.clone());
+                }
+                self.transcode_queue().note_disc_scratch(&job);
+                state.insert(job);
+            }
+            state.loaded = true;
+            return Ok(());
+        }
         let mut jobs = store.list_open(MAX_OPEN_JOBS).await?;
         let clean_stops = store.take_clean_stops().await?;
         let mut endings = Vec::new();
@@ -3013,6 +3035,7 @@ impl AppUseCase {
     /// The resume hook's work: a paused job goes back to the queue. A job
     /// whose cancel was asked for stays where it is for the cancel.
     pub(crate) async fn resume_transcode_job_now(&self, job_id: &str) -> AppResult<()> {
+        self.ensure_transcoding_allowed()?;
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
@@ -3065,6 +3088,11 @@ impl AppUseCase {
     /// Run the dispatcher until `stop`, with the watch that ends a job whose
     /// source file was replaced, moved or deleted.
     pub async fn run_transcode_dispatcher(&self, stop: CancellationToken) {
+        // While the host turned transcoding off, nothing is dispatched and no
+        // open job is read or changed: they wait for a start without it.
+        if self.transcoding_disabled_by_environment() {
+            return;
+        }
         let watch = {
             let app = self.clone();
             let stop = stop.child_token();
@@ -3101,6 +3129,9 @@ impl AppUseCase {
     /// One pass over the open jobs. Returns when the schedule next changes,
     /// when that matters to an open job.
     pub(crate) async fn transcode_dispatch_pass(&self) -> AppResult<Option<DateTime<Utc>>> {
+        if self.transcoding_disabled_by_environment() {
+            return Ok(None);
+        }
         loop {
             let (next, wanted) = self.transcode_dispatch_round().await?;
             if wanted.is_empty() {

@@ -679,6 +679,7 @@ impl AppUseCase {
         name: &str,
     ) -> AppResult<RegisteredTranscodeWorker> {
         self.require_transcode_worker_admin(actor).await?;
+        self.ensure_transcoding_allowed()?;
         let name = checked_name(name)?;
         let token = new_enrolment_token()?;
         let now = Utc::now();
@@ -728,6 +729,7 @@ impl AppUseCase {
         name: &str,
     ) -> AppResult<TranscodeWorkerView> {
         self.require_transcode_worker_admin(actor).await?;
+        self.ensure_transcoding_allowed()?;
         let name = checked_name(name)?;
         self.services
             .config

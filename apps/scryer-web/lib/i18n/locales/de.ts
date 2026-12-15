@@ -4344,6 +4344,8 @@ const de: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Automatisch der längste Titel",
   "mediaInfo.discFolderImport":
     "Wählen Sie, welcher Titel dieses Blu-ray-Ordners der Film ist. Nur dieser Titel wird importiert.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Transkodierung ist auf diesem Server nicht verfügbar, daher kann hier kein Disc-Titel gewählt werden.",
   "mediaInfo.discFolderHeld":
     "Der automatische Import hält diese Disc zurück: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatische Wahl",
@@ -15273,6 +15275,8 @@ const de: LocaleDictionary = {
     "Die Disc wurde nicht in eine Filmdatei umgewandelt: Ihre Kopie endete, bevor sie fertig war. Prüfen Sie sie im Manuellen Import, um sie erneut zu kopieren oder einen anderen Titel zu wählen.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Das Qualitätsprofil des Titels hat kein Transkodierungsprofil, daher kann die Disc nicht in eine Filmdatei umgewandelt werden. Wählen Sie eines im Qualitätsprofil, oder prüfen Sie sie im Manuellen Import.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Dieser Download ist ein Disc-Ordner, und die Transkodierung ist auf diesem Server ausgeschaltet, daher kann er nicht in eine Filmdatei umgewandelt werden. Der Download bleibt zur Prüfung erhalten.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Ein Teil des Films auf dieser Disc lässt sich nicht sauber aus seinem Clip schneiden. Prüfen Sie sie im Manuellen Import.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15429,6 +15433,10 @@ const de: LocaleDictionary = {
   "transcoding.title": "Transkodierung",
   "transcoding.unavailable":
     "Transkodierung ist verfügbar, wenn experimentelle Funktionen aktiviert sind.",
+  "transcoding.disabledByEnvironment":
+    "Der Host dieses Servers hat die Transkodierung mit {{variable}} ausgeschaltet. Sie kann in Scryer nicht eingeschaltet werden.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Die Transkodierung wurde auf diesem Server von seinem Host ausgeschaltet.",
   "transcoding.previewNotice":
     "Transkodierung ist eine Vorschau. Diese Einstellungen werden gespeichert, aber noch werden keine Dateien umgewandelt oder gelöscht.",
   "transcoding.tab.settings": "Einstellungen",

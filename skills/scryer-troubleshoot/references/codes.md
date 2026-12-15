@@ -133,7 +133,10 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   new job. Every other code holds the download for manual import and says
   why the disc could not be copied as one film.
   `IMPORT_DISC_NO_REMUX_POLICY`: the film is clear, but the title's quality
-  profile names no transcode profile. `IMPORT_DISC_SEAM_UNALIGNED`: a part of
+  profile names no transcode profile. `IMPORT_DISC_TRANSCODING_DISABLED`: the
+  server's host set `SCRYER_DISABLE_TRANSCODING`, so no copy can be made; the
+  disc is not read and the download and its files are kept. A copy queued
+  before the restart keeps its download held and waits. `IMPORT_DISC_SEAM_UNALIGNED`: a part of
   the film cannot be copied as one byte range of its clip.
   `IMPORT_DISC_LAYOUT_TOO_LARGE`: the film has more parts than one copy job
   carries. `IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX`: the film has Dolby Vision
@@ -188,6 +191,14 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   completed" on its client decides, a torrent first meets its seeding goal,
   and the whole download goes, extras included, without the recycle bin.
   Otherwise the download stays until operator takes it off the queue by hand.
+- `TRANSCODE_DISABLED_BY_ENVIRONMENT`: the server's host set
+  `SCRYER_DISABLE_TRANSCODING` to a value other than `false`, `0`, `no`,
+  `n`, `off` or empty. Starting, resuming or setting up transcoding is refused,
+  and so is a disc pick in manual import; reads, pause, cancel and removals
+  still work. Open jobs stay as they are and continue after the host unsets
+  the variable and restarts Scryer. No setting in Scryer turns it back on.
+  `instanceFeatures.transcodingDisabledByEnvironment` reads it, and the
+  bundle's `scryer_variables` shows its value.
 - `MEDIA_PROBE_CONTAINER_TRUNCATED`: a file is shorter than its container
   declares, so the import is held for review. `attentionDeclaredExtent`
   gives `structure`, `declaredEnd`, `fileLength` and `missingBytes`. In a

@@ -660,7 +660,7 @@ pub(super) fn bootstrap_with_metadata_gateway_settings_and_titles(
     (app, test_admin_user(), titles)
 }
 
-pub(super) fn make_due_hydration_title(id: &str, facet: MediaFacet, tvdb_id: i64) -> Title {
+pub(crate) fn make_due_hydration_title(id: &str, facet: MediaFacet, tvdb_id: i64) -> Title {
     Title {
         id: id.to_string(),
         name: format!("Title {id}"),

@@ -94,6 +94,8 @@ export const LIFECYCLE_EXECUTION_CAUSE_KEYS: Readonly<Record<string, string>> =
     insufficient_space: "settings.lifecycleExecutionCause.insufficientSpace",
     LIFECYCLE_QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED:
       "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported",
+    TRANSCODE_DISABLED_BY_ENVIRONMENT:
+      "transcoding.refusal.disabledByEnvironment",
   };
 
 /** A hold or failure cause for display: translated when known, else as given. */

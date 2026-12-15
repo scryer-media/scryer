@@ -4856,6 +4856,8 @@ const sv: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Automatiskt den längsta titeln",
   "mediaInfo.discFolderImport":
     "Välj vilken titel i den här Blu-ray-mappen som är filmen. Bara den titeln importeras.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Omkodning är inte tillgänglig på den här servern, så ingen skivtitel kan väljas här.",
   "mediaInfo.discFolderHeld":
     "Automatisk import håller kvar den här skivan: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatiskt val",
@@ -15122,6 +15124,8 @@ const sv: LocaleDictionary = {
     "Skivan görs om till en filmfil. Importen fortsätter när det är klart.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Titelns kvalitetsprofil har ingen omkodningsprofil, så skivan kan inte göras om till en filmfil. Välj en i kvalitetsprofilen, eller granska den i Manuell import.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Den här nedladdningen är en skivmapp, och omkodning är avstängd på den här servern, så den kan inte göras om till en filmfil. Nedladdningen behålls för granskning.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "En del av filmen på den här skivan kan inte skäras ut rent ur sitt klipp. Granska den i Manuell import.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15277,6 +15281,10 @@ const sv: LocaleDictionary = {
   "transcoding.title": "Omkodning",
   "transcoding.unavailable":
     "Omkodning är tillgänglig när experimentella funktioner är påslagna.",
+  "transcoding.disabledByEnvironment":
+    "Värden för den här servern har stängt av omkodning med {{variable}}. Den kan inte slås på från Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Omkodning är avstängd på den här servern av dess värd.",
   "transcoding.previewNotice":
     "Omkodning är i förhandsversion. De här inställningarna sparas, men inget konverterar eller raderar filer än.",
   "transcoding.tab.settings": "Inställningar",

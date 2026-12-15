@@ -4223,6 +4223,8 @@ const fr: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Titre le plus long automatiquement",
   "mediaInfo.discFolderImport":
     "Choisissez quel titre de ce dossier Blu-ray est le film. Seul ce titre est importé.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Le transcodage n'est pas disponible sur ce serveur ; aucun titre du disque ne peut donc être choisi ici.",
   "mediaInfo.discFolderHeld":
     "L'importation automatique retient ce disque : {{reason}}",
   "mediaInfo.discFolderAutomatic": "Choix automatique",
@@ -15392,6 +15394,8 @@ const fr: LocaleDictionary = {
     "Le disque n'a pas été converti en fichier de film : sa copie s'est arrêtée avant la fin. Vérifiez-le dans Importation manuelle pour le copier à nouveau ou choisir un autre titre.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Le profil de qualité du titre n'a pas de profil de transcodage ; le disque ne peut donc pas être converti en fichier de film. Choisissez-en un dans le profil de qualité, ou vérifiez-le dans Importation manuelle.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Ce téléchargement est un dossier de disque et le transcodage est désactivé sur ce serveur ; il ne peut donc pas être converti en fichier de film. Le téléchargement est conservé pour vérification.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Une partie du film de ce disque ne peut pas être découpée proprement dans son clip. Vérifiez-le dans Importation manuelle.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15548,6 +15552,10 @@ const fr: LocaleDictionary = {
   "transcoding.title": "Transcodage",
   "transcoding.unavailable":
     "Le transcodage est disponible lorsque les fonctionnalités expérimentales sont activées.",
+  "transcoding.disabledByEnvironment":
+    "L'hébergeur de ce serveur a désactivé le transcodage avec {{variable}}. Il ne peut pas être activé depuis Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Le transcodage a été désactivé sur ce serveur par son hébergeur.",
   "transcoding.previewNotice":
     "Le transcodage est en préversion. Ces paramètres sont enregistrés, mais rien ne convertit ni ne supprime encore de fichiers.",
   "transcoding.tab.settings": "Paramètres",

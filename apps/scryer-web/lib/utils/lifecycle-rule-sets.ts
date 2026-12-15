@@ -169,14 +169,33 @@ export function initialLifecycleRuleDraft(): LifecycleRuleSetDraft {
 export type LifecycleRuleBuilderBinding =
   RuleBuilderBinding<LifecycleRuleSetDraft>;
 
+/// The outputs that transcode: each picks a transcode profile. While
+/// transcoding is not offered they are withheld as new choices.
+function transcodeOutputs(schema: RuleBuilderSchema): ReadonlySet<string> {
+  return new Set(
+    schema.outputs
+      .filter(
+        (output) =>
+          output.value.kind === "choice" &&
+          output.value.options === "transcodeProfiles",
+      )
+      .map((output) => output.id),
+  );
+}
+
 /// How lifecycle drafts meet the simple builder. A rule has no variant: each
 /// action names the subject it acts on. `schema` is null until the served
-/// outputs are read.
+/// outputs are read. While transcoding is not offered, its actions are not
+/// offered as new choices.
 export function lifecycleRuleBuilder(
   schema: RuleBuilderSchema | null,
+  transcodingAvailable = true,
 ): LifecycleRuleBuilderBinding {
   return {
-    schema,
+    schema:
+      schema && !transcodingAvailable
+        ? { ...schema, withheldOutputs: transcodeOutputs(schema) }
+        : schema,
     variant: () => null,
     starterSource: LIFECYCLE_STARTER_SOURCE,
   };

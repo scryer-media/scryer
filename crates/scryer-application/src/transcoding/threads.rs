@@ -112,6 +112,7 @@ impl AppUseCase {
     ) -> AppResult<ExecutorThreads> {
         self.require_transcode_executor_admin(actor, executor)
             .await?;
+        self.ensure_transcoding_allowed()?;
         let threads = checked_threads(input)?;
         match executor {
             ExecutorRef::Worker(id) => {

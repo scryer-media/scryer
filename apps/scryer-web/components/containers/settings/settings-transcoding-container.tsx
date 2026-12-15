@@ -15,7 +15,10 @@ import { TranscodingSettingsPane } from "@/components/views/settings/transcoding
 import { useInstanceFeaturesLoaded } from "@/lib/context/instance-features-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useAuth } from "@/lib/hooks/use-auth";
-import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
+import {
+  useTranscodingAvailable,
+  useTranscodingDisabledByEnvironment,
+} from "@/lib/hooks/use-transcoding-available";
 import { APP_PERMISSIONS, hasAnyAppPermission } from "@/lib/utils/permissions";
 import {
   buildTranscodingPath,
@@ -43,6 +46,7 @@ export function SettingsTranscodingContainer() {
   const { pathname } = useLocation();
   const { user } = useAuth();
   const available = useTranscodingAvailable();
+  const disabledByEnvironment = useTranscodingDisabledByEnvironment();
   const featuresLoaded = useInstanceFeaturesLoaded();
   const canManage = hasAnyAppPermission(user, [
     APP_PERMISSIONS.manageCatalogSettings,
@@ -60,6 +64,18 @@ export function SettingsTranscodingContainer() {
         <LoadingMark className="h-4 w-4" />
         {t("label.loading")}
       </div>
+    );
+  }
+  if (disabledByEnvironment) {
+    return (
+      <p
+        id="settings-transcoding-disabled-by-environment"
+        className="text-sm text-muted-foreground"
+      >
+        {t("transcoding.disabledByEnvironment", {
+          variable: "SCRYER_DISABLE_TRANSCODING",
+        })}
+      </p>
     );
   }
   if (!available) {

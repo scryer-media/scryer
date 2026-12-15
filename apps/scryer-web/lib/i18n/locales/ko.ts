@@ -4255,6 +4255,8 @@ const ko: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "자동으로 가장 긴 타이틀",
   "mediaInfo.discFolderImport":
     "이 Blu-ray 폴더에서 어느 타이틀이 본편인지 선택하세요. 그 타이틀만 가져옵니다.",
+  "mediaInfo.discFolderTranscodingOff":
+    "이 서버에서는 트랜스코딩을 사용할 수 없어 여기서 디스크 타이틀을 고를 수 없습니다.",
   "mediaInfo.discFolderHeld":
     "자동 가져오기가 이 디스크를 보류했습니다: {{reason}}",
   "mediaInfo.discFolderAutomatic": "자동 선택",
@@ -14683,6 +14685,8 @@ const ko: LocaleDictionary = {
     "디스크가 영화 파일로 만들어지지 않았습니다. 복사가 끝나기 전에 종료되었습니다. 수동 가져오기에서 확인하여 다시 복사하거나 다른 타이틀을 선택하세요.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "타이틀의 품질 프로필에 트랜스코딩 프로필이 없어 디스크를 영화 파일로 만들 수 없습니다. 품질 프로필에서 선택하거나 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "이 다운로드는 디스크 폴더이며 이 서버에서 트랜스코딩이 꺼져 있어 영화 파일로 만들 수 없습니다. 다운로드는 검토를 위해 보관됩니다.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "이 디스크 본편의 한 부분은 클립에서 깔끔하게 잘라 낼 수 없습니다. 수동 가져오기에서 확인하세요.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -14835,6 +14839,10 @@ const ko: LocaleDictionary = {
   "transcoding.title": "트랜스코딩",
   "transcoding.unavailable":
     "트랜스코딩은 실험적 기능이 켜져 있을 때 사용할 수 있습니다.",
+  "transcoding.disabledByEnvironment":
+    "이 서버의 호스트가 {{variable}}(으)로 트랜스코딩을 껐습니다. Scryer에서 켤 수 없습니다.",
+  "transcoding.refusal.disabledByEnvironment":
+    "이 서버의 호스트가 트랜스코딩을 껐습니다.",
   "transcoding.previewNotice":
     "트랜스코딩은 미리 보기 단계입니다. 이 설정은 저장되지만 아직 파일을 변환하거나 삭제하지 않습니다.",
   "transcoding.tab.settings": "설정",

@@ -691,6 +691,10 @@ impl DiscStart {
                 Some(reason::DISC_OTHER_TITLE_QUEUED),
                 DISC_OTHER_TITLE_QUEUED_MESSAGE,
             ),
+            Self::Held(Some(code)) if *code == reason::DISC_TRANSCODING_DISABLED => (
+                Some(reason::DISC_TRANSCODING_DISABLED),
+                "This download is a disc folder, and transcoding is turned off on this server, so it cannot be turned into a movie file. Automatic import is held; the download is kept.",
+            ),
             Self::Held(detail) => (
                 *detail,
                 "This download is a disc folder, not a single movie file. Automatic import is held; use Manual Import to review it.",
@@ -729,6 +733,14 @@ pub(super) async fn start_disc_import(
         // A DVD or HD DVD folder.
         return Ok(DiscStart::Held(Some(reason::DISC_FORMAT_UNSUPPORTED)));
     };
+    // While the host turned transcoding off, no copy is queued and the disc
+    // is not read. An import whose copy was queued before keeps waiting for
+    // it, as it would with transcoding on.
+    if app.transcoding_disabled_by_environment()
+        && app.open_disc_import_copy(import_id).await?.is_none()
+    {
+        return Ok(DiscStart::Held(Some(reason::DISC_TRANSCODING_DISABLED)));
+    }
     #[cfg(feature = "runtime-media-analysis")]
     {
         let remux = match film_remux(app, title, video_files, disc_selection, root).await {

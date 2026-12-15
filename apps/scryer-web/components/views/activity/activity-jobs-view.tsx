@@ -24,6 +24,7 @@ import {
   jobKindFacet,
   jobRunCancelOffered,
   jobRunOutcomeKey,
+  jobRunResumeOffered,
   jobRunPhaseKey,
   jobRunSourceText,
   jobRunWaitingText,
@@ -66,6 +67,8 @@ export type ActivityJobsViewState = {
   busyRunIds: ReadonlySet<string>;
   /** Whether the viewer may manage system settings, for shared runs' cancel. */
   canManageSystemSettings: boolean;
+  /** Whether transcoding is offered, for a paused transcode run's resume. */
+  transcodingAvailable: boolean;
   onFiltersChange: (filters: ActivityJobFilters) => void;
   onLoadMore: () => void;
   onControl: (run: ActivityJobRun, control: JobRunControl) => void;
@@ -157,11 +160,13 @@ const RunningJobRow = memo(function RunningJobRow({
   run,
   busy,
   canManageSystemSettings,
+  transcodingAvailable,
   onControl,
 }: {
   run: ActivityJobRun;
   busy: boolean;
   canManageSystemSettings: boolean;
+  transcodingAvailable: boolean;
   onControl: ActivityJobsViewState["onControl"];
 }) {
   const t = useTranslate();
@@ -239,7 +244,7 @@ const RunningJobRow = memo(function RunningJobRow({
               {t("activity.jobs.pause")}
             </Button>
           )}
-          {run.controls.pausable && paused && (
+          {jobRunResumeOffered(run, transcodingAvailable) && paused && (
             <Button
               id={`${rowId}-resume`}
               variant="outline"
@@ -579,6 +584,7 @@ export const ActivityJobsView = memo(function ActivityJobsView({
     filters,
     busyRunIds,
     canManageSystemSettings,
+    transcodingAvailable,
     onFiltersChange,
     onLoadMore,
     onControl,
@@ -609,6 +615,7 @@ export const ActivityJobsView = memo(function ActivityJobsView({
                   run={run}
                   busy={busyRunIds.has(run.id)}
                   canManageSystemSettings={canManageSystemSettings}
+                  transcodingAvailable={transcodingAvailable}
                   onControl={onControl}
                 />
               ))}

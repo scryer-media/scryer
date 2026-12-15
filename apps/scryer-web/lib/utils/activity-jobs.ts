@@ -615,6 +615,8 @@ export const JOB_RUN_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   JOB_RUN_CANCEL_REQUESTED: "activity.jobs.refusal.cancelRequested",
   JOB_RUN_CONTROL_DENIED: "activity.jobs.refusal.controlDenied",
   JOB_RUN_SHARED_CANCEL_DENIED: "activity.jobs.refusal.sharedCancelDenied",
+  TRANSCODE_DISABLED_BY_ENVIRONMENT:
+    "transcoding.refusal.disabledByEnvironment",
 };
 
 /**
@@ -634,6 +636,18 @@ export function jobRunCancelOffered(
 ): boolean {
   if (!run.controls.cancellable) return false;
   return canManageSystemSettings || !SHARED_CANCEL_JOB_KEYS.has(run.jobKey);
+}
+
+/**
+ * Whether the viewer is offered resume for a paused run. A transcode run
+ * resumes only while transcoding is offered; it can still be cancelled.
+ */
+export function jobRunResumeOffered(
+  run: Pick<ActivityJobRun, "jobKey" | "controls">,
+  transcodingAvailable: boolean,
+): boolean {
+  if (!run.controls.pausable) return false;
+  return transcodingAvailable || run.jobKey !== "TRANSCODE";
 }
 
 /** The translation key for the reason a run control was refused, if known. */

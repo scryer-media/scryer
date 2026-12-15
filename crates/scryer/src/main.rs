@@ -1897,6 +1897,7 @@ async fn bootstrap_application(
         scryer_interface_transcode_link::TranscodeLink::new()
             .with_scratch(datastore.transcode_scratch_dir()),
     );
+    let transcoding_disabled = transcoding_disabled_from_env();
     let services = datastore
         .app_services_builder(indexer_client, download_client)
         .with_transcode_worker_connections(transcode_link.clone())
@@ -1908,6 +1909,7 @@ async fn bootstrap_application(
             data_dir.clone(),
             scryer_plugins::detect_plugin_runtime_capabilities(),
         )
+        .with_transcoding_disabled_by_environment(transcoding_disabled)
         .with_download_client_category_snapshot_store(download_client_category_snapshot_store)
         .with_smg_registration_secret(
             SMG_REGISTRATION_SECRET
@@ -2093,7 +2095,9 @@ async fn bootstrap_application(
             }
         });
     }
-    {
+    // While the host turned transcoding off, nothing of it starts: no release
+    // lookup, no worker link, no auto-update and no dispatcher.
+    if !transcoding_disabled {
         // The newest transcode worker release, looked up only while a worker
         // is registered and at most once per freshness period. Lists read the
         // kept answer and never look it up themselves.
@@ -2110,13 +2114,15 @@ async fn bootstrap_application(
             }
         });
     }
-    start_transcode_link(&transcode_link, &app_use_case, &restore_workers).await;
+    if !transcoding_disabled {
+        start_transcode_link(&transcode_link, &app_use_case, &restore_workers).await;
+    }
     // The installed managed ffmpeg, from the settings alone; a binary that is
     // gone shows as a failed probe.
     if let Err(error) = app_use_case.load_managed_ffmpeg().await {
         tracing::warn!(error = %error, "could not load the installed managed ffmpeg");
     }
-    {
+    if !transcoding_disabled {
         // Auto-update of the managed ffmpeg. While it is off or nothing is
         // installed a pass makes no request and writes nothing; while it is
         // on the newest release is looked up at most once per freshness
@@ -2320,7 +2326,7 @@ async fn bootstrap_application(
             tracing::warn!(error = %error, "could not reserve lifecycle searches; preserved interrupted jobs for the next restart");
         }
     }
-    {
+    if !transcoding_disabled {
         // Started after the reconciler, so a run the first pass starts is
         // never taken for one the previous process left. Waits on its wake,
         // so it does nothing while no job is open.
@@ -3793,6 +3799,57 @@ fn hex_bytes(bytes: &[u8]) -> String {
     encoded
 }
 
+/// Whether the host turned transcoding off with
+/// `SCRYER_DISABLE_TRANSCODING`, read once at startup. Logs the outcome when
+/// transcoding is off.
+fn transcoding_disabled_from_env() -> bool {
+    let env = scryer_application::transcoding::availability::DISABLE_TRANSCODING_ENV;
+    let raw = normalize_env_option(env);
+    let resolved = resolve_transcoding_disabled(raw.as_deref());
+    if resolved.unrecognised {
+        tracing::warn!(
+            variable = env,
+            value = raw.as_deref().unwrap_or_default(),
+            "the value is neither true nor false; transcoding is turned off"
+        );
+    }
+    if resolved.disabled {
+        tracing::info!(
+            variable = env,
+            "transcoding is turned off by the environment; no transcoding work runs and nothing in Scryer turns it back on"
+        );
+    }
+    resolved.disabled
+}
+
+/// How a `SCRYER_DISABLE_TRANSCODING` value reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TranscodingSwitch {
+    disabled: bool,
+    /// The value was neither true nor false; it turns transcoding off.
+    unrecognised: bool,
+}
+
+/// Unset, empty or false leaves transcoding on; true turns it off, and so
+/// does any other value, with a warning.
+fn resolve_transcoding_disabled(raw: Option<&str>) -> TranscodingSwitch {
+    let raw = raw.map(str::trim).filter(|raw| !raw.is_empty());
+    match raw.map(parse_env_bool_value) {
+        None | Some(Some(false)) => TranscodingSwitch {
+            disabled: false,
+            unrecognised: false,
+        },
+        Some(Some(true)) => TranscodingSwitch {
+            disabled: true,
+            unrecognised: false,
+        },
+        Some(None) => TranscodingSwitch {
+            disabled: true,
+            unrecognised: true,
+        },
+    }
+}
+
 fn parse_env_bool_value(raw: &str) -> Option<bool> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "1" | "true" | "yes" | "y" | "on" => Some(true),
@@ -4523,6 +4580,37 @@ mod tests {
             super::wait_for_tray_shutdown(Failed).unwrap_err().kind(),
             std::io::ErrorKind::BrokenPipe
         );
+    }
+
+    #[test]
+    fn disable_transcoding_reads_false_values_as_on_and_anything_else_as_off() {
+        use super::{TranscodingSwitch, resolve_transcoding_disabled};
+        let on = TranscodingSwitch {
+            disabled: false,
+            unrecognised: false,
+        };
+        let off = TranscodingSwitch {
+            disabled: true,
+            unrecognised: false,
+        };
+        let off_with_warning = TranscodingSwitch {
+            disabled: true,
+            unrecognised: true,
+        };
+        assert_eq!(resolve_transcoding_disabled(None), on);
+        for raw in ["", "   ", "0", "false", "FALSE", "no", "off", " n "] {
+            assert_eq!(resolve_transcoding_disabled(Some(raw)), on, "{raw:?}");
+        }
+        for raw in ["1", "true", "True", "yes", "on", " y "] {
+            assert_eq!(resolve_transcoding_disabled(Some(raw)), off, "{raw:?}");
+        }
+        for raw in ["disabled", "2", "maybe", "tru"] {
+            assert_eq!(
+                resolve_transcoding_disabled(Some(raw)),
+                off_with_warning,
+                "{raw:?}"
+            );
+        }
     }
 
     use super::{

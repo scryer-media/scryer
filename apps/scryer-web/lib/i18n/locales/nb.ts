@@ -4861,6 +4861,8 @@ const nb: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Automatisk lengste tittel",
   "mediaInfo.discFolderImport":
     "Velg hvilken tittel i denne Blu-ray-mappen som er filmen. Bare den tittelen importeres.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Omkoding er ikke tilgjengelig på denne serveren, så en disktittel kan ikke velges her.",
   "mediaInfo.discFolderHeld":
     "Automatisk import holder tilbake denne disken: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatisk valg",
@@ -15097,6 +15099,8 @@ const nb: LocaleDictionary = {
     "Disken gjøres om til en filmfil. Importen fortsetter når det er ferdig.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Tittelens kvalitetsprofil har ingen omkodingsprofil, så disken kan ikke gjøres om til en filmfil. Velg en i kvalitetsprofilen, eller gå gjennom den i Manuell import.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Denne nedlastingen er en diskmappe, og omkoding er slått av på denne serveren, så den kan ikke gjøres om til en filmfil. Nedlastingen beholdes for gjennomgang.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "En del av filmen på denne disken kan ikke klippes rent ut av klippet sitt. Gå gjennom den i Manuell import.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15251,6 +15255,10 @@ const nb: LocaleDictionary = {
   "transcoding.title": "Omkoding",
   "transcoding.unavailable":
     "Omkoding er tilgjengelig når eksperimentelle funksjoner er slått på.",
+  "transcoding.disabledByEnvironment":
+    "Verten for denne serveren har slått av omkoding med {{variable}}. Den kan ikke slås på fra Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Omkoding er slått av på denne serveren av verten.",
   "transcoding.previewNotice":
     "Omkoding er i forhåndsvisning. Disse innstillingene lagres, men ingenting konverterer eller sletter filer ennå.",
   "transcoding.tab.settings": "Innstillinger",

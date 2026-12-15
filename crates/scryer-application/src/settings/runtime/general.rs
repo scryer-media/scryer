@@ -278,6 +278,8 @@ pub struct InstanceFeatures {
     pub experimental_features_enabled: bool,
     pub personalized_discovery_enabled: bool,
     pub disabled_facets: Vec<MediaFacet>,
+    /// The host turned transcoding off with `SCRYER_DISABLE_TRANSCODING`.
+    pub transcoding_disabled_by_environment: bool,
 }
 
 const FACET_ORDER: [MediaFacet; 3] = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
@@ -403,6 +405,7 @@ impl AppUseCase {
             experimental_features_enabled: self.experimental_features_enabled().await?,
             personalized_discovery_enabled: self.personalized_discovery_enabled().await?,
             disabled_facets: self.disabled_facets().await?,
+            transcoding_disabled_by_environment: self.transcoding_disabled_by_environment(),
         })
     }
 }

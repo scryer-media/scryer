@@ -1764,6 +1764,8 @@ const cs: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Automaticky nejdelší titul",
   "mediaInfo.discFolderImport":
     "Vyberte, který titul této složky Blu-ray je film. Importuje se jen tento titul.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Překódování na tomto serveru není dostupné, proto zde nelze vybrat titul disku.",
   "mediaInfo.discFolderHeld":
     "Automatický import tento disk pozdržel: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatická volba",
@@ -14880,6 +14882,8 @@ const cs: LocaleDictionary = {
     "Disk nebyl převeden na soubor filmu: jeho kopírování skončilo dřív, než bylo hotové. Zkontrolujte jej v Ručním importu a zkopírujte jej znovu, nebo vyberte jiný titul.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Profil kvality titulu nemá profil překódování, proto disk nelze převést na soubor filmu. Vyberte jej v profilu kvality, nebo disk zkontrolujte v Ručním importu.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Toto stažení je složka disku a překódování je na tomto serveru vypnuté, proto ji nelze převést na soubor filmu. Stažení zůstává zachováno ke kontrole.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Část filmu na tomto disku nelze čistě vystřihnout z jejího klipu. Zkontrolujte jej v Ručním importu.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15033,6 +15037,10 @@ const cs: LocaleDictionary = {
   "transcoding.title": "Překódování",
   "transcoding.unavailable":
     "Překódování je dostupné, když jsou zapnuté experimentální funkce.",
+  "transcoding.disabledByEnvironment":
+    "Hostitel tohoto serveru vypnul překódování pomocí {{variable}}. Ve Scryeru jej nelze zapnout.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Překódování na tomto serveru vypnul jeho hostitel.",
   "transcoding.previewNotice":
     "Překódování je ve verzi preview. Tato nastavení se ukládají, ale zatím nic soubory nepřevádí ani nemaže.",
   "transcoding.tab.settings": "Nastavení",

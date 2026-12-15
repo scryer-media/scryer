@@ -4305,6 +4305,7 @@ export const instanceFeaturesQuery = `query InstanceFeatures {
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
+    transcodingDisabledByEnvironment
     disabledFacets
     viewableFacets
   }

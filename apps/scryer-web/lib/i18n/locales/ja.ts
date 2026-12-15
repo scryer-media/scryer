@@ -4326,6 +4326,8 @@ const ja: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "最も長いタイトルを自動選択",
   "mediaInfo.discFolderImport":
     "この Blu-ray フォルダーのどのタイトルが本編かを選んでください。そのタイトルだけがインポートされます。",
+  "mediaInfo.discFolderTranscodingOff":
+    "このサーバーではトランスコードを使用できないため、ここではディスクのタイトルを選べません。",
   "mediaInfo.discFolderHeld":
     "自動インポートはこのディスクを保留しています: {{reason}}",
   "mediaInfo.discFolderAutomatic": "自動選択",
@@ -15063,6 +15065,8 @@ const ja: LocaleDictionary = {
     "ディスクは動画ファイルに変換されませんでした。コピーが完了する前に終了しました。手動インポートで確認して、もう一度コピーするか別のタイトルを選んでください。",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "タイトルの品質プロファイルにトランスコードプロファイルがないため、ディスクを動画ファイルに変換できません。品質プロファイルで選ぶか、手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "このダウンロードはディスクフォルダーで、このサーバーではトランスコードが無効なため、動画ファイルに変換できません。ダウンロードは確認用に保持されます。",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "このディスクの本編の一部は、クリップからきれいに切り出せません。手動インポートで確認してください。",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15220,6 +15224,10 @@ const ja: LocaleDictionary = {
   "transcoding.title": "トランスコード",
   "transcoding.unavailable":
     "トランスコードは実験的機能が有効なときに使用できます。",
+  "transcoding.disabledByEnvironment":
+    "このサーバーのホストが {{variable}} でトランスコードを無効にしています。Scryer から有効にすることはできません。",
+  "transcoding.refusal.disabledByEnvironment":
+    "このサーバーのホストがトランスコードを無効にしています。",
   "transcoding.previewNotice":
     "トランスコードはプレビュー版です。設定は保存されますが、まだファイルの変換や削除は行われません。",
   "transcoding.tab.settings": "設定",

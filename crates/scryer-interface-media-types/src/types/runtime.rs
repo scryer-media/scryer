@@ -321,6 +321,10 @@ pub struct InstanceFeaturesPayload {
     /// Facets the current user can view, request into, add titles to or
     /// manage a library of.
     pub viewable_facets: Vec<MediaFacetValue>,
+    /// Whether the host that runs Scryer turned transcoding off for this
+    /// instance with `SCRYER_DISABLE_TRANSCODING`. Nothing saved in Scryer
+    /// turns it back on.
+    pub transcoding_disabled_by_environment: bool,
 }
 
 #[derive(SimpleObject, Clone)]

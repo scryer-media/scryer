@@ -6952,3 +6952,328 @@ async fn a_restart_after_a_disc_title_was_placed_settles_the_downloads_row() {
         "{recorded:?}"
     );
 }
+
+// ── Turned off by the environment ───────────────────────────────────────────
+
+/// `f`'s instance with transcoding turned off by the environment, over the
+/// same stores and a queue that is not loaded yet, as a restart with
+/// `SCRYER_DISABLE_TRANSCODING` set would find them.
+fn disabled_instance(f: &Fixture) -> AppUseCase {
+    let mut app = f
+        .app
+        .with_test_overrides(|services| services.with_transcoding_disabled_by_environment(true));
+    app.services.config.transcode_queue = Arc::default();
+    app
+}
+
+fn assert_disabled<T: std::fmt::Debug>(result: AppResult<T>, what: &str) {
+    let error = result.expect_err(what);
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT),
+        "{what}: {error}"
+    );
+}
+
+#[tokio::test]
+async fn a_disabled_instance_starts_nothing_and_an_enabled_one_then_picks_the_job_up() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    let stored_before = f.jobs.get(&job.id).await.unwrap().unwrap();
+    let writes = f.jobs.writes();
+
+    let disabled = disabled_instance(&f);
+    assert!(disabled.transcoding_disabled_by_environment());
+    // The dispatcher returns at once: nothing to stop.
+    tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        disabled.run_transcode_dispatcher(tokio_util::sync::CancellationToken::new()),
+    )
+    .await
+    .expect("the dispatcher does not run");
+    disabled
+        .transcode_dispatch_pass()
+        .await
+        .expect("a pass does nothing");
+    assert!(f.started().is_empty(), "no job is given to the worker");
+    assert_eq!(f.jobs.writes(), writes, "no job is written");
+    assert_eq!(
+        f.jobs.get(&job.id).await.unwrap().unwrap(),
+        stored_before,
+        "the job is left as it was"
+    );
+    assert!(f.transcode_runs().await.is_empty(), "no run is started");
+
+    // The instance without the switch, over the same store and worker, takes
+    // the job.
+    assert!(!f.app.transcoding_disabled_by_environment());
+    f.pass().await;
+    assert_eq!(f.link.started_on(&job.id), vec![(worker, 1)]);
+    assert_eq!(
+        f.jobs.get(&job.id).await.unwrap().unwrap().state,
+        TranscodeJobState::Running
+    );
+}
+
+#[tokio::test]
+async fn a_disabled_instance_refuses_what_starts_or_sets_up_transcoding() {
+    use crate::transcoding::executors::ExecutorRef;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let file = f.media_file("file-a").await;
+    let app = disabled_instance(&f);
+    let admin = &f.admin;
+
+    assert_disabled(
+        app.queue_transcode_job(admin, &file, &profile).await,
+        "queue a job",
+    );
+    let draft = || TranscodeProfileDraft {
+        name: "Synthetic".to_string(),
+        encoder: TranscodeEncoder::RemoteWorker,
+        level: crate::transcode_profiles::TranscodeLevel::Simple,
+        video: Some(simple_video()),
+        audio: Some(simple_audio()),
+    };
+    assert_disabled(
+        app.create_transcode_profile(admin, draft()).await,
+        "create a profile",
+    );
+    assert_disabled(
+        app.update_transcode_profile(admin, &profile, draft()).await,
+        "update a profile",
+    );
+    assert_disabled(
+        app.set_quality_profile_transcoding(
+            admin,
+            "synthetic-quality-profile",
+            Some((
+                profile.clone(),
+                Some(crate::transcode_profiles::TranscodeOriginal::Keep),
+            )),
+        )
+        .await,
+        "name a profile in a quality profile",
+    );
+    assert_disabled(
+        app.register_transcode_worker(admin, "Another").await,
+        "register a worker",
+    );
+    assert_disabled(
+        app.rename_transcode_worker(admin, &worker, "Renamed").await,
+        "rename a worker",
+    );
+    assert_disabled(
+        app.release_transcode_worker_parked_job(admin, &worker, "synthetic-job")
+            .await,
+        "release a parked job",
+    );
+    assert_disabled(
+        app.set_transcode_executor_threads(
+            admin,
+            &ExecutorRef::Worker(worker.clone()),
+            crate::transcoding::threads::ExecutorThreadsInput {
+                automatic: true,
+                count: None,
+            },
+        )
+        .await,
+        "set a thread count",
+    );
+    assert_disabled(
+        app.set_transcode_storage_mappings(
+            admin,
+            &ExecutorRef::Worker(worker.clone()),
+            vec![crate::transcoding::storage_mappings::StorageMappingInput {
+                scryer_prefix: "/synthetic-library".to_string(),
+                host_prefix: "/mnt/synthetic".to_string(),
+            }],
+        )
+        .await,
+        "add a storage mapping",
+    );
+    assert_disabled(
+        app.update_transcode_settings(admin, TranscodeSettings::default())
+            .await,
+        "unpause transcoding",
+    );
+    assert_disabled(
+        app.set_transcode_local_ffmpeg_enabled(admin, true).await,
+        "turn the local ffmpeg on",
+    );
+    assert_disabled(
+        app.install_transcode_managed_ffmpeg(admin).await,
+        "install ffmpeg",
+    );
+    assert_disabled(
+        app.check_transcode_managed_ffmpeg_update(admin).await,
+        "look for an ffmpeg update",
+    );
+    assert_disabled(
+        app.update_transcode_managed_ffmpeg(admin).await,
+        "update ffmpeg",
+    );
+    assert_disabled(
+        app.set_transcode_managed_ffmpeg_auto_update(admin, true)
+            .await,
+        "turn auto-update on",
+    );
+    let host = || crate::transcoding::ssh_hosts::TranscodeSshHostInput {
+        name: "Synthetic host".to_string(),
+        proxy_config_id: "synthetic-proxy".to_string(),
+        ffmpeg_path: None,
+        scratch_dir: "/synthetic-scratch".to_string(),
+        is_enabled: true,
+    };
+    assert_disabled(
+        app.create_transcode_ssh_host(admin, host()).await,
+        "add an SSH host",
+    );
+    assert_disabled(
+        app.update_transcode_ssh_host(admin, "synthetic-host", host())
+            .await,
+        "change an SSH host",
+    );
+    assert_disabled(
+        app.set_transcode_ssh_host_enabled(admin, "synthetic-host", true)
+            .await,
+        "turn an SSH host on",
+    );
+    assert_disabled(
+        app.probe_transcode_ssh_host(admin, "synthetic-host").await,
+        "probe an SSH host",
+    );
+
+    // Permission is checked first: a caller without it gets that refusal.
+    let mut user = test_admin_user();
+    user.authorization.app = AppPermissionMask::from_permissions([AppPermission::ManageUsers]);
+    let error = app
+        .queue_transcode_job(&user, &file, &profile)
+        .await
+        .expect_err("refused");
+    assert_ne!(
+        error.validation_reason(),
+        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT)
+    );
+    let error = app
+        .create_transcode_profile(&user, draft())
+        .await
+        .expect_err("refused");
+    assert_ne!(
+        error.validation_reason(),
+        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT)
+    );
+    assert!(f.started().is_empty());
+}
+
+#[tokio::test]
+async fn a_disabled_instance_still_stops_and_removes() {
+    use crate::transcoding::executors::ExecutorRef;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    f.map_storage(&worker, "/synthetic-library", "/mnt/synthetic")
+        .await;
+    let first = f.queue(&f.media_file("file-a").await, &profile).await;
+    let second = f.queue(&f.media_file("file-b").await, &profile).await;
+    let app = disabled_instance(&f);
+    let admin = &f.admin;
+
+    // Pausing a waiting job works; resuming it is refused and leaves it.
+    assert_eq!(
+        app.pause_transcode_job(admin, &second.id)
+            .await
+            .expect("paused")
+            .state,
+        TranscodeJobState::Paused
+    );
+    assert_disabled(
+        app.resume_transcode_job(admin, &second.id).await,
+        "resume a job",
+    );
+    assert_eq!(f.job(&second.id).await.state, TranscodeJobState::Paused);
+
+    // A waiting job is cancelled with no dispatcher running.
+    let cancelled = app
+        .cancel_transcode_job(admin, &first.id)
+        .await
+        .expect("cancelled");
+    assert_eq!(cancelled.state, TranscodeJobState::Cancelled);
+
+    // Saves that only stop or remove go through.
+    let stored = app.get_transcode_settings(admin).await.unwrap().settings;
+    app.update_transcode_settings(
+        admin,
+        TranscodeSettings {
+            paused: true,
+            schedule: stored.schedule,
+        },
+    )
+    .await
+    .expect("paused transcoding");
+    let mappings = app
+        .transcode_storage_mappings_for(&ExecutorRef::Worker(worker.clone()))
+        .await
+        .unwrap();
+    assert_eq!(mappings.len(), 1);
+    app.set_transcode_storage_mappings(
+        admin,
+        &ExecutorRef::Worker(worker.clone()),
+        vec![crate::transcoding::storage_mappings::StorageMappingInput {
+            scryer_prefix: mappings[0].scryer_prefix.clone(),
+            host_prefix: mappings[0].host_prefix.clone(),
+        }],
+    )
+    .await
+    .expect("a save that keeps a stored mapping");
+    app.set_transcode_storage_mappings(admin, &ExecutorRef::Worker(worker.clone()), Vec::new())
+        .await
+        .expect("mappings removed");
+    app.set_transcode_local_ffmpeg_enabled(admin, false)
+        .await
+        .expect("local ffmpeg turned off");
+    app.set_transcode_managed_ffmpeg_auto_update(admin, false)
+        .await
+        .expect("auto-update turned off");
+    app.set_quality_profile_transcoding(admin, "synthetic-quality-profile", None)
+        .await
+        .ok();
+    app.revoke_transcode_worker(admin, &worker)
+        .await
+        .expect("worker revoked");
+    app.remove_transcode_worker(admin, &worker)
+        .await
+        .expect("worker removed");
+    app.delete_transcode_profile(admin, &profile)
+        .await
+        .expect("profile deleted");
+    assert!(f.started().is_empty(), "nothing was started");
+}
+
+#[tokio::test]
+async fn a_disabled_instance_reads_open_jobs_without_changing_them() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    let running = f.jobs.get(&job.id).await.unwrap().unwrap();
+    assert_eq!(running.state, TranscodeJobState::Running);
+    let writes = f.jobs.writes();
+
+    let app = disabled_instance(&f);
+    let listed = app
+        .list_transcode_jobs(&f.admin, TranscodeJobQuery::default())
+        .await
+        .expect("jobs read");
+    assert!(listed.jobs.iter().any(|listed| listed.id == job.id));
+    assert!(
+        app.open_disc_job_roots().await.unwrap().is_empty(),
+        "the open jobs are read"
+    );
+    assert_eq!(f.jobs.writes(), writes, "reading them writes nothing");
+    assert_eq!(f.jobs.get(&job.id).await.unwrap().unwrap(), running);
+}

@@ -4900,6 +4900,8 @@ const pl: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Automatycznie najdłuższy tytuł",
   "mediaInfo.discFolderImport":
     "Wybierz, który tytuł tego folderu Blu-ray jest filmem. Zaimportowany zostanie tylko ten tytuł.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Transkodowanie nie jest dostępne na tym serwerze, więc nie można tu wybrać tytułu płyty.",
   "mediaInfo.discFolderHeld":
     "Automatyczny import wstrzymuje tę płytę: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Wybór automatyczny",
@@ -15197,6 +15199,8 @@ const pl: LocaleDictionary = {
     "Płyta jest zamieniana w plik filmu. Import będzie kontynuowany, gdy to się skończy.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Profil jakości tytułu nie ma profilu transkodowania, więc płyty nie można zamienić w plik filmu. Wybierz go w profilu jakości albo przejrzyj płytę w Imporcie ręcznym.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "To pobranie jest folderem płyty, a transkodowanie jest wyłączone na tym serwerze, więc nie można go zamienić w plik filmu. Pobranie zostaje zachowane do przejrzenia.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Części filmu na tej płycie nie da się czysto wyciąć z jej klipu. Przejrzyj ją w Imporcie ręcznym.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15351,6 +15355,10 @@ const pl: LocaleDictionary = {
   "transcoding.title": "Transkodowanie",
   "transcoding.unavailable":
     "Transkodowanie jest dostępne, gdy włączone są funkcje eksperymentalne.",
+  "transcoding.disabledByEnvironment":
+    "Host tego serwera wyłączył transkodowanie za pomocą {{variable}}. Nie można go włączyć w Scryerze.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Transkodowanie zostało wyłączone na tym serwerze przez jego hosta.",
   "transcoding.previewNotice":
     "Transkodowanie jest w wersji zapoznawczej. Te ustawienia są zapisywane, ale nic jeszcze nie konwertuje ani nie usuwa plików.",
   "transcoding.tab.settings": "Ustawienia",

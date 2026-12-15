@@ -458,6 +458,7 @@ impl AppUseCase {
     ) -> AppResult<ManagedFfmpegStatus> {
         self.require_transcode_executor_admin(actor, &ExecutorRef::LocalFfmpeg)
             .await?;
+        self.ensure_transcoding_allowed()?;
         super::available_on(self.transcode_queue().local.host_tier())?;
         let target = Self::this_platform()?;
         // Decided while holding the flight: no other install can change the
@@ -487,6 +488,7 @@ impl AppUseCase {
     ) -> AppResult<ManagedFfmpegStatus> {
         self.require_transcode_executor_admin(actor, &ExecutorRef::LocalFfmpeg)
             .await?;
+        self.ensure_transcoding_allowed()?;
         self.look_up_latest_managed_ffmpeg(ASKED_CHECK_FRESH_FOR)
             .await?;
         self.managed_ffmpeg_status().await
@@ -537,6 +539,7 @@ impl AppUseCase {
     ) -> AppResult<ManagedFfmpegStatus> {
         self.require_transcode_executor_admin(actor, &ExecutorRef::LocalFfmpeg)
             .await?;
+        self.ensure_transcoding_allowed()?;
         let platform = Self::this_platform()?;
         let flight = self.take_install_flight()?;
         let (installed, target) = self
@@ -568,6 +571,10 @@ impl AppUseCase {
     ) -> AppResult<ManagedFfmpegStatus> {
         self.require_transcode_executor_admin(actor, &ExecutorRef::LocalFfmpeg)
             .await?;
+        // Turning auto-update off only stops; turning it on sets it up.
+        if enabled {
+            self.ensure_transcoding_allowed()?;
+        }
         let value = serde_json::to_string(&enabled)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.services
@@ -602,6 +609,11 @@ impl AppUseCase {
     /// and installs it when it is newer than what is installed once the
     /// flight is held; never an older one.
     pub async fn managed_ffmpeg_auto_update_pass(&self) {
+        // While the host turned transcoding off, nothing is looked up,
+        // downloaded or installed.
+        if self.transcoding_disabled_by_environment() {
+            return;
+        }
         match self.installed_managed_ffmpeg().await {
             Ok(Some(_)) => {}
             Ok(None) => return,

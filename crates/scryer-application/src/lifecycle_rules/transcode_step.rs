@@ -182,6 +182,17 @@ impl AppUseCase {
         replace: bool,
         profiles: &LifecycleTranscodeProfilesOnce,
     ) -> AppResult<LifecycleTranscodeOutcome> {
+        // While the host turned transcoding off, the step queues nothing and
+        // reads nothing: it holds with that refusal, as a refused file does.
+        if self.transcoding_disabled_by_environment() {
+            return Ok(LifecycleTranscodeOutcome::Refused {
+                provenance: serde_json::json!({
+                    "transcode_profile_name": profile_name,
+                    "original": original_for(replace).as_str(),
+                }),
+                cause: crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT,
+            });
+        }
         let original = original_for(replace);
         let pass_profiles =
             pass_transcode_profiles(profiles, self.services.config.transcode_profiles.as_ref())
@@ -572,6 +583,88 @@ mod tests {
         assert_eq!(
             repository.lists.load(std::sync::atomic::Ordering::SeqCst),
             3
+        );
+    }
+
+    #[tokio::test]
+    async fn a_step_on_a_disabled_instance_queues_nothing_and_reads_nothing() {
+        use crate::transcoding::jobs::TranscodeJobRepository;
+        let (app, _) = crate::lib_tests::bootstrap();
+        let jobs = std::sync::Arc::new(
+            crate::transcoding::jobs::InMemoryTranscodeJobRepository::default(),
+        );
+        let app = app.with_test_overrides(|services| {
+            services.with_transcoding_disabled_by_environment(true)
+        });
+        let mut app = app;
+        app.services.config.transcode_jobs = jobs.clone();
+        let repository = std::sync::Arc::new(CountingProfiles::default());
+        repository
+            .create(profile("p-arch", 3))
+            .await
+            .expect("created");
+        app.services.config.transcode_profiles = repository.clone();
+        let now = chrono::Utc::now();
+        let candidate = LifecycleCandidate {
+            id: "candidate-synthetic".to_string(),
+            rule_set_id: "rule-synthetic".to_string(),
+            revision_number: 1,
+            source_content_hash: "hash".to_string(),
+            title_id: "title-synthetic".to_string(),
+            library_id: "library-synthetic".to_string(),
+            facet: "movie".to_string(),
+            subject_kind: Scope::Title.as_storage_str().to_string(),
+            subject_id: "title-synthetic".to_string(),
+            profile_slot: String::new(),
+            match_generation: 1,
+            state: scryer_domain::LifecycleCandidateState::Due,
+            state_reason: "due".to_string(),
+            state_cause_code: None,
+            reason_codes: vec![],
+            action_kind: "sequence".to_string(),
+            decided_actions_json: None,
+            actions_conflict: None,
+            grace_days: 0,
+            first_matched_at: now,
+            last_matched_at: now,
+            due_at: now,
+            last_evaluated_at: now,
+            held_since: None,
+            action_attempts: 0,
+            created_at: now,
+            updated_at: now,
+        };
+        let title = crate::lib_tests::make_due_hydration_title(
+            "title-synthetic",
+            scryer_domain::MediaFacet::Movie,
+            1,
+        );
+        let outcome = app
+            .lifecycle_queue_transcodes(
+                &candidate,
+                &title,
+                None,
+                "Synthetic p-arch",
+                true,
+                &LifecycleTranscodeProfilesOnce::default(),
+            )
+            .await
+            .expect("the step answers");
+        match outcome {
+            LifecycleTranscodeOutcome::Refused { cause, .. } => assert_eq!(
+                cause,
+                crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT
+            ),
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+        assert_eq!(
+            repository.lists.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "no profile is read"
+        );
+        assert!(
+            jobs.list_open(10).await.expect("open jobs").is_empty(),
+            "no job is queued"
         );
     }
 

@@ -32005,3 +32005,180 @@ async fn removal_options_offer_file_deletion_for_a_client_that_deletes_its_files
     // no "remove completed" setting to follow and the box starts unticked.
     assert!(!options.delete_files_by_default);
 }
+
+// ── Disc imports while the host turned transcoding off ──────────────────────
+
+/// The fixture's instance with transcoding turned off by the environment,
+/// over the same stores and a queue not loaded yet, as a restart with
+/// `SCRYER_DISABLE_TRANSCODING` set finds them.
+#[cfg(feature = "runtime-media-analysis")]
+fn transcoding_disabled_app(fixture: &DispositionFixture) -> AppUseCase {
+    let mut app = fixture
+        .app
+        .with_test_overrides(|services| services.with_transcoding_disabled_by_environment(true));
+    app.services.config.transcode_queue = Arc::default();
+    app
+}
+
+/// A disc download that arrives while transcoding is off is held for review
+/// with its own reason. The disc is not read, nothing is queued or marked,
+/// and every file of the download is kept.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_disc_download_on_a_disabled_instance_is_held_and_kept_untouched() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install(Vec::<(
+        PathBuf,
+        scryer_media_types::DiscMetadata,
+    )>::new());
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let app = transcoding_disabled_app(&fixture);
+
+    let result =
+        crate::import_workflow::import_completed_download(&app, &fixture.user, &fixture.completed)
+            .await
+            .expect("the import runs to a decision");
+
+    assert_eq!(result.decision, scryer_domain::ImportDecision::Skipped);
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(reason::DISC_TRANSCODING_DISABLED),
+        "{result:?}"
+    );
+    assert!(!result.release_burned, "{result:?}");
+    assert!(
+        crate::import_workflow::disc_import::disc_read_override::reads().is_empty(),
+        "the disc is not read"
+    );
+    assert!(open_transcode_jobs(&fixture).await.is_empty());
+    let record = stored_record(&fixture, &result.import_id).await;
+    assert_ne!(
+        serde_json::from_str::<serde_json::Value>(&record.payload_json).expect("payload")
+            [crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],
+        true,
+        "nothing is marked"
+    );
+    assert!(primary_movie_files(&fixture).await.is_empty());
+    assert!(fixture.blocklist_repo.entries.lock().await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "every file is kept");
+}
+
+/// A copy queued before the instance restarts with transcoding off keeps
+/// its download held as it waits for the copy: the job, the kept mark and
+/// the files are left as they were. A manual disc pick is refused with the
+/// switch's code before anything is queued or marked.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_queued_disc_copy_keeps_waiting_and_a_new_pick_is_refused_on_a_disabled_instance() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+    // The dialog is opened while transcoding is on.
+    let preview = crate::begin_manual_import_selection(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed.client_id,
+        &fixture.completed.client_type,
+        &fixture.completed.download_client_item_id,
+        &fixture.title.id,
+        false,
+        true,
+    )
+    .await
+    .expect("the dialog opens");
+    let candidate_id = preview
+        .files
+        .iter()
+        .find(|file| file.disc_folder.is_some())
+        .expect("the dialog lists the disc clip")
+        .candidate_id
+        .clone();
+    let import_id = queue_placeable_manual_import(&fixture).await;
+    pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let waiting = stored_record(&fixture, &import_id).await;
+    let records_before = fixture.import_repo.records.lock().await.len();
+
+    let app = transcoding_disabled_app(&fixture);
+    let refused = app
+        .queue_manual_import_selection(
+            &fixture.user,
+            preview.selection_id.clone(),
+            vec![crate::ManualImportCandidateMapping {
+                candidate_id: candidate_id.clone(),
+                episode_ids: Vec::new(),
+                series_movie_link_id: None,
+                disc_selection: Some(scryer_media_types::DiscSelection {
+                    title_id: Some("00800".to_string()),
+                    episode_mappings: Vec::new(),
+                }),
+                profile_slot: None,
+            }],
+        )
+        .await
+        .expect_err("a disc pick is refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT)
+    );
+    assert_eq!(
+        fixture.import_repo.records.lock().await.len(),
+        records_before,
+        "no import is queued"
+    );
+
+    // The waiting import, started again, still waits for its copy.
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let results = crate::import_workflow::execute_manual_import(
+        &app,
+        &fixture.user,
+        &import_id,
+        &fixture.title.id,
+        Some(&fixture.completed),
+        vec![ManualImportFileMapping {
+            file_path: clip.to_string_lossy().into_owned(),
+            episode_id: None,
+            episode_ids: Vec::new(),
+            series_movie_link_id: None,
+            disc_selection: Some(scryer_media_types::DiscSelection {
+                title_id: Some("00801".to_string()),
+                episode_mappings: Vec::new(),
+            }),
+            profile_slot: None,
+        }],
+        Some(std::fs::canonicalize(&fixture.completed.dest_dir).expect("canonical download")),
+    )
+    .await
+    .expect("the manual import runs");
+    assert_eq!(
+        results[0].reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED),
+        "{results:?}"
+    );
+    assert_eq!(open_transcode_jobs(&fixture).await, jobs, "the job is left");
+    let after = stored_record(&fixture, &import_id).await;
+    assert_eq!(after.status, waiting.status);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&after.payload_json).expect("payload")
+            [crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],
+        true,
+        "the download stays kept"
+    );
+    assert!(primary_movie_files(&fixture).await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "every file is kept");
+}

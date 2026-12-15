@@ -989,6 +989,7 @@ impl AppUseCase {
     ) -> AppResult<TranscodeProfile> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
+        self.ensure_transcoding_allowed()?;
         let draft = draft.normalized();
         draft.validate()?;
         ensure_encoder_offered(draft.encoder, None, crate::host_tier::host_tier())?;
@@ -1027,6 +1028,7 @@ impl AppUseCase {
     ) -> AppResult<TranscodeProfile> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
+        self.ensure_transcoding_allowed()?;
         let draft = draft.normalized();
         draft.validate()?;
         let repository = &self.services.config.transcode_profiles;
@@ -1102,6 +1104,10 @@ impl AppUseCase {
     ) -> AppResult<Option<QualityProfileTranscoding>> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
+        // Clearing the choice only stops; naming a profile sets transcoding up.
+        if choice.is_some() {
+            self.ensure_transcoding_allowed()?;
+        }
         let choice = match choice {
             None => None,
             Some((transcode_profile_id, Some(original))) => Some((transcode_profile_id, original)),

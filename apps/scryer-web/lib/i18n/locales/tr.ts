@@ -4774,6 +4774,8 @@ const tr: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Otomatik en uzun başlık",
   "mediaInfo.discFolderImport":
     "Bu Blu-ray klasörünün hangi başlığının film olduğunu seçin. Yalnızca o başlık içe aktarılır.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Bu sunucuda dönüştürme kullanılamıyor, bu yüzden burada disk başlığı seçilemez.",
   "mediaInfo.discFolderHeld":
     "Otomatik içe aktarma bu diski bekletiyor: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Otomatik seçim",
@@ -14827,6 +14829,8 @@ const tr: LocaleDictionary = {
     "Disk bir film dosyasına dönüştürülüyor. İçe aktarma bittiğinde devam eder.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Yapımın kalite profilinin dönüştürme profili yok, bu yüzden disk film dosyasına dönüştürülemiyor. Kalite profilinde bir tane seçin ya da Elle içe aktarmada inceleyin.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Bu indirme bir disk klasörü ve bu sunucuda dönüştürme kapalı, bu yüzden film dosyasına dönüştürülemiyor. İndirme inceleme için saklanıyor.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Bu diskteki filmin bir kısmı klibinden temiz biçimde kesilemiyor. Elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -14979,6 +14983,10 @@ const tr: LocaleDictionary = {
   "transcoding.title": "Dönüştürme",
   "transcoding.unavailable":
     "Dönüştürme, deneysel özellikler açıkken kullanılabilir.",
+  "transcoding.disabledByEnvironment":
+    "Bu sunucunun barındırıcısı dönüştürmeyi {{variable}} ile kapattı. Scryer içinden açılamaz.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Dönüştürme, bu sunucuda barındırıcısı tarafından kapatıldı.",
   "transcoding.previewNotice":
     "Dönüştürme önizleme aşamasında. Bu ayarlar kaydedilir, ancak henüz hiçbir dosya dönüştürülmez veya silinmez.",
   "transcoding.tab.settings": "Ayarlar",

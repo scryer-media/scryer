@@ -4926,6 +4926,8 @@ const ro: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "Automat: cel mai lung titlu",
   "mediaInfo.discFolderImport":
     "Alege care titlu din acest folder Blu-ray este filmul. Doar acel titlu este importat.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Transcodarea nu este disponibilă pe acest server, așa că aici nu se poate alege un titlu de pe disc.",
   "mediaInfo.discFolderHeld": "Importul automat reține acest disc: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Alegere automată",
   "mediaInfo.discFolderMoreTitles":
@@ -15376,6 +15378,8 @@ const ro: LocaleDictionary = {
     "Discul este transformat într-un fișier film. Importul continuă când se termină.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "Profilul de calitate al titlului nu are profil de transcodare, așa că discul nu poate fi transformat într-un fișier film. Alege unul în profilul de calitate sau revizuiește-l în Import manual.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Această descărcare este un dosar de disc, iar transcodarea este dezactivată pe acest server, așa că nu poate fi transformată într-un fișier film. Descărcarea este păstrată pentru revizuire.",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "O parte a filmului de pe acest disc nu poate fi tăiată curat din clipul ei. Revizuiește-l în Import manual.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -15532,6 +15536,10 @@ const ro: LocaleDictionary = {
   "transcoding.title": "Transcodare",
   "transcoding.unavailable":
     "Transcodarea este disponibilă când funcțiile experimentale sunt activate.",
+  "transcoding.disabledByEnvironment":
+    "Gazda acestui server a dezactivat transcodarea cu {{variable}}. Nu poate fi activată din Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Transcodarea a fost dezactivată pe acest server de gazda sa.",
   "transcoding.previewNotice":
     "Transcodarea este în previzualizare. Aceste setări sunt salvate, dar încă nimic nu convertește sau șterge fișiere.",
   "transcoding.tab.settings": "Setări",

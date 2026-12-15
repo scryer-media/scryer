@@ -8,6 +8,7 @@ import {
 } from "@/components/views/activity/activity-jobs-view";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import {
   activityCancelTranscodeJobMutation,
   cancelJobRunMutation,
@@ -95,6 +96,7 @@ export const ActivityJobsContainer = memo(function ActivityJobsContainer({
   const client = useClient();
   const t = useTranslate();
   const setGlobalStatus = useGlobalStatus();
+  const transcodingAvailable = useTranscodingAvailable();
   const services = useServiceStatuses(showHistory);
   const [filters, setFilters] = useState<ActivityJobFilters>(
     EMPTY_ACTIVITY_JOB_FILTERS,
@@ -414,6 +416,7 @@ export const ActivityJobsContainer = memo(function ActivityJobsContainer({
     filters,
     busyRunIds,
     canManageSystemSettings,
+    transcodingAvailable,
     onFiltersChange: setFilters,
     onLoadMore,
     onControl: (run, control) => void onControl(run, control),

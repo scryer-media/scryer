@@ -1,6 +1,7 @@
 //! Transcoding: the pause switch and the weekly windows transcoding is
 //! allowed to run in, the remote workers, and the transcode jobs.
 
+pub mod availability;
 pub mod content;
 pub mod jobs;
 pub mod record;

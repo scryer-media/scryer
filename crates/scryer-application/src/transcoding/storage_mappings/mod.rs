@@ -351,6 +351,14 @@ impl AppUseCase {
             .await?;
         let mappings = checked_mappings(inputs)?;
         self.require_transcode_executor(executor).await?;
+        // While the host turned transcoding off, a save may only remove
+        // mappings: every one it keeps is already stored.
+        if self.transcoding_disabled_by_environment() {
+            let stored = self.transcode_storage_mappings_for(executor).await?;
+            if !mappings.iter().all(|mapping| stored.contains(mapping)) {
+                self.ensure_transcoding_allowed()?;
+            }
+        }
         self.services
             .config
             .transcode_executors

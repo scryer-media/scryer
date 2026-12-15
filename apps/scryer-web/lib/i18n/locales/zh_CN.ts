@@ -3802,6 +3802,8 @@ const zh_CN: LocaleDictionary = {
   "mediaInfo.discAutomaticChoice": "自动选择最长标题",
   "mediaInfo.discFolderImport":
     "请选择此 Blu-ray 文件夹中哪个标题是正片。只会导入该标题。",
+  "mediaInfo.discFolderTranscodingOff":
+    "此服务器无法使用转码，因此无法在这里选择光盘标题。",
   "mediaInfo.discFolderHeld": "自动导入暂缓了此光盘：{{reason}}",
   "mediaInfo.discFolderAutomatic": "自动选择",
   "mediaInfo.discFolderMoreTitles":
@@ -13538,6 +13540,8 @@ const zh_CN: LocaleDictionary = {
     "光盘未能转换为影片文件：复制在完成前就结束了。请在手动导入中检查，重新复制或选择其他标题。",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
     "该标题的质量配置没有转码配置，因此无法将光盘转换为影片文件。请在质量配置中选择一个，或在手动导入中检查。",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "此下载是光盘文件夹，而此服务器已关闭转码，因此无法将其转换为影片文件。下载会保留以供检查。",
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "此光盘正片的某个部分无法从其片段中干净地切出。请在手动导入中检查。",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
@@ -13684,6 +13688,9 @@ const zh_CN: LocaleDictionary = {
   "notifications.clearAll": "全部清除",
   "transcoding.title": "转码",
   "transcoding.unavailable": "开启实验性功能后即可使用转码。",
+  "transcoding.disabledByEnvironment":
+    "此服务器的托管方已通过 {{variable}} 关闭转码，无法在 Scryer 中开启。",
+  "transcoding.refusal.disabledByEnvironment": "此服务器的托管方已关闭转码。",
   "transcoding.previewNotice":
     "转码处于预览阶段。这些设置会被保存，但目前还不会转换或删除任何文件。",
   "transcoding.tab.settings": "设置",

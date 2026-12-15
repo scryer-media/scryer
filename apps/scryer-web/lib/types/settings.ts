@@ -101,6 +101,11 @@ export type InstanceFeatures = {
   apiExplorerEnabled: boolean;
   experimentalFeaturesEnabled: boolean;
   personalizedDiscoveryEnabled: boolean;
+  /**
+   * The server's host turned transcoding off with
+   * `SCRYER_DISABLE_TRANSCODING`. Nothing in the app can turn it back on.
+   */
+  transcodingDisabledByEnvironment: boolean;
   /** Facets an administrator turned off for every user of the instance. */
   disabledFacets: Facet[];
   /**

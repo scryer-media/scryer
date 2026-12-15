@@ -325,6 +325,7 @@ impl AppUseCase {
         )
         .await?;
         if enabled {
+            self.ensure_transcoding_allowed()?;
             available_on(self.transcode_queue().local.host_tier())?;
         }
         let value = serde_json::to_string(&enabled)

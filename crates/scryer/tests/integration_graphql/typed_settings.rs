@@ -1760,6 +1760,37 @@ async fn graphql_instance_features_readable_without_manage_system_settings() {
 }
 
 #[tokio::test]
+async fn graphql_instance_features_report_transcoding_turned_off_by_the_environment() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let query = "query { instanceFeatures { transcodingDisabledByEnvironment } }";
+
+    let enabled = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&enabled);
+    assert_eq!(
+        enabled["data"]["instanceFeatures"]["transcodingDisabledByEnvironment"],
+        false
+    );
+
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_transcoding_disabled_by_environment(true));
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let admin = app.find_or_create_default_user().await.expect("operator");
+    let disabled = serde_json::to_value(
+        schema
+            .execute(async_graphql::Request::new(query).data(admin))
+            .await,
+    )
+    .expect("response json");
+    assert_no_errors(&disabled);
+    assert_eq!(
+        disabled["data"]["instanceFeatures"]["transcodingDisabledByEnvironment"],
+        true
+    );
+}
+
+#[tokio::test]
 async fn graphql_disabled_facets_round_trip_and_freeze_the_facet() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;

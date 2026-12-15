@@ -236,6 +236,11 @@ impl AppUseCase {
             let path = crate::stored_paths::stored_path_to_path_buf(&candidate.canonical_path);
             crate::import::disc_folder_pick::blu_ray_folder_root(&path).is_some()
         });
+        // A disc pick is copied by a transcode job: while the host turned
+        // transcoding off it is refused before anything is queued or marked.
+        if pick_is_disc {
+            self.ensure_transcoding_allowed()?;
+        }
         for candidate in mapped_candidates {
             let source = crate::stored_paths::stored_path_to_path_buf(&candidate.canonical_path);
             let qualified = crate::import_workflow::qualify_manual_import_video_under_roots(

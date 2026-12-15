@@ -32,7 +32,10 @@ import {
 } from "@/components/ui/table";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
-import { hasGraphQlErrorCode } from "@/lib/graphql/error-message";
+import {
+  graphQlErrorExtension,
+  hasGraphQlErrorCode,
+} from "@/lib/graphql/error-message";
 import {
   beginManualImportSelectionMutation,
   queueManualImportMutation,
@@ -47,6 +50,10 @@ import {
   type TitleQualityProfile,
 } from "@/lib/types/title-quality-profiles";
 import { qualityProfileRefusalMessage } from "@/lib/utils/quality-profile-refusal";
+import {
+  TRANSCODE_DISABLED_BY_ENVIRONMENT,
+  TRANSCODE_REFUSAL_KEYS,
+} from "@/lib/utils/transcode-error-message";
 import { type ManualImportVideoFacts } from "@/lib/utils/manual-import-video-facts";
 import {
   EpisodeTargetSelect,
@@ -401,6 +408,14 @@ export function ManualImportDialog({
       }
 
       setArchivePluginRequired(false);
+      // A disc pick on a server whose host turned transcoding off.
+      if (
+        graphQlErrorExtension(err, "VALIDATION_ERROR", "reason") ===
+        TRANSCODE_DISABLED_BY_ENVIRONMENT
+      ) {
+        setError(t(TRANSCODE_REFUSAL_KEYS[TRANSCODE_DISABLED_BY_ENVIRONMENT]));
+        return;
+      }
       setError(qualityProfileRefusalMessage(err, qualityProfiles, fallback, t));
     },
     [qualityProfiles, t],
