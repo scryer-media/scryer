@@ -95,7 +95,14 @@ test("a row counts additional files and marks the ones with no primary", () => {
       additionalFileCount: 2,
       additionalQualityLabel: "4K",
     }),
-    { tone: "additional", label: "4K +2", muted: true },
+    { tone: "additional", label: "4K +1", muted: true },
+  );
+  assert.deepEqual(
+    row("AVAILABLE", {
+      additionalFileCount: 1,
+      additionalQualityLabel: "4K",
+    }),
+    { tone: "additional", label: "4K", muted: true },
   );
   assert.deepEqual(row("PENDING_SCAN", { additionalFileCount: 1 }), {
     tone: "warning",

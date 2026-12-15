@@ -55,8 +55,9 @@ export function episodeAvailabilityPill(
  *
  * Without a file the row says whether the episode has aired; one with no air
  * date has not. Air dates carry no time, so on the day itself it says "Airing
- * today" instead of claiming either. Additional files are counted as "+N". With no primary file
- * beside them the badge is lime and names the additional file with the highest resolution.
+ * today" instead of claiming either. A primary file with additional files reads "+N" for the
+ * additional ones. With no primary file the badge is lime and names the additional file with the
+ * highest resolution, and "+N" counts the others; one file alone has no "+N".
  *
  * UNMONITORED is only ever reported for an episode with no file. Having a file
  * or not is the normal case for a season, so only states that need attention
@@ -97,9 +98,14 @@ export function episodeRowAvailabilityPill(
   const count = ` +${additional}`;
   if (availability.hasPrimaryFile || !muted)
     return { ...pill, label: pill.label + count, muted };
+  // No primary file: the additional files are all there is, so "+N" counts the
+  // ones besides the file the badge names, and a single file has no "+N".
+  const others = additional - 1;
   return {
     tone: "additional",
-    label: (availability.additionalQualityLabel || pill.label) + count,
+    label:
+      (availability.additionalQualityLabel || pill.label) +
+      (others > 0 ? ` +${others}` : ""),
     muted,
   };
 }
