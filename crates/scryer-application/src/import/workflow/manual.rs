@@ -173,9 +173,12 @@ struct ManualImportResultGate {
 
 impl ManualImportResultGate {
     fn parse(record: &scryer_domain::ImportRecord) -> Option<Self> {
+        Self::parse_json(record.result_json.as_deref())
+    }
+
+    fn parse_json(result_json: Option<&str>) -> Option<Self> {
         use serde::Deserialize as _;
-        let value =
-            serde_json::from_str::<serde_json::Value>(record.result_json.as_deref()?).ok()?;
+        let value = serde_json::from_str::<serde_json::Value>(result_json?).ok()?;
         let result = ManualImportExecutionResult::deserialize(&value).ok()?;
         Some(Self {
             result,
@@ -3266,6 +3269,97 @@ pub(crate) fn manual_import_request_matches_source(
     requested_client_type
         .is_none_or(|client_type| payload.client_type.eq_ignore_ascii_case(client_type))
 }
+/// What a manual pick asks for, to compare two picks of one download: the
+/// title, and each file with its targets, in no particular file order. Who
+/// asked, when, and through which dialog make no difference.
+fn manual_pick_request(
+    title_id: Option<&str>,
+    files: &[ManualImportFileMapping],
+) -> (Option<String>, Vec<String>) {
+    let mut files = files
+        .iter()
+        .map(|file| {
+            let episodes = if file.episode_ids.is_empty() {
+                file.episode_id.iter().collect::<Vec<_>>()
+            } else {
+                file.episode_ids.iter().collect()
+            };
+            serde_json::json!([
+                file.file_path,
+                episodes,
+                file.series_movie_link_id,
+                file.disc_selection,
+                file.profile_slot,
+            ])
+            .to_string()
+        })
+        .collect::<Vec<_>>();
+    files.sort_unstable();
+    (title_id.map(str::to_string), files)
+}
+
+/// The refusal of a manual pick while another one of the same download is
+/// queued or runs.
+pub fn manual_import_other_pick_queued() -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::integration::MANUAL_IMPORT_OTHER_PICK_QUEUED,
+        "Another manual import of this download is already queued or running, with other choices. This one was not used: wait for that import to finish, then import again.",
+    )
+}
+
+/// Whether a manual pick of `files` for `title_id` is the one the stored
+/// import of the same download already holds. `false` means the pick may be
+/// queued over it: the import ended, or asks for reconciliation. An import
+/// that is queued or runs with other choices refuses the pick. Decided from
+/// the stored import alone, so the queue's own transaction decides it again
+/// where it claims the import, and two picks queued at once are never both
+/// answered as queued when only one landed.
+pub(crate) fn manual_pick_is_queued(
+    status: ImportStatus,
+    payload_json: Option<&str>,
+    result_json: Option<&str>,
+    title_id: Option<&str>,
+    files: &[ManualImportFileMapping],
+) -> AppResult<bool> {
+    if !status.is_active()
+        || ManualImportResultGate::parse_json(result_json)
+            .is_some_and(|gate| gate.requires_reconciliation())
+    {
+        return Ok(false);
+    }
+    // A request that does not read cannot run; a new pick replaces it.
+    let Some(queued) = payload_json
+        .and_then(|payload| serde_json::from_str::<ManualImportRequestPayload>(payload).ok())
+    else {
+        return Ok(false);
+    };
+    if manual_pick_request(queued.title_id.as_deref(), &queued.files)
+        == manual_pick_request(title_id, files)
+    {
+        return Ok(true);
+    }
+    Err(manual_import_other_pick_queued())
+}
+
+/// [`manual_pick_is_queued`] for a pick as the queue stores it.
+pub fn manual_pick_payload_is_queued(
+    status: ImportStatus,
+    payload_json: Option<&str>,
+    result_json: Option<&str>,
+    pick_payload_json: &str,
+) -> AppResult<bool> {
+    match serde_json::from_str::<ManualImportRequestPayload>(pick_payload_json) {
+        Ok(pick) => manual_pick_is_queued(
+            status,
+            payload_json,
+            result_json,
+            pick.title_id.as_deref(),
+            &pick.files,
+        ),
+        Err(_) => Ok(false),
+    }
+}
+
 pub(crate) async fn find_active_manual_import_for_source(
     app: &AppUseCase,
     client_id: Option<&str>,

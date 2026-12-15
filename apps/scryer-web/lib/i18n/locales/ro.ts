@@ -1816,6 +1816,8 @@ const ro: LocaleDictionary = {
     "Candidatul la importul manual nu este disponibil.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Fișierele importului manual nu mai sunt disponibile.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Un alt import manual al acestei descărcări, cu alte opțiuni, este deja în coadă sau în curs. Acesta nu a fost folosit: așteptați să se termine, apoi importați din nou.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Selecția importului manual s-a schimbat; redeschideți dialogul de import.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

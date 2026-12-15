@@ -1792,6 +1792,8 @@ const uk: LocaleDictionary = {
     "Кандидат ручного імпорту недоступний.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Файли ручного імпорту більше недоступні.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Інший ручний імпорт цього завантаження з іншим вибором уже в черзі або виконується. Цей не було використано: дочекайтеся його завершення й імпортуйте знову.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Вибір для ручного імпорту змінився; відкрийте діалог імпорту знову.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

@@ -1262,6 +1262,8 @@ const nl: LocaleDictionary = {
     "De kandidaat voor handmatige import is niet beschikbaar.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "De bestanden voor handmatige import zijn niet meer beschikbaar.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Een andere handmatige import van deze download met andere keuzes staat al in de wachtrij of wordt uitgevoerd. Deze is niet gebruikt: wacht tot die klaar is en importeer daarna opnieuw.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "De selectie voor handmatige import is gewijzigd; open het importvenster opnieuw.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

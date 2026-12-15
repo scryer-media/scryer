@@ -1700,13 +1700,71 @@ async fn a_disc_pick_never_reopens_or_overwrites_its_import() {
     assert_eq!(payload_of(&store, &id).await["title_id"], "title-b");
 }
 
-/// An ordinary pick is unchanged: a new pick over a pending one replaces it.
+/// An ordinary pick over one that is queued or runs is never answered as
+/// queued unless it asks for the same: the same one gets the import, which
+/// keeps its state, and another is refused and changes nothing. Once the
+/// import ended, or asks for reconciliation, a new pick replaces it.
 #[tokio::test]
-async fn an_ordinary_pick_still_replaces_a_pending_one() {
+async fn an_ordinary_pick_never_drops_or_overwrites_the_one_queued() {
+    let refusal = scryer_application::error_reasons::integration::MANUAL_IMPORT_OTHER_PICK_QUEUED;
     let store = store().await;
     let id = queue_manual_pick(&store, "/downloads/Film.mkv", "title-a").await.unwrap();
+    for status in [ImportStatus::Pending, ImportStatus::Processing] {
+        store.update_import_status(&id, status, None).await.unwrap();
+        assert_eq!(queue_manual_pick(&store, "/downloads/Film.mkv", "title-a").await.unwrap(), id);
+        for (file, title) in [
+            ("/downloads/Film.mkv", "title-b"),
+            ("/downloads/Extras.mkv", "title-a"),
+        ] {
+            let refused = queue_manual_pick(&store, file, title).await.unwrap_err();
+            assert_eq!(refused.validation_reason(), Some(refusal), "{status:?} {file} {title}");
+        }
+        let kept = store.get_import_by_id(&id).await.unwrap().unwrap();
+        assert_eq!(kept.status, status, "the queued import goes on as it is");
+        assert_eq!(
+            kept.payload_json,
+            manual_pick_payload("/downloads/Film.mkv", "title-a")
+        );
+    }
+
+    let reconciles = r#"{"import_id":"import","client_type":"nzbget","download_client_item_id":"job-1","title_id":"title-a","status":"processing","error_code":null,"error_message":null,"requires_reconciliation":true,"file_results":[],"completed_at":"2026-12-15T00:00:00Z"}"#;
+    store
+        .update_import_status(&id, ImportStatus::Processing, Some(reconciles.into()))
+        .await
+        .unwrap();
     assert_eq!(queue_manual_pick(&store, "/downloads/Film.mkv", "title-b").await.unwrap(), id);
     assert_eq!(payload_of(&store, &id).await["title_id"], "title-b");
+
+    store.update_import_status(&id, ImportStatus::Failed, None).await.unwrap();
+    assert_eq!(queue_manual_pick(&store, "/downloads/Film.mkv", "title-c").await.unwrap(), id);
+    assert_eq!(payload_of(&store, &id).await["title_id"], "title-c");
+}
+
+/// Two different ordinary picks queued at the same moment: exactly one lands
+/// and the other is refused. Two of the same both get the one import.
+#[tokio::test]
+async fn two_ordinary_picks_queued_at_once_are_both_queued_only_when_they_agree() {
+    let store = store().await;
+    let (a, b) = tokio::join!(
+        queue_manual_pick(&store, "/downloads/Film.mkv", "title-a"),
+        queue_manual_pick(&store, "/downloads/Film.mkv", "title-b"),
+    );
+    let (landed, refused, title) = match (a, b) {
+        (Ok(id), Err(error)) => (id, error, "title-a"),
+        (Err(error), Ok(id)) => (id, error, "title-b"),
+        other => panic!("exactly one pick must land: {other:?}"),
+    };
+    assert_eq!(
+        refused.validation_reason(),
+        Some(scryer_application::error_reasons::integration::MANUAL_IMPORT_OTHER_PICK_QUEUED)
+    );
+    assert_eq!(payload_of(&store, &landed).await["title_id"], title);
+
+    let (a, b) = tokio::join!(
+        queue_manual_pick(&store, "/downloads/Film.mkv", title),
+        queue_manual_pick(&store, "/downloads/Film.mkv", title),
+    );
+    assert_eq!((a.unwrap(), b.unwrap()), (landed.clone(), landed));
 }
 
 /// Two disc picks queued at the same moment: exactly one lands, the other is

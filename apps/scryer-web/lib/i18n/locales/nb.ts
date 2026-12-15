@@ -1787,6 +1787,8 @@ const nb: LocaleDictionary = {
     "Kandidaten for manuell import er utilgjengelig.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Filene for manuell import er ikke lenger tilgjengelige.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "En annen manuell import av denne nedlastingen med andre valg er allerede i kø eller kjører. Denne ble ikke brukt: vent til den er ferdig, og importer på nytt.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Utvalget for manuell import er endret; åpne importdialogen på nytt.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

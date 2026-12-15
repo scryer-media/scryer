@@ -1801,6 +1801,8 @@ const hu: LocaleDictionary = {
     "A kézi importálási jelölt nem érhető el.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "A kézi importálás fájljai már nem érhetők el.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Ennek a letöltésnek egy másik, eltérő választásokkal indított kézi importálása már sorban áll vagy fut. Ez nem lett felhasználva: várja meg, amíg befejeződik, majd importáljon újra.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "A kézi importálás kijelölése megváltozott; nyissa meg újra az importálási párbeszédablakot.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

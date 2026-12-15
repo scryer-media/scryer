@@ -10704,6 +10704,8 @@ const zh_HK: LocaleDictionary = {
     "手動導入候選項目無法使用。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "手動導入檔案已無法使用。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "此下載的另一個手動導入已在排隊或正在執行，且選擇不同。今次的選擇未有使用：請等待該導入完成，然後重新導入。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "手動導入選取已變更；請重新開啟導入對話框。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

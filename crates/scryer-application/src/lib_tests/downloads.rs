@@ -31584,6 +31584,115 @@ async fn a_late_disc_pick_is_refused_and_never_reopens_the_import() {
     assert_eq!(primary_movie_files(&fixture).await.len(), 1);
 }
 
+/// A second manual import of an ordinary download, queued while the first is
+/// still active, is never answered as queued with its choices dropped: the
+/// same request gets the import already queued, another is refused by its
+/// own code, and only an import that asks for reconciliation takes it.
+#[tokio::test]
+async fn a_second_manual_import_is_never_queued_with_its_choices_dropped() {
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.WEB-SYNTH").await;
+    let root = std::fs::canonicalize(&fixture.completed.dest_dir).expect("canonical download");
+    for name in ["Quillon.2026.mkv", "Quillon.2026.Extended.mkv"] {
+        std::fs::write(root.join(name), b"synthetic").expect("write video");
+    }
+    let candidate = |id: &str, name: &str| crate::ManualImportSelectionCandidate {
+        id: id.to_string(),
+        canonical_path: root.join(name).to_string_lossy().into_owned(),
+        size_bytes: None,
+    };
+    let selection = crate::ManualImportSelection {
+        id: "selection-synthetic".to_string(),
+        actor_user_id: fixture.user.id.clone(),
+        title_id: fixture.title.id.clone(),
+        source_identity: ClientJobLocator {
+            client_id: Some(fixture.completed.client_id.clone()),
+            client_type: fixture.completed.client_type.clone(),
+            item_id: fixture.completed.download_client_item_id.clone(),
+        },
+        canonical_download_id: None,
+        release_evidence_json: None,
+        trusted_source_root: root.to_string_lossy().into_owned(),
+        archive_workspace_root: None,
+        candidates: vec![
+            candidate("theatrical", "Quillon.2026.mkv"),
+            candidate("extended", "Quillon.2026.Extended.mkv"),
+        ],
+    };
+    *fixture.import_repo.manual_import_selection.lock().await = Some(selection.clone());
+    let pick = |candidate: &str| {
+        fixture.app.queue_manual_import_selection(
+            &fixture.user,
+            selection.id.clone(),
+            vec![crate::ManualImportCandidateMapping {
+                candidate_id: candidate.to_string(),
+                episode_ids: Vec::new(),
+                series_movie_link_id: None,
+                disc_selection: None,
+                profile_slot: None,
+            }],
+        )
+    };
+
+    let first = pick("theatrical").await.expect("the first pick is queued");
+    let queued = stored_record(&fixture, &first.import_id).await;
+    let again = pick("theatrical").await.expect("the same pick again");
+    assert_eq!(again.import_id, first.import_id);
+    let refused = pick("extended")
+        .await
+        .expect_err("another pick is refused, not answered as queued");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::error_reasons::integration::MANUAL_IMPORT_OTHER_PICK_QUEUED)
+    );
+    assert_eq!(
+        stored_record(&fixture, &first.import_id).await.payload_json,
+        queued.payload_json,
+        "the queued import keeps its choices"
+    );
+    assert_eq!(
+        fixture
+            .import_repo
+            .manual_import_selection_consume_calls
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "a refused pick leaves its selection open"
+    );
+
+    // The active import asks for reconciliation: another pick is queued.
+    let payload = serde_json::from_str::<crate::import_workflow::ManualImportRequestPayload>(
+        &queued.payload_json,
+    )
+    .expect("payload");
+    let reconciles = serde_json::json!({
+        "import_id": first.import_id,
+        "client_type": payload.client_type,
+        "download_client_item_id": payload.download_client_item_id,
+        "title_id": payload.title_id,
+        "status": "processing",
+        "error_code": null,
+        "error_message": null,
+        "requires_reconciliation": true,
+        "file_results": [],
+        "completed_at": Utc::now(),
+    });
+    fixture
+        .import_repo
+        .update_import_status(
+            &first.import_id,
+            scryer_domain::ImportStatus::Processing,
+            Some(reconciles.to_string()),
+        )
+        .await
+        .expect("store the result");
+    let reconciling = pick("extended").await.expect("a new pick reconciles");
+    assert!(
+        stored_record(&fixture, &reconciling.import_id)
+            .await
+            .payload_json
+            .contains("Quillon.2026.Extended.mkv")
+    );
+}
+
 /// A pick naming a title the disc does not have is refused for review, and
 /// nothing is queued.
 #[cfg(feature = "runtime-media-analysis")]

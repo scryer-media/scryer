@@ -1793,6 +1793,8 @@ const sv: LocaleDictionary = {
     "Kandidaten för manuell import är inte tillgänglig.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Filerna för manuell import är inte längre tillgängliga.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "En annan manuell import av den här hämtningen med andra val står redan i kö eller körs. Den här användes inte: vänta tills den är klar och importera sedan igen.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Valet för manuell import har ändrats; öppna importdialogen igen.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

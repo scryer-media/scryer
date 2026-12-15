@@ -4801,6 +4801,8 @@ pub mod integration {
     pub const MANUAL_IMPORT_FILES_UNAVAILABLE: &str = "INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE";
     /// Manual import selection changed; reopen the import dialog.
     pub const MANUAL_IMPORT_SELECTION_CHANGED: &str = "INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED";
+    /// Another manual import of the same download is queued or runs with other choices, so this one was not queued.
+    pub const MANUAL_IMPORT_OTHER_PICK_QUEUED: &str = "INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED";
     /// Manual import candidate is unavailable.
     pub const MANUAL_IMPORT_CANDIDATE_UNAVAILABLE: &str =
         "INTEGRATION_MANUAL_IMPORT_CANDIDATE_UNAVAILABLE";
@@ -5131,6 +5133,7 @@ pub mod integration {
         MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD,
         MANUAL_IMPORT_FILES_UNAVAILABLE,
         MANUAL_IMPORT_SELECTION_CHANGED,
+        MANUAL_IMPORT_OTHER_PICK_QUEUED,
         MANUAL_IMPORT_CANDIDATE_UNAVAILABLE,
         DOWNLOAD_CLIENT_ITEM_ID_REQUIRED,
         DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW,

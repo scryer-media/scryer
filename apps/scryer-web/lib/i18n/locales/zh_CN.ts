@@ -1145,6 +1145,8 @@ const zh_CN: LocaleDictionary = {
     "手动导入候选项目无法使用。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "手动导入文件已无法使用。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "此下载的另一个手动导入已在排队或正在运行，且选择不同。本次选择未被使用：请等待该导入完成，然后重新导入。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "手动导入选择已变更；请重新开启导入对话框。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

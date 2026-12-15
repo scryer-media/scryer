@@ -10717,6 +10717,8 @@ const zh_TW: LocaleDictionary = {
     "手動匯入候選項目無法使用。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "手動匯入檔案已無法使用。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "此下載的另一個手動匯入已在排隊或正在執行，且選擇不同。這次的選擇未被使用：請等待該匯入完成，然後重新匯入。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "手動匯入選取已變更；請重新開啟匯入對話框。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

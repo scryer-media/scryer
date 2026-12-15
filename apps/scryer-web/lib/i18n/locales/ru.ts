@@ -8690,6 +8690,8 @@ const ru: LocaleDictionary = {
     "Кандидат для ручного импорта недоступен.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Файлы ручного импорта больше недоступны.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Другой ручной импорт этой загрузки с другим выбором уже в очереди или выполняется. Этот не был использован: дождитесь его завершения и импортируйте снова.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Выбор для ручного импорта изменился; откройте окно импорта заново.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

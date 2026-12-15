@@ -1789,6 +1789,8 @@ const da: LocaleDictionary = {
     "Kandidaten til manuel import er ikke tilgængelig.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Filerne til manuel import er ikke længere tilgængelige.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "En anden manuel import af denne download med andre valg er allerede i kø eller kører. Denne blev ikke brugt: vent, til den er færdig, og importer så igen.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Valget til manuel import er ændret; åbn importdialogen igen.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

@@ -946,20 +946,40 @@ pub async fn queue_import_request_with_identity_for_download(
                 {
                     return Err(refusal);
                 }
+                // Likewise an ordinary pick: the one already queued answers
+                // with its import, which keeps running as it is, and another
+                // one is refused instead of overwriting it.
+                if is_manual_pick
+                    && let Some(previous) = previous.as_ref()
+                    && scryer_application::manual_pick_payload_is_queued(
+                        previous.status,
+                        previous.payload_json.as_deref(),
+                        previous.result_json.as_deref(),
+                        &payload_json,
+                    )?
+                {
+                    fill_missing_canonical_download_id_tx(
+                        tx,
+                        &previous.id,
+                        canonical_download_id.as_deref(),
+                    )
+                    .await?;
+                    return Ok(previous.id.clone());
+                }
                 if let Some(payload) =
                     payload_keeping_library_holds_mark(previous.as_ref(), &payload_json)?
                 {
                     payload_arg = json_arg_for_tx(tx, Some(&payload))?;
                 }
-                if disc_pick && previous.is_none() {
-                    // No import to lock yet: a disc pick inserts one or, when
-                    // another pick inserted it first, is refused below.
+                if is_manual_pick && previous.is_none() {
+                    // No import to lock yet: a manual pick inserts one or,
+                    // when another pick inserted it first, is decided below.
                     format!("{} ON CONFLICT DO NOTHING", import_request_insert_sql())
                 } else {
                     import_request_upsert_sql(tx)
                 }
             };
-            let disc_pick_insert = disc_pick && !has_download_id;
+            let manual_pick_insert = is_manual_pick && !has_download_id;
             let written = SqlRuntime::execute(
                 SqlExec::Tx(tx),
                 &import_sql,
@@ -982,7 +1002,29 @@ pub async fn queue_import_request_with_identity_for_download(
                 ],
             )
             .await?;
-            if written == 0 && disc_pick_insert {
+            if written == 0 && manual_pick_insert && !disc_pick {
+                // Another pick inserted the import first, and is committed.
+                let first = previous_unbound_import_tx(
+                    tx,
+                    &lookup_client_id,
+                    &source_system,
+                    &source_ref,
+                    &import_type_key,
+                )
+                .await?
+                .ok_or_else(|| AppError::Repository("failed to reload persisted import".into()))?;
+                return if scryer_application::manual_pick_payload_is_queued(
+                    first.status,
+                    first.payload_json.as_deref(),
+                    first.result_json.as_deref(),
+                    &payload_json,
+                )? {
+                    Ok(first.id)
+                } else {
+                    Err(scryer_application::manual_import_other_pick_queued())
+                };
+            }
+            if written == 0 && manual_pick_insert {
                 return Err(AppError::validation_refused(
                     scryer_application::error_reasons::import::DISC_OTHER_TITLE_QUEUED,
                     "Another title of this download is already being turned into a movie file for this import. This pick was not used: wait for that copy to finish, or cancel it, then pick again.",
@@ -1030,6 +1072,7 @@ pub async fn queue_import_request_with_identity_for_download(
 
 /// The import an unbound upsert lands on, as the transaction reads it.
 struct PreviousUnboundImport {
+    id: String,
     status: ImportStatus,
     payload_json: Option<String>,
     result_json: Option<String>,
@@ -1052,7 +1095,7 @@ async fn previous_unbound_import_tx(
         ""
     };
     let sql = format!(
-        "SELECT status, payload_json, result_json FROM imports
+        "SELECT id, status, payload_json, result_json FROM imports
          WHERE COALESCE(source_client_id, '') = {{}}
            AND source_system = {{}}
            AND source_ref = {{}}
@@ -1076,6 +1119,7 @@ async fn previous_unbound_import_tx(
     };
     let status = row.text("status")?;
     Ok(Some(PreviousUnboundImport {
+        id: row.text("id")?,
         status: ImportStatus::parse(&status)
             .ok_or_else(|| AppError::Repository(format!("unknown import status {status:?}")))?,
         payload_json: json_text_from_row(&row, "payload_json")?,

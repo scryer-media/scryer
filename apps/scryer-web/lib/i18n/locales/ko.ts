@@ -1256,6 +1256,8 @@ const ko: LocaleDictionary = {
     "수동 가져오기 후보를 사용할 수 없습니다.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "수동 가져오기 파일을 더 이상 사용할 수 없습니다.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "이 다운로드의 다른 수동 가져오기가 다른 선택 사항으로 이미 대기 중이거나 실행 중입니다. 이번 선택은 사용되지 않았습니다. 해당 가져오기가 끝날 때까지 기다린 후 다시 가져오세요.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "수동 가져오기 선택이 변경되었습니다. 가져오기 대화 상자를 다시 여세요.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

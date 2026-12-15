@@ -12057,6 +12057,8 @@ const cs: LocaleDictionary = {
     "Kandidát ručního importu není dostupný.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Soubory ručního importu už nejsou dostupné.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Jiný ruční import tohoto stahování s jinými volbami už čeká ve frontě nebo běží. Tento nebyl použit: počkejte, až se dokončí, a pak importujte znovu.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Výběr ručního importu se změnil; znovu otevřete dialog importu.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

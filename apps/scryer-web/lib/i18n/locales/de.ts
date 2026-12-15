@@ -1272,6 +1272,8 @@ const de: LocaleDictionary = {
     "Der Kandidat für den manuellen Import ist nicht verfügbar.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Die Dateien für den manuellen Import sind nicht mehr verfügbar.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Ein anderer manueller Import dieses Downloads mit anderer Auswahl ist bereits eingereiht oder läuft. Dieser wurde nicht verwendet: Warten Sie, bis er abgeschlossen ist, und importieren Sie dann erneut.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Die Auswahl für den manuellen Import hat sich geändert; öffne den Importdialog erneut.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

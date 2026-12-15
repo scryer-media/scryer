@@ -1785,6 +1785,8 @@ const sr: LocaleDictionary = {
     "Кандидат за ручни увоз није доступан.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Датотеке за ручни увоз више нису доступне.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Други ручни увоз овог преузимања са другачијим избором већ је у реду или је у току. Овај није употребљен: сачекајте да се заврши, па поново увезите.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Избор за ручни увоз се променио; поново отворите дијалог увоза.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

@@ -1275,6 +1275,8 @@ const ja: LocaleDictionary = {
     "手動インポートの候補を利用できません。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "手動インポートのファイルはもう利用できません。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "このダウンロードの別の手動インポートが、異なる選択内容ですでにキューにあるか実行中です。今回の選択は使用されませんでした。そのインポートの完了を待ってから、もう一度インポートしてください。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "手動インポートの選択が変更されました。インポートダイアログを開き直してください。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

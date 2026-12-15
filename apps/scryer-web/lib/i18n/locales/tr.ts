@@ -1762,6 +1762,8 @@ const tr: LocaleDictionary = {
     "Elle içe aktarma adayı kullanılamıyor.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Elle içe aktarma dosyaları artık yok.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Bu indirmenin farklı seçimlerle başka bir elle içe aktarması zaten kuyrukta veya çalışıyor. Bu seçim kullanılmadı: onun bitmesini bekleyin, ardından yeniden içe aktarın.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Elle içe aktarma seçimi değişti; içe aktarma iletişim kutusunu yeniden açın.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

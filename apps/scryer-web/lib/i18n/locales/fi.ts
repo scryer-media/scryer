@@ -1785,6 +1785,8 @@ const fi: LocaleDictionary = {
     "Manuaalisen tuonnin ehdokas ei ole käytettävissä.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Manuaalisen tuonnin tiedostot eivät ole enää saatavilla.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Tämän latauksen toinen manuaalinen tuonti muilla valinnoilla on jo jonossa tai käynnissä. Tätä ei käytetty: odota, että se valmistuu, ja tuo sitten uudelleen.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Manuaalisen tuonnin valinta muuttui; avaa tuontivalintaikkuna uudelleen.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

@@ -1812,6 +1812,8 @@ const pl: LocaleDictionary = {
     "Kandydat importu ręcznego jest niedostępny.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Pliki importu ręcznego nie są już dostępne.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Inny import ręczny tego pobierania z innymi wyborami jest już w kolejce lub trwa. Ten nie został użyty: poczekaj, aż się zakończy, a potem zaimportuj ponownie.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Wybór importu ręcznego się zmienił; otwórz ponownie okno importu.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

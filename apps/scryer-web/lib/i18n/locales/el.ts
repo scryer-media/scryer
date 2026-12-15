@@ -1824,6 +1824,8 @@ const el: LocaleDictionary = {
     "Ο υποψήφιος χειροκίνητης εισαγωγής δεν είναι διαθέσιμος.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Τα αρχεία χειροκίνητης εισαγωγής δεν είναι πλέον διαθέσιμα.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Μια άλλη μη αυτόματη εισαγωγή αυτής της λήψης με άλλες επιλογές είναι ήδη στην ουρά ή εκτελείται. Αυτή δεν χρησιμοποιήθηκε: περιμένετε να ολοκληρωθεί και μετά κάντε ξανά εισαγωγή.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Η επιλογή χειροκίνητης εισαγωγής άλλαξε· ανοίξτε ξανά το παράθυρο εισαγωγής.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":

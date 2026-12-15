@@ -1769,6 +1769,8 @@ const en: LocaleDictionary = {
     "Manual import candidate is unavailable.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Manual import files are no longer available.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Another manual import of this download is already queued or running with other choices. This one was not used: wait for that import to finish, then import again.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Manual import selection changed; reopen the import dialog.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
