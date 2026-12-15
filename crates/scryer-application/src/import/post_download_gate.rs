@@ -489,6 +489,16 @@ fn same_source_snapshot(
     before.identity.kind == after.identity.kind && before.proof == after.proof
 }
 
+/// Whether the source's modification time moved between two snapshots. It
+/// never makes the source another version; it says the validation that ran in
+/// between may have read it while it was written, so it runs again.
+fn source_written_between(
+    before: &scryer_domain::ImportSourceSnapshot,
+    after: &scryer_domain::ImportSourceSnapshot,
+) -> bool {
+    before.identity.file.modified != after.identity.file.modified
+}
+
 /// Longest engine error text quoted per failing rule in the operator message.
 const RULE_ERROR_DETAIL_MAX_CHARS: usize = 240;
 /// Failing rules named individually before the rest are summarised as a count.
@@ -1906,7 +1916,9 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
             }
         }
     }
-    {
+    // The snapshot a second validation starts from, once one is needed.
+    let mut revalidated = None;
+    loop {
         let source_snapshot_before = app
             .services
             .workflow
@@ -1914,6 +1926,15 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
             .snapshot_import_source(path)
             .await
             .map_err(|err| import_source_snapshot_unavailable_rejection(path, err))?;
+        if let Some(expected) = revalidated.as_ref()
+            && (!same_source_snapshot(expected, &source_snapshot_before)
+                || source_written_between(expected, &source_snapshot_before))
+        {
+            return Err(import_source_changed_rejection(
+                path,
+                source_snapshot_change_detail(expected, &source_snapshot_before),
+            ));
+        }
 
         let decision = probe_and_validate_with_disc_selection(
             app,
@@ -1957,6 +1978,20 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
                 path,
                 source_snapshot_change_detail(&source_snapshot_before, &source_snapshot_after),
             ));
+        }
+        if source_written_between(&source_snapshot_before, &source_snapshot_after) {
+            // The sample matches, but the file was stamped while it was
+            // probed, as a client finishing a download does. Validate it once
+            // more; a second stamp defers the import.
+            if revalidated.is_some() {
+                return Err(import_source_changed_rejection(
+                    path,
+                    source_snapshot_change_detail(&source_snapshot_before, &source_snapshot_after),
+                ));
+            }
+            tracing::info!(path = %path.display(), "import source modification time changed; validating it once more");
+            revalidated = Some(source_snapshot_after);
+            continue;
         }
         let accepted = accepted?;
         // The proof is the stable snapshot's own sample; no extra read of the
@@ -2991,6 +3026,8 @@ mod tests {
         touched.identity.file.modified =
             Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(8));
         assert!(same_source_snapshot(&probed, &touched));
+        assert!(source_written_between(&probed, &touched));
+        assert!(!source_written_between(&probed, &renumbered));
     }
 
     #[cfg(feature = "runtime-media-analysis")]
