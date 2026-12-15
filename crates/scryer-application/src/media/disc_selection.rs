@@ -204,6 +204,15 @@ pub(crate) fn decide(
                     .parse()
                     .is_ok_and(|playlist: u32| playlists.contains(&playlist))
             });
+            // A long title left out for a still or a play item mediaprobe
+            // cannot read may still be the film, so it competes here as any
+            // other title does. One that repeats a clip is a loop, not a film.
+            let doubtful: Vec<&DiscTitle> = disc
+                .titles
+                .iter()
+                .filter(long)
+                .filter(|title| !could_be_film(title) && !repeats_a_clip(title))
+                .collect();
             // With a known runtime the film is the only title near it; with
             // none it is the only long title the disc has.
             let stands_out = match evidence.runtime_seconds {
@@ -211,9 +220,9 @@ pub(crate) fn decide(
                     let near = |title: &DiscTitle| {
                         runtime > 0.0 && (seconds(title) - runtime).abs() <= runtime * RUNTIME_BAND
                     };
-                    near(film) && !films[1..].iter().any(|other| near(other))
+                    near(film) && !films[1..].iter().chain(&doubtful).any(|other| near(other))
                 }
-                None => films.len() == 1,
+                None => films.len() == 1 && doubtful.is_empty(),
             };
             if !(started && stands_out) {
                 return Err(unclear());
@@ -419,8 +428,7 @@ pub(crate) fn remux(
     clip_files: &[(String, u64)],
 ) -> Result<crate::transcoding::jobs::disc::DiscRemux, DiscHold> {
     use crate::transcoding::jobs::disc::{
-        self, DiscChapter, DiscClipFile, DiscItem, DiscRemux, DiscStage, DiscTrack, DiscTrackKind,
-        RemuxTrack,
+        self, DiscChapter, DiscItem, DiscRemux, DiscStage, DiscTrack, DiscTrackKind, RemuxTrack,
     };
     let Some(film) = disc.titles.iter().find(|title| title.id == choice.title_id) else {
         return Err(DiscHold::new(
@@ -462,11 +470,9 @@ pub(crate) fn remux(
     }
 
     let mut items = Vec::with_capacity(film.segments.len());
-    let mut clips: Vec<DiscClipFile> = Vec::new();
-    let mut listed = HashSet::new();
-    let by_name: HashMap<String, (&String, &u64)> = clip_files
+    let by_name: HashMap<String, &String> = clip_files
         .iter()
-        .map(|(name, size)| (name.to_ascii_lowercase(), (name, size)))
+        .map(|(name, _)| (name.to_ascii_lowercase(), name))
         .collect();
     for (at, (segment, play)) in film.segments.iter().zip(&film.play_items).enumerate() {
         let unaligned = || {
@@ -489,15 +495,9 @@ pub(crate) fn remux(
             .next()
             .unwrap_or_default()
             .to_ascii_lowercase();
-        let Some(&(name, size)) = by_name.get(wanted.as_str()) else {
+        let Some(&name) = by_name.get(wanted.as_str()) else {
             return Err(hold(at, "clip", 0));
         };
-        if listed.insert(name.as_str()) {
-            clips.push(DiscClipFile {
-                name: name.clone(),
-                size: *size,
-            });
-        }
         // The item's own table: the same streams as the first item's, in the
         // same order, though their packet ids may differ.
         let table = play
@@ -558,7 +558,7 @@ pub(crate) fn remux(
         chapters,
         forced_subtitle: None,
         stage: DiscStage::Remux,
-        clips,
+        clip_records: Default::default(),
         appended: 0,
         dolby_vision_layer,
     })
@@ -1258,6 +1258,69 @@ mod tests {
         assert_eq!(fact(&hold, reason::DISC_CANDIDATE_COUNT_FACT), json!(0));
     }
 
+    /// A long title left out of the candidates for a still, or for a play
+    /// item mediaprobe cannot read, still competes with the film by the
+    /// runtime rules; a loop does not.
+    #[test]
+    fn a_long_still_or_unreadable_title_competes_with_the_film() {
+        let film = || title("00800", 121.0, &["00010"]);
+        let still = |minutes: f64| {
+            let mut still = title("00801", minutes, &["00020"]);
+            still.report.status = ProbeStatus::Unsupported;
+            still.report.warnings.push(ProbeWarning {
+                code: warning::BLURAY_STILL.into(),
+                ..Default::default()
+            });
+            still
+        };
+        let unreadable = |minutes: f64| {
+            let mut unreadable = title("00802", minutes, &["00021"]);
+            unreadable.report.status = ProbeStatus::Unsupported;
+            unreadable
+        };
+        let still_only = |minutes: f64| {
+            let mut still = title("00803", minutes, &["00022"]);
+            still.report.warnings.push(ProbeWarning {
+                code: warning::BLURAY_STILL.into(),
+                ..Default::default()
+            });
+            still
+        };
+        let no_runtime = DiscEvidence {
+            runtime_seconds: None,
+            ..evidence()
+        };
+        for other in [still(118.0), unreadable(118.0), still_only(118.0)] {
+            let id = other.id.clone();
+            let near = disc(vec![film(), other.clone()]);
+            let hold = held(&near, &evidence());
+            assert_eq!(hold.reason, reason::DISC_TITLE_UNCLEAR, "{id}");
+            assert_eq!(
+                held(&near, &no_runtime).reason,
+                reason::DISC_TITLE_UNCLEAR,
+                "{id}"
+            );
+        }
+        // Far from the known runtime, such a title does not compete.
+        for other in [still(90.0), unreadable(90.0), still_only(90.0)] {
+            let id = other.id.clone();
+            let far = disc(vec![film(), other]);
+            assert_eq!(decide(&far, &evidence()).unwrap().title_id, "00800", "{id}");
+            assert_eq!(
+                held(&far, &no_runtime).reason,
+                reason::DISC_TITLE_UNCLEAR,
+                "{id}"
+            );
+        }
+        // A short one never does.
+        let short = disc(vec![film(), still(2.0), unreadable(2.0)]);
+        assert_eq!(decide(&short, &no_runtime).unwrap().title_id, "00800");
+        // A loop over one clip stays out, near the runtime or not.
+        let looped = disc(vec![film(), title("00804", 119.0, &["00030", "00030"])]);
+        assert_eq!(decide(&looped, &evidence()).unwrap().title_id, "00800");
+        assert_eq!(decide(&looped, &no_runtime).unwrap().title_id, "00800");
+    }
+
     #[test]
     fn a_stream_list_that_changes_between_clips_is_held_at_the_first_difference() {
         let film = |change: &dyn Fn(&mut DiscStreamTable)| {
@@ -1556,14 +1619,8 @@ mod tests {
         );
         assert_eq!(remux.chapters.len(), 1);
         assert_eq!(remux.chapters[0].at_45k, 112_500);
-        assert_eq!(
-            remux
-                .clips
-                .iter()
-                .map(|clip| (clip.name.as_str(), clip.size))
-                .collect::<Vec<_>>(),
-            [("00010.m2ts", 20_000), ("00011.m2ts", 20_000)]
-        );
+        // Each clip is recorded when the job is queued, not here.
+        assert!(remux.clip_records.is_empty());
         assert_eq!(remux.appended, 0);
         assert_eq!(remux.dolby_vision_layer, None);
     }

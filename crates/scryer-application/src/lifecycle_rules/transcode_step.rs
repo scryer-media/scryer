@@ -271,6 +271,7 @@ impl AppUseCase {
             "original": original.as_str(),
             "queued_media_file_ids": queued.queued,
             "already_produced_media_file_ids": selection.already_produced,
+            "unchanged_media_file_ids": queued.unchanged,
             "already_open_media_file_ids": selection
                 .already_open
                 .iter()

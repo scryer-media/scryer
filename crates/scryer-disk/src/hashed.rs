@@ -286,6 +286,46 @@ impl Disk {
         }
     }
 
+    /// A record of the regular file `path` resolves to through any links,
+    /// for a caller that reads the file through its name and has no second
+    /// file to hold it to later: see
+    /// [`Self::still_fits_record_followed_blocking`]. A name that is a link
+    /// is recorded by what it reaches, since that is what a read of it
+    /// gets: the link's own mark says nothing of a target rewritten in
+    /// place. `Err` is [`Fit::Gone`] when nothing is reached,
+    /// [`Fit::Moved`] when it is not a regular file, and [`Fit::Unread`]
+    /// when the name did not read. Probes: one read of `path`, links
+    /// followed.
+    pub fn record_followed_blocking(&self, path: &Path) -> Result<String, Fit> {
+        let now = self
+            .fingerprint_followed_blocking(path)
+            .map_err(|reading| {
+                if reading.exists() == Some(false) {
+                    Fit::Gone
+                } else {
+                    Fit::Unread(reading.describe_absence().to_string())
+                }
+            })?;
+        self.record_of_read(&now).ok_or(Fit::Moved)
+    }
+
+    /// Whether what `path` resolves to through any links still holds the
+    /// file `record`, from [`Self::record_followed_blocking`], was taken
+    /// of, by [`still_fits`]: one length and one modification time. A link
+    /// pointed at another file, or a target rewritten, does not fit. Probes:
+    /// one read of `path`, links followed.
+    pub fn still_fits_record_followed_blocking(&self, path: &Path, record: &str) -> Fit {
+        let now = match self.fingerprint_followed_blocking(path) {
+            Ok(now) => now,
+            Err(reading) if reading.exists() == Some(false) => return Fit::Gone,
+            Err(reading) => return Fit::Unread(reading.describe_absence().to_string()),
+        };
+        match Mark::from_stored(record) {
+            Some(recorded) if still_fits(&recorded, &now) => Fit::Fits,
+            _ => Fit::Moved,
+        }
+    }
+
     /// Legacy: whether `path` still holds what a download payload inventory
     /// written by an earlier build recorded of it, for inventories written
     /// before they carried [`Self::record_of`]'s record. The name must fit

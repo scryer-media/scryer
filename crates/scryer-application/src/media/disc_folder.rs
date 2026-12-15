@@ -132,15 +132,6 @@ pub(crate) fn probe_blocking(
     mediaprobe::probe_disc_folder(&mut folder, selection, &mediaprobe::ProbeOptions::new())
 }
 
-/// The name and size of every file directly under the disc's `BDMV/STREAM`
-/// folder, whatever the letter case of the two folder names. Blocking; three
-/// directory listings. Empty when the folder has no such directory.
-pub(crate) fn stream_files_blocking(root: &Path) -> io::Result<Vec<(String, u64)>> {
-    Ok(stream_folder_blocking(root)?
-        .map(|folder| folder.files)
-        .unwrap_or_default())
-}
-
 /// A disc's `BDMV/STREAM` folder as it is spelled on disk, and its files.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct StreamFolder {
@@ -256,7 +247,11 @@ mod tests {
         write(temp.path(), "bdmv/Stream/00001.M2TS", b"123");
         write(temp.path(), "bdmv/Stream/SSIF/00001.ssif", b"1");
         write(temp.path(), "bdmv/index.bdmv", b"INDX0200");
-        let mut files = stream_files_blocking(temp.path()).expect("list");
+        let folder = stream_folder_blocking(temp.path())
+            .expect("list")
+            .expect("a stream folder");
+        assert_eq!(folder.dir, "bdmv/Stream");
+        let mut files = folder.files;
         files.sort();
         assert_eq!(
             files,
@@ -265,11 +260,7 @@ mod tests {
 
         let empty = tempfile::tempdir().expect("temp dir");
         write(empty.path(), "movie.mkv", b"x");
-        assert!(
-            stream_files_blocking(empty.path())
-                .expect("list")
-                .is_empty()
-        );
+        assert_eq!(stream_folder_blocking(empty.path()).expect("list"), None);
     }
 
     #[test]
