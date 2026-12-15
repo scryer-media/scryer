@@ -595,7 +595,10 @@ test("a refused disc pick shows the disc's own reason, not the server sentence",
   ]) {
     const expected = t(`error.reason.${reason}`, "eng");
     assert.notEqual(expected, `error.reason.${reason}`);
-    assert.equal(userFacingGraphQlErrorMessage(coded(reason), "Failed"), expected);
+    assert.equal(
+      userFacingGraphQlErrorMessage(coded(reason), "Failed"),
+      expected,
+    );
     await loadLocaleDictionary("deu");
     assert.equal(
       userFacingGraphQlErrorMessage(coded(reason), "Failed", (key) =>

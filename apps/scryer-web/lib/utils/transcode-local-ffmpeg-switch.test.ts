@@ -20,8 +20,7 @@ test("the switch follows the saved setting and is off by default", () => {
     },
   );
   assert.equal(
-    localFfmpegSwitch({ enabled: true, available: true, ...installed })
-      .checked,
+    localFfmpegSwitch({ enabled: true, available: true, ...installed }).checked,
     true,
   );
 });
@@ -39,8 +38,7 @@ test("before an install the switch shows and says it waits for one", () => {
 
 test("a small host hides the switch unless it is on", () => {
   assert.equal(
-    localFfmpegSwitch({ enabled: false, available: false, ...installed })
-      .shown,
+    localFfmpegSwitch({ enabled: false, available: false, ...installed }).shown,
     false,
   );
   assert.deepEqual(

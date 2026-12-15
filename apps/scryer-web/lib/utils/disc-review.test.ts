@@ -247,7 +247,10 @@ test("disc title presentation helpers", () => {
   );
 });
 
-function folderTitle(id: string, durationSeconds: number | null): ManualDiscFolderTitle {
+function folderTitle(
+  id: string,
+  durationSeconds: number | null,
+): ManualDiscFolderTitle {
   return {
     id,
     durationSeconds,
@@ -285,7 +288,11 @@ test("a Blu-ray folder's outcome uses the disc kinds: automatic when Scryer woul
   };
   assert.deepEqual(discFolderOutcome(held), { kind: "unselected" });
   assert.equal(discNeedsReview(discFolderOutcome(held)), true);
-  assert.equal(discFolderOutcome(null), null, "a plain clip has no disc outcome");
+  assert.equal(
+    discFolderOutcome(null),
+    null,
+    "a plain clip has no disc outcome",
+  );
   assert.equal(discFolderOutcome(undefined), null);
 });
 
@@ -373,7 +380,10 @@ test("disc subtitle languages are listed once each, unnamed ones left out", () =
 });
 
 test("the same-clips note names the other titles and marks the one automatic import copies", () => {
-  assert.equal(discFolderSameClipsNote(folderTitle("00001", 7200), folderT), null);
+  assert.equal(
+    discFolderSameClipsNote(folderTitle("00001", 7200), folderT),
+    null,
+  );
   const fullest = {
     ...folderTitle("00001", 7200),
     sameClipsAs: ["00003"],

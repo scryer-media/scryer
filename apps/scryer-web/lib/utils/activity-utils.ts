@@ -95,7 +95,8 @@ export function isQueuedDiscCopy(
   const displayStateKey = normalizeQueueState(queueItem.displayState);
   return (
     queueItem.attentionReasonCode === DISC_REMUX_QUEUED_CODE &&
-    (displayStateKey === "import_failed" || displayStateKey === "import_blocked")
+    (displayStateKey === "import_failed" ||
+      displayStateKey === "import_blocked")
   );
 }
 

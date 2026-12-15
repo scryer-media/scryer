@@ -178,7 +178,9 @@ type ManualImportFileMapping = {
 // A disc image, or the clip that stands for a Blu-ray folder: its target is
 // a disc selection, never the shared movie or episode target.
 function isDiscRow(file: FilePreview): boolean {
-  return file.fileName.toLowerCase().endsWith(".iso") || file.discFolder != null;
+  return (
+    file.fileName.toLowerCase().endsWith(".iso") || file.discFolder != null
+  );
 }
 
 // The target a file's preview suggests, or "unassigned" when it suggests none.

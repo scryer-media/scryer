@@ -23,10 +23,7 @@ export type ManualDiscAudioCodec =
 
 /** The channel layout a Blu-ray clip declares for an audio stream. */
 export type ManualDiscAudioLayout =
-  | "MONO"
-  | "STEREO"
-  | "MULTI_CHANNEL"
-  | "STEREO_AND_MULTI_CHANNEL";
+  "MONO" | "STEREO" | "MULTI_CHANNEL" | "STEREO_AND_MULTI_CHANNEL";
 
 export type ManualDiscAudioTrack = {
   language: string | null;
