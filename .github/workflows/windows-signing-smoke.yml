@@ -1,0 +1,140 @@
+name: Windows signing smoke test
+
+on:
+  push:
+    tags:
+      - scryer-authenticode-check-01
+
+permissions: {}
+
+concurrency:
+  group: windows-signing-smoke
+  cancel-in-progress: false
+
+jobs:
+  check-ref:
+    name: Check the authorized test ref
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Require a protected test tag with only this workflow added to reviewed main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_PROTECTED: ${{ github.ref_protected }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY_ID" == '1167901175' ]] || exit 1
+          [[ "$GITHUB_REF" == 'refs/tags/scryer-authenticode-check-01' ]] || exit 1
+          [[ "$REF_PROTECTED" == 'true' ]] || exit 1
+          base='dcfbc6c72356081e0dd5c2f639d0c596e8002513'
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$base" ]] || exit 1
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" |
+            jq -e --arg base "$base" '
+              [.parents[].sha] == [$base] and
+              [.files[] | [.filename, .status]] == [[".github/workflows/windows-signing-smoke.yml", "added"]]
+            ' >/dev/null
+
+  sign:
+    name: Sign and verify one disposable EXE
+    # On push only check the ref. After separate signature verification and
+    # exact-tag admission, allow one manual re-run by the original actor.
+    if: github.run_attempt == '2' && github.triggering_actor == github.actor
+    needs: check-ref
+    runs-on: windows-2025
+    timeout-minutes: 15
+    environment: windows-release
+    permissions:
+      contents: read
+      id-token: write # Exchange the GitHub job identity for an Azure login.
+    env:
+      AZURE_CORE_OUTPUT: none
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check signing configuration
+        if: >-
+          vars.SIGNING_ENDPOINT != 'https://eus.codesigning.azure.net' &&
+          vars.SIGNING_ENDPOINT != 'https://eus.codesigning.azure.net/' ||
+          vars.SIGNING_ACCOUNT != 'scryermediasigning' ||
+          !vars.SIGNING_PROFILE || !vars.AZURE_CLIENT_ID ||
+          !vars.AZURE_TENANT_ID || !vars.AZURE_SUBSCRIPTION_ID
+        run: throw 'Missing or unexpected signing configuration'
+
+      - name: Build one fixed x64 executable
+        id: build
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = Join-Path $env:RUNNER_TEMP 'artifact-signing-smoke.exe'
+          $source = Join-Path $env:RUNNER_TEMP 'artifact-signing-smoke.cs'
+          if ((Test-Path -LiteralPath $file) -or (Test-Path -LiteralPath $source)) {
+            throw 'Unexpected existing smoke file'
+          }
+          'static class Smoke { public static int Main() { return 0; } }' |
+            Set-Content -LiteralPath $source -Encoding ascii
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /noconfig /target:exe /platform:x64 "/out:$file" $source
+          if ($LASTEXITCODE -ne 0) { throw 'Smoke build failed' }
+          if ((Get-AuthenticodeSignature -LiteralPath $file).Status -ne 'NotSigned') {
+            throw 'Expected a new unsigned executable'
+          }
+          "file=$file" >> $env:GITHUB_OUTPUT
+
+      - name: Log in through GitHub OIDC
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          audience: api://AzureADTokenExchange
+
+      - name: Sign only the generated file
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files: ${{ steps.build.outputs.file }}
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          cache-dependencies: false
+          exclude-environment-credential: true
+          exclude-azure-cli-credential: false
+          trace: false
+
+      - name: Verify trust, timestamp and certificate identity
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = Join-Path $env:RUNNER_TEMP 'artifact-signing-smoke.exe'
+          $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $tool = Get-ChildItem -Path "$kits\*\x64\signtool.exe" -File |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+            Select-Object -First 1
+          if (!$tool) { throw 'Windows SDK SignTool missing' }
+          # Keep the verbose certificate report out of public logs. Warnings fail too.
+          & $tool.FullName verify /pa /all /tw /v $file *> $null
+          if ($LASTEXITCODE -ne 0) { throw 'SignTool trust or timestamp check failed' }
+          $sig = Get-AuthenticodeSignature -LiteralPath $file
+          if ($sig.Status -ne 'Valid' -or $sig.SignatureType -ne 'Authenticode' -or
+              !$sig.TimeStamperCertificate) {
+            throw 'Invalid or untimestamped Authenticode signature'
+          }
+          $fields = @{}
+          foreach ($rdn in $sig.SignerCertificate.SubjectName.EnumerateRelativeDistinguishedNames()) {
+            if ($rdn.HasMultipleElements) { throw 'Unexpected certificate attribute group' }
+            $oid = $rdn.GetSingleElementType().Value
+            # Permit CN, organization, locality, state and country only.
+            if ($oid -notin @('2.5.4.3','2.5.4.10','2.5.4.7','2.5.4.8','2.5.4.6') -or
+                $fields.ContainsKey($oid)) {
+              throw 'Unexpected or duplicate certificate subject field'
+            }
+            $fields[$oid] = $rdn.GetSingleElementValue()
+          }
+          if ($fields['2.5.4.3'] -cne 'Scryer Media LLC' -or
+              $fields['2.5.4.10'] -cne 'Scryer Media LLC') {
+            throw 'Wrong publisher'
+          }
+          Write-Output 'PASS trusted Authenticode, timestamp, publisher and subject fields'
