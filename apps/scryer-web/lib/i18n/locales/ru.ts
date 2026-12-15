@@ -15405,6 +15405,11 @@ const ru: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Обновлять автоматически",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Устанавливать новые выпуски ffmpeg от Scryer по мере их публикации. Установленная сборка используется, пока новая не пройдёт проверку.",
+  "transcoding.managedFfmpeg.enabled": "Перекодировать на этом компьютере",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "ffmpeg от Scryer берёт задания перекодирования на этом компьютере. По умолчанию выключено.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "ffmpeg от Scryer будет брать задания перекодирования на этом компьютере после установки. Установка не включает этот параметр.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Этот компьютер — маленький хост, поэтому перекодирование выполняется только на удалённых обработчиках и SSH-хостах.",
   "transcoding.refusal.managedFfmpegNotInstalled":

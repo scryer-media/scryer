@@ -13699,6 +13699,11 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "自动更新",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Scryer 的 ffmpeg 发布新版本后自动安装。在新构建通过验证之前，继续使用已安装的构建。",
+  "transcoding.managedFfmpeg.enabled": "在这台机器上转码",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "让 Scryer 的 ffmpeg 在这台机器上承接转码任务。默认关闭。",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "安装后，让 Scryer 的 ffmpeg 在这台机器上承接转码任务。安装本身不会开启此项。",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "这台机器是小型主机，因此只在远程工作节点和 SSH 主机上转码。",
   "transcoding.refusal.managedFfmpegNotInstalled": "未安装 Scryer 的 ffmpeg。",

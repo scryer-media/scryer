@@ -15309,6 +15309,11 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Automatisch bijwerken",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Nieuwere releases van Scryers ffmpeg installeren zodra ze verschijnen. De geïnstalleerde build blijft in gebruik tot de nieuwe is gecontroleerd.",
+  "transcoding.managedFfmpeg.enabled": "Op deze machine transcoderen",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Scryers ffmpeg neemt transcodeertaken aan op deze machine. Standaard uit.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Scryers ffmpeg neemt transcodeertaken aan op deze machine zodra hij is geïnstalleerd. Installeren zet dit niet aan.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Deze machine is een kleine host en transcodeert dus alleen op externe workers en SSH-hosts.",
   "transcoding.refusal.managedFfmpegNotInstalled":

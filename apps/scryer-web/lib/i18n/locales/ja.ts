@@ -15240,6 +15240,11 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "自動でアップデート",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Scryer の ffmpeg の新しいリリースが公開されたらインストールします。新しいビルドの検証が終わるまで、インストール済みのビルドが使われます。",
+  "transcoding.managedFfmpeg.enabled": "このマシンでトランスコード",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Scryer の ffmpeg がこのマシンでトランスコードジョブを引き受けます。既定ではオフです。",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "インストール後、Scryer の ffmpeg がこのマシンでトランスコードジョブを引き受けます。インストールしてもこの設定はオンになりません。",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "このマシンは小規模ホストのため、トランスコードはリモートワーカーと SSH ホストでのみ行います。",
   "transcoding.refusal.managedFfmpegNotInstalled":

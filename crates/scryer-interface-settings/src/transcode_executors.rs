@@ -593,6 +593,13 @@ pub struct TranscodeManagedFfmpegPayload {
     last_checked_at: Option<DateTime<Utc>>,
     /// The last install, update or check that failed.
     last_failure: Option<TranscodeManagedFfmpegFailurePayload>,
+    /// Whether Scryer's own ffmpeg takes transcode jobs. Off by default, and
+    /// installing it never turns it on. It may be on before an install: it
+    /// takes jobs once one is installed.
+    enabled: bool,
+    /// False on a host too small to transcode itself, where it cannot be
+    /// turned on.
+    available: bool,
 }
 
 impl From<ManagedFfmpegStatus> for TranscodeManagedFfmpegPayload {
@@ -609,6 +616,8 @@ impl From<ManagedFfmpegStatus> for TranscodeManagedFfmpegPayload {
             progress: status.progress.map(Into::into),
             last_checked_at: status.last_checked_at,
             last_failure: status.last_failure.map(Into::into),
+            enabled: status.enabled,
+            available: status.available,
         }
     }
 }
@@ -821,6 +830,26 @@ impl TranscodeExecutorMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         app.set_transcode_managed_ffmpeg_auto_update(&actor, enabled)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Turn Scryer's own ffmpeg on or off as a transcode executor. Jobs
+    /// dispatched afterwards see the change; turning it off puts a job it
+    /// runs back in the queue. Refused with
+    /// `TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL` when turned on on a small host.
+    async fn set_transcode_local_ffmpeg_enabled(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Whether Scryer's own ffmpeg takes transcode jobs.")] enabled: bool,
+    ) -> GqlResult<TranscodeManagedFfmpegPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.set_transcode_local_ffmpeg_enabled(&actor, enabled)
+            .await
+            .map_err(to_gql_error)?;
+        app.transcode_managed_ffmpeg_status(&actor)
             .await
             .map(Into::into)
             .map_err(to_gql_error)

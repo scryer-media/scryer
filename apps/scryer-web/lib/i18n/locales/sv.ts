@@ -15225,6 +15225,11 @@ const sv: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Uppdatera automatiskt",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Installera nyare utgåvor av Scryers ffmpeg när de publiceras. Den installerade versionen används tills den nya har verifierats.",
+  "transcoding.managedFfmpeg.enabled": "Koda om på den här datorn",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Låt Scryers ffmpeg ta omkodningsjobb på den här datorn. Av som standard.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Låt Scryers ffmpeg ta omkodningsjobb på den här datorn när den är installerad. Installationen slår inte på detta.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Den här datorn är en liten värd, så den kodar bara om på fjärrarbetare och SSH-värdar.",
   "transcoding.refusal.managedFfmpegNotInstalled":

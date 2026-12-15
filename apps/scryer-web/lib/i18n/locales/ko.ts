@@ -14856,6 +14856,11 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "자동 업데이트",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Scryer ffmpeg의 새 릴리스가 게시되면 설치합니다. 새 빌드가 검증될 때까지 설치된 빌드를 계속 사용합니다.",
+  "transcoding.managedFfmpeg.enabled": "이 컴퓨터에서 트랜스코딩",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Scryer ffmpeg가 이 컴퓨터에서 트랜스코딩 작업을 맡습니다. 기본값은 꺼짐입니다.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "설치되면 Scryer ffmpeg가 이 컴퓨터에서 트랜스코딩 작업을 맡습니다. 설치해도 이 설정은 켜지지 않습니다.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "이 컴퓨터는 소형 호스트이므로 원격 워커와 SSH 호스트에서만 트랜스코딩합니다.",
   "transcoding.refusal.managedFfmpegNotInstalled":

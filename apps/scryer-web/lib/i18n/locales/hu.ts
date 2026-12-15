@@ -15192,6 +15192,11 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Automatikus frissítés",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "A Scryer a közzétételükkor telepíti az ffmpeg-jének újabb kiadásait. A telepített build addig használatban marad, amíg a Scryer nem ellenőrizte az újat.",
+  "transcoding.managedFfmpeg.enabled": "Átkódolás ezen a gépen",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "A Scryer ffmpeg-je átkódolási feladatokat vállal ezen a gépen. Alapértelmezés szerint ki van kapcsolva.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "A Scryer ffmpeg-je a telepítése után átkódolási feladatokat vállal ezen a gépen. A telepítés ezt nem kapcsolja be.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Ez a gép kis teljesítményű gazdagép, így csak távoli feldolgozókon és SSH-gazdagépeken kódol át.",
   "transcoding.refusal.managedFfmpegNotInstalled":

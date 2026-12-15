@@ -25547,6 +25547,18 @@ type MutationRoot {
 		enabled: Boolean!
 	): TranscodeManagedFfmpeg!
 	"""
+	Turn Scryer's own ffmpeg on or off as a transcode executor. Jobs
+	dispatched afterwards see the change; turning it off puts a job it
+	runs back in the queue. Refused with
+	`TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL` when turned on on a small host.
+	"""
+	setTranscodeLocalFfmpegEnabled(
+		"""
+		Whether Scryer's own ffmpeg takes transcode jobs.
+		"""
+		enabled: Boolean!
+	): TranscodeManagedFfmpeg!
+	"""
 	Register an SSH transcode host.
 	"""
 	createTranscodeSshHost(
@@ -41569,6 +41581,17 @@ type TranscodeManagedFfmpeg {
 	The last install, update or check that failed.
 	"""
 	lastFailure: TranscodeManagedFfmpegFailure
+	"""
+	Whether Scryer's own ffmpeg takes transcode jobs. Off by default, and
+	installing it never turns it on. It may be on before an install: it
+	takes jobs once one is installed.
+	"""
+	enabled: Boolean!
+	"""
+	False on a host too small to transcode itself, where it cannot be
+	turned on.
+	"""
+	available: Boolean!
 }
 
 """

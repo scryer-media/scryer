@@ -165,6 +165,12 @@ pub struct ManagedFfmpegStatus {
     /// When the newest release was last looked up successfully.
     pub last_checked_at: Option<DateTime<Utc>>,
     pub last_failure: Option<InstallFailure>,
+    /// Whether Scryer's own ffmpeg takes transcode jobs. Installing it never
+    /// turns this on.
+    pub enabled: bool,
+    /// `false` on a small host: Scryer's own ffmpeg cannot be turned on
+    /// there.
+    pub available: bool,
 }
 
 /// What Scryer holds in memory about the managed ffmpeg's installs. A
@@ -415,6 +421,12 @@ impl AppUseCase {
             progress,
             last_checked_at,
             last_failure,
+            enabled: self.local_ffmpeg_enabled().await?,
+            available: self
+                .transcode_queue()
+                .local
+                .host_tier()
+                .transcodes_locally(),
         })
     }
 

@@ -15133,6 +15133,11 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Päivitä automaattisesti",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Asenna Scryerin ffmpegin uudemmat julkaisut, kun ne julkaistaan. Asennettu koontiversio pysyy käytössä, kunnes uusi on tarkistettu.",
+  "transcoding.managedFfmpeg.enabled": "Transkoodaa tällä koneella",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Scryerin ffmpeg ottaa transkoodaustöitä tällä koneella. Oletuksena pois päältä.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Scryerin ffmpeg ottaa transkoodaustöitä tällä koneella, kun se on asennettu. Asentaminen ei ota tätä käyttöön.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Tämä kone on pieni isäntä, joten se transkoodaa vain etätyöntekijöillä ja SSH-isännillä.",
   "transcoding.refusal.managedFfmpegNotInstalled":

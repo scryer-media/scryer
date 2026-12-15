@@ -15195,6 +15195,11 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Ажурирај аутоматски",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Инсталира новија издања Scryer-овог ffmpeg-а када буду објављена. Инсталирана верзија остаје у употреби док се нова не провери.",
+  "transcoding.managedFfmpeg.enabled": "Транскодирај на овом рачунару",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Scryer-ов ffmpeg преузима послове транскодирања на овом рачунару. Подразумевано искључено.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Scryer-ов ffmpeg ће преузимати послове транскодирања на овом рачунару када буде инсталиран. Инсталација ово не укључује.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Овај рачунар је мали хост, па транскодира само на удаљеним радницима и SSH хостовима.",
   "transcoding.refusal.managedFfmpegNotInstalled":

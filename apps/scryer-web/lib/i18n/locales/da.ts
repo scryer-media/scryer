@@ -15171,6 +15171,11 @@ const da: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Opdater automatisk",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Installer nyere udgivelser af Scryers ffmpeg, når de udgives. Den installerede build forbliver i brug, indtil den nye er verificeret.",
+  "transcoding.managedFfmpeg.enabled": "Transkod på denne maskine",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Lad Scryers ffmpeg tage transkodningsjobs her. Slået fra som standard.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Lad Scryers ffmpeg tage transkodningsjobs her, når den er installeret. Installationen slår ikke dette til.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Denne maskine er en lille vært, så den transkoder kun på eksterne workers og SSH-værter.",
   "transcoding.refusal.managedFfmpegNotInstalled":

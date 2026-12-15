@@ -2239,3 +2239,92 @@ async fn graphql_audio_language_preferences_round_trip() {
         json!(["deu", "eng"])
     );
 }
+
+#[tokio::test]
+async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
+    let ctx = TestContext::new().await;
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "transcoding".into(),
+            scope: "system".into(),
+            key_name: scryer_application::transcoding::local_ffmpeg::LOCAL_FFMPEG_ENABLED_KEY
+                .into(),
+            data_type: "boolean".into(),
+            default_value_json: "false".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .unwrap();
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let viewer = ctx
+        .app
+        .create_user(
+            &admin,
+            "local-ffmpeg-viewer".into(),
+            "fixture-password".into(),
+            AppPermissionMask::NONE,
+            vec![],
+        )
+        .await
+        .unwrap();
+    let denied = schema_exec(
+        &ctx,
+        "mutation { setTranscodeLocalFfmpegEnabled(enabled: true) { enabled } }",
+        Some(viewer.clone()),
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "setTranscodeLocalFfmpegEnabled");
+    let denied = schema_exec(
+        &ctx,
+        "{ transcodeManagedFfmpeg { enabled } }",
+        Some(viewer),
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "transcodeManagedFfmpeg");
+
+    let read = || async {
+        let body = gql(
+            &ctx,
+            "{ transcodeManagedFfmpeg { enabled available } }",
+            json!({}),
+        )
+        .await;
+        assert_no_errors(&body);
+        body["data"]["transcodeManagedFfmpeg"].clone()
+    };
+    let before = read().await;
+    assert_eq!(before["enabled"], json!(false), "off by default");
+
+    let set = r#"mutation Set($enabled: Boolean!) {
+        setTranscodeLocalFfmpegEnabled(enabled: $enabled) { enabled available }
+    }"#;
+    let on = gql(&ctx, set, json!({"enabled": true})).await;
+    if before["available"] == json!(true) {
+        assert_no_errors(&on);
+        assert_eq!(
+            on["data"]["setTranscodeLocalFfmpegEnabled"]["enabled"],
+            json!(true)
+        );
+        assert_eq!(read().await["enabled"], json!(true));
+    } else {
+        // A small host refuses it with its own code and keeps it off.
+        let errors = on["errors"].as_array().expect("refused");
+        assert!(
+            errors
+                .iter()
+                .any(|error| error["extensions"]["reason"]
+                    == json!("TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL")),
+            "{on}"
+        );
+        assert_eq!(read().await["enabled"], json!(false));
+    }
+
+    let off = gql(&ctx, set, json!({"enabled": false})).await;
+    assert_no_errors(&off);
+    assert_eq!(
+        off["data"]["setTranscodeLocalFfmpegEnabled"]["enabled"],
+        json!(false)
+    );
+    assert_eq!(read().await["enabled"], json!(false));
+}

@@ -15482,6 +15482,11 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Actualizare automată",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Instalează versiunile mai noi ale ffmpeg-ului Scryer când sunt publicate. Versiunea instalată rămâne în uz până când cea nouă este verificată.",
+  "transcoding.managedFfmpeg.enabled": "Transcodare pe această mașină",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "ffmpeg-ul Scryer preia sarcini de transcodare pe această mașină. Dezactivat implicit.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "ffmpeg-ul Scryer va prelua sarcini de transcodare pe această mașină după ce este instalat. Instalarea nu activează această opțiune.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Această mașină este o gazdă mică, așa că transcodează doar pe lucrători la distanță și gazde SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":

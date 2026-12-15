@@ -15510,6 +15510,11 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Αυτόματη ενημέρωση",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Εγκατάσταση νεότερων εκδόσεων του ffmpeg του Scryer όταν δημοσιεύονται. Η εγκατεστημένη έκδοση παραμένει σε χρήση μέχρι να επαληθευτεί η νέα.",
+  "transcoding.managedFfmpeg.enabled": "Διακωδικοποίηση σε αυτό το μηχάνημα",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Το ffmpeg του Scryer αναλαμβάνει εργασίες διακωδικοποίησης σε αυτό το μηχάνημα. Απενεργοποιημένο από προεπιλογή.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Το ffmpeg του Scryer αναλαμβάνει εργασίες διακωδικοποίησης σε αυτό το μηχάνημα μόλις εγκατασταθεί. Η εγκατάσταση δεν το ενεργοποιεί.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Αυτό το μηχάνημα είναι μικρός κεντρικός υπολογιστής, οπότε διακωδικοποιεί μόνο σε απομακρυσμένους εργάτες και κεντρικούς υπολογιστές SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":

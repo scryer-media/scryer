@@ -1163,8 +1163,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Running an import that waits out its retry backoff now adds
     // `retryTrackedDownloadImport`: 366.
     assert!(mutation_field_names.contains(&"retryTrackedDownloadImport"));
+    // Turning Scryer's own ffmpeg on or off adds
+    // `setTranscodeLocalFfmpegEnabled`: 367.
+    assert!(mutation_field_names.contains(&"setTranscodeLocalFfmpegEnabled"));
     assert_eq!(
-        mutation_field_count, 366,
+        mutation_field_count, 367,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title

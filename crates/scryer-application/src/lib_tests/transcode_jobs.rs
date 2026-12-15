@@ -4214,6 +4214,59 @@ mod local_ffmpeg {
     }
 
     #[tokio::test]
+    async fn the_local_ffmpeg_switch_reaches_the_dispatcher_without_a_restart() {
+        let lab = Lab::new(FINISHING).await;
+        let local = || async {
+            lab.f
+                .app
+                .transcode_worker_views_for_dispatch()
+                .await
+                .expect("views")
+                .into_iter()
+                .filter(|view| view.worker.id == LOCAL_EXECUTOR_ID)
+                .count()
+        };
+        let enabled = || async {
+            lab.f
+                .app
+                .transcode_managed_ffmpeg_status(&lab.f.admin)
+                .await
+                .expect("status")
+                .enabled
+        };
+
+        let off = lab
+            .f
+            .app
+            .set_transcode_local_ffmpeg_enabled(&lab.f.admin, false)
+            .await
+            .expect("turned off");
+        assert!(!off.enabled);
+        assert!(!enabled().await);
+        assert_eq!(local().await, 0);
+        let job = lab.job().await;
+        lab.f.pass().await;
+        assert_eq!(lab.f.job(&job.id).await.state, TranscodeJobState::Queued);
+
+        lab.f
+            .app
+            .set_transcode_local_ffmpeg_enabled(&lab.f.admin, true)
+            .await
+            .expect("turned on");
+        assert!(enabled().await);
+        assert_eq!(local().await, 1);
+        lab.f.pass().await;
+        assert_eq!(
+            lab.f.job(&job.id).await.worker_id.as_deref(),
+            Some(LOCAL_EXECUTOR_ID)
+        );
+        wait_until("the local run to end", || async {
+            !lab.f.app.transcode_queue().local.runs(&job.id)
+        })
+        .await;
+    }
+
+    #[tokio::test]
     async fn the_local_ffmpeg_takes_no_storage_mappings() {
         let lab = Lab::new(FINISHING).await;
         let refused = lab

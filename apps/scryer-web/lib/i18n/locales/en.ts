@@ -14949,6 +14949,11 @@ const en: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Update automatically",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Install newer releases of Scryer's ffmpeg when they are published. The installed build stays in use until the new one is verified.",
+  "transcoding.managedFfmpeg.enabled": "Transcode on this machine",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Let Scryer's ffmpeg take transcode jobs here. Off by default.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Let Scryer's ffmpeg take transcode jobs here once it is installed. Installing it does not turn this on.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "This machine is a small host, so it transcodes on remote workers and SSH hosts only.",
   "transcoding.refusal.managedFfmpegNotInstalled":

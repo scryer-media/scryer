@@ -15200,6 +15200,11 @@ const nb: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Oppdater automatisk",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Installer nyere utgivelser av Scryers ffmpeg når de publiseres. Det installerte bygget brukes til det nye er verifisert.",
+  "transcoding.managedFfmpeg.enabled": "Omkod på denne maskinen",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "La Scryers ffmpeg ta omkodingsjobber her. Av som standard.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "La Scryers ffmpeg ta omkodingsjobber her når den er installert. Installasjonen slår ikke på dette.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Denne maskinen er en liten vert, så den omkoder bare på eksterne arbeidere og SSH-verter.",
   "transcoding.refusal.managedFfmpegNotInstalled":

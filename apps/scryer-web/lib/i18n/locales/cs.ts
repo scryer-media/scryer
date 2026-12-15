@@ -15056,6 +15056,11 @@ const cs: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Aktualizovat automaticky",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Instalovat novější vydání ffmpeg Scryeru, jakmile vyjdou. Nainstalovaný build se používá, dokud se nový neověří.",
+  "transcoding.managedFfmpeg.enabled": "Překódovat na tomto počítači",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Ffmpeg Scryeru bude přebírat úlohy překódování na tomto počítači. Ve výchozím stavu vypnuto.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Ffmpeg Scryeru bude přebírat úlohy překódování na tomto počítači, jakmile bude nainstalován. Instalace tuto volbu nezapne.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Tento počítač je malý hostitel, a proto překódovává jen na vzdálených workerech a SSH hostitelích.",
   "transcoding.refusal.managedFfmpegNotInstalled":

@@ -15211,6 +15211,11 @@ const uk: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Оновлювати автоматично",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Установлювати новіші випуски ffmpeg від Scryer, коли їх опубліковано. Установлена збірка використовується, доки нову не перевірено.",
+  "transcoding.managedFfmpeg.enabled": "Перекодувати на цій машині",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "ffmpeg від Scryer бере завдання перекодування на цій машині. Типово вимкнено.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "ffmpeg від Scryer братиме завдання перекодування на цій машині після встановлення. Установлення не вмикає цей параметр.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Ця машина — малий хост, тож вона перекодовує лише на віддалених обробниках і SSH-хостах.",
   "transcoding.refusal.managedFfmpegNotInstalled":

@@ -11,6 +11,7 @@ import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
   checkTranscodeManagedFfmpegUpdateMutation,
   installTranscodeManagedFfmpegMutation,
+  setTranscodeLocalFfmpegEnabledMutation,
   setTranscodeManagedFfmpegAutoUpdateMutation,
   transcodeManagedFfmpegQuery,
   updateTranscodeManagedFfmpegMutation,
@@ -18,6 +19,10 @@ import {
 } from "@/lib/graphql/transcoding";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
+import {
+  localFfmpegSwitch,
+  localFfmpegSwitchVariables,
+} from "@/lib/utils/transcode-local-ffmpeg-switch";
 import {
   transcodeErrorMessage,
   transcodeManagedFfmpegFailureMessage,
@@ -30,7 +35,8 @@ type Mutation =
   | "installTranscodeManagedFfmpeg"
   | "checkTranscodeManagedFfmpegUpdate"
   | "updateTranscodeManagedFfmpeg"
-  | "setTranscodeManagedFfmpegAutoUpdate";
+  | "setTranscodeManagedFfmpegAutoUpdate"
+  | "setTranscodeLocalFfmpegEnabled";
 
 const MUTATIONS: Record<Mutation, string> = {
   installTranscodeManagedFfmpeg: installTranscodeManagedFfmpegMutation,
@@ -38,12 +44,13 @@ const MUTATIONS: Record<Mutation, string> = {
   updateTranscodeManagedFfmpeg: updateTranscodeManagedFfmpegMutation,
   setTranscodeManagedFfmpegAutoUpdate:
     setTranscodeManagedFfmpegAutoUpdateMutation,
+  setTranscodeLocalFfmpegEnabled: setTranscodeLocalFfmpegEnabledMutation,
 };
 
 /**
  * Scryer's own ffmpeg build: install it, see the installed release, look for
- * and install a newer one, and choose whether newer releases install
- * themselves. Installs run on the server; the panel follows one while the
+ * and install a newer one, choose whether newer releases install
+ * themselves, and turn it on or off as a transcode executor. Installs run on the server; the panel follows one while the
  * tab is visible.
  */
 export function TranscodeManagedFfmpegPanel() {
@@ -186,6 +193,7 @@ export function TranscodeManagedFfmpegPanel() {
   }
 
   const disabled = busy || installing;
+  const localSwitch = localFfmpegSwitch(state);
   const { progress, lastFailure } = state;
   const progressText = progress
     ? progress.phase === "DOWNLOADING"
@@ -356,6 +364,31 @@ export function TranscodeManagedFfmpegPanel() {
             reason: transcodeManagedFfmpegFailureMessage(lastFailure, t),
           })}
         </p>
+      ) : null}
+
+      {localSwitch.shown ? (
+        <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <Label htmlFor="settings-transcoding-managed-ffmpeg-enabled">
+              {t("transcoding.managedFfmpeg.enabled")}
+            </Label>
+            <p className="max-w-[560px] text-xs text-muted-foreground">
+              {t(localSwitch.helpKey)}
+            </p>
+          </div>
+          <SettingsToggleSwitch
+            id="settings-transcoding-managed-ffmpeg-enabled"
+            checked={localSwitch.checked}
+            disabled={busy}
+            onChange={(checked) =>
+              void run(
+                "setTranscodeLocalFfmpegEnabled",
+                localFfmpegSwitchVariables(checked),
+                null,
+              )
+            }
+          />
+        </div>
       ) : null}
 
       <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">

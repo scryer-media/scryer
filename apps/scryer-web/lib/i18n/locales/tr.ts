@@ -14928,6 +14928,11 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Otomatik güncelle",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Scryer'ın ffmpeg'inin daha yeni sürümleri yayımlandığında onları kur. Kurulu derleme, yenisi doğrulanana kadar kullanımda kalır.",
+  "transcoding.managedFfmpeg.enabled": "Bu makinede dönüştür",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Scryer'ın ffmpeg'i bu makinede dönüştürme işlerini üstlenir. Varsayılan olarak kapalı.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Scryer'ın ffmpeg'i kurulduğunda bu makinede dönüştürme işlerini üstlenir. Kurulum bunu açmaz.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Bu makine küçük bir ana makine, bu yüzden yalnızca uzak çalışanlarda ve SSH ana makinelerinde dönüştürme yapar.",
   "transcoding.refusal.managedFfmpegNotInstalled":
