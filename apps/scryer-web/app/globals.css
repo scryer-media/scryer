@@ -1561,8 +1561,11 @@ body {
   opacity: 0.55;
   box-shadow: none;
 }
+/* A size container takes no width from its content, so the card says its own. */
 .fc-scryer .fc-scryer-event-card {
   container-type: inline-size;
+  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
   padding: 7px 9px 7px 14px;
 }
