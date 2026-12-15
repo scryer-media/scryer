@@ -126,6 +126,8 @@ test("a calendar entry follows the rows, and a movie says not released", () => {
   assert.equal(entry("UNMONITORED", "2026-05-01").label, "Missing");
   assert.equal(entry("MISSING", "2026-06-02").label, "Not aired");
   assert.equal(entry("MISSING", "2026-06-02", true).label, "Not released");
+  assert.equal(entry("MISSING", "2026-06-01", true).label, "Not released");
+  assert.equal(entry("MISSING", "2026-05-31", true).label, "Missing");
   assert.equal(entry("UNMONITORED", "2026-05-01", true).tone, "negative");
   assert.equal(entry("AVAILABLE", "2026-05-01", true).label, "1080p");
 });
@@ -154,7 +156,7 @@ test("on the air date an episode without a file is airing today", () => {
       ...on,
       isMovie: true,
     }).label,
-    "Missing",
+    "Not released",
   );
 });
 

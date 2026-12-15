@@ -87,7 +87,9 @@ export function episodeRowAvailabilityPill(
         label: translate("episode.airingToday"),
         muted: true,
       };
-    const aired = !!day && day <= today;
+    // A movie is wanted from the day it becomes so, and still reads as not
+    // released through that day, as an episode does through its air day.
+    const aired = !!day && (isMovie ? day < today : day <= today);
     return aired
       ? { tone: "negative", label: translate("episode.missing"), muted: true }
       : { tone: "info", label: translate("episode.notAired"), muted: true };
