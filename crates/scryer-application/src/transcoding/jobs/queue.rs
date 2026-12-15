@@ -31,6 +31,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
 mod placement_wait;
+mod scratch_start;
 mod source_watch;
 
 use super::disc::DiscStage;
@@ -280,6 +281,13 @@ struct ScratchWaits {
     /// append's space check, it shrinks as items are added and goes when
     /// the title is copied or the job ends. A space check counts it as used.
     disc: HashMap<String, u64>,
+    /// The room each running job holds for its run, by job: what the run may
+    /// still write. A space check counts it as used, but for the job's own
+    /// uploads.
+    runs: HashMap<String, u64>,
+    /// Queued jobs whose start waits for room in scratch: each recheck rings
+    /// the dispatcher for them.
+    starts: std::collections::BTreeSet<String>,
     /// Placements that wait to be tried again, by job.
     placements: HashMap<String, placement_wait::PlacementWait>,
     #[cfg(test)]
@@ -372,14 +380,20 @@ impl TranscodeQueue {
         }
     }
 
-    /// The bytes the joins under way and the disc jobs' titles may still
-    /// write.
-    fn scratch_reserved(&self) -> u64 {
+    /// The bytes the joins under way, the disc jobs' titles and the running
+    /// jobs' runs may still write, but for the run of `own`.
+    fn scratch_reserved_except(&self, own: Option<&str>) -> u64 {
         let waits = self.scratch_waits();
+        let runs = waits
+            .runs
+            .iter()
+            .filter(|(job_id, _)| Some(job_id.as_str()) != own)
+            .map(|(_, bytes)| bytes);
         waits
             .reserved
             .values()
             .chain(waits.disc.values())
+            .chain(runs)
             .fold(0u64, |sum, bytes| sum.saturating_add(*bytes))
     }
 
@@ -1466,31 +1480,40 @@ impl AppUseCase {
     }
 
     /// `(available, required)` when the scratch volume has fewer than `need`
-    /// bytes free beyond the floor and the room joins under way hold; one
-    /// read of the volume. A read that fails lets the work go on, and the
-    /// write itself reports.
-    async fn transcode_scratch_short(&self, scratch: &Path, need: u64) -> Option<(u64, u64)> {
+    /// bytes free beyond the floor and the room other work holds (joins under
+    /// way, disc titles, and the runs of jobs other than `own`); one read of
+    /// the volume. A read that fails lets the work go on, and the write
+    /// itself reports.
+    async fn transcode_scratch_short(
+        &self,
+        scratch: &Path,
+        need: u64,
+        own: Option<&str>,
+    ) -> Option<(u64, u64)> {
         let required = need.saturating_add(self.services.config.transcode_scratch_floor);
-        let queue = self.transcode_queue();
+        let free = self.transcode_scratch_free(scratch).await?;
+        let available = free.saturating_sub(self.transcode_queue().scratch_reserved_except(own));
+        (available < required).then_some((available, required))
+    }
+
+    /// The scratch volume's free bytes; `None` when the read failed.
+    async fn transcode_scratch_free(&self, scratch: &Path) -> Option<u64> {
         #[cfg(test)]
-        let free = *queue
+        if let Some(free) = *self
+            .transcode_queue()
             .scratch_free
             .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        #[cfg(not(test))]
-        let free: Option<u64> = None;
-        let free = match free {
-            Some(free) => free,
-            None => match scratch_free_bytes(scratch, SCRATCH_SPACE_READ_TIMEOUT).await {
-                Ok(free) => free,
-                Err(error) => {
-                    warn!(error = %error, "could not read the transcode scratch's free space");
-                    return None;
-                }
-            },
-        };
-        let available = free.saturating_sub(queue.scratch_reserved());
-        (available < required).then_some((available, required))
+            .unwrap_or_else(|poison| poison.into_inner())
+        {
+            return Some(free);
+        }
+        match scratch_free_bytes(scratch, SCRATCH_SPACE_READ_TIMEOUT).await {
+            Ok(free) => Some(free),
+            Err(error) => {
+                warn!(error = %error, "could not read the transcode scratch's free space");
+                None
+            }
+        }
     }
 
     /// Whether Scryer's scratch has room for a new upload of a running job.
@@ -1506,7 +1529,7 @@ impl AppUseCase {
         let short = if queue.holds_disc_scratch(job_id) {
             None
         } else {
-            self.transcode_scratch_short(scratch, 0).await
+            self.transcode_scratch_short(scratch, 0, Some(job_id)).await
         };
         let mut state = queue.state.lock().await;
         let job = state
@@ -2357,6 +2380,7 @@ impl AppUseCase {
                     );
                 }
                 self.transcode_queue().note_disc_scratch(&job);
+                self.transcode_queue().note_run_scratch(&job);
                 state.insert(job);
             }
             state.loaded = true;
@@ -2459,6 +2483,7 @@ impl AppUseCase {
                 assemble.push(job.id.clone());
             }
             self.transcode_queue().note_disc_scratch(&job);
+            self.transcode_queue().note_run_scratch(&job);
             state.insert(job);
         }
         state.runs.extend(runs);
@@ -2657,6 +2682,7 @@ impl AppUseCase {
     fn put_stored_transcode_job(&self, state: &mut QueueState, job: TranscodeJob) {
         let queue = self.transcode_queue();
         queue.note_disc_scratch(&job);
+        queue.note_run_scratch(&job);
         let waiting = !state.runs.contains_key(&job.id);
         if job.state.is_open() {
             state.put(job);
@@ -3231,10 +3257,16 @@ impl AppUseCase {
         if self.transcoding_disabled_by_environment() {
             return Ok(None);
         }
+        // Read once, with the lock released, by the first round that would
+        // start a job.
+        let mut scratch = scratch_start::ScratchRead::Unread;
         loop {
-            let (next, wanted) = self.transcode_dispatch_round().await?;
-            if wanted.is_empty() {
+            let (next, wanted, read_scratch) = self.transcode_dispatch_round(scratch).await?;
+            if wanted.is_empty() && !read_scratch {
                 return Ok(next);
+            }
+            if read_scratch {
+                scratch = self.read_scratch_for_starts().await;
             }
             // Each pair is read once, so the rounds end.
             for wanted in wanted {
@@ -3321,13 +3353,14 @@ impl AppUseCase {
     /// One locked round of a pass, and the proofs its starts still need.
     async fn transcode_dispatch_round(
         &self,
-    ) -> AppResult<(Option<DateTime<Utc>>, Vec<ProofWanted>)> {
+        scratch: scratch_start::ScratchRead,
+    ) -> AppResult<(Option<DateTime<Utc>>, Vec<ProofWanted>, bool)> {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         // Read under the lock: a shutdown sets it before it takes the lock
         // to mark what runs here, so no start follows that marking.
         if queue.stopping.load(std::sync::atomic::Ordering::SeqCst) {
-            return Ok((None, Vec::new()));
+            return Ok((None, Vec::new(), false));
         }
         self.load_transcode_queue(&mut state).await?;
         queue.prune_proofs(&state.jobs);
@@ -3338,7 +3371,7 @@ impl AppUseCase {
                 .await?;
         }
         if state.order.is_empty() {
-            return Ok((None, Vec::new()));
+            return Ok((None, Vec::new(), false));
         }
         let settings = self.load_transcode_settings().await?;
         let now = Utc::now();
@@ -3364,9 +3397,12 @@ impl AppUseCase {
             holding_elsewhere,
         };
         if state.last_pass.as_ref() == Some(&inputs) {
-            return Ok((allowance.changes_at, Vec::new()));
+            return Ok((allowance.changes_at, Vec::new(), false));
         }
         let mut wanted = Vec::new();
+        // Whether a start needs the scratch's free space read, and whether
+        // one waits for room there.
+        let (mut read_scratch, mut short_of_scratch) = (false, false);
         let views_by_id: HashMap<&str, &TranscodeWorkerView> = views
             .iter()
             .map(|view| (view.worker.id.as_str(), view))
@@ -3575,6 +3611,34 @@ impl AppUseCase {
                     busy.insert(worker_id);
                     continue;
                 }
+                match self.start_scratch_room(&job, scratch) {
+                    scratch_start::StartRoom::Fits => {}
+                    scratch_start::StartRoom::Read => {
+                        // The job stays queued for this round and the worker
+                        // is kept for it; the space is read with the lock
+                        // released.
+                        read_scratch = true;
+                        busy.insert(worker_id);
+                        continue;
+                    }
+                    scratch_start::StartRoom::Short {
+                        available,
+                        required,
+                    } => {
+                        // The worker stays free for a job behind it that fits.
+                        short_of_scratch = true;
+                        self.note_transcode_waiting(
+                            &mut state,
+                            &job_id,
+                            refusal::WAITING_FOR_SCRATCH_SPACE,
+                        )
+                        .await;
+                        self.hold_start_for_scratch(&mut state, job, available, required)
+                            .await?;
+                        waiting_before = true;
+                        continue;
+                    }
+                }
                 self.start_transcode_job_on(&mut state, job, view, encoder)
                     .await?;
                 busy.insert(worker_id);
@@ -3616,10 +3680,12 @@ impl AppUseCase {
                 .await;
         }
         inputs.version = state.version;
-        // A round that left a start for its proof decides again once it is
-        // taken.
-        state.last_pass = wanted.is_empty().then_some(inputs);
-        Ok((allowance.changes_at, wanted))
+        // A round that left a start for its proof or the space read decides
+        // again once it is taken, and one with a start short of scratch at
+        // the next ring, as the space it waits for is not among the inputs.
+        state.last_pass =
+            (wanted.is_empty() && !read_scratch && !short_of_scratch).then_some(inputs);
+        Ok((allowance.changes_at, wanted, read_scratch))
     }
 
     /// Hold every proof read at `gate` from now on.
@@ -3747,6 +3813,7 @@ impl AppUseCase {
         job.worker_id = Some(view.worker.id.clone());
         job.executor = TranscodeExecutorKind::of(&view.worker.id);
         job.run += 1;
+        scratch_start::clear_earlier_run_parts(self.transcode_scratch(), &job.id, job.run);
         if ssh_requeue_reason(job.reason.as_deref()).is_some() {
             // The words went with the run that did not hold.
             job.detail = None;
@@ -4005,6 +4072,7 @@ impl AppUseCase {
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.run += 1;
         let run = job.run;
+        scratch_start::clear_earlier_run_parts(self.transcode_scratch(), &job.id, run);
         // The run's choices follow the executor's check-in as it is now.
         plan::note_encoder(
             &mut job.plan,
@@ -4733,11 +4801,12 @@ impl AppUseCase {
     }
 
     /// The recheck task: each [`SCRATCH_RECHECK`], or on a ring, tries every
-    /// waiting join again, and each waiting placement that is due. The joins
+    /// waiting join again, and each waiting placement that is due, and rings
+    /// the dispatcher for the starts that wait for room. The joins
     /// check their space one at a time, and each that finds room holds it
     /// until its join ends, so the same free bytes let one join through, not
-    /// several. A join still short waits again and writes nothing. Ends when
-    /// a recheck finds no join and no placement waiting.
+    /// several. A join or start still short waits again and writes nothing.
+    /// Ends when a recheck finds no join, start or placement waiting.
     async fn recheck_transcode_scratch_waits(&self) {
         let queue = self.transcode_queue();
         loop {
@@ -4746,21 +4815,29 @@ impl AppUseCase {
                 () = queue.scratch_recheck.notified() => {}
             }
             let placements = self.due_transcode_placements().await;
-            let (due, done) = {
+            let (due, starts, done) = {
                 let mut waits = queue.scratch_waits();
                 #[cfg(test)]
                 {
                     waits.rounds += 1;
                 }
                 let due = std::mem::take(&mut waits.jobs);
-                let done = due.is_empty() && placements.is_empty() && waits.placements.is_empty();
+                let starts = !std::mem::take(&mut waits.starts).is_empty();
+                let done = due.is_empty()
+                    && !starts
+                    && placements.is_empty()
+                    && waits.placements.is_empty();
                 if done {
                     waits.waiter = false;
                 }
-                (due, done)
+                (due, starts, done)
             };
             if done {
                 return;
+            }
+            if starts {
+                // A start still short waits again in the pass this rings.
+                queue.ring();
             }
             for job_id in due.into_iter().chain(placements) {
                 self.spawn_transcode_assembly(job_id);
@@ -4987,7 +5064,7 @@ impl AppUseCase {
             let (short, freed) = {
                 let _check = queue.scratch_check.lock().await;
                 let freed = queue.scratch_waits().freed;
-                let short = self.transcode_scratch_short(scratch, need).await;
+                let short = self.transcode_scratch_short(scratch, need, None).await;
                 if short.is_none() {
                     reservation = Some(ScratchReservation::take(&queue, job_id, need));
                 }
@@ -5212,7 +5289,7 @@ impl AppUseCase {
             let (short, freed) = {
                 let _check = queue.scratch_check.lock().await;
                 let freed = queue.scratch_waits().freed;
-                let short = self.transcode_scratch_short(&scratch, need).await;
+                let short = self.transcode_scratch_short(&scratch, need, None).await;
                 if short.is_none() {
                     queue.scratch_waits().disc.insert(job_id.to_string(), need);
                 }

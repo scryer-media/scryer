@@ -226,6 +226,14 @@ fn source_changed() -> LinkError {
     )
 }
 
+/// Whether a write failed because its volume is out of space or quota.
+fn out_of_space(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded
+    )
+}
+
 fn io_error(what: &str, error: &io::Error) -> LinkError {
     LinkError::new(ErrorKind::Io, format!("{what}: {error}"))
 }
@@ -973,18 +981,35 @@ impl LinkJobs {
             Err(error) => return Err(error.into()),
         };
         let part = self.part(sink, worker_id, upload).await?;
-        self.blocking(move || {
-            if crc != Some(crc64(&data)) {
-                return Err(LinkError::new(
-                    ErrorKind::UploadMismatch,
-                    "the block does not match its CRC64-NVMe",
-                ));
-            }
-            Disk::process()
-                .write_all_at_blocking(&part.path, &part.file, &data, offset)
-                .map_err(|error| io_error("write an upload block", &error.into()))
-        })
-        .await?;
+        let full = self
+            .blocking(move || {
+                if crc != Some(crc64(&data)) {
+                    return Err(LinkError::new(
+                        ErrorKind::UploadMismatch,
+                        "the block does not match its CRC64-NVMe",
+                    ));
+                }
+                match Disk::process().write_all_at_blocking(&part.path, &part.file, &data, offset) {
+                    Ok(()) => Ok(false),
+                    Err(error) => {
+                        let error: io::Error = error.into();
+                        if out_of_space(&error) {
+                            Ok(true)
+                        } else {
+                            Err(io_error("write an upload block", &error))
+                        }
+                    }
+                }
+            })
+            .await?;
+        if full {
+            // The job records that it waits for scratch space, and the worker
+            // sends the block again.
+            sink.scratch_room(upload.job()).await;
+            return Err(
+                LinkError::new(ErrorKind::Busy, "Scryer's transcode scratch is full").into(),
+            );
+        }
         block.written();
         Ok(())
     }

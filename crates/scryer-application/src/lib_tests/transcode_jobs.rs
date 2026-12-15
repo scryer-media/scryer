@@ -2625,12 +2625,13 @@ async fn a_join_waits_for_scratch_space_instead_of_failing() {
     let assembler = Arc::new(CountingAssembler::default());
     f.app.services.config.transcode_assembler = assembler.clone();
     f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
-    let floor = u64::MAX / 2;
-    f.app.services.config.transcode_scratch_floor = floor;
     let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
     let worker = f.worker("Only", software_worker()).await;
     let job = f.queue(&f.media_file("file-a").await, &profile).await;
     f.pass().await;
+    // Set once the job runs: the start checks its room too.
+    let floor = u64::MAX / 2;
+    f.app.services.config.transcode_scratch_floor = floor;
 
     let mut paths = Vec::new();
     for (segment, name) in [(Some(0), "r1-v0.mkv"), (None, "r1-side.mkv")] {
@@ -2731,7 +2732,6 @@ async fn joins_waiting_for_scratch_share_one_recheck_that_writes_nothing() {
     let assembler = Arc::new(CountingAssembler::default());
     f.app.services.config.transcode_assembler = assembler.clone();
     f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
-    f.app.services.config.transcode_scratch_floor = u64::MAX / 2;
     // Only a ring rechecks: the timer never fires within the test.
     f.app
         .transcode_queue()
@@ -2743,6 +2743,8 @@ async fn joins_waiting_for_scratch_share_one_recheck_that_writes_nothing() {
         queued.push(f.queue(&f.media_file(file).await, &profile).await.id);
     }
     f.pass().await;
+    // Set once the jobs run: the start checks their room too.
+    f.app.services.config.transcode_scratch_floor = u64::MAX / 2;
     // Each job with the worker it was given.
     let mut jobs = Vec::new();
     for job_id in queued {
@@ -2861,7 +2863,6 @@ async fn freed_room_for_one_join_lets_one_waiting_join_through() {
     f.app.services.config.transcode_scratch_floor = 0;
     let queue = f.app.transcode_queue();
     queue.set_scratch_recheck_every(SCRATCH_RECHECK_NEVER);
-    queue.set_scratch_free(0);
     let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
     let mut queued = Vec::new();
     for (worker, file) in [("One", "file-a"), ("Two", "file-b")] {
@@ -2869,6 +2870,8 @@ async fn freed_room_for_one_join_lets_one_waiting_join_through() {
         queued.push(f.queue(&f.media_file(file).await, &profile).await.id);
     }
     f.pass().await;
+    // Set once the jobs run: the start checks their room too.
+    queue.set_scratch_free(0);
     // Each job with the worker it was given.
     let mut jobs = Vec::new();
     for job_id in queued {
@@ -3063,11 +3066,12 @@ async fn a_running_job_notes_and_clears_a_wait_for_scratch_space() {
     let mut f = fixture();
     let scratch = tempfile::tempdir().expect("scratch");
     f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
-    f.app.services.config.transcode_scratch_floor = u64::MAX / 2;
     let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
     f.worker("Only", software_worker()).await;
     let job = f.queue(&f.media_file("file-a").await, &profile).await;
     f.pass().await;
+    // Set once the job runs: the start checks its room too.
+    f.app.services.config.transcode_scratch_floor = u64::MAX / 2;
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
 
     assert!(!f.app.transcode_scratch_room(&job.id).await);
@@ -3090,6 +3094,192 @@ async fn a_running_job_notes_and_clears_a_wait_for_scratch_space() {
     let clear = f.job(&job.id).await;
     assert_eq!(clear.reason, None);
     assert!(clear.reason_facts.is_empty());
+}
+
+/// The synthetic fixture's source size: a run may write its pieces and its
+/// join's output, each at most this.
+const SOURCE_BYTES: u64 = 4_000_000;
+
+/// Take every ring the dispatcher has waiting.
+async fn drain_rings(f: &Fixture) {
+    while f.app.transcode_queue().take_ring().await {}
+}
+
+#[tokio::test]
+async fn a_job_without_room_in_scratch_waits_to_start_and_starts_once_room_returns() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let queue = f.app.transcode_queue();
+    queue.set_scratch_recheck_every(SCRATCH_RECHECK_NEVER);
+    queue.set_scratch_free(2 * SOURCE_BYTES - 1);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+
+    let waiting = f.job(&job.id).await;
+    assert_eq!(waiting.state, TranscodeJobState::Queued);
+    assert_eq!(
+        waiting.reason.as_deref(),
+        Some(refusal::WAITING_FOR_SCRATCH_SPACE)
+    );
+    assert_eq!(
+        fact(&waiting, refusal::REQUIRED_BYTES_FACT),
+        Some((2 * SOURCE_BYTES).to_string().as_str()),
+        "the pieces and the join's output"
+    );
+    assert_eq!(
+        fact(&waiting, refusal::AVAILABLE_BYTES_FACT),
+        Some((2 * SOURCE_BYTES - 1).to_string().as_str())
+    );
+    assert_eq!(queue.starts_waiting_for_scratch(), vec![job.id.clone()]);
+    assert_eq!(queue.run_scratch_held_by(&job.id), None);
+    let writes = f.jobs.writes();
+    f.pass().await;
+    assert_eq!(
+        f.jobs.writes(),
+        writes,
+        "a wait already noted is not written again"
+    );
+
+    // Room returns: the recheck rings the dispatcher, and the job starts.
+    queue.set_scratch_free(2 * SOURCE_BYTES);
+    drain_rings(&f).await;
+    let rounds = queue.scratch_waiting().3;
+    queue.recheck_scratch();
+    wait_for("the recheck to run", || async {
+        (queue.scratch_waiting().3 > rounds).then_some(())
+    })
+    .await;
+    assert!(queue.take_ring().await, "the recheck rang the dispatcher");
+    f.pass().await;
+    let running = f.job(&job.id).await;
+    assert_eq!(running.state, TranscodeJobState::Running);
+    assert_eq!(running.reason, None);
+    assert!(running.reason_facts.is_empty());
+    assert_eq!(queue.run_scratch_held_by(&job.id), Some(2 * SOURCE_BYTES));
+}
+
+#[tokio::test]
+async fn a_running_job_s_room_counts_against_other_starts_and_not_its_own_uploads() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let queue = f.app.transcode_queue();
+    queue.set_scratch_recheck_every(SCRATCH_RECHECK_NEVER);
+    // Room for one run and a byte short of a second.
+    queue.set_scratch_free(4 * SOURCE_BYTES - 1);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let mut queued = Vec::new();
+    for (worker, file) in [("One", "file-a"), ("Two", "file-b")] {
+        f.worker(worker, software_worker()).await;
+        queued.push(f.queue(&f.media_file(file).await, &profile).await.id);
+    }
+    f.pass().await;
+    let (first, second) = (f.job(&queued[0]).await, f.job(&queued[1]).await);
+    assert_eq!(first.state, TranscodeJobState::Running);
+    assert_eq!(second.state, TranscodeJobState::Queued);
+    assert_eq!(
+        fact(&second, refusal::AVAILABLE_BYTES_FACT),
+        Some((2 * SOURCE_BYTES - 1).to_string().as_str()),
+        "the running job's room is counted as used"
+    );
+    assert!(
+        f.app.transcode_scratch_room(&first.id).await,
+        "the running job's uploads fit in the room it holds"
+    );
+
+    // An uploaded piece fills part of the room the run holds.
+    let worker = first.worker_id.clone().expect("given a worker");
+    f.app
+        .record_transcode_piece(
+            &worker,
+            &first.id,
+            TranscodePiece {
+                run: first.run,
+                segment: Some(0),
+                path: scratch
+                    .path()
+                    .join("r1-v0.mkv")
+                    .to_string_lossy()
+                    .into_owned(),
+                size: 1_000,
+                crc: None,
+                item: None,
+            },
+        )
+        .await
+        .expect("recorded");
+    assert_eq!(
+        queue.run_scratch_held_by(&first.id),
+        Some(2 * SOURCE_BYTES - 1_000)
+    );
+
+    // The first job ends and gives its room back: the second starts.
+    f.app
+        .cancel_transcode_job(&f.admin, &first.id)
+        .await
+        .expect("cancelled");
+    assert_eq!(queue.run_scratch_held_by(&first.id), None);
+    f.pass().await;
+    assert_eq!(f.job(&second.id).await.state, TranscodeJobState::Running);
+}
+
+#[tokio::test]
+async fn a_new_run_deletes_only_the_unfinished_uploads_of_earlier_runs() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.run, 1);
+
+    let folder = scratch.path().join(&job.id);
+    std::fs::create_dir_all(&folder).expect("job folder");
+    let earlier = ["r1-v0.part", "r1-side.part"];
+    let kept = [
+        "r2-v0.part",
+        "r1-v0.mkv",
+        "synthetic-notes.part",
+        "r1-side.part.bak",
+    ];
+    for name in earlier.iter().chain(kept.iter()) {
+        std::fs::write(folder.join(name), b"synthetic").expect("written");
+    }
+
+    // The job goes back to the queue and starts its second run.
+    f.app
+        .transcode_job_refused_by_worker(
+            &worker,
+            &job.id,
+            crate::transcoding::jobs::TranscodeWorkerRefusal::HoldsAnother,
+        )
+        .await
+        .expect("handled");
+    f.pass().await;
+    f.app
+        .transcode_worker_status(&worker, None)
+        .await
+        .expect("answered");
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.run, 2);
+
+    wait_for("the earlier run's uploads to go", || async {
+        earlier
+            .iter()
+            .all(|name| !folder.join(name).exists())
+            .then_some(())
+    })
+    .await;
+    for name in kept {
+        assert!(folder.join(name).exists(), "{name} is kept");
+    }
 }
 
 #[tokio::test]

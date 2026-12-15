@@ -1065,3 +1065,17 @@ fn a_run_of_another_source_is_given_the_source_before_its_pass() {
         Push::Pass { run: 3, .. }
     ));
 }
+
+#[test]
+fn only_a_full_volume_or_quota_makes_an_upload_wait_for_scratch() {
+    for kind in [io::ErrorKind::StorageFull, io::ErrorKind::QuotaExceeded] {
+        assert!(out_of_space(&io::Error::from(kind)), "{kind:?}");
+    }
+    for kind in [
+        io::ErrorKind::PermissionDenied,
+        io::ErrorKind::NotFound,
+        io::ErrorKind::Other,
+    ] {
+        assert!(!out_of_space(&io::Error::from(kind)), "{kind:?}");
+    }
+}
