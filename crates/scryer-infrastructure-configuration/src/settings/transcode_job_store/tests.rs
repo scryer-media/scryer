@@ -1039,8 +1039,7 @@ async fn a_workers_report_is_kept_for_its_own_run_only() {
 
 fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
     use scryer_application::transcoding::jobs::disc::{
-        DiscChapter, DiscClipFile, DiscItem, DiscRemux, DiscStage, DiscTrack, DiscTrackKind,
-        RemuxTrack,
+        DiscChapter, DiscItem, DiscRemux, DiscStage, DiscTrack, DiscTrackKind, RemuxTrack,
     };
     let mut disc = job(id, "unused", minute);
     disc.subject = TranscodeSubject::DiscImport {
@@ -1085,10 +1084,11 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
         }],
         forced_subtitle: None,
         stage: DiscStage::Remux,
-        clips: vec![DiscClipFile {
-            name: "00010.m2ts".to_string(),
-            size: 192 * 2000,
-        }],
+        clip_records: [(
+            "BDMV/STREAM/00010.m2ts".to_string(),
+            "synthetic-record".to_string(),
+        )]
+        .into(),
         appended: 0,
         dolby_vision_layer: Some(0x1015),
     });
