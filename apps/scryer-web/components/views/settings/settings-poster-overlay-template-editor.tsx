@@ -129,6 +129,19 @@ export function SettingsPosterOverlayTemplateEditor({
   );
   const [selected, setSelected] = React.useState(0);
   const [svgOpen, setSvgOpen] = React.useState(false);
+  // The name is checked once a save is tried, and the field says so.
+  const [saveTried, setSaveTried] = React.useState(false);
+  const nameInputRef = React.useRef<HTMLInputElement>(null);
+  const nameMissing = saveTried && !draft.name.trim();
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    setSaveTried(true);
+    if (!draft.name.trim()) {
+      event.preventDefault();
+      nameInputRef.current?.focus();
+      return;
+    }
+    onSave(event);
+  };
 
   const selectedIndex =
     elements && elements.length > 0
@@ -208,7 +221,8 @@ export function SettingsPosterOverlayTemplateEditor({
     <form
       id="settings-poster-overlays-template-form"
       className="space-y-4 border-t border-[var(--scry-border3)] p-4"
-      onSubmit={onSave}
+      onSubmit={submit}
+      noValidate
     >
       <div className="space-y-1.5">
         <Label htmlFor="settings-poster-overlays-template-name">
@@ -216,14 +230,29 @@ export function SettingsPosterOverlayTemplateEditor({
         </Label>
         <Input
           id="settings-poster-overlays-template-name"
+          ref={nameInputRef}
           value={draft.name}
           disabled={busy}
+          aria-invalid={nameMissing || undefined}
+          aria-describedby={
+            nameMissing
+              ? "settings-poster-overlays-template-name-error"
+              : undefined
+          }
           onChange={(event) =>
             setDraft((current) =>
               current ? { ...current, name: event.target.value } : current,
             )
           }
         />
+        {nameMissing ? (
+          <p
+            id="settings-poster-overlays-template-name-error"
+            className="text-sm text-destructive"
+          >
+            {t("settings.overlays.templateNameRequired")}
+          </p>
+        ) : null}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,340px)]">

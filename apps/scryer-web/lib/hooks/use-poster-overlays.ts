@@ -174,7 +174,9 @@ export function usePosterOverlays() {
       try {
         const result = await client.mutation(document, variables).toPromise();
         if (result.error || !result.data) {
-          showStatus(overlayErrorMessage(result.error, t, t(failureKey)));
+          showStatus(overlayErrorMessage(result.error, t, t(failureKey)), {
+            level: "ERROR",
+          });
           return null;
         }
         const data = result.data as Record<string, unknown>;
@@ -283,7 +285,7 @@ export function usePosterOverlays() {
         false,
       );
       if (saved) {
-        showStatus(t("settings.overlays.settingsSaved"));
+        showStatus(t("settings.overlays.settingsSaved"), { level: "SUCCESS" });
       }
       return saved !== null;
     },
@@ -429,7 +431,7 @@ export function usePosterOverlays() {
       true,
     );
     if (result) {
-      showStatus(t("settings.overlays.rebuildQueued"));
+      showStatus(t("settings.overlays.rebuildQueued"), { level: "SUCCESS" });
     }
   }, [run, showStatus, t]);
 
@@ -454,6 +456,7 @@ export function usePosterOverlays() {
         t("settings.overlays.reverted", {
           count: Number(result.revertAllOverlays ?? 0),
         }),
+        { level: "SUCCESS" },
       );
     }
     return result !== null;
@@ -474,6 +477,7 @@ export function usePosterOverlays() {
             t,
             t("settings.overlays.loadError"),
           ),
+          { level: "ERROR" },
         );
         return null;
       }
@@ -595,6 +599,7 @@ export function usePosterPushTargets(active: boolean) {
               t,
               t("settings.overlays.saveError"),
             ),
+            { level: "ERROR" },
           );
           return;
         }
@@ -605,6 +610,7 @@ export function usePosterPushTargets(active: boolean) {
               server: target.displayName,
             },
           ),
+          { level: "SUCCESS" },
         );
         await reload();
       } finally {
