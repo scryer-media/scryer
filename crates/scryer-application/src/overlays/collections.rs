@@ -869,6 +869,7 @@ impl AppPosterOverlayServices {
             })
             .collect::<HashMap<_, _>>();
         // What each item should carry, and the rows recorded for it.
+        #[allow(clippy::type_complexity)]
         let mut wanted_by_item: BTreeMap<&str, Vec<(&MemberKey, &(String, String))>> =
             BTreeMap::new();
         for entry in desired {

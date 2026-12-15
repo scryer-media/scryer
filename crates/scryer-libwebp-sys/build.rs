@@ -8,6 +8,9 @@
 //! call those units, which they do only after `VP8GetCPUInfo` finds the
 //! instructions on the running CPU.
 
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#![allow(clippy::disallowed_methods)]
+
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};

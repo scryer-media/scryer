@@ -419,20 +419,20 @@ impl TranscodeProfileDraft {
     /// Trims the name and every expert text, and drops expert texts left empty.
     pub fn normalized(mut self) -> Self {
         self.name = self.name.trim().to_string();
-        if let Some(video) = self.video.as_mut() {
-            if let Some(ffmpeg) = video.ffmpeg.as_mut() {
-                for value in [
-                    &mut ffmpeg.encoder,
-                    &mut ffmpeg.preset,
-                    &mut ffmpeg.tune,
-                    &mut ffmpeg.pixel_format,
-                    &mut ffmpeg.tone_map,
-                    &mut ffmpeg.scaler,
-                    &mut ffmpeg.encoder_params,
-                    &mut ffmpeg.extra_args,
-                ] {
-                    trim_optional(value);
-                }
+        if let Some(video) = self.video.as_mut()
+            && let Some(ffmpeg) = video.ffmpeg.as_mut()
+        {
+            for value in [
+                &mut ffmpeg.encoder,
+                &mut ffmpeg.preset,
+                &mut ffmpeg.tune,
+                &mut ffmpeg.pixel_format,
+                &mut ffmpeg.tone_map,
+                &mut ffmpeg.scaler,
+                &mut ffmpeg.encoder_params,
+                &mut ffmpeg.extra_args,
+            ] {
+                trim_optional(value);
             }
         }
         if let Some(ffmpeg) = self.audio.as_mut().and_then(|audio| audio.ffmpeg.as_mut()) {

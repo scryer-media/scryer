@@ -33,6 +33,9 @@
 //! - `SCRYER_LAB_ACT_AFTER`, `SCRYER_LAB_RESUME`: set by the cases that need
 //!   them; see where they are read.
 
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#![allow(clippy::disallowed_methods)]
+
 use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};

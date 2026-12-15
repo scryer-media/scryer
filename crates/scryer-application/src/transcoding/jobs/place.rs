@@ -233,6 +233,7 @@ async fn unchanged_original(
 
 /// Where a placement stands before anything is read or written for it: an
 /// earlier run already placed the file, or it is still to place.
+#[allow(clippy::large_enum_variant)]
 enum PlacementStart {
     Placed(PlacedTranscode),
     ToPlace(ToPlace),

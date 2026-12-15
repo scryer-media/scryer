@@ -860,7 +860,7 @@ mod tests {
         // A clock a whole day or more from UTC is not a clock.
         for sent in [1440, -1440] {
             assert_eq!(
-                reason(offset(Some(sent)).err().expect("refused")),
+                reason(offset(Some(sent)).expect_err("refused")),
                 Some(refusal::INTERFACE_FILTER_DATE_INVALID),
                 "{sent}"
             );

@@ -68,8 +68,8 @@
 //! Each segment must hold exactly one video track whose entry (everything
 //! but its number and uid) matches the first segment's, must start with a
 //! key frame, must not repeat a timestamp, and must start after the
-//! previous segment's last frame by at most one frame: `ceil(DefaultDuration)
-//! + 1` ticks, or, without a DefaultDuration, the previous segment's largest
+//! previous segment's last frame by at most one frame:
+//! `ceil(DefaultDuration) + 1` ticks, or, without a DefaultDuration, the previous segment's largest
 //! frame step.
 //!
 //! # Side pieces and the ledger
@@ -246,6 +246,11 @@
 //! [`JoinError::reason`] code. A refusal can come after part of the output
 //! is written; the caller discards the sink's contents. The join never
 //! creates, moves or deletes files.
+
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+// A test names one window or one packet range as a list of one.
+#![cfg_attr(test, allow(clippy::single_range_in_vec_init))]
 
 mod append;
 mod digest;

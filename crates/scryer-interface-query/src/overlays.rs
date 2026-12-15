@@ -358,10 +358,10 @@ mod episode_master_selection_tests {
     #[tokio::test]
     async fn only_the_episode_fields_ask_for_the_episode_walk() {
         assert_eq!(parts_for("failed topFailureReason").await, (false, true));
-        assert_eq!(parts_for("topFailureReason").await.0, false);
+        assert!(!parts_for("topFailureReason").await.0);
         assert_eq!(parts_for("failed").await, (false, true));
         assert_eq!(parts_for("withFile failed").await, (true, true));
-        assert_eq!(parts_for("ready").await.0, true);
-        assert_eq!(parts_for("pending").await.0, true);
+        assert!(parts_for("ready").await.0);
+        assert!(parts_for("pending").await.0);
     }
 }

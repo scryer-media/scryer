@@ -3,6 +3,8 @@
 //! upstream artwork, refuse an overlaid "original", and revert.
 
 #![cfg(feature = "image-processing")]
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#![allow(clippy::disallowed_methods)]
 
 use std::collections::{HashMap, HashSet};
 use std::io::Cursor;
@@ -4835,7 +4837,7 @@ async fn seed_walks(datastore: &StoreDatastore) {
             .await;
         }
         for (k, connection) in ["walk-on", "walk-off", "walk-none"].iter().enumerate() {
-            if (n as usize + k) % 2 == 0 {
+            if (n as usize + k).is_multiple_of(2) {
                 for item in 0..(1 + n % 2) {
                     push_row(datastore, connection, &id, &format!("item-{item}"), n).await;
                 }
@@ -5200,7 +5202,7 @@ async fn badge_inputs_match_the_fields_of_the_full_read() {
     for n in 0..40u32 {
         let title = format!("walk-{n:03}");
         for (k, source) in ["tmdb", "tvdb", "imdb"].iter().enumerate() {
-            if (n as usize + k) % 3 != 0 {
+            if !(n as usize + k).is_multiple_of(3) {
                 let id = if *source == "imdb" {
                     format!("tt{:07}", 100 + n)
                 } else {

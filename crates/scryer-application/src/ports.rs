@@ -6374,6 +6374,7 @@ fn unfinished_library_scan_replay_event_types() -> Vec<DomainEventType> {
 
 const UNFINISHED_LIBRARY_SCAN_REPLAY_BATCH_LIMIT: usize = 500;
 
+#[allow(clippy::too_many_arguments)]
 #[async_trait]
 pub trait DomainEventRepository: Send + Sync {
     async fn import_space_notification_delivered(

@@ -4062,10 +4062,6 @@ async fn record_manual_hold_reason(
     }
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "manual execution carries explicit user mappings, trusted root, and durable release evidence"
-)]
 /// The quality profile one mapping's file is imported for: the operator's
 /// pick, else the download's own (main for a download Scryer did not grab).
 fn manual_import_mapping_profile_slot<'a>(
@@ -4121,6 +4117,10 @@ async fn ensure_manual_import_profile_slots_on_title(
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "manual execution carries explicit user mappings, trusted root, and durable release evidence"
+)]
 async fn execute_manual_import_with_release_evidence_inner(
     app: &AppUseCase,
     actor: &User,

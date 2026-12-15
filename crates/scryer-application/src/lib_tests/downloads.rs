@@ -30200,7 +30200,7 @@ async fn a_clear_disc_is_copied_by_a_job_and_its_title_placed_by_the_import() {
     );
     assert_eq!(
         crate::import_workflow::disc_import::disc_read_override::reads(),
-        [root.clone()],
+        std::slice::from_ref(&root),
         "one disc read"
     );
     let jobs = open_transcode_jobs(&fixture).await;

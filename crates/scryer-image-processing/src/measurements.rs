@@ -127,7 +127,7 @@ fn poster_pixel(x: u32, y: u32, width: u32, height: u32, state: u32) -> image::R
     let cell = (width as f32 * 0.8 / (title.len() as f32 * 6.0)).max(1.0);
     let (left, top) = (width as f32 * 0.1, height as f32 * 0.78);
     let (gx, gy) = ((x as f32 - left) / cell, (y as f32 - top) / cell);
-    if gx >= 0.0 && gy >= 0.0 && gy < 7.0 {
+    if gx >= 0.0 && (0.0..7.0).contains(&gy) {
         let (index, column) = ((gx / 6.0) as usize, gx as usize % 6);
         if index < title.len()
             && column < 5
@@ -338,7 +338,9 @@ fn avif_encode_threads() {
         let picture = source(w, h, Source::Poster);
         let opaque: Vec<u8> = picture
             .as_raw()
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|px| [px[0], px[1], px[2], 255])
             .collect();
         let encode = || encode_rgba8(&opaque, w, h, speed, quality, None).unwrap();
@@ -356,8 +358,8 @@ fn avif_encode_threads() {
         }
         let together = |shared: bool| {
             std::thread::scope(|scope| {
-                for index in 0..4 {
-                    let pool = if shared { &pools[2] } else { &singles[index] };
+                for single in singles.iter().take(4) {
+                    let pool = if shared { &pools[2] } else { single };
                     scope.spawn(move || std::hint::black_box(pool.install(encode)));
                 }
             });

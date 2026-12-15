@@ -959,6 +959,7 @@ impl AppPosterOverlayServices {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn render_one(
         &self,
         title_id: &str,
@@ -1008,6 +1009,7 @@ impl AppPosterOverlayServices {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn render_title(
         &self,
         title_id: &str,
@@ -1087,6 +1089,7 @@ impl AppPosterOverlayServices {
     }
 
     /// Bring one title's copies up to date as its inputs say.
+    #[allow(clippy::too_many_arguments)]
     async fn draw_title(
         &self,
         title_id: &str,

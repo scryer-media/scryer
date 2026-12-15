@@ -55,11 +55,9 @@ impl Crc64 {
     pub fn update(&mut self, data: &[u8]) {
         let t = &TABLES;
         let mut crc = self.state;
-        let mut chunks = data.chunks_exact(8);
-        for chunk in &mut chunks {
-            let mut word = [0u8; 8];
-            word.copy_from_slice(chunk);
-            crc ^= u64::from_le_bytes(word);
+        let (words, rest) = data.as_chunks::<8>();
+        for word in words {
+            crc ^= u64::from_le_bytes(*word);
             crc = t[7][(crc & 0xff) as usize]
                 ^ t[6][((crc >> 8) & 0xff) as usize]
                 ^ t[5][((crc >> 16) & 0xff) as usize]
@@ -69,7 +67,7 @@ impl Crc64 {
                 ^ t[1][((crc >> 48) & 0xff) as usize]
                 ^ t[0][(crc >> 56) as usize];
         }
-        for byte in chunks.remainder() {
+        for byte in rest {
             crc = t[0][((crc ^ u64::from(*byte)) & 0xff) as usize] ^ (crc >> 8);
         }
         self.state = crc;

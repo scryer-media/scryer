@@ -260,6 +260,7 @@ impl AppUseCase {
             .await
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn set_tracked_rule_pack_settings(
         &self,
         actor: &User,

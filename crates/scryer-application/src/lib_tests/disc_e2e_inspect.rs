@@ -626,6 +626,7 @@ pub(super) fn irregular_video_steps(
 /// from the track's mean step by more than `threshold_ms`, outside the seams:
 /// (track number, count, first few as (time ms, step ms)), and the mean
 /// step in ms.
+#[allow(clippy::type_complexity)]
 pub(super) fn audio_irregularities(
     file: &Inspected,
     threshold_ms: f64,

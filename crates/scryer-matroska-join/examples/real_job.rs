@@ -30,6 +30,9 @@
 //! track <n> <skip> <keep|-> <resume|->
 //! ```
 
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#![allow(clippy::disallowed_methods)]
+
 use std::fs::{self, File};
 use std::io::{self, BufReader, Read};
 use std::os::unix::fs::FileExt;

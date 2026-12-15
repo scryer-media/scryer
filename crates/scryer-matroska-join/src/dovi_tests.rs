@@ -664,9 +664,9 @@ fn resuming_a_layered_append_gives_the_same_bytes() {
         let mut rec = Cursor::new(vec![]);
         {
             let mut a = Appender::open_layered(p.clone(), layers(3), &mut out, &mut rec).unwrap();
-            for i in 0..k {
+            for (i, piece) in pieces.iter().enumerate().take(k) {
                 assert_eq!(a.next_item(), Some(i));
-                a.append(&pieces[i]).unwrap();
+                a.append(piece).unwrap();
             }
         }
         let mixed: Vec<Vec<u8>> = (0..pieces.len())

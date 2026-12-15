@@ -222,14 +222,7 @@ impl ServiceTracker {
         &self,
         receiver: &mut broadcast::Receiver<ServiceStatus>,
     ) -> Vec<ServiceStatus> {
-        loop {
-            match receiver.try_recv() {
-                Ok(_) | Err(broadcast::error::TryRecvError::Lagged(_)) => {}
-                Err(
-                    broadcast::error::TryRecvError::Empty | broadcast::error::TryRecvError::Closed,
-                ) => break,
-            }
-        }
+        while let Ok(_) | Err(broadcast::error::TryRecvError::Lagged(_)) = receiver.try_recv() {}
         self.list()
     }
 

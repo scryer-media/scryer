@@ -31,6 +31,7 @@ const PLEX_SERVICE_HOST: &str = "plex.tv";
 pub(crate) struct PlexPush {
     pub(super) connections: Arc<dyn MediaServerConnectionRepository>,
     pub(super) client: Arc<dyn PosterOverlayPlexClient>,
+    #[allow(clippy::type_complexity)]
     cache: Arc<Mutex<Option<(Instant, Vec<MediaServerConnection>)>>>,
     maintenance: Arc<Mutex<MaintenanceCache>>,
     /// When deferred work should run: the end of the earliest maintenance

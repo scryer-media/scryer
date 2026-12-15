@@ -178,6 +178,7 @@ fn encoding_in_scryer_makes_av1_with_no_hardware_choice() {
 
 #[test]
 fn simple_offers_only_its_own_choices() {
+    #[allow(clippy::type_complexity)]
     let cases: Vec<(fn(&mut TranscodeProfileDraft), &str, &str)> = vec![
         (
             |d| d.video.as_mut().unwrap().resolution = TranscodeResolution::P2160,

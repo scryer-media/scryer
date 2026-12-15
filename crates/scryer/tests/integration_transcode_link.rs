@@ -4,6 +4,9 @@
 //! register mutation gives, check-in, heartbeat, log, the control stream,
 //! reconnecting by key, and revocation ending the connection.
 
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#![allow(clippy::disallowed_methods)]
+
 mod common;
 
 use std::net::SocketAddr;

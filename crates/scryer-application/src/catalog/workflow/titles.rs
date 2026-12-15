@@ -1463,6 +1463,7 @@ impl AppUseCase {
     /// for, block or are replaced by it: each profile of a title keeps its own
     /// copy, and a second copy of the same release is stopped by the
     /// other-profile hold, not here.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn find_blocking_download_submissions_in_state(
         title: &Title,
         scope: &SubmissionScope,

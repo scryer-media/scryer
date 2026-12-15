@@ -545,6 +545,7 @@ use crate::import::disc_folder_pick::MAX_DISC_FOLDERS_READ;
 /// the film is a hold. With a pick, only the picked clip's folder is read.
 /// The chosen folder's clip directory is then listed once. The disc download
 /// is only read.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn start_disc_import(
     app: &AppUseCase,
     actor: &User,

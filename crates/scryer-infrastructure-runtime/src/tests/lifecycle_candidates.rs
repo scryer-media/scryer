@@ -3873,6 +3873,7 @@ async fn poster_deletion_dates_take_the_earliest_counting_candidate_per_subject(
             .expect("seeded row")
             .due_at
     };
+    #[allow(clippy::type_complexity)]
     let found: Vec<(
         String,
         String,
@@ -4196,6 +4197,7 @@ async fn poster_deletion_dates_match_the_inner_join_read_on_sampled_statistics()
         .list_poster_deletion_dates(&title_ids)
         .await
         .expect("read poster dates");
+    #[allow(clippy::type_complexity)]
     let found: Vec<(
         String,
         String,
@@ -4214,6 +4216,7 @@ async fn poster_deletion_dates_match_the_inner_join_read_on_sampled_statistics()
             )
         })
         .collect();
+    #[allow(clippy::type_complexity)]
     let expected: Vec<(
         String,
         String,
@@ -4549,8 +4552,8 @@ async fn poster_dated_title_pages_walk_every_dated_title_once_in_order() {
                 1 => deletes_title(),
                 _ => deletes_files(),
             };
-            let deletes = n % 3 != 0;
-            let held = n % 7 == 0;
+            let deletes = !n.is_multiple_of(3);
+            let held = n.is_multiple_of(7);
             let title_id = format!("title-{title:03}");
             let library = libraries[(title + n) % libraries.len()];
             let mut row = poster_candidate(

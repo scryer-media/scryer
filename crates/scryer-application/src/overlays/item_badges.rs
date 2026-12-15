@@ -266,6 +266,7 @@ impl ItemBadgePassCounts {
 }
 
 /// One thing to do to an item.
+#[allow(clippy::large_enum_variant)]
 enum Work {
     Badge {
         target: ItemBadgeTarget,
@@ -491,6 +492,7 @@ enum Badged {
 }
 
 /// What restoring one item did.
+#[allow(clippy::enum_variant_names)]
 enum Restored {
     Restored,
     /// An item drawn on an episode master shows an image someone else put

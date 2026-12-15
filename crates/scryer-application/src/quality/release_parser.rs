@@ -354,10 +354,11 @@ fn season_mark_at(tokens: &[&str], at: usize) -> bool {
         }
     }
     for prefix in ["ep", "e"] {
-        if let Some(rest) = lower.strip_prefix(prefix) {
-            if (2..=4).contains(&rest.len()) && rest.chars().all(|ch| ch.is_ascii_digit()) {
-                return true;
-            }
+        if let Some(rest) = lower.strip_prefix(prefix)
+            && (2..=4).contains(&rest.len())
+            && rest.chars().all(|ch| ch.is_ascii_digit())
+        {
+            return true;
         }
     }
     lower.starts_with('第')
@@ -386,10 +387,10 @@ fn air_date_at(tokens: &[&str], at: usize) -> bool {
     if matches!(day.as_str(), "episode" | "episodio") && small(&next) {
         return true;
     }
-    if let Some(number) = day.strip_suffix("hd") {
-        if small(number) {
-            return true;
-        }
+    if let Some(number) = day.strip_suffix("hd")
+        && small(number)
+    {
+        return true;
     }
     let digits = day.chars().take_while(char::is_ascii_digit).count();
     if !(1..=2).contains(&digits) || !matches!(&day[digits..], "st" | "nd" | "rd" | "th") {

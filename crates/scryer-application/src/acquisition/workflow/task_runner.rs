@@ -1964,7 +1964,7 @@ async fn commit_grab_proposal(
                 failures,
                 initiated_by,
                 automatic,
-                release_holds.as_deref_mut(),
+                release_holds,
             )
             .await
             {

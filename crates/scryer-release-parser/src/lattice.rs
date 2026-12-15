@@ -416,6 +416,7 @@ pub(crate) struct Lattice<'a> {
     title_hits: Vec<TitleHit>,
     m_meta: Vec<bool>,
     /// Per token, per in_gap: (choice, score, sets_year, features).
+    #[allow(clippy::type_complexity)]
     m_choices: Vec<[Vec<(MChoice, i32, bool, Fv)>; 2]>,
     episode_hits: Vec<TitleHit>,
     group_spans: Vec<TokenRange>,
@@ -1000,7 +1001,7 @@ impl<'a> Lattice<'a> {
                     {
                         title_hits.push(TitleHit {
                             hit,
-                            score: fv.score(&w),
+                            score: fv.score(w),
                             fv: fv.clone(),
                         });
                     }
@@ -1050,7 +1051,7 @@ impl<'a> Lattice<'a> {
                         evidence: AliasEvidenceKind::EpisodeTitle,
                         score_weight: AliasEvidenceKind::EpisodeTitle.score_weight(),
                     },
-                    score: fv.score(&w),
+                    score: fv.score(w),
                     fv,
                 });
             }
@@ -1150,13 +1151,13 @@ impl<'a> Lattice<'a> {
                     + extra
             })
             .collect();
-        let group_score = group_fv.iter().map(|fv| fv.score(&w)).collect();
+        let group_score = group_fv.iter().map(|fv| fv.score(w)).collect();
         let leading_fv = bf(B::leading_group);
-        let leading_score = leading_fv.score(&w);
+        let leading_score = leading_fv.score(w);
 
         let gates = crate::lattice_attrs::convention_gates(tokens);
         let cued = id_cued(tokens);
-        let ids = propose_identities(tokens, annotations, context, &w, &gates, cued);
+        let ids = propose_identities(tokens, annotations, context, w, &gates, cued);
         let mut noid = Vec::new();
         let noid_entry =
             |family: ParseFamily, fallback: i32, penalty: bool| -> (ParseFamily, i32, Fv) {
@@ -1172,7 +1173,7 @@ impl<'a> Lattice<'a> {
                 if cued {
                     fv.push(tf(T::NoidCue, fi(family)));
                 }
-                (family, fv.score(&w), fv)
+                (family, fv.score(w), fv)
             };
         match context.facet_hint {
             ContextFacetHint::Movie => {
@@ -1230,7 +1231,7 @@ impl<'a> Lattice<'a> {
         if (0..n).any(|index| movie_number_at(tokens, index) && tokens[index].bracket_depth == 0) {
             let (family, _, mut fv) = noid_entry(ParseFamily::Movie, 10, false);
             fv.push(B::movie_word_number as u16);
-            let score = fv.score(&w);
+            let score = fv.score(w);
             noid.retain(|entry| entry.0 != ParseFamily::Movie);
             noid.push((family, score, fv));
         }
@@ -1270,16 +1271,16 @@ impl<'a> Lattice<'a> {
                         out.push((MChoice::Year, fv.clone() + tmpl(3), true));
                     }
                     out.into_iter()
-                        .map(|(c, fv, y)| (c, fv.score(&w), y, fv))
+                        .map(|(c, fv, y)| (c, fv.score(w), y, fv))
                         .collect()
                 };
                 [one(false), one(true)]
             })
             .collect();
 
-        let prefix_score = prefix_fv.iter().map(|fv| fv.score(&w)).collect();
-        let context_miss_score = wv(&w, B::context_title_miss);
-        let empty_title_score = wv(&w, B::empty_title);
+        let prefix_score = prefix_fv.iter().map(|fv| fv.score(w)).collect();
+        let context_miss_score = wv(w, B::context_title_miss);
+        let empty_title_score = wv(w, B::empty_title);
         let mut lattice = Lattice {
             tokens,
             annotations,
@@ -1312,7 +1313,7 @@ impl<'a> Lattice<'a> {
         lattice.add_composite_identities();
         lattice.apply_title_identity_overlap();
         lattice.title_word = (0..n)
-            .map(|index| lattice.title_fv(index).map(|fv| fv.score(&lattice.w)))
+            .map(|index| lattice.title_fv(index).map(|fv| fv.score(lattice.w)))
             .collect();
         lattice.scope_label_debt();
         lattice.language_after_in();
@@ -1564,7 +1565,7 @@ impl<'a> Lattice<'a> {
             let t = &tokens[i];
             if t.separator_before == SeparatorKind::Hyphen
                 && !t.separator_before_has_space
-                && i - 1 >= lead.end_token
+                && i > lead.end_token
                 && word(i)
                 && word(i - 1)
                 && self.title_word[i - 1].is_some_and(|w| w >= 0)
@@ -1641,20 +1642,20 @@ impl<'a> Lattice<'a> {
             return;
         }
         let score = self.title_word[index]
-            .or_else(|| self.title_fv(index).map(|fv| fv.score(&self.w)))
+            .or_else(|| self.title_fv(index).map(|fv| fv.score(self.w)))
             .unwrap_or(0);
         self.title_tmpl[index].push(feature as u16);
-        self.title_word[index] = Some(score + bf(feature).score(&self.w));
+        self.title_word[index] = Some(score + bf(feature).score(self.w));
         // A catalog title phrase over it carries the same evidence.
         for hit in &mut self.title_hits {
             if (hit.hit.token_range.start_token..hit.hit.token_range.end_token).contains(&index) {
                 hit.fv.push(feature as u16);
-                hit.score = hit.fv.score(&self.w);
+                hit.score = hit.fv.score(self.w);
             }
         }
         // Skipping it as part of the leading prefix costs as much.
         self.prefix_fv[index].push(B::held_title_in_prefix as u16);
-        self.prefix_score[index] = self.prefix_fv[index].score(&self.w);
+        self.prefix_score[index] = self.prefix_fv[index].score(self.w);
     }
 
     /// `Title - Movie 2 Subtitle`: the number after a spaced `Movie` word
@@ -1919,9 +1920,9 @@ impl<'a> Lattice<'a> {
                     family: ParseFamily::EpisodeRangePack,
                     identity,
                     evidence: "lattice:range_with_season_scope",
-                    total: fv.score(&self.w),
-                    recogniser: rec_fv.score(&self.w),
-                    context: ctx_fv.score(&self.w),
+                    total: fv.score(self.w),
+                    recogniser: rec_fv.score(self.w),
+                    context: ctx_fv.score(self.w),
                     fv,
                     rec_fv,
                     core: vec![
@@ -1994,9 +1995,9 @@ impl<'a> Lattice<'a> {
                     family: ParseFamily::AnimeAbsolute,
                     identity,
                     evidence: "lattice:part_episode_with_season_scope",
-                    total: fv.score(&self.w),
-                    recogniser: rec_fv.score(&self.w),
-                    context: ctx_fv.score(&self.w),
+                    total: fv.score(self.w),
+                    recogniser: rec_fv.score(self.w),
+                    context: ctx_fv.score(self.w),
                     fv,
                     rec_fv,
                     core: vec![TokenRange::new(scope.start, number.end)],
@@ -2041,9 +2042,9 @@ impl<'a> Lattice<'a> {
                     family: ParseFamily::EpisodeRangePack,
                     identity,
                     evidence: "lattice:range_with_multi_season_scope",
-                    total: fv.score(&self.w),
-                    recogniser: rec_fv.score(&self.w),
-                    context: ctx_fv.score(&self.w),
+                    total: fv.score(self.w),
+                    recogniser: rec_fv.score(self.w),
+                    context: ctx_fv.score(self.w),
                     fv,
                     rec_fv,
                     core: vec![TokenRange::new(range_span.start, scope.end)],
@@ -2078,8 +2079,8 @@ impl<'a> Lattice<'a> {
                 extended.end = pack.end + 2;
                 extended.rec_fv.push(B::pack_plus_extras as u16);
                 extended.fv.push(B::pack_plus_extras as u16);
-                extended.recogniser = extended.rec_fv.score(&self.w);
-                extended.total = extended.fv.score(&self.w);
+                extended.recogniser = extended.rec_fv.score(self.w);
+                extended.total = extended.fv.score(self.w);
                 extended.evidence = "lattice:pack_plus_extras";
                 extended.core = vec![TokenRange::new(pack.start, pack.end + 2)];
                 added.push(extended);
@@ -2611,9 +2612,7 @@ impl<'a> Lattice<'a> {
             if end == self.n || !tokens[i..end].iter().all(tag) {
                 break;
             }
-            for k in i..end {
-                self.title_word[k] = None;
-            }
+            self.title_word[i..end].fill(None);
             i = end;
         }
     }
@@ -2656,9 +2655,7 @@ impl<'a> Lattice<'a> {
                 break;
             }
             if !in_leading {
-                for k in i..end {
-                    self.title_word[k] = None;
-                }
+                self.title_word[i..end].fill(None);
             }
             brackets_before += 1;
             i = end;
@@ -2795,8 +2792,8 @@ impl<'a> Lattice<'a> {
             if !span.evidence.starts_with("family:") {
                 continue;
             }
-            for index in span.start..span.end {
-                if let Some(base) = self.title_base[index].as_mut()
+            for base in &mut self.title_base[span.start..span.end] {
+                if let Some(base) = base.as_mut()
                     && matches!(*base, B::title_word | B::title_numeric | B::title_meta_word)
                 {
                     *base = B::title_identity_overlap;
@@ -3882,6 +3879,7 @@ fn written_season_alias(
     let mut tied = false;
     for start in 0..limit {
         let mut key = String::new();
+        #[allow(clippy::needless_range_loop)]
         for end in start..limit {
             key.push_str(&compact_name(tokens[end].normalized.as_str()));
             let Ok(found) = context
@@ -3999,7 +3997,7 @@ fn scope_words(tokens: &[Token]) -> Vec<bool> {
         }
         // `Part 2` after a season or before a pack word is a cour, not title.
         if norm == "PART"
-            && tokens.get(index + 1).is_some_and(|next| number(next))
+            && tokens.get(index + 1).is_some_and(&number)
             && (out[index - 1]
                 || tokens
                     .get(index + 2)
@@ -4015,8 +4013,7 @@ fn scope_words(tokens: &[Token]) -> Vec<bool> {
 /// `Title.S01E04.Plain.Words.1977`: plain words and then a year follow the
 /// token, so on a movie target it sits inside a film title dated by that year.
 pub(super) fn film_title_year_follows(tokens: &[Token], index: usize) -> bool {
-    let mut words = 0;
-    for token in tokens.iter().skip(index + 1) {
+    for (words, token) in tokens.iter().skip(index + 1).enumerate() {
         let norm = token.normalized.as_str();
         if norm.len() == 4 && norm.bytes().all(|b| b.is_ascii_digit()) {
             return words > 0 && (1900..=2099).contains(&norm.parse::<u32>().unwrap_or(0));
@@ -4027,7 +4024,6 @@ pub(super) fn film_title_year_follows(tokens: &[Token], index: usize) -> bool {
         {
             return false;
         }
-        words += 1;
     }
     false
 }
@@ -4731,8 +4727,8 @@ fn propose_identities(
                         && b - a < 30
                         // `Seasons 1-2 and 4 Episodes of S3`: the range opens
                         // a mixed scope, read whole by the season pack reader.
-                        && !((super::parse_mixed_season_scope_at(tokens, index).is_some()
-                                || super::parse_numbered_mixed_season_scope_at(tokens, index).is_some()))
+                        && !(super::parse_mixed_season_scope_at(tokens, index).is_some()
+                                || super::parse_numbered_mixed_season_scope_at(tokens, index).is_some())
                     {
                         push(
                             &mut out,
@@ -5449,7 +5445,7 @@ fn propose_identities(
                         && !codec_number(tokens, index)
                         && !hyphen_word_number(tokens, index)
                         && !plus_film_number(tokens, index)
-                        && !((tokens.get(index + 1).is_some_and(|next| {
+                        && !(tokens.get(index + 1).is_some_and(|next| {
                                 (next.normalized == "BIT" && next.separator_before == SeparatorKind::Hyphen)
                                     || next.normalized == "СЕЗОН"
                                     // `10 bits`: a bit depth, spaced as well.
@@ -5458,7 +5454,7 @@ fn propose_identities(
                                 matches!(tokens[previous].normalized.as_str(), "СЕЗОН" | "ЧАСТИНА" | "ЧАСТЬ")
                             }) && !tokens.get(index + 1).is_some_and(|next| {
                                 matches!(next.normalized.as_str(), "СЕРИЯ" | "СЕРІЯ" | "СЕРИИ" | "СЕРІЇ" | "ВЫПУСК" | "ЭПИЗОД" | "ЕПІЗОД")
-                            }))))
+                            })))
                     {
                         let after_hyphen = tokens[index].separator_before == SeparatorKind::Hyphen
                             && tokens[index].separator_before_has_space;

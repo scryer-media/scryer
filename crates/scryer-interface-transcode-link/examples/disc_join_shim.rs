@@ -12,6 +12,9 @@
 //! or `failed <fault> <code|-> <track|-> <detail>`. The exit code is 0 when a
 //! line was written.
 
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#![allow(clippy::disallowed_methods)]
+
 use std::path::PathBuf;
 
 use scryer_application::transcoding::jobs::disc::DiscRemux;

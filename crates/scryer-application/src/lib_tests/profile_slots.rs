@@ -667,7 +667,12 @@ async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once(
 
     // Asking again changes nothing and writes nothing.
     let outcome = app
-        .set_titles_added_quality_profile_enabled(&user, &[second.id.clone()], "p1080", true)
+        .set_titles_added_quality_profile_enabled(
+            &user,
+            std::slice::from_ref(&second.id),
+            "p1080",
+            true,
+        )
         .await
         .expect("switch on again");
     assert_eq!(outcome.changed, 0);
@@ -933,7 +938,12 @@ async fn a_bulk_switch_leaves_a_title_that_chose_another_quality_profile_alone()
 
     // Naming the quality profile the title chose switches it under that key.
     let outcome = app
-        .set_titles_added_quality_profile_enabled(&user, &[chose_other.id.clone()], "p480", false)
+        .set_titles_added_quality_profile_enabled(
+            &user,
+            std::slice::from_ref(&chose_other.id),
+            "p480",
+            false,
+        )
         .await
         .expect("switch off the chosen profile");
     assert_eq!(outcome.changed, 1);

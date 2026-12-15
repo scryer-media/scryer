@@ -29,10 +29,10 @@ fn frames(range: Range<u64>, seed: u64) -> Vec<SynthPacket> {
     let mut order = vec![];
     let mut i = range.start;
     while i < range.end {
-        if i % GOP == 0 || i == range.start {
+        if i.is_multiple_of(GOP) || i == range.start {
             order.push(i);
             i += 1;
-        } else if i + 1 < range.end && (i + 1) % GOP != 0 {
+        } else if i + 1 < range.end && !(i + 1).is_multiple_of(GOP) {
             order.push(i + 1);
             order.push(i);
             i += 2;
@@ -737,7 +737,7 @@ fn output_index_sizes_and_duration_are_consistent() {
                     let (_, first) = children_no_crc(&cluster.2)
                         .find(|(eid, _)| *eid != id::CLUSTER_TIMESTAMP)
                         .unwrap();
-                    assert_eq!(first, &payload[..], "the key frame opens its cluster");
+                    assert_eq!(first, payload, "the key frame opens its cluster");
                     video += 1;
                 }
                 4 => subs += 1,
@@ -2113,7 +2113,8 @@ fn locate_thd(source: &[u8], out: &[u8], o: &Outcome) -> Option<(u64, Difference
 fn a_laced_source_frame_without_a_timestamp_matches_only_ffmpegs_estimate() {
     let a = synth::packet_bytes(77, 0, 21);
     // FFmpeg's estimate: 1230 ms + 833 us, to the nearest ms.
-    let (source, out, report) = laced_source_and_output(&[a.clone()], &[(1231, a.clone())]);
+    let (source, out, report) =
+        laced_source_and_output(std::slice::from_ref(&a), &[(1231, a.clone())]);
     let walked = digest_source(&source[..], &[2], &JoinLimits::default()).unwrap();
     let thd_src = &walked.tracks[0].digest;
     assert_eq!(thd_src.packets, 401);
@@ -2146,14 +2147,14 @@ fn a_laced_source_frame_without_a_timestamp_matches_only_ffmpegs_estimate() {
     // Any other timestamp is refused, also one between the neighbours: the
     // previous packet's (a duplicated timestamp), one tick late, or later.
     for t in [1230, 1232, 1235] {
-        let (_, out, report) = laced_source_and_output(&[a.clone()], &[(t, a.clone())]);
+        let (_, out, report) = laced_source_and_output(std::slice::from_ref(&a), &[(t, a.clone())]);
         let o = verify(&source, &report);
         let got = locate_thd(&source, &out, &o[1]);
         assert_eq!(got, Some((124, Difference::Timestamp)), "{t}");
     }
     // Past the source's next timestamp the frame moves after it: the
     // output goes on with the source's next packet.
-    let (_, out, report) = laced_source_and_output(&[a.clone()], &[(1245, a.clone())]);
+    let (_, out, report) = laced_source_and_output(std::slice::from_ref(&a), &[(1245, a.clone())]);
     let o = verify(&source, &report);
     assert_eq!(
         locate_thd(&source, &out, &o[1]),
@@ -2162,7 +2163,7 @@ fn a_laced_source_frame_without_a_timestamp_matches_only_ffmpegs_estimate() {
     // Other content in the untimed frame.
     let mut other = a.clone();
     other[0] ^= 1;
-    let (_, out, report) = laced_source_and_output(&[a.clone()], &[(1231, other)]);
+    let (_, out, report) = laced_source_and_output(std::slice::from_ref(&a), &[(1231, other)]);
     let o = verify(&source, &report);
     assert_eq!(
         o[1],
@@ -2345,6 +2346,7 @@ mod digests {
         }
     }
 
+    #[allow(clippy::type_complexity)]
     fn split(
         b: &Block,
         default_ns: Option<u64>,
@@ -2829,15 +2831,16 @@ mod tap {
                 x.data = zlib(&x.data);
             }
             // Every 50th TrueHD frame laced (Xiph) with the next one.
-            if x.track == 2 && x.ts % 500 == 0 {
-                if let Some(j) = (i + 1..p.len()).find(|&j| p[j].track == 2) {
-                    let next = p.remove(j);
-                    let mut d = vec![1, x.data.len() as u8];
-                    d.extend_from_slice(&x.data);
-                    d.extend_from_slice(&next.data);
-                    x.data = d;
-                    x.lacing = 1;
-                }
+            if x.track == 2
+                && x.ts % 500 == 0
+                && let Some(j) = (i + 1..p.len()).find(|&j| p[j].track == 2)
+            {
+                let next = p.remove(j);
+                let mut d = vec![1, x.data.len() as u8];
+                d.extend_from_slice(&x.data);
+                d.extend_from_slice(&next.data);
+                x.data = d;
+                x.lacing = 1;
             }
             out.push(x);
             i += 1;

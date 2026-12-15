@@ -2,7 +2,6 @@ use base64::Engine as _;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use super::super::*;
 use super::*;
 
 const DOCUMENT: &[u8] = br#"{"format":1,"release_groups":[{"key":"fixturegrp","display":"FixtureGRP","tier":"scene","place":"tail","names":3}]}"#;

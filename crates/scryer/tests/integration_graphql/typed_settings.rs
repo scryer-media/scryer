@@ -2275,12 +2275,7 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
     )
     .await;
     assert_graphql_field_denied(&denied, "setTranscodeLocalFfmpegEnabled");
-    let denied = schema_exec(
-        &ctx,
-        "{ transcodeManagedFfmpeg { enabled } }",
-        Some(viewer),
-    )
-    .await;
+    let denied = schema_exec(&ctx, "{ transcodeManagedFfmpeg { enabled } }", Some(viewer)).await;
     assert_graphql_field_denied(&denied, "transcodeManagedFfmpeg");
 
     let read = || async {
@@ -2311,10 +2306,8 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
         // A small host refuses it with its own code and keeps it off.
         let errors = on["errors"].as_array().expect("refused");
         assert!(
-            errors
-                .iter()
-                .any(|error| error["extensions"]["reason"]
-                    == json!("TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL")),
+            errors.iter().any(|error| error["extensions"]["reason"]
+                == json!("TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL")),
             "{on}"
         );
         assert_eq!(read().await["enabled"], json!(false));

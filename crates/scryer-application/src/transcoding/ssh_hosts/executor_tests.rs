@@ -2546,8 +2546,7 @@ async fn a_disabled_proxy_is_refused() {
     let error = executor
         .probe(&host(&ledger.0, "ffmpeg", "/synthetic/scratch"))
         .await
-        .err()
-        .expect("refused");
+        .expect_err("refused");
     assert_eq!(error.validation_reason(), Some(refusal::PROXY_DISABLED));
 }
 

@@ -38,7 +38,6 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
 pub(crate) use place::PlacementRequest;
-pub(crate) use queue::scratch_free_bytes;
 #[cfg(test)]
 pub(crate) use place::{
     PlacedTranscode, PlacementFailure, place_transcode_output, transcode_destination,
@@ -50,6 +49,7 @@ pub(crate) use queue::DiscImportJob;
 pub(crate) use queue::ProofGate;
 pub(crate) use queue::TranscodeJobOrigin;
 pub(crate) use queue::panic_text;
+pub(crate) use queue::scratch_free_bytes;
 pub use queue::{
     TranscodeAssignment, TranscodeJobList, TranscodeJobQuery, TranscodePassEnd,
     TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer, TranscodeStart,

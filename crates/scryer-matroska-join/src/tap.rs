@@ -580,7 +580,7 @@ impl SourceTap {
         while self.seen.len() > MAX_SEEN_RANGES {
             let mut best: Option<(u64, u64)> = None;
             let mut prev: Option<u64> = None;
-            for (&s, _) in &self.seen {
+            for &s in self.seen.keys() {
                 if let Some(p) = prev {
                     let gap = s - self.seen[&p];
                     if best.is_none_or(|(_, g)| gap < g) {
@@ -881,6 +881,7 @@ struct Mp4State {
     digests: Option<Box<Digests>>,
     /// (track index, timestamp, key, offset, bytes so far) of the packet
     /// being handed on, for a chosen track.
+    #[allow(clippy::type_complexity)]
     cur: Option<(usize, Option<i64>, bool, u64, Vec<u8>)>,
     /// Packets of every stream handed on whole.
     packets: u64,

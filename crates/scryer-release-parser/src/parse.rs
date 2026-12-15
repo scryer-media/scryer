@@ -536,6 +536,7 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
                 }
             }
             for segment in &best_candidate.title_segments {
+                #[allow(clippy::needless_range_loop)]
                 for cut in segment.token_start + 1..segment.token_end {
                     if tokens[cut].separator_before == SeparatorKind::Slash {
                         pieces.push((cut, segment.token_end));
@@ -757,7 +758,7 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
                 .tokens
                 .get(primary.token_end + 1)
                 .and_then(|t| t.normalized.parse::<i32>().ok())
-                .is_some_and(|year| Some(year) == best_candidate.projected.year.map(|y| y as i32))
+                .is_some_and(|year| Some(year) == best_candidate.projected.year)
         {
             let variant = lexed.tokens[primary.token_start..=primary.token_end]
                 .iter()
@@ -1873,9 +1874,9 @@ fn classify_token(
     ) || is_explicit_language_metadata_token(normalized)
         // Convention path: `AUDIO`, `DUBLADO`, `LEGENDADO`, and `PT-BR`/`PT_br`
         // (the language pair written as two joined words).
-        || ((matches!(normalized, "AUDIO" | "DUBLADO" | "LEGENDADO")
+        || (matches!(normalized, "AUDIO" | "DUBLADO" | "LEGENDADO")
                 || (normalized == "PT"
-                    && next.is_some_and(|n| n.normalized == "BR" && !n.separator_before_has_space))))
+                    && next.is_some_and(|n| n.normalized == "BR" && !n.separator_before_has_space)))
     {
         roles.push(RoleCandidate {
             role: TokenRole::Language,
@@ -2601,8 +2602,6 @@ fn family_seed_score(family: ParseFamily) -> i32 {
         ParseFamily::Unknown => 0,
     }
 }
-
-/// The name ends in ` - 10bit` (or `8bit`) and no other token is technical.
 
 fn annotation_has_source_quality_or_codec_role(annotation: &TokenAnnotations) -> bool {
     source_quality_or_codec_role(annotation.primary_role)
@@ -4894,7 +4893,7 @@ fn build_candidate(
             .get(hit.pattern_id)
             .is_some_and(|pattern| alias_hit_is_cut(hit, pattern))
     });
-    let written_title = canonical_title_has_symbol_in_word(&context_index);
+    let written_title = canonical_title_has_symbol_in_word(context_index);
     let normalized_title = if title_context_matched && !cut_alias_hit {
         canonical_context_title
             .clone()
@@ -5046,7 +5045,7 @@ fn build_candidate(
         tokens,
         &state.identity,
         &context_title_matches,
-        &context_index,
+        context_index,
     ) {
         state.identity = ReleaseIdentity::StandardEpisodeIdentity {
             season: Some(season),
@@ -5105,7 +5104,7 @@ fn build_candidate(
         range_start,
         range_end,
     } = state.identity
-        && let Some(season) = catalog_alias_season(tokens, &context_title_matches, &context_index)
+        && let Some(season) = catalog_alias_season(tokens, &context_title_matches, context_index)
         && [range_start, range_end].iter().all(|number| {
             context_index
                 .episodes

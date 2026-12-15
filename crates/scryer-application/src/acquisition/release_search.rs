@@ -1289,7 +1289,7 @@ pub(crate) fn match_parsed_release_with_target_analysis(
             .filter(|year| !evidence.episode_release_years.contains(year));
         for (observed, raw) in anchors {
             let (observed, raw) = (observed.as_str(), raw.as_str());
-            let written = scryer_domain::title_spelling::title_spelling_text(&raw, &observed);
+            let written = scryer_domain::title_spelling::title_spelling_text(raw, observed);
             let kinds: Vec<_> = evidence
                 .spelling_identity
                 .names
@@ -1310,7 +1310,7 @@ pub(crate) fn match_parsed_release_with_target_analysis(
                             );
                     if main {
                         compare_title_spelling_for_resolution(
-                            &observed,
+                            observed,
                             &name.text,
                             name.language.as_deref(),
                         )
@@ -1332,8 +1332,8 @@ pub(crate) fn match_parsed_release_with_target_analysis(
             if only_equivalent
                 && index.has_literal_holder(
                     &evidence.spelling_identity,
-                    &observed,
-                    &raw,
+                    observed,
+                    raw,
                     &written,
                     year,
                 )
@@ -1359,7 +1359,7 @@ fn relaxed_release_matches_title_evidence(
         _ => None,
     };
     let matched = crate::title_matching::relaxed::find_spelling_match(
-        &forms,
+        forms,
         &evidence.spelling_identity,
         evidence.ambiguity.spelling_index.as_deref(),
         neutral.year,

@@ -771,6 +771,7 @@ fn streams<'a>(disc: &DiscMetadata, title: &'a DiscTitle) -> Result<&'a DiscStre
     // Tables are stored once each, so each distinct one is compared once.
     let mut same = HashSet::new();
     same.insert(title.play_items[0].stream_table);
+    #[allow(clippy::needless_range_loop)]
     for item in 1..title.segments.len().max(title.play_items.len()) {
         let table = table_of(item)?;
         if !same.insert(title.play_items[item].stream_table) {
@@ -1331,6 +1332,7 @@ mod tests {
             film.play_items[2].stream_table = Some(1);
             disc(vec![film])
         };
+        #[allow(clippy::type_complexity)]
         let cases: [(&dyn Fn(&mut DiscStreamTable), &str, usize); 5] = [
             (&|t| t.audio[1].language = Some("deu".into()), "audio", 1),
             (&|t| t.audio[0].coding_type = 0x82, "audio", 0),
@@ -1363,6 +1365,7 @@ mod tests {
     fn a_stream_its_clip_does_not_declare_is_held() {
         let film = || title("00800", 121.0, &["00010", "00011"]);
         let second = "BDMV/STREAM/00011.m2ts";
+        #[allow(clippy::type_complexity)]
         let cases: [(&dyn Fn(&mut DiscMetadata), &str, usize); 3] = [
             // The second clip has no stream with the French track's id.
             (
@@ -1421,6 +1424,7 @@ mod tests {
             change(&mut film);
             disc(vec![film])
         };
+        #[allow(clippy::type_complexity)]
         let cases: [(&dyn Fn(&mut DiscTitle), usize, &str, usize); 8] = [
             // An audio coding the remux does not carry.
             (
@@ -1716,6 +1720,7 @@ mod tests {
         fn layer_path(disc: &mut DiscMetadata) -> &mut scryer_media_types::DiscSubpath {
             disc.titles[0].subpaths.last_mut().unwrap()
         }
+        #[allow(clippy::type_complexity)]
         let cases: [(&dyn Fn(&mut DiscMetadata), &str, Option<usize>); 8] = [
             // Two layer paths.
             (

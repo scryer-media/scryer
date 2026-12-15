@@ -145,6 +145,7 @@ impl AppUseCase {
 }
 
 /// Why the run stopped following the read.
+#[allow(clippy::large_enum_variant)]
 enum WarmupRunEnd {
     /// The read reached its end, with its last progress.
     Read(ExternalImportMonitorWarmupProgressSnapshot),

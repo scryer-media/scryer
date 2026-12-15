@@ -554,7 +554,7 @@ fn translucent_variants_match_the_processor_and_the_one_resize() {
         ((1.2 - d) * 4. * 255.).clamp(0., 255.) as u8
     };
     let margins = |x: u32, y: u32| {
-        if x < 12 || x >= 84 || y < 10 {
+        if !(12..84).contains(&x) || y < 10 {
             0
         } else if y < 30 {
             ((y - 10) * 12) as u8
@@ -562,7 +562,13 @@ fn translucent_variants_match_the_processor_and_the_one_resize() {
             255
         }
     };
-    let cut_outs = |x: u32, y: u32| if (x / 8 + y / 8) % 4 == 0 { 0 } else { 255 };
+    let cut_outs = |x: u32, y: u32| {
+        if (x / 8 + y / 8).is_multiple_of(4) {
+            0
+        } else {
+            255
+        }
+    };
     let inputs = [
         ("soft edges", with_alpha(&soft)),
         ("transparent margins", with_alpha(&margins)),

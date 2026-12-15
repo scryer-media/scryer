@@ -708,6 +708,19 @@ pub(crate) fn languages(
     }
 }
 
+/// `… BDRip 720p by Group`: the name after the last `by`.
+pub(crate) fn by_release_group(tokens: &[Token], raw: &str) -> Option<String> {
+    let at = tokens
+        .iter()
+        .rposition(|token| token.raw.eq_ignore_ascii_case("by"))?;
+    let next = tokens.get(at + 1)?;
+    let rest = raw.get(next.span.start..)?;
+    // `by Group| L | Studio`: with the fix on, a pipe ends the credit even
+    // when it is glued to the name.
+    let group = { rest.split('|').next() }?.trim();
+    (!group.is_empty() && !group.contains(char::is_whitespace)).then(|| group.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::read_bracket;
@@ -739,17 +752,4 @@ mod tests {
         assert_eq!(read_bracket("ТВ-2").unwrap().tv, Some(2));
         assert_eq!(read("2019"), None);
     }
-}
-
-/// `… BDRip 720p by Group`: the name after the last `by`.
-pub(crate) fn by_release_group(tokens: &[Token], raw: &str) -> Option<String> {
-    let at = tokens
-        .iter()
-        .rposition(|token| token.raw.eq_ignore_ascii_case("by"))?;
-    let next = tokens.get(at + 1)?;
-    let rest = raw.get(next.span.start..)?;
-    // `by Group| L | Studio`: with the fix on, a pipe ends the credit even
-    // when it is glued to the name.
-    let group = { rest.split('|').next() }?.trim();
-    (!group.is_empty() && !group.contains(char::is_whitespace)).then(|| group.to_string())
 }

@@ -37,6 +37,8 @@ static RATE_LIMITS: LazyLock<RateLimitRegistry> = LazyLock::new(RateLimitRegistr
 /// The service defines this key, so it is MD5 and not the content hash Scryer
 /// uses for its own purposes. `clips` is each clip's file name and size.
 #[cfg(any(feature = "runtime-media-analysis", test))]
+// External contract: TheDiscDB keys its records by this MD5.
+#[allow(clippy::disallowed_types)]
 pub(crate) fn content_hash(clips: &[(String, u64)]) -> String {
     let mut clips: Vec<&(String, u64)> = clips
         .iter()

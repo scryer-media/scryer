@@ -1280,6 +1280,7 @@ async fn main_resolves_as_acquisition_resolves_it_at_every_level() {
         title
     };
     // (case, the title's own tag, library, facet, global, what main is)
+    #[allow(clippy::type_complexity)]
     let cases: [(
         &str,
         Option<&str>,

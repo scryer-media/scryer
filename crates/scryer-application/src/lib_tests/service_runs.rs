@@ -338,8 +338,7 @@ async fn an_overlay_pass_run_follows_the_pass_counts_and_records_a_sync_failure(
         tokio::sync::watch::channel(crate::overlays::PosterOverlayPassProgress::default());
     let (finish, finished) = tokio::sync::oneshot::channel::<()>();
     let following = tokio::spawn(async move {
-        let result =
-            crate::overlays::follow_pass(&mut handle, follow, async { finished.await }).await;
+        let result = crate::overlays::follow_pass(&mut handle, follow, finished).await;
         (handle, result)
     });
 

@@ -147,6 +147,7 @@ impl From<ScratchCheck> for TranscodeSshScratchCheckValue {
 }
 
 /// Where a probe's capabilities come from.
+#[allow(clippy::large_enum_variant)]
 enum ProbeCapabilities {
     /// In hand: from a probe that just ran, or read ahead for a list.
     Known(Option<WorkerCapabilities>),

@@ -93,6 +93,7 @@ const MAX_HELD_COMPOSITES: usize = 4;
 /// server does not decode and compose the poster again.
 #[derive(Default)]
 struct PushCopies {
+    #[allow(clippy::type_complexity)]
     held: VecDeque<((String, PushImageFormat), Arc<Vec<u8>>)>,
     composed: VecDeque<(String, PushPixels)>,
 }

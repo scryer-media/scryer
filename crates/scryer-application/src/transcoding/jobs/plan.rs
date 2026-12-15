@@ -1852,7 +1852,7 @@ fn keep_audio_languages(audio: &mut Vec<(u32, &StreamDetail)>, keep: &[String]) 
                 .and_then(crate::normalize_detected_audio_language_code)
                 .filter(|code| code != "und")
             {
-                Some(code) => keep.iter().any(|language| *language == code),
+                Some(code) => keep.contains(&code),
                 None => true,
             }
         })
@@ -2547,6 +2547,19 @@ fn bitrate_for(video: &PlannedVideo, encoder: PlannedEncoder, scale: u8) -> u32 
 const HARDWARE_FLOOR_BPS: f64 = 500_000.0;
 
 #[cfg(test)]
+pub(crate) fn tests_snapshot() -> crate::transcoding::record::ProfileSnapshot {
+    crate::transcoding::record::ProfileSnapshot {
+        profile_id: "profile-synthetic".to_string(),
+        name: "Synthetic".to_string(),
+        level: crate::transcode_profiles::TranscodeLevel::Simple,
+        encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
+        video: None,
+        audio: None,
+        revision: 1,
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -3142,6 +3155,7 @@ mod tests {
     /// What the dispatch round decides of a plan on a worker: the encoder
     /// it would run, whether the worker reads every field of that pass, and
     /// whether it could run it but for the bit depth.
+    #[allow(clippy::type_complexity)]
     fn eligibility(
         plan: &TranscodePlan,
         check_in: &WorkerCheckIn,
@@ -3423,9 +3437,8 @@ mod tests {
             let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
             assert!(!pass.video.as_ref().unwrap().dolby_vision);
             assert!(!pass.fields_used().contains(&fields::DOLBY_VISION));
-            assert_eq!(
-                CapabilityKey::of(&plan).video.unwrap().dolby_vision,
-                false,
+            assert!(
+                !CapabilityKey::of(&plan).video.unwrap().dolby_vision,
                 "{transfer}"
             );
         }
@@ -5008,18 +5021,5 @@ mod tests {
             tuning.none_reason.as_deref(),
             Some(crate::transcoding::tuning::reason::CONTENT_UNKNOWN)
         );
-    }
-}
-
-#[cfg(test)]
-pub(crate) fn tests_snapshot() -> crate::transcoding::record::ProfileSnapshot {
-    crate::transcoding::record::ProfileSnapshot {
-        profile_id: "profile-synthetic".to_string(),
-        name: "Synthetic".to_string(),
-        level: crate::transcode_profiles::TranscodeLevel::Simple,
-        encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
-        video: None,
-        audio: None,
-        revision: 1,
     }
 }

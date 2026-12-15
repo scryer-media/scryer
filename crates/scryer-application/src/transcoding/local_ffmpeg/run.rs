@@ -156,6 +156,7 @@ pub(crate) enum LocalInput {
 }
 
 impl LocalInput {
+    #[allow(clippy::result_large_err)]
     pub(crate) async fn open(source: &TranscodeSource) -> Result<Self, LocalPassResult> {
         if let TranscodeSource::File { path, .. } = source {
             return match path.to_str() {

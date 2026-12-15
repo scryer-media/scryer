@@ -561,7 +561,7 @@ async fn approval_applies_the_rules_stamped_choice_and_skips_a_removed_key() {
         .unwrap()
         .request;
     store
-        .record_decision_on_request(&other.id, None, &[], &[], &[uhd.clone()])
+        .record_decision_on_request(&other.id, None, &[], &[], std::slice::from_ref(&uhd))
         .await
         .expect("stamp the verdict");
     let mut own_title = make_test_title("own-title", None);

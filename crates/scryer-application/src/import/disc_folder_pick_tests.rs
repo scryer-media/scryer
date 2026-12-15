@@ -465,6 +465,8 @@ async fn a_disc_selection_needs_an_image_or_a_blu_ray_folder() {
     dead_code,
     reason = "only the playlist and clip-info builders are used here"
 )]
+// The download tests load the same disc builder; neither can name the other.
+#[allow(clippy::duplicate_mod)]
 #[path = "../lib_tests/authored_disc/disc_image.rs"]
 mod authored_disc_image;
 

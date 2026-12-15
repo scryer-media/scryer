@@ -376,7 +376,9 @@ fn four_component_jpegs_decode_to_their_rgb_with_opaque_alpha() {
             let rgba = decode_jpeg(&jpeg, u64::MAX).unwrap();
             let (_, _, rgb) = crate::jpeg::decode_jpeg_rgb(&jpeg, u64::MAX).unwrap();
             let spread: Vec<u8> = rgb
-                .chunks_exact(3)
+                .as_chunks::<3>()
+                .0
+                .iter()
                 .flat_map(|p| [p[0], p[1], p[2], 255])
                 .collect();
             assert!(rgba.as_bytes() == spread, "{label} {coding:?}");

@@ -65,11 +65,11 @@ impl MovedSources {
             }
             // A reassignment keeps the file id and moves the file only when
             // its name changed.
-            DomainEventPayload::MediaFileReassigned(data) => {
-                if data.previous_path != data.file_path {
-                    self.file_ids.insert(data.file_id.clone());
-                    self.paths.insert(data.previous_path.clone());
-                }
+            DomainEventPayload::MediaFileReassigned(data)
+                if data.previous_path != data.file_path =>
+            {
+                self.file_ids.insert(data.file_id.clone());
+                self.paths.insert(data.previous_path.clone());
             }
             _ => {}
         }

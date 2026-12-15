@@ -5883,7 +5883,8 @@ fn a_bracketed_4k_tag_reads_exactly_as_2160p() {
         assert_eq!(episode.absolute_episode_numbers, vec![167], "{raw}");
     }
 
-    for (raw, episode_number) in [("[Grp][4K] Show A - S01E09", 9)] {
+    {
+        let (raw, episode_number) = ("[Grp][4K] Show A - S01E09", 9);
         let parsed = crate::best_parse_for_target(raw, &targets[1]);
         assert_eq!(parsed.quality.as_deref(), Some("2160p"), "{raw}");
         assert_eq!(parsed.release_group.as_deref(), Some("Grp"), "{raw}");

@@ -464,6 +464,7 @@ pub(super) struct TrackingDownloadSubmissionRepo {
     pub(super) tracked_states: TrackedDownloadStates,
     /// Every `record_identity_tracked_state_for_download` call as
     /// (canonical download, source, state, reason), in order.
+    #[allow(clippy::type_complexity)]
     pub(super) download_tracked_states: Arc<
         Mutex<
             Vec<(

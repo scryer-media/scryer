@@ -313,8 +313,7 @@ fn file_needs(source: &TranscodeSource) -> HashMap<PathBuf, u64> {
 
 fn output_budget(size: u64) -> u64 {
     size.saturating_mul(2)
-        .max(MIN_OUTPUT_BUDGET)
-        .min(MAX_OUTPUT_BYTES)
+        .clamp(MIN_OUTPUT_BUDGET, MAX_OUTPUT_BYTES)
 }
 
 /// Delete upload files by their exact paths, off the runtime. A path that
@@ -820,7 +819,7 @@ impl LinkJobs {
                     whole.update(chunk);
                     let at = offset + index as u64 * UNIT;
                     // Whole units only, or the source's last one.
-                    if offset % UNIT == 0
+                    if offset.is_multiple_of(UNIT)
                         && (chunk.len() as u64 == UNIT || at + chunk.len() as u64 == size)
                     {
                         units.push((at / UNIT, crc64(chunk)));

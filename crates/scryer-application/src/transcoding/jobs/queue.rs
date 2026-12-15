@@ -841,6 +841,7 @@ pub struct TranscodeAssignment {
 
 /// What the link does next for a worker's job.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum TranscodeRunAnswer {
     /// Nothing.
     Nothing,
@@ -2696,6 +2697,7 @@ impl AppUseCase {
 
     /// End an open job as failed, refused or cancelled: its pieces go, the
     /// worker is told to drop it, and its run ends.
+    #[allow(clippy::too_many_arguments)]
     async fn end_transcode_job(
         &self,
         state: &mut QueueState,
@@ -3450,6 +3452,7 @@ impl AppUseCase {
             }
             // A job whose last run an SSH host lost or could not start
             // shows why until a run starts again.
+            #[allow(clippy::blocks_in_conditions)]
             let waiting_for = if let Some(reason) = ssh_requeue_reason(job.reason.as_deref()) {
                 reason
             } else if {
@@ -5603,7 +5606,7 @@ impl AppUseCase {
                 };
                 found
                     .map(|placed| placed.facts())
-                    .map_err(|detail| died_while_placing(detail))
+                    .map_err(died_while_placing)
             }
         };
         let mut state = queue.state.lock().await;
@@ -5702,6 +5705,136 @@ impl AppUseCase {
             }
         }
     }
+}
+
+/// What a run shows of how its source is read when Scryer gives it out:
+/// the mapped source it offered, or why it offered none. Nothing is shown
+/// for an executor with no mapping that holds the source.
+fn offered_source_read(job: &TranscodeJob) -> Option<JobRunSourceRead> {
+    let choice = job.ledger.mapped.as_ref()?;
+    if choice.source.is_some() {
+        return Some(JobRunSourceRead {
+            mode: JobRunSourceMode::Mapped,
+            fallback: None,
+        });
+    }
+    choice
+        .unavailable
+        .as_deref()
+        .filter(|code| *code != storage_mappings::refusal::unavailable::NO_MAPPING)
+        .map(|code| JobRunSourceRead {
+            mode: JobRunSourceMode::Link,
+            fallback: Some(code.to_string()),
+        })
+}
+
+/// What a run shows of how a pass read its source.
+fn source_read_of(used: &TranscodeSourceUse) -> Option<JobRunSourceRead> {
+    let mode = match used.mode {
+        TranscodeSourceMode::Link if used.fallback.is_none() => return None,
+        TranscodeSourceMode::Link => JobRunSourceMode::Link,
+        TranscodeSourceMode::Mapped => JobRunSourceMode::Mapped,
+        TranscodeSourceMode::Unknown => return None,
+    };
+    Some(JobRunSourceRead {
+        mode,
+        fallback: used.fallback.clone(),
+    })
+}
+
+/// Whether a start of `job` on `worker_id` is known to read its source over
+/// the link: its choice there, kept or taken, found no mapped source.
+fn reads_over_link(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> bool {
+    match job
+        .ledger
+        .mapped
+        .as_ref()
+        .filter(|choice| choice.worker_id == worker_id)
+    {
+        Some(choice) => choice.source.is_none(),
+        None => queue.proof_reads_over_link(&(job.id.clone(), worker_id.to_string())),
+    }
+}
+
+/// Whether a start of `job` on `worker_id` still needs its mapped-source
+/// choice taken.
+fn needs_proof(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> bool {
+    if local_ffmpeg::is_local(worker_id) {
+        return false;
+    }
+    let kept = job
+        .ledger
+        .mapped
+        .as_ref()
+        .is_some_and(|choice| choice.worker_id == worker_id);
+    !kept && !queue.has_proof(&(job.id.clone(), worker_id.to_string()))
+}
+
+/// The record of the run `job` starts with `pass` on `executor_id`. A run
+/// Scryer drives adds its arguments once it has built them; a worker's run
+/// takes its arguments and its ffmpeg from the worker's report, and until
+/// then says it is awaiting it.
+fn transcode_run_record(
+    job: &TranscodeJob,
+    executor_id: &str,
+    pass: &TranscodePass,
+    check_in: Option<&WorkerCheckIn>,
+) -> TranscodeRecord {
+    let executor = RecordExecutor::of(executor_id);
+    let encoder = pass.video.as_ref().map(|video| video.encoder);
+    let (input, tool) = if executor == RecordExecutor::RemoteWorker {
+        (
+            EncoderInput::awaiting_report(pass),
+            ToolIdentity::of(executor, encoder, None),
+        )
+    } else {
+        (
+            EncoderInput::run_by_scryer(pass),
+            ToolIdentity::of(executor, encoder, check_in),
+        )
+    };
+    TranscodeRecord::of_run(&job.plan, job.run, pass, input, tool)
+}
+
+/// The audio languages a profile that keeps the original and preferred
+/// languages writes for a title: its original language, then its preferred,
+/// optional and required languages, each once, in that order.
+fn keep_languages_of(
+    title: &scryer_domain::Title,
+    languages: crate::settings::runtime::TitleAudioLanguages,
+) -> Vec<String> {
+    let mut keep: Vec<String> = Vec::new();
+    let original = crate::audio_requirements::known_original_language(
+        title.language.as_deref(),
+        title.country.as_deref(),
+    );
+    for language in original
+        .into_iter()
+        .chain(languages.preferences.preferred)
+        .chain(languages.preferences.optional)
+        .chain(languages.required)
+    {
+        if !keep.contains(&language) {
+            keep.push(language);
+        }
+    }
+    keep
+}
+
+/// Whether `profile` keeps the original and the user's audio languages, so
+/// a plan needs them for the file's title.
+fn keeps_user_languages(profile: &crate::transcode_profiles::TranscodeProfile) -> bool {
+    matches!(
+        profile.audio.as_ref().map(|audio| audio.languages),
+        Some(crate::transcode_profiles::TranscodeAudioLanguages::OriginalAndUser)
+    )
+}
+
+/// A title's content type, for the tuning table.
+fn classify_title(
+    signals: &TitleContentSignals,
+) -> crate::transcoding::content::ContentClassification {
+    crate::transcoding::content::classify(signals.signals())
 }
 
 #[cfg(test)]
@@ -6058,134 +6191,4 @@ mod tests {
         assert!(kept.ends_with("tail"));
         assert_eq!(bounded_detail("  "), None);
     }
-}
-
-/// What a run shows of how its source is read when Scryer gives it out:
-/// the mapped source it offered, or why it offered none. Nothing is shown
-/// for an executor with no mapping that holds the source.
-fn offered_source_read(job: &TranscodeJob) -> Option<JobRunSourceRead> {
-    let choice = job.ledger.mapped.as_ref()?;
-    if choice.source.is_some() {
-        return Some(JobRunSourceRead {
-            mode: JobRunSourceMode::Mapped,
-            fallback: None,
-        });
-    }
-    choice
-        .unavailable
-        .as_deref()
-        .filter(|code| *code != storage_mappings::refusal::unavailable::NO_MAPPING)
-        .map(|code| JobRunSourceRead {
-            mode: JobRunSourceMode::Link,
-            fallback: Some(code.to_string()),
-        })
-}
-
-/// What a run shows of how a pass read its source.
-fn source_read_of(used: &TranscodeSourceUse) -> Option<JobRunSourceRead> {
-    let mode = match used.mode {
-        TranscodeSourceMode::Link if used.fallback.is_none() => return None,
-        TranscodeSourceMode::Link => JobRunSourceMode::Link,
-        TranscodeSourceMode::Mapped => JobRunSourceMode::Mapped,
-        TranscodeSourceMode::Unknown => return None,
-    };
-    Some(JobRunSourceRead {
-        mode,
-        fallback: used.fallback.clone(),
-    })
-}
-
-/// Whether a start of `job` on `worker_id` is known to read its source over
-/// the link: its choice there, kept or taken, found no mapped source.
-fn reads_over_link(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> bool {
-    match job
-        .ledger
-        .mapped
-        .as_ref()
-        .filter(|choice| choice.worker_id == worker_id)
-    {
-        Some(choice) => choice.source.is_none(),
-        None => queue.proof_reads_over_link(&(job.id.clone(), worker_id.to_string())),
-    }
-}
-
-/// Whether a start of `job` on `worker_id` still needs its mapped-source
-/// choice taken.
-fn needs_proof(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> bool {
-    if local_ffmpeg::is_local(worker_id) {
-        return false;
-    }
-    let kept = job
-        .ledger
-        .mapped
-        .as_ref()
-        .is_some_and(|choice| choice.worker_id == worker_id);
-    !kept && !queue.has_proof(&(job.id.clone(), worker_id.to_string()))
-}
-
-/// The record of the run `job` starts with `pass` on `executor_id`. A run
-/// Scryer drives adds its arguments once it has built them; a worker's run
-/// takes its arguments and its ffmpeg from the worker's report, and until
-/// then says it is awaiting it.
-fn transcode_run_record(
-    job: &TranscodeJob,
-    executor_id: &str,
-    pass: &TranscodePass,
-    check_in: Option<&WorkerCheckIn>,
-) -> TranscodeRecord {
-    let executor = RecordExecutor::of(executor_id);
-    let encoder = pass.video.as_ref().map(|video| video.encoder);
-    let (input, tool) = if executor == RecordExecutor::RemoteWorker {
-        (
-            EncoderInput::awaiting_report(pass),
-            ToolIdentity::of(executor, encoder, None),
-        )
-    } else {
-        (
-            EncoderInput::run_by_scryer(pass),
-            ToolIdentity::of(executor, encoder, check_in),
-        )
-    };
-    TranscodeRecord::of_run(&job.plan, job.run, pass, input, tool)
-}
-
-/// The audio languages a profile that keeps the original and preferred
-/// languages writes for a title: its original language, then its preferred,
-/// optional and required languages, each once, in that order.
-fn keep_languages_of(
-    title: &scryer_domain::Title,
-    languages: crate::settings::runtime::TitleAudioLanguages,
-) -> Vec<String> {
-    let mut keep: Vec<String> = Vec::new();
-    let original = crate::audio_requirements::known_original_language(
-        title.language.as_deref(),
-        title.country.as_deref(),
-    );
-    for language in original
-        .into_iter()
-        .chain(languages.preferences.preferred)
-        .chain(languages.preferences.optional)
-        .chain(languages.required)
-    {
-        if !keep.contains(&language) {
-            keep.push(language);
-        }
-    }
-    keep
-}
-
-/// Whether `profile` keeps the original and the user's audio languages, so
-/// a plan needs them for the file's title.
-fn keeps_user_languages(profile: &crate::transcode_profiles::TranscodeProfile) -> bool {
-    matches!(
-        profile.audio.as_ref().map(|audio| audio.languages),
-        Some(crate::transcode_profiles::TranscodeAudioLanguages::OriginalAndUser)
-    )
-}
-
-/// A title's content type, for the tuning table.
-fn classify_title(
-    signals: &TitleContentSignals,
-) -> crate::transcoding::content::ContentClassification {
-    crate::transcoding::content::classify(signals.signals())
 }

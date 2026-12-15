@@ -42,7 +42,7 @@ pub(crate) fn current_limits() -> Option<Limits> {
     if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) } != 0 {
         return None;
     }
-    let finite = |value: libc::rlim_t| (value != libc::RLIM_INFINITY).then_some(value as u64);
+    let finite = |value: libc::rlim_t| (value != libc::RLIM_INFINITY).then_some(value);
     Some(Limits {
         soft: finite(limit.rlim_cur),
         hard: finite(limit.rlim_max),
@@ -115,8 +115,8 @@ pub(crate) fn raise_open_file_limit() -> OpenFileLimit {
             errno: last_errno(),
         };
     }
-    let soft = limit.rlim_cur as u64;
-    let hard = limit.rlim_max as u64;
+    let soft = limit.rlim_cur;
+    let hard = limit.rlim_max;
     let Some(target) = target_soft_limit(soft, hard, platform_cap()) else {
         return OpenFileLimit::Unchanged { limit: soft };
     };

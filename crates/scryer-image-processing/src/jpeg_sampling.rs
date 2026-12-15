@@ -53,7 +53,9 @@ impl FrameSampling<'_> {
         }
         let mut horizontal = self
             .components
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|component| component[1] >> 4);
         let Some(first) = horizontal.next() else {
             return false;

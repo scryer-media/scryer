@@ -112,7 +112,7 @@ fn piece_with(
     }
     out.extend(r);
     SynthFile {
-        scale: SCALE as u64,
+        scale: SCALE,
         title: Some("piece".into()),
         tracks,
         tags,
@@ -365,7 +365,7 @@ fn leading_frames_are_dropped_and_anchors_kept_frames_need_are_kept() {
     let (bytes, _) = run(plan(items), &pieces).unwrap();
     let mut v = ts(&bytes, 1);
     assert!(v.iter().all(|t| *t >= 0));
-    assert_eq!(packets(&bytes, 1)[0].key, true);
+    assert!(packets(&bytes, 1)[0].key);
     v.sort_unstable();
     let mut want = range(0, 1960, FRAME);
     want.extend(range(1960, 2960, FRAME));
@@ -931,9 +931,9 @@ fn stop_after(
     rec: &mut Cursor<Vec<u8>>,
 ) {
     let mut a = Appender::open(plan.clone(), out, rec).unwrap();
-    for i in 0..k {
+    for (i, piece) in pieces.iter().enumerate().take(k) {
         assert_eq!(a.next_item(), Some(i));
-        a.append(&pieces[i]).unwrap();
+        a.append(piece).unwrap();
     }
 }
 
@@ -1014,9 +1014,9 @@ fn stop_after_more(
     rec: &mut Cursor<Vec<u8>>,
 ) {
     let mut a = Appender::open(plan.clone(), out, rec).unwrap();
-    for i in from..to {
+    for (i, piece) in pieces.iter().enumerate().take(to).skip(from) {
         assert_eq!(a.next_item(), Some(i));
-        a.append(&pieces[i]).unwrap();
+        a.append(piece).unwrap();
     }
 }
 

@@ -179,7 +179,7 @@ pub(crate) fn with_active<R>(branch: Branch, input: &str, f: impl FnOnce() -> R)
 /// that is not a bare number (a date such as `2024.2024.02.06` is no run).
 pub(crate) fn title_year_run(text: &str) -> bool {
     let words: Vec<&str> = text
-        .split(|ch: char| ch == '.' || ch == ' ' || ch == '_')
+        .split(['.', ' ', '_'])
         .filter(|word| !word.is_empty())
         .collect();
     let year = |word: &str| {

@@ -7,6 +7,9 @@
 //! exists. Nothing here knows about the application: refusals are
 //! [`ImageError`]s, which the caller maps to its own reason codes.
 
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 pub mod alpha;
 pub mod artwork;
 #[cfg(feature = "codecs")]

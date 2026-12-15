@@ -317,6 +317,7 @@ fn select_completed_import_evidence(
 
 #[derive(serde::Deserialize)]
 #[serde(untagged)]
+#[allow(clippy::large_enum_variant)]
 enum StoredCompletedImportRequestPayload {
     Current(CompletedImportRequestPayload),
     Legacy(CompletedDownload),

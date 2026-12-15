@@ -173,6 +173,8 @@ const UPLOAD_POSTER_PREFIX: &str = "upload://posters/";
 
 /// The id Plex files an uploaded poster under: the SHA-1 of its bytes, in
 /// lowercase hex.
+// External contract: Plex names an uploaded poster by the SHA-1 of its bytes.
+#[allow(clippy::disallowed_methods)]
 fn plex_upload_id(image: &[u8]) -> String {
     use std::fmt::Write as _;
     let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY, image);

@@ -3256,6 +3256,7 @@ struct PreparedImportPlacement {
     gate_proof: Option<ImportContentProof>,
 }
 
+#[allow(clippy::large_enum_variant)]
 enum FastPlacementResult {
     Finished(ImportFileResult),
     CopyRequired {

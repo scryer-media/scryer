@@ -15,7 +15,11 @@ pub(crate) fn sniff(bytes: &[u8]) -> Option<ImageFormat> {
         Some(ImageFormat::Webp)
     } else if bytes.get(4..8) == Some(b"ftyp")
         && let Some(brands) = bytes.get(8..bytes.len().min(64))
-        && brands.chunks_exact(4).any(|b| b == b"avif" || b == b"avis")
+        && brands
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|b| b == b"avif" || b == b"avis")
     {
         Some(ImageFormat::Avif)
     } else {

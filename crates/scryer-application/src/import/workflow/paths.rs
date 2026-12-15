@@ -521,6 +521,7 @@ async fn matched_completed_download_submission(
     )))
 }
 
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum ResolvedCompletedDownloadOriginForImport {
     Ready {
         completed: Box<CompletedDownload>,

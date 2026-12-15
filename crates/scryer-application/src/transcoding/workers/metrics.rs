@@ -488,6 +488,7 @@ impl WorkerMetricsHub {
         let hub = &mut *guard;
         forget_stale(&mut hub.workers, now);
         // Name to its series across workers, in a stable order.
+        #[allow(clippy::type_complexity)]
         let mut families: BTreeMap<&str, Vec<(&Vec<(String, String)>, &HistogramState)>> =
             BTreeMap::new();
         for worker in hub.workers.values() {
