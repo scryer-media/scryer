@@ -1197,3 +1197,208 @@ async fn a_finished_placement_check_clears_its_record() {
     );
     assert!(!job.placement_settle);
 }
+
+/// Wait until the placement's job is stored with `reason` after
+/// `attempts` attempts.
+async fn job_waiting_with(
+    app: &AppUseCase,
+    placement: &Placement,
+    reason: &'static str,
+    attempts: &'static str,
+) -> crate::transcoding::jobs::TranscodeJob {
+    let jobs = app.services.config.transcode_jobs.clone();
+    let id = placement.request.job_id.clone();
+    let job = crate::test_wait::wait_for("the placement to wait or end", || {
+        let jobs = jobs.clone();
+        let id = id.clone();
+        async move {
+            jobs.get(&id).await.expect("job read").filter(|job| {
+                job.state != crate::transcoding::jobs::TranscodeJobState::Assembling
+                    || job_fact(job, job_refusal::PLACEMENT_ATTEMPTS_FACT) == Some(attempts)
+                        && job.reason.is_some()
+            })
+        }
+    })
+    .await;
+    assert_eq!(
+        job.reason.as_deref(),
+        Some(reason),
+        "{:?} {:?} {:?}",
+        job.state,
+        job.reason_facts,
+        job.detail
+    );
+    job
+}
+
+/// Ring the recheck of waiting work, and wait until a round of it has run.
+async fn recheck_round(app: &AppUseCase) {
+    let queue = app.transcode_queue();
+    let before = queue.scratch_waiting().3;
+    queue.recheck_scratch();
+    crate::test_wait::wait_for("a recheck round", || {
+        let queue = queue.clone();
+        async move { (queue.scratch_waiting().3 > before).then_some(()) }
+    })
+    .await;
+}
+
+/// A build that joins pieces; the jobs here are joined already, so a join
+/// is never asked of it.
+struct JoinedOnlyAssembler;
+
+#[async_trait::async_trait]
+impl crate::transcoding::jobs::TranscodeAssembler for JoinedOnlyAssembler {
+    fn available(&self) -> bool {
+        true
+    }
+
+    async fn assemble(
+        &self,
+        _request: crate::transcoding::jobs::AssemblyRequest,
+    ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
+    {
+        unreachable!("the job is joined already")
+    }
+}
+
+/// The placement's job is held joined and stopped cleanly, so the next
+/// start places it, with `free` bytes on every library volume and the
+/// title's folder read-only, so the copy fails.
+async fn held_for_a_failing_placement(
+    placement: &Placement,
+    free: u64,
+) -> (AppUseCase, std::fs::Permissions) {
+    use std::os::unix::fs::PermissionsExt;
+    hold_job_cut_off_in_placement(placement).await;
+    placement
+        .fixture
+        .app
+        .services
+        .config
+        .transcode_jobs
+        .mark_clean_stops(std::slice::from_ref(&placement.request.job_id))
+        .await
+        .expect("clean stop");
+    let folder = &placement.fixture.title_folder;
+    let writable = std::fs::metadata(folder).expect("folder").permissions();
+    std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o555)).expect("read-only");
+    let mut app = restarted_over(placement);
+    app.services.config.transcode_assembler = Arc::new(JoinedOnlyAssembler);
+    let queue = app.transcode_queue();
+    queue.set_scratch_recheck_every(Duration::from_secs(60 * 60));
+    queue.set_library_free(free);
+    app.transcode_dispatch_pass().await.expect("dispatch pass");
+    (app, writable)
+}
+
+/// A placement that fails for a reason that may pass keeps the job's joined
+/// file and the original as they are, and waits with what it waits for:
+/// room on the library's volume, then the folder it is placed in. A recheck
+/// while the volume is still short tries nothing; one after room returns
+/// tries again, and once the folder takes the file the job ends placed.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_placement_that_may_pass_waits_with_its_file_and_is_placed_once_it_can_be() {
+    use crate::transcoding::jobs::TranscodeJobState;
+    let placement = scenario("Synthetic Waiting Film", Some(TranscodeOriginal::Keep)).await;
+    let output = PathBuf::from(placement.request.output_path.clone().expect("output"));
+    let _probe = probe_sequence_agrees_with_the_names(std::iter::repeat_n((1920, 1080), 6));
+    let (app, writable) = held_for_a_failing_placement(&placement, 0).await;
+    let queue = app.transcode_queue();
+
+    let job = job_waiting_with(
+        &app,
+        &placement,
+        job_refusal::PLACEMENT_WAITING_FOR_SPACE,
+        "1",
+    )
+    .await;
+    assert_eq!(job.state, TranscodeJobState::Assembling);
+    assert_eq!(job_fact(&job, job_refusal::AVAILABLE_BYTES_FACT), Some("0"));
+    assert_eq!(
+        job_fact(&job, job_refusal::REQUIRED_BYTES_FACT),
+        Some(OUTPUT_BYTES.to_string().as_str())
+    );
+    assert!(job_fact(&job, job_refusal::RETRY_AT_FACT).is_some());
+    assert!(output.exists(), "the joined file is kept");
+    assert_nothing_placed(&placement).await;
+    assert_eq!(
+        queue.placements_waiting(),
+        vec![placement.request.job_id.clone()]
+    );
+
+    // Still short: nothing is tried and nothing written.
+    recheck_round(&app).await;
+    let unchanged = read_placement_job(&app, &placement).await;
+    assert_eq!(unchanged.updated_at, job.updated_at);
+
+    // Room returns; the folder still refuses the file.
+    queue.set_placement_retry_first(Duration::ZERO);
+    queue.set_library_free(u64::MAX);
+    recheck_round(&app).await;
+    let job = job_waiting_with(&app, &placement, job_refusal::PLACEMENT_WAITING, "2").await;
+    assert_eq!(job.state, TranscodeJobState::Assembling);
+    assert!(output.exists(), "the joined file is kept");
+    assert_nothing_placed(&placement).await;
+
+    std::fs::set_permissions(&placement.fixture.title_folder, writable).expect("writable");
+    recheck_round(&app).await;
+    let job = settled_job(&app, &placement).await;
+    assert_eq!(job.state, TranscodeJobState::Placed, "{:?}", job.detail);
+    assert_eq!(job.reason, None);
+    assert!(
+        !output.exists(),
+        "the placed job's joined file leaves scratch"
+    );
+    assert_eq!(digest(&placement.original), placement.original_digest);
+    crate::test_wait::wait_for("the placement's wait to go", || {
+        let queue = queue.clone();
+        async move { queue.placements_waiting().is_empty().then_some(()) }
+    })
+    .await;
+}
+
+/// A waiting placement can be cancelled: the job ends cancelled, the
+/// original stays as it was, and the wait goes at the next recheck.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_waiting_placement_can_be_cancelled() {
+    use crate::transcoding::jobs::TranscodeJobState;
+    let placement = scenario("Synthetic Cancelled Wait", Some(TranscodeOriginal::Keep)).await;
+    let _probe = probe_sequence_agrees_with_the_names(std::iter::repeat_n((1920, 1080), 2));
+    let (app, writable) = held_for_a_failing_placement(&placement, 0).await;
+    job_waiting_with(
+        &app,
+        &placement,
+        job_refusal::PLACEMENT_WAITING_FOR_SPACE,
+        "1",
+    )
+    .await;
+    let job = app
+        .cancel_transcode_job(&placement.fixture.user, &placement.request.job_id)
+        .await
+        .expect("cancelled");
+    std::fs::set_permissions(&placement.fixture.title_folder, writable).expect("writable");
+    assert_eq!(job.state, TranscodeJobState::Cancelled);
+    assert_nothing_placed(&placement).await;
+    recheck_round(&app).await;
+    assert!(app.transcode_queue().placements_waiting().is_empty());
+    assert_eq!(
+        read_placement_job(&app, &placement).await.state,
+        TranscodeJobState::Cancelled
+    );
+}
+
+async fn read_placement_job(
+    app: &AppUseCase,
+    placement: &Placement,
+) -> crate::transcoding::jobs::TranscodeJob {
+    app.services
+        .config
+        .transcode_jobs
+        .get(&placement.request.job_id)
+        .await
+        .expect("job read")
+        .expect("job stored")
+}

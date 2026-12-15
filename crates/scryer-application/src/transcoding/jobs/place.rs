@@ -108,29 +108,84 @@ pub(crate) struct PlacementFailure {
     pub facts: Vec<RefusalFact>,
     pub detail: Option<String>,
     pub message: &'static str,
+    /// `Some` when the failure is not a verdict about the file and may pass:
+    /// the job keeps its joined file and tries again.
+    pub retry: Option<PlacementRetry>,
+}
+
+/// A placement failure that may pass: a store, a library volume or share
+/// that failed for now, or a setting the operator can fix.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PlacementRetry {
+    /// The code of what failed, when it gave one: a disk, import or store
+    /// reason, or this area's own.
+    pub cause: Option<String>,
+    /// Whether what failed said the volume is out of space.
+    pub out_of_space: bool,
+}
+
+impl PlacementRetry {
+    fn of(cause: Option<&str>) -> Self {
+        Self {
+            out_of_space: cause.is_some_and(|cause| {
+                cause == crate::error_reasons::import::DISK_FULL
+                    || cause == scryer_disk::reason::DISK_NO_SPACE
+            }),
+            cause: cause.map(str::to_string),
+        }
+    }
+}
+
+/// Whether an error from a step of placement may pass when tried again:
+/// a store or a volume that failed for now. A refusal, a missing record or
+/// any other answer is a verdict.
+pub(crate) fn placement_error_may_pass(error: &AppError) -> bool {
+    matches!(
+        error,
+        AppError::Repository(_)
+            | AppError::RepositoryFailure { .. }
+            | AppError::RepositoryFailed { .. }
+            | AppError::RepositoryFailedWithFacts { .. }
+            | AppError::TemporaryUnavailable { .. }
+            | AppError::LocationOperationBusy(_)
+    )
 }
 
 impl PlacementFailure {
-    fn new(code: &'static str, message: &'static str) -> Self {
+    pub(crate) fn new(code: &'static str, message: &'static str) -> Self {
         Self {
             code,
             facts: Vec::new(),
             detail: None,
             message,
+            retry: None,
         }
     }
 
-    fn with_detail(mut self, detail: impl std::fmt::Display) -> Self {
+    pub(crate) fn with_detail(mut self, detail: impl std::fmt::Display) -> Self {
         self.detail = Some(detail.to_string());
         self
     }
 
-    fn placement(error: AppError) -> Self {
-        Self::new(
+    /// Tried again later, with `cause` as what failed.
+    fn retried(mut self, cause: Option<&str>) -> Self {
+        self.retry = Some(PlacementRetry::of(cause));
+        self
+    }
+
+    /// A step of placement failed with `error`: tried again when the error
+    /// may pass, a verdict otherwise.
+    pub(crate) fn placement(error: AppError) -> Self {
+        let failure = Self::new(
             refusal::PLACEMENT_FAILED,
             "the verified transcode could not be placed; the original was left as it was",
-        )
-        .with_detail(error)
+        );
+        let failure = if placement_error_may_pass(&error) {
+            failure.retried(error.reason())
+        } else {
+            failure
+        };
+        failure.with_detail(error)
     }
 }
 
@@ -176,6 +231,7 @@ async fn quality_profile_original_choice(
                     refusal::ORIGINAL_NOT_CHOSEN,
                     "the quality profile has no keep or delete choice for the original; the original was left as it was",
                 )
+                .retried(Some(refusal::ORIGINAL_NOT_CHOSEN))
                 .with_detail(error)
             } else {
                 PlacementFailure::placement(error)
@@ -622,47 +678,51 @@ async fn destination_holds(
     let dest = dest.to_path_buf();
     let size = job.output_size;
     let blake3 = job.output_blake3.clone();
-    tokio::task::spawn_blocking(move || -> std::io::Result<Destination> {
-        let disk = Disk::process();
-        // Asked of the disk itself: the answer decides a placement.
-        let reading = disk.uncached_blocking(&dest);
-        if matches!(reading, PathReading::Missing { .. }) {
-            return Ok(Destination::Free);
-        }
-        if let Some(reason) = reading.unknown_reason() {
-            return Err(std::io::Error::other(
-                reading.unreachable_cause().unwrap_or(reason),
-            ));
-        }
-        let (Some(size), Some(blake3)) = (size, blake3) else {
-            return Ok(Destination::AnotherFile);
-        };
-        if !reading.is(EntryKind::File) || reading.size() != Some(size) {
-            return Ok(Destination::AnotherFile);
-        }
-        let mut hasher = blake3::Hasher::new();
-        hasher.update_reader(disk.open_blocking(&dest, Open::read().sequentially())?)?;
-        Ok(if hasher.finalize().to_hex().as_str() == blake3 {
-            Destination::ThisTranscode
-        } else {
-            Destination::AnotherFile
-        })
-    })
-    .await
-    .map_err(|error| {
+    let unread = |cause: Option<&str>, error: &dyn std::fmt::Display| {
         PlacementFailure::new(
             refusal::PLACEMENT_FAILED,
             "the place for the transcode could not be checked; the original was left as it was",
         )
+        .retried(cause)
         .with_detail(error)
-    })?
-    .map_err(|error| {
-        PlacementFailure::new(
-            refusal::PLACEMENT_FAILED,
-            "the place for the transcode could not be checked; the original was left as it was",
-        )
-        .with_detail(error)
-    })
+    };
+    let read = tokio::task::spawn_blocking(
+        move || -> std::io::Result<Result<Destination, &'static str>> {
+            let disk = Disk::process();
+            // Asked of the disk itself: the answer decides a placement.
+            let reading = disk.uncached_blocking(&dest);
+            if matches!(reading, PathReading::Missing { .. }) {
+                return Ok(Ok(Destination::Free));
+            }
+            if let Some(reason) = reading.unknown_reason() {
+                return Ok(Err(reading.unreachable_cause().unwrap_or(reason)));
+            }
+            let (Some(size), Some(blake3)) = (size, blake3) else {
+                return Ok(Ok(Destination::AnotherFile));
+            };
+            if !reading.is(EntryKind::File) || reading.size() != Some(size) {
+                return Ok(Ok(Destination::AnotherFile));
+            }
+            let mut hasher = blake3::Hasher::new();
+            let file = match disk.open_blocking(&dest, Open::read().sequentially()) {
+                Ok(file) => file,
+                Err(error) => return Ok(Err(error.reason())),
+            };
+            hasher.update_reader(file)?;
+            Ok(Ok(if hasher.finalize().to_hex().as_str() == blake3 {
+                Destination::ThisTranscode
+            } else {
+                Destination::AnotherFile
+            }))
+        },
+    )
+    .await;
+    match read {
+        Ok(Ok(Ok(destination))) => Ok(destination),
+        Ok(Ok(Err(cause))) => Err(unread(Some(cause), &cause)),
+        Ok(Err(error)) => Err(unread(None, &error)),
+        Err(error) => Err(unread(None, &error)),
+    }
 }
 
 /// A run that replaced the original (the delete choice) and stopped before

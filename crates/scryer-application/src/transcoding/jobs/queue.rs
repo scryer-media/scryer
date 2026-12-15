@@ -30,6 +30,7 @@ use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
+mod placement_wait;
 mod source_watch;
 
 use super::disc::DiscStage;
@@ -227,6 +228,13 @@ pub struct TranscodeQueue {
     /// The time between rechecks of waiting joins as a test sets it.
     #[cfg(test)]
     scratch_recheck_every: std::sync::Mutex<Option<StdDuration>>,
+    /// Every library volume's free bytes as a test sets them, in place of a
+    /// read of the volume.
+    #[cfg(test)]
+    library_free: std::sync::Mutex<Option<u64>>,
+    /// A waiting placement's first wait as a test sets it.
+    #[cfg(test)]
+    placement_retry_first: std::sync::Mutex<Option<StdDuration>>,
 }
 
 /// A test's hold on proof reads: each read adds a permit to `entered`, then
@@ -272,6 +280,8 @@ struct ScratchWaits {
     /// append's space check, it shrinks as items are added and goes when
     /// the title is copied or the job ends. A space check counts it as used.
     disc: HashMap<String, u64>,
+    /// Placements that wait to be tried again, by job.
+    placements: HashMap<String, placement_wait::PlacementWait>,
     #[cfg(test)]
     waiters_started: u64,
     #[cfg(test)]
@@ -1030,6 +1040,13 @@ pub(crate) fn in_process_phase(job: &TranscodeJob) -> Option<&'static str> {
         // Adding a disc's piece goes on from its progress record; a copied
         // title is placed through its import.
         TranscodeJobState::Assembling if in_remux_stage(job) && job.output_blake3.is_none() => None,
+        // A placement that waits to be tried again runs nothing.
+        TranscodeJobState::Assembling
+            if job.output_blake3.is_some()
+                && placement_wait::is_placement_wait(job.reason.as_deref()) =>
+        {
+            None
+        }
         TranscodeJobState::Assembling if job.output_blake3.is_some() => {
             Some(refusal::PHASE_PLACEMENT)
         }
@@ -1435,6 +1452,7 @@ fn died_while_placing(detail: Option<String>) -> super::place::PlacementFailure 
         )],
         detail,
         message: "Scryer stopped while it placed this transcode, and its file was not found in the library",
+        retry: None,
     }
 }
 
@@ -4715,10 +4733,11 @@ impl AppUseCase {
     }
 
     /// The recheck task: each [`SCRATCH_RECHECK`], or on a ring, tries every
-    /// waiting join again. The joins check their space one at a time, and
-    /// each that finds room holds it until its join ends, so the same free
-    /// bytes let one join through, not several. A join still short waits
-    /// again and writes nothing. Ends when a recheck finds no join waiting.
+    /// waiting join again, and each waiting placement that is due. The joins
+    /// check their space one at a time, and each that finds room holds it
+    /// until its join ends, so the same free bytes let one join through, not
+    /// several. A join still short waits again and writes nothing. Ends when
+    /// a recheck finds no join and no placement waiting.
     async fn recheck_transcode_scratch_waits(&self) {
         let queue = self.transcode_queue();
         loop {
@@ -4726,22 +4745,24 @@ impl AppUseCase {
                 () = tokio::time::sleep(queue.scratch_recheck_every()) => {}
                 () = queue.scratch_recheck.notified() => {}
             }
-            let due = {
+            let placements = self.due_transcode_placements().await;
+            let (due, done) = {
                 let mut waits = queue.scratch_waits();
                 #[cfg(test)]
                 {
                     waits.rounds += 1;
                 }
                 let due = std::mem::take(&mut waits.jobs);
-                if due.is_empty() {
+                let done = due.is_empty() && placements.is_empty() && waits.placements.is_empty();
+                if done {
                     waits.waiter = false;
                 }
-                due
+                (due, done)
             };
-            if due.is_empty() {
+            if done {
                 return;
             }
-            for job_id in due {
+            for job_id in due.into_iter().chain(placements) {
                 self.spawn_transcode_assembly(job_id);
             }
         }
@@ -5591,6 +5612,7 @@ impl AppUseCase {
                 facts: Vec::new(),
                 detail: None,
                 message: "the disc's title has no file to place",
+                retry: None,
             });
         };
         if let Some(expected) = super::place::expected_dolby_vision(job) {
@@ -5612,6 +5634,22 @@ impl AppUseCase {
         match complete_disc_import(self, import_id, &job.title_id, &output, &original).await {
             Ok(DiscImportPlacement::Placed { released }) => Ok(facts(released)),
             Ok(DiscImportPlacement::NotPlaced(result)) => Err(super::place::PlacementFailure {
+                // A copy that failed for want of space or on the volume may
+                // pass; any other answer of the import is its verdict.
+                retry: result
+                    .reason_code
+                    .as_deref()
+                    .filter(|code| {
+                        matches!(
+                            *code,
+                            crate::error_reasons::import::DISK_FULL
+                                | crate::error_reasons::import::IO_FAILED
+                        )
+                    })
+                    .map(|code| super::place::PlacementRetry {
+                        cause: Some(code.to_string()),
+                        out_of_space: code == crate::error_reasons::import::DISK_FULL,
+                    }),
                 code: refusal::OUTPUT_REJECTED,
                 facts: result
                     .reason_code
@@ -5632,6 +5670,13 @@ impl AppUseCase {
                 facts: Vec::new(),
                 detail: Some(error.to_string()),
                 message: "placing the disc's title through its import failed",
+                retry: super::place::placement_error_may_pass(&error).then(|| {
+                    super::place::PlacementRetry {
+                        cause: error.reason().map(str::to_string),
+                        out_of_space: error.reason()
+                            == Some(crate::error_reasons::import::DISK_FULL),
+                    }
+                }),
             }),
         }
     }
@@ -5686,6 +5731,7 @@ impl AppUseCase {
                 }
                 return Ok(());
             };
+            let job = self.begin_placement_retry(&mut state, job).await?;
             state.placing.insert(job_id.to_string());
             if let Some(run) = state.runs.get_mut(job_id) {
                 run.update_activity(|activity| {
@@ -5736,6 +5782,11 @@ impl AppUseCase {
                     .map_err(died_while_placing)
             }
         };
+        // Read before the lock: the room a failure that may pass waits for.
+        let room = match &result {
+            Err(failure) if failure.retry.is_some() => Some(self.placement_room(&job).await),
+            _ => None,
+        };
         let mut state = queue.state.lock().await;
         state.placing.remove(job_id);
         state.settling.remove(job_id);
@@ -5784,18 +5835,21 @@ impl AppUseCase {
                 self.transcode_queue().ring();
                 Ok(())
             }
-            Err(failure) => {
-                self.end_transcode_job(
-                    &mut state,
-                    job_id,
-                    TranscodeJobState::Failed,
-                    Some(failure.code),
-                    failure.facts,
-                    failure.detail.as_deref().and_then(bounded_detail),
-                    failure.message,
-                )
-                .await
-            }
+            Err(failure) => match room {
+                Some(room) => self.wait_to_place(&mut state, job, failure, room).await,
+                None => {
+                    self.end_transcode_job(
+                        &mut state,
+                        job_id,
+                        TranscodeJobState::Failed,
+                        Some(failure.code),
+                        failure.facts,
+                        failure.detail.as_deref().and_then(bounded_detail),
+                        failure.message,
+                    )
+                    .await
+                }
+            },
         }
     }
 

@@ -112,6 +112,20 @@ pub const OUTPUT_REJECTED: &str = "TRANSCODE_JOB_OUTPUT_REJECTED";
 /// The verified output could not be placed in the library; the original
 /// was left as it was.
 pub const PLACEMENT_FAILED: &str = "TRANSCODE_JOB_PLACEMENT_FAILED";
+/// Waiting: placing the verified output failed because the library's
+/// volume is short of space. The joined file is kept and placement is
+/// tried again when the volume has room or at `retryAt`. `availableBytes`
+/// holds the volume's free bytes when they were read, `requiredBytes` the
+/// joined file's size, `placementCause` the failure's own code when it gave
+/// one, and `placementAttempts` the attempts so far.
+pub const PLACEMENT_WAITING_FOR_SPACE: &str = "TRANSCODE_JOB_PLACEMENT_WAITING_FOR_SPACE";
+/// Waiting: placing the verified output failed for a reason that may pass
+/// (the library's share or the store failed for now, or the quality
+/// profile holds no keep or delete choice). The joined file is kept and
+/// placement is tried again at `retryAt`. `placementCause` holds the
+/// failure's own code when it gave one, and `placementAttempts` the
+/// attempts so far.
+pub const PLACEMENT_WAITING: &str = "TRANSCODE_JOB_PLACEMENT_WAITING";
 /// The path the transcode would be placed at holds another file; nothing
 /// was overwritten and the original was left as it was.
 pub const DESTINATION_TAKEN: &str = "TRANSCODE_JOB_DESTINATION_TAKEN";
@@ -217,6 +231,8 @@ pub const ALL: &[&str] = &[
     NOT_WORTH_ENCODING,
     OUTPUT_REJECTED,
     PLACEMENT_FAILED,
+    PLACEMENT_WAITING_FOR_SPACE,
+    PLACEMENT_WAITING,
     DESTINATION_TAKEN,
     ORIGINAL_NOT_CHOSEN,
     EPISODE_UNLINKED,
@@ -274,8 +290,15 @@ pub const WIDTH_FACT: &str = "width";
 pub const HEIGHT_FACT: &str = "height";
 /// Free bytes on the transcode scratch's volume when it was read.
 pub const AVAILABLE_BYTES_FACT: &str = "availableBytes";
-/// Free bytes the job needs there: what it writes next and the floor kept.
+/// Free bytes the job needs there: in scratch, what it writes next and the
+/// floor kept; in the library, the joined file's size.
 pub const REQUIRED_BYTES_FACT: &str = "requiredBytes";
+/// The code of the failure a waiting placement tries again after.
+pub const PLACEMENT_CAUSE_FACT: &str = "placementCause";
+/// When a waiting placement is tried again at the latest, RFC 3339 in UTC.
+pub const RETRY_AT_FACT: &str = "retryAt";
+/// How many times a waiting placement has been tried.
+pub const PLACEMENT_ATTEMPTS_FACT: &str = "placementAttempts";
 
 /// The import check's code for a rejected output.
 /// With [`DESTINATION_TAKEN`]: the library path another file holds.
@@ -351,6 +374,9 @@ pub const ALL_FACTS: &[&str] = &[
     HEIGHT_FACT,
     AVAILABLE_BYTES_FACT,
     REQUIRED_BYTES_FACT,
+    PLACEMENT_CAUSE_FACT,
+    RETRY_AT_FACT,
+    PLACEMENT_ATTEMPTS_FACT,
     IMPORT_REASON_FACT,
     DESTINATION_FACT,
     PLACED_MEDIA_FILE_FACT,
