@@ -23,7 +23,6 @@ import {
   Download,
   FolderCog,
   Inbox,
-  Layers,
   Puzzle,
   Rss,
   Server,
@@ -573,10 +572,6 @@ export const SettingsContainer = memo(function SettingsContainer({
         return Captions;
       case "transcoding":
         return Clapperboard;
-      case "posterOverlays":
-      case "posterOverlayCollections":
-      case "posterOverlaySync":
-        return Layers;
       case "acquisition":
         return Rss;
       case "indexers":
@@ -602,8 +597,15 @@ export const SettingsContainer = memo(function SettingsContainer({
         );
     }
   })();
-  const pageLabel = settingsSectionLabel;
-  const PageIcon = SettingsSectionIcon;
+  // An Overlays tab heads its page with its own name and icon, one breadcrumb
+  // below Overlays.
+  const posterOverlayTab = POSTER_OVERLAY_TABS.find(
+    (tab) => tab.section === settingsSection,
+  );
+  const pageLabel = posterOverlayTab
+    ? t(posterOverlayTab.labelKey)
+    : settingsSectionLabel;
+  const PageIcon = posterOverlayTab?.icon ?? SettingsSectionIcon;
   const breadcrumbRootLabel = usesAutomationHeader
     ? t("nav.group.automation")
     : usesIntegrationsHeader
@@ -671,6 +673,12 @@ export const SettingsContainer = memo(function SettingsContainer({
               <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
                 <span>{breadcrumbRootLabel}</span>
                 <ChevronRight className="h-3.5 w-3.5" />
+                {posterOverlayTab ? (
+                  <>
+                    <span>{settingsSectionLabel}</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </>
+                ) : null}
                 <span className="font-semibold text-[var(--scry-accent-text)]">
                   {pageLabel}
                 </span>
@@ -750,7 +758,7 @@ export const SettingsContainer = memo(function SettingsContainer({
               {settingsSection === "indexers" ? (
                 <IndexerSettingsTabs activeTab={indexerSettingsTab} t={t} />
               ) : null}
-              {isPosterOverlaysSection(settingsSection) ? (
+              {posterOverlayTab ? (
                 <div className="mb-6">
                   <RulePaneTabs
                     id="settings-poster-overlays-subnav"
