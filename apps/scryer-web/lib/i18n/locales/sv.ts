@@ -8383,10 +8383,6 @@ const sv: LocaleDictionary = {
   "settings.overlays.navTemplates": "Biblioteksmallar",
   "settings.overlays.navCollections": "Listor och samlingar",
   "settings.overlays.navSync": "Synkroniseringsinställningar",
-  "settings.overlays.collectionsDescription":
-    "Affischer för listorna som visas i Plex som samlingar. Välj vilka listor som blir samlingar, och i vilken ordning, på sidan Listor.",
-  "settings.overlays.description":
-    "Kvalitetsmärken (upplösning, HDR, ljud, utgåva) som ritas över affischer utifrån varje titels egna mediefiler. Originalen behålls, och affischerna byggs om automatiskt efter importer och uppgraderingar.",
   "settings.overlays.loadError":
     "Överläggsinställningarna kunde inte läsas in.",
   "settings.overlays.saveError": "Ändringen kunde inte sparas.",
@@ -8397,7 +8393,7 @@ const sv: LocaleDictionary = {
     "{{rendered}} av {{total}} affischer i aktiverade bibliotek har överlägg.",
   "settings.overlays.failedCount": "{{count}} kunde inte renderas.",
   "settings.overlays.noArtworkCount":
-    "{{count}} saknar ännu affischbild att rita på; de renderas när metadata ger en affisch.",
+    "{{count}} saknar ännu affischbild att rita på.",
   "settings.overlays.noArtworkCount.one":
     "{{count}} saknar ännu affischbild att rita på; den renderas när metadata ger en affisch.",
   "settings.overlays.rebuild": "Bygg om nu",
@@ -8408,7 +8404,7 @@ const sv: LocaleDictionary = {
   "settings.overlays.passQueued": "Ombyggnaden har köats.",
   "settings.overlays.pushTitle": "Medieservrar",
   "settings.overlays.pushHelp":
-    "Laddar upp varje affisch med överlägg till det objekt på servern som titeln är matchad mot. Plex-affischer låses, och Plex lämnas ifred under sina schemalagda underhållstimmar. En Jellyfin-anslutning som identifierats som Silo får affischerna via Silos eget API. En affisch som du ändrar på servern efteråt lämnas ifred. Om du stänger av en server sätts varje affisch tillbaka utan sitt överlägg.",
+    "En affisch som du ändrar på servern efteråt lämnas ifred. Om du stänger av en server sätts varje affisch tillbaka utan sitt överlägg.",
   "settings.overlays.pushFor": "Skicka affischer till {{server}}",
   "settings.overlays.pushOn": "Affischer skickas till {{server}}.",
   "settings.overlays.pushOff":
@@ -8497,8 +8493,6 @@ const sv: LocaleDictionary = {
   "settings.overlays.diskEstimateLoading": "Uppskattar diskutrymme…",
   "settings.overlays.diskEstimateError": "Diskutrymmet kunde inte uppskattas.",
   "settings.overlays.episodeStillsTitle": "Stillbilder för avsnitt",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer behåller en kopia av varje avsnitts stillbild att rita avsnittsöverlägg på. Räkningen läser varje avsnitt i de här biblioteken, så den körs bara när du ber om det.",
   "settings.overlays.episodeStillsFailed":
     "Misslyckade hämtningar: {{count}}. Vanligast: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Inga misslyckade hämtningar.",
@@ -8514,7 +8508,7 @@ const sv: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Nedräkning till radering",
   "settings.overlays.countdownTemplate": "Mall för nedräkning",
   "settings.overlays.countdownTemplateHelp":
-    "Ritar märket som visar när en titel försvinner, på daterade affischer i Scryer och på medieservrar. Titelkort för avsnitt behåller det inbyggda märket på en rad.",
+    "Titelkort för avsnitt behåller det inbyggda märket på en rad.",
   "settings.overlays.countdownStyle.cornerRibbon": "Hörnband, uppe till höger",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Hörnband, uppe till vänster",
@@ -8527,7 +8521,7 @@ const sv: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Rendering",
   "settings.overlays.reconcileHours": "Säkerhetskontroll (timmar)",
   "settings.overlays.reconcileHelp":
-    "Hur ofta varje affisch kontrolleras igen efter missade ändringar och nya bilder. Kontroller körs bara nattetid, mellan 03:00 och 09:00.",
+    "Kontroller körs bara nattetid, mellan 03:00 och 09:00.",
   "settings.overlays.settingsSaved": "Överläggsinställningarna har sparats.",
   "settings.overlays.settingsInvalid": "Ange ett tal för båda inställningarna.",
   "settings.overlays.templatesTitle": "Mallar",
@@ -8553,7 +8547,7 @@ const sv: LocaleDictionary = {
   "settings.overlays.ratingSources": "Källor",
   "settings.overlays.ratingSourcesNone": "Välj källor",
   "settings.overlays.ratingsHelp":
-    "Varje källa får en ruta med sin logotyp och sitt betyg. Rutor för källor som en titel saknar betyg från utelämnas och resten flyttas ihop. Förhandsvisningen visar förhandsvisningstitelns betyg.",
+    "Rutor för källor som en titel saknar betyg från utelämnas och resten flyttas ihop.",
   "settings.overlays.ratingLayout": "Logotyp",
   "settings.overlays.ratingLayoutAbove": "Ovanför betyget",
   "settings.overlays.ratingLayoutBeside": "Bredvid betyget",
@@ -8609,7 +8603,7 @@ const sv: LocaleDictionary = {
   "settings.overlays.showWhen": "Visa när",
   "settings.overlays.hideWhen": "Dölj när",
   "settings.overlays.conditionHelp":
-    "Märket visas för de värden som är markerade under Visa när, utom de som är markerade under Dölj när. Dölj vinner.",
+    "Märket visas för de värden som är markerade under Visa när, utom de som är markerade under Dölj när.",
   "settings.overlays.conditionTextOnly":
     "De här villkoren använder syntax som listrutorna inte kan visa, så de redigeras som text: ett fält (det har ett värde), fält=a|b eller fält!=a|b, med ; mellan satserna.",
   "settings.overlays.conditionField": "Visa för",
@@ -13402,9 +13396,9 @@ const sv: LocaleDictionary = {
   "settings.collectionPosters.on": "På",
   "settings.collectionPosters.off": "Av",
   "settings.collectionPosters.help":
-    "Affischer som Scryer ritar för listorna som visas i Plex som samlingar: leverantörens logotyp på en färg du väljer, med listans namn eller en kortare etikett. Scryer laddar bara upp en affisch igen när du ändrar dess utformning här; en affisch som har ändrats i Plex lämnas orörd tills dess.",
+    "Scryer laddar bara upp en affisch igen när du ändrar dess utformning här; en affisch som har ändrats i Plex lämnas orörd tills dess.",
   "settings.collectionPosters.empty":
-    "Inga listor visas i Plex som samlingar än. Slå på en från dess lista på sidan Listor.",
+    "Inga listor visas i Plex som samlingar än.",
   "settings.collectionPosters.enabled": "Rita samlingens affisch",
   "settings.collectionPosters.background": "Bakgrund",
   "settings.collectionPosters.label": "Etikett",

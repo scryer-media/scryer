@@ -14694,10 +14694,6 @@ const it: LocaleDictionary = {
   "settings.overlays.navTemplates": "Modelli delle librerie",
   "settings.overlays.navCollections": "Liste e collezioni",
   "settings.overlays.navSync": "Sincronizzazione",
-  "settings.overlays.collectionsDescription":
-    "Poster per le liste mostrate in Plex come collezioni. Scegli dalla pagina Liste quali liste diventano collezioni e in che ordine.",
-  "settings.overlays.description":
-    "Badge di qualità (risoluzione, HDR, audio, edizione) disegnati sui poster a partire dai file multimediali di ciascun titolo. Gli originali vengono conservati e i poster si ricostruiscono automaticamente dopo importazioni e upgrade.",
   "settings.overlays.loadError":
     "Impossibile caricare le impostazioni degli overlay.",
   "settings.overlays.saveError": "Impossibile salvare la modifica.",
@@ -14708,7 +14704,7 @@ const it: LocaleDictionary = {
     "{{rendered}} poster su {{total}} nelle librerie abilitate hanno gli overlay.",
   "settings.overlays.failedCount": "{{count}} non sono stati disegnati.",
   "settings.overlays.noArtworkCount":
-    "{{count}} non hanno ancora un’immagine del poster su cui disegnare; verranno disegnati quando i metadati forniranno un poster.",
+    "{{count}} non hanno ancora un’immagine del poster su cui disegnare.",
   "settings.overlays.rebuild": "Ricostruisci ora",
   "settings.overlays.rebuildQueued":
     "Ricostruzione degli overlay avviata. I poster invariati vengono saltati.",
@@ -14717,7 +14713,7 @@ const it: LocaleDictionary = {
   "settings.overlays.passQueued": "Ricostruzione in coda.",
   "settings.overlays.pushTitle": "Media server",
   "settings.overlays.pushHelp":
-    "Carica ogni poster con overlay sull’elemento a cui il suo titolo è abbinato sul server. I poster di Plex vengono bloccati, e Plex non viene toccato durante le sue ore di manutenzione pianificata. Una connessione Jellyfin rilevata come Silo riceve i poster tramite l’API propria di Silo. Un poster che modifichi in seguito sul server non viene più toccato. Disattivare un server gli restituisce ogni poster senza overlay.",
+    "Un poster che modifichi in seguito sul server non viene più toccato. Disattivare un server gli restituisce ogni poster senza overlay.",
   "settings.overlays.pushFor": "Invia i poster a {{server}}",
   "settings.overlays.pushOn": "I poster verranno inviati a {{server}}.",
   "settings.overlays.pushOff":
@@ -14794,8 +14790,6 @@ const it: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "Non è stato possibile stimare lo spazio su disco.",
   "settings.overlays.episodeStillsTitle": "Immagini degli episodi",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer conserva una copia dell’immagine di ogni episodio su cui disegnare gli overlay degli episodi. Il conteggio legge ogni episodio di queste librerie, quindi viene eseguito solo su richiesta.",
   "settings.overlays.episodeStillsFailed":
     "Recupero non riuscito: {{count}}. Più spesso: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Nessun recupero non riuscito.",
@@ -14812,7 +14806,7 @@ const it: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Conto alla rovescia di eliminazione",
   "settings.overlays.countdownTemplate": "Modello del conto alla rovescia",
   "settings.overlays.countdownTemplateHelp":
-    "Disegna il badge che indica quando un titolo uscirà, sulle locandine in Scryer e sui media server. Le schede degli episodi mantengono il badge integrato su una riga.",
+    "Le schede degli episodi mantengono il badge integrato su una riga.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Nastro d’angolo, in alto a destra",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -14827,7 +14821,7 @@ const it: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Disegno",
   "settings.overlays.reconcileHours": "Controllo di sicurezza (ore)",
   "settings.overlays.reconcileHelp":
-    "Ogni quanto ogni poster viene ricontrollato per modifiche perse e nuove immagini. I controlli avvengono solo di notte, tra le 3 e le 9.",
+    "I controlli avvengono solo di notte, tra le 3 e le 9.",
   "settings.overlays.settingsSaved": "Impostazioni degli overlay salvate.",
   "settings.overlays.settingsInvalid":
     "Inserisci un numero per entrambe le impostazioni.",
@@ -14855,7 +14849,7 @@ const it: LocaleDictionary = {
   "settings.overlays.ratingSources": "Fonti",
   "settings.overlays.ratingSourcesNone": "Scegli le fonti",
   "settings.overlays.ratingsHelp":
-    "Ogni fonte ha un riquadro con il suo logo e il punteggio. I riquadri delle fonti per cui un titolo non ha punteggio vengono omessi e gli altri si avvicinano. L’anteprima mostra i punteggi del titolo di anteprima.",
+    "I riquadri delle fonti per cui un titolo non ha punteggio vengono omessi e gli altri si avvicinano.",
   "settings.overlays.ratingLayout": "Logo",
   "settings.overlays.ratingLayoutAbove": "Sopra il punteggio",
   "settings.overlays.ratingLayoutBeside": "Accanto al punteggio",
@@ -14912,7 +14906,7 @@ const it: LocaleDictionary = {
   "settings.overlays.showWhen": "Mostra quando",
   "settings.overlays.hideWhen": "Nascondi quando",
   "settings.overlays.conditionHelp":
-    "Il badge appare per i valori spuntati in Mostra quando, tranne quelli spuntati in Nascondi quando. Nascondi ha la precedenza.",
+    "Il badge appare per i valori spuntati in Mostra quando, tranne quelli spuntati in Nascondi quando.",
   "settings.overlays.conditionTextOnly":
     "Queste condizioni usano una sintassi che i menu a discesa non possono mostrare, quindi si modificano come testo: un campo (ha un valore), campo=a|b o campo!=a|b, con ; tra le clausole.",
   "settings.overlays.conditionField": "Mostra per",
@@ -14988,9 +14982,9 @@ const it: LocaleDictionary = {
   "settings.collectionPosters.on": "Attivo",
   "settings.collectionPosters.off": "Disattivo",
   "settings.collectionPosters.help":
-    "Poster che Scryer disegna per le liste mostrate in Plex come collezioni: il logo del provider su un colore a tua scelta, con il nome della lista o un’etichetta più breve. Scryer ricarica un poster solo quando ne modifichi il design qui; un poster modificato in Plex non viene toccato fino ad allora.",
+    "Scryer ricarica un poster solo quando ne modifichi il design qui; un poster modificato in Plex non viene toccato fino ad allora.",
   "settings.collectionPosters.empty":
-    "Ancora nessuna lista è mostrata in Plex come collezione. Attivane una dalla sua lista nella pagina Liste.",
+    "Ancora nessuna lista è mostrata in Plex come collezione.",
   "settings.collectionPosters.enabled":
     "Disegna il poster di questa collezione",
   "settings.collectionPosters.background": "Sfondo",

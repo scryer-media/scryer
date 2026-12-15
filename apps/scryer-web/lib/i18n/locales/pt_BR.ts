@@ -14656,10 +14656,6 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.navTemplates": "Modelos de biblioteca",
   "settings.overlays.navCollections": "Listas e coleções",
   "settings.overlays.navSync": "Sincronização",
-  "settings.overlays.collectionsDescription":
-    "Pôsteres das listas exibidas no Plex como coleções. Escolha na página Listas quais listas viram coleções e em que ordem.",
-  "settings.overlays.description":
-    "Selos de qualidade (resolução, HDR, áudio, edição) desenhados sobre os pôsteres a partir dos próprios arquivos de mídia de cada título. Os originais são mantidos, e os pôsteres são refeitos automaticamente após importações e upgrades.",
   "settings.overlays.loadError":
     "Não foi possível carregar as configurações de sobreposições.",
   "settings.overlays.saveError": "Não foi possível salvar a alteração.",
@@ -14670,7 +14666,7 @@ const pt_BR: LocaleDictionary = {
     "{{rendered}} de {{total}} pôsteres em bibliotecas habilitadas têm sobreposições.",
   "settings.overlays.failedCount": "{{count}} não puderam ser desenhados.",
   "settings.overlays.noArtworkCount":
-    "{{count}} ainda não têm imagem de pôster para desenhar; serão desenhados assim que os metadados fornecerem um pôster.",
+    "{{count}} ainda não têm imagem de pôster para desenhar.",
   "settings.overlays.rebuild": "Refazer agora",
   "settings.overlays.rebuildQueued":
     "Reconstrução das sobreposições iniciada. Pôsteres sem alteração são ignorados.",
@@ -14679,7 +14675,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.passQueued": "Reconstrução na fila.",
   "settings.overlays.pushTitle": "Servidores de mídia",
   "settings.overlays.pushHelp":
-    "Envia cada pôster com sobreposição para o item ao qual seu título está associado no servidor. Os pôsteres do Plex são bloqueados, e o Plex não é tocado durante as horas de manutenção programada. Uma conexão do Jellyfin detectada como Silo recebe os pôsteres pela API do próprio Silo. Um pôster que você alterar depois no servidor não é mais tocado. Desligar um servidor devolve a ele cada pôster sem sobreposição.",
+    "Um pôster que você alterar depois no servidor não é mais tocado. Desligar um servidor devolve a ele cada pôster sem sobreposição.",
   "settings.overlays.pushFor": "Enviar pôsteres para {{server}}",
   "settings.overlays.pushOn": "Os pôsteres serão enviados para {{server}}.",
   "settings.overlays.pushOff":
@@ -14759,8 +14755,6 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "Não foi possível estimar o espaço em disco.",
   "settings.overlays.episodeStillsTitle": "Imagens de episódios",
-  "settings.overlays.episodeStillsHelp":
-    "O Scryer guarda uma cópia da imagem de cada episódio para desenhar as sobreposições de episódios. A contagem lê todos os episódios dessas bibliotecas, então só é feita quando você pede.",
   "settings.overlays.episodeStillsFailed":
     "Falha ao obter: {{count}}. Motivo mais comum: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Nenhuma falha ao obter.",
@@ -14777,7 +14771,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Contagem regressiva de exclusão",
   "settings.overlays.countdownTemplate": "Modelo de contagem regressiva",
   "settings.overlays.countdownTemplateHelp":
-    "Desenha o selo que indica quando um título sai, nos pôsteres do Scryer e nos servidores de mídia. Os cards de episódio mantêm o selo embutido de uma linha.",
+    "Os cards de episódio mantêm o selo embutido de uma linha.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Faixa de canto, superior direito",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -14792,7 +14786,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Desenho",
   "settings.overlays.reconcileHours": "Verificação de segurança (horas)",
   "settings.overlays.reconcileHelp":
-    "Com que frequência cada pôster é verificado de novo em busca de alterações perdidas e novas imagens. As verificações rodam só de madrugada, entre 3h e 9h.",
+    "As verificações rodam só de madrugada, entre 3h e 9h.",
   "settings.overlays.settingsSaved": "Configurações de sobreposição salvas.",
   "settings.overlays.settingsInvalid":
     "Informe um número nas duas configurações.",
@@ -14819,7 +14813,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.ratingSources": "Fontes",
   "settings.overlays.ratingSourcesNone": "Escolher fontes",
   "settings.overlays.ratingsHelp":
-    "Cada fonte ganha um bloco com seu logotipo e sua nota. Blocos de fontes das quais o título não tem nota são omitidos e os demais se juntam. A pré-visualização mostra as notas do título de pré-visualização.",
+    "Blocos de fontes das quais o título não tem nota são omitidos e os demais se juntam.",
   "settings.overlays.ratingLayout": "Logotipo",
   "settings.overlays.ratingLayoutAbove": "Acima da nota",
   "settings.overlays.ratingLayoutBeside": "Ao lado da nota",
@@ -14875,7 +14869,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.showWhen": "Mostrar quando",
   "settings.overlays.hideWhen": "Ocultar quando",
   "settings.overlays.conditionHelp":
-    "O selo aparece para os valores marcados em Mostrar quando, exceto os marcados em Ocultar quando. Ocultar tem prioridade.",
+    "O selo aparece para os valores marcados em Mostrar quando, exceto os marcados em Ocultar quando.",
   "settings.overlays.conditionTextOnly":
     "Estas condições usam uma sintaxe que as listas suspensas não conseguem mostrar, então são editadas como texto: um campo (ele tem valor), campo=a|b ou campo!=a|b, com ; entre as cláusulas.",
   "settings.overlays.conditionField": "Mostrar para",
@@ -14952,9 +14946,9 @@ const pt_BR: LocaleDictionary = {
   "settings.collectionPosters.on": "Ligado",
   "settings.collectionPosters.off": "Desligado",
   "settings.collectionPosters.help":
-    "Pôsteres que o Scryer desenha para as listas exibidas no Plex como coleções: o logotipo do provedor sobre uma cor à sua escolha, com o nome da lista ou um rótulo mais curto. O Scryer só envia um pôster de novo quando você altera o design dele aqui; um pôster alterado no Plex não é tocado até lá.",
+    "O Scryer só envia um pôster de novo quando você altera o design dele aqui; um pôster alterado no Plex não é tocado até lá.",
   "settings.collectionPosters.empty":
-    "Nenhuma lista é exibida no Plex como coleção ainda. Ligue uma a partir da própria lista na página Listas.",
+    "Nenhuma lista é exibida no Plex como coleção ainda.",
   "settings.collectionPosters.enabled": "Desenhar o pôster desta coleção",
   "settings.collectionPosters.background": "Fundo",
   "settings.collectionPosters.label": "Rótulo",

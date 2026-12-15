@@ -14489,10 +14489,6 @@ const ja: LocaleDictionary = {
   "settings.overlays.navTemplates": "ライブラリのテンプレート",
   "settings.overlays.navCollections": "リストとコレクション",
   "settings.overlays.navSync": "同期",
-  "settings.overlays.collectionsDescription":
-    "Plex でコレクションとして表示されるリストのポスターです。どのリストをコレクションにするか、またその順序は、リストページで選びます。",
-  "settings.overlays.description":
-    "各タイトル自身のメディアファイルをもとに、ポスターに品質バッジ（解像度、HDR、音声、エディション）を描画します。元の画像は保持され、インポートやアップグレードの後にポスターは自動で再構築されます。",
   "settings.overlays.loadError": "オーバーレイの設定を読み込めませんでした。",
   "settings.overlays.saveError": "変更を保存できませんでした。",
   "settings.overlays.revertError": "ポスターを元に戻せませんでした。",
@@ -14502,7 +14498,7 @@ const ja: LocaleDictionary = {
     "有効なライブラリのポスター {{total}} 件のうち {{rendered}} 件にオーバーレイがあります。",
   "settings.overlays.failedCount": "{{count}} 件は描画できませんでした。",
   "settings.overlays.noArtworkCount":
-    "{{count}} 件には描画先のポスター画像がまだありません。メタデータからポスターが提供されると描画されます。",
+    "{{count}} 件には描画先のポスター画像がまだありません。",
   "settings.overlays.rebuild": "今すぐ再構築",
   "settings.overlays.rebuildQueued":
     "オーバーレイの再構築を開始しました。変更のないポスターはスキップされます。",
@@ -14511,7 +14507,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.passQueued": "再構築を待機中です。",
   "settings.overlays.pushTitle": "メディアサーバー",
   "settings.overlays.pushHelp":
-    "オーバーレイ付きの各ポスターを、そのタイトルが照合されているサーバー上のアイテムにアップロードします。Plex のポスターはロックされ、Plex の定期メンテナンス時間中は Plex に触れません。Silo として検出された Jellyfin 接続には、Silo 独自の API でポスターを送信します。その後サーバー側で変更したポスターには手を加えません。サーバーをオフにすると、オーバーレイなしの各ポスターがそのサーバーに戻されます。",
+    "その後サーバー側で変更したポスターには手を加えません。サーバーをオフにすると、オーバーレイなしの各ポスターがそのサーバーに戻されます。",
   "settings.overlays.pushFor": "{{server}} にポスターを送信",
   "settings.overlays.pushOn": "ポスターは {{server}} に送信されます。",
   "settings.overlays.pushOff":
@@ -14589,8 +14585,6 @@ const ja: LocaleDictionary = {
   "settings.overlays.diskEstimateLoading": "ディスク容量を推定しています…",
   "settings.overlays.diskEstimateError": "ディスク容量を推定できませんでした。",
   "settings.overlays.episodeStillsTitle": "エピソード画像",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer はエピソードオーバーレイを描くために、各エピソードの画像のコピーを保持します。集計はこれらのライブラリのすべてのエピソードを読み込むため、要求したときにだけ実行されます。",
   "settings.overlays.episodeStillsFailed":
     "取得失敗: {{count}}。主な理由: {{reason}}",
   "settings.overlays.episodeStillsNoFailures":
@@ -14608,7 +14602,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.countdownTitle": "削除カウントダウン",
   "settings.overlays.countdownTemplate": "カウントダウンのテンプレート",
   "settings.overlays.countdownTemplateHelp":
-    "作品が削除される時期を示すバッジを、Scryer とメディアサーバーのポスターに描画します。エピソードのタイトルカードは組み込みの 1 行バッジのままです。",
+    "エピソードのタイトルカードは組み込みの 1 行バッジのままです。",
   "settings.overlays.countdownStyle.cornerRibbon": "右上のコーナーリボン",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "左上のコーナーリボン",
   "settings.overlays.countdownStyle.flag": "フラッグ",
@@ -14620,7 +14614,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.renderingTitle": "描画",
   "settings.overlays.reconcileHours": "定期確認（時間）",
   "settings.overlays.reconcileHelp":
-    "見落とした変更や新しい画像がないか、各ポスターを再確認する間隔です。確認は夜間の午前3時から9時の間にのみ行われます。",
+    "確認は夜間の午前3時から9時の間にのみ行われます。",
   "settings.overlays.settingsSaved": "オーバーレイの設定を保存しました。",
   "settings.overlays.settingsInvalid": "両方の設定に数値を入力してください。",
   "settings.overlays.templatesTitle": "テンプレート",
@@ -14648,7 +14642,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.ratingSources": "ソース",
   "settings.overlays.ratingSourcesNone": "ソースを選択",
   "settings.overlays.ratingsHelp":
-    "各ソースには、ロゴとスコアを載せたタイルが 1 つずつ割り当てられます。タイトルにスコアがないソースのタイルは省かれ、残りが詰めて表示されます。プレビューにはプレビュー用タイトルのスコアが表示されます。",
+    "タイトルにスコアがないソースのタイルは省かれ、残りが詰めて表示されます。",
   "settings.overlays.ratingLayout": "ロゴ",
   "settings.overlays.ratingLayoutAbove": "スコアの上",
   "settings.overlays.ratingLayoutBeside": "スコアの横",
@@ -14705,7 +14699,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.showWhen": "表示する条件",
   "settings.overlays.hideWhen": "非表示にする条件",
   "settings.overlays.conditionHelp":
-    "バッジは「表示する条件」でチェックした値のうち、「非表示にする条件」でチェックしたもの以外で表示されます。非表示が優先されます。",
+    "バッジは「表示する条件」でチェックした値のうち、「非表示にする条件」でチェックしたもの以外で表示されます。",
   "settings.overlays.conditionTextOnly":
     "これらの条件にはドロップダウンで表示できない構文が使われているため、テキストとして編集します: フィールド（値がある）、フィールド=a|b、フィールド!=a|b。句の間は ; で区切ります。",
   "settings.overlays.conditionField": "表示する対象",
@@ -14781,9 +14775,9 @@ const ja: LocaleDictionary = {
   "settings.collectionPosters.on": "オン",
   "settings.collectionPosters.off": "オフ",
   "settings.collectionPosters.help":
-    "Plex でコレクションとして表示されるリスト用に Scryer が描画するポスターです。選んだ色の上にプロバイダーのロゴを置き、リスト名か短いラベルを添えます。Scryer がポスターを再アップロードするのは、ここでデザインを変更したときだけです。Plex で変更したポスターはそれまでそのままです。",
+    "Scryer がポスターを再アップロードするのは、ここでデザインを変更したときだけです。Plex で変更したポスターはそれまでそのままです。",
   "settings.collectionPosters.empty":
-    "Plex でコレクションとして表示されているリストはまだありません。リストページの各リストからオンにしてください。",
+    "Plex でコレクションとして表示されているリストはまだありません。",
   "settings.collectionPosters.enabled": "このコレクションのポスターを描画",
   "settings.collectionPosters.background": "背景",
   "settings.collectionPosters.label": "ラベル",

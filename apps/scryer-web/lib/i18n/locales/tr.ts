@@ -8225,10 +8225,6 @@ const tr: LocaleDictionary = {
   "settings.overlays.navTemplates": "Kitaplık şablonları",
   "settings.overlays.navCollections": "Listeler ve koleksiyonlar",
   "settings.overlays.navSync": "Eşitleme ayarları",
-  "settings.overlays.collectionsDescription":
-    "Plex'te koleksiyon olarak gösterilen listelerin afişleri. Hangi listelerin koleksiyon olacağını ve sıralarını Listeler sayfasından seçin.",
-  "settings.overlays.description":
-    "Her yapımın kendi medya dosyalarından alınan kalite rozetleri (çözünürlük, HDR, ses, baskı) afişlerin üzerine çizilir. Özgün afişler korunur ve afişler içe aktarmalardan ve yükseltmelerden sonra otomatik olarak yeniden oluşturulur.",
   "settings.overlays.loadError": "Kaplama ayarları yüklenemedi.",
   "settings.overlays.saveError": "Değişiklik kaydedilemedi.",
   "settings.overlays.revertError": "Afişler geri alınamadı.",
@@ -8238,7 +8234,7 @@ const tr: LocaleDictionary = {
     "Etkin kitaplıklardaki {{total}} afişten {{rendered}} tanesi kaplama taşıyor.",
   "settings.overlays.failedCount": "{{count}} tanesi oluşturulamadı.",
   "settings.overlays.noArtworkCount":
-    "{{count}} tanesinin henüz üzerine çizilecek afiş görseli yok; üst veri bir afiş sağladığında oluşturulurlar.",
+    "{{count}} tanesinin henüz üzerine çizilecek afiş görseli yok.",
   "settings.overlays.rebuild": "Şimdi yeniden oluştur",
   "settings.overlays.rebuildQueued":
     "Kaplamaların yeniden oluşturulması başladı. Değişmeyen afişler atlanır.",
@@ -8247,7 +8243,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.passQueued": "Yeniden oluşturma kuyruğa alındı.",
   "settings.overlays.pushTitle": "Medya sunucuları",
   "settings.overlays.pushHelp":
-    "Kaplamalı her afişi, sunucuda yapımının eşleştiği öğeye yükler. Plex afişleri kilitlenir ve Plex'e zamanlanmış bakım saatlerinde dokunulmaz. Silo olarak algılanan bir Jellyfin bağlantısına Silo'nun kendi API'si üzerinden gönderilir. Sonradan sunucuda değiştirdiğiniz bir afişe dokunulmaz. Bir sunucuyu kapatmak her afişi kaplamasız haline geri getirir.",
+    "Sonradan sunucuda değiştirdiğiniz bir afişe dokunulmaz. Bir sunucuyu kapatmak her afişi kaplamasız haline geri getirir.",
   "settings.overlays.pushFor": "Afişleri gönder: {{server}}",
   "settings.overlays.pushOn": "Afişler şuraya gönderilecek: {{server}}.",
   "settings.overlays.pushOff":
@@ -8329,8 +8325,6 @@ const tr: LocaleDictionary = {
   "settings.overlays.diskEstimateLoading": "Disk alanı tahmin ediliyor…",
   "settings.overlays.diskEstimateError": "Disk alanı tahmin edilemedi.",
   "settings.overlays.episodeStillsTitle": "Bölüm kareleri",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer, bölüm kaplamalarını üzerine çizmek için her bölümün karesinin bir kopyasını tutar. Sayım bu kitaplıklardaki her bölümü okur, bu yüzden yalnızca siz istediğinizde çalışır.",
   "settings.overlays.episodeStillsFailed":
     "Alınamayan: {{count}}. En sık neden: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Başarısız alma yok.",
@@ -8346,7 +8340,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Silme geri sayımı",
   "settings.overlays.countdownTemplate": "Geri sayım şablonu",
   "settings.overlays.countdownTemplateHelp":
-    "Bir yapımın ne zaman ayrılacağını söyleyen rozeti, Scryer'da ve medya sunucularında tarihli afişlerin üzerine çizer. Bölüm başlık kartları yerleşik tek satırlık rozeti korur.",
+    "Bölüm başlık kartları yerleşik tek satırlık rozeti korur.",
   "settings.overlays.countdownStyle.cornerRibbon": "Köşe şeridi, sağ üst",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "Köşe şeridi, sol üst",
   "settings.overlays.countdownStyle.flag": "Bayrak",
@@ -8358,7 +8352,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Oluşturma",
   "settings.overlays.reconcileHours": "Güvenlik denetimi (saat)",
   "settings.overlays.reconcileHelp":
-    "Her afişin kaçırılan değişiklikler ve yeni görseller için ne sıklıkla yeniden denetleneceği. Denetimler yalnızca gece, 03.00 ile 09.00 arasında çalışır.",
+    "Denetimler yalnızca gece, 03.00 ile 09.00 arasında çalışır.",
   "settings.overlays.settingsSaved": "Kaplama ayarları kaydedildi.",
   "settings.overlays.settingsInvalid": "Her iki ayar için de bir sayı girin.",
   "settings.overlays.templatesTitle": "Şablonlar",
@@ -8384,7 +8378,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.ratingSources": "Kaynaklar",
   "settings.overlays.ratingSourcesNone": "Kaynak seçin",
   "settings.overlays.ratingsHelp":
-    "Her kaynak, logosu ve puanıyla bir kutucuk alır. Yapımın puanı olmayan kaynakların kutucukları dışarıda bırakılır ve kalanlar birleşir. Önizleme, önizleme yapımının puanlarını gösterir.",
+    "Yapımın puanı olmayan kaynakların kutucukları dışarıda bırakılır ve kalanlar birleşir.",
   "settings.overlays.ratingLayout": "Logo",
   "settings.overlays.ratingLayoutAbove": "Puanın üstünde",
   "settings.overlays.ratingLayoutBeside": "Puanın yanında",
@@ -8440,7 +8434,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.showWhen": "Şu durumda göster",
   "settings.overlays.hideWhen": "Şu durumda gizle",
   "settings.overlays.conditionHelp":
-    "Rozet, Şu durumda göster altında işaretlenen değerler için gösterilir; Şu durumda gizle altında işaretlenenler hariç. Gizleme önceliklidir.",
+    "Rozet, Şu durumda göster altında işaretlenen değerler için gösterilir; Şu durumda gizle altında işaretlenenler hariç.",
   "settings.overlays.conditionTextOnly":
     "Bu koşullar açılır listelerin gösteremediği bir söz dizimi kullanıyor, bu yüzden metin olarak düzenlenirler: bir alan (bir değeri var), field=a|b veya field!=a|b, koşullar arasında ; ile.",
   "settings.overlays.conditionField": "Şunun için göster",
@@ -13118,9 +13112,9 @@ const tr: LocaleDictionary = {
   "settings.collectionPosters.on": "Açık",
   "settings.collectionPosters.off": "Kapalı",
   "settings.collectionPosters.help":
-    "Scryer'ın Plex'te koleksiyon olarak gösterilen listeler için çizdiği afişler: sağlayıcının logosu, seçtiğiniz bir renk üzerinde, listenin adı veya daha kısa bir etiketle. Scryer bir afişi yalnızca tasarımını burada değiştirdiğinizde yeniden yükler; Plex'te değiştirilen bir afişe o zamana kadar dokunulmaz.",
+    "Scryer bir afişi yalnızca tasarımını burada değiştirdiğinizde yeniden yükler; Plex'te değiştirilen bir afişe o zamana kadar dokunulmaz.",
   "settings.collectionPosters.empty":
-    "Henüz Plex'te koleksiyon olarak gösterilen liste yok. Listeler sayfasında ilgili listeden birini açın.",
+    "Henüz Plex'te koleksiyon olarak gösterilen liste yok.",
   "settings.collectionPosters.enabled": "Bu koleksiyonun afişini çiz",
   "settings.collectionPosters.background": "Arka plan",
   "settings.collectionPosters.label": "Etiket",

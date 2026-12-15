@@ -14753,10 +14753,6 @@ const es: LocaleDictionary = {
   "settings.overlays.navTemplates": "Plantillas de biblioteca",
   "settings.overlays.navCollections": "Listas y colecciones",
   "settings.overlays.navSync": "Sincronización",
-  "settings.overlays.collectionsDescription":
-    "Pósteres de las listas que se muestran en Plex como colecciones. Elige en la página Listas qué listas se convierten en colecciones y en qué orden.",
-  "settings.overlays.description":
-    "Insignias de calidad (resolución, HDR, audio, edición) dibujadas sobre los pósteres a partir de los propios archivos multimedia de cada título. Los originales se conservan y los pósteres se regeneran automáticamente tras las importaciones y mejoras.",
   "settings.overlays.loadError":
     "No se pudieron cargar los ajustes de superposiciones.",
   "settings.overlays.saveError": "No se pudo guardar el cambio.",
@@ -14767,7 +14763,7 @@ const es: LocaleDictionary = {
     "{{rendered}} de {{total}} pósteres de las bibliotecas habilitadas llevan superposiciones.",
   "settings.overlays.failedCount": "{{count}} no se pudieron dibujar.",
   "settings.overlays.noArtworkCount":
-    "{{count}} aún no tienen imagen de póster sobre la que dibujar; se dibujarán cuando los metadatos aporten un póster.",
+    "{{count}} aún no tienen imagen de póster sobre la que dibujar.",
   "settings.overlays.rebuild": "Regenerar ahora",
   "settings.overlays.rebuildQueued":
     "Regeneración de superposiciones iniciada. Los pósteres sin cambios se omiten.",
@@ -14776,7 +14772,7 @@ const es: LocaleDictionary = {
   "settings.overlays.passQueued": "Regeneración en cola.",
   "settings.overlays.pushTitle": "Servidores multimedia",
   "settings.overlays.pushHelp":
-    "Envía cada póster con superposición al elemento con el que su título está emparejado en el servidor. Los pósteres de Plex se bloquean, y Plex no se toca durante sus horas de mantenimiento programado. Una conexión de Jellyfin detectada como Silo recibe los pósteres mediante la API propia de Silo. Un póster que cambies después en el servidor no se toca. Al desactivar un servidor se le devuelve cada póster sin superposición.",
+    "Un póster que cambies después en el servidor no se toca. Al desactivar un servidor se le devuelve cada póster sin superposición.",
   "settings.overlays.pushFor": "Enviar pósteres a {{server}}",
   "settings.overlays.pushOn": "Los pósteres se enviarán a {{server}}.",
   "settings.overlays.pushOff":
@@ -14857,8 +14853,6 @@ const es: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "No se pudo estimar el espacio en disco.",
   "settings.overlays.episodeStillsTitle": "Imágenes de episodios",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer guarda una copia de la imagen de cada episodio para dibujar sobre ella las superposiciones de episodios. El recuento lee todos los episodios de estas bibliotecas, así que solo se ejecuta cuando lo pides.",
   "settings.overlays.episodeStillsFailed":
     "No se pudieron obtener: {{count}}. Motivo más frecuente: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Ninguna descarga fallida.",
@@ -14875,7 +14869,7 @@ const es: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Cuenta atrás de eliminación",
   "settings.overlays.countdownTemplate": "Plantilla de cuenta atrás",
   "settings.overlays.countdownTemplateHelp":
-    "Dibuja la insignia que indica cuándo se va un título, en los pósteres de Scryer y en los servidores multimedia. Las tarjetas de episodio mantienen la insignia integrada de una línea.",
+    "Las tarjetas de episodio mantienen la insignia integrada de una línea.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Cinta de esquina, arriba a la derecha",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -14889,7 +14883,7 @@ const es: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Dibujo",
   "settings.overlays.reconcileHours": "Comprobación de seguridad (horas)",
   "settings.overlays.reconcileHelp":
-    "Con qué frecuencia se vuelve a comprobar cada póster en busca de cambios perdidos e imágenes nuevas. Las comprobaciones solo se hacen de noche, entre las 3 y las 9 de la mañana.",
+    "Las comprobaciones solo se hacen de noche, entre las 3 y las 9 de la mañana.",
   "settings.overlays.settingsSaved": "Ajustes de superposiciones guardados.",
   "settings.overlays.settingsInvalid": "Introduce un número en ambos ajustes.",
   "settings.overlays.templatesTitle": "Plantillas",
@@ -14915,7 +14909,7 @@ const es: LocaleDictionary = {
   "settings.overlays.ratingSources": "Fuentes",
   "settings.overlays.ratingSourcesNone": "Elegir fuentes",
   "settings.overlays.ratingsHelp":
-    "Cada fuente tiene un recuadro con su logotipo y su puntuación. Los recuadros de fuentes de las que un título no tiene puntuación se omiten y el resto se junta. La vista previa muestra las puntuaciones del título de vista previa.",
+    "Los recuadros de fuentes de las que un título no tiene puntuación se omiten y el resto se junta.",
   "settings.overlays.ratingLayout": "Logotipo",
   "settings.overlays.ratingLayoutAbove": "Encima de la puntuación",
   "settings.overlays.ratingLayoutBeside": "Junto a la puntuación",
@@ -14972,7 +14966,7 @@ const es: LocaleDictionary = {
   "settings.overlays.showWhen": "Mostrar cuando",
   "settings.overlays.hideWhen": "Ocultar cuando",
   "settings.overlays.conditionHelp":
-    "La insignia se muestra para los valores marcados en Mostrar cuando, salvo los marcados en Ocultar cuando. Ocultar tiene prioridad.",
+    "La insignia se muestra para los valores marcados en Mostrar cuando, salvo los marcados en Ocultar cuando.",
   "settings.overlays.conditionTextOnly":
     "Estas condiciones usan una sintaxis que los desplegables no pueden mostrar, así que se editan como texto: un campo (tiene valor), campo=a|b o campo!=a|b, con ; entre cláusulas.",
   "settings.overlays.conditionField": "Mostrar para",
@@ -15049,9 +15043,9 @@ const es: LocaleDictionary = {
   "settings.collectionPosters.on": "Activado",
   "settings.collectionPosters.off": "Desactivado",
   "settings.collectionPosters.help":
-    "Pósteres que Scryer dibuja para las listas que se muestran en Plex como colecciones: el logotipo del proveedor sobre el color que elijas, con el nombre de la lista o una etiqueta más corta. Scryer vuelve a subir un póster solo cuando cambias su diseño aquí; un póster cambiado en Plex no se toca hasta entonces.",
+    "Scryer vuelve a subir un póster solo cuando cambias su diseño aquí; un póster cambiado en Plex no se toca hasta entonces.",
   "settings.collectionPosters.empty":
-    "Aún no se muestra ninguna lista en Plex como colección. Activa una desde su lista en la página Listas.",
+    "Aún no se muestra ninguna lista en Plex como colección.",
   "settings.collectionPosters.enabled": "Dibujar el póster de esta colección",
   "settings.collectionPosters.background": "Fondo",
   "settings.collectionPosters.label": "Etiqueta",

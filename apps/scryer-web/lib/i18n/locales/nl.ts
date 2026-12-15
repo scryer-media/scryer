@@ -14551,10 +14551,6 @@ const nl: LocaleDictionary = {
   "settings.overlays.navTemplates": "Bibliotheektemplates",
   "settings.overlays.navCollections": "Lijsten en collecties",
   "settings.overlays.navSync": "Synchronisatie",
-  "settings.overlays.collectionsDescription":
-    "Posters voor de lijsten die in Plex als collecties worden getoond. Kies op de pagina Lijsten welke lijsten collecties worden, en in welke volgorde.",
-  "settings.overlays.description":
-    "Kwaliteitsbadges (resolutie, HDR, audio, editie) die op posters worden getekend op basis van de eigen mediabestanden van elke titel. Originelen blijven bewaard, en posters worden na imports en upgrades automatisch opnieuw opgebouwd.",
   "settings.overlays.loadError":
     "De instellingen voor overlays konden niet worden geladen.",
   "settings.overlays.saveError": "De wijziging kon niet worden opgeslagen.",
@@ -14566,7 +14562,7 @@ const nl: LocaleDictionary = {
     "{{rendered}} van {{total}} posters in ingeschakelde bibliotheken hebben overlays.",
   "settings.overlays.failedCount": "{{count}} konden niet worden getekend.",
   "settings.overlays.noArtworkCount":
-    "{{count}} hebben nog geen posterafbeelding om op te tekenen; ze worden getekend zodra de metadata een poster levert.",
+    "{{count}} hebben nog geen posterafbeelding om op te tekenen.",
   "settings.overlays.rebuild": "Nu opnieuw opbouwen",
   "settings.overlays.rebuildQueued":
     "Opnieuw opbouwen van overlays gestart. Ongewijzigde posters worden overgeslagen.",
@@ -14575,7 +14571,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.passQueued": "Opnieuw opbouwen staat in de wachtrij.",
   "settings.overlays.pushTitle": "Mediaservers",
   "settings.overlays.pushHelp":
-    "Stuurt elke poster met overlay door naar het item waaraan de titel op de server is gekoppeld. Plex-posters worden vergrendeld, en Plex wordt met rust gelaten tijdens de geplande onderhoudsuren. Een Jellyfin-verbinding die als Silo is herkend, krijgt de posters via de eigen API van Silo. Een poster die je daarna op de server wijzigt, blijft ongemoeid. Als je een server uitzet, krijgt die elke poster zonder overlay terug.",
+    "Een poster die je daarna op de server wijzigt, blijft ongemoeid. Als je een server uitzet, krijgt die elke poster zonder overlay terug.",
   "settings.overlays.pushFor": "Posters doorsturen naar {{server}}",
   "settings.overlays.pushOn": "Posters worden doorgestuurd naar {{server}}.",
   "settings.overlays.pushOff":
@@ -14653,8 +14649,6 @@ const nl: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "De schijfruimte kon niet worden geschat.",
   "settings.overlays.episodeStillsTitle": "Afleveringsafbeeldingen",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer bewaart een kopie van de afbeelding van elke aflevering om daarop afleveringsoverlays te tekenen. Tellen leest elke aflevering in deze bibliotheken en gebeurt daarom alleen op verzoek.",
   "settings.overlays.episodeStillsFailed":
     "Ophalen mislukt: {{count}}. Meestal: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Geen mislukte ophaalpogingen.",
@@ -14671,7 +14665,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Verwijderaftelling",
   "settings.overlays.countdownTemplate": "Aftel-template",
   "settings.overlays.countdownTemplateHelp":
-    "Tekent de badge die aangeeft wanneer een titel verdwijnt, op posters in Scryer en op mediaservers. Afleveringskaarten houden de ingebouwde badge van één regel.",
+    "Afleveringskaarten houden de ingebouwde badge van één regel.",
   "settings.overlays.countdownStyle.cornerRibbon": "Hoeklint rechtsboven",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "Hoeklint linksboven",
   "settings.overlays.countdownStyle.flag": "Vlag",
@@ -14683,7 +14677,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Weergave",
   "settings.overlays.reconcileHours": "Vangnetcontrole (uren)",
   "settings.overlays.reconcileHelp":
-    "Hoe vaak elke poster opnieuw wordt gecontroleerd op gemiste wijzigingen en nieuwe afbeeldingen. Controles draaien alleen 's nachts, tussen 3 en 9 uur.",
+    "Controles draaien alleen 's nachts, tussen 3 en 9 uur.",
   "settings.overlays.settingsSaved": "Overlay-instellingen opgeslagen.",
   "settings.overlays.settingsInvalid":
     "Vul voor beide instellingen een getal in.",
@@ -14710,7 +14704,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.ratingSources": "Bronnen",
   "settings.overlays.ratingSourcesNone": "Bronnen kiezen",
   "settings.overlays.ratingsHelp":
-    "Elke bron krijgt een tegel met zijn logo en score. Tegels voor bronnen waarvan een titel geen score heeft, vallen weg en de rest schuift aan. Het voorbeeld toont de scores van de voorbeeldtitel.",
+    "Tegels voor bronnen waarvan een titel geen score heeft, vallen weg en de rest schuift aan.",
   "settings.overlays.ratingLayout": "Logo",
   "settings.overlays.ratingLayoutAbove": "Boven de score",
   "settings.overlays.ratingLayoutBeside": "Naast de score",
@@ -14767,7 +14761,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.showWhen": "Tonen als",
   "settings.overlays.hideWhen": "Verbergen als",
   "settings.overlays.conditionHelp":
-    "De badge verschijnt voor de waarden die onder Tonen als zijn aangevinkt, behalve die onder Verbergen als. Verbergen gaat voor.",
+    "De badge verschijnt voor de waarden die onder Tonen als zijn aangevinkt, behalve die onder Verbergen als.",
   "settings.overlays.conditionTextOnly":
     "Deze voorwaarden gebruiken syntaxis die de keuzelijsten niet kunnen tonen, dus ze worden als tekst bewerkt: een veld (het heeft een waarde), veld=a|b of veld!=a|b, met ; tussen de clausules.",
   "settings.overlays.conditionField": "Tonen voor",
@@ -14845,9 +14839,9 @@ const nl: LocaleDictionary = {
   "settings.collectionPosters.on": "Aan",
   "settings.collectionPosters.off": "Uit",
   "settings.collectionPosters.help":
-    "Posters die Scryer tekent voor de lijsten die in Plex als collecties worden getoond: het logo van de provider op een kleur naar keuze, met de naam van de lijst of een korter label. Scryer uploadt een poster alleen opnieuw als je hier het ontwerp wijzigt; een in Plex gewijzigde poster blijft tot dan ongemoeid.",
+    "Scryer uploadt een poster alleen opnieuw als je hier het ontwerp wijzigt; een in Plex gewijzigde poster blijft tot dan ongemoeid.",
   "settings.collectionPosters.empty":
-    "Er worden nog geen lijsten in Plex als collectie getoond. Zet er een aan vanuit de lijst zelf op de pagina Lijsten.",
+    "Er worden nog geen lijsten in Plex als collectie getoond.",
   "settings.collectionPosters.enabled": "Poster van deze collectie tekenen",
   "settings.collectionPosters.background": "Achtergrond",
   "settings.collectionPosters.label": "Label",

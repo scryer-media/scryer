@@ -8373,10 +8373,6 @@ const uk: LocaleDictionary = {
   "settings.overlays.navTemplates": "Шаблони бібліотеки",
   "settings.overlays.navCollections": "Списки й колекції",
   "settings.overlays.navSync": "Налаштування синхронізації",
-  "settings.overlays.collectionsDescription":
-    "Постери для списків, що показуються в Plex як колекції. Виберіть, які списки стануть колекціями, та їхній порядок на сторінці «Списки».",
-  "settings.overlays.description":
-    "Значки якості (роздільність, HDR, аудіо, видання), намальовані поверх постерів на основі власних медіафайлів кожного тайтлу. Оригінали зберігаються, а постери автоматично перебудовуються після імпортів і покращень.",
   "settings.overlays.loadError":
     "Не вдалося завантажити налаштування оверлеїв.",
   "settings.overlays.saveError": "Не вдалося зберегти зміну.",
@@ -8386,8 +8382,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.counts":
     "Постерів з оверлеями в увімкнених бібліотеках: {{rendered}} з {{total}}.",
   "settings.overlays.failedCount": "Не вдалося відрендерити: {{count}}.",
-  "settings.overlays.noArtworkCount":
-    "Ще без зображення постера: {{count}}; їх буде відрендерено, щойно метадані нададуть постер.",
+  "settings.overlays.noArtworkCount": "Ще без зображення постера: {{count}}.",
   "settings.overlays.rebuild": "Перебудувати зараз",
   "settings.overlays.rebuildQueued":
     "Перебудову оверлеїв розпочато. Незмінені постери пропускаються.",
@@ -8396,7 +8391,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.passQueued": "Перебудову поставлено в чергу.",
   "settings.overlays.pushTitle": "Медіасервери",
   "settings.overlays.pushHelp":
-    "Вивантажує кожен постер з оверлеєм до елемента, з яким зіставлено тайтл на сервері. Постери Plex блокуються, і Plex не чіпається під час його запланованого обслуговування. До з'єднання Jellyfin, визначеного як Silo, надсилання йде через власний API Silo. Постер, який ви згодом зміните на сервері, не чіпається. Вимкнення сервера повертає кожен постер без оверлею.",
+    "Постер, який ви згодом зміните на сервері, не чіпається. Вимкнення сервера повертає кожен постер без оверлею.",
   "settings.overlays.pushFor": "Надсилати постери до {{server}}",
   "settings.overlays.pushOn": "Постери надсилатимуться до {{server}}.",
   "settings.overlays.pushOff":
@@ -8476,8 +8471,6 @@ const uk: LocaleDictionary = {
   "settings.overlays.diskEstimateLoading": "Оцінювання місця на диску…",
   "settings.overlays.diskEstimateError": "Не вдалося оцінити місце на диску.",
   "settings.overlays.episodeStillsTitle": "Кадри епізодів",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer зберігає копію кадру кожного епізоду, щоб малювати на ньому оверлеї. Підрахунок читає всі епізоди в цих бібліотеках, тож запускається лише на ваш запит.",
   "settings.overlays.episodeStillsFailed":
     "Не вдалося отримати: {{count}}. Найчастіше: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Невдалих отримань немає.",
@@ -8493,7 +8486,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Зворотний відлік до видалення",
   "settings.overlays.countdownTemplate": "Шаблон зворотного відліку",
   "settings.overlays.countdownTemplateHelp":
-    "Малює значок, що показує, коли тайтл буде вилучено, на датованих постерах у Scryer і на медіасерверах. Картки епізодів зберігають вбудований однорядковий значок.",
+    "Картки епізодів зберігають вбудований однорядковий значок.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Кутова стрічка, вгорі праворуч",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -8507,7 +8500,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Рендеринг",
   "settings.overlays.reconcileHours": "Страхувальна перевірка (години)",
   "settings.overlays.reconcileHelp":
-    "Як часто кожен постер перевіряється на пропущені зміни й нові зображення. Перевірки виконуються лише вночі, з 3 до 9 ранку.",
+    "Перевірки виконуються лише вночі, з 3 до 9 ранку.",
   "settings.overlays.settingsSaved": "Налаштування оверлеїв збережено.",
   "settings.overlays.settingsInvalid": "Введіть число для обох налаштувань.",
   "settings.overlays.templatesTitle": "Шаблони",
@@ -8533,7 +8526,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.ratingSources": "Джерела",
   "settings.overlays.ratingSourcesNone": "Виберіть джерела",
   "settings.overlays.ratingsHelp":
-    "Кожне джерело отримує плитку з логотипом і оцінкою. Плитки джерел, від яких тайтл не має оцінки, пропускаються, а решта зсуваються. Попередній перегляд показує оцінки тайтлу для перегляду.",
+    "Плитки джерел, від яких тайтл не має оцінки, пропускаються, а решта зсуваються.",
   "settings.overlays.ratingLayout": "Логотип",
   "settings.overlays.ratingLayoutAbove": "Над оцінкою",
   "settings.overlays.ratingLayoutBeside": "Поруч з оцінкою",
@@ -8592,7 +8585,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.showWhen": "Показувати, коли",
   "settings.overlays.hideWhen": "Ховати, коли",
   "settings.overlays.conditionHelp":
-    "Значок показується для значень, позначених у «Показувати, коли», крім позначених у «Ховати, коли». «Ховати» має пріоритет.",
+    "Значок показується для значень, позначених у «Показувати, коли», крім позначених у «Ховати, коли».",
   "settings.overlays.conditionTextOnly":
     "Ці умови використовують синтаксис, який не можуть показати списки, тож вони редагуються як текст: поле (має значення), field=a|b або field!=a|b, з ; між умовами.",
   "settings.overlays.conditionField": "Показувати для",
@@ -13368,9 +13361,9 @@ const uk: LocaleDictionary = {
   "settings.collectionPosters.on": "Увімк.",
   "settings.collectionPosters.off": "Вимк.",
   "settings.collectionPosters.help":
-    "Постери, які Scryer малює для списків, показаних у Plex як колекції: логотип постачальника на вибраному вами кольорі з назвою списку або коротшою позначкою. Scryer повторно вивантажує постер лише тоді, коли ви змінюєте його дизайн тут; постер, змінений у Plex, до того часу не чіпають.",
+    "Scryer повторно вивантажує постер лише тоді, коли ви змінюєте його дизайн тут; постер, змінений у Plex, до того часу не чіпають.",
   "settings.collectionPosters.empty":
-    "Жоден список ще не показується в Plex як колекція. Увімкніть це для списку на сторінці «Списки».",
+    "Жоден список ще не показується в Plex як колекція.",
   "settings.collectionPosters.enabled": "Малювати постер цієї колекції",
   "settings.collectionPosters.background": "Тло",
   "settings.collectionPosters.label": "Позначка",

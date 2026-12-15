@@ -72,6 +72,10 @@ import { useTheme } from "next-themes";
 import { Link, useLocation } from "react-router";
 import { INDEXER_SETTINGS_TAB_ITEMS } from "@/components/views/settings/indexer-settings-tabs";
 import {
+  isPosterOverlaysSection,
+  POSTER_OVERLAY_TABS,
+} from "@/components/views/settings/poster-overlay-tabs";
+import {
   buildIndexerSettingsPath,
   buildRulesPath,
   indexerSettingsTabFromPath,
@@ -174,9 +178,7 @@ function isSettingsNavEntryActive(
     );
   }
   if (entryId === "posterOverlays") {
-    return POSTER_OVERLAY_SUB_PAGES.some(
-      (entry) => entry.id === settingsSection,
-    );
+    return isPosterOverlaysSection(settingsSection);
   }
   return entryId === settingsSection;
 }
@@ -575,19 +577,6 @@ const SYSTEM_SUB_PAGES: Array<{ id: SystemSection; labelKey: string }> = [
 const LOGS_SUB_PAGES: Array<{ id: LogsSection; labelKey: string }> = [
   { id: "logs", labelKey: "nav.serviceLogs" },
   { id: "audit", labelKey: "nav.auditLogs" },
-];
-
-/// The Poster overlays entry's subpages, each its own settings section.
-const POSTER_OVERLAY_SUB_PAGES: Array<{
-  id: SettingsSection;
-  labelKey: string;
-}> = [
-  { id: "posterOverlays", labelKey: "settings.overlays.navTemplates" },
-  {
-    id: "posterOverlayCollections",
-    labelKey: "settings.overlays.navCollections",
-  },
-  { id: "posterOverlaySync", labelKey: "settings.overlays.navSync" },
 ];
 
 const ACTIVITY_SUB_PAGES: Array<{ id: ActivitySection; labelKey: string }> = [
@@ -1461,27 +1450,28 @@ function RootSidebarContent({
                             isPromotedSubnavOpen(item.id) ? (
                               <SidebarGroupContent>
                                 <SidebarMenuSub className={SUB_NAV_MENU_CLASS}>
-                                  {POSTER_OVERLAY_SUB_PAGES.map((entry) => (
-                                    <SidebarMenuSubItem key={entry.id}>
+                                  {POSTER_OVERLAY_TABS.map((entry) => (
+                                    <SidebarMenuSubItem key={entry.section}>
                                       <SidebarMenuSubButton
                                         id={selectorId(
                                           "root-sidebar-poster-overlays",
-                                          entry.id,
+                                          entry.section,
                                         )}
                                         isActive={
                                           view === "settings" &&
-                                          settingsSection === entry.id
+                                          settingsSection === entry.section
                                         }
                                         className={SUB_NAV_BUTTON_CLASS}
                                         onClick={(event) => {
                                           handleNavigate(
                                             event,
                                             "settings",
-                                            entry.id,
+                                            entry.section,
                                           );
                                         }}
                                       >
-                                        {t(entry.labelKey)}
+                                        <entry.icon className="h-3.5 w-3.5 shrink-0" />
+                                        <span>{t(entry.labelKey)}</span>
                                       </SidebarMenuSubButton>
                                     </SidebarMenuSubItem>
                                   ))}

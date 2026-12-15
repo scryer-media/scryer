@@ -14809,10 +14809,6 @@ const fr: LocaleDictionary = {
   "settings.overlays.navTemplates": "Modèles de bibliothèque",
   "settings.overlays.navCollections": "Listes et collections",
   "settings.overlays.navSync": "Synchronisation",
-  "settings.overlays.collectionsDescription":
-    "Affiches des listes affichées dans Plex comme collections. Choisissez sur la page Listes quelles listes deviennent des collections, et dans quel ordre.",
-  "settings.overlays.description":
-    "Badges de qualité (résolution, HDR, audio, édition) dessinés sur les affiches à partir des fichiers multimédias de chaque titre. Les originaux sont conservés, et les affiches sont reconstruites automatiquement après les importations et les mises à niveau.",
   "settings.overlays.loadError":
     "Les paramètres des superpositions n’ont pas pu être chargés.",
   "settings.overlays.saveError": "La modification n’a pas pu être enregistrée.",
@@ -14823,7 +14819,7 @@ const fr: LocaleDictionary = {
     "{{rendered}} affiches sur {{total}} dans les bibliothèques activées portent des superpositions.",
   "settings.overlays.failedCount": "Échec du rendu : {{count}}.",
   "settings.overlays.noArtworkCount":
-    "{{count}} n’ont pas encore d’image d’affiche sur laquelle dessiner ; elles seront rendues dès que les métadonnées fourniront une affiche.",
+    "{{count}} n’ont pas encore d’image d’affiche sur laquelle dessiner.",
   "settings.overlays.rebuild": "Reconstruire maintenant",
   "settings.overlays.rebuildQueued":
     "Reconstruction des superpositions lancée. Les affiches inchangées sont ignorées.",
@@ -14832,7 +14828,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.passQueued": "Reconstruction en file d’attente.",
   "settings.overlays.pushTitle": "Serveurs multimédias",
   "settings.overlays.pushHelp":
-    "Envoie chaque affiche avec superposition à l’élément auquel son titre est associé sur le serveur. Les affiches Plex sont verrouillées, et Plex n’est pas sollicité pendant ses heures de maintenance planifiées. Une connexion Jellyfin détectée comme Silo reçoit les affiches via l’API propre à Silo. Une affiche que vous modifiez ensuite sur le serveur n’est plus touchée. Désactiver un serveur y remet chaque affiche sans superposition.",
+    "Une affiche que vous modifiez ensuite sur le serveur n’est plus touchée. Désactiver un serveur y remet chaque affiche sans superposition.",
   "settings.overlays.pushFor": "Envoyer les affiches à {{server}}",
   "settings.overlays.pushOn": "Les affiches seront envoyées à {{server}}.",
   "settings.overlays.pushOff":
@@ -14912,8 +14908,6 @@ const fr: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "L’espace disque n’a pas pu être estimé.",
   "settings.overlays.episodeStillsTitle": "Images d’épisodes",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer conserve une copie de l’image de chaque épisode pour y dessiner les superpositions d’épisodes. Le comptage lit tous les épisodes de ces bibliothèques ; il ne s’exécute donc qu’à votre demande.",
   "settings.overlays.episodeStillsFailed":
     "Échec de récupération : {{count}}. Le plus souvent : {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Aucune récupération en échec.",
@@ -14930,7 +14924,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Compte à rebours de suppression",
   "settings.overlays.countdownTemplate": "Modèle de compte à rebours",
   "settings.overlays.countdownTemplateHelp":
-    "Dessine le badge qui indique quand un titre sera retiré, sur les affiches dans Scryer et sur les serveurs multimédias. Les vignettes d’épisode gardent le badge intégré sur une ligne.",
+    "Les vignettes d’épisode gardent le badge intégré sur une ligne.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Ruban d’angle, en haut à droite",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -14945,7 +14939,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Rendu",
   "settings.overlays.reconcileHours": "Vérification de sécurité (heures)",
   "settings.overlays.reconcileHelp":
-    "Fréquence à laquelle chaque affiche est revérifiée pour les changements manqués et les nouvelles images. Les vérifications ont lieu uniquement la nuit, entre 3 h et 9 h.",
+    "Les vérifications ont lieu uniquement la nuit, entre 3 h et 9 h.",
   "settings.overlays.settingsSaved":
     "Paramètres des superpositions enregistrés.",
   "settings.overlays.settingsInvalid":
@@ -14974,7 +14968,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.ratingSources": "Sources",
   "settings.overlays.ratingSourcesNone": "Choisir des sources",
   "settings.overlays.ratingsHelp":
-    "Chaque source a une vignette avec son logo et sa note. Les vignettes des sources pour lesquelles un titre n’a pas de note sont omises et les autres se resserrent. L’aperçu montre les notes du titre d’aperçu.",
+    "Les vignettes des sources pour lesquelles un titre n’a pas de note sont omises et les autres se resserrent.",
   "settings.overlays.ratingLayout": "Logo",
   "settings.overlays.ratingLayoutAbove": "Au-dessus de la note",
   "settings.overlays.ratingLayoutBeside": "À côté de la note",
@@ -15031,7 +15025,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.showWhen": "Afficher si",
   "settings.overlays.hideWhen": "Masquer si",
   "settings.overlays.conditionHelp":
-    "Le badge s’affiche pour les valeurs cochées sous Afficher si, sauf celles cochées sous Masquer si. Masquer l’emporte.",
+    "Le badge s’affiche pour les valeurs cochées sous Afficher si, sauf celles cochées sous Masquer si.",
   "settings.overlays.conditionTextOnly":
     "Ces conditions utilisent une syntaxe que les listes déroulantes ne peuvent pas afficher ; elles sont donc modifiées en texte : un champ (il a une valeur), champ=a|b ou champ!=a|b, avec ; entre les clauses.",
   "settings.overlays.conditionField": "Afficher pour",
@@ -15109,9 +15103,9 @@ const fr: LocaleDictionary = {
   "settings.collectionPosters.on": "Activée",
   "settings.collectionPosters.off": "Désactivée",
   "settings.collectionPosters.help":
-    "Affiches que Scryer dessine pour les listes affichées dans Plex comme collections : le logo du fournisseur sur la couleur de votre choix, avec le nom de la liste ou un libellé plus court. Scryer n’envoie de nouveau une affiche que lorsque vous modifiez sa conception ici ; une affiche modifiée dans Plex n’est pas touchée d’ici là.",
+    "Scryer n’envoie de nouveau une affiche que lorsque vous modifiez sa conception ici ; une affiche modifiée dans Plex n’est pas touchée d’ici là.",
   "settings.collectionPosters.empty":
-    "Aucune liste n’est encore affichée dans Plex comme collection. Activez-en une depuis sa liste sur la page Listes.",
+    "Aucune liste n’est encore affichée dans Plex comme collection.",
   "settings.collectionPosters.enabled":
     "Dessiner l’affiche de cette collection",
   "settings.collectionPosters.background": "Fond",

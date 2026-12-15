@@ -14318,10 +14318,6 @@ const cs: LocaleDictionary = {
   "settings.overlays.navTemplates": "Šablony knihoven",
   "settings.overlays.navCollections": "Seznamy a kolekce",
   "settings.overlays.navSync": "Synchronizace",
-  "settings.overlays.collectionsDescription":
-    "Plakáty pro seznamy zobrazené v Plexu jako kolekce. Které seznamy se stanou kolekcemi a v jakém pořadí, zvolíte na stránce Seznamy.",
-  "settings.overlays.description":
-    "Odznaky kvality (rozlišení, HDR, zvuk, edice) kreslené na plakáty podle vlastních mediálních souborů každého titulu. Originály se uchovávají a plakáty se po importech a upgradech automaticky znovu sestaví.",
   "settings.overlays.loadError": "Nastavení překryvů se nepodařilo načíst.",
   "settings.overlays.saveError": "Změnu se nepodařilo uložit.",
   "settings.overlays.revertError": "Plakáty se nepodařilo vrátit.",
@@ -14331,7 +14327,7 @@ const cs: LocaleDictionary = {
     "Překryvy má {{rendered}} z {{total}} plakátů v zapnutých knihovnách.",
   "settings.overlays.failedCount": "Nepodařilo se vykreslit: {{count}}.",
   "settings.overlays.noArtworkCount":
-    "Zatím bez obrázku plakátu, na který lze kreslit: {{count}}; vykreslí se, jakmile metadata poskytnou plakát.",
+    "Zatím bez obrázku plakátu, na který lze kreslit: {{count}}.",
   "settings.overlays.rebuild": "Sestavit znovu",
   "settings.overlays.rebuildQueued":
     "Opětovné sestavení překryvů spuštěno. Nezměněné plakáty se přeskakují.",
@@ -14340,7 +14336,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.passQueued": "Opětovné sestavení je ve frontě.",
   "settings.overlays.pushTitle": "Mediální servery",
   "settings.overlays.pushHelp":
-    "Nahraje každý plakát s překryvem k položce, ke které je jeho titul na serveru přiřazen. Plakáty v Plexu se zamknou a během plánované údržby Plexu se na Plex nesahá. Připojení k Jellyfinu rozpoznané jako Silo dostává plakáty přes vlastní API Silo. Plakát, který potom na serveru změníte, zůstane beze změny. Vypnutí serveru mu vrátí plakáty bez překryvu.",
+    "Plakát, který potom na serveru změníte, zůstane beze změny. Vypnutí serveru mu vrátí plakáty bez překryvu.",
   "settings.overlays.pushFor": "Odesílat plakáty do {{server}}",
   "settings.overlays.pushOn": "Plakáty se budou odesílat do {{server}}.",
   "settings.overlays.pushOff": "Do {{server}} se vrátí plakáty bez překryvu.",
@@ -14414,8 +14410,6 @@ const cs: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "Místo na disku se nepodařilo odhadnout.",
   "settings.overlays.episodeStillsTitle": "Snímky epizod",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer si uchovává kopii snímku každé epizody, na který kreslí překryvy epizod. Počítání čte všechny epizody v těchto knihovnách, proto se spouští jen na vyžádání.",
   "settings.overlays.episodeStillsFailed":
     "Nepodařilo se stáhnout: {{count}}. Nejčastěji: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Žádná neúspěšná stažení.",
@@ -14432,7 +14426,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Odpočet smazání",
   "settings.overlays.countdownTemplate": "Šablona odpočtu",
   "settings.overlays.countdownTemplateHelp":
-    "Kreslí odznak s tím, kdy titul odchází, na plakáty ve Scryeru i na mediálních serverech. Karty epizod si ponechávají vestavěný jednořádkový odznak.",
+    "Karty epizod si ponechávají vestavěný jednořádkový odznak.",
   "settings.overlays.countdownStyle.cornerRibbon": "Rohová stuha vpravo nahoře",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Rohová stuha vlevo nahoře",
@@ -14445,7 +14439,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Vykreslování",
   "settings.overlays.reconcileHours": "Pojistná kontrola (hodiny)",
   "settings.overlays.reconcileHelp":
-    "Jak často se každý plakát znovu kontroluje kvůli zmeškaným změnám a novým obrázkům. Kontroly probíhají jen v noci, mezi 3. a 9. hodinou ranní.",
+    "Kontroly probíhají jen v noci, mezi 3. a 9. hodinou ranní.",
   "settings.overlays.settingsSaved": "Nastavení překryvů uloženo.",
   "settings.overlays.settingsInvalid": "Zadejte číslo do obou nastavení.",
   "settings.overlays.templatesTitle": "Šablony",
@@ -14471,7 +14465,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.ratingSources": "Zdroje",
   "settings.overlays.ratingSourcesNone": "Vyberte zdroje",
   "settings.overlays.ratingsHelp":
-    "Každý zdroj dostane dlaždici se svým logem a skóre. Dlaždice zdrojů, od kterých titul nemá skóre, se vynechají a ostatní se přisunou. Náhled ukazuje skóre titulu z náhledu.",
+    "Dlaždice zdrojů, od kterých titul nemá skóre, se vynechají a ostatní se přisunou.",
   "settings.overlays.ratingLayout": "Logo",
   "settings.overlays.ratingLayoutAbove": "Nad skóre",
   "settings.overlays.ratingLayoutBeside": "Vedle skóre",
@@ -14527,7 +14521,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.showWhen": "Zobrazit, když",
   "settings.overlays.hideWhen": "Skrýt, když",
   "settings.overlays.conditionHelp":
-    "Odznak se zobrazí pro hodnoty zaškrtnuté v Zobrazit, když, kromě těch zaškrtnutých v Skrýt, když. Skrytí má přednost.",
+    "Odznak se zobrazí pro hodnoty zaškrtnuté v Zobrazit, když, kromě těch zaškrtnutých v Skrýt, když.",
   "settings.overlays.conditionTextOnly":
     "Tyto podmínky používají syntaxi, kterou rozbalovací seznamy neumějí zobrazit, proto se upravují jako text: pole (má hodnotu), pole=a|b nebo pole!=a|b, s ; mezi klauzulemi.",
   "settings.overlays.conditionField": "Zobrazit pro",
@@ -14601,9 +14595,9 @@ const cs: LocaleDictionary = {
   "settings.collectionPosters.on": "Zapnuto",
   "settings.collectionPosters.off": "Vypnuto",
   "settings.collectionPosters.help":
-    "Plakáty, které Scryer kreslí pro seznamy zobrazené v Plexu jako kolekce: logo poskytovatele na barvě podle vašeho výběru, s názvem seznamu nebo kratším popiskem. Scryer plakát znovu nahraje, jen když zde změníte jeho vzhled; plakát změněný v Plexu do té doby zůstane beze změny.",
+    "Scryer plakát znovu nahraje, jen když zde změníte jeho vzhled; plakát změněný v Plexu do té doby zůstane beze změny.",
   "settings.collectionPosters.empty":
-    "Zatím se v Plexu nezobrazuje žádný seznam jako kolekce. Zapněte některý u jeho seznamu na stránce Seznamy.",
+    "Zatím se v Plexu nezobrazuje žádný seznam jako kolekce.",
   "settings.collectionPosters.enabled": "Kreslit plakát této kolekce",
   "settings.collectionPosters.background": "Pozadí",
   "settings.collectionPosters.label": "Popisek",

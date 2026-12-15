@@ -8367,10 +8367,6 @@ const sr: LocaleDictionary = {
   "settings.overlays.navTemplates": "Шаблони библиотеке",
   "settings.overlays.navCollections": "Листе и колекције",
   "settings.overlays.navSync": "Подешавања синхронизације",
-  "settings.overlays.collectionsDescription":
-    "Постери за листе које се у Plex-у приказују као колекције. Изаберите које листе постају колекције, и њихов редослед, на страници Листе.",
-  "settings.overlays.description":
-    "Значке квалитета (резолуција, HDR, звук, верзија) исцртане преко постера на основу медијских датотека сваког наслова. Оригинали се чувају, а постери се аутоматски поново праве после увоза и надоградњи.",
   "settings.overlays.loadError":
     "Подешавања преклопа нису могла да се учитају.",
   "settings.overlays.saveError": "Измена није могла да се сачува.",
@@ -8381,7 +8377,7 @@ const sr: LocaleDictionary = {
     "Постери са преклопима у укљученим библиотекама: {{rendered}} од {{total}}.",
   "settings.overlays.failedCount": "Неуспело исцртавање: {{count}}.",
   "settings.overlays.noArtworkCount":
-    "Још без слике постера за исцртавање: {{count}}; исцртаће се када метаподаци обезбеде постер.",
+    "Још без слике постера за исцртавање: {{count}}.",
   "settings.overlays.rebuild": "Поново изгради сада",
   "settings.overlays.rebuildQueued":
     "Поновна изградња преклопа је покренута. Непромењени постери се прескачу.",
@@ -8390,7 +8386,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.passQueued": "Поновна изградња је стављена у ред.",
   "settings.overlays.pushTitle": "Медијски сервери",
   "settings.overlays.pushHelp":
-    "Отпрема сваки постер са преклопом на ставку са којом је наслов упарен на серверу. Plex постери се закључавају, а Plex се не дира током својих заказаних сати одржавања. На Jellyfin везу препознату као Silo шаље се преко сопственог API-ја Silo-а. Постер који после тога промените на серверу се не дира. Искључивање сервера враћа сваки постер без преклопа.",
+    "Постер који после тога промените на серверу се не дира. Искључивање сервера враћа сваки постер без преклопа.",
   "settings.overlays.pushFor": "Шаљи постере на {{server}}",
   "settings.overlays.pushOn": "Постери ће се слати на {{server}}.",
   "settings.overlays.pushOff":
@@ -8471,8 +8467,6 @@ const sr: LocaleDictionary = {
   "settings.overlays.diskEstimateError":
     "Простор на диску није могао да се процени.",
   "settings.overlays.episodeStillsTitle": "Кадрови епизода",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer чува копију кадра сваке епизоде на коју исцртава преклопе епизода. Бројање чита сваку епизоду у овим библиотекама, па се покреће само када то затражите.",
   "settings.overlays.episodeStillsFailed":
     "Неуспело преузимање: {{count}}. Најчешће: {{reason}}",
   "settings.overlays.episodeStillsNoFailures": "Нема неуспелих преузимања.",
@@ -8489,7 +8483,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.countdownTitle": "Одбројавање до брисања",
   "settings.overlays.countdownTemplate": "Шаблон одбројавања",
   "settings.overlays.countdownTemplateHelp":
-    "Исцртава значку која каже када наслов одлази, на постерима са датумом у Scryer-у и на медијским серверима. Картице наслова епизода задржавају уграђену значку у једном реду.",
+    "Картице наслова епизода задржавају уграђену значку у једном реду.",
   "settings.overlays.countdownStyle.cornerRibbon": "Трака у углу, горе десно",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Трака у углу, горе лево",
@@ -8502,7 +8496,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Исцртавање",
   "settings.overlays.reconcileHours": "Сигурносна провера (сати)",
   "settings.overlays.reconcileHelp":
-    "Колико често се сваки постер поново проверава због пропуштених измена и нових слика. Провере се покрећу само ноћу, између 3 и 9 ујутру.",
+    "Провере се покрећу само ноћу, између 3 и 9 ујутру.",
   "settings.overlays.settingsSaved": "Подешавања преклопа су сачувана.",
   "settings.overlays.settingsInvalid": "Унесите број за оба подешавања.",
   "settings.overlays.templatesTitle": "Шаблони",
@@ -8528,7 +8522,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.ratingSources": "Извори",
   "settings.overlays.ratingSourcesNone": "Изаберите изворе",
   "settings.overlays.ratingsHelp":
-    "Сваки извор добија плочицу са логом и оценом. Плочице извора од којих наслов нема оцену изостављају се, а остале се примичу. Преглед приказује оцене наслова за преглед.",
+    "Плочице извора од којих наслов нема оцену изостављају се, а остале се примичу.",
   "settings.overlays.ratingLayout": "Лого",
   "settings.overlays.ratingLayoutAbove": "Изнад оцене",
   "settings.overlays.ratingLayoutBeside": "Поред оцене",
@@ -8586,7 +8580,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.showWhen": "Прикажи када",
   "settings.overlays.hideWhen": "Сакриј када",
   "settings.overlays.conditionHelp":
-    "Значка се приказује за вредности штиклиране под „Прикажи када“, осим оних штиклираних под „Сакриј када“. Сакривање има предност.",
+    "Значка се приказује за вредности штиклиране под „Прикажи када“, осим оних штиклираних под „Сакриј када“.",
   "settings.overlays.conditionTextOnly":
     "Ови услови користе синтаксу коју падајући менији не могу да прикажу, па се уређују као текст: поље (има вредност), field=a|b или field!=a|b, са ; између клаузула.",
   "settings.overlays.conditionField": "Прикажи за",
@@ -13371,9 +13365,9 @@ const sr: LocaleDictionary = {
   "settings.collectionPosters.on": "Укључено",
   "settings.collectionPosters.off": "Искључено",
   "settings.collectionPosters.help":
-    "Постери које Scryer црта за листе приказане у Plex-у као колекције: лого добављача на боји по вашем избору, са именом листе или краћим натписом. Scryer поново отпрема постер само када овде промените његов дизајн; постер промењен у Plex-у остаје нетакнут до тада.",
+    "Scryer поново отпрема постер само када овде промените његов дизајн; постер промењен у Plex-у остаје нетакнут до тада.",
   "settings.collectionPosters.empty":
-    "Још ниједна листа није приказана у Plex-у као колекција. Укључите то код одговарајуће листе на страници Листе.",
+    "Још ниједна листа није приказана у Plex-у као колекција.",
   "settings.collectionPosters.enabled": "Цртај постер ове колекције",
   "settings.collectionPosters.background": "Позадина",
   "settings.collectionPosters.label": "Натпис",

@@ -168,9 +168,6 @@ export function SettingsPosterOverlaysSection({
   if (pane === "collections") {
     return (
       <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
-        <p className={MUTED_TEXT_CLASS}>
-          {t("settings.overlays.collectionsDescription")}
-        </p>
         <SettingsCollectionPosters
           panelClass={PANEL_CLASS}
           headerClass={PANEL_HEADER_CLASS}
@@ -234,8 +231,6 @@ export function SettingsPosterOverlaysSection({
 
   return (
     <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
-      <p className={MUTED_TEXT_CLASS}>{t("settings.overlays.description")}</p>
-
       {pane === "sync" ? (
         <>
           <section className={PANEL_CLASS}>
@@ -874,9 +869,6 @@ function EpisodeStillsProgress({
         </Button>
       </div>
       <div className={`${PANEL_BODY_CLASS} space-y-3`}>
-        <p className={MUTED_TEXT_CLASS}>
-          {t("settings.overlays.episodeStillsHelp")}
-        </p>
         {failuresError ? (
           <p className="text-destructive">
             {t("settings.overlays.episodeStillsLoadError")}

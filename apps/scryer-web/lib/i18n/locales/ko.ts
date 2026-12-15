@@ -14127,10 +14127,6 @@ const ko: LocaleDictionary = {
   "settings.overlays.navTemplates": "라이브러리 템플릿",
   "settings.overlays.navCollections": "목록 및 컬렉션",
   "settings.overlays.navSync": "동기화",
-  "settings.overlays.collectionsDescription":
-    "Plex에서 컬렉션으로 표시되는 목록의 포스터입니다. 어떤 목록을 컬렉션으로 만들지와 그 순서는 목록 페이지에서 선택합니다.",
-  "settings.overlays.description":
-    "각 타이틀의 미디어 파일을 바탕으로 포스터에 품질 배지(해상도, HDR, 오디오, 에디션)를 그립니다. 원본은 보존되며, 가져오기와 업그레이드 후 포스터가 자동으로 다시 만들어집니다.",
   "settings.overlays.loadError": "오버레이 설정을 불러올 수 없습니다.",
   "settings.overlays.saveError": "변경 사항을 저장할 수 없습니다.",
   "settings.overlays.revertError": "포스터를 되돌릴 수 없습니다.",
@@ -14140,7 +14136,7 @@ const ko: LocaleDictionary = {
     "활성화된 라이브러리의 포스터 {{total}}개 중 {{rendered}}개에 오버레이가 있습니다.",
   "settings.overlays.failedCount": "{{count}}개를 그리지 못했습니다.",
   "settings.overlays.noArtworkCount":
-    "{{count}}개는 아직 그릴 포스터 이미지가 없습니다. 메타데이터에서 포스터를 받으면 그려집니다.",
+    "{{count}}개는 아직 그릴 포스터 이미지가 없습니다.",
   "settings.overlays.rebuild": "지금 다시 만들기",
   "settings.overlays.rebuildQueued":
     "오버레이 다시 만들기를 시작했습니다. 변경되지 않은 포스터는 건너뜁니다.",
@@ -14149,7 +14145,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.passQueued": "다시 만들기가 대기열에 있습니다.",
   "settings.overlays.pushTitle": "미디어 서버",
   "settings.overlays.pushHelp":
-    "오버레이가 적용된 각 포스터를 서버에서 해당 타이틀과 매칭된 항목에 업로드합니다. Plex 포스터는 잠기며, Plex의 예약된 유지 관리 시간에는 Plex를 건드리지 않습니다. Silo로 감지된 Jellyfin 연결은 Silo 자체 API로 포스터를 받습니다. 이후 서버에서 직접 바꾼 포스터는 그대로 둡니다. 서버를 끄면 오버레이가 없는 각 포스터가 그 서버로 돌아갑니다.",
+    "이후 서버에서 직접 바꾼 포스터는 그대로 둡니다. 서버를 끄면 오버레이가 없는 각 포스터가 그 서버로 돌아갑니다.",
   "settings.overlays.pushFor": "{{server}}에 포스터 전송",
   "settings.overlays.pushOn": "포스터가 {{server}}에 전송됩니다.",
   "settings.overlays.pushOff":
@@ -14224,8 +14220,6 @@ const ko: LocaleDictionary = {
   "settings.overlays.diskEstimateLoading": "디스크 공간을 예상하는 중…",
   "settings.overlays.diskEstimateError": "디스크 공간을 예상할 수 없습니다.",
   "settings.overlays.episodeStillsTitle": "에피소드 이미지",
-  "settings.overlays.episodeStillsHelp":
-    "Scryer는 에피소드 오버레이를 그리기 위해 각 에피소드 이미지의 사본을 보관합니다. 집계는 이 라이브러리의 모든 에피소드를 읽으므로 요청할 때만 실행됩니다.",
   "settings.overlays.episodeStillsFailed":
     "가져오기 실패: {{count}}. 가장 흔한 이유: {{reason}}",
   "settings.overlays.episodeStillsNoFailures":
@@ -14242,7 +14236,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.countdownTitle": "삭제 카운트다운",
   "settings.overlays.countdownTemplate": "카운트다운 템플릿",
   "settings.overlays.countdownTemplateHelp":
-    "타이틀이 삭제되는 시점을 알리는 배지를 Scryer와 미디어 서버의 포스터에 그립니다. 에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
+    "에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
   "settings.overlays.countdownStyle.cornerRibbon": "오른쪽 위 모서리 리본",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "왼쪽 위 모서리 리본",
   "settings.overlays.countdownStyle.flag": "깃발",
@@ -14254,7 +14248,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.renderingTitle": "그리기",
   "settings.overlays.reconcileHours": "안전 확인 주기(시간)",
   "settings.overlays.reconcileHelp":
-    "놓친 변경 사항과 새 이미지가 있는지 각 포스터를 다시 확인하는 주기입니다. 확인은 밤사이 오전 3시부터 9시 사이에만 실행됩니다.",
+    "확인은 밤사이 오전 3시부터 9시 사이에만 실행됩니다.",
   "settings.overlays.settingsSaved": "오버레이 설정을 저장했습니다.",
   "settings.overlays.settingsInvalid": "두 설정 모두에 숫자를 입력하세요.",
   "settings.overlays.templatesTitle": "템플릿",
@@ -14280,7 +14274,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.ratingSources": "출처",
   "settings.overlays.ratingSourcesNone": "출처 선택",
   "settings.overlays.ratingsHelp":
-    "각 출처는 로고와 점수가 담긴 타일 하나를 받습니다. 타이틀에 점수가 없는 출처의 타일은 빠지고 나머지가 당겨집니다. 미리 보기에는 미리 보기 타이틀의 점수가 표시됩니다.",
+    "타이틀에 점수가 없는 출처의 타일은 빠지고 나머지가 당겨집니다.",
   "settings.overlays.ratingLayout": "로고",
   "settings.overlays.ratingLayoutAbove": "점수 위",
   "settings.overlays.ratingLayoutBeside": "점수 옆",
@@ -14336,7 +14330,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.showWhen": "표시 조건",
   "settings.overlays.hideWhen": "숨김 조건",
   "settings.overlays.conditionHelp":
-    "배지는 표시 조건에서 선택한 값 중 숨김 조건에서 선택한 값을 제외하고 표시됩니다. 숨김이 우선합니다.",
+    "배지는 표시 조건에서 선택한 값 중 숨김 조건에서 선택한 값을 제외하고 표시됩니다.",
   "settings.overlays.conditionTextOnly":
     "이 조건은 드롭다운으로 표시할 수 없는 구문을 사용하므로 텍스트로 편집합니다: 필드(값이 있음), 필드=a|b 또는 필드!=a|b, 절 사이에는 ;를 씁니다.",
   "settings.overlays.conditionField": "표시 대상",
@@ -14407,9 +14401,9 @@ const ko: LocaleDictionary = {
   "settings.collectionPosters.on": "켜짐",
   "settings.collectionPosters.off": "꺼짐",
   "settings.collectionPosters.help":
-    "Plex에서 컬렉션으로 표시되는 목록을 위해 Scryer가 그리는 포스터입니다. 원하는 색상 위에 제공자 로고를 놓고 목록 이름이나 더 짧은 라벨을 넣습니다. Scryer는 여기서 디자인을 바꿀 때만 포스터를 다시 업로드하며, Plex에서 바꾼 포스터는 그때까지 그대로 둡니다.",
+    "Scryer는 여기서 디자인을 바꿀 때만 포스터를 다시 업로드하며, Plex에서 바꾼 포스터는 그때까지 그대로 둡니다.",
   "settings.collectionPosters.empty":
-    "아직 Plex에서 컬렉션으로 표시되는 목록이 없습니다. 목록 페이지의 해당 목록에서 켜세요.",
+    "아직 Plex에서 컬렉션으로 표시되는 목록이 없습니다.",
   "settings.collectionPosters.enabled": "이 컬렉션의 포스터 그리기",
   "settings.collectionPosters.background": "배경",
   "settings.collectionPosters.label": "라벨",
