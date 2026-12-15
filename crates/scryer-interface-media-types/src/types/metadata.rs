@@ -256,7 +256,6 @@ pub struct EpisodeMediaAvailabilityPayload {
     /// Number of additional files kept beside the primary one, or without one.
     pub additional_file_count: i32,
     /// Quality label of the additional file with the largest scanned picture.
-    /// Movie calendar entries report no additional files.
     pub additional_quality_label: Option<String>,
 }
 

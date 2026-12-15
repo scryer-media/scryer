@@ -6800,7 +6800,8 @@ type EpisodeMediaAvailabilityPayload {
 	"""
 	primaryQualityLabel: String
 	"""
-	Whether the episode has a primary file.
+	Whether the file behind the state is a primary one. A primary held for
+	review beside a usable additional file does not count.
 	"""
 	hasPrimaryFile: Boolean!
 	"""
@@ -6808,7 +6809,7 @@ type EpisodeMediaAvailabilityPayload {
 	"""
 	additionalFileCount: Int!
 	"""
-	Quality label of the additional file with the largest picture.
+	Quality label of the additional file with the largest scanned picture.
 	"""
 	additionalQualityLabel: String
 }
