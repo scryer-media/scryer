@@ -145,6 +145,30 @@ async fn rejecting_advanced_request_leaves_other_seasons_pending() {
     seed_resolution_requests(&store).await;
     seed_advanced_season(&store, "primary", 1).await;
     seed_advanced_season(&store, "sibling", 5).await;
+    seed_request(&store, "same-season", "pending", &[]).await;
+    seed_advanced_season(&store, "same-season", 1).await;
+    SqlRuntime::execute_write(
+        &store.datastore,
+        "seed_same_season_identity",
+        "INSERT INTO media_request_external_ids (request_id, library_id, source, external_id, created_at) VALUES ({}, {}, {}, {}, {})",
+        vec![
+            SqlArg::Text("same-season".into()),
+            SqlArg::Text("library-under-test".into()),
+            SqlArg::Text("tvdb".into()),
+            SqlArg::Text("9000".into()),
+            SqlArg::Timestamp(Utc::now()),
+        ],
+    )
+    .await
+    .unwrap();
+    SqlRuntime::execute_write(
+        &store.datastore,
+        "seed_ordinary_series_request",
+        "UPDATE media_requests SET facet = 'series' WHERE id = 'forever'",
+        vec![],
+    )
+    .await
+    .unwrap();
     let request = store.get("primary").await.unwrap().unwrap();
 
     assert_eq!(
@@ -162,6 +186,12 @@ async fn rejecting_advanced_request_leaves_other_seasons_pending() {
     let sibling = store.get("sibling").await.unwrap().unwrap();
     assert_eq!(sibling.status, MediaRequestStatus::Pending);
     assert_eq!(sibling.requested_monitor_selection.unwrap().seasons, [5]);
+    for id in ["same-season", "forever"] {
+        assert_eq!(
+            store.get(id).await.unwrap().unwrap().status,
+            MediaRequestStatus::Pending
+        );
+    }
     let events = SqlRuntime::fetch_all(
         store.datastore.read_exec(),
         "SELECT event_id FROM domain_events WHERE event_type = 'media_request_rejected'",
@@ -173,7 +203,7 @@ async fn rejecting_advanced_request_leaves_other_seasons_pending() {
 }
 
 #[tokio::test]
-async fn rejecting_unselected_request_does_not_reject_advanced_requests() {
+async fn rejecting_ordinary_request_does_not_reject_advanced_requests() {
     let store = test_store().await;
     seed_resolution_requests(&store).await;
     seed_advanced_season(&store, "sibling", 5).await;
@@ -201,6 +231,35 @@ async fn rejecting_unselected_request_does_not_reject_advanced_requests() {
     assert_eq!(
         store.get("sibling").await.unwrap().unwrap().status,
         MediaRequestStatus::Pending
+    );
+    let events = SqlRuntime::fetch_all(
+        store.datastore.read_exec(),
+        "SELECT event_id FROM domain_events WHERE event_type = 'media_request_rejected'",
+        &[],
+    )
+    .await
+    .unwrap();
+    assert_eq!(events.len(), 2);
+}
+
+#[tokio::test]
+async fn approving_advanced_request_still_resolves_overlapping_requests() {
+    let store = test_store().await;
+    seed_resolution_requests(&store).await;
+    seed_advanced_season(&store, "primary", 1).await;
+    seed_advanced_season(&store, "sibling", 5).await;
+    let request = store.get("primary").await.unwrap().unwrap();
+    assert_eq!(
+        store
+            .resolve_pending_overlapping(&request, approval(&request))
+            .await
+            .unwrap()
+            .updated,
+        2
+    );
+    assert_eq!(
+        store.get("sibling").await.unwrap().unwrap().status,
+        MediaRequestStatus::Approved
     );
 }
 
