@@ -2268,7 +2268,7 @@ async fn graphql_reused_add_preserves_metadata_language_tri_state() {
         "jpn"
     );
 
-    let rejected = gql(&ctx, query, input(json!({ "metadataLanguage": "pol" }))).await;
+    let rejected = gql(&ctx, query, input(json!({ "metadataLanguage": "swa" }))).await;
     assert_eq!(
         rejected["errors"][0]["extensions"]["reason"], "INTERFACE_METADATA_LANGUAGE_UNSUPPORTED",
         "unsupported metadata language should be rejected: {rejected}"

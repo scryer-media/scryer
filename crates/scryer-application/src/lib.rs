@@ -526,8 +526,8 @@ pub use import::disc_folder_pick::{
     DiscAudioCodec, DiscAudioLayout, DiscFolderAudioTrack, DiscFolderSubtitleTrack,
     DiscFolderTitle, DiscFolderTitles,
 };
-pub(crate) use import_workflow::fail_active_manual_import_for_source;
 pub use import_workflow::disc_import::{disc_pick_refusal, manual_pick_payload_is_disc};
+pub(crate) use import_workflow::fail_active_manual_import_for_source;
 pub use import_workflow::film_link::{
     FilmLinkAddCandidate, LinkedFilmChoice, LinkedFilmDelete, LinkedFilmOther,
     LinkedFilmOtherPreview, LinkedFilmPreview, LinkedFilmRemoval, film_link_failure_code,
@@ -567,7 +567,8 @@ pub(crate) use library::rename::{
 };
 pub use location::backfill::start_full_hash_backfill_worker;
 pub use media::language::{
-    MAX_SEARCH_LANGUAGES, SEARCH_LANGUAGE_CODES, normalize_detected_audio_language_code,
+    MAX_SEARCH_LANGUAGES, METADATA_LANGUAGE_CODES, SEARCH_LANGUAGE_CODES,
+    metadata_language_choices, normalize_detected_audio_language_code,
     normalize_detected_audio_languages, normalize_detected_subtitle_language_code,
     normalize_detected_subtitle_languages, normalize_known_audio_language_code,
     normalize_metadata_language_code, normalize_search_language_code, normalize_search_languages,
@@ -775,16 +776,17 @@ pub use escalation_backoff::DownloadClientStatus as DownloadClientBackoffStatus;
 pub use null_repositories::{NullMediaServerSignalRepository, NullMediaServerSignalSource};
 pub use ports::{
     ARCHIVE_HOLD_REASON_PAYLOAD_KEY, ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY,
-    DISC_DOWNLOAD_KEPT_PAYLOAD_KEY, AcquisitionScopeStateRepository, AcquisitionStateRepository, ArchiveExtractorClient,
+    AcquisitionScopeStateRepository, AcquisitionStateRepository, ArchiveExtractorClient,
     ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
     BackgroundIndexerSearchStrategyState, BlocklistRepository,
-    BuiltinDownloadClientConnectionTester, DatastoreInfo, DelayProfileRepository, DiscDbLookup,
-    DiscDbOutage, DiscDbRecord, DiscDbTitle, DiscoveryAffinityTitle, DiscoveryContextTitle,
-    DiscoveryHomeProjection, DomainEventRepository, DownloadClient, DownloadClientConfigRepository,
-    DownloadClientFeedbackScope, DownloadClientListing, DownloadClientPluginProvider,
-    DownloadClientSnapshotOutcome, DownloadClientStatusRepository, DownloadImportSources,
-    DownloadQueueCommandRepository, DownloadRegistryRepository, DownloadSubmissionRepository,
-    EmbyApiKeyExchange, EmbyApiKeyExchangeCleanup, EmbyAvatar, EmbyConnectAddressStatus,
+    BuiltinDownloadClientConnectionTester, DISC_DOWNLOAD_KEPT_PAYLOAD_KEY, DatastoreInfo,
+    DelayProfileRepository, DiscDbLookup, DiscDbOutage, DiscDbRecord, DiscDbTitle,
+    DiscoveryAffinityTitle, DiscoveryContextTitle, DiscoveryHomeProjection, DomainEventRepository,
+    DownloadClient, DownloadClientConfigRepository, DownloadClientFeedbackScope,
+    DownloadClientListing, DownloadClientPluginProvider, DownloadClientSnapshotOutcome,
+    DownloadClientStatusRepository, DownloadImportSources, DownloadQueueCommandRepository,
+    DownloadRegistryRepository, DownloadSubmissionRepository, EmbyApiKeyExchange,
+    EmbyApiKeyExchangeCleanup, EmbyAvatar, EmbyConnectAddressStatus,
     EmbyConnectIdentityVerification, EmbyConnectServer, EmbyConnectUserType, EmbyServerIdentity,
     EmbyServerUser, ExternalIdentityVerifier, ExternalImportMonitorSnapshotRepository,
     ExternalImportSetupInstanceApiKeyDraft, ExternalImportSetupSecretDraft,
