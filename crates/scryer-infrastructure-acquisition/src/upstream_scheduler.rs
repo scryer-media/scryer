@@ -160,10 +160,45 @@ impl InMemoryUpstreamScheduler {
         };
         flush_dirty_state(&store, &self.state).await
     }
+
+    async fn forget_cooldown(
+        &self,
+        destination_key: &str,
+        observed_at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let store = self.persistence.clone();
+        let _cooldown_writes = match store.as_ref() {
+            Some(store) => Some(store.cooldown_writes.lock().await),
+            None => None,
+        };
+        let registry = RateLimitRegistry::indexers();
+        let destination = DestinationKey::from(destination_key);
+        if registry
+            .destination_cooldown_reason(&destination)
+            .is_none_or(|(_, latest)| latest != observed_at)
+        {
+            return Ok(false);
+        }
+        // The stored row first: if that fails the cooldown stays, to be tried
+        // again, and a restart cannot bring back one reported as lifted.
+        if let Some(store) = store.as_ref() {
+            store.delete_destination_cooldown(destination_key).await?;
+        }
+        // A refusal recorded meanwhile stays, and the next flush stores it.
+        Ok(registry.clear_destination_cooldown_if_observed(&destination, observed_at))
+    }
 }
 
 #[async_trait]
 impl UpstreamScheduler for InMemoryUpstreamScheduler {
+    async fn forget_destination_cooldown(
+        &self,
+        destination_key: &str,
+        observed_at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        self.forget_cooldown(destination_key, observed_at).await
+    }
+
     async fn admit_batch(
         &self,
         request: SchedulerBatchRequest,
@@ -580,11 +615,17 @@ fn apply_quota_observation(entry: &mut SchedulerStateEntry, feedback: &Scheduler
 #[derive(Clone)]
 struct SqlUpstreamSchedulerStore {
     datastore: StoreDatastore,
+    /// Held from draining the dirty cooldowns until they are written, and
+    /// while one is lifted: a flush already under way would restore its row.
+    cooldown_writes: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl SqlUpstreamSchedulerStore {
     fn new(datastore: StoreDatastore) -> Self {
-        Self { datastore }
+        Self {
+            datastore,
+            cooldown_writes: Arc::default(),
+        }
     }
 
     async fn prune_stale_rows(&self, now: DateTime<Utc>) -> AppResult<()> {
@@ -767,6 +808,27 @@ impl SqlUpstreamSchedulerStore {
         self.flush_upserts(
             "flush_upstream_scheduler_rss_cadence",
             vec![Self::rss_cadence_upserts(entries)],
+        )
+        .await
+    }
+
+    async fn delete_destination_cooldown(&self, destination_key: &str) -> AppResult<()> {
+        let destination_key = destination_key.to_string();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "delete_upstream_destination_cooldown",
+            move |tx| {
+                let destination_key = destination_key.clone();
+                Box::pin(async move {
+                    tx.execute(
+                        "DELETE FROM upstream_destination_cooldowns
+                         WHERE destination_key = {}",
+                        &[SqlArg::Text(destination_key)],
+                    )
+                    .await?;
+                    Ok(())
+                })
+            },
         )
         .await
     }
@@ -1023,6 +1085,7 @@ async fn flush_dirty_state(
     store: &SqlUpstreamSchedulerStore,
     state: &Arc<Mutex<SchedulerState>>,
 ) -> AppResult<()> {
+    let _cooldown_writes = store.cooldown_writes.lock().await;
     let (entries, rss_cadence) = drain_dirty_state(state);
     let destination_cooldowns = RateLimitRegistry::indexers().drain_dirty_destination_cooldowns();
     if entries.is_empty() && rss_cadence.is_empty() && destination_cooldowns.is_empty() {
@@ -3506,6 +3569,79 @@ mod tests {
             message: None,
             observed_at: now,
         }
+    }
+
+    #[tokio::test]
+    async fn a_lifted_cooldown_leaves_no_stored_row() {
+        let store = flush_fixture(None).await;
+        let mut refused = ashgrove_cooldown();
+        refused.message = Some("Indexer is disabled till later".into());
+        store
+            .flush_destination_cooldowns(vec![refused])
+            .await
+            .expect("cooldown stores");
+        let stored = store.load_destination_cooldowns().await.expect("loads");
+        assert_eq!(
+            stored[0].message.as_deref(),
+            Some("Indexer is disabled till later")
+        );
+
+        store
+            .delete_destination_cooldown("ashgrove.test")
+            .await
+            .expect("cooldown deletes");
+
+        assert!(
+            store
+                .load_destination_cooldowns()
+                .await
+                .expect("loads")
+                .is_empty()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_flush_under_way_cannot_restore_a_lifted_cooldown() {
+        let store = Arc::new(flush_fixture(None).await);
+        let scheduler = InMemoryUpstreamScheduler {
+            persistence: Some(store.clone()),
+            ..InMemoryUpstreamScheduler::new()
+        };
+        let registry = RateLimitRegistry::indexers();
+        let destination = DestinationKey::from("flush-gate.test");
+        registry
+            .record_destination_cooldown(
+                &destination,
+                std::time::Duration::from_secs(3600),
+                scryer_outbound_http::RetryAfterSource::Seconds,
+            )
+            .await;
+        registry.annotate_destination_cooldown(&destination, 429, Some("test reason"));
+        let (_, observed_at) = registry
+            .destination_cooldown_reason(&destination)
+            .expect("a refusal to lift");
+        // A flush holds the gate with this cooldown drained and not yet written.
+        let flush = store.cooldown_writes.lock().await;
+        let mut lift = std::pin::pin!(scheduler.forget_cooldown("flush-gate.test", observed_at));
+        assert!(futures_util::poll!(lift.as_mut()).is_pending());
+        store
+            .flush_destination_cooldowns(vec![PersistedDestinationCooldown {
+                destination_key: "flush-gate.test".into(),
+                ..ashgrove_cooldown()
+            }])
+            .await
+            .expect("cooldown stores");
+        drop(flush);
+
+        assert!(lift.await.expect("cooldown lifts"));
+
+        assert!(
+            store
+                .load_destination_cooldowns()
+                .await
+                .expect("loads")
+                .is_empty()
+        );
     }
 
     async fn persisted_counts(store: &SqlUpstreamSchedulerStore) -> (usize, usize, usize) {

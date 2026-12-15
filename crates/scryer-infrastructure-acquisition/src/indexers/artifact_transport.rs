@@ -13,8 +13,8 @@ use scryer_application::{
 };
 use scryer_domain::{IndexerConfig, ProxyConfig};
 use scryer_outbound_http::{
-    DestinationKey, OutboundHttpClient, OutboundHttpError, PluginEgressPolicy, RateLimitRegistry,
-    RequestPolicy, generic_reqwest_client, prepare_plugin_http_target,
+    DestinationKey, OutboundHttpClient, OutboundHttpError, PluginEgressPolicy, ProwlarrRefusal,
+    RateLimitRegistry, RequestPolicy, generic_reqwest_client, prepare_plugin_http_target,
     prepare_plugin_http_target_from_url, proxy_reqwest_client,
 };
 use tokio::time::timeout;
@@ -808,9 +808,17 @@ impl IndexerArtifactTransport {
             for (key, value) in session_headers {
                 builder = builder.header(key, value);
             }
-            let request_policy =
+            let refusal = Arc::new(ProwlarrRefusal::default());
+            // Only a Prowlarr child's key is `parent:child`.
+            let prowlarr_child = destination_cooldown_key
+                .as_ref()
+                .is_some_and(|key| key.to_string().contains(':'));
+            let mut request_policy =
                 RequestPolicy::no_retry("indexer_artifact", "indexer_artifact_fetch")
                     .without_redirects();
+            if prowlarr_child {
+                request_policy = request_policy.with_prowlarr_refusal(Arc::clone(&refusal));
+            }
             let request_policy = match destination_cooldown_key.clone() {
                 Some(destination) => request_policy.with_destination_cooldown_key(destination),
                 None => request_policy,
@@ -828,7 +836,20 @@ impl IndexerArtifactTransport {
                                 .try_clone()
                                 .expect("artifact GET requests are cloneable")
                         },
-                        |_| async {},
+                        |response| {
+                            let refusal = &refusal;
+                            // A redirect target's words are not Prowlarr's.
+                            let from_indexer = indexer_base_url.is_none_or(|base| {
+                                url::Url::parse(base).is_ok_and(|base| {
+                                    artifact_session_origin_matches(&base, response.url())
+                                })
+                            });
+                            async move {
+                                if prowlarr_child && from_indexer {
+                                    refusal.read(response).await;
+                                }
+                            }
+                        },
                         |actual_url| {
                             let probe_dispatch = &probe_dispatch;
                             async move {
@@ -1660,6 +1681,7 @@ mod tests {
     use async_trait::async_trait;
     use chrono::Utc;
     use scryer_application::{IndexerConfigUpdate, IndexerQueryStats};
+    use scryer_outbound_http::INDEXER_PROWLARR_DISABLED;
     use std::sync::atomic::{AtomicU32, Ordering};
     use wiremock::matchers::{header, method, path};
     use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
@@ -1821,7 +1843,11 @@ mod tests {
                         let connect = first.starts_with("CONNECT ");
                         recorded.lock().unwrap().push(first);
                         let status = if connect { 502 } else { status };
-                        let body = if status == 200 { "<nzb></nzb>" } else { "" };
+                        let body = match status {
+                            200 => "<nzb></nzb>",
+                            429 => r#"<error code="429" description="Indexer is disabled till later due to recent failures." />"#,
+                            _ => "",
+                        };
                         let response = format!(
                             "HTTP/1.1 {status} Fixture\r\nContent-Length: {}\r\nContent-Type: application/x-nzb\r\nConnection: close\r\n\r\n{body}",
                             body.len(),
@@ -1839,14 +1865,21 @@ mod tests {
         }
 
         fn transport(&self, stats: Arc<CountingStats>) -> IndexerArtifactTransport {
+            self.transport_for(
+                stats,
+                test_config("https://api.fixture.test/api", Some("solver")),
+            )
+        }
+
+        fn transport_for(
+            &self,
+            stats: Arc<CountingStats>,
+            config: IndexerConfig,
+        ) -> IndexerArtifactTransport {
             let mut proxy = test_proxy(&self.endpoint, true);
             proxy.provider_type = scryer_domain::ProxyProviderType::Http;
             proxy.protocol = None;
-            let mut transport = transport_with_config_and_proxy(
-                stats,
-                test_config("https://api.fixture.test/api", Some("solver")),
-                proxy,
-            );
+            let mut transport = transport_with_config_and_proxy(stats, config, proxy);
             transport.outbound_http = OutboundHttpClient::new(
                 generic_reqwest_client(),
                 RateLimitRegistry::isolated_indexers(),
@@ -1950,17 +1983,37 @@ mod tests {
     #[tokio::test]
     async fn both_artifact_paths_preserve_rate_limits_and_proxy_failures() {
         for streaming in [false, true] {
-            for status in [429, 502] {
+            // The last column is the host of the link: the indexer's own, or a sibling one.
+            for (status, prowlarr_child, host) in [
+                (429, true, "api"),
+                (429, true, "downloads"),
+                (429, false, "api"),
+                (502, false, "api"),
+            ] {
                 let proxy = ArtifactProxyFixture::start(status).await;
-                let error = artifact_bytes(
-                    &proxy.transport(Arc::new(CountingStats::default())),
-                    streaming,
-                    "http://downloads.fixture.test/grab",
-                )
-                .await
-                .unwrap_err();
+                let mut config = test_config("http://api.fixture.test/api", Some("solver"));
+                if prowlarr_child {
+                    config.managed_parent_config_id = Some("parent".into());
+                    config.managed_child_key = Some("7".into());
+                }
+                let key = config.rate_limit_domain_key();
+                let transport = proxy.transport_for(Arc::new(CountingStats::default()), config);
+                let link = format!("http://{host}.fixture.test/grab");
+                let error = artifact_bytes(&transport, streaming, &link)
+                    .await
+                    .unwrap_err();
                 if status == 429 {
                     assert!(matches!(error, AppError::TemporaryUnavailable { .. }));
+                    assert_eq!(
+                        transport
+                            .outbound_http
+                            .registry()
+                            .destination_cooldown_reason(&DestinationKey::from(key))
+                            .map(|(reason, _)| reason)
+                            .as_deref(),
+                        (prowlarr_child && host == "api").then_some(INDEXER_PROWLARR_DISABLED),
+                        "a refused grab keeps why, for Prowlarr's own answer about a child only"
+                    );
                 } else {
                     assert!(matches!(error, AppError::DownloadSubmitUnavailable(_)));
                 }

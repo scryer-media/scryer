@@ -285,7 +285,12 @@ impl WasmIndexerClient {
             Some(memory_policy.cap_bytes),
             provider_profile,
         )
-        .map_err(AppError::Repository)?;
+        .map_err(AppError::Repository)?
+        .with_destination_cooldown_key(
+            inputs
+                .destination_cooldown_key
+                .filter(|_| config.is_prowlarr_nab_proxy()),
+        );
         // A sign-in session left by a login challenge for these same settings
         // starts this client, so the answer meets the session that showed it.
         if let Some(carried) = login_session
@@ -1281,13 +1286,8 @@ struct IndexerRuntimeInputs {
     /// Managed-destination cooldown key: a shared upstream (a Prowlarr parent,
     /// say) must throttle as ONE destination rather than once per child.
     ///
-    /// Computed but not consumed: `CommandHost::for_indexer` carried it into
-    /// the HTTP host, and that constructor died with the command-ABI indexer.
-    /// `ComponentHost::for_indexer_with_provider_profile` has no equivalent
-    /// parameter, so the component indexer has no cooldown-key seam at all.
-    /// Kept — and computed, and covered by `build_runtime_inputs`'s tests — so
-    /// the gap stays visible for whoever adds that seam to the component host.
-    #[allow(dead_code)]
+    /// The component host takes it for Prowlarr child indexers only, to keep
+    /// why Prowlarr refused one.
     destination_cooldown_key: Option<String>,
 }
 
