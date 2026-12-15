@@ -416,6 +416,7 @@ export function SettingsPosterOverlaysSection({
               <TableBody>
                 {libraries.map((library) => (
                   <TableRow
+                    data-ui="settings-table-row"
                     key={library.libraryId}
                     id={selectorId(
                       "settings-poster-overlays-library",
@@ -764,35 +765,41 @@ function TemplateListPanel({
           <TableBody>
             {templates.map((template) => (
               <TableRow
+                data-ui="settings-table-row"
                 key={template.id}
                 id={selectorId(`${prefix}-row`, template.id)}
               >
                 <TableCell>{template.name}</TableCell>
                 <TableActionsCell>
-                  <IconButton
-                    id={selectorId(`${prefix}-edit`, template.id)}
-                    label={t("label.edit")}
-                    disabled={disabled}
-                    onClick={() => onEdit(template.id)}
-                  >
-                    <Edit className="size-4" />
-                  </IconButton>
-                  <IconButton
-                    id={selectorId(`${prefix}-duplicate`, template.id)}
-                    label={t("settings.overlays.duplicateTemplate")}
-                    disabled={disabled || drafting}
-                    onClick={() => onDuplicate(template.id)}
-                  >
-                    <Copy className="size-4" />
-                  </IconButton>
-                  <IconButton
-                    id={selectorId(`${prefix}-delete`, template.id)}
-                    label={t("label.delete")}
-                    disabled={disabled}
-                    onClick={() => onRequestDelete(template.id)}
-                  >
-                    <Trash2 className="size-4" />
-                  </IconButton>
+                  <div className="flex items-center justify-center gap-1">
+                    <IconButton
+                      id={selectorId(`${prefix}-edit`, template.id)}
+                      label={t("label.edit")}
+                      tone="edit"
+                      disabled={disabled}
+                      onClick={() => onEdit(template.id)}
+                    >
+                      <Edit className="h-4 w-4" />
+                    </IconButton>
+                    <IconButton
+                      id={selectorId(`${prefix}-duplicate`, template.id)}
+                      label={t("settings.overlays.duplicateTemplate")}
+                      tone="neutral"
+                      disabled={disabled || drafting}
+                      onClick={() => onDuplicate(template.id)}
+                    >
+                      <Copy className="h-4 w-4" />
+                    </IconButton>
+                    <IconButton
+                      id={selectorId(`${prefix}-delete`, template.id)}
+                      label={t("label.delete")}
+                      tone="delete"
+                      disabled={disabled}
+                      onClick={() => onRequestDelete(template.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </IconButton>
+                  </div>
                 </TableActionsCell>
               </TableRow>
             ))}

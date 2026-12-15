@@ -189,7 +189,7 @@ export function SettingsPosterOverlaysContainer({
       event.preventDefault();
       const hours = Number.parseFloat(settingsDraft.reconcileHours);
       if (!Number.isFinite(hours)) {
-        showStatus(t("settings.overlays.settingsInvalid"));
+        showStatus(t("settings.overlays.settingsInvalid"), { level: "ERROR" });
         return;
       }
       void overlays.saveSettings(Math.round(hours * SECONDS_PER_HOUR));
@@ -265,14 +265,13 @@ export function SettingsPosterOverlaysContainer({
         return;
       }
       if (!templateDraft.name.trim()) {
-        showStatus(t("settings.overlays.templateNameRequired"));
         return;
       }
       if (await overlays.saveTemplate(templateDraft)) {
         setTemplateDraft(null);
       }
     },
-    [overlays, showStatus, t, templateDraft],
+    [overlays, templateDraft],
   );
 
   const validateTemplate = React.useCallback(async () => {

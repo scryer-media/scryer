@@ -20,6 +20,11 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -129,6 +134,20 @@ export function SettingsPosterOverlayTemplateEditor({
   );
   const [selected, setSelected] = React.useState(0);
   const [svgOpen, setSvgOpen] = React.useState(false);
+  const [addOpen, setAddOpen] = React.useState(false);
+  // The name is checked once a save is tried, and the field says so.
+  const [saveTried, setSaveTried] = React.useState(false);
+  const nameInputRef = React.useRef<HTMLInputElement>(null);
+  const nameMissing = saveTried && !draft.name.trim();
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    setSaveTried(true);
+    if (!draft.name.trim()) {
+      event.preventDefault();
+      nameInputRef.current?.focus();
+      return;
+    }
+    onSave(event);
+  };
 
   const selectedIndex =
     elements && elements.length > 0
@@ -208,7 +227,8 @@ export function SettingsPosterOverlayTemplateEditor({
     <form
       id="settings-poster-overlays-template-form"
       className="space-y-4 border-t border-[var(--scry-border3)] p-4"
-      onSubmit={onSave}
+      onSubmit={submit}
+      noValidate
     >
       <div className="space-y-1.5">
         <Label htmlFor="settings-poster-overlays-template-name">
@@ -216,14 +236,29 @@ export function SettingsPosterOverlayTemplateEditor({
         </Label>
         <Input
           id="settings-poster-overlays-template-name"
+          ref={nameInputRef}
           value={draft.name}
           disabled={busy}
+          aria-invalid={nameMissing || undefined}
+          aria-describedby={
+            nameMissing
+              ? "settings-poster-overlays-template-name-error"
+              : undefined
+          }
           onChange={(event) =>
             setDraft((current) =>
               current ? { ...current, name: event.target.value } : current,
             )
           }
         />
+        {nameMissing ? (
+          <p
+            id="settings-poster-overlays-template-name-error"
+            className="text-sm text-destructive"
+          >
+            {t("settings.overlays.templateNameRequired")}
+          </p>
+        ) : null}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,340px)]">
@@ -231,63 +266,81 @@ export function SettingsPosterOverlayTemplateEditor({
           {elements ? (
             <>
               <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-[var(--scry-ink2)]">
-                    {t("settings.overlays.addBadge")}
-                  </span>
-                  {badgeKindsFor(shape).map((kind) => (
-                    <Button
-                      key={kind}
-                      id={selectorId(
-                        "settings-poster-overlays-add-badge",
-                        kind,
-                      )}
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => addElement(kind)}
-                    >
-                      <Plus className="size-3.5" />
-                      {kindLabel(kind)}
-                    </Button>
+                <ul
+                  id="settings-poster-overlays-badges"
+                  className="flex flex-wrap items-center gap-2"
+                  aria-label={t("settings.overlays.badges")}
+                >
+                  {elements.map((element, index) => (
+                    <li key={element.key}>
+                      <button
+                        type="button"
+                        id={selectorId(
+                          "settings-poster-overlays-badge",
+                          String(index),
+                        )}
+                        aria-pressed={index === selectedIndex}
+                        className={`rounded-[10px] border px-3 py-1.5 text-left text-xs transition-colors ${
+                          index === selectedIndex
+                            ? "border-[var(--scry-accent,#5b64ff)] bg-[rgba(91,100,255,0.16)] text-[var(--scry-ink2)]"
+                            : "border-[var(--scry-border3)] text-[var(--scry-muted3)] hover:text-[var(--scry-ink2)]"
+                        }`}
+                        onClick={() => setSelected(index)}
+                      >
+                        <span className="font-semibold">
+                          {kindLabel(badgeKind(element))}
+                        </span>
+                        <BadgeChipDetail element={element} />
+                      </button>
+                    </li>
                   ))}
-                </div>
+                  <li>
+                    <Popover open={addOpen} onOpenChange={setAddOpen}>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          id="settings-poster-overlays-add-badge"
+                          disabled={busy}
+                          className="inline-flex items-center gap-1.5 rounded-[10px] border border-dashed border-[var(--scry-border3)] px-3 py-1.5 text-xs font-semibold text-[var(--scry-accent)] transition-colors hover:border-[var(--scry-accent)] hover:bg-[rgba(var(--scry-accent-rgb),0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] disabled:pointer-events-none disabled:opacity-50"
+                        >
+                          <Plus className="size-3.5" />
+                          {t("settings.overlays.addBadge")}
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent align="start" className="w-56 p-1">
+                        <ul
+                          className="flex flex-col"
+                          aria-label={t("settings.overlays.addBadge")}
+                        >
+                          {badgeKindsFor(shape).map((kind) => (
+                            <li key={kind}>
+                              <button
+                                type="button"
+                                id={selectorId(
+                                  "settings-poster-overlays-add-badge",
+                                  kind,
+                                )}
+                                className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-[var(--scry-ink2)] transition-colors hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
+                                onClick={() => {
+                                  addElement(kind);
+                                  setAddOpen(false);
+                                }}
+                              >
+                                <Plus className="size-3.5 text-[var(--scry-accent)]" />
+                                {kindLabel(kind)}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </PopoverContent>
+                    </Popover>
+                  </li>
+                </ul>
                 {elements.length === 0 ? (
                   <p className={MUTED_TEXT_CLASS}>
                     {t("settings.overlays.noBadges")}
                   </p>
-                ) : (
-                  <ul
-                    id="settings-poster-overlays-badges"
-                    className="flex flex-wrap gap-2"
-                    aria-label={t("settings.overlays.badges")}
-                  >
-                    {elements.map((element, index) => (
-                      <li key={element.key}>
-                        <button
-                          type="button"
-                          id={selectorId(
-                            "settings-poster-overlays-badge",
-                            String(index),
-                          )}
-                          aria-pressed={index === selectedIndex}
-                          className={`rounded-[10px] border px-3 py-1.5 text-left text-xs transition-colors ${
-                            index === selectedIndex
-                              ? "border-[var(--scry-accent,#5b64ff)] bg-[rgba(91,100,255,0.16)] text-[var(--scry-ink2)]"
-                              : "border-[var(--scry-border3)] text-[var(--scry-muted3)] hover:text-[var(--scry-ink2)]"
-                          }`}
-                          onClick={() => setSelected(index)}
-                        >
-                          <span className="font-semibold">
-                            {kindLabel(badgeKind(element))}
-                          </span>
-                          <BadgeChipDetail element={element} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                ) : null}
               </div>
 
               {selectedElement ? (
@@ -617,10 +670,11 @@ function BadgeFields({
         <IconButton
           id="settings-poster-overlays-badge-remove"
           label={t("settings.overlays.removeBadge")}
+          tone="delete"
           disabled={busy}
           onClick={onRemove}
         >
-          <Trash2 className="size-4" />
+          <Trash2 className="h-4 w-4" />
         </IconButton>
       </div>
 
