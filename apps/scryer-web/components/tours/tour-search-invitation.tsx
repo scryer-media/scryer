@@ -1,6 +1,6 @@
 import { Sparkles } from "lucide-react";
 import { useTranslate } from "@/lib/context/translate-context";
-import { useTours } from "./tour-provider";
+import { useTours } from "@/lib/context/tours-context";
 
 /** The end of a tour that leaves the viewer at the search: their turn to use it. */
 export function TourSearchInvitation() {

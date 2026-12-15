@@ -14,7 +14,7 @@ import { useClient } from "urql";
 
 import { TitleToastCard } from "@/components/root/catalog-add-toast";
 
-import { useTours } from "@/components/tours/tour-provider";
+import { useTours } from "@/lib/context/tours-context";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,

@@ -1,6 +1,6 @@
 import { LifecycleRulesIcon } from "@/components/common/lifecycle-rules-icon";
 import * as React from "react";
-import { useTours } from "@/components/tours/tour-provider";
+import { useTours } from "@/lib/context/tours-context";
 import type { LucideIcon } from "lucide-react";
 import type {
   ActivitySection,

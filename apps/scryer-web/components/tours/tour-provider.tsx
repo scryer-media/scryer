@@ -2,6 +2,10 @@ import * as React from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useClient } from "urql";
 import { toast } from "@/components/ui/sonner";
+import {
+  ToursContext,
+  type ToursContextValue,
+} from "@/lib/context/tours-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
 import { recordMyUiToursMutation } from "@/lib/graphql/mutations";
@@ -21,11 +25,7 @@ import {
   toursSettledBy,
   visibleSteps,
 } from "@/lib/tours/selection";
-import type {
-  TourDefinition,
-  TourGateContext,
-  TourPanel,
-} from "@/lib/tours/types";
+import type { TourDefinition, TourGateContext } from "@/lib/tours/types";
 import type {
   RecordMyUiToursInput,
   UiSettings,
@@ -35,31 +35,12 @@ import type {
 // Only an account with a tour to see downloads the overlay.
 const TourOverlay = React.lazy(() => import("./tour-overlay"));
 
-type ToursContextValue = {
-  /** Opens a tour from its first step, e.g. from a "Replay the tour" menu item. */
-  startTour: (tourId: string) => void;
-  /** The tour on screen, or null. */
-  activeTourId: string | null;
-  /** The panel the tour is showing with sample content, or null. */
-  shownPanel: TourPanel | null;
-  /** A tour has just left the viewer at the search, which says so. */
-  isSearchInvited: boolean;
-};
-
 /**
  * Where the viewer is: the step, and how many of the stops on the way to its
  * target (`stepStops`) have been opened. All of them opened means the step is
  * where it points.
  */
 const NO_POSITION = { tourId: "", index: 0, hop: 0 };
-
-const ToursContext = React.createContext<ToursContextValue | null>(null);
-
-export function useTours(): ToursContextValue {
-  const value = React.useContext(ToursContext);
-  if (!value) throw new Error("useTours must be used within TourProvider");
-  return value;
-}
 
 /**
  * Offers the guided tours of `registry` to the signed-in account: onboarding
