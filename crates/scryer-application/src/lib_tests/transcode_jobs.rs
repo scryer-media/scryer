@@ -4067,14 +4067,13 @@ mod local_ffmpeg {
             .expect("cancelled");
 
         assert_eq!(lab.f.job(&job.id).await.state, TranscodeJobState::Cancelled);
-        wait_until("the local run to end and its folder to go", || async {
-            !lab.f.app.transcode_queue().local.runs(&job.id)
-                && lab
-                    .job_dir_left(&job.id)
-                    .iter()
-                    .all(|name| !name.starts_with("run-"))
-        })
+        let job_dir = lab.dir.path().join("scryer-scratch").join(&job.id);
+        wait_until(
+            "the local run to end and the job's folder to go",
+            || async { !lab.f.app.transcode_queue().local.runs(&job.id) && !job_dir.exists() },
+        )
         .await;
+        assert!(lab.dir.path().join("scryer-scratch").exists());
         assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
     }
 

@@ -3689,6 +3689,20 @@ impl AppUseCase {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
+        let ended = state.jobs.get(job_id).is_none_or(|job| {
+            matches!(
+                job.state,
+                TranscodeJobState::Placed
+                    | TranscodeJobState::Failed
+                    | TranscodeJobState::Refused
+                    | TranscodeJobState::Cancelled
+            )
+        });
+        if ended {
+            // The job ended while this run still cleared its folder, as a
+            // cancel does; the run is over, so what it left is gone now.
+            remove_empty_job_folder(self.transcode_scratch(), job_id).await;
+        }
         let Some(job) = state.jobs.get(job_id).cloned() else {
             return Ok(TranscodeRunAnswer::Drop {
                 job_id: job_id.to_string(),
