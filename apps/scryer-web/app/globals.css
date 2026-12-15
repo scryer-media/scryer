@@ -138,11 +138,11 @@
   --scry-lime-text: #4d7c0f;
   --scry-lime-solid: #84cc16;
   --scry-lime-on-solid: #1a2e05;
-  --scry-yellow-rgb: 202, 138, 4;
+  --scry-yellow-rgb: 234, 179, 8;
   --scry-yellow-bg: rgba(var(--scry-yellow-rgb), 0.14);
   --scry-yellow-border: rgba(var(--scry-yellow-rgb), 0.42);
   --scry-yellow-text: #854d0e;
-  --scry-yellow-solid: #eab308;
+  --scry-yellow-solid: #facc15;
   --scry-yellow-on-solid: #422006;
   --scry-success: #059669;
   --scry-success-rgb: 5, 150, 105;
@@ -322,11 +322,11 @@
   --scry-lime-text: #d9f99d;
   --scry-lime-solid: #a3e635;
   --scry-lime-on-solid: #1a2e05;
-  --scry-yellow-rgb: 250, 204, 21;
+  --scry-yellow-rgb: 253, 224, 71;
   --scry-yellow-bg: rgba(var(--scry-yellow-rgb), 0.14);
   --scry-yellow-border: rgba(var(--scry-yellow-rgb), 0.42);
   --scry-yellow-text: #fef08a;
-  --scry-yellow-solid: #facc15;
+  --scry-yellow-solid: #fde047;
   --scry-yellow-on-solid: #422006;
   --scry-success: #34d399;
   --scry-success-rgb: 52, 211, 153;
