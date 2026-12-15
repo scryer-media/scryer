@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  TOUR_VIEWPORT_MARGIN,
-  cardHides,
+  MAX_COVERED_SHARE,
+  coveredShare,
   spotlightRect,
   tourCardRect,
 } from "./placement.ts";
@@ -11,13 +11,19 @@ import {
 const viewport = { width: 1440, height: 900 };
 const card = { width: 448, height: 260 };
 
-test("the card sits at the bottom middle of the viewport", () => {
-  assert.deepEqual(tourCardRect(viewport, card), {
-    top: 900 - TOUR_VIEWPORT_MARGIN - 260,
+test("the card sits in the middle of the viewport", () => {
+  assert.deepEqual(tourCardRect(viewport, card, false), {
+    top: 320,
     left: 496,
     width: 448,
     height: 260,
   });
+});
+
+test("on a phone the card sits at the bottom", () => {
+  const phone = { width: 375, height: 740 };
+  const placed = tourCardRect(phone, { width: 343, height: 300 }, true);
+  assert.deepEqual(placed, { top: 424, left: 16, width: 343, height: 300 });
 });
 
 test("a spotlight is its target grown by the padding", () => {
@@ -45,14 +51,16 @@ test("a target off screen has no spotlight", () => {
   );
 });
 
-test("the card hides a target only when most of it is behind the card", () => {
-  const placed = tourCardRect(viewport, card);
-  const sidebarEntry = { top: 800, left: 12, width: 199, height: 36 };
+test("the covered share says which targets the card is in the way of", () => {
+  const placed = tourCardRect(viewport, card, false);
+  const covered = (target: Parameters<typeof coveredShare>[1]) =>
+    coveredShare(placed, target, viewport);
+  const menuEntry = { top: 440, left: 12, width: 199, height: 36 };
   const longPage = { top: 208, left: 254, width: 1156, height: 4000 };
-  const lowSection = { top: 560, left: 686, width: 730, height: 240 };
-  const nearTheTop = { top: 120, left: 686, width: 730, height: 240 };
-  assert.equal(cardHides(placed, sidebarEntry), false);
-  assert.equal(cardHides(placed, longPage), false);
-  assert.equal(cardHides(placed, lowSection), true);
-  assert.equal(cardHides(placed, nearTheTop), false);
+  const behindTheCard = { top: 400, left: 520, width: 300, height: 100 };
+  const belowTheScreen = { top: 1200, left: 254, width: 1156, height: 100 };
+  assert.equal(covered(menuEntry), 0);
+  assert.ok(covered(longPage) <= MAX_COVERED_SHARE);
+  assert.equal(covered(behindTheCard), 1);
+  assert.equal(covered(belowTheScreen), 1);
 });

@@ -18,8 +18,8 @@ const loadSettingsPage = (page: () => Promise<unknown>) =>
  *   it. A materially new tour gets a new id.
  * - Steps point at durable `selectorId` ids only, and every key they name
  *   must exist in the English dictionary (the registry test checks both).
- * - A step about a page opens that page (`route`) and points at what matters on
- *   it (`target`), never only at the sidebar entry that leads there (`via`).
+ * - A step about a page shows the way to it through the menu (`path`), opens
+ *   it, and points at what matters on it (`target`).
  * - A step's gate matches the gate of what it points at, so a viewer is never
  *   shown a stop they cannot open.
  */
@@ -47,9 +47,17 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.onboarding.libraries.title",
         bodyKey: "tours.onboarding.libraries.body",
         icon: "library",
-        route: "/:catalog",
+        path: {
+          section: "catalogs",
+          hops: [
+            {
+              labelKey: "nav.:catalog",
+              target: ["root-sidebar-nav", ":catalog"],
+              route: "/:catalog",
+            },
+          ],
+        },
         load: () => import("@/components/containers/media-content-container"),
-        via: ["root-sidebar-group", "catalogs"],
         target: ["title-context-list-drawer"],
         when: ({ permissions }) => permissions.canViewCatalog,
       },
@@ -58,9 +66,17 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.onboarding.discover.title",
         bodyKey: "tours.onboarding.discover.body",
         icon: "discover",
-        route: "/discovery",
+        path: {
+          section: "discover",
+          hops: [
+            {
+              labelKey: "nav.discovery",
+              target: ["root-sidebar-nav", "discovery"],
+              route: "/discovery",
+            },
+          ],
+        },
         load: () => import("@/components/containers/discovery-container"),
-        via: ["root-sidebar-group", "discover"],
         target: ["discovery-view"],
         when: ({ permissions }) =>
           permissions.canRequestMedia || permissions.canManageTitle,
@@ -70,9 +86,17 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.onboarding.lists.title",
         bodyKey: "tours.onboarding.lists.body",
         icon: "lists",
-        route: "/lists",
+        path: {
+          section: "automation",
+          hops: [
+            {
+              labelKey: "nav.lists",
+              target: ["root-sidebar-nav", "lists"],
+              route: "/lists",
+            },
+          ],
+        },
         load: () => import("@/components/containers/lists-container"),
-        via: ["root-sidebar-nav", "lists"],
         target: ["lists-catalog"],
         when: ({ permissions }) => permissions.canAccessLists,
       },
@@ -81,9 +105,17 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.onboarding.activity.title",
         bodyKey: "tours.onboarding.activity.body",
         icon: "activity",
-        route: "/activity",
+        path: {
+          section: "automation",
+          hops: [
+            {
+              labelKey: "nav.activity",
+              target: ["root-sidebar-nav", "activity"],
+              route: "/activity",
+            },
+          ],
+        },
         load: () => import("@/components/containers/activity-container"),
-        via: ["root-sidebar-nav", "activity"],
         target: ["activity-view", "activity"],
         when: ({ permissions }) => permissions.canAccessActivity,
       },
@@ -92,13 +124,21 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.onboarding.indexers.title",
         bodyKey: "tours.onboarding.indexers.body",
         icon: "system",
-        route: "/integrations/indexers",
+        path: {
+          section: "integrations",
+          hops: [
+            {
+              labelKey: "settings.indexers",
+              target: ["root-sidebar-settings-shortcut", "indexers"],
+              route: "/integrations/indexers",
+            },
+          ],
+        },
         load: () =>
           loadSettingsPage(
             () =>
               import("@/components/containers/settings/settings-indexers-container"),
           ),
-        via: ["root-sidebar-settings-shortcut", "indexers"],
         target: ["settings-indexers-section"],
         // A phone's page is too short to scroll the table clear of the card.
         mobileTarget: ["settings-indexers-subnav"],
@@ -109,13 +149,21 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.onboarding.mediaServers.title",
         bodyKey: "tours.onboarding.mediaServers.body",
         icon: "library",
-        route: "/integrations/media-servers",
+        path: {
+          section: "integrations",
+          hops: [
+            {
+              labelKey: "settings.mediaServers",
+              target: ["root-sidebar-settings-shortcut", "mediaservers"],
+              route: "/integrations/media-servers",
+            },
+          ],
+        },
         load: () =>
           loadSettingsPage(
             () =>
               import("@/components/containers/settings/settings-media-servers-container"),
           ),
-        via: ["root-sidebar-settings-shortcut", "mediaservers"],
         target: ["settings-media-servers-section"],
         when: ({ permissions }) => permissions.canManageSystemSettings,
       },
@@ -124,13 +172,26 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.onboarding.qualityProfiles.title",
         bodyKey: "tours.onboarding.qualityProfiles.body",
         icon: "settings",
-        route: "/settings/quality-profiles",
+        path: {
+          section: "system",
+          hops: [
+            {
+              labelKey: "nav.settings",
+              target: ["root-sidebar-nav", "settings"],
+              route: "/settings/profile",
+            },
+            {
+              labelKey: "settings.qualityProfiles",
+              target: ["root-sidebar-settings", "qualityprofiles"],
+              route: "/settings/quality-profiles",
+            },
+          ],
+        },
         load: () =>
           loadSettingsPage(
             () =>
               import("@/components/containers/settings/settings-quality-profiles-container"),
           ),
-        via: ["root-sidebar-nav", "settings"],
         target: ["settings-quality-profiles-table-card"],
         when: ({ permissions }) => permissions.canManageCatalogSettings,
       },
@@ -139,13 +200,21 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.onboarding.rules.title",
         bodyKey: "tours.onboarding.rules.body",
         icon: "rules",
-        route: "/automation/rules/scoring",
+        path: {
+          section: "automation",
+          hops: [
+            {
+              labelKey: "nav.rules",
+              target: ["root-sidebar-settings-shortcut", "rules"],
+              route: "/automation/rules/scoring",
+            },
+          ],
+        },
         load: () =>
           loadSettingsPage(
             () =>
               import("@/components/containers/settings/settings-rules-container"),
           ),
-        via: ["root-sidebar-settings-shortcut", "rules"],
         target: ["settings-rules-section"],
         when: ({ permissions }) => permissions.canManageCatalogSettings,
       },
@@ -154,13 +223,21 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.onboarding.notifications.title",
         bodyKey: "tours.onboarding.notifications.body",
         icon: "notifications",
-        route: "/integrations/notifications",
+        path: {
+          section: "integrations",
+          hops: [
+            {
+              labelKey: "settings.notifications",
+              target: ["root-sidebar-settings-shortcut", "notifications"],
+              route: "/integrations/notifications",
+            },
+          ],
+        },
         load: () =>
           loadSettingsPage(
             () =>
               import("@/components/containers/settings/settings-notifications-container"),
           ),
-        via: ["root-sidebar-settings-shortcut", "notifications"],
         // The notification plugins tray: docked beside the page on a wide
         // screen, behind its button on a narrower one.
         target: ["settings-plugins-panel"],
@@ -172,13 +249,26 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.onboarding.plugins.title",
         bodyKey: "tours.onboarding.plugins.body",
         icon: "plugins",
-        route: "/settings/plugins",
+        path: {
+          section: "system",
+          hops: [
+            {
+              labelKey: "nav.settings",
+              target: ["root-sidebar-nav", "settings"],
+              route: "/settings/profile",
+            },
+            {
+              labelKey: "settings.plugins",
+              target: ["root-sidebar-settings", "plugins"],
+              route: "/settings/plugins",
+            },
+          ],
+        },
         load: () =>
           loadSettingsPage(
             () =>
               import("@/components/containers/settings/settings-plugins-container"),
           ),
-        via: ["root-sidebar-nav", "settings"],
         target: ["settings-plugins-installed-table"],
         when: ({ permissions }) => permissions.canManageSystemSettings,
       },
@@ -200,9 +290,22 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.release0234.qualityProfiles.title",
         bodyKey: "tours.release0234.qualityProfiles.body",
         icon: "library",
-        route: "/:catalog/settings/library",
+        path: {
+          section: "catalogs",
+          hops: [
+            {
+              labelKey: "nav.:catalog",
+              target: ["root-sidebar-nav", ":catalog"],
+              route: "/:catalog",
+            },
+            {
+              labelKey: "nav.settings",
+              target: ["root-sidebar-media", ":catalog", "settings"],
+              route: "/:catalog/settings/library",
+            },
+          ],
+        },
         load: () => import("@/components/containers/media-content-container"),
-        via: ["root-sidebar-group", "catalogs"],
         target: ["library-additional-quality-profiles"],
         when: ({ permissions }) => permissions.canManageLibrarySettings,
       },
@@ -211,9 +314,17 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.release0234.filters.title",
         bodyKey: "tours.release0234.filters.body",
         icon: "search",
-        route: "/calendar",
+        path: {
+          section: "automation",
+          hops: [
+            {
+              labelKey: "nav.calendar",
+              target: ["root-sidebar-nav", "calendar"],
+              route: "/calendar",
+            },
+          ],
+        },
         load: () => import("@/components/containers/calendar-container"),
-        via: ["root-sidebar-nav", "calendar"],
         target: ["page-filters-open"],
         when: ({ permissions }) => permissions.canViewCatalog,
       },
@@ -222,13 +333,21 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.release0234.overlays.title",
         bodyKey: "tours.release0234.overlays.body",
         icon: "settings",
-        route: "/settings/overlays",
+        path: {
+          section: "integrations",
+          hops: [
+            {
+              labelKey: "settings.overlays.title",
+              target: ["root-sidebar-settings-shortcut", "posteroverlays"],
+              route: "/settings/overlays",
+            },
+          ],
+        },
         load: () =>
           loadSettingsPage(
             () =>
               import("@/components/containers/settings/settings-poster-overlays-container"),
           ),
-        via: ["root-sidebar-settings-shortcut", "posteroverlays"],
         target: ["settings-poster-overlays-section"],
         when: ({ permissions }) => permissions.canManageCatalogSettings,
       },
@@ -237,9 +356,26 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         titleKey: "tours.release0234.jobs.title",
         bodyKey: "tours.release0234.jobs.body",
         icon: "activity",
-        route: "/activity/jobs",
-        load: () => import("@/components/containers/activity-jobs-container"),
-        via: ["root-sidebar-nav", "activity"],
+        path: {
+          section: "automation",
+          hops: [
+            {
+              labelKey: "nav.activity",
+              target: ["root-sidebar-nav", "activity"],
+              route: "/activity",
+            },
+            {
+              labelKey: "activity.jobs",
+              target: ["root-sidebar-activity", "jobs"],
+              route: "/activity/jobs",
+            },
+          ],
+        },
+        load: () =>
+          Promise.all([
+            import("@/components/containers/activity-container"),
+            import("@/components/containers/activity-jobs-container"),
+          ]),
         target: ["activity-jobs-view"],
         when: ({ permissions }) => permissions.canAccessActivity,
       },

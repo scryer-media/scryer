@@ -1298,6 +1298,7 @@ function RootSidebarContent({
                 {group.label ? (
                   <SidebarGroupLabel asChild className="h-auto p-0">
                     <button
+                      id={selectorId("root-sidebar-group-toggle", group.id)}
                       type="button"
                       className="flex w-full items-center justify-between rounded-md px-1 py-1.5 text-left text-[10.5px] font-bold uppercase tracking-[0.13em] text-[var(--scry-faint3)] hover:text-[var(--scry-ink2)] focus-visible:ring-2 focus-visible:ring-ring"
                       aria-controls={groupContentId}

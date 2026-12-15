@@ -43,6 +43,22 @@ export type TourIcon =
   | "notifications"
   | "plugins";
 
+/** A menu entry on the way to a step's page. `:catalog` stands for the viewer's first catalog. */
+export type TourHop = {
+  /** Translation key of the entry's own label. */
+  labelKey: string;
+  /** The entry, named as it appears once the hop before it has opened. */
+  target: TourTarget;
+  /** The page the entry opens; the last hop's is the step's page. */
+  route: string;
+};
+
+export type TourPath = {
+  /** The id of the menu section that holds the first entry, e.g. `catalogs`. */
+  section: string;
+  hops: readonly TourHop[];
+};
+
 export type TourStep = {
   /** Unique within its tour; used for keys and diagnostics. */
   id: string;
@@ -67,22 +83,16 @@ export type TourStep = {
    */
   fallbackTarget?: TourTarget;
   /**
-   * The page the step is about, opened as the step starts. `:catalog` stands
-   * for the first catalog the viewer sees; a step that names it is left out
-   * for a viewer with none.
+   * The way to the page the step is about. The step lights each menu entry in
+   * turn and opens its page, as the viewer would by clicking, then points at
+   * `target`. The card names the whole way for as long as the step shows.
    */
-  route?: string;
+  path?: TourPath;
   /**
-   * Loads the code of `route`'s page. The tour calls it one step ahead, so the
-   * page opens without a wait. Every step with a `route` has one.
+   * Loads the code of the pages `path` opens. The tour calls it one step
+   * ahead, so they open without a wait. Every step with a `path` has one.
    */
   load?: () => Promise<unknown>;
-  /**
-   * The navigation entry that opens `route`. It stays lit beside the target,
-   * so the viewer can find the page again. Left out on a phone, where the
-   * sidebar is folded away.
-   */
-  via?: TourTarget;
   /** The step is left out when this returns false. */
   when?: TourGate;
 };

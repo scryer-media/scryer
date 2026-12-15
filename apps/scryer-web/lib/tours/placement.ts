@@ -7,20 +7,29 @@ export type TourRect = {
 
 export type TourSize = { width: number; height: number };
 
-/** Space kept between the card and the viewport's edges. */
-export const TOUR_VIEWPORT_MARGIN = 16;
 /** How far the spotlight extends past its target. */
 export const TOUR_SPOTLIGHT_PADDING = 6;
 /** Space kept between a spotlight and the viewport's edges. */
 const SPOTLIGHT_INSET = 3;
 
+/** Space kept between a docked card and the bottom of the viewport. */
+export const TOUR_DOCK_MARGIN = 16;
+
 /**
- * Where the card is: the bottom middle of the viewport on every step, so its
- * buttons stay under the viewer's pointer and the page shows above it.
+ * Where the card is: the same place on every step, so its buttons stay under
+ * the viewer's pointer. That is the middle of the viewport, or its bottom when
+ * `docked`: on a phone the card is as wide as the screen, and in the middle it
+ * would cover what it describes.
  */
-export function tourCardRect(viewport: TourSize, card: TourSize): TourRect {
+export function tourCardRect(
+  viewport: TourSize,
+  card: TourSize,
+  docked: boolean,
+): TourRect {
   return {
-    top: viewport.height - TOUR_VIEWPORT_MARGIN - card.height,
+    top: docked
+      ? viewport.height - TOUR_DOCK_MARGIN - card.height
+      : (viewport.height - card.height) / 2,
     left: (viewport.width - card.width) / 2,
     ...card,
   };
@@ -49,16 +58,27 @@ export function spotlightRect(
   return { top, left, width: right - left, height: bottom - top };
 }
 
+/** How much of a target the card may lie over before the target is moved. */
+export const MAX_COVERED_SHARE = 1 / 3;
+
 /**
- * Whether the card hides most of what the viewer could see of the target. A
- * long target that starts well above the card is left where it is, so its
- * page's heading stays in view.
+ * The share of what shows of the target that the card lies over, from 0 to 1;
+ * 1 when none of it is on screen.
  */
-export function cardHides(card: TourRect, target: TourRect): boolean {
-  const beside =
-    target.left >= card.left + card.width ||
-    card.left >= target.left + target.width;
-  if (beside) return false;
-  const clear = card.top - Math.max(target.top, 0);
-  return clear < Math.min(target.height, card.top) / 2;
+export function coveredShare(
+  card: TourRect,
+  target: TourRect,
+  viewport: TourSize,
+): number {
+  const overlap = (a: TourRect, b: TourRect) =>
+    Math.max(
+      0,
+      Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left),
+    ) *
+    Math.max(
+      0,
+      Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top),
+    );
+  const shown = overlap(target, { top: 0, left: 0, ...viewport });
+  return shown === 0 ? 1 : overlap(card, target) / shown;
 }

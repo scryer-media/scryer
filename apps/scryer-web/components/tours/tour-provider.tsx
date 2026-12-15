@@ -15,6 +15,7 @@ import { useCatalogFacets } from "@/lib/facets/use-facets";
 import { TOUR_REGISTRY } from "@/lib/tours/registry";
 import {
   nextTourToOffer,
+  stepRoute,
   toursSettledBy,
   visibleSteps,
 } from "@/lib/tours/selection";
@@ -34,6 +35,12 @@ type ToursContextValue = {
   /** The tour on screen, or null. */
   activeTourId: string | null;
 };
+
+/**
+ * Where the viewer is: the step, and how many menu entries of its path have
+ * been opened. All of them opened means the step is on its page.
+ */
+const NO_POSITION = { tourId: "", index: 0, hop: 0 };
 
 const ToursContext = React.createContext<ToursContextValue | null>(null);
 
@@ -78,7 +85,7 @@ export function TourProvider({
     () => new Set(),
   );
   const [replay, setReplay] = React.useState<string | null>(null);
-  const [position, setPosition] = React.useState({ tourId: "", index: 0 });
+  const [position, setPosition] = React.useState(NO_POSITION);
 
   const recorded = React.useMemo(() => {
     const ids = new Set(endedHere);
@@ -103,20 +110,11 @@ export function TourProvider({
       : 0;
   const step = steps[index];
 
-  // A step whose target lives on another page opens that page when the step
-  // starts, and only then: the viewer is never pulled back to it afterwards.
-  const stepKey = activeTour && step ? `${activeTour.id}/${step.id}` : null;
-  const stepRoute = step?.route;
-  const routedKeyRef = React.useRef<string | null>(null);
-  const pathnameRef = React.useRef(location.pathname);
-  React.useEffect(() => {
-    pathnameRef.current = location.pathname;
-  }, [location.pathname]);
-  React.useEffect(() => {
-    if (routedKeyRef.current === stepKey) return;
-    routedKeyRef.current = stepKey;
-    if (stepRoute && pathnameRef.current !== stepRoute) navigate(stepRoute);
-  }, [stepKey, stepRoute, navigate]);
+  const hops = step?.path?.hops ?? [];
+  const hop =
+    activeTour && position.tourId === activeTour.id
+      ? Math.min(position.hop, hops.length)
+      : 0;
 
   // The next page's code loads while this step is read, so the page is there
   // when the viewer moves on.
@@ -132,7 +130,7 @@ export function TourProvider({
       const tourIds = toursSettledBy(activeTour, registry, recorded);
       setEndedHere((current) => new Set([...current, ...tourIds]));
       setReplay(null);
-      setPosition({ tourId: "", index: 0 });
+      setPosition(NO_POSITION);
       void client
         .mutation<
           { recordMyUiTours?: UiSettings },
@@ -150,18 +148,33 @@ export function TourProvider({
     [activeTour, client, recorded, registry, setUiSettings, t],
   );
 
-  const goTo = React.useCallback(
-    (nextIndex: number) => {
-      if (!activeTour) return;
-      setPosition({ tourId: activeTour.id, index: nextIndex });
-    },
-    [activeTour],
-  );
+  // Forward, a step walks through the menu to its page. Going back, or on a
+  // phone, where the menu is folded away, its page opens at once.
+  const goTo = (nextIndex: number, walk: boolean) => {
+    if (!activeTour) return;
+    const next = steps[nextIndex];
+    const route = stepRoute(next);
+    const onPage = route === undefined || location.pathname === route;
+    const direct = !walk || isMobile || onPage;
+    setPosition({
+      tourId: activeTour.id,
+      index: nextIndex,
+      hop: direct ? (next?.path?.hops.length ?? 0) : 0,
+    });
+    if (direct && route !== undefined && !onPage) navigate(route);
+  };
+  // Opens the menu entry the step is pointing at.
+  const openHop = () => {
+    const entry = hops[hop];
+    if (!activeTour || !entry) return;
+    setPosition({ tourId: activeTour.id, index, hop: hop + 1 });
+    if (location.pathname !== entry.route) navigate(entry.route);
+  };
 
   const contextValue = React.useMemo<ToursContextValue>(
     () => ({
       startTour: (tourId: string) => {
-        setPosition({ tourId, index: 0 });
+        setPosition({ ...NO_POSITION, tourId });
         setReplay(tourId);
       },
       activeTourId: activeTour?.id ?? null,
@@ -179,9 +192,14 @@ export function TourProvider({
             steps={steps}
             index={index}
             reduceMotion={uiSettings.reduceMotion}
-            onBack={() => goTo(Math.max(0, index - 1))}
+            hop={hop}
+            onOpenHop={openHop}
+            docked={isMobile}
+            onBack={() => goTo(Math.max(0, index - 1), false)}
             onNext={() =>
-              index >= steps.length - 1 ? end("COMPLETED") : goTo(index + 1)
+              index >= steps.length - 1
+                ? end("COMPLETED")
+                : goTo(index + 1, true)
             }
             onSkip={() => end("SKIPPED")}
           />

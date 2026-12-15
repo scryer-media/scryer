@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { TourRect } from "@/lib/tours/placement";
+import { MAX_COVERED_SHARE, type TourRect } from "@/lib/tours/placement";
 import type { TourTarget } from "@/lib/tours/types";
 import { selectorId } from "@/lib/utils/dom-ids";
 
@@ -54,6 +54,50 @@ function sameRect(a: TourRect | null, b: TourRect | null): boolean {
   );
 }
 
+/** Space left between the top bar and an element scrolled up to it. */
+const TOP_BAR_GAP = 12;
+
+/**
+ * Scrolls an element so it can be read and returns where it ended up. Instant:
+ * a scroll the viewer has to sit through is only a delay. A long element is
+ * not scrolled to fit, which would push its page's heading out of view.
+ */
+function bringIntoView(
+  element: HTMLElement,
+  from: TourRect,
+  coveredShareOf: ((rect: TourRect) => number) | undefined,
+): TourRect | null {
+  // Pages scroll underneath the app's top bar, so the element stops below it.
+  const topBar = document.querySelector<HTMLElement>(
+    '[data-slot="root-header"]',
+  );
+  const clearance = (topBar?.offsetHeight ?? 0) + TOP_BAR_GAP;
+  const scrollTo = (block: ScrollLogicalPosition) => {
+    const margin = element.style.scrollMarginTop;
+    element.style.scrollMarginTop = `${clearance}px`;
+    element.scrollIntoView({ block, inline: "nearest", behavior: "instant" });
+    element.style.scrollMarginTop = margin;
+    return visibleRect(element);
+  };
+  const share = (at: TourRect | null) =>
+    at && coveredShareOf ? coveredShareOf(at) : 0;
+  const isLong = from.height > window.innerHeight / 2;
+  let rect: TourRect | null = from;
+  if (!isLong) rect = scrollTo("nearest");
+  else if (from.top < 0) rect = scrollTo("start");
+  // On a phone the top bar slides away as the page scrolls down, and only
+  // scrolling up brings it back.
+  if (rect && rect.top + rect.height <= 0 && topBar?.contains(element)) {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    return visibleRect(element);
+  }
+  if (share(rect) <= MAX_COVERED_SHARE) return rect;
+  const atStart = scrollTo("start");
+  if (isLong || share(atStart) <= MAX_COVERED_SHARE) return atStart;
+  const atEnd = scrollTo("end");
+  return share(atEnd) < share(atStart) ? atEnd : scrollTo("start");
+}
+
 /**
  * Finds a target by its durable id and follows it: the spotlight moves with
  * scrolling, resizing and layout shifts, and appears once a target on a page
@@ -61,14 +105,15 @@ function sameRect(a: TourRect | null, b: TourRect | null): boolean {
  * never shows, the rectangle is null. A `fallback` is spotlighted while the
  * target is hidden.
  *
- * Each element is brought into view once, when it first shows. `isHidden`
- * says whether something lies over a rectangle that is otherwise in view; the
- * element is then moved to the top of its page.
+ * The target is brought into view when it first shows and again whenever the
+ * page moves it, as content above it loads in. `coveredShareOf` says how much
+ * of a rectangle something lies over; a target too much covered is moved to
+ * the top of the screen, or to the bottom when that leaves more of it clear.
  */
 export function useTourTarget(
   target: TourTarget | undefined,
   fallback?: TourTarget,
-  isHidden?: (rect: TourRect) => boolean,
+  coveredShareOf?: (rect: TourRect) => number,
 ): TourTargetState {
   const id = target && target.length > 0 ? selectorId(...target) : null;
   const fallbackId =
@@ -77,17 +122,17 @@ export function useTourTarget(
       : null;
   const key = `${id ?? ""}|${fallbackId ?? ""}`;
   const [found, setFound] = React.useState({ key, state: NOT_SHOWING });
-  const hiddenRef = React.useRef(isHidden);
+  const coveredRef = React.useRef(coveredShareOf);
   React.useLayoutEffect(() => {
-    hiddenRef.current = isHidden;
-  }, [isHidden]);
+    coveredRef.current = coveredShareOf;
+  }, [coveredShareOf]);
 
   // Measured before paint, so a target already on the page is lit in the same
   // frame as the step that points at it.
   React.useLayoutEffect(() => {
     if (id === null) return;
     let element: HTMLElement | null = null;
-    let scrolledTo: HTMLElement | null = null;
+    let settled: { element: HTMLElement; rect: TourRect } | null = null;
     let frame = 0;
 
     const publish = (state: TourTargetState) =>
@@ -105,24 +150,20 @@ export function useTourTarget(
       if (next !== element) {
         resizeObserver.disconnect();
         element = next;
-        if (element) resizeObserver.observe(element);
+        // Its ancestors too: content opening or closing beside the element
+        // moves it without resizing it, but resizes what holds them both.
+        for (let node = element; node; node = node.parentElement) {
+          resizeObserver.observe(node);
+        }
       }
       let rect = element ? visibleRect(element) : null;
-      if (element && rect && scrolledTo !== element) {
-        scrolledTo = element;
-        // Instant: a scroll the viewer has to sit through is only a delay. A
-        // long target is not scrolled to fit, which would push its page's
-        // heading out of view.
-        const bringIntoView = (block: ScrollLogicalPosition) => {
-          element?.scrollIntoView({
-            block,
-            inline: "nearest",
-            behavior: "instant",
-          });
-          rect = element ? visibleRect(element) : null;
-        };
-        if (rect.height <= window.innerHeight / 2) bringIntoView("nearest");
-        if (rect.top < 0 || hiddenRef.current?.(rect)) bringIntoView("start");
+      if (
+        element &&
+        rect &&
+        !(settled?.element === element && sameRect(settled.rect, rect))
+      ) {
+        rect = bringIntoView(element, rect, coveredRef.current);
+        settled = rect ? { element, rect } : null;
       }
       publish(element && rect ? { rect, elementId: element.id } : NOT_SHOWING);
     };
@@ -141,6 +182,7 @@ export function useTourTarget(
     });
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
+    window.addEventListener("transitionend", schedule, true);
     measure();
 
     return () => {
@@ -149,6 +191,7 @@ export function useTourTarget(
       mutationObserver.disconnect();
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("transitionend", schedule, true);
     };
   }, [id, fallbackId, key]);
 

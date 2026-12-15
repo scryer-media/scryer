@@ -5,6 +5,7 @@ import {
   Activity,
   Bell,
   CalendarDays,
+  ChevronRight,
   Compass,
   Gavel,
   Library,
@@ -22,15 +23,15 @@ import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 import {
-  TOUR_VIEWPORT_MARGIN,
-  cardHides,
+  TOUR_DOCK_MARGIN,
+  coveredShare,
   spotlightRect,
   tourCardRect,
   type TourRect,
   type TourSize,
 } from "@/lib/tours/placement";
 import { tourArrow, type TourArrow } from "@/lib/tours/arrow";
-import type { TourIcon, TourStep } from "@/lib/tours/types";
+import type { TourIcon, TourPath, TourStep } from "@/lib/tours/types";
 import { useTourTarget } from "./use-tour-target";
 
 const TOUR_ICONS: Record<TourIcon, LucideIcon> = {
@@ -54,6 +55,14 @@ const TOUR_ICONS: Record<TourIcon, LucideIcon> = {
 export type TourOverlayProps = {
   steps: readonly TourStep[];
   index: number;
+  /**
+   * How many menu entries of the step's path have been opened; the next one is
+   * pointed at until all have, and then the step's own target is.
+   */
+  hop: number;
+  onOpenHop: () => void;
+  /** Keeps the card at the bottom of the screen instead of its middle. */
+  docked: boolean;
   reduceMotion: boolean;
   onBack: () => void;
   onNext: () => void;
@@ -70,6 +79,9 @@ export type TourOverlayProps = {
 export default function TourOverlay({
   steps,
   index,
+  hop,
+  onOpenHop,
+  docked,
   reduceMotion,
   onBack,
   onNext,
@@ -80,24 +92,48 @@ export default function TourOverlay({
   // A callback ref: the portal mounts the card after this component does.
   const [card, setCard] = React.useState<HTMLDivElement | null>(null);
   const cardSize = useElementSize(card);
-  const cardRect = cardSize ? tourCardRect(viewport, cardSize) : null;
+  const cardRect = cardSize ? tourCardRect(viewport, cardSize, docked) : null;
   const nextButtonRef = React.useRef<HTMLButtonElement>(null);
 
   const step = steps[index];
+  const hops = step?.path?.hops ?? [];
+  const entry = hops[hop];
   const { rect, elementId } = useTourTarget(
-    step?.target,
-    step?.fallbackTarget,
-    (target) => cardRect !== null && cardHides(cardRect, target),
+    entry ? entry.target : step?.target,
+    // A menu section the viewer has collapsed stands in for its entries.
+    entry && step?.path
+      ? hop === 0
+        ? ["root-sidebar-group-toggle", step.path.section]
+        : undefined
+      : step?.fallbackTarget,
+    (target) => (cardRect ? coveredShare(cardRect, target, viewport) : 0),
   );
-  // The navigation entry that leads to the step's page stays lit beside the
-  // target, so the viewer sees where to find the page again.
-  const via = useTourTarget(step?.via);
+  // The menu entry that was opened last stays lit beside the target, so the
+  // viewer sees where to find the page again.
+  const via = useTourTarget(hops[hop - 1]?.target);
+
+  // Each menu entry is held long enough for the arrow to land on it, counted
+  // from when its menu has finished opening; then its page opens, whether or
+  // not the entry was ever on screen.
+  const openHop = React.useEffectEvent(onOpenHop);
+  const hopKey = entry && step ? `${step.id}/${hop}` : null;
+  const hopPlace = rect
+    ? `${Math.round(rect.left)},${Math.round(rect.top)}`
+    : null;
+  React.useEffect(() => {
+    if (hopKey === null) return;
+    const timer = window.setTimeout(openHop, HOP_DWELL_MS);
+    return () => window.clearTimeout(timer);
+  }, [hopKey, hopPlace]);
+
   if (!step) return null;
 
   const spot = rect ? spotlightRect(rect, viewport) : null;
   const viaSpot = via.rect ? spotlightRect(via.rect, viewport) : null;
   const isLast = index === steps.length - 1;
   const Icon = TOUR_ICONS[step.icon ?? "sparkles"];
+  // While the way to the page is being shown, Next goes straight along it.
+  const goNext = entry ? onOpenHop : onNext;
   const goBack = () => {
     // The first step has no Back button to keep the focus.
     if (index === 1) nextButtonRef.current?.focus();
@@ -122,7 +158,7 @@ export default function TourOverlay({
           <TourArrowLayer
             // Redrawn from the start whenever the spotlight lands on a new
             // element.
-            key={`${step.id}/${elementId}`}
+            key={`${step.id}/${hop}/${elementId}`}
             arrow={tourArrow(cardRect, spot, step.id)}
             reduceMotion={reduceMotion}
           />
@@ -137,14 +173,17 @@ export default function TourOverlay({
           onKeyDown={(event) => {
             if (event.key === "ArrowRight") {
               event.preventDefault();
-              onNext();
+              goNext();
             } else if (event.key === "ArrowLeft" && index > 0) {
               event.preventDefault();
               goBack();
             }
           }}
-          className="fixed left-1/2 z-[91] flex max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-card p-6 text-card-foreground shadow-2xl outline-none"
-          style={{ bottom: TOUR_VIEWPORT_MARGIN }}
+          className={cn(
+            "fixed left-1/2 z-[91] flex max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-card p-6 text-card-foreground shadow-2xl outline-none",
+            !docked && "top-1/2 -translate-y-1/2",
+          )}
+          style={docked ? { bottom: TOUR_DOCK_MARGIN } : undefined}
         >
           <div className="flex items-start gap-4">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-primary">
@@ -163,6 +202,7 @@ export default function TourOverlay({
                         total: steps.length,
                       })}
                     </p>
+                    <TourTrail path={other.path} opened={0} />
                     <p className={STEP_TITLE_TEXT}>{t(other.titleKey)}</p>
                     <p className={STEP_BODY_TEXT}>{t(other.bodyKey)}</p>
                   </div>
@@ -175,6 +215,7 @@ export default function TourOverlay({
                     total: steps.length,
                   })}
                 </p>
+                <TourTrail path={step.path} opened={hop} />
                 <DialogPrimitive.Title className={STEP_TITLE_TEXT}>
                   {t(step.titleKey)}
                 </DialogPrimitive.Title>
@@ -227,7 +268,7 @@ export default function TourOverlay({
               <Button
                 ref={nextButtonRef}
                 size="sm"
-                onClick={onNext}
+                onClick={goNext}
                 autoFocus
                 data-testid="guided-tour-next"
               >
@@ -253,6 +294,41 @@ export default function TourOverlay({
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  );
+}
+
+/** How long a menu entry is pointed at; its arrow lands after about 500 ms. */
+const HOP_DWELL_MS = 1000;
+
+/**
+ * The way to the step's page, in the menu's own words: its section, then each
+ * entry, with the one being pointed at or last opened picked out.
+ */
+function TourTrail({
+  path,
+  opened,
+}: {
+  path: TourPath | undefined;
+  opened: number;
+}) {
+  const t = useTranslate();
+  if (!path) return null;
+  const current = Math.min(opened, path.hops.length - 1);
+  return (
+    <p
+      className="flex flex-wrap items-center gap-x-1 text-xs font-medium text-muted-foreground"
+      data-slot="tour-trail"
+    >
+      <span>{t(`nav.group.${path.section}`)}</span>
+      {path.hops.map((hop, hopIndex) => (
+        <React.Fragment key={hop.route}>
+          <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+          <span className={cn(hopIndex === current && "text-primary")}>
+            {t(hop.labelKey)}
+          </span>
+        </React.Fragment>
+      ))}
+    </p>
   );
 }
 
@@ -401,20 +477,20 @@ function TourArrowLayer({
           d={arrow.body}
           pathLength={1}
           strokeWidth={3}
-          style={stroke(150, 450)}
+          style={stroke(80, 320)}
         />
         <path
           d={arrow.sketch}
           pathLength={1}
           strokeWidth={1.5}
           opacity={0.5}
-          style={stroke(250, 450)}
+          style={stroke(140, 320)}
         />
         <path
           d={arrow.head}
           pathLength={1}
           strokeWidth={3}
-          style={stroke(560, 180)}
+          style={stroke(360, 140)}
         />
       </g>
     </svg>

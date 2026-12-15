@@ -2,22 +2,38 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import en from "../i18n/locales/en.ts";
+import { resolveAppRoute } from "../utils/routing.ts";
 import { TOUR_REGISTRY } from "./registry.ts";
 import {
   MAX_TOURS_PER_RECORD,
   compareReleases,
   nextTourToOffer,
   registryProblems,
+  stepRoute,
   toursSettledBy,
   visibleSteps,
 } from "./selection.ts";
-import type { TourDefinition, TourGateContext, TourStep } from "./types.ts";
+import type {
+  TourDefinition,
+  TourGateContext,
+  TourPath,
+  TourStep,
+} from "./types.ts";
 
 const dictionary = en as Record<string, string>;
 
 function step(id: string, extra: Partial<TourStep> = {}): TourStep {
   return { id, titleKey: "label.back", bodyKey: "label.close", ...extra };
 }
+
+const pathTo = (...routes: string[]): TourPath => ({
+  section: "catalogs",
+  hops: routes.map((route) => ({
+    labelKey: "nav.:catalog",
+    target: ["root-sidebar-nav", ":catalog"],
+    route,
+  })),
+});
 
 const context = {
   isMobile: false,
@@ -251,33 +267,21 @@ test("a catalog step opens the viewer's first catalog, and needs one", () => {
   const tour: TourDefinition = {
     id: "onboarding",
     kind: "onboarding",
-    steps: [step("welcome"), step("library", { route: "/:catalog/settings" })],
-  };
-  const routes = (catalogView: string | null) =>
-    visibleSteps(tour, { ...context, catalogView }).map((item) => item.route);
-  assert.deepEqual(routes("anime"), [undefined, "/anime/settings"]);
-  assert.deepEqual(routes(null), [undefined]);
-});
-
-test("a step points at the navigation it goes through only where the sidebar shows", () => {
-  const tour: TourDefinition = {
-    id: "onboarding",
-    kind: "onboarding",
     steps: [
-      step("profiles", {
-        route: "/settings/quality-profiles",
-        via: ["root-sidebar-nav", "settings"],
-        target: ["settings-quality-profiles-table-card"],
-      }),
+      step("welcome"),
+      step("library", { path: pathTo("/:catalog", "/:catalog/settings") }),
     ],
   };
-  assert.deepEqual(visibleSteps(tour, context)[0]?.via, [
-    "root-sidebar-nav",
-    "settings",
-  ]);
-  const [onPhone] = visibleSteps(tour, { ...context, isMobile: true });
-  assert.equal(onPhone?.via, undefined);
-  assert.equal(onPhone?.route, "/settings/quality-profiles");
+  const routes = (catalogView: string | null) =>
+    visibleSteps(tour, { ...context, catalogView }).map(stepRoute);
+  assert.deepEqual(routes("anime"), [undefined, "/anime/settings"]);
+  const [, library] = visibleSteps(tour, { ...context, catalogView: "anime" });
+  assert.deepEqual(library?.path?.hops[0], {
+    labelKey: "nav.anime",
+    target: ["root-sidebar-nav", "anime"],
+    route: "/anime",
+  });
+  assert.deepEqual(routes(null), [undefined]);
 });
 
 test("no shipped step stops at the sidebar instead of opening the page", () => {
@@ -291,39 +295,34 @@ test("no shipped step stops at the sidebar instead of opening the page", () => {
   }
 });
 
-test("every shipped step that changes page names the navigation it uses", () => {
-  for (const tour of TOUR_REGISTRY) {
-    for (const entry of tour.steps) {
-      if (entry.route) {
-        assert.ok(entry.via, `tour ${tour.id} step ${entry.id} has no via`);
-      }
-    }
-  }
-});
-
-test("registry problems name a via with no route and an empty via", () => {
+test("registry problems name a path that cannot be walked", () => {
+  const load = async () => undefined;
   const problems = registryProblems(
     [
       {
         id: "onboarding",
         kind: "onboarding",
         steps: [
-          step("a", { via: ["root-sidebar-nav", "settings"] }),
-          step("b", {
-            route: "/settings/plugins",
-            load: async () => undefined,
-            via: [],
+          step("a", { path: pathTo("/lists") }),
+          step("b", { path: pathTo(), load }),
+          step("c", {
+            path: {
+              section: "absent",
+              hops: [{ labelKey: "nav.absent", target: [], route: "/lists" }],
+            },
+            load,
           }),
-          step("c", { route: "/lists" }),
         ],
       },
     ],
     (key) => key in dictionary,
   );
   assert.deepEqual(problems, [
-    "tour onboarding step a points via navigation but opens no route",
-    "tour onboarding step b has an empty via",
-    "tour onboarding step c opens /lists without loading it ahead",
+    "tour onboarding step a opens /lists without loading it ahead",
+    "tour onboarding step b has an empty path",
+    "tour onboarding step c uses missing key nav.group.absent",
+    "tour onboarding step c uses missing key nav.absent",
+    "tour onboarding step c has a hop with no target",
   ]);
 });
 
@@ -345,4 +344,20 @@ test("registry problems name a fallback target with nothing to stand in for", ()
     "tour onboarding step a has a fallback but no target",
     "tour onboarding step b has an empty fallback target",
   ]);
+});
+
+// A redirect leaves the app shell for a moment, which would end the tour.
+test("no shipped step opens a page that redirects", () => {
+  for (const tour of TOUR_REGISTRY) {
+    for (const item of tour.steps) {
+      for (const hop of item.path?.hops ?? []) {
+        const route = hop.route.replace(":catalog", "movies");
+        assert.equal(
+          resolveAppRoute(route).kind,
+          "canonical",
+          `${tour.id}/${item.id} opens ${route}`,
+        );
+      }
+    }
+  }
 });
