@@ -4,6 +4,7 @@ import {
   calendarAvailabilityPill,
   episodeBadgeShapes,
   localDateKey,
+  msUntilNextLocalDay,
   episodeAvailabilityPill,
   episodeRowAvailabilityPill,
   type EpisodeMediaAvailability,
@@ -104,11 +105,21 @@ test("a row counts additional files and marks the ones with no primary", () => {
     }),
     { tone: "additional", label: "4K", muted: true },
   );
+  // A scan state is read the same way: with no primary file its own file is
+  // one of the additional ones, so "+N" counts the others.
   assert.deepEqual(row("PENDING_SCAN", { additionalFileCount: 1 }), {
     tone: "warning",
-    label: "Pending scan +1",
+    label: "Pending scan",
     muted: false,
   });
+  assert.equal(
+    row("REVIEW_REQUIRED", { additionalFileCount: 2 }).label,
+    "Review required +1",
+  );
+  assert.equal(
+    row("SCAN_FAILED", { hasPrimaryFile: true, additionalFileCount: 1 }).label,
+    "Scan failed +1",
+  );
 });
 
 test("a calendar entry follows the rows, and a movie says not released", () => {
@@ -130,6 +141,17 @@ test("a calendar entry follows the rows, and a movie says not released", () => {
   assert.equal(entry("MISSING", "2026-05-31", true).label, "Missing");
   assert.equal(entry("UNMONITORED", "2026-05-01", true).tone, "negative");
   assert.equal(entry("AVAILABLE", "2026-05-01", true).label, "1080p");
+});
+
+test("the day changes at the next local midnight", () => {
+  assert.equal(
+    msUntilNextLocalDay(new Date(2026, 5, 1, 23, 59, 30, 0)),
+    30_000,
+  );
+  assert.equal(
+    msUntilNextLocalDay(new Date(2026, 11, 31, 0, 0, 0, 0)),
+    24 * 60 * 60 * 1000,
+  );
 });
 
 test("today is the local calendar day, not a locale's date format", () => {

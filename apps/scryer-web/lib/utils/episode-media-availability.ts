@@ -97,17 +97,17 @@ export function episodeRowAvailabilityPill(
   const muted = availability.state === "AVAILABLE";
   const additional = availability.additionalFileCount ?? 0;
   if (additional === 0) return { ...pill, muted };
-  const count = ` +${additional}`;
-  if (availability.hasPrimaryFile || !muted)
-    return { ...pill, label: pill.label + count, muted };
+  if (availability.hasPrimaryFile)
+    return { ...pill, label: `${pill.label} +${additional}`, muted };
   // No primary file: the additional files are all there is, so "+N" counts the
-  // ones besides the file the badge names, and a single file has no "+N".
+  // ones besides the file the badge names, whatever that file's state, and a
+  // single file has no "+N".
   const others = additional - 1;
+  const count = others > 0 ? ` +${others}` : "";
+  if (!muted) return { ...pill, label: pill.label + count, muted };
   return {
     tone: "additional",
-    label:
-      (availability.additionalQualityLabel || pill.label) +
-      (others > 0 ? ` +${others}` : ""),
+    label: (availability.additionalQualityLabel || pill.label) + count,
     muted,
   };
 }
@@ -141,6 +141,20 @@ export function localDateKey(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** Milliseconds from `now` to the next local midnight, when "today" changes. */
+export function msUntilNextLocalDay(now: Date): number {
+  const next = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + 1,
+    0,
+    0,
+    0,
+    0,
+  );
+  return next.getTime() - now.getTime();
 }
 
 export type EpisodeBadgeShape = { label: string; icon: boolean };

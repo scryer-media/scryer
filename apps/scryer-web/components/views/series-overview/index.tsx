@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Clapperboard } from "lucide-react";
 import { useClient } from "urql";
 import { useGrab } from "@/lib/hooks/use-grab";
+import { useLocalDay } from "@/lib/hooks/use-local-day";
 import type { Release } from "@/lib/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
@@ -88,10 +89,7 @@ import { TitleSettingsPanel } from "../title-settings-panel";
 import { movieTitlePlacesByLink } from "@/lib/utils/same-film";
 import { SeasonSection, SeriesMovieTimelineSection } from "./season-section";
 import { EpisodeBadgeShapesContext } from "./episode-badge-shapes";
-import {
-  episodeBadgeShapes,
-  localDateKey,
-} from "@/lib/utils/episode-media-availability";
+import { episodeBadgeShapes } from "@/lib/utils/episode-media-availability";
 import type { TitleOptionUpdates } from "@/lib/types/title-options";
 import type { LibraryRecord } from "@/lib/types/titles";
 import { localizedTitleStatus } from "../overview-localization";
@@ -801,7 +799,7 @@ function SeriesOverviewViewImpl({
 
   // Seasons load as they are opened; the widest badge of those loaded sets
   // the width of all.
-  const today = localDateKey(new Date());
+  const today = useLocalDay();
   const badgeShapes = React.useMemo(
     () =>
       episodeBadgeShapes(Object.values(episodesByCollection).flat(), t, today),
