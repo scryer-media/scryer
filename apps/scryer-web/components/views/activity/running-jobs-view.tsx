@@ -17,6 +17,7 @@ import {
   jobRunCancelOffered,
   jobRunOutcomeKey,
   jobRunPhaseKey,
+  jobRunResumeOffered,
   jobRunSourceText,
   jobRunWaitingText,
   jobSubjectText,
@@ -63,6 +64,8 @@ export type RunningJobsViewState = {
    * and open a run in System > Jobs.
    */
   canManageSystemSettings: boolean;
+  /** Whether transcoding is offered, for a paused transcode run's resume. */
+  transcodingAvailable: boolean;
   onControl: (run: ActivityJobRun, control: JobRunControl) => void;
   onDismiss: (runs: readonly ActivityJobRun[]) => void;
 };
@@ -162,11 +165,13 @@ const ActiveJobRow = memo(function ActiveJobRow({
   run,
   busy,
   canManageSystemSettings,
+  transcodingAvailable,
   onControl,
 }: {
   run: ActivityJobRun;
   busy: boolean;
   canManageSystemSettings: boolean;
+  transcodingAvailable: boolean;
   onControl: RunningJobsViewState["onControl"];
 }) {
   const t = useTranslate();
@@ -186,7 +191,7 @@ const ActiveJobRow = memo(function ActiveJobRow({
     .join(" · ");
   const showProgress = !notStarted && (progress !== null || !paused);
   const showPause = run.controls.pausable && !paused && !cancelling;
-  const showResume = run.controls.pausable && paused;
+  const showResume = jobRunResumeOffered(run, transcodingAvailable) && paused;
   const showCancel =
     jobRunCancelOffered(run, canManageSystemSettings) && !cancelling;
   const details = [
@@ -380,6 +385,7 @@ export const RunningJobsView = memo(function RunningJobsView({
     failedRuns,
     busyRunIds,
     canManageSystemSettings,
+    transcodingAvailable,
     onControl,
     onDismiss,
   } = state;
@@ -410,6 +416,7 @@ export const RunningJobsView = memo(function RunningJobsView({
             run={run}
             busy={busyRunIds.has(run.id)}
             canManageSystemSettings={canManageSystemSettings}
+            transcodingAvailable={transcodingAvailable}
             onControl={onControl}
           />
         ))}
@@ -444,6 +451,7 @@ export const RunningJobsView = memo(function RunningJobsView({
                     run={job}
                     busy={busyRunIds.has(job.id)}
                     canManageSystemSettings={canManageSystemSettings}
+                    transcodingAvailable={transcodingAvailable}
                     onControl={onControl}
                   />
                 ))}

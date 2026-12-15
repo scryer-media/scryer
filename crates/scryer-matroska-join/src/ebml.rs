@@ -52,6 +52,10 @@ pub(crate) mod id {
     pub const VIDEO: u32 = 0xE0;
     pub const PIXEL_WIDTH: u32 = 0xB0;
     pub const PIXEL_HEIGHT: u32 = 0xBA;
+    pub const BLOCK_ADDITION_MAPPING: u32 = 0x41E4;
+    pub const BLOCK_ADD_ID_NAME: u32 = 0x41A4;
+    pub const BLOCK_ADD_ID_TYPE: u32 = 0x41E7;
+    pub const BLOCK_ADD_ID_EXTRA_DATA: u32 = 0x41ED;
     pub const AUDIO: u32 = 0xE1;
     pub const SAMPLING_FREQUENCY: u32 = 0xB5;
     pub const CHANNELS: u32 = 0x9F;
@@ -75,6 +79,9 @@ pub(crate) mod id {
     pub const CHAPTER_ATOM: u32 = 0xB6;
     pub const CHAPTER_UID: u32 = 0x73C4;
     pub const CHAPTER_TIME_START: u32 = 0x91;
+    pub const CHAPTER_DISPLAY: u32 = 0x80;
+    pub const CHAP_STRING: u32 = 0x85;
+    pub const LANGUAGE_BCP47: u32 = 0x22_B59D;
     pub const TAGS: u32 = 0x1254_C367;
     pub const TAG: u32 = 0x7373;
     pub const TARGETS: u32 = 0x63C0;

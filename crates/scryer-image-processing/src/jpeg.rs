@@ -33,6 +33,7 @@ fn decode_error(error: DecodeErrors) -> ImageError {
 /// A decoder over `bytes` with its headers read and its dimensions, once
 /// the sampling guard has let the stream through. The decoder refuses data
 /// that ends before the last pixel.
+#[allow(clippy::type_complexity)]
 fn decoder(
     bytes: &[u8],
     options: DecoderOptions,
@@ -86,6 +87,7 @@ pub enum ProgressiveRows {
 }
 
 /// A decoder for RGB8 rows, refused past `max_pixels` before any pixel.
+#[allow(clippy::type_complexity)]
 fn row_decoder(
     bytes: &[u8],
     max_pixels: u64,
@@ -138,7 +140,7 @@ pub fn resize_jpeg_rows(
             return resize.push(row);
         }
         flipped.clear();
-        flipped.extend(row.chunks_exact(3).rev().flatten());
+        flipped.extend(row.as_chunks::<3>().0.iter().rev().flatten());
         resize.push(&flipped)
     })?;
     resize.finish()

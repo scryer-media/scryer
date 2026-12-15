@@ -703,6 +703,7 @@ struct TitleContextBank {
     /// Whether a title's own library routing lets the given indexer, and the
     /// item's categories, supply it. Asked only for a feed item that names
     /// its indexer.
+    #[allow(clippy::type_complexity)]
     admits_indexer: Box<dyn Fn(&Title, &str, &[String]) -> bool + Send + Sync>,
 }
 
@@ -1482,7 +1483,7 @@ fn decide_release_match(
             if s1_blocks
                 || !crate::acquisition_release_search::name_year_tolerated(
                     parsed_year,
-                    &candidate.evidence,
+                    candidate.evidence,
                 )
             {
                 continue;
@@ -1560,7 +1561,7 @@ fn decide_release_match(
                     .filter(|ch| ch.is_alphanumeric())
                     .collect()
             };
-            let bracketed = bracketed_texts(release_title, &fold, |text| !text.is_empty());
+            let bracketed = bracketed_texts(release_title, fold, |text| !text.is_empty());
             let key = fold(&evidence_match.matched_key);
             let own_hit = candidate
                 .evidence
@@ -1735,7 +1736,7 @@ fn decide_release_match(
             evidence_match.matched_key.clone(),
         );
         let disambiguated = candidate_presents_identity_disambiguator(
-            &candidate.evidence,
+            candidate.evidence,
             &CandidateTitleMatch {
                 evidence_match: Some(evidence_match),
             },
@@ -2379,13 +2380,12 @@ fn decide_release_match(
         {
             let mut ids: Vec<&str> = colliding_titles.iter().copied().collect();
             ids.sort_unstable();
-            if let Some((owner, _)) = facts.bundle_name_owner(release_title, &ids, &collision_key) {
-                if let Some(candidate) = candidates
+            if let Some((owner, _)) = facts.bundle_name_owner(release_title, &ids, collision_key)
+                && let Some(candidate) = candidates
                     .iter()
                     .find(|candidate| candidate.info.title_id == owner)
-                {
-                    return Some(candidate.info.clone());
-                }
+            {
+                return Some(candidate.info.clone());
             }
         }
         return None;
@@ -2578,6 +2578,8 @@ fn decide_release_match(
                 .filter(|info| info.year == Some(year))
                 .collect()
         };
+        // Two separate reasons to refuse, each with its own rule.
+        #[allow(clippy::if_same_then_else, clippy::blocks_in_conditions)]
         if let [only] = dropped_dated.as_slice() {
             best = Some((only, best_score, best_disambiguated));
         } else if best_info.year.is_none() && {
@@ -2633,7 +2635,7 @@ fn decide_release_match(
     // number with no season beyond every episode the pick has, and exactly one
     // other matched title has that many (`[铜壶侦探][第1218集]` against a
     // one-episode entry). Take that title.
-    if !(release_year.is_some() && release_year == best.map(|(info, _, _)| info.year).flatten())
+    if !(release_year.is_some() && release_year == best.and_then(|(info, _, _)| info.year))
         && let Some((best_info, best_score, best_disambiguated)) = best
         && let Some(episode) = name.parsed.episode.as_ref()
         && episode.season_numbers.is_empty()
@@ -2685,7 +2687,7 @@ fn decide_release_match(
                     .filter(|ch| ch.is_alphanumeric())
                     .collect()
             };
-            let bracketed = bracketed_texts(release_title, &fold, |text| text.chars().count() >= 4);
+            let bracketed = bracketed_texts(release_title, fold, |text| text.chars().count() >= 4);
             let holds = |id: &str| {
                 candidates
                     .iter()

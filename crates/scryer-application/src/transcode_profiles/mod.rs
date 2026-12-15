@@ -419,20 +419,20 @@ impl TranscodeProfileDraft {
     /// Trims the name and every expert text, and drops expert texts left empty.
     pub fn normalized(mut self) -> Self {
         self.name = self.name.trim().to_string();
-        if let Some(video) = self.video.as_mut() {
-            if let Some(ffmpeg) = video.ffmpeg.as_mut() {
-                for value in [
-                    &mut ffmpeg.encoder,
-                    &mut ffmpeg.preset,
-                    &mut ffmpeg.tune,
-                    &mut ffmpeg.pixel_format,
-                    &mut ffmpeg.tone_map,
-                    &mut ffmpeg.scaler,
-                    &mut ffmpeg.encoder_params,
-                    &mut ffmpeg.extra_args,
-                ] {
-                    trim_optional(value);
-                }
+        if let Some(video) = self.video.as_mut()
+            && let Some(ffmpeg) = video.ffmpeg.as_mut()
+        {
+            for value in [
+                &mut ffmpeg.encoder,
+                &mut ffmpeg.preset,
+                &mut ffmpeg.tune,
+                &mut ffmpeg.pixel_format,
+                &mut ffmpeg.tone_map,
+                &mut ffmpeg.scaler,
+                &mut ffmpeg.encoder_params,
+                &mut ffmpeg.extra_args,
+            ] {
+                trim_optional(value);
             }
         }
         if let Some(ffmpeg) = self.audio.as_mut().and_then(|audio| audio.ffmpeg.as_mut()) {
@@ -467,12 +467,6 @@ impl TranscodeProfileDraft {
                 refusal::NAME_TOO_LONG,
                 "name",
                 format!("A transcode profile's name is at most {NAME_MAX_CHARS} characters."),
-            ));
-        }
-        if self.video.is_none() && self.audio.is_none() {
-            return Err(AppError::validation_refused(
-                refusal::NOTHING_TO_CONVERT,
-                "A transcode profile converts video, audio, or both.",
             ));
         }
         if let Some(video) = &self.video {
@@ -995,6 +989,7 @@ impl AppUseCase {
     ) -> AppResult<TranscodeProfile> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
+        self.ensure_transcoding_allowed()?;
         let draft = draft.normalized();
         draft.validate()?;
         ensure_encoder_offered(draft.encoder, None, crate::host_tier::host_tier())?;
@@ -1033,6 +1028,7 @@ impl AppUseCase {
     ) -> AppResult<TranscodeProfile> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
+        self.ensure_transcoding_allowed()?;
         let draft = draft.normalized();
         draft.validate()?;
         let repository = &self.services.config.transcode_profiles;
@@ -1108,6 +1104,10 @@ impl AppUseCase {
     ) -> AppResult<Option<QualityProfileTranscoding>> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
+        // Clearing the choice only stops; naming a profile sets transcoding up.
+        if choice.is_some() {
+            self.ensure_transcoding_allowed()?;
+        }
         let choice = match choice {
             None => None,
             Some((transcode_profile_id, Some(original))) => Some((transcode_profile_id, original)),

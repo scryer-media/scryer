@@ -4240,6 +4240,7 @@ impl SystemQueries {
             api_explorer_enabled: features.api_explorer_enabled,
             experimental_features_enabled: features.experimental_features_enabled,
             personalized_discovery_enabled: features.personalized_discovery_enabled,
+            transcoding_disabled_by_environment: features.transcoding_disabled_by_environment,
             disabled_facets: features
                 .disabled_facets
                 .into_iter()

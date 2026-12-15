@@ -10,6 +10,49 @@ export type ManualDiscInventory = Pick<
   "discType" | "selectedTitleId" | "automaticSelection" | "titles"
 >;
 
+/** The codec of a Blu-ray audio stream, by the coding type the disc declares. */
+export type ManualDiscAudioCodec =
+  | "LPCM"
+  | "AC3"
+  | "DTS"
+  | "TRUEHD"
+  | "EAC3"
+  | "DTS_HD_HRA"
+  | "DTS_HD_MA"
+  | "OTHER";
+
+/** The channel layout a Blu-ray clip declares for an audio stream. */
+export type ManualDiscAudioLayout =
+  "MONO" | "STEREO" | "MULTI_CHANNEL" | "STEREO_AND_MULTI_CHANNEL";
+
+export type ManualDiscAudioTrack = {
+  language: string | null;
+  codec: ManualDiscAudioCodec;
+  layout: ManualDiscAudioLayout | null;
+};
+
+/** A title of a Blu-ray folder, as the manual import preview lists it. */
+export type ManualDiscFolderTitle = {
+  id: string;
+  durationSeconds: number | null;
+  chapterCount: number;
+  clipCount: number;
+  angleCount: number;
+  audioTracks: ManualDiscAudioTrack[];
+  subtitleTracks: { language: string | null }[];
+  dolbyVision: boolean;
+  sameClipsAs: string[];
+  sameClipsCopiedTitleId: string | null;
+};
+
+/** The titles of a Blu-ray folder to pick the film from, longest first. */
+export type ManualDiscFolder = {
+  holdReasonCode: string | null;
+  automaticTitleId: string | null;
+  titleCount: number;
+  titles: ManualDiscFolderTitle[];
+};
+
 export type ManualImportVideoFacts = {
   containerFormat: string | null;
   videoCodec: string | null;

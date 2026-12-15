@@ -57,6 +57,7 @@ export type GeneralSettings = {
   experimentalFeaturesEnabled: boolean;
   personalizedDiscoveryEnabled: boolean;
   srrdbFilenameRecoveryEnabled: boolean;
+  thediscdbLookupEnabled: boolean;
   keepHistoryForever: boolean;
   historyRetentionDays: number;
   imageCacheMaxSizeMb: number;
@@ -82,6 +83,7 @@ export type GeneralSettingsUpdate = Partial<
     | "experimentalFeaturesEnabled"
     | "personalizedDiscoveryEnabled"
     | "srrdbFilenameRecoveryEnabled"
+    | "thediscdbLookupEnabled"
     | "keepHistoryForever"
     | "historyRetentionDays"
     | "imageCacheMaxSizeMb"
@@ -99,6 +101,11 @@ export type InstanceFeatures = {
   apiExplorerEnabled: boolean;
   experimentalFeaturesEnabled: boolean;
   personalizedDiscoveryEnabled: boolean;
+  /**
+   * The server's host turned transcoding off with
+   * `SCRYER_DISABLE_TRANSCODING`. Nothing in the app can turn it back on.
+   */
+  transcodingDisabledByEnvironment: boolean;
   /** Facets an administrator turned off for every user of the instance. */
   disabledFacets: Facet[];
   /**

@@ -250,12 +250,7 @@ fn service_status_stream(
                         // below, so they are dropped and every service is
                         // sent as it is now in their place.
                         tracing::debug!("service_events: receiver lagged, skipped {n} updates");
-                        loop {
-                            match receiver.try_recv() {
-                                Ok(_) | Err(TryRecvError::Lagged(_)) => {}
-                                Err(TryRecvError::Empty | TryRecvError::Closed) => break,
-                            }
-                        }
+                        while let Ok(_) | Err(TryRecvError::Lagged(_)) = receiver.try_recv() {}
                         pending.extend(resync().await);
                     }
                     Err(RecvError::Closed) => return None,

@@ -375,6 +375,9 @@ async fn an_install_verifies_the_release_and_keeps_only_its_binary() {
 
     assert_eq!(status.last_failure, None);
     assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.3"));
+    // Installing never turns Scryer's own ffmpeg on.
+    assert!(!status.enabled);
+    assert!(status.available);
     assert_eq!(status.progress, None);
     let binary = bench.binary("9.1-scryer.3");
     assert_eq!(status.path.as_deref(), Some(binary.as_path()));

@@ -630,12 +630,9 @@ impl LinkHandler {
             self.jobs.settle_later(&worker.worker_id);
         }
         if let Some(assignment) = assignment.filter(|assignment| !given(&assignment.job_id)) {
-            let job = self.jobs.grant(
-                &worker.worker_id,
-                &assignment.job_id,
-                &assignment.source_path,
-                assignment.source_size,
-            );
+            let job = self
+                .jobs
+                .grant(&worker.worker_id, &assignment.job_id, &assignment.source);
             if !send_push(&mut stream, &job).await {
                 return;
             }

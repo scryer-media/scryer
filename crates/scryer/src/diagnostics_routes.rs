@@ -43,6 +43,7 @@ const ENV_VALUE_ALLOWLIST: &[&str] = &[
     "SCRYER_METRICS",
     "SCRYER_AUTH_ENABLED",
     "SCRYER_MCP_ENABLED",
+    "SCRYER_DISABLE_TRANSCODING",
     "SCRYER_PACKAGE",
 ];
 
@@ -1283,11 +1284,13 @@ mod tests {
                 "canary-db-secret".to_string(),
             ),
             ("SCRYER_METRICS".to_string(), "true".to_string()),
+            ("SCRYER_DISABLE_TRANSCODING".to_string(), "1".to_string()),
             ("OTHER".to_string(), "ignored-value".to_string()),
         ]);
         let reported = facts.environment["scryer_variables"].as_object().unwrap();
         assert_eq!(reported["SCRYER_LOG_FORMAT"], "json");
         assert_eq!(reported["SCRYER_METRICS"], "true");
+        assert_eq!(reported["SCRYER_DISABLE_TRANSCODING"], "1");
         assert_eq!(reported["SCRYER_DATA_DIR"], "<set>");
         assert_eq!(reported["SCRYER_DB_PASSWORD"], "<set>");
         assert!(!reported.contains_key("OTHER"));

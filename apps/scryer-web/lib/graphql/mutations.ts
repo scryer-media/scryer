@@ -1060,6 +1060,7 @@ export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($in
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
     srrdbFilenameRecoveryEnabled
+    thediscdbLookupEnabled
     keepHistoryForever
     historyRetentionDays
     imageCacheMaxSizeMb
@@ -1797,6 +1798,29 @@ export const beginManualImportSelectionMutation = `mutation BeginManualImportSel
         durationSeconds
         report { status warnings { code message } }
         disc { ${MEDIA_DISC_FIELDS} }
+      }
+      discFolder {
+        holdReasonCode
+        automaticTitleId
+        titleCount
+        titles {
+          id
+          durationSeconds
+          chapterCount
+          clipCount
+          angleCount
+          audioTracks {
+            language
+            codec
+            layout
+          }
+          subtitleTracks {
+            language
+          }
+          dolbyVision
+          sameClipsAs
+          sameClipsCopiedTitleId
+        }
       }
       quality
       parsedSeason

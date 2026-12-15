@@ -1275,6 +1275,8 @@ const pt_BR: LocaleDictionary = {
     "O candidato da importação manual não está disponível.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Os arquivos da importação manual não estão mais disponíveis.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Outra importação manual deste download, com outras escolhas, já está na fila ou em andamento. Esta não foi usada: aguarde o término dela e importe novamente.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "A seleção da importação manual mudou; abra a janela de importação novamente.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2109,6 +2111,8 @@ const pt_BR: LocaleDictionary = {
     "Limite de mapeamentos de episódios de disco excedido.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "O episódio de disco pertence a outro título ou não existe mais.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Um título de disco só pode ser escolhido para uma imagem ISO ou uma pasta Blu-ray.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "A seleção de disco exige uma imagem ISO.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4329,6 +4333,28 @@ const pt_BR: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Importar filme",
   "mediaInfo.discSkip": "Ignorar (não atribuído)",
   "mediaInfo.discAutomaticChoice": "Título mais longo automaticamente",
+  "mediaInfo.discFolderImport":
+    "Escolha qual título desta pasta Blu-ray é o filme. Só esse título é importado.",
+  "mediaInfo.discFolderTranscodingOff":
+    "A transcodificação não está disponível neste servidor, então não é possível escolher um título do disco aqui.",
+  "mediaInfo.discFolderHeld":
+    "A importação automática retém este disco: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Escolha automática",
+  "mediaInfo.discFolderMoreTitles":
+    "{{shown}} dos {{count}} títulos do disco são longos o bastante para ser o filme; os demais não são listados.",
+  "mediaInfo.discFolderTitleFacts":
+    "Capítulos {{chapters}} · Clipes {{clips}} · Ângulos {{angles}}",
+  "mediaInfo.discFolderAudio": "Áudio: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Legendas: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Reproduz os mesmos clipes que {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Lista de faixas mais completa, copiada pela importação automática",
+  "mediaInfo.discAudioOtherCodec": "Outro codec",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Estéreo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Multicanal",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Estéreo + multicanal",
   "mediaInfo.discNoTitles":
     "Nenhum título de disco compatível foi encontrado. A origem permanecerá onde está.",
   "scoring.mandatoryRejection": "Requisito obrigatório não atendido",
@@ -6343,6 +6369,10 @@ const pt_BR: LocaleDictionary = {
     "Desliga um tipo de mídia para todos. Ele sai da navegação, da descoberta, da busca e dos seletores, e as buscas, verificações e atualizações dele param. Os títulos que você já tem continuam acessíveis.",
   "settings.disabledFacetsLastEnabled":
     "Pelo menos um tipo de mídia deve continuar ligado.",
+  "settings.thediscdbLookupLabel":
+    "Perguntar ao TheDiscDB qual título de um Blu-ray é o filme",
+  "settings.thediscdbLookupHelp":
+    "Quando uma importação automática é uma pasta de disco Blu-ray, o Scryer envia uma impressão digital feita a partir dos tamanhos dos arquivos de vídeo do disco ao TheDiscDB, um serviço de terceiros, para descobrir qual título é o filme. Nada mais sobre sua biblioteca ou sobre o disco é enviado.",
   "settings.srrdbFilenameRecoveryLabel":
     "Recuperar nomes de arquivo ofuscados no srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7726,6 +7756,8 @@ const pt_BR: LocaleDictionary = {
     "Aguardando um worker que tenha o codificador do perfil.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Aguardando um worker cujo codificador grave vídeo de 10 bits.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Aguardando um worker cujo ffmpeg grave Dolby Vision com o codificador do perfil.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Aguardando um worker recente o bastante para executar esta tarefa.",
   "transcoding.job.reason.attachmentsLost":
@@ -7763,9 +7795,28 @@ const pt_BR: LocaleDictionary = {
     "A transcodificação parou por um erro interno do Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "O ffmpeg travou durante a codificação, então a transcodificação não foi tentada novamente e o original ficou como estava.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Duas partes do filme do disco não se juntaram de forma limpa, então nenhum arquivo de filme foi criado. O disco ficou como estava.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Uma parte do filme do disco não tem as mesmas faixas que o resto, então nenhum arquivo de filme foi criado. O disco ficou como estava.",
+  "transcoding.job.reason.discSourceChanged":
+    "Os arquivos de vídeo do disco mudaram depois que a tarefa entrou na fila, então nenhum arquivo de filme foi criado. A importação está retida para revisão.",
+  "transcoding.job.reason.discAppendFailed":
+    "Não foi possível adicionar uma parte do filme do disco ao arquivo de filme. O disco ficou como estava.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "O filme do disco tem Dolby Vision que não pôde ser levado para o arquivo de filme: suas camadas não puderam ser unidas, ou o perfil de transcodificação converte apenas o áudio. Nenhum arquivo de filme foi criado. O disco ficou como estava.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "O Dolby Vision deste arquivo não pode ser levado para uma codificação AV1. Só é possível com os perfis 7 e 8 de Dolby Vision em HEVC. Escolha um perfil de transcodificação que mantenha o HDR e descarte o Dolby Vision.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Este arquivo tem Dolby Vision, que só uma codificação AV1 de 10 bits com SVT-AV1 ou libaom preserva, e as configurações do perfil de transcodificação impedem isso.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "A transcodificação perdeu o Dolby Vision da origem, então não foi adicionada à biblioteca.",
+  "transcoding.job.reason.guardDolbyVision":
+    "O codificador não consegue gravar Dolby Vision: só SVT-AV1 e libaom o gravam, em 10 bits.",
   "transcoding.job.phase.encoding": "Codificando",
   "transcoding.job.phase.assembling": "Juntando partes",
   "transcoding.job.phase.placing": "Verificando e posicionando",
+  "transcoding.job.phase.appending": "Adicionando partes do disco",
   "transcoding.job.source.mapped":
     "Lê a origem do armazenamento mapeado no host do worker.",
   "transcoding.job.source.link": "Lê a origem pela conexão.",
@@ -15176,6 +15227,44 @@ const pt_BR: LocaleDictionary = {
   "savedFilters.skippedHere": "Condições que não se aplicam aqui: {{count}}",
   "savedFilters.savedOn": "Salvo em {{page}}",
   "savedFilters.defaultFor": "Padrão em:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "O disco não indica qual dos seus títulos é o filme. Revise-o em Importar manualmente.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "As faixas de áudio e de legenda do filme não são as mesmas em todas as partes do disco, ou uma delas não pode ser mantida. Revise-o em Importar manualmente.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "O disco ainda está protegido contra cópia, então não pode ser lido.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "O índice do disco ou uma de suas listas de reprodução está ausente ou não pode ser lido.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "O filme neste disco tem mais de um ângulo de câmera. Revise-o em Importar manualmente.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Este disco inicia seus títulos a partir de programas Java, então o filme não pode ser encontrado automaticamente. Revise-o em Importar manualmente.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Os únicos títulos longos deste disco param em uma imagem estática ou aguardam uma ação.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Este disco não é um Blu-ray. Somente discos Blu-ray podem ser convertidos em um arquivo de filme.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "O disco está sendo transformado em um arquivo de filme. A importação continua quando isso terminar.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "O disco não foi transformado em um arquivo de filme: a cópia terminou antes de ser concluída. Revise-o em Importar manualmente para copiá-lo de novo ou escolher outro título.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "O perfil de qualidade do título não tem um perfil de transcodificação, então o disco não pode ser transformado em um arquivo de filme. Escolha um no perfil de qualidade ou revise-o em Importar manualmente.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Este download é uma pasta de disco e a transcodificação está desativada neste servidor, então ele não pode ser transformado em um arquivo de filme. O download é mantido para revisão.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Uma parte do filme neste disco não pode ser cortada de forma limpa do seu clipe. Revise-o em Importar manualmente.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "O filme neste disco está dividido em mais pedaços do que o Scryer consegue ler como uma única fonte. Revise-o em Importar manualmente.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "O filme deste disco tem Dolby Vision, mas o Scryer não consegue identificar qual fluxo o carrega, então o disco não foi copiado. Revise-o em Importar manualmente.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "O filme deste disco tem Dolby Vision, e o perfil de transcodificação do título o perderia: ele converte apenas o áudio ou codifica o vídeo com configurações que não preservam o Dolby Vision. Escolha um perfil de transcodificação que codifique AV1 de 10 bits com SVT-AV1 ou libaom, um que apenas copie, ou revise-o em Importar manualmente.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Outro título deste download já está sendo transformado em um arquivo de filme para esta importação. Esta escolha não foi usada: aguarde essa cópia terminar ou cancele-a e escolha novamente.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "O disco deste download já colocou um arquivo de filme na biblioteca, então nenhum outro título é copiado dele. O arquivo da biblioteca é mantido.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Este download já colocou este filme na biblioteca, então o título copiado do disco não foi importado de novo. O arquivo da biblioteca foi mantido.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Este título não tem esse perfil de qualidade, ou ele está desativado para este título.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15319,6 +15408,10 @@ const pt_BR: LocaleDictionary = {
   "transcoding.title": "Transcodificação",
   "transcoding.unavailable":
     "A transcodificação fica disponível quando os recursos experimentais estão ativados.",
+  "transcoding.disabledByEnvironment":
+    "O provedor deste servidor desativou a transcodificação com {{variable}}. Ela não pode ser ativada pelo Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "O provedor deste servidor desativou a transcodificação.",
   "transcoding.previewNotice":
     "A transcodificação está em prévia. Estas configurações são salvas, mas nada converte nem exclui arquivos ainda.",
   "transcoding.tab.settings": "Configurações",
@@ -15351,6 +15444,11 @@ const pt_BR: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Atualizar automaticamente",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Instala versões mais novas do ffmpeg do Scryer quando são publicadas. O build instalado continua em uso até o novo ser verificado.",
+  "transcoding.managedFfmpeg.enabled": "Transcodificar nesta máquina",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "O ffmpeg do Scryer aceita tarefas de transcodificação nesta máquina. Desativado por padrão.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "O ffmpeg do Scryer vai aceitar tarefas de transcodificação nesta máquina depois de instalado. Instalar não ativa esta opção.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Esta máquina é um host pequeno, então só transcodifica em workers remotos e hosts SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15424,6 +15522,8 @@ const pt_BR: LocaleDictionary = {
   "transcoding.profile.new": "Novo perfil",
   "transcoding.profile.notWholeNumber": "{{field}} deve ser um número inteiro.",
   "transcoding.profile.saved": "Perfil de transcodificação salvo.",
+  "transcoding.profile.remux":
+    "Remux: o vídeo e o áudio são copiados sem alterações para um arquivo Matroska. Nada é recodificado.",
   "transcoding.profile.video": "Vídeo",
   "transcoding.profile.videoCopied": "O vídeo é copiado sem alterações.",
   "transcoding.qualityProfile.help":
@@ -15440,7 +15540,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "O arquivo original é mantido depois que sua codificação estiver na biblioteca.",
   "transcoding.originalHelp.DELETE":
-    "Assim que a codificação for verificada e estiver na biblioteca, o arquivo original é removido, para a lixeira quando ela estiver ativada.",
+    "Assim que a codificação for verificada e estiver na biblioteca, o arquivo original é removido, para a lixeira quando ela estiver ativada. Para um disco, o download inteiro é excluído definitivamente, incluindo os extras, quando “Remover concluídos” está ativado no cliente de download. Um torrent termina de semear primeiro.",
   "transcoding.mediaInfo.sectionSource": "Codificado a partir de",
   "transcoding.mediaInfo.kind": "Criado por",
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodificação do Scryer",
@@ -15672,8 +15772,6 @@ const pt_BR: LocaleDictionary = {
     "Essa opção de hardware não está disponível para este codificador.",
   "transcoding.refusal.nameRequired": "Informe um nome.",
   "transcoding.refusal.nameTooLong": "O nome é longo demais.",
-  "transcoding.refusal.nothingToConvert":
-    "Ative o vídeo ou o áudio: um perfil precisa converter algo.",
   "transcoding.refusal.profileInUse":
     "Um perfil de qualidade usa este perfil de transcodificação. Remova essa escolha primeiro.",
   "transcoding.refusal.profileNameTaken":

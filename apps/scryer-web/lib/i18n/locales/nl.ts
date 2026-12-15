@@ -1262,6 +1262,8 @@ const nl: LocaleDictionary = {
     "De kandidaat voor handmatige import is niet beschikbaar.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "De bestanden voor handmatige import zijn niet meer beschikbaar.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Een andere handmatige import van deze download met andere keuzes staat al in de wachtrij of wordt uitgevoerd. Deze is niet gebruikt: wacht tot die klaar is en importeer daarna opnieuw.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "De selectie voor handmatige import is gewijzigd; open het importvenster opnieuw.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2093,6 +2095,8 @@ const nl: LocaleDictionary = {
     "De limiet voor afleveringskoppelingen voor de schijf is overschreden.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "De aflevering van de schijf hoort bij een andere titel of bestaat niet meer.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Een schijftitel kan alleen worden gekozen voor een ISO-image of een Blu-ray-map.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Een schijfselectie vereist een ISO-image.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4281,6 +4285,28 @@ const nl: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Film importeren",
   "mediaInfo.discSkip": "Overslaan (niet toegewezen)",
   "mediaInfo.discAutomaticChoice": "Automatisch langste titel",
+  "mediaInfo.discFolderImport":
+    "Kies welke titel van deze Blu-ray-map de film is. Alleen die titel wordt geïmporteerd.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Transcoderen is niet beschikbaar op deze server, dus hier kan geen schijftitel worden gekozen.",
+  "mediaInfo.discFolderHeld":
+    "Automatische import houdt deze schijf vast: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Automatische keuze",
+  "mediaInfo.discFolderMoreTitles":
+    "{{shown}} van de {{count}} titels op de schijf zijn lang genoeg om de film te zijn; de rest wordt niet getoond.",
+  "mediaInfo.discFolderTitleFacts":
+    "Hoofdstukken {{chapters}} · Clips {{clips}} · Camerahoeken {{angles}}",
+  "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Ondertitels: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Speelt dezelfde clips af als {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Volledigste sporenlijst, gekopieerd door automatische import",
+  "mediaInfo.discAudioOtherCodec": "Andere codec",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Meerkanaals",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + meerkanaals",
   "mediaInfo.discNoTitles":
     "Er zijn geen ondersteunde schijftitels gevonden. De bron blijft op zijn plaats.",
   "scoring.mandatoryRejection": "Verplichte vereiste niet gehaald",
@@ -6190,6 +6216,10 @@ const nl: LocaleDictionary = {
     "Schakel een mediatype uit voor iedereen. Het verdwijnt uit navigatie, Ontdekken, zoeken en keuzelijsten, en de zoekopdrachten, scans en vernieuwingen ervan stoppen. Titels die je al hebt, blijven bereikbaar.",
   "settings.disabledFacetsLastEnabled":
     "Er moet minstens één mediatype ingeschakeld blijven.",
+  "settings.thediscdbLookupLabel":
+    "TheDiscDB vragen welke titel op een Blu-ray de film is",
+  "settings.thediscdbLookupHelp":
+    "Wanneer een automatische import een Blu-ray-schijfmap is, stuurt Scryer een vingerafdruk op basis van de groottes van de videobestanden van de schijf naar TheDiscDB, een dienst van derden, om te bepalen welke titel de film is. Verder wordt niets over je bibliotheek of de schijf verstuurd.",
   "settings.srrdbFilenameRecoveryLabel":
     "Versluierde bestandsnamen herstellen via srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7591,6 +7621,8 @@ const nl: LocaleDictionary = {
     "Wacht op een worker met de encoder van het profiel.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Wacht op een worker waarvan de encoder 10-bits video schrijft.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Wacht op een worker waarvan ffmpeg Dolby Vision schrijft met de encoder van het profiel.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Wacht op een worker die nieuw genoeg is om deze taak uit te voeren.",
   "transcoding.job.reason.attachmentsLost":
@@ -7628,9 +7660,28 @@ const nl: LocaleDictionary = {
     "De transcode is gestopt door een interne fout in Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg is tijdens het coderen gecrasht; de transcode is daarom niet opnieuw geprobeerd en het origineel is gebleven zoals het was.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Twee delen van de film op de schijf sloten niet netjes op elkaar aan, dus er is geen filmbestand gemaakt. De schijf is gebleven zoals hij was.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Een deel van de film op de schijf heeft niet dezelfde sporen als de rest, dus er is geen filmbestand gemaakt. De schijf is gebleven zoals hij was.",
+  "transcoding.job.reason.discSourceChanged":
+    "De videobestanden van de schijf zijn veranderd nadat de taak in de wachtrij is gezet, dus er is geen filmbestand gemaakt. De import wacht op controle.",
+  "transcoding.job.reason.discAppendFailed":
+    "Het toevoegen van een deel van de film op de schijf aan het filmbestand is mislukt. De schijf is gebleven zoals hij was.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "De film op de schijf heeft Dolby Vision dat niet in het filmbestand kon worden meegenomen: de lagen konden niet worden samengevoegd, of het transcodeerprofiel zet alleen de audio om. Er is geen filmbestand gemaakt. De schijf is gebleven zoals hij was.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "De Dolby Vision van dit bestand kan niet in een AV1-codering worden meegenomen. Dat kan alleen bij Dolby Vision-profielen 7 en 8 in HEVC. Kies een transcodeerprofiel dat HDR behoudt en Dolby Vision weglaat.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Dit bestand heeft Dolby Vision, dat alleen een 10-bits AV1-codering met SVT-AV1 of libaom meeneemt, en de instellingen van het transcodeerprofiel sluiten dat uit.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "De transcode is de Dolby Vision van de bron kwijtgeraakt en is daarom niet aan de bibliotheek toegevoegd.",
+  "transcoding.job.reason.guardDolbyVision":
+    "De encoder kan geen Dolby Vision schrijven: alleen SVT-AV1 en libaom schrijven het, op 10 bits.",
   "transcoding.job.phase.encoding": "Coderen",
   "transcoding.job.phase.assembling": "Delen samenvoegen",
   "transcoding.job.phase.placing": "Controleren en plaatsen",
+  "transcoding.job.phase.appending": "Schijfdelen toevoegen",
   "transcoding.job.source.mapped":
     "Leest de bron uit opslag die op de host van de worker is gekoppeld.",
   "transcoding.job.source.link": "Leest de bron via de verbinding.",
@@ -15071,6 +15122,44 @@ const nl: LocaleDictionary = {
   "savedFilters.skippedHere": "Voorwaarden die hier niet gelden: {{count}}",
   "savedFilters.savedOn": "Opgeslagen op {{page}}",
   "savedFilters.defaultFor": "Standaard op:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "De schijf geeft niet aan welke van zijn titels de film is. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "De audio- en ondertitelsporen van de film zijn niet in elk deel van de schijf hetzelfde, of een ervan kan niet worden overgenomen. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "De schijf is nog tegen kopiëren beveiligd en kan dus niet worden gelezen.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "De index van de schijf of een van zijn afspeellijsten ontbreekt of kan niet worden gelezen.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "De film op deze schijf heeft meer dan één camerahoek. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Deze schijf start zijn titels vanuit Java-programma's, dus de film kan niet automatisch worden gevonden. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "De enige lange titels op deze schijf stoppen op een stilstaand beeld of wachten op invoer.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Deze schijf is geen Blu-ray. Alleen Blu-ray-schijven kunnen in een filmbestand worden omgezet.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "De schijf wordt omgezet in een filmbestand. De import gaat verder zodra dat klaar is.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "De schijf is niet omgezet in een filmbestand: de kopie stopte voordat die klaar was. Controleer hem in Handmatige import om hem opnieuw te kopiëren of een andere titel te kiezen.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Het kwaliteitsprofiel van de titel heeft geen transcodeerprofiel, dus de schijf kan niet worden omgezet in een filmbestand. Kies er een in het kwaliteitsprofiel, of controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Deze download is een schijfmap en transcoderen is op deze server uitgeschakeld, dus hij kan niet worden omgezet in een filmbestand. De download blijft bewaard ter controle.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Een deel van de film op deze schijf kan niet netjes uit zijn clip worden geknipt. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "De film op deze schijf is over meer stukken verdeeld dan Scryer als één bron kan lezen. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "De film op deze schijf heeft Dolby Vision, maar Scryer kan niet bepalen welke stream het bevat, dus de schijf is niet gekopieerd. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "De film op deze schijf heeft Dolby Vision, en het transcodeerprofiel van de titel zou het verliezen: het zet alleen de audio om, of het codeert de video met instellingen die Dolby Vision niet kunnen meenemen. Kies een transcodeerprofiel dat 10-bits AV1 codeert met SVT-AV1 of libaom, of een dat alleen kopieert, of controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Een andere titel van deze download wordt voor deze import al omgezet in een filmbestand. Deze keuze is niet gebruikt: wacht tot die omzetting klaar is of annuleer haar, en kies daarna opnieuw.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "De schijf van deze download heeft al een filmbestand in de bibliotheek geplaatst, dus er wordt geen andere titel van gekopieerd. Het bestand in de bibliotheek blijft behouden.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Deze download heeft deze film al in de bibliotheek geplaatst, dus de titel die van de schijf is gekopieerd is niet opnieuw geïmporteerd. Het bestand in de bibliotheek is behouden.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Deze titel heeft dat kwaliteitsprofiel niet, of het staat uit voor deze titel.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15214,6 +15303,10 @@ const nl: LocaleDictionary = {
   "transcoding.title": "Transcoderen",
   "transcoding.unavailable":
     "Transcoderen is beschikbaar wanneer experimentele functies zijn ingeschakeld.",
+  "transcoding.disabledByEnvironment":
+    "De host van deze server heeft transcoderen uitgeschakeld met {{variable}}. Het kan niet vanuit Scryer worden ingeschakeld.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Transcoderen is op deze server uitgeschakeld door de host.",
   "transcoding.previewNotice":
     "Transcoderen is een preview. Deze instellingen worden opgeslagen, maar er worden nog geen bestanden omgezet of verwijderd.",
   "transcoding.tab.settings": "Instellingen",
@@ -15246,6 +15339,11 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Automatisch bijwerken",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Nieuwere releases van Scryers ffmpeg installeren zodra ze verschijnen. De geïnstalleerde build blijft in gebruik tot de nieuwe is gecontroleerd.",
+  "transcoding.managedFfmpeg.enabled": "Op deze machine transcoderen",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Scryers ffmpeg neemt transcodeertaken aan op deze machine. Standaard uit.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Scryers ffmpeg neemt transcodeertaken aan op deze machine zodra hij is geïnstalleerd. Installeren zet dit niet aan.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Deze machine is een kleine host en transcodeert dus alleen op externe workers en SSH-hosts.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15317,6 +15415,8 @@ const nl: LocaleDictionary = {
   "transcoding.profile.new": "Nieuw profiel",
   "transcoding.profile.notWholeNumber": "{{field}} moet een geheel getal zijn.",
   "transcoding.profile.saved": "Transcodeerprofiel opgeslagen.",
+  "transcoding.profile.remux":
+    "Remux: video en audio worden ongewijzigd naar een Matroska-bestand gekopieerd. Er wordt niets opnieuw gecodeerd.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video wordt ongewijzigd gekopieerd.",
   "transcoding.qualityProfile.help":
@@ -15333,7 +15433,7 @@ const nl: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Het originele bestand blijft bewaard nadat de encode in de bibliotheek staat.",
   "transcoding.originalHelp.DELETE":
-    "Zodra de encode gecontroleerd is en in de bibliotheek staat, wordt het originele bestand verwijderd, naar de prullenbak als die aan staat.",
+    "Zodra de encode gecontroleerd is en in de bibliotheek staat, wordt het originele bestand verwijderd, naar de prullenbak als die aan staat. Bij een schijf wordt de hele download definitief verwijderd, inclusief extra's, als ‘Voltooide verwijderen’ aan staat voor de downloadclient. Een torrent wordt eerst uitgeseed.",
   "transcoding.mediaInfo.sectionSource": "Geëncodeerd uit",
   "transcoding.mediaInfo.kind": "Gemaakt door",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-transcodering",
@@ -15567,8 +15667,6 @@ const nl: LocaleDictionary = {
     "Die hardwarekeuze wordt voor deze encoder niet aangeboden.",
   "transcoding.refusal.nameRequired": "Voer een naam in.",
   "transcoding.refusal.nameTooLong": "De naam is te lang.",
-  "transcoding.refusal.nothingToConvert":
-    "Zet video of audio aan: een profiel moet iets omzetten.",
   "transcoding.refusal.profileInUse":
     "Een kwaliteitsprofiel gebruikt dit transcodeerprofiel. Maak die keuze eerst leeg.",
   "transcoding.refusal.profileNameTaken":

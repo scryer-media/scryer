@@ -434,6 +434,10 @@ pub(super) type EnrichmentCall = (&'static str, Vec<ClientJobLocator>);
 
 #[derive(Default, Clone)]
 pub(super) struct TrackingDownloadSubmissionRepo {
+    /// The title and facet each download's cleanup was given, in order.
+    pub(super) cleanup_attributions: Arc<Mutex<Vec<(String, String, String)>>>,
+    /// Refuse to give a download's cleanup its title.
+    pub(super) cleanup_attribution_fails: Arc<std::sync::atomic::AtomicBool>,
     pub(super) grabbed_names_gate: Arc<Mutex<Option<NotifyHandshake>>>,
     pub(super) enrichment_canonical_reads: Arc<std::sync::atomic::AtomicUsize>,
     pub(super) enrichment_calls: Arc<Mutex<Vec<EnrichmentCall>>>,
@@ -462,6 +466,19 @@ pub(super) struct TrackingDownloadSubmissionRepo {
     pub(super) identity_state_reasons: Arc<Mutex<HashMap<String, String>>>,
     pub(super) identity_state_details: Arc<Mutex<HashMap<String, String>>>,
     pub(super) tracked_states: TrackedDownloadStates,
+    /// Every `record_identity_tracked_state_for_download` call as
+    /// (canonical download, source, state, reason), in order.
+    #[allow(clippy::type_complexity)]
+    pub(super) download_tracked_states: Arc<
+        Mutex<
+            Vec<(
+                Option<scryer_domain::download_identity::DownloadId>,
+                Option<ClientJobLocator>,
+                String,
+                Option<String>,
+            )>,
+        >,
+    >,
     pub(super) pending_cleanup: Arc<Mutex<HashSet<scryer_domain::download_identity::DownloadId>>>,
     pub(super) settled_cleanup:
         Arc<Mutex<HashMap<scryer_domain::download_identity::DownloadId, String>>>,
@@ -1236,6 +1253,26 @@ impl TrackingDownloadSubmissionRepo {
 
 #[async_trait]
 impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
+    async fn set_download_cleanup_attribution(
+        &self,
+        id: &scryer_domain::download_identity::DownloadId,
+        title_id: &str,
+        facet: &str,
+    ) -> AppResult<()> {
+        if self
+            .cleanup_attribution_fails
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            return Err(AppError::Repository("the store is unavailable".into()));
+        }
+        self.cleanup_attributions.lock().await.push((
+            id.to_string(),
+            title_id.to_string(),
+            facet.to_string(),
+        ));
+        Ok(())
+    }
+
     async fn record_grabbed_file_names(
         &self,
         _download_id: &scryer_domain::download_identity::DownloadId,
@@ -1665,6 +1702,25 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
             .await
             .get(&download_source_identity_key(identity))
             .cloned())
+    }
+
+    async fn record_identity_tracked_state_for_download(
+        &self,
+        canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+        identity: &DownloadSubmissionIdentity,
+        source_identity: Option<&ClientJobLocator>,
+        tracked_state: &str,
+        reason: Option<&str>,
+        detail: Option<&str>,
+    ) -> AppResult<()> {
+        self.download_tracked_states.lock().await.push((
+            canonical_download_id.copied(),
+            source_identity.cloned(),
+            tracked_state.to_string(),
+            reason.map(str::to_string),
+        ));
+        self.record_identity_tracked_state(identity, source_identity, tracked_state, reason, detail)
+            .await
     }
 
     async fn record_identity_tracked_state(

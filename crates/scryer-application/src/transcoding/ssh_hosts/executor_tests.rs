@@ -1875,6 +1875,7 @@ libx265 AVOptions:\n\
 
         fn spec() -> scryer_transcode_command::PassSpec {
             pass_spec::pass_spec(&TranscodePass {
+                remux: None,
                 source_format: PlannedSourceFormat::Matroska,
                 video: Some(PassVideo {
                     encoder: PlannedEncoder::SvtAv1,
@@ -1888,6 +1889,7 @@ libx265 AVOptions:\n\
                     stream: Some(0),
                     rate_cap: None,
                     pad_even: false,
+                    dolby_vision: false,
                     tuning: Vec::new(),
                 }),
                 tracks: vec![PlannedTrack::copy(1)],
@@ -2042,8 +2044,10 @@ libx265 AVOptions:\n\
                         job_id: JOB,
                         run: 1,
                         spec: &spec,
-                        source_path: Path::new(&self.source),
-                        source_size: 300_000,
+                        source: &crate::transcoding::jobs::TranscodeSource::File {
+                            path: PathBuf::from(&self.source),
+                            size: 300_000,
+                        },
                         mapped,
                         pieces_dir: &pieces_dir,
                         ffmpeg_version: Some(VERSION),
@@ -2542,8 +2546,7 @@ async fn a_disabled_proxy_is_refused() {
     let error = executor
         .probe(&host(&ledger.0, "ffmpeg", "/synthetic/scratch"))
         .await
-        .err()
-        .expect("refused");
+        .expect_err("refused");
     assert_eq!(error.validation_reason(), Some(refusal::PROXY_DISABLED));
 }
 

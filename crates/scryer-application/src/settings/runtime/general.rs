@@ -167,6 +167,7 @@ pub struct GeneralSettings {
     pub disabled_facets: Vec<MediaFacet>,
     pub personalized_discovery_enabled: bool,
     pub srrdb_filename_recovery_enabled: bool,
+    pub thediscdb_lookup_enabled: bool,
     pub keep_history_forever: bool,
     pub history_retention_days: i32,
     pub image_cache_max_size_mb: i32,
@@ -206,6 +207,7 @@ pub struct UpdateGeneralSettings {
     pub disabled_facets: Option<Vec<MediaFacet>>,
     pub personalized_discovery_enabled: Option<bool>,
     pub srrdb_filename_recovery_enabled: Option<bool>,
+    pub thediscdb_lookup_enabled: Option<bool>,
     pub keep_history_forever: Option<bool>,
     pub history_retention_days: Option<i32>,
     pub image_cache_max_size_mb: Option<i32>,
@@ -276,6 +278,8 @@ pub struct InstanceFeatures {
     pub experimental_features_enabled: bool,
     pub personalized_discovery_enabled: bool,
     pub disabled_facets: Vec<MediaFacet>,
+    /// The host turned transcoding off with `SCRYER_DISABLE_TRANSCODING`.
+    pub transcoding_disabled_by_environment: bool,
 }
 
 const FACET_ORDER: [MediaFacet; 3] = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
@@ -380,6 +384,15 @@ impl AppUseCase {
             .unwrap_or(false))
     }
 
+    /// Instance-wide opt in for asking TheDiscDB which title of a Blu-ray is
+    /// the film. This is the single place the default lives.
+    pub async fn thediscdb_lookup_enabled(&self) -> AppResult<bool> {
+        Ok(self
+            .read_setting_bool_value(THEDISCDB_LOOKUP_ENABLED_KEY, None)
+            .await?
+            .unwrap_or(false))
+    }
+
     /// Read effective feature visibility for an authenticated actor. Public
     /// switches are shared; administrator-only surfaces also require permission.
     pub async fn instance_features(&self, actor: &User) -> AppResult<InstanceFeatures> {
@@ -392,6 +405,7 @@ impl AppUseCase {
             experimental_features_enabled: self.experimental_features_enabled().await?,
             personalized_discovery_enabled: self.personalized_discovery_enabled().await?,
             disabled_facets: self.disabled_facets().await?,
+            transcoding_disabled_by_environment: self.transcoding_disabled_by_environment(),
         })
     }
 }
@@ -403,6 +417,7 @@ impl AppUseCase {
         let disabled_facets = self.disabled_facets().await?;
         let personalized_discovery_enabled = self.personalized_discovery_enabled().await?;
         let srrdb_filename_recovery_enabled = self.srrdb_filename_recovery_enabled().await?;
+        let thediscdb_lookup_enabled = self.thediscdb_lookup_enabled().await?;
         let keep_history_forever = self
             .read_setting_bool_value(HISTORY_KEEP_FOREVER_KEY, None)
             .await?
@@ -449,6 +464,7 @@ impl AppUseCase {
             disabled_facets,
             personalized_discovery_enabled,
             srrdb_filename_recovery_enabled,
+            thediscdb_lookup_enabled,
             keep_history_forever,
             history_retention_days,
             image_cache_max_size_mb,
@@ -610,6 +626,9 @@ impl AppUseCase {
         let srrdb_filename_recovery_enabled = input
             .srrdb_filename_recovery_enabled
             .unwrap_or(current.srrdb_filename_recovery_enabled);
+        let thediscdb_lookup_enabled = input
+            .thediscdb_lookup_enabled
+            .unwrap_or(current.thediscdb_lookup_enabled);
         let keep_history_forever = input
             .keep_history_forever
             .unwrap_or(current.keep_history_forever);
@@ -715,6 +734,15 @@ impl AppUseCase {
             .await?;
             changed_keys.push(SRRDB_FILENAME_RECOVERY_ENABLED_KEY.to_string());
         }
+        if input.thediscdb_lookup_enabled.is_some() {
+            self.upsert_system_setting_json(
+                THEDISCDB_LOOKUP_ENABLED_KEY,
+                &thediscdb_lookup_enabled,
+                Some(actor.id.clone()),
+            )
+            .await?;
+            changed_keys.push(THEDISCDB_LOOKUP_ENABLED_KEY.to_string());
+        }
         if input.keep_history_forever.is_some() {
             self.upsert_system_setting_json(
                 HISTORY_KEEP_FOREVER_KEY,
@@ -776,6 +804,7 @@ impl AppUseCase {
             disabled_facets,
             personalized_discovery_enabled,
             srrdb_filename_recovery_enabled,
+            thediscdb_lookup_enabled,
             keep_history_forever,
             history_retention_days,
             image_cache_max_size_mb,

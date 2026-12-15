@@ -1362,6 +1362,7 @@ mod tests {
         let many: Vec<String> = (0..7).map(|n| format!("ep-missing-{n}")).collect();
         let mut many: Vec<&str> = many.iter().map(String::as_str).collect();
         many.push("ep-1");
+        #[allow(clippy::type_complexity)]
         let reports: &[(&str, &str, &str, &str, &str, &[&str], &[&str], Status)] = &[
             (
                 "r-ep-1",

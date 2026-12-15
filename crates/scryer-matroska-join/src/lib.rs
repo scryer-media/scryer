@@ -9,6 +9,16 @@
 //! interleaved by timestamp, with track entries, cues, a seek head and the
 //! duration written. It never decodes or encodes anything.
 //!
+//! [`Appender`] (and [`append_all`]) joins a disc title instead: one
+//! Matroska piece per play item, each copied from its clip with the clip's
+//! own timestamps, trimmed to the item's in and out times and rebased onto
+//! one timeline that starts at zero. It checks every seam, writes the
+//! title's flags, chapters, cues and tags once, and records its progress so
+//! a restart continues after the last appended item. The module
+//! documentation of `append` states the trim rules and tolerances. The only
+//! bytes it removes are its own: on resume it shortens its output and its
+//! progress record back to the last recorded item.
+//!
 //! # Inputs and memory
 //!
 //! Inputs are read as streams through [`InputSource`]. The join holds the
@@ -58,8 +68,8 @@
 //! Each segment must hold exactly one video track whose entry (everything
 //! but its number and uid) matches the first segment's, must start with a
 //! key frame, must not repeat a timestamp, and must start after the
-//! previous segment's last frame by at most one frame: `ceil(DefaultDuration)
-//! + 1` ticks, or, without a DefaultDuration, the previous segment's largest
+//! previous segment's last frame by at most one frame:
+//! `ceil(DefaultDuration) + 1` ticks, or, without a DefaultDuration, the previous segment's largest
 //! frame step.
 //!
 //! # Side pieces and the ledger
@@ -237,11 +247,19 @@
 //! is written; the caller discards the sink's contents. The join never
 //! creates, moves or deletes files.
 
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+// A test names one window or one packet range as a list of one.
+#![cfg_attr(test, allow(clippy::single_range_in_vec_init))]
+
+mod append;
 mod digest;
+mod dovi;
 mod ebml;
 mod error;
 mod job;
 mod join;
+mod pgs;
 mod reader;
 mod tags;
 mod tap;
@@ -253,10 +271,30 @@ pub mod synth;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod append_tests;
+
+#[cfg(test)]
+mod dovi_tests;
+
+pub use append::{
+    AppendReport, AppendTrackReport, Appender, DolbyVisionReport, PgsTrackScan, PieceTrack,
+    SeamGap, append_all, append_all_layered, piece_tracks, scan_pgs_track,
+};
 pub use digest::{DecodeFailure, PayloadEncoding, TrackDigest, UndecodableFrame};
-pub use error::{InputRef, JoinError, Malformation, reasons};
-pub use job::{InputSource, JoinJob, JoinLimits, MetadataInput, SidePiece, TrackContinuation};
+pub use error::{
+    DvLayerMalformation, DvLayerMismatch, InputRef, JoinError, Malformation, PlanFault,
+    RecordFault, TrackMismatch, reasons,
+};
+pub use job::{
+    AppendPlan, ChapterMark, Connection, DolbyVisionLayers, InputSource, JoinJob, JoinLimits,
+    MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k, TrackContinuation,
+    WorkingFile,
+};
 pub use join::{JoinReport, TrackReport, WRITING_APP, join, join_without_digests};
+#[cfg(any(test, feature = "test-support"))]
+pub use pgs::build as pgs_build;
+pub use pgs::{PgsForcedScan, PgsMalformed, pgs_all_forced};
 #[cfg(any(test, feature = "test-support"))]
 pub use tap::mp4_walk;
 pub use tap::{SourceTap, TapError, TapOptions, TapStats, tap_reasons};

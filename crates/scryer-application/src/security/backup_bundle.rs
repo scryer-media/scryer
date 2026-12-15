@@ -1376,6 +1376,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "quality_profile_transcoding",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "quality_profiles",
         classification: BackupTableClassification::Export,
     },
@@ -1389,6 +1393,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     },
     BackupTableCatalogEntry {
         table: "rule_set_history",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "rule_pack_dismissals",
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
@@ -1565,6 +1573,51 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "workflow_private_inputs",
         classification: BackupTableClassification::Ignore,
     },
+    // Transcoding: operator configuration, the workers and hosts and what
+    // they reported, and each job with its history. A job open at the backup
+    // is settled as one interrupted by a restart.
+    BackupTableCatalogEntry {
+        table: "transcode_jobs",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "transcode_link_identity",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "transcode_profiles",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "transcode_ssh_host_probes",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "transcode_ssh_hosts",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "transcode_storage_mappings",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "transcode_worker_capabilities",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "transcode_worker_parked_jobs",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "transcode_workers",
+        classification: BackupTableClassification::Export,
+    },
+    // One-time secrets with a short life; a new one is issued by registering
+    // the worker again.
+    BackupTableCatalogEntry {
+        table: "transcode_worker_enrolment_tokens",
+        classification: BackupTableClassification::Ignore,
+    },
 ];
 
 /// A `ResetOnRestore` table whose rows only title metadata hydration writes.
@@ -1674,6 +1727,17 @@ pub fn validate_restore_manifest_table_set(
                     | "list_exclusion_external_ids"
                     | "user_list_policies"
                     | "list_sync_runs" => number < 259,
+                    "quality_profile_transcoding"
+                    | "rule_pack_dismissals"
+                    | "transcode_jobs"
+                    | "transcode_link_identity"
+                    | "transcode_profiles"
+                    | "transcode_ssh_host_probes"
+                    | "transcode_ssh_hosts"
+                    | "transcode_storage_mappings"
+                    | "transcode_worker_capabilities"
+                    | "transcode_worker_parked_jobs"
+                    | "transcode_workers" => number < 377,
                     // Poster overlays and Plex collections arrive with 0378.
                     "poster_overlay_libraries"
                     | "poster_overlay_settings"

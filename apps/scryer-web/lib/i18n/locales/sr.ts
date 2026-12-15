@@ -1603,6 +1603,8 @@ const sr: LocaleDictionary = {
     "Запис увоза за поновни покушај није пронађен.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Аутоматски поновни покушаји увоза су заустављени: поновљени покушаји нису напредовали. Поново покрените увоз када се узрок отклони.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Диск није претворен у датотеку филма: његово копирање је прекинуто пре завршетка. Прегледајте га у Ручном увозу да бисте га поново копирали или изабрали други наслов.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
     "Сачувани избор диска се променио пре објављивања метаподатака увоза.",
   "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
@@ -1783,6 +1785,8 @@ const sr: LocaleDictionary = {
     "Кандидат за ручни увоз није доступан.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Датотеке за ручни увоз више нису доступне.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Други ручни увоз овог преузимања са другачијим избором већ је у реду или је у току. Овај није употребљен: сачекајте да се заврши, па поново увезите.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Избор за ручни увоз се променио; поново отворите дијалог увоза.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2602,6 +2606,8 @@ const sr: LocaleDictionary = {
     "Премашено је ограничење мапирања епизода са диска.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Епизода са диска припада другом наслову или више не постоји.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Наслов диска може да се изабере само за ISO слику или Blu-ray фасциклу.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Избор диска захтева ISO слику.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4850,6 +4856,27 @@ const sr: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Увези филм",
   "mediaInfo.discSkip": "Прескочи (недодељено)",
   "mediaInfo.discAutomaticChoice": "Аутоматски најдужи наслов",
+  "mediaInfo.discFolderImport":
+    "Изаберите који наслов ове Blu-ray фасцикле је филм. Увози се само тај наслов.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Транскодирање није доступно на овом серверу, па овде не може да се изабере наслов диска.",
+  "mediaInfo.discFolderHeld": "Аутоматски увоз задржава овај диск: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Аутоматски избор",
+  "mediaInfo.discFolderMoreTitles":
+    "{{shown}} од {{count}} наслова диска довољно је дугачко да буде филм; остали нису приказани.",
+  "mediaInfo.discFolderTitleFacts":
+    "Поглавља {{chapters}} · Клипови {{clips}} · Углови {{angles}}",
+  "mediaInfo.discFolderAudio": "Звук: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Титлови: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Пушта исте клипове као {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Најпотпунија листа токова, коју копира аутоматски увоз",
+  "mediaInfo.discAudioOtherCodec": "Други кодек",
+  "mediaInfo.discAudioLayout.MONO": "Моно",
+  "mediaInfo.discAudioLayout.STEREO": "Стерео",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Вишеканални",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Стерео + вишеканални",
   "mediaInfo.discNoTitles":
     "Нису пронађени подржани наслови на диску. Извор ће остати на месту.",
   "scoring.mandatoryRejection": "Обавезни захтев није испуњен",
@@ -6473,6 +6500,10 @@ const sr: LocaleDictionary = {
     "Искључује врсту медија за све кориснике. Она нестаје из навигације, откривања, претраге и бирача, а њене претраге, скенирања и освежавања се заустављају. Наслови које већ имате остају доступни.",
   "settings.disabledFacetsLastEnabled":
     "Бар једна врста медија мора остати укључена.",
+  "settings.thediscdbLookupLabel":
+    "Питај TheDiscDB који наслов на Blu-ray диску је филм",
+  "settings.thediscdbLookupHelp":
+    "Када је аутоматски увоз фасцикла Blu-ray диска, Scryer шаље TheDiscDB-у, услузи треће стране, отисак направљен од величина видео датотека диска, да би сазнао који наслов је филм. Ништа друго о вашој библиотеци или диску се не шаље.",
   "settings.srrdbFilenameRecoveryLabel":
     "Врати замагљена имена датотека са srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7380,6 +7411,8 @@ const sr: LocaleDictionary = {
     "Чекање на радника који има кодер из профила.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Чекање на радника чији кодер пише 10-битни видео.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Чека се радник чији ffmpeg пише Dolby Vision кодером из профила.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Чекање на радника довољно нове верзије за овај посао.",
   "transcoding.job.reason.attachmentsLost":
@@ -7417,9 +7450,28 @@ const sr: LocaleDictionary = {
     "Транскодирање се зауставило због интерне грешке у Scryer-у.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg се срушио током кодирања, па транскодирање није поново покушано. Оригинал је остао нетакнут.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Два дела филма са диска нису се чисто спојила, па датотека филма није направљена. Диск је остао какав је био.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Један део филма са диска нема исте записе као остатак, па датотека филма није направљена. Диск је остао какав је био.",
+  "transcoding.job.reason.discSourceChanged":
+    "Видео датотеке диска су се промениле након што је посао стављен у ред, па датотека филма није направљена. Увоз је задржан ради прегледа.",
+  "transcoding.job.reason.discAppendFailed":
+    "Додавање дела филма са диска у датотеку филма није успело. Диск је остао какав је био.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Филм са диска има Dolby Vision који није могао да се пренесе у датотеку филма: његови слојеви нису могли да се споје или профил транскодирања претвара само звук. Датотека филма није направљена. Диск је остао какав је био.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Dolby Vision ове датотеке не може да се пренесе у AV1 кодирање. То могу само Dolby Vision профили 7 и 8 у HEVC-у. Изаберите профил транскодирања који задржава HDR и одбацује Dolby Vision.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Ова датотека има Dolby Vision, који може да пренесе само 10-битно AV1 кодирање помоћу SVT-AV1 или libaom, а подешавања профила транскодирања то искључују.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Транскодирање је изгубило Dolby Vision из извора, па није додато у библиотеку.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Кодер не може да пише Dolby Vision: пишу га само SVT-AV1 и libaom, у 10 бита.",
   "transcoding.job.phase.encoding": "Кодирање",
   "transcoding.job.phase.assembling": "Спајање делова",
   "transcoding.job.phase.placing": "Провера и смештање",
+  "transcoding.job.phase.appending": "Додавање делова диска",
   "transcoding.job.source.mapped":
     "Чита извор са складишта мапираног на хосту радника.",
   "transcoding.job.source.link": "Чита извор преко везе.",
@@ -15036,10 +15088,46 @@ const sr: LocaleDictionary = {
   "savedFilters.skippedHere": "Услови који се овде не примењују: {{count}}",
   "savedFilters.savedOn": "Сачувано на: {{page}}",
   "savedFilters.defaultFor": "Подразумевано на:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Диск не наводи који од његових наслова је филм. Прегледајте га у Ручном увозу.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Аудио записи и записи титлова филма нису исти у свим деловима диска или један од њих не може да се пренесе. Прегледајте га у Ручном увозу.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Диск је и даље заштићен од копирања, па не може да се прочита.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Индекс диска или једна од његових плејлиста недостаје или не може да се прочита.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "Филм на овом диску има више од једног угла камере. Прегледајте га у Ручном увозу.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Овај диск покреће своје наслове из Java програма, па филм не може да се пронађе аутоматски. Прегледајте га у Ручном увозу.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Једини дуги наслови на овом диску заустављају се на статичној слици или чекају унос.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Овај диск није Blu-ray. Само Blu-ray дискови могу да се претворе у датотеку филма.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Диск се претвара у датотеку филма. Увоз се наставља када се то заврши.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Профил квалитета наслова нема профил транскодирања, па диск не може да се претвори у датотеку филма. Изаберите један у профилу квалитета или прегледајте диск у Ручном увозу.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Ово преузимање је фасцикла диска, а транскодирање је искључено на овом серверу, па не може да се претвори у датотеку филма. Преузимање се чува ради прегледа.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Део филма на овом диску не може чисто да се исече из свог клипа. Прегледајте га у Ручном увозу.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Филм на овом диску подељен је на више делова него што Scryer може да прочита као један извор. Прегледајте га у Ручном увозу.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Филм са овог диска има Dolby Vision, али Scryer не може да утврди који ток га носи, па диск није копиран. Прегледајте га у Ручном увозу.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Филм са овог диска има Dolby Vision, а профил транскодирања наслова би га изгубио: претвара само звук или кодира видео подешавањима која не могу да пренесу Dolby Vision. Изаберите профил транскодирања који кодира 10-битни AV1 помоћу SVT-AV1 или libaom, или профил који само копира, или прегледајте диск у Ручном увозу.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Овај наслов нема тај профил квалитета или је он искључен за овај наслов.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
     "Одредиште датотеке се већ чува за други профил квалитета овог наслова, па ово преузимање чека ручни увоз.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Други наслов из овог преузимања се већ претвара у филмску датотеку за овај увоз. Овај избор није употребљен: сачекајте да се копирање заврши или га откажите, па изаберите поново.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Диск овог преузимања је већ сместио датотеку филма у библиотеку, па се са њега не копира ниједан други наслов. Датотека у библиотеци се задржава.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Ово преузимање је већ сместило овај филм у библиотеку, па наслов копиран са његовог диска није поново увезен. Датотека у библиотеци је задржана.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
     "Датотека из библиотеке коју би ово заменило чува се за други профил квалитета овог наслова, па је остављена на месту.",
   "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
@@ -15175,6 +15263,10 @@ const sr: LocaleDictionary = {
   "transcoding.title": "Транскодирање",
   "transcoding.unavailable":
     "Транскодирање је доступно када су експерименталне функције укључене.",
+  "transcoding.disabledByEnvironment":
+    "Домаћин овог сервера је искључио транскодирање помоћу {{variable}}. Не може да се укључи из Scryer-а.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Транскодирање је на овом серверу искључио његов домаћин.",
   "transcoding.previewNotice":
     "Транскодирање је у прегледној фази. Ова подешавања се чувају, али још ништа не конвертује нити брише датотеке.",
   "transcoding.tab.settings": "Подешавања",
@@ -15206,6 +15298,11 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Ажурирај аутоматски",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Инсталира новија издања Scryer-овог ffmpeg-а када буду објављена. Инсталирана верзија остаје у употреби док се нова не провери.",
+  "transcoding.managedFfmpeg.enabled": "Транскодирај на овом рачунару",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Scryer-ов ffmpeg преузима послове транскодирања на овом рачунару. Подразумевано искључено.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Scryer-ов ffmpeg ће преузимати послове транскодирања на овом рачунару када буде инсталиран. Инсталација ово не укључује.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Овај рачунар је мали хост, па транскодира само на удаљеним радницима и SSH хостовима.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15277,6 +15374,8 @@ const sr: LocaleDictionary = {
   "transcoding.profile.new": "Нови профил",
   "transcoding.profile.notWholeNumber": "{{field}} мора бити цео број.",
   "transcoding.profile.saved": "Профил транскодирања је сачуван.",
+  "transcoding.profile.remux":
+    "Remux: видео и звук се копирају непромењени у Matroska датотеку. Ништа се поново не кодира.",
   "transcoding.profile.video": "Видео",
   "transcoding.profile.videoCopied": "Видео се копира непромењен.",
   "transcoding.qualityProfile.help":
@@ -15293,7 +15392,7 @@ const sr: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Оригинална датотека се задржава када је њено кодирање у библиотеци.",
   "transcoding.originalHelp.DELETE":
-    "Када је њено кодирање проверено и у библиотеци, оригинална датотека се уклања, у корпу за отпатке ако је укључена.",
+    "Када је њено кодирање проверено и у библиотеци, оригинална датотека се уклања, у корпу за отпатке ако је укључена. Код диска се цело преузимање, заједно са додацима, трајно брише када је „Уклони завршена“ укључено за његов клијент за преузимање. Торент прво завршава сидовање.",
   "transcoding.mediaInfo.sectionSource": "Кодирано из",
   "transcoding.mediaInfo.kind": "Порекло",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer транскодирање",
@@ -15524,8 +15623,6 @@ const sr: LocaleDictionary = {
     "Тај избор хардвера није понуђен за овај кодер.",
   "transcoding.refusal.nameRequired": "Унесите име.",
   "transcoding.refusal.nameTooLong": "Име је предуго.",
-  "transcoding.refusal.nothingToConvert":
-    "Укључите видео или звук: профил мора нешто да конвертује.",
   "transcoding.refusal.profileInUse":
     "Неки профил квалитета користи овај профил транскодирања. Прво поништите тај избор.",
   "transcoding.refusal.profileNameTaken":

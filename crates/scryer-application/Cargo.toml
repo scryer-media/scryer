@@ -85,6 +85,8 @@ blake3 = "1"
 # elsewhere); same output, for hashing whole rendered posters.
 blake3-scryer-media = "0.1"
 crc-turbo = { workspace = true }
+# TheDiscDB keys a disc by an MD5 over its clip sizes; the service defines it.
+md-5 = "0.11"
 rustls-pki-types = "1"
 url = "2"
 

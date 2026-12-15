@@ -794,7 +794,7 @@ pub(crate) fn numbering(tokens: &[Token], catalog: bool) -> Numbering {
                 .filter(|w| w.chars().any(|c| c.is_ascii_alphabetic()))
                 .count()
                 >= 3
-            && tail.chars().all(|c| c.is_ascii())
+            && tail.is_ascii()
         {
             last_phrase
         } else {

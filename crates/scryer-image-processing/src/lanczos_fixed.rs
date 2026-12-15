@@ -380,6 +380,7 @@ pub(super) struct Passes {
     across: Across,
     /// One output row from the ring rows starting at each of `rows`
     /// (offsets into the ring) and their weights.
+    #[allow(clippy::type_complexity)]
     down: fn(&[i16], &[usize], &[i16], &mut [u8]),
     /// RGB bytes spread to RGBA with alpha 255.
     widen: fn(&[u8], &mut [u8]),
@@ -639,7 +640,7 @@ mod neon {
         let base = out.as_mut_ptr();
         // SAFETY: `i < count` and `out` holds `count * 3` samples.
         let store = |i: usize, sums: int16x4_t| unsafe { store_three(base, count, i, sums) };
-        if len % 4 == 0 {
+        if len.is_multiple_of(4) {
             // Bytes of RGB pixels 0 and 1, then 2 and 3, of a 16-byte load,
             // each to four 16-bit lanes; index 255 gives zero.
             const LOW: [u8; 16] = [

@@ -1604,6 +1604,176 @@ pub struct ManualImportVideoFactsPayload {
     pub report: super::MediaProbeReportPayload,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+/// The codec of a Blu-ray audio stream, by the coding type the disc declares.
+pub enum ManualImportDiscAudioCodecValue {
+    /// Linear PCM.
+    #[graphql(name = "LPCM")]
+    Lpcm,
+    /// Dolby Digital.
+    #[graphql(name = "AC3")]
+    Ac3,
+    /// DTS.
+    #[graphql(name = "DTS")]
+    Dts,
+    /// Dolby TrueHD.
+    #[graphql(name = "TRUEHD")]
+    TrueHd,
+    /// Dolby Digital Plus.
+    #[graphql(name = "EAC3")]
+    Eac3,
+    /// DTS-HD High Resolution Audio.
+    #[graphql(name = "DTS_HD_HRA")]
+    DtsHdHra,
+    /// DTS-HD Master Audio.
+    #[graphql(name = "DTS_HD_MA")]
+    DtsHdMa,
+    /// A coding type not listed here.
+    #[graphql(name = "OTHER")]
+    Other,
+}
+
+impl From<scryer_application::DiscAudioCodec> for ManualImportDiscAudioCodecValue {
+    fn from(value: scryer_application::DiscAudioCodec) -> Self {
+        use scryer_application::DiscAudioCodec as Codec;
+        match value {
+            Codec::Lpcm => Self::Lpcm,
+            Codec::Ac3 => Self::Ac3,
+            Codec::Dts => Self::Dts,
+            Codec::TrueHd => Self::TrueHd,
+            Codec::Eac3 => Self::Eac3,
+            Codec::DtsHdHra => Self::DtsHdHra,
+            Codec::DtsHdMa => Self::DtsHdMa,
+            Codec::Other => Self::Other,
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+/// The channel layout a Blu-ray clip declares for an audio stream.
+pub enum ManualImportDiscAudioLayoutValue {
+    /// One channel.
+    Mono,
+    /// Two channels.
+    Stereo,
+    /// More than two channels; the disc does not state how many.
+    MultiChannel,
+    /// A stereo and a multi-channel presentation in one stream.
+    StereoAndMultiChannel,
+}
+
+impl From<scryer_application::DiscAudioLayout> for ManualImportDiscAudioLayoutValue {
+    fn from(value: scryer_application::DiscAudioLayout) -> Self {
+        use scryer_application::DiscAudioLayout as Layout;
+        match value {
+            Layout::Mono => Self::Mono,
+            Layout::Stereo => Self::Stereo,
+            Layout::MultiChannel => Self::MultiChannel,
+            Layout::StereoAndMultiChannel => Self::StereoAndMultiChannel,
+        }
+    }
+}
+
+#[derive(SimpleObject, Clone)]
+/// An audio stream of a Blu-ray title, as its stream list and clip declare it.
+pub struct ManualImportDiscAudioTrackPayload {
+    /// ISO 639-2 language code, or null when the disc states none.
+    pub language: Option<String>,
+    /// The stream's codec.
+    pub codec: ManualImportDiscAudioCodecValue,
+    /// Channel count, when the clip declares a mono or stereo layout; null otherwise.
+    pub channels: Option<i32>,
+    /// The channel layout the clip declares, or null when it declares none Scryer knows.
+    pub layout: Option<ManualImportDiscAudioLayoutValue>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A subtitle stream of a Blu-ray title.
+pub struct ManualImportDiscSubtitleTrackPayload {
+    /// ISO 639-2 language code, or null when the disc states none.
+    pub language: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A title of a Blu-ray folder that can be picked as the film.
+pub struct ManualImportDiscFolderTitlePayload {
+    /// The title's playlist id; send it as the disc selection's titleId.
+    pub id: String,
+    /// The title's length in seconds, or null when the disc did not establish one.
+    pub duration_seconds: Option<f64>,
+    /// Number of chapters.
+    pub chapter_count: i32,
+    /// Number of clips the title plays, one per play item.
+    pub clip_count: i32,
+    /// Number of camera angles.
+    pub angle_count: i32,
+    /// Audio streams of the title's first stream list, in player order.
+    pub audio_tracks: Vec<ManualImportDiscAudioTrackPayload>,
+    /// Subtitle streams of the title's first stream list, in player order.
+    pub subtitle_tracks: Vec<ManualImportDiscSubtitleTrackPayload>,
+    /// The title plays a Dolby Vision enhancement layer.
+    pub dolby_vision: bool,
+    /// Ids of the other listed titles that play exactly the same clips.
+    pub same_clips_as: Vec<String>,
+    /// Among this title and those in sameClipsAs, the one whose streams hold every other's, which automatic import copies; null when no listed title does or the title shares its clips with none.
+    pub same_clips_copied_title_id: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// The titles of a Blu-ray folder in a manual import, to pick the film from.
+pub struct ManualImportDiscFolderPayload {
+    /// Why automatic import holds this disc, as an import reason code; null when the disc names its film on its own.
+    pub hold_reason_code: Option<String>,
+    /// The title automatic selection chooses, or null when it holds the disc.
+    pub automatic_title_id: Option<String>,
+    /// How many titles the disc has, listed or not.
+    pub title_count: i32,
+    /// Every title that could be the film (long enough, not a still, not a loop), longest first, at most 20; the automatic choice is always among them.
+    pub titles: Vec<ManualImportDiscFolderTitlePayload>,
+}
+
+impl From<scryer_application::DiscFolderTitles> for ManualImportDiscFolderPayload {
+    fn from(value: scryer_application::DiscFolderTitles) -> Self {
+        let count = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
+        Self {
+            hold_reason_code: value.hold_reason.map(str::to_owned),
+            automatic_title_id: value.automatic_title_id,
+            title_count: count(value.title_count),
+            titles: value
+                .titles
+                .into_iter()
+                .map(|title| ManualImportDiscFolderTitlePayload {
+                    id: title.id,
+                    duration_seconds: title.duration_seconds,
+                    chapter_count: count(title.chapter_count),
+                    clip_count: count(title.clip_count),
+                    angle_count: i32::try_from(title.angle_count).unwrap_or(i32::MAX),
+                    audio_tracks: title
+                        .audio
+                        .into_iter()
+                        .map(|track| ManualImportDiscAudioTrackPayload {
+                            language: track.language,
+                            codec: track.codec.into(),
+                            channels: track.channels.map(i32::from),
+                            layout: track.layout.map(Into::into),
+                        })
+                        .collect(),
+                    subtitle_tracks: title
+                        .subtitles
+                        .into_iter()
+                        .map(|track| ManualImportDiscSubtitleTrackPayload {
+                            language: track.language,
+                        })
+                        .collect(),
+                    dolby_vision: title.dolby_vision,
+                    same_clips_as: title.same_clips_as,
+                    same_clips_copied_title_id: title.same_clips_copied_title_id,
+                })
+                .collect(),
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// Candidate file details used to preview a manual import selection.
 pub struct ManualImportFilePreviewPayload {
@@ -1615,6 +1785,8 @@ pub struct ManualImportFilePreviewPayload {
     pub size_bytes: Long,
     /// Media facts when the native content probe can identify the file.
     pub video_facts: Option<ManualImportVideoFactsPayload>,
+    /// For a movie, on the largest clip of a Blu-ray folder: the folder's titles to pick the film from; that clip stands for the disc. Null for every other file.
+    pub disc_folder: Option<ManualImportDiscFolderPayload>,
     /// Parsed quality label, or null when unavailable.
     pub quality: Option<String>,
     /// Parsed season number, or null when unavailable.

@@ -297,6 +297,81 @@ fn disc_review_rejection(message: impl Into<String>) -> ImportedFileRejection {
     }
 }
 
+/// A disc review hold whose cause travels as `reason`, a `media` code.
+fn coded_disc_review_rejection(
+    reason: &'static str,
+    message: impl Into<String>,
+) -> ImportedFileRejection {
+    ImportedFileRejection {
+        blocking_rule_codes: vec![reason.to_string()],
+        ..disc_review_rejection(message)
+    }
+}
+
+/// What kind of disc a source with a disc selection is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DiscSelectionSource {
+    /// An ISO image; its title is checked when the image is probed.
+    Image,
+    /// A clip in the `BDMV/STREAM` directory of a Blu-ray folder whose
+    /// titles include the chosen one.
+    BluRayFolder,
+}
+
+/// Whether `selection` can apply to `path`: the source must be a disc image
+/// or a clip of a Blu-ray folder, and a title chosen on a folder must be one
+/// of the folder's. A folder is read once, off the async runtime; an image
+/// is not read here.
+pub(crate) async fn disc_selection_source(
+    path: &Path,
+    selection: &scryer_media_types::DiscSelection,
+) -> Result<DiscSelectionSource, ImportedFileRejection> {
+    use crate::error_reasons::media as reasons;
+    if scryer_domain::is_disc_image(path) {
+        return Ok(DiscSelectionSource::Image);
+    }
+    let Some(root) = crate::import::disc_folder_pick::blu_ray_folder_root(path) else {
+        return Err(coded_disc_review_rejection(
+            reasons::DISC_SELECTION_REQUIRES_DISC,
+            "a disc title can only be chosen for an ISO image or a Blu-ray folder",
+        ));
+    };
+    if !selection.episode_mappings.is_empty() {
+        return Err(coded_disc_review_rejection(
+            reasons::DISC_EPISODE_MAPPINGS_REQUIRE_ISO_IMAGE,
+            "disc titles can be mapped to episodes only on an ISO image",
+        ));
+    }
+    let Some(title_id) = selection.title_id.as_deref() else {
+        // The automatic choice: the folder itself decides.
+        return Ok(DiscSelectionSource::BluRayFolder);
+    };
+    #[cfg(feature = "runtime-media-analysis")]
+    {
+        let Some(disc) = crate::import::disc_folder_pick::read_disc(root).await else {
+            return Err(coded_disc_review_rejection(
+                reasons::REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED,
+                "the Blu-ray folder could not be read to find the chosen title",
+            ));
+        };
+        if crate::media::disc_selection::find_title(&disc, title_id).is_none() {
+            return Err(coded_disc_review_rejection(
+                reasons::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
+                format!("the Blu-ray folder has no title {title_id}"),
+            ));
+        }
+        Ok(DiscSelectionSource::BluRayFolder)
+    }
+    #[cfg(not(feature = "runtime-media-analysis"))]
+    {
+        let _ = (root, title_id);
+        Err(coded_disc_review_rejection(
+            reasons::REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED,
+            "native disc inspection is not available in this build; the chosen title cannot be checked",
+        ))
+    }
+}
+
 fn import_source_changed_rejection(
     path: &Path,
     detail: impl std::fmt::Display,
@@ -1829,10 +1904,17 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
     bad_files: &TitleBadFiles,
     profile_slot: &scryer_domain::ProfileSlot,
 ) -> Result<PreparedImportCandidate, ImportedFileRejection> {
-    if disc_selection.is_some() && !scryer_domain::is_disc_image(path) {
-        return Err(disc_review_rejection(
-            "disc selection requires an ISO image",
-        ));
+    if let Some(selection) = disc_selection {
+        match disc_selection_source(path, selection).await? {
+            DiscSelectionSource::Image => {}
+            // The film of a Blu-ray folder is never one of its clips: the
+            // pick is honoured by importing the title itself, not this file.
+            DiscSelectionSource::BluRayFolder => {
+                return Err(disc_review_rejection(
+                    "a title chosen on a Blu-ray folder is not imported from one of its clips; the disc folder has been preserved",
+                ));
+            }
+        }
     }
     // The snapshot a second validation starts from, once one is needed.
     let mut revalidated = None;

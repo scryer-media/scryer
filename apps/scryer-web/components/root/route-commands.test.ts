@@ -249,3 +249,21 @@ test("list exclusions command is limited to list managers and opens its pane", (
   command.onSelect();
   assert.deepEqual(paths, ["/lists/exclusions"]);
 });
+
+test("the transcoding command is offered only while transcoding is available", () => {
+  const manager = user({
+    appPermissions: [
+      APP_PERMISSIONS.manageCatalogSettings,
+      APP_PERMISSIONS.manageSystemSettings,
+    ],
+  });
+  const offered = (transcodingAvailable: boolean) =>
+    buildRouteCommands({
+      t,
+      user: manager,
+      onNavigate: () => {},
+      transcodingAvailable,
+    }).some((command) => command.id === "settings-transcoding");
+  assert.equal(offered(true), true);
+  assert.equal(offered(false), false);
+});

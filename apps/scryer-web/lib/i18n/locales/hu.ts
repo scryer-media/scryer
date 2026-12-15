@@ -1617,6 +1617,8 @@ const hu: LocaleDictionary = {
     "Az újrapróbálandó importálási rekord nem található.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Az automatikus importálási újrapróbálások leálltak: az ismételt kísérletek nem jártak eredménnyel. Az ok elhárítása után próbálja újra az importálást.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "A lemezből nem lett filmfájl: a másolása befejeződés előtt leállt. Ellenőrizze a Kézi importálásban, hogy újra másolja, vagy másik címet válasszon.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
     "A mentett lemezkijelölés megváltozott, mielőtt a Scryer közzétette volna az importálás metaadatait.",
   "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
@@ -1799,6 +1801,8 @@ const hu: LocaleDictionary = {
     "A kézi importálási jelölt nem érhető el.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "A kézi importálás fájljai már nem érhetők el.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Ennek a letöltésnek egy másik, eltérő választásokkal indított kézi importálása már sorban áll vagy fut. Ez nem lett felhasználva: várja meg, amíg befejeződik, majd importáljon újra.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "A kézi importálás kijelölése megváltozott; nyissa meg újra az importálási párbeszédablakot.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2621,6 +2625,8 @@ const hu: LocaleDictionary = {
     "A lemezepizód-hozzárendelések túllépték a korlátot.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "A lemezepizód másik címhez tartozik, vagy már nem létezik.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Lemezcímet csak ISO-képfájlhoz vagy Blu-ray mappához lehet választani.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "A lemezkijelöléshez ISO-képfájl szükséges.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4875,6 +4881,30 @@ const hu: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Film importálása",
   "mediaInfo.discSkip": "Kihagyás (hozzárendeletlen)",
   "mediaInfo.discAutomaticChoice": "Automatikus: leghosszabb cím",
+  "mediaInfo.discFolderImport":
+    "Válassza ki, hogy ennek a Blu-ray mappának melyik címe a film. Csak az a cím lesz importálva.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Az átkódolás nem érhető el ezen a kiszolgálón, ezért itt nem választható lemezcím.",
+  "mediaInfo.discFolderHeld":
+    "Az automatikus importálás visszatartja ezt a lemezt: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Automatikus választás",
+  "mediaInfo.discFolderMoreTitles":
+    "A lemez {{count}} címéből {{shown}} elég hosszú ahhoz, hogy a film legyen; a többi nem jelenik meg.",
+  "mediaInfo.discFolderTitleFacts":
+    "Fejezetek {{chapters}} · Klipek {{clips}} · Kameraállások {{angles}}",
+  "mediaInfo.discFolderAudio": "Hang: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Feliratok: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips":
+    "Ugyanazokat a klipeket játssza le, mint {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "A legteljesebb sávlista, ezt másolja az automatikus importálás",
+  "mediaInfo.discAudioOtherCodec": "Egyéb kodek",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Sztereó",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Többcsatornás",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL":
+    "Sztereó + többcsatornás",
   "mediaInfo.discNoTitles":
     "Nem található támogatott lemezcím. A forrás a helyén marad.",
   "scoring.mandatoryRejection": "Kötelező követelmény nem teljesült",
@@ -6489,6 +6519,10 @@ const hu: LocaleDictionary = {
     "Médiatípus kikapcsolása mindenki számára. Eltűnik a navigációból, a felfedezésből, a keresésből és a választókból, keresései, átvizsgálásai és frissítései leállnak. A már meglévő címek elérhetők maradnak.",
   "settings.disabledFacetsLastEnabled":
     "Legalább egy médiatípusnak bekapcsolva kell maradnia.",
+  "settings.thediscdbLookupLabel":
+    "A TheDiscDB megkérdezése arról, hogy a Blu-ray melyik címe a film",
+  "settings.thediscdbLookupHelp":
+    "Ha egy automatikus importálás Blu-ray lemezmappa, a Scryer a lemez videofájljainak méretéből készült ujjlenyomatot küld a TheDiscDB-nek, egy külső szolgáltatásnak, hogy kiderítse, melyik cím a film. A könyvtáráról vagy a lemezről semmi mást nem küld el.",
   "settings.srrdbFilenameRecoveryLabel":
     "Álcázott fájlnevek helyreállítása az srrdb.com-ról",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7399,6 +7433,8 @@ const hu: LocaleDictionary = {
     "Várakozás egy olyan feldolgozóra, amely rendelkezik a profil kódolójával.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Várakozás egy olyan feldolgozóra, amelynek kódolója 10 bites videót ír.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Várakozás egy olyan feldolgozóra, amelynek ffmpeg-je a profil kódolójával Dolby Visiont ír.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Várakozás egy elég új feldolgozóra a feladat futtatásához.",
   "transcoding.job.reason.attachmentsLost":
@@ -7436,9 +7472,28 @@ const hu: LocaleDictionary = {
     "Az átkódolás a Scryer belső hibája miatt leállt.",
   "transcoding.job.reason.ffmpegCrashed":
     "Az ffmpeg összeomlott a kódolás közben, ezért a Scryer nem próbálta újra az átkódolást. Az eredeti változatlan maradt.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "A lemez filmjének két része nem illeszkedett tisztán egymáshoz, ezért nem készült filmfájl. A lemez változatlan maradt.",
+  "transcoding.job.reason.discTrackMismatch":
+    "A lemez filmjének egyik részében nem ugyanazok a sávok vannak, mint a többiben, ezért nem készült filmfájl. A lemez változatlan maradt.",
+  "transcoding.job.reason.discSourceChanged":
+    "A lemez videofájljai megváltoztak, miután a feladat sorba került, ezért nem készült filmfájl. Az importálás ellenőrzésre vár.",
+  "transcoding.job.reason.discAppendFailed":
+    "Nem sikerült a lemez filmjének egy részét hozzáadni a filmfájlhoz. A lemez változatlan maradt.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "A lemez filmje Dolby Visiont tartalmaz, amelyet nem lehetett átvinni a filmfájlba: a rétegeit nem lehetett egyesíteni, vagy az átkódolási profil csak a hangot alakítja át. Nem készült filmfájl. A lemez változatlan maradt.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Ennek a fájlnak a Dolby Visionje nem vihető át AV1 kódolásba. Csak a HEVC-ben lévő 7-es és 8-as Dolby Vision profil vihető át. Válasszon olyan átkódolási profilt, amely megtartja a HDR-t, és elhagyja a Dolby Visiont.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Ez a fájl Dolby Visiont tartalmaz, amelyet csak SVT-AV1-gyel vagy libaommal készült 10 bites AV1 kódolás képes megőrizni, az átkódolási profil beállításai pedig ezt kizárják.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Az átkódolás elvesztette a forrás Dolby Visionjét, ezért nem került be a könyvtárba.",
+  "transcoding.job.reason.guardDolbyVision":
+    "A kódoló nem tud Dolby Visiont írni: csak az SVT-AV1 és a libaom írja, 10 biten.",
   "transcoding.job.phase.encoding": "Kódolás",
   "transcoding.job.phase.assembling": "Darabok összefűzése",
   "transcoding.job.phase.placing": "Ellenőrzés és elhelyezés",
+  "transcoding.job.phase.appending": "Lemezrészek hozzáadása",
   "transcoding.job.source.mapped":
     "A forrást a feldolgozó gazdagépén leképezett tárolóról olvassa.",
   "transcoding.job.source.link": "A forrást a kapcsolaton keresztül olvassa.",
@@ -15029,10 +15084,46 @@ const hu: LocaleDictionary = {
   "savedFilters.skippedHere": "Itt nem érvényes feltételek: {{count}}",
   "savedFilters.savedOn": "Mentve itt: {{page}}",
   "savedFilters.defaultFor": "Alapértelmezett itt:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "A lemez nem jelzi, hogy melyik címe a film. Ellenőrizze a Kézi importálásban.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "A film hang- és feliratsávjai nem egyeznek a lemez minden részében, vagy valamelyik nem vihető át. Ellenőrizze a Kézi importálásban.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "A lemez még másolásvédett, ezért nem olvasható.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "A lemez indexe vagy valamelyik lejátszási listája hiányzik vagy nem olvasható.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "A lemezen lévő filmnek egynél több kameraállása van. Ellenőrizze a Kézi importálásban.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Ez a lemez Java-programokból indítja a címeit, ezért a film nem található meg automatikusan. Ellenőrizze a Kézi importálásban.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "A lemez egyetlen hosszú címei állóképen megállnak vagy bevitelre várnak.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Ez a lemez nem Blu-ray. Csak Blu-ray lemezekből lehet filmfájlt készíteni.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "A lemezből filmfájl készül. Az importálás akkor folytatódik, amikor elkészül.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "A cím minőségi profiljához nem tartozik átkódolási profil, ezért a lemezből nem készíthető filmfájl. Válasszon egyet a minőségi profilban, vagy ellenőrizze a Kézi importálásban.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Ez a letöltés egy lemezmappa, és az átkódolás ki van kapcsolva ezen a kiszolgálón, ezért nem készíthető belőle filmfájl. A letöltés ellenőrzésre megmarad.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "A lemezen lévő film egy része nem vágható ki tisztán a klipjéből. Ellenőrizze a Kézi importálásban.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "A lemezen lévő film több darabra oszlik, mint amennyit a Scryer egy forrásként be tud olvasni. Ellenőrizze a Kézi importálásban.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "A lemez filmje Dolby Visiont tartalmaz, de a Scryer nem tudja megállapítani, melyik stream hordozza, ezért a lemez nem lett átmásolva. Ellenőrizze a Kézi importálásban.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "A lemez filmje Dolby Visiont tartalmaz, és a cím átkódolási profilja elveszítené: csak a hangot alakítja át, vagy olyan beállításokkal kódolja a videót, amelyek nem tudják megőrizni a Dolby Visiont. Válasszon olyan átkódolási profilt, amely 10 bites AV1-et kódol SVT-AV1-gyel vagy libaommal, vagy olyat, amely csak másol, vagy ellenőrizze a Kézi importálásban.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Ennek a címnek nincs ilyen minőségi profilja, vagy ki van kapcsolva ennél a címnél.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
     "A fájl célhelye már a cím egy másik minőségi profiljához van fenntartva, így ez a letöltés kézi importálásra vár.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "A letöltés egy másik címéből már készül filmfájl ehhez az importáláshoz. Ez a választás nem lett felhasználva: várja meg, amíg a másolás befejeződik, vagy szakítsa meg, majd válasszon újra.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Ennek a letöltésnek a lemeze már elhelyezett egy filmfájlt a könyvtárban, ezért róla több cím nem lesz másolva. A könyvtárban lévő fájl megmarad.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Ez a letöltés már elhelyezte ezt a filmet a könyvtárban, ezért a lemezéről másolt cím nem lett újra importálva. A könyvtárban lévő fájl megmaradt.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
     "A könyvtárbeli fájl, amelyet ez lecserélne, a cím egy másik minőségi profiljához tartozik, így a helyén maradt.",
   "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
@@ -15171,6 +15262,10 @@ const hu: LocaleDictionary = {
   "transcoding.title": "Átkódolás",
   "transcoding.unavailable":
     "Az átkódolás a kísérleti funkciók bekapcsolásával érhető el.",
+  "transcoding.disabledByEnvironment":
+    "A kiszolgáló üzemeltetője a(z) {{variable}} változóval kikapcsolta az átkódolást. A Scryerből nem kapcsolható be.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Az átkódolást ezen a kiszolgálón az üzemeltetője kikapcsolta.",
   "transcoding.previewNotice":
     "Az átkódolás előzetes állapotban van. A Scryer menti ezeket a beállításokat, de egyelőre semmi sem konvertál vagy töröl fájlokat.",
   "transcoding.tab.settings": "Beállítások",
@@ -15203,6 +15298,11 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Automatikus frissítés",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "A Scryer a közzétételükkor telepíti az ffmpeg-jének újabb kiadásait. A telepített build addig használatban marad, amíg a Scryer nem ellenőrizte az újat.",
+  "transcoding.managedFfmpeg.enabled": "Átkódolás ezen a gépen",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "A Scryer ffmpeg-je átkódolási feladatokat vállal ezen a gépen. Alapértelmezés szerint ki van kapcsolva.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "A Scryer ffmpeg-je a telepítése után átkódolási feladatokat vállal ezen a gépen. A telepítés ezt nem kapcsolja be.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Ez a gép kis teljesítményű gazdagép, így csak távoli feldolgozókon és SSH-gazdagépeken kódol át.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15274,6 +15374,8 @@ const hu: LocaleDictionary = {
   "transcoding.profile.new": "Új profil",
   "transcoding.profile.notWholeNumber": "{{field}}: egész számnak kell lennie.",
   "transcoding.profile.saved": "Átkódolási profil mentve.",
+  "transcoding.profile.remux":
+    "Remux: a videó és a hang is változatlanul kerül át egy Matroska-fájlba. Semmi sincs újrakódolva.",
   "transcoding.profile.video": "Videó",
   "transcoding.profile.videoCopied": "A videó változatlanul átmásolódik.",
   "transcoding.qualityProfile.help":
@@ -15290,7 +15392,7 @@ const hu: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Az eredeti fájl megmarad, miután a kódolt változata a könyvtárba került.",
   "transcoding.originalHelp.DELETE":
-    "Amint a kódolt változat ellenőrizve van és a könyvtárba került, a Scryer eltávolítja az eredeti fájlt (a lomtárba, ha az be van kapcsolva).",
+    "Amint a kódolt változat ellenőrizve van és a könyvtárba került, a Scryer eltávolítja az eredeti fájlt (a lomtárba, ha az be van kapcsolva). Lemez esetén a teljes letöltés véglegesen törlődik az extrákkal együtt, ha a „Befejezettek eltávolítása” be van kapcsolva a letöltőkliensénél. A torrent előbb befejezi a seedelést.",
   "transcoding.mediaInfo.sectionSource": "Kódolás forrása",
   "transcoding.mediaInfo.kind": "Készítette",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-átkódolás",
@@ -15524,8 +15626,6 @@ const hu: LocaleDictionary = {
     "Ez a hardverválasztás nem érhető el ennél a kódolónál.",
   "transcoding.refusal.nameRequired": "Adjon meg egy nevet.",
   "transcoding.refusal.nameTooLong": "A név túl hosszú.",
-  "transcoding.refusal.nothingToConvert":
-    "Kapcsolja be a videót vagy a hangot: egy profilnak konvertálnia kell valamit.",
   "transcoding.refusal.profileInUse":
     "Egy minőségi profil használja ezt az átkódolási profilt. Előbb törölje azt a választást.",
   "transcoding.refusal.profileNameTaken":

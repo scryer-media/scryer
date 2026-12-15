@@ -70,6 +70,10 @@ impl From<TranscodeJobStateValue> for TranscodeJobState {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "TranscodeExecutor")]
 pub enum TranscodeExecutorValue {
+    /// Scryer's own managed ffmpeg.
+    ScryerFfmpeg,
+    /// An SSH transcode host.
+    SshHost,
     /// An enrolled remote worker, over the worker link.
     RemoteWorker,
 }
@@ -77,6 +81,8 @@ pub enum TranscodeExecutorValue {
 impl From<TranscodeExecutorKind> for TranscodeExecutorValue {
     fn from(value: TranscodeExecutorKind) -> Self {
         match value {
+            TranscodeExecutorKind::ScryerFfmpeg => Self::ScryerFfmpeg,
+            TranscodeExecutorKind::SshHost => Self::SshHost,
             TranscodeExecutorKind::RemoteWorker => Self::RemoteWorker,
         }
     }
@@ -142,8 +148,12 @@ impl From<scryer_application::transcoding::jobs::notice::PlanNotice> for Transco
 pub struct TranscodeJobPayload {
     /// The job's id.
     id: ID,
-    /// The media file being encoded.
-    media_file_id: ID,
+    /// The media file being encoded; null for a job that copies a disc
+    /// folder for an import.
+    media_file_id: Option<ID>,
+    /// The held import whose disc folder the job copies into one file;
+    /// null for a media file's job.
+    import_id: Option<ID>,
     /// The title the media file belongs to.
     title_id: ID,
     /// The episode the media file belongs to; null for a movie.
@@ -152,8 +162,9 @@ pub struct TranscodeJobPayload {
     profile_id: ID,
     /// The revision of the transcode profile the job was planned from.
     profile_revision: Long,
-    /// The kind of executor the job runs on.
-    executor: TranscodeExecutorValue,
+    /// The kind of executor the job was last given to; null until it first
+    /// starts.
+    executor: Option<TranscodeExecutorValue>,
     /// Where the job is.
     state: TranscodeJobStateValue,
     /// The worker the job is given to, while it has one.
@@ -214,12 +225,13 @@ impl From<TranscodeJob> for TranscodeJobPayload {
     fn from(job: TranscodeJob) -> Self {
         Self {
             id: ID(job.id),
-            media_file_id: ID(job.media_file_id),
+            media_file_id: job.subject.media_file_id().map(|id| ID(id.to_string())),
+            import_id: job.subject.import_id().map(|id| ID(id.to_string())),
             title_id: ID(job.title_id),
             episode_id: job.episode_id.map(ID),
             profile_id: ID(job.profile_id),
             profile_revision: Long(job.profile_revision),
-            executor: job.executor.into(),
+            executor: (job.run > 0).then(|| job.executor.into()),
             state: job.state.into(),
             worker_id: job.worker_id.map(ID),
             run: Long(i64::from(job.run)),
@@ -260,8 +272,12 @@ pub struct TranscodeJobPagePayload {
 pub struct WaitingTranscodeJobPayload {
     /// The job's id.
     id: ID,
-    /// The media file to encode.
-    media_file_id: ID,
+    /// The media file to encode; null for a job that copies a disc folder
+    /// for an import.
+    media_file_id: Option<ID>,
+    /// The held import whose disc folder the job copies into one file;
+    /// null for a media file's job.
+    import_id: Option<ID>,
     /// The title the media file belongs to.
     title_id: ID,
     /// The episode the media file belongs to; null for a movie.
@@ -287,7 +303,8 @@ impl From<WaitingTranscodeJob> for WaitingTranscodeJobPayload {
     fn from(job: WaitingTranscodeJob) -> Self {
         Self {
             id: ID(job.id),
-            media_file_id: ID(job.media_file_id),
+            media_file_id: job.subject.media_file_id().map(|id| ID(id.to_string())),
+            import_id: job.subject.import_id().map(|id| ID(id.to_string())),
             title_id: ID(job.title_id),
             episode_id: job.episode_id.map(ID),
             state: job.state.into(),

@@ -580,7 +580,7 @@ impl SourceTap {
         while self.seen.len() > MAX_SEEN_RANGES {
             let mut best: Option<(u64, u64)> = None;
             let mut prev: Option<u64> = None;
-            for (&s, _) in &self.seen {
+            for &s in self.seen.keys() {
                 if let Some(p) = prev {
                     let gap = s - self.seen[&p];
                     if best.is_none_or(|(_, g)| gap < g) {
@@ -881,6 +881,7 @@ struct Mp4State {
     digests: Option<Box<Digests>>,
     /// (track index, timestamp, key, offset, bytes so far) of the packet
     /// being handed on, for a chosen track.
+    #[allow(clippy::type_complexity)]
     cur: Option<(usize, Option<i64>, bool, u64, Vec<u8>)>,
     /// Packets of every stream handed on whole.
     packets: u64,
@@ -1369,27 +1370,27 @@ struct Checkpoint {
     snaps: Vec<TrackSnap>,
 }
 
-struct W(Vec<u8>);
+pub(crate) struct W(pub(crate) Vec<u8>);
 
 impl W {
-    fn u8(&mut self, v: u8) {
+    pub(crate) fn u8(&mut self, v: u8) {
         self.0.push(v);
     }
-    fn u64(&mut self, v: u64) {
+    pub(crate) fn u64(&mut self, v: u64) {
         self.0.extend_from_slice(&v.to_le_bytes());
     }
-    fn i64(&mut self, v: i64) {
+    pub(crate) fn i64(&mut self, v: i64) {
         self.0.extend_from_slice(&v.to_le_bytes());
     }
-    fn opt_u64(&mut self, v: Option<u64>) {
+    pub(crate) fn opt_u64(&mut self, v: Option<u64>) {
         self.u8(u8::from(v.is_some()));
         self.u64(v.unwrap_or(0));
     }
-    fn opt_i64(&mut self, v: Option<i64>) {
+    pub(crate) fn opt_i64(&mut self, v: Option<i64>) {
         self.u8(u8::from(v.is_some()));
         self.i64(v.unwrap_or(0));
     }
-    fn bytes(&mut self, b: &[u8]) {
+    pub(crate) fn bytes(&mut self, b: &[u8]) {
         self.u64(b.len() as u64);
         self.0.extend_from_slice(b);
     }
@@ -1407,10 +1408,10 @@ impl W {
     }
 }
 
-struct R<'a>(&'a [u8]);
+pub(crate) struct R<'a>(pub(crate) &'a [u8]);
 
 impl<'a> R<'a> {
-    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+    pub(crate) fn take(&mut self, n: usize) -> Option<&'a [u8]> {
         if self.0.len() < n {
             return None;
         }
@@ -1418,46 +1419,46 @@ impl<'a> R<'a> {
         self.0 = b;
         Some(a)
     }
-    fn u8(&mut self) -> Option<u8> {
+    pub(crate) fn u8(&mut self) -> Option<u8> {
         self.take(1).map(|b| b[0])
     }
-    fn bool(&mut self) -> Option<bool> {
+    pub(crate) fn bool(&mut self) -> Option<bool> {
         match self.u8()? {
             0 => Some(false),
             1 => Some(true),
             _ => None,
         }
     }
-    fn u64(&mut self) -> Option<u64> {
+    pub(crate) fn u64(&mut self) -> Option<u64> {
         Some(u64::from_le_bytes(self.take(8)?.try_into().ok()?))
     }
-    fn i64(&mut self) -> Option<i64> {
+    pub(crate) fn i64(&mut self) -> Option<i64> {
         Some(i64::from_le_bytes(self.take(8)?.try_into().ok()?))
     }
-    fn u32(&mut self) -> Option<u32> {
+    pub(crate) fn u32(&mut self) -> Option<u32> {
         u32::try_from(self.u64()?).ok()
     }
-    fn count(&mut self, most: usize) -> Option<usize> {
+    pub(crate) fn count(&mut self, most: usize) -> Option<usize> {
         usize::try_from(self.u64()?).ok().filter(|&n| n <= most)
     }
-    fn opt_u64(&mut self) -> Option<Option<u64>> {
+    pub(crate) fn opt_u64(&mut self) -> Option<Option<u64>> {
         let some = self.bool()?;
         let v = self.u64()?;
         Some(some.then_some(v))
     }
-    fn opt_i64(&mut self) -> Option<Option<i64>> {
+    pub(crate) fn opt_i64(&mut self) -> Option<Option<i64>> {
         let some = self.bool()?;
         let v = self.i64()?;
         Some(some.then_some(v))
     }
-    fn bytes(&mut self, most: u64) -> Option<Vec<u8>> {
+    pub(crate) fn bytes(&mut self, most: u64) -> Option<Vec<u8>> {
         let n = self.u64()?;
         if n > most {
             return None;
         }
         Some(self.take(usize::try_from(n).ok()?)?.to_vec())
     }
-    fn hash(&mut self) -> Option<[u8; 32]> {
+    pub(crate) fn hash(&mut self) -> Option<[u8; 32]> {
         self.take(32)?.try_into().ok()
     }
     fn tree(&mut self) -> Option<Tree> {

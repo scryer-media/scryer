@@ -1,6 +1,12 @@
 import * as React from "react";
-import { ManualDiscSelectionControl } from "./manual-disc-selection";
-import type { ManualDiscSelection } from "@/lib/utils/manual-import-video-facts";
+import {
+  ManualDiscFolderSelectionControl,
+  ManualDiscSelectionControl,
+} from "./manual-disc-selection";
+import type {
+  ManualDiscFolder,
+  ManualDiscSelection,
+} from "@/lib/utils/manual-import-video-facts";
 import { FileVideo } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +32,10 @@ import {
 } from "@/components/ui/table";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
-import { hasGraphQlErrorCode } from "@/lib/graphql/error-message";
+import {
+  graphQlErrorExtension,
+  hasGraphQlErrorCode,
+} from "@/lib/graphql/error-message";
 import {
   beginManualImportSelectionMutation,
   queueManualImportMutation,
@@ -41,6 +50,10 @@ import {
   type TitleQualityProfile,
 } from "@/lib/types/title-quality-profiles";
 import { qualityProfileRefusalMessage } from "@/lib/utils/quality-profile-refusal";
+import {
+  TRANSCODE_DISABLED_BY_ENVIRONMENT,
+  TRANSCODE_REFUSAL_KEYS,
+} from "@/lib/utils/transcode-error-message";
 import { type ManualImportVideoFacts } from "@/lib/utils/manual-import-video-facts";
 import {
   EpisodeTargetSelect,
@@ -95,6 +108,7 @@ type FilePreview = {
   fileName: string;
   sizeBytes: number;
   videoFacts: ManualImportVideoFacts | null;
+  discFolder?: ManualDiscFolder | null;
   quality: string | null;
   parsedSeason: number | null;
   parsedEpisodes: number[];
@@ -168,9 +182,17 @@ type ManualImportFileMapping = {
   discSelection?: import("@/lib/utils/manual-import-video-facts").ManualDiscSelection;
 };
 
+// A disc image, or the clip that stands for a Blu-ray folder: its target is
+// a disc selection, never the shared movie or episode target.
+function isDiscRow(file: FilePreview): boolean {
+  return (
+    file.fileName.toLowerCase().endsWith(".iso") || file.discFolder != null
+  );
+}
+
 // The target a file's preview suggests, or "unassigned" when it suggests none.
 function suggestedTargetValue(file: FilePreview): string {
-  if (file.fileName.toLowerCase().endsWith(".iso")) return UNASSIGNED;
+  if (isDiscRow(file)) return UNASSIGNED;
   const suggestedEpisodeIds =
     file.suggestedEpisodeIds.length > 0
       ? file.suggestedEpisodeIds
@@ -386,6 +408,14 @@ export function ManualImportDialog({
       }
 
       setArchivePluginRequired(false);
+      // A disc pick on a server whose host turned transcoding off.
+      if (
+        graphQlErrorExtension(err, "VALIDATION_ERROR", "reason") ===
+        TRANSCODE_DISABLED_BY_ENVIRONMENT
+      ) {
+        setError(t(TRANSCODE_REFUSAL_KEYS[TRANSCODE_DISABLED_BY_ENVIRONMENT]));
+        return;
+      }
       setError(qualityProfileRefusalMessage(err, qualityProfiles, fallback, t));
     },
     [qualityProfiles, t],
@@ -502,6 +532,18 @@ export function ManualImportDialog({
     },
     [],
   );
+  const handleDiscSelectionChange = React.useCallback(
+    (candidateId: string, selection: ManualDiscSelection | null) => {
+      setDiscSelections((previous) => {
+        const next = { ...previous };
+        if (selection) next[candidateId] = selection;
+        else delete next[candidateId];
+        return next;
+      });
+      handleMappingChange(candidateId, selection ? "__disc__" : UNASSIGNED);
+    },
+    [handleMappingChange],
+  );
 
   // One click fills the selected files, or every file when none is selected,
   // with what the preview resolved for it — the whole set for a file that
@@ -537,8 +579,7 @@ export function ManualImportDialog({
         withRowTargets(
           previous,
           rowsForBulkAction(files, selectedRows),
-          (file) =>
-            file.fileName.toLowerCase().endsWith(".iso") ? null : target,
+          (file) => (isDiscRow(file) ? null : target),
         ),
       );
     },
@@ -915,7 +956,18 @@ export function ManualImportDialog({
                           )}
                         </TableCell>
                         <TableCell>
-                          {file.fileName.toLowerCase().endsWith(".iso") ? (
+                          {file.discFolder ? (
+                            <ManualDiscFolderSelectionControl
+                              folder={file.discFolder}
+                              value={discSelections[file.candidateId] ?? null}
+                              onChange={(selection) =>
+                                handleDiscSelectionChange(
+                                  file.candidateId,
+                                  selection,
+                                )
+                              }
+                            />
+                          ) : file.fileName.toLowerCase().endsWith(".iso") ? (
                             <ManualDiscSelectionControl
                               disc={file.videoFacts?.disc ?? null}
                               report={file.videoFacts?.report}
@@ -925,19 +977,12 @@ export function ManualImportDialog({
                                 label: episodeTargetLabel(episode, t),
                               }))}
                               value={discSelections[file.candidateId] ?? null}
-                              onChange={(selection) => {
-                                setDiscSelections((previous) => {
-                                  const next = { ...previous };
-                                  if (selection)
-                                    next[file.candidateId] = selection;
-                                  else delete next[file.candidateId];
-                                  return next;
-                                });
-                                handleMappingChange(
+                              onChange={(selection) =>
+                                handleDiscSelectionChange(
                                   file.candidateId,
-                                  selection ? "__disc__" : UNASSIGNED,
-                                );
-                              }}
+                                  selection,
+                                )
+                              }
                             />
                           ) : facet === "MOVIE" ? (
                             <select

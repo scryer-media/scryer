@@ -184,6 +184,14 @@ impl AppServicesBuilder {
         self
     }
 
+    /// Turn transcoding off for the instance, as `SCRYER_DISABLE_TRANSCODING`
+    /// asks. Set after [`Self::with_runtime_environment`], which starts from
+    /// transcoding allowed.
+    pub fn with_transcoding_disabled_by_environment(mut self, disabled: bool) -> Self {
+        self.runtime.environment.transcoding_disabled_by_environment = disabled;
+        self
+    }
+
     pub fn with_download_client_category_snapshot_store(
         mut self,
         store: DownloadClientCategorySnapshotStore,
@@ -744,6 +752,14 @@ impl AppServicesBuilder {
         integrations.srrdb_filename_lookup,
         Arc<dyn crate::ports::SrrdbFilenameLookup>
     );
+    /// The lookup's answers are kept for a while, so an import and the manual
+    /// import dialog of the same disc ask the service once.
+    pub fn with_disc_db_lookup(mut self, value: Arc<dyn crate::ports::DiscDbLookup>) -> Self {
+        self.services.integrations.disc_db_lookup = RuntimeFeature::enabled(Arc::new(
+            crate::import::thediscdb::CachedDiscDbLookup::new(value),
+        ));
+        self
+    }
     // ── Lifecycle safety probes ─────────────────────────────────────────
     app_services_builder_setter!(
         with_media_server_playback_probe,

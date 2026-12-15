@@ -156,6 +156,8 @@ test("import blocks translate the code and suppress duplicated server prose", ()
     "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE",
     "IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE",
     "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE",
+    "IMPORT_DISC_TITLE_UNCLEAR",
+    "IMPORT_DISC_FORMAT_UNSUPPORTED",
   ]) {
     const item = queueItem({
       attentionReasonCode: code,
@@ -377,4 +379,13 @@ test("warned rows sort with the other attention states", () => {
     sorted.map((item) => item.displayState),
     ["DOWNLOADING", "WARNING"],
   );
+});
+
+test("an import hold's reason code maps to its translation key", () => {
+  assert.equal(
+    downloadQueue.importHoldReasonKey("IMPORT_DISC_TITLE_UNCLEAR"),
+    "error.reason.IMPORT_DISC_TITLE_UNCLEAR",
+  );
+  assert.equal(downloadQueue.importHoldReasonKey("IMPORT_NOT_A_CODE"), null);
+  assert.equal(downloadQueue.importHoldReasonKey("toString"), null);
 });

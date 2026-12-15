@@ -1637,6 +1637,8 @@ const el: LocaleDictionary = {
     "Δεν βρέθηκε η εγγραφή εισαγωγής για επανάληψη.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Οι αυτόματες επαναλήψεις εισαγωγής σταμάτησαν: οι επαναλαμβανόμενες προσπάθειες δεν σημείωσαν πρόοδο. Επαναλάβετε την εισαγωγή μόλις διορθωθεί η αιτία.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Ο δίσκος δεν μετατράπηκε σε αρχείο ταινίας: η αντιγραφή του τερματίστηκε πριν ολοκληρωθεί. Ελέγξτε τον στη Χειροκίνητη εισαγωγή για να τον αντιγράψετε ξανά ή να επιλέξετε άλλον τίτλο.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
     "Η αποθηκευμένη επιλογή δίσκου άλλαξε πριν δημοσιευτούν τα μεταδεδομένα εισαγωγής.",
   "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
@@ -1822,6 +1824,8 @@ const el: LocaleDictionary = {
     "Ο υποψήφιος χειροκίνητης εισαγωγής δεν είναι διαθέσιμος.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Τα αρχεία χειροκίνητης εισαγωγής δεν είναι πλέον διαθέσιμα.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Μια άλλη μη αυτόματη εισαγωγή αυτής της λήψης με άλλες επιλογές είναι ήδη στην ουρά ή εκτελείται. Αυτή δεν χρησιμοποιήθηκε: περιμένετε να ολοκληρωθεί και μετά κάντε ξανά εισαγωγή.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Η επιλογή χειροκίνητης εισαγωγής άλλαξε· ανοίξτε ξανά το παράθυρο εισαγωγής.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2651,6 +2655,8 @@ const el: LocaleDictionary = {
     "Ξεπεράστηκε το όριο αντιστοιχίσεων επεισοδίων δίσκου.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Το επεισόδιο δίσκου ανήκει σε άλλον τίτλο ή δεν υπάρχει πλέον.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Τίτλος δίσκου μπορεί να επιλεγεί μόνο για εικόνα ISO ή φάκελο Blu-ray.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Η επιλογή δίσκου απαιτεί εικόνα ISO.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4939,6 +4945,29 @@ const el: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Εισαγωγή ταινίας",
   "mediaInfo.discSkip": "Παράλειψη (χωρίς ανάθεση)",
   "mediaInfo.discAutomaticChoice": "Αυτόματα ο μεγαλύτερος τίτλος",
+  "mediaInfo.discFolderImport":
+    "Επιλέξτε ποιος τίτλος αυτού του φακέλου Blu-ray είναι η ταινία. Εισάγεται μόνο αυτός ο τίτλος.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Η διακωδικοποίηση δεν είναι διαθέσιμη σε αυτόν τον διακομιστή, οπότε δεν μπορεί να επιλεγεί τίτλος δίσκου εδώ.",
+  "mediaInfo.discFolderHeld":
+    "Η αυτόματη εισαγωγή κρατά αυτόν τον δίσκο σε αναμονή: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Αυτόματη επιλογή",
+  "mediaInfo.discFolderMoreTitles":
+    "{{shown}} από τους {{count}} τίτλους του δίσκου είναι αρκετά μεγάλοι για να είναι η ταινία· οι υπόλοιποι δεν εμφανίζονται.",
+  "mediaInfo.discFolderTitleFacts":
+    "Κεφάλαια {{chapters}} · Κλιπ {{clips}} · Γωνίες {{angles}}",
+  "mediaInfo.discFolderAudio": "Ήχος: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Υπότιτλοι: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Αναπαράγει τα ίδια κλιπ με {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Η πληρέστερη λίστα ροών, που αντιγράφεται από την αυτόματη εισαγωγή",
+  "mediaInfo.discAudioOtherCodec": "Άλλος κωδικοποιητής",
+  "mediaInfo.discAudioLayout.MONO": "Μονοφωνικό",
+  "mediaInfo.discAudioLayout.STEREO": "Στερεοφωνικό",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Πολυκαναλικό",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL":
+    "Στερεοφωνικό + πολυκαναλικό",
   "mediaInfo.discNoTitles":
     "Δεν βρέθηκαν υποστηριζόμενοι τίτλοι δίσκου. Η πηγή θα παραμείνει στη θέση της.",
   "scoring.mandatoryRejection": "Μια υποχρεωτική απαίτηση δεν ικανοποιήθηκε",
@@ -6595,6 +6624,10 @@ const el: LocaleDictionary = {
     "Απενεργοποιήστε έναν τύπο πολυμέσων για όλους. Αφαιρείται από την πλοήγηση, την ανακάλυψη, την αναζήτηση και τους επιλογείς, και σταματούν οι αναζητήσεις, οι σαρώσεις και οι ανανεώσεις του. Οι τίτλοι που ήδη έχετε παραμένουν προσβάσιμοι.",
   "settings.disabledFacetsLastEnabled":
     "Τουλάχιστον ένας τύπος πολυμέσων πρέπει να παραμένει ενεργός.",
+  "settings.thediscdbLookupLabel":
+    "Ερώτηση στο TheDiscDB για το ποιος τίτλος ενός Blu-ray είναι η ταινία",
+  "settings.thediscdbLookupHelp":
+    "Όταν μια αυτόματη εισαγωγή είναι φάκελος δίσκου Blu-ray, το Scryer στέλνει στο TheDiscDB, μια υπηρεσία τρίτου, ένα αποτύπωμα φτιαγμένο από τα μεγέθη των αρχείων βίντεο του δίσκου, για να βρει ποιος τίτλος είναι η ταινία. Τίποτε άλλο για τη βιβλιοθήκη σας ή τον δίσκο δεν αποστέλλεται.",
   "settings.srrdbFilenameRecoveryLabel":
     "Ανάκτηση συσκοτισμένων ονομάτων αρχείων από το srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7532,6 +7565,8 @@ const el: LocaleDictionary = {
     "Αναμονή για εργάτη που διαθέτει τον κωδικοποιητή του προφίλ.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Αναμονή για εργάτη του οποίου ο κωδικοποιητής γράφει βίντεο 10-bit.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Αναμονή για εργάτη του οποίου το ffmpeg γράφει Dolby Vision με τον κωδικοποιητή του προφίλ.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Αναμονή για εργάτη αρκετά νέας έκδοσης για αυτή την εργασία.",
   "transcoding.job.reason.attachmentsLost":
@@ -7569,9 +7604,28 @@ const el: LocaleDictionary = {
     "Η διακωδικοποίηση σταμάτησε λόγω εσωτερικού σφάλματος στο Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "Το ffmpeg κατέρρευσε κατά την κωδικοποίηση, οπότε η διακωδικοποίηση δεν δοκιμάστηκε ξανά. Το πρωτότυπο έμεινε όπως ήταν.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Δύο μέρη της ταινίας του δίσκου δεν ενώθηκαν καθαρά, οπότε δεν δημιουργήθηκε αρχείο ταινίας. Ο δίσκος έμεινε όπως ήταν.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Ένα μέρος της ταινίας του δίσκου δεν έχει τα ίδια κομμάτια με τα υπόλοιπα, οπότε δεν δημιουργήθηκε αρχείο ταινίας. Ο δίσκος έμεινε όπως ήταν.",
+  "transcoding.job.reason.discSourceChanged":
+    "Τα αρχεία βίντεο του δίσκου άλλαξαν αφού η εργασία μπήκε στην ουρά, οπότε δεν δημιουργήθηκε αρχείο ταινίας. Η εισαγωγή κρατείται για έλεγχο.",
+  "transcoding.job.reason.discAppendFailed":
+    "Η προσθήκη ενός μέρους της ταινίας του δίσκου στο αρχείο ταινίας απέτυχε. Ο δίσκος έμεινε όπως ήταν.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Η ταινία του δίσκου έχει Dolby Vision που δεν ήταν δυνατό να μεταφερθεί στο αρχείο ταινίας: τα επίπεδά του δεν ενώθηκαν ή το προφίλ διακωδικοποίησης μετατρέπει μόνο τον ήχο. Δεν δημιουργήθηκε αρχείο ταινίας. Ο δίσκος έμεινε όπως ήταν.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Το Dolby Vision αυτού του αρχείου δεν μπορεί να μεταφερθεί σε κωδικοποίηση AV1. Μόνο τα προφίλ Dolby Vision 7 και 8 σε HEVC μπορούν. Επιλέξτε προφίλ διακωδικοποίησης που διατηρεί το HDR και αφαιρεί το Dolby Vision.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Αυτό το αρχείο έχει Dolby Vision, που μόνο μια κωδικοποίηση AV1 10 bit με SVT-AV1 ή libaom μπορεί να μεταφέρει, και οι ρυθμίσεις του προφίλ διακωδικοποίησης το αποκλείουν.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Η διακωδικοποίηση έχασε το Dolby Vision της πηγής, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Ο κωδικοποιητής δεν μπορεί να γράψει Dolby Vision: μόνο το SVT-AV1 και το libaom το γράφουν, στα 10 bit.",
   "transcoding.job.phase.encoding": "Κωδικοποίηση",
   "transcoding.job.phase.assembling": "Ένωση τμημάτων",
   "transcoding.job.phase.placing": "Επαλήθευση και τοποθέτηση",
+  "transcoding.job.phase.appending": "Προσθήκη μερών δίσκου",
   "transcoding.job.source.mapped":
     "Διαβάζει την πηγή από αποθηκευτικό χώρο αντιστοιχισμένο στον υπολογιστή του εργάτη.",
   "transcoding.job.source.link": "Διαβάζει την πηγή μέσω της σύνδεσης.",
@@ -15349,10 +15403,46 @@ const el: LocaleDictionary = {
   "savedFilters.skippedHere": "Συνθήκες που δεν ισχύουν εδώ: {{count}}",
   "savedFilters.savedOn": "Αποθηκεύτηκε στη σελίδα {{page}}",
   "savedFilters.defaultFor": "Προεπιλογή σε:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Ο δίσκος δεν δείχνει ποιος από τους τίτλους του είναι η ταινία. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Τα κομμάτια ήχου και υποτίτλων της ταινίας δεν είναι ίδια σε όλα τα μέρη του δίσκου ή κάποιο από αυτά δεν μπορεί να μεταφερθεί. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Ο δίσκος εξακολουθεί να έχει προστασία αντιγραφής, οπότε δεν μπορεί να διαβαστεί.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Το ευρετήριο του δίσκου ή μία από τις λίστες αναπαραγωγής του λείπει ή δεν μπορεί να διαβαστεί.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "Η ταινία αυτού του δίσκου έχει περισσότερες από μία γωνίες λήψης. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Αυτός ο δίσκος ξεκινά τους τίτλους του από προγράμματα Java, οπότε η ταινία δεν μπορεί να βρεθεί αυτόματα. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Οι μόνοι μεγάλοι τίτλοι αυτού του δίσκου σταματούν σε στατική εικόνα ή περιμένουν ενέργεια.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Αυτός ο δίσκος δεν είναι Blu-ray. Μόνο δίσκοι Blu-ray μπορούν να γίνουν αρχείο ταινίας.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Ο δίσκος μετατρέπεται σε αρχείο ταινίας. Η εισαγωγή συνεχίζεται όταν τελειώσει.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Το προφίλ ποιότητας του τίτλου δεν έχει προφίλ διακωδικοποίησης, οπότε ο δίσκος δεν μπορεί να γίνει αρχείο ταινίας. Επιλέξτε ένα στο προφίλ ποιότητας ή ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Αυτή η λήψη είναι φάκελος δίσκου και η διακωδικοποίηση είναι απενεργοποιημένη σε αυτόν τον διακομιστή, οπότε δεν μπορεί να γίνει αρχείο ταινίας. Η λήψη διατηρείται για έλεγχο.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Ένα μέρος της ταινίας αυτού του δίσκου δεν μπορεί να κοπεί καθαρά από το κλιπ του. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Η ταινία αυτού του δίσκου είναι μοιρασμένη σε περισσότερα κομμάτια από όσα μπορεί να διαβάσει το Scryer ως μία πηγή. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Η ταινία αυτού του δίσκου έχει Dolby Vision, αλλά το Scryer δεν μπορεί να καταλάβει ποια ροή το μεταφέρει, οπότε ο δίσκος δεν αντιγράφηκε. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Η ταινία αυτού του δίσκου έχει Dolby Vision και το προφίλ διακωδικοποίησης του τίτλου θα το έχανε: μετατρέπει μόνο τον ήχο ή κωδικοποιεί το βίντεο με ρυθμίσεις που δεν μπορούν να μεταφέρουν Dolby Vision. Επιλέξτε προφίλ διακωδικοποίησης που κωδικοποιεί AV1 10 bit με SVT-AV1 ή libaom, ή ένα που μόνο αντιγράφει, ή ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Αυτός ο τίτλος δεν έχει αυτό το προφίλ ποιότητας ή είναι απενεργοποιημένο για αυτόν τον τίτλο.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
     "Ο προορισμός του αρχείου χρησιμοποιείται ήδη για άλλο προφίλ ποιότητας αυτού του τίτλου, οπότε αυτή η λήψη περιμένει χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Ένας άλλος τίτλος αυτής της λήψης μετατρέπεται ήδη σε αρχείο ταινίας για αυτήν την εισαγωγή. Αυτή η επιλογή δεν χρησιμοποιήθηκε: περιμένετε να ολοκληρωθεί η αντιγραφή ή ακυρώστε την και επιλέξτε ξανά.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Ο δίσκος αυτής της λήψης έχει ήδη τοποθετήσει ένα αρχείο ταινίας στη βιβλιοθήκη, οπότε δεν αντιγράφεται άλλος τίτλος από αυτόν. Το αρχείο της βιβλιοθήκης διατηρείται.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Αυτή η λήψη έχει ήδη τοποθετήσει αυτήν την ταινία στη βιβλιοθήκη, οπότε ο τίτλος που αντιγράφηκε από τον δίσκο της δεν εισήχθη ξανά. Το αρχείο της βιβλιοθήκης διατηρήθηκε.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
     "Το αρχείο βιβλιοθήκης που θα αντικαθιστούσε προορίζεται για άλλο προφίλ ποιότητας αυτού του τίτλου, οπότε παρέμεινε στη θέση του.",
   "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
@@ -15490,6 +15580,10 @@ const el: LocaleDictionary = {
   "transcoding.title": "Διακωδικοποίηση",
   "transcoding.unavailable":
     "Η διακωδικοποίηση είναι διαθέσιμη όταν είναι ενεργές οι πειραματικές λειτουργίες.",
+  "transcoding.disabledByEnvironment":
+    "Ο πάροχος φιλοξενίας αυτού του διακομιστή απενεργοποίησε τη διακωδικοποίηση με το {{variable}}. Δεν μπορεί να ενεργοποιηθεί από το Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Η διακωδικοποίηση έχει απενεργοποιηθεί σε αυτόν τον διακομιστή από τον πάροχο φιλοξενίας του.",
   "transcoding.previewNotice":
     "Η διακωδικοποίηση είναι σε προεπισκόπηση. Αυτές οι ρυθμίσεις αποθηκεύονται, αλλά τίποτα δεν μετατρέπει ή διαγράφει αρχεία ακόμα.",
   "transcoding.tab.settings": "Ρυθμίσεις",
@@ -15522,6 +15616,11 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Αυτόματη ενημέρωση",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Εγκατάσταση νεότερων εκδόσεων του ffmpeg του Scryer όταν δημοσιεύονται. Η εγκατεστημένη έκδοση παραμένει σε χρήση μέχρι να επαληθευτεί η νέα.",
+  "transcoding.managedFfmpeg.enabled": "Διακωδικοποίηση σε αυτό το μηχάνημα",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Το ffmpeg του Scryer αναλαμβάνει εργασίες διακωδικοποίησης σε αυτό το μηχάνημα. Απενεργοποιημένο από προεπιλογή.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Το ffmpeg του Scryer αναλαμβάνει εργασίες διακωδικοποίησης σε αυτό το μηχάνημα μόλις εγκατασταθεί. Η εγκατάσταση δεν το ενεργοποιεί.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Αυτό το μηχάνημα είναι μικρός κεντρικός υπολογιστής, οπότε διακωδικοποιεί μόνο σε απομακρυσμένους εργάτες και κεντρικούς υπολογιστές SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15595,6 +15694,8 @@ const el: LocaleDictionary = {
   "transcoding.profile.notWholeNumber":
     "Το πεδίο {{field}} πρέπει να είναι ακέραιος αριθμός.",
   "transcoding.profile.saved": "Το προφίλ διακωδικοποίησης αποθηκεύτηκε.",
+  "transcoding.profile.remux":
+    "Remux: το βίντεο και ο ήχος αντιγράφονται αμετάβλητα σε αρχείο Matroska. Τίποτα δεν επανακωδικοποιείται.",
   "transcoding.profile.video": "Βίντεο",
   "transcoding.profile.videoCopied": "Το βίντεο αντιγράφεται χωρίς αλλαγές.",
   "transcoding.qualityProfile.help":
@@ -15612,7 +15713,7 @@ const el: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Το πρωτότυπο αρχείο διατηρείται αφού η κωδικοποίησή του μπει στη βιβλιοθήκη.",
   "transcoding.originalHelp.DELETE":
-    "Μόλις η κωδικοποίησή του επαληθευτεί και μπει στη βιβλιοθήκη, το πρωτότυπο αρχείο αφαιρείται, στον Κάδο ανακύκλωσης όταν είναι ενεργός.",
+    "Μόλις η κωδικοποίησή του επαληθευτεί και μπει στη βιβλιοθήκη, το πρωτότυπο αρχείο αφαιρείται, στον Κάδο ανακύκλωσης όταν είναι ενεργός. Για δίσκο, ολόκληρη η λήψη διαγράφεται οριστικά, μαζί με τα πρόσθετα, όταν το «Αφαίρεση ολοκληρωμένων» είναι ενεργό για το πρόγραμμα λήψης της. Ένα torrent ολοκληρώνει πρώτα το seeding.",
   "transcoding.mediaInfo.sectionSource": "Κωδικοποιήθηκε από",
   "transcoding.mediaInfo.kind": "Δημιουργήθηκε από",
   "transcoding.mediaInfo.kind.TRANSCODE": "Διακωδικοποίηση Scryer",
@@ -15847,8 +15948,6 @@ const el: LocaleDictionary = {
     "Αυτή η επιλογή υλικού δεν προσφέρεται για αυτόν τον κωδικοποιητή.",
   "transcoding.refusal.nameRequired": "Εισαγάγετε όνομα.",
   "transcoding.refusal.nameTooLong": "Το όνομα είναι πολύ μεγάλο.",
-  "transcoding.refusal.nothingToConvert":
-    "Ενεργοποιήστε βίντεο ή ήχο: ένα προφίλ πρέπει να μετατρέπει κάτι.",
   "transcoding.refusal.profileInUse":
     "Ένα προφίλ ποιότητας χρησιμοποιεί αυτό το προφίλ διακωδικοποίησης. Καταργήστε πρώτα αυτή την επιλογή.",
   "transcoding.refusal.profileNameTaken":

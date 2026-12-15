@@ -28,9 +28,10 @@ use common::TestContext;
 use scryer_application::DownloadClientConfigRepository;
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{
-    AcquisitionScopeStateRepository, BlocklistRepository, ClientJobLocator, DownloadSubmission,
-    DownloadSubmissionPurpose, DownloadSubmissionRepository, ImportArtifactRepository,
-    ImportRepository, LibraryRepository, LibraryRootDraft, MediaFileRepository,
+    AcquisitionScopeStateRepository, BlocklistRepository, ClientJobLocator,
+    DownloadRegistryRepository, DownloadSubmission, DownloadSubmissionPurpose,
+    DownloadSubmissionRepository, ImportArtifactRepository, ImportRepository, LibraryRepository,
+    LibraryRootDraft, MediaFileRepository, ObservationResolution, ObservedClientJob,
     ReleaseAttemptRepository, SaveQualityProfileSettings, ShowRepository, SubmissionScope,
     TitleRepository, import_completed_download,
 };
@@ -44,7 +45,7 @@ use scryer_infrastructure_acquisition::downloads::config_store::DownloadClientCo
 use scryer_infrastructure_sql::types::SettingDefinitionSeed;
 use scryer_infrastructure_workflow::workflow::{
     file_importer::FsFileImporter,
-    stores::{DownloadSubmissionStore, ImportStore},
+    stores::{DownloadRegistryStore, DownloadSubmissionStore, ImportStore},
 };
 
 // ---------------------------------------------------------------------------
@@ -139,6 +140,28 @@ fn scryer_completed(
         ],
         posted_file_names: Vec::new(),
     }
+}
+
+/// Observe a completed client job the way the download poller does, which
+/// binds it to its download before its import starts.
+async fn observe_client_job(ctx: &TestContext, completed: &CompletedDownload) {
+    let resolution = DownloadRegistryStore::new(ctx.db.datastore())
+        .resolve_observation(&ObservedClientJob {
+            locator: ClientJobLocator::new(
+                Some(completed.client_id.as_str()),
+                completed.client_type.as_str(),
+                completed.download_client_item_id.as_str(),
+            ),
+            wire_token: None,
+            observed_name: Some(completed.name.clone()),
+            observed_at: chrono::Utc::now(),
+        })
+        .await
+        .expect("observe the client job");
+    assert!(
+        matches!(resolution, ObservationResolution::Resolved { .. }),
+        "the client job should bind: {resolution:?}"
+    );
 }
 
 async fn queue_import_record(ctx: &TestContext, completed: &CompletedDownload) -> String {
@@ -1578,6 +1601,8 @@ async fn import_movie_second_attempt_is_deduped() {
         "movie",
     );
 
+    observe_client_job(&ctx, &completed).await;
+
     // First import — should succeed.
     let first = import_completed_download(&app, &user, &completed)
         .await
@@ -1588,7 +1613,7 @@ async fn import_movie_second_attempt_is_deduped() {
     let second = import_completed_download(&app, &user, &completed)
         .await
         .expect("second import");
-    assert_eq!(second.decision, ImportDecision::Skipped);
+    assert_eq!(second.decision, ImportDecision::Skipped, "{second:?}");
     assert_eq!(second.skip_reason, Some(ImportSkipReason::AlreadyImported));
 }
 

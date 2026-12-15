@@ -29,6 +29,9 @@ pub struct SynthTrack {
     pub audio: Option<(f64, u64)>,
     /// A ContentEncodings payload.
     pub content_encodings: Option<Vec<u8>>,
+    /// BlockAdditionMapping elements, encoded, as the track entry carries
+    /// them.
+    pub block_addition_mappings: Option<Vec<u8>>,
 }
 
 impl SynthTrack {
@@ -50,6 +53,27 @@ impl SynthTrack {
             pixels: Some((1920, 1080)),
             audio: None,
             content_encodings: None,
+            block_addition_mappings: None,
+        }
+    }
+
+    /// An HEVC track as FFmpeg's muxer writes a copied stream: an hvcC
+    /// CodecPrivate declaring `length_size`-byte NAL lengths, a
+    /// DefaultDuration and the picture size. `level_idc` tells two such
+    /// tracks' records apart.
+    pub fn hevc(
+        number: u64,
+        uid: u64,
+        length_size: usize,
+        pixels: (u64, u64),
+        level_idc: u8,
+    ) -> Self {
+        Self {
+            codec_id: "V_MPEGH/ISO/HEVC".into(),
+            codec_private: Some(hevcc(length_size, level_idc)),
+            default_duration_ns: Some(41_708_333),
+            pixels: Some(pixels),
+            ..Self::video(number, uid)
         }
     }
 
@@ -75,6 +99,7 @@ impl SynthTrack {
             pixels: None,
             audio: Some((48_000.0, 2)),
             content_encodings: None,
+            block_addition_mappings: None,
         }
     }
 
@@ -96,6 +121,53 @@ impl SynthTrack {
             pixels: None,
             audio: Some((48_000.0, 8)),
             content_encodings: None,
+            block_addition_mappings: None,
+        }
+    }
+
+    /// A copied AC-3 stream as FFmpeg's muxer writes it: 32 ms frames
+    /// with a DefaultDuration, no CodecPrivate.
+    pub fn ac3(number: u64, uid: u64) -> Self {
+        Self {
+            number,
+            uid,
+            kind: 2,
+            codec_id: "A_AC3".into(),
+            codec_private: None,
+            default_duration_ns: Some(32_000_000),
+            codec_delay_ns: None,
+            seek_pre_roll_ns: None,
+            name: None,
+            language: Some("und".into()),
+            flag_default: Some(true),
+            flag_forced: None,
+            pixels: None,
+            audio: Some((48_000.0, 6)),
+            content_encodings: None,
+            block_addition_mappings: None,
+        }
+    }
+
+    /// A copied HDMV presentation graphics stream: one display set per
+    /// block, no DefaultDuration.
+    pub fn pgs(number: u64, uid: u64) -> Self {
+        Self {
+            number,
+            uid,
+            kind: 17,
+            codec_id: "S_HDMV/PGS".into(),
+            codec_private: None,
+            default_duration_ns: None,
+            codec_delay_ns: None,
+            seek_pre_roll_ns: None,
+            name: None,
+            language: Some("und".into()),
+            flag_default: Some(true),
+            flag_forced: None,
+            pixels: None,
+            audio: None,
+            content_encodings: None,
+            block_addition_mappings: None,
         }
     }
 
@@ -116,6 +188,7 @@ impl SynthTrack {
             pixels: None,
             audio: None,
             content_encodings: None,
+            block_addition_mappings: None,
         }
     }
 
@@ -142,6 +215,9 @@ impl SynthTrack {
         }
         if let Some(v) = &self.content_encodings {
             ebml::put_elem(&mut e, id::CONTENT_ENCODINGS, v);
+        }
+        if let Some(v) = &self.block_addition_mappings {
+            e.extend_from_slice(v);
         }
         if let Some(v) = self.codec_delay_ns {
             ebml::put_uint(&mut e, id::CODEC_DELAY, v);
@@ -194,6 +270,33 @@ impl SynthPacket {
             lacing: 0,
         }
     }
+}
+
+/// A minimal HEVC configuration record (hvcC) with no parameter set
+/// arrays: version 1, Main 10 at `level_idc`, `length_size`-byte NAL
+/// lengths (1, 2 or 4).
+pub fn hevcc(length_size: usize, level_idc: u8) -> Vec<u8> {
+    let mut h = vec![0u8; 23];
+    h[0] = 1; // configurationVersion
+    h[1] = 2; // general_profile_idc: Main 10
+    h[12] = level_idc;
+    h[13] = 0xF0; // min_spatial_segmentation_idc, reserved bits set
+    h[15] = 0xFC; // parallelismType
+    h[16] = 0xFD; // chroma_format_idc 4:2:0
+    h[17] = 0xFA; // bit_depth_luma_minus8 2
+    h[18] = 0xFA; // bit_depth_chroma_minus8 2
+    h[21] = 0x0C | ((length_size as u8).wrapping_sub(1) & 3);
+    h
+}
+
+/// NAL units as a length-prefixed HEVC sample, each length `size` bytes.
+pub fn length_prefixed(nals: &[Vec<u8>], size: usize) -> Vec<u8> {
+    let mut out = vec![];
+    for n in nals {
+        out.extend_from_slice(&(n.len() as u64).to_be_bytes()[8 - size..]);
+        out.extend_from_slice(n);
+    }
+    out
 }
 
 /// Deterministic opaque packet bytes for packet `index` of `track`.

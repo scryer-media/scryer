@@ -8,19 +8,24 @@
 //! connection. The file is read in pieces and written as the connection
 //! takes them; it is never held whole.
 //!
+//! The source is one file, or an ordered list of extents (a byte range of a
+//! file each) served as their concatenation, as a disc title is played from
+//! several clip files. A single file is the one extent that covers it.
+//!
 //! The bytes served are counted for the stall watch, how far ffmpeg has read
 //! the source is kept as the run's progress, and a read of the source
 //! that fails is recorded so the pass ends as a source failure rather than as
 //! ffmpeg's own.
 
 use std::io::SeekFrom;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt};
 
+use crate::transcoding::jobs::TranscodeSource;
 use crate::transcoding::jobs::read_progress::SourceReadProgress;
 
 /// The path ffmpeg asks for.
@@ -61,18 +66,89 @@ impl SourceCounters {
     }
 }
 
+/// The most extents one source may list.
+pub(crate) const MAX_EXTENTS: usize = 65_536;
+
+pub(crate) use crate::transcoding::jobs::SourceExtent;
+
+/// Why a list of extents cannot be served as one source.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum SourceExtentsError {
+    /// More extents than [`MAX_EXTENTS`].
+    #[error("a source lists {count} extents, more than {MAX_EXTENTS}")]
+    TooMany { count: usize },
+    /// The extents' lengths, or an extent's end in its file, do not fit in
+    /// 64 bits.
+    #[error("a source's extents are longer than can be addressed")]
+    TooLong,
+}
+
+/// The extents a source is served from, with where each one ends in the
+/// served bytes.
+#[derive(Debug)]
+struct Layout {
+    extents: Vec<SourceExtent>,
+    /// One past the last served byte of each extent, so the extent a byte
+    /// falls in is a binary search.
+    ends: Vec<u64>,
+}
+
 /// The source file one pass reads.
 #[derive(Clone, Debug)]
 pub struct SourceServer {
-    path: Arc<PathBuf>,
+    layout: Arc<Layout>,
     size: u64,
     counters: Arc<SourceCounters>,
 }
 
 impl SourceServer {
+    /// The server for a pass's source.
+    pub(crate) fn for_source(source: &TranscodeSource) -> Result<Self, SourceExtentsError> {
+        match source {
+            TranscodeSource::File { path, size } => Ok(Self::new(path.clone(), *size)),
+            TranscodeSource::Extents(extents) => Self::from_extents(extents.clone()),
+        }
+    }
+
     pub fn new(path: PathBuf, size: u64) -> Self {
+        Self::from_layout(Layout {
+            extents: vec![SourceExtent {
+                path,
+                offset: 0,
+                length: size,
+            }],
+            ends: vec![size],
+        })
+    }
+
+    /// A source served as the concatenation of `extents`, in order. Each
+    /// extent is taken as given: a file shorter than its extent ends the
+    /// response that reaches past it, recorded as a read failure.
+    pub(crate) fn from_extents(extents: Vec<SourceExtent>) -> Result<Self, SourceExtentsError> {
+        if extents.len() > MAX_EXTENTS {
+            return Err(SourceExtentsError::TooMany {
+                count: extents.len(),
+            });
+        }
+        let mut ends = Vec::with_capacity(extents.len());
+        let mut size = 0u64;
+        for extent in &extents {
+            extent
+                .offset
+                .checked_add(extent.length)
+                .ok_or(SourceExtentsError::TooLong)?;
+            size = size
+                .checked_add(extent.length)
+                .ok_or(SourceExtentsError::TooLong)?;
+            ends.push(size);
+        }
+        Ok(Self::from_layout(Layout { extents, ends }))
+    }
+
+    fn from_layout(layout: Layout) -> Self {
+        let size = layout.ends.last().copied().unwrap_or(0);
         Self {
-            path: Arc::new(path),
+            layout: Arc::new(layout),
             size,
             counters: Arc::new(SourceCounters::default()),
         }
@@ -185,7 +261,8 @@ impl SourceServer {
         }
     }
 
-    /// Write `length` bytes of the source from `start`. A source that reads
+    /// Write `length` bytes of the source from `start`, each extent's bytes
+    /// read from its own file, one file open at a time. A source that reads
     /// short or fails is recorded; a connection that goes is not a failure.
     async fn copy_range<S>(&self, stream: &mut S, start: u64, length: u64) -> Result<(), ()>
     where
@@ -194,30 +271,39 @@ impl SourceServer {
         let fail = || {
             self.counters.read_failed.store(true, Ordering::Relaxed);
         };
-        // Opened off the runtime with no time limit: a share that is slow to
-        // answer delays the range instead of failing the pass.
-        let path = self.path.clone();
-        let opened = tokio::task::spawn_blocking(move || {
-            crate::disk::Disk::process().open_blocking(&path, crate::disk::Open::read())
-        })
-        .await;
-        let mut file = match opened {
-            Ok(Ok(file)) => tokio::fs::File::from_std(file),
-            _ => {
-                fail();
-                return Err(());
-            }
-        };
-        if file.seek(SeekFrom::Start(start)).await.is_err() {
-            fail();
-            return Err(());
-        }
+        let layout = &self.layout;
+        // The first extent that ends past `start`: zero-length extents are
+        // passed over.
+        let mut index = layout.ends.partition_point(|&end| end <= start);
+        let mut file: Option<tokio::fs::File> = None;
         let mut left = length;
         let mut at = start;
         let mut buffer = vec![0u8; CHUNK];
         while left > 0 {
-            let want = left.min(CHUNK as u64) as usize;
-            let read = match file.read(&mut buffer[..want]).await {
+            while layout.ends.get(index).is_some_and(|&end| end <= at) {
+                index += 1;
+                file = None;
+            }
+            let (Some(extent), Some(&extent_end)) =
+                (layout.extents.get(index), layout.ends.get(index))
+            else {
+                // Asked past the end: the answer was sized from the same
+                // layout, so this does not happen.
+                fail();
+                return Err(());
+            };
+            let reading = match file.as_mut() {
+                Some(reading) => reading,
+                None => {
+                    let within = extent.offset + (at - (extent_end - extent.length));
+                    let opened = open_at(&extent.path, within)
+                        .await
+                        .inspect_err(|_| fail())?;
+                    file.insert(opened)
+                }
+            };
+            let want = left.min(extent_end - at).min(CHUNK as u64) as usize;
+            let read = match reading.read(&mut buffer[..want]).await {
                 Ok(0) | Err(_) => {
                     fail();
                     return Err(());
@@ -231,6 +317,23 @@ impl SourceServer {
         }
         stream.flush().await.map_err(|_| ())
     }
+}
+
+/// Open `path` and place it at `offset`. Opened off the runtime with no time
+/// limit: a share that is slow to answer delays the range instead of failing
+/// the pass.
+async fn open_at(path: &Path, offset: u64) -> Result<tokio::fs::File, ()> {
+    let path = path.to_path_buf();
+    let opened = tokio::task::spawn_blocking(move || {
+        crate::disk::Disk::process().open_blocking(&path, crate::disk::Open::read())
+    })
+    .await;
+    let mut file = match opened {
+        Ok(Ok(file)) => tokio::fs::File::from_std(file),
+        _ => return Err(()),
+    };
+    file.seek(SeekFrom::Start(offset)).await.map_err(|_| ())?;
+    Ok(file)
 }
 
 enum Answer {
@@ -521,5 +624,217 @@ mod tests {
             "a".repeat(MAX_HEAD_BYTES)
         );
         assert!(ask(&server, &request).await.is_empty());
+    }
+
+    /// One file per `(file length, extent offset, extent length)`, each with
+    /// its own byte pattern, served as extents; with the concatenation the
+    /// server should produce.
+    fn extent_bench(
+        specs: &[(usize, u64, u64)],
+    ) -> (tempfile::TempDir, SourceServer, Vec<u8>, Vec<SourceExtent>) {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let mut extents = Vec::new();
+        let mut expected = Vec::new();
+        for (index, &(file_length, offset, length)) in specs.iter().enumerate() {
+            let bytes: Vec<u8> = (0..file_length)
+                .map(|at| ((at * 7 + index * 101 + 13) % 251) as u8)
+                .collect();
+            let path = dir.path().join(format!("clip-{index:05}.m2ts"));
+            std::fs::write(&path, &bytes).expect("clip");
+            let from = offset as usize;
+            expected.extend_from_slice(&bytes[from..from + length as usize]);
+            extents.push(SourceExtent {
+                path,
+                offset,
+                length,
+            });
+        }
+        let server = SourceServer::from_extents(extents.clone()).expect("extents");
+        (dir, server, expected, extents)
+    }
+
+    fn range_request(range: &str) -> String {
+        format!("GET /source.mkv HTTP/1.1\r\nRange: bytes={range}\r\n\r\n")
+    }
+
+    /// Every closed range, and every open-ended one, equals the same slice
+    /// of the concatenation, with the head a single file would carry.
+    async fn every_range_matches(server: &SourceServer, expected: &[u8]) {
+        let size = expected.len();
+        for start in 0..size {
+            let (head, body) = split(&ask(server, &range_request(&format!("{start}-"))).await);
+            assert!(
+                head.contains(&format!("Content-Range: bytes {start}-{}/{size}", size - 1)),
+                "{start}-: {head}"
+            );
+            assert_eq!(body, expected[start..], "{start}-");
+            // Past the end is clamped, as for a single file.
+            for last in (start..size).chain([size + 5]) {
+                let (head, body) =
+                    split(&ask(server, &range_request(&format!("{start}-{last}"))).await);
+                let end = (last + 1).min(size);
+                assert!(
+                    head.contains(&format!("Content-Length: {}", end - start)),
+                    "{start}-{last}: {head}"
+                );
+                assert_eq!(body, expected[start..end], "{start}-{last}");
+            }
+        }
+        assert!(!server.counters().read_failed.load(Ordering::Relaxed));
+    }
+
+    #[tokio::test]
+    async fn one_extent_serves_every_range_of_its_slice() {
+        let (_dir, server, expected, _) = extent_bench(&[(60, 9, 41)]);
+        every_range_matches(&server, &expected).await;
+    }
+
+    #[tokio::test]
+    async fn two_extents_serve_every_range_across_their_boundary() {
+        let (_dir, server, expected, _) = extent_bench(&[(40, 0, 33), (50, 17, 29)]);
+        every_range_matches(&server, &expected).await;
+    }
+
+    #[tokio::test]
+    async fn many_extents_serve_every_range_including_zero_length_ones() {
+        let (_dir, server, expected, _) = extent_bench(&[
+            (10, 0, 0),
+            (30, 3, 11),
+            (25, 0, 1),
+            (40, 40, 0),
+            (40, 5, 23),
+            (20, 0, 20),
+            (12, 7, 0),
+            (64, 31, 29),
+            (9, 2, 7),
+            (15, 15, 0),
+        ]);
+        assert_eq!(expected.len(), 91);
+        every_range_matches(&server, &expected).await;
+    }
+
+    #[tokio::test]
+    async fn extents_report_their_summed_size_and_refuse_what_a_file_refuses() {
+        let (_dir, server, expected, _) = extent_bench(&[(30, 3, 11), (25, 0, 0), (40, 5, 23)]);
+        let size = expected.len();
+
+        let (head, body) = split(&ask(&server, "HEAD /source.mkv HTTP/1.1\r\n\r\n").await);
+        assert!(head.starts_with("HTTP/1.1 200 OK"), "{head}");
+        assert!(head.contains(&format!("Content-Length: {size}")), "{head}");
+        assert!(body.is_empty());
+
+        let (head, body) = split(&ask(&server, "GET /source.mkv HTTP/1.1\r\n\r\n").await);
+        assert!(head.starts_with("HTTP/1.1 200 OK"), "{head}");
+        assert!(head.contains(&format!("Content-Length: {size}")), "{head}");
+        assert_eq!(body, expected);
+
+        let (head, body) = split(&ask(&server, &range_request(&format!("{size}-"))).await);
+        assert!(head.starts_with("HTTP/1.1 416"), "{head}");
+        assert!(
+            head.contains(&format!("Content-Range: bytes */{size}")),
+            "{head}"
+        );
+        assert!(body.is_empty());
+
+        // A suffix range is refused as it is for a single file.
+        let (head, body) = split(&ask(&server, &range_request("-5")).await);
+        assert!(head.starts_with("HTTP/1.1 400"), "{head}");
+        assert!(body.is_empty());
+
+        assert_eq!(
+            server.counters().served.load(Ordering::Relaxed),
+            size as u64
+        );
+    }
+
+    #[tokio::test]
+    async fn extents_cross_chunks_with_a_boundary_inside_one() {
+        // The first extent ends 70,000 bytes in, inside the second 64 KiB
+        // chunk; the last starts past a zero-length extent.
+        let (_dir, server, expected, _) = extent_bench(&[
+            (100_000, 1_000, 70_000),
+            (90_000, 5, 80_000),
+            (10, 4, 0),
+            (30_000, 0, 30_000),
+        ]);
+        let size = expected.len();
+        assert_eq!(size, 180_000);
+
+        let (_, body) = split(&ask(&server, "GET /source.mkv HTTP/1.1\r\n\r\n").await);
+        assert_eq!(body, expected);
+        for (start, last) in [
+            (60_000, 150_000),
+            (69_990, 70_009),
+            (65_530, 65_545),
+            (0, 69_999),
+            (70_000, 149_999),
+            (149_999, 150_000),
+            (131_000, 179_999),
+        ] {
+            let (_, body) = split(&ask(&server, &range_request(&format!("{start}-{last}"))).await);
+            assert_eq!(body, expected[start..=last], "{start}-{last}");
+        }
+        let (_, body) = split(&ask(&server, &range_request("100000-")).await);
+        assert_eq!(body, expected[100_000..]);
+        let counters = server.counters();
+        assert!(!counters.read_failed.load(Ordering::Relaxed));
+        assert_eq!(counters.progress_due.load(Ordering::Relaxed), size as u64);
+    }
+
+    #[tokio::test]
+    async fn a_file_shorter_than_its_extent_ends_the_response_short() {
+        let (dir, _, expected, extents) = extent_bench(&[(30, 3, 20), (50, 10, 40), (20, 0, 20)]);
+        // The second file now holds 30 bytes past the extent's offset, not 40.
+        let truncated = &extents[1].path;
+        let bytes = std::fs::read(truncated).expect("clip");
+        std::fs::write(truncated, &bytes[..40]).expect("truncate");
+        let server = SourceServer::from_extents(extents).expect("extents");
+
+        let (head, body) = split(&ask(&server, "GET /source.mkv HTTP/1.1\r\n\r\n").await);
+        assert!(head.contains("Content-Length: 80"), "{head}");
+        assert_eq!(
+            body,
+            expected[..50],
+            "the bytes there are, and nothing after"
+        );
+        assert!(server.counters().read_failed.load(Ordering::Relaxed));
+
+        // A range that starts past the short end is no better.
+        let (_, body) = split(&ask(&server, &range_request("55-")).await);
+        assert!(body.is_empty());
+        drop(dir);
+    }
+
+    #[test]
+    fn extents_are_bounded_at_construction() {
+        let extent = |offset, length| SourceExtent {
+            path: PathBuf::from("clip.m2ts"),
+            offset,
+            length,
+        };
+        let too_many = vec![extent(0, 0); MAX_EXTENTS + 1];
+        assert_eq!(
+            SourceServer::from_extents(too_many).map(|_| ()),
+            Err(SourceExtentsError::TooMany {
+                count: MAX_EXTENTS + 1
+            })
+        );
+        assert!(SourceServer::from_extents(vec![extent(0, 0); MAX_EXTENTS]).is_ok());
+        assert_eq!(
+            SourceServer::from_extents(vec![
+                extent(0, u64::MAX / 2 + 1),
+                extent(0, u64::MAX / 2 + 1)
+            ])
+            .map(|_| ()),
+            Err(SourceExtentsError::TooLong)
+        );
+        assert_eq!(
+            SourceServer::from_extents(vec![extent(2, u64::MAX - 1)]).map(|_| ()),
+            Err(SourceExtentsError::TooLong)
+        );
+        let server = SourceServer::from_extents(vec![extent(0, 7), extent(9, 0), extent(4, 5)])
+            .expect("extents");
+        assert_eq!(server.size, 12);
+        assert_eq!(server.layout.ends, [7, 7, 12]);
     }
 }

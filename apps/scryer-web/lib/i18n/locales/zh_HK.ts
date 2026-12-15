@@ -1316,6 +1316,26 @@ const zh_HK: LocaleDictionary = {
   "mediaInfo.discImportMovie": "導入電影",
   "mediaInfo.discSkip": "略過 (未分配)",
   "mediaInfo.discAutomaticChoice": "自動選擇最長標題",
+  "mediaInfo.discFolderImport":
+    "請選擇此 Blu-ray 資料夾中哪個標題是正片。只會導入該標題。",
+  "mediaInfo.discFolderTranscodingOff":
+    "此伺服器無法使用轉碼，因此無法在這裏選擇光碟標題。",
+  "mediaInfo.discFolderHeld": "自動導入暫緩了此光碟：{{reason}}",
+  "mediaInfo.discFolderAutomatic": "自動選擇",
+  "mediaInfo.discFolderMoreTitles":
+    "光碟的 {{count}} 個標題中有 {{shown}} 個長度足以成為正片；其餘未列出。",
+  "mediaInfo.discFolderTitleFacts":
+    "章節 {{chapters}} · 片段 {{clips}} · 視角 {{angles}}",
+  "mediaInfo.discFolderAudio": "音訊：{{tracks}}",
+  "mediaInfo.discFolderSubtitles": "字幕：{{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "與 {{titles}} 播放相同的片段",
+  "mediaInfo.discFolderFullestStreams": "最完整的串流列表，自動匯入會複製它",
+  "mediaInfo.discAudioOtherCodec": "其他編解碼器",
+  "mediaInfo.discAudioLayout.MONO": "單聲道",
+  "mediaInfo.discAudioLayout.STEREO": "立體聲",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "多聲道",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "立體聲 + 多聲道",
   "mediaInfo.discNoTitles": "未找到支援的光碟標題。原始檔案將保留原位。",
   "scoring.mandatoryRejection": "未滿足強制要求",
   "scoring.finalScoreRejection": "最終評分不合格",
@@ -2897,6 +2917,9 @@ const zh_HK: LocaleDictionary = {
   "settings.disabledFacetsHelp":
     "為所有人關閉某個媒體類型。它會從導覽、探索、搜尋與選擇器中消失，其搜尋、掃描與重新整理也會停止。已擁有的作品仍可存取。",
   "settings.disabledFacetsLastEnabled": "至少必須保持一種媒體類型開啟。",
+  "settings.thediscdbLookupLabel": "向 TheDiscDB 查詢 Blu-ray 上哪個標題是正片",
+  "settings.thediscdbLookupHelp":
+    "當自動導入的是 Blu-ray 光碟資料夾時，Scryer 會把根據光碟影片檔案大小產生的指紋傳送給第三方服務 TheDiscDB，以確定哪個標題是正片。不會傳送有關媒體庫或光碟的其他任何資料。",
   "settings.srrdbFilenameRecoveryLabel": "通過 srrdb.com 恢復混淆的檔案名",
   "settings.srrdbFilenameRecoveryHelp":
     "當來自 SABnzbd 或 NZBGet 的自動導入包含名稱被混淆的影片檔案時，Scryer 會將每個檔案的 CRC-32 校驗和與大小發送到第三方服務 srrdb.com，以查詢原始檔案名。不會發送有關你的媒體庫或該檔案的其他任何資訊。硬碟上的檔案永遠不會被重命名。",
@@ -4216,6 +4239,8 @@ const zh_HK: LocaleDictionary = {
     "正在等待具備該設定檔編碼器的工作節點。",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "正在等待編碼器能寫入 10 位元影片的工作節點。",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "正在等待 ffmpeg 能以該設定檔編碼器寫入 Dolby Vision 的工作節點。",
   "transcoding.job.reason.waitingForNewerWorker":
     "正在等待版本夠新、能執行此工作的工作節點。",
   "transcoding.job.reason.attachmentsLost":
@@ -4252,9 +4277,28 @@ const zh_HK: LocaleDictionary = {
   "transcoding.job.reason.runPanicked": "轉碼因 Scryer 內部錯誤而停止。",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg 在編碼期間當機，因此沒有重試該轉碼，原檔案保持不變。",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "光碟正片的兩個部分無法乾淨地銜接，因此沒有產生影片檔案。光碟保持不變。",
+  "transcoding.job.reason.discTrackMismatch":
+    "光碟正片的某個部分與其餘部分的軌道不同，因此沒有產生影片檔案。光碟保持不變。",
+  "transcoding.job.reason.discSourceChanged":
+    "任務加入隊列後，光碟的影片檔案有所改變，因此沒有產生影片檔案。導入已暫停，等待檢查。",
+  "transcoding.job.reason.discAppendFailed":
+    "將光碟正片的一部分加入影片檔案失敗。光碟保持不變。",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "光碟正片的杜比視界無法帶入影片檔案：其圖層無法合併，或轉碼配置只轉換音訊。沒有製作影片檔案。光碟保持不變。",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "此檔案的杜比視界無法帶入 AV1 編碼。只有 HEVC 中的杜比視界 Profile 7 和 8 可以。請選擇保留 HDR 並捨棄杜比視界的轉碼配置。",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "此檔案帶有杜比視界，只有使用 SVT-AV1 或 libaom 的 10 位元 AV1 編碼才能保留，而轉碼配置的設定排除了這一點。",
+  "transcoding.job.reason.dolbyVisionLost":
+    "轉碼結果遺失了來源的杜比視界，因此未加入媒體庫。",
+  "transcoding.job.reason.guardDolbyVision":
+    "編碼器無法寫入杜比視界：只有 SVT-AV1 和 libaom 能寫入，並須為 10 位元。",
   "transcoding.job.phase.encoding": "編碼中",
   "transcoding.job.phase.assembling": "合併分段中",
   "transcoding.job.phase.placing": "正在驗證並放置",
+  "transcoding.job.phase.appending": "正在加入光碟分段",
   "transcoding.job.source.mapped":
     "從工作節點主機上映射的儲存空間讀取來源檔案。",
   "transcoding.job.source.link": "透過連線讀取來源檔案。",
@@ -10651,6 +10695,8 @@ const zh_HK: LocaleDictionary = {
     "手動導入候選項目無法使用。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "手動導入檔案已無法使用。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "此下載的另一個手動導入已在排隊或正在執行，且選擇不同。今次的選擇未有使用：請等待該導入完成，然後重新導入。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "手動導入選取已變更；請重新開啟導入對話框。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -11386,6 +11432,8 @@ const zh_HK: LocaleDictionary = {
     "超過光碟集數對應上限。",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "光碟集數屬於其他作品或已不存在。",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "只能為 ISO 映像檔或 Blu-ray 資料夾選擇光碟標題。",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "光碟選取需要 ISO 映像檔。",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -13503,6 +13551,43 @@ const zh_HK: LocaleDictionary = {
   "savedFilters.skippedHere": "此處不適用的條件：{{count}}",
   "savedFilters.savedOn": "儲存於{{page}}",
   "savedFilters.defaultFor": "預設用於：",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "光碟沒有說明哪個標題是正片。請在手動導入中檢查。",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "正片的音軌和字幕軌在光碟的各個部分並不相同，或者其中一條無法保留。請在手動導入中檢查。",
+  "error.reason.IMPORT_DISC_SCRAMBLED": "光碟仍受複製保護，因此無法讀取。",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "光碟的索引或其中一個播放清單缺失或無法讀取。",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "此光碟上的正片有多個鏡頭角度。請在手動導入中檢查。",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "此光碟透過 Java 程式啟動標題，因此無法自動找到正片。請在手動導入中檢查。",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "此光碟上僅有的長標題會停在靜止畫面或等待輸入。",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "此光碟不是 Blu-ray。只有 Blu-ray 光碟可以轉換為電影檔案。",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "正在將光碟轉換成影片檔案。完成後導入會繼續。",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "光碟未能轉換成影片檔案：複製在完成前已結束。請在手動導入中檢查，重新複製或選擇其他標題。",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "此標題的質素配置沒有轉碼配置，因此無法將光碟轉換成影片檔案。請在質素配置中選擇一個，或在手動導入中檢查。",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "此下載是光碟資料夾，而此伺服器已關閉轉碼，因此無法將其轉換成影片檔案。下載會保留以供檢查。",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "此光碟正片的某個部分無法從其片段中乾淨地切出。請在手動導入中檢查。",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "此光碟的正片分成的片段數量超過 Scryer 能作為一個來源讀取的上限。請在手動導入中檢查。",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "此光碟的正片帶有杜比視界，但 Scryer 無法判斷由哪個串流承載，因此沒有複製光碟。請在手動導入中檢查。",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "此光碟的正片帶有杜比視界，而此標題的轉碼配置會令其遺失：它只轉換音訊，或以無法保留杜比視界的設定編碼影像。請選擇使用 SVT-AV1 或 libaom 編碼 10 位元 AV1 的轉碼配置，或只複製的轉碼配置，或在手動導入中檢查。",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "此下載的另一個標題已在為本次導入轉換成影片檔案。此選擇未被使用：請等待該轉換完成或將其取消，然後重新選擇。",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "此下載的光碟已將一個電影檔案放入媒體庫，因此不會再從中複製其他標題。媒體庫中的檔案會保留。",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "此下載已將這部電影放入媒體庫，因此沒有再次匯入從其光碟複製的標題。媒體庫中的檔案已保留。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品沒有該質素設定檔，或該質素設定檔已對此作品關閉。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -13634,6 +13719,9 @@ const zh_HK: LocaleDictionary = {
   "notifications.clearAll": "全部清除",
   "transcoding.title": "轉碼",
   "transcoding.unavailable": "開啓實驗性功能後即可使用轉碼。",
+  "transcoding.disabledByEnvironment":
+    "此伺服器的託管方已透過 {{variable}} 關閉轉碼，無法在 Scryer 中開啓。",
+  "transcoding.refusal.disabledByEnvironment": "此伺服器的託管方已關閉轉碼。",
   "transcoding.previewNotice":
     "轉碼處於預覽階段。這些設定會被儲存，但目前還不會轉換或刪除任何檔案。",
   "transcoding.tab.settings": "設定",
@@ -13661,6 +13749,11 @@ const zh_HK: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "自動更新",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Scryer 的 ffmpeg 發佈新版本後自動安裝。在新組建通過驗證之前，會繼續使用已安裝的組建。",
+  "transcoding.managedFfmpeg.enabled": "在這部機器上轉碼",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "讓 Scryer 的 ffmpeg 在這部機器上接手轉碼工作。預設關閉。",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "安裝後，讓 Scryer 的 ffmpeg 在這部機器上接手轉碼工作。安裝本身不會開啟此項。",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "這部機器是小型主機，因此只在遠端工作節點和 SSH 主機上轉碼。",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -13727,6 +13820,8 @@ const zh_HK: LocaleDictionary = {
   "transcoding.profile.new": "新增配置",
   "transcoding.profile.notWholeNumber": "{{field}} 必須是整數。",
   "transcoding.profile.saved": "轉碼配置已儲存。",
+  "transcoding.profile.remux":
+    "重新封裝：影片和音訊都會原樣複製到 Matroska 檔案，不會重新編碼。",
   "transcoding.profile.video": "視像",
   "transcoding.profile.videoCopied": "視像按原樣複製。",
   "transcoding.qualityProfile.help": "用轉碼配置轉換此質素配置取得的檔案。",
@@ -13741,7 +13836,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.original.DELETE": "刪除原始檔案",
   "transcoding.originalHelp.KEEP": "編碼進入媒體庫後，原始檔案會保留。",
   "transcoding.originalHelp.DELETE":
-    "編碼經過驗證並進入媒體庫後，原始檔案會被移除；垃圾桶開啟時移入垃圾桶。",
+    "編碼經過驗證並進入媒體庫後，原始檔案會被移除；垃圾桶開啟時移入垃圾桶。對於光碟，如果其下載用戶端開啟了「移除已完成」，整個下載（包括花絮）會被永久刪除。種子會先完成做種。",
   "transcoding.mediaInfo.sectionSource": "編碼來源",
   "transcoding.mediaInfo.kind": "生成方式",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 轉碼",
@@ -13956,8 +14051,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.hardwareNotOffered": "該編碼器不提供此硬件選項。",
   "transcoding.refusal.nameRequired": "請輸入名稱。",
   "transcoding.refusal.nameTooLong": "名稱過長。",
-  "transcoding.refusal.nothingToConvert":
-    "請開啓視像或音訊：配置必須轉換某些內容。",
   "transcoding.refusal.profileInUse":
     "有質素配置正在使用此轉碼配置。請先清除該選擇。",
   "transcoding.refusal.profileNameTaken": "已存在同名的轉碼配置。",

@@ -256,6 +256,9 @@ export type RuleBuilderSchema = {
   /// Served by families whose actions each pick a subject. A family without
   /// subjects offers its outputs as one checklist.
   subjects?: readonly RuleBuilderSubject[];
+  /// Outputs not offered as a new choice. A row that already declares one
+  /// keeps it, so a saved rule still shows it and can remove it.
+  withheldOutputs?: ReadonlySet<string>;
   labels: {
     outputs: string;
     outputsHelp: string;
@@ -846,6 +849,12 @@ export function ruleBuilderActionEntries(
     if (!subject?.outputs.includes(output.id)) continue;
     if (taken.has(output.id) && output.id !== row.output) continue;
     const action = output.choice?.actionLabelKey;
+    if (
+      schema.withheldOutputs?.has(output.id) &&
+      output.id !== row.output &&
+      !(action && action === row.action)
+    )
+      continue;
     if (!action) {
       entries.push({ value: output.id, output });
     } else if (!actions.has(action)) {
@@ -896,7 +905,11 @@ export function ruleBuilderRowChoices(
     schema,
     ruleBuilderRowSubject(schema, row),
     action,
-  ).filter((output) => !taken.has(output.id) || output.id === row.output);
+  ).filter(
+    (output) =>
+      output.id === row.output ||
+      (!taken.has(output.id) && !schema.withheldOutputs?.has(output.id)),
+  );
 }
 
 /// Pick a row's action: an output, or an action with a required choice

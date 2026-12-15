@@ -2901,6 +2901,7 @@ impl AppUseCase {
     /// the restore. Failures here are logged, not returned: the file is already
     /// back on disk and the recycle entry is gone, so failing the restore would
     /// only misreport what happened.
+    #[allow(clippy::too_many_arguments)]
     async fn track_restored_recycled_file(
         &self,
         actor: &scryer_domain::User,

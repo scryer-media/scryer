@@ -49,6 +49,10 @@ pub(super) struct GlibcVersion(Vec<u32>);
 
 impl GlibcVersion {
     /// Two or three dot-separated decimal numbers; anything else is `None`.
+    #[cfg_attr(
+        not(any(test, all(target_os = "linux", target_env = "gnu"))),
+        allow(dead_code)
+    )]
     pub(super) fn parse(text: &str) -> Option<Self> {
         let mut parts = text
             .split('.')

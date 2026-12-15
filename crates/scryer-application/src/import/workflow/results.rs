@@ -298,6 +298,7 @@ async fn execute_history_retry(
                 // that found the library file is the source's own entry, is
                 // never taken for an import however much this attempt placed.
                 needs_reconciliation: error.requires_manual_reconciliation(),
+                disc_copy_end: None,
                 release_burned: false,
                 release_refused: false,
                 title_id: release_evidence
@@ -617,6 +618,39 @@ pub(crate) async fn should_remove_terminal_download(
     }
 }
 
+/// What the imports of a download say about its sources, for a cleanup
+/// without a claim of its own: read by its canonical id, or by its client
+/// entry when Scryer holds none. `None` when an import holds them, or when
+/// that could not be read, so nothing is removed or changed.
+async fn unclaimed_cleanup_sources(
+    app: &AppUseCase,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+    client_id: &str,
+    client_type: &str,
+    download_client_item_id: &str,
+) -> Option<crate::DownloadImportSources> {
+    let read = match canonical_download_id {
+        Some(download_id) => sources_held_by_import(app, download_id).await,
+        None => {
+            let locator = crate::ClientJobLocator::new(
+                Some(client_id).filter(|id| !id.trim().is_empty()),
+                client_type,
+                download_client_item_id,
+            );
+            sources_held_by_import_for_entry(app, &locator).await
+        }
+    };
+    match read {
+        Ok(sources) if sources.held => None,
+        Ok(sources) => Some(sources),
+        Err(error) => {
+            tracing::warn!(download_id = ?canonical_download_id, client_type, download_client_item_id, error = %error,
+                "could not tell whether the download's sources are still held; cleanup deferred until they read");
+            None
+        }
+    }
+}
+
 /// Remove a terminal download's entry from its client, subject to the
 /// seeding-aware gate.
 ///
@@ -783,6 +817,24 @@ async fn reconcile_terminal_download_cleanup(
                         Some(report(decision.reason, Some(SeedingReleaseAction::Removed)));
                 }
                 scryer_domain::SeedGoalMetAction::StopSeeding => {
+                    // Stopping changes the client's entry, so a download whose
+                    // sources an import holds is left seeding as it is.
+                    if record.is_none()
+                        && unclaimed_cleanup_sources(
+                            app,
+                            canonical_download_id,
+                            client_id,
+                            client_type,
+                            download_client_item_id,
+                        )
+                        .await
+                        .is_none()
+                    {
+                        return TerminalDownloadCleanup::gated(
+                            TerminalDownloadCleanupOutcome::RetryableFailure,
+                            report(decision.reason, None),
+                        );
+                    }
                     let stopped = stop_seeding_for_terminal_download(
                         app,
                         client_id,
@@ -881,22 +933,21 @@ async fn reconcile_terminal_download_cleanup(
     // no write.
     let mut library_holds_payload = library_holds_payload;
     let mut library_file_unsettled = library_file_unsettled.to_vec();
-    if record.is_none()
-        && let Some(download_id) = canonical_download_id
-    {
-        match sources_held_by_import(app, download_id).await {
-            Ok(sources) if sources.held => {
-                return TerminalDownloadCleanup::bare(
-                    TerminalDownloadCleanupOutcome::RetryableFailure,
-                );
-            }
-            Ok(sources) => {
+    if record.is_none() {
+        match unclaimed_cleanup_sources(
+            app,
+            canonical_download_id,
+            client_id,
+            client_type,
+            download_client_item_id,
+        )
+        .await
+        {
+            Some(sources) => {
                 library_holds_payload |= sources.library_holds_payload;
                 library_file_unsettled.extend(sources.library_file_unsettled);
             }
-            Err(error) => {
-                tracing::warn!(%download_id, error = %error,
-                    "could not tell whether the download's sources are still held; cleanup deferred until they read");
+            None => {
                 return TerminalDownloadCleanup::bare(
                     TerminalDownloadCleanupOutcome::RetryableFailure,
                 );
@@ -1640,6 +1691,17 @@ fn is_payload_class_file(path: &std::path::Path) -> bool {
         && (matches!(bytes[0], b'r' | b's' | b'z') || bytes[0].is_ascii_digit())
 }
 
+/// The folders that make up a Blu-ray disc folder, side by side in the folder
+/// that holds `BDMV`: the disc's own two, and what disc copying tools add.
+const DISC_PART_FOLDERS: &[&str] = &["BDMV", "CERTIFICATE", "AACS", "ANY!", "MAKEMKV"];
+/// The file disc copying tools leave beside those folders.
+const DISC_PART_FILES: &[&str] = &["disc.inf"];
+
+fn is_named_one_of(name: &std::ffi::OsStr, names: &[&str]) -> bool {
+    name.to_str()
+        .is_some_and(|name| names.iter().any(|part| name.eq_ignore_ascii_case(part)))
+}
+
 /// A job directory is Scryer's to sweep when its name is the release Scryer
 /// grabbed. Clients sanitise names differently (SABnzbd and NZBGet both strip
 /// or replace characters), so the comparison ignores everything but
@@ -1689,28 +1751,45 @@ fn earlier_entry_still_holds(
     )
 }
 
+/// Lists what cleanup may delete of the job directory `target`: its
+/// payload-class files. With `disc_let_go`, the job is a disc download whose
+/// title is in the library and whose import let it go, so the parts of each
+/// disc folder in it count too, whatever their type. A file beside those
+/// parts that is neither stays.
 // disk-guard: the inventory walks the job directory with one listing and one
 // lstat per entry, and must see a symlink planted a moment ago; the owner's
 // readings may be reused for up to a second.
 #[allow(clippy::disallowed_methods)]
 pub(crate) fn inventory_payload_directory_blocking(
     target: &std::path::Path,
+    disc_let_go: bool,
 ) -> AppResult<PayloadInventory> {
     let mut inventory = PayloadInventory {
         target: target.to_string_lossy().into_owned(),
         ..PayloadInventory::default()
     };
-    let mut stack = vec![(target.to_path_buf(), 0usize)];
+    let mut stack = vec![(target.to_path_buf(), 0usize, false)];
     let mut seen = 0usize;
     let io_error = |what: &str, path: &std::path::Path, error: std::io::Error| {
         AppError::Repository(format!("failed to {what} {}: {error}", path.display()))
     };
-    while let Some((directory, depth)) = stack.pop() {
-        let entries = std::fs::read_dir(&directory)
-            .map_err(|error| io_error("inventory download payload directory", &directory, error))?;
-        for entry in entries {
-            let entry = entry
-                .map_err(|error| io_error("read download payload directory", &directory, error))?;
+    while let Some((directory, depth, in_disc_part)) = stack.pop() {
+        let mut listed = Vec::new();
+        for entry in std::fs::read_dir(&directory)
+            .map_err(|error| io_error("inventory download payload directory", &directory, error))?
+        {
+            listed.push(entry.map_err(|error| {
+                io_error("read download payload directory", &directory, error)
+            })?);
+            if seen + listed.len() > PAYLOAD_INVENTORY_MAX_ENTRIES {
+                break;
+            }
+        }
+        let holds_disc = disc_let_go
+            && listed
+                .iter()
+                .any(|entry| is_named_one_of(&entry.file_name(), &["BDMV"]));
+        for entry in listed {
             seen += 1;
             if seen > PAYLOAD_INVENTORY_MAX_ENTRIES {
                 return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_PAYLOAD_DIRECTORY_TOO_MANY_ENTRIES_INVENTORY_SAFELY, format!(
@@ -1742,10 +1821,14 @@ pub(crate) fn inventory_payload_directory_blocking(
                     continue;
                 }
                 inventory.directories.push(relative);
-                stack.push((path, depth + 1));
+                let disc_part = in_disc_part
+                    || (holds_disc && is_named_one_of(&entry.file_name(), DISC_PART_FOLDERS));
+                stack.push((path, depth + 1, disc_part));
                 continue;
             }
-            if !metadata.is_file() || !is_payload_class_file(&path) {
+            let disc_part = in_disc_part
+                || (holds_disc && is_named_one_of(&entry.file_name(), DISC_PART_FILES));
+            if !metadata.is_file() || !(disc_part || is_payload_class_file(&path)) {
                 inventory.retained.push(relative);
                 continue;
             }
@@ -2380,6 +2463,8 @@ async fn run_host_payload_cleanup(
     // Scryer's own completed import records for this canonical job: the files
     // it actually imported from this payload, with the sizes it verified.
     let mut imported_sources: Vec<(std::path::PathBuf, Option<u64>)> = Vec::new();
+    // Whether one of them placed a disc's title and let the disc go.
+    let mut disc_let_go = false;
     if let Some(download_id) = canonical_download_id {
         let locator =
             crate::ClientJobLocator::new(Some(client_id), client_type, download_client_item_id);
@@ -2401,6 +2486,7 @@ async fn run_host_payload_cleanup(
             {
                 continue;
             }
+            disc_let_go |= crate::import_workflow::disc_import::disc_download_released(&import);
             let Some(result) = import
                 .result_json
                 .as_deref()
@@ -2552,7 +2638,7 @@ async fn run_host_payload_cleanup(
                     None => {
                         let walk_target = target.clone();
                         let inventory = tokio::task::spawn_blocking(move || {
-                            inventory_payload_directory_blocking(&walk_target)
+                            inventory_payload_directory_blocking(&walk_target, disc_let_go)
                         })
                         .await
                         .map_err(|error| {
@@ -3748,7 +3834,7 @@ mod move_import_source_cleanup_gate_tests {
             std::fs::write(directory.path().join(name), b"synthetic payload").expect("fixture");
         }
         let inventory =
-            super::inventory_payload_directory_blocking(directory.path()).expect("inventory");
+            super::inventory_payload_directory_blocking(directory.path(), false).expect("inventory");
         assert_eq!(inventory.entries.len(), 3);
         assert_eq!(inventory.retained, ["notes.unknown"]);
         // A different length makes the proof mismatch independent of timestamp resolution.
@@ -3801,7 +3887,7 @@ mod move_import_source_cleanup_gate_tests {
         std::fs::write(&rewritten, b"synthetic sidecar").expect("fixture");
         std::fs::write(&unknown, b"keep me").expect("fixture");
         let inventory =
-            super::inventory_payload_directory_blocking(directory.path()).expect("inventory");
+            super::inventory_payload_directory_blocking(directory.path(), false).expect("inventory");
         assert_eq!(inventory.entries.len(), 2);
         for entry in &inventory.entries {
             assert!(entry.record.is_some() && entry.earlier.is_none(), "{entry:?}");
@@ -3897,7 +3983,7 @@ mod move_import_source_cleanup_gate_tests {
         for name in added.iter().chain(["Movie.mkv", "Movie.nfo"].iter()) {
             std::fs::write(directory.path().join(name), b"synthetic payload").unwrap();
         }
-        let inventory = super::inventory_payload_directory_blocking(directory.path()).unwrap();
+        let inventory = super::inventory_payload_directory_blocking(directory.path(), false).unwrap();
         let mut retained = inventory.retained.clone();
         retained.sort();
         let mut expected = added.map(str::to_owned).to_vec();
@@ -3924,12 +4010,79 @@ mod move_import_source_cleanup_gate_tests {
         for name in ["Movie.iso", "Movie.nfo"] {
             std::fs::write(directory.path().join(name), b"synthetic payload").unwrap();
         }
-        let inventory = super::inventory_payload_directory_blocking(directory.path()).unwrap();
+        let inventory = super::inventory_payload_directory_blocking(directory.path(), false).unwrap();
         assert!(inventory.retained.is_empty());
         let result =
             super::remove_inventoried_payload_blocking(directory.path(), &inventory, &[]).unwrap();
         assert_eq!(result.removed, 2);
         assert!(result.directory_removed);
+    }
+
+    /// A disc download that was let go loses its whole disc folder, whatever
+    /// the types of the disc's own files. A file beside the disc's parts that
+    /// is no release file stays, and so does a folder of that name that is
+    /// not part of a disc.
+    #[test]
+    fn a_disc_let_go_is_cleaned_with_the_parts_of_its_disc_folder_only() {
+        let parts = [
+            "BDMV/index.bdmv",
+            "BDMV/PLAYLIST/00800.mpls",
+            "BDMV/CLIPINF/00010.clpi",
+            "BDMV/STREAM/00010.m2ts",
+            "BDMV/BACKUP/PLAYLIST/00800.mpls",
+            "BDMV/META/DL/bdmt_eng.xml",
+            "BDMV/JAR/00000.jar",
+            "CERTIFICATE/id.bdmv",
+            "ANY!/ANYDVD.cci",
+            "disc.inf",
+            "Extras/interview.mkv",
+        ];
+        let strangers = ["notes.unknown", "Other/CERTIFICATE/id.bdmv"];
+        for (disc_let_go, with_strangers) in [(true, false), (true, true), (false, false)] {
+            let case = format!("{disc_let_go} {with_strangers}");
+            let parent = tempfile::tempdir().unwrap();
+            let job = parent.path().join("Release");
+            let neighbour = parent.path().join("Neighbour/BDMV/index.bdmv");
+            let files: Vec<_> = parts
+                .iter()
+                .chain(strangers.iter().filter(|_| with_strangers))
+                .map(|name| job.join(name))
+                .chain([neighbour.clone()])
+                .collect();
+            for file in &files {
+                std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+                std::fs::write(file, b"synthetic disc file").unwrap();
+            }
+            let inventory =
+                super::inventory_payload_directory_blocking(&job, disc_let_go).unwrap();
+            let result =
+                super::remove_inventoried_payload_blocking(&job, &inventory, &[]).unwrap();
+
+            assert_eq!(
+                result.directory_removed,
+                disc_let_go && !with_strangers,
+                "{case}"
+            );
+            let mut left: Vec<&str> = parts
+                .iter()
+                .chain(&strangers)
+                .copied()
+                .filter(|name| job.join(name).exists())
+                .collect();
+            left.sort_unstable();
+            let mut expected: Vec<&str> = match (disc_let_go, with_strangers) {
+                (true, false) => Vec::new(),
+                (true, true) => strangers.to_vec(),
+                (false, _) => parts
+                    .iter()
+                    .copied()
+                    .filter(|name| !name.ends_with("m2ts") && !name.ends_with("mkv"))
+                    .collect(),
+            };
+            expected.sort_unstable();
+            assert_eq!(left, expected, "{case}");
+            assert_eq!(std::fs::read(&neighbour).unwrap(), b"synthetic disc file");
+        }
     }
 
     #[cfg(unix)]
@@ -3941,7 +4094,7 @@ mod move_import_source_cleanup_gate_tests {
         std::fs::write(&target, b"link target").unwrap();
         std::fs::write(directory.path().join("Movie.mkv"), b"synthetic video").unwrap();
         std::os::unix::fs::symlink(&target, directory.path().join("Linked.mkv")).unwrap();
-        let inventory = super::inventory_payload_directory_blocking(directory.path()).unwrap();
+        let inventory = super::inventory_payload_directory_blocking(directory.path(), false).unwrap();
         assert_eq!(inventory.retained, ["Linked.mkv"]);
         let result =
             super::remove_inventoried_payload_blocking(directory.path(), &inventory, &[]).unwrap();
@@ -3963,7 +4116,7 @@ mod move_import_source_cleanup_gate_tests {
         for name in ["Movie.m3u", "Movie.strm"] {
             std::fs::write(directory.path().join(name), "https://example.invalid/movie").unwrap();
         }
-        let inventory = super::inventory_payload_directory_blocking(directory.path()).unwrap();
+        let inventory = super::inventory_payload_directory_blocking(directory.path(), false).unwrap();
         assert!(inventory.retained.is_empty());
         let result =
             super::remove_inventoried_payload_blocking(directory.path(), &inventory, &[]).unwrap();

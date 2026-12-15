@@ -3499,7 +3499,7 @@ async fn the_poster_date_setting_announces_only_a_change() {
     };
     assert_eq!(
         deletion_date_announcements(&fixture).await,
-        [everything.clone()]
+        std::slice::from_ref(&everything)
     );
 
     fixture.set_poster_dates(true).await;

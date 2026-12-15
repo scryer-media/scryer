@@ -6639,6 +6639,7 @@ mod tests {
         let store = media_file_store(&services);
 
         // (name, own quality label, own width x height or none)
+        #[allow(clippy::type_complexity)]
         let seeds: [(&str, Option<&str>, Option<(i32, i32)>); 5] = [
             ("plain-labelled", Some("1080p"), None),
             ("plain-measured", Some("720p"), Some((3840, 2160))),
@@ -6776,6 +6777,7 @@ mod tests {
                 .map(|(title_id, tier)| (title_id, Some(tier)))
                 .collect::<Vec<_>>()
         };
+        #[allow(clippy::type_complexity)]
         let resolutions = |rows: &[(String, Option<String>, Option<String>, Option<String>)]| {
             rows.iter()
                 .map(|(title_id, resolution, ..)| (title_id.clone(), resolution.clone()))
@@ -6912,6 +6914,7 @@ mod tests {
         );
 
         let movie_media_after = movie_media().await;
+        #[allow(clippy::type_complexity)]
         let encoded_media =
             |rows: &[(String, Option<String>, Option<String>, Option<String>)]| {
                 rows.iter()

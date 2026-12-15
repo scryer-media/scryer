@@ -262,7 +262,7 @@ async fn execute_resolved_episode_import(
                 disc_selection,
                 release_listing_json,
                 bad_files,
-                &profile_slot,
+                profile_slot,
             )
             .await
             {
@@ -657,7 +657,7 @@ async fn execute_resolved_episode_import(
         disc_selection,
         release_listing_json,
         bad_files,
-        &profile_slot,
+        profile_slot,
     )
     .await
     {

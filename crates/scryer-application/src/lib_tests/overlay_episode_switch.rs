@@ -410,6 +410,7 @@ fn disabled_facets(facets: Vec<MediaFacet>) -> crate::UpdateGeneralSettings {
         disabled_facets: Some(facets),
         personalized_discovery_enabled: None,
         srrdb_filename_recovery_enabled: None,
+        thediscdb_lookup_enabled: None,
         keep_history_forever: None,
         history_retention_days: None,
         image_cache_max_size_mb: None,

@@ -1601,6 +1601,8 @@ const fi: LocaleDictionary = {
     "Uudelleen yritettävää tuontimerkintää ei löytynyt.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automaattiset tuonnin uudelleenyritykset lopetettiin: toistuvat yritykset eivät edistyneet. Yritä tuontia uudelleen, kun syy on korjattu.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Levyä ei muutettu elokuvatiedostoksi: sen kopiointi päättyi ennen kuin se valmistui. Tarkista se manuaalisessa tuonnissa kopioidaksesi sen uudelleen tai valitaksesi toisen nimikkeen.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
     "Tallennettu levyvalinta muuttui ennen tuonnin metatietojen julkaisua.",
   "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
@@ -1783,6 +1785,8 @@ const fi: LocaleDictionary = {
     "Manuaalisen tuonnin ehdokas ei ole käytettävissä.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Manuaalisen tuonnin tiedostot eivät ole enää saatavilla.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Tämän latauksen toinen manuaalinen tuonti muilla valinnoilla on jo jonossa tai käynnissä. Tätä ei käytetty: odota, että se valmistuu, ja tuo sitten uudelleen.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Manuaalisen tuonnin valinta muuttui; avaa tuontivalintaikkuna uudelleen.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2607,6 +2611,8 @@ const fi: LocaleDictionary = {
     "Levyn jaksokohdistusten raja ylittyi.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Levyn jakso kuuluu toiseen nimikkeeseen tai sitä ei ole enää olemassa.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Levyn nimikkeen voi valita vain ISO-levykuvalle tai Blu-ray-kansiolle.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Levyn valinta vaatii ISO-levykuvan.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4854,6 +4860,28 @@ const fi: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Tuo elokuva",
   "mediaInfo.discSkip": "Ohita (kohdistamaton)",
   "mediaInfo.discAutomaticChoice": "Automaattisesti pisin toistonimike",
+  "mediaInfo.discFolderImport":
+    "Valitse, mikä tämän Blu-ray-kansion nimike on elokuva. Vain se nimike tuodaan.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Transkoodaus ei ole käytettävissä tällä palvelimella, joten levyn nimikettä ei voi valita tässä.",
+  "mediaInfo.discFolderHeld":
+    "Automaattinen tuonti pysäyttää tämän levyn: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Automaattinen valinta",
+  "mediaInfo.discFolderMoreTitles":
+    "Levyn {{count}} nimikkeestä {{shown}} on tarpeeksi pitkiä ollakseen elokuva; muita ei näytetä.",
+  "mediaInfo.discFolderTitleFacts":
+    "Luvut {{chapters}} · Leikkeet {{clips}} · Kuvakulmat {{angles}}",
+  "mediaInfo.discFolderAudio": "Ääni: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Tekstitykset: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Toistaa samat leikkeet kuin {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Täydellisin raitaluettelo, jonka automaattinen tuonti kopioi",
+  "mediaInfo.discAudioOtherCodec": "Muu koodekki",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Monikanava",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + monikanava",
   "mediaInfo.discNoTitles":
     "Tuettuja levyn toistonimikkeitä ei löytynyt. Lähde jää paikalleen.",
   "scoring.mandatoryRejection": "Pakollinen vaatimus ei täyttynyt",
@@ -6458,6 +6486,10 @@ const fi: LocaleDictionary = {
     "Poista mediatyyppi käytöstä kaikilta. Se poistuu navigoinnista, löydöistä, hausta ja valitsimista, ja sen haut, tarkistukset ja päivitykset pysähtyvät. Jo olemassa olevat nimikkeet pysyvät saatavilla.",
   "settings.disabledFacetsLastEnabled":
     "Vähintään yhden mediatyypin on pysyttävä käytössä.",
+  "settings.thediscdbLookupLabel":
+    "Kysy TheDiscDB:ltä, mikä Blu-rayn nimike on elokuva",
+  "settings.thediscdbLookupHelp":
+    "Kun automaattinen tuonti on Blu-ray-levykansio, Scryer lähettää levyn videotiedostojen kooista muodostetun sormenjäljen TheDiscDB:lle, kolmannen osapuolen palvelulle, selvittääkseen, mikä nimike on elokuva. Muuta tietoa kirjastostasi tai levystä ei lähetetä.",
   "settings.srrdbFilenameRecoveryLabel":
     "Palauta hämärretyt tiedostonimet srrdb.comista",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7349,6 +7381,8 @@ const fi: LocaleDictionary = {
     "Odotetaan työntekijää, jolla on profiilin kooderi.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Odotetaan työntekijää, jonka kooderi kirjoittaa 10-bittistä videota.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Odotetaan työntekijää, jonka ffmpeg kirjoittaa Dolby Visionin profiilin kooderilla.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Odotetaan työntekijää, joka on riittävän uusi ajamaan tämän tehtävän.",
   "transcoding.job.reason.attachmentsLost":
@@ -7386,9 +7420,28 @@ const fi: LocaleDictionary = {
     "Transkoodaus pysähtyi Scryerin sisäiseen virheeseen.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg kaatui koodauksen aikana, joten transkoodausta ei yritetty uudelleen. Alkuperäinen jätettiin ennalleen.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Kaksi levyn elokuvan osaa ei liittynyt siististi yhteen, joten elokuvatiedostoa ei tehty. Levy jätettiin ennalleen.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Yhdessä levyn elokuvan osassa ei ole samoja raitoja kuin muissa, joten elokuvatiedostoa ei tehty. Levy jätettiin ennalleen.",
+  "transcoding.job.reason.discSourceChanged":
+    "Levyn videotiedostot muuttuivat sen jälkeen, kun työ lisättiin jonoon, joten elokuvatiedostoa ei tehty. Tuonti odottaa tarkastusta.",
+  "transcoding.job.reason.discAppendFailed":
+    "Levyn elokuvan osan lisääminen elokuvatiedostoon epäonnistui. Levy jätettiin ennalleen.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Levyn elokuvassa on Dolby Vision, jota ei voitu siirtää elokuvatiedostoon: sen kerroksia ei voitu yhdistää, tai transkoodausprofiili muuntaa vain äänen. Elokuvatiedostoa ei tehty. Levy jätettiin ennalleen.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Tämän tiedoston Dolby Visionia ei voi siirtää AV1-koodaukseen. Vain HEVC:n Dolby Vision -profiilit 7 ja 8 voi siirtää. Valitse transkoodausprofiili, joka säilyttää HDR:n ja jättää Dolby Visionin pois.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Tässä tiedostossa on Dolby Vision, jonka vain SVT-AV1:llä tai libaomilla tehty 10-bittinen AV1-koodaus voi säilyttää, ja transkoodausprofiilin asetukset estävät sen.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Transkoodaus menetti lähteen Dolby Visionin, joten sitä ei lisätty kirjastoon.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Kooderi ei voi kirjoittaa Dolby Visionia: vain SVT-AV1 ja libaom kirjoittavat sitä, 10-bittisenä.",
   "transcoding.job.phase.encoding": "Koodataan",
   "transcoding.job.phase.assembling": "Yhdistetään osia",
   "transcoding.job.phase.placing": "Varmistetaan ja sijoitetaan",
+  "transcoding.job.phase.appending": "Lisätään levyn osia",
   "transcoding.job.source.mapped":
     "Lukee lähteen työntekijän isännälle kohdistetusta tallennustilasta.",
   "transcoding.job.source.link": "Lukee lähteen yhteyden kautta.",
@@ -14972,10 +15025,46 @@ const fi: LocaleDictionary = {
   "savedFilters.skippedHere": "Ehdot, jotka eivät päde täällä: {{count}}",
   "savedFilters.savedOn": "Tallennettu sivulla {{page}}",
   "savedFilters.defaultFor": "Oletuksena:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Levy ei kerro, mikä sen nimikkeistä on elokuva. Tarkista se Manuaalisessa tuonnissa.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Elokuvan ääni- ja tekstitysraidat eivät ole samat levyn kaikissa osissa, tai jotakin niistä ei voi siirtää. Tarkista se Manuaalisessa tuonnissa.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Levy on yhä kopiosuojattu, joten sitä ei voi lukea.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Levyn hakemisto tai jokin sen soittolistoista puuttuu tai sitä ei voi lukea.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "Tämän levyn elokuvassa on useampi kuin yksi kuvakulma. Tarkista se Manuaalisessa tuonnissa.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Tämä levy käynnistää nimikkeensä Java-ohjelmista, joten elokuvaa ei löydetä automaattisesti. Tarkista se Manuaalisessa tuonnissa.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Tämän levyn ainoat pitkät nimikkeet pysähtyvät pysäytyskuvaan tai odottavat syötettä.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Tämä levy ei ole Blu-ray. Vain Blu-ray-levyistä voi tehdä elokuvatiedoston.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Levystä tehdään elokuvatiedostoa. Tuonti jatkuu, kun se on valmis.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Nimikkeen laatuprofiililla ei ole transkoodausprofiilia, joten levystä ei voi tehdä elokuvatiedostoa. Valitse sellainen laatuprofiiliin tai tarkista levy Manuaalisessa tuonnissa.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Tämä lataus on levykansio, ja transkoodaus on poistettu käytöstä tällä palvelimella, joten siitä ei voi tehdä elokuvatiedostoa. Lataus säilytetään tarkistusta varten.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Osaa tämän levyn elokuvasta ei voi leikata siististi leikkeestään. Tarkista se Manuaalisessa tuonnissa.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Tämän levyn elokuva on jaettu useampaan osaan kuin Scryer voi lukea yhtenä lähteenä. Tarkista se Manuaalisessa tuonnissa.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Tämän levyn elokuvassa on Dolby Vision, mutta Scryer ei pysty päättelemään, mikä virta sitä kantaa, joten levyä ei kopioitu. Tarkista se Manuaalisessa tuonnissa.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Tämän levyn elokuvassa on Dolby Vision, ja nimikkeen transkoodausprofiili menettäisi sen: se muuntaa vain äänen tai koodaa videon asetuksilla, jotka eivät voi säilyttää Dolby Visionia. Valitse transkoodausprofiili, joka koodaa 10-bittistä AV1:tä SVT-AV1:llä tai libaomilla, tai sellainen, joka vain kopioi, tai tarkista levy Manuaalisessa tuonnissa.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tällä nimikkeellä ei ole kyseistä laatuprofiilia, tai se on kytketty pois tältä nimikkeeltä.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
     "Tiedoston kohde on jo varattu tämän nimikkeen toiselle laatuprofiilille, joten tämä lataus odottaa manuaalista tuontia.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Tämän latauksen toisesta nimikkeestä tehdään jo elokuvatiedostoa tätä tuontia varten. Tätä valintaa ei käytetty: odota, että kopiointi valmistuu, tai peruuta se ja valitse sitten uudelleen.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Tämän latauksen levy on jo tuonut elokuvatiedoston kirjastoon, joten siltä ei kopioida muita nimikkeitä. Kirjaston tiedosto säilytetään.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Tämä lataus on jo tuonut tämän elokuvan kirjastoon, joten sen levyltä kopioitua nimikettä ei tuotu uudelleen. Kirjaston tiedosto säilytettiin.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
     "Kirjaston tiedosto, jonka tämä korvaisi, on varattu tämän nimikkeen toiselle laatuprofiilille, joten se jätettiin paikalleen.",
   "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
@@ -15112,6 +15201,10 @@ const fi: LocaleDictionary = {
   "transcoding.title": "Transkoodaus",
   "transcoding.unavailable":
     "Transkoodaus on käytettävissä, kun kokeelliset ominaisuudet ovat käytössä.",
+  "transcoding.disabledByEnvironment":
+    "Tämän palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä muuttujalla {{variable}}. Sitä ei voi ottaa käyttöön Scryerissä.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä tällä palvelimella.",
   "transcoding.previewNotice":
     "Transkoodaus on esikatseluvaiheessa. Nämä asetukset tallennetaan, mutta mikään ei vielä muunna tai poista tiedostoja.",
   "transcoding.tab.settings": "Asetukset",
@@ -15144,6 +15237,11 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Päivitä automaattisesti",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Asenna Scryerin ffmpegin uudemmat julkaisut, kun ne julkaistaan. Asennettu koontiversio pysyy käytössä, kunnes uusi on tarkistettu.",
+  "transcoding.managedFfmpeg.enabled": "Transkoodaa tällä koneella",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Scryerin ffmpeg ottaa transkoodaustöitä tällä koneella. Oletuksena pois päältä.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Scryerin ffmpeg ottaa transkoodaustöitä tällä koneella, kun se on asennettu. Asentaminen ei ota tätä käyttöön.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Tämä kone on pieni isäntä, joten se transkoodaa vain etätyöntekijöillä ja SSH-isännillä.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15216,6 +15314,8 @@ const fi: LocaleDictionary = {
   "transcoding.profile.notWholeNumber":
     "Kentän {{field}} on oltava kokonaisluku.",
   "transcoding.profile.saved": "Transkoodausprofiili tallennettu.",
+  "transcoding.profile.remux":
+    "Remux: video ja ääni kopioidaan muuttamattomina Matroska-tiedostoon. Mitään ei koodata uudelleen.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video kopioidaan muuttamattomana.",
   "transcoding.qualityProfile.help":
@@ -15232,7 +15332,7 @@ const fi: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Alkuperäinen tiedosto säilytetään, kun sen koodaus on kirjastossa.",
   "transcoding.originalHelp.DELETE":
-    "Kun koodaus on tarkistettu ja kirjastossa, alkuperäinen tiedosto poistetaan, roskakoriin, jos se on käytössä.",
+    "Kun koodaus on tarkistettu ja kirjastossa, alkuperäinen tiedosto poistetaan, roskakoriin, jos se on käytössä. Levyn kohdalla koko lataus lisämateriaaleineen poistetaan pysyvästi, kun ”Poista valmistuneet” on käytössä sen latausohjelmalle. Torrent jaetaan ensin loppuun.",
   "transcoding.mediaInfo.sectionSource": "Koodattu lähteestä",
   "transcoding.mediaInfo.kind": "Tekijä",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryerin transkoodaus",
@@ -15464,8 +15564,6 @@ const fi: LocaleDictionary = {
     "Tätä laitteistovalintaa ei tarjota tälle kooderille.",
   "transcoding.refusal.nameRequired": "Anna nimi.",
   "transcoding.refusal.nameTooLong": "Nimi on liian pitkä.",
-  "transcoding.refusal.nothingToConvert":
-    "Ota video tai ääni käyttöön: profiilin on muunnettava jotain.",
   "transcoding.refusal.profileInUse":
     "Laatuprofiili käyttää tätä transkoodausprofiilia. Tyhjennä se valinta ensin.",
   "transcoding.refusal.profileNameTaken":

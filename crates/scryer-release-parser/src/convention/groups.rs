@@ -920,10 +920,7 @@ pub(crate) fn group_slots(raw: &str) -> Vec<(String, GroupPlace)> {
     let raw = raw.trim();
     let mut body = strip_media_extension(raw).trim_end();
     // Trailing bracket and parenthesis runs are slots of their own.
-    loop {
-        let Some(close) = body.chars().last() else {
-            break;
-        };
+    while let Some(close) = body.chars().last() {
         let open = match close {
             ']' => '[',
             ')' => '(',

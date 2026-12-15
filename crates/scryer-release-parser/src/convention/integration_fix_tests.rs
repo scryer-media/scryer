@@ -3455,7 +3455,8 @@ fn a_run_reaches_the_last_number_it_writes() {
                 .copied()
         })
     };
-    for (name, end) in [("[PT-BR] Grp_Copper Garden EP 01_51 (Completo)", 51)] {
+    {
+        let (name, end) = ("[PT-BR] Grp_Copper Garden EP 01_51 (Completo)", 51);
         assert_eq!(last(&parse(name, &catalog)), Some(end), "{name}");
     }
     // `Copper 1_2 - 01` keeps its one episode.

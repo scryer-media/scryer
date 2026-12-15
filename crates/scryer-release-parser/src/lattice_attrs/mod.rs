@@ -695,11 +695,10 @@ fn refine_languages(
                 target.push(code);
             }
         }
-        if regional.is_some_and(|codes| codes.contains(&"fra")) {
-            france_french = true;
-        } else if word.code == "fra"
-            && scope == Scope::Audio
-            && matches!(it.norm, "VFF" | "VFI" | "TRUEFRENCH")
+        if regional.is_some_and(|codes| codes.contains(&"fra"))
+            || (word.code == "fra"
+                && scope == Scope::Audio
+                && matches!(it.norm, "VFF" | "VFI" | "TRUEFRENCH"))
         {
             france_french = true;
         }
@@ -860,10 +859,12 @@ fn refine_source(
     }
     // `WEB-Rip` (two tokens) is WEBRip.
     for pair in items.windows(2) {
-        if pair[0].norm == "WEB" && pair[1].norm == "RIP" && pair[1].joined_to_prev {
-            if let Some(entry) = found.iter_mut().find(|(t, _)| *t == pair[0].token) {
-                entry.1 = ReleaseSource::WebRip;
-            }
+        if pair[0].norm == "WEB"
+            && pair[1].norm == "RIP"
+            && pair[1].joined_to_prev
+            && let Some(entry) = found.iter_mut().find(|(t, _)| *t == pair[0].token)
+        {
+            entry.1 = ReleaseSource::WebRip;
         }
     }
     let Some(&(first_token, first)) = found.first() else {

@@ -9263,6 +9263,10 @@ type GeneralSettingsPayload {
 	"""
 	srrdbFilenameRecoveryEnabled: Boolean!
 	"""
+	Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film.
+	"""
+	thediscdbLookupEnabled: Boolean!
+	"""
 	Whether import history is retained indefinitely.
 	"""
 	keepHistoryForever: Boolean!
@@ -11199,6 +11203,12 @@ type InstanceFeaturesPayload {
 	manage a library of.
 	"""
 	viewableFacets: [MediaFacetValue!]!
+	"""
+	Whether the host that runs Scryer turned transcoding off for this
+	instance with `SCRYER_DISABLE_TRANSCODING`. Nothing saved in Scryer
+	turns it back on.
+	"""
+	transcodingDisabledByEnvironment: Boolean!
 }
 
 """
@@ -18640,6 +18650,166 @@ type ManualImportCurrentFilePayload {
 }
 
 """
+The codec of a Blu-ray audio stream, by the coding type the disc declares.
+"""
+enum ManualImportDiscAudioCodecValue {
+	"""
+	Linear PCM.
+	"""
+	LPCM
+	"""
+	Dolby Digital.
+	"""
+	AC3
+	"""
+	DTS.
+	"""
+	DTS
+	"""
+	Dolby TrueHD.
+	"""
+	TRUEHD
+	"""
+	Dolby Digital Plus.
+	"""
+	EAC3
+	"""
+	DTS-HD High Resolution Audio.
+	"""
+	DTS_HD_HRA
+	"""
+	DTS-HD Master Audio.
+	"""
+	DTS_HD_MA
+	"""
+	A coding type not listed here.
+	"""
+	OTHER
+}
+
+"""
+The channel layout a Blu-ray clip declares for an audio stream.
+"""
+enum ManualImportDiscAudioLayoutValue {
+	"""
+	One channel.
+	"""
+	MONO
+	"""
+	Two channels.
+	"""
+	STEREO
+	"""
+	More than two channels; the disc does not state how many.
+	"""
+	MULTI_CHANNEL
+	"""
+	A stereo and a multi-channel presentation in one stream.
+	"""
+	STEREO_AND_MULTI_CHANNEL
+}
+
+"""
+An audio stream of a Blu-ray title, as its stream list and clip declare it.
+"""
+type ManualImportDiscAudioTrackPayload {
+	"""
+	ISO 639-2 language code, or null when the disc states none.
+	"""
+	language: String
+	"""
+	The stream's codec.
+	"""
+	codec: ManualImportDiscAudioCodecValue!
+	"""
+	Channel count, when the clip declares a mono or stereo layout; null otherwise.
+	"""
+	channels: Int
+	"""
+	The channel layout the clip declares, or null when it declares none Scryer knows.
+	"""
+	layout: ManualImportDiscAudioLayoutValue
+}
+
+"""
+The titles of a Blu-ray folder in a manual import, to pick the film from.
+"""
+type ManualImportDiscFolderPayload {
+	"""
+	Why automatic import holds this disc, as an import reason code; null when the disc names its film on its own.
+	"""
+	holdReasonCode: String
+	"""
+	The title automatic selection chooses, or null when it holds the disc.
+	"""
+	automaticTitleId: String
+	"""
+	How many titles the disc has, listed or not.
+	"""
+	titleCount: Int!
+	"""
+	Every title that could be the film (long enough, not a still, not a loop), longest first, at most 20; the automatic choice is always among them.
+	"""
+	titles: [ManualImportDiscFolderTitlePayload!]!
+}
+
+"""
+A title of a Blu-ray folder that can be picked as the film.
+"""
+type ManualImportDiscFolderTitlePayload {
+	"""
+	The title's playlist id; send it as the disc selection's titleId.
+	"""
+	id: String!
+	"""
+	The title's length in seconds, or null when the disc did not establish one.
+	"""
+	durationSeconds: Float
+	"""
+	Number of chapters.
+	"""
+	chapterCount: Int!
+	"""
+	Number of clips the title plays, one per play item.
+	"""
+	clipCount: Int!
+	"""
+	Number of camera angles.
+	"""
+	angleCount: Int!
+	"""
+	Audio streams of the title's first stream list, in player order.
+	"""
+	audioTracks: [ManualImportDiscAudioTrackPayload!]!
+	"""
+	Subtitle streams of the title's first stream list, in player order.
+	"""
+	subtitleTracks: [ManualImportDiscSubtitleTrackPayload!]!
+	"""
+	The title plays a Dolby Vision enhancement layer.
+	"""
+	dolbyVision: Boolean!
+	"""
+	Ids of the other listed titles that play exactly the same clips.
+	"""
+	sameClipsAs: [String!]!
+	"""
+	Among this title and those in sameClipsAs, the one whose streams hold every other's, which automatic import copies; null when no listed title does or the title shares its clips with none.
+	"""
+	sameClipsCopiedTitleId: String
+}
+
+"""
+A subtitle stream of a Blu-ray title.
+"""
+type ManualImportDiscSubtitleTrackPayload {
+	"""
+	ISO 639-2 language code, or null when the disc states none.
+	"""
+	language: String
+}
+
+"""
 Candidate file details used to preview a manual import selection.
 """
 type ManualImportFilePreviewPayload {
@@ -18659,6 +18829,10 @@ type ManualImportFilePreviewPayload {
 	Media facts when the native content probe can identify the file.
 	"""
 	videoFacts: ManualImportVideoFactsPayload
+	"""
+	For a movie, on the largest clip of a Blu-ray folder: the folder's titles to pick the film from; that clip stands for the disc. Null for every other file.
+	"""
+	discFolder: ManualImportDiscFolderPayload
 	"""
 	Parsed quality label, or null when unavailable.
 	"""
@@ -25414,6 +25588,18 @@ type MutationRoot {
 	setTranscodeManagedFfmpegAutoUpdate(
 		"""
 		Whether newer releases are installed without being asked.
+		"""
+		enabled: Boolean!
+	): TranscodeManagedFfmpeg!
+	"""
+	Turn Scryer's own ffmpeg on or off as a transcode executor. Jobs
+	dispatched afterwards see the change; turning it off puts a job it
+	runs back in the queue. Refused with
+	`TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL` when turned on on a small host.
+	"""
+	setTranscodeLocalFfmpegEnabled(
+		"""
+		Whether Scryer's own ffmpeg takes transcode jobs.
 		"""
 		enabled: Boolean!
 	): TranscodeManagedFfmpeg!
@@ -41046,6 +41232,14 @@ What runs a transcode job's ffmpeg.
 """
 enum TranscodeExecutor {
 	"""
+	Scryer's own managed ffmpeg.
+	"""
+	SCRYER_FFMPEG
+	"""
+	An SSH transcode host.
+	"""
+	SSH_HOST
+	"""
 	An enrolled remote worker, over the worker link.
 	"""
 	REMOTE_WORKER
@@ -41144,9 +41338,15 @@ type TranscodeJob {
 	"""
 	id: ID!
 	"""
-	The media file being encoded.
+	The media file being encoded; null for a job that copies a disc
+	folder for an import.
 	"""
-	mediaFileId: ID!
+	mediaFileId: ID
+	"""
+	The held import whose disc folder the job copies into one file;
+	null for a media file's job.
+	"""
+	importId: ID
 	"""
 	The title the media file belongs to.
 	"""
@@ -41164,9 +41364,10 @@ type TranscodeJob {
 	"""
 	profileRevision: Long!
 	"""
-	The kind of executor the job runs on.
+	The kind of executor the job was last given to; null until it first
+	starts.
 	"""
-	executor: TranscodeExecutor!
+	executor: TranscodeExecutor
 	"""
 	Where the job is.
 	"""
@@ -41444,6 +41645,17 @@ type TranscodeManagedFfmpeg {
 	The last install, update or check that failed.
 	"""
 	lastFailure: TranscodeManagedFfmpegFailure
+	"""
+	Whether Scryer's own ffmpeg takes transcode jobs. Off by default, and
+	installing it never turns it on. It may be on before an install: it
+	takes jobs once one is installed.
+	"""
+	enabled: Boolean!
+	"""
+	False on a host too small to transcode itself, where it cannot be
+	turned on.
+	"""
+	available: Boolean!
 }
 
 """
@@ -44401,6 +44613,10 @@ input UpdateGeneralSettingsInput {
 	"""
 	srrdbFilenameRecoveryEnabled: Boolean
 	"""
+	Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film. Omission preserves the saved setting.
+	"""
+	thediscdbLookupEnabled: Boolean
+	"""
 	Whether history is retained without expiry.
 	"""
 	keepHistoryForever: Boolean
@@ -45869,9 +46085,15 @@ type WaitingTranscodeJob {
 	"""
 	id: ID!
 	"""
-	The media file to encode.
+	The media file to encode; null for a job that copies a disc folder
+	for an import.
 	"""
-	mediaFileId: ID!
+	mediaFileId: ID
+	"""
+	The held import whose disc folder the job copies into one file;
+	null for a media file's job.
+	"""
+	importId: ID
 	"""
 	The title the media file belongs to.
 	"""

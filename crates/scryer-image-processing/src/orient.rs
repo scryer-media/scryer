@@ -63,7 +63,7 @@ pub fn for_each_upright_row<E>(
         }
     };
     match orientation {
-        2 | 3 | 4 => {
+        2..=4 => {
             let mut row = vec![0u8; if orientation == 4 { 0 } else { stride }];
             for i in 0..height {
                 let y = if orientation == 2 { i } else { height - 1 - i };
@@ -122,6 +122,7 @@ fn transpose(picture: &Rgba8, orientation: u16) -> Rgba8 {
             for sy in sy0..(sy0 + TILE).min(h) {
                 let x = if flip_x { h - 1 - sy } else { sy };
                 let row = &src[sy * w..][..w];
+                #[allow(clippy::needless_range_loop)]
                 for sx in sx0..(sx0 + TILE).min(w) {
                     let y = if flip_y { w - 1 - sx } else { sx };
                     out[y * h + x] = row[sx];

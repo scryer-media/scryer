@@ -1769,6 +1769,8 @@ const en: LocaleDictionary = {
     "Manual import candidate is unavailable.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Manual import files are no longer available.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Another manual import of this download is already queued or running with other choices. This one was not used: wait for that import to finish, then import again.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Manual import selection changed; reopen the import dialog.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2586,6 +2588,8 @@ const en: LocaleDictionary = {
     "Disc episode mapping limit exceeded.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Disc episode belongs to a different title or no longer exists.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "A disc title can only be chosen for an ISO image or a Blu-ray folder.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Disc selection requires an ISO image.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4805,6 +4809,27 @@ const en: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Import movie",
   "mediaInfo.discSkip": "Skip (unassigned)",
   "mediaInfo.discAutomaticChoice": "Automatic longest title",
+  "mediaInfo.discFolderImport":
+    "Choose which title of this Blu-ray folder is the film. Only that title is imported.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Transcoding is not available on this server, so a disc title cannot be picked here.",
+  "mediaInfo.discFolderHeld": "Automatic import holds this disc: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Automatic choice",
+  "mediaInfo.discFolderMoreTitles":
+    "{{shown}} of the disc's {{count}} titles are long enough to be the film; the rest are not listed.",
+  "mediaInfo.discFolderTitleFacts":
+    "Chapters {{chapters}} · Clips {{clips}} · Angles {{angles}}",
+  "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Subtitles: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Plays the same clips as {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Fullest stream list, copied by automatic import",
+  "mediaInfo.discAudioOtherCodec": "Other codec",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Multichannel",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + multichannel",
   "mediaInfo.discNoTitles":
     "No supported disc titles were found. The source will remain in place.",
   "scoring.mandatoryRejection": "Mandatory requirement failed",
@@ -6373,6 +6398,10 @@ const en: LocaleDictionary = {
   "settings.disabledFacetsHelp":
     "Turn a media type off for everyone. It leaves navigation, discovery, search and pickers, and its searches, scans and refreshes stop. Titles you already have stay reachable.",
   "settings.disabledFacetsLastEnabled": "At least one media type must stay on.",
+  "settings.thediscdbLookupLabel":
+    "Ask TheDiscDB which title on a Blu-ray is the film",
+  "settings.thediscdbLookupHelp":
+    "When an automatic import is a Blu-ray disc folder, Scryer sends a fingerprint made from the sizes of the disc's video files to TheDiscDB, a third-party service, to find which title is the film. Nothing else about your library or the disc is sent.",
   "settings.srrdbFilenameRecoveryLabel":
     "Recover obfuscated filenames from srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7246,6 +7275,8 @@ const en: LocaleDictionary = {
     "Waiting for a worker that has the profile's encoder.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Waiting for a worker whose encoder writes 10-bit video.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Waiting for a worker whose ffmpeg writes Dolby Vision with the profile's encoder.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Waiting for a worker new enough to run this job.",
   "transcoding.job.reason.attachmentsLost":
@@ -7283,9 +7314,28 @@ const en: LocaleDictionary = {
     "The transcode stopped on an internal error in Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg crashed during the encode, so the transcode was not tried again. The original was left as it was.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Two parts of the disc's film did not join cleanly, so no movie file was made. The disc was left as it was.",
+  "transcoding.job.reason.discTrackMismatch":
+    "A part of the disc's film does not have the same tracks as the rest, so no movie file was made. The disc was left as it was.",
+  "transcoding.job.reason.discSourceChanged":
+    "The disc's video files changed after the job was queued, so no movie file was made. The import is held for review.",
+  "transcoding.job.reason.discAppendFailed":
+    "Adding a part of the disc's film to the movie file failed. The disc was left as it was.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "The disc's film has Dolby Vision that could not be carried into the movie file: its layers could not be joined, or the transcode profile converts only the audio. No movie file was made. The disc was left as it was.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "This file's Dolby Vision cannot be carried into an AV1 encode. Only Dolby Vision profiles 7 and 8 in HEVC can. Choose a transcode profile that keeps HDR and drops Dolby Vision.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "This file has Dolby Vision, which only a 10-bit AV1 encode by SVT-AV1 or libaom carries, and the transcode profile's settings rule that out.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "The transcode lost the source's Dolby Vision, so it was not added to the library.",
+  "transcoding.job.reason.guardDolbyVision":
+    "The encoder cannot write Dolby Vision: only SVT-AV1 and libaom write it, at 10 bits.",
   "transcoding.job.phase.encoding": "Encoding",
   "transcoding.job.phase.assembling": "Joining pieces",
   "transcoding.job.phase.placing": "Verifying and placing",
+  "transcoding.job.phase.appending": "Adding disc parts",
   "transcoding.job.source.mapped":
     "Reads the source from storage mapped on the worker's host.",
   "transcoding.job.source.link": "Reads the source over the link.",
@@ -14717,6 +14767,44 @@ const en: LocaleDictionary = {
   "savedFilters.skippedHere": "Conditions that don't apply here: {{count}}",
   "savedFilters.savedOn": "Saved on {{page}}",
   "savedFilters.defaultFor": "Default on:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "The disc does not say which of its titles is the film. Review it in Manual Import.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "The film's audio and subtitle tracks are not the same for every part of the disc, or one of them cannot be carried over. Review it in Manual Import.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "The disc is still copy-protected, so it cannot be read.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "The disc's index or one of its playlists is missing or cannot be read.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "The film on this disc has more than one camera angle. Review it in Manual Import.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "This disc starts its titles from Java programs, so the film cannot be found automatically. Review it in Manual Import.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "The only long titles on this disc pause on a still image or wait for input.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "This disc is not a Blu-ray. Only Blu-ray discs can be turned into a movie file.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "The disc is being turned into a movie file. The import continues when it is done.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "The disc was not turned into a movie file: its copy ended before it finished. Review it in Manual Import to copy it again or pick another title.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "The title's quality profile has no transcode profile, so the disc cannot be turned into a movie file. Choose one in the quality profile, or review it in Manual Import.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "This download is a disc folder, and transcoding is turned off on this server, so it cannot be turned into a movie file. The download is kept for review.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "A part of the film on this disc cannot be cut cleanly from its clip. Review it in Manual Import.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "The film on this disc is spread over more pieces than Scryer can read as one source. Review it in Manual Import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "This disc's film has Dolby Vision, but Scryer cannot tell which stream carries it, so the disc was not copied. Review it in Manual Import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "This disc's film has Dolby Vision, and the title's transcode profile would lose it: it converts only the audio, or it encodes the video with settings that cannot carry Dolby Vision. Choose a transcode profile that encodes 10-bit AV1 with SVT-AV1 or libaom, or one that only copies, or review it in Manual Import.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Another title of this download is already being turned into a movie file for this import. This pick was not used: wait for that copy to finish, or cancel it, then pick again.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "This download's disc already placed a movie file in the library, so no other title is copied from it. The library file is kept.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "This download already placed this movie in the library, so the title copied from its disc was not imported again. The library file was kept.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "This title does not have that quality profile, or it is switched off for this title.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -14857,6 +14945,10 @@ const en: LocaleDictionary = {
   "transcoding.title": "Transcoding",
   "transcoding.unavailable":
     "Transcoding is available when experimental features are on.",
+  "transcoding.disabledByEnvironment":
+    "This server's host turned transcoding off with {{variable}}. It cannot be turned on from Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Transcoding is turned off on this server by its host.",
   "transcoding.previewNotice":
     "Transcoding is in preview. These settings are saved, but nothing converts or deletes files yet.",
   "transcoding.tab.settings": "Settings",
@@ -14888,6 +14980,11 @@ const en: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Update automatically",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Install newer releases of Scryer's ffmpeg when they are published. The installed build stays in use until the new one is verified.",
+  "transcoding.managedFfmpeg.enabled": "Transcode on this machine",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Let Scryer's ffmpeg take transcode jobs here. Off by default.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Let Scryer's ffmpeg take transcode jobs here once it is installed. Installing it does not turn this on.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "This machine is a small host, so it transcodes on remote workers and SSH hosts only.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -14959,6 +15056,8 @@ const en: LocaleDictionary = {
   "transcoding.profile.new": "New profile",
   "transcoding.profile.notWholeNumber": "{{field}} must be a whole number.",
   "transcoding.profile.saved": "Transcode profile saved.",
+  "transcoding.profile.remux":
+    "Remux: video and audio are both copied unchanged into a Matroska file. Nothing is re-encoded.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video is copied unchanged.",
   "transcoding.qualityProfile.help":
@@ -14975,7 +15074,7 @@ const en: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "The original file is kept after its encode is in the library.",
   "transcoding.originalHelp.DELETE":
-    "Once its encode is verified and in the library, the original file is removed, into the Recycle Bin when it is on.",
+    "Once its encode is verified and in the library, the original file is removed, into the Recycle Bin when it is on. For a disc, the whole download is deleted for good, extras included, when Remove Completed is on for its download client. A torrent finishes seeding first.",
   "transcoding.mediaInfo.sectionSource": "Encoded from",
   "transcoding.mediaInfo.kind": "Made by",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer transcode",
@@ -15205,8 +15304,6 @@ const en: LocaleDictionary = {
     "That hardware choice is not offered for this encoder.",
   "transcoding.refusal.nameRequired": "Enter a name.",
   "transcoding.refusal.nameTooLong": "The name is too long.",
-  "transcoding.refusal.nothingToConvert":
-    "Turn on video or audio: a profile must convert something.",
   "transcoding.refusal.profileInUse":
     "A quality profile uses this transcode profile. Clear that choice first.",
   "transcoding.refusal.profileNameTaken":

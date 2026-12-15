@@ -715,7 +715,7 @@ pub mod catalog {
     pub const SERIES_MOVIE_LINK_NOT_FOUND: &str = "CATALOG_SERIES_MOVIE_LINK_NOT_FOUND";
     /// Invalid snapshot JSON.
     pub const SNAPSHOT_JSON_COLUMN_INVALID: &str = "CATALOG_SNAPSHOT_JSON_COLUMN_INVALID";
-    /// Metadata language must be one of eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, or rus.
+    /// The metadata language is not one Scryer offers.
     pub const METADATA_LANGUAGE_INVALID: &str = "CATALOG_METADATA_LANGUAGE_INVALID";
     /// At least one title field must be provided.
     pub const TITLE_FIELD_REQUIRED: &str = "CATALOG_TITLE_FIELD_REQUIRED";
@@ -4018,7 +4018,7 @@ pub mod settings {
     /// Plexmatch_write_on_import is only valid for series and anime libraries.
     pub const PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES: &str =
         "SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES";
-    /// Metadata language must be one of eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, or rus.
+    /// The metadata language is not one Scryer offers.
     pub const METADATA_LANGUAGE_INVALID: &str = "SETTINGS_METADATA_LANGUAGE_INVALID";
     /// Anime-specific settings require an anime library.
     pub const ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY: &str =
@@ -4801,6 +4801,8 @@ pub mod integration {
     pub const MANUAL_IMPORT_FILES_UNAVAILABLE: &str = "INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE";
     /// Manual import selection changed; reopen the import dialog.
     pub const MANUAL_IMPORT_SELECTION_CHANGED: &str = "INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED";
+    /// Another manual import of the same download is queued or runs with other choices, so this one was not queued.
+    pub const MANUAL_IMPORT_OTHER_PICK_QUEUED: &str = "INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED";
     /// Manual import candidate is unavailable.
     pub const MANUAL_IMPORT_CANDIDATE_UNAVAILABLE: &str =
         "INTEGRATION_MANUAL_IMPORT_CANDIDATE_UNAVAILABLE";
@@ -5131,6 +5133,7 @@ pub mod integration {
         MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD,
         MANUAL_IMPORT_FILES_UNAVAILABLE,
         MANUAL_IMPORT_SELECTION_CHANGED,
+        MANUAL_IMPORT_OTHER_PICK_QUEUED,
         MANUAL_IMPORT_CANDIDATE_UNAVAILABLE,
         DOWNLOAD_CLIENT_ITEM_ID_REQUIRED,
         DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW,
@@ -6301,8 +6304,62 @@ pub mod import {
     pub const DESTINATION_OTHER_QUALITY_PROFILE: &str = "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE";
     /// The import names a quality profile the title does not have, or no longer has, so it is held for manual import.
     pub const QUALITY_PROFILE_NOT_ON_TITLE: &str = "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE";
+    /// The disc does not say which of its titles is the film: no title, too many, or several of similar length. Carries [`DISC_CANDIDATE_COUNT_FACT`] and [`DISC_TOP_DURATIONS_FACT`].
+    pub const DISC_TITLE_UNCLEAR: &str = "IMPORT_DISC_TITLE_UNCLEAR";
+    /// The chosen title's stream list is not the same for every clip it plays, or names a stream that cannot be carried over. Carries [`DISC_PLAY_ITEM_FACT`], [`DISC_STREAM_CATEGORY_FACT`] and [`DISC_STREAM_POSITION_FACT`].
+    pub const DISC_STREAMS_UNCLEAR: &str = "IMPORT_DISC_STREAMS_UNCLEAR";
+    /// A title long enough to be the film is still scrambled. Carries [`DISC_TITLE_FACT`].
+    pub const DISC_SCRAMBLED: &str = "IMPORT_DISC_SCRAMBLED";
+    /// The disc's index or one of its playlists is missing or cannot be read. Carries [`DISC_TITLE_FACT`] when a playlist is the cause.
+    pub const DISC_NAVIGATION_INCOMPLETE: &str = "IMPORT_DISC_NAVIGATION_INCOMPLETE";
+    /// The title that would be the film has more than one camera angle. Carries [`DISC_ANGLE_COUNT_FACT`].
+    pub const DISC_MULTI_ANGLE: &str = "IMPORT_DISC_MULTI_ANGLE";
+    /// The disc starts its titles from Java programs and no disc lookup named the film's title.
+    pub const DISC_BDJ_UNRESOLVED: &str = "IMPORT_DISC_BDJ_UNRESOLVED";
+    /// The only titles long enough to be the film hold on a still or wait for input. Carries [`DISC_TITLE_FACT`].
+    pub const DISC_STILL_OR_INTERACTIVE: &str = "IMPORT_DISC_STILL_OR_INTERACTIVE";
+    /// The disc is not a Blu-ray, so it cannot be turned into one movie file. Carries [`DISC_FORMAT_FACT`].
+    pub const DISC_FORMAT_UNSUPPORTED: &str = "IMPORT_DISC_FORMAT_UNSUPPORTED";
+    /// The disc's film is clear and its quality profile names a transcode profile, so a transcode job turns it into one Matroska file; the import is processing until that job places it.
+    pub const DISC_REMUX_QUEUED: &str = "IMPORT_DISC_REMUX_QUEUED";
+    /// The transcode job that copied the disc's film ended without placing it: it failed, was refused or was cancelled. The import is held as it was before the copy, for the operator to copy it again or pick a title in Manual Import; the result's `disc_copy_end` carries the job and its own reason.
+    pub const DISC_REMUX_ENDED: &str = "IMPORT_DISC_REMUX_ENDED";
+    /// The disc's film is clear, but the title's quality profile names no transcode profile, so nothing can turn the disc into one file and the import is held.
+    pub const DISC_NO_REMUX_POLICY: &str = "IMPORT_DISC_NO_REMUX_POLICY";
+    /// A play item of the chosen title starts or ends inside a program sequence of its clip other than the one it plays, so it cannot be copied as one byte range. Carries [`DISC_PLAY_ITEM_FACT`].
+    pub const DISC_SEAM_UNALIGNED: &str = "IMPORT_DISC_SEAM_UNALIGNED";
+    /// The chosen title needs more byte ranges than one source carries, or a range that does not fit in 64 bits.
+    pub const DISC_LAYOUT_TOO_LARGE: &str = "IMPORT_DISC_LAYOUT_TOO_LARGE";
+    /// The chosen title has a Dolby Vision enhancement layer that cannot be carried: it does not play exactly one layer path over the same clips as the title, or a clip does not hold exactly one layer stream on the same packet id. The title is held rather than copied without it. Carries [`DISC_DOLBY_VISION_CHECK_FACT`], and [`DISC_PLAY_ITEM_FACT`] when one play item is the cause.
+    pub const DISC_DOLBY_VISION_UNCLEAR: &str = "IMPORT_DISC_DOLBY_VISION_UNCLEAR";
+    /// The chosen title has Dolby Vision and the transcode profile would lose it: the profile copies the video and converts the audio, or it keeps Dolby Vision but encodes with settings that rule out every encoder that writes it (a format other than AV1, GPU only, a pinned encoder other than SVT-AV1 or libaom, or 8 bits). A profile that copies every track, or encodes to 10-bit AV1 with SVT-AV1 or libaom, keeps it, so the title is held rather than written without it.
+    pub const DISC_DOLBY_VISION_NEEDS_REMUX: &str = "IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX";
+    /// Another title of this download's disc, or the title of another of its discs, is already being copied into a movie file for this import, so this pick was not copied.
+    pub const DISC_OTHER_TITLE_QUEUED: &str = "IMPORT_DISC_OTHER_TITLE_QUEUED";
+    /// This download's disc import already placed a movie file copied from the disc, so no other pick of the download is queued or copied. The library file is kept.
+    pub const DISC_TITLE_ALREADY_PLACED: &str = "IMPORT_DISC_TITLE_ALREADY_PLACED";
+    /// The download is a Blu-ray folder, but the host that runs Scryer turned transcoding off with `SCRYER_DISABLE_TRANSCODING`, so nothing can turn the disc into a movie file and the import is held for review. The download and its files are kept.
+    pub const DISC_TRANSCODING_DISABLED: &str = "IMPORT_DISC_TRANSCODING_DISABLED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        DISC_TITLE_UNCLEAR,
+        DISC_STREAMS_UNCLEAR,
+        DISC_SCRAMBLED,
+        DISC_NAVIGATION_INCOMPLETE,
+        DISC_MULTI_ANGLE,
+        DISC_BDJ_UNRESOLVED,
+        DISC_STILL_OR_INTERACTIVE,
+        DISC_FORMAT_UNSUPPORTED,
+        DISC_REMUX_QUEUED,
+        DISC_REMUX_ENDED,
+        DISC_NO_REMUX_POLICY,
+        DISC_SEAM_UNALIGNED,
+        DISC_LAYOUT_TOO_LARGE,
+        DISC_DOLBY_VISION_UNCLEAR,
+        DISC_DOLBY_VISION_NEEDS_REMUX,
+        DISC_OTHER_TITLE_QUEUED,
+        DISC_TITLE_ALREADY_PLACED,
+        DISC_TRANSCODING_DISABLED,
         INCUMBENT_OTHER_QUALITY_PROFILE,
         DESTINATION_OTHER_QUALITY_PROFILE,
         QUALITY_PROFILE_NOT_ON_TITLE,
@@ -6494,8 +6551,39 @@ pub mod import {
     /// The quality profile key a refusal is about; empty for the main profile.
     pub const PROFILE_SLOT_FACT: &str = "profileSlot";
 
+    /// How many titles on the disc are long enough to be the film.
+    pub const DISC_CANDIDATE_COUNT_FACT: &str = "discCandidateCount";
+    /// The durations of the two longest such titles, in whole seconds, longest first.
+    pub const DISC_TOP_DURATIONS_FACT: &str = "discTopDurationsSeconds";
+    /// The disc title a hold is about, by its playlist id.
+    pub const DISC_TITLE_FACT: &str = "discTitle";
+    /// The position, from 0, of the play item whose stream list is the cause.
+    pub const DISC_PLAY_ITEM_FACT: &str = "discPlayItem";
+    /// The stream list a hold is about: `video`, `audio`, `subtitle` or `table`.
+    pub const DISC_STREAM_CATEGORY_FACT: &str = "discStreamCategory";
+    /// The position, from 0, of the stream in its list.
+    pub const DISC_STREAM_POSITION_FACT: &str = "discStreamPosition";
+    /// How many camera angles the title has.
+    pub const DISC_ANGLE_COUNT_FACT: &str = "discAngleCount";
+    /// The disc format found, for example `dvd`.
+    pub const DISC_FORMAT_FACT: &str = "discFormat";
+    /// Which Dolby Vision check a disc failed: `layer_paths` (not exactly one enhancement-layer path), `layer_clips` (its clips are not the title's), `layer_stream` (a clip does not hold exactly one layer stream) or `layer_packet_id` (the layer's packet id changes between clips).
+    pub const DISC_DOLBY_VISION_CHECK_FACT: &str = "discDolbyVisionCheck";
+
     /// Every refusal fact key this area publishes.
-    pub const ALL_FACTS: &[&str] = &[KEPT_PATH_FACT, PROFILE_SLOT_FACT];
+    pub const ALL_FACTS: &[&str] = &[
+        KEPT_PATH_FACT,
+        PROFILE_SLOT_FACT,
+        DISC_CANDIDATE_COUNT_FACT,
+        DISC_TOP_DURATIONS_FACT,
+        DISC_TITLE_FACT,
+        DISC_PLAY_ITEM_FACT,
+        DISC_STREAM_CATEGORY_FACT,
+        DISC_STREAM_POSITION_FACT,
+        DISC_ANGLE_COUNT_FACT,
+        DISC_FORMAT_FACT,
+        DISC_DOLBY_VISION_CHECK_FACT,
+    ];
 
     #[cfg(test)]
     mod tests {
@@ -6740,6 +6828,9 @@ pub mod media {
         "MEDIA_SOURCE_SELECTION_CHANGED_DURING_MAPPING";
     /// Disc selection requires an ISO image.
     pub const DISC_SELECTION_REQUIRES_ISO_IMAGE: &str = "MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE";
+    /// A disc title was chosen for a source that is not a disc: neither an
+    /// ISO image nor a clip of a Blu-ray folder.
+    pub const DISC_SELECTION_REQUIRES_DISC: &str = "MEDIA_DISC_SELECTION_REQUIRES_DISC";
     /// Invalid numeric disc title identity.
     pub const NUMERIC_DISC_TITLE_IDENTITY_INVALID: &str =
         "MEDIA_NUMERIC_DISC_TITLE_IDENTITY_INVALID";
@@ -6802,6 +6893,7 @@ pub mod media {
         DISC_ANALYSIS_REQUIRES_REVIEW_BEFORE_EPISODES_MADE_AVAILABLE,
         SOURCE_SELECTION_CHANGED_DURING_MAPPING,
         DISC_SELECTION_REQUIRES_ISO_IMAGE,
+        DISC_SELECTION_REQUIRES_DISC,
         NUMERIC_DISC_TITLE_IDENTITY_INVALID,
         REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED,
         REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
@@ -7103,6 +7195,10 @@ mod tests {
                 crate::transcode_profiles::refusal::ALL,
             ),
             ("TRANSCODE_SCHEDULE_", crate::transcoding::refusal::ALL),
+            (
+                "TRANSCODE_DISABLED_",
+                crate::transcoding::availability::refusal::ALL,
+            ),
             (
                 "TRANSCODE_WORKER_",
                 crate::transcoding::workers::refusal::ALL,

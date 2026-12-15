@@ -15,6 +15,7 @@ import {
   JOB_RUN_STATUS_KEYS,
   JOB_TRIGGER_SOURCE_KEYS,
   jobRunCancelOffered,
+  jobRunResumeOffered,
   jobRunErrorMessage,
   jobRunOutcomeKey,
   jobRunPhaseKey,
@@ -576,4 +577,22 @@ test("a run's progress in seconds keeps its unit", () => {
   assert.equal(run?.progress.unit, "SECONDS");
   assert.equal(run?.progress.done, 754);
   assert.equal(run?.progress.total, 5401);
+});
+
+test("a paused transcode run offers resume only while transcoding is available", () => {
+  const pausable = { cancellable: true, pausable: true };
+  const transcode = { jobKey: "TRANSCODE", controls: pausable } as const;
+  assert.equal(jobRunResumeOffered(transcode, true), true);
+  assert.equal(jobRunResumeOffered(transcode, false), false);
+  // Cancel stays offered either way.
+  assert.equal(jobRunCancelOffered(transcode, true), true);
+  const scan = { jobKey: "LIBRARY_SCAN_MOVIES", controls: pausable } as const;
+  assert.equal(jobRunResumeOffered(scan, false), true);
+  assert.equal(
+    jobRunResumeOffered(
+      { jobKey: "TRANSCODE", controls: { cancellable: true, pausable: false } },
+      true,
+    ),
+    false,
+  );
 });

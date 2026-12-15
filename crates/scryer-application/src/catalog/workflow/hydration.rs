@@ -2602,8 +2602,7 @@ impl AppUseCase {
         let language = crate::normalize_metadata_language_code(language).ok_or_else(|| {
             AppError::validation_refused(
                 crate::error_reasons::catalog::METADATA_LANGUAGE_INVALID,
-                "metadata language must be one of eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, or rus"
-                    .to_string(),
+                format!("metadata language must be one of {}", crate::metadata_language_choices()),
             )
         })?;
 

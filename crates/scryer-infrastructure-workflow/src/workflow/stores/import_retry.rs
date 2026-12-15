@@ -137,6 +137,17 @@ impl ImportStore {
                             unsettled.clone(),
                         );
                 }
+                // A disc import's mark that the download is kept travels too:
+                // the library holds a file copied from it.
+                if previous_payload.as_ref().is_some_and(payload_keeps_disc_download) {
+                    payload
+                        .as_object_mut()
+                        .ok_or_else(|| AppError::Repository("invalid retry payload".into()))?
+                        .insert(
+                            scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY.into(),
+                            serde_json::Value::Bool(true),
+                        );
+                }
                 if previous.as_ref().map(archive_import_has_pending_sources).transpose()?.unwrap_or(false) {
                     // The reason travels with the hold so the operator is
                     // still told why the sources are kept.

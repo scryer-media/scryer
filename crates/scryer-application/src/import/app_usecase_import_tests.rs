@@ -3050,6 +3050,7 @@ fn completed_manual_import_record_for(
             declared_extent: None,
             reason_code: None,
         }],
+        disc_copy_end: None,
         completed_at: chrono::Utc::now(),
     };
     scryer_domain::ImportRecord {
@@ -3112,6 +3113,7 @@ async fn scripted_tracked_download_runtime(
                 canonical_download_id,
                 record_completed_at,
                 reply,
+                ..
             } = command
             else {
                 continue;
@@ -3697,4 +3699,87 @@ fn a_posted_name_never_reaches_outside_its_own_file() {
     assert_eq!(files[0].parse_path().parent(), Some(dir.path()));
     assert_eq!(files[1].logical_name, None);
     assert_eq!(files[1].path(), outside.as_path());
+}
+
+/// A picked disc title the copy placed stores an automatic import's result
+/// on the manual record. The restart's recovery still marks its download
+/// imported, when the record keeps the disc download; a record without the
+/// mark is not read as one.
+#[tokio::test]
+async fn completed_manual_import_recovery_marks_a_placed_disc_pick_imported() {
+    use crate::tracked_downloads::ManualImportRecoveryOutcome;
+
+    let placed = |import_id: &str, item_id: &str, kept: bool| {
+        let mut record = completed_manual_import_record_for(import_id, item_id);
+        let now = chrono::Utc::now();
+        let result = serde_json::json!({
+            "import_id": import_id,
+            "decision": scryer_domain::ImportDecision::Imported,
+            "source_path": "/scratch/job/title.mkv",
+            "episode_ids": [],
+            "started_at": now,
+            "completed_at": now,
+        });
+        serde_json::from_value::<scryer_domain::ImportResult>(result.clone())
+            .expect("an automatic import's result");
+        record.result_json = Some(result.to_string());
+        if kept {
+            record.payload_json =
+                serde_json::json!({ crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: true }).to_string();
+        }
+        record
+    };
+    // The placement proves the import, so the row is marked imported even
+    // when a restart restored it without its completed source; an ordinary
+    // completed manual import is not read that way.
+    assert!(
+        completed_manual_import_recovery(&placed("import-disc", "hash-disc", true))
+            .expect("a placed disc pick recovers")
+            .proven_by_placement
+    );
+    assert!(
+        !completed_manual_import_recovery(&completed_manual_import_record_for(
+            "import-plain",
+            "hash-plain"
+        ))
+        .expect("a completed manual import recovers")
+        .proven_by_placement
+    );
+    let repo = Arc::new(RecoveryImportRepo {
+        records: vec![
+            placed("import-disc", "hash-disc", true),
+            placed("import-unkept", "hash-unkept", false),
+        ],
+        canonical_download_ids: std::collections::HashMap::new(),
+        windows: Mutex::new(Vec::new()),
+        deleted_sources: Mutex::new(Vec::new()),
+    });
+    let (handle, asked) = scripted_tracked_download_runtime(vec![(
+        "hash-disc",
+        vec![ManualImportRecoveryOutcome::Marked],
+    )])
+    .await;
+    let app = build_manual_import_cleanup_app(
+        Vec::new(),
+        Arc::new(ManualImportCleanupDownloadClient::default()),
+    )
+    .with_test_overrides(|builder| {
+        builder
+            .with_imports(repo.clone())
+            .with_tracked_download_handle(handle)
+    });
+    let worker = PollingWorker::new(
+        "manual_import_recovery_disc_test",
+        tokio_util::sync::CancellationToken::new(),
+    );
+    let mut memo = std::collections::HashMap::new();
+    recover_completed_manual_imports(&app, &worker, &mut memo).await;
+
+    let asked: Vec<String> = asked
+        .lock()
+        .await
+        .iter()
+        .map(|(item_id, _, _)| item_id.clone())
+        .collect();
+    assert_eq!(asked, vec!["hash-disc".to_string()]);
 }

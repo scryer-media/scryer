@@ -701,6 +701,39 @@ pub(crate) async fn sources_held_by_import(
         .map_err(|error| error.to_string())
 }
 
+/// [`sources_held_by_import`] for a download Scryer holds no canonical id
+/// for, read from the imports of its client entry. An import whose payload
+/// does not read holds the sources.
+pub(crate) async fn sources_held_by_import_for_entry(
+    app: &AppUseCase,
+    locator: &crate::ClientJobLocator,
+) -> Result<crate::DownloadImportSources, String> {
+    let records = app
+        .services
+        .workflow
+        .imports
+        .list_imports_for_identities(std::slice::from_ref(locator))
+        .await
+        .map_err(|error| error.to_string())?;
+    let mut answer = crate::DownloadImportSources::default();
+    for record in records {
+        let Ok(payload) = serde_json::from_str::<serde_json::Value>(&record.payload_json) else {
+            answer.held = true;
+            continue;
+        };
+        answer.held |= payload["archive_processing_pending"].as_bool() == Some(true)
+            || crate::disc_download_held(&payload);
+        answer.library_holds_payload |=
+            payload[crate::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
+        for file in crate::UnsettledLibraryFile::from_payload(&payload) {
+            if !answer.library_file_unsettled.contains(&file) {
+                answer.library_file_unsettled.push(file);
+            }
+        }
+    }
+    Ok(answer)
+}
+
 /// `cleanup_routing_scope_for_title_id`, answering from the tick cache when the
 /// same title has already been resolved in this tick.
 async fn cleanup_routing_scope_for_title_id_cached(

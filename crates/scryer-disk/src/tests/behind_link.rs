@@ -240,8 +240,7 @@ fn folders_and_files_are_not_made_behind_a_link() {
     assert_eq!(
         refused(
             disk.stage_blocking(&file, Parents::Create, Access::Default)
-                .err()
-                .expect("refused")
+                .expect_err("refused")
         ),
         reason::DISK_LINK_NOT_FOLLOWED
     );

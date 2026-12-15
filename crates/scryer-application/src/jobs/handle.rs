@@ -218,6 +218,7 @@ impl AttachedControls {
 }
 
 /// How a run ended.
+#[allow(clippy::large_enum_variant)]
 pub enum JobRunOutcome {
     /// The work finished. The status is completed unless `status` says
     /// otherwise or the library-scan session ended in a warning or failure.

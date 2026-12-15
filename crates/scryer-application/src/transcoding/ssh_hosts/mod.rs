@@ -400,6 +400,7 @@ impl AppUseCase {
         input: TranscodeSshHostInput,
     ) -> AppResult<TranscodeSshHostView> {
         self.require_ssh_host_admin(actor).await?;
+        self.ensure_transcoding_allowed()?;
         let name = checked_name(&input.name)?;
         let ffmpeg_path = checked_ffmpeg_path(input.ffmpeg_path.as_deref())?;
         let scratch_dir = checked_scratch_dir(&input.scratch_dir)?;
@@ -444,6 +445,7 @@ impl AppUseCase {
         input: TranscodeSshHostInput,
     ) -> AppResult<TranscodeSshHostView> {
         self.require_ssh_host_admin(actor).await?;
+        self.ensure_transcoding_allowed()?;
         let name = checked_name(&input.name)?;
         let ffmpeg_path = checked_ffmpeg_path(input.ffmpeg_path.as_deref())?;
         let scratch_dir = checked_scratch_dir(&input.scratch_dir)?;
@@ -484,6 +486,10 @@ impl AppUseCase {
         enabled: bool,
     ) -> AppResult<TranscodeSshHostView> {
         self.require_ssh_host_admin(actor).await?;
+        // Turning a host off only stops; turning one on sets it up.
+        if enabled {
+            self.ensure_transcoding_allowed()?;
+        }
         let proxy_assignment = self
             .services
             .integrations
@@ -535,6 +541,7 @@ impl AppUseCase {
         id: &str,
     ) -> AppResult<executor::SshFfmpegProbe> {
         self.require_ssh_host_admin(actor).await?;
+        self.ensure_transcoding_allowed()?;
         let host = self.transcode_ssh_host(id).await?;
         let executor = executor::ProxySshTranscodeExecutor::new(
             self.services.integrations.proxy_configs.clone(),

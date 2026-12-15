@@ -78,7 +78,7 @@ async fn policy_path_proof(path: &Path, kind: DeletePathKind) -> AppResult<Strin
             let read = Disk::process()
                 .fingerprint(path)
                 .await
-                .map_err(|reading| cannot(&reading.describe_absence()))?;
+                .map_err(|reading| cannot(reading.describe_absence()))?;
             match Disk::process().record_of_read(&read) {
                 Some(record) => Ok(format!("{POLICY_RECORD_PROOF}{record}")),
                 None => Err(cannot("it is not a regular file")),

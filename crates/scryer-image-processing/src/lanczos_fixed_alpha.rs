@@ -82,6 +82,7 @@ pub(super) struct AlphaPasses {
     /// One row of down sums from the ring rows at each of `rows` and their
     /// weights, plus the ring row at `whole` at a weight of one; each ring
     /// row holds the coarse halves of the row's width, then the fine ones.
+    #[allow(clippy::type_complexity)]
     pub(super) down: fn(&[i16], &[usize], &[i16], Option<usize>, &mut [i32]),
     /// Down sums to straight RGBA bytes.
     pub(super) unpremultiply: fn(&[i32], &mut [u8]),
@@ -495,6 +496,7 @@ mod neon {
         unsafe {
             let round = vdupq_n_s32(1 << (WEIGHT_BITS - FINE_BITS));
             let low = vdupq_n_s32((1 << FINE_BITS) - 1);
+            #[allow(clippy::needless_range_loop)]
             for i in 0..count {
                 let (pa, wa) = (p.add(taps.starts[i] * 4), w.add(i * len));
                 let mut a = match whole_taps.get(i) {

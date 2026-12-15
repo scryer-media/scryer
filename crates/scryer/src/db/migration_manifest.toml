@@ -4679,3 +4679,20 @@ kind = "sql"
 file = "postgres/migrations/0378_job_run_failure_dismissal.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 379
+description = "transcode disc jobs"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0379_transcode_disc_jobs.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0379_transcode_disc_jobs.sql"
+engine = "postgres"
+scope = "all"

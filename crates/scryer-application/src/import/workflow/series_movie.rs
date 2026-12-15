@@ -178,6 +178,7 @@ async fn run_import(
                     error_message: Some(error.to_string()),
                     reason_code: error.reason().map(str::to_string),
                     needs_reconciliation: false,
+                    disc_copy_end: None,
                     source_cleanup_failed: true,
                     release_burned: false,
                     release_refused: false,
@@ -418,6 +419,7 @@ async fn carry_out_import_rejection(
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
     };
@@ -1727,11 +1729,14 @@ async fn hold_replacement_for_manual_resolution(
     message: String,
     declared_extent: Option<scryer_media_types::DeclaredExtent>,
     started_at: DateTime<Utc>,
+    // The narrower reason behind `code`, when the hold has one.
+    detail: Option<&str>,
 ) -> AppResult<ImportResult> {
     tracing::info!(
         title_id = %title.id,
         file = %source_video.display(),
         code,
+        detail,
         "holding movie import for manual resolution"
     );
     persist_file_import_artifact(
@@ -1772,9 +1777,11 @@ async fn hold_replacement_for_manual_resolution(
         upgrade_previous_path: None,
         // A truncated file's hold names its code, so the queue shows the
         // hold with its facts rather than only the sentence.
-        reason_code: (code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
-            .then(|| code.to_string()),
+        reason_code: detail
+            .or((code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED).then_some(code))
+            .map(str::to_owned),
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent,
     };
@@ -1948,6 +1955,7 @@ async fn import_additional_movie_download(
     source_video: &Path,
     content_qualified: Option<ContentQualifiedVideo>,
     disc_selection: Option<&scryer_media_types::DiscSelection>,
+    working_file: bool,
     source_size: i64,
     parsed: &ParsedReleaseMetadata,
     media_root: &str,
@@ -1996,6 +2004,7 @@ async fn import_additional_movie_download(
                 rejection.message,
                 rejection.declared_extent,
                 started_at,
+                rejection.blocking_rule_codes.first().map(String::as_str),
             )
             .await;
         }
@@ -2086,6 +2095,7 @@ async fn import_additional_movie_download(
             destination_other_profile_message(&dest_path),
             None,
             started_at,
+            None,
         )
         .await;
     }
@@ -2110,13 +2120,7 @@ async fn import_additional_movie_download(
         .and_then(|context| context.linked_episode_id)
         .map_or_default(|episode_id| vec![episode_id.to_string()]);
 
-    let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
-        app,
-        Some(&title.library_id),
-        &title.facet,
-        Some(completed),
-    )
-    .await?;
+    let import_mode = movie_import_mode(app, title, completed, working_file).await?;
     let check_ctx = crate::import_checks::ImportCheckContext {
         import_mode,
         source_path: source_video,
@@ -2183,6 +2187,7 @@ async fn import_additional_movie_download(
             upgrade_previous_path: None,
             reason_code: None,
             needs_reconciliation: false,
+            disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
         };
@@ -2311,6 +2316,7 @@ async fn import_additional_movie_download(
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
     };
@@ -2348,6 +2354,22 @@ async fn import_additional_movie_download(
     Ok(result)
 }
 
+/// Whether `video` is a stream file inside a disc folder: a Blu-ray clip in
+/// `BDMV/STREAM`, or a title set file directly in `VIDEO_TS` or `HVDVD_TS`.
+/// Judged from the path alone.
+fn is_disc_folder_clip(video: &Path) -> bool {
+    let named = |dir: Option<&Path>, name: &str| {
+        dir.and_then(Path::file_name)
+            .and_then(|found| found.to_str())
+            .is_some_and(|found| found.eq_ignore_ascii_case(name))
+    };
+    let parent = video.parent();
+    let grandparent = parent.and_then(Path::parent);
+    (named(parent, "STREAM") && named(grandparent, "BDMV"))
+        || named(parent, "VIDEO_TS")
+        || named(parent, "HVDVD_TS")
+}
+
 /// Recorded on the held import's artifact.
 const MOVIE_DOWNLOAD_HOLDS_EPISODES_CODE: &str = "movie_download_holds_episodes";
 
@@ -2374,6 +2396,27 @@ fn distinct_episode_numbered_video_files(video_files: &[ImportVideoFile]) -> usi
         .flatten()
         .collect::<std::collections::HashSet<_>>()
         .len()
+}
+
+/// How a movie file goes into the library: a file Scryer made in its own
+/// scratch is moved; a download's file follows the library's import mode and
+/// the seeding gate.
+async fn movie_import_mode(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    completed: &CompletedDownload,
+    working_file: bool,
+) -> AppResult<scryer_domain::ImportMode> {
+    if working_file {
+        return Ok(scryer_domain::ImportMode::Move);
+    }
+    crate::seeding_gate::resolve_seeding_safe_import_mode(
+        app,
+        Some(&title.library_id),
+        &title.facet,
+        Some(completed),
+    )
+    .await
 }
 
 #[expect(
@@ -2425,6 +2468,42 @@ async fn import_movie_download(
         .filter(|file| file.role.is_primary() && file.profile_slot == profile_slot)
         .cloned()
         .collect::<Vec<_>>();
+    // A disc folder is not a movie file: its largest clip can be one part of
+    // the film, an extra or a decoy. When the disc names its film, a disc job
+    // copies that title into one file, which this import then places;
+    // otherwise the download is held as it is, for the operator to review.
+    // Either way nothing in the download is moved, changed or removed.
+    if !largest.working_file && is_disc_folder_clip(&source_video) {
+        let quality_profile = resolve_import_quality_profile(app, title, &profile_slot).await?;
+        let started = disc_import::start_disc_import(
+            app,
+            actor,
+            title,
+            import_id,
+            video_files,
+            &source_video,
+            largest.disc_selection.as_ref(),
+            &quality_profile.id,
+        )
+        .await?;
+        let (detail, message) = started.hold();
+        return hold_replacement_for_manual_resolution(
+            app,
+            title,
+            import_id,
+            completed,
+            release_evidence,
+            &source_video,
+            source_size,
+            parsed.quality.clone(),
+            crate::post_download_gate::DISC_REVIEW_REQUIRED_CODE,
+            message.to_string(),
+            None,
+            started_at,
+            detail,
+        )
+        .await;
+    }
     let import_purpose = release_evidence.purpose();
     let origin = release_evidence.import_origin();
     if import_purpose.is_additional_file() {
@@ -2438,6 +2517,7 @@ async fn import_movie_download(
             &source_video,
             largest.content_qualified,
             largest.disc_selection.as_ref(),
+            largest.working_file,
             source_size,
             &parsed,
             &media_root,
@@ -2473,6 +2553,7 @@ async fn import_movie_download(
             ),
             None,
             started_at,
+            None,
         )
         .await;
     }
@@ -2541,6 +2622,7 @@ async fn import_movie_download(
                     rejection.message.clone(),
                     rejection.declared_extent,
                     started_at,
+                    rejection.blocking_rule_codes.first().map(String::as_str),
                 )
                 .await;
             }
@@ -2561,6 +2643,7 @@ async fn import_movie_download(
                     ),
                     rejection.declared_extent,
                     started_at,
+                    rejection.blocking_rule_codes.first().map(String::as_str),
                 )
                 .await;
             }
@@ -2611,6 +2694,7 @@ async fn import_movie_download(
                 upgrade_previous_path: None,
                 reason_code: None,
                 needs_reconciliation: false,
+                disc_copy_end: None,
                 source_cleanup_failed: false,
                 declared_extent: None,
             };
@@ -2664,16 +2748,11 @@ async fn import_movie_download(
             destination_other_profile_message(&dest_path),
             None,
             started_at,
+            None,
         )
         .await;
     }
-    let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
-        app,
-        Some(&title.library_id),
-        &title.facet,
-        Some(completed),
-    )
-    .await?;
+    let import_mode = movie_import_mode(app, title, completed, largest.working_file).await?;
     let check_ctx = crate::import_checks::ImportCheckContext {
         import_mode,
         source_path: &source_video,
@@ -2740,6 +2819,7 @@ async fn import_movie_download(
             upgrade_previous_path: None,
             reason_code: None,
             needs_reconciliation: false,
+            disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
         };
@@ -2776,6 +2856,7 @@ async fn import_movie_download(
             message,
             None,
             started_at,
+            None,
         )
         .await;
     }
@@ -3026,6 +3107,7 @@ async fn import_movie_download(
                     upgrade_previous_path: outcome.previous_path.clone(),
                     reason_code: truncation_reason.map(str::to_string),
                     needs_reconciliation: false,
+                    disc_copy_end: None,
                     source_cleanup_failed: false,
                     declared_extent: truncation_extent,
                 };
@@ -3312,6 +3394,7 @@ async fn import_movie_download(
         upgrade_previous_path: None,
         reason_code: truncation_reason.map(str::to_string),
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: truncation_extent,
     };
@@ -3525,6 +3608,42 @@ async fn import_series_movie_download(
         })
         .cloned()
         .collect();
+    // A disc folder is not a movie file: its largest clip can be one part of
+    // the film, an extra or a decoy. When the disc names its film, a disc job
+    // copies that title into one file, which this import then places;
+    // otherwise the download is held as it is, for the operator to review.
+    // Either way nothing in the download is moved, changed or removed.
+    if !largest.working_file && is_disc_folder_clip(&source_video) {
+        let quality_profile = resolve_import_quality_profile(app, title, &profile_slot).await?;
+        let started = disc_import::start_disc_import(
+            app,
+            actor,
+            title,
+            import_id,
+            video_files,
+            &source_video,
+            largest.disc_selection.as_ref(),
+            &quality_profile.id,
+        )
+        .await?;
+        let (detail, message) = started.hold();
+        return hold_replacement_for_manual_resolution(
+            app,
+            title,
+            import_id,
+            completed,
+            release_evidence,
+            &source_video,
+            source_size,
+            parsed.quality.clone(),
+            crate::post_download_gate::DISC_REVIEW_REQUIRED_CODE,
+            message.to_string(),
+            None,
+            started_at,
+            detail,
+        )
+        .await;
+    }
     let import_purpose = release_evidence.purpose();
     let origin = release_evidence.import_origin();
     if import_purpose.is_additional_file() {
@@ -3538,6 +3657,7 @@ async fn import_series_movie_download(
             &source_video,
             largest.content_qualified,
             largest.disc_selection.as_ref(),
+            largest.working_file,
             source_size,
             &parsed,
             &media_root,
@@ -3570,6 +3690,7 @@ async fn import_series_movie_download(
             destination_other_profile_message(&dest_path),
             None,
             started_at,
+            None,
         )
         .await;
     }
@@ -3643,6 +3764,7 @@ async fn import_series_movie_download(
                     rejection.message.clone(),
                     rejection.declared_extent,
                     started_at,
+                    rejection.blocking_rule_codes.first().map(String::as_str),
                 )
                 .await;
             }
@@ -3663,6 +3785,7 @@ async fn import_series_movie_download(
                     ),
                     rejection.declared_extent,
                     started_at,
+                    rejection.blocking_rule_codes.first().map(String::as_str),
                 )
                 .await;
             }
@@ -3716,6 +3839,7 @@ async fn import_series_movie_download(
                 upgrade_previous_path: None,
                 reason_code: None,
                 needs_reconciliation: false,
+                disc_copy_end: None,
                 source_cleanup_failed: false,
                 declared_extent: None,
             };
@@ -3752,6 +3876,7 @@ async fn import_series_movie_download(
             message,
             None,
             started_at,
+            None,
         )
         .await;
     }
@@ -4042,6 +4167,7 @@ async fn import_series_movie_download(
                         upgrade_previous_path: outcome.previous_path.clone(),
                         reason_code: None,
                         needs_reconciliation: false,
+                        disc_copy_end: None,
                         source_cleanup_failed: false,
                         declared_extent: None,
                     };
@@ -4118,6 +4244,7 @@ async fn import_series_movie_download(
                         upgrade_previous_path: None,
                         reason_code: None,
                         needs_reconciliation: false,
+                        disc_copy_end: None,
                         source_cleanup_failed: false,
                         declared_extent: None,
                     };
@@ -4363,6 +4490,7 @@ async fn import_series_movie_download(
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
     };

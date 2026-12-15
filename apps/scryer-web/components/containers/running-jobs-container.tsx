@@ -6,6 +6,7 @@ import { useTours } from "@/components/tours/tour-provider";
 import { RunningJobsView } from "@/components/views/activity/running-jobs-view";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
   activityCancelTranscodeJobMutation,
@@ -130,6 +131,7 @@ export function RunningJobsContainer({
 }) {
   const client = useClient();
   const t = useTranslate();
+  const transcodingAvailable = useTranscodingAvailable();
   const setGlobalStatus = useGlobalStatus();
   const [visible, setVisible] = useState(pageVisible);
   const [runs, setRuns] = useState<RunningJobsState>(EMPTY_RUNNING_JOBS);
@@ -378,6 +380,7 @@ export function RunningJobsContainer({
         failedRuns: runs.failed,
         busyRunIds,
         canManageSystemSettings,
+        transcodingAvailable,
         onControl,
         onDismiss,
       }}

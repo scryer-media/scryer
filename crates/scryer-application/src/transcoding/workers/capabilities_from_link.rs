@@ -29,6 +29,7 @@ pub fn ffmpeg_capabilities(caps: &FfmpegCapabilities) -> WorkerFfmpegCapabilitie
                 pixel_formats: detail.pixel_formats.clone(),
                 bit_depths: detail.bit_depths.clone(),
                 profiles: detail.profiles.clone(),
+                dolby_vision: detail.dolby_vision,
             })
             .collect(),
         demuxers: caps.demuxers.clone(),

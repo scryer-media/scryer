@@ -314,6 +314,7 @@ pub use events::retention::live_feed_domain_event_types;
 pub use import::failed_download as failed_download_handler;
 pub use import::post_processing as app_usecase_post_processing;
 pub use import::srrdb::{SRRDB_API_BASE_URL, SrrdbHttpFilenameLookup};
+pub use import::thediscdb::{THEDISCDB_BASE_URL, TheDiscDbHttpLookup};
 pub use import::upgrade;
 pub use import::workflow::held_download_recheck_max_seconds;
 pub use integration::dynamic_config_fields::{
@@ -521,6 +522,13 @@ pub use events::activity_api::{
     DOMAIN_EVENT_FEED_SOURCE_PAGE_BUDGET, DomainEventFeedPage,
     is_supported_title_history_event_type, supported_title_history_event_types,
 };
+pub use import::disc_folder_pick::{
+    DiscAudioCodec, DiscAudioLayout, DiscFolderAudioTrack, DiscFolderSubtitleTrack,
+    DiscFolderTitle, DiscFolderTitles,
+};
+pub use import_workflow::disc_import::{
+    disc_pick_refusal, ended_disc_copy_for_same_title, manual_pick_payload_is_disc,
+};
 pub(crate) use import_workflow::fail_active_manual_import_for_source;
 pub use import_workflow::film_link::{
     FilmLinkAddCandidate, LinkedFilmChoice, LinkedFilmDelete, LinkedFilmOther,
@@ -534,8 +542,8 @@ pub use import_workflow::{
     ManualImportRequestPayload, ManualImportVerdict, ManualImportVerdictRequest,
     ManualImportVerdictRow, begin_manual_import_selection, execute_manual_import,
     execute_queued_manual_import, import_completed_download, import_staging_path,
-    manual_import_verdicts, release_held_import_sources, retry_failed_import,
-    start_background_manual_import_poller,
+    manual_import_other_pick_queued, manual_import_verdicts, manual_pick_payload_is_queued,
+    release_held_import_sources, retry_failed_import, start_background_manual_import_poller,
 };
 pub use integration::download_queue_commands::start_background_download_delete_poller;
 pub(crate) use integration::integration::ManualImportSourceResolution;
@@ -561,7 +569,8 @@ pub(crate) use library::rename::{
 };
 pub use location::backfill::start_full_hash_backfill_worker;
 pub use media::language::{
-    MAX_SEARCH_LANGUAGES, SEARCH_LANGUAGE_CODES, normalize_detected_audio_language_code,
+    MAX_SEARCH_LANGUAGES, METADATA_LANGUAGE_CODES, SEARCH_LANGUAGE_CODES,
+    metadata_language_choices, normalize_detected_audio_language_code,
     normalize_detected_audio_languages, normalize_detected_subtitle_language_code,
     normalize_detected_subtitle_languages, normalize_known_audio_language_code,
     normalize_metadata_language_code, normalize_search_language_code, normalize_search_languages,
@@ -772,13 +781,14 @@ pub use ports::{
     AcquisitionScopeStateRepository, AcquisitionStateRepository, ArchiveExtractorClient,
     ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
     BackgroundIndexerSearchStrategyState, BlocklistRepository,
-    BuiltinDownloadClientConnectionTester, DatastoreInfo, DelayProfileRepository,
-    DiscoveryAffinityTitle, DiscoveryContextTitle, DiscoveryHomeProjection, DomainEventRepository,
-    DownloadClient, DownloadClientConfigRepository, DownloadClientFeedbackScope,
-    DownloadClientListing, DownloadClientPluginProvider, DownloadClientSnapshotOutcome,
-    DownloadClientStatusRepository, DownloadImportSources, DownloadQueueCommandRepository,
-    DownloadRegistryRepository, DownloadSubmissionRepository, EmbyApiKeyExchange,
-    EmbyApiKeyExchangeCleanup, EmbyAvatar, EmbyConnectAddressStatus,
+    BuiltinDownloadClientConnectionTester, DISC_DOWNLOAD_KEPT_PAYLOAD_KEY,
+    DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY, DatastoreInfo, DelayProfileRepository, DiscDbLookup,
+    DiscDbOutage, DiscDbRecord, DiscDbTitle, DiscoveryAffinityTitle, DiscoveryContextTitle,
+    DiscoveryHomeProjection, DomainEventRepository, DownloadClient, DownloadClientConfigRepository,
+    DownloadClientFeedbackScope, DownloadClientListing, DownloadClientPluginProvider,
+    DownloadClientSnapshotOutcome, DownloadClientStatusRepository, DownloadImportSources,
+    DownloadQueueCommandRepository, DownloadRegistryRepository, DownloadSubmissionRepository,
+    EmbyApiKeyExchange, EmbyApiKeyExchangeCleanup, EmbyAvatar, EmbyConnectAddressStatus,
     EmbyConnectIdentityVerification, EmbyConnectServer, EmbyConnectUserType, EmbyServerIdentity,
     EmbyServerUser, ExternalIdentityVerifier, ExternalImportMonitorSnapshotRepository,
     ExternalImportSetupInstanceApiKeyDraft, ExternalImportSetupSecretDraft,
@@ -791,16 +801,17 @@ pub use ports::{
     ImageProxyRepository, ImageProxySourceRecord, ImportArtifactRepository,
     ImportFileExecutionContext, ImportFilePermissions, ImportFileTransferProgress,
     ImportFileTransferProgressSender, ImportRepository, ImportRetryClaim, ImportRetryClaimOutcome,
-    ImportRetryFinishOutcome, ImportedMediaFileSource, IndexerAccountingContext,
-    IndexerArtifactResolver, IndexerCapsSnapshotRefresher, IndexerClient, IndexerConfigRepository,
-    IndexerDispatchGate, IndexerGrabClient, IndexerGrabSelection, IndexerLoginChallenge,
-    IndexerManagementClient, IndexerPluginProvider, IndexerSearchCandidateWrite,
-    IndexerSearchLearningBatch, IndexerSearchLearningContext, IndexerSearchLearningKey,
-    IndexerSearchLearningRecord, IndexerSearchLearningRepository, IndexerSearchListing,
-    IndexerSearchListingClaim, IndexerSearchListingReader, IndexerSearchListingScope,
-    IndexerSearchListingStrategy, IndexerSearchRunWrite, IndexerStatsTracker, IndexerSystemBackoff,
-    JellyfinServerUser, JobRunRepository, LIBRARY_HOLDS_PAYLOAD_KEY, LibraryProbeRepository,
-    LibraryRepository, LibraryScanUnmatchedItemRepository, LifecycleActionJobReceiptClaim,
+    ImportRetryFinishOutcome, ImportStatusUpdate, ImportedMediaFileSource,
+    IndexerAccountingContext, IndexerArtifactResolver, IndexerCapsSnapshotRefresher, IndexerClient,
+    IndexerConfigRepository, IndexerDispatchGate, IndexerGrabClient, IndexerGrabSelection,
+    IndexerLoginChallenge, IndexerManagementClient, IndexerPluginProvider,
+    IndexerSearchCandidateWrite, IndexerSearchLearningBatch, IndexerSearchLearningContext,
+    IndexerSearchLearningKey, IndexerSearchLearningRecord, IndexerSearchLearningRepository,
+    IndexerSearchListing, IndexerSearchListingClaim, IndexerSearchListingReader,
+    IndexerSearchListingScope, IndexerSearchListingStrategy, IndexerSearchRunWrite,
+    IndexerStatsTracker, IndexerSystemBackoff, JellyfinServerUser, JobRunRepository,
+    LIBRARY_HOLDS_PAYLOAD_KEY, LibraryProbeRepository, LibraryRepository,
+    LibraryScanUnmatchedItemRepository, LifecycleActionJobReceiptClaim,
     LifecycleActionJobReceiptTransition, LifecycleActionRunRepository,
     LifecycleActionStepCandidateKey, LifecycleActionStepClaim, LifecycleActionStepRepository,
     LifecycleCandidateMatch, LifecycleCandidateQuery, LifecycleCandidateRepository,
@@ -837,7 +848,7 @@ pub use ports::{
     TitleListProjection, TitleNameBucketQuery, TitleNameCandidate, TitleRepository,
     TitleRowProjection, TitleSqlPredicate, TotpRepository, UserExternalAccountRepository,
     UserRepository, VerifiedExternalIdentity, WebauthnRepository, WorkflowOperationInfo,
-    WorkflowOperationRepository,
+    WorkflowOperationRepository, disc_download_held,
 };
 pub use ports::{
     AudienceFavorite, AudienceFavoriteAccount, AudienceFavoriteAccountRead, AudienceFavoriteRead,
@@ -929,10 +940,11 @@ pub use settings::keys::{
     SESSION_DURATION_DAYS_KEY, SET_PERMISSIONS_LINUX_KEY, SETTINGS_SCOPE_MEDIA,
     SETTINGS_SCOPE_SYSTEM, SETTINGS_SOURCE_TYPED_GRAPHQL, SETUP_COMPLETE_KEY,
     SKIP_LOGIN_FOR_LOCAL_IPS_KEY, SPECIALS_FOLDER_TEMPLATE_KEY,
-    SRRDB_FILENAME_RECOVERY_ENABLED_KEY, TITLE_METADATA_LANGUAGE_OVERRIDE_KEY,
-    TITLE_PREFERRED_AUDIO_OVERRIDE_KEY, TITLE_REQUIRED_AUDIO_OVERRIDE_KEY, TLS_CERT_PATH_KEY,
-    TLS_KEY_PATH_KEY, TOTP_REQUIRE_EMBY_LOGIN_KEY, TOTP_REQUIRE_JELLYFIN_LOGIN_KEY,
-    USE_SEASON_FOLDERS_KEY, VERIFICATION_DEPTH_KEY,
+    SRRDB_FILENAME_RECOVERY_ENABLED_KEY, THEDISCDB_LOOKUP_ENABLED_KEY,
+    TITLE_METADATA_LANGUAGE_OVERRIDE_KEY, TITLE_PREFERRED_AUDIO_OVERRIDE_KEY,
+    TITLE_REQUIRED_AUDIO_OVERRIDE_KEY, TLS_CERT_PATH_KEY, TLS_KEY_PATH_KEY,
+    TOTP_REQUIRE_EMBY_LOGIN_KEY, TOTP_REQUIRE_JELLYFIN_LOGIN_KEY, USE_SEASON_FOLDERS_KEY,
+    VERIFICATION_DEPTH_KEY,
 };
 pub use settings::runtime::{is_bootstrap_default_library_root_set, mcp_enabled_env_override};
 pub use types::DeleteLibraryJobAccepted;

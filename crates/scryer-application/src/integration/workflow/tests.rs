@@ -2918,7 +2918,7 @@ mod tests {
                     assert!(super::prepare_tracked_download_background_work_dispatch(&mut tracker, download_id).is_none());
                     super::finalize_tracked_terminal_state_for_download_with(&app, &mut tracker,
                         download_id, state, super::TerminalSettleTrigger::Reconcile, None).await;
-                    let queue = super::tracked_download_activity_queue_item(tracker.get_by_download_id(download_id).unwrap());
+                    let queue = super::tracked_download_activity_queue_item(tracker.get_by_download_id(download_id).unwrap()).queue_item();
                     assert!(!super::matches_download_import_filter(&queue, crate::DownloadImportFilter::Attention));
                     assert!(!super::matches_download_import_filter(&queue, crate::DownloadImportFilter::All));
                     assert!(super::matches_download_import_filter(&queue, crate::DownloadImportFilter::Dismissed));
@@ -3101,5 +3101,244 @@ mod tests {
             assert_eq!(reported.state, TrackedDownloadState::Downloading);
             assert_eq!(reported.title_id.as_deref(), Some("title-2"));
         }
+    }
+
+    /// A disc whose film a disc job is copying reads as an import in
+    /// progress, with its code; the same stored skip without the code does
+    /// not.
+    #[test]
+    fn a_queued_disc_copy_reads_as_importing() {
+        let queued = |id: &str, code: Option<&str>| {
+            let reason = code.map_or_default(|code| format!(r#","reason_code":"{code}""#));
+            let mut record = manual_import_record(
+                id,
+                ImportStatus::Skipped,
+                &format!(
+                    r#"{{"import_id":"import-auto","decision":"skipped","source_path":"/downloads/Synthetic.Disc/BDMV/STREAM/00010.m2ts","episode_ids":[],"error_message":"This download is a disc folder. Its film is being copied into one movie file, which this import places when the copy ends."{reason},"started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#
+                ),
+            );
+            record.import_type = ImportType::MovieDownload;
+            record
+        };
+        let mut queue_item = item("job-disc", DownloadQueueState::Completed);
+        apply_import_record_to_queue_item(
+            &mut queue_item,
+            &queued("job-disc", Some(crate::error_reasons::import::DISC_REMUX_QUEUED)),
+        );
+        assert_eq!(
+            queue_item.attention_reason_code.as_deref(),
+            Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+        );
+        assert_eq!(
+            derive_download_queue_display_state(&queue_item),
+            DownloadDisplayState::Importing
+        );
+        // A queued or running copy asks nothing of the operator.
+        let annotated = super::annotate_download_queue_item(queue_item, None);
+        assert!(!annotated.attention_required);
+        assert_eq!(annotated.attention_reason_code.as_deref(), Some(crate::error_reasons::import::DISC_REMUX_QUEUED));
+
+        let mut queue_item = item("job-plain", DownloadQueueState::Completed);
+        apply_import_record_to_queue_item(&mut queue_item, &queued("job-plain", None));
+        assert_ne!(
+            derive_download_queue_display_state(&queue_item),
+            DownloadDisplayState::Importing
+        );
+        assert!(super::annotate_download_queue_item(queue_item, None).attention_required);
+    }
+
+    /// The tracker still holds the disc's download as blocked while its
+    /// title is copied, and its overlay comes after the import record: the
+    /// row stays an import in progress, for an automatic import and for a
+    /// pick alike, until the copy ends without its file.
+    #[test]
+    fn a_blocked_download_reads_as_importing_while_its_disc_title_is_copied() {
+        use crate::error_reasons::import as reason;
+        for import_type in [ImportType::MovieDownload, ImportType::ManualImport] {
+            for (code, display, attention) in [
+                (reason::DISC_REMUX_QUEUED, DownloadDisplayState::Importing, false),
+                (
+                    reason::DISC_REMUX_ENDED,
+                    if import_type == ImportType::ManualImport {
+                        DownloadDisplayState::ImportFailed
+                    } else {
+                        DownloadDisplayState::ImportBlocked
+                    },
+                    true,
+                ),
+            ] {
+                let result = if import_type == ImportType::ManualImport {
+                    format!(
+                        r#"{{"import_id":"import-disc","client_type":"weaver","download_client_item_id":"job-disc","title_id":"title-1","status":"skipped","error_code":null,"error_message":"held","requires_reconciliation":false,"retry_attempts":0,"next_retry_at":null,"file_results":[{{"file_path":"/downloads/Synthetic.Disc/BDMV/STREAM/00010.m2ts","episode_id":null,"episode_ids":[],"series_movie_link_id":null,"success":false,"skipped":false,"dest_path":null,"error_code":null,"error_message":"held","reason_code":"{code}"}}],"completed_at":"2026-09-17T00:00:00Z"}}"#
+                    )
+                } else {
+                    format!(
+                        r#"{{"import_id":"import-auto","decision":"skipped","source_path":"/downloads/Synthetic.Disc/BDMV/STREAM/00010.m2ts","episode_ids":[],"error_message":"held","reason_code":"{code}","started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#
+                    )
+                };
+                let mut record = manual_import_record("job-disc", ImportStatus::Skipped, &result);
+                record.import_type = import_type;
+                let mut queue_item = item("job-disc", DownloadQueueState::Completed);
+                let metadata = tracked_download_queue_snapshot(&tracked_in_state(
+                    &queue_item,
+                    TrackedDownloadState::ImportBlocked,
+                ));
+                apply_import_record_to_queue_item(&mut queue_item, &record);
+                let mut queue_item = super::annotate_download_queue_item(queue_item, None);
+                apply_tracked_download_activity_projection(&mut queue_item, &metadata);
+                assert_eq!(
+                    derive_download_queue_display_state(&queue_item),
+                    display,
+                    "{import_type:?} {code}"
+                );
+                assert_eq!(
+                    queue_item.attention_required, attention,
+                    "{import_type:?} {code}"
+                );
+            }
+        }
+    }
+
+    /// The row the queue publishes first after a disc copy starts is right,
+    /// without waiting for the next poll: the import's stored result reaches
+    /// it when it is written, for a pick and for an automatic import alike,
+    /// and the tracker's next state is laid over it rather than over the
+    /// client's bare item. The copy's end asks for the operator at once.
+    #[tokio::test]
+    async fn the_first_row_published_after_a_disc_copy_starts_is_right() {
+        use crate::error_reasons::import as reason;
+        let stored = |import_type: ImportType, code: &str| {
+            let result = if import_type == ImportType::ManualImport {
+                format!(
+                    r#"{{"import_id":"job-disc","client_type":"weaver","download_client_item_id":"job-disc","title_id":"title-1","status":"skipped","error_code":null,"error_message":"held","requires_reconciliation":false,"retry_attempts":0,"next_retry_at":null,"file_results":[{{"file_path":"/downloads/Synthetic.Disc/BDMV/STREAM/00010.m2ts","episode_id":null,"episode_ids":[],"series_movie_link_id":null,"success":false,"skipped":false,"dest_path":null,"error_code":null,"error_message":"held","reason_code":"{code}"}}],"completed_at":"2026-09-17T00:00:00Z"}}"#
+                )
+            } else {
+                format!(
+                    r#"{{"import_id":"job-disc","decision":"skipped","source_path":"/downloads/Synthetic.Disc/BDMV/STREAM/00010.m2ts","episode_ids":[],"error_message":"held","reason_code":"{code}","started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#
+                )
+            };
+            let mut record = manual_import_record("job-disc", ImportStatus::Skipped, &result);
+            record.import_type = import_type;
+            record
+        };
+        for import_type in [ImportType::ManualImport, ImportType::MovieDownload] {
+            let (app, _) = crate::lib_tests::bootstrap();
+            let cache = app.runtime.acquisition.download_queue_snapshot.clone();
+            let published = || async {
+                cache.commit_pending_for_test().await;
+                cache
+                    .snapshot()
+                    .await
+                    .items
+                    .iter()
+                    .find(|row| row.download_client_item_id == "job-disc")
+                    .cloned()
+                    .expect("the row")
+            };
+            // The poll's row before the copy: an automatic import runs; a
+            // pick is made on a blocked download, which asks for the operator.
+            let before = if import_type == ImportType::ManualImport {
+                TrackedDownloadState::ImportBlocked
+            } else {
+                TrackedDownloadState::Importing
+            };
+            let client_item = item("job-disc", DownloadQueueState::Completed);
+            let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+            let download_id =
+                tracker.insert_for_tests(tracked_in_state(&client_item, before));
+            let metadata = tracked_download_queue_snapshot(
+                tracker.get_by_download_id(download_id).expect("tracked"),
+            );
+            let mut row = super::annotate_download_queue_item(client_item, None);
+            apply_tracked_download_activity_projection(&mut row, &metadata);
+            assert_eq!(
+                row.attention_required,
+                before == TrackedDownloadState::ImportBlocked,
+                "{import_type:?}"
+            );
+            cache.stage_success(vec![row]).await;
+            cache.commit_pending_for_test().await;
+
+            // The import writes that its title is being copied.
+            let record = stored(import_type, reason::DISC_REMUX_QUEUED);
+            cache
+                .stage_import_record(&record, import_record_result_overlay(&record))
+                .await;
+            let row = published().await;
+            assert!(!row.attention_required, "{import_type:?}: {row:?}");
+            assert_eq!(derive_download_queue_display_state(&row), DownloadDisplayState::Importing);
+
+            // The tracker then holds the download until the copy ends.
+            tracker
+                .get_mut_by_download_id(download_id)
+                .expect("tracked")
+                .state = TrackedDownloadState::ImportBlocked;
+            super::publish_runtime_tracked_download_and_activity_item(
+                &app,
+                &tracker,
+                tracker
+                    .get_by_download_id(download_id)
+                    .map(super::tracked_download_activity_queue_item),
+            )
+            .await;
+            let row = published().await;
+            assert_eq!(row.tracked_state, Some(TrackedDownloadState::ImportBlocked));
+            assert_eq!(row.import_status, Some(ImportStatus::Skipped), "{import_type:?}");
+            assert_eq!(row.attention_reason_code.as_deref(), Some(reason::DISC_REMUX_QUEUED), "{import_type:?}");
+            assert!(!row.attention_required, "{import_type:?}: {row:?}");
+            assert_eq!(derive_download_queue_display_state(&row), DownloadDisplayState::Importing, "{import_type:?}");
+
+            // The copy ends without its file: the row asks for the operator.
+            let ended = stored(import_type, reason::DISC_REMUX_ENDED);
+            cache
+                .stage_import_record(&ended, import_record_result_overlay(&ended))
+                .await;
+            let row = published().await;
+            assert_eq!(row.attention_reason_code.as_deref(), Some(reason::DISC_REMUX_ENDED), "{import_type:?}");
+            assert!(row.attention_required, "{import_type:?}: {row:?}");
+        }
+    }
+
+    /// A disc title this download's own copy already placed: the row keeps
+    /// the refusal's code and sentence while it reads as a finished import.
+    /// The same skip on an ordinary download stays silent.
+    #[test]
+    fn a_disc_title_this_download_already_placed_keeps_its_code_on_a_finished_row() {
+        let placed = |id: &str, kept: bool| {
+            let mut record = manual_import_record(
+                id,
+                ImportStatus::Completed,
+                &format!(
+                    r#"{{"import_id":"import-auto","decision":"skipped","skip_reason":"already_imported","source_path":"/scratch/job/title.mkv","episode_ids":[],"error_message":"The library already holds this title, copied from this download.","reason_code":"{}","started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#,
+                    crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD
+                ),
+            );
+            record.import_type = ImportType::MovieDownload;
+            if kept {
+                record.payload_json =
+                    serde_json::json!({ crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: true }).to_string();
+            }
+            record
+        };
+        let mut queue_item = item("job-disc", DownloadQueueState::Completed);
+        apply_import_record_to_queue_item(&mut queue_item, &placed("job-disc", true));
+        assert_eq!(
+            queue_item.attention_reason_code.as_deref(),
+            Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD)
+        );
+        assert!(queue_item.attention_reason.is_some());
+        assert_eq!(
+            derive_download_queue_display_state(&queue_item),
+            DownloadDisplayState::Completed
+        );
+        assert_eq!(
+            classify_download_queue_item(&queue_item).bucket,
+            DownloadQueueBucket::HistorySuccess
+        );
+
+        let mut queue_item = item("job-plain", DownloadQueueState::Completed);
+        apply_import_record_to_queue_item(&mut queue_item, &placed("job-plain", false));
+        assert_eq!(queue_item.attention_reason_code, None);
+        assert_eq!(queue_item.attention_reason, None);
     }
 }

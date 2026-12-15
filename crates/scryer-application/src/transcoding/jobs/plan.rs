@@ -154,6 +154,14 @@ impl PlannedEncoder {
         matches!(self, Self::Av1Nvenc | Self::HevcNvenc)
     }
 
+    /// Whether a pass may ask the encoder to carry the source's Dolby
+    /// Vision: the AV1 software encoders, which write it as profile 10.
+    /// x265 cannot write a profile 7 source's, and the hardware encoders
+    /// have no option for it.
+    pub fn writes_dolby_vision(self) -> bool {
+        matches!(self, Self::SvtAv1 | Self::Aom)
+    }
+
     /// Whether the encoder keeps a maximum bit rate, with or without a
     /// rate-control buffer: x265 by its VBV, SVT-AV1 as a capped rate
     /// factor (it has no buffer for one), libaom in constrained quality mode
@@ -355,7 +363,15 @@ pub struct PlannedVideo {
     /// is chosen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate_cap: Option<PlannedRateCap>,
+    /// Carry the source's Dolby Vision into the encode, as profile
+    /// [`AV1_DOLBY_VISION_PROFILE`]: only an encoder that writes it is
+    /// chosen, and the output must have it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dolby_vision: bool,
 }
+
+/// The Dolby Vision profile an AV1 encode writes.
+pub const AV1_DOLBY_VISION_PROFILE: u8 = 10;
 
 /// A maximum bit rate and the buffer it is kept over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -532,6 +548,18 @@ pub struct TranscodePlan {
     /// known duration the progress has no total.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_us: Option<u64>,
+    /// A disc job's copy of its title: each pass copies one play item's
+    /// streams ([`remux_pass`]). `None` for every other plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remux: Option<PlanRemux>,
+}
+
+/// What every copy pass of a disc job asks of the executor.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct PlanRemux {
+    /// A track is Blu-ray LPCM, written as FLAC.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lpcm: bool,
 }
 
 /// The source duration a plan's progress is measured against, in
@@ -611,6 +639,10 @@ pub struct PassVideo {
     /// the output gains one row or column.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pad_even: bool,
+    /// Turn the encoder's Dolby Vision on: the plan's
+    /// [`PlannedVideo::dolby_vision`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dolby_vision: bool,
     /// The settings the tuning table chose for the title's content type.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tuning: Vec<crate::transcoding::tuning::TunedSetting>,
@@ -640,6 +672,32 @@ pub struct TranscodePass {
     /// leaves the choice to each library there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub threads: Option<u16>,
+    /// A disc job's copy pass: the streams of one play item, copied into
+    /// one Matroska stream. Such a pass has no video encode and no other
+    /// track.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remux: Option<RemuxSide>,
+}
+
+/// The streams a copy pass writes, by packet id, in output order.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemuxSide {
+    pub tracks: Vec<super::disc::RemuxTrack>,
+    /// A track is Blu-ray LPCM, written as FLAC: the plan's
+    /// [`PlanRemux::lpcm`], kept on a pass made for checking an executor,
+    /// which names no track.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lpcm: bool,
+}
+
+impl RemuxSide {
+    fn lpcm(&self) -> bool {
+        self.lpcm
+            || self
+                .tracks
+                .iter()
+                .any(|track| matches!(track, super::disc::RemuxTrack::Lpcm { .. }))
+    }
 }
 
 impl TranscodePass {
@@ -663,6 +721,9 @@ impl TranscodePass {
             &self.tracks,
             self.attachments,
             &self.stream_ids,
+            self.remux
+                .as_ref()
+                .map(|side| PlanRemux { lpcm: side.lpcm() }),
         );
         if streams.attachments {
             used.push(fields::ATTACHMENTS);
@@ -681,6 +742,9 @@ impl TranscodePass {
         }
         if streams.subtitles {
             used.push(fields::SUBTITLE);
+        }
+        if streams.remux {
+            used.push(fields::REMUX);
         }
         if self.threads.is_some() {
             used.push(fields::THREADS);
@@ -702,6 +766,9 @@ impl TranscodePass {
             video.encoder == PlannedEncoder::HevcVideotoolbox && video.hdr.is_some()
         }) {
             used.push(fields::VIDEOTOOLBOX_HDR);
+        }
+        if self.video.as_ref().is_some_and(|video| video.dolby_vision) {
+            used.push(fields::DOLBY_VISION);
         }
         let tuned = self.video.iter().flat_map(|video| &video.tuning);
         for field in tuned.filter_map(|setting| setting.pass_field()) {
@@ -759,6 +826,13 @@ pub struct StreamDemands {
     pub default_flags: bool,
     /// A subtitle track is copied.
     pub subtitles: bool,
+    /// The pass copies a disc's play item ([`TranscodePass::remux`]).
+    pub remux: bool,
+    /// The copy converts Blu-ray LPCM to FLAC. The executor's ffmpeg must
+    /// list the `pcm_bluray` decoder and the `flac` encoder; a worker's
+    /// check-in does not carry its decoder listing, so the executor checks
+    /// both when it builds the pass and refuses it without them.
+    pub lpcm: bool,
 }
 
 impl StreamDemands {
@@ -767,6 +841,7 @@ impl StreamDemands {
         tracks: &[PlannedTrack],
         attachments: bool,
         stream_ids: &BTreeMap<u32, u32>,
+        remux: Option<PlanRemux>,
     ) -> Self {
         let added_track = tracks
             .iter()
@@ -774,7 +849,8 @@ impl StreamDemands {
         Self {
             probe: source_format == PlannedSourceFormat::Mpegts,
             attachments,
-            stream_ids: !stream_ids.is_empty(),
+            // A copy names every stream it takes by its packet id.
+            stream_ids: !stream_ids.is_empty() || remux.is_some(),
             added_track,
             default_flags: added_track || tracks.iter().any(|track| track.default_flag().is_some()),
             subtitles: tracks.iter().any(|track| {
@@ -786,6 +862,8 @@ impl StreamDemands {
                     }
                 )
             }),
+            remux: remux.is_some(),
+            lpcm: remux.is_some_and(|remux| remux.lpcm),
         }
     }
 
@@ -797,6 +875,7 @@ impl StreamDemands {
             &plan.tracks,
             plan.pass_attachments(),
             &plan.stream_ids,
+            plan.remux,
         )
     }
 }
@@ -816,6 +895,8 @@ pub struct EncoderNeeds {
     /// The maximum bit rate, by whether it names its own buffer; `None`
     /// with no maximum.
     pub rate_cap_buffer: Option<bool>,
+    /// [`PlannedVideo::dolby_vision`].
+    pub dolby_vision: bool,
 }
 
 impl EncoderNeeds {
@@ -829,6 +910,7 @@ impl EncoderNeeds {
             deep_depth: deep_depth_needed(video),
             odd_size: video.odd_size,
             rate_cap_buffer: video.rate_cap.map(|cap| cap.buffer_kbits.is_some()),
+            dolby_vision: video.dolby_vision,
         }
     }
 }
@@ -1013,7 +1095,22 @@ pub fn compose_from(
         stream_ids,
         notices,
         duration_us: duration_us(source),
+        remux: None,
     })
+}
+
+/// Whether `profile` would leave `source` as it is: it copies the video and
+/// every audio track, and the file is already Matroska, the container a
+/// transcode writes. Such a file gets no job, so its original-file setting
+/// never acts on it. A file in another container is still remuxed.
+pub fn changes_nothing(profile: &TranscodeProfile, source: &AnalysisDetails) -> bool {
+    profile.video.is_none()
+        && profile.audio.is_none()
+        && source
+            .container_format
+            .as_deref()
+            .and_then(PlannedSourceFormat::from_container)
+            == Some(PlannedSourceFormat::Matroska)
 }
 
 /// The cover pictures among a source's attachments, as ffmpeg reads them.
@@ -1333,9 +1430,15 @@ fn plan_video(
     if settings.hdr == TranscodeHdr::ToSdr && is_hdr {
         return Err(unsupported("video.hdr"));
     }
-    if is_hdr && let Some(dovi) = &stream.metadata.hdr.dovi {
-        // Dolby Vision is not carried into an encode. Its base layer is
-        // kept only when it is a picture of its own.
+    let dolby_vision = keeps_dolby_vision(settings.hdr) && has_dolby_vision(stream);
+    if dolby_vision {
+        dolby_vision_encodable(stream)?;
+        if let Some(setting) = dolby_vision_ruled_out_by(settings) {
+            return Err(dolby_vision_setting_refused(setting));
+        }
+    } else if is_hdr && let Some(dovi) = &stream.metadata.hdr.dovi {
+        // Dropped on purpose: its base layer is kept only when it is a
+        // picture of its own.
         let compatible = dovi.base_layer_compatibility_id.is_some_and(|id| id != 0);
         if !compatible && stream.metadata.hdr.dolby_vision == Some(true) {
             return Err(unsupported("video.hdr"));
@@ -1399,6 +1502,7 @@ fn plan_video(
         source_bit_depth,
         odd_size: width.is_some_and(|w| w % 2 != 0) || height.is_some_and(|h| h % 2 != 0),
         rate_cap: None,
+        dolby_vision,
     };
     if settings.rav1e.is_some() {
         return Err(unsupported("video.rav1e"));
@@ -1500,6 +1604,103 @@ fn bit_depth_refused() -> AppError {
             RefusalFact::new(refusal::SETTING_FACT, "video.bitDepth"),
             RefusalFact::new(refusal::GUARD_FACT, command_codes::BIT_DEPTH),
         ],
+    )
+}
+
+/// Whether a profile's HDR setting keeps a source's Dolby Vision: every
+/// setting but "Keep HDR, drop Dolby Vision" and "Convert to SDR".
+pub fn keeps_dolby_vision(hdr: TranscodeHdr) -> bool {
+    matches!(hdr, TranscodeHdr::Keep | TranscodeHdr::Automatic)
+}
+
+/// Whether the video stream has Dolby Vision: a configuration record, or
+/// the analysis says so without one.
+fn has_dolby_vision(stream: &StreamDetail) -> bool {
+    stream.metadata.hdr.dovi.is_some() || stream.metadata.hdr.dolby_vision == Some(true)
+}
+
+/// Refuses Dolby Vision an encode cannot carry. ffmpeg's encoders are not
+/// given the source's RPU before they start, so they choose the profile 10
+/// base-layer signal from the colour tags alone: BT.2020 with PQ (HDR10),
+/// BT.2020 with HLG, or BT.709 (SDR). A profile 5 picture is none of these,
+/// and profile 7 or 8 base layers are, when the tags say the same as the
+/// record. Profile 7's enhancement layer is not carried into the encode;
+/// its RPU is.
+fn dolby_vision_encodable(stream: &StreamDetail) -> AppResult<()> {
+    let dovi = stream.metadata.hdr.dovi.as_ref();
+    let profile = dovi.and_then(|dovi| dovi.profile);
+    let compatibility = dovi.and_then(|dovi| dovi.base_layer_compatibility_id);
+    let hevc = stream
+        .codec
+        .as_ref()
+        .is_some_and(|codec| codec.as_str() == "hevc");
+    let colour = colour_of(stream).unwrap_or_default();
+    let bt2020 = colour.primaries == Some(PlannedPrimaries::Bt2020)
+        && colour.matrix == Some(PlannedMatrix::Bt2020Nc);
+    let base_layer_tagged = match compatibility {
+        // HDR10, and profile 7's HDR10 base layer.
+        Some(1 | 6) => bt2020 && colour.transfer == Some(PlannedTransfer::Smpte2084),
+        Some(4) => bt2020 && colour.transfer == Some(PlannedTransfer::AribStdB67),
+        Some(2) => {
+            colour.primaries == Some(PlannedPrimaries::Bt709)
+                && colour.matrix == Some(PlannedMatrix::Bt709)
+                && colour.transfer == Some(PlannedTransfer::Bt709)
+        }
+        _ => false,
+    };
+    if hevc && matches!(profile, Some(7 | 8)) && base_layer_tagged {
+        return Ok(());
+    }
+    let mut facts = Vec::new();
+    if let Some(profile) = profile {
+        facts.push(RefusalFact::new(
+            refusal::DOVI_PROFILE_FACT,
+            profile.to_string(),
+        ));
+    }
+    if let Some(compatibility) = compatibility {
+        facts.push(RefusalFact::new(
+            refusal::DOVI_COMPATIBILITY_FACT,
+            compatibility.to_string(),
+        ));
+    }
+    Err(AppError::validation_refused_with_facts(
+        refusal::DOLBY_VISION_SOURCE_UNSUPPORTED,
+        "The media file's Dolby Vision cannot be carried into an encode.",
+        facts,
+    ))
+}
+
+/// The profile video setting that rules out every encoder that writes
+/// Dolby Vision, if one does: only AV1 from SVT-AV1 or libaom, at 10
+/// bits, carries it.
+pub fn dolby_vision_ruled_out_by(settings: &TranscodeVideo) -> Option<&'static str> {
+    if settings.format != TranscodeVideoFormat::Av1 {
+        return Some("video.format");
+    }
+    if settings.hardware == TranscodeHardware::GpuOnly {
+        return Some("video.hardware");
+    }
+    let pinned = settings
+        .ffmpeg
+        .as_ref()
+        .and_then(|ffmpeg| ffmpeg.encoder.as_deref());
+    if pinned.is_some_and(|name| {
+        !PlannedEncoder::from_ffmpeg_name(name).is_some_and(PlannedEncoder::writes_dolby_vision)
+    }) {
+        return Some("video.ffmpeg.encoder");
+    }
+    if settings.bit_depth == TranscodeBitDepth::Eight {
+        return Some("video.bitDepth");
+    }
+    None
+}
+
+fn dolby_vision_setting_refused(setting: &'static str) -> AppError {
+    AppError::validation_refused_with_facts(
+        refusal::DOLBY_VISION_SETTING_UNSUPPORTED,
+        "The media file has Dolby Vision, which only a 10-bit AV1 encode by SVT-AV1 or libaom carries.",
+        vec![RefusalFact::new(refusal::SETTING_FACT, setting)],
     )
 }
 
@@ -1651,7 +1852,7 @@ fn keep_audio_languages(audio: &mut Vec<(u32, &StreamDetail)>, keep: &[String]) 
                 .and_then(crate::normalize_detected_audio_language_code)
                 .filter(|code| code != "und")
             {
-                Some(code) => keep.iter().any(|language| *language == code),
+                Some(code) => keep.contains(&code),
                 None => true,
             }
         })
@@ -1886,25 +2087,49 @@ fn worker_offers(check_in: &WorkerCheckIn, encoder: PlannedEncoder) -> bool {
 }
 
 /// The bit depths each of a worker's video encoders writes, by ffmpeg name,
-/// as its capabilities list them.
+/// as its capabilities list them, and the encoders that list a Dolby Vision
+/// option.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct EncoderDepths(BTreeMap<String, Vec<u8>>);
+pub struct EncoderDepths {
+    depths: BTreeMap<String, Vec<u8>>,
+    dolby_vision: BTreeSet<String>,
+}
 
 impl EncoderDepths {
     pub fn from_capabilities(capabilities: &WorkerFfmpegCapabilities) -> Self {
-        Self(
-            capabilities
-                .video_encoders
+        let encoders = &capabilities.video_encoders;
+        Self {
+            depths: encoders
                 .iter()
                 .map(|detail| (detail.name.clone(), detail.bit_depths.clone()))
                 .collect(),
-        )
+            dolby_vision: encoders
+                .iter()
+                .filter(|detail| detail.dolby_vision)
+                .map(|detail| detail.name.clone())
+                .collect(),
+        }
     }
 
     fn writes(&self, encoder: PlannedEncoder, depth: u8) -> bool {
-        self.0
+        self.depths
             .get(encoder.ffmpeg_name())
             .is_some_and(|depths| depths.contains(&depth))
+    }
+
+    /// Whether the worker's ffmpeg lists the encoder's Dolby Vision option.
+    fn writes_dolby_vision(&self, encoder: PlannedEncoder) -> bool {
+        encoder.writes_dolby_vision() && self.dolby_vision.contains(encoder.ffmpeg_name())
+    }
+
+    /// These depths, as if every listed encoder also listed its Dolby Vision
+    /// option: to tell a worker that lacks only that option from one that
+    /// cannot run the encoder at all.
+    pub fn with_every_dolby_vision(&self) -> Self {
+        Self {
+            depths: self.depths.clone(),
+            dolby_vision: self.depths.keys().cloned().collect(),
+        }
     }
 }
 
@@ -1981,12 +2206,24 @@ pub fn choose_encoder_for(
                 .iter()
                 .any(|field| field == scryer_transcode_command::fields::PAD_EVEN)
     };
+    // Dolby Vision is carried only by an encoder that writes it, on a
+    // worker whose ffmpeg lists its option. Leaving the depths out leaves
+    // the listing out too.
+    let carries = |encoder: PlannedEncoder| {
+        !video.dolby_vision
+            || (encoder.writes_dolby_vision()
+                && depths.is_none_or(|depths| depths.writes_dolby_vision(encoder)))
+    };
     if let Some(pinned) = video.pinned_encoder {
-        return (worker_offers(check_in, pinned) && depth_fits(pinned) && pads(pinned))
-            .then_some(Some(pinned));
+        return (worker_offers(check_in, pinned)
+            && depth_fits(pinned)
+            && pads(pinned)
+            && carries(pinned))
+        .then_some(Some(pinned));
     }
     let wanted = |encoder: &PlannedEncoder| {
-        encoder.format() == video.format
+        carries(*encoder)
+            && encoder.format() == video.format
             && (!video.film_grain || *encoder == PlannedEncoder::SvtAv1)
             && video
                 .rate_cap_buffer
@@ -2123,6 +2360,9 @@ fn resolve_with(
                 ..cap
             }),
             pad_even: video.odd_size && encoder == PlannedEncoder::X265,
+            // Set whatever the encoder: one that cannot write it refuses
+            // the pass rather than dropping it.
+            dolby_vision: video.dolby_vision,
             tuning: crate::transcoding::tuning::for_pass(plan, encoder, choices).settings,
         });
     TranscodePass {
@@ -2134,7 +2374,70 @@ fn resolve_with(
         stream_ids: plan.stream_ids.clone(),
         // The executor's thread setting is added where the pass is given.
         threads: None,
+        remux: plan.remux.map(|remux| RemuxSide {
+            tracks: Vec::new(),
+            lpcm: remux.lpcm,
+        }),
     }
+}
+
+/// A disc job's copy pass for one play item: its streams by packet id,
+/// read from the item's byte range of its clip.
+pub fn remux_pass(plan: &TranscodePlan, item: &super::disc::DiscItem) -> TranscodePass {
+    TranscodePass {
+        source_format: PlannedSourceFormat::Mpegts,
+        video: None,
+        tracks: Vec::new(),
+        attachments: false,
+        covers: false,
+        stream_ids: BTreeMap::new(),
+        threads: None,
+        remux: Some(RemuxSide {
+            tracks: item.tracks.clone(),
+            lpcm: plan.remux.is_some_and(|remux| remux.lpcm),
+        }),
+    }
+}
+
+/// The plan of a disc job's copy: the title's play items copied into one
+/// Matroska file, with the profile kept for the encode that may follow.
+/// The profile must run where any transcode runs, as [`compose`] requires.
+pub fn compose_disc(
+    profile: &TranscodeProfile,
+    disc: &super::disc::DiscRemux,
+) -> AppResult<TranscodePlan> {
+    if profile.encoder != TranscodeEncoder::RemoteWorker {
+        return Err(AppError::validation_refused(
+            refusal::EXECUTOR_UNAVAILABLE,
+            "Transcodes run on remote workers only for now.",
+        ));
+    }
+    let ticks = disc.items.iter().fold(0u64, |sum, item| {
+        sum.saturating_add(u64::from(item.out_45k.saturating_sub(item.in_45k)))
+    });
+    let lpcm = disc.items.iter().any(|item| {
+        item.tracks
+            .iter()
+            .any(|track| matches!(track, super::disc::RemuxTrack::Lpcm { .. }))
+    });
+    Ok(TranscodePlan {
+        profile: crate::transcoding::record::ProfileSnapshot::of(profile),
+        source_format: PlannedSourceFormat::Mpegts,
+        video: None,
+        tracks: Vec::new(),
+        attachments: 0,
+        covers: 0,
+        covers_convertible: false,
+        carry_covers: false,
+        videotoolbox_hdr: false,
+        variance_boost: false,
+        scryer_ffmpeg: false,
+        content: None,
+        stream_ids: BTreeMap::new(),
+        notices: Vec::new(),
+        duration_us: (ticks > 0).then(|| ticks.saturating_mul(1_000_000) / 45_000),
+        remux: Some(PlanRemux { lpcm }),
+    })
 }
 
 fn default_preset(encoder: PlannedEncoder, effort: TranscodeEffort) -> Option<PassPreset> {
@@ -2244,6 +2547,19 @@ fn bitrate_for(video: &PlannedVideo, encoder: PlannedEncoder, scale: u8) -> u32 
 const HARDWARE_FLOOR_BPS: f64 = 500_000.0;
 
 #[cfg(test)]
+pub(crate) fn tests_snapshot() -> crate::transcoding::record::ProfileSnapshot {
+    crate::transcoding::record::ProfileSnapshot {
+        profile_id: "profile-synthetic".to_string(),
+        name: "Synthetic".to_string(),
+        level: crate::transcode_profiles::TranscodeLevel::Simple,
+        encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
+        video: None,
+        audio: None,
+        revision: 1,
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2326,6 +2642,14 @@ mod tests {
             .map(|fact| format!("{}={:?}", fact.key, fact.value))
             .collect();
         (error.validation_reason(), facts)
+    }
+
+    /// One single-value fact as [`refused_setting`] lists it.
+    fn text_fact(key: &str, value: &str) -> String {
+        format!(
+            "{key}={:?}",
+            crate::RefusalFactValue::Text(value.to_string())
+        )
     }
 
     fn audio_streams_planned(plan: &TranscodePlan) -> Vec<u32> {
@@ -2429,6 +2753,7 @@ mod tests {
         assert_eq!(video.bit_depth, Out::Eight);
         let pass = resolve(
             &TranscodePlan {
+                remux: None,
                 profile: super::tests_snapshot(),
                 source_format: PlannedSourceFormat::Matroska,
                 video: Some(video),
@@ -2497,6 +2822,68 @@ mod tests {
         assert_eq!(video.bit_depth, PlannedBitDepth::Eight);
     }
 
+    /// A disc's copy is one Matroska file from every play item: its length
+    /// is the items' windows summed, it says when a stream is LPCM, and a
+    /// worker runs its passes only when it reads the copy and stream-id
+    /// fields.
+    #[test]
+    fn a_disc_copy_plans_its_length_and_asks_for_the_copy_fields() {
+        use super::super::disc::{DiscItem, DiscRemux, DiscStage, RemuxTrack};
+        use scryer_transcode_command::fields;
+        let item = |in_45k: u32, out_45k: u32, tracks: Vec<RemuxTrack>| DiscItem {
+            clip_path: "BDMV/STREAM/00001.m2ts".into(),
+            offset: 0,
+            length: 6144,
+            in_45k,
+            out_45k,
+            connection: 1,
+            tracks,
+        };
+        let disc = DiscRemux {
+            root: "/downloads/Synthetic Film (2001)".into(),
+            title_id: "00800.mpls".into(),
+            tracks: Vec::new(),
+            items: vec![
+                item(
+                    90_000,
+                    180_000,
+                    vec![RemuxTrack::Copy { stream_id: 0x1011 }],
+                ),
+                item(0, 45_000, vec![RemuxTrack::Lpcm { stream_id: 0x1100 }]),
+            ],
+            chapters: Vec::new(),
+            forced_subtitle: None,
+            stage: DiscStage::Remux,
+            clip_records: Default::default(),
+            appended: 0,
+            dolby_vision_layer: None,
+        };
+        let profile = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        let plan = compose_disc(&profile, &disc).unwrap();
+        assert_eq!(plan.duration_us, Some(3_000_000));
+        assert_eq!(plan.remux, Some(PlanRemux { lpcm: true }));
+        assert_eq!(plan.source_format, PlannedSourceFormat::Mpegts);
+
+        let pass = remux_pass(&plan, &disc.items[0]);
+        let used = pass.fields_used();
+        for field in [fields::REMUX, fields::STREAM_ID, fields::PROBE] {
+            assert!(used.contains(&field), "{field} in {used:?}");
+        }
+        assert!(!pass.read_by(&WorkerCheckIn::default()));
+        let knows_all = WorkerCheckIn {
+            pass_fields: fields::ALL.iter().map(|field| field.to_string()).collect(),
+            ..WorkerCheckIn::default()
+        };
+        assert!(pass.read_by(&knows_all));
+
+        let mut local = profile.clone();
+        local.encoder = TranscodeEncoder::InScryer;
+        assert!(compose_disc(&local, &disc).is_err());
+    }
+
     fn check_in_offering(encoders: &[&str], hardware: &[&str]) -> WorkerCheckIn {
         let mut check_in = WorkerCheckIn::default();
         check_in.ffmpeg.found = true;
@@ -2508,6 +2895,7 @@ mod tests {
     /// A plan around `video` with no tracks, for the capability key tests.
     fn keyed_plan(video: Option<PlannedVideo>) -> TranscodePlan {
         TranscodePlan {
+            remux: None,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video,
@@ -2547,6 +2935,7 @@ mod tests {
             source_bit_depth: Some(10),
             odd_size: false,
             rate_cap: None,
+            dolby_vision: false,
         }
     }
 
@@ -2656,6 +3045,7 @@ mod tests {
                 video(&|v| v.source_bit_depth = Some(8)),
             ),
             ("odd size", true, video(&|v| v.odd_size = true)),
+            ("dolby vision", true, video(&|v| v.dolby_vision = true)),
             ("rate cap", true, video(&|v| v.rate_cap = Some(cap(None)))),
             (
                 "rate cap buffer",
@@ -2765,6 +3155,7 @@ mod tests {
     /// What the dispatch round decides of a plan on a worker: the encoder
     /// it would run, whether the worker reads every field of that pass, and
     /// whether it could run it but for the bit depth.
+    #[allow(clippy::type_complexity)]
     fn eligibility(
         plan: &TranscodePlan,
         check_in: &WorkerCheckIn,
@@ -2908,12 +3299,13 @@ mod tests {
     }
 
     fn depths(listed: &[(&str, &[u8])]) -> EncoderDepths {
-        EncoderDepths(
-            listed
+        EncoderDepths {
+            depths: listed
                 .iter()
                 .map(|(name, depths)| (name.to_string(), depths.to_vec()))
                 .collect(),
-        )
+            dolby_vision: BTreeSet::new(),
+        }
     }
 
     #[test]
@@ -2926,6 +3318,7 @@ mod tests {
         )
         .unwrap();
         let plan = TranscodePlan {
+            remux: None,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video: Some(video),
@@ -2968,6 +3361,217 @@ mod tests {
                 .bit_depth,
             PlannedBitDepth::Ten
         );
+    }
+
+    use crate::transcode_profiles::FfmpegVideoSettings;
+    use scryer_transcode_command::fields;
+
+    /// A 10-bit HEVC stream tagged BT.2020 with `transfer`, carrying a
+    /// Dolby Vision record of `profile` and `compatibility`, when given.
+    fn dolby_vision_stream(transfer: u32, dovi: Option<(u8, u8)>) -> StreamDetail {
+        let mut stream = video_stream(Some(10));
+        stream.metadata.color.primaries = Some(9);
+        stream.metadata.color.transfer = Some(transfer);
+        stream.metadata.color.matrix = Some(9);
+        stream.metadata.color.full_range = Some(false);
+        stream.metadata.hdr.hdr10 = Some(transfer == 16);
+        stream.metadata.hdr.hlg = Some(transfer == 18);
+        if let Some((profile, compatibility)) = dovi {
+            stream.metadata.hdr.dolby_vision = Some(true);
+            stream.metadata.hdr.dovi = Some(scryer_media_types::DolbyVision {
+                profile: Some(profile),
+                level: Some(6),
+                base_layer_compatibility_id: Some(compatibility),
+                rpu_present: Some(true),
+                enhancement_layer_present: Some(profile == 7),
+                base_layer_present: Some(true),
+            });
+        }
+        stream
+    }
+
+    fn av1_video() -> TranscodeVideo {
+        let mut video = intermediate_video();
+        video.format = TranscodeVideoFormat::Av1;
+        video.hardware = TranscodeHardware::CpuOnly;
+        video
+    }
+
+    fn planned_with(video: TranscodeVideo, stream: StreamDetail) -> AppResult<TranscodePlan> {
+        compose(
+            &profile(video, crate::transcode_profiles::tests::simple_audio()),
+            &source(vec![stream, audio_stream(Some("en"))]),
+            &[],
+        )
+    }
+
+    #[test]
+    fn a_dolby_vision_source_is_encoded_to_av1_with_dolby_vision_turned_on() {
+        // Profile 8.1 over HDR10, and profile 7 over its HDR10 base layer, as
+        // a disc title's merged layers read.
+        for dovi in [(8, 1), (7, 6)] {
+            let plan = planned_with(av1_video(), dolby_vision_stream(16, Some(dovi)))
+                .unwrap_or_else(|error| panic!("{dovi:?}: {error}"));
+            let video = plan.video.as_ref().expect("video");
+            assert!(video.dolby_vision, "{dovi:?}");
+            let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+            assert!(pass.video.as_ref().expect("pass video").dolby_vision);
+            assert!(pass.fields_used().contains(&fields::DOLBY_VISION));
+        }
+        // Profile 8.4 over HLG.
+        let plan = planned_with(av1_video(), dolby_vision_stream(18, Some((8, 4)))).unwrap();
+        assert!(plan.video.as_ref().unwrap().dolby_vision);
+        // The simple profile's automatic HDR keeps it as well.
+        let mut automatic = av1_video();
+        automatic.hdr = TranscodeHdr::Automatic;
+        let plan = planned_with(automatic, dolby_vision_stream(16, Some((8, 1)))).unwrap();
+        assert!(plan.video.as_ref().unwrap().dolby_vision);
+    }
+
+    #[test]
+    fn a_source_without_dolby_vision_plans_as_before() {
+        for transfer in [16, 18, 1] {
+            let plan = planned_with(av1_video(), dolby_vision_stream(transfer, None)).unwrap();
+            let video = plan.video.as_ref().unwrap();
+            assert!(!video.dolby_vision, "{transfer}");
+            let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+            assert!(!pass.video.as_ref().unwrap().dolby_vision);
+            assert!(!pass.fields_used().contains(&fields::DOLBY_VISION));
+            assert!(
+                !CapabilityKey::of(&plan).video.unwrap().dolby_vision,
+                "{transfer}"
+            );
+        }
+    }
+
+    #[test]
+    fn dolby_vision_no_encode_can_signal_is_refused_with_its_record() {
+        let refused = |stream| refused_setting(planned_with(av1_video(), stream).unwrap_err());
+        // Profile 5 has no base layer a player can show by itself.
+        assert_eq!(
+            refused(dolby_vision_stream(16, Some((5, 0)))),
+            (
+                Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED),
+                vec![
+                    text_fact(refusal::DOVI_PROFILE_FACT, "5"),
+                    text_fact(refusal::DOVI_COMPATIBILITY_FACT, "0"),
+                ]
+            )
+        );
+        // A base layer whose tags disagree with its record.
+        assert_eq!(
+            refused(dolby_vision_stream(18, Some((8, 1)))).0,
+            Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED)
+        );
+        // Dolby Vision in an AV1 source.
+        let mut av1 = dolby_vision_stream(16, Some((10, 1)));
+        av1.codec = Some("av1".into());
+        assert_eq!(
+            refused(av1).0,
+            Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED)
+        );
+        // Dolby Vision with no record to read.
+        let mut unread = dolby_vision_stream(16, None);
+        unread.metadata.hdr.dolby_vision = Some(true);
+        assert_eq!(
+            refused(unread),
+            (Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED), Vec::new())
+        );
+    }
+
+    #[test]
+    fn settings_that_rule_out_every_dolby_vision_encoder_are_refused() {
+        let setting = |change: &dyn Fn(&mut TranscodeVideo)| {
+            let mut video = av1_video();
+            change(&mut video);
+            refused_setting(planned_with(video, dolby_vision_stream(16, Some((8, 1)))).unwrap_err())
+        };
+        let expect = |name: &str| {
+            (
+                Some(refusal::DOLBY_VISION_SETTING_UNSUPPORTED),
+                vec![text_fact(refusal::SETTING_FACT, name)],
+            )
+        };
+        assert_eq!(
+            setting(&|v| v.format = TranscodeVideoFormat::Hevc),
+            expect("video.format")
+        );
+        assert_eq!(
+            setting(&|v| v.hardware = TranscodeHardware::GpuOnly),
+            expect("video.hardware")
+        );
+        assert_eq!(
+            setting(&|v| {
+                v.ffmpeg = Some(FfmpegVideoSettings {
+                    encoder: Some("av1_nvenc".into()),
+                    ..Default::default()
+                })
+            }),
+            expect("video.ffmpeg.encoder")
+        );
+        assert_eq!(
+            setting(&|v| v.bit_depth = TranscodeBitDepth::Eight),
+            expect("video.bitDepth")
+        );
+        // A pinned libaom carries it.
+        let mut aom = av1_video();
+        aom.ffmpeg = Some(FfmpegVideoSettings {
+            encoder: Some("libaom-av1".into()),
+            ..Default::default()
+        });
+        let plan = planned_with(aom, dolby_vision_stream(16, Some((8, 1)))).unwrap();
+        assert!(plan.video.as_ref().unwrap().dolby_vision);
+    }
+
+    #[test]
+    fn dropping_dolby_vision_on_purpose_keeps_the_hdr10_base_layer() {
+        let mut video = av1_video();
+        video.hdr = TranscodeHdr::KeepDropDolbyVision;
+        let plan = planned_with(video.clone(), dolby_vision_stream(16, Some((8, 1)))).unwrap();
+        assert!(!plan.video.as_ref().unwrap().dolby_vision);
+        // Profile 5 has no base layer to keep.
+        assert_eq!(
+            refused_setting(
+                planned_with(video, dolby_vision_stream(16, Some((5, 0)))).unwrap_err()
+            ),
+            (
+                Some(refusal::SETTING_UNSUPPORTED),
+                vec![text_fact(refusal::SETTING_FACT, "video.hdr")]
+            )
+        );
+    }
+
+    #[test]
+    fn dolby_vision_runs_only_on_an_encoder_whose_ffmpeg_lists_it() {
+        let plan = planned_with(av1_video(), dolby_vision_stream(16, Some((8, 1)))).unwrap();
+        let mut check_in = check_in_offering(&["libsvtav1", "libaom-av1"], &["av1_nvenc"]);
+        check_in.pass_fields = fields::ALL.iter().map(|field| field.to_string()).collect();
+        let mut listed = depths(&[
+            ("libsvtav1", &[8, 10]),
+            ("libaom-av1", &[8, 10]),
+            ("av1_nvenc", &[8, 10]),
+        ]);
+        // Nothing lists the option: nothing runs it.
+        assert_eq!(choose_encoder(&plan, &check_in, Some(&listed)), None);
+        // A hardware encoder that lists it is still not one that writes it.
+        listed.dolby_vision.insert("av1_nvenc".into());
+        assert_eq!(choose_encoder(&plan, &check_in, Some(&listed)), None);
+        listed.dolby_vision.insert("libaom-av1".into());
+        assert_eq!(
+            choose_encoder(&plan, &check_in, Some(&listed)),
+            Some(Some(PlannedEncoder::Aom))
+        );
+        listed.dolby_vision.insert("libsvtav1".into());
+        assert_eq!(
+            choose_encoder(&plan, &check_in, Some(&listed)),
+            Some(Some(PlannedEncoder::SvtAv1))
+        );
+        // A worker that does not read the field cannot run it.
+        check_in
+            .pass_fields
+            .retain(|field| field != fields::DOLBY_VISION);
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert!(!pass.read_by(&check_in));
     }
 
     #[test]
@@ -3290,6 +3894,7 @@ mod tests {
             source_bit_depth: None,
             odd_size: false,
             rate_cap: None,
+            dolby_vision: false,
         };
         let rate = |source| bitrate_for(&video(source), PlannedEncoder::HevcVaapi, 1);
         // A low-rate source is not given more than it has.
@@ -3788,6 +4393,7 @@ mod tests {
         )
         .unwrap();
         let plan = TranscodePlan {
+            remux: None,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video: Some(video),
@@ -4415,18 +5021,5 @@ mod tests {
             tuning.none_reason.as_deref(),
             Some(crate::transcoding::tuning::reason::CONTENT_UNKNOWN)
         );
-    }
-}
-
-#[cfg(test)]
-pub(crate) fn tests_snapshot() -> crate::transcoding::record::ProfileSnapshot {
-    crate::transcoding::record::ProfileSnapshot {
-        profile_id: "profile-synthetic".to_string(),
-        name: "Synthetic".to_string(),
-        level: crate::transcode_profiles::TranscodeLevel::Simple,
-        encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
-        video: None,
-        audio: None,
-        revision: 1,
     }
 }

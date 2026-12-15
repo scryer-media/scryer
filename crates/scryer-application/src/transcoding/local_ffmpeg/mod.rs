@@ -250,11 +250,10 @@ struct AppScratchSpace;
 
 impl ScratchSpace for AppScratchSpace {
     async fn free_bytes(&self, scratch: &Path) -> Option<u64> {
-        match crate::disk::capacity::StorageCapacity::process()
-            .refresh(scratch.to_path_buf(), SCRATCH_SPACE_READ_TIMEOUT)
+        match crate::transcoding::jobs::scratch_free_bytes(scratch, SCRATCH_SPACE_READ_TIMEOUT)
             .await
         {
-            Ok(space) => Some(space.available_bytes),
+            Ok(free) => Some(free),
             Err(error) => {
                 warn!(error = %error, "could not read the transcode scratch's free space");
                 None
@@ -326,6 +325,7 @@ impl AppUseCase {
         )
         .await?;
         if enabled {
+            self.ensure_transcoding_allowed()?;
             available_on(self.transcode_queue().local.host_tier())?;
         }
         let value = serde_json::to_string(&enabled)
@@ -578,10 +578,12 @@ impl AppUseCase {
                     run,
                     pass,
                     mapped,
+                    source,
                 }) if next == job_id && !*cancelled.borrow_and_update() => {
                     start.run = run;
                     start.pass = pass;
                     start.mapped = mapped;
+                    start.source = source;
                 }
                 Ok(_) => break,
                 Err(error) => {
@@ -676,7 +678,7 @@ impl AppUseCase {
                 job_id: &start.job_id,
                 run: start.run,
                 spec: &spec,
-                source_path: &start.source_path,
+                source: &start.source,
                 scratch: &scratch,
                 ffmpeg_version: version.as_deref(),
                 capabilities: capabilities.as_deref(),

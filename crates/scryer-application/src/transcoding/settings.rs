@@ -75,6 +75,13 @@ impl AppUseCase {
             .await?;
         validate_schedule(&input.schedule).map_err(schedule_refusal)?;
         let schedule = normalized(input.schedule);
+        // While the host turned transcoding off, the only save taken is one
+        // that pauses and leaves the schedule as it is: it only stops.
+        if self.transcoding_disabled_by_environment()
+            && !(input.paused && self.load_transcode_settings().await?.schedule == schedule)
+        {
+            self.ensure_transcoding_allowed()?;
+        }
         let values = vec![
             (
                 TRANSCODE_PAUSED_KEY.to_string(),

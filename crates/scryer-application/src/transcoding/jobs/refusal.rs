@@ -21,6 +21,9 @@ pub const EXECUTOR_UNAVAILABLE: &str = "TRANSCODE_JOB_EXECUTOR_UNAVAILABLE";
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
 /// The media file's container is not one a transcode reads.
 pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
+/// The profile copies the video and every audio track and the media file
+/// is already Matroska, so a transcode would change nothing.
+pub const NOTHING_TO_CHANGE: &str = "TRANSCODE_JOB_NOTHING_TO_CHANGE";
 /// The media file has attachments, no track beside the video to carry them
 /// in the side stream, and a container whose header the join cannot read
 /// them from (only Matroska's); `guard` holds the pass builder's code.
@@ -87,6 +90,10 @@ pub const WAITING_FOR_CAPABLE_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_CAPABLE_
 /// Waiting: a connected worker can run the profile's encoder, but none of
 /// them lists 10-bit output for it.
 pub const WAITING_FOR_TEN_BIT_ENCODER: &str = "TRANSCODE_JOB_WAITING_FOR_TEN_BIT_ENCODER";
+/// Waiting: the job keeps the source's Dolby Vision, and a connected worker
+/// can run the profile's encoder, but no worker's ffmpeg lists Dolby Vision
+/// coding for it.
+pub const WAITING_FOR_DOLBY_VISION_ENCODER: &str = "TRANSCODE_JOB_WAITING_FOR_DOLBY_VISION_ENCODER";
 /// Waiting: a connected worker can run the job, but none is known to read
 /// the pass fields it needs (a bit depth other than the source's, or
 /// attachments).
@@ -125,6 +132,46 @@ pub const RUN_PANICKED: &str = "TRANSCODE_JOB_RUN_PANICKED";
 /// the `signal` fact holds the signal on Unix, and `exitCode` the crash
 /// status on Windows. The job is not started again.
 pub const FFMPEG_CRASHED: &str = "TRANSCODE_JOB_FFMPEG_CRASHED";
+/// A disc job's piece did not join the film's file cleanly at its seam, or
+/// its length did not match its play item. The `discItem` fact names the
+/// item and `joinReason` the join's own code. The job is not run again.
+pub const DISC_SEAM_CHECK_FAILED: &str = "TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED";
+/// A disc job's piece did not hold the tracks the plan names, in its order
+/// and with its codecs. The `discItem` fact names the item and `discTrack`
+/// the first track that differs. The job is not run again.
+pub const DISC_TRACK_MISMATCH: &str = "TRANSCODE_JOB_DISC_TRACK_MISMATCH";
+/// A clip of a disc job's disc changed size, or went, after the job was
+/// queued; the import is held again. `expectedSize` and `foundSize` hold
+/// the sizes when one was read.
+pub const DISC_SOURCE_CHANGED: &str = "TRANSCODE_JOB_DISC_SOURCE_CHANGED";
+/// Appending a disc job's piece to the film's file failed for a reason other
+/// than its seam or its tracks. The `discItem` fact names the item and
+/// `joinReason` the join's own code.
+pub const DISC_APPEND_FAILED: &str = "TRANSCODE_JOB_DISC_APPEND_FAILED";
+/// A disc job's Dolby Vision could not be carried into the film's file:
+/// the join could not merge a piece's two layers into one track (the
+/// `discItem` fact names the item and `joinReason` the join's own code), or
+/// the profile now converts the audio while it copies the video, a rewrite
+/// that may drop the enhancement layer's configuration. Nothing is written
+/// without it; the job is not run again.
+pub const DISC_DOLBY_VISION_NOT_CARRIED: &str = "TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED";
+/// The source has Dolby Vision that an encode cannot carry: a profile or
+/// base layer other than an HDR10, HLG or SDR compatible one (profile 7 or
+/// 8 HEVC), or one whose colour tags do not say which. The `doviProfile`
+/// and `doviCompatibilityId` facts hold what the source's record says.
+/// The profile can drop Dolby Vision on purpose with "Keep HDR, drop Dolby
+/// Vision".
+pub const DOLBY_VISION_SOURCE_UNSUPPORTED: &str = "TRANSCODE_JOB_DOLBY_VISION_SOURCE_UNSUPPORTED";
+/// The source has Dolby Vision and the profile keeps it, but a profile
+/// setting rules out every encoder that writes it: only AV1 from SVT-AV1
+/// or libaom, at 10 bits, carries it. The `setting` fact names the
+/// setting.
+pub const DOLBY_VISION_SETTING_UNSUPPORTED: &str = "TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED";
+/// The job was to carry the source's Dolby Vision, and the joined output
+/// has none, or another profile than the one expected; it was kept out of
+/// the library. `expectedDoviProfile` holds the profile expected and
+/// `doviProfile` the one found, when there is one.
+pub const DOLBY_VISION_LOST: &str = "TRANSCODE_JOB_DOLBY_VISION_LOST";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -136,6 +183,7 @@ pub const ALL: &[&str] = &[
     EXECUTOR_UNAVAILABLE,
     SOURCE_NOT_ANALYZED,
     SOURCE_FORMAT_UNSUPPORTED,
+    NOTHING_TO_CHANGE,
     ATTACHMENTS_WITHOUT_SIDE_TRACK,
     ATTACHMENTS_LOST,
     SUBTITLE_UNSUPPORTED,
@@ -162,6 +210,7 @@ pub const ALL: &[&str] = &[
     WAITING_FOR_FREE_WORKER,
     WAITING_FOR_CAPABLE_WORKER,
     WAITING_FOR_TEN_BIT_ENCODER,
+    WAITING_FOR_DOLBY_VISION_ENCODER,
     WAITING_FOR_NEWER_WORKER,
     WAITING_IN_QUEUE,
     WAITING_FOR_WORKER_RETURN,
@@ -174,6 +223,14 @@ pub const ALL: &[&str] = &[
     DIED_WITH_SCRYER,
     RUN_PANICKED,
     FFMPEG_CRASHED,
+    DISC_SEAM_CHECK_FAILED,
+    DISC_TRACK_MISMATCH,
+    DISC_SOURCE_CHANGED,
+    DISC_APPEND_FAILED,
+    DISC_DOLBY_VISION_NOT_CARRIED,
+    DOLBY_VISION_SOURCE_UNSUPPORTED,
+    DOLBY_VISION_SETTING_UNSUPPORTED,
+    DOLBY_VISION_LOST,
 ];
 
 /// The profile setting a transcode cannot carry out yet.
@@ -227,13 +284,16 @@ pub const IMPORT_REASON_FACT: &str = "importReason";
 /// The media file a placed transcode became.
 pub const PLACED_MEDIA_FILE_FACT: &str = "placedMediaFile";
 /// What happened to the original once its transcode was placed:
-/// [`ORIGINAL_KEPT`] or [`ORIGINAL_REMOVED`].
+/// [`ORIGINAL_KEPT`], [`ORIGINAL_REMOVED`] or [`ORIGINAL_LEFT_TO_CLEANUP`].
 pub const ORIGINAL_FACT: &str = "original";
 /// [`ORIGINAL_FACT`]: the original stays next to its transcode.
 pub const ORIGINAL_KEPT: &str = "KEPT";
 /// [`ORIGINAL_FACT`]: the original was removed the way a replaced file is,
 /// through the recycle bin when it is on.
 pub const ORIGINAL_REMOVED: &str = "REMOVED";
+/// [`ORIGINAL_FACT`]: the original is a disc download, which the download
+/// cleanup removes when the removal settings and the seeding goal allow it.
+pub const ORIGINAL_LEFT_TO_CLEANUP: &str = "LEFT_TO_CLEANUP";
 
 /// The part of a job Scryer runs itself that panicked or was running when
 /// Scryer stopped: [`PHASE_PASS`], [`PHASE_JOIN`] or [`PHASE_PLACEMENT`].
@@ -252,6 +312,22 @@ pub const SIGNAL_FACT: &str = "signal";
 /// fault, an abort or a trap. A job whose ffmpeg one of these ends fails
 /// with [`FFMPEG_CRASHED`]; any other signal is an ordinary failed pass.
 pub const CRASH_SIGNALS: &[&str] = &["SEGV", "ILL", "ABRT", "BUS", "FPE", "SYS", "TRAP"];
+
+/// The play item of a disc job a refusal is about, by its position in the
+/// title's playlist from 0.
+pub const DISC_ITEM_FACT: &str = "discItem";
+/// The track of a disc job's piece a refusal is about, by its position in
+/// the piece from 0.
+pub const DISC_TRACK_FACT: &str = "discTrack";
+/// The clip of a disc job a refusal is about, by its path in the disc
+/// folder (`BDMV/STREAM/00010.m2ts`).
+pub const DISC_CLIP_FACT: &str = "discClip";
+/// A Dolby Vision profile number, as a record states it.
+pub const DOVI_PROFILE_FACT: &str = "doviProfile";
+/// The Dolby Vision profile a job's output was to have.
+pub const EXPECTED_DOVI_PROFILE_FACT: &str = "expectedDoviProfile";
+/// A Dolby Vision record's base-layer signal compatibility id.
+pub const DOVI_COMPATIBILITY_FACT: &str = "doviCompatibilityId";
 
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
@@ -281,6 +357,12 @@ pub const ALL_FACTS: &[&str] = &[
     ORIGINAL_FACT,
     PHASE_FACT,
     SIGNAL_FACT,
+    DISC_ITEM_FACT,
+    DISC_TRACK_FACT,
+    DISC_CLIP_FACT,
+    DOVI_PROFILE_FACT,
+    EXPECTED_DOVI_PROFILE_FACT,
+    DOVI_COMPATIBILITY_FACT,
 ];
 
 #[cfg(test)]

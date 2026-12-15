@@ -427,6 +427,8 @@ export const JOB_RUN_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   JOB_RUN_CANCEL_REQUESTED: "activity.jobs.refusal.cancelRequested",
   JOB_RUN_CONTROL_DENIED: "activity.jobs.refusal.controlDenied",
   JOB_RUN_SHARED_CANCEL_DENIED: "activity.jobs.refusal.sharedCancelDenied",
+  TRANSCODE_DISABLED_BY_ENVIRONMENT:
+    "transcoding.refusal.disabledByEnvironment",
 };
 
 /**
@@ -446,6 +448,18 @@ export function jobRunCancelOffered(
 ): boolean {
   if (!run.controls.cancellable) return false;
   return canManageSystemSettings || !SHARED_CANCEL_JOB_KEYS.has(run.jobKey);
+}
+
+/**
+ * Whether the viewer is offered resume for a paused run. A transcode run
+ * resumes only while transcoding is offered; it can still be cancelled.
+ */
+export function jobRunResumeOffered(
+  run: Pick<ActivityJobRun, "jobKey" | "controls">,
+  transcodingAvailable: boolean,
+): boolean {
+  if (!run.controls.pausable) return false;
+  return transcodingAvailable || run.jobKey !== "TRANSCODE";
 }
 
 /** The translation key for the reason a run control was refused, if known. */
@@ -528,6 +542,8 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_PAUSED_BY_SCHEDULE: "transcoding.job.reason.pausedBySchedule",
   TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH:
     "transcoding.job.reason.pausedByPauseSwitch",
+  TRANSCODE_DISABLED_BY_ENVIRONMENT:
+    "transcoding.refusal.disabledByEnvironment",
   TRANSCODE_JOB_WAITING_FOR_SCHEDULE:
     "transcoding.job.reason.waitingForSchedule",
   TRANSCODE_JOB_WAITING_FOR_PAUSE_SWITCH:
@@ -539,12 +555,15 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
     "transcoding.job.reason.waitingForCapableWorker",
   TRANSCODE_JOB_WAITING_FOR_TEN_BIT_ENCODER:
     "transcoding.job.reason.waitingForTenBitEncoder",
+  TRANSCODE_JOB_WAITING_FOR_DOLBY_VISION_ENCODER:
+    "transcoding.job.reason.waitingForDolbyVisionEncoder",
   TRANSCODE_JOB_WAITING_FOR_NEWER_WORKER:
     "transcoding.job.reason.waitingForNewerWorker",
   TRANSCODE_JOB_ATTACHMENTS_LOST: "transcoding.job.reason.attachmentsLost",
   // A run the worker refused under one of these pass-builder guards records
   // the guard's code as its outcome.
   GUARD_BIT_DEPTH: "transcoding.job.reason.guardBitDepth",
+  GUARD_DOLBY_VISION: "transcoding.job.reason.guardDolbyVision",
   GUARD_FILTER: "transcoding.job.reason.guardFilter",
   GUARD_SUBTITLE: "transcoding.job.reason.guardSubtitle",
   TRANSCODE_JOB_WAITING_IN_QUEUE: "transcoding.job.reason.waitingInQueue",
@@ -559,6 +578,18 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_DIED_WITH_SCRYER: "transcoding.job.reason.diedWithScryer",
   TRANSCODE_JOB_RUN_PANICKED: "transcoding.job.reason.runPanicked",
   TRANSCODE_JOB_FFMPEG_CRASHED: "transcoding.job.reason.ffmpegCrashed",
+  TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED:
+    "transcoding.job.reason.discSeamCheckFailed",
+  TRANSCODE_JOB_DISC_TRACK_MISMATCH: "transcoding.job.reason.discTrackMismatch",
+  TRANSCODE_JOB_DISC_SOURCE_CHANGED: "transcoding.job.reason.discSourceChanged",
+  TRANSCODE_JOB_DISC_APPEND_FAILED: "transcoding.job.reason.discAppendFailed",
+  TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED:
+    "transcoding.job.reason.discDolbyVisionNotCarried",
+  TRANSCODE_JOB_DOLBY_VISION_SOURCE_UNSUPPORTED:
+    "transcoding.job.reason.dolbyVisionSourceUnsupported",
+  TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED:
+    "transcoding.job.reason.dolbyVisionSettingUnsupported",
+  TRANSCODE_JOB_DOLBY_VISION_LOST: "transcoding.job.reason.dolbyVisionLost",
   // A queued job whose facet was turned off for the instance.
   SETTINGS_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
 };
@@ -585,6 +616,7 @@ export const JOB_RUN_SOURCE_FALLBACK_KEYS: Readonly<Record<string, string>> = {
 /** The step a run is on, by the phase code it reports. */
 export const JOB_RUN_PHASE_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_ENCODING: "transcoding.job.phase.encoding",
+  TRANSCODE_APPENDING: "transcoding.job.phase.appending",
   TRANSCODE_ASSEMBLING: "transcoding.job.phase.assembling",
   TRANSCODE_PLACING: "transcoding.job.phase.placing",
   IMAGE_JOB_WAITING_FOR_SCANS: "activity.jobs.imagePhase.waitingForScans",

@@ -1,4 +1,5 @@
 import { graphQlRuleValidationResult } from "@/lib/utils/rego-diagnostics";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import { revealFirstRuleBuilderProblem } from "@/components/views/settings/rule-builder";
 import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
 import { useRegoValidation } from "@/lib/hooks/use-rego-validation";
@@ -261,9 +262,10 @@ export function SettingsLifecycleRulesContainer({
     [client, canListUsers],
   );
   const servedSchema = useRuleBuilderSchema(LIFECYCLE_RULE_BUILDER_BASE);
+  const transcodingAvailable = useTranscodingAvailable();
   const builderBinding = useMemo(
-    () => lifecycleRuleBuilder(servedSchema.schema),
-    [servedSchema.schema],
+    () => lifecycleRuleBuilder(servedSchema.schema, transcodingAvailable),
+    [servedSchema.schema, transcodingAvailable],
   );
   const whenSchemaReady = servedSchema.whenReady;
   /// The draft the editor shows, for a template open that settles later.

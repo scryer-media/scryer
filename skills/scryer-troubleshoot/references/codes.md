@@ -122,6 +122,83 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
 - `IMPORT_QUALITY_PROFILE_NOT_ON_TITLE`: the download was grabbed for a
   quality profile the title no longer has, or has switched off, so it is held
   for manual import. Operator picks the quality profile in the manual import.
+- `IMPORT_DISC_*`: a movie download that is a Blu-ray disc folder is not
+  imported directly. `IMPORT_DISC_REMUX_QUEUED`: the film is clear and the
+  title's quality profile names a transcode profile, so a transcode job is
+  copying the film into one Matroska file; the import places that file when
+  the job ends. `IMPORT_DISC_REMUX_ENDED`: that job failed, was refused or was
+  cancelled before the file was made, and the transcode job keeps how it ended
+  and its reason code. The disc download is kept and nothing is blocklisted. Operator reads the transcode job's reason, then
+  runs the import again or picks the title in manual import, which queues a
+  new job. Every other code holds the download for manual import and says
+  why the disc could not be copied as one film.
+  `IMPORT_DISC_NO_REMUX_POLICY`: the film is clear, but the title's quality
+  profile names no transcode profile. `IMPORT_DISC_TRANSCODING_DISABLED`: the
+  server's host set `SCRYER_DISABLE_TRANSCODING`, so no copy can be made; the
+  disc is not read and the download and its files are kept. A copy queued
+  before the restart keeps its download held and waits. `IMPORT_DISC_SEAM_UNALIGNED`: a part of
+  the film cannot be copied as one byte range of its clip.
+  `IMPORT_DISC_LAYOUT_TOO_LARGE`: the film has more parts than one copy job
+  carries. `IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX`: the film has Dolby Vision
+  and the transcode profile would lose it: it converts only the audio, or it
+  keeps HDR and Dolby Vision but encodes with settings no Dolby Vision encoder
+  meets (a format other than AV1, GPU only, a pinned encoder other than
+  SVT-AV1 or libaom, or 8 bits). Operator picks a profile that encodes 10-bit
+  AV1 with SVT-AV1 or libaom, one that only copies, or one set to keep HDR
+  and drop Dolby Vision.
+  `IMPORT_DISC_DOLBY_VISION_UNCLEAR`: the film has Dolby Vision, but its
+  enhancement layer is not one stream on the same packet id in every clip
+  the film plays. `MEDIA_REQUESTED_DISC_TITLE_DOES_NOT_EXIST`: the title picked in
+  manual import is not on the disc.
+  `IMPORT_DISC_TITLE_UNCLEAR`: no title, too many titles, several titles of
+  similar length, or more than one disc in the download could be the film. A
+  long title that holds on a still or cannot be read counts as a possible film
+  here; one that repeats a single clip does not.
+  `IMPORT_DISC_STREAMS_UNCLEAR`: the
+  film's tracks differ between the clips it plays, or one cannot be carried
+  over. `IMPORT_DISC_SCRAMBLED`: the disc is still copy-protected.
+  `IMPORT_DISC_NAVIGATION_INCOMPLETE`: the index, a playlist or a clip the
+  film plays is missing or unreadable. `IMPORT_DISC_MULTI_ANGLE`: the film has several camera angles.
+  `IMPORT_DISC_BDJ_UNRESOLVED`: the disc starts its titles from Java
+  programs. `IMPORT_DISC_STILL_OR_INTERACTIVE`: the long titles hold on a
+  still or wait for input. `IMPORT_DISC_FORMAT_UNSUPPORTED`: the disc is a
+  DVD or HD DVD, not a Blu-ray. Nothing in the download is moved or removed.
+  For a Blu-ray folder, manual import lists the titles long enough to be the
+  film, longest first, with the hold code and the one Scryer would choose
+  marked, so the operator picks the film there. The picked title is copied by
+  a transcode job exactly as a clear film is, and the same profile codes
+  apply. A title chosen for a file that is neither an ISO image nor a clip of
+  a Blu-ray folder is refused with `MEDIA_DISC_SELECTION_REQUIRES_DISC`.
+  One import copies one title at a time: while a copy of the download is
+  queued or runs, opening Manual Import for it or queueing another pick is
+  refused with `IMPORT_DISC_OTHER_TITLE_QUEUED`, and nothing is queued.
+  Operator waits for that copy to end, or cancels its transcode job, then
+  picks again; a copy that failed or was cancelled takes a new pick. Once a
+  copy placed its file, every later pick of the download is refused with
+  `IMPORT_DISC_TITLE_ALREADY_PLACED`: the placed file stays as it is.
+  When that copy ends without its file, the import reads
+  `IMPORT_DISC_REMUX_ENDED`; when it places it, the import is imported.
+  While a copy is queued or runs the download row reads as importing and
+  asks for no attention. A copy whose title
+  this download already placed is not placed again: the import is imported
+  and the row carries `IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD`, with the
+  library file kept. Once a disc import queues a copy, Scryer holds the
+  disc download: cleanup and seeding-goal stops leave it alone, and releasing
+  the import's hold is refused with `WORKFLOW_DISC_DOWNLOAD_KEPT`. The hold
+  ends only when the copied movie is in the library and the quality profile's
+  "Original file" is Delete, both when the copy was queued and when it was
+  placed. The download is then treated as any imported one: "Remove
+  completed" on its client decides, a torrent first meets its seeding goal,
+  and the whole download goes, extras included, without the recycle bin.
+  Otherwise the download stays until operator takes it off the queue by hand.
+- `TRANSCODE_DISABLED_BY_ENVIRONMENT`: the server's host set
+  `SCRYER_DISABLE_TRANSCODING` to a value other than `false`, `0`, `no`,
+  `n`, `off` or empty. Starting, resuming or setting up transcoding is refused,
+  and so is a disc pick in manual import; reads, pause, cancel and removals
+  still work. Open jobs stay as they are and continue after the host unsets
+  the variable and restarts Scryer. No setting in Scryer turns it back on.
+  `instanceFeatures.transcodingDisabledByEnvironment` reads it, and the
+  bundle's `scryer_variables` shows its value.
 - `MEDIA_PROBE_CONTAINER_TRUNCATED`: a file is shorter than its container
   declares, so the import is held for review. `attentionDeclaredExtent`
   gives `structure`, `declaredEnd`, `fileLength` and `missingBytes`. In a

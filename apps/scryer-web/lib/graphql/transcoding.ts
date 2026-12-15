@@ -140,6 +140,10 @@ export type TranscodeManagedFfmpeg = {
   } | null;
   lastCheckedAt: string | null;
   lastFailure: TranscodeManagedFfmpegFailure | null;
+  /** Whether Scryer's own ffmpeg takes transcode jobs. */
+  enabled: boolean;
+  /** False on a host too small to transcode itself. */
+  available: boolean;
 };
 
 /** The last install, update or check of Scryer's ffmpeg that failed. */
@@ -584,7 +588,9 @@ const MANAGED_FFMPEG_FIELDS = `
       at
       hostGlibc
       requiredGlibc
-    }`;
+    }
+    enabled
+    available`;
 
 export const transcodeManagedFfmpegQuery = `query TranscodeManagedFfmpeg {
   transcodeManagedFfmpeg {${MANAGED_FFMPEG_FIELDS}
@@ -608,6 +614,11 @@ export const updateTranscodeManagedFfmpegMutation = `mutation UpdateTranscodeMan
 
 export const setTranscodeManagedFfmpegAutoUpdateMutation = `mutation SetTranscodeManagedFfmpegAutoUpdate($enabled: Boolean!) {
   setTranscodeManagedFfmpegAutoUpdate(enabled: $enabled) {${MANAGED_FFMPEG_FIELDS}
+  }
+}`;
+
+export const setTranscodeLocalFfmpegEnabledMutation = `mutation SetTranscodeLocalFfmpegEnabled($enabled: Boolean!) {
+  setTranscodeLocalFfmpegEnabled(enabled: $enabled) {${MANAGED_FFMPEG_FIELDS}
   }
 }`;
 

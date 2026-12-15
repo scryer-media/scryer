@@ -1609,6 +1609,8 @@ const uk: LocaleDictionary = {
     "Запис імпорту для повтору не знайдено.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматичні повтори імпорту зупинено: повторні спроби не дали результату. Повторіть імпорт, коли причину буде усунено.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Диск не перетворено на файл фільму: його копіювання завершилося до кінця. Перевірте диск у «Ручному імпорті», щоб скопіювати його знову або вибрати інший фільм.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
     "Збережений вибір диска змінився до публікації метаданих імпорту.",
   "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
@@ -1790,6 +1792,8 @@ const uk: LocaleDictionary = {
     "Кандидат ручного імпорту недоступний.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Файли ручного імпорту більше недоступні.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Інший ручний імпорт цього завантаження з іншим вибором уже в черзі або виконується. Цей не було використано: дочекайтеся його завершення й імпортуйте знову.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Вибір для ручного імпорту змінився; відкрийте діалог імпорту знову.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2605,6 +2609,8 @@ const uk: LocaleDictionary = {
     "Перевищено обмеження зіставлень епізодів диска.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Епізод диска належить іншому тайтлу або більше не існує.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Тайтл диска можна вибрати лише для образу ISO або теки Blu-ray.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Вибір диска потребує образу ISO.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4847,6 +4853,29 @@ const uk: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Імпортувати фільм",
   "mediaInfo.discSkip": "Пропустити (не призначено)",
   "mediaInfo.discAutomaticChoice": "Автоматично найдовший заголовок",
+  "mediaInfo.discFolderImport":
+    "Виберіть, який тайтл цієї теки Blu-ray є фільмом. Імпортується лише цей тайтл.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Перекодування на цьому сервері недоступне, тому тут не можна вибрати тайтл диска.",
+  "mediaInfo.discFolderHeld":
+    "Автоматичний імпорт затримує цей диск: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Автоматичний вибір",
+  "mediaInfo.discFolderMoreTitles":
+    "{{shown}} із {{count}} тайтлів диска достатньо довгі, щоб бути фільмом; решту не показано.",
+  "mediaInfo.discFolderTitleFacts":
+    "Розділи {{chapters}} · Кліпи {{clips}} · Ракурси {{angles}}",
+  "mediaInfo.discFolderAudio": "Аудіо: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Субтитри: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Відтворює ті самі кліпи, що й {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Найповніший список потоків, який копіює автоматичний імпорт",
+  "mediaInfo.discAudioOtherCodec": "Інший кодек",
+  "mediaInfo.discAudioLayout.MONO": "Моно",
+  "mediaInfo.discAudioLayout.STEREO": "Стерео",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Багатоканальний",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL":
+    "Стерео + багатоканальний",
   "mediaInfo.discNoTitles":
     "Підтримуваних заголовків диска не знайдено. Джерело залишиться на місці.",
   "scoring.mandatoryRejection": "Обов'язкову вимогу не виконано",
@@ -6471,6 +6500,10 @@ const uk: LocaleDictionary = {
     "Вимкнути тип медіа для всіх. Він зникне з навігації, рекомендацій, пошуку й засобів вибору, а його пошуки, сканування й оновлення зупиняться. Тайтли, які у вас уже є, залишаться доступними.",
   "settings.disabledFacetsLastEnabled":
     "Принаймні один тип медіа має залишатися ввімкненим.",
+  "settings.thediscdbLookupLabel":
+    "Питати TheDiscDB, який тайтл на Blu-ray є фільмом",
+  "settings.thediscdbLookupHelp":
+    "Коли автоматичний імпорт є текою диска Blu-ray, Scryer надсилає до TheDiscDB, стороннього сервісу, відбиток, створений із розмірів відеофайлів диска, щоб дізнатися, який тайтл є фільмом. Нічого іншого про вашу бібліотеку чи диск не надсилається.",
   "settings.srrdbFilenameRecoveryLabel":
     "Відновлювати обфусковані назви файлів через srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7384,6 +7417,8 @@ const uk: LocaleDictionary = {
     "Очікування обробника з кодувальником профілю.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Очікування обробника, кодувальник якого записує 10-бітне відео.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Очікування обробника, чий ffmpeg записує Dolby Vision кодувальником профілю.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Очікування обробника достатньо нової версії для цього завдання.",
   "transcoding.job.reason.attachmentsLost":
@@ -7421,9 +7456,28 @@ const uk: LocaleDictionary = {
     "Транскодування зупинилося через внутрішню помилку в Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg аварійно завершився під час кодування, тож транскодування не повторювали. Оригінал залишено без змін.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Дві частини фільму з диска не з'єдналися чисто, тому файл фільму не створено. Диск залишено без змін.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Частина фільму з диска не має тих самих доріжок, що й решта, тому файл фільму не створено. Диск залишено без змін.",
+  "transcoding.job.reason.discSourceChanged":
+    "Відеофайли диска змінилися після того, як завдання поставили в чергу, тому файл фільму не створено. Імпорт затримано для перевірки.",
+  "transcoding.job.reason.discAppendFailed":
+    "Не вдалося додати частину фільму з диска до файлу фільму. Диск залишено без змін.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Фільм із диска має Dolby Vision, який не вдалося перенести у файл фільму: його шари не вдалося об'єднати або профіль перекодування перетворює лише аудіо. Файл фільму не створено. Диск залишено без змін.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Dolby Vision цього файлу не можна перенести в кодування AV1. Це можливо лише для профілів Dolby Vision 7 і 8 у HEVC. Виберіть профіль перекодування, який зберігає HDR і відкидає Dolby Vision.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Цей файл має Dolby Vision, який може перенести лише 10-бітне кодування AV1 через SVT-AV1 або libaom, а налаштування профілю перекодування це виключають.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Перекодування втратило Dolby Vision джерела, тому його не додано до бібліотеки.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Кодувальник не може записувати Dolby Vision: його записують лише SVT-AV1 і libaom, у 10 бітах.",
   "transcoding.job.phase.encoding": "Кодування",
   "transcoding.job.phase.assembling": "Об'єднання частин",
   "transcoding.job.phase.placing": "Перевірка й розміщення",
+  "transcoding.job.phase.appending": "Додавання частин диска",
   "transcoding.job.source.mapped":
     "Читає джерело зі сховища, зіставленого на хості обробника.",
   "transcoding.job.source.link": "Читає джерело через з'єднання.",
@@ -15053,10 +15107,46 @@ const uk: LocaleDictionary = {
   "savedFilters.skippedHere": "Умов, що тут не застосовуються: {{count}}",
   "savedFilters.savedOn": "Збережено на сторінці {{page}}",
   "savedFilters.defaultFor": "Типовий на:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Диск не вказує, який із його тайтлів є фільмом. Перегляньте його в Ручному імпорті.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Аудіодоріжки й доріжки субтитрів фільму не однакові в усіх частинах диска, або одну з них не можна перенести. Перегляньте його в Ручному імпорті.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Диск досі захищений від копіювання, тому його не можна прочитати.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Індекс диска або один із його плейлистів відсутній чи не читається.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "Фільм на цьому диску має більше одного ракурсу камери. Перегляньте його в Ручному імпорті.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Цей диск запускає свої тайтли з програм Java, тому фільм не можна знайти автоматично. Перегляньте його в Ручному імпорті.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Єдині довгі тайтли на цьому диску зупиняються на нерухомому зображенні або чекають на введення.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Цей диск не є Blu-ray. Лише диски Blu-ray можна перетворити на файл фільму.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Диск перетворюється на файл фільму. Імпорт продовжиться, коли це завершиться.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Профіль якості тайтлу не має профілю перекодування, тому диск не можна перетворити на файл фільму. Виберіть його в профілі якості або перегляньте диск у Ручному імпорті.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Це завантаження — тека диска, а перекодування на цьому сервері вимкнено, тому його не можна перетворити на файл фільму. Завантаження збережено для перегляду.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Частину фільму на цьому диску не можна чисто вирізати з її кліпу. Перегляньте його в Ручному імпорті.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Фільм на цьому диску розділено на більше частин, ніж Scryer може прочитати як одне джерело. Перегляньте його в Ручному імпорті.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Фільм цього диска має Dolby Vision, але Scryer не може визначити, який потік його несе, тому диск не скопійовано. Перегляньте його в Ручному імпорті.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Фільм цього диска має Dolby Vision, і профіль перекодування тайтлу втратив би його: він перетворює лише аудіо або кодує відео з налаштуваннями, які не можуть перенести Dolby Vision. Виберіть профіль перекодування, що кодує 10-бітний AV1 через SVT-AV1 або libaom, або такий, що лише копіює, або перегляньте диск у Ручному імпорті.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Цей тайтл не має такого профілю якості, або його для цього тайтлу вимкнено.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
     "Місце призначення файлу вже закріплено за іншим профілем якості цього тайтлу, тож це завантаження чекає ручного імпорту.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Інший заголовок цього завантаження вже перетворюється на файл фільму для цього імпорту. Цей вибір не використано: дочекайтеся завершення копіювання або скасуйте його, а потім виберіть знову.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Диск цього завантаження вже помістив файл фільму в бібліотеку, тому інші фільми з нього не копіюються. Файл у бібліотеці зберігається.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Це завантаження вже помістило цей фільм у бібліотеку, тому фільм, скопійований з його диска, повторно не імпортовано. Файл у бібліотеці збережено.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
     "Файл бібліотеки, який би це замінило, закріплено за іншим профілем якості цього тайтлу, тож його залишено на місці.",
   "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
@@ -15193,6 +15283,10 @@ const uk: LocaleDictionary = {
   "transcoding.title": "Перекодування",
   "transcoding.unavailable":
     "Перекодування доступне, коли ввімкнено експериментальні функції.",
+  "transcoding.disabledByEnvironment":
+    "Хостинг цього сервера вимкнув перекодування за допомогою {{variable}}. Увімкнути його у Scryer не можна.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Перекодування на цьому сервері вимкнув його хостинг.",
   "transcoding.previewNotice":
     "Перекодування в режимі попереднього перегляду. Ці налаштування зберігаються, але поки файли не конвертуються й не видаляються.",
   "transcoding.tab.settings": "Налаштування",
@@ -15223,6 +15317,11 @@ const uk: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Оновлювати автоматично",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Установлювати новіші випуски ffmpeg від Scryer, коли їх опубліковано. Установлена збірка використовується, доки нову не перевірено.",
+  "transcoding.managedFfmpeg.enabled": "Перекодувати на цій машині",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "ffmpeg від Scryer бере завдання перекодування на цій машині. Типово вимкнено.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "ffmpeg від Scryer братиме завдання перекодування на цій машині після встановлення. Установлення не вмикає цей параметр.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Ця машина — малий хост, тож вона перекодовує лише на віддалених обробниках і SSH-хостах.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15295,6 +15394,8 @@ const uk: LocaleDictionary = {
   "transcoding.profile.new": "Новий профіль",
   "transcoding.profile.notWholeNumber": "{{field}} має бути цілим числом.",
   "transcoding.profile.saved": "Профіль перекодування збережено.",
+  "transcoding.profile.remux":
+    "Remux: відео й аудіо копіюються без змін у файл Matroska. Нічого не перекодовується.",
   "transcoding.profile.video": "Відео",
   "transcoding.profile.videoCopied": "Відео копіюється без змін.",
   "transcoding.qualityProfile.help":
@@ -15311,7 +15412,7 @@ const uk: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Оригінальний файл зберігається після того, як його перекодована версія потрапила до бібліотеки.",
   "transcoding.originalHelp.DELETE":
-    "Щойно перекодовану версію перевірено й додано до бібліотеки, оригінальний файл вилучається — до кошика, якщо його ввімкнено.",
+    "Щойно перекодовану версію перевірено й додано до бібліотеки, оригінальний файл вилучається — до кошика, якщо його ввімкнено. Для диска все завантаження разом із додатковими матеріалами видаляється остаточно, якщо для його клієнта завантаження ввімкнено «Вилучати завершені». Торент спершу завершує роздачу.",
   "transcoding.mediaInfo.sectionSource": "Закодовано з",
   "transcoding.mediaInfo.kind": "Створено",
   "transcoding.mediaInfo.kind.TRANSCODE": "Перекодування Scryer",
@@ -15548,8 +15649,6 @@ const uk: LocaleDictionary = {
     "Цей вибір апаратного забезпечення не пропонується для цього кодувальника.",
   "transcoding.refusal.nameRequired": "Введіть назву.",
   "transcoding.refusal.nameTooLong": "Назва задовга.",
-  "transcoding.refusal.nothingToConvert":
-    "Увімкніть відео чи аудіо: профіль має щось конвертувати.",
   "transcoding.refusal.profileInUse":
     "Профіль якості використовує цей профіль перекодування. Спершу очистьте той вибір.",
   "transcoding.refusal.profileNameTaken":

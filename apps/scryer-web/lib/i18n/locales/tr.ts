@@ -1579,6 +1579,8 @@ const tr: LocaleDictionary = {
     "Yeniden deneme içe aktarma kaydı bulunamadı.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Otomatik içe aktarma yeniden denemeleri durdu: tekrarlanan denemeler ilerleme sağlamadı. Neden giderildiğinde içe aktarmayı yeniden deneyin.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Disk bir film dosyasına dönüştürülmedi: kopyalama bitmeden sona erdi. Yeniden kopyalamak ya da başka bir başlık seçmek için elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
     "Kayıtlı disk seçimi içe aktarma üst verisi yayımlanmadan önce değişti.",
   "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
@@ -1760,6 +1762,8 @@ const tr: LocaleDictionary = {
     "Elle içe aktarma adayı kullanılamıyor.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Elle içe aktarma dosyaları artık yok.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Bu indirmenin farklı seçimlerle başka bir elle içe aktarması zaten kuyrukta veya çalışıyor. Bu seçim kullanılmadı: onun bitmesini bekleyin, ardından yeniden içe aktarın.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Elle içe aktarma seçimi değişti; içe aktarma iletişim kutusunu yeniden açın.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2572,6 +2576,8 @@ const tr: LocaleDictionary = {
     "Disk bölüm eşlemesi sınırı aşıldı.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Disk bölümü farklı bir yapıma ait ya da artık yok.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Disk başlığı yalnızca bir ISO kalıbı veya Blu-ray klasörü için seçilebilir.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Disk seçimi bir ISO görüntüsü gerektirir.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4768,6 +4774,28 @@ const tr: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Filmi içe aktar",
   "mediaInfo.discSkip": "Atla (atanmamış)",
   "mediaInfo.discAutomaticChoice": "Otomatik en uzun başlık",
+  "mediaInfo.discFolderImport":
+    "Bu Blu-ray klasörünün hangi başlığının film olduğunu seçin. Yalnızca o başlık içe aktarılır.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Bu sunucuda dönüştürme kullanılamıyor, bu yüzden burada disk başlığı seçilemez.",
+  "mediaInfo.discFolderHeld":
+    "Otomatik içe aktarma bu diski bekletiyor: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Otomatik seçim",
+  "mediaInfo.discFolderMoreTitles":
+    "Diskin {{count}} başlığından {{shown}} tanesi film olacak kadar uzun; geri kalanlar listelenmiyor.",
+  "mediaInfo.discFolderTitleFacts":
+    "Bölümler {{chapters}} · Klipler {{clips}} · Açılar {{angles}}",
+  "mediaInfo.discFolderAudio": "Ses: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Altyazılar: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "{{titles}} ile aynı klipleri oynatır",
+  "mediaInfo.discFolderFullestStreams":
+    "Otomatik içe aktarmanın kopyaladığı en eksiksiz akış listesi",
+  "mediaInfo.discAudioOtherCodec": "Diğer kodek",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Çok kanallı",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + çok kanallı",
   "mediaInfo.discNoTitles":
     "Desteklenen disk başlığı bulunamadı. Kaynak yerinde kalacak.",
   "scoring.mandatoryRejection": "Zorunlu gereksinim karşılanmadı",
@@ -6353,6 +6381,10 @@ const tr: LocaleDictionary = {
   "settings.disabledFacetsHelp":
     "Bir medya türünü herkes için kapatın. Gezinmeden, keşiften, aramadan ve seçicilerden kalkar; aramaları, taramaları ve yenilemeleri durur. Zaten sahip olduğunuz yapımlara yine ulaşılabilir.",
   "settings.disabledFacetsLastEnabled": "En az bir medya türü açık kalmalıdır.",
+  "settings.thediscdbLookupLabel":
+    "Bir Blu-ray'deki hangi başlığın film olduğunu TheDiscDB'ye sor",
+  "settings.thediscdbLookupHelp":
+    "Otomatik bir içe aktarma bir Blu-ray disk klasörü olduğunda Scryer, hangi başlığın film olduğunu bulmak için diskin video dosyalarının boyutlarından oluşturulan bir parmak izini üçüncü taraf bir hizmet olan TheDiscDB'ye gönderir. Kitaplığınız veya disk hakkında başka hiçbir şey gönderilmez.",
   "settings.srrdbFilenameRecoveryLabel":
     "Gizlenmiş dosya adlarını srrdb.com'dan kurtar",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7244,6 +7276,8 @@ const tr: LocaleDictionary = {
     "Profilin kodlayıcısına sahip bir çalışan bekleniyor.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Kodlayıcısı 10 bit video yazan bir çalışan bekleniyor.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "ffmpeg'i profilin kodlayıcısıyla Dolby Vision yazan bir çalışan bekleniyor.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Bu işi çalıştıracak kadar yeni bir çalışan bekleniyor.",
   "transcoding.job.reason.attachmentsLost":
@@ -7281,9 +7315,28 @@ const tr: LocaleDictionary = {
     "Dönüştürme Scryer'daki bir iç hata nedeniyle durdu.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg kodlama sırasında çöktü, bu yüzden dönüştürme yeniden denenmedi. Özgün dosya olduğu gibi bırakıldı.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Diskteki filmin iki kısmı düzgün birleşmedi, bu yüzden film dosyası oluşturulmadı. Disk olduğu gibi bırakıldı.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Diskteki filmin bir kısmı diğerleriyle aynı parçalara sahip değil, bu yüzden film dosyası oluşturulmadı. Disk olduğu gibi bırakıldı.",
+  "transcoding.job.reason.discSourceChanged":
+    "Diskin video dosyaları iş kuyruğa alındıktan sonra değişti, bu yüzden film dosyası oluşturulmadı. İçe aktarma inceleme için bekletiliyor.",
+  "transcoding.job.reason.discAppendFailed":
+    "Diskteki filmin bir kısmı film dosyasına eklenemedi. Disk olduğu gibi bırakıldı.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Diskteki filmde film dosyasına aktarılamayan Dolby Vision var: katmanları birleştirilemedi ya da dönüştürme profili yalnızca sesi dönüştürüyor. Film dosyası oluşturulmadı. Disk olduğu gibi bırakıldı.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Bu dosyanın Dolby Vision'ı bir AV1 kodlamasına aktarılamaz. Yalnızca HEVC'deki Dolby Vision profil 7 ve 8 aktarılabilir. HDR'yi koruyup Dolby Vision'ı bırakan bir dönüştürme profili seçin.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Bu dosyada yalnızca SVT-AV1 veya libaom ile yapılan 10 bit AV1 kodlamasının taşıyabildiği Dolby Vision var ve dönüştürme profilinin ayarları bunu dışarıda bırakıyor.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Dönüştürme kaynağın Dolby Vision'ını kaybetti, bu yüzden kitaplığa eklenmedi.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Kodlayıcı Dolby Vision yazamaz: yalnızca SVT-AV1 ve libaom bunu 10 bitte yazar.",
   "transcoding.job.phase.encoding": "Kodlanıyor",
   "transcoding.job.phase.assembling": "Parçalar birleştiriliyor",
   "transcoding.job.phase.placing": "Doğrulanıyor ve yerleştiriliyor",
+  "transcoding.job.phase.appending": "Disk kısımları ekleniyor",
   "transcoding.job.source.mapped":
     "Kaynağı çalışanın ana makinesinde eşlenmiş depolamadan okur.",
   "transcoding.job.source.link": "Kaynağı bağlantı üzerinden okur.",
@@ -14771,10 +14824,46 @@ const tr: LocaleDictionary = {
   "savedFilters.skippedHere": "Burada uygulanmayan koşullar: {{count}}",
   "savedFilters.savedOn": "Kaydedildiği sayfa: {{page}}",
   "savedFilters.defaultFor": "Varsayılan olduğu yer:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Disk, başlıklarından hangisinin film olduğunu belirtmiyor. Elle içe aktarmada inceleyin.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Filmin ses ve altyazı parçaları diskin her kısmında aynı değil ya da biri aktarılamıyor. Elle içe aktarmada inceleyin.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Disk hâlâ kopya korumalı, bu yüzden okunamıyor.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Diskin dizini veya oynatma listelerinden biri eksik ya da okunamıyor.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "Bu diskteki filmin birden fazla kamera açısı var. Elle içe aktarmada inceleyin.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Bu disk başlıklarını Java programlarından başlatıyor, bu yüzden film otomatik olarak bulunamıyor. Elle içe aktarmada inceleyin.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Bu diskteki tek uzun başlıklar bir durağan görüntüde duruyor ya da giriş bekliyor.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Bu disk bir Blu-ray değil. Yalnızca Blu-ray diskler film dosyasına dönüştürülebilir.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Disk bir film dosyasına dönüştürülüyor. İçe aktarma bittiğinde devam eder.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Yapımın kalite profilinin dönüştürme profili yok, bu yüzden disk film dosyasına dönüştürülemiyor. Kalite profilinde bir tane seçin ya da Elle içe aktarmada inceleyin.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Bu indirme bir disk klasörü ve bu sunucuda dönüştürme kapalı, bu yüzden film dosyasına dönüştürülemiyor. İndirme inceleme için saklanıyor.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Bu diskteki filmin bir kısmı klibinden temiz biçimde kesilemiyor. Elle içe aktarmada inceleyin.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Bu diskteki film, Scryer'ın tek bir kaynak olarak okuyabileceğinden daha fazla parçaya bölünmüş. Elle içe aktarmada inceleyin.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Bu diskin filminde Dolby Vision var, ancak Scryer hangi akışın onu taşıdığını belirleyemiyor, bu yüzden disk kopyalanmadı. Elle içe aktarmada inceleyin.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Bu diskin filminde Dolby Vision var ve yapımın dönüştürme profili onu kaybeder: yalnızca sesi dönüştürür ya da videoyu Dolby Vision taşıyamayan ayarlarla kodlar. SVT-AV1 veya libaom ile 10 bit AV1 kodlayan bir dönüştürme profili ya da yalnızca kopyalayan bir profil seçin veya Elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Bu yapımda o kalite profili yok veya bu yapım için kapalı.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
     "Dosyanın hedefi bu yapımın başka bir kalite profili için zaten tutuluyor, bu yüzden bu indirme elle içe aktarmayı bekliyor.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Bu indirmenin başka bir başlığı bu içe aktarma için zaten film dosyasına dönüştürülüyor. Bu seçim kullanılmadı: kopyalamanın bitmesini bekleyin ya da iptal edin, sonra yeniden seçin.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Bu indirmenin diski kitaplığa zaten bir film dosyası yerleştirdi, bu yüzden ondan başka bir başlık kopyalanmaz. Kitaplıktaki dosya korunur.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Bu indirme bu filmi zaten kitaplığa yerleştirdi, bu yüzden diskinden kopyalanan başlık yeniden içe aktarılmadı. Kitaplıktaki dosya korundu.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
     "Bunun yerini alacağı kitaplık dosyası bu yapımın başka bir kalite profili için tutuluyor, bu yüzden yerinde bırakıldı.",
   "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
@@ -14909,6 +14998,10 @@ const tr: LocaleDictionary = {
   "transcoding.title": "Dönüştürme",
   "transcoding.unavailable":
     "Dönüştürme, deneysel özellikler açıkken kullanılabilir.",
+  "transcoding.disabledByEnvironment":
+    "Bu sunucunun barındırıcısı dönüştürmeyi {{variable}} ile kapattı. Scryer içinden açılamaz.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Dönüştürme, bu sunucuda barındırıcısı tarafından kapatıldı.",
   "transcoding.previewNotice":
     "Dönüştürme önizleme aşamasında. Bu ayarlar kaydedilir, ancak henüz hiçbir dosya dönüştürülmez veya silinmez.",
   "transcoding.tab.settings": "Ayarlar",
@@ -14941,6 +15034,11 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Otomatik güncelle",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Scryer'ın ffmpeg'inin daha yeni sürümleri yayımlandığında onları kur. Kurulu derleme, yenisi doğrulanana kadar kullanımda kalır.",
+  "transcoding.managedFfmpeg.enabled": "Bu makinede dönüştür",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Scryer'ın ffmpeg'i bu makinede dönüştürme işlerini üstlenir. Varsayılan olarak kapalı.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Scryer'ın ffmpeg'i kurulduğunda bu makinede dönüştürme işlerini üstlenir. Kurulum bunu açmaz.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Bu makine küçük bir ana makine, bu yüzden yalnızca uzak çalışanlarda ve SSH ana makinelerinde dönüştürme yapar.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15012,6 +15110,8 @@ const tr: LocaleDictionary = {
   "transcoding.profile.new": "Yeni profil",
   "transcoding.profile.notWholeNumber": "{{field}} bir tam sayı olmalıdır.",
   "transcoding.profile.saved": "Dönüştürme profili kaydedildi.",
+  "transcoding.profile.remux":
+    "Remux: video ve ses değiştirilmeden bir Matroska dosyasına kopyalanır. Hiçbir şey yeniden kodlanmaz.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video değiştirilmeden kopyalanır.",
   "transcoding.qualityProfile.help":
@@ -15028,7 +15128,7 @@ const tr: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Kodlanmış hâli kitaplığa girdikten sonra özgün dosya korunur.",
   "transcoding.originalHelp.DELETE":
-    "Kodlanmış hâli doğrulanıp kitaplığa girdiğinde özgün dosya kaldırılır; açıksa geri dönüşüm kutusuna gider.",
+    "Kodlanmış hâli doğrulanıp kitaplığa girdiğinde özgün dosya kaldırılır; açıksa geri dönüşüm kutusuna gider. Bir disk söz konusuysa, indirme istemcisinde “Tamamlananları kaldır” açıkken ekstralar dahil tüm indirme kalıcı olarak silinir. Torrent önce seed etmeyi tamamlar.",
   "transcoding.mediaInfo.sectionSource": "Kodlandığı kaynak",
   "transcoding.mediaInfo.kind": "Yapan",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer dönüştürmesi",
@@ -15259,8 +15359,6 @@ const tr: LocaleDictionary = {
     "Bu donanım seçimi bu kodlayıcı için sunulmuyor.",
   "transcoding.refusal.nameRequired": "Bir ad girin.",
   "transcoding.refusal.nameTooLong": "Ad çok uzun.",
-  "transcoding.refusal.nothingToConvert":
-    "Videoyu veya sesi açın: bir profil bir şey dönüştürmelidir.",
   "transcoding.refusal.profileInUse":
     "Bir kalite profili bu dönüştürme profilini kullanıyor. Önce o seçimi temizleyin.",
   "transcoding.refusal.profileNameTaken":

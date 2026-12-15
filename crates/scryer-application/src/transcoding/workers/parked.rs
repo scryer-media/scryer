@@ -413,6 +413,7 @@ impl AppUseCase {
         job_id: &str,
     ) -> AppResult<TranscodeWorkerView> {
         self.require_transcode_worker_admin(actor).await?;
+        self.ensure_transcoding_allowed()?;
         self.transcode_worker(worker_id).await?;
         let released = self
             .services

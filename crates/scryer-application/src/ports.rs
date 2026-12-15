@@ -6374,6 +6374,7 @@ fn unfinished_library_scan_replay_event_types() -> Vec<DomainEventType> {
 
 const UNFINISHED_LIBRARY_SCAN_REPLAY_BATCH_LIMIT: usize = 500;
 
+#[allow(clippy::too_many_arguments)]
 #[async_trait]
 pub trait DomainEventRepository: Send + Sync {
     async fn import_space_notification_delivered(
@@ -10077,6 +10078,28 @@ pub const ARCHIVE_HOLD_REASON_PAYLOAD_KEY: &str = "archive_processing_hold_reaso
 /// interrupted release can be told apart from an import that never held.
 pub const ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY: &str = "archive_processing_released";
 
+/// Import payload key set on a disc import before its disc job is queued:
+/// the job reads the disc download, and the import places a file copied from
+/// it. While any import of a download carries it, no cleanup removes the
+/// download, its client entry or its files; only the operator's own removal
+/// does. Nothing clears it, and an operator's release of held sources is
+/// refused for it. [`DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY`] beside it ends the
+/// hold and leaves the mark.
+pub const DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: &str = "disc_download_kept";
+
+/// Import payload key set beside [`DISC_DOWNLOAD_KEPT_PAYLOAD_KEY`] once the
+/// copied title is in the library and the quality profile deletes originals.
+/// The download is then cleaned up as any imported download is: the client's
+/// "Remove completed" and the seeding gate still decide. A requeue or a new
+/// copy of the import drops it, which holds the download again.
+pub const DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY: &str = "disc_download_released";
+
+/// Whether an import payload holds a disc download against every cleanup.
+pub fn disc_download_held(payload: &serde_json::Value) -> bool {
+    payload[DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() == Some(true)
+        && payload[DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY].as_bool() != Some(true)
+}
+
 /// Import payload key set when the download's file turned out to be the
 /// library file itself. While any import of a download carries it, the
 /// download's client entry is removed without its data.
@@ -10145,6 +10168,18 @@ pub struct DownloadImportSources {
     pub library_file_unsettled: Vec<UnsettledLibraryFile>,
 }
 
+/// One import's new status and result, for
+/// [`ImportRepository::update_import_statuses`].
+#[derive(Clone, Debug)]
+pub struct ImportStatusUpdate {
+    pub import_id: String,
+    pub status: ImportStatus,
+    pub result_json: Option<String>,
+    /// Leave the import as it is when it is already completed, decided in
+    /// the same statement as the write.
+    pub keep_completed: bool,
+}
+
 #[async_trait]
 pub trait ImportRepository: Send + Sync {
     async fn set_archive_processing_pending(
@@ -10155,6 +10190,29 @@ pub trait ImportRepository: Send + Sync {
         Err(AppError::Repository(
             "archive source preservation is unavailable".into(),
         ))
+    }
+
+    /// Mark the disc import `import_id` with `DISC_DOWNLOAD_KEPT_PAYLOAD_KEY`,
+    /// under the download's retry lock. Refused when a source cleanup already
+    /// owns the download. A store that cannot keep the mark refuses, so no
+    /// disc job starts without it.
+    async fn keep_disc_download(&self, _import_id: &str) -> AppResult<()> {
+        Err(AppError::Repository(
+            "disc download preservation is unavailable".into(),
+        ))
+    }
+
+    /// End the hold of the disc import `import_id`, which placed its title,
+    /// so the download is cleaned up as any imported download is. In one
+    /// transaction under the download's retry lock: the import, and every
+    /// other import of the same download whose own disc copy for the same
+    /// title ended without a file, get `DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY`,
+    /// and a cleanup settled as retained because of the hold is due again.
+    /// `false`, changing nothing, when the import is not completed, carries
+    /// no disc mark, or has no canonical download. An import already released
+    /// answers `true` without a write.
+    async fn release_disc_download(&self, _import_id: &str) -> AppResult<bool> {
+        Ok(false)
     }
 
     /// Record why an import that already holds its sources is holding them.
@@ -10351,6 +10409,23 @@ pub trait ImportRepository: Send + Sync {
         status: ImportStatus,
         result_json: Option<String>,
     ) -> AppResult<()>;
+
+    /// [`Self::update_import_status`] for several imports, in one write.
+    async fn update_import_statuses(&self, updates: &[ImportStatusUpdate]) -> AppResult<()> {
+        for update in updates {
+            if update.keep_completed
+                && self
+                    .get_import_by_id(&update.import_id)
+                    .await?
+                    .is_some_and(|record| record.status == ImportStatus::Completed)
+            {
+                continue;
+            }
+            self.update_import_status(&update.import_id, update.status, update.result_json.clone())
+                .await?;
+        }
+        Ok(())
+    }
 
     async fn update_import_transfer_progress(
         &self,
@@ -15725,6 +15800,51 @@ impl std::fmt::Display for SrrdbOutage {
 }
 
 impl std::error::Error for SrrdbOutage {}
+
+/// An outage-class disc lookup failure: a timeout, a transport error, a 429
+/// or a 5xx. Every other failure is an ordinary miss and answers `Ok(None)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiscDbOutage;
+
+impl std::fmt::Display for DiscDbOutage {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("disc lookup is unavailable")
+    }
+}
+
+impl std::error::Error for DiscDbOutage {}
+
+/// What a disc database says about one disc.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DiscDbRecord {
+    /// The TMDB id of the film or series the disc belongs to.
+    pub tmdb_id: Option<String>,
+    /// The IMDb id of the film or series the disc belongs to.
+    pub imdb_id: Option<String>,
+    pub titles: Vec<DiscDbTitle>,
+}
+
+/// One title of a disc, as the disc database describes it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DiscDbTitle {
+    /// What the title is, in the database's words: `MainMovie`, `Extra`...
+    pub item_type: Option<String>,
+    /// The playlist file the title was read from, for example `00800.mpls`.
+    pub source_file: Option<String>,
+    /// The clips the title plays, as the database writes them.
+    pub segment_map: Option<String>,
+    /// The title's length, as the database writes it: `h:mm:ss`.
+    pub duration: Option<String>,
+}
+
+/// Looks a disc up by its content hash. The answer is evidence for choosing a
+/// title; it never names a path and never decides which movie a download is.
+#[async_trait]
+pub trait DiscDbLookup: Send + Sync {
+    /// `Ok(None)` for every miss and malformed answer; `Err` only for
+    /// outage-class failures (timeout, transport, 429, 5xx).
+    async fn lookup(&self, content_hash: &str) -> Result<Option<DiscDbRecord>, DiscDbOutage>;
+}
 
 /// Recovers the original filename of an obfuscated extracted file.
 ///

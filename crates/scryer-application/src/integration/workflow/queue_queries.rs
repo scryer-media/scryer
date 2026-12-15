@@ -328,6 +328,10 @@ pub struct ImportRecordResultOverlay {
     pub title_id: Option<String>,
     pub source_path: Option<String>,
     pub dest_path: Option<String>,
+    /// An already-imported skip whose note is still news: a disc import's
+    /// title that was not imported because this download had already placed
+    /// the movie's file.
+    pub already_imported_note: bool,
 }
 
 impl ImportRecordResultOverlay {
@@ -341,7 +345,7 @@ impl ImportRecordResultOverlay {
 
     /// The problem a queue row reports for this result, if it is one.
     pub fn queue_error_message(&self) -> Option<String> {
-        if self.is_already_imported() {
+        if self.is_already_imported() && !self.already_imported_note {
             return None;
         }
         self.error_message.clone()
@@ -355,12 +359,16 @@ fn non_empty(value: Option<String>) -> Option<String> {
 }
 
 /// A stored import reason code, when it is one this release knows.
-fn known_import_reason_code(code: Option<&str>) -> Option<String> {
+pub(crate) fn known_import_reason_code(code: Option<&str>) -> Option<String> {
     let code = code?;
     crate::error_reasons::import::ALL
         .iter()
         .chain(crate::error_reasons::archive_extraction::ALL)
-        .chain(&[crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED])
+        .chain(&[
+            crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED,
+            // A disc pick that names a title the disc does not have.
+            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
+        ])
         .copied()
         .find(|known| *known == code)
         .map(str::to_owned)
@@ -371,11 +379,11 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
         return ImportRecordResultOverlay::default();
     };
 
-    if record.import_type == ImportType::ManualImport {
-        let Ok(result) = serde_json::from_str::<crate::ManualImportExecutionResult>(result_json)
-        else {
-            return ImportRecordResultOverlay::default();
-        };
+    // A manual import's disc title is placed, or judged, by the canonical
+    // movie import, which records its own result on the manual record.
+    if record.import_type == ImportType::ManualImport
+        && let Ok(result) = serde_json::from_str::<crate::ManualImportExecutionResult>(result_json)
+    {
         // The top-level message is the summary; when the executor recorded the
         // reason only on the mapping that failed, that is still the reason the
         // operator has to see.
@@ -418,6 +426,7 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
             title_id: non_empty(result.title_id),
             source_path,
             dest_path,
+            already_imported_note: false,
         };
     }
 
@@ -425,7 +434,12 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
         return ImportRecordResultOverlay::default();
     };
     let reason_code = known_import_reason_code(result.reason_code.as_deref());
+    let already_imported_note = reason_code.as_deref()
+        == Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD)
+        && serde_json::from_str::<serde_json::Value>(&record.payload_json)
+            .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
     ImportRecordResultOverlay {
+        already_imported_note,
         error_code: None,
         error_message: non_empty(result.error_message),
         reason_code,
@@ -1706,6 +1720,40 @@ impl AppUseCase {
             crate::error_reasons::integration::DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW,
             "this download is not in a state that can be imported by hand right now".to_string(),
         ))
+    }
+
+    /// Refuse a manual pick of a download one of whose imports is a disc
+    /// import that placed its file, or that waits for its disc copy; see
+    /// [`crate::disc_pick_refusal`]. The imports are read by the download's
+    /// client entry, and by its canonical id when it is known.
+    pub(crate) async fn require_disc_pick_allowed(
+        &self,
+        identity: &ClientJobLocator,
+        canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+        pick_is_disc: bool,
+    ) -> AppResult<()> {
+        let imports = &self.services.workflow.imports;
+        let mut records = imports
+            .list_imports_for_identities(std::slice::from_ref(identity))
+            .await?;
+        if let Some(download_id) = canonical_download_id {
+            records.extend(
+                imports
+                    .list_imports_for_canonical_download(download_id)
+                    .await?,
+            );
+        }
+        match records.iter().find_map(|record| {
+            crate::disc_pick_refusal(
+                record.status,
+                Some(&record.payload_json),
+                record.result_json.as_deref(),
+                pick_is_disc,
+            )
+        }) {
+            Some(refusal) => Err(refusal),
+            None => Ok(()),
+        }
     }
 
     /// Refuse to ignore a download the queue says is not in a state to be

@@ -16,6 +16,9 @@
 //! scratch, and the end of each pass goes back to the queue. A worker that
 //! drops off keeps its job; it is given again when the worker reconnects.
 
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 mod assemble;
 mod config;
 mod convert;
@@ -253,9 +256,11 @@ mod tests {
             workers::parked::MAX_PARKED_ERROR_BYTES,
             scryer_transcode_link::park::MAX_PARK_ERROR
         );
-        assert!(
-            scryer_transcode_link::checkin::MAX_PARKED_JOBS
-                <= workers::parked::MAX_PARKED_ROWS_READ
-        );
+        const {
+            assert!(
+                scryer_transcode_link::checkin::MAX_PARKED_JOBS
+                    <= workers::parked::MAX_PARKED_ROWS_READ
+            );
+        }
     }
 }

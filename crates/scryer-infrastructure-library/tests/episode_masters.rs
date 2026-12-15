@@ -4,6 +4,8 @@
 //! scripted fetch; no image host is contacted.
 
 #![cfg(feature = "image-processing")]
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#![allow(clippy::disallowed_methods)]
 
 use std::io::Cursor;
 use std::sync::Arc;

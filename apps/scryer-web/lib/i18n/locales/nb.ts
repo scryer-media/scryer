@@ -1604,6 +1604,8 @@ const nb: LocaleDictionary = {
     "Importoppføringen for det nye forsøket ble ikke funnet.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiske nye importforsøk er stoppet: gjentatte forsøk ga ingen fremgang. Prøv importen på nytt når årsaken er rettet.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Platen ble ikke gjort om til en filmfil: kopieringen stoppet før den var ferdig. Gå gjennom den i Manuell import for å kopiere den på nytt eller velge en annen tittel.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
     "Det lagrede plateutvalget ble endret før importmetadataene ble publisert.",
   "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
@@ -1785,6 +1787,8 @@ const nb: LocaleDictionary = {
     "Kandidaten for manuell import er utilgjengelig.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Filene for manuell import er ikke lenger tilgjengelige.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "En annen manuell import av denne nedlastingen med andre valg er allerede i kø eller kjører. Denne ble ikke brukt: vent til den er ferdig, og importer på nytt.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Utvalget for manuell import er endret; åpne importdialogen på nytt.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2605,6 +2609,8 @@ const nb: LocaleDictionary = {
     "Grensen for episodetilordninger for plater er overskredet.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Plateepisoden hører til en annen tittel eller finnes ikke lenger.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "En disktittel kan bare velges for et ISO-bilde eller en Blu-ray-mappe.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Plateutvalg krever et ISO-bilde.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4855,6 +4861,28 @@ const nb: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Importer film",
   "mediaInfo.discSkip": "Hopp over (ikke tildelt)",
   "mediaInfo.discAutomaticChoice": "Automatisk lengste tittel",
+  "mediaInfo.discFolderImport":
+    "Velg hvilken tittel i denne Blu-ray-mappen som er filmen. Bare den tittelen importeres.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Omkoding er ikke tilgjengelig på denne serveren, så en disktittel kan ikke velges her.",
+  "mediaInfo.discFolderHeld":
+    "Automatisk import holder tilbake denne disken: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Automatisk valg",
+  "mediaInfo.discFolderMoreTitles":
+    "{{shown}} av diskens {{count}} titler er lange nok til å være filmen; resten vises ikke.",
+  "mediaInfo.discFolderTitleFacts":
+    "Kapitler {{chapters}} · Klipp {{clips}} · Vinkler {{angles}}",
+  "mediaInfo.discFolderAudio": "Lyd: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Undertekster: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Spiller de samme klippene som {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Den mest komplette sporlisten, kopiert av automatisk import",
+  "mediaInfo.discAudioOtherCodec": "Annen kodek",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Flerkanal",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + flerkanal",
   "mediaInfo.discNoTitles":
     "Fant ingen støttede titler på platen. Kilden blir liggende der den er.",
   "scoring.mandatoryRejection": "Obligatorisk krav ikke oppfylt",
@@ -6455,6 +6483,10 @@ const nb: LocaleDictionary = {
   "settings.disabledFacetsHelp":
     "Slå av en medietype for alle. Den forsvinner fra navigasjon, Utforsk, søk og velgere, og søk, skanninger og oppdateringer for den stopper. Titler du allerede har, er fortsatt tilgjengelige.",
   "settings.disabledFacetsLastEnabled": "Minst én medietype må forbli på.",
+  "settings.thediscdbLookupLabel":
+    "Spør TheDiscDB hvilken tittel på en Blu-ray som er filmen",
+  "settings.thediscdbLookupHelp":
+    "Når en automatisk import er en Blu-ray-diskmappe, sender Scryer et fingeravtrykk laget av størrelsene på diskens videofiler til TheDiscDB, en tredjepartstjeneste, for å finne ut hvilken tittel som er filmen. Ingenting annet om biblioteket ditt eller disken sendes.",
   "settings.srrdbFilenameRecoveryLabel":
     "Gjenopprett tilslørte filnavn fra srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7376,6 +7408,8 @@ const nb: LocaleDictionary = {
     "Venter på en arbeider som har koderen til profilen.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Venter på en arbeider med en koder som skriver 10-biters video.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Venter på en arbeider der ffmpeg skriver Dolby Vision med profilens koder.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Venter på en arbeider som er ny nok til å kjøre denne jobben.",
   "transcoding.job.reason.attachmentsLost":
@@ -7413,9 +7447,28 @@ const nb: LocaleDictionary = {
     "Omkodingen stoppet på grunn av en intern feil i Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg krasjet under kodingen, så omkodingen ble ikke forsøkt igjen. Originalen ble latt være som den var.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "To deler av diskens film ble ikke skjøtt rent sammen, så ingen filmfil ble laget. Disken ble latt være som den var.",
+  "transcoding.job.reason.discTrackMismatch":
+    "En del av diskens film har ikke de samme sporene som resten, så ingen filmfil ble laget. Disken ble latt være som den var.",
+  "transcoding.job.reason.discSourceChanged":
+    "Diskens videofiler endret seg etter at jobben ble satt i kø, så ingen filmfil ble laget. Importen holdes tilbake for gjennomgang.",
+  "transcoding.job.reason.discAppendFailed":
+    "Det mislyktes å legge til en del av diskens film i filmfilen. Disken ble latt være som den var.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Diskens film har Dolby Vision som ikke kunne overføres til filmfilen: lagene kunne ikke slås sammen, eller omkodingsprofilen konverterer bare lyden. Ingen filmfil ble laget. Disken ble latt være som den var.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Dolby Vision i denne filen kan ikke overføres til en AV1-koding. Bare Dolby Vision-profil 7 og 8 i HEVC kan det. Velg en omkodingsprofil som beholder HDR og dropper Dolby Vision.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Denne filen har Dolby Vision, som bare en 10-biters AV1-koding med SVT-AV1 eller libaom kan bære, og innstillingene i omkodingsprofilen utelukker det.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Omkodingen mistet kildens Dolby Vision, så den ble ikke lagt til i biblioteket.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Koderen kan ikke skrive Dolby Vision: bare SVT-AV1 og libaom skriver det, med 10 biter.",
   "transcoding.job.phase.encoding": "Koder",
   "transcoding.job.phase.assembling": "Slår sammen deler",
   "transcoding.job.phase.placing": "Bekrefter og plasserer",
+  "transcoding.job.phase.appending": "Legger til diskdeler",
   "transcoding.job.source.mapped":
     "Leser kilden fra lagring som er tilordnet på verten til arbeideren.",
   "transcoding.job.source.link": "Leser kilden over forbindelsen.",
@@ -15040,10 +15093,46 @@ const nb: LocaleDictionary = {
   "savedFilters.skippedHere": "Betingelser som ikke gjelder her: {{count}}",
   "savedFilters.savedOn": "Lagret på {{page}}",
   "savedFilters.defaultFor": "Standard på:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Disken sier ikke hvilken av titlene som er filmen. Gå gjennom den i Manuell import.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Filmens lyd- og undertekstspor er ikke like i alle deler av disken, eller ett av dem kan ikke overføres. Gå gjennom den i Manuell import.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Disken er fortsatt kopibeskyttet, så den kan ikke leses.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Diskens indeks eller en av spillelistene mangler eller kan ikke leses.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "Filmen på denne disken har mer enn én kameravinkel. Gå gjennom den i Manuell import.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Denne disken starter titlene sine fra Java-programmer, så filmen kan ikke finnes automatisk. Gå gjennom den i Manuell import.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "De eneste lange titlene på denne disken stopper på et stillbilde eller venter på inndata.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Denne disken er ikke en Blu-ray. Bare Blu-ray-disker kan gjøres om til en filmfil.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Disken gjøres om til en filmfil. Importen fortsetter når det er ferdig.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Tittelens kvalitetsprofil har ingen omkodingsprofil, så disken kan ikke gjøres om til en filmfil. Velg en i kvalitetsprofilen, eller gå gjennom den i Manuell import.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Denne nedlastingen er en diskmappe, og omkoding er slått av på denne serveren, så den kan ikke gjøres om til en filmfil. Nedlastingen beholdes for gjennomgang.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "En del av filmen på denne disken kan ikke klippes rent ut av klippet sitt. Gå gjennom den i Manuell import.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Filmen på denne disken er fordelt på flere biter enn Scryer kan lese som én kilde. Gå gjennom den i Manuell import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Filmen på denne disken har Dolby Vision, men Scryer kan ikke se hvilken strøm som bærer det, så disken ble ikke kopiert. Gå gjennom den i Manuell import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Filmen på denne disken har Dolby Vision, og tittelens omkodingsprofil ville miste det: den konverterer bare lyden, eller den koder videoen med innstillinger som ikke kan bære Dolby Vision. Velg en omkodingsprofil som koder 10-biters AV1 med SVT-AV1 eller libaom, eller en som bare kopierer, eller gå gjennom den i Manuell import.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Denne tittelen har ikke den kvalitetsprofilen, eller den er slått av for denne tittelen.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
     "Filens mål brukes allerede av en annen kvalitetsprofil i denne tittelen, så denne nedlastingen venter på manuell import.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "En annen tittel fra denne nedlastingen blir allerede gjort om til en filmfil for denne importen. Dette valget ble ikke brukt: vent til kopieringen er ferdig, eller avbryt den, og velg deretter på nytt.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Disken i denne nedlastingen har allerede plassert en filmfil i biblioteket, så ingen andre titler kopieres fra den. Filen i biblioteket beholdes.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Denne nedlastingen har allerede plassert denne filmen i biblioteket, så tittelen som ble kopiert fra disken ble ikke importert på nytt. Filen i biblioteket ble beholdt.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
     "Bibliotekfilen dette ville erstattet, hører til en annen kvalitetsprofil i denne tittelen, så den ble latt stå.",
   "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
@@ -15180,6 +15269,10 @@ const nb: LocaleDictionary = {
   "transcoding.title": "Omkoding",
   "transcoding.unavailable":
     "Omkoding er tilgjengelig når eksperimentelle funksjoner er slått på.",
+  "transcoding.disabledByEnvironment":
+    "Verten for denne serveren har slått av omkoding med {{variable}}. Den kan ikke slås på fra Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Omkoding er slått av på denne serveren av verten.",
   "transcoding.previewNotice":
     "Omkoding er i forhåndsvisning. Disse innstillingene lagres, men ingenting konverterer eller sletter filer ennå.",
   "transcoding.tab.settings": "Innstillinger",
@@ -15212,6 +15305,11 @@ const nb: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Oppdater automatisk",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Installer nyere utgivelser av Scryers ffmpeg når de publiseres. Det installerte bygget brukes til det nye er verifisert.",
+  "transcoding.managedFfmpeg.enabled": "Omkod på denne maskinen",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "La Scryers ffmpeg ta omkodingsjobber her. Av som standard.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "La Scryers ffmpeg ta omkodingsjobber her når den er installert. Installasjonen slår ikke på dette.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Denne maskinen er en liten vert, så den omkoder bare på eksterne arbeidere og SSH-verter.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15283,6 +15381,8 @@ const nb: LocaleDictionary = {
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.notWholeNumber": "{{field}} må være et heltall.",
   "transcoding.profile.saved": "Omkodingsprofilen er lagret.",
+  "transcoding.profile.remux":
+    "Remux: både video og lyd kopieres uendret til en Matroska-fil. Ingenting kodes på nytt.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Videoen kopieres uendret.",
   "transcoding.qualityProfile.help":
@@ -15299,7 +15399,7 @@ const nb: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Originalfilen beholdes etter at kodingen er i biblioteket.",
   "transcoding.originalHelp.DELETE":
-    "Når kodingen er verifisert og i biblioteket, fjernes originalfilen, til papirkurven når den er slått på.",
+    "Når kodingen er verifisert og i biblioteket, fjernes originalfilen, til papirkurven når den er slått på. For en disk slettes hele nedlastingen permanent, inkludert ekstramateriale, når «Fjern fullførte» er slått på for nedlastingsklienten. En torrent blir først ferdig med å seede.",
   "transcoding.mediaInfo.sectionSource": "Kodet fra",
   "transcoding.mediaInfo.kind": "Laget av",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-omkoding",
@@ -15528,8 +15628,6 @@ const nb: LocaleDictionary = {
     "Det maskinvarevalget tilbys ikke for denne koderen.",
   "transcoding.refusal.nameRequired": "Skriv inn et navn.",
   "transcoding.refusal.nameTooLong": "Navnet er for langt.",
-  "transcoding.refusal.nothingToConvert":
-    "Slå på video eller lyd: en profil må konvertere noe.",
   "transcoding.refusal.profileInUse":
     "En kvalitetsprofil bruker denne omkodingsprofilen. Fjern det valget først.",
   "transcoding.refusal.profileNameTaken":

@@ -1762,6 +1762,28 @@ const cs: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Importovat film",
   "mediaInfo.discSkip": "Přeskočit (nepřiřazeno)",
   "mediaInfo.discAutomaticChoice": "Automaticky nejdelší titul",
+  "mediaInfo.discFolderImport":
+    "Vyberte, který titul této složky Blu-ray je film. Importuje se jen tento titul.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Překódování na tomto serveru není dostupné, proto zde nelze vybrat titul disku.",
+  "mediaInfo.discFolderHeld":
+    "Automatický import tento disk pozdržel: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Automatická volba",
+  "mediaInfo.discFolderMoreTitles":
+    "{{shown}} z {{count}} titulů disku je dost dlouhých na to, aby byly filmem; ostatní nejsou uvedeny.",
+  "mediaInfo.discFolderTitleFacts":
+    "Kapitoly {{chapters}} · Klipy {{clips}} · Úhly {{angles}}",
+  "mediaInfo.discFolderAudio": "Zvuk: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Titulky: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Přehrává stejné klipy jako {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Nejúplnější seznam stop, kopíruje ho automatický import",
+  "mediaInfo.discAudioOtherCodec": "Jiný kodek",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Vícekanálový",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + vícekanálový",
   "mediaInfo.discNoTitles":
     "Nebyly nalezeny žádné podporované tituly disku. Zdroj zůstane beze změny.",
   "scoring.mandatoryRejection": "Povinný požadavek selhal",
@@ -3354,6 +3376,10 @@ const cs: LocaleDictionary = {
     "Vypne typ média pro všechny. Zmizí z navigace, objevování, hledání a výběrů a jeho hledání, skenování a obnovy se zastaví. Tituly, které už máte, zůstanou dostupné.",
   "settings.disabledFacetsLastEnabled":
     "Alespoň jeden typ média musí zůstat zapnutý.",
+  "settings.thediscdbLookupLabel":
+    "Zeptat se TheDiscDB, který titul na Blu-ray je film",
+  "settings.thediscdbLookupHelp":
+    "Když je automatický import složka disku Blu-ray, Scryer odešle otisk vytvořený z velikostí videosouborů disku službě třetí strany TheDiscDB, aby zjistil, který titul je film. Nic dalšího o vaší knihovně ani o disku se neodesílá.",
   "settings.srrdbFilenameRecoveryLabel":
     "Obnovit zamaskované názvy souborů ze srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -4502,6 +4528,8 @@ const cs: LocaleDictionary = {
     "Čeká na worker s kodérem profilu.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Čeká se na worker, jehož kodér zapisuje 10bitové video.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Čeká se na worker, jehož ffmpeg zapisuje Dolby Vision kodérem profilu.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Čeká se na worker dost nový na to, aby tuto úlohu spustil.",
   "transcoding.job.reason.attachmentsLost":
@@ -4539,9 +4567,28 @@ const cs: LocaleDictionary = {
     "Překódování se zastavilo kvůli vnitřní chybě Scryeru.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg během kódování spadl, proto se překódování nezkoušelo znovu. Originál zůstal beze změny.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Dvě části filmu z disku se nespojily čistě, proto nevznikl žádný soubor filmu. Disk zůstal beze změny.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Jedna část filmu z disku nemá stejné stopy jako zbytek, proto nevznikl žádný soubor filmu. Disk zůstal beze změny.",
+  "transcoding.job.reason.discSourceChanged":
+    "Videosoubory disku se po zařazení úlohy změnily, proto nevznikl žádný soubor filmu. Import čeká na kontrolu.",
+  "transcoding.job.reason.discAppendFailed":
+    "Přidání části filmu z disku do souboru filmu selhalo. Disk zůstal beze změny.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Film z disku má Dolby Vision, které nebylo možné přenést do souboru filmu: jeho vrstvy nešlo spojit, nebo profil překódování převádí jen zvuk. Soubor filmu nevznikl. Disk zůstal beze změny.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Dolby Vision tohoto souboru nelze přenést do kódování AV1. Lze to jen u profilů Dolby Vision 7 a 8 v HEVC. Vyberte profil překódování, který zachová HDR a Dolby Vision vynechá.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Tento soubor má Dolby Vision, které přenese jen 10bitové kódování AV1 pomocí SVT-AV1 nebo libaom, a nastavení profilu překódování to vylučuje.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Překódovaný soubor přišel o Dolby Vision zdroje, proto nebyl přidán do knihovny.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Kodér nedokáže zapsat Dolby Vision: zapisují ho jen SVT-AV1 a libaom, a to v 10 bitech.",
   "transcoding.job.phase.encoding": "Kódování",
   "transcoding.job.phase.assembling": "Spojování částí",
   "transcoding.job.phase.placing": "Ověřování a umísťování",
+  "transcoding.job.phase.appending": "Přidávání částí disku",
   "transcoding.job.source.mapped":
     "Čte zdroj z úložiště namapovaného na hostiteli workeru.",
   "transcoding.job.source.link": "Čte zdroj přes spojení.",
@@ -12001,6 +12048,8 @@ const cs: LocaleDictionary = {
     "Kandidát ručního importu není dostupný.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Soubory ručního importu už nejsou dostupné.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Jiný ruční import tohoto stahování s jinými volbami už čeká ve frontě nebo běží. Tento nebyl použit: počkejte, až se dokončí, a pak importujte znovu.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Výběr ručního importu se změnil; znovu otevřete dialog importu.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -12530,6 +12579,8 @@ const cs: LocaleDictionary = {
     "Byl překročen limit mapování epizod disku.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Epizoda disku patří k jinému titulu nebo už neexistuje.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Titul disku lze vybrat jen pro obraz ISO nebo složku Blu-ray.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Výběr z disku vyžaduje obraz ISO.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -14823,6 +14874,44 @@ const cs: LocaleDictionary = {
   "savedFilters.skippedHere": "Podmínky, které zde neplatí: {{count}}",
   "savedFilters.savedOn": "Uloženo na stránce {{page}}",
   "savedFilters.defaultFor": "Výchozí na:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Disk neuvádí, který z jeho titulů je film. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Zvukové stopy a titulky filmu nejsou ve všech částech disku stejné, nebo některou z nich nelze převzít. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Disk je stále chráněn proti kopírování, takže jej nelze přečíst.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Index disku nebo některý z jeho playlistů chybí nebo jej nelze přečíst.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "Film na tomto disku má více než jeden úhel kamery. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Tento disk spouští své tituly z programů Java, takže film nelze najít automaticky. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Jediné dlouhé tituly na tomto disku se zastavují na statickém obrázku nebo čekají na vstup.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Tento disk není Blu-ray. Na filmový soubor lze převést jen disky Blu-ray.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Disk se převádí na soubor filmu. Import bude pokračovat, až to bude hotové.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Disk nebyl převeden na soubor filmu: jeho kopírování skončilo dřív, než bylo hotové. Zkontrolujte jej v Ručním importu a zkopírujte jej znovu, nebo vyberte jiný titul.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Profil kvality titulu nemá profil překódování, proto disk nelze převést na soubor filmu. Vyberte jej v profilu kvality, nebo disk zkontrolujte v Ručním importu.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Toto stažení je složka disku a překódování je na tomto serveru vypnuté, proto ji nelze převést na soubor filmu. Stažení zůstává zachováno ke kontrole.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Část filmu na tomto disku nelze čistě vystřihnout z jejího klipu. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Film na tomto disku je rozdělen na více kusů, než dokáže Scryer číst jako jeden zdroj. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Film na tomto disku má Dolby Vision, ale Scryer nedokáže určit, který stream ho nese, proto disk nebyl zkopírován. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Film na tomto disku má Dolby Vision a profil překódování titulu by o něj přišel: převádí jen zvuk, nebo kóduje video s nastavením, které Dolby Vision nepřenese. Vyberte profil překódování, který kóduje 10bitové AV1 pomocí SVT-AV1 nebo libaom, nebo takový, který pouze kopíruje, případně disk zkontrolujte v Ručním importu.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Jiný titul z tohoto stahování se pro tento import už převádí na soubor filmu. Tento výběr nebyl použit: počkejte, až převod skončí, nebo jej zrušte, a pak vyberte znovu.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Disk tohoto stahování už do knihovny umístil soubor filmu, takže se z něj žádný další titul nekopíruje. Soubor v knihovně zůstává zachován.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Toto stahování už tento film do knihovny umístilo, takže titul zkopírovaný z jeho disku nebyl importován znovu. Soubor v knihovně zůstal zachován.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -14962,6 +15051,10 @@ const cs: LocaleDictionary = {
   "transcoding.title": "Překódování",
   "transcoding.unavailable":
     "Překódování je dostupné, když jsou zapnuté experimentální funkce.",
+  "transcoding.disabledByEnvironment":
+    "Hostitel tohoto serveru vypnul překódování pomocí {{variable}}. Ve Scryeru jej nelze zapnout.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Překódování na tomto serveru vypnul jeho hostitel.",
   "transcoding.previewNotice":
     "Překódování je ve verzi preview. Tato nastavení se ukládají, ale zatím nic soubory nepřevádí ani nemaže.",
   "transcoding.tab.settings": "Nastavení",
@@ -14993,6 +15086,11 @@ const cs: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Aktualizovat automaticky",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Instalovat novější vydání ffmpeg Scryeru, jakmile vyjdou. Nainstalovaný build se používá, dokud se nový neověří.",
+  "transcoding.managedFfmpeg.enabled": "Překódovat na tomto počítači",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Ffmpeg Scryeru bude přebírat úlohy překódování na tomto počítači. Ve výchozím stavu vypnuto.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Ffmpeg Scryeru bude přebírat úlohy překódování na tomto počítači, jakmile bude nainstalován. Instalace tuto volbu nezapne.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Tento počítač je malý hostitel, a proto překódovává jen na vzdálených workerech a SSH hostitelích.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15064,6 +15162,8 @@ const cs: LocaleDictionary = {
   "transcoding.profile.new": "Nový profil",
   "transcoding.profile.notWholeNumber": "{{field}} musí být celé číslo.",
   "transcoding.profile.saved": "Profil překódování byl uložen.",
+  "transcoding.profile.remux":
+    "Remux: video i zvuk se beze změny zkopírují do souboru Matroska. Nic se znovu nekóduje.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video se zkopíruje beze změny.",
   "transcoding.qualityProfile.help":
@@ -15080,7 +15180,7 @@ const cs: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Původní soubor zůstane zachován i poté, co je jeho kódovaná verze v knihovně.",
   "transcoding.originalHelp.DELETE":
-    "Jakmile je kódovaná verze ověřena a v knihovně, původní soubor se odstraní, do koše, je-li zapnutý.",
+    "Jakmile je kódovaná verze ověřena a v knihovně, původní soubor se odstraní, do koše, je-li zapnutý. U disku se natrvalo smaže celé stahování včetně bonusů, je-li u jeho klienta pro stahování zapnuto „Odebrat dokončené“. Torrent nejprve dokončí seedování.",
   "transcoding.mediaInfo.sectionSource": "Zakódováno z",
   "transcoding.mediaInfo.kind": "Vytvořeno",
   "transcoding.mediaInfo.kind.TRANSCODE": "Překódování ve Scryeru",
@@ -15315,8 +15415,6 @@ const cs: LocaleDictionary = {
     "Tato volba hardwaru není pro tento kodér k dispozici.",
   "transcoding.refusal.nameRequired": "Zadejte název.",
   "transcoding.refusal.nameTooLong": "Název je příliš dlouhý.",
-  "transcoding.refusal.nothingToConvert":
-    "Zapněte video nebo zvuk: profil musí něco převádět.",
   "transcoding.refusal.profileInUse":
     "Tento profil překódování používá profil kvality. Nejprve tuto volbu zrušte.",
   "transcoding.refusal.profileNameTaken":

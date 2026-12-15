@@ -43,6 +43,9 @@ pub(crate) struct PlacementRequest {
     /// make the file smaller. One that only adds or converts audio is
     /// larger by design and is never refused for its size.
     pub shrinks: bool,
+    /// The Dolby Vision profile the output must have: the job encodes the
+    /// video and carries the source's Dolby Vision.
+    pub dolby_vision_profile: Option<u8>,
     pub started_at: Option<chrono::DateTime<Utc>>,
     /// The keep or delete choice the job itself carries for its original:
     /// a lifecycle rule's, written when the job was queued. `None` leaves
@@ -54,7 +57,7 @@ impl PlacementRequest {
     pub(crate) fn of(job: &TranscodeJob) -> Self {
         Self {
             job_id: job.id.clone(),
-            media_file_id: job.media_file_id.clone(),
+            media_file_id: job.subject.media_file_id().unwrap_or_default().to_string(),
             title_id: job.title_id.clone(),
             episode_id: job.episode_id.clone(),
             profile_id: job.profile_id.clone(),
@@ -67,6 +70,7 @@ impl PlacementRequest {
             output_size: job.output_size,
             output_blake3: job.output_blake3.clone(),
             shrinks: job.plan.video.is_some(),
+            dolby_vision_profile: expected_dolby_vision(job),
             started_at: job.started_at,
             original: super::original_choice_for(job),
         }
@@ -229,6 +233,7 @@ async fn unchanged_original(
 
 /// Where a placement stands before anything is read or written for it: an
 /// earlier run already placed the file, or it is still to place.
+#[allow(clippy::large_enum_variant)]
 enum PlacementStart {
     Placed(PlacedTranscode),
     ToPlace(ToPlace),
@@ -401,6 +406,14 @@ pub(crate) async fn place_transcode_output(
         failure
     })?;
     verify_against_original(&original, &prepared)?;
+    dolby_vision_kept(
+        job.dolby_vision_profile,
+        prepared
+            .accepted
+            .analysis
+            .as_ref()
+            .and_then(|analysis| analysis.dovi_profile),
+    )?;
 
     // Every episode the original serves now, so a multi-episode file keeps
     // all of its links and an episode unlinked while the job was open stays
@@ -757,6 +770,45 @@ async fn name_kept_transcode(
     }
 }
 
+/// The Dolby Vision profile a job's output must have: an encode that
+/// carries the source's has it as the AV1 profile.
+pub(crate) fn expected_dolby_vision(job: &TranscodeJob) -> Option<u8> {
+    job.plan
+        .video
+        .as_ref()
+        .filter(|video| video.dolby_vision)
+        .map(|_| super::plan::AV1_DOLBY_VISION_PROFILE)
+}
+
+/// Fails an output that was to carry Dolby Vision `expected` and has
+/// none, as `found` from its analysis, or another profile.
+pub(crate) fn dolby_vision_kept(
+    expected: Option<u8>,
+    found: Option<u8>,
+) -> Result<(), PlacementFailure> {
+    let Some(expected) = expected else {
+        return Ok(());
+    };
+    if found == Some(expected) {
+        return Ok(());
+    }
+    let mut failure = PlacementFailure::new(
+        refusal::DOLBY_VISION_LOST,
+        "the transcode lost the source's Dolby Vision, so it was kept out of the library",
+    );
+    failure.facts.push(RefusalFact::new(
+        refusal::EXPECTED_DOVI_PROFILE_FACT,
+        expected.to_string(),
+    ));
+    if let Some(found) = found {
+        failure.facts.push(RefusalFact::new(
+            refusal::DOVI_PROFILE_FACT,
+            found.to_string(),
+        ));
+    }
+    Err(failure)
+}
+
 /// The checks beyond the import gate's: the transcode still has a picture,
 /// and its duration matches the original's when both are measured.
 fn verify_against_original(
@@ -789,6 +841,28 @@ fn verify_against_original(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_output_that_lost_dolby_vision_is_rejected_with_its_profiles() {
+        assert!(dolby_vision_kept(None, None).is_ok());
+        assert!(dolby_vision_kept(None, Some(8)).is_ok());
+        assert!(dolby_vision_kept(Some(10), Some(10)).is_ok());
+        let lost = dolby_vision_kept(Some(10), None).unwrap_err();
+        assert_eq!(lost.code, refusal::DOLBY_VISION_LOST);
+        assert_eq!(
+            lost.facts,
+            vec![RefusalFact::new(refusal::EXPECTED_DOVI_PROFILE_FACT, "10")]
+        );
+        let other = dolby_vision_kept(Some(10), Some(8)).unwrap_err();
+        assert_eq!(other.code, refusal::DOLBY_VISION_LOST);
+        assert_eq!(
+            other.facts,
+            vec![
+                RefusalFact::new(refusal::EXPECTED_DOVI_PROFILE_FACT, "10"),
+                RefusalFact::new(refusal::DOVI_PROFILE_FACT, "8"),
+            ]
+        );
+    }
 
     #[test]
     fn a_kept_original_never_shares_its_transcodes_path() {

@@ -1468,6 +1468,116 @@ async fn graphql_typed_general_settings_srrdb_filename_recovery_round_trips() {
 }
 
 #[tokio::test]
+async fn graphql_typed_general_settings_thediscdb_lookup_round_trips() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+
+    let defaults = gql(
+        &ctx,
+        r#"
+        query GeneralSettings {
+          generalSettings {
+            thediscdbLookupEnabled
+          }
+        }
+        "#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&defaults);
+    assert_eq!(
+        defaults["data"]["generalSettings"]["thediscdbLookupEnabled"],
+        false
+    );
+
+    let update = gql(
+        &ctx,
+        r#"
+        mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
+          updateGeneralSettings(input: $input) {
+            thediscdbLookupEnabled
+            historyRetentionDays
+          }
+        }
+        "#,
+        json!({
+          "input": {
+            "thediscdbLookupEnabled": true
+          }
+        }),
+    )
+    .await;
+    assert_no_errors(&update);
+    assert_eq!(
+        update["data"]["updateGeneralSettings"]["thediscdbLookupEnabled"],
+        true
+    );
+    // Untouched fields keep their stored values through a partial update.
+    assert_eq!(
+        update["data"]["updateGeneralSettings"]["historyRetentionDays"],
+        180
+    );
+
+    let read = gql(
+        &ctx,
+        r#"
+        query GeneralSettings {
+          generalSettings {
+            thediscdbLookupEnabled
+          }
+        }
+        "#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&read);
+    assert_eq!(
+        read["data"]["generalSettings"]["thediscdbLookupEnabled"],
+        true
+    );
+
+    let restore = gql(
+        &ctx,
+        r#"
+        mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
+          updateGeneralSettings(input: $input) {
+            thediscdbLookupEnabled
+          }
+        }
+        "#,
+        json!({
+          "input": {
+            "thediscdbLookupEnabled": false
+          }
+        }),
+    )
+    .await;
+    assert_no_errors(&restore);
+    assert_eq!(
+        restore["data"]["updateGeneralSettings"]["thediscdbLookupEnabled"],
+        false
+    );
+
+    let final_read = gql(
+        &ctx,
+        r#"
+        query GeneralSettings {
+          generalSettings {
+            thediscdbLookupEnabled
+          }
+        }
+        "#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&final_read);
+    assert_eq!(
+        final_read["data"]["generalSettings"]["thediscdbLookupEnabled"],
+        false
+    );
+}
+
+#[tokio::test]
 async fn graphql_typed_general_settings_instance_feature_switches_round_trip() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
@@ -1646,6 +1756,37 @@ async fn graphql_instance_features_readable_without_manage_system_settings() {
     assert_eq!(
         after["data"]["instanceFeatures"]["personalizedDiscoveryEnabled"],
         false
+    );
+}
+
+#[tokio::test]
+async fn graphql_instance_features_report_transcoding_turned_off_by_the_environment() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let query = "query { instanceFeatures { transcodingDisabledByEnvironment } }";
+
+    let enabled = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&enabled);
+    assert_eq!(
+        enabled["data"]["instanceFeatures"]["transcodingDisabledByEnvironment"],
+        false
+    );
+
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_transcoding_disabled_by_environment(true));
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let admin = app.find_or_create_default_user().await.expect("operator");
+    let disabled = serde_json::to_value(
+        schema
+            .execute(async_graphql::Request::new(query).data(admin))
+            .await,
+    )
+    .expect("response json");
+    assert_no_errors(&disabled);
+    assert_eq!(
+        disabled["data"]["instanceFeatures"]["transcodingDisabledByEnvironment"],
+        true
     );
 }
 
@@ -2128,4 +2269,86 @@ async fn graphql_audio_language_preferences_round_trip() {
         unchanged["data"]["mediaSettings"]["preferredAudioLanguages"],
         json!(["deu", "eng"])
     );
+}
+
+#[tokio::test]
+async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
+    let ctx = TestContext::new().await;
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "transcoding".into(),
+            scope: "system".into(),
+            key_name: scryer_application::transcoding::local_ffmpeg::LOCAL_FFMPEG_ENABLED_KEY
+                .into(),
+            data_type: "boolean".into(),
+            default_value_json: "false".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .unwrap();
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let viewer = ctx
+        .app
+        .create_user(
+            &admin,
+            "local-ffmpeg-viewer".into(),
+            "fixture-password".into(),
+            AppPermissionMask::NONE,
+            vec![],
+        )
+        .await
+        .unwrap();
+    let denied = schema_exec(
+        &ctx,
+        "mutation { setTranscodeLocalFfmpegEnabled(enabled: true) { enabled } }",
+        Some(viewer.clone()),
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "setTranscodeLocalFfmpegEnabled");
+    let denied = schema_exec(&ctx, "{ transcodeManagedFfmpeg { enabled } }", Some(viewer)).await;
+    assert_graphql_field_denied(&denied, "transcodeManagedFfmpeg");
+
+    let read = || async {
+        let body = gql(
+            &ctx,
+            "{ transcodeManagedFfmpeg { enabled available } }",
+            json!({}),
+        )
+        .await;
+        assert_no_errors(&body);
+        body["data"]["transcodeManagedFfmpeg"].clone()
+    };
+    let before = read().await;
+    assert_eq!(before["enabled"], json!(false), "off by default");
+
+    let set = r#"mutation Set($enabled: Boolean!) {
+        setTranscodeLocalFfmpegEnabled(enabled: $enabled) { enabled available }
+    }"#;
+    let on = gql(&ctx, set, json!({"enabled": true})).await;
+    if before["available"] == json!(true) {
+        assert_no_errors(&on);
+        assert_eq!(
+            on["data"]["setTranscodeLocalFfmpegEnabled"]["enabled"],
+            json!(true)
+        );
+        assert_eq!(read().await["enabled"], json!(true));
+    } else {
+        // A small host refuses it with its own code and keeps it off.
+        let errors = on["errors"].as_array().expect("refused");
+        assert!(
+            errors.iter().any(|error| error["extensions"]["reason"]
+                == json!("TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL")),
+            "{on}"
+        );
+        assert_eq!(read().await["enabled"], json!(false));
+    }
+
+    let off = gql(&ctx, set, json!({"enabled": false})).await;
+    assert_no_errors(&off);
+    assert_eq!(
+        off["data"]["setTranscodeLocalFfmpegEnabled"]["enabled"],
+        json!(false)
+    );
+    assert_eq!(read().await["enabled"], json!(false));
 }

@@ -2497,6 +2497,26 @@ pub fn manual_import_recovery_verdict(
     ManualImportRecoveryVerdict::MarkImported
 }
 
+/// [`manual_import_recovery_verdict`] for a record that placed a file copied
+/// from this very download. A row restored after a restart carries no
+/// completed source, and the placement itself proves the import: a row that
+/// waits on import is marked imported.
+pub fn placed_import_recovery_verdict(
+    tracked: &TrackedDownload,
+    record_completed_at: DateTime<Utc>,
+) -> ManualImportRecoveryVerdict {
+    let awaiting_import = matches!(
+        tracked.state,
+        TrackedDownloadState::ImportPending
+            | TrackedDownloadState::Importing
+            | TrackedDownloadState::ImportBlocked
+    );
+    if awaiting_import && tracked.completed_source.is_none() {
+        return ManualImportRecoveryVerdict::MarkImported;
+    }
+    manual_import_recovery_verdict(tracked, record_completed_at)
+}
+
 /// What releasing a held import did to its tracked download.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HeldImportReleaseSettlement {
@@ -2564,6 +2584,10 @@ pub enum TrackedDownloadCommand {
         source_identity: ClientJobLocator,
         canonical_download_id: Option<DownloadId>,
         record_completed_at: DateTime<Utc>,
+        /// The record placed a file copied from this very download (a disc
+        /// import), so a row waiting on import is imported even when it was
+        /// restored without its completed source, as after a restart.
+        proven_by_placement: bool,
         reply: oneshot::Sender<AppResult<ManualImportRecoveryOutcome>>,
     },
     SetImportTrackingDismissed {
@@ -2949,6 +2973,7 @@ impl TrackedDownloadHandle {
             source_identity,
             None,
             record_completed_at,
+            false,
         )
         .await
     }
@@ -2958,6 +2983,7 @@ impl TrackedDownloadHandle {
         source_identity: ClientJobLocator,
         canonical_download_id: Option<DownloadId>,
         record_completed_at: DateTime<Utc>,
+        proven_by_placement: bool,
     ) -> AppResult<ManualImportRecoveryOutcome> {
         let (reply_tx, reply_rx) = oneshot::channel();
         self.tx
@@ -2965,6 +2991,7 @@ impl TrackedDownloadHandle {
                 source_identity,
                 canonical_download_id,
                 record_completed_at,
+                proven_by_placement,
                 reply: reply_tx,
             })
             .await
@@ -9062,6 +9089,46 @@ mod tests {
                 manual_import_recovery_verdict(&tracked, Utc::now()),
                 ManualImportRecoveryVerdict::Leave,
                 "{state:?} without a completed source"
+            );
+        }
+    }
+
+    #[test]
+    fn a_placed_import_marks_a_restored_row_without_its_completed_source() {
+        // After a restart a row waiting on import is restored without its
+        // completed source. A record that placed a file copied from this very
+        // download proves the import; an ordinary record does not.
+        for state in [
+            TrackedDownloadState::ImportPending,
+            TrackedDownloadState::Importing,
+            TrackedDownloadState::ImportBlocked,
+        ] {
+            let mut tracked = build_tracked_download("restored-disc");
+            tracked.state = state;
+            tracked.completed_source = None;
+            assert_eq!(
+                placed_import_recovery_verdict(&tracked, Utc::now()),
+                ManualImportRecoveryVerdict::MarkImported,
+                "{state:?}"
+            );
+            assert_eq!(
+                manual_import_recovery_verdict(&tracked, Utc::now()),
+                ManualImportRecoveryVerdict::Leave,
+                "{state:?}"
+            );
+        }
+        // Still never a row that is not waiting on import.
+        for state in [
+            TrackedDownloadState::Downloading,
+            TrackedDownloadState::Imported,
+            TrackedDownloadState::Failed,
+        ] {
+            let mut tracked = build_tracked_download("restored-disc");
+            tracked.state = state;
+            assert_eq!(
+                placed_import_recovery_verdict(&tracked, Utc::now()),
+                ManualImportRecoveryVerdict::Leave,
+                "{state:?}"
             );
         }
     }

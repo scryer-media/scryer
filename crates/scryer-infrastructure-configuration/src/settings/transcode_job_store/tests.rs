@@ -21,6 +21,7 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
         crate::release_migration::section("transcode_job_rule_choice"),
         crate::release_migration::section("transcode_job_records"),
         crate::release_migration::section("transcode_job_clean_stop"),
+        crate::release_migration::TRANSCODE_DISC_JOBS,
     ]
     .into_iter()
     .flat_map(|migration| migration.split(';'))
@@ -45,7 +46,7 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
     let at = Utc.with_ymd_and_hms(2026, 3, 1, 12, minute, 0).unwrap();
     TranscodeJob {
         id: id.to_string(),
-        media_file_id: media_file_id.to_string(),
+        subject: TranscodeSubject::media_file(media_file_id),
         title_id: "title-synthetic".to_string(),
         facet: Some(scryer_domain::MediaFacet::Anime),
         episode_id: None,
@@ -58,6 +59,7 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         failed_runs: 0,
         confirmed_segments: 0,
         plan: TranscodePlan {
+            remux: None,
             profile: scryer_application::transcoding::record::ProfileSnapshot {
                 profile_id: "profile-synthetic".to_string(),
                 name: "Synthetic".to_string(),
@@ -83,6 +85,7 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
             duration_us: None,
         },
         ledger: TranscodeLedger::default(),
+        disc: None,
         source_path: "/synthetic-library/film.mkv".to_string(),
         source_size: 4_000_000,
         output_path: None,
@@ -217,6 +220,7 @@ async fn every_column_reads_back_as_written() {
         path: "/synthetic-scratch/job-a/r3-v0.mkv".to_string(),
         size: 15,
         crc: Some(u64::MAX),
+        item: None,
     });
     written.output_path = Some("/synthetic-scratch/job-a/r3-joined.mkv".to_string());
     written.output_size = Some(30);
@@ -268,6 +272,7 @@ async fn a_ledger_write_changes_only_the_ledger_its_count_and_the_update_time() 
             path: "/synthetic-scratch/job-a/r2-v0.mkv".to_string(),
             size: 15,
             crc: None,
+            item: None,
         },
         TranscodePiece {
             run: 2,
@@ -275,6 +280,7 @@ async fn a_ledger_write_changes_only_the_ledger_its_count_and_the_update_time() 
             path: "/synthetic-scratch/job-a/r2-side.mkv".to_string(),
             size: 40,
             crc: Some(7),
+            item: None,
         },
     ];
     passed.updated_at = stored.queued_at + Duration::minutes(3);
@@ -795,6 +801,7 @@ async fn record_writes_for_a_superseded_run_change_nothing() {
     held.state = TranscodeJobState::Running;
     assert!(store.insert_if_none_open(&held).await.unwrap());
     let pass = TranscodePass {
+        remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
         tracks: Vec::new(),
@@ -904,6 +911,7 @@ async fn an_ended_jobs_unreported_record_reads_as_not_reported() {
     held.state = TranscodeJobState::Running;
     assert!(store.insert_if_none_open(&held).await.unwrap());
     let pass = TranscodePass {
+        remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
         tracks: Vec::new(),
@@ -953,6 +961,7 @@ async fn a_workers_report_is_kept_for_its_own_run_only() {
     held.state = TranscodeJobState::Running;
     assert!(store.insert_if_none_open(&held).await.unwrap());
     let pass = TranscodePass {
+        remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
         tracks: Vec::new(),
@@ -1033,4 +1042,157 @@ async fn a_workers_report_is_kept_for_its_own_run_only() {
             .await
             .unwrap()
     );
+}
+
+fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
+    use scryer_application::transcoding::jobs::disc::{
+        DiscChapter, DiscItem, DiscRemux, DiscStage, DiscTrack, DiscTrackKind, RemuxTrack,
+    };
+    let mut disc = job(id, "unused", minute);
+    disc.subject = TranscodeSubject::DiscImport {
+        import_id: import_id.to_string(),
+    };
+    disc.source_path = "/synthetic-downloads/synthetic-disc".to_string();
+    disc.job_run_id = None;
+    disc.disc = Some(DiscRemux {
+        root: "/synthetic-downloads/synthetic-disc".to_string(),
+        title_id: "00800".to_string(),
+        tracks: vec![
+            DiscTrack {
+                kind: DiscTrackKind::Video,
+                pid: 0x1011,
+                coding_type: 0x24,
+                codec_id: "V_MPEGH/ISO/HEVC".to_string(),
+                language: None,
+            },
+            DiscTrack {
+                kind: DiscTrackKind::Audio,
+                pid: 0x1100,
+                coding_type: 0x83,
+                codec_id: "A_TRUEHD".to_string(),
+                language: Some("eng".to_string()),
+            },
+        ],
+        items: vec![DiscItem {
+            clip_path: "BDMV/STREAM/00010.m2ts".to_string(),
+            offset: 192 * 4,
+            length: 192 * 1000,
+            in_45k: 900,
+            out_45k: 45_900,
+            connection: 1,
+            tracks: vec![
+                RemuxTrack::Copy { stream_id: 0x1011 },
+                RemuxTrack::Truehd { stream_id: 0x1100 },
+            ],
+        }],
+        chapters: vec![DiscChapter {
+            at_45k: 0,
+            name: None,
+        }],
+        forced_subtitle: None,
+        stage: DiscStage::Remux,
+        clip_records: [(
+            "BDMV/STREAM/00010.m2ts".to_string(),
+            "synthetic-record".to_string(),
+        )]
+        .into(),
+        appended: 0,
+        dolby_vision_layer: Some(0x1015),
+    });
+    disc
+}
+
+#[tokio::test]
+async fn a_disc_job_round_trips_and_its_import_holds_one_open_job() {
+    let (store, pool) = store().await;
+    let disc = disc_job("job-disc", "import-synthetic", 0);
+    assert!(store.insert_disc_if_none_open(&disc).await.unwrap());
+    assert_eq!(store.get("job-disc").await.unwrap(), Some(disc.clone()));
+    // A media file job and a disc job do not stand in each other's way.
+    assert!(
+        store
+            .insert_if_none_open(&job("job-file", "file-1", 1))
+            .await
+            .unwrap()
+    );
+    // A second open job for the same import is refused.
+    assert!(
+        !store
+            .insert_disc_if_none_open(&disc_job("job-disc-2", "import-synthetic", 2))
+            .await
+            .unwrap()
+    );
+    // A media file's job is not a disc job.
+    assert!(
+        store
+            .insert_disc_if_none_open(&job("job-file-2", "file-2", 3))
+            .await
+            .is_err()
+    );
+    let open: Vec<TranscodeSubject> = store
+        .list_open(10)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|job| job.subject)
+        .collect();
+    assert_eq!(
+        open,
+        [
+            TranscodeSubject::DiscImport {
+                import_id: "import-synthetic".to_string()
+            },
+            TranscodeSubject::media_file("file-1"),
+        ]
+    );
+    // The stage a later write sets is kept.
+    let mut encoding = disc.clone();
+    encoding.disc.as_mut().unwrap().stage =
+        scryer_application::transcoding::jobs::disc::DiscStage::Encode;
+    store.update(&encoding, None).await.unwrap();
+    assert_eq!(store.get("job-disc").await.unwrap(), Some(encoding.clone()));
+    // Once it ends, the import may have another.
+    let mut ended = encoding;
+    ended.state = TranscodeJobState::Failed;
+    ended.finished_at = Some(ended.queued_at);
+    store.update(&ended, None).await.unwrap();
+    assert!(
+        store
+            .insert_disc_if_none_open(&disc_job("job-disc-3", "import-synthetic", 4))
+            .await
+            .unwrap()
+    );
+    // The table refuses a job with no subject, or with both.
+    for (media_file_id, import_id) in [(None, None), (Some("file-9"), Some("import-9"))] {
+        let refused = sqlx::query(
+            "INSERT INTO transcode_jobs (id, media_file_id, import_id, title_id, profile_id,
+                 profile_revision, executor, state, run, failed_runs, confirmed_segments,
+                 plan_json, ledger_json, source_path, source_size, queued_at, updated_at)
+             VALUES ('job-bad', ?, ?, 't', 'p', 1, 'remote_worker', 'queued', 0, 0, 0,
+                 '{}', '{}', '/s', 1, '2026', '2026')",
+        )
+        .bind(media_file_id)
+        .bind(import_id)
+        .execute(&pool)
+        .await;
+        assert!(refused.is_err(), "{media_file_id:?} {import_id:?}");
+    }
+    let waiting = store.list_waiting(None, 10, 0).await.unwrap();
+    assert!(
+        waiting
+            .iter()
+            .any(|job| job.subject.import_id() == Some("import-synthetic"))
+    );
+}
+
+#[tokio::test]
+async fn the_open_job_of_an_import_is_found_by_its_index() {
+    let (_store, pool) = store().await;
+    let plan = plan_of(
+        &pool,
+        "SELECT id FROM transcode_jobs WHERE import_id = 'import-1'
+         AND state IN ('queued', 'running', 'paused', 'assembling')",
+    )
+    .await;
+    assert!(plan.contains("idx_transcode_jobs_open_import"), "{plan}");
 }

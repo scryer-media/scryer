@@ -23,10 +23,10 @@ async fn title_quality_profiles(
     title_id: &str,
 ) -> GqlResult<Option<std::sync::Arc<Vec<scryer_application::TitleQualityProfileView>>>> {
     if let Some(loaders) = loaders_from_ctx(ctx) {
-        return Ok(loaders
+        return loaders
             .title_quality_profiles
             .load_one(title_id.to_string())
-            .await?);
+            .await;
     }
     let app = app_from_ctx(ctx)?;
     let actor = actor_from_ctx(ctx)?;

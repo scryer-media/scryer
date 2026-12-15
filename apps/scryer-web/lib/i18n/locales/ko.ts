@@ -1256,6 +1256,8 @@ const ko: LocaleDictionary = {
     "수동 가져오기 후보를 사용할 수 없습니다.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "수동 가져오기 파일을 더 이상 사용할 수 없습니다.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "이 다운로드의 다른 수동 가져오기가 다른 선택 사항으로 이미 대기 중이거나 실행 중입니다. 이번 선택은 사용되지 않았습니다. 해당 가져오기가 끝날 때까지 기다린 후 다시 가져오세요.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "수동 가져오기 선택이 변경되었습니다. 가져오기 대화 상자를 다시 여세요.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2078,6 +2080,8 @@ const ko: LocaleDictionary = {
     "디스크 에피소드 매핑 한도를 초과했습니다.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "디스크 에피소드가 다른 타이틀에 속하거나 더 이상 존재하지 않습니다.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "디스크 타이틀은 ISO 이미지나 Blu-ray 폴더에서만 선택할 수 있습니다.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "디스크 선택에는 ISO 이미지가 필요합니다.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4251,6 +4255,28 @@ const ko: LocaleDictionary = {
   "mediaInfo.discImportMovie": "영화 가져오기",
   "mediaInfo.discSkip": "건너뛰기(할당 안 함)",
   "mediaInfo.discAutomaticChoice": "자동으로 가장 긴 타이틀",
+  "mediaInfo.discFolderImport":
+    "이 Blu-ray 폴더에서 어느 타이틀이 본편인지 선택하세요. 그 타이틀만 가져옵니다.",
+  "mediaInfo.discFolderTranscodingOff":
+    "이 서버에서는 트랜스코딩을 사용할 수 없어 여기서 디스크 타이틀을 고를 수 없습니다.",
+  "mediaInfo.discFolderHeld":
+    "자동 가져오기가 이 디스크를 보류했습니다: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "자동 선택",
+  "mediaInfo.discFolderMoreTitles":
+    "디스크의 타이틀 {{count}}개 중 영화 본편이 될 만큼 긴 것은 {{shown}}개입니다. 나머지는 표시되지 않습니다.",
+  "mediaInfo.discFolderTitleFacts":
+    "챕터 {{chapters}} · 클립 {{clips}} · 앵글 {{angles}}",
+  "mediaInfo.discFolderAudio": "오디오: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "자막: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "{{titles}}과(와) 같은 클립을 재생합니다",
+  "mediaInfo.discFolderFullestStreams":
+    "가장 완전한 스트림 목록, 자동 가져오기가 복사함",
+  "mediaInfo.discAudioOtherCodec": "기타 코덱",
+  "mediaInfo.discAudioLayout.MONO": "모노",
+  "mediaInfo.discAudioLayout.STEREO": "스테레오",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "멀티채널",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "스테레오 + 멀티채널",
   "mediaInfo.discNoTitles":
     "지원되는 디스크 타이틀을 찾지 못했습니다. 소스는 그대로 남아 있습니다.",
   "scoring.mandatoryRejection": "필수 조건 미충족",
@@ -6182,6 +6208,10 @@ const ko: LocaleDictionary = {
     "모든 사용자에게 미디어 유형을 끕니다. 탐색, 추천, 검색, 선택 목록에서 사라지고 해당 유형의 검색, 스캔, 새로 고침이 멈춥니다. 이미 있는 타이틀은 계속 열 수 있습니다.",
   "settings.disabledFacetsLastEnabled":
     "미디어 유형을 하나 이상 켜 두어야 합니다.",
+  "settings.thediscdbLookupLabel":
+    "Blu-ray의 어느 타이틀이 본편인지 TheDiscDB에 문의",
+  "settings.thediscdbLookupHelp":
+    "자동 가져오기가 Blu-ray 디스크 폴더인 경우, Scryer는 디스크 동영상 파일의 크기로 만든 지문을 제3자 서비스인 TheDiscDB에 보내 어느 타이틀이 본편인지 찾습니다. 라이브러리나 디스크에 관한 그 밖의 정보는 전송되지 않습니다.",
   "settings.srrdbFilenameRecoveryLabel":
     "srrdb.com에서 난독화된 파일 이름 복구",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7506,6 +7536,8 @@ const ko: LocaleDictionary = {
     "프로필의 인코더가 있는 워커를 기다리는 중입니다.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "10비트 영상을 쓸 수 있는 인코더가 있는 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "프로필의 인코더로 Dolby Vision을 쓸 수 있는 ffmpeg가 있는 워커를 기다리는 중입니다.",
   "transcoding.job.reason.waitingForNewerWorker":
     "이 작업을 실행할 만큼 최신인 워커를 기다리는 중입니다.",
   "transcoding.job.reason.attachmentsLost":
@@ -7543,9 +7575,28 @@ const ko: LocaleDictionary = {
     "Scryer 내부 오류로 트랜스코드가 중지되었습니다.",
   "transcoding.job.reason.ffmpegCrashed":
     "인코딩 중 ffmpeg가 비정상 종료되어 트랜스코드를 다시 시도하지 않았고 원본은 그대로 두었습니다.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "디스크 본편의 두 부분을 깔끔하게 잇지 못해 영화 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
+  "transcoding.job.reason.discTrackMismatch":
+    "디스크 본편의 한 부분에 나머지와 같은 트랙이 없어 영화 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
+  "transcoding.job.reason.discSourceChanged":
+    "작업을 대기열에 넣은 뒤 디스크의 비디오 파일이 바뀌어 영화 파일을 만들지 않았습니다. 가져오기는 검토를 위해 보류되었습니다.",
+  "transcoding.job.reason.discAppendFailed":
+    "디스크 본편의 한 부분을 영화 파일에 추가하지 못했습니다. 디스크는 그대로 두었습니다.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "디스크 본편의 Dolby Vision을 영화 파일로 옮기지 못했습니다. 레이어를 합치지 못했거나 트랜스코딩 프로필이 오디오만 변환합니다. 영화 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "이 파일의 Dolby Vision은 AV1 인코딩으로 옮길 수 없습니다. HEVC의 Dolby Vision 프로필 7과 8만 옮길 수 있습니다. HDR은 유지하고 Dolby Vision은 버리는 트랜스코딩 프로필을 선택하세요.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "이 파일에는 Dolby Vision이 있으며, SVT-AV1 또는 libaom을 사용한 10비트 AV1 인코딩만 이를 옮길 수 있는데 트랜스코딩 프로필 설정이 이를 허용하지 않습니다.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "트랜스코딩 결과에서 소스의 Dolby Vision이 사라져 라이브러리에 추가하지 않았습니다.",
+  "transcoding.job.reason.guardDolbyVision":
+    "인코더가 Dolby Vision을 쓸 수 없습니다. SVT-AV1과 libaom만 10비트로 쓸 수 있습니다.",
   "transcoding.job.phase.encoding": "인코딩 중",
   "transcoding.job.phase.assembling": "부분 합치는 중",
   "transcoding.job.phase.placing": "검증 및 배치 중",
+  "transcoding.job.phase.appending": "디스크 부분 추가 중",
   "transcoding.job.source.mapped":
     "워커 호스트에 매핑된 저장소에서 소스를 읽습니다.",
   "transcoding.job.source.link": "링크를 통해 소스를 읽습니다.",
@@ -14627,6 +14678,44 @@ const ko: LocaleDictionary = {
   "savedFilters.skippedHere": "여기에 적용되지 않는 조건: {{count}}",
   "savedFilters.savedOn": "{{page}}에서 저장됨",
   "savedFilters.defaultFor": "기본값으로 쓰는 곳:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "디스크가 어느 타이틀이 본편인지 알려 주지 않습니다. 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "본편의 오디오 및 자막 트랙이 디스크의 모든 부분에서 같지 않거나, 그중 하나를 그대로 옮길 수 없습니다. 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "디스크가 아직 복사 방지되어 있어 읽을 수 없습니다.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "디스크의 인덱스 또는 재생 목록 중 하나가 없거나 읽을 수 없습니다.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "이 디스크의 본편에는 카메라 앵글이 둘 이상 있습니다. 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "이 디스크는 Java 프로그램에서 타이틀을 시작하므로 본편을 자동으로 찾을 수 없습니다. 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "이 디스크의 긴 타이틀은 모두 정지 화면에서 멈추거나 입력을 기다립니다.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "이 디스크는 Blu-ray가 아닙니다. Blu-ray 디스크만 영화 파일로 변환할 수 있습니다.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "디스크를 영화 파일로 만드는 중입니다. 완료되면 가져오기가 계속됩니다.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "디스크가 영화 파일로 만들어지지 않았습니다. 복사가 끝나기 전에 종료되었습니다. 수동 가져오기에서 확인하여 다시 복사하거나 다른 타이틀을 선택하세요.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "타이틀의 품질 프로필에 트랜스코딩 프로필이 없어 디스크를 영화 파일로 만들 수 없습니다. 품질 프로필에서 선택하거나 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "이 다운로드는 디스크 폴더이며 이 서버에서 트랜스코딩이 꺼져 있어 영화 파일로 만들 수 없습니다. 다운로드는 검토를 위해 보관됩니다.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "이 디스크 본편의 한 부분은 클립에서 깔끔하게 잘라 낼 수 없습니다. 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "이 디스크의 본편은 Scryer가 하나의 원본으로 읽을 수 있는 것보다 많은 조각으로 나뉘어 있습니다. 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "이 디스크의 본편은 Dolby Vision이지만 어느 스트림에 담겨 있는지 Scryer가 알 수 없어 디스크를 복사하지 않았습니다. 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "이 디스크의 본편은 Dolby Vision이며, 타이틀의 트랜스코딩 프로필로는 Dolby Vision이 사라집니다. 오디오만 변환하거나 Dolby Vision을 옮길 수 없는 설정으로 비디오를 인코딩하기 때문입니다. SVT-AV1 또는 libaom으로 10비트 AV1을 인코딩하는 트랜스코딩 프로필이나 복사만 하는 프로필을 선택하거나 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "이 다운로드의 다른 타이틀을 이 가져오기용 영화 파일로 이미 만드는 중입니다. 이 선택은 사용되지 않았습니다. 그 작업이 끝날 때까지 기다리거나 취소한 뒤 다시 선택하세요.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "이 다운로드의 디스크가 이미 영화 파일을 라이브러리에 넣었으므로, 다른 타이틀은 복사하지 않습니다. 라이브러리 파일은 그대로 유지됩니다.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "이 다운로드가 이미 이 영화를 라이브러리에 넣었으므로, 디스크에서 복사한 타이틀은 다시 가져오지 않았습니다. 라이브러리 파일은 그대로 유지되었습니다.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -14765,6 +14854,10 @@ const ko: LocaleDictionary = {
   "transcoding.title": "트랜스코딩",
   "transcoding.unavailable":
     "트랜스코딩은 실험적 기능이 켜져 있을 때 사용할 수 있습니다.",
+  "transcoding.disabledByEnvironment":
+    "이 서버의 호스트가 {{variable}}(으)로 트랜스코딩을 껐습니다. Scryer에서 켤 수 없습니다.",
+  "transcoding.refusal.disabledByEnvironment":
+    "이 서버의 호스트가 트랜스코딩을 껐습니다.",
   "transcoding.previewNotice":
     "트랜스코딩은 미리 보기 단계입니다. 이 설정은 저장되지만 아직 파일을 변환하거나 삭제하지 않습니다.",
   "transcoding.tab.settings": "설정",
@@ -14796,6 +14889,11 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "자동 업데이트",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Scryer ffmpeg의 새 릴리스가 게시되면 설치합니다. 새 빌드가 검증될 때까지 설치된 빌드를 계속 사용합니다.",
+  "transcoding.managedFfmpeg.enabled": "이 컴퓨터에서 트랜스코딩",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Scryer ffmpeg가 이 컴퓨터에서 트랜스코딩 작업을 맡습니다. 기본값은 꺼짐입니다.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "설치되면 Scryer ffmpeg가 이 컴퓨터에서 트랜스코딩 작업을 맡습니다. 설치해도 이 설정은 켜지지 않습니다.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "이 컴퓨터는 소형 호스트이므로 원격 워커와 SSH 호스트에서만 트랜스코딩합니다.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -14867,6 +14965,8 @@ const ko: LocaleDictionary = {
   "transcoding.profile.new": "새 프로필",
   "transcoding.profile.notWholeNumber": "{{field}}은(는) 정수여야 합니다.",
   "transcoding.profile.saved": "트랜스코딩 프로필을 저장했습니다.",
+  "transcoding.profile.remux":
+    "리먹스: 비디오와 오디오를 모두 그대로 Matroska 파일에 복사합니다. 다시 인코딩하지 않습니다.",
   "transcoding.profile.video": "비디오",
   "transcoding.profile.videoCopied": "비디오는 변경 없이 복사됩니다.",
   "transcoding.qualityProfile.help":
@@ -14883,7 +14983,7 @@ const ko: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "인코딩이 라이브러리에 들어간 뒤에도 원본 파일은 유지됩니다.",
   "transcoding.originalHelp.DELETE":
-    "인코딩이 검증되어 라이브러리에 들어가면 원본 파일은 제거되며, 휴지통이 켜져 있으면 휴지통으로 이동합니다.",
+    "인코딩이 검증되어 라이브러리에 들어가면 원본 파일은 제거되며, 휴지통이 켜져 있으면 휴지통으로 이동합니다. 디스크의 경우 다운로드 클라이언트에서 ‘완료 시 제거’가 켜져 있으면 부가 영상을 포함한 다운로드 전체가 영구 삭제됩니다. 토렌트는 먼저 시딩을 마칩니다.",
   "transcoding.mediaInfo.sectionSource": "인코딩 원본",
   "transcoding.mediaInfo.kind": "생성 방식",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 트랜스코딩",
@@ -15112,8 +15212,6 @@ const ko: LocaleDictionary = {
     "해당 하드웨어 선택은 이 인코더에서 제공되지 않습니다.",
   "transcoding.refusal.nameRequired": "이름을 입력하세요.",
   "transcoding.refusal.nameTooLong": "이름이 너무 깁니다.",
-  "transcoding.refusal.nothingToConvert":
-    "비디오나 오디오를 켜세요. 프로필은 무언가를 변환해야 합니다.",
   "transcoding.refusal.profileInUse":
     "품질 프로필이 이 트랜스코딩 프로필을 사용 중입니다. 먼저 그 선택을 해제하세요.",
   "transcoding.refusal.profileNameTaken":

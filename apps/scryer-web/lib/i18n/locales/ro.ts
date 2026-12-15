@@ -1630,6 +1630,8 @@ const ro: LocaleDictionary = {
     "Înregistrarea importului de reîncercat nu a fost găsită.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Reîncercările automate de import s-au oprit: încercările repetate nu au avansat. Reîncercați importul după ce cauza este remediată.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Discul nu a fost transformat într-un fișier de film: copierea s-a oprit înainte să se termine. Verificați-l în Import manual pentru a-l copia din nou sau a alege alt titlu.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
     "Selecția de disc salvată s-a schimbat înainte de publicarea metadatelor importului.",
   "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
@@ -1814,6 +1816,8 @@ const ro: LocaleDictionary = {
     "Candidatul la importul manual nu este disponibil.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Fișierele importului manual nu mai sunt disponibile.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Un alt import manual al acestei descărcări, cu alte opțiuni, este deja în coadă sau în curs. Acesta nu a fost folosit: așteptați să se termine, apoi importați din nou.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Selecția importului manual s-a schimbat; redeschideți dialogul de import.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2643,6 +2647,8 @@ const ro: LocaleDictionary = {
     "S-a depășit limita de mapări ale episoadelor de pe disc.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Episodul de pe disc aparține altui titlu sau nu mai există.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Un titlu de disc poate fi ales doar pentru o imagine ISO sau un folder Blu-ray.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Selecția de disc necesită o imagine ISO.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4920,6 +4926,27 @@ const ro: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Importă filmul",
   "mediaInfo.discSkip": "Omite (neatribuit)",
   "mediaInfo.discAutomaticChoice": "Automat: cel mai lung titlu",
+  "mediaInfo.discFolderImport":
+    "Alege care titlu din acest folder Blu-ray este filmul. Doar acel titlu este importat.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Transcodarea nu este disponibilă pe acest server, așa că aici nu se poate alege un titlu de pe disc.",
+  "mediaInfo.discFolderHeld": "Importul automat reține acest disc: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Alegere automată",
+  "mediaInfo.discFolderMoreTitles":
+    "{{shown}} din cele {{count}} titluri ale discului sunt destul de lungi pentru a fi filmul; restul nu sunt afișate.",
+  "mediaInfo.discFolderTitleFacts":
+    "Capitole {{chapters}} · Clipuri {{clips}} · Unghiuri {{angles}}",
+  "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Subtitrări: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Redă aceleași clipuri ca {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Cea mai completă listă de piste, copiată de importul automat",
+  "mediaInfo.discAudioOtherCodec": "Alt codec",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Multicanal",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + multicanal",
   "mediaInfo.discNoTitles":
     "Nu au fost găsite titluri de disc acceptate. Sursa va rămâne pe loc.",
   "scoring.mandatoryRejection": "O cerință obligatorie nu a fost îndeplinită",
@@ -6593,6 +6620,10 @@ const ro: LocaleDictionary = {
     "Opriți un tip media pentru toată lumea. Dispare din navigare, descoperire, căutare și selectoare, iar căutările, scanările și reîmprospătările lui se opresc. Titlurile pe care le aveți deja rămân accesibile.",
   "settings.disabledFacetsLastEnabled":
     "Cel puțin un tip media trebuie să rămână pornit.",
+  "settings.thediscdbLookupLabel":
+    "Întreabă TheDiscDB care titlu de pe un Blu-ray este filmul",
+  "settings.thediscdbLookupHelp":
+    "Când un import automat este un folder de disc Blu-ray, Scryer trimite către TheDiscDB, un serviciu terț, o amprentă făcută din dimensiunile fișierelor video ale discului, pentru a afla care titlu este filmul. Nu se trimite nimic altceva despre biblioteca ta sau despre disc.",
   "settings.srrdbFilenameRecoveryLabel":
     "Recuperează numele de fișiere obfuscate de pe srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7522,6 +7553,8 @@ const ro: LocaleDictionary = {
     "Se așteaptă un lucrător care are encoderul profilului.",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "Se așteaptă un lucrător al cărui encoder scrie video pe 10 biți.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Se așteaptă un lucrător al cărui ffmpeg scrie Dolby Vision cu codificatorul profilului.",
   "transcoding.job.reason.waitingForNewerWorker":
     "Se așteaptă un lucrător suficient de nou pentru a rula această sarcină.",
   "transcoding.job.reason.attachmentsLost":
@@ -7559,9 +7592,28 @@ const ro: LocaleDictionary = {
     "Transcodarea s-a oprit din cauza unei erori interne în Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg s-a blocat în timpul codificării, așa că transcodarea nu a mai fost încercată. Originalul a rămas neschimbat.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Două părți ale filmului de pe disc nu s-au unit curat, așa că nu s-a creat niciun fișier film. Discul a rămas neschimbat.",
+  "transcoding.job.reason.discTrackMismatch":
+    "O parte a filmului de pe disc nu are aceleași piste ca restul, așa că nu s-a creat niciun fișier film. Discul a rămas neschimbat.",
+  "transcoding.job.reason.discSourceChanged":
+    "Fișierele video ale discului s-au schimbat după ce lucrarea a fost pusă în coadă, așa că nu s-a creat niciun fișier film. Importul este reținut pentru revizuire.",
+  "transcoding.job.reason.discAppendFailed":
+    "Adăugarea unei părți a filmului de pe disc în fișierul film a eșuat. Discul a rămas neschimbat.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Filmul de pe disc are Dolby Vision care nu a putut fi transferat în fișierul film: straturile lui nu au putut fi unite sau profilul de transcodare convertește doar audio. Nu s-a creat niciun fișier film. Discul a rămas neschimbat.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Dolby Vision din acest fișier nu poate fi transferat într-o codificare AV1. Doar profilurile Dolby Vision 7 și 8 din HEVC pot fi transferate. Alege un profil de transcodare care păstrează HDR și renunță la Dolby Vision.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Acest fișier are Dolby Vision, pe care îl poate păstra doar o codificare AV1 pe 10 biți cu SVT-AV1 sau libaom, iar setările profilului de transcodare exclud acest lucru.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Transcodarea a pierdut Dolby Vision din sursă, așa că nu a fost adăugată în bibliotecă.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Codificatorul nu poate scrie Dolby Vision: doar SVT-AV1 și libaom îl scriu, pe 10 biți.",
   "transcoding.job.phase.encoding": "Codificare",
   "transcoding.job.phase.assembling": "Unirea bucăților",
   "transcoding.job.phase.placing": "Verificare și plasare",
+  "transcoding.job.phase.appending": "Se adaugă părțile discului",
   "transcoding.job.source.mapped":
     "Citește sursa din stocarea mapată pe gazda lucrătorului.",
   "transcoding.job.source.link": "Citește sursa prin conexiune.",
@@ -15320,10 +15372,46 @@ const ro: LocaleDictionary = {
   "savedFilters.skippedHere": "Condiții care nu se aplică aici: {{count}}",
   "savedFilters.savedOn": "Salvat pe {{page}}",
   "savedFilters.defaultFor": "Implicit pe:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Discul nu indică care dintre titlurile sale este filmul. Revizuiește-l în Import manual.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Pistele audio și de subtitrare ale filmului nu sunt aceleași în toate părțile discului sau una dintre ele nu poate fi transferată. Revizuiește-l în Import manual.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Discul este încă protejat la copiere, așa că nu poate fi citit.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Indexul discului sau una dintre listele sale de redare lipsește sau nu poate fi citită.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "Filmul de pe acest disc are mai mult de un unghi de cameră. Revizuiește-l în Import manual.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Acest disc își pornește titlurile din programe Java, așa că filmul nu poate fi găsit automat. Revizuiește-l în Import manual.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Singurele titluri lungi de pe acest disc se opresc pe o imagine statică sau așteaptă o acțiune.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Acest disc nu este Blu-ray. Doar discurile Blu-ray pot fi transformate într-un fișier film.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Discul este transformat într-un fișier film. Importul continuă când se termină.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Profilul de calitate al titlului nu are profil de transcodare, așa că discul nu poate fi transformat într-un fișier film. Alege unul în profilul de calitate sau revizuiește-l în Import manual.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Această descărcare este un dosar de disc, iar transcodarea este dezactivată pe acest server, așa că nu poate fi transformată într-un fișier film. Descărcarea este păstrată pentru revizuire.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "O parte a filmului de pe acest disc nu poate fi tăiată curat din clipul ei. Revizuiește-l în Import manual.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Filmul de pe acest disc este împărțit în mai multe bucăți decât poate citi Scryer ca o singură sursă. Revizuiește-l în Import manual.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Filmul acestui disc are Dolby Vision, dar Scryer nu poate stabili ce flux îl conține, așa că discul nu a fost copiat. Revizuiește-l în Import manual.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Filmul acestui disc are Dolby Vision, iar profilul de transcodare al titlului l-ar pierde: convertește doar audio sau codifică video cu setări care nu pot păstra Dolby Vision. Alege un profil de transcodare care codifică AV1 pe 10 biți cu SVT-AV1 sau libaom, ori unul care doar copiază, sau revizuiește-l în Import manual.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Acest titlu nu are acel profil de calitate sau acesta este dezactivat pentru acest titlu.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
     "Destinația fișierului este deja păstrată pentru alt profil de calitate al acestui titlu, așa că această descărcare așteaptă importul manual.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Un alt titlu din această descărcare este deja transformat într-un fișier film pentru acest import. Această alegere nu a fost folosită: așteptați să se termine copierea sau anulați-o, apoi alegeți din nou.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Discul acestei descărcări a pus deja un fișier de film în bibliotecă, așa că nu se mai copiază niciun alt titlu de pe el. Fișierul din bibliotecă este păstrat.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Această descărcare a pus deja acest film în bibliotecă, așa că titlul copiat de pe discul ei nu a fost importat din nou. Fișierul din bibliotecă a fost păstrat.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
     "Fișierul din bibliotecă pe care l-ar înlocui este păstrat pentru alt profil de calitate al acestui titlu, așa că a fost lăsat pe loc.",
   "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
@@ -15462,6 +15550,10 @@ const ro: LocaleDictionary = {
   "transcoding.title": "Transcodare",
   "transcoding.unavailable":
     "Transcodarea este disponibilă când funcțiile experimentale sunt activate.",
+  "transcoding.disabledByEnvironment":
+    "Gazda acestui server a dezactivat transcodarea cu {{variable}}. Nu poate fi activată din Scryer.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Transcodarea a fost dezactivată pe acest server de gazda sa.",
   "transcoding.previewNotice":
     "Transcodarea este în previzualizare. Aceste setări sunt salvate, dar încă nimic nu convertește sau șterge fișiere.",
   "transcoding.tab.settings": "Setări",
@@ -15494,6 +15586,11 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "Actualizare automată",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Instalează versiunile mai noi ale ffmpeg-ului Scryer când sunt publicate. Versiunea instalată rămâne în uz până când cea nouă este verificată.",
+  "transcoding.managedFfmpeg.enabled": "Transcodare pe această mașină",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "ffmpeg-ul Scryer preia sarcini de transcodare pe această mașină. Dezactivat implicit.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "ffmpeg-ul Scryer va prelua sarcini de transcodare pe această mașină după ce este instalat. Instalarea nu activează această opțiune.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Această mașină este o gazdă mică, așa că transcodează doar pe lucrători la distanță și gazde SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15566,6 +15663,8 @@ const ro: LocaleDictionary = {
   "transcoding.profile.notWholeNumber":
     "{{field}} trebuie să fie un număr întreg.",
   "transcoding.profile.saved": "Profilul de transcodare a fost salvat.",
+  "transcoding.profile.remux":
+    "Remux: video și audio sunt copiate neschimbate într-un fișier Matroska. Nimic nu este recodificat.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video este copiat neschimbat.",
   "transcoding.qualityProfile.help":
@@ -15582,7 +15681,7 @@ const ro: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Fișierul original este păstrat după ce codificarea sa ajunge în bibliotecă.",
   "transcoding.originalHelp.DELETE":
-    "După ce codificarea sa este verificată și ajunge în bibliotecă, fișierul original este eliminat, în coșul de reciclare când acesta este activat.",
+    "După ce codificarea sa este verificată și ajunge în bibliotecă, fișierul original este eliminat, în coșul de reciclare când acesta este activat. Pentru un disc, întreaga descărcare este ștearsă definitiv, inclusiv materialele bonus, când „Elimină finalizatele” este activat pentru clientul ei de descărcare. Un torrent termină mai întâi seedingul.",
   "transcoding.mediaInfo.sectionSource": "Codificat din",
   "transcoding.mediaInfo.kind": "Realizat de",
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodare Scryer",
@@ -15818,8 +15917,6 @@ const ro: LocaleDictionary = {
     "Acea opțiune hardware nu este oferită pentru acest codificator.",
   "transcoding.refusal.nameRequired": "Introduceți un nume.",
   "transcoding.refusal.nameTooLong": "Numele este prea lung.",
-  "transcoding.refusal.nothingToConvert":
-    "Activați video sau audio: un profil trebuie să convertească ceva.",
   "transcoding.refusal.profileInUse":
     "Un profil de calitate folosește acest profil de transcodare. Eliminați mai întâi acea alegere.",
   "transcoding.refusal.profileNameTaken":

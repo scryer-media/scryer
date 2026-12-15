@@ -120,6 +120,10 @@ pub struct AppIntegrationServices {
     /// in every assembly that does not wire the production adapter, which is
     /// indistinguishable from the admin setting being off.
     pub(crate) srrdb_filename_lookup: RuntimeFeature<Arc<dyn crate::ports::SrrdbFilenameLookup>>,
+    /// TheDiscDB lookup for choosing a disc's film. Disabled in every
+    /// assembly that does not wire the production adapter, which is
+    /// indistinguishable from the admin setting being off.
+    pub(crate) disc_db_lookup: RuntimeFeature<Arc<dyn crate::ports::DiscDbLookup>>,
     /// Live playback observation across the media-server connections above.
     /// Read-only; consulted by lifecycle safety.
     pub(crate) media_server_playback_probe: Arc<dyn crate::ports::MediaServerPlaybackProbe>,
@@ -461,6 +465,7 @@ impl AppServices {
                 subtitle_plugin_provider: RuntimeFeature::Disabled,
                 archive_extractor_plugin_provider: RuntimeFeature::Disabled,
                 srrdb_filename_lookup: RuntimeFeature::Disabled,
+                disc_db_lookup: RuntimeFeature::Disabled,
                 media_server_playback_probe: Arc::new(
                     null_repositories::NullMediaServerPlaybackProbe,
                 ),

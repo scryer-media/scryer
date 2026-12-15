@@ -277,7 +277,13 @@ pub fn resolve_media_roles(
                 episode_label: None,
             });
             MergedMediaRole::Additional
-        } else if claimed_primary.contains_key(&claim) {
+        } else if let std::collections::btree_map::Entry::Vacant(e) = claimed_primary.entry(claim) {
+            // FR-068's uncovered slot: the incoming primary fills it.
+            e.insert(plan.rows.len());
+            plan.newly_covered_episodes
+                .insert(destination_episode_id.clone());
+            MergedMediaRole::Primary
+        } else {
             plan.role_changes.push(MediaRoleChange {
                 file_id: row.file_id.clone(),
                 source_episode_id: Some(row.episode_id.clone()),
@@ -289,12 +295,6 @@ pub fn resolve_media_roles(
                 episode_label: None,
             });
             MergedMediaRole::Additional
-        } else {
-            // FR-068's uncovered slot: the incoming primary fills it.
-            claimed_primary.insert(claim, plan.rows.len());
-            plan.newly_covered_episodes
-                .insert(destination_episode_id.clone());
-            MergedMediaRole::Primary
         };
 
         placed.insert(key, plan.rows.len());

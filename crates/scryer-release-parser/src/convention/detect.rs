@@ -1528,13 +1528,12 @@ pub fn detect(name: &str) -> Detection {
                     && !next.is_some_and(|n| is_companion(&n.to_lowercase()) || is_lang(n))
                 {
                     hits.push((d, w.min(0.5), lower, kind));
-                } else if year_next
+                } else if (year_next
                     && layout == "scene_dot"
                     && i < anchor + 1
-                    && t.chars().count() > 3
+                    && t.chars().count() > 3)
+                    || (nxt_ok && (i >= anchor || prv_ok || styled))
                 {
-                    hits.push((d, w, lower, kind));
-                } else if nxt_ok && (i >= anchor || prv_ok || styled) {
                     hits.push((d, w, lower, kind));
                 } else if nxt_ok {
                     hits.push((d, w.min(1.5), lower, kind));

@@ -94,6 +94,7 @@ async fn scenario_with(
         output_size: Some(OUTPUT_BYTES),
         output_blake3: Some(digest(&output).to_hex().to_string()),
         shrinks: true,
+        dolby_vision_profile: None,
         started_at: None,
         original: None,
     };
@@ -132,6 +133,7 @@ async fn hold_job_with_record(placement: &Placement, run: u32) {
     let jobs = &placement.fixture.app.services.config.transcode_jobs;
     assert!(jobs.insert_if_none_open(&job).await.expect("job held"));
     let pass = crate::transcoding::jobs::plan::TranscodePass {
+        remux: None,
         source_format: crate::transcoding::jobs::plan::PlannedSourceFormat::Matroska,
         video: None,
         tracks: Vec::new(),
@@ -161,7 +163,9 @@ fn job_for(placement: &Placement, run: u32) -> crate::transcoding::jobs::Transco
     let now = Utc::now();
     TranscodeJob {
         id: request.job_id.clone(),
-        media_file_id: request.media_file_id.clone(),
+        subject: crate::transcoding::jobs::TranscodeSubject::media_file(
+            request.media_file_id.clone(),
+        ),
         title_id: request.title_id.clone(),
         facet: None,
         episode_id: None,
@@ -175,6 +179,7 @@ fn job_for(placement: &Placement, run: u32) -> crate::transcoding::jobs::Transco
         confirmed_segments: 0,
         plan,
         ledger: Default::default(),
+        disc: None,
         source_path: request.source_path.clone(),
         source_size: request.source_size,
         output_path: None,
@@ -665,6 +670,36 @@ async fn only_a_transcode_that_reencodes_video_is_refused_for_its_size() {
     let failure = place(&placement).await.expect_err("kept out");
     assert_eq!(failure.code, job_refusal::NOT_WORTH_ENCODING);
     assert_nothing_placed(&placement).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn an_encode_that_lost_its_sources_dolby_vision_is_not_placed() {
+    let delete = Some(TranscodeOriginal::Delete);
+
+    // The output has no Dolby Vision.
+    let mut placement = scenario("Synthetic Vision Film", delete).await;
+    placement.request.dolby_vision_profile = Some(10);
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let failure = place(&placement).await.expect_err("kept out");
+    assert_eq!(failure.code, job_refusal::DOLBY_VISION_LOST);
+    assert_eq!(
+        failure.facts,
+        vec![RefusalFact::new(
+            job_refusal::EXPECTED_DOVI_PROFILE_FACT,
+            "10"
+        )]
+    );
+    assert_nothing_placed(&placement).await;
+    drop(_probe);
+
+    // The output has profile 10, as the encode said.
+    let mut placement = scenario("Synthetic Kept Vision Film", delete).await;
+    placement.request.dolby_vision_profile = Some(10);
+    let mut acceptance = probe_agreement(1920, 1080);
+    acceptance.analysis.as_mut().expect("analysis").dovi_profile = Some(10);
+    let _probe = crate::post_download_gate::probe_override::install(acceptance);
+    place(&placement).await.expect("placed");
 }
 
 async fn episode_links_of(placement: &Placement, file_id: &str) -> Vec<String> {

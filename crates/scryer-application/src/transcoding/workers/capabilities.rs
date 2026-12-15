@@ -165,6 +165,8 @@ pub struct WorkerVideoEncoderDetail {
     pub pixel_formats: Vec<String>,
     pub bit_depths: Vec<u8>,
     pub profiles: Vec<String>,
+    /// It lists a `-dolbyvision` option.
+    pub dolby_vision: bool,
 }
 
 /// A library version, `major.minor.micro`.

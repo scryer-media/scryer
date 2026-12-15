@@ -42,8 +42,10 @@ impl ComposedPixels for Rgba8 {
 
     fn pixels(&self) -> impl Iterator<Item = image::Rgba<u8>> {
         self.as_bytes()
-            .chunks_exact(4)
-            .map(|pixel| image::Rgba(pixel.try_into().unwrap()))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|pixel| image::Rgba(*pixel))
     }
 }
 

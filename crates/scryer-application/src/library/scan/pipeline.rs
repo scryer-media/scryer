@@ -1535,6 +1535,7 @@ async fn drain_hydration_into_media(ctx: StreamingHydrationDrainContext<'_>) -> 
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn dispatch_media_work(
     coordinator: &LibraryScanCoordinator,
     hydration: &mut ScanHydrationBatcher,

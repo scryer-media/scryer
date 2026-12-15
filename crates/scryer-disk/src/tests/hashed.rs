@@ -651,3 +651,82 @@ fn a_stored_version_fits_by_length_and_time_whatever_its_numbers() {
     assert!(!disk.version_fits("7:42:999:1700000000:5:1700000100:9", recorded));
     assert!(!disk.version_fits("symlink:a:Ok(1)", recorded));
 }
+
+/// A name that is a link is recorded by the file it reaches and held to
+/// that record: a target rewritten in place, a link pointed at another file
+/// and a link left dangling do not fit, even where the link itself is
+/// untouched. A regular file is recorded and held the same way.
+#[cfg(unix)]
+#[test]
+fn a_record_through_a_link_holds_the_file_it_reaches() {
+    let fixture = fixture();
+    let dir = fixture.path.parent().unwrap().to_path_buf();
+    let link = dir.join("fixture-clip.m2ts");
+    std::os::unix::fs::symlink(&fixture.path, &link).unwrap();
+    fixture.set_modified(1_700_000_000);
+    let disk = &fixture.disk;
+
+    let record = disk.record_followed_blocking(&link).expect("recorded");
+    assert_eq!(
+        disk.still_fits_record_followed_blocking(&link, &record),
+        Fit::Fits
+    );
+    // The link's own mark is not a file's: the record not following links
+    // has nothing to hold it to.
+    assert_eq!(
+        disk.record_of_read(&disk.fingerprint_blocking(&link).unwrap()),
+        None
+    );
+    let link_before = disk.fingerprint_blocking(&link).unwrap();
+
+    // The target rewritten in place, its length kept: the link is untouched
+    // but the record no longer fits.
+    let mut rewritten = BYTES.to_vec();
+    rewritten[0] ^= 1;
+    std::fs::write(&fixture.path, &rewritten).unwrap();
+    fixture.set_modified(1_700_000_100);
+    assert!(
+        link_before
+            .compare(&disk.fingerprint_blocking(&link).unwrap())
+            .is_untouched()
+    );
+    assert_eq!(
+        disk.still_fits_record_followed_blocking(&link, &record),
+        Fit::Moved
+    );
+
+    // Pointed at another file.
+    let record = disk.record_followed_blocking(&link).expect("recorded");
+    let other = dir.join("fixture-other.m2ts");
+    std::fs::write(&other, b"another synthetic clip").unwrap();
+    std::fs::remove_file(&link).unwrap();
+    std::os::unix::fs::symlink(&other, &link).unwrap();
+    assert_eq!(
+        disk.still_fits_record_followed_blocking(&link, &record),
+        Fit::Moved
+    );
+
+    // Dangling, and a name that is gone.
+    std::fs::remove_file(&other).unwrap();
+    assert_eq!(
+        disk.still_fits_record_followed_blocking(&link, &record),
+        Fit::Gone
+    );
+    assert_eq!(disk.record_followed_blocking(&link), Err(Fit::Gone));
+    // A folder is not a file it can record.
+    assert_eq!(disk.record_followed_blocking(&dir), Err(Fit::Moved));
+
+    // A regular file: recorded and held by its length and time.
+    let record = disk
+        .record_followed_blocking(&fixture.path)
+        .expect("recorded");
+    assert_eq!(
+        disk.still_fits_record_followed_blocking(&fixture.path, &record),
+        Fit::Fits
+    );
+    fixture.set_modified(1_700_000_200);
+    assert_eq!(
+        disk.still_fits_record_followed_blocking(&fixture.path, &record),
+        Fit::Moved
+    );
+}

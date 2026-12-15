@@ -92,6 +92,10 @@ pub const DISCOVERY_RAIL_ORDER_LEGACY: &str = "legacy";
 // during automatic SABnzbd/NZBGet imports. Absent row means disabled, so no
 // install talks to the third-party service until an administrator opts in.
 pub const SRRDB_FILENAME_RECOVERY_ENABLED_KEY: &str = "imports.srrdb_filename_recovery.enabled";
+// Instance-wide opt in for asking TheDiscDB which title of a Blu-ray is the
+// film. Absent row means disabled, so no install talks to the third-party
+// service until an administrator opts in.
+pub const THEDISCDB_LOOKUP_ENABLED_KEY: &str = "imports.thediscdb_lookup.enabled";
 pub const HISTORY_KEEP_FOREVER_KEY: &str = "history.keep_forever";
 pub const HISTORY_RETENTION_DAYS_KEY: &str = "history.retention_days";
 pub const IMAGE_CACHE_MAX_SIZE_MB_KEY: &str = "images.cache.max_size_mb";

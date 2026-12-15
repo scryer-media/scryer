@@ -579,6 +579,12 @@ function ProfileEditor({
         />
       </div>
 
+      {!draft.videoOn && !draft.audioOn ? (
+        <p className="text-sm text-muted-foreground">
+          {t("transcoding.profile.remux")}
+        </p>
+      ) : null}
+
       <fieldset className="space-y-4 border-t border-border pt-4">
         <div className="flex items-center justify-between gap-3">
           <legend className="text-sm font-semibold text-foreground">

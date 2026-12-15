@@ -147,10 +147,11 @@ fn a_profile_needs_a_name_of_bounded_length_and_something_to_convert() {
         refusal_of(&simple_draft(&"n".repeat(NAME_MAX_CHARS + 1))),
         (refusal::NAME_TOO_LONG, Some("name".to_string()))
     );
-    let mut nothing = simple_draft("Nothing");
-    nothing.video = None;
-    nothing.audio = None;
-    assert_eq!(refusal_of(&nothing), (refusal::NOTHING_TO_CONVERT, None));
+    // A remux: video and audio are both copied unchanged.
+    let mut remux = simple_draft("Remux");
+    remux.video = None;
+    remux.audio = None;
+    remux.validate().expect("a profile that copies everything");
 }
 
 #[test]
@@ -177,6 +178,7 @@ fn encoding_in_scryer_makes_av1_with_no_hardware_choice() {
 
 #[test]
 fn simple_offers_only_its_own_choices() {
+    #[allow(clippy::type_complexity)]
     let cases: Vec<(fn(&mut TranscodeProfileDraft), &str, &str)> = vec![
         (
             |d| d.video.as_mut().unwrap().resolution = TranscodeResolution::P2160,

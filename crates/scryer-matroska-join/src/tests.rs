@@ -29,10 +29,10 @@ fn frames(range: Range<u64>, seed: u64) -> Vec<SynthPacket> {
     let mut order = vec![];
     let mut i = range.start;
     while i < range.end {
-        if i % GOP == 0 || i == range.start {
+        if i.is_multiple_of(GOP) || i == range.start {
             order.push(i);
             i += 1;
-        } else if i + 1 < range.end && (i + 1) % GOP != 0 {
+        } else if i + 1 < range.end && !(i + 1).is_multiple_of(GOP) {
             order.push(i + 1);
             order.push(i);
             i += 2;
@@ -208,17 +208,17 @@ fn plain_job() -> (JoinJob<Vec<u8>>, Vec<SynthPacket>, Vec<SynthPacket>) {
 
 // ---------------------------------------------------------------- structure helpers
 
-struct Layout {
-    seg_data: usize,
-    seg_size: u64,
+pub(crate) struct Layout {
+    pub(crate) seg_data: usize,
+    pub(crate) seg_size: u64,
     /// Level-1 elements: (id, offset from segment data start, payload).
-    level1: Vec<(u32, u64, Vec<u8>)>,
+    pub(crate) level1: Vec<(u32, u64, Vec<u8>)>,
 }
 
 /// The level-1 layout of a file; `crc` asserts that every level-1 master
 /// carries a valid CRC-32 (the join's output does, the synthetic inputs do
 /// not).
-fn layout_of(bytes: &[u8], crc: bool) -> Layout {
+pub(crate) fn layout_of(bytes: &[u8], crc: bool) -> Layout {
     let (eid, il) = ebml::parse_id(bytes).unwrap();
     assert_eq!(eid, id::EBML);
     let (size, sl) = ebml::parse_size(&bytes[il..]).unwrap();
@@ -281,20 +281,20 @@ fn assert_crc32(eid: u32, payload: &[u8]) {
 }
 
 /// The children of a master, without its CRC-32.
-fn children_no_crc(b: &[u8]) -> impl Iterator<Item = (u32, &[u8])> {
+pub(crate) fn children_no_crc(b: &[u8]) -> impl Iterator<Item = (u32, &[u8])> {
     ebml::children(b)
         .map(Result::unwrap)
         .filter(|(eid, _)| *eid != id::CRC32)
 }
 
-fn child(b: &[u8], want: u32) -> Vec<u8> {
+pub(crate) fn child(b: &[u8], want: u32) -> Vec<u8> {
     ebml::child(b, want)
         .unwrap()
         .unwrap_or_else(|| panic!("no child {want:#x}"))
         .to_vec()
 }
 
-fn uint(b: &[u8], want: u32) -> u64 {
+pub(crate) fn uint(b: &[u8], want: u32) -> u64 {
     ebml::parse_uint(&child(b, want)).unwrap()
 }
 
@@ -737,7 +737,7 @@ fn output_index_sizes_and_duration_are_consistent() {
                     let (_, first) = children_no_crc(&cluster.2)
                         .find(|(eid, _)| *eid != id::CLUSTER_TIMESTAMP)
                         .unwrap();
-                    assert_eq!(first, &payload[..], "the key frame opens its cluster");
+                    assert_eq!(first, payload, "the key frame opens its cluster");
                     video += 1;
                 }
                 4 => subs += 1,
@@ -1112,6 +1112,79 @@ fn refuses_a_segment_whose_track_differs() {
     let (mut job, _, _) = plain_job();
     job.segments[1] = segment_file(SynthTrack::video(1, 0xEE)).to_bytes(&frames(24..48, 0));
     run(&job).unwrap();
+}
+
+/// The BlockAdditionMapping an AV1 encoder's muxer writes for Dolby Vision
+/// profile 10: a 'dvvC' record of `compatibility` over level 6.
+fn av1_dolby_vision_mapping(compatibility: u8) -> Vec<u8> {
+    // dvvC: version 1.0, profile 10 level 6 with RPU and base layer, then
+    // the compatibility id; the rest reserved.
+    let mut record = vec![1, 0, 10 << 1, (6 << 3) | 0b101, compatibility << 4];
+    record.resize(24, 0);
+    let mut mapping = vec![];
+    ebml::put_elem(
+        &mut mapping,
+        id::BLOCK_ADD_ID_NAME,
+        b"Dolby Vision configuration",
+    );
+    ebml::put_uint(
+        &mut mapping,
+        id::BLOCK_ADD_ID_TYPE,
+        u64::from_be_bytes(*b"\0\0\0\0dvvC"),
+    );
+    ebml::put_elem(&mut mapping, id::BLOCK_ADD_ID_EXTRA_DATA, &record);
+    let mut out = vec![];
+    ebml::put_elem(&mut out, id::BLOCK_ADDITION_MAPPING, &mapping);
+    out
+}
+
+fn dolby_vision_segment(range: Range<u64>, compatibility: u8) -> (Vec<u8>, Vec<SynthPacket>) {
+    let p = frames(range, 0);
+    let video = SynthTrack {
+        block_addition_mappings: Some(av1_dolby_vision_mapping(compatibility)),
+        ..SynthTrack::video(1, VIDEO_UID)
+    };
+    (segment_file(video).to_bytes(&p), p)
+}
+
+#[test]
+fn a_dolby_vision_mapping_every_segment_carries_is_kept_and_a_mismatch_refused() {
+    let (mut job, _, _) = plain_job();
+    let mut video = vec![];
+    for s in 0..4 {
+        let (bytes, packets) = dolby_vision_segment(s * GOP..(s + 1) * GOP, 1);
+        job.segments[s as usize] = bytes;
+        video.extend(packets);
+    }
+    let (out, _) = run(&job).unwrap();
+    let (header, _) = crate::reader::read_all(&out).unwrap();
+    let mapping: Vec<_> = header.tracks[0]
+        .children
+        .iter()
+        .filter(|(eid, _)| *eid == id::BLOCK_ADDITION_MAPPING)
+        .map(|(_, payload)| payload.clone())
+        .collect();
+    let mut written = vec![];
+    ebml::put_elem(&mut written, id::BLOCK_ADDITION_MAPPING, &mapping.concat());
+    assert_eq!(mapping.len(), 1, "one mapping, as the segments wrote it");
+    assert_eq!(written, av1_dolby_vision_mapping(1));
+    // Every frame, and so every metadata OBU in it, comes back as written.
+    let got = by_track(&synth::read_packets(&out).unwrap());
+    assert_eq!(got[&1], expect(video));
+
+    // A segment whose record differs, or that has none, is another stream.
+    for other in [dolby_vision_segment(48..72, 4).0, segment(48..72).0] {
+        let mut mismatched = job.clone();
+        mismatched.segments[2] = other;
+        assert_eq!(
+            refuse(&mismatched),
+            JoinError::SegmentTrackMismatch { segment: 2 }
+        );
+        assert_eq!(
+            refuse(&mismatched).reason(),
+            crate::error::reasons::TRANSCODE_JOIN_SEGMENT_TRACK_MISMATCH
+        );
+    }
 }
 
 #[test]
@@ -2040,7 +2113,8 @@ fn locate_thd(source: &[u8], out: &[u8], o: &Outcome) -> Option<(u64, Difference
 fn a_laced_source_frame_without_a_timestamp_matches_only_ffmpegs_estimate() {
     let a = synth::packet_bytes(77, 0, 21);
     // FFmpeg's estimate: 1230 ms + 833 us, to the nearest ms.
-    let (source, out, report) = laced_source_and_output(&[a.clone()], &[(1231, a.clone())]);
+    let (source, out, report) =
+        laced_source_and_output(std::slice::from_ref(&a), &[(1231, a.clone())]);
     let walked = digest_source(&source[..], &[2], &JoinLimits::default()).unwrap();
     let thd_src = &walked.tracks[0].digest;
     assert_eq!(thd_src.packets, 401);
@@ -2073,14 +2147,14 @@ fn a_laced_source_frame_without_a_timestamp_matches_only_ffmpegs_estimate() {
     // Any other timestamp is refused, also one between the neighbours: the
     // previous packet's (a duplicated timestamp), one tick late, or later.
     for t in [1230, 1232, 1235] {
-        let (_, out, report) = laced_source_and_output(&[a.clone()], &[(t, a.clone())]);
+        let (_, out, report) = laced_source_and_output(std::slice::from_ref(&a), &[(t, a.clone())]);
         let o = verify(&source, &report);
         let got = locate_thd(&source, &out, &o[1]);
         assert_eq!(got, Some((124, Difference::Timestamp)), "{t}");
     }
     // Past the source's next timestamp the frame moves after it: the
     // output goes on with the source's next packet.
-    let (_, out, report) = laced_source_and_output(&[a.clone()], &[(1245, a.clone())]);
+    let (_, out, report) = laced_source_and_output(std::slice::from_ref(&a), &[(1245, a.clone())]);
     let o = verify(&source, &report);
     assert_eq!(
         locate_thd(&source, &out, &o[1]),
@@ -2089,7 +2163,7 @@ fn a_laced_source_frame_without_a_timestamp_matches_only_ffmpegs_estimate() {
     // Other content in the untimed frame.
     let mut other = a.clone();
     other[0] ^= 1;
-    let (_, out, report) = laced_source_and_output(&[a.clone()], &[(1231, other)]);
+    let (_, out, report) = laced_source_and_output(std::slice::from_ref(&a), &[(1231, other)]);
     let o = verify(&source, &report);
     assert_eq!(
         o[1],
@@ -2272,6 +2346,7 @@ mod digests {
         }
     }
 
+    #[allow(clippy::type_complexity)]
     fn split(
         b: &Block,
         default_ns: Option<u64>,
@@ -2756,15 +2831,16 @@ mod tap {
                 x.data = zlib(&x.data);
             }
             // Every 50th TrueHD frame laced (Xiph) with the next one.
-            if x.track == 2 && x.ts % 500 == 0 {
-                if let Some(j) = (i + 1..p.len()).find(|&j| p[j].track == 2) {
-                    let next = p.remove(j);
-                    let mut d = vec![1, x.data.len() as u8];
-                    d.extend_from_slice(&x.data);
-                    d.extend_from_slice(&next.data);
-                    x.data = d;
-                    x.lacing = 1;
-                }
+            if x.track == 2
+                && x.ts % 500 == 0
+                && let Some(j) = (i + 1..p.len()).find(|&j| p[j].track == 2)
+            {
+                let next = p.remove(j);
+                let mut d = vec![1, x.data.len() as u8];
+                d.extend_from_slice(&x.data);
+                d.extend_from_slice(&next.data);
+                x.data = d;
+                x.lacing = 1;
             }
             out.push(x);
             i += 1;

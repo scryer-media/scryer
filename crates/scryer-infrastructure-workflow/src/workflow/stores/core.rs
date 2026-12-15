@@ -894,6 +894,10 @@ pub async fn queue_import_request_with_identity_for_download(
             let source_system = source_identity.client_type.clone();
             let source_ref = source_identity.item_id.clone();
             let import_type_key = import_type.clone();
+            let is_manual_pick =
+                ImportType::parse(&import_type_key) == Some(ImportType::ManualImport);
+            let disc_pick =
+                is_manual_pick && scryer_application::manual_pick_payload_is_disc(&payload_json);
             if has_download_id
                 && let Some(existing_id) = find_active_import_by_download_id_tx(
                     tx,
@@ -918,21 +922,65 @@ pub async fn queue_import_request_with_identity_for_download(
                 // That the download's file is the library file is evidence
                 // that outlives a requeue: the client must still never
                 // remove its data.
-                if let Some(payload) = payload_keeping_library_holds_mark_tx(
+                let previous = previous_unbound_import_tx(
                     tx,
                     &lookup_client_id,
                     &source_system,
                     &source_ref,
                     &import_type_key,
-                    &payload_json,
                 )
-                .await?
+                .await?;
+                // A manual pick of a disc download is decided here, on the
+                // row it would land on and with that row locked, so two picks
+                // queued at once cannot both land: a disc import that placed
+                // its file is never reopened, and one that waits for its
+                // copy takes no other pick.
+                if is_manual_pick
+                    && let Some(previous) = previous.as_ref()
+                    && let Some(refusal) = scryer_application::disc_pick_refusal(
+                        previous.status,
+                        previous.payload_json.as_deref(),
+                        previous.result_json.as_deref(),
+                        disc_pick,
+                    )
+                {
+                    return Err(refusal);
+                }
+                // Likewise an ordinary pick: the one already queued answers
+                // with its import, which keeps running as it is, and another
+                // one is refused instead of overwriting it.
+                if is_manual_pick
+                    && let Some(previous) = previous.as_ref()
+                    && scryer_application::manual_pick_payload_is_queued(
+                        previous.status,
+                        previous.payload_json.as_deref(),
+                        previous.result_json.as_deref(),
+                        &payload_json,
+                    )?
+                {
+                    fill_missing_canonical_download_id_tx(
+                        tx,
+                        &previous.id,
+                        canonical_download_id.as_deref(),
+                    )
+                    .await?;
+                    return Ok(previous.id.clone());
+                }
+                if let Some(payload) =
+                    payload_keeping_library_holds_mark(previous.as_ref(), &payload_json)?
                 {
                     payload_arg = json_arg_for_tx(tx, Some(&payload))?;
                 }
-                import_request_upsert_sql(tx)
+                if is_manual_pick && previous.is_none() {
+                    // No import to lock yet: a manual pick inserts one or,
+                    // when another pick inserted it first, is decided below.
+                    format!("{} ON CONFLICT DO NOTHING", import_request_insert_sql())
+                } else {
+                    import_request_upsert_sql(tx)
+                }
             };
-            SqlRuntime::execute(
+            let manual_pick_insert = is_manual_pick && !has_download_id;
+            let written = SqlRuntime::execute(
                 SqlExec::Tx(tx),
                 &import_sql,
                 &[
@@ -954,6 +1002,34 @@ pub async fn queue_import_request_with_identity_for_download(
                 ],
             )
             .await?;
+            if written == 0 && manual_pick_insert && !disc_pick {
+                // Another pick inserted the import first, and is committed.
+                let first = previous_unbound_import_tx(
+                    tx,
+                    &lookup_client_id,
+                    &source_system,
+                    &source_ref,
+                    &import_type_key,
+                )
+                .await?
+                .ok_or_else(|| AppError::Repository("failed to reload persisted import".into()))?;
+                return if scryer_application::manual_pick_payload_is_queued(
+                    first.status,
+                    first.payload_json.as_deref(),
+                    first.result_json.as_deref(),
+                    &payload_json,
+                )? {
+                    Ok(first.id)
+                } else {
+                    Err(scryer_application::manual_import_other_pick_queued())
+                };
+            }
+            if written == 0 && manual_pick_insert {
+                return Err(AppError::validation_refused(
+                    scryer_application::error_reasons::import::DISC_OTHER_TITLE_QUEUED,
+                    "Another title of this download is already being turned into a movie file for this import. This pick was not used: wait for that copy to finish, or cancel it, then pick again.",
+                ));
+            }
 
             if has_download_id {
                 let id = find_active_import_by_download_id_tx(
@@ -994,26 +1070,42 @@ pub async fn queue_import_request_with_identity_for_download(
     .await
 }
 
-/// The new payload with the library-holds mark and any unsettled library
-/// files carried over, when the import the upsert replaces carries them;
-/// `None` when there is nothing to carry.
-async fn payload_keeping_library_holds_mark_tx(
+/// The import an unbound upsert lands on, as the transaction reads it.
+struct PreviousUnboundImport {
+    id: String,
+    status: ImportStatus,
+    payload_json: Option<String>,
+    result_json: Option<String>,
+}
+
+/// Read the import an unbound upsert of this source and type lands on. On
+/// Postgres the row is locked until the transaction ends, so a second queue
+/// of the same import waits and then reads what the first one wrote; SQLite
+/// runs one writer at a time.
+async fn previous_unbound_import_tx(
     tx: &mut SqlTx<'_>,
     source_client_id: &str,
     source_system: &str,
     source_ref: &str,
     import_type: &str,
-    payload_json: &str,
-) -> AppResult<Option<String>> {
+) -> AppResult<Option<PreviousUnboundImport>> {
+    let lock = if matches!(tx, SqlTx::Postgres(_)) {
+        " FOR UPDATE"
+    } else {
+        ""
+    };
+    let sql = format!(
+        "SELECT id, status, payload_json, result_json FROM imports
+         WHERE COALESCE(source_client_id, '') = {{}}
+           AND source_system = {{}}
+           AND source_ref = {{}}
+           AND import_type = {{}}
+           AND download_id IS NULL
+         LIMIT 1{lock}"
+    );
     let Some(row) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        "SELECT payload_json FROM imports
-         WHERE COALESCE(source_client_id, '') = {}
-           AND source_system = {}
-           AND source_ref = {}
-           AND import_type = {}
-           AND download_id IS NULL
-         LIMIT 1",
+        &sql,
         &[
             SqlArg::Text(source_client_id.to_string()),
             SqlArg::Text(source_system.to_string()),
@@ -1025,11 +1117,42 @@ async fn payload_keeping_library_holds_mark_tx(
     else {
         return Ok(None);
     };
-    let previous = json_text_from_row(&row, "payload_json")?
-        .and_then(|json| serde_json::from_str::<JsonValue>(&json).ok());
+    let status = row.text("status")?;
+    Ok(Some(PreviousUnboundImport {
+        id: row.text("id")?,
+        status: ImportStatus::parse(&status)
+            .ok_or_else(|| AppError::Repository(format!("unknown import status {status:?}")))?,
+        payload_json: json_text_from_row(&row, "payload_json")?,
+        result_json: json_text_from_row(&row, "result_json")?,
+    }))
+}
+
+/// The new payload with the library-holds mark and any unsettled library
+/// files carried over, when the import the upsert replaces carries them;
+/// `None` when there is nothing to carry.
+fn payload_keeping_library_holds_mark(
+    previous: Option<&PreviousUnboundImport>,
+    payload_json: &str,
+) -> AppResult<Option<String>> {
+    let Some(previous) = previous else {
+        return Ok(None);
+    };
+    let previous_text = previous.payload_json.clone();
+    let previous = previous_text
+        .as_deref()
+        .and_then(|json| serde_json::from_str::<JsonValue>(json).ok());
     let holds = previous.as_ref().is_some_and(|previous| {
         previous[scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true)
     });
+    // A disc import's mark that the library holds a file copied from the
+    // download outlives a requeue too. A payload that does not read could
+    // carry it, so it is kept.
+    let disc_kept = match previous.as_ref() {
+        Some(previous) => {
+            previous[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() == Some(true)
+        }
+        None => previous_text.is_some(),
+    };
     // Library files an import left unsettled travel the same way: a cleanup
     // must still settle them before it removes any data.
     let unsettled = previous.as_ref().and_then(|previous| {
@@ -1042,7 +1165,7 @@ async fn payload_keeping_library_holds_mark_tx(
             })
             .cloned()
     });
-    if !holds && unsettled.is_none() {
+    if !holds && unsettled.is_none() && !disc_kept {
         return Ok(None);
     }
     let mut payload: JsonValue = serde_json::from_str(payload_json)
@@ -1060,6 +1183,12 @@ async fn payload_keeping_library_holds_mark_tx(
         object.insert(
             scryer_application::LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY.into(),
             unsettled,
+        );
+    }
+    if disc_kept {
+        object.insert(
+            scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY.into(),
+            JsonValue::Bool(true),
         );
     }
     serde_json::to_string(&payload)

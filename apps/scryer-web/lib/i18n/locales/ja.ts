@@ -1275,6 +1275,8 @@ const ja: LocaleDictionary = {
     "手動インポートの候補を利用できません。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "手動インポートのファイルはもう利用できません。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "このダウンロードの別の手動インポートが、異なる選択内容ですでにキューにあるか実行中です。今回の選択は使用されませんでした。そのインポートの完了を待ってから、もう一度インポートしてください。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "手動インポートの選択が変更されました。インポートダイアログを開き直してください。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -2110,6 +2112,8 @@ const ja: LocaleDictionary = {
     "ディスクのエピソードのマッピング数の上限を超えました。",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "ディスクのエピソードが別のタイトルに属しているか、もう存在しません。",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "ディスクのタイトルは ISO イメージまたは Blu-ray フォルダーに対してのみ選択できます。",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "ディスクの選択には ISO イメージが必要です。",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4322,6 +4326,29 @@ const ja: LocaleDictionary = {
   "mediaInfo.discImportMovie": "映画としてインポート",
   "mediaInfo.discSkip": "スキップ（割り当てなし）",
   "mediaInfo.discAutomaticChoice": "最も長いタイトルを自動選択",
+  "mediaInfo.discFolderImport":
+    "この Blu-ray フォルダーのどのタイトルが本編かを選んでください。そのタイトルだけがインポートされます。",
+  "mediaInfo.discFolderTranscodingOff":
+    "このサーバーではトランスコードを使用できないため、ここではディスクのタイトルを選べません。",
+  "mediaInfo.discFolderHeld":
+    "自動インポートはこのディスクを保留しています: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "自動選択",
+  "mediaInfo.discFolderMoreTitles":
+    "ディスクの {{count}} 個のタイトルのうち、映画本編になり得る長さのものは {{shown}} 個です。それ以外は表示されません。",
+  "mediaInfo.discFolderTitleFacts":
+    "チャプター {{chapters}} · クリップ {{clips}} · アングル {{angles}}",
+  "mediaInfo.discFolderAudio": "音声: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "字幕: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "{{titles}} と同じクリップを再生します",
+  "mediaInfo.discFolderFullestStreams":
+    "最も完全なストリーム一覧。自動インポートはこれをコピーします",
+  "mediaInfo.discAudioOtherCodec": "その他のコーデック",
+  "mediaInfo.discAudioLayout.MONO": "モノラル",
+  "mediaInfo.discAudioLayout.STEREO": "ステレオ",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "マルチチャンネル",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL":
+    "ステレオ + マルチチャンネル",
   "mediaInfo.discNoTitles":
     "サポートされているディスクのタイトルが見つかりませんでした。ソースはそのまま残ります。",
   "scoring.mandatoryRejection": "必須条件を満たしていません",
@@ -6309,6 +6336,10 @@ const ja: LocaleDictionary = {
     "メディアタイプを全員に対してオフにします。ナビゲーション、ディスカバリー、検索、選択肢から外れ、その検索、スキャン、更新は停止します。すでにあるタイトルには引き続きアクセスできます。",
   "settings.disabledFacetsLastEnabled":
     "少なくとも 1 つのメディアタイプをオンのままにする必要があります。",
+  "settings.thediscdbLookupLabel":
+    "Blu-ray のどのタイトルが本編かを TheDiscDB に問い合わせる",
+  "settings.thediscdbLookupHelp":
+    "自動インポートが Blu-ray ディスクのフォルダーである場合、Scryer はディスクの動画ファイルのサイズから作ったフィンガープリントを第三者サービスの TheDiscDB に送信し、どのタイトルが本編かを調べます。ライブラリやディスクに関するそれ以外の情報は送信されません。",
   "settings.srrdbFilenameRecoveryLabel":
     "srrdb.com で難読化されたファイル名を復元",
   "settings.srrdbFilenameRecoveryHelp":
@@ -7662,6 +7693,8 @@ const ja: LocaleDictionary = {
     "プロファイルのエンコーダーを持つワーカーを待っています。",
   "transcoding.job.reason.waitingForTenBitEncoder":
     "10 ビット映像を書き出せるエンコーダーを持つワーカーを待っています。",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "プロファイルのエンコーダーで Dolby Vision を書き出せる ffmpeg を持つワーカーを待っています。",
   "transcoding.job.reason.waitingForNewerWorker":
     "このジョブを実行できる新しいワーカーを待っています。",
   "transcoding.job.reason.attachmentsLost":
@@ -7699,9 +7732,28 @@ const ja: LocaleDictionary = {
     "Scryer の内部エラーによりトランスコードが停止しました。",
   "transcoding.job.reason.ffmpegCrashed":
     "エンコード中に ffmpeg がクラッシュしたため、トランスコードは再試行されず、元のファイルはそのままです。",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "ディスクの本編の 2 つの部分をきれいにつなげられなかったため、動画ファイルは作成されませんでした。ディスクはそのままです。",
+  "transcoding.job.reason.discTrackMismatch":
+    "ディスクの本編の一部に他の部分と同じトラックがないため、動画ファイルは作成されませんでした。ディスクはそのままです。",
+  "transcoding.job.reason.discSourceChanged":
+    "ジョブを登録した後にディスクの動画ファイルが変わったため、動画ファイルは作成されませんでした。インポートは確認待ちで保留されています。",
+  "transcoding.job.reason.discAppendFailed":
+    "ディスクの本編の一部を動画ファイルに追加できませんでした。ディスクはそのままです。",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "ディスクの本編の Dolby Vision を動画ファイルに引き継げませんでした。レイヤーを結合できなかったか、トランスコードプロファイルが音声のみを変換します。動画ファイルは作成されませんでした。ディスクはそのままです。",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "このファイルの Dolby Vision は AV1 エンコードに引き継げません。引き継げるのは HEVC の Dolby Vision プロファイル 7 と 8 だけです。HDR を保持して Dolby Vision を破棄するトランスコードプロファイルを選んでください。",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "このファイルには Dolby Vision があり、引き継げるのは SVT-AV1 または libaom による 10 ビット AV1 エンコードだけですが、トランスコードプロファイルの設定ではそれができません。",
+  "transcoding.job.reason.dolbyVisionLost":
+    "トランスコード結果でソースの Dolby Vision が失われたため、ライブラリに追加しませんでした。",
+  "transcoding.job.reason.guardDolbyVision":
+    "エンコーダーは Dolby Vision を書き出せません。書き出せるのは SVT-AV1 と libaom のみで、10 ビットに限ります。",
   "transcoding.job.phase.encoding": "エンコード中",
   "transcoding.job.phase.assembling": "部分を結合中",
   "transcoding.job.phase.placing": "検証して配置中",
+  "transcoding.job.phase.appending": "ディスクの部分を追加中",
   "transcoding.job.source.mapped":
     "ワーカーのホストでマッピングされたストレージからソースを読み込みます。",
   "transcoding.job.source.link": "リンク経由でソースを読み込みます。",
@@ -15004,6 +15056,44 @@ const ja: LocaleDictionary = {
   "savedFilters.skippedHere": "ここでは適用されない条件: {{count}}",
   "savedFilters.savedOn": "{{page}} で保存",
   "savedFilters.defaultFor": "既定にするページ:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "このディスクは、どのタイトルが本編かを示していません。手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "本編の音声トラックと字幕トラックがディスクのすべての部分で同じではないか、引き継げないトラックがあります。手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "このディスクはまだコピー保護されているため、読み取れません。",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "ディスクのインデックスまたはプレイリストのいずれかがないか、読み取れません。",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "このディスクの本編には複数のカメラアングルがあります。手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "このディスクは Java プログラムからタイトルを開始するため、本編を自動で特定できません。手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "このディスクの長いタイトルは、どれも静止画で停止するか入力を待ちます。",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "このディスクは Blu-ray ではありません。映画ファイルに変換できるのは Blu-ray ディスクだけです。",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "ディスクを動画ファイルに変換しています。完了するとインポートが続行されます。",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "ディスクは動画ファイルに変換されませんでした。コピーが完了する前に終了しました。手動インポートで確認して、もう一度コピーするか別のタイトルを選んでください。",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "タイトルの品質プロファイルにトランスコードプロファイルがないため、ディスクを動画ファイルに変換できません。品質プロファイルで選ぶか、手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "このダウンロードはディスクフォルダーで、このサーバーではトランスコードが無効なため、動画ファイルに変換できません。ダウンロードは確認用に保持されます。",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "このディスクの本編の一部は、クリップからきれいに切り出せません。手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "このディスクの本編は、Scryer が 1 つのソースとして読み取れる数より多くの断片に分かれています。手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "このディスクの本編は Dolby Vision ですが、どのストリームがそれを運んでいるか Scryer が判断できないため、ディスクはコピーされませんでした。手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "このディスクの本編は Dolby Vision ですが、タイトルのトランスコードプロファイルでは失われます。音声のみを変換するか、Dolby Vision を引き継げない設定で映像をエンコードするためです。SVT-AV1 または libaom で 10 ビット AV1 にエンコードするトランスコードプロファイルか、コピーのみのものを選ぶか、手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "このダウンロードの別のタイトルが、このインポート用にすでに動画ファイルへ変換されています。この選択は使用されませんでした。その変換が終わるのを待つか取り消してから、もう一度選択してください。",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "このダウンロードのディスクはすでに映画ファイルをライブラリに配置しているため、ほかのタイトルはコピーされません。ライブラリのファイルはそのまま残されます。",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "このダウンロードはすでにこの映画をライブラリに配置しているため、ディスクからコピーしたタイトルは再度インポートされませんでした。ライブラリのファイルはそのまま残されています。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "このタイトルにはその品質プロファイルがないか、このタイトルではオフになっています。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15147,6 +15237,10 @@ const ja: LocaleDictionary = {
   "transcoding.title": "トランスコード",
   "transcoding.unavailable":
     "トランスコードは実験的機能が有効なときに使用できます。",
+  "transcoding.disabledByEnvironment":
+    "このサーバーのホストが {{variable}} でトランスコードを無効にしています。Scryer から有効にすることはできません。",
+  "transcoding.refusal.disabledByEnvironment":
+    "このサーバーのホストがトランスコードを無効にしています。",
   "transcoding.previewNotice":
     "トランスコードはプレビュー版です。設定は保存されますが、まだファイルの変換や削除は行われません。",
   "transcoding.tab.settings": "設定",
@@ -15178,6 +15272,11 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdate": "自動でアップデート",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Scryer の ffmpeg の新しいリリースが公開されたらインストールします。新しいビルドの検証が終わるまで、インストール済みのビルドが使われます。",
+  "transcoding.managedFfmpeg.enabled": "このマシンでトランスコード",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Scryer の ffmpeg がこのマシンでトランスコードジョブを引き受けます。既定ではオフです。",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "インストール後、Scryer の ffmpeg がこのマシンでトランスコードジョブを引き受けます。インストールしてもこの設定はオンになりません。",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "このマシンは小規模ホストのため、トランスコードはリモートワーカーと SSH ホストでのみ行います。",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15250,6 +15349,8 @@ const ja: LocaleDictionary = {
   "transcoding.profile.new": "新しいプロファイル",
   "transcoding.profile.notWholeNumber": "{{field}} は整数で入力してください。",
   "transcoding.profile.saved": "トランスコードプロファイルを保存しました。",
+  "transcoding.profile.remux":
+    "リマックス: 映像と音声はどちらも変更せずに Matroska ファイルへコピーされます。再エンコードは行われません。",
   "transcoding.profile.video": "映像",
   "transcoding.profile.videoCopied": "映像はそのままコピーされます。",
   "transcoding.qualityProfile.help":
@@ -15266,7 +15367,7 @@ const ja: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "エンコードがライブラリに入った後も元のファイルは残ります。",
   "transcoding.originalHelp.DELETE":
-    "エンコードが検証されてライブラリに入ると、元のファイルは削除されます。ごみ箱が有効な場合はごみ箱に移動します。",
+    "エンコードが検証されてライブラリに入ると、元のファイルは削除されます。ごみ箱が有効な場合はごみ箱に移動します。ディスクの場合、ダウンロードクライアントで「完了時に削除」が有効なら、特典を含むダウンロード全体が完全に削除されます。トレントは先にシードを完了します。",
   "transcoding.mediaInfo.sectionSource": "エンコード元",
   "transcoding.mediaInfo.kind": "作成元",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer のトランスコード",
@@ -15496,8 +15597,6 @@ const ja: LocaleDictionary = {
     "そのハードウェアの選択はこのエンコーダーでは選べません。",
   "transcoding.refusal.nameRequired": "名前を入力してください。",
   "transcoding.refusal.nameTooLong": "名前が長すぎます。",
-  "transcoding.refusal.nothingToConvert":
-    "映像か音声をオンにしてください。プロファイルは何かを変換する必要があります。",
   "transcoding.refusal.profileInUse":
     "品質プロファイルがこのトランスコードプロファイルを使用しています。先にその選択を解除してください。",
   "transcoding.refusal.profileNameTaken":

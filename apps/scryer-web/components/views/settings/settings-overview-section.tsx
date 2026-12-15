@@ -387,6 +387,29 @@ export function SettingsOverviewSection({
                 }}
               />
             </div>
+
+            <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Label>{t("settings.thediscdbLookupLabel")}</Label>
+                <InfoHelp
+                  text={t("settings.thediscdbLookupHelp")}
+                  ariaLabel={t("settings.thediscdbLookupLabel")}
+                />
+              </div>
+              <SettingsToggleSwitch
+                checked={generalSettings.thediscdbLookupEnabled}
+                ariaLabel={t("settings.thediscdbLookupLabel")}
+                disabled={generalSaving}
+                onChange={(nextValue) => {
+                  updateGeneralSettings({
+                    thediscdbLookupEnabled: nextValue,
+                  });
+                  onGeneralSettingsCommit({
+                    thediscdbLookupEnabled: nextValue,
+                  });
+                }}
+              />
+            </div>
           </>
         )}
       </div>

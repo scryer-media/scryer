@@ -132,3 +132,26 @@ test("a disc image sends a movie import to the dialog", () => {
     false,
   );
 });
+
+test("a Blu-ray folder sends a movie import to the dialog", () => {
+  const folder = {
+    holdReasonCode: "IMPORT_DISC_TITLE_UNCLEAR",
+    automaticTitleId: null,
+    titleCount: 0,
+    titles: [],
+  };
+  assert.equal(
+    manualImportSelectionNeedsDialog([
+      { fileName: "00001.m2ts", discFolder: null },
+      { fileName: "00002.m2ts", discFolder: folder },
+    ]),
+    true,
+  );
+  // Only the server's mark counts; a clip's name alone does not.
+  assert.equal(
+    manualImportSelectionNeedsDialog([
+      { fileName: "00001.m2ts", discFolder: null },
+    ]),
+    false,
+  );
+});

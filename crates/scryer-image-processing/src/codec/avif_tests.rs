@@ -852,7 +852,7 @@ fn translucent_card(width: u32, height: u32, seed: u32, alpha: Alpha) -> Vec<u8>
                 }
                 Alpha::Veil => (64 + (x * 3 + y * 5) % 190) as u8,
                 Alpha::Speckle => {
-                    if (x * 7 + y * 13 + seed) % 11 == 0 {
+                    if (x * 7 + y * 13 + seed).is_multiple_of(11) {
                         0
                     } else {
                         (x * 255 / width.max(1)) as u8 | 1

@@ -142,6 +142,11 @@ impl TranscodeJobRepository for CountingJobs {
         self.inner.insert_if_none_open(job).await
     }
 
+    async fn insert_disc_if_none_open(&self, job: &TranscodeJob) -> AppResult<bool> {
+        self.wrote();
+        self.inner.insert_disc_if_none_open(job).await
+    }
+
     async fn update(
         &self,
         job: &TranscodeJob,
@@ -429,6 +434,16 @@ impl Fixture {
     /// A worker whose encoders all list `depths`.
     async fn worker_listing(&self, name: &str, check_in: WorkerCheckIn, depths: &[u8]) -> String {
         let capabilities = listed_capabilities(&check_in, depths);
+        self.worker_reporting(name, check_in, capabilities).await
+    }
+
+    /// A worker that checked in with `check_in` and reports `capabilities`.
+    async fn worker_reporting(
+        &self,
+        name: &str,
+        check_in: WorkerCheckIn,
+        capabilities: WorkerCapabilities,
+    ) -> String {
         let id = self
             .app
             .register_transcode_worker(&self.admin, name)
@@ -617,7 +632,7 @@ async fn a_queued_job_shows_in_activity_with_what_it_waits_for() {
 
     let waiting = f.waiting(&job).await;
     assert_eq!(waiting.state, TranscodeJobState::Queued);
-    assert_eq!(waiting.media_file_id, "file-one");
+    assert_eq!(waiting.subject.media_file_id(), Some("file-one"));
     assert_eq!(waiting.queued_by.as_deref(), Some(f.admin.id.as_str()));
     assert_eq!(waiting.waiting_for, None, "no pass has looked yet");
 
@@ -775,6 +790,10 @@ async fn queued_jobs_have_no_run_until_one_starts_and_then_exactly_one() {
     f.pass().await;
     let started = f.job(&jobs[0].id).await;
     assert_eq!(started.state, TranscodeJobState::Running);
+    assert_eq!(
+        started.executor,
+        crate::transcoding::jobs::TranscodeExecutorKind::RemoteWorker
+    );
     let runs = f.transcode_runs().await;
     assert_eq!(runs.len(), 1, "the start makes exactly one run");
     assert_eq!(Some(runs[0].id.clone()), started.job_run_id);
@@ -2204,6 +2223,7 @@ async fn a_finished_run_waits_with_its_pieces_for_a_join() {
                         path: path.to_string_lossy().into_owned(),
                         size: 15,
                         crc: Some(7),
+                        item: None,
                     },
                 )
                 .await
@@ -2626,6 +2646,7 @@ async fn a_join_waits_for_scratch_space_instead_of_failing() {
                     path: path.to_string_lossy().into_owned(),
                     size: 15,
                     crc: Some(7),
+                    item: None,
                 },
             )
             .await
@@ -2674,6 +2695,7 @@ async fn keeping_a_piece_writes_only_the_ledger_once() {
         path: "/synthetic-scratch/r1-v0.mkv".to_string(),
         size: 15,
         crc: None,
+        item: None,
     };
 
     let writes = f.jobs.writes();
@@ -2742,6 +2764,7 @@ async fn joins_waiting_for_scratch_share_one_recheck_that_writes_nothing() {
                         path: path.to_string_lossy().into_owned(),
                         size: 15,
                         crc: None,
+                        item: None,
                     },
                 )
                 .await
@@ -2868,6 +2891,7 @@ async fn freed_room_for_one_join_lets_one_waiting_join_through() {
                         path: path.to_string_lossy().into_owned(),
                         size: 15,
                         crc: None,
+                        item: None,
                     },
                 )
                 .await
@@ -2989,6 +3013,7 @@ async fn a_cancel_does_not_interrupt_a_placement_that_has_begun() {
                     path: path.to_string_lossy().into_owned(),
                     size: 15,
                     crc: Some(7),
+                    item: None,
                 },
             )
             .await
@@ -4003,9 +4028,12 @@ mod local_ffmpeg {
 
         lab.f.pass().await;
 
+        let started = lab.f.job(&job.id).await;
+        assert_eq!(started.worker_id.as_deref(), Some(LOCAL_EXECUTOR_ID));
+        // The job says what kind of executor it was given to.
         assert_eq!(
-            lab.f.job(&job.id).await.worker_id.as_deref(),
-            Some(LOCAL_EXECUTOR_ID)
+            started.executor,
+            crate::transcoding::jobs::TranscodeExecutorKind::ScryerFfmpeg
         );
         wait_until(
             "the join to be asked for, or the job to leave the local ffmpeg",
@@ -4060,14 +4088,13 @@ mod local_ffmpeg {
             .expect("cancelled");
 
         assert_eq!(lab.f.job(&job.id).await.state, TranscodeJobState::Cancelled);
-        wait_until("the local run to end and its folder to go", || async {
-            !lab.f.app.transcode_queue().local.runs(&job.id)
-                && lab
-                    .job_dir_left(&job.id)
-                    .iter()
-                    .all(|name| !name.starts_with("run-"))
-        })
+        let job_dir = lab.dir.path().join("scryer-scratch").join(&job.id);
+        wait_until(
+            "the local run to end and the job's folder to go",
+            || async { !lab.f.app.transcode_queue().local.runs(&job.id) && !job_dir.exists() },
+        )
         .await;
+        assert!(lab.dir.path().join("scryer-scratch").exists());
         assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
     }
 
@@ -4195,6 +4222,59 @@ mod local_ffmpeg {
         let job = lab.job().await;
         lab.f.pass().await;
         assert_eq!(lab.f.job(&job.id).await.state, TranscodeJobState::Queued);
+    }
+
+    #[tokio::test]
+    async fn the_local_ffmpeg_switch_reaches_the_dispatcher_without_a_restart() {
+        let lab = Lab::new(FINISHING).await;
+        let local = || async {
+            lab.f
+                .app
+                .transcode_worker_views_for_dispatch()
+                .await
+                .expect("views")
+                .into_iter()
+                .filter(|view| view.worker.id == LOCAL_EXECUTOR_ID)
+                .count()
+        };
+        let enabled = || async {
+            lab.f
+                .app
+                .transcode_managed_ffmpeg_status(&lab.f.admin)
+                .await
+                .expect("status")
+                .enabled
+        };
+
+        let off = lab
+            .f
+            .app
+            .set_transcode_local_ffmpeg_enabled(&lab.f.admin, false)
+            .await
+            .expect("turned off");
+        assert!(!off.enabled);
+        assert!(!enabled().await);
+        assert_eq!(local().await, 0);
+        let job = lab.job().await;
+        lab.f.pass().await;
+        assert_eq!(lab.f.job(&job.id).await.state, TranscodeJobState::Queued);
+
+        lab.f
+            .app
+            .set_transcode_local_ffmpeg_enabled(&lab.f.admin, true)
+            .await
+            .expect("turned on");
+        assert!(enabled().await);
+        assert_eq!(local().await, 1);
+        lab.f.pass().await;
+        assert_eq!(
+            lab.f.job(&job.id).await.worker_id.as_deref(),
+            Some(LOCAL_EXECUTOR_ID)
+        );
+        wait_until("the local run to end", || async {
+            !lab.f.app.transcode_queue().local.runs(&job.id)
+        })
+        .await;
     }
 
     #[tokio::test]
@@ -4356,6 +4436,22 @@ mod local_ffmpeg {
             lab.f.job(&job.id).await.ledger.pieces.len() == 1
         })
         .await;
+
+        // A process started with transcoding turned off ran none of it, so
+        // its own clean stop marks nothing.
+        let disabled = disabled_instance(&lab.f);
+        disabled
+            .run_transcode_dispatcher(tokio_util::sync::CancellationToken::new())
+            .await;
+        disabled.stop_transcoding_for_shutdown().await;
+        assert!(
+            lab.f
+                .jobs
+                .take_clean_stops()
+                .await
+                .expect("read")
+                .is_empty()
+        );
 
         lab.f.app.stop_transcoding_for_shutdown().await;
         // Once stopping, no dispatch round starts anything.
@@ -4935,6 +5031,7 @@ async fn job_with_pieces(f: &Fixture, scratch: &std::path::Path) -> (TranscodeJo
                     path: path.to_string_lossy().into_owned(),
                     size: 15,
                     crc: Some(7),
+                    item: None,
                 },
             )
             .await
@@ -5160,6 +5257,81 @@ async fn a_rule_batch_refuses_only_the_files_of_a_facet_turned_off() {
     assert!(outcome.already_open.is_empty());
 }
 
+/// A profile that copies every track leaves a Matroska file as it is: it
+/// gets no job, by hand or by a rule, so its original-file setting never
+/// acts on it. A file in another container is still remuxed.
+#[tokio::test]
+async fn a_copy_profile_queues_nothing_for_a_matroska_file() {
+    let f = fixture();
+    let profile = f
+        .app
+        .create_transcode_profile(
+            &f.admin,
+            TranscodeProfileDraft {
+                name: "Copy".to_string(),
+                encoder: TranscodeEncoder::RemoteWorker,
+                level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+                video: None,
+                audio: None,
+            },
+        )
+        .await
+        .expect("profile created");
+    let matroska = f.media_file("synthetic-matroska").await;
+    let mp4 = f.media_file("synthetic-mp4").await;
+    {
+        let mut files = f.files.store.lock().await;
+        let mp4 = files.iter_mut().find(|file| file.id == mp4).expect("file");
+        mp4.file_path = "/synthetic-library/synthetic-mp4.mp4".to_string();
+        mp4.analysis_details.container_format = Some("mov,mp4,m4a,3gp,3g2,mj2".to_string());
+    }
+    let writes = f.jobs.writes();
+
+    let refused = f
+        .app
+        .queue_transcode_job(&f.admin, &matroska, &profile.id)
+        .await
+        .expect_err("nothing to change");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::transcoding::jobs::refusal::NOTHING_TO_CHANGE)
+    );
+    assert_eq!(f.jobs.writes(), writes, "nothing is written");
+
+    let files: Vec<TitleMediaFile> = f.files.store.lock().await.clone();
+    let outcome = f
+        .app
+        .queue_rule_transcode_jobs(
+            &files,
+            &profile,
+            crate::transcoding::jobs::TranscodeJobOrigin {
+                queued_by: None,
+                original: Some(crate::transcode_profiles::TranscodeOriginal::Delete),
+                trigger: JobTriggerSource::Rule,
+                trigger_ref_id: Some("synthetic-rule".to_string()),
+            },
+        )
+        .await
+        .expect("queued");
+    assert_eq!(outcome.queued, vec![mp4.clone()]);
+    assert_eq!(outcome.unchanged, vec![matroska.clone()]);
+    assert!(outcome.refused.is_empty(), "{:?}", outcome.refused);
+    let open = f
+        .app
+        .services
+        .config
+        .transcode_jobs
+        .list_open(10)
+        .await
+        .expect("open jobs");
+    assert_eq!(
+        open.iter()
+            .map(|job| job.subject.media_file_id())
+            .collect::<Vec<_>>(),
+        [Some(mp4.as_str())]
+    );
+}
+
 /// The queued jobs of a facet turned off end in one write, however many.
 #[tokio::test]
 async fn a_facet_s_queued_jobs_end_in_one_write() {
@@ -5260,4 +5432,1941 @@ async fn a_pass_with_nothing_queued_reads_no_facet_setting_and_writes_nothing() 
         settings.read_log()
     );
     assert_eq!(f.jobs.writes(), writes);
+}
+
+/// Stands in for the join: adds a disc's items by writing the title's file
+/// in scratch, and fails the way it is told to.
+#[derive(Default)]
+struct DiscAssembler {
+    requests: StdMutex<Vec<crate::transcoding::jobs::DiscAppendRequest>>,
+    fail: StdMutex<Option<(crate::transcoding::jobs::DiscAppendFault, Option<u32>)>>,
+}
+
+#[async_trait::async_trait]
+impl crate::transcoding::jobs::TranscodeAssembler for DiscAssembler {
+    fn available(&self) -> bool {
+        true
+    }
+
+    async fn assemble(
+        &self,
+        _request: crate::transcoding::jobs::AssemblyRequest,
+    ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
+    {
+        panic!("a disc's copy never joins segments");
+    }
+
+    async fn append_disc(
+        &self,
+        request: crate::transcoding::jobs::DiscAppendRequest,
+    ) -> Result<crate::transcoding::jobs::DiscAppended, crate::transcoding::jobs::DiscAppendFailure>
+    {
+        use crate::transcoding::jobs::{AssembledFile, DiscAppendFailure, DiscAppended};
+        self.requests.lock().unwrap().push(request.clone());
+        let mut title = std::fs::read(&request.output).unwrap_or_default();
+        title.push(request.item as u8);
+        std::fs::write(&request.output, &title).expect("title written");
+        if let Some((fault, track)) = *self.fail.lock().unwrap() {
+            return Err(DiscAppendFailure {
+                fault,
+                code: Some("TRANSCODE_JOIN_SYNTHETIC".to_string()),
+                track,
+                detail: "synthetic".to_string(),
+            });
+        }
+        let next = request.item + 1;
+        if next < request.disc.items.len() {
+            return Ok(DiscAppended::Appended { next });
+        }
+        Ok(DiscAppended::Finished(AssembledFile {
+            size: title.len() as u64,
+            blake3: blake3::hash(&title).to_hex().to_string(),
+        }))
+    }
+}
+
+/// A synthetic disc folder of `items` clips of 1000 bytes, one play item
+/// each, and its description.
+fn synthetic_disc(
+    root: &std::path::Path,
+    items: usize,
+) -> crate::transcoding::jobs::disc::DiscRemux {
+    use crate::transcoding::jobs::disc::{
+        DiscItem, DiscRemux, DiscStage, DiscTrack, DiscTrackKind, RemuxTrack,
+    };
+    let stream = root.join("BDMV").join("STREAM");
+    std::fs::create_dir_all(&stream).expect("disc folder");
+    std::fs::write(root.join("BDMV").join("index.bdmv"), b"synthetic index").expect("index");
+    let mut play = Vec::new();
+    for item in 0..items {
+        let name = format!("0000{item}.m2ts");
+        std::fs::write(stream.join(&name), vec![item as u8; 1000]).expect("clip");
+        play.push(DiscItem {
+            clip_path: format!("BDMV/STREAM/{name}"),
+            offset: 192,
+            length: 768,
+            in_45k: 45_000,
+            out_45k: 90_000,
+            connection: 1,
+            tracks: vec![
+                RemuxTrack::Copy { stream_id: 0x1011 },
+                RemuxTrack::Copy { stream_id: 0x1100 },
+            ],
+        });
+    }
+    DiscRemux {
+        root: root.to_string_lossy().into_owned(),
+        title_id: "00800.mpls".to_string(),
+        tracks: vec![
+            DiscTrack {
+                kind: DiscTrackKind::Video,
+                pid: 0x1011,
+                coding_type: 0x24,
+                codec_id: "V_MPEGH/ISO/HEVC".to_string(),
+                language: None,
+            },
+            DiscTrack {
+                kind: DiscTrackKind::Audio,
+                pid: 0x1100,
+                coding_type: 0x81,
+                codec_id: "A_AC3".to_string(),
+                language: Some("eng".to_string()),
+            },
+        ],
+        items: play,
+        chapters: Vec::new(),
+        forced_subtitle: None,
+        stage: DiscStage::Remux,
+        // Taken when the job is queued.
+        clip_records: Default::default(),
+        appended: 0,
+        dolby_vision_layer: None,
+    }
+}
+
+/// Every file under `root` with its bytes, by path.
+fn folder_bytes(root: &std::path::Path) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
+    let mut found = std::collections::BTreeMap::new();
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).expect("listed") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else {
+                found.insert(path.clone(), std::fs::read(&path).expect("read"));
+            }
+        }
+    }
+    found
+}
+
+struct DiscFixture {
+    f: Fixture,
+    scratch: tempfile::TempDir,
+    disc_dir: tempfile::TempDir,
+    assembler: Arc<DiscAssembler>,
+    imports: Arc<TrackingImportRepo>,
+    submissions: Arc<super::support_acquisition_downloads::TrackingDownloadSubmissionRepo>,
+    worker: String,
+    job: TranscodeJob,
+}
+
+async fn disc_fixture(items: usize) -> DiscFixture {
+    disc_fixture_for(items, true).await
+}
+
+/// A disc job queued with a profile that `encodes`, or one that only copies
+/// the disc's title.
+async fn disc_fixture_for(items: usize, encodes: bool) -> DiscFixture {
+    disc_fixture_with(items, encodes, |disc| disc).await
+}
+
+/// What the disc job's transcode profile does with the copied title.
+#[derive(Clone, Copy)]
+enum DiscProfile {
+    /// Encodes the video to AV1 and converts the audio.
+    Encodes,
+    /// Copies the title as it is.
+    CopiesOnly,
+    /// Copies the video and converts the audio.
+    ConvertsAudioOnly,
+}
+
+/// A disc job like `disc_fixture_for`'s, its title as `edit` makes it.
+async fn disc_fixture_with(
+    items: usize,
+    encodes: bool,
+    edit: impl FnOnce(
+        crate::transcoding::jobs::disc::DiscRemux,
+    ) -> crate::transcoding::jobs::disc::DiscRemux,
+) -> DiscFixture {
+    let profile = if encodes {
+        DiscProfile::Encodes
+    } else {
+        DiscProfile::CopiesOnly
+    };
+    disc_fixture_using(items, profile, edit).await
+}
+
+/// A disc job queued with a profile that does what `profile` says, its
+/// title as `edit` makes it.
+async fn disc_fixture_using(
+    items: usize,
+    profile: DiscProfile,
+    edit: impl FnOnce(
+        crate::transcoding::jobs::disc::DiscRemux,
+    ) -> crate::transcoding::jobs::disc::DiscRemux,
+) -> DiscFixture {
+    let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app.services.workflow.imports = imports.clone();
+    let submissions =
+        Arc::new(super::support_acquisition_downloads::TrackingDownloadSubmissionRepo::default());
+    f.app.services.workflow.download_submissions = submissions.clone();
+    let scratch = tempfile::tempdir().expect("scratch");
+    let disc_dir = tempfile::tempdir().expect("disc");
+    let assembler = Arc::new(DiscAssembler::default());
+    f.app.services.config.transcode_assembler = assembler.clone();
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let copy_profile = |name: &str, audio| TranscodeProfileDraft {
+        name: name.to_string(),
+        encoder: TranscodeEncoder::RemoteWorker,
+        level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+        video: None,
+        audio,
+    };
+    let draft = match profile {
+        DiscProfile::Encodes => None,
+        DiscProfile::CopiesOnly => Some(copy_profile("Copy", None)),
+        DiscProfile::ConvertsAudioOnly => {
+            let mut audio = simple_audio();
+            audio.quality_preset = None;
+            audio.bitrate_per_channel_kbps = Some(64);
+            Some(copy_profile("Audio", Some(audio)))
+        }
+    };
+    let profile = match draft {
+        None => f.profile("Archive", TranscodeHardware::PreferGpu).await,
+        Some(draft) => {
+            f.app
+                .create_transcode_profile(&f.admin, draft)
+                .await
+                .expect("profile created")
+                .id
+        }
+    };
+    let worker = f.worker("Only", software_worker()).await;
+    let disc = edit(synthetic_disc(disc_dir.path(), items));
+    let job = f
+        .app
+        .queue_disc_import_job(
+            crate::transcoding::jobs::DiscImportJob {
+                import_id: "import-synthetic".to_string(),
+                title_id: "title-synthetic".to_string(),
+                facet: None,
+                disc,
+            },
+            &profile,
+            crate::transcoding::jobs::TranscodeJobOrigin {
+                queued_by: None,
+                original: None,
+                trigger: JobTriggerSource::SystemInternal,
+                trigger_ref_id: None,
+            },
+        )
+        .await
+        .expect("queued");
+    DiscFixture {
+        f,
+        scratch,
+        disc_dir,
+        assembler,
+        imports,
+        submissions,
+        worker,
+        job,
+    }
+}
+
+impl DiscFixture {
+    /// Start the job's next run, check it reads `item`'s byte range, and
+    /// hand in its piece; the pass ends done. The piece's path.
+    async fn copy_item(&self, app: &AppUseCase, item: usize) -> std::path::PathBuf {
+        app.transcode_dispatch_pass().await.expect("dispatch pass");
+        let job = self.f.job(&self.job.id).await;
+        assert_eq!(job.state, TranscodeJobState::Running, "item {item} runs");
+        let start = self.f.started().pop().expect("started");
+        let disc = job.disc.as_ref().expect("disc");
+        assert_eq!(
+            start.source,
+            crate::transcoding::jobs::TranscodeSource::Extents(vec![
+                disc.extent(&disc.items[item])
+            ]),
+            "the run reads item {item}'s range"
+        );
+        assert_eq!(start.run, job.run);
+        let dir = self.scratch.path().join(&job.id);
+        std::fs::create_dir_all(&dir).expect("job scratch");
+        let piece = dir.join(format!("r{}-side.mkv", job.run));
+        std::fs::write(&piece, b"synthetic piece").expect("piece");
+        assert!(
+            app.record_transcode_piece(
+                &self.worker,
+                &job.id,
+                TranscodePiece {
+                    run: job.run,
+                    segment: None,
+                    path: piece.to_string_lossy().into_owned(),
+                    size: 15,
+                    crc: None,
+                    item: None,
+                },
+            )
+            .await
+            .expect("recorded")
+        );
+        app.transcode_pass_ended(
+            &self.worker,
+            &job.id,
+            job.run,
+            pass_end(TranscodePassOutcome::Done, "PASS_DONE"),
+        )
+        .await
+        .expect("answered");
+        piece
+    }
+
+    async fn appended(&self, items: u32) -> TranscodeJob {
+        wait_for("the item to be added", || async {
+            let job = self.f.job(&self.job.id).await;
+            (job.disc.as_ref().is_some_and(|disc| disc.appended == items)
+                && job.state != TranscodeJobState::Assembling)
+                .then_some(job)
+        })
+        .await
+    }
+
+    async fn ended(&self) -> TranscodeJob {
+        wait_for("the job to end", || async {
+            let job = self.f.job(&self.job.id).await;
+            (job.state == TranscodeJobState::Failed).then_some(job)
+        })
+        .await
+    }
+}
+
+#[tokio::test]
+async fn a_disc_title_is_copied_item_by_item_into_one_file() {
+    let mut d = disc_fixture(3).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+    let before = folder_bytes(d.disc_dir.path());
+    for item in 0..2 {
+        let piece = d.copy_item(&d.f.app, item).await;
+        let job = d.appended(item as u32 + 1).await;
+        assert_eq!(
+            job.state,
+            TranscodeJobState::Queued,
+            "queued for the next item"
+        );
+        assert!(!piece.exists(), "an added piece is removed from scratch");
+        assert!(job.ledger.pieces.is_empty());
+    }
+    let piece = d.copy_item(&d.f.app, 2).await;
+    // The copied title becomes the source the profile encodes.
+    let copied = wait_for("the title to be copied", || async {
+        let job = d.f.job(&d.job.id).await;
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == crate::transcoding::jobs::disc::DiscStage::Encode)
+            .then_some(job)
+    })
+    .await;
+    assert!(!piece.exists());
+    let title = d.scratch.path().join(&d.job.id).join("title.mkv");
+    assert_eq!(copied.source_path, title.to_string_lossy());
+    assert_eq!(std::fs::read(&title).expect("title"), vec![0, 1, 2]);
+    assert_eq!(copied.source_size, 3);
+    let requests = d.assembler.requests.lock().unwrap().clone();
+    assert_eq!(
+        requests
+            .iter()
+            .map(|request| request.item)
+            .collect::<Vec<_>>(),
+        vec![0, 1, 2]
+    );
+    assert!(requests.iter().all(|request| request.piece.is_some()));
+    assert_eq!(
+        requests[0].record,
+        d.scratch.path().join(&d.job.id).join("title.mkv.append")
+    );
+    assert_eq!(
+        folder_bytes(d.disc_dir.path()),
+        before,
+        "the disc is only read"
+    );
+}
+
+/// Reports `analysed_source()` for any file.
+struct DiscTitleAnalyzer;
+
+#[async_trait::async_trait]
+impl MediaAnalyzer for DiscTitleAnalyzer {
+    async fn analyze_file(&self, _path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
+        Ok(MediaAnalysisOutcome::Valid(Box::new(MediaFileAnalysis {
+            details: analysed_source(),
+            video_codec: None,
+            video_width: Some(1920),
+            video_height: Some(1080),
+            video_bitrate_kbps: None,
+            video_bit_depth: Some(10),
+            video_hdr_format: None,
+            dovi_profile: None,
+            dovi_bl_compat_id: None,
+            video_frame_rate: None,
+            video_profile: None,
+            audio_codec: None,
+            audio_profile: None,
+            audio_channels: Some(2),
+            audio_bitrate_kbps: None,
+            audio_languages: Vec::new(),
+            audio_streams: Vec::new(),
+            subtitle_languages: Vec::new(),
+            subtitle_codecs: Vec::new(),
+            subtitle_streams: Vec::new(),
+            has_multiaudio: false,
+            duration_seconds: Some(60),
+            num_chapters: None,
+            container_format: Some("Matroska".to_string()),
+        })))
+    }
+}
+
+/// Reads every copied title as a Dolby Vision profile 8.1 picture over an
+/// HDR10 base layer.
+struct DolbyVisionTitleAnalyzer;
+
+#[async_trait::async_trait]
+impl MediaAnalyzer for DolbyVisionTitleAnalyzer {
+    async fn analyze_file(&self, path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
+        let MediaAnalysisOutcome::Valid(mut analysis) =
+            DiscTitleAnalyzer.analyze_file(path).await?
+        else {
+            unreachable!("the disc title analyzer reads every file");
+        };
+        let video = analysis
+            .details
+            .streams
+            .iter_mut()
+            .find(|stream| stream.kind == StreamKind::Video)
+            .expect("video");
+        video.metadata.color.primaries = Some(9);
+        video.metadata.color.transfer = Some(16);
+        video.metadata.color.matrix = Some(9);
+        video.metadata.color.full_range = Some(false);
+        video.metadata.hdr.hdr10 = Some(true);
+        video.metadata.hdr.dolby_vision = Some(true);
+        video.metadata.hdr.dovi = Some(scryer_media_types::DolbyVision {
+            profile: Some(8),
+            level: Some(6),
+            base_layer_compatibility_id: Some(1),
+            rpu_present: Some(true),
+            enhancement_layer_present: Some(false),
+            base_layer_present: Some(true),
+        });
+        analysis.dovi_profile = Some(8);
+        analysis.dovi_bl_compat_id = Some(1);
+        Ok(MediaAnalysisOutcome::Valid(analysis))
+    }
+}
+
+/// A synthetic disc import record of `status`.
+fn disc_import_record(status: ImportStatus) -> ImportRecord {
+    let now = Utc::now().to_rfc3339();
+    ImportRecord {
+        id: "import-synthetic".to_string(),
+        source_client_id: None,
+        source_system: "synthetic".to_string(),
+        source_ref: "synthetic-ref".to_string(),
+        import_type: ImportType::MovieDownload,
+        status,
+        payload_json: "{}".to_string(),
+        result_json: None,
+        download_id: None,
+        import_transfer_phase: None,
+        import_transfer_bytes: None,
+        import_transfer_total_bytes: None,
+        import_transfer_started_at: None,
+        import_transfer_updated_at: None,
+        started_at: None,
+        finished_at: None,
+        created_at: now.clone(),
+        updated_at: now,
+    }
+}
+
+impl DiscFixture {
+    /// Copy every item of the disc's title.
+    async fn copy_all(&self, items: usize) {
+        for item in 0..items {
+            self.copy_item(&self.f.app, item).await;
+            if item + 1 < items {
+                self.appended(item as u32 + 1).await;
+            }
+        }
+    }
+
+    async fn settled(&self) -> TranscodeJob {
+        wait_for("the job to settle", || async {
+            let job = self.f.job(&self.job.id).await;
+            matches!(
+                job.state,
+                TranscodeJobState::Placed | TranscodeJobState::Failed
+            )
+            .then_some(job)
+        })
+        .await
+    }
+}
+
+#[tokio::test]
+async fn a_copied_disc_title_is_transcoded_with_the_profile() {
+    let mut d = disc_fixture(2).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+    let before = folder_bytes(d.disc_dir.path());
+    d.copy_all(2).await;
+    let job = wait_for("the job to encode the title", || async {
+        let job = d.f.job(&d.job.id).await;
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == crate::transcoding::jobs::disc::DiscStage::Encode)
+            .then_some(job)
+    })
+    .await;
+    let title = d.scratch.path().join(&d.job.id).join("title.mkv");
+    assert_eq!(job.state, TranscodeJobState::Queued);
+    assert_eq!(job.source_path, title.to_string_lossy());
+    assert_eq!(job.source_size, 2);
+    assert_eq!(job.output_path, None);
+    assert_eq!(job.output_blake3, None);
+    assert!(job.plan.video.is_some(), "planned from the title's file");
+    assert!(title.exists(), "the title stays as the source");
+    d.f.app
+        .transcode_dispatch_pass()
+        .await
+        .expect("dispatch pass");
+    let start = d.f.started().pop().expect("started");
+    assert_eq!(
+        start.source,
+        crate::transcoding::jobs::TranscodeSource::File {
+            path: title.clone(),
+            size: 2,
+        }
+    );
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+#[tokio::test]
+async fn a_copy_only_disc_job_fails_when_its_import_is_gone_and_keeps_the_disc() {
+    let d = disc_fixture_for(2, false).await;
+    let before = folder_bytes(d.disc_dir.path());
+    d.copy_all(2).await;
+    let job = d.settled().await;
+    assert_eq!(job.state, TranscodeJobState::Failed);
+    assert_eq!(
+        job.reason.as_deref(),
+        Some(crate::transcoding::jobs::refusal::PLACEMENT_FAILED)
+    );
+    assert!(
+        !d.scratch.path().join(&d.job.id).join("title.mkv").exists(),
+        "the title is Scryer's scratch and goes with the job"
+    );
+    assert!(
+        !d.scratch.path().join(&d.job.id).exists(),
+        "the ended job's emptied folder goes"
+    );
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+#[tokio::test]
+async fn a_copy_only_disc_job_ends_placed_when_its_import_already_placed_it() {
+    let d = disc_fixture_for(2, false).await;
+    d.imports
+        .records
+        .lock()
+        .await
+        .push(disc_import_record(ImportStatus::Completed));
+    let before = folder_bytes(d.disc_dir.path());
+    d.copy_all(2).await;
+    let job = d.settled().await;
+    assert_eq!(job.state, TranscodeJobState::Placed);
+    assert_eq!(
+        job.reason_facts,
+        vec![RefusalFact::new(
+            crate::transcoding::jobs::refusal::ORIGINAL_FACT,
+            crate::transcoding::jobs::refusal::ORIGINAL_KEPT,
+        )]
+    );
+    // The import placed it before a stop; its download reads as imported.
+    let recorded = d.submissions.download_tracked_states.lock().await.clone();
+    assert!(
+        recorded.iter().any(|(_, source, state, reason)| {
+            source.is_some()
+                && state == "imported"
+                && reason.as_deref()
+                    == Some(crate::import::workflow::disc_import::DISC_IMPORT_PLACED_TRACKED_STATE_REASON)
+        }),
+        "{recorded:?}"
+    );
+    assert!(!d.scratch.path().join(&d.job.id).join("title.mkv").exists());
+    assert!(
+        !d.scratch.path().join(&d.job.id).exists(),
+        "the ended job's emptied folder goes"
+    );
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+#[tokio::test]
+async fn a_restart_between_items_copies_the_next_item() {
+    let d = disc_fixture(3).await;
+    d.copy_item(&d.f.app, 0).await;
+    d.appended(1).await;
+    let mut app = d.f.app.clone();
+    app.services.config.transcode_queue = Arc::default();
+    app.runtime.jobs.job_run_tracker = crate::JobRunTracker::new();
+    d.copy_item(&app, 1).await;
+    let job = wait_for("the item to be added", || async {
+        let job = d.f.job(&d.job.id).await;
+        (job.disc.as_ref().is_some_and(|disc| disc.appended == 2)
+            && job.state == TranscodeJobState::Queued)
+            .then_some(job)
+    })
+    .await;
+    assert_eq!(job.failed_runs, 0);
+    let items: Vec<usize> = d
+        .assembler
+        .requests
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|request| request.item)
+        .collect();
+    assert_eq!(items, vec![0, 1], "item 0 is not copied again");
+}
+
+#[tokio::test]
+async fn a_seam_failure_ends_the_job_and_leaves_the_disc_as_it_was() {
+    let d = disc_fixture(2).await;
+    let before = folder_bytes(d.disc_dir.path());
+    *d.assembler.fail.lock().unwrap() = Some((
+        crate::transcoding::jobs::DiscAppendFault::SeamCheck,
+        Some(1),
+    ));
+    d.copy_item(&d.f.app, 0).await;
+    let ended = d.ended().await;
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(refusal::DISC_SEAM_CHECK_FAILED)
+    );
+    assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("0"));
+    assert_eq!(fact(&ended, refusal::DISC_TRACK_FACT), Some("1"));
+    assert_eq!(
+        fact(&ended, refusal::JOIN_REASON_FACT),
+        Some("TRANSCODE_JOIN_SYNTHETIC")
+    );
+    let dir = d.scratch.path().join(&d.job.id);
+    assert!(
+        !dir.join("title.mkv").exists(),
+        "the title's file is removed"
+    );
+    assert!(!dir.join("title.mkv.append").exists());
+    assert_eq!(
+        folder_bytes(d.disc_dir.path()),
+        before,
+        "the disc is only read"
+    );
+    let starts = d.f.started().len();
+    d.f.pass().await;
+    assert_eq!(d.f.started().len(), starts, "no further run");
+}
+
+/// The synthetic title with a Dolby Vision enhancement layer on 0x1015,
+/// copied last in every item.
+fn with_dolby_vision(
+    mut disc: crate::transcoding::jobs::disc::DiscRemux,
+) -> crate::transcoding::jobs::disc::DiscRemux {
+    for item in &mut disc.items {
+        item.tracks
+            .push(crate::transcoding::jobs::disc::RemuxTrack::Copy { stream_id: 0x1015 });
+    }
+    disc.dolby_vision_layer = Some(0x1015);
+    disc
+}
+
+#[tokio::test]
+async fn a_dolby_vision_titles_copy_maps_the_layer_last_and_appends_it_with_the_title() {
+    let d = disc_fixture_with(2, false, with_dolby_vision).await;
+    d.imports
+        .records
+        .lock()
+        .await
+        .push(disc_import_record(ImportStatus::Completed));
+    let before = folder_bytes(d.disc_dir.path());
+    d.copy_item(&d.f.app, 0).await;
+    let start =
+        d.f.started()
+            .into_iter()
+            .last()
+            .expect("the first item's run");
+    let spec = crate::transcoding::jobs::pass_spec::pass_spec(&start.pass);
+    let copied: Vec<_> = spec
+        .tracks
+        .iter()
+        .map(|track| match track {
+            scryer_transcode_command::SideTrack::Copy { stream_id, .. } => *stream_id,
+            other => panic!("only copies: {other:?}"),
+        })
+        .collect();
+    assert_eq!(copied, vec![Some(0x1011), Some(0x1100), Some(0x1015)]);
+    assert_eq!(
+        spec.track_outputs(),
+        vec![0..1, 1..2, 2..3],
+        "the layer last"
+    );
+    d.appended(1).await;
+    d.copy_item(&d.f.app, 1).await;
+    let job = d.settled().await;
+    assert_eq!(job.state, TranscodeJobState::Placed);
+    let requests = d.assembler.requests.lock().unwrap().clone();
+    assert_eq!(requests.len(), 2);
+    assert!(
+        requests
+            .iter()
+            .all(|request| request.disc.dolby_vision_layer == Some(0x1015)),
+        "every item is appended with its layer"
+    );
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+#[tokio::test]
+async fn a_dolby_vision_title_queued_with_an_av1_profile_is_encoded_keeping_dolby_vision() {
+    let mut d = disc_fixture_with(2, true, with_dolby_vision).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DolbyVisionTitleAnalyzer);
+    let before = folder_bytes(d.disc_dir.path());
+    d.copy_all(2).await;
+    let job = wait_for("the job to encode the title", || async {
+        let job = d.f.job(&d.job.id).await;
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == crate::transcoding::jobs::disc::DiscStage::Encode)
+            .then_some(job)
+    })
+    .await;
+    assert_eq!(job.state, TranscodeJobState::Queued);
+    assert_eq!(job.reason, None);
+    assert!(
+        job.plan.video.as_ref().expect("video").dolby_vision,
+        "the encode carries the title's Dolby Vision"
+    );
+    let title = d.scratch.path().join(&d.job.id).join("title.mkv");
+    assert!(title.exists(), "the title stays as the source");
+    // The only worker's ffmpeg does not list Dolby Vision for its encoder,
+    // so the encode is not given to it, and the job says so.
+    let starts = d.f.started().len();
+    d.f.pass().await;
+    assert_eq!(d.f.started().len(), starts, "no worker can carry it");
+    assert_eq!(d.f.job(&d.job.id).await.state, TranscodeJobState::Queued);
+    assert_eq!(
+        d.f.waiting_for(&job).await.as_deref(),
+        Some(refusal::WAITING_FOR_DOLBY_VISION_ENCODER)
+    );
+    // A pass that finds nothing new leaves the reason as it is.
+    d.f.pass().await;
+    assert_eq!(
+        d.f.waiting_for(&job).await.as_deref(),
+        Some(refusal::WAITING_FOR_DOLBY_VISION_ENCODER)
+    );
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+/// A Dolby Vision encode whose workers lack only the Dolby Vision listing
+/// waits with its own reason, and the first worker that lists it takes the
+/// job.
+#[tokio::test]
+async fn a_dolby_vision_encode_waits_for_a_worker_whose_ffmpeg_codes_it() {
+    let mut d = disc_fixture_with(2, true, with_dolby_vision).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DolbyVisionTitleAnalyzer);
+    d.copy_all(2).await;
+    let job = wait_for("the job to encode the title", || async {
+        let job = d.f.job(&d.job.id).await;
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == crate::transcoding::jobs::disc::DiscStage::Encode)
+            .then_some(job)
+    })
+    .await;
+    d.f.pass().await;
+    assert_eq!(
+        d.f.waiting_for(&job).await.as_deref(),
+        Some(refusal::WAITING_FOR_DOLBY_VISION_ENCODER)
+    );
+
+    let check_in = software_worker();
+    let mut capabilities = listed_capabilities(&check_in, &[8, 10]);
+    for encoder in &mut capabilities.ffmpeg.video_encoders {
+        encoder.dolby_vision = true;
+    }
+    let coder =
+        d.f.worker_reporting("Dolby Vision box", check_in, capabilities)
+            .await;
+    let starts = d.f.started().len();
+    d.f.pass().await;
+    let started = d.f.link.started.lock().unwrap().clone();
+    assert_eq!(started.len(), starts + 1, "the encode starts");
+    assert_eq!(started[starts].0, coder);
+    let video = started[starts]
+        .1
+        .pass
+        .video
+        .clone()
+        .expect("the video is encoded");
+    assert!(video.dolby_vision, "the encode carries Dolby Vision");
+}
+
+#[tokio::test]
+async fn a_dolby_vision_title_queued_with_a_profile_converting_only_audio_ends_without_encoding() {
+    let mut d = disc_fixture_using(2, DiscProfile::ConvertsAudioOnly, with_dolby_vision).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DolbyVisionTitleAnalyzer);
+    let before = folder_bytes(d.disc_dir.path());
+    d.copy_all(2).await;
+    let job = d.settled().await;
+    assert_eq!(job.state, TranscodeJobState::Failed);
+    assert_eq!(
+        job.reason.as_deref(),
+        Some(refusal::DISC_DOLBY_VISION_NOT_CARRIED)
+    );
+    assert!(
+        !d.scratch.path().join(&d.job.id).join("title.mkv").exists(),
+        "the copied title is Scryer's scratch and goes with the job"
+    );
+    let starts = d.f.started().len();
+    d.f.pass().await;
+    assert_eq!(d.f.started().len(), starts, "nothing is encoded");
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+#[tokio::test]
+async fn a_dolby_vision_layer_the_join_cannot_merge_ends_the_job() {
+    let d = disc_fixture_with(2, false, with_dolby_vision).await;
+    let before = folder_bytes(d.disc_dir.path());
+    *d.assembler.fail.lock().unwrap() =
+        Some((crate::transcoding::jobs::DiscAppendFault::DolbyVision, None));
+    d.copy_item(&d.f.app, 0).await;
+    let ended = d.ended().await;
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(refusal::DISC_DOLBY_VISION_NOT_CARRIED)
+    );
+    assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("0"));
+    assert_eq!(
+        fact(&ended, refusal::JOIN_REASON_FACT),
+        Some("TRANSCODE_JOIN_SYNTHETIC")
+    );
+    assert!(!d.scratch.path().join(&d.job.id).join("title.mkv").exists());
+    assert!(
+        !d.scratch.path().join(&d.job.id).exists(),
+        "the ended job's emptied folder goes"
+    );
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+#[tokio::test]
+async fn a_piece_with_other_tracks_ends_the_job_naming_the_track() {
+    let d = disc_fixture(2).await;
+    *d.assembler.fail.lock().unwrap() =
+        Some((crate::transcoding::jobs::DiscAppendFault::Tracks, Some(2)));
+    d.copy_item(&d.f.app, 0).await;
+    let ended = d.ended().await;
+    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_TRACK_MISMATCH));
+    assert_eq!(fact(&ended, refusal::DISC_TRACK_FACT), Some("2"));
+}
+
+/// A disc job holds room in scratch for the rest of its title and the
+/// largest item's piece through its whole copy: the room shrinks as items
+/// are added, counts against every other job's space check but not its own,
+/// is rebuilt from the stored count after a restart, and goes when the title
+/// is copied.
+#[tokio::test]
+async fn a_disc_job_holds_its_title_s_room_until_the_title_is_copied() {
+    let d = disc_fixture(3).await;
+    let queue = d.f.app.transcode_queue();
+    // Three items of 768 bytes.
+    assert_eq!(queue.disc_scratch_held(&d.job.id), None);
+    d.copy_item(&d.f.app, 0).await;
+    d.appended(1).await;
+    assert_eq!(queue.disc_scratch_held(&d.job.id), Some(2 * 768 + 768));
+
+    let mut floored = d.f.app.clone();
+    floored.services.config.transcode_scratch_floor = 1;
+    queue.set_scratch_free(2 * 768 + 768);
+    assert!(
+        !floored.transcode_scratch_room("synthetic-other-job").await,
+        "the held room is used"
+    );
+    assert!(
+        floored.transcode_scratch_room(&d.job.id).await,
+        "the job's own pieces fit in the room it holds"
+    );
+    queue.set_scratch_free(2 * 768 + 768 + 1);
+    assert!(floored.transcode_scratch_room("synthetic-other-job").await);
+
+    d.copy_item(&d.f.app, 1).await;
+    d.appended(2).await;
+    assert_eq!(queue.disc_scratch_held(&d.job.id), Some(768 + 768));
+
+    // A new process rebuilds the room from the stored count when it reads
+    // the queue, without a space check.
+    let app = restarted(&d.f);
+    let again = app.transcode_queue();
+    assert_eq!(again.disc_scratch_held(&d.job.id), None);
+    app.open_disc_import_copy("import-synthetic")
+        .await
+        .expect("queue read");
+    assert_eq!(again.disc_scratch_held(&d.job.id), Some(768 + 768));
+
+    d.copy_item(&d.f.app, 2).await;
+    wait_for("the title to be copied", || async {
+        let job = d.f.job(&d.job.id).await;
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.appended == 3)
+            .then_some(())
+    })
+    .await;
+    assert_eq!(queue.disc_scratch_held(&d.job.id), None);
+}
+
+/// A disc Scryer unpacked from a download's archives is read where it lies,
+/// in the download's extraction workspace. While its disc job is open the
+/// workspace stays: on the download's import settling, through the sweep of
+/// settled downloads, and after a restart. Once the job ends the sweep
+/// removes it as before. Other workspaces and files are swept as they are
+/// without a disc job.
+#[cfg(feature = "runtime-archives")]
+#[tokio::test]
+async fn an_open_disc_job_keeps_the_extraction_workspace_its_disc_lies_in() {
+    open_disc_job_keeps_its_workspace(false).await;
+}
+
+/// The same when the library is reached through a link: a picked disc is
+/// stored by its resolved path, its workspace by the path through the link.
+#[cfg(all(unix, feature = "runtime-archives"))]
+#[tokio::test]
+async fn an_open_disc_job_keeps_a_workspace_reached_through_a_link() {
+    open_disc_job_keeps_its_workspace(true).await;
+}
+
+#[cfg(feature = "runtime-archives")]
+async fn open_disc_job_keeps_its_workspace(through_a_link: bool) {
+    use crate::import::archive_extraction::{
+        ARCHIVE_EXTRACTION_DIR_NAME, DownloadExtractionKey, settle_download_extraction,
+        sweep_settled_download_extractions,
+    };
+    let folder = tempfile::tempdir().expect("folder");
+    let library = folder.path().join("library");
+    std::fs::create_dir(&library).expect("library");
+    #[cfg(unix)]
+    let library = if through_a_link {
+        let link = folder.path().join("library-link");
+        std::os::unix::fs::symlink(&library, &link).expect("link");
+        link
+    } else {
+        library
+    };
+    let key = |item: &str| DownloadExtractionKey::new(Some("client-1"), item).expect("key");
+    let disc_key = key("synthetic-disc-item");
+    let workspace =
+        crate::archive_extractor::create_test_download_workspace(&disc_key.destination(&library));
+    let disc_root = if through_a_link {
+        std::fs::canonicalize(&workspace).expect("resolved")
+    } else {
+        workspace.clone()
+    }
+    .join("Synthetic.Disc");
+    let other_key = key("synthetic-other-item");
+    let other =
+        crate::archive_extractor::create_test_download_workspace(&other_key.destination(&library));
+    std::fs::write(other.join("Other.Feature.mkv"), b"other").expect("other");
+    let operator_file = library
+        .join(ARCHIVE_EXTRACTION_DIR_NAME)
+        .join("Operator.Notes.txt");
+    std::fs::write(&operator_file, b"operator").expect("operator file");
+    let d = disc_fixture_using(2, DiscProfile::CopiesOnly, |_| {
+        synthetic_disc(&disc_root, 2)
+    })
+    .await;
+    let before = folder_bytes(&disc_root);
+    let app = &d.f.app;
+    let mut now = Utc::now();
+    app.runtime.environment.set_fixed_now_for_tests(Some(now));
+    for (key, root) in [(&disc_key, &workspace), (&other_key, &other)] {
+        key.save_in(
+            app,
+            &key.test_record(root, crate::ArchiveExtractionState::Extracted, now),
+        )
+        .await;
+    }
+    let past_retention = |app: &AppUseCase, now: &mut chrono::DateTime<Utc>| {
+        *now += crate::import::archive_extraction::SETTLED_WORKSPACE_RETENTION
+            + chrono::Duration::minutes(1);
+        app.runtime.environment.set_fixed_now_for_tests(Some(*now));
+    };
+
+    // The download's import settles while its title waits to be copied.
+    settle_download_extraction(app, &disc_key, true).await;
+    settle_download_extraction(app, &other_key, false).await;
+    app.runtime
+        .imports
+        .archive_workspace_upkeep
+        .drain_removals()
+        .await;
+    assert_eq!(folder_bytes(&disc_root), before, "kept while queued");
+    assert!(disc_key.record_in(app).await.is_some());
+
+    past_retention(app, &mut now);
+    let swept = sweep_settled_download_extractions(app)
+        .await
+        .expect("sweep");
+    assert_eq!((swept.removed, swept.deferred), (1, 1));
+    assert_eq!(folder_bytes(&disc_root), before, "kept through the sweep");
+    assert!(
+        !other.exists(),
+        "a workspace without a disc job goes as before"
+    );
+    assert!(other_key.record_in(app).await.is_none());
+
+    // A new process reads the open job from the store.
+    let app = restarted(&d.f);
+    past_retention(&app, &mut now);
+    let swept = sweep_settled_download_extractions(&app)
+        .await
+        .expect("sweep");
+    assert_eq!((swept.removed, swept.deferred), (0, 1));
+    assert_eq!(folder_bytes(&disc_root), before, "kept after a restart");
+
+    // The job ends: the workspace goes on the sweep's next due pass.
+    app.cancel_transcode_job(&d.f.admin, &d.job.id)
+        .await
+        .expect("cancelled");
+    past_retention(&app, &mut now);
+    let swept = sweep_settled_download_extractions(&app)
+        .await
+        .expect("sweep");
+    assert_eq!((swept.removed, swept.deferred), (1, 0));
+    assert!(!workspace.exists(), "removed once the job ended");
+    assert!(disc_key.record_in(&app).await.is_none());
+    assert!(operator_file.exists(), "a neighbouring file stays");
+    assert!(d.disc_dir.path().join("BDMV").exists());
+}
+
+/// A disc job that fails or is cancelled during its copy gives its room
+/// back.
+#[tokio::test]
+async fn a_disc_job_that_ends_during_its_copy_gives_its_room_back() {
+    let d = disc_fixture(3).await;
+    let queue = d.f.app.transcode_queue();
+    d.copy_item(&d.f.app, 0).await;
+    d.appended(1).await;
+    assert!(queue.disc_scratch_held(&d.job.id).is_some());
+    *d.assembler.fail.lock().unwrap() =
+        Some((crate::transcoding::jobs::DiscAppendFault::Other, None));
+    d.copy_item(&d.f.app, 1).await;
+    assert_eq!(
+        d.ended().await.reason.as_deref(),
+        Some(refusal::DISC_APPEND_FAILED)
+    );
+    assert_eq!(queue.disc_scratch_held(&d.job.id), None);
+
+    let d = disc_fixture(3).await;
+    let queue = d.f.app.transcode_queue();
+    d.copy_item(&d.f.app, 0).await;
+    d.appended(1).await;
+    assert!(queue.disc_scratch_held(&d.job.id).is_some());
+    d.f.app
+        .cancel_transcode_job(&d.f.admin, &d.job.id)
+        .await
+        .expect("cancelled");
+    assert_eq!(queue.disc_scratch_held(&d.job.id), None);
+}
+
+/// Give `path` `seconds` as its modification time.
+fn set_modified(path: &std::path::Path, seconds: u64) {
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .expect("opened")
+        .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds))
+        .expect("time set");
+}
+
+/// A clip rewritten at its own size, its name and size as they were, is
+/// another file: the item is not added and the job ends as changed.
+#[tokio::test]
+async fn a_clip_rewritten_at_its_size_ends_the_job() {
+    let d = disc_fixture(2).await;
+    let job = d.f.job(&d.job.id).await;
+    let disc = job.disc.as_ref().expect("disc");
+    assert_eq!(disc.clip_records.len(), 2, "one record per clip played");
+    d.copy_item(&d.f.app, 0).await;
+    d.appended(1).await;
+    let clip = d
+        .disc_dir
+        .path()
+        .join("BDMV")
+        .join("STREAM")
+        .join("00001.m2ts");
+    std::fs::write(&clip, vec![7u8; 1000]).expect("rewritten");
+    set_modified(&clip, 1_700_000_000);
+    d.copy_item(&d.f.app, 1).await;
+    let ended = d.ended().await;
+    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_SOURCE_CHANGED));
+    assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("1"));
+    assert_eq!(
+        d.assembler.requests.lock().unwrap().len(),
+        1,
+        "the rewritten item is not added"
+    );
+}
+
+/// A disc folder made of links, as a linked library keeps one: each clip
+/// is recorded by the file its link reaches. Items whose files are as they
+/// were are added; a target rewritten behind an untouched link ends the job
+/// as changed, and nothing of the disc or its targets is written.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_linked_clip_is_held_to_the_file_its_link_reaches() {
+    let targets = tempfile::tempdir().expect("targets");
+    let d = disc_fixture_with(3, true, |disc| {
+        let stream = std::path::Path::new(&disc.root).join("BDMV").join("STREAM");
+        for item in &disc.items {
+            let name = item.clip_path.rsplit('/').next().expect("name");
+            let target = targets.path().join(name);
+            std::fs::rename(stream.join(name), &target).expect("moved aside");
+            std::os::unix::fs::symlink(&target, stream.join(name)).expect("linked");
+        }
+        disc
+    })
+    .await;
+    assert_eq!(
+        d.f.job(&d.job.id)
+            .await
+            .disc
+            .expect("disc")
+            .clip_records
+            .len(),
+        3
+    );
+    d.copy_item(&d.f.app, 0).await;
+    d.appended(1).await;
+    d.copy_item(&d.f.app, 1).await;
+    d.appended(2).await;
+    let link = d
+        .disc_dir
+        .path()
+        .join("BDMV")
+        .join("STREAM")
+        .join("00002.m2ts");
+    let link_text = std::fs::read_link(&link).expect("link");
+    let target = targets.path().join("00002.m2ts");
+    std::fs::write(&target, vec![9u8; 1000]).expect("rewritten");
+    set_modified(&target, 1_700_000_000);
+    d.copy_item(&d.f.app, 2).await;
+    let ended = d.ended().await;
+    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_SOURCE_CHANGED));
+    assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("2"));
+    assert_eq!(d.assembler.requests.lock().unwrap().len(), 2);
+    // The link itself is left as it was: only what it reaches changed.
+    assert_eq!(std::fs::read_link(&link).expect("link"), link_text);
+}
+
+/// A clip that does not read is not a changed clip: the job ends as an
+/// append that failed, and the clip is not taken for another file.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_unreadable_clip_is_not_a_changed_one() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = disc_fixture(2).await;
+    d.copy_item(&d.f.app, 0).await;
+    d.appended(1).await;
+    let stream = d.disc_dir.path().join("BDMV").join("STREAM");
+    std::fs::set_permissions(&stream, std::fs::Permissions::from_mode(0o000)).expect("locked");
+    d.copy_item(&d.f.app, 1).await;
+    let ended = d.ended().await;
+    std::fs::set_permissions(&stream, std::fs::Permissions::from_mode(0o755)).expect("unlocked");
+    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_APPEND_FAILED));
+    assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("1"));
+    assert_eq!(d.assembler.requests.lock().unwrap().len(), 1);
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_clip_that_changed_size_ends_the_job() {
+    let d = disc_fixture(2).await;
+    d.copy_item(&d.f.app, 0).await;
+    d.appended(1).await;
+    std::fs::write(
+        d.disc_dir
+            .path()
+            .join("BDMV")
+            .join("STREAM")
+            .join("00001.m2ts"),
+        vec![1u8; 900],
+    )
+    .expect("changed");
+    d.copy_item(&d.f.app, 1).await;
+    let ended = d.ended().await;
+    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_SOURCE_CHANGED));
+    assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("1"));
+    assert_eq!(
+        d.assembler.requests.lock().unwrap().len(),
+        1,
+        "the changed item is not added"
+    );
+}
+
+/// The synthetic disc import as an import that queued its copy leaves it:
+/// held, waiting for the copy, the download's sources kept.
+fn queued_disc_import_record() -> ImportRecord {
+    let now = Utc::now();
+    let mut record = disc_import_record(ImportStatus::Skipped);
+    record.payload_json = serde_json::json!({ "archive_processing_pending": true }).to_string();
+    record.result_json = Some(
+        serde_json::json!({
+            "import_id": "import-synthetic",
+            "decision": "skipped",
+            "skip_reason": "policy_mismatch",
+            "title_id": "title-synthetic",
+            "source_path": "/synthetic-disc/BDMV/STREAM/00000.m2ts",
+            "episode_ids": [],
+            "error_message": "The film is being copied.",
+            "reason_code": crate::error_reasons::import::DISC_REMUX_QUEUED,
+            "started_at": now,
+            "completed_at": now,
+        })
+        .to_string(),
+    );
+    record
+}
+
+impl DiscFixture {
+    /// The synthetic import's record and its result.
+    async fn import(&self) -> (ImportRecord, scryer_domain::ImportResult) {
+        let record = self
+            .imports
+            .records
+            .lock()
+            .await
+            .iter()
+            .find(|record| record.id == "import-synthetic")
+            .cloned()
+            .expect("the import");
+        let result = serde_json::from_str(record.result_json.as_deref().expect("a result"))
+            .expect("an automatic import's result");
+        (record, result)
+    }
+
+    /// Assert the import says its copy ended as `state` with `reason`, and
+    /// is otherwise held as before.
+    async fn assert_copy_ended(&self, state: &str, reason: Option<&str>) {
+        let (record, result) = self.import().await;
+        assert_eq!(record.status, ImportStatus::Skipped, "still held");
+        assert_eq!(
+            result.reason_code.as_deref(),
+            Some(crate::error_reasons::import::DISC_REMUX_ENDED),
+            "{result:?}"
+        );
+        assert_eq!(
+            result.disc_copy_end,
+            Some(scryer_domain::DiscCopyEnd {
+                job_id: self.job.id.clone(),
+                state: state.to_string(),
+                reason_code: reason.map(str::to_string),
+            })
+        );
+        assert_eq!(result.decision, scryer_domain::ImportDecision::Skipped);
+        assert!(!result.release_burned, "nothing is blocklisted");
+        assert!(
+            record
+                .payload_json
+                .contains("\"archive_processing_pending\":true"),
+            "the download keeps its sources: {}",
+            record.payload_json
+        );
+        let overlay = crate::integration::workflow::import_record_result_overlay(&record);
+        assert_eq!(
+            overlay.reason_code.as_deref(),
+            Some(crate::error_reasons::import::DISC_REMUX_ENDED),
+            "the queue row reads the ended copy"
+        );
+    }
+}
+
+/// A disc copy that fails settles its import with the job's own reason; the
+/// import stays held and the disc is untouched.
+#[tokio::test]
+async fn a_failed_disc_copy_settles_its_import_with_the_jobs_reason() {
+    let d = disc_fixture(2).await;
+    d.imports
+        .records
+        .lock()
+        .await
+        .push(queued_disc_import_record());
+    let before = folder_bytes(d.disc_dir.path());
+    *d.assembler.fail.lock().unwrap() = Some((
+        crate::transcoding::jobs::DiscAppendFault::SeamCheck,
+        Some(1),
+    ));
+    d.copy_item(&d.f.app, 0).await;
+    let ended = d.ended().await;
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(refusal::DISC_SEAM_CHECK_FAILED)
+    );
+    d.assert_copy_ended("failed", Some(refusal::DISC_SEAM_CHECK_FAILED))
+        .await;
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+/// A disc copy a worker refuses settles its import with the refusal.
+#[tokio::test]
+async fn a_refused_disc_copy_settles_its_import_with_the_refusal() {
+    let d = disc_fixture(2).await;
+    d.imports
+        .records
+        .lock()
+        .await
+        .push(queued_disc_import_record());
+    d.f.app
+        .transcode_dispatch_pass()
+        .await
+        .expect("dispatch pass");
+    assert_eq!(d.f.job(&d.job.id).await.state, TranscodeJobState::Running);
+    d.f.app
+        .transcode_job_refused_by_worker(
+            &d.worker,
+            &d.job.id,
+            crate::transcoding::jobs::TranscodeWorkerRefusal::SourceSizeOutOfRange,
+        )
+        .await
+        .expect("handled");
+    assert_eq!(d.f.job(&d.job.id).await.state, TranscodeJobState::Refused);
+    d.assert_copy_ended("refused", Some(refusal::SOURCE_SIZE_OUT_OF_RANGE))
+        .await;
+}
+
+/// A disc copy Scryer stopped in the middle of is failed at the restart,
+/// and its import is settled in the same pass that ends it.
+#[tokio::test]
+async fn a_disc_copy_that_died_with_scryer_settles_its_import_at_the_restart() {
+    let d = disc_fixture(2).await;
+    d.imports
+        .records
+        .lock()
+        .await
+        .push(queued_disc_import_record());
+    d.f.pass().await;
+    let mut died = d.f.job(&d.job.id).await;
+    assert_eq!(died.state, TranscodeJobState::Running);
+    died.worker_id = Some(crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID.to_string());
+    d.f.jobs.inner.update(&died, None).await.expect("stored");
+
+    let app = restarted(&d.f);
+    app.transcode_dispatch_pass().await.expect("dispatch pass");
+
+    let failed = read_job(&app, &d.f, &d.job.id).await;
+    assert_eq!(failed.state, TranscodeJobState::Failed);
+    assert_eq!(failed.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
+    d.assert_copy_ended("failed", Some(refusal::DIED_WITH_SCRYER))
+        .await;
+}
+
+/// The import learns of a job's end before the end is stored. Scryer
+/// stopping in between leaves the job open and the import settled; the job
+/// then ends at its next end, and the import follows it to that end.
+#[tokio::test]
+async fn an_import_settled_before_its_jobs_end_was_stored_follows_the_job_after_a_restart() {
+    let d = disc_fixture(2).await;
+    d.imports
+        .records
+        .lock()
+        .await
+        .push(queued_disc_import_record());
+    // The state a stop between the two writes leaves: the import says the
+    // job was cancelled, the job is still queued.
+    crate::import::workflow::disc_import::settle_ended_disc_copies(
+        &d.f.app,
+        &[crate::import::workflow::disc_import::EndedDiscCopy {
+            import_id: "import-synthetic".to_string(),
+            end: scryer_domain::DiscCopyEnd {
+                job_id: d.job.id.clone(),
+                state: "cancelled".to_string(),
+                reason_code: None,
+            },
+        }],
+    )
+    .await
+    .expect("settled");
+    assert_eq!(d.f.job(&d.job.id).await.state, TranscodeJobState::Queued);
+
+    let app = restarted(&d.f);
+    *d.assembler.fail.lock().unwrap() = Some((
+        crate::transcoding::jobs::DiscAppendFault::SeamCheck,
+        Some(1),
+    ));
+    d.copy_item(&app, 0).await;
+    let ended = d.ended().await;
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(refusal::DISC_SEAM_CHECK_FAILED)
+    );
+    d.assert_copy_ended("failed", Some(refusal::DISC_SEAM_CHECK_FAILED))
+        .await;
+}
+
+/// An import the copy did not leave waiting for it is not touched when the
+/// job ends: here a placed one, and one a later attempt rewrote.
+#[tokio::test]
+async fn a_disc_copys_end_leaves_an_import_that_no_longer_waits_for_it() {
+    for status in [ImportStatus::Completed, ImportStatus::Skipped] {
+        let d = disc_fixture(2).await;
+        let mut record = queued_disc_import_record();
+        record.status = status;
+        let mut result: serde_json::Value =
+            serde_json::from_str(record.result_json.as_deref().unwrap()).unwrap();
+        if status == ImportStatus::Skipped {
+            result["reason_code"] = crate::error_reasons::import::DISC_TITLE_UNCLEAR.into();
+        }
+        record.result_json = Some(result.to_string());
+        let stored = record.result_json.clone();
+        d.imports.records.lock().await.push(record);
+        d.f.app
+            .cancel_transcode_job_now(&d.job.id)
+            .await
+            .expect("cancelled");
+        assert_eq!(d.f.job(&d.job.id).await.state, TranscodeJobState::Cancelled);
+        let (record, _) = d.import().await;
+        assert_eq!(record.status, status);
+        assert_eq!(record.result_json, stored, "{status:?} is left as it was");
+    }
+}
+
+/// A job whose local run died with Scryer leaves its pieces and run folder
+/// in the job's own scratch folder; the restart that fails the job clears
+/// them by the names runs build. An unknown name in the job's folder or in a
+/// run folder, and another job's folder, stay.
+#[tokio::test]
+async fn a_restart_clears_what_a_dead_local_run_left_and_keeps_the_rest() {
+    let d = disc_fixture(2).await;
+    d.imports
+        .records
+        .lock()
+        .await
+        .push(queued_disc_import_record());
+    d.f.pass().await;
+    let mut died = d.f.job(&d.job.id).await;
+    assert_eq!(died.state, TranscodeJobState::Running);
+    died.worker_id = Some(crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID.to_string());
+    d.f.jobs.inner.update(&died, None).await.expect("stored");
+
+    let job_dir = d.scratch.path().join(&d.job.id);
+    let run_dir = job_dir.join("run-1");
+    std::fs::create_dir_all(&run_dir).expect("run folder");
+    std::fs::write(job_dir.join("r1-side.part"), b"side").expect("side part");
+    std::fs::write(job_dir.join("r1-v0.part"), b"segment part").expect("segment part");
+    std::fs::write(job_dir.join("r1-v1.mkv"), b"unrecorded piece").expect("piece");
+    std::fs::write(run_dir.join("v0000.mkv"), b"segment").expect("segment");
+    std::fs::write(
+        run_dir.join(scryer_transcode_command::translate::SEGMENT_LIST),
+        b"csv",
+    )
+    .expect("list");
+    // Names no run builds.
+    std::fs::write(job_dir.join("operator-notes.txt"), b"keep").expect("neighbour");
+    std::fs::write(job_dir.join("r1-side.part.bak"), b"keep").expect("lookalike");
+    let lookalike = job_dir.join("run-1b");
+    std::fs::create_dir_all(&lookalike).expect("lookalike folder");
+    std::fs::write(lookalike.join("v0000.mkv"), b"keep").expect("lookalike segment");
+    let other = d.scratch.path().join("other-job");
+    std::fs::create_dir_all(&other).expect("other job");
+    std::fs::write(other.join("r1-side.part"), b"keep").expect("other job's part");
+
+    let app = restarted(&d.f);
+    app.transcode_dispatch_pass().await.expect("dispatch pass");
+    let failed = read_job(&app, &d.f, &d.job.id).await;
+    assert_eq!(failed.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
+
+    let mut left: Vec<String> = std::fs::read_dir(&job_dir)
+        .expect("the folder stays for what it still holds")
+        .map(|entry| {
+            entry
+                .expect("entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    left.sort();
+    assert_eq!(
+        left,
+        vec!["operator-notes.txt", "r1-side.part.bak", "run-1b"]
+    );
+    assert!(lookalike.join("v0000.mkv").exists());
+    assert!(
+        other.join("r1-side.part").exists(),
+        "another job's folder stays"
+    );
+}
+
+/// Scryer stopped after the import placed a disc's title and before the
+/// job ended: the restart's check finds the import placed, ends the job
+/// placed and tells the download's row it is imported.
+#[tokio::test]
+async fn a_restart_after_a_disc_title_was_placed_settles_the_downloads_row() {
+    let d = disc_fixture_for(2, false).await;
+    d.imports
+        .records
+        .lock()
+        .await
+        .push(disc_import_record(ImportStatus::Completed));
+    let mut cut_off = d.f.job(&d.job.id).await;
+    cut_off.state = TranscodeJobState::Assembling;
+    cut_off.worker_id = None;
+    cut_off.output_path = Some(
+        d.scratch
+            .path()
+            .join(&d.job.id)
+            .join("title.mkv")
+            .to_string_lossy()
+            .into_owned(),
+    );
+    cut_off.output_size = Some(1024);
+    cut_off.output_blake3 = Some(blake3::hash(b"synthetic title").to_hex().to_string());
+    d.f.jobs.inner.update(&cut_off, None).await.expect("stored");
+
+    let app = restarted(&d.f);
+    app.transcode_dispatch_pass().await.expect("dispatch pass");
+    let job = wait_for("the check to end the job", || async {
+        let job = d.f.job(&d.job.id).await;
+        (job.state == TranscodeJobState::Placed).then_some(job)
+    })
+    .await;
+    assert_eq!(job.state, TranscodeJobState::Placed);
+    let recorded = d.submissions.download_tracked_states.lock().await.clone();
+    assert!(
+        recorded.iter().any(|(_, _, state, reason)| {
+            state == "imported"
+                && reason.as_deref()
+                    == Some(crate::import::workflow::disc_import::DISC_IMPORT_PLACED_TRACKED_STATE_REASON)
+        }),
+        "{recorded:?}"
+    );
+}
+
+// ── Turned off by the environment ───────────────────────────────────────────
+
+/// `f`'s instance with transcoding turned off by the environment, over the
+/// same stores and a queue that is not loaded yet, as a restart with
+/// `SCRYER_DISABLE_TRANSCODING` set would find them.
+fn disabled_instance(f: &Fixture) -> AppUseCase {
+    let mut app = f
+        .app
+        .with_test_overrides(|services| services.with_transcoding_disabled_by_environment(true));
+    app.services.config.transcode_queue = Arc::default();
+    app.runtime.jobs.job_run_tracker = crate::JobRunTracker::new();
+    app
+}
+
+fn assert_disabled<T: std::fmt::Debug>(result: AppResult<T>, what: &str) {
+    let error = result.expect_err(what);
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT),
+        "{what}: {error}"
+    );
+}
+
+#[tokio::test]
+async fn a_disabled_instance_starts_nothing_and_an_enabled_one_then_picks_the_job_up() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    let stored_before = f.jobs.get(&job.id).await.unwrap().unwrap();
+    let writes = f.jobs.writes();
+
+    let disabled = disabled_instance(&f);
+    assert!(disabled.transcoding_disabled_by_environment());
+    // The dispatcher returns at once: nothing to stop.
+    tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        disabled.run_transcode_dispatcher(tokio_util::sync::CancellationToken::new()),
+    )
+    .await
+    .expect("the dispatcher does not run");
+    disabled
+        .transcode_dispatch_pass()
+        .await
+        .expect("a pass does nothing");
+    assert!(f.started().is_empty(), "no job is given to the worker");
+    assert_eq!(f.jobs.writes(), writes, "no job is written");
+    assert_eq!(
+        f.jobs.get(&job.id).await.unwrap().unwrap(),
+        stored_before,
+        "the job is left as it was"
+    );
+    assert!(f.transcode_runs().await.is_empty(), "no run is started");
+
+    // The instance without the switch, over the same store and worker, takes
+    // the job.
+    assert!(!f.app.transcoding_disabled_by_environment());
+    f.pass().await;
+    assert_eq!(f.link.started_on(&job.id), vec![(worker, 1)]);
+    assert_eq!(
+        f.jobs.get(&job.id).await.unwrap().unwrap().state,
+        TranscodeJobState::Running
+    );
+}
+
+#[tokio::test]
+async fn a_disabled_instance_refuses_what_starts_or_sets_up_transcoding() {
+    use crate::transcoding::executors::ExecutorRef;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let file = f.media_file("file-a").await;
+    let app = disabled_instance(&f);
+    let admin = &f.admin;
+
+    assert_disabled(
+        app.queue_transcode_job(admin, &file, &profile).await,
+        "queue a job",
+    );
+    let draft = || TranscodeProfileDraft {
+        name: "Synthetic".to_string(),
+        encoder: TranscodeEncoder::RemoteWorker,
+        level: crate::transcode_profiles::TranscodeLevel::Simple,
+        video: Some(simple_video()),
+        audio: Some(simple_audio()),
+    };
+    assert_disabled(
+        app.create_transcode_profile(admin, draft()).await,
+        "create a profile",
+    );
+    assert_disabled(
+        app.update_transcode_profile(admin, &profile, draft()).await,
+        "update a profile",
+    );
+    assert_disabled(
+        app.set_quality_profile_transcoding(
+            admin,
+            "synthetic-quality-profile",
+            Some((
+                profile.clone(),
+                Some(crate::transcode_profiles::TranscodeOriginal::Keep),
+            )),
+        )
+        .await,
+        "name a profile in a quality profile",
+    );
+    assert_disabled(
+        app.register_transcode_worker(admin, "Another").await,
+        "register a worker",
+    );
+    assert_disabled(
+        app.rename_transcode_worker(admin, &worker, "Renamed").await,
+        "rename a worker",
+    );
+    assert_disabled(
+        app.release_transcode_worker_parked_job(admin, &worker, "synthetic-job")
+            .await,
+        "release a parked job",
+    );
+    assert_disabled(
+        app.set_transcode_executor_threads(
+            admin,
+            &ExecutorRef::Worker(worker.clone()),
+            crate::transcoding::threads::ExecutorThreadsInput {
+                automatic: true,
+                count: None,
+            },
+        )
+        .await,
+        "set a thread count",
+    );
+    assert_disabled(
+        app.set_transcode_storage_mappings(
+            admin,
+            &ExecutorRef::Worker(worker.clone()),
+            vec![crate::transcoding::storage_mappings::StorageMappingInput {
+                scryer_prefix: "/synthetic-library".to_string(),
+                host_prefix: "/mnt/synthetic".to_string(),
+            }],
+        )
+        .await,
+        "add a storage mapping",
+    );
+    assert_disabled(
+        app.update_transcode_settings(admin, TranscodeSettings::default())
+            .await,
+        "unpause transcoding",
+    );
+    assert_disabled(
+        app.set_transcode_local_ffmpeg_enabled(admin, true).await,
+        "turn the local ffmpeg on",
+    );
+    assert_disabled(
+        app.install_transcode_managed_ffmpeg(admin).await,
+        "install ffmpeg",
+    );
+    assert_disabled(
+        app.check_transcode_managed_ffmpeg_update(admin).await,
+        "look for an ffmpeg update",
+    );
+    assert_disabled(
+        app.update_transcode_managed_ffmpeg(admin).await,
+        "update ffmpeg",
+    );
+    assert_disabled(
+        app.set_transcode_managed_ffmpeg_auto_update(admin, true)
+            .await,
+        "turn auto-update on",
+    );
+    let host = || crate::transcoding::ssh_hosts::TranscodeSshHostInput {
+        name: "Synthetic host".to_string(),
+        proxy_config_id: "synthetic-proxy".to_string(),
+        ffmpeg_path: None,
+        scratch_dir: "/synthetic-scratch".to_string(),
+        is_enabled: true,
+    };
+    assert_disabled(
+        app.create_transcode_ssh_host(admin, host()).await,
+        "add an SSH host",
+    );
+    assert_disabled(
+        app.update_transcode_ssh_host(admin, "synthetic-host", host())
+            .await,
+        "change an SSH host",
+    );
+    assert_disabled(
+        app.set_transcode_ssh_host_enabled(admin, "synthetic-host", true)
+            .await,
+        "turn an SSH host on",
+    );
+    assert_disabled(
+        app.probe_transcode_ssh_host(admin, "synthetic-host").await,
+        "probe an SSH host",
+    );
+
+    // Permission is checked first: a caller without it gets that refusal.
+    let mut user = test_admin_user();
+    user.authorization.app = AppPermissionMask::from_permissions([AppPermission::ManageUsers]);
+    let error = app
+        .queue_transcode_job(&user, &file, &profile)
+        .await
+        .expect_err("refused");
+    assert_ne!(
+        error.validation_reason(),
+        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT)
+    );
+    let error = app
+        .create_transcode_profile(&user, draft())
+        .await
+        .expect_err("refused");
+    assert_ne!(
+        error.validation_reason(),
+        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT)
+    );
+    assert!(f.started().is_empty());
+}
+
+#[tokio::test]
+async fn a_disabled_instance_still_stops_and_removes() {
+    use crate::transcoding::executors::ExecutorRef;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    f.map_storage(&worker, "/synthetic-library", "/mnt/synthetic")
+        .await;
+    let first = f.queue(&f.media_file("file-a").await, &profile).await;
+    let second = f.queue(&f.media_file("file-b").await, &profile).await;
+    let app = disabled_instance(&f);
+    let admin = &f.admin;
+
+    // Pausing a waiting job works; resuming it is refused and leaves it.
+    assert_eq!(
+        app.pause_transcode_job(admin, &second.id)
+            .await
+            .expect("paused")
+            .state,
+        TranscodeJobState::Paused
+    );
+    assert_disabled(
+        app.resume_transcode_job(admin, &second.id).await,
+        "resume a job",
+    );
+    assert_eq!(f.job(&second.id).await.state, TranscodeJobState::Paused);
+
+    // A waiting job is cancelled with no dispatcher running.
+    let cancelled = app
+        .cancel_transcode_job(admin, &first.id)
+        .await
+        .expect("cancelled");
+    assert_eq!(cancelled.state, TranscodeJobState::Cancelled);
+
+    // Saves that only stop or remove go through.
+    let stored = app.get_transcode_settings(admin).await.unwrap().settings;
+    app.update_transcode_settings(
+        admin,
+        TranscodeSettings {
+            paused: true,
+            schedule: stored.schedule,
+        },
+    )
+    .await
+    .expect("paused transcoding");
+    let mappings = app
+        .transcode_storage_mappings_for(&ExecutorRef::Worker(worker.clone()))
+        .await
+        .unwrap();
+    assert_eq!(mappings.len(), 1);
+    app.set_transcode_storage_mappings(
+        admin,
+        &ExecutorRef::Worker(worker.clone()),
+        vec![crate::transcoding::storage_mappings::StorageMappingInput {
+            scryer_prefix: mappings[0].scryer_prefix.clone(),
+            host_prefix: mappings[0].host_prefix.clone(),
+        }],
+    )
+    .await
+    .expect("a save that keeps a stored mapping");
+    app.set_transcode_storage_mappings(admin, &ExecutorRef::Worker(worker.clone()), Vec::new())
+        .await
+        .expect("mappings removed");
+    app.set_transcode_local_ffmpeg_enabled(admin, false)
+        .await
+        .expect("local ffmpeg turned off");
+    app.set_transcode_managed_ffmpeg_auto_update(admin, false)
+        .await
+        .expect("auto-update turned off");
+    app.set_quality_profile_transcoding(admin, "synthetic-quality-profile", None)
+        .await
+        .ok();
+    app.revoke_transcode_worker(admin, &worker)
+        .await
+        .expect("worker revoked");
+    app.remove_transcode_worker(admin, &worker)
+        .await
+        .expect("worker removed");
+    app.delete_transcode_profile(admin, &profile)
+        .await
+        .expect("profile deleted");
+    assert!(f.started().is_empty(), "nothing was started");
+}
+
+#[tokio::test]
+async fn a_disabled_instance_reads_open_jobs_without_changing_them() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    let running = f.jobs.get(&job.id).await.unwrap().unwrap();
+    assert_eq!(running.state, TranscodeJobState::Running);
+    let writes = f.jobs.writes();
+
+    let app = disabled_instance(&f);
+    let listed = app
+        .list_transcode_jobs(&f.admin, TranscodeJobQuery::default())
+        .await
+        .expect("jobs read");
+    assert!(listed.jobs.iter().any(|listed| listed.id == job.id));
+    assert!(
+        app.open_disc_job_roots().await.unwrap().is_empty(),
+        "the open jobs are read"
+    );
+    assert_eq!(f.jobs.writes(), writes, "reading them writes nothing");
+    assert_eq!(f.jobs.get(&job.id).await.unwrap().unwrap(), running);
+}
+
+#[tokio::test]
+async fn started_jobs_show_why_they_wait_on_a_disabled_instance_and_can_be_cancelled() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let mut jobs = Vec::new();
+    for (worker, file) in [("One", "file-a"), ("Two", "file-b"), ("Three", "file-c")] {
+        f.worker(worker, software_worker()).await;
+        jobs.push(f.queue(&f.media_file(file).await, &profile).await);
+    }
+    let waiting = f.queue(&f.media_file("file-d").await, &profile).await;
+    f.pass().await;
+    f.app
+        .pause_transcode_job(&f.admin, &jobs[1].id)
+        .await
+        .expect("paused");
+    let mut runs = Vec::new();
+    for job in &jobs {
+        runs.push(f.job(&job.id).await.job_run_id.expect("started"));
+    }
+    assert_eq!(f.job(&waiting.id).await.state, TranscodeJobState::Queued);
+    let writes = f.jobs.writes();
+    let stored_runs = format!("{:?}", f.transcode_runs().await);
+
+    let app = disabled_instance(&f);
+    app.run_transcode_dispatcher(tokio_util::sync::CancellationToken::new())
+        .await;
+    assert_eq!(f.jobs.writes(), writes, "showing the jobs writes none");
+    assert_eq!(
+        format!("{:?}", f.transcode_runs().await),
+        stored_runs,
+        "nor any run"
+    );
+    let off = crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT;
+    let tracker = &app.runtime.jobs.job_run_tracker;
+    let shown = tracker.active_run(&runs[0]).await.expect("shown");
+    assert_eq!(shown.status, JobRunStatus::Queued);
+    assert_eq!(
+        shown.activity.queue.expect("waits").waiting_for,
+        off,
+        "the run says why it waits"
+    );
+    let paused = tracker.active_run(&runs[1]).await.expect("shown");
+    assert_eq!(paused.status, JobRunStatus::Paused);
+    let listed = app
+        .waiting_transcode_jobs(&f.admin, None, 0)
+        .await
+        .expect("waiting jobs");
+    assert_eq!(
+        listed
+            .jobs
+            .iter()
+            .find(|job| job.id == waiting.id)
+            .expect("listed")
+            .waiting_for
+            .as_deref(),
+        Some(off)
+    );
+
+    // Resuming is refused; cancelling works, for a paused run too.
+    assert_disabled(app.resume_job_run(&f.admin, &runs[1]).await, "resume a run");
+    for (job, run) in jobs.iter().zip(&runs).take(2) {
+        app.cancel_job_run(&f.admin, run).await.expect("cancelled");
+        assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Cancelled);
+        assert!(
+            tracker.active_run(run).await.is_none(),
+            "the run ends with its job"
+        );
+    }
+    let left = f.job(&jobs[2].id).await;
+    assert_eq!(left.state, TranscodeJobState::Running, "left as it was");
 }

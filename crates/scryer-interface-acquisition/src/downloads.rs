@@ -388,6 +388,8 @@ impl DownloadMutations {
             &input.download_client_item_id,
             input.title_id.as_str(),
             input.extract_archives.unwrap_or(false),
+            // A Blu-ray folder is read only when its titles are asked for.
+            ctx.look_ahead().field("files").field("discFolder").exists(),
         )
         .await
         .map_err(to_gql_error)?;
@@ -411,6 +413,7 @@ impl DownloadMutations {
                         disc: facts.disc.map(Into::into),
                         report: facts.report.into(),
                     }),
+                    disc_folder: file.disc_folder.map(Into::into),
                     quality: file.quality,
                     parsed_season: file.parsed_season.map(|value| value as i32),
                     parsed_episodes: file

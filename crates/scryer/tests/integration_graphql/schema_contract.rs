@@ -1168,8 +1168,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(mutation_field_names.contains(&"retryTrackedDownloadImport"));
     // Activity dismisses failed runs through `dismissFailedJobRuns`: 366->367.
     assert!(mutation_field_names.contains(&"dismissFailedJobRuns"));
+    // Turning Scryer's own ffmpeg on or off adds
+    // `setTranscodeLocalFfmpegEnabled`: 367->368.
+    assert!(mutation_field_names.contains(&"setTranscodeLocalFfmpegEnabled"));
     assert_eq!(
-        mutation_field_count, 367,
+        mutation_field_count, 368,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1992,13 +1995,20 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(!public_type_names.contains(&"TitlePosterCountdownPayload"));
     // A transcode job no run shows yet adds WaitingTranscodeJob and
     // WaitingTranscodeJobPage (listed with the OBJECT count below): 1303.
+    // A Blu-ray folder's titles in manual import add
+    // ManualImportDiscFolderPayload and ManualImportDiscFolderTitlePayload
+    // (listed with the OBJECT count below): 1305. Its audio and subtitle
+    // tracks add ManualImportDiscAudioTrackPayload,
+    // ManualImportDiscSubtitleTrackPayload, ManualImportDiscAudioCodecValue
+    // and ManualImportDiscAudioLayoutValue (listed with the OBJECT and ENUM
+    // counts below): 1309.
     // Removing a download with its files adds DownloadRemovalOptionsInput and
     // DownloadRemovalOptionsPayload, and running a waiting import now adds
-    // RetryTrackedDownloadImportInput: 1306.
-    // What a job works on adds JobSubject: 1307.
+    // RetryTrackedDownloadImportInput: 1312.
+    // What a job works on adds JobSubject: 1313.
     assert_eq!(
         public_types.len(),
-        1307,
+        1313,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2106,11 +2116,17 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // and WaitingTranscodeJobPage: 681->683.
     assert!(public_type_names.contains(&"WaitingTranscodeJob"));
     assert!(public_type_names.contains(&"WaitingTranscodeJobPage"));
-    // The removal dialog's options add DownloadRemovalOptionsPayload: 683->684.
+    // A Blu-ray folder's titles in manual import: 683->685.
+    assert!(public_type_names.contains(&"ManualImportDiscFolderPayload"));
+    assert!(public_type_names.contains(&"ManualImportDiscFolderTitlePayload"));
+    // Their audio and subtitle tracks: 685->687.
+    assert!(public_type_names.contains(&"ManualImportDiscAudioTrackPayload"));
+    assert!(public_type_names.contains(&"ManualImportDiscSubtitleTrackPayload"));
+    // The removal dialog's options add DownloadRemovalOptionsPayload: 687->688.
     assert!(public_type_names.contains(&"DownloadRemovalOptionsPayload"));
-    // What a job works on adds JobSubject: 684->685.
+    // What a job works on adds JobSubject: 688->689.
     assert!(public_type_names.contains(&"JobSubject"));
-    assert_eq!(kind_count("OBJECT"), 685);
+    assert_eq!(kind_count("OBJECT"), 689);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2200,7 +2216,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("ENUM"), 305);
+    // A Blu-ray folder title's audio codec and layout: 305->307.
+    assert!(public_type_names.contains(&"ManualImportDiscAudioCodecValue"));
+    assert!(public_type_names.contains(&"ManualImportDiscAudioLayoutValue"));
+    assert_eq!(kind_count("ENUM"), 307);
     assert!(!public_type_names.contains(&"TranscodeSshForwardCheckValue"));
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
@@ -3386,6 +3405,12 @@ async fn graphql_introspection_begin_manual_import_selection_uses_input_object()
           manualImportVideoFacts: __type(name: "ManualImportVideoFactsPayload") {
             fields { name }
           }
+          manualImportDiscFolder: __type(name: "ManualImportDiscFolderPayload") {
+            fields { name }
+          }
+          manualImportDiscFolderTitle: __type(name: "ManualImportDiscFolderTitlePayload") {
+            fields { name }
+          }
         }
         "#,
         json!({}),
@@ -3465,6 +3490,40 @@ async fn graphql_introspection_begin_manual_import_selection_uses_input_object()
     let extract_archives = input_field("extractArchives");
     assert_eq!(extract_archives["type"]["kind"], "SCALAR");
     assert_eq!(extract_archives["type"]["name"], "Boolean");
+
+    let disc_folder = preview_fields
+        .iter()
+        .find(|field| field["name"] == "discFolder")
+        .expect("manual import preview should expose a Blu-ray folder's titles");
+    assert_eq!(disc_folder["type"]["kind"], "OBJECT");
+    assert_eq!(disc_folder["type"]["name"], "ManualImportDiscFolderPayload");
+    let names = |alias: &str| {
+        body["data"][alias]["fields"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{alias} should expose fields"))
+            .iter()
+            .filter_map(|field| field["name"].as_str())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names("manualImportDiscFolder"),
+        vec!["holdReasonCode", "automaticTitleId", "titleCount", "titles"]
+    );
+    assert_eq!(
+        names("manualImportDiscFolderTitle"),
+        vec![
+            "id",
+            "durationSeconds",
+            "chapterCount",
+            "clipCount",
+            "angleCount",
+            "audioTracks",
+            "subtitleTracks",
+            "dolbyVision",
+            "sameClipsAs",
+            "sameClipsCopiedTitleId",
+        ]
+    );
 }
 
 #[tokio::test]
@@ -7446,6 +7505,7 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(general_names.contains(&"apiExplorerEnabled"));
     assert!(general_names.contains(&"personalizedDiscoveryEnabled"));
     assert!(general_names.contains(&"srrdbFilenameRecoveryEnabled"));
+    assert!(general_names.contains(&"thediscdbLookupEnabled"));
 
     let media_fields = body["data"]["mediaSettings"]["fields"]
         .as_array()
@@ -7662,4 +7722,5 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(general_input_names.contains(&"apiExplorerEnabled"));
     assert!(general_input_names.contains(&"personalizedDiscoveryEnabled"));
     assert!(general_input_names.contains(&"srrdbFilenameRecoveryEnabled"));
+    assert!(general_input_names.contains(&"thediscdbLookupEnabled"));
 }
