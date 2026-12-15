@@ -14048,7 +14048,7 @@ const nl: LocaleDictionary = {
     "Gezochte items die aan de beurt zijn bij de indexers zoeken.",
   "jobs.builtin.PosterOverlayReconcile.name": "Posteroverlay-ronde",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Elke posteroverlay bijwerken naar zijn titel en bibliotheek.",
+    "Vangnetcontrole. Elke posteroverlay bijwerken naar zijn titel en bibliotheek.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Afspeelkoppeling met mediaservers",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14091,6 +14091,8 @@ const nl: LocaleDictionary = {
     "Per indexer getimed door de planner (doel: 15 minuten)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Op basis van het interval in de ondertitelinstellingen",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Op basis van de synchronisatie-instellingen voor overlays, 03:00–09:00 lokale tijd van de host",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Openstaand artwork coderen. Nu uitvoeren negeert het nachtvenster. Wacht op openstaand artwork.",
   "providerConfig.Known_provider": "Bekende provider",

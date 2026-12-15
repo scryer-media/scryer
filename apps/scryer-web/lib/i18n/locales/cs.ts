@@ -13436,7 +13436,7 @@ const cs: LocaleDictionary = {
     "Vyhledat v indexerech požadované položky, které jsou na řadě.",
   "jobs.builtin.PosterOverlayReconcile.name": "Průchod překryvů plakátů",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Aktualizovat každý překryv plakátu podle jeho titulu a knihovny.",
+    "Pojistná kontrola. Aktualizovat každý překryv plakátu podle jeho titulu a knihovny.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Párování přehrávání s mediálními servery",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -13479,6 +13479,8 @@ const cs: LocaleDictionary = {
     "Tempo řídí plánovač pro každý indexer (cíl 15 minut)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Podle intervalu v nastavení titulků",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Podle nastavení synchronizace překryvů, 03:00–09:00 místního času hostitele",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká se na obrázky ke zpracování.",
   "providerConfig.Known_provider": "Známý poskytovatel",

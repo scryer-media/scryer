@@ -14217,7 +14217,7 @@ const it: LocaleDictionary = {
   "jobs.builtin.PosterOverlayReconcile.name":
     "Passaggio degli overlay dei poster",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Aggiorna ogni overlay dei poster in base al suo titolo e alla sua libreria.",
+    "Controllo di sicurezza. Aggiorna ogni overlay dei poster in base al suo titolo e alla sua libreria.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Riconciliazione della riproduzione con i media server",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14261,6 +14261,8 @@ const it: LocaleDictionary = {
     "Cadenzato dallo scheduler per indexer (obiettivo 15 minuti)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "In base all'intervallo delle impostazioni dei sottotitoli",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "In base alle impostazioni di sincronizzazione degli overlay, 03:00–09:00 ora locale dell'host",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Codifica le immagini in sospeso. Esegui ora ignora la finestra notturna. In attesa di immagini in sospeso.",
   "providerConfig.Known_provider": "Provider noto",

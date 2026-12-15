@@ -13671,7 +13671,7 @@ const ko: LocaleDictionary = {
     "검색할 때가 된 찾는 항목을 인덱서에서 검색합니다.",
   "jobs.builtin.PosterOverlayReconcile.name": "포스터 오버레이 갱신",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "모든 포스터 오버레이를 해당 타이틀과 라이브러리에 맞게 최신 상태로 만듭니다.",
+    "안전 확인. 모든 포스터 오버레이를 해당 타이틀과 라이브러리에 맞게 최신 상태로 만듭니다.",
   "jobs.builtin.MediaServerPlaybackReconcile.name": "미디어 서버 재생 대조",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
     "라이브러리의 타이틀과 에피소드를 각 미디어 서버의 항목과 매칭합니다.",
@@ -13710,6 +13710,8 @@ const ko: LocaleDictionary = {
   "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
     "인덱서별로 스케줄러가 조절(목표 15분)",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "자막 설정 간격 기준",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "오버레이 동기화 설정 기준, 호스트 현지 시각 03:00–09:00",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "대기 중인 아트워크를 인코딩합니다. 지금 실행은 야간 시간대를 무시합니다. 대기 중인 아트워크를 기다리는 중입니다.",
   "providerConfig.Known_provider": "알려진 제공자",

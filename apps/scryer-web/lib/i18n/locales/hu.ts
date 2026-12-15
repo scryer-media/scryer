@@ -14403,7 +14403,7 @@ const hu: LocaleDictionary = {
     "Az esedékes keresett elemek keresése az indexelőkben.",
   "jobs.builtin.PosterOverlayReconcile.name": "Poszteroverlay-menet",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Minden poszteroverlay naprakésszé tétele a címe és a könyvtára alapján.",
+    "Biztonsági ellenőrzés. Minden poszteroverlay naprakésszé tétele a címe és a könyvtára alapján.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Médiaszerver-lejátszás egyeztetése",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14446,6 +14446,8 @@ const hu: LocaleDictionary = {
     "Az ütemező indexelőnként adagolja (15 perces cél)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "A feliratbeállítások időköze alapján",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Az overlay-szinkronizálás beállításai alapján, 03:00–09:00 között a gazdagép helyi idejében",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "A függő képek kódolása. A Futtatás most felülírja az éjszakai időablakot. Függő képekre vár.",
   "providerConfig.Known_provider": "Ismert szolgáltató",

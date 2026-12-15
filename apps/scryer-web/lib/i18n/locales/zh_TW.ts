@@ -12212,7 +12212,7 @@ const zh_TW: LocaleDictionary = {
   "jobs.builtin.WantedWalk.description": "在索引器中搜尋已到期的待尋項目。",
   "jobs.builtin.PosterOverlayReconcile.name": "海報疊加層更新",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "讓每個海報疊加層與其標題和媒體庫保持一致。",
+    "保底檢查。讓每個海報疊加層與其標題和媒體庫保持一致。",
   "jobs.builtin.MediaServerPlaybackReconcile.name": "媒體伺服器播放對帳",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
     "將媒體庫中的標題和劇集與各媒體伺服器上的項目配對。",
@@ -12249,6 +12249,8 @@ const zh_TW: LocaleDictionary = {
   "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
     "由排程器依索引器調節（目標 15 分鐘）",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "依字幕設定的間隔",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "依疊加層同步設定，主機本機時間 03:00–09:00",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待待處理的圖片。",
   "providerConfig.Known_provider": "已知提供者",

@@ -14027,7 +14027,7 @@ const ja: LocaleDictionary = {
     "期限が来たウォンテッド項目をインデクサーで検索します。",
   "jobs.builtin.PosterOverlayReconcile.name": "ポスターオーバーレイの更新",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "各ポスターオーバーレイをタイトルとライブラリに合わせて最新にします。",
+    "定期確認。各ポスターオーバーレイをタイトルとライブラリに合わせて最新にします。",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "メディアサーバーの再生照合",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14069,6 +14069,8 @@ const ja: LocaleDictionary = {
     "インデクサーごとにスケジューラーが調整（目標 15 分）",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "字幕設定の間隔に基づく",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "オーバーレイの同期設定に基づく、03:00–09:00（ホストのローカル時刻）",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。保留中のアートワークを待機中です。",
   "providerConfig.Known_provider": "既知のプロバイダー",

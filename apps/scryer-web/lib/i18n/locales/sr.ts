@@ -14415,7 +14415,7 @@ const sr: LocaleDictionary = {
     "Претражује индексере за тражене ставке које су на реду.",
   "jobs.builtin.PosterOverlayReconcile.name": "Пролаз преклопа постера",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Ажурира сваки преклоп постера према његовом наслову и библиотеци.",
+    "Сигурносна провера. Ажурира сваки преклоп постера према његовом наслову и библиотеци.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Усклађивање репродукције медијских сервера",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14458,6 +14458,8 @@ const sr: LocaleDictionary = {
     "Темпо распоређивача по индексеру (циљ 15 минута)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Према интервалу у подешавањима титлова",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Према подешавањима синхронизације преклопа, 03:00–09:00 по локалном времену хоста",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека слике за кодирање.",
   "providerConfig.Known_provider": "Познати добављач",

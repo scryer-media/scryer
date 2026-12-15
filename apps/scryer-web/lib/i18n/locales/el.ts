@@ -14711,7 +14711,7 @@ const el: LocaleDictionary = {
     "Αναζήτηση στους indexer για τα ζητούμενα στοιχεία που είναι προς αναζήτηση.",
   "jobs.builtin.PosterOverlayReconcile.name": "Κύκλος επικαλύψεων αφισών",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Ενημέρωση κάθε επικάλυψης αφίσας σύμφωνα με τον τίτλο και τη βιβλιοθήκη της.",
+    "Έλεγχος ασφαλείας. Ενημέρωση κάθε επικάλυψης αφίσας σύμφωνα με τον τίτλο και τη βιβλιοθήκη της.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Εναρμόνιση αναπαραγωγής διακομιστών πολυμέσων",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14754,6 +14754,8 @@ const el: LocaleDictionary = {
     "Ρυθμός από τον χρονοπρογραμματιστή ανά indexer (στόχος 15 λεπτά)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Βάσει του διαστήματος των ρυθμίσεων υποτίτλων",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Βάσει των ρυθμίσεων συγχρονισμού επικαλύψεων, 03:00–09:00 τοπική ώρα κεντρικού υπολογιστή",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Κωδικοποίηση εκκρεμών εικόνων. Η Εκτέλεση τώρα παρακάμπτει το νυχτερινό παράθυρο. Αναμονή για εκκρεμείς εικόνες.",
   "providerConfig.Known_provider": "Γνωστός πάροχος",

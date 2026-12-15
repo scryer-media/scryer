@@ -14520,7 +14520,7 @@ const pl: LocaleDictionary = {
     "Przeszukuje indeksery pod kątem poszukiwanych elementów, na które przyszła pora.",
   "jobs.builtin.PosterOverlayReconcile.name": "Przebieg nakładek plakatów",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Aktualizuje każdą nakładkę plakatu zgodnie z jej tytułem i biblioteką.",
+    "Kontrola zabezpieczająca. Aktualizuje każdą nakładkę plakatu zgodnie z jej tytułem i biblioteką.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Uzgadnianie odtwarzania na serwerach multimediów",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14563,6 +14563,8 @@ const pl: LocaleDictionary = {
     "Tempo wyznacza harmonogram, osobno dla każdego indeksera (cel: 15 minut)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Według interwału z ustawień napisów",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Według ustawień synchronizacji nakładek, 03:00–09:00 czasu lokalnego hosta",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na grafiki.",
   "providerConfig.Known_provider": "Znany dostawca",

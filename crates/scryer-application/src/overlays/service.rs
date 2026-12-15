@@ -96,6 +96,10 @@ pub struct AppPosterOverlayServices {
     /// settings page can follow a rebuild without querying the database, and
     /// the pass's run can follow it without polling.
     pass: Arc<tokio::sync::watch::Sender<PosterOverlayPassProgress>>,
+    /// The run an operator started by hand, waiting for the worker's next
+    /// library-wide pass to take it. Held while such a run is registered, so
+    /// two starts at once record one run.
+    requested_run: Arc<tokio::sync::Mutex<Option<crate::JobRunHandle>>>,
     /// Titles a pass is asked for, short of a library-wide one, woken
     /// through [`Self::wake`] like it. A library-wide pass covers them.
     pass_titles: Arc<Mutex<std::collections::BTreeSet<String>>>,
@@ -182,6 +186,7 @@ impl AppPosterOverlayServices {
             pass: Arc::new(tokio::sync::watch::Sender::new(
                 PosterOverlayPassProgress::default(),
             )),
+            requested_run: Arc::default(),
             pass_titles: Arc::default(),
             media_servers: None,
             plex: None,
@@ -279,6 +284,11 @@ impl AppPosterOverlayServices {
         self.wake.notify_one();
     }
 
+    /// Take the run an operator started by hand, if one waits for a pass.
+    pub(crate) async fn take_requested_run(&self) -> Option<crate::JobRunHandle> {
+        self.requested_run.lock().await.take()
+    }
+
     /// Ask the worker for a pass over `title_ids` alone, such as titles
     /// whose episodes a media server scan just mapped. Requests made before
     /// the worker gets to them are merged; past [`MAX_PASS_TITLES`] they
@@ -322,7 +332,9 @@ impl AppPosterOverlayServices {
         F: FnOnce() -> Fut,
         Fut: std::future::Future<Output = AppResult<OverlayPass>>,
     {
-        if self.pass_progress().queued {
+        // A pass already under way clears the queued flag when it starts, so
+        // a run handed over just then still asks for its own pass.
+        if self.pass_progress().queued || self.requested_run.lock().await.is_some() {
             self.take_pass_titles();
             reconcile.await;
             return None;
@@ -2547,6 +2559,30 @@ impl AppUseCase {
         overlays.request_pass();
         overlays.request_episode_masters(super::EpisodeMasterScope::All);
         Ok(())
+    }
+
+    /// Start the library-wide pass as `actor`'s own job run. The worker owns
+    /// every pass, so the run is recorded here and handed to it: two passes
+    /// never render the same posters at once. Callers check the permission.
+    pub(crate) async fn start_manual_overlay_pass(&self, actor: &User) -> AppResult<crate::JobRun> {
+        let overlays = self.require_poster_overlays()?;
+        let mut requested = overlays.requested_run.lock().await;
+        self.ensure_job_can_start(crate::JobKey::PosterOverlayReconcile, None)
+            .await?;
+        let handle = self
+            .register_job_run(
+                crate::JobRunRegistration::new(
+                    crate::JobKey::PosterOverlayReconcile,
+                    crate::JobTriggerSource::Manual,
+                    crate::domain_events::DomainEventActor::from(actor),
+                )
+                .owner(Some(actor.id.clone())),
+            )
+            .await?;
+        let run = self.registered_run_payload(&handle).await;
+        *requested = Some(handle);
+        overlays.request_pass();
+        Ok(run)
     }
 
     /// Disable overlays everywhere and serve every original again. Masters

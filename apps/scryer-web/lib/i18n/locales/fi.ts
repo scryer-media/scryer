@@ -14352,7 +14352,7 @@ const fi: LocaleDictionary = {
     "Hae hakupalveluista erääntyneitä haluttuja kohteita.",
   "jobs.builtin.PosterOverlayReconcile.name": "Julistepäällysteiden kierros",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Päivitä jokainen julistepäällyste vastaamaan nimikettään ja kirjastoaan.",
+    "Varmistustarkistus. Päivitä jokainen julistepäällyste vastaamaan nimikettään ja kirjastoaan.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Mediapalvelimen toistojen täsmäytys",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14395,6 +14395,8 @@ const fi: LocaleDictionary = {
     "Ajastimen tahdittama hakupalveluittain (tavoite 15 minuuttia)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Tekstitysasetusten aikavälin mukaan",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Päällysteiden synkronointiasetusten mukaan klo 03.00–09.00 isännän paikallista aikaa",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan odottavia kuvia.",
   "providerConfig.Known_provider": "Tunnettu palvelu",

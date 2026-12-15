@@ -14432,7 +14432,7 @@ const uk: LocaleDictionary = {
     "Шукати в індексаторах бажані елементи, яким настав час.",
   "jobs.builtin.PosterOverlayReconcile.name": "Прохід оверлеїв постерів",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Оновити кожен оверлей постера відповідно до його тайтлу й бібліотеки.",
+    "Страхувальна перевірка. Оновити кожен оверлей постера відповідно до його тайтлу й бібліотеки.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Узгодження відтворення медіасерверів",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14475,6 +14475,8 @@ const uk: LocaleDictionary = {
     "Темп планувальника для кожного індексатора (ціль — 15 хвилин)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "За інтервалом із налаштувань субтитрів",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "За налаштуваннями синхронізації оверлеїв, 03:00–09:00 за місцевим часом хоста",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Кодувати зображення в очікуванні. «Запустити зараз» обходить нічне вікно. Очікування зображень.",
   "providerConfig.Known_provider": "Відомий постачальник",

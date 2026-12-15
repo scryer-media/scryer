@@ -14103,7 +14103,7 @@ const en: LocaleDictionary = {
     "Search indexers for the wanted items that are due.",
   "jobs.builtin.PosterOverlayReconcile.name": "Poster Overlay Pass",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Bring every poster overlay up to date with its title and library.",
+    "Safety-net check. Bring every poster overlay up to date with its title and library.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Media Server Playback Reconciliation",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14146,6 +14146,8 @@ const en: LocaleDictionary = {
     "Scheduler-paced per indexer (15-minute target)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Based on subtitle settings interval",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Based on overlay sync settings, 03:00–09:00 host local time",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Encode pending artwork. Run now overrides the nightly window. Waiting for pending artwork.",
   "providerConfig.Known_provider": "Known provider",

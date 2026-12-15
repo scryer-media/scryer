@@ -14420,7 +14420,7 @@ const nb: LocaleDictionary = {
     "Søk i indeksere etter de ønskede elementene som står for tur.",
   "jobs.builtin.PosterOverlayReconcile.name": "Oppdatering av plakatoverlegg",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Oppdater alle plakatoverlegg etter tittelen og biblioteket sitt.",
+    "Sikkerhetssjekk. Oppdater alle plakatoverlegg etter tittelen og biblioteket sitt.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Avstemming av avspilling på medieservere",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14463,6 +14463,8 @@ const nb: LocaleDictionary = {
     "Planlagt i takt per indekser (mål: 15 minutter)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Basert på intervallet i undertekstinnstillingene",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Basert på synkroniseringsinnstillingene for overlegg, 03:00–09:00 lokal tid på verten",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Kod ventende bilder. Kjør nå overstyrer nattvinduet. Venter på ventende bilder.",
   "providerConfig.Known_provider": "Kjent leverandør",

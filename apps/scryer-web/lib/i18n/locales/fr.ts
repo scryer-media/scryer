@@ -14327,7 +14327,7 @@ const fr: LocaleDictionary = {
   "jobs.builtin.PosterOverlayReconcile.name":
     "Passe des superpositions d’affiches",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Mettre chaque superposition d’affiche à jour avec son titre et sa bibliothèque.",
+    "Vérification de sécurité. Mettre chaque superposition d’affiche à jour avec son titre et sa bibliothèque.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Rapprochement de lecture avec les serveurs multimédias",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14371,6 +14371,8 @@ const fr: LocaleDictionary = {
     "Cadencé par le planificateur pour chaque indexeur (objectif de 15 minutes)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Selon l'intervalle des paramètres de sous-titres",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Selon les paramètres de synchronisation des superpositions, de 03:00 à 09:00, heure locale de l'hôte",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Encode les illustrations en attente. Exécuter maintenant ignore la plage nocturne. En attente d'illustrations à traiter.",
   "providerConfig.Known_provider": "Fournisseur connu",

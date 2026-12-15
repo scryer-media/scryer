@@ -14186,7 +14186,7 @@ const pt_BR: LocaleDictionary = {
   "jobs.builtin.PosterOverlayReconcile.name":
     "Passada de sobreposições de pôsteres",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Atualiza cada sobreposição de pôster conforme seu título e sua biblioteca.",
+    "Verificação de segurança. Atualiza cada sobreposição de pôster conforme seu título e sua biblioteca.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Conciliação de reprodução com servidores de mídia",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14229,6 +14229,8 @@ const pt_BR: LocaleDictionary = {
     "Ritmo do agendador por indexador (meta de 15 minutos)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Com base no intervalo das configurações de legendas",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Com base nas configurações de sincronização de sobreposições, das 03:00 às 09:00 no horário local do host",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Codifica as artes pendentes. Executar agora ignora a janela noturna. Aguardando artes pendentes.",
   "providerConfig.Known_provider": "Provedor conhecido",

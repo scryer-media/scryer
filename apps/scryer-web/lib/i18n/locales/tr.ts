@@ -14154,7 +14154,7 @@ const tr: LocaleDictionary = {
     "Vadesi gelen aranan öğeler için indeksleyicilerde ara.",
   "jobs.builtin.PosterOverlayReconcile.name": "Afiş kaplaması geçişi",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Her afiş kaplamasını yapımına ve kitaplığına göre güncelle.",
+    "Güvenlik denetimi. Her afiş kaplamasını yapımına ve kitaplığına göre güncelle.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Medya sunucusu oynatma uzlaştırması",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14197,6 +14197,8 @@ const tr: LocaleDictionary = {
     "Zamanlayıcı indeksleyici başına hız ayarlar (15 dakika hedef)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Altyazı ayarlarındaki aralığa göre",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Kaplama eşitleme ayarlarına göre, ana makinenin yerel saatiyle 03:00–09:00",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Bekleyen görselleri kodla. Şimdi çalıştır gece penceresini geçersiz kılar. Bekleyen görseller bekleniyor.",
   "providerConfig.Known_provider": "Bilinen sağlayıcı",

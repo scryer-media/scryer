@@ -14278,7 +14278,7 @@ const es: LocaleDictionary = {
   "jobs.builtin.PosterOverlayReconcile.name":
     "Pasada de superposiciones de pósteres",
   "jobs.builtin.PosterOverlayReconcile.description":
-    "Pone al día cada superposición de póster con su título y su biblioteca.",
+    "Comprobación de seguridad. Pone al día cada superposición de póster con su título y su biblioteca.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
     "Conciliación de reproducción con servidores multimedia",
   "jobs.builtin.MediaServerPlaybackReconcile.description":
@@ -14321,6 +14321,8 @@ const es: LocaleDictionary = {
     "Ritmo del programador por indexador (objetivo de 15 minutos)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Según el intervalo de los ajustes de subtítulos",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Según los ajustes de sincronización de superposiciones, de 03:00 a 09:00, hora local del host",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Codifica las imágenes pendientes. Ejecutar ahora anula la ventana nocturna. Esperando imágenes pendientes.",
   "providerConfig.Known_provider": "Proveedor conocido",
