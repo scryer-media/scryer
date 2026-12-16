@@ -20,11 +20,13 @@ import {
   type TranscodeExpert,
   type TranscodeTestMachineKind,
 } from "@/lib/graphql/transcoding";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   TRANSCODE_REFUSAL_KEYS,
   transcodeErrorMessage,
 } from "@/lib/utils/transcode-error-message";
+import { STATUS_TONE_CLASS } from "./transcode-section-card";
 
 /** How long typing has to pause before the command line is asked for again. */
 const PREVIEW_DEBOUNCE_MS = 400;
@@ -289,7 +291,10 @@ function TestResult({ id, test }: { id: string; test: TestOutcome }) {
     return (
       <p
         id={id}
-        className="inline-flex items-center gap-2 text-sm text-[var(--scry-success-text-soft)]"
+        className={cn(
+          "inline-flex items-center gap-2 text-sm",
+          STATUS_TONE_CLASS.ok,
+        )}
       >
         <CircleCheck className="h-4 w-4" />
         {t("transcoding.expert.testPassed", {

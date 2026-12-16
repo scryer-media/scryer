@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { TranscodeEncoder } from "@/lib/graphql/transcoding";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   TRANSCODE_AUDIO_ACTIONS,
@@ -43,13 +44,13 @@ import {
   type VideoDraft,
 } from "@/lib/utils/transcode-profile-form";
 import { TranscodeExpertCommand } from "./transcode-expert-command";
+import {
+  SECTION_FOOTER_CLASS,
+  TranscodeSectionCard,
+} from "./transcode-section-card";
 
 export const EDITOR_ID = "settings-transcoding-profile-editor";
 
-const SECTION_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const SECTION_HEAD_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
 const PANEL_CLASS =
   "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 const FIELD_LABEL_CLASS = "mb-2 flex h-5 items-center gap-2";
@@ -274,14 +275,14 @@ export function TranscodeProfileEditor({
   const nameLabel = t("label.name");
 
   return (
-    <section id={EDITOR_ID} className={SECTION_CLASS}>
-      <div className={SECTION_HEAD_CLASS}>
-        <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--scry-ink2)]">
-          {draft.id
-            ? t("transcoding.profile.editTitle")
-            : t("transcoding.profile.new")}
-        </h2>
-      </div>
+    <TranscodeSectionCard
+      id={EDITOR_ID}
+      title={
+        draft.id
+          ? t("transcoding.profile.editTitle")
+          : t("transcoding.profile.new")
+      }
+    >
       <div className="space-y-4 p-4 sm:p-5">
         <div className={`${PANEL_CLASS} p-4`}>
           <div className="grid gap-4 sm:grid-cols-3">
@@ -493,7 +494,7 @@ export function TranscodeProfileEditor({
           </p>
         ) : null}
       </div>
-      <div className="flex justify-end gap-2 border-t border-[var(--scry-border3)] bg-[var(--scry-inset)] px-4 py-3">
+      <div className={cn(SECTION_FOOTER_CLASS, "flex justify-end gap-2")}>
         <Button
           id={id("cancel")}
           type="button"
@@ -512,7 +513,7 @@ export function TranscodeProfileEditor({
           {t("label.save")}
         </Button>
       </div>
-    </section>
+    </TranscodeSectionCard>
   );
 }
 

@@ -10,7 +10,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
@@ -42,16 +41,13 @@ import {
   type VideoDraft,
 } from "@/lib/utils/transcode-profile-form";
 import { TranscodeProfileEditor } from "./transcode-profile-editor";
+import {
+  SECTION_TABLE_ROW_CLASS,
+  SectionTableHead,
+  SectionTableHeadRow,
+  TranscodeSectionCard,
+} from "./transcode-section-card";
 
-const SECTION_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const SECTION_HEAD_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const HEAD_ROW_CLASS =
-  "border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]";
-const HEAD_CELL_CLASS = "font-semibold text-[var(--scry-muted3)]";
-const ROW_CLASS =
-  "border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]";
 const USER_LINK_CLASS =
   "text-[var(--scry-accent-text)] underline-offset-4 hover:underline";
 
@@ -245,41 +241,37 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
 
   return (
     <div id="settings-transcoding-profiles" className="space-y-4">
-      <section className={SECTION_CLASS}>
-        <div className={SECTION_HEAD_CLASS}>
-          <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--scry-ink2)]">
-            {t("transcoding.profile.title")}
-          </h2>
-        </div>
+      <TranscodeSectionCard
+        id="settings-transcoding-profiles-section"
+        title={t("transcoding.profile.title")}
+      >
         <Table id="settings-transcoding-profiles-table">
           <TableHeader>
-            <TableRow className={HEAD_ROW_CLASS}>
-              <TableHead className={HEAD_CELL_CLASS}>
-                {t("label.name")}
-              </TableHead>
-              <TableHead className={HEAD_CELL_CLASS}>
+            <SectionTableHeadRow>
+              <SectionTableHead>{t("label.name")}</SectionTableHead>
+              <SectionTableHead>
                 {t("transcoding.field.encoder")}
-              </TableHead>
-              <TableHead className={HEAD_CELL_CLASS}>
+              </SectionTableHead>
+              <SectionTableHead>
                 {t("transcoding.field.level")}
-              </TableHead>
-              <TableHead className={HEAD_CELL_CLASS}>
+              </SectionTableHead>
+              <SectionTableHead>
                 {t("transcoding.profile.video")}
-              </TableHead>
-              <TableHead className={HEAD_CELL_CLASS}>
+              </SectionTableHead>
+              <SectionTableHead>
                 {t("transcoding.profile.audio")}
-              </TableHead>
-              <TableHead className={HEAD_CELL_CLASS}>
+              </SectionTableHead>
+              <SectionTableHead>
                 {t("transcoding.profile.usedBy")}
-              </TableHead>
-              <TableHead className={`${HEAD_CELL_CLASS} w-28 text-right`}>
+              </SectionTableHead>
+              <SectionTableHead className="w-28 text-right">
                 {t("label.actions")}
-              </TableHead>
-            </TableRow>
+              </SectionTableHead>
+            </SectionTableHeadRow>
           </TableHeader>
           <TableBody>
             {profiles.length === 0 ? (
-              <TableRow className={ROW_CLASS}>
+              <TableRow className={SECTION_TABLE_ROW_CLASS}>
                 <TableCell
                   id="settings-transcoding-no-profiles"
                   colSpan={7}
@@ -299,7 +291,7 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
                     key={profile.id}
                     id={idPrefix}
                     data-profile-name={profile.name}
-                    className={ROW_CLASS}
+                    className={SECTION_TABLE_ROW_CLASS}
                   >
                     <TableCell className="font-medium text-[var(--scry-ink2)]">
                       {profile.name}
@@ -351,7 +343,7 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
             )}
           </TableBody>
         </Table>
-      </section>
+      </TranscodeSectionCard>
 
       {draft ? (
         <TranscodeProfileEditor
