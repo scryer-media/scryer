@@ -199,6 +199,26 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   the variable and restarts Scryer. No setting in Scryer turns it back on.
   `instanceFeatures.transcodingDisabledByEnvironment` reads it, and the
   bundle's `scryer_variables` shows its value.
+- `TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH`: a transcode's joined file failed a
+  check against its source, so the job failed, nothing was placed and the
+  original is untouched. The job's `reasonFacts` (and its run's
+  `outcomeFacts`) give `check`, `stream` (the source stream, when one track
+  differs), `sourceValue` and `outputValue`. `check` is `tracks` (track
+  counts), `start` or `end` (milliseconds from each file's earliest track
+  start), `packets` (a video track with no frames; `outputValue` is its
+  frame count), `segments` (the first missing segment number and the
+  segments joined), `content` (a copied track's packets differ from the
+  source: milliseconds of the first differing source packet and of the
+  output packet in its place, empty when there is none) or `turn` (the
+  video lost or changed the source's display rotation: degrees, or `none`).
+  Usually a defect, not a setting: candidate for `scryer-report-bug` with
+  the facts.
+- `TRANSCODE_JOB_ASSEMBLY_FAILED`, `TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED`,
+  `TRANSCODE_JOB_DISC_APPEND_FAILED`,
+  `TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED`: joining the pieces failed;
+  the `joinReason` fact holds the join's own `TRANSCODE_JOIN_*` code when it
+  gave one. `TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH`: an encoded video segment
+  states another display rotation than the source's.
 - `MEDIA_PROBE_CONTAINER_TRUNCATED`: a file is shorter than its container
   declares, so the import is held for review. `attentionDeclaredExtent`
   gives `structure`, `declaredEnd`, `fileLength` and `missingBytes`. In a
