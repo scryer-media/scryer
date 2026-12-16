@@ -941,12 +941,81 @@ html[data-palette="LIQUID_GLASS"]
 /* Grounds that other palettes paint solid let the colour field through. */
 html[data-palette="LIQUID_GLASS"]
   :is(
-    [data-slot="title-list-scroll"],
+    [data-slot="title-list-scroll"]:not(:has(table)),
     [data-slot="title-context-scroll"],
     [data-ui="title-overview-hero"][data-full-bleed],
     [data-timeline-kind="collection"]
   ) {
   background: transparent !important;
+}
+
+/* Tables sit on a glass pane: posters can float on the wallpaper, rows of
+   text cannot. The header row carries more tint so rows pass under it
+   cleanly. */
+html[data-palette="LIQUID_GLASS"] [data-slot="title-list-scroll"]:has(table) {
+  border-color: transparent !important;
+  border-radius: 20px !important;
+  background: var(--glass-tint) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift) !important;
+  --scry-table-hover-bg: var(--glass-hover) !important;
+  --scry-rowHover: var(--glass-hover) !important;
+}
+
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="title-list-scroll"]
+  [data-slot="table-header"]
+  th {
+  background: var(--glass-tint-strong) !important;
+}
+
+/* Panels painted with a surface colour are translucent here, so they also
+   blur what lies behind them; without the blur the wallpaper's edges would
+   show through sharp. Poster tiles are covered by their art and skip it. */
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="root-main-scroll"]
+  :is(
+    [class*="bg-[var(--scry-surf"],
+    [class*="bg-[var(--scry-card"]
+  )[class*="rounded"]:not([class*="aspect-"]) {
+  border-color: transparent !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim);
+}
+
+/* A table or a divided list in a plain framed box gets the same pane, like
+   a grouped list. */
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="root-main-scroll"]
+  :is(
+    [class*="rounded"]:has(> [data-slot="table-wrapper"]),
+    [data-slot="table-wrapper"][class*="rounded"],
+    [class*="rounded"][class*="divide-y"][class*="border"]
+  ) {
+  border-color: transparent !important;
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift);
+}
+
+/* Grounds painted with the page colour would be solid slabs. */
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="root-main-scroll"]
+  .bg-background {
+  background: var(--glass-tint) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 /* The wallpaper fills the window and stays put while the page scrolls. */
