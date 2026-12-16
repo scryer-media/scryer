@@ -54,8 +54,9 @@ type SettingsResult = { transcodeSettings?: TranscodeSettings | null };
 type UpdateResult = { updateTranscodeSettings?: TranscodeSettings | null };
 
 function axisLabel(hour: number, format: UiDateTimeFormat): string {
+  // The axis ends at the close of the day, which a 24-hour clock writes 24:00.
+  if (format === "ISO24H") return `${String(hour).padStart(2, "0")}:00`;
   const atHour = hour % 24;
-  if (format === "ISO24H") return `${String(atHour).padStart(2, "0")}:00`;
   return new Intl.DateTimeFormat(
     typeof document === "undefined"
       ? undefined
