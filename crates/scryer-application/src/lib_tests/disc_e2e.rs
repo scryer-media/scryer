@@ -300,6 +300,7 @@ fn finished_file(words: &[&str]) -> Option<AssembledFile> {
         size: words.first()?.parse().ok()?,
         blake3: (*words.get(1)?).to_string(),
         tracks: None,
+        source_edges: None,
     })
 }
 

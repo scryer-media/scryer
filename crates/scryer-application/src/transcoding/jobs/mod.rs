@@ -743,6 +743,17 @@ pub struct AssemblyRequest {
     /// The source whose header gives the chapters and attachments, when no
     /// side stream carries them.
     pub metadata: Option<AssemblyMetadata>,
+    /// What the joined file's tracks are checked against.
+    pub check: Option<AssemblyCheck>,
+}
+
+/// The check of a joined file, and the source it reads the head and tail
+/// of when the first test cannot settle it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssemblyCheck {
+    pub check: output_check::OutputCheck,
+    /// The catalog path of the source; read, never written.
+    pub source: PathBuf,
 }
 
 /// A source the join reads only the header of: a Matroska file whose pass
@@ -761,10 +772,13 @@ pub struct AssembledFile {
     pub size: u64,
     /// BLAKE3, hex.
     pub blake3: String,
-    /// The joined file's tracks in order, as the join wrote them; `None`
-    /// when nothing was joined (the side stream is the whole file) and for
-    /// a disc title, whose pieces the append checks at each seam.
+    /// The joined file's tracks in order, as the join wrote them or as the
+    /// copied side stream holds them; `None` for a disc title, whose pieces
+    /// the append checks at each seam.
     pub tracks: Option<Vec<output_check::OutputTrackTiming>>,
+    /// The source's track edges, read when the first test of
+    /// [`AssemblyRequest::check`] asked for them.
+    pub source_edges: Option<output_check::SourceEdges>,
 }
 
 /// Why a join failed.

@@ -1,26 +1,31 @@
-//! The joined file's tracks against the source's own timing, before the
-//! file is verified and placed.
+//! The joined file's tracks against the source's own, before the file is
+//! verified and placed. A track fails only on evidence that it differs from
+//! its source; where the evidence is not at hand, it passes.
 //!
-//! The source side comes from the analysis the plan was composed from, so
-//! nothing reads the source again: the container's duration, each stream's
-//! own duration where the container states one, and the video's constant
-//! frame rate where the analysis measured it as constant. The output side is
-//! what the join wrote: each track's packets and its first and last
-//! timestamps.
+//! The first test needs no read of the source: it uses the analysis the
+//! plan was composed from (the container's duration, and each stream's own
+//! duration where the container states one). When that test would fail on a
+//! fact the source does not state for the stream itself (a video ending
+//! before the container's duration, which is its longest track; a track
+//! starting apart from the others), the start and end of each track are
+//! read from a Matroska source's head and tail ([`SourceEdges`]) and the
+//! check is made again against those. Without them, nothing fails.
 //!
-//! The tolerance is the larger of half a second and two frames: a frame of
-//! video, or one audio frame (at most about 43 ms), is the timing a pass may
-//! legitimately round or trim at either end, while a missing segment or a
+//! Times are compared from each file's own earliest track start, so a pass
+//! that moves the whole timeline (as FFmpeg does to start it at zero) still
+//! matches. The tolerance is the larger of half a second and two frames: a
+//! frame of video, or one audio frame (at most about 43 ms), is the timing a
+//! pass may round or trim at either end, while a missing segment or a
 //! cut-short pass loses whole seconds.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use scryer_media_types::{AnalysisDetails, StreamDetail};
+use scryer_media_types::{AnalysisDetails, StreamIdSource, StreamKind};
 use serde::{Deserialize, Serialize};
 
 /// The least difference, in ns, the check refuses.
 const TOLERANCE_NS: f64 = 500_000_000.0;
-/// Frames of video the check allows at either end, and in the count.
+/// Frames of video the check allows at either end.
 const TOLERANCE_FRAMES: f64 = 2.0;
 
 /// The source's timing, kept in the plan for the joined file's check.
@@ -34,57 +39,74 @@ pub struct SourceTiming {
     /// the container states.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub stream_durations_ns: BTreeMap<u32, u64>,
-    /// The encoded video's frame duration, in ns, from its declared rate.
+    /// The main video's frame duration, in ns, from its declared rate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frame_ns: Option<u64>,
-    /// Whether the analysis measured the video's frame timing as constant:
-    /// only then are its frames counted against its span.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub constant_frame_rate: bool,
+    /// The source's video streams, by index.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub video_streams: BTreeSet<u32>,
+    /// The source's subtitle streams, by index: sparse, so a cheap test
+    /// never judges where they start or end.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub subtitle_streams: BTreeSet<u32>,
+    /// Each stream's Matroska track number, for a Matroska source: what
+    /// the source's head and tail are read by. Empty for other sources.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub track_numbers: BTreeMap<u32, u64>,
 }
 
 impl SourceTiming {
-    /// The timing of `source`, whose stream `video` is encoded.
+    /// The timing of `source`, whose stream `video` is its main video.
     pub fn of(source: &AnalysisDetails, video: Option<u32>) -> Self {
         let ns = |seconds: f64| {
             (seconds.is_finite() && seconds > 0.0).then(|| (seconds * 1e9).round() as u64)
         };
-        let video_stream: Option<&StreamDetail> =
-            video.and_then(|index| source.streams.get(index as usize));
-        let frame_ns = video_stream
+        let frame_ns = video
+            .and_then(|index| source.streams.get(index as usize))
             .and_then(|stream| stream.metadata.declared_frame_rate.as_ref())
             .filter(|rate| rate.numerator > 0 && rate.denominator > 0)
             .map(|rate| (1e9 * rate.denominator as f64 / rate.numerator as f64).round() as u64);
-        Self {
-            duration_ns: source.duration_seconds.and_then(ns),
-            stream_durations_ns: source
+        let matroska = source.container_format.as_deref().is_some_and(|format| {
+            format.eq_ignore_ascii_case("matroska") || format.eq_ignore_ascii_case("webm")
+        });
+        let indexed = || {
+            source
                 .streams
                 .iter()
                 .enumerate()
-                .filter_map(|(index, stream)| {
-                    Some((
-                        u32::try_from(index).ok()?,
-                        ns(stream.metadata.duration_seconds?)?,
-                    ))
-                })
+                .filter_map(|(index, stream)| Some((u32::try_from(index).ok()?, stream)))
+        };
+        Self {
+            duration_ns: source.duration_seconds.and_then(ns),
+            stream_durations_ns: indexed()
+                .filter_map(|(index, stream)| Some((index, ns(stream.metadata.duration_seconds?)?)))
                 .collect(),
             frame_ns,
-            constant_frame_rate: frame_ns.is_some()
-                && video_stream.and_then(|stream| stream.metadata.variable_frame_rate)
-                    == Some(false),
+            video_streams: indexed()
+                .filter(|(_, stream)| stream.kind == StreamKind::Video)
+                .map(|(index, _)| index)
+                .collect(),
+            subtitle_streams: indexed()
+                .filter(|(_, stream)| stream.kind == StreamKind::Subtitle)
+                .map(|(index, _)| index)
+                .collect(),
+            track_numbers: indexed()
+                .filter(|_| matroska)
+                .filter(|(_, stream)| stream.metadata.id_source == Some(StreamIdSource::Container))
+                .filter_map(|(index, stream)| {
+                    Some((index, stream.metadata.id.as_deref()?.parse().ok()?))
+                })
+                .collect(),
         }
     }
 }
 
 /// What a joined file is checked against: the plan's source timing and the
-/// source streams of its tracks, in the join's order.
-#[derive(Clone, Debug, PartialEq)]
+/// source stream of each of the file's tracks, in order.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputCheck {
     pub timing: SourceTiming,
-    /// The encoded video's source stream: the joined file's first track.
-    pub video: Option<u32>,
-    /// The side stream's tracks' source streams, in order after the video.
-    pub side: Vec<u32>,
+    pub tracks: Vec<u32>,
 }
 
 /// One track of the joined file, as the join wrote it; times in ns.
@@ -95,7 +117,15 @@ pub struct OutputTrackTiming {
     pub last_ns: Option<i64>,
 }
 
-/// A joined track that does not match its source.
+/// Each source stream's first and last block timestamps, in ns, as read
+/// from the source's head and tail; only the streams that read settled.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SourceEdges {
+    pub first_ns: BTreeMap<u32, i64>,
+    pub last_ns: BTreeMap<u32, i64>,
+}
+
+/// A joined track that differs from its source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TrackMismatch {
     /// The source stream, or `None` when the track count differs.
@@ -105,14 +135,26 @@ pub struct TrackMismatch {
     pub output: String,
 }
 
+/// What the check found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Matches,
+    Differs(TrackMismatch),
+    /// The first test would fail on a fact the source does not state for
+    /// the stream: settle it from [`SourceEdges`].
+    NeedsSource,
+}
+
 /// The joined file holds another number of tracks than the plan.
 pub const CHECK_TRACKS: &str = "tracks";
-/// The video starts later or earlier than the tracks beside it.
+/// A track starts apart from where it starts in the source.
 pub const CHECK_START: &str = "start";
-/// A track ends earlier or later than its source.
+/// A track ends earlier or later than in the source.
 pub const CHECK_END: &str = "end";
-/// The video holds more or fewer frames than its span at its constant rate.
-pub const CHECK_FRAMES: &str = "frames";
+/// A video track holds no frames.
+pub const CHECK_PACKETS: &str = "packets";
+/// The run's video segments are not all in the join.
+pub const CHECK_SEGMENTS: &str = "segments";
 
 /// Milliseconds, for the facts.
 fn ms(ns: f64) -> String {
@@ -120,253 +162,363 @@ fn ms(ns: f64) -> String {
 }
 
 impl OutputCheck {
-    /// Checks `tracks`, the joined file's tracks in order.
-    pub fn verify(&self, tracks: &[OutputTrackTiming]) -> Result<(), TrackMismatch> {
-        let expected = usize::from(self.video.is_some()) + self.side.len();
-        if tracks.len() != expected {
-            return Err(TrackMismatch {
+    /// Checks `tracks`, the joined file's tracks in order, with `edges`
+    /// when the source's head and tail were read.
+    pub fn verify(&self, tracks: &[OutputTrackTiming], edges: Option<&SourceEdges>) -> Verdict {
+        if tracks.len() != self.tracks.len() {
+            return Verdict::Differs(TrackMismatch {
                 stream: None,
                 check: CHECK_TRACKS,
-                source: expected.to_string(),
+                source: self.tracks.len().to_string(),
                 output: tracks.len().to_string(),
             });
         }
         let timing = &self.timing;
         let frame = timing.frame_ns.map_or(0.0, |ns| ns as f64);
         let tolerance = TOLERANCE_NS.max(TOLERANCE_FRAMES * frame);
-        let (video_track, side_tracks) = match self.video {
-            Some(_) => (tracks.first(), &tracks[1..]),
-            None => (None, tracks),
+        let differs = |stream, check, source: f64, output: f64| {
+            Verdict::Differs(TrackMismatch {
+                stream: Some(stream),
+                check,
+                source: ms(source),
+                output: ms(output),
+            })
         };
-        let span = |track: &OutputTrackTiming, last: f64| -> Option<(f64, f64)> {
-            Some((track.first_ns? as f64, track.last_ns? as f64 + last))
+        let Some(out_min) = tracks.iter().filter_map(|t| t.first_ns).min() else {
+            return Verdict::Matches;
         };
-        // Each side track against its source stream's own duration.
-        for (track, &stream) in side_tracks.iter().zip(&self.side) {
-            let (Some(source), Some((first, end))) =
-                (timing.stream_durations_ns.get(&stream), span(track, 0.0))
-            else {
+        let out_min = out_min as f64;
+        let src_min = edges.and_then(|edges| {
+            self.tracks
+                .iter()
+                .filter_map(|stream| edges.first_ns.get(stream))
+                .min()
+                .map(|ns| *ns as f64)
+        });
+        let edge = |of: fn(&SourceEdges) -> &BTreeMap<u32, i64>, stream: u32| {
+            Some(*of(edges?).get(&stream)? as f64 - src_min?)
+        };
+        let mut needs_source = false;
+        for (track, &stream) in tracks.iter().zip(&self.tracks) {
+            let video = timing.video_streams.contains(&stream);
+            let sparse = timing.subtitle_streams.contains(&stream);
+            let (Some(first), Some(last)) = (track.first_ns, track.last_ns) else {
+                if video {
+                    return Verdict::Differs(TrackMismatch {
+                        stream: Some(stream),
+                        check: CHECK_PACKETS,
+                        source: "1".into(),
+                        output: track.packets.to_string(),
+                    });
+                }
                 continue;
             };
-            let source = *source as f64;
-            if (end - first - source).abs() > tolerance {
-                return Err(TrackMismatch {
-                    stream: Some(stream),
-                    check: CHECK_END,
-                    source: ms(source),
-                    output: ms(end - first),
-                });
+            let (first, last) = (first as f64 - out_min, last as f64 - out_min);
+            // Start: against the track's own start in the source.
+            match edge(|e| &e.first_ns, stream) {
+                Some(source) if (first - source).abs() > tolerance => {
+                    return differs(stream, CHECK_START, source, first);
+                }
+                Some(_) => {}
+                None if !sparse && first > tolerance => needs_source = true,
+                None => {}
+            }
+            // End: the stream's own duration, or its own last block in the
+            // source; a video's end against the source's otherwise.
+            let own = (!sparse)
+                .then(|| timing.stream_durations_ns.get(&stream))
+                .flatten()
+                .map(|ns| *ns as f64);
+            let span = last + if video { frame } else { 0.0 } - first;
+            if let Some(source) = own {
+                if (span - source).abs() > tolerance {
+                    return differs(stream, CHECK_END, source, span);
+                }
+            } else if let Some(source) = edge(|e| &e.last_ns, stream) {
+                if (last - source).abs() > tolerance {
+                    return differs(stream, CHECK_END, source, last);
+                }
+            } else if video
+                && let Some(source) = timing.duration_ns.map(|ns| ns as f64)
+                && (last + frame - source).abs() > tolerance
+            {
+                needs_source = true;
             }
         }
-        let (Some(stream), Some(track)) = (self.video, video_track) else {
-            return Ok(());
-        };
-        let Some((first, end)) = span(track, frame) else {
-            return Err(TrackMismatch {
-                stream: Some(stream),
-                check: CHECK_FRAMES,
-                source: "1".into(),
-                output: track.packets.to_string(),
-            });
-        };
-        // The video starts with the tracks the same pass wrote beside it.
-        if let Some(side_first) = side_tracks.iter().filter_map(|t| t.first_ns).min() {
-            let side_first = side_first as f64;
-            if (first - side_first).abs() > tolerance {
-                return Err(TrackMismatch {
-                    stream: Some(stream),
-                    check: CHECK_START,
-                    source: ms(side_first),
-                    output: ms(first),
-                });
-            }
+        if needs_source && edges.is_none() && !timing.track_numbers.is_empty() {
+            Verdict::NeedsSource
+        } else {
+            Verdict::Matches
         }
-        // The video lasts as long as its stream, or else the source.
-        let source = timing
-            .stream_durations_ns
-            .get(&stream)
-            .or(timing.duration_ns.as_ref())
-            .map(|ns| *ns as f64);
-        if let Some(source) = source
-            && (end - first - source).abs() > tolerance
-        {
-            return Err(TrackMismatch {
-                stream: Some(stream),
-                check: CHECK_END,
-                source: ms(source),
-                output: ms(end - first),
-            });
-        }
-        // At a constant rate, a frame per frame duration of its span.
-        if timing.constant_frame_rate && frame > 0.0 {
-            let frames = ((end - first) / frame).round();
-            if (track.packets as f64 - frames).abs() > TOLERANCE_FRAMES {
-                return Err(TrackMismatch {
-                    stream: Some(stream),
-                    check: CHECK_FRAMES,
-                    source: format!("{frames}"),
-                    output: track.packets.to_string(),
-                });
-            }
-        }
-        Ok(())
     }
+}
+
+/// Whether a run's video segments, by number, run from zero without a gap:
+/// every segment ffmpeg reported is in the join. The first missing number
+/// and the count come back when not.
+pub fn missing_segment(segments: &[u32]) -> Option<(u32, usize)> {
+    let mut sorted = segments.to_vec();
+    sorted.sort_unstable();
+    sorted.dedup();
+    sorted
+        .iter()
+        .zip(0u32..)
+        .find(|(segment, expected)| **segment != *expected)
+        .map(|(_, expected)| (expected, sorted.len()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const FRAME: f64 = 41_666_667.0;
+    const FRAME: i64 = 40_000_000;
+    const SECOND: i64 = 1_000_000_000;
 
-    fn video(packets: u64, first_s: f64) -> OutputTrackTiming {
-        OutputTrackTiming {
-            packets,
-            first_ns: Some((first_s * 1e9) as i64),
-            last_ns: Some((first_s * 1e9 + (packets - 1) as f64 * FRAME) as i64),
+    /// The source of the clips: video at 25 fps, audio, subtitles; each
+    /// `(first, last)` block timestamp in seconds.
+    struct Clip {
+        video: (f64, f64),
+        audio: (f64, f64),
+        subtitle: (f64, f64),
+    }
+
+    impl Clip {
+        fn check(&self) -> OutputCheck {
+            let end = [
+                self.video.1 + 0.04,
+                self.audio.1 + 0.02,
+                self.subtitle.1 + 2.0,
+            ]
+            .into_iter()
+            .fold(0.0, f64::max);
+            let start = self.video.0.min(self.audio.0).min(self.subtitle.0);
+            OutputCheck {
+                timing: SourceTiming {
+                    duration_ns: Some(((end - start) * 1e9) as u64),
+                    frame_ns: Some(FRAME as u64),
+                    video_streams: BTreeSet::from([0]),
+                    subtitle_streams: BTreeSet::from([2]),
+                    track_numbers: BTreeMap::from([(0, 1), (1, 2), (2, 3)]),
+                    ..SourceTiming::default()
+                },
+                tracks: vec![0, 1, 2],
+            }
+        }
+
+        fn edges(&self) -> SourceEdges {
+            let ns = |s: f64| (s * 1e9) as i64;
+            SourceEdges {
+                first_ns: BTreeMap::from([
+                    (0, ns(self.video.0)),
+                    (1, ns(self.audio.0)),
+                    (2, ns(self.subtitle.0)),
+                ]),
+                last_ns: BTreeMap::from([
+                    (0, ns(self.video.1)),
+                    (1, ns(self.audio.1)),
+                    (2, ns(self.subtitle.1)),
+                ]),
+            }
+        }
+
+        /// The joined file of the whole source, its timeline moved to start
+        /// at zero, with the video's seconds in `cut` missing.
+        fn joined(&self, cut: Option<(f64, f64)>) -> Vec<OutputTrackTiming> {
+            let start = self.video.0.min(self.audio.0).min(self.subtitle.0);
+            let ns = |s: f64| ((s - start) * 1e9) as i64;
+            let mut video = (self.video.0, self.video.1);
+            match cut {
+                Some((from, _)) if from <= self.video.0 => video.0 = cut.unwrap().1,
+                Some((_, to)) if to >= self.video.1 => video.1 = cut.unwrap().0 - 0.04,
+                _ => {}
+            }
+            let frames = ((video.1 - video.0) * 25.0) as u64 + 1;
+            vec![
+                OutputTrackTiming {
+                    packets: frames,
+                    first_ns: Some(ns(video.0)),
+                    last_ns: Some(ns(video.1)),
+                },
+                OutputTrackTiming {
+                    packets: 3000,
+                    first_ns: Some(ns(self.audio.0)),
+                    last_ns: Some(ns(self.audio.1)),
+                },
+                OutputTrackTiming {
+                    packets: 2,
+                    first_ns: Some(ns(self.subtitle.0)),
+                    last_ns: Some(ns(self.subtitle.1)),
+                },
+            ]
+        }
+
+        /// The verdict, reading the source's edges when asked to.
+        fn verdict(&self, cut: Option<(f64, f64)>) -> Verdict {
+            let check = self.check();
+            let joined = self.joined(cut);
+            match check.verify(&joined, None) {
+                Verdict::NeedsSource => check.verify(&joined, Some(&self.edges())),
+                verdict => verdict,
+            }
         }
     }
 
-    fn audio(first_s: f64, last_s: f64) -> OutputTrackTiming {
-        OutputTrackTiming {
-            packets: 1000,
-            first_ns: Some((first_s * 1e9) as i64),
-            last_ns: Some((last_s * 1e9) as i64),
+    fn differs(verdict: Verdict) -> (Option<u32>, &'static str) {
+        match verdict {
+            Verdict::Differs(m) => (m.stream, m.check),
+            other => panic!("{other:?}"),
         }
     }
 
-    fn check(duration_s: f64, streams: &[(u32, f64)], constant: bool) -> OutputCheck {
-        OutputCheck {
-            timing: SourceTiming {
-                duration_ns: Some((duration_s * 1e9) as u64),
-                stream_durations_ns: streams
-                    .iter()
-                    .map(|&(stream, s)| (stream, (s * 1e9) as u64))
-                    .collect(),
-                frame_ns: Some(41_666_667),
-                constant_frame_rate: constant,
+    #[test]
+    fn real_offsets_and_longer_tracks_pass_and_missing_ends_fail() {
+        let clips = [
+            // Audio 2 s longer than the video.
+            Clip {
+                video: (0.0, 59.96),
+                audio: (0.0, 61.98),
+                subtitle: (5.0, 50.0),
             },
-            video: Some(0),
-            side: vec![1],
+            // Subtitles ending after both.
+            Clip {
+                video: (0.0, 59.96),
+                audio: (0.0, 59.98),
+                subtitle: (5.0, 64.0),
+            },
+            // Video starting 1 s after the audio.
+            Clip {
+                video: (1.0, 60.96),
+                audio: (0.0, 60.98),
+                subtitle: (5.0, 50.0),
+            },
+            // Video starting 1 s before the audio.
+            Clip {
+                video: (0.0, 59.96),
+                audio: (1.0, 59.98),
+                subtitle: (5.0, 50.0),
+            },
+        ];
+        for (i, clip) in clips.iter().enumerate() {
+            assert_eq!(clip.verdict(None), Verdict::Matches, "clip {i} whole");
+            // The first ten seconds of video missing.
+            assert_eq!(
+                differs(clip.verdict(Some((0.0, clip.video.0 + 10.0)))),
+                (Some(0), CHECK_START),
+                "clip {i} start"
+            );
+            // The last ten seconds of video missing.
+            assert_eq!(
+                differs(clip.verdict(Some((clip.video.1 - 10.0, 99.0)))),
+                (Some(0), CHECK_END),
+                "clip {i} end"
+            );
         }
     }
 
     #[test]
-    fn a_whole_output_passes() {
-        // 60 s at 24 fps, audio to 60 s.
-        let whole = [video(1440, 0.0), audio(0.0, 59.98)];
-        assert_eq!(check(60.0, &[], true).verify(&whole), Ok(()));
+    fn without_the_source_read_nothing_fails_on_an_unstated_fact() {
+        let clip = Clip {
+            video: (0.0, 59.96),
+            audio: (0.0, 61.98),
+            subtitle: (5.0, 50.0),
+        };
+        let check = clip.check();
+        assert_eq!(check.verify(&clip.joined(None), None), Verdict::NeedsSource);
+        // A source that is not Matroska is not read, and passes.
+        let mut other = check.clone();
+        other.timing.track_numbers.clear();
+        assert_eq!(other.verify(&clip.joined(None), None), Verdict::Matches);
+        // A read that settled no stream passes too.
         assert_eq!(
-            check(60.0, &[(0, 60.0), (1, 60.0)], true).verify(&whole),
-            Ok(())
-        );
-        // A frame rounded off either end is within the tolerance.
-        assert_eq!(
-            check(60.0, &[], true).verify(&[video(1439, 0.0), whole[1]]),
-            Ok(())
-        );
-    }
-
-    #[test]
-    fn a_missing_segment_is_refused() {
-        // The last 10 s of video were never joined.
-        let short = [video(1200, 0.0), audio(0.0, 59.98)];
-        let refused = check(60.0, &[], true).verify(&short).unwrap_err();
-        assert_eq!((refused.stream, refused.check), (Some(0), CHECK_END));
-        assert_eq!(
-            (refused.source.as_str(), refused.output.as_str()),
-            ("60000", "50000")
-        );
-        // The first segment missing: the video starts 10 s after its audio.
-        let late = [video(1200, 10.0), audio(0.0, 59.98)];
-        let refused = check(60.0, &[], true).verify(&late).unwrap_err();
-        assert_eq!(
-            (refused.check, refused.output.as_str()),
-            (CHECK_START, "10000")
-        );
-        // A middle segment missing: the span is whole but frames are not.
-        let mut gap = video(1200, 0.0);
-        gap.last_ns = Some((60e9 - FRAME) as i64);
-        let refused = check(60.0, &[], true)
-            .verify(&[gap, audio(0.0, 59.98)])
-            .unwrap_err();
-        assert_eq!(
-            (
-                refused.check,
-                refused.source.as_str(),
-                refused.output.as_str()
-            ),
-            (CHECK_FRAMES, "1440", "1200")
-        );
-        // Without a measured constant rate the frames are not counted.
-        assert_eq!(
-            check(60.0, &[], false).verify(&[gap, audio(0.0, 59.98)]),
-            Ok(())
+            check.verify(&clip.joined(None), Some(&SourceEdges::default())),
+            Verdict::Matches
         );
     }
 
     #[test]
-    fn a_track_is_checked_against_its_own_duration() {
-        let cut = [video(1440, 0.0), audio(0.0, 40.0)];
-        // Without the audio stream's own duration it is not checked.
-        assert_eq!(check(60.0, &[], true).verify(&cut), Ok(()));
-        let refused = check(60.0, &[(1, 60.0)], true).verify(&cut).unwrap_err();
-        assert_eq!((refused.stream, refused.check), (Some(1), CHECK_END));
-        // The video's own duration overrules the source's.
-        let longer_audio = [video(1440, 0.0), audio(0.0, 62.0)];
+    fn a_stream_with_its_own_duration_needs_no_read() {
+        let clip = Clip {
+            video: (0.0, 59.96),
+            audio: (0.0, 59.98),
+            subtitle: (5.0, 50.0),
+        };
+        let mut check = clip.check();
+        check.timing.stream_durations_ns =
+            BTreeMap::from([(0, 60 * SECOND as u64), (1, 60 * SECOND as u64)]);
+        assert_eq!(check.verify(&clip.joined(None), None), Verdict::Matches);
+        let verdict = check.verify(&clip.joined(Some((50.0, 99.0))), None);
+        let Verdict::Differs(m) = verdict else {
+            panic!("{verdict:?}")
+        };
         assert_eq!(
-            check(62.0, &[(0, 60.0)], true).verify(&longer_audio),
-            Ok(())
+            (m.stream, m.check, m.source.as_str(), m.output.as_str()),
+            (Some(0), CHECK_END, "60000", "50000")
         );
     }
 
     #[test]
-    fn another_track_count_or_an_empty_video_is_refused() {
-        let refused = check(60.0, &[], true)
-            .verify(&[video(1440, 0.0)])
-            .unwrap_err();
+    fn another_track_count_or_an_empty_video_differs() {
+        let clip = Clip {
+            video: (0.0, 59.96),
+            audio: (0.0, 59.98),
+            subtitle: (5.0, 50.0),
+        };
+        let check = clip.check();
+        let joined = clip.joined(None);
+        let Verdict::Differs(m) = check.verify(&joined[..2], None) else {
+            panic!()
+        };
         assert_eq!(
-            (
-                refused.stream,
-                refused.check,
-                refused.source.as_str(),
-                refused.output.as_str()
-            ),
-            (None, CHECK_TRACKS, "2", "1")
+            (m.stream, m.check, m.source.as_str(), m.output.as_str()),
+            (None, CHECK_TRACKS, "3", "2")
         );
-        let empty = OutputTrackTiming::default();
-        let refused = check(60.0, &[], true)
-            .verify(&[empty, audio(0.0, 59.98)])
-            .unwrap_err();
+        let mut empty = joined.clone();
+        empty[0] = OutputTrackTiming::default();
         assert_eq!(
-            (refused.check, refused.output.as_str()),
-            (CHECK_FRAMES, "0")
+            differs(check.verify(&empty, None)),
+            (Some(0), CHECK_PACKETS)
         );
+    }
+
+    #[test]
+    fn a_gap_in_the_segment_numbers_is_found() {
+        assert_eq!(missing_segment(&[0, 1, 2]), None);
+        assert_eq!(missing_segment(&[2, 0, 1]), None);
+        assert_eq!(missing_segment(&[0, 2, 3]), Some((1, 3)));
+        assert_eq!(missing_segment(&[1, 2]), Some((0, 2)));
+        assert_eq!(missing_segment(&[]), None);
     }
 
     #[test]
     fn the_source_timing_comes_from_the_analysis() {
+        use scryer_media_types::StreamDetail;
         let mut source = AnalysisDetails::default();
+        source.container_format = Some("matroska".into());
         source.duration_seconds = Some(60.0);
         let mut picture = StreamDetail::default();
+        picture.kind = StreamKind::Video;
         picture.metadata.declared_frame_rate = Some(scryer_media_types::Rational {
             numerator: 24000,
             denominator: 1001,
         });
-        picture.metadata.variable_frame_rate = Some(false);
+        picture.metadata.id = Some("1".into());
+        picture.metadata.id_source = Some(StreamIdSource::Container);
         let mut sound = StreamDetail::default();
+        sound.kind = StreamKind::Audio;
         sound.metadata.duration_seconds = Some(59.5);
+        sound.metadata.id = Some("2".into());
+        sound.metadata.id_source = Some(StreamIdSource::Container);
         source.streams = vec![picture, sound];
         let timing = SourceTiming::of(&source, Some(0));
-        assert_eq!(timing.duration_ns, Some(60_000_000_000));
+        assert_eq!(timing.duration_ns, Some(60 * SECOND as u64));
         assert_eq!(
             timing.stream_durations_ns,
             BTreeMap::from([(1, 59_500_000_000)])
         );
         assert_eq!(timing.frame_ns, Some(41_708_333));
-        assert!(timing.constant_frame_rate);
-        // An unmeasured rate is not counted against.
-        source.streams[0].metadata.variable_frame_rate = None;
-        assert!(!SourceTiming::of(&source, Some(0)).constant_frame_rate);
+        assert_eq!(timing.video_streams, BTreeSet::from([0]));
+        assert_eq!(timing.track_numbers, BTreeMap::from([(0, 1), (1, 2)]));
+        source.container_format = Some("mp4".into());
+        assert!(SourceTiming::of(&source, Some(0)).track_numbers.is_empty());
     }
 }

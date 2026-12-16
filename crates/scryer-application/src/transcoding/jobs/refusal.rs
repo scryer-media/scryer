@@ -55,13 +55,15 @@ pub const ASSEMBLY_UNAVAILABLE: &str = "TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE";
 /// Joining the pieces into one file failed; the `joinReason` fact holds
 /// the join's own code when it gave one.
 pub const ASSEMBLY_FAILED: &str = "TRANSCODE_JOB_ASSEMBLY_FAILED";
-/// The joined file's tracks do not match the source's timing: a track ends
-/// earlier or later than its source, the video starts apart from the tracks
-/// beside it, holds other than its span's frames at its constant rate, or
-/// the file holds another number of tracks. Nothing is placed and the
-/// source is untouched. `check` names the check (`tracks`, `start`, `end`,
-/// `frames`), `stream` the source stream when one track differs, and
-/// `sourceValue` and `outputValue` the two values: milliseconds, or a count.
+/// The joined file differs from its source: a track starts or ends apart
+/// from where it does in the source, a video track holds no frames, the
+/// file holds another number of tracks, or a video segment the run made is
+/// missing from the join. Nothing is placed and the source is untouched.
+/// `check` names the check (`tracks`, `start`, `end`, `packets`,
+/// `segments`), `stream` the source stream when one track differs, and
+/// `sourceValue` and `outputValue` the two values: milliseconds from each
+/// file's earliest track start, or a count (for `segments`, the first
+/// missing segment number and the segments joined).
 pub const OUTPUT_TRACK_MISMATCH: &str = "TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH";
 /// Scryer's scratch folder for transcodes could not be used.
 pub const SCRATCH_UNAVAILABLE: &str = "TRANSCODE_JOB_SCRATCH_UNAVAILABLE";

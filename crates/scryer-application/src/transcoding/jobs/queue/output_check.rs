@@ -1,24 +1,55 @@
-//! Refuses a joined file whose tracks do not match the source's timing,
-//! before its digest is stored and it is placed: the source stays as it is.
+//! Refuses a joined file whose tracks differ from the source's, before its
+//! digest is stored and it is placed: the source stays as it is.
 
-use super::super::output_check::OutputCheck;
-use super::super::{AssembledFile, TranscodeJob, refusal};
+use std::path::PathBuf;
+
+use super::super::output_check::{OutputCheck, Verdict, missing_segment};
+use super::super::{AssembledFile, AssemblyCheck, TranscodeJob, refusal};
 use crate::RefusalFact;
 
-/// The facts of the first track of `file` that does not match `job`'s
-/// source, or `None` when every track does or nothing can be checked.
+/// What the joined file of `job`'s run is checked against.
+pub(super) fn assembly_check(job: &TranscodeJob) -> Option<AssemblyCheck> {
+    let timing = job.plan.source_timing.clone()?;
+    let tracks = job
+        .plan
+        .video
+        .iter()
+        .map(|video| video.stream)
+        .chain(job.plan.tracks.iter().map(|track| track.stream()))
+        .collect();
+    Some(AssemblyCheck {
+        check: OutputCheck { timing, tracks },
+        source: PathBuf::from(&job.source_path),
+    })
+}
+
+/// The facts of the first way `file` differs from `job`'s source, or
+/// `None` when it matches or nothing shows it differs.
 pub(super) fn output_mismatch(
     job: &TranscodeJob,
     file: &AssembledFile,
 ) -> Option<Vec<RefusalFact>> {
+    let segments: Vec<u32> = job
+        .ledger
+        .video_segments(job.run)
+        .iter()
+        .filter_map(|piece| piece.segment)
+        .collect();
+    if let Some((missing, count)) = missing_segment(&segments) {
+        return Some(vec![
+            RefusalFact::new(
+                refusal::CHECK_FACT,
+                super::super::output_check::CHECK_SEGMENTS,
+            ),
+            RefusalFact::new(refusal::SOURCE_VALUE_FACT, missing.to_string()),
+            RefusalFact::new(refusal::OUTPUT_VALUE_FACT, count.to_string()),
+        ]);
+    }
     let tracks = file.tracks.as_deref()?;
-    let timing = job.plan.source_timing.clone()?;
-    let check = OutputCheck {
-        timing,
-        video: job.plan.video.as_ref().map(|video| video.stream),
-        side: job.plan.tracks.iter().map(|track| track.stream()).collect(),
+    let check = assembly_check(job)?.check;
+    let Verdict::Differs(mismatch) = check.verify(tracks, file.source_edges.as_ref()) else {
+        return None;
     };
-    let mismatch = check.verify(tracks).err()?;
     let mut facts = Vec::with_capacity(4);
     if let Some(stream) = mismatch.stream {
         facts.push(RefusalFact::new(refusal::STREAM_FACT, stream.to_string()));

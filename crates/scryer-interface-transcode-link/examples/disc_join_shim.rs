@@ -76,6 +76,7 @@ fn main() {
             }
             Some("assemble") if args.len() >= 7 => {
                 let request = AssemblyRequest {
+                    check: None,
                     job_id: args[1].clone(),
                     output: PathBuf::from(&args[2]),
                     side: optional_path(&args[3]),
