@@ -356,6 +356,8 @@ pub(crate) struct MockMediaFileRepo {
     /// Each placed transcode's record, by file id, as its source row keeps it.
     pub(super) transcode_records:
         Arc<Mutex<HashMap<String, crate::transcoding::record::TranscodeRecord>>>,
+    /// Stands in for a store failure while recording what a file was made from.
+    pub(super) record_media_file_source_error: Arc<Mutex<Option<String>>>,
 }
 
 impl MockMediaFileRepo {
@@ -593,6 +595,23 @@ impl MediaFileRepository for MockMediaFileRepo {
         associations: &MediaFileAssociations,
         hashes: Option<&crate::location::model::PersistedContentHashes>,
     ) -> AppResult<crate::ClaimedMediaFile> {
+        // Like the store, what the file was made from is written with the
+        // row, and a failure writes neither.
+        if input.produced_from.is_some()
+            && let Some(message) = self.record_media_file_source_error.lock().await.clone()
+        {
+            return Err(AppError::Repository(message));
+        }
+        let produced_from = |existing: Option<&TitleMediaFile>| {
+            existing
+                .and_then(|file| file.source.clone())
+                .or_else(|| {
+                    input
+                        .produced_from
+                        .as_ref()
+                        .map(|source| Box::new(source.facts.clone()))
+                })
+        };
         let mut files = self.store.lock().await;
         if let Some(existing) = files
             .iter_mut()
@@ -646,6 +665,7 @@ impl MediaFileRepository for MockMediaFileRepo {
             if let Some(hashes) = hashes {
                 existing.content_hashes = Some(hashes.clone());
             }
+            existing.source = produced_from(Some(&*existing));
             return Ok(crate::ClaimedMediaFile {
                 media_file_id: existing.id.clone(),
                 disposition: crate::MediaFileCatalogDisposition::Reused,
@@ -657,6 +677,7 @@ impl MediaFileRepository for MockMediaFileRepo {
         file.episode_id = associations.episode_ids.first().cloned();
         file.series_movie_link_ids = associations.series_movie_link_ids.clone();
         file.content_hashes = hashes.cloned();
+        file.source = produced_from(None);
         // Like the store, every episode is linked: one row per link, the way
         // the title listing returns a file spanning several episodes.
         let further_links = associations
@@ -671,6 +692,16 @@ impl MediaFileRepository for MockMediaFileRepo {
         files.push(file);
         files.extend(further_links);
         self.title_roles.lock().await.insert(id.clone(), input.role);
+        if let Some(record) = input
+            .produced_from
+            .as_ref()
+            .and_then(|source| source.transcode_record.as_deref())
+        {
+            self.transcode_records
+                .lock()
+                .await
+                .insert(id.clone(), record.clone());
+        }
         Ok(crate::ClaimedMediaFile {
             media_file_id: id,
             disposition: crate::MediaFileCatalogDisposition::Created,
@@ -827,6 +858,9 @@ impl MediaFileRepository for MockMediaFileRepo {
     /// Kept on the row, as the store reads it back with the row; a file
     /// that already has a source keeps it.
     async fn record_media_file_source(&self, source: &crate::MediaFileSource) -> AppResult<bool> {
+        if let Some(message) = self.record_media_file_source_error.lock().await.clone() {
+            return Err(AppError::Repository(message));
+        }
         let mut store = self.store.lock().await;
         let Some(file) = store
             .iter_mut()

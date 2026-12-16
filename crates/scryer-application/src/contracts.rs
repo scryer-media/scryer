@@ -1512,6 +1512,10 @@ pub struct InsertMediaFileInput {
     /// submission so later scoring reads the same values. `None` otherwise.
     pub release_listing_json: Option<String>,
     pub arr_file_evidence: Option<Box<ArrFileEvidence>>,
+    /// What the file was made from, written with the row in the same
+    /// transaction under the row's id (its `media_file_id` is ignored). A
+    /// reused row that already has a source keeps it.
+    pub produced_from: Option<crate::MediaFileSource>,
 }
 
 impl InsertMediaFileInput {

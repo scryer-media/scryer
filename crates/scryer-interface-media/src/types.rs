@@ -1117,6 +1117,10 @@ pub struct MediaFileSourcePayload {
     pub video_height: Option<i32>,
     /// Source duration in seconds, or null when it had no analysis.
     pub duration_seconds: Option<i32>,
+    /// True when this is an encode kept beside its original and that
+    /// original is no longer among the title's files: it was upgraded,
+    /// replaced or deleted since the encode was made.
+    pub original_replaced: bool,
 }
 
 #[derive(SimpleObject, Clone)]

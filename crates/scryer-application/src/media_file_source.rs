@@ -82,6 +82,11 @@ pub struct MediaFileSourceFacts {
     pub transcode_profile_revision: Option<i64>,
     /// That profile's name now; `None` once the profile is removed.
     pub transcode_profile_name: Option<String>,
+    /// For a transcode kept beside its original: the original is no longer
+    /// among the title's files, because it was upgraded, replaced or
+    /// deleted since. Read with the row; facts built for a new source leave
+    /// it unset.
+    pub original_replaced: bool,
 }
 
 impl MediaFileSourceFacts {
@@ -95,6 +100,7 @@ impl MediaFileSourceFacts {
                 transcode_profile_id: None,
                 transcode_profile_revision: None,
                 transcode_profile_name: None,
+                original_replaced: false,
                 ..source.clone()
             };
         }
@@ -125,6 +131,7 @@ impl MediaFileSourceFacts {
             transcode_profile_id: None,
             transcode_profile_revision: None,
             transcode_profile_name: None,
+            original_replaced: false,
         }
     }
 
@@ -203,6 +210,32 @@ impl MediaFileSource {
 }
 
 impl MediaFileSource {
+    /// The source of `file`, for another name of the same file: a hard link
+    /// of it under another title. The link is the same bytes, so it is judged
+    /// by the same source; `None` when `file` has none.
+    pub(crate) fn shared_with_link(
+        file: &TitleMediaFile,
+        recorded_at: DateTime<Utc>,
+    ) -> Option<Self> {
+        let facts = file.source.as_deref()?.clone();
+        Some(Self {
+            media_file_id: String::new(),
+            transcode_profile_id: facts.transcode_profile_id.clone(),
+            transcode_profile_revision: facts.transcode_profile_revision,
+            facts,
+            content_hashes: None,
+            original_file_path: file.original_file_path.clone(),
+            grabbed_at: file.grabbed_at.clone(),
+            executor: None,
+            encoder_name: None,
+            encoder_version: None,
+            started_at: None,
+            finished_at: None,
+            recorded_at,
+            transcode_record: None,
+        })
+    }
+
     /// `original` recorded as the source of a transcode Scryer ran and placed
     /// as the media file `transcode_id`, with the record of the run that made
     /// it. An original that is itself an encode passes on its own source, so

@@ -31,7 +31,10 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
 mod bulk_end;
+mod destination_start;
+mod imported;
 mod placement_wait;
+mod retry;
 mod run_losses;
 #[cfg(test)]
 pub(crate) use run_losses::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
@@ -209,6 +212,9 @@ pub struct TranscodeQueue {
     /// What each queued job no run shows waits for, by job id, as the last
     /// dispatch pass found it: what Activity's page of waiting jobs shows.
     waiting_for: std::sync::Mutex<HashMap<String, &'static str>>,
+    /// Destination checks for jobs that never ran, taken with the queue
+    /// lock released before their first start.
+    destination_checks: std::sync::Mutex<destination_start::DestinationChecks>,
     /// Bumped whenever the jobs no run shows change: one is queued, starts,
     /// ends, is paused or resumed, or waits for something else.
     waiting_changed: tokio::sync::watch::Sender<u64>,
@@ -1623,12 +1629,28 @@ impl AppUseCase {
             .collect())
     }
 
-    /// Queue a transcode of a media file with a profile.
+    /// Queue a transcode of a media file with a profile. The placement
+    /// follows the title's quality profile for the original.
     pub async fn queue_transcode_job(
         &self,
         actor: &User,
         media_file_id: &str,
         profile_id: &str,
+    ) -> AppResult<TranscodeJob> {
+        self.queue_transcode_job_choosing(actor, media_file_id, profile_id, None)
+            .await
+    }
+
+    /// Queue a transcode of a media file with a profile, and the person's
+    /// own choice for the original: keep it, or replace it once the
+    /// transcode is verified and placed. `None` follows the title's quality
+    /// profile, and keeps the original when it names no choice.
+    pub async fn queue_transcode_job_choosing(
+        &self,
+        actor: &User,
+        media_file_id: &str,
+        profile_id: &str,
+        original: Option<crate::transcode_profiles::TranscodeOriginal>,
     ) -> AppResult<TranscodeJob> {
         self.require_transcode_job_admin(actor).await?;
         self.queue_transcode_job_from(
@@ -1636,7 +1658,7 @@ impl AppUseCase {
             profile_id,
             TranscodeJobOrigin {
                 queued_by: Some(actor.id.clone()),
-                original: None,
+                original,
                 trigger: JobTriggerSource::Manual,
                 trigger_ref_id: None,
             },
@@ -1732,6 +1754,18 @@ impl AppUseCase {
         )?;
         plan.content = content;
         let job = new_transcode_job(&file, facet, &profile, plan, &origin, Utc::now());
+        if let Some(taken) = super::place::destination_taken_before_encode(
+            self,
+            &super::place::PlacementRequest::of(&job),
+        )
+        .await
+        {
+            return Err(AppError::validation_refused_with_facts(
+                taken.code,
+                "Another file is where the transcode would be placed, so it was not queued.",
+                taken.facts,
+            ));
+        }
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
@@ -2245,7 +2279,19 @@ impl AppUseCase {
                 Ok(mut plan) => {
                     plan.content = known.map(|(_, classification)| classification.clone());
                     let facet = known.map(|(facet, _)| facet.clone());
-                    jobs.push(new_transcode_job(file, facet, profile, plan, &origin, now));
+                    let job = new_transcode_job(file, facet, profile, plan, &origin, now);
+                    if let Some(taken) = super::place::destination_taken_for(
+                        self,
+                        &super::place::PlacementRequest::of(&job),
+                        file,
+                        super::place::removes_original(origin.original),
+                    )
+                    .await
+                    {
+                        outcome.refused.push((file.id.clone(), taken.code));
+                        continue;
+                    }
+                    jobs.push(job);
                 }
                 Err(error) => match error.validation_reason() {
                     Some(reason) => outcome.refused.push((file.id.clone(), reason)),
@@ -3342,7 +3388,8 @@ impl AppUseCase {
         let mut scratch = scratch_start::ScratchRead::Unread;
         loop {
             let (next, wanted, read_scratch) = self.transcode_dispatch_round(scratch).await?;
-            if wanted.is_empty() && !read_scratch {
+            let destinations = self.transcode_queue().take_destination_checks_wanted();
+            if wanted.is_empty() && !read_scratch && destinations.is_empty() {
                 return Ok(next);
             }
             if read_scratch {
@@ -3352,6 +3399,8 @@ impl AppUseCase {
             for wanted in wanted {
                 self.prepare_transcode_proof(wanted).await;
             }
+            // Each job's destination is checked once before its first start.
+            self.check_destinations_for_first_start(destinations).await;
         }
     }
 
@@ -3414,6 +3463,7 @@ impl AppUseCase {
         }
         self.load_transcode_queue(&mut state).await?;
         queue.prune_proofs(&state.jobs);
+        queue.prune_destination_checks(&state.jobs);
         // Only a queued job can belong to a facet turned off, as running
         // ones finish: the setting is read only while one waits.
         if state.order.len() > state.active.len() {
@@ -3684,27 +3734,46 @@ impl AppUseCase {
                 let worker_id = worker_id.to_string();
                 let view = views_by_id[worker_id.as_str()];
                 let job = job.clone();
+                // Every read a start waits for is asked for in the same round
+                // and taken together with the lock released, so a start does
+                // not wait one pass per read.
+                let mut pending = false;
                 if needs_proof(&queue, &job, &worker_id) {
-                    // The job stays queued for this round and the worker is
-                    // kept for it; the proof is taken with the lock released.
                     wanted.push(ProofWanted {
                         job_id: job.id.clone(),
                         worker_id: worker_id.clone(),
                         source_path: job.source_path.clone(),
                     });
-                    busy.insert(worker_id);
-                    continue;
+                    pending = true;
+                }
+                // A job that never ran has its destination checked once
+                // more, with the lock released, before anything is encoded.
+                match queue.destination_at_first_start(&job) {
+                    destination_start::AtFirstStart::Checked => {}
+                    destination_start::AtFirstStart::Unchecked => pending = true,
+                    destination_start::AtFirstStart::Taken(taken) => {
+                        self.end_transcode_job(
+                            &mut state,
+                            &job.id,
+                            TranscodeJobState::Failed,
+                            Some(taken.code),
+                            taken.facts,
+                            None,
+                            taken.message,
+                        )
+                        .await?;
+                        continue;
+                    }
                 }
                 match self.start_scratch_room(&job, scratch) {
                     scratch_start::StartRoom::Fits => {}
                     scratch_start::StartRoom::Read => {
-                        // The job stays queued for this round and the worker
-                        // is kept for it; the space is read with the lock
-                        // released.
+                        // The space is read with the lock released.
                         read_scratch = true;
-                        busy.insert(worker_id);
-                        continue;
+                        pending = true;
                     }
+                    // Decided once the other reads are in.
+                    scratch_start::StartRoom::Short { .. } if pending => {}
                     scratch_start::StartRoom::Short {
                         available,
                         required,
@@ -3722,6 +3791,12 @@ impl AppUseCase {
                         waiting_before = true;
                         continue;
                     }
+                }
+                if pending {
+                    // The job stays queued for this round and the worker is
+                    // kept for it.
+                    busy.insert(worker_id);
+                    continue;
                 }
                 self.start_transcode_job_on(&mut state, job, view, encoder)
                     .await?;
@@ -3764,12 +3839,16 @@ impl AppUseCase {
                 .await;
         }
         inputs.version = state.version;
-        // A round that left a start for its proof or the space read decides
-        // again once it is taken, and one with a start short of scratch at
-        // the next ring, as the space it waits for is not among the inputs.
-        state.last_pass =
-            (wanted.is_empty() && !read_scratch && !short_of_scratch && !waits_for_time)
-                .then_some(inputs);
+        // A round that left a start for its proof, the space read or its
+        // destination check decides again once they are taken, and one with
+        // a start short of scratch at the next ring, as the space it waits
+        // for is not among the inputs.
+        state.last_pass = (wanted.is_empty()
+            && !read_scratch
+            && !short_of_scratch
+            && !waits_for_time
+            && !queue.destination_checks_wanted())
+        .then_some(inputs);
         Ok((allowance.changes_at, wanted, read_scratch))
     }
 

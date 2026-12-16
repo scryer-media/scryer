@@ -199,6 +199,9 @@ pub const DOLBY_VISION_SETTING_UNSUPPORTED: &str = "TRANSCODE_JOB_DOLBY_VISION_S
 /// the library. `expectedDoviProfile` holds the profile expected and
 /// `doviProfile` the one found, when there is one.
 pub const DOLBY_VISION_LOST: &str = "TRANSCODE_JOB_DOLBY_VISION_LOST";
+/// A retry was asked of a job whose subject is not a media file, such as a
+/// held disc import's copy; the import queues its copy again itself.
+pub const RETRY_UNSUPPORTED_SUBJECT: &str = "TRANSCODE_JOB_RETRY_UNSUPPORTED_SUBJECT";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -263,6 +266,7 @@ pub const ALL: &[&str] = &[
     DOLBY_VISION_SOURCE_UNSUPPORTED,
     DOLBY_VISION_SETTING_UNSUPPORTED,
     DOLBY_VISION_LOST,
+    RETRY_UNSUPPORTED_SUBJECT,
 ];
 
 /// The profile setting a transcode cannot carry out yet.

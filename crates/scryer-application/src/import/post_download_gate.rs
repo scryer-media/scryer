@@ -63,6 +63,13 @@ pub(crate) struct PreparedImportCandidate {
     /// The listing snapshot of the Scryer grab this file came from; `None`
     /// for scans and adopted downloads.
     pub release_listing_json: Option<String>,
+    /// The file this one was made from, for a transcode Scryer places. The
+    /// placement writes it on the new row before the row takes any role or
+    /// replaces any file, and gives the new row's id to `media_file_id`.
+    pub produced_from: Option<crate::MediaFileSource>,
+    /// For a transcode that replaces its original: what was proven, before
+    /// the original went, about the paired title's file for the same film.
+    pub(crate) paired_link_proof: Option<crate::import_workflow::film_link::PairedLinkProof>,
 }
 
 pub(crate) struct PostDownloadAcquisitionDecision {
@@ -614,6 +621,11 @@ pub(crate) enum RuntimeSampleValidationMode {
 pub(crate) struct RuntimeSampleValidation {
     pub mode: RuntimeSampleValidationMode,
     pub expected_runtime_seconds: Option<i32>,
+    /// Whether the file is judged as a release as well as a file: by the
+    /// user's download rules and score thresholds, and by the bitrate a
+    /// release of its codec should have. Only a transcode Scryer made is not:
+    /// its release was judged as its original's.
+    pub judges_release: bool,
 }
 
 impl RuntimeSampleValidation {
@@ -621,6 +633,7 @@ impl RuntimeSampleValidation {
         Self {
             mode: RuntimeSampleValidationMode::EnforceAutomatic,
             expected_runtime_seconds,
+            judges_release: true,
         }
     }
 
@@ -628,8 +641,27 @@ impl RuntimeSampleValidation {
         Self {
             mode: RuntimeSampleValidationMode::BypassRuntimeSampleCheck,
             expected_runtime_seconds,
+            judges_release: true,
         }
     }
+
+    /// A transcode Scryer made: every check on the file itself, as for an
+    /// automatic import (readable, whole, a picture, the expected length,
+    /// the required audio, the bad-file records), and none on its release.
+    pub(crate) fn transcode_output(expected_runtime_seconds: Option<i32>) -> Self {
+        Self {
+            judges_release: false,
+            ..Self::automatic(expected_runtime_seconds)
+        }
+    }
+}
+
+/// Whether the user's download rules, and the score thresholds they finish
+/// with, judge the file: an automatic import of a release. An operator's
+/// pick lands as chosen, and a transcode's release was judged as its
+/// original's.
+fn user_rules_judge(validation: RuntimeSampleValidation) -> bool {
+    validation.mode == RuntimeSampleValidationMode::EnforceAutomatic && validation.judges_release
 }
 
 #[cfg(any(feature = "runtime-media-analysis", test))]
@@ -809,6 +841,11 @@ fn sample_rejection(
         return None;
     }
 
+    // The bitrate floor judges whether a release is plausible for its codec;
+    // a transcode is smaller than its original by design.
+    if !validation.judges_release {
+        return None;
+    }
     let minimum = crate::quality_profile::minimum_plausible_bitrate_mbps(parsed_from_probe)?;
     let actual_mbps = size_bytes as f64 * 8.0 / 1_000_000.0 / f64::from(actual);
     if actual_mbps < minimum {
@@ -1572,9 +1609,7 @@ async fn evaluate_import_analysis(
         .read()
         .map(|guard| guard.clone())
         .unwrap_or_else(|_| scryer_rules::UserRulesEngine::empty());
-    if runtime_sample_validation.mode == RuntimeSampleValidationMode::EnforceAutomatic
-        && !user_rules_engine.is_empty()
-    {
+    if user_rules_judge(runtime_sample_validation) && !user_rules_engine.is_empty() {
         let library_name = match app
             .services
             .catalog
@@ -2032,6 +2067,8 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
             rescore_changes,
             source_snapshot: source_snapshot_after,
             release_listing_json: release_listing_json.map(str::to_string),
+            produced_from: None,
+            paired_link_proof: None,
         });
     }
 }
@@ -4499,6 +4536,56 @@ mod tests {
             None
         );
         assert!(mapped_file_rejection(&title, &mixed, 45 * 60).is_none());
+    }
+
+    #[test]
+    fn a_transcode_is_judged_as_a_file_and_not_as_a_release() {
+        let transcode = RuntimeSampleValidation::transcode_output;
+        assert!(user_rules_judge(automatic(None)));
+        assert!(!user_rules_judge(manual(None)));
+        assert!(!user_rules_judge(transcode(None)));
+        // The file's own length still decides, as for an automatic import.
+        assert_eq!(
+            runtime_sample_rejection(transcode(Some(3300)), Some(1495))
+                .expect("out of band")
+                .recycle_reason,
+            RUNTIME_OUT_OF_BAND_CODE
+        );
+        assert!(runtime_sample_rejection(transcode(Some(3300)), None).is_some());
+        // The bitrate a release of its codec should have does not.
+        let parsed =
+            crate::release_parser::parse_release_metadata("Short.Show.S01E01.1080p.AV1-GRP");
+        assert!(
+            sample_rejection(
+                automatic(None),
+                &MediaFacet::Series,
+                &parsed,
+                10_000,
+                Some(360)
+            )
+            .is_some()
+        );
+        assert!(
+            sample_rejection(
+                transcode(None),
+                &MediaFacet::Series,
+                &parsed,
+                10_000,
+                Some(360)
+            )
+            .is_none()
+        );
+        assert!(
+            sample_rejection(
+                transcode(None),
+                &MediaFacet::Series,
+                &parsed,
+                10_000,
+                Some(20)
+            )
+            .is_some(),
+            "a sample is still a sample"
+        );
     }
 
     #[test]

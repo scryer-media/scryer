@@ -1211,6 +1211,7 @@ pub fn from_media_file_source(
         video_width: analysis.and_then(|analysis| analysis.video_width),
         video_height: analysis.and_then(|analysis| analysis.video_height),
         duration_seconds: analysis.and_then(|analysis| analysis.duration_seconds),
+        original_replaced: source.original_replaced,
     }
 }
 

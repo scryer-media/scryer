@@ -17497,6 +17497,7 @@ struct DispositionFixture {
     blocklist_repo: Arc<MockBlocklistRepo>,
     download_submissions: Arc<TrackingDownloadSubmissionRepo>,
     import_repo: Arc<TrackingImportRepo>,
+    media_files: Arc<MockMediaFileRepo>,
     scope_id: String,
     _library_dir: tempfile::TempDir,
     _download_dir: tempfile::TempDir,
@@ -17624,7 +17625,7 @@ async fn disposition_fixture(name: &str, release_title: &str) -> DispositionFixt
         services
             .with_imports(import_repo.clone())
             .with_file_importer(Arc::new(CopyingFileImporter))
-            .with_media_files(media_files)
+            .with_media_files(media_files.clone())
             .with_blocklist_repo(blocklist_repo.clone())
     });
 
@@ -17764,6 +17765,7 @@ async fn disposition_fixture(name: &str, release_title: &str) -> DispositionFixt
         blocklist_repo,
         download_submissions,
         import_repo,
+        media_files,
         scope_id,
         _library_dir: library_dir,
         _download_dir: download_dir,
