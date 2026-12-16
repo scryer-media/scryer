@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   LibraryBig,
   CalendarDays,
+  ChevronDown,
   Film,
   Folder,
   PackageCheck,
@@ -351,6 +352,8 @@ export function CatalogFiltersPanel({
     filters.dates.length > 0 ||
     filters.texts.length > 0 ||
     filters.numbers.length > 0;
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const overflow = useScrollOverflow(scrollRef);
   const fileGroups = fileFilterGroups({
     t,
     filters,
@@ -362,286 +365,374 @@ export function CatalogFiltersPanel({
     <aside
       data-testid="catalog-filters-panel"
       className={cn(
-        "relative flex min-h-0 flex-col overflow-y-auto bg-[var(--scry-surf)] px-[18px] py-4",
+        "relative flex min-h-0 flex-col overflow-hidden bg-[var(--scry-surf)]",
         className,
       )}
     >
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.32),rgba(155,91,255,0.2))] text-[var(--scry-accent-text)]">
-            <SlidersHorizontal className="h-[18px] w-[18px]" />
+      <div
+        ref={scrollRef}
+        data-slot="catalog-filters-scroll"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-[18px] py-4 [scrollbar-color:var(--scry-muted3)_transparent] [scrollbar-width:thin]"
+      >
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.32),rgba(155,91,255,0.2))] text-[var(--scry-accent-text)]">
+              <SlidersHorizontal className="h-[18px] w-[18px]" />
+            </div>
+            <span className="text-[16px] font-semibold text-[var(--scry-ink2)]">
+              {t("discovery.filters")}
+            </span>
+            <button
+              type="button"
+              data-ui="catalog-filters-clear"
+              disabled={!hasActiveFilters}
+              onClick={() => {
+                onClear();
+                onSearchValueChange("");
+                onClearQuickFilters();
+              }}
+              className="text-xs font-medium text-[var(--scry-accent-ring)] transition disabled:cursor-default disabled:opacity-40"
+            >
+              {t("discovery.clearAll")}
+            </button>
           </div>
-          <span className="text-[16px] font-semibold text-[var(--scry-ink2)]">
-            {t("discovery.filters")}
-          </span>
-          <button
-            type="button"
-            data-ui="catalog-filters-clear"
-            disabled={!hasActiveFilters}
-            onClick={() => {
-              onClear();
-              onSearchValueChange("");
-              onClearQuickFilters();
-            }}
-            className="text-xs font-medium text-[var(--scry-accent-ring)] transition disabled:cursor-default disabled:opacity-40"
-          >
-            {t("discovery.clearAll")}
-          </button>
+          {onCollapse ? (
+            <button
+              type="button"
+              onClick={onCollapse}
+              className="flex size-7 shrink-0 items-center justify-center rounded-[7px] border border-[var(--scry-baccent)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)] transition hover:bg-[var(--scry-hover)]"
+              aria-label={t("label.close")}
+              title={t("label.close")}
+            >
+              <PanelRightClose className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
         </div>
-        {onCollapse ? (
-          <button
-            type="button"
-            onClick={onCollapse}
-            className="flex size-7 shrink-0 items-center justify-center rounded-[7px] border border-[var(--scry-baccent)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)] transition hover:bg-[var(--scry-hover)]"
-            aria-label={t("label.close")}
-            title={t("label.close")}
-          >
-            <PanelRightClose className="h-3.5 w-3.5" />
-          </button>
+
+        <div className="relative mb-4">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--scry-muted2)]" />
+          <Input
+            data-ui="catalog-title-filter"
+            placeholder={t("title.filterPlaceholder")}
+            value={searchValue}
+            onChange={(event) => onSearchValueChange(event.target.value)}
+            className="h-10 w-full rounded-[10px] border-[rgba(var(--scry-accent-rgb),0.38)] bg-[var(--scry-inset)] pl-9 text-[13px] text-[var(--scry-body)] shadow-none placeholder:text-[var(--scry-faint2)] focus-visible:ring-[var(--scry-focus)]"
+          />
+        </div>
+
+        {savedFilters ? (
+          <CatalogSavedFiltersBar binding={savedFilters} />
         ) : null}
-      </div>
 
-      <div className="relative mb-4">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--scry-muted2)]" />
-        <Input
-          data-ui="catalog-title-filter"
-          placeholder={t("title.filterPlaceholder")}
-          value={searchValue}
-          onChange={(event) => onSearchValueChange(event.target.value)}
-          className="h-10 w-full rounded-[10px] border-[rgba(var(--scry-accent-rgb),0.38)] bg-[var(--scry-inset)] pl-9 text-[13px] text-[var(--scry-body)] shadow-none placeholder:text-[var(--scry-faint2)] focus-visible:ring-[var(--scry-focus)]"
-        />
-      </div>
-
-      {savedFilters ? <CatalogSavedFiltersBar binding={savedFilters} /> : null}
-
-      <div className="mb-4 border-b border-[var(--scry-border2)] pb-4">
-        <TitleQuickFilterBar
-          view={quickFilterView}
-          filters={quickFilters}
-          counts={quickFilterCounts}
-          onToggleMonitoring={onToggleQuickMonitoring}
-          onToggleStatus={onToggleQuickStatus}
-          onClear={onClearQuickFilters}
-          appearance="panel"
-        />
-        <div
-          role="group"
-          aria-label={t("title.catalogFilters.incompleteFiles")}
-          className={cn(SPLIT_FILTER_GROUP_CLASS_NAME, "mt-2")}
-        >
-          {fileGroups.incomplete.map((option, index) => (
-            <UnderlineFilterButton
-              key={option.key}
-              selected={option.selected}
-              onClick={option.toggle}
-              icon={option.icon}
-              label={option.label}
-              title={option.title}
-              count={option.count}
-              tone={option.tone}
-              className={splitFilterSegmentClassName(
-                option.selected,
-                index > 0,
-              )}
-            />
-          ))}
-        </div>
-        <div
-          role="group"
-          aria-label={t("title.catalogFilters.onDiskFiles")}
-          className={cn(SPLIT_FILTER_GROUP_CLASS_NAME, "mt-1.5")}
-        >
-          {fileGroups.onDisk.map((option, index) => (
-            <UnderlineFilterButton
-              key={option.key}
-              selected={option.selected}
-              onClick={option.toggle}
-              icon={option.icon}
-              label={option.label}
-              title={option.title}
-              count={option.count}
-              tone={option.tone}
-              className={splitFilterSegmentClassName(
-                option.selected,
-                index > 0,
-              )}
-            />
-          ))}
-        </div>
-      </div>
-
-      {optionsError ? (
-        <div
-          role="alert"
-          className="mb-4 flex items-center gap-2 rounded-[8px] border border-[rgba(255,112,112,0.3)] bg-[rgba(255,80,80,0.08)] px-2.5 py-2 text-[11.5px] text-[var(--scry-danger-text)]"
-        >
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            {t("title.catalogFilters.loadError")}
-          </span>
-          <button
-            type="button"
-            onClick={onRetryOptions}
-            aria-label={t("title.catalogFilters.retry")}
-            title={t("title.catalogFilters.retry")}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--scry-danger-text)] transition hover:bg-[rgba(255,255,255,0.08)]"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      ) : null}
-
-      <div className="grid gap-x-4 md:grid-cols-2">
-        <div className="mb-4 min-w-0">
-          <FilterLabel
-            icon={
-              <LibraryBig className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            }
-          >
-            {t("settings.librariesLabel")}
-          </FilterLabel>
-          <LibraryMultiSelect
-            libraries={libraries}
-            selectedLibraryIds={selectedLibraryIds}
-            onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
-            disabled={librariesLoading || libraries.length === 0}
-            triggerClassName="h-9 w-full rounded-[9px] border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[12.5px]"
-            contentClassName="max-w-[min(30rem,90vw)]"
+        <div className="mb-4 border-b border-[var(--scry-border2)] pb-4">
+          <TitleQuickFilterBar
+            view={quickFilterView}
+            filters={quickFilters}
+            counts={quickFilterCounts}
+            onToggleMonitoring={onToggleQuickMonitoring}
+            onToggleStatus={onToggleQuickStatus}
+            onClear={onClearQuickFilters}
+            appearance="panel"
           />
-        </div>
-        <div className="mb-4 min-w-0">
-          <FilterLabel
-            icon={
-              <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            }
+          <div
+            role="group"
+            aria-label={t("title.catalogFilters.incompleteFiles")}
+            className={cn(SPLIT_FILTER_GROUP_CLASS_NAME, "mt-2")}
           >
-            {t("title.rootFolder")}
-          </FilterLabel>
-          <MultiSelectDropdown
-            groups={rootGroups}
-            selectedValues={filters.rootFolderIds}
-            onSelectedValuesChange={handleRootFolderChange}
-            triggerLabel={rootLabel}
-            ariaLabel={t("title.rootFolder")}
-            disabled={librariesLoading || rootGroups.length === 0}
-            size="compact"
-            chrome="toolbar"
-          />
+            {fileGroups.incomplete.map((option, index) => (
+              <UnderlineFilterButton
+                key={option.key}
+                selected={option.selected}
+                onClick={option.toggle}
+                icon={option.icon}
+                label={option.label}
+                title={option.title}
+                count={option.count}
+                tone={option.tone}
+                className={splitFilterSegmentClassName(
+                  option.selected,
+                  index > 0,
+                )}
+              />
+            ))}
+          </div>
+          <div
+            role="group"
+            aria-label={t("title.catalogFilters.onDiskFiles")}
+            className={cn(SPLIT_FILTER_GROUP_CLASS_NAME, "mt-1.5")}
+          >
+            {fileGroups.onDisk.map((option, index) => (
+              <UnderlineFilterButton
+                key={option.key}
+                selected={option.selected}
+                onClick={option.toggle}
+                icon={option.icon}
+                label={option.label}
+                title={option.title}
+                count={option.count}
+                tone={option.tone}
+                className={splitFilterSegmentClassName(
+                  option.selected,
+                  index > 0,
+                )}
+              />
+            ))}
+          </div>
         </div>
-      </div>
 
-      <IncludeExcludeField
-        icon={<Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-        label={t("discovery.genres")}
-        options={genreOptions}
-        include={filters.genreTagKeys}
-        exclude={filters.excludeGenreTagKeys}
-        onChange={handleGenreChange}
-        placeholder={t("discovery.selectGenres")}
-      />
-      <IncludeExcludeField
-        icon={<Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-        label={t("title.catalogFilters.themes")}
-        options={themeOptions}
-        include={filters.themeTagKeys}
-        exclude={filters.excludeThemeTagKeys}
-        onChange={handleThemeChange}
-        placeholder={t("title.catalogFilters.selectThemes")}
-      />
+        {optionsError ? (
+          <div
+            role="alert"
+            className="mb-4 flex items-center gap-2 rounded-[8px] border border-[rgba(255,112,112,0.3)] bg-[rgba(255,80,80,0.08)] px-2.5 py-2 text-[11.5px] text-[var(--scry-danger-text)]"
+          >
+            <AlertTriangle
+              className="h-3.5 w-3.5 shrink-0"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1">
+              {t("title.catalogFilters.loadError")}
+            </span>
+            <button
+              type="button"
+              onClick={onRetryOptions}
+              aria-label={t("title.catalogFilters.retry")}
+              title={t("title.catalogFilters.retry")}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--scry-danger-text)] transition hover:bg-[rgba(255,255,255,0.08)]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
 
-      {/* User tags come from the administrator-defined registry. An empty
+        <div className="grid gap-x-4 md:grid-cols-2">
+          <div className="mb-4 min-w-0">
+            <FilterLabel
+              icon={
+                <LibraryBig
+                  className="h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+              }
+            >
+              {t("settings.librariesLabel")}
+            </FilterLabel>
+            <LibraryMultiSelect
+              libraries={libraries}
+              selectedLibraryIds={selectedLibraryIds}
+              onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
+              disabled={librariesLoading || libraries.length === 0}
+              triggerClassName="h-9 w-full rounded-[9px] border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[12.5px]"
+              contentClassName="max-w-[min(30rem,90vw)]"
+            />
+          </div>
+          <div className="mb-4 min-w-0">
+            <FilterLabel
+              icon={
+                <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              }
+            >
+              {t("title.rootFolder")}
+            </FilterLabel>
+            <MultiSelectDropdown
+              groups={rootGroups}
+              selectedValues={filters.rootFolderIds}
+              onSelectedValuesChange={handleRootFolderChange}
+              triggerLabel={rootLabel}
+              ariaLabel={t("title.rootFolder")}
+              disabled={librariesLoading || rootGroups.length === 0}
+              size="compact"
+              chrome="toolbar"
+            />
+          </div>
+        </div>
+
+        <IncludeExcludeField
+          icon={<Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+          label={t("discovery.genres")}
+          options={genreOptions}
+          include={filters.genreTagKeys}
+          exclude={filters.excludeGenreTagKeys}
+          onChange={handleGenreChange}
+          placeholder={t("discovery.selectGenres")}
+        />
+        <IncludeExcludeField
+          icon={
+            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          }
+          label={t("title.catalogFilters.themes")}
+          options={themeOptions}
+          include={filters.themeTagKeys}
+          exclude={filters.excludeThemeTagKeys}
+          onChange={handleThemeChange}
+          placeholder={t("title.catalogFilters.selectThemes")}
+        />
+
+        {/* User tags come from the administrator-defined registry. An empty
           registry has nothing to offer and no free text to fall back on, so
           the control says where tags come from instead. */}
-      {userTagOptions.length === 0 && !tagDefinitionsLoading ? (
-        <div className="mb-4 min-w-0">
-          <FilterLabel
+        {userTagOptions.length === 0 && !tagDefinitionsLoading ? (
+          <div className="mb-4 min-w-0">
+            <FilterLabel
+              icon={<Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+            >
+              {t("title.catalogFilters.userTags")}
+            </FilterLabel>
+            <p className="text-[11.5px] text-[var(--scry-faint)]">
+              {t("title.tagsEmptyRegistry")}
+            </p>
+          </div>
+        ) : (
+          <IncludeExcludeField
             icon={<Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+            label={t("title.catalogFilters.userTags")}
+            options={userTagOptions}
+            include={filters.userTagLabels}
+            exclude={filters.excludeUserTagLabels}
+            onChange={handleUserTagChange}
+            disabled={tagDefinitionsLoading}
+            placeholder={t("title.catalogFilters.selectUserTags")}
+          />
+        )}
+        <div className="mb-4" />
+
+        <div className="mb-2.5 flex items-center justify-between">
+          <FilterLabel
+            icon={
+              <CalendarDays
+                className="h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              />
+            }
           >
-            {t("title.catalogFilters.userTags")}
+            {t("discovery.releaseYear")}
           </FilterLabel>
-          <p className="text-[11.5px] text-[var(--scry-faint)]">
-            {t("title.tagsEmptyRegistry")}
-          </p>
+          <span className="mb-2.5 text-[11.5px] text-[var(--scry-faint)]">
+            {minimumYear} - {maximumYear}
+          </span>
         </div>
-      ) : (
-        <IncludeExcludeField
-          icon={<Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-          label={t("title.catalogFilters.userTags")}
-          options={userTagOptions}
-          include={filters.userTagLabels}
-          exclude={filters.excludeUserTagLabels}
-          onChange={handleUserTagChange}
-          disabled={tagDefinitionsLoading}
-          placeholder={t("title.catalogFilters.selectUserTags")}
-        />
-      )}
-      <div className="mb-4" />
+        <div className="relative mb-5 h-5">
+          <div className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--scry-border2)]" />
+          <div
+            className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[var(--scry-accent)] to-[var(--scry-accent-ring)]"
+            style={{
+              left: `${minimumYearPercent}%`,
+              right: `${100 - maximumYearPercent}%`,
+            }}
+          />
+          <input
+            type="range"
+            min={minimumYearBound}
+            max={maximumYearBound}
+            value={minimumYear}
+            aria-label={t("title.catalogFilters.minimumYear")}
+            onChange={(event) => {
+              const value = Math.min(Number(event.target.value), maximumYear);
+              onFiltersChange({
+                minimumYear: value === minimumYearBound ? null : value,
+              });
+            }}
+            className={cn(
+              "absolute left-0 right-0 top-1/2 -translate-y-1/2 bg-transparent",
+              FILTER_RANGE_CLASS_NAME,
+              FILTER_RANGE_THUMB_POINTER_CLASS_NAME,
+            )}
+          />
+          <input
+            type="range"
+            min={minimumYearBound}
+            max={maximumYearBound}
+            value={maximumYear}
+            aria-label={t("title.catalogFilters.maximumYear")}
+            onChange={(event) => {
+              const value = Math.max(Number(event.target.value), minimumYear);
+              onFiltersChange({
+                maximumYear: value === maximumYearBound ? null : value,
+              });
+            }}
+            className={cn(
+              "absolute left-0 right-0 top-1/2 -translate-y-1/2 bg-transparent",
+              FILTER_RANGE_CLASS_NAME,
+              FILTER_RANGE_THUMB_POINTER_CLASS_NAME,
+            )}
+          />
+        </div>
 
-      <div className="mb-2.5 flex items-center justify-between">
-        <FilterLabel
-          icon={
-            <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          }
-        >
-          {t("discovery.releaseYear")}
-        </FilterLabel>
-        <span className="mb-2.5 text-[11.5px] text-[var(--scry-faint)]">
-          {minimumYear} - {maximumYear}
-        </span>
-      </div>
-      <div className="relative mb-5 h-5">
-        <div className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--scry-border2)]" />
-        <div
-          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[var(--scry-accent)] to-[var(--scry-accent-ring)]"
-          style={{
-            left: `${minimumYearPercent}%`,
-            right: `${100 - maximumYearPercent}%`,
-          }}
-        />
-        <input
-          type="range"
-          min={minimumYearBound}
-          max={maximumYearBound}
-          value={minimumYear}
-          aria-label={t("title.catalogFilters.minimumYear")}
-          onChange={(event) => {
-            const value = Math.min(Number(event.target.value), maximumYear);
-            onFiltersChange({
-              minimumYear: value === minimumYearBound ? null : value,
-            });
-          }}
-          className={cn(
-            "absolute left-0 right-0 top-1/2 -translate-y-1/2 bg-transparent",
-            FILTER_RANGE_CLASS_NAME,
-            FILTER_RANGE_THUMB_POINTER_CLASS_NAME,
-          )}
-        />
-        <input
-          type="range"
-          min={minimumYearBound}
-          max={maximumYearBound}
-          value={maximumYear}
-          aria-label={t("title.catalogFilters.maximumYear")}
-          onChange={(event) => {
-            const value = Math.max(Number(event.target.value), minimumYear);
-            onFiltersChange({
-              maximumYear: value === maximumYearBound ? null : value,
-            });
-          }}
-          className={cn(
-            "absolute left-0 right-0 top-1/2 -translate-y-1/2 bg-transparent",
-            FILTER_RANGE_CLASS_NAME,
-            FILTER_RANGE_THUMB_POINTER_CLASS_NAME,
-          )}
+        <CatalogConditionSections
+          facet={facet}
+          libraryIds={selectedLibraryIds}
+          filters={filters}
+          onFiltersChange={onFiltersChange}
         />
       </div>
-
-      <CatalogConditionSections
-        facet={facet}
-        libraryIds={selectedLibraryIds}
-        filters={filters}
-        onFiltersChange={onFiltersChange}
-      />
+      <ScrollEdgeFade edge="top" visible={overflow.above} />
+      <ScrollEdgeFade edge="bottom" visible={overflow.below} />
     </aside>
+  );
+}
+
+/** Which edges of a scroll container have content hidden past them. */
+function useScrollOverflow(ref: React.RefObject<HTMLElement | null>) {
+  const [overflow, setOverflow] = React.useState({
+    above: false,
+    below: false,
+  });
+  React.useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const update = () => {
+      const above = element.scrollTop > 1;
+      const below =
+        element.scrollTop + element.clientHeight < element.scrollHeight - 1;
+      setOverflow((current) =>
+        current.above === above && current.below === below
+          ? current
+          : { above, below },
+      );
+    };
+    update();
+    element.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    for (const child of element.children) observer.observe(child);
+    const mutations = new MutationObserver(update);
+    mutations.observe(element, { childList: true, subtree: true });
+    return () => {
+      element.removeEventListener("scroll", update);
+      observer.disconnect();
+      mutations.disconnect();
+    };
+  }, [ref]);
+  return overflow;
+}
+
+/** Fades the panel's edge while more content lies past it. */
+function ScrollEdgeFade({
+  edge,
+  visible,
+}: {
+  edge: "top" | "bottom";
+  visible: boolean;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      data-slot="scroll-edge-fade"
+      className={cn(
+        "pointer-events-none absolute inset-x-0 z-10 flex justify-center transition-opacity duration-200",
+        edge === "top"
+          ? "top-0 h-8 bg-gradient-to-b from-[var(--scry-surfD)] to-transparent"
+          : "bottom-0 h-16 items-end bg-gradient-to-t from-[var(--scry-surfD)] via-[var(--scry-surfD)]/85 to-transparent pb-2",
+        visible ? "opacity-100" : "opacity-0",
+      )}
+    >
+      {edge === "bottom" ? (
+        <span
+          data-slot="scroll-more-hint"
+          className="flex size-6 items-center justify-center rounded-full border border-[var(--scry-border2)] bg-[var(--scry-card)] text-[var(--scry-muted2)] shadow-[0_2px_8px_rgba(0,0,0,0.18)]"
+        >
+          <ChevronDown className="h-3.5 w-3.5" />
+        </span>
+      ) : null}
+    </div>
   );
 }

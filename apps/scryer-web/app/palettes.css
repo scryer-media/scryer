@@ -1154,3 +1154,16 @@ html[data-palette="LIQUID_GLASS"]
   div[class*="border-[rgba(var(--scry-accent-rgb),0.55)]"] {
   background: var(--glass-field) !important;
 }
+
+/* Scroll hints sit on glass, so they need the solid glass tint to hide the
+   content beneath them. */
+html[data-palette="LIQUID_GLASS"] [data-slot="scroll-edge-fade"] {
+  --scry-surfD: var(--glass-tint-strong);
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="scroll-more-hint"] {
+  background: var(--glass-tint-strong) !important;
+  border-color: var(--glass-line) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
