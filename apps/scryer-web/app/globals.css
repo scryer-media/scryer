@@ -1478,7 +1478,7 @@ body {
 .fc-scryer .fc-scryer-button:not(:disabled).is-selected {
   background: linear-gradient(135deg, var(--scry-accent), var(--scry-accent2));
   border-color: transparent;
-  box-shadow: 0 10px 25px color-mix(in srgb, var(--primary) 24%, transparent);
+  box-shadow: none;
 }
 .fc-scryer .fc-scryer-daygrid {
   border: 1px solid var(--fc-scryer-grid-line);
