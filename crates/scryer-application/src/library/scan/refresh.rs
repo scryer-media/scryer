@@ -1202,7 +1202,7 @@ mod dead_link_tests {
         .unwrap();
         let files = ["file.mkv", "live.mkv", "dead.mkv"]
             .map(|name| LibraryFile {
-                path: path_to_stored_string(&folder.join(name)),
+                path: path_to_stored_string(folder.join(name)),
                 display_name: name.to_string(),
                 nfo_path: None,
                 size_bytes: None,

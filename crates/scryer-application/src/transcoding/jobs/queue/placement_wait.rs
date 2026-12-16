@@ -33,8 +33,11 @@ pub(crate) const PLACEMENT_RETRY_MAX: StdDuration = StdDuration::from_secs(60 * 
 /// library folder and bytes it waits for when it waits for room there.
 pub(super) struct PlacementWait {
     pub(super) due: tokio::time::Instant,
-    pub(super) room: Option<(PathBuf, u64)>,
+    pub(super) room: Option<WantedRoom>,
 }
+
+/// A library folder and the bytes wanted free on its volume.
+type WantedRoom = (PathBuf, u64);
 
 /// What a failed placement found of the room it needs, read before the
 /// queue lock is taken.
@@ -290,7 +293,7 @@ impl AppUseCase {
     /// cancelled, or ended) is dropped without a read.
     pub(super) async fn due_transcode_placements(&self) -> Vec<String> {
         let queue = self.transcode_queue();
-        let held: Vec<(String, tokio::time::Instant, Option<(PathBuf, u64)>)> = queue
+        let held: Vec<(String, tokio::time::Instant, Option<WantedRoom>)> = queue
             .scratch_waits()
             .placements
             .iter()

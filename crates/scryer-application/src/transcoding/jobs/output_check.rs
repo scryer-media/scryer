@@ -709,23 +709,29 @@ mod tests {
     #[test]
     fn the_source_timing_comes_from_the_analysis() {
         use scryer_media_types::StreamDetail;
-        let mut source = AnalysisDetails::default();
-        source.container_format = Some("matroska".into());
-        source.duration_seconds = Some(60.0);
-        let mut picture = StreamDetail::default();
-        picture.kind = StreamKind::Video;
+        let mut picture = StreamDetail {
+            kind: StreamKind::Video,
+            ..StreamDetail::default()
+        };
         picture.metadata.declared_frame_rate = Some(scryer_media_types::Rational {
             numerator: 24000,
             denominator: 1001,
         });
         picture.metadata.id = Some("1".into());
         picture.metadata.id_source = Some(StreamIdSource::Container);
-        let mut sound = StreamDetail::default();
-        sound.kind = StreamKind::Audio;
+        let mut sound = StreamDetail {
+            kind: StreamKind::Audio,
+            ..StreamDetail::default()
+        };
         sound.metadata.duration_seconds = Some(59.5);
         sound.metadata.id = Some("2".into());
         sound.metadata.id_source = Some(StreamIdSource::Container);
-        source.streams = vec![picture, sound];
+        let source = AnalysisDetails {
+            container_format: Some("matroska".into()),
+            duration_seconds: Some(60.0),
+            streams: vec![picture, sound],
+            ..AnalysisDetails::default()
+        };
         let timing = SourceTiming::of(&source, Some(0));
         assert_eq!(timing.duration_ns, Some(60 * SECOND as u64));
         assert_eq!(

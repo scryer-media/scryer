@@ -87,8 +87,8 @@ enum Reader<'a> {
 }
 
 /// What became of a stopped run's side stream upload.
-enum Kept {
-    Kept,
+enum CutKept {
+    Yes,
     Missing,
     Failed,
 }
@@ -149,21 +149,21 @@ impl Reader<'_> {
 
     /// Keep the upload at `part` under `cut`. A cut already there is one an
     /// earlier read of the same start kept.
-    async fn keep_cut(&self, part: &Path, cut: &Path) -> Kept {
+    async fn keep_cut(&self, part: &Path, cut: &Path) -> CutKept {
         if self.assembler().is_none() {
-            return Kept::Missing;
+            return CutKept::Missing;
         }
         // A process still writing the part keeps writing the file it
         // opened, under this name; the part's own name is free again.
         match Disk::process().move_replacing(part, cut).await {
-            Ok(_) => Kept::Kept,
+            Ok(_) => CutKept::Yes,
             Err(error) => {
                 if std::io::Error::from(error).kind() != std::io::ErrorKind::NotFound {
-                    return Kept::Failed;
+                    return CutKept::Failed;
                 }
                 match Disk::process().open(cut, Open::read()).await {
-                    Ok(_) => Kept::Kept,
-                    Err(_) => Kept::Missing,
+                    Ok(_) => CutKept::Yes,
+                    Err(_) => CutKept::Missing,
                 }
             }
         }
@@ -379,18 +379,18 @@ pub(crate) async fn start_run(
     job: &mut TranscodeJob,
     pass: &mut TranscodePass,
     ffmpeg: Option<&WorkerFfmpeg>,
-) -> Result<RunStart, ResumeWanted> {
+) -> Result<RunStart, Box<ResumeWanted>> {
     let key = resume_key(job, pass, ffmpeg);
     let plan = match queue.take_resume_plan(&job.id, &key) {
         Some(plan) => plan,
         None => match plan_offline(scratch, job, pass, ffmpeg).await {
             Some(plan) => plan,
             None => {
-                return Err(ResumeWanted {
+                return Err(Box::new(ResumeWanted {
                     job: job.clone(),
                     pass: pass.clone(),
                     ffmpeg: ffmpeg.cloned(),
-                });
+                }));
             }
         },
     };
@@ -706,9 +706,9 @@ async fn adopt_cut_side(
     let cut = cut_side_path(root, &job.id, prev);
     let cut_text = cut.to_string_lossy().into_owned();
     match reader.keep_cut(part, &cut).await {
-        Kept::Kept => {}
-        Kept::Missing => return None,
-        Kept::Failed => {
+        CutKept::Yes => {}
+        CutKept::Missing => return None,
+        CutKept::Failed => {
             warn!(job_id = %job.id, run = prev, "could not keep a stopped transcode run's side stream");
             remove.push(part.to_string_lossy().into_owned());
             return None;

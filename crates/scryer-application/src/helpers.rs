@@ -792,17 +792,15 @@ mod tests {
     /// A long-lived future that takes the modeled writer gate and is in the
     /// middle of its "transaction" when first parked: it holds the gate
     /// until polled again.
-    fn gate_holder(
+    async fn gate_holder(
         gate: std::sync::Arc<tokio::sync::Mutex<()>>,
         held: tokio::sync::oneshot::Sender<()>,
-    ) -> impl Future<Output = &'static str> {
-        async move {
-            let hold = gate.lock().await;
-            let _ = held.send(());
-            tokio::task::yield_now().await;
-            drop(hold);
-            "held work done"
-        }
+    ) -> &'static str {
+        let hold = gate.lock().await;
+        let _ = held.send(());
+        tokio::task::yield_now().await;
+        drop(hold);
+        "held work done"
     }
 
     #[tokio::test]

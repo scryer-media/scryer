@@ -12,6 +12,9 @@
 //! packets: every copied, Opus and subtitle packet identical, and the same
 //! video frame times.
 
+// A tool on synthetic files in a work folder it makes, outside any library.
+#![allow(clippy::disallowed_methods)]
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -325,8 +328,10 @@ fn decoded(ffmpeg: &Path, file: &Path, stream: u32) -> Vec<f32> {
         .expect("decode");
     assert!(out.status.success(), "decode of {}", file.display());
     out.stdout
-        .chunks_exact(4)
-        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b))
         .collect()
 }
 

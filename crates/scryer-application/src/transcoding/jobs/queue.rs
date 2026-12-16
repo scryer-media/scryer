@@ -2487,8 +2487,7 @@ impl AppUseCase {
         let mut settle_at = Vec::new();
         // Jobs taken up again after a death that is let pass.
         let mut retaken = Vec::new();
-        for index in 0..jobs.len() {
-            let job = &jobs[index];
+        for (index, job) in jobs.iter_mut().enumerate() {
             let phase = in_process_phase(job);
             // A check of whether a placement landed began at an earlier start
             // and never finished: the check may be what took Scryer down, so
@@ -2501,9 +2500,9 @@ impl AppUseCase {
             let Some(phase) = phase else {
                 continue;
             };
-            let job_id = jobs[index].id.clone();
+            let job_id = job.id.clone();
             // Each death under a part counts; the first few are let pass.
-            let (deaths, past) = run_losses::count_scryer_death(&mut jobs[index], phase);
+            let (deaths, past) = run_losses::count_scryer_death(job, phase);
             if !past {
                 if phase == refusal::PHASE_PLACEMENT {
                     warn!(
@@ -4090,7 +4089,7 @@ impl AppUseCase {
         )
         .await
         {
-            self.transcode_queue().want_resume(wanted);
+            self.transcode_queue().want_resume(*wanted);
             return Ok(());
         }
         let mapped = self.transcode_mapped_source(&mut job, &view.worker.id);
