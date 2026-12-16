@@ -32,6 +32,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use async_trait::async_trait;
 use bytes::Bytes;
 use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
+use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeSource,
     TranscodeSourceMode, TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal,
@@ -622,6 +623,9 @@ impl LinkJobs {
         }
         let job = self.grant(worker_id, &start.job_id, &start.source);
         self.leases.allow_run(worker_id, &start.job_id, start.run);
+        // What the run reads over the link is kept for the check of its
+        // copied tracks.
+        ServedTaps::process().begin(&start.job_id, start.run, &start.source);
         let pass = Push::Pass {
             job: start.job_id.clone(),
             run: start.run,
@@ -847,6 +851,7 @@ impl LinkJobs {
                 None => return Err(unknown()),
             }
         }
+        ServedTaps::process().feed(source.job(), offset, data.clone());
         Ok((data, crc))
     }
 

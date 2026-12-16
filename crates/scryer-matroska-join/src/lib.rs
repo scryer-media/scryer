@@ -262,6 +262,7 @@ mod job;
 mod join;
 mod pgs;
 mod reader;
+mod served;
 mod tags;
 mod tap;
 mod verify;
@@ -283,7 +284,10 @@ pub use append::{
     SeamGap, append_all, append_all_layered, piece_tracks, scan_pgs_track,
 };
 pub use digest::{DecodeFailure, PayloadEncoding, TrackDigest, UndecodableFrame};
-pub use edges::{EdgeLimits, FileTrack, RangeSource, TrackEdges, file_tracks, mp4_edges, track_edges};
+pub use edges::{
+    EdgeLimits, FileTrack, RangeSource, TrackEdges, file_tracks, file_tracks_checking_copies,
+    mp4_edges, track_edges,
+};
 pub use error::{
     DvLayerMalformation, DvLayerMismatch, InputRef, JoinError, Malformation, PlanFault,
     RecordFault, TrackMismatch, reasons,
@@ -293,10 +297,15 @@ pub use job::{
     MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k, TrackContinuation,
     WorkingFile,
 };
-pub use join::{JoinReport, TrackReport, WRITING_APP, join, join_without_digests};
+pub use join::{
+    JoinReport, TrackReport, WRITING_APP, join, join_checking_copies, join_without_digests,
+};
 #[cfg(any(test, feature = "test-support"))]
 pub use pgs::build as pgs_build;
 pub use pgs::{PgsForcedScan, PgsMalformed, pgs_all_forced};
+pub use served::{
+    CopyCheck, ServedCopy, ServedOptions, ServedOutcome, ServedPackets, ServedStop, ServedTap,
+};
 #[cfg(any(test, feature = "test-support"))]
 pub use tap::mp4_walk;
 pub use tap::{SourceTap, TapError, TapOptions, TapStats, tap_reasons};

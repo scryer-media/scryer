@@ -262,8 +262,37 @@ pub fn file_tracks<R: Read>(
     r: R,
     limits: &JoinLimits,
 ) -> Result<(u64, Vec<FileTrack>), crate::JoinError> {
+    read_tracks(r, limits, |_| None).map(|(scale, tracks, _)| (scale, tracks))
+}
+
+/// [`file_tracks`], checking the file's copied tracks against what was
+/// served of their source from the same read: one
+/// [`crate::ServedOutcome`] per copy of `check`, in its order.
+pub fn file_tracks_checking_copies<R: Read>(
+    r: R,
+    limits: &JoinLimits,
+    check: &crate::CopyCheck,
+) -> Result<(u64, Vec<FileTrack>, Vec<crate::ServedOutcome>), crate::JoinError> {
+    let (scale, tracks, checking) = read_tracks(r, limits, |header| {
+        let entries: Vec<&crate::reader::TrackEntry> = header.tracks.iter().collect();
+        Some(check.bind(&entries, header.timestamp_scale, limits.max_block_bytes))
+    })?;
+    let by_track = checking
+        .map(crate::served::Checking::finish)
+        .unwrap_or_default();
+    Ok((scale, tracks, check.outcomes(&by_track)))
+}
+
+/// Reads every block of `r`, handing each to the checking `bind` makes
+/// from the header.
+fn read_tracks<'a, R: Read>(
+    r: R,
+    limits: &JoinLimits,
+    bind: impl FnOnce(&crate::reader::Header) -> Option<crate::served::Checking<'a>>,
+) -> Result<(u64, Vec<FileTrack>, Option<crate::served::Checking<'a>>), crate::JoinError> {
     let input = crate::error::InputRef::Output;
     let mut reader = MkvReader::open(r, limits).map_err(|e| e.with(input))?;
+    let mut checking = bind(&reader.header);
     let mut tracks: Vec<FileTrack> = reader
         .header
         .tracks
@@ -274,14 +303,18 @@ pub fn file_tracks<R: Read>(
         })
         .collect();
     while let Some(block) = reader.next_block().map_err(|e| e.with(input))? {
-        if let Some(track) = tracks.iter_mut().find(|t| t.number == block.track) {
+        if let Some(at) = tracks.iter().position(|t| t.number == block.track) {
+            let track = &mut tracks[at];
             track.packets += 1;
             track.first_timestamp =
                 Some(track.first_timestamp.map_or(block.ts, |f| f.min(block.ts)));
             track.last_timestamp = Some(track.last_timestamp.map_or(block.ts, |l| l.max(block.ts)));
+            if let Some(checking) = checking.as_mut() {
+                checking.block(at, &block);
+            }
         }
     }
-    Ok((reader.header.timestamp_scale, tracks))
+    Ok((reader.header.timestamp_scale, tracks, checking))
 }
 
 #[cfg(test)]

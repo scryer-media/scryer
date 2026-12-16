@@ -15,12 +15,12 @@ use async_trait::async_trait;
 use scryer_application::disk::{Disk, Open};
 use scryer_application::transcoding::jobs::disc::{DiscRemux, DiscTrackKind};
 use scryer_application::transcoding::jobs::output_check::{
-    EdgeFormat, OutputTrackTiming, SourceEdges, Verdict,
+    CHECK_CONTENT, EdgeFormat, OutputTrackTiming, SourceEdges, TrackMismatch, Verdict,
 };
 use scryer_application::transcoding::jobs::pass_spec::remux_track_outputs;
 use scryer_application::transcoding::jobs::{
-    AssembledFile, AssemblyFailure, AssemblyRequest, DiscAppendFailure, DiscAppendFault,
-    DiscAppendRequest, DiscAppended, TranscodeAssembler,
+    AssembledFile, AssemblyCheck, AssemblyFailure, AssemblyRequest, DiscAppendFailure,
+    DiscAppendFault, DiscAppendRequest, DiscAppended, TranscodeAssembler,
 };
 use scryer_matroska_join::reasons::{
     TRANSCODE_JOIN_APPEND_DURATION_MISMATCH, TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED,
@@ -30,9 +30,10 @@ use scryer_matroska_join::reasons::{
     TRANSCODE_JOIN_INPUT_UNREADABLE, TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
 };
 use scryer_matroska_join::{
-    AppendPlan, Appender, ChapterMark, Connection, DolbyVisionLayers, EdgeLimits, InputSource,
-    JoinError, JoinJob, JoinLimits, JoinReport, MetadataInput, OutputTrack, PlayItem, RangeSource,
-    SeamTolerance, SidePiece, Ticks45k, TrackContinuation, join_without_digests, piece_tracks,
+    AppendPlan, Appender, ChapterMark, Connection, CopyCheck, DolbyVisionLayers, EdgeLimits,
+    InputSource, JoinError, JoinJob, JoinLimits, JoinReport, MetadataInput, OutputTrack, PlayItem,
+    RangeSource, SeamTolerance, ServedCopy, ServedOutcome, SidePiece, Ticks45k, TrackContinuation,
+    join_checking_copies, join_without_digests, piece_tracks,
 };
 
 /// The codec of the AC-3 core a TrueHD track's copy writes after it.
@@ -400,6 +401,13 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             )
         })?;
     let mut sink = BufWriter::with_capacity(IO_BUFFER, file);
+    // What the run was served, to check its copies as they are written or
+    // read for the digest; the tap ends here either way.
+    let copies = request
+        .check
+        .as_ref()
+        .and_then(|check| copy_check(&request.job_id, check));
+    let mut outcomes = None;
     let mut tracks = None;
     if request.video_segments.is_empty() {
         // The video was copied: the side stream is the whole file.
@@ -454,10 +462,19 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             }),
             limits: JoinLimits::default(),
         };
-        let report = join_without_digests(&job, &mut sink).map_err(|error| AssemblyFailure {
+        let failure = |error: JoinError| AssemblyFailure {
             code: Some(error.reason().to_string()),
             detail: error.to_string(),
-        })?;
+        };
+        let report = match &copies {
+            Some(copies) => {
+                let (report, found) =
+                    join_checking_copies(&job, &mut sink, copies).map_err(failure)?;
+                outcomes = Some(found);
+                report
+            }
+            None => join_without_digests(&job, &mut sink).map_err(failure)?,
+        };
         tracks = Some(track_timing(&report));
     }
     let mut file = sink.into_inner().map_err(|error| {
@@ -488,8 +505,9 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
     } else {
         // The side stream was copied whole: its tracks are read in the
         // same pass as its digest.
-        digest_reading_tracks(file).map(|(mut joined, read)| {
+        digest_reading_tracks(file, copies.as_ref()).map(|(mut joined, read, found)| {
             tracks = read;
+            outcomes = found;
             joined.tracks = None;
             joined
         })
@@ -508,8 +526,52 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             source_edges(&check.source, format, &check.check.timing.track_numbers)
         });
     }
+    if let (Some(check), Some(outcomes)) = (&request.check, outcomes) {
+        joined.copy_mismatch = copy_mismatch(check, &outcomes);
+    }
     joined.tracks = tracks;
     Ok(joined)
+}
+
+/// What `check`'s run was served of the tracks it copied; `None` when it
+/// copied none, or nothing was served to compare. The run's tap ends here.
+fn copy_check(job_id: &str, check: &AssemblyCheck) -> Option<CopyCheck> {
+    use scryer_application::transcoding::jobs::served_taps::ServedTaps;
+    let served = ServedTaps::process().finish(job_id, check.run)?;
+    if check.copies.is_empty() {
+        return None;
+    }
+    let copies = check
+        .copies
+        .iter()
+        .map(|copy| ServedCopy {
+            output_index: copy.output_index,
+            source_track: copy.source_track,
+        })
+        .collect();
+    Some(CopyCheck::new(served, copies))
+}
+
+/// The first copied track of `check` whose payloads differ from what its
+/// run was served, from the `outcomes` of its copies, in order.
+fn copy_mismatch(check: &AssemblyCheck, outcomes: &[ServedOutcome]) -> Option<TrackMismatch> {
+    let ms = |ns: i64| ((ns as f64) / 1e6).round().to_string();
+    check
+        .copies
+        .iter()
+        .zip(outcomes)
+        .find_map(|(copy, outcome)| match *outcome {
+            ServedOutcome::Differs {
+                source_ns,
+                output_ns,
+            } => Some(TrackMismatch {
+                stream: Some(copy.stream),
+                check: CHECK_CONTENT,
+                source: ms(source_ns),
+                output: output_ns.map(ms).unwrap_or_default(),
+            }),
+            _ => None,
+        })
 }
 
 /// The source's track edges from its head and tail, by source stream, in
@@ -592,17 +654,36 @@ impl<R: Read> Read for Hashing<R> {
     }
 }
 
-/// [`digest`], reading the file's tracks from the same bytes. A file whose
-/// tracks cannot be read gives no tracks; the digest still covers it all.
+/// [`digest`], reading the file's tracks from the same bytes, and checking
+/// its `copies` there. A file whose tracks cannot be read gives no tracks
+/// and checks nothing; the digest still covers it all.
+#[allow(clippy::type_complexity)]
 fn digest_reading_tracks(
     file: File,
-) -> io::Result<(AssembledFile, Option<Vec<OutputTrackTiming>>)> {
+    copies: Option<&CopyCheck>,
+) -> io::Result<(
+    AssembledFile,
+    Option<Vec<OutputTrackTiming>>,
+    Option<Vec<ServedOutcome>>,
+)> {
     let mut hashing = Hashing {
         inner: BufReader::with_capacity(1 << 20, file),
         hasher: blake3::Hasher::new(),
         size: 0,
     };
-    let read = scryer_matroska_join::file_tracks(&mut hashing, &JoinLimits::default()).ok();
+    let limits = JoinLimits::default();
+    let (read, outcomes) = match copies {
+        Some(copies) => {
+            match scryer_matroska_join::file_tracks_checking_copies(&mut hashing, &limits, copies) {
+                Ok((scale, tracks, outcomes)) => (Some((scale, tracks)), Some(outcomes)),
+                Err(_) => (None, None),
+            }
+        }
+        None => (
+            scryer_matroska_join::file_tracks(&mut hashing, &limits).ok(),
+            None,
+        ),
+    };
     io::copy(&mut hashing, &mut io::sink())?;
     let tracks = read.map(|(scale, tracks)| {
         let scale = i64::try_from(scale).unwrap_or(i64::MAX);
@@ -625,8 +706,10 @@ fn digest_reading_tracks(
             blake3: hashing.hasher.finalize().to_hex().to_string(),
             tracks: None,
             source_edges: None,
+            copy_mismatch: None,
         },
         tracks,
+        outcomes,
     ))
 }
 
@@ -648,6 +731,7 @@ fn digest(file: File) -> io::Result<AssembledFile> {
         blake3: hasher.finalize().to_hex().to_string(),
         tracks: None,
         source_edges: None,
+        copy_mismatch: None,
     })
 }
 
@@ -805,6 +889,8 @@ mod tests {
                 check: Some(scryer_application::transcoding::jobs::AssemblyCheck {
                     check,
                     source: source.clone(),
+                    run: 1,
+                    copies: Vec::new(),
                 }),
                 job_id: "synthetic-job".into(),
                 video_segments: vec![],
@@ -833,6 +919,119 @@ mod tests {
             [(0, 1_960_000_000), (1, 3_980_000_000)].into()
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A copied track is checked against the source bytes its run was
+    /// served: a byte changed on the way through fails the check, an
+    /// untouched copy passes, and a run that was not served compares
+    /// nothing.
+    #[tokio::test]
+    async fn a_copied_track_is_checked_against_the_bytes_served() {
+        use scryer_application::transcoding::jobs::TranscodeSource;
+        use scryer_application::transcoding::jobs::output_check::{
+            CopiedTrack, OutputCheck, SourceTiming,
+        };
+        use scryer_application::transcoding::jobs::served_taps::ServedTaps;
+        let dir = scratch("copied-served");
+        let file = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![SynthTrack::video(1, 0xA1), SynthTrack::opus(2, 0xB1)],
+            ..Default::default()
+        };
+        let mut packets: Vec<SynthPacket> = (0..100)
+            .map(|k| SynthPacket::simple(1, k * 40, k % 25 == 0, packet_bytes(1, k as u64, 64)))
+            .collect();
+        packets.extend(
+            (0..200).map(|k| SynthPacket::simple(2, k * 20, true, packet_bytes(2, k as u64, 32))),
+        );
+        packets.sort_by_key(|packet| (packet.ts, packet.track));
+        let bytes = file.to_bytes(&packets);
+        let source = dir.join("synthetic-source.mkv");
+        std::fs::write(&source, &bytes).unwrap();
+        // An audio packet inside the cluster at 2 s, which has one after it.
+        let audio = packet_bytes(2, 110, 32);
+        let at = bytes
+            .windows(audio.len())
+            .position(|w| w == &audio[..])
+            .expect("the packet");
+        let mut changed = bytes.clone();
+        changed[at + 10] ^= 0x01;
+        let check = AssemblyCheckFor {
+            source: source.clone(),
+            copies: vec![
+                CopiedTrack {
+                    output_index: 0,
+                    stream: 0,
+                    source_track: 1,
+                },
+                CopiedTrack {
+                    output_index: 1,
+                    stream: 1,
+                    source_track: 2,
+                },
+            ],
+        };
+        let run = |job: &'static str, side_bytes: Vec<u8>, served: bool| {
+            let dir = dir.clone();
+            let check = check.clone();
+            let bytes = bytes.clone();
+            async move {
+                let side = dir.join(format!("{job}-side.mkv"));
+                std::fs::write(&side, &side_bytes).unwrap();
+                let output = dir.join(format!("{job}-joined.mkv"));
+                let _ = std::fs::remove_file(&output);
+                if served {
+                    let taps = ServedTaps::process();
+                    taps.begin(
+                        job,
+                        1,
+                        &TranscodeSource::File {
+                            path: check.source.clone(),
+                            size: bytes.len() as u64,
+                        },
+                    );
+                    for (index, chunk) in bytes.chunks(4096).enumerate() {
+                        taps.feed(job, (index * 4096) as u64, chunk.to_vec());
+                    }
+                }
+                MatroskaJoinAssembler
+                    .assemble(AssemblyRequest {
+                        check: Some(scryer_application::transcoding::jobs::AssemblyCheck {
+                            check: OutputCheck {
+                                timing: SourceTiming::default(),
+                                tracks: vec![0, 1],
+                                encoded: None,
+                            },
+                            source: check.source.clone(),
+                            run: 1,
+                            copies: check.copies.clone(),
+                        }),
+                        job_id: job.into(),
+                        video_segments: vec![],
+                        side: Some(side),
+                        side_tracks: 2,
+                        output,
+                        metadata: None,
+                    })
+                    .await
+                    .expect("copied")
+            }
+        };
+        let untouched = run("served-untouched", bytes.clone(), true).await;
+        assert_eq!(untouched.copy_mismatch, None);
+        let flipped = run("served-flipped", changed.clone(), true).await;
+        let mismatch = flipped.copy_mismatch.expect("the changed byte is found");
+        assert_eq!((mismatch.stream, mismatch.check), (Some(1), CHECK_CONTENT));
+        assert_eq!(mismatch.source, "2000");
+        let direct = run("served-direct", changed, false).await;
+        assert_eq!(direct.copy_mismatch, None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[derive(Clone)]
+    struct AssemblyCheckFor {
+        source: PathBuf,
+        copies: Vec<scryer_application::transcoding::jobs::output_check::CopiedTrack>,
     }
 
     #[tokio::test]

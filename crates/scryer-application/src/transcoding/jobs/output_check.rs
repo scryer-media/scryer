@@ -193,6 +193,20 @@ pub const CHECK_END: &str = "end";
 pub const CHECK_PACKETS: &str = "packets";
 /// The run's video segments are not all in the join.
 pub const CHECK_SEGMENTS: &str = "segments";
+/// A copied track does not hold the packets served of its source track.
+pub const CHECK_CONTENT: &str = "content";
+
+/// A track of the joined file that copies a source track: checked against
+/// the source bytes its run was served.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CopiedTrack {
+    /// The track's place among the joined file's tracks, from 0.
+    pub output_index: usize,
+    /// The source stream.
+    pub stream: u32,
+    /// The source stream's Matroska track number.
+    pub source_track: u64,
+}
 
 /// Milliseconds, for the facts.
 fn ms(ns: f64) -> String {

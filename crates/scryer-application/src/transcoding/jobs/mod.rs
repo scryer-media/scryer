@@ -29,6 +29,7 @@ pub mod plan;
 mod queue;
 pub mod read_progress;
 pub mod refusal;
+pub mod served_taps;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -754,6 +755,11 @@ pub struct AssemblyCheck {
     pub check: output_check::OutputCheck,
     /// The catalog path of the source; read, never written.
     pub source: PathBuf,
+    /// The run whose served source bytes the copied tracks are checked
+    /// against.
+    pub run: u32,
+    /// The joined file's copied tracks.
+    pub copies: Vec<output_check::CopiedTrack>,
 }
 
 /// A source the join reads only the header of: a Matroska file whose pass
@@ -779,6 +785,9 @@ pub struct AssembledFile {
     /// The source's track edges, read when the first test of
     /// [`AssemblyRequest::check`] asked for them.
     pub source_edges: Option<output_check::SourceEdges>,
+    /// The first copied track that does not hold the packets served of its
+    /// source track.
+    pub copy_mismatch: Option<output_check::TrackMismatch>,
 }
 
 /// Why a join failed.

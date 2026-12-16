@@ -301,6 +301,7 @@ fn finished_file(words: &[&str]) -> Option<AssembledFile> {
         blake3: (*words.get(1)?).to_string(),
         tracks: None,
         source_edges: None,
+        copy_mismatch: None,
     })
 }
 

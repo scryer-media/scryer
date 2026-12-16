@@ -2785,6 +2785,7 @@ impl AppUseCase {
         let Some(mut job) = state.jobs.get(job_id).cloned() else {
             return Ok(());
         };
+        super::served_taps::ServedTaps::process().drop_job(job_id);
         let worker = job.worker_id.take();
         if tell_worker && let Some(worker) = &worker {
             self.stop_transcode_job_on(worker, &job.id);
@@ -2954,6 +2955,7 @@ impl AppUseCase {
         detail: Option<String>,
         runs_died: bool,
     ) -> TranscodeJobEnd {
+        super::served_taps::ServedTaps::process().drop_job(&job.id);
         let worker = job.worker_id.take();
         if let Some(worker) = &worker {
             self.stop_transcode_job_on(worker, &job.id);
@@ -3103,6 +3105,7 @@ impl AppUseCase {
         mut job: TranscodeJob,
         reason: &'static str,
     ) -> AppResult<()> {
+        super::served_taps::ServedTaps::process().drop_job(&job.id);
         let worker = job.worker_id.take();
         if let Some(worker) = &worker {
             self.stop_transcode_job_on(worker, &job.id);
