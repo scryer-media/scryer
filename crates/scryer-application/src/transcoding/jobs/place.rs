@@ -84,7 +84,7 @@ impl PlacementRequest {
                 .as_ref()
                 .is_some_and(|video| video.expert.is_some()),
             started_at: job.started_at,
-            original: super::original_choice_for(job),
+            original: job.original,
             quality_profile_id: (job.started_by == crate::JobTriggerSource::QualityProfile)
                 .then(|| job.started_by_ref_id.clone())
                 .flatten(),

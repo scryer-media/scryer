@@ -479,8 +479,9 @@ pub struct TranscodeJob {
     pub updated_at: DateTime<Utc>,
     pub finished_at: Option<DateTime<Utc>>,
     /// What placement does with the source once the output is placed, as
-    /// the job was queued with it. `None` for a job queued before the choice
-    /// was stored, or by hand; [`original_choice_for`] reads it.
+    /// the job was queued with it. `None` when no choice was made: placement
+    /// then follows the title's quality profile, and keeps the source when
+    /// the profile names no choice.
     pub original: Option<TranscodeOriginal>,
     /// What queued the job: a person, a rule or a quality profile.
     pub started_by: JobTriggerSource,
@@ -491,13 +492,6 @@ pub struct TranscodeJob {
     /// write for the jobs Scryer died under; a start that finds it set fails
     /// the job without checking again.
     pub placement_settle: bool,
-}
-
-/// The original-file choice a job was queued with: keep the source, or
-/// remove it once the output is verified and placed. `None` when the job
-/// carries no choice; placement then follows the quality profile.
-pub fn original_choice_for(job: &TranscodeJob) -> Option<TranscodeOriginal> {
-    job.original
 }
 
 /// How the pass that failed a job ended, kept with the job so why it failed

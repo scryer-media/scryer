@@ -512,7 +512,9 @@ impl TranscodeJobRepository for TranscodeJobStore {
                 found.push(TranscodeOpenChoice {
                     media_file_id: row.text("media_file_id")?,
                     profile_id: row.text("profile_id")?,
-                    // A token this build does not write reads as no choice.
+                    // A token outside the known choices reads as no choice,
+                    // which keeps the source unless the quality profile
+                    // says otherwise.
                     original: row
                         .opt_text("original_choice")?
                         .as_deref()
@@ -832,7 +834,8 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
         started_at: row.opt_timestamp("started_at")?,
         updated_at: row.timestamp("updated_at")?,
         finished_at: row.opt_timestamp("finished_at")?,
-        // A token this build does not write reads as no choice.
+        // A token outside the known choices reads as no choice, which keeps
+        // the source unless the quality profile says otherwise.
         original: row
             .opt_text("original_choice")?
             .as_deref()

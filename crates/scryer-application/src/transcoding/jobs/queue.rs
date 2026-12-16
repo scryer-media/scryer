@@ -6054,7 +6054,7 @@ impl AppUseCase {
             )]
         };
         let original = DiscOriginalChoice {
-            original: super::original_choice_for(job),
+            original: job.original,
             quality_profile_id: (job.started_by == JobTriggerSource::QualityProfile)
                 .then(|| job.started_by_ref_id.clone())
                 .flatten(),

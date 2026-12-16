@@ -74,8 +74,9 @@ pub(crate) async fn complete_disc_import(
     imports
         .set_archive_processing_pending(import_id, true)
         .await?;
-    // A disc import queued before the mark existed gets it before its file
-    // lands: from here the library holds a file copied from the download.
+    // From here the library holds a file copied from the download: keep it
+    // marked as kept, and refuse placement when source cleanup already holds
+    // the download.
     imports.keep_disc_download(import_id).await?;
     let _location_guard = app
         .acquire_location_title_mutation(

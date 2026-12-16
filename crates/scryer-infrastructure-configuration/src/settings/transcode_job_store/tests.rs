@@ -133,10 +133,7 @@ async fn a_rule_started_job_keeps_its_original_choice_and_rule() {
     );
 
     let read = store.get("job-rule").await.unwrap().expect("stored job");
-    assert_eq!(
-        scryer_application::transcoding::jobs::original_choice_for(&read),
-        Some(TranscodeOriginal::Delete)
-    );
+    assert_eq!(read.original, Some(TranscodeOriginal::Delete));
     assert_eq!(read.started_by, JobTriggerSource::Rule);
     assert_eq!(read.started_by_ref_id.as_deref(), Some("rule-synthetic"));
     // A later write of the job's progress keeps what it was queued with.

@@ -735,7 +735,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Admin-defined title tags add the `titleTagDefinitions` registry read,
     // which any authenticated caller may make because the tag picker and the
     // catalog filter both need the vocabulary: query 151->152.
-    // Request rules (spec 0003 section 7) add nine query roots: the three
+    // Request rules add nine query roots: the three
     // authoring reads (`requestRuleSets`, `requestRuleSet`,
     // `requestRuleRevisions`), the instance gate, the two decision reads
     // (`requestRuleDecision`, `requestRuleDecisions`), the Rules Context
@@ -927,7 +927,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // explicit operator-driven way to forget the pin. Every other proxy and
     // download-client change is additive fields on types that already
     // existed. 215->216.
-    // Indexer search (spec 0002) adds two mutations on the interactive-search
+    // Indexer search adds two mutations on the interactive-search
     // job: issueInteractiveReleaseCandidateToken and queueUnlinkedRelease.
     // 216->218.
     // Admin-defined title tags add four mutations: the per-title patch
@@ -1245,7 +1245,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Activity follows the transcodes no run shows yet through
     // `waitingTranscodeJobsChanged`: 19->20.
     assert_eq!(subscription_field_count, 20);
-    // Indexer search (spec 0002): the query subject on the interactive-search
+    // Indexer search: the query subject on the interactive-search
     // job and the unlinked grab add the types below on top of the proxies
     // census. Combined with the location-surface fold above, the totals are
     // public types 720->724, OBJECT 379->380, INPUT_OBJECT 191->193, and
@@ -6032,7 +6032,7 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
     }
 
     for (input_alias, field_name) in [
-        // Nullable since spec 0002: a search names either a title or a query.
+        // Nullable: a search names either a title or a query.
         ("searchReleases", "titleId"),
         ("searchReleases", "seriesMovieLinkId"),
         ("pauseDownload", "clientId"),
