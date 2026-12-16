@@ -1072,6 +1072,64 @@ fn refuses_a_gap_between_segments() {
     );
 }
 
+/// Frames at the given times (ms), a key frame first, in that order.
+fn timed_frames(times: &[i64], seed: u64) -> Vec<SynthPacket> {
+    times
+        .iter()
+        .enumerate()
+        .map(|(i, ts)| {
+            SynthPacket::simple(
+                1,
+                *ts,
+                i == 0,
+                synth::packet_bytes(1, i as u64 + seed, 64 + i % 7),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_seam_inside_the_slow_part_of_a_mixed_rate_source_joins() {
+    // 24 fps declared, then a stretch at 12 fps: segment 1 is cut inside
+    // the slow stretch, so the seam's step is one slow frame.
+    let fast: Vec<i64> = (0..24).map(|i| frame_ts(i)).collect();
+    let slow_start = fast[23] + 83;
+    let slow: Vec<i64> = (0..24).map(|i| slow_start + i * 83).collect();
+    let (first_half, second_half) = slow.split_at(12);
+    let segment0: Vec<i64> = fast.iter().chain(first_half).copied().collect();
+    let (mut job, _, _) = plain_job();
+    job.segments = vec![
+        segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&timed_frames(&segment0, 0)),
+        segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&timed_frames(second_half, 100)),
+    ];
+    job.side[0].source = side_file().to_bytes(&side_packets(0..40, 0, 0..80, 0..2));
+    let (_, report) = run(&job).expect("a long frame at the seam is the source's own");
+    assert_eq!(report.tracks[0].packets, 48);
+}
+
+#[test]
+fn a_lost_frame_in_the_slow_part_of_a_mixed_rate_source_is_refused() {
+    let fast: Vec<i64> = (0..24).map(|i| frame_ts(i)).collect();
+    let slow_start = fast[23] + 83;
+    let slow: Vec<i64> = (0..24).map(|i| slow_start + i * 83).collect();
+    let segment0: Vec<i64> = fast.iter().chain(&slow[..12]).copied().collect();
+    let (mut job, _, _) = plain_job();
+    job.segments = vec![
+        segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&timed_frames(&segment0, 0)),
+        segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&timed_frames(&slow[13..], 100)),
+    ];
+    job.side[0].source = side_file().to_bytes(&side_packets(0..40, 0, 0..80, 0..2));
+    assert_eq!(
+        refuse(&job),
+        JoinError::SegmentGap {
+            segment: 1,
+            previous_last: slow[11],
+            first: slow[13],
+            allowed_step: 84
+        }
+    );
+}
+
 #[test]
 fn refuses_an_overlap_between_segments() {
     let (mut job, _, _) = plain_job();
