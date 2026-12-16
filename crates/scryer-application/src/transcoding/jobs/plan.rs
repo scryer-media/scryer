@@ -354,6 +354,10 @@ pub struct PlannedVideo {
     pub source_bits_per_second: Option<u64>,
     #[serde(default)]
     pub source_pixels: Option<u64>,
+    /// The picture's pixels times the source's frame rate, where the
+    /// source states or shows one.
+    #[serde(default)]
+    pub source_pixels_per_second: Option<u64>,
     #[serde(default)]
     pub colour: Option<PlannedColour>,
     #[serde(default)]
@@ -1690,6 +1694,11 @@ fn plan_video(
         source_pixels: width
             .zip(height)
             .and_then(|(w, h)| u64::try_from(i64::from(w) * i64::from(h)).ok()),
+        source_pixels_per_second: width
+            .zip(height)
+            .and_then(|(w, h)| u64::try_from(i64::from(w) * i64::from(h)).ok())
+            .zip(read_frame_rate(stream))
+            .map(|(pixels, fps)| (pixels as f64 * fps) as u64),
         // A profile 5 picture keeps the decoder's own colour tags, which
         // tell ffmpeg to write profile 5 again; HDR10 tags or metadata
         // would relabel its IPT base as HDR10.
@@ -1846,6 +1855,11 @@ fn dolby_vision_dual_layer(stream: &StreamDetail) -> bool {
 /// is read, which never gives a lower Dolby Vision level than the
 /// picture's.
 fn frame_rate(stream: &StreamDetail) -> f64 {
+    read_frame_rate(stream).unwrap_or(60.0)
+}
+
+/// The source's frame rate, as declared, measured or stated.
+fn read_frame_rate(stream: &StreamDetail) -> Option<f64> {
     let metadata = &stream.metadata;
     metadata
         .declared_frame_rate
@@ -1853,7 +1867,6 @@ fn frame_rate(stream: &StreamDetail) -> f64 {
         .or_else(|| metadata.observed_frame_rate.and_then(|rate| rate.as_f64()))
         .or(metadata.nominal_frame_rate_fps)
         .filter(|fps| fps.is_finite() && *fps > 0.0)
-        .unwrap_or(60.0)
 }
 
 fn has_dolby_vision(stream: &StreamDetail) -> bool {
@@ -2884,15 +2897,13 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) 
 const VIDEOTOOLBOX_QUALITY: [u8; 10] = [52, 54, 57, 60, 62, 64, 66, 68, 70, 72];
 
 /// A target bit rate for encoders that take only a bit rate: a share of the
-/// source's, more of it at higher quality, less for AV1. The 500 kbps floor
-/// never lifts the target above the source's own rate.
+/// source's, more of it at higher quality, less for AV1, and at least the
+/// floor of [`floor_bits_per_second`]. Never above the source's own rate.
 fn bitrate_for(video: &PlannedVideo, encoder: PlannedEncoder, scale: u8) -> u32 {
-    let share = 0.2 + 0.05 * f64::from(scale.clamp(1, 10));
-    let codec = if encoder.format() == TranscodeVideoFormat::Av1 {
-        0.85
-    } else {
-        1.0
-    };
+    let scale = scale.clamp(1, 10);
+    let share = 0.2 + 0.05 * f64::from(scale);
+    let av1 = encoder.format() == TranscodeVideoFormat::Av1;
+    let codec = if av1 { 0.85 } else { 1.0 };
     let known = video
         .source_bits_per_second
         .filter(|bps| *bps > 0)
@@ -2900,15 +2911,32 @@ fn bitrate_for(video: &PlannedVideo, encoder: PlannedEncoder, scale: u8) -> u32 
     let source = known
         .or_else(|| video.source_pixels.map(|pixels| pixels as f64 * 3.0))
         .unwrap_or(8_000_000.0);
-    let floor = known.map_or(HARDWARE_FLOOR_BPS, |bps| bps.min(HARDWARE_FLOOR_BPS));
+    let floor = floor_bits_per_second(video, scale, av1) as f64;
     let target = (source * share * codec).max(floor);
     known
         .map_or(target, |bps| target.min(bps))
         .min(f64::from(u32::MAX)) as u32
 }
 
-/// The least bit rate asked of an encoder that takes only a bit rate.
-const HARDWARE_FLOOR_BPS: f64 = 500_000.0;
+/// The least bit rate asked of an encoder that takes only a bit rate:
+/// 0.012 + 0.003 x scale bits a pixel a second (0.030 at Balanced), 85% of
+/// that for AV1. Below it hevc_videotoolbox broke up after scene changes
+/// on flat animation, whose worst frames fell to about 31 dB PSNR-Y at
+/// under half the Balanced floor. A picture or frame rate not read counts as 1080p at
+/// 24 frames a second.
+fn floor_bits_per_second(video: &PlannedVideo, scale: u8, av1: bool) -> u64 {
+    let pixels_per_second = video
+        .source_pixels_per_second
+        .or_else(|| video.source_pixels.map(|pixels| pixels.saturating_mul(24)))
+        .unwrap_or(1920 * 1080 * 24);
+    let thousandths = 12 + 3 * u64::from(scale);
+    let floor = pixels_per_second.saturating_mul(thousandths) / 1000;
+    if av1 {
+        floor.saturating_mul(85) / 100
+    } else {
+        floor
+    }
+}
 
 #[cfg(test)]
 pub(crate) fn tests_snapshot() -> crate::transcoding::record::ProfileSnapshot {
@@ -3295,6 +3323,7 @@ mod tests {
             key_interval: None,
             source_bits_per_second: None,
             source_pixels: None,
+            source_pixels_per_second: None,
             colour: None,
             hdr: None,
             bit_depth: PlannedBitDepth::Source,
@@ -4547,6 +4576,7 @@ mod tests {
             key_interval: None,
             source_bits_per_second,
             source_pixels: None,
+            source_pixels_per_second: None,
             colour: None,
             hdr: None,
             bit_depth: PlannedBitDepth::Source,
@@ -4562,8 +4592,9 @@ mod tests {
         let rate = |source| bitrate_for(&video(source), PlannedEncoder::HevcVaapi, 1);
         // A low-rate source is not given more than it has.
         assert_eq!(rate(Some(300_000)), 300_000);
-        // The floor still holds where the share would fall below it.
-        assert_eq!(rate(Some(1_500_000)), 500_000);
+        // The floor still holds where the share would fall below it: with
+        // no picture read, 1080p at 24 frames a second.
+        assert_eq!(rate(Some(1_500_000)), 746_496);
         assert_eq!(rate(Some(20_000_000)), 5_000_000);
         assert_eq!(rate(None), 2_000_000);
     }
@@ -5774,6 +5805,71 @@ mod tests {
             scaled.windows(2).all(|pair| pair[0] < pair[1]),
             "{scaled:?}"
         );
+    }
+
+    /// A bit rate encoder gets at least a floor by pixels a second: 0.030
+    /// bits a pixel at Balanced on HEVC, more at higher quality, less for
+    /// AV1, and never above the source's own rate.
+    #[test]
+    fn a_bit_rate_has_a_floor_by_pixels_a_second_scale_and_codec() {
+        let bitrate = |format, encoder, scale: Option<u8>, size: (i32, i32), source_bps| {
+            let mut video = match scale {
+                Some(scale) => {
+                    let mut video = intermediate_video();
+                    video.quality_scale = Some(scale);
+                    video
+                }
+                None => crate::transcode_profiles::tests::simple_video(),
+            };
+            video.format = format;
+            let mut stream = video_stream(Some(10));
+            stream.width = Some(size.0);
+            stream.height = Some(size.1);
+            stream.metadata.nominal_frame_rate_fps = Some(24.0);
+            stream.metadata.bitrate_bps = Some(source_bps);
+            let plan = planned_with(video, stream).unwrap();
+            match resolve_with(&plan, Some(encoder), RunChoices::default())
+                .video
+                .unwrap()
+                .rate
+            {
+                PassRate::Bitrate { bits_per_second } => bits_per_second,
+                other => panic!("{other:?}"),
+            }
+        };
+        let hevc = |scale, size, bps| {
+            bitrate(
+                TranscodeVideoFormat::Hevc,
+                PlannedEncoder::HevcVideotoolbox,
+                scale,
+                size,
+                bps,
+            )
+        };
+        let hd = (1920, 1080);
+        // Half of a 2 Mbps source is under the floor: 1920 x 1080 x 24 x
+        // 0.030.
+        assert_eq!(hevc(None, hd, 2_000_000), 1_492_992);
+        // The floor rises with the scale.
+        assert_eq!(hevc(Some(1), hd, 20_000_000), 5_000_000);
+        assert_eq!(hevc(Some(1), hd, 2_000_000), 746_496);
+        assert_eq!(hevc(Some(10), hd, 2_000_000), 2_000_000);
+        assert_eq!(hevc(Some(10), hd, 2_500_000), 2_090_188);
+        // Four times the pixels, four times the floor.
+        assert_eq!(hevc(None, (3840, 2160), 8_000_000), 5_971_968);
+        // AV1 needs less.
+        assert_eq!(
+            bitrate(
+                TranscodeVideoFormat::Av1,
+                PlannedEncoder::Av1Vaapi,
+                None,
+                hd,
+                2_000_000
+            ),
+            1_269_043
+        );
+        // Never above the source's own rate.
+        assert_eq!(hevc(None, hd, 1_287_545), 1_287_545);
     }
 
     /// An executor that does not read the variance boost, or whose ffmpeg
