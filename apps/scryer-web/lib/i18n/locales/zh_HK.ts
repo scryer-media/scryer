@@ -4322,6 +4322,26 @@ const zh_HK: LocaleDictionary = {
     "轉碼結果不小於原檔案，因此未加入媒體庫。",
   "transcoding.job.reason.outputRejected":
     "轉碼結果未通過驗證，因此未加入媒體庫。",
+  "transcoding.job.reason.outputTrackMismatch":
+    "完成的檔案未通過與來源的檢查，因此未加入媒體庫。原檔案已保留。",
+  "transcoding.job.outputCheck.tracks":
+    "完成的檔案有 {{output}} 條軌道，但來源有 {{source}} 條。",
+  "transcoding.job.outputCheck.start":
+    "來源的串流 {{stream}} 在完成的檔案中由 {{output}} 毫秒開始，而在來源中由 {{source}} 毫秒開始。",
+  "transcoding.job.outputCheck.end":
+    "來源的串流 {{stream}} 在完成的檔案中於 {{output}} 毫秒結束，而在來源中於 {{source}} 毫秒結束。",
+  "transcoding.job.outputCheck.packets":
+    "在完成的檔案中，來源的串流 {{stream}} 的影片沒有任何影格。",
+  "transcoding.job.outputCheck.segments":
+    "完成的檔案缺少編碼後的影片分段 {{source}}；共合併了 {{output}} 個分段。",
+  "transcoding.job.outputCheck.content":
+    "來源的串流 {{stream}} 已複製，但來源中由 {{source}} 毫秒起的封包與完成的檔案中 {{output}} 毫秒處的封包不同。",
+  "transcoding.job.outputCheck.contentMissing":
+    "來源的串流 {{stream}} 已複製，但來源中由 {{source}} 毫秒起的封包在完成的檔案中缺失。",
+  "transcoding.job.outputCheck.turn":
+    "來源的畫面旋轉了 {{source}}°，但完成的檔案的影片旋轉了 {{output}}°。",
+  "transcoding.job.outputCheck.turnLost":
+    "來源的畫面旋轉了 {{source}}°，但完成的檔案的影片失去了該旋轉。",
   "transcoding.job.reason.placementFailed":
     "無法將轉碼結果放入媒體庫。原檔案保持不變。",
   "transcoding.job.reason.destinationTaken":

@@ -7845,6 +7845,26 @@ const it: LocaleDictionary = {
     "La transcodifica non è più piccola dell'originale, quindi non è stata aggiunta alla libreria.",
   "transcoding.job.reason.outputRejected":
     "La transcodifica non ha superato la verifica, quindi non è stata aggiunta alla libreria.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Il file finito non ha superato un controllo rispetto alla sorgente, quindi non è stato aggiunto alla libreria. L'originale è stato mantenuto.",
+  "transcoding.job.outputCheck.tracks":
+    "Il file finito ha {{output}} tracce, ma la sorgente ne ha {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Il flusso sorgente {{stream}} inizia a {{output}} ms nel file finito, ma a {{source}} ms nella sorgente.",
+  "transcoding.job.outputCheck.end":
+    "Il flusso sorgente {{stream}} termina a {{output}} ms nel file finito, ma a {{source}} ms nella sorgente.",
+  "transcoding.job.outputCheck.packets":
+    "Il video del flusso sorgente {{stream}} non ha fotogrammi nel file finito.",
+  "transcoding.job.outputCheck.segments":
+    "Il segmento video codificato {{source}} manca nel file finito, che ha unito {{output}} segmenti.",
+  "transcoding.job.outputCheck.content":
+    "Il flusso sorgente {{stream}} è stato copiato, ma i suoi pacchetti da {{source}} ms nella sorgente differiscono da quelli a {{output}} ms nel file finito.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Il flusso sorgente {{stream}} è stato copiato, ma i suoi pacchetti da {{source}} ms nella sorgente mancano nel file finito.",
+  "transcoding.job.outputCheck.turn":
+    "L'immagine della sorgente è ruotata di {{source}}°, ma il video del file finito è ruotato di {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "L'immagine della sorgente è ruotata di {{source}}°, ma il video del file finito ha perso questa rotazione.",
   "transcoding.job.reason.placementFailed":
     "Impossibile collocare la transcodifica nella libreria. L'originale è rimasto com'era.",
   "transcoding.job.reason.destinationTaken":

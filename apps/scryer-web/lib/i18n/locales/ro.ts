@@ -7642,6 +7642,26 @@ const ro: LocaleDictionary = {
     "Transcodarea nu este mai mică decât originalul, așa că nu a fost adăugată în bibliotecă.",
   "transcoding.job.reason.outputRejected":
     "Transcodarea nu a trecut verificarea, așa că nu a fost adăugată în bibliotecă.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Fișierul final nu a trecut o verificare față de sursă, așa că nu a fost adăugat în bibliotecă. Originalul a fost păstrat.",
+  "transcoding.job.outputCheck.tracks":
+    "Fișierul final are {{output}} piste, dar sursa are {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Fluxul sursă {{stream}} începe la {{output}} ms în fișierul final, dar la {{source}} ms în sursă.",
+  "transcoding.job.outputCheck.end":
+    "Fluxul sursă {{stream}} se termină la {{output}} ms în fișierul final, dar la {{source}} ms în sursă.",
+  "transcoding.job.outputCheck.packets":
+    "Video-ul fluxului sursă {{stream}} nu are cadre în fișierul final.",
+  "transcoding.job.outputCheck.segments":
+    "Segmentul video codat {{source}} lipsește din fișierul final, care a unit {{output}} segmente.",
+  "transcoding.job.outputCheck.content":
+    "Fluxul sursă {{stream}} a fost copiat, dar pachetele sale de la {{source}} ms în sursă diferă de cele de la {{output}} ms în fișierul final.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Fluxul sursă {{stream}} a fost copiat, dar pachetele sale de la {{source}} ms în sursă lipsesc din fișierul final.",
+  "transcoding.job.outputCheck.turn":
+    "Imaginea sursei este rotită cu {{source}}°, dar video-ul fișierului final este rotit cu {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Imaginea sursei este rotită cu {{source}}°, dar video-ul fișierului final a pierdut această rotire.",
   "transcoding.job.reason.placementFailed":
     "Transcodarea nu a putut fi plasată în bibliotecă. Originalul a rămas neschimbat.",
   "transcoding.job.reason.destinationTaken":

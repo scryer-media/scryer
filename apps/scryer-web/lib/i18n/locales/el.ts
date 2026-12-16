@@ -7656,6 +7656,26 @@ const el: LocaleDictionary = {
     "Η διακωδικοποίηση δεν είναι μικρότερη από το πρωτότυπο, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
   "transcoding.job.reason.outputRejected":
     "Η διακωδικοποίηση απέτυχε στην επαλήθευση, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Το τελικό αρχείο απέτυχε σε έλεγχο έναντι της πηγής, οπότε δεν προστέθηκε στη βιβλιοθήκη. Το πρωτότυπο διατηρήθηκε.",
+  "transcoding.job.outputCheck.tracks":
+    "Το τελικό αρχείο έχει {{output}} κομμάτια, αλλά η πηγή έχει {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Η ροή πηγής {{stream}} ξεκινά στα {{output}} ms στο τελικό αρχείο, αλλά στα {{source}} ms στην πηγή.",
+  "transcoding.job.outputCheck.end":
+    "Η ροή πηγής {{stream}} τελειώνει στα {{output}} ms στο τελικό αρχείο, αλλά στα {{source}} ms στην πηγή.",
+  "transcoding.job.outputCheck.packets":
+    "Το βίντεο της ροής πηγής {{stream}} δεν έχει καρέ στο τελικό αρχείο.",
+  "transcoding.job.outputCheck.segments":
+    "Το κωδικοποιημένο τμήμα βίντεο {{source}} λείπει από το τελικό αρχείο, το οποίο ένωσε {{output}} τμήματα.",
+  "transcoding.job.outputCheck.content":
+    "Η ροή πηγής {{stream}} αντιγράφηκε, αλλά τα πακέτα της από τα {{source}} ms στην πηγή διαφέρουν από αυτά στα {{output}} ms στο τελικό αρχείο.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Η ροή πηγής {{stream}} αντιγράφηκε, αλλά τα πακέτα της από τα {{source}} ms στην πηγή λείπουν από το τελικό αρχείο.",
+  "transcoding.job.outputCheck.turn":
+    "Η εικόνα της πηγής είναι περιστραμμένη κατά {{source}}°, αλλά το βίντεο του τελικού αρχείου κατά {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Η εικόνα της πηγής είναι περιστραμμένη κατά {{source}}°, αλλά το βίντεο του τελικού αρχείου έχασε αυτή την περιστροφή.",
   "transcoding.job.reason.placementFailed":
     "Η διακωδικοποίηση δεν ήταν δυνατό να τοποθετηθεί στη βιβλιοθήκη. Το πρωτότυπο έμεινε όπως ήταν.",
   "transcoding.job.reason.destinationTaken":

@@ -7496,6 +7496,26 @@ const nb: LocaleDictionary = {
     "Omkodingen er ikke mindre enn originalen, så den ble ikke lagt til i biblioteket.",
   "transcoding.job.reason.outputRejected":
     "Omkodingen besto ikke bekreftelsen, så den ble ikke lagt til i biblioteket.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Den ferdige filen besto ikke en kontroll mot kilden, så den ble ikke lagt til i biblioteket. Originalen ble beholdt.",
+  "transcoding.job.outputCheck.tracks":
+    "Den ferdige filen har {{output}} spor, men kilden har {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Kildestrøm {{stream}} starter ved {{output}} ms i den ferdige filen, men ved {{source}} ms i kilden.",
+  "transcoding.job.outputCheck.end":
+    "Kildestrøm {{stream}} slutter ved {{output}} ms i den ferdige filen, men ved {{source}} ms i kilden.",
+  "transcoding.job.outputCheck.packets":
+    "Videoen i kildestrøm {{stream}} har ingen bilder i den ferdige filen.",
+  "transcoding.job.outputCheck.segments":
+    "Det kodede videosegmentet {{source}} mangler i den ferdige filen, som slo sammen {{output}} segmenter.",
+  "transcoding.job.outputCheck.content":
+    "Kildestrøm {{stream}} ble kopiert, men pakkene fra {{source}} ms i kilden avviker fra dem ved {{output}} ms i den ferdige filen.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Kildestrøm {{stream}} ble kopiert, men pakkene fra {{source}} ms i kilden mangler i den ferdige filen.",
+  "transcoding.job.outputCheck.turn":
+    "Kildens bilde er rotert {{source}}°, men videoen i den ferdige filen er rotert {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Kildens bilde er rotert {{source}}°, men videoen i den ferdige filen har mistet den rotasjonen.",
   "transcoding.job.reason.placementFailed":
     "Omkodingen kunne ikke plasseres i biblioteket. Originalen ble latt være som den var.",
   "transcoding.job.reason.destinationTaken":

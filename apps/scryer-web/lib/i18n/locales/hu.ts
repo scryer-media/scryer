@@ -7522,6 +7522,26 @@ const hu: LocaleDictionary = {
     "Az átkódolt fájl nem kisebb az eredetinél, ezért a Scryer nem helyezte a könyvtárba.",
   "transcoding.job.reason.outputRejected":
     "Az átkódolt fájl nem ment át az ellenőrzésen, ezért a Scryer nem helyezte a könyvtárba.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "A kész fájl nem ment át a forráshoz mért ellenőrzésen, ezért a Scryer nem helyezte a könyvtárba. Az eredeti megmaradt.",
+  "transcoding.job.outputCheck.tracks":
+    "A kész fájlnak {{output}} sávja van, a forrásnak viszont {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "A(z) {{stream}}. forrásfolyam a kész fájlban {{output}} ms-nál kezdődik, a forrásban viszont {{source}} ms-nál.",
+  "transcoding.job.outputCheck.end":
+    "A(z) {{stream}}. forrásfolyam a kész fájlban {{output}} ms-nál ér véget, a forrásban viszont {{source}} ms-nál.",
+  "transcoding.job.outputCheck.packets":
+    "A(z) {{stream}}. forrásfolyam videójának nincs képkockája a kész fájlban.",
+  "transcoding.job.outputCheck.segments":
+    "A(z) {{source}}. kódolt videószakasz hiányzik a kész fájlból, amely {{output}} szakaszt fűzött össze.",
+  "transcoding.job.outputCheck.content":
+    "A(z) {{stream}}. forrásfolyam másolva lett, de a forrásban {{source}} ms-tól kezdődő csomagjai eltérnek a kész fájl {{output}} ms-nál lévő csomagjaitól.",
+  "transcoding.job.outputCheck.contentMissing":
+    "A(z) {{stream}}. forrásfolyam másolva lett, de a forrásban {{source}} ms-tól kezdődő csomagjai hiányoznak a kész fájlból.",
+  "transcoding.job.outputCheck.turn":
+    "A forrás képe {{source}}°-kal van elforgatva, a kész fájl videója viszont {{output}}°-kal.",
+  "transcoding.job.outputCheck.turnLost":
+    "A forrás képe {{source}}°-kal van elforgatva, de a kész fájl videója elvesztette ezt az elforgatást.",
   "transcoding.job.reason.placementFailed":
     "Az átkódolt fájlt nem sikerült a könyvtárba helyezni. Az eredeti változatlan maradt.",
   "transcoding.job.reason.destinationTaken":

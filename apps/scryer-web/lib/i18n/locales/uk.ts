@@ -7506,6 +7506,26 @@ const uk: LocaleDictionary = {
     "Транскодований файл не менший за оригінал, тож його не додано до бібліотеки.",
   "transcoding.job.reason.outputRejected":
     "Транскодований файл не пройшов перевірку, тож його не додано до бібліотеки.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Готовий файл не пройшов перевірку за джерелом, тож його не додано до бібліотеки. Оригінал збережено.",
+  "transcoding.job.outputCheck.tracks":
+    "У готовому файлі доріжок: {{output}}, а в джерелі: {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Потік джерела {{stream}} починається в готовому файлі на {{output}} мс, а в джерелі — на {{source}} мс.",
+  "transcoding.job.outputCheck.end":
+    "Потік джерела {{stream}} закінчується в готовому файлі на {{output}} мс, а в джерелі — на {{source}} мс.",
+  "transcoding.job.outputCheck.packets":
+    "Відео потоку джерела {{stream}} не має кадрів у готовому файлі.",
+  "transcoding.job.outputCheck.segments":
+    "У готовому файлі немає закодованого сегмента відео {{source}}; об'єднано сегментів: {{output}}.",
+  "transcoding.job.outputCheck.content":
+    "Потік джерела {{stream}} скопійовано, але його пакети з {{source}} мс у джерелі відрізняються від пакетів на {{output}} мс у готовому файлі.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Потік джерела {{stream}} скопійовано, але його пакетів з {{source}} мс у джерелі немає в готовому файлі.",
+  "transcoding.job.outputCheck.turn":
+    "Зображення джерела повернуте на {{source}}°, а відео готового файлу — на {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Зображення джерела повернуте на {{source}}°, але відео готового файлу втратило цей поворот.",
   "transcoding.job.reason.placementFailed":
     "Не вдалося розмістити транскодований файл у бібліотеці. Оригінал залишено без змін.",
   "transcoding.job.reason.destinationTaken":

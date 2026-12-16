@@ -7490,6 +7490,26 @@ const da: LocaleDictionary = {
     "Transkodningen er ikke mindre end originalen, så den blev ikke føjet til biblioteket.",
   "transcoding.job.reason.outputRejected":
     "Transkodningen bestod ikke verificeringen, så den blev ikke føjet til biblioteket.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Den færdige fil bestod ikke en kontrol mod kilden, så den blev ikke føjet til biblioteket. Originalen blev beholdt.",
+  "transcoding.job.outputCheck.tracks":
+    "Den færdige fil har {{output}} spor, men kilden har {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Kildestrøm {{stream}} starter ved {{output}} ms i den færdige fil, men ved {{source}} ms i kilden.",
+  "transcoding.job.outputCheck.end":
+    "Kildestrøm {{stream}} slutter ved {{output}} ms i den færdige fil, men ved {{source}} ms i kilden.",
+  "transcoding.job.outputCheck.packets":
+    "Videoen i kildestrøm {{stream}} har ingen billeder i den færdige fil.",
+  "transcoding.job.outputCheck.segments":
+    "Det kodede videosegment {{source}} mangler i den færdige fil, som samlede {{output}} segmenter.",
+  "transcoding.job.outputCheck.content":
+    "Kildestrøm {{stream}} blev kopieret, men dens pakker fra {{source}} ms i kilden afviger fra dem ved {{output}} ms i den færdige fil.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Kildestrøm {{stream}} blev kopieret, men dens pakker fra {{source}} ms i kilden mangler i den færdige fil.",
+  "transcoding.job.outputCheck.turn":
+    "Kildens billede er roteret {{source}}°, men den færdige fils video er roteret {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Kildens billede er roteret {{source}}°, men den færdige fils video har mistet den rotation.",
   "transcoding.job.reason.placementFailed":
     "Transkodningen kunne ikke placeres i biblioteket. Originalen blev efterladt uændret.",
   "transcoding.job.reason.destinationTaken":

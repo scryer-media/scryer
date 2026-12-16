@@ -7494,6 +7494,26 @@ const sv: LocaleDictionary = {
     "Omkodningen är inte mindre än originalet, så den lades inte till i biblioteket.",
   "transcoding.job.reason.outputRejected":
     "Omkodningen klarade inte verifieringen, så den lades inte till i biblioteket.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Den färdiga filen klarade inte en kontroll mot källan, så den lades inte till i biblioteket. Originalet behölls.",
+  "transcoding.job.outputCheck.tracks":
+    "Den färdiga filen har {{output}} spår, men källan har {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Källström {{stream}} börjar vid {{output}} ms i den färdiga filen, men vid {{source}} ms i källan.",
+  "transcoding.job.outputCheck.end":
+    "Källström {{stream}} slutar vid {{output}} ms i den färdiga filen, men vid {{source}} ms i källan.",
+  "transcoding.job.outputCheck.packets":
+    "Videon i källström {{stream}} har inga bildrutor i den färdiga filen.",
+  "transcoding.job.outputCheck.segments":
+    "Det kodade videosegmentet {{source}} saknas i den färdiga filen, som fogade ihop {{output}} segment.",
+  "transcoding.job.outputCheck.content":
+    "Källström {{stream}} kopierades, men dess paket från {{source}} ms i källan skiljer sig från dem vid {{output}} ms i den färdiga filen.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Källström {{stream}} kopierades, men dess paket från {{source}} ms i källan saknas i den färdiga filen.",
+  "transcoding.job.outputCheck.turn":
+    "Källans bild är roterad {{source}}°, men den färdiga filens video är roterad {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Källans bild är roterad {{source}}°, men den färdiga filens video har förlorat den rotationen.",
   "transcoding.job.reason.placementFailed":
     "Omkodningen kunde inte placeras i biblioteket. Originalet lämnades orört.",
   "transcoding.job.reason.destinationTaken":

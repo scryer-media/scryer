@@ -7898,6 +7898,26 @@ const fr: LocaleDictionary = {
     "Le transcodage n'est pas plus petit que l'original ; il n'a donc pas été ajouté à la bibliothèque.",
   "transcoding.job.reason.outputRejected":
     "Le transcodage a échoué à la vérification ; il n'a donc pas été ajouté à la bibliothèque.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Le fichier terminé n'a pas passé une vérification par rapport à la source ; il n'a donc pas été ajouté à la bibliothèque. L'original a été conservé.",
+  "transcoding.job.outputCheck.tracks":
+    "Le fichier terminé a {{output}} pistes, mais la source en a {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Le flux source {{stream}} commence à {{output}} ms dans le fichier terminé, mais à {{source}} ms dans la source.",
+  "transcoding.job.outputCheck.end":
+    "Le flux source {{stream}} se termine à {{output}} ms dans le fichier terminé, mais à {{source}} ms dans la source.",
+  "transcoding.job.outputCheck.packets":
+    "La vidéo du flux source {{stream}} n'a aucune image dans le fichier terminé.",
+  "transcoding.job.outputCheck.segments":
+    "Le segment vidéo encodé {{source}} manque dans le fichier terminé, qui a réuni {{output}} segments.",
+  "transcoding.job.outputCheck.content":
+    "Le flux source {{stream}} a été copié, mais ses paquets à partir de {{source}} ms dans la source diffèrent de ceux à {{output}} ms dans le fichier terminé.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Le flux source {{stream}} a été copié, mais ses paquets à partir de {{source}} ms dans la source manquent dans le fichier terminé.",
+  "transcoding.job.outputCheck.turn":
+    "L'image de la source est tournée de {{source}}°, mais la vidéo du fichier terminé est tournée de {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "L'image de la source est tournée de {{source}}°, mais la vidéo du fichier terminé a perdu cette rotation.",
   "transcoding.job.reason.placementFailed":
     "Le transcodage n'a pas pu être placé dans la bibliothèque. L'original est resté tel quel.",
   "transcoding.job.reason.destinationTaken":

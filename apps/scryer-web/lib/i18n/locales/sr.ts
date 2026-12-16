@@ -7501,6 +7501,26 @@ const sr: LocaleDictionary = {
     "Транскодирана датотека није мања од оригинала, па није додата у библиотеку.",
   "transcoding.job.reason.outputRejected":
     "Транскодирана датотека није прошла проверу, па није додата у библиотеку.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Готова датотека није прошла проверу у односу на извор, па није додата у библиотеку. Оригинал је задржан.",
+  "transcoding.job.outputCheck.tracks":
+    "Готова датотека има {{output}} записа, а извор {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Изворни ток {{stream}} почиње у готовој датотеци на {{output}} ms, а у извору на {{source}} ms.",
+  "transcoding.job.outputCheck.end":
+    "Изворни ток {{stream}} завршава се у готовој датотеци на {{output}} ms, а у извору на {{source}} ms.",
+  "transcoding.job.outputCheck.packets":
+    "Видео изворног тока {{stream}} нема кадрове у готовој датотеци.",
+  "transcoding.job.outputCheck.segments":
+    "Кодирани видео сегмент {{source}} недостаје у готовој датотеци, која је спојила {{output}} сегмената.",
+  "transcoding.job.outputCheck.content":
+    "Изворни ток {{stream}} је копиран, али се његови пакети од {{source}} ms у извору разликују од оних на {{output}} ms у готовој датотеци.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Изворни ток {{stream}} је копиран, али његови пакети од {{source}} ms у извору недостају у готовој датотеци.",
+  "transcoding.job.outputCheck.turn":
+    "Слика извора је ротирана за {{source}}°, а видео готове датотеке за {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Слика извора је ротирана за {{source}}°, али је видео готове датотеке изгубио ту ротацију.",
   "transcoding.job.reason.placementFailed":
     "Транскодирана датотека није могла да се смести у библиотеку. Оригинал је остао нетакнут.",
   "transcoding.job.reason.destinationTaken":

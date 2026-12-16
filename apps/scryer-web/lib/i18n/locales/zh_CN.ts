@@ -7276,6 +7276,26 @@ const zh_CN: LocaleDictionary = {
     "转码结果不小于原文件，因此未加入媒体库。",
   "transcoding.job.reason.outputRejected":
     "转码结果未通过校验，因此未加入媒体库。",
+  "transcoding.job.reason.outputTrackMismatch":
+    "完成的文件未通过与源文件的校验，因此未加入媒体库。原文件已保留。",
+  "transcoding.job.outputCheck.tracks":
+    "完成的文件有 {{output}} 条轨道，但源文件有 {{source}} 条。",
+  "transcoding.job.outputCheck.start":
+    "源文件的流 {{stream}} 在完成的文件中从 {{output}} 毫秒开始，而在源文件中从 {{source}} 毫秒开始。",
+  "transcoding.job.outputCheck.end":
+    "源文件的流 {{stream}} 在完成的文件中于 {{output}} 毫秒结束，而在源文件中于 {{source}} 毫秒结束。",
+  "transcoding.job.outputCheck.packets":
+    "在完成的文件中，源文件的流 {{stream}} 的视频没有任何帧。",
+  "transcoding.job.outputCheck.segments":
+    "完成的文件缺少编码后的视频分段 {{source}}；共合并了 {{output}} 个分段。",
+  "transcoding.job.outputCheck.content":
+    "源文件的流 {{stream}} 已复制，但源文件中从 {{source}} 毫秒起的数据包与完成的文件中 {{output}} 毫秒处的数据包不同。",
+  "transcoding.job.outputCheck.contentMissing":
+    "源文件的流 {{stream}} 已复制，但源文件中从 {{source}} 毫秒起的数据包在完成的文件中缺失。",
+  "transcoding.job.outputCheck.turn":
+    "源文件的画面旋转了 {{source}}°，但完成的文件的视频旋转了 {{output}}°。",
+  "transcoding.job.outputCheck.turnLost":
+    "源文件的画面旋转了 {{source}}°，但完成的文件的视频丢失了该旋转。",
   "transcoding.job.reason.placementFailed":
     "无法将转码结果放入媒体库。原文件保持不变。",
   "transcoding.job.reason.destinationTaken":

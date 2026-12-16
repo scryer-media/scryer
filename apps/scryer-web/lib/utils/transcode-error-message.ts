@@ -778,6 +778,72 @@ const FIELD_ORDER_KEYS: Readonly<Record<string, string>> = {
   bottom_first: "transcoding.job.fieldOrder.bottomFirst",
 };
 
+/**
+ * The checks of a joined file against its source, by the `check` fact of
+ * `TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH`.
+ */
+const OUTPUT_CHECK_KEYS: Readonly<Record<string, string>> = {
+  tracks: "transcoding.job.outputCheck.tracks",
+  start: "transcoding.job.outputCheck.start",
+  end: "transcoding.job.outputCheck.end",
+  packets: "transcoding.job.outputCheck.packets",
+  segments: "transcoding.job.outputCheck.segments",
+  content: "transcoding.job.outputCheck.content",
+  turn: "transcoding.job.outputCheck.turn",
+};
+
+/** The checks whose sentence names the source stream. */
+const OUTPUT_CHECKS_OF_A_STREAM: ReadonlySet<string> = new Set([
+  "start",
+  "end",
+  "packets",
+  "content",
+]);
+
+/** A whole-number fact in the viewer's format, else the value as sent. */
+function integerFact(value: string): string {
+  const number = Number(value);
+  return value !== "" && Number.isSafeInteger(number)
+    ? number.toLocaleString()
+    : value;
+}
+
+/**
+ * Which check of a joined file against its source failed, from the facts
+ * of `TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH`: `check`, `stream`, and
+ * `sourceValue` and `outputValue` (milliseconds for `start`, `end` and
+ * `content`, counts for `tracks`, `packets` and `segments`, degrees or
+ * `none` for `turn`). Null for a check this client does not know or facts
+ * it cannot fill, so the caller says only that the check failed.
+ */
+export function transcodeOutputCheckText(
+  facts: readonly TranscodeJobReasonFact[],
+  t: Translate,
+): string | null {
+  const fact = (key: string) =>
+    facts.find((item) => item.key === key)?.value ?? "";
+  const check = fact("check");
+  if (!Object.hasOwn(OUTPUT_CHECK_KEYS, check)) return null;
+  const stream = fact("stream");
+  const source = fact("sourceValue");
+  const output = fact("outputValue");
+  if (OUTPUT_CHECKS_OF_A_STREAM.has(check) && stream === "") return null;
+  if (check !== "packets" && source === "") return null;
+  let key = OUTPUT_CHECK_KEYS[check];
+  if (check === "content" && output === "") {
+    key = "transcoding.job.outputCheck.contentMissing";
+  } else if (check === "turn" && (output === "" || output === "none")) {
+    key = "transcoding.job.outputCheck.turnLost";
+  } else if (check !== "packets" && output === "") {
+    return null;
+  }
+  return t(key, {
+    stream,
+    source: integerFact(source),
+    output: integerFact(output),
+  });
+}
+
 /** A byte count fact, formatted, or null when it is missing or malformed. */
 function bytesFact(value: string): string | null {
   if (value === "") return null;
@@ -829,6 +895,11 @@ export function transcodeJobReasonMessage(
       return codec !== "" && codec !== "unknown"
         ? t("transcoding.job.reason.sourceScanUnknownCodec", { codec })
         : t("transcoding.job.reason.sourceScanUnknown");
+    }
+    case "TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH": {
+      const text = t("transcoding.job.reason.outputTrackMismatch");
+      const detail = transcodeOutputCheckText(facts, t);
+      return detail ? `${text} ${detail}` : text;
     }
     case "TRANSCODE_JOB_QUEUE_FULL": {
       const max = counts("maxOpenJobs");

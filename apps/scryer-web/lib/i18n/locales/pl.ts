@@ -7573,6 +7573,26 @@ const pl: LocaleDictionary = {
     "Transkod nie jest mniejszy od oryginału, więc nie dodano go do biblioteki.",
   "transcoding.job.reason.outputRejected":
     "Transkod nie przeszedł weryfikacji, więc nie dodano go do biblioteki.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Gotowy plik nie przeszedł kontroli względem źródła, więc nie dodano go do biblioteki. Oryginał zachowano.",
+  "transcoding.job.outputCheck.tracks":
+    "Gotowy plik ma ścieżek: {{output}}, a źródło: {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Strumień źródła {{stream}} zaczyna się w gotowym pliku w {{output}} ms, a w źródle w {{source}} ms.",
+  "transcoding.job.outputCheck.end":
+    "Strumień źródła {{stream}} kończy się w gotowym pliku w {{output}} ms, a w źródle w {{source}} ms.",
+  "transcoding.job.outputCheck.packets":
+    "Wideo strumienia źródła {{stream}} nie ma w gotowym pliku żadnych klatek.",
+  "transcoding.job.outputCheck.segments":
+    "W gotowym pliku brakuje zakodowanego segmentu wideo {{source}}; połączono segmentów: {{output}}.",
+  "transcoding.job.outputCheck.content":
+    "Strumień źródła {{stream}} został skopiowany, ale jego pakiety od {{source}} ms w źródle różnią się od pakietów w {{output}} ms w gotowym pliku.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Strumień źródła {{stream}} został skopiowany, ale w gotowym pliku brakuje jego pakietów od {{source}} ms w źródle.",
+  "transcoding.job.outputCheck.turn":
+    "Obraz źródła jest obrócony o {{source}}°, a wideo gotowego pliku o {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Obraz źródła jest obrócony o {{source}}°, ale wideo gotowego pliku utraciło ten obrót.",
   "transcoding.job.reason.placementFailed":
     "Nie udało się umieścić transkodu w bibliotece. Oryginał pozostawiono bez zmian.",
   "transcoding.job.reason.destinationTaken":

@@ -7470,6 +7470,26 @@ const fi: LocaleDictionary = {
     "Transkoodattu tiedosto ei ole alkuperäistä pienempi, joten sitä ei lisätty kirjastoon.",
   "transcoding.job.reason.outputRejected":
     "Transkoodattu tiedosto ei läpäissyt varmistusta, joten sitä ei lisätty kirjastoon.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Valmis tiedosto ei läpäissyt tarkistusta lähdettä vasten, joten sitä ei lisätty kirjastoon. Alkuperäinen säilytettiin.",
+  "transcoding.job.outputCheck.tracks":
+    "Valmiissa tiedostossa on {{output}} raitaa, mutta lähteessä {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Lähteen virta {{stream}} alkaa valmiissa tiedostossa kohdasta {{output}} ms, mutta lähteessä kohdasta {{source}} ms.",
+  "transcoding.job.outputCheck.end":
+    "Lähteen virta {{stream}} päättyy valmiissa tiedostossa kohtaan {{output}} ms, mutta lähteessä kohtaan {{source}} ms.",
+  "transcoding.job.outputCheck.packets":
+    "Lähteen virran {{stream}} videossa ei ole valmiissa tiedostossa yhtään kuvaa.",
+  "transcoding.job.outputCheck.segments":
+    "Koodattu videosegmentti {{source}} puuttuu valmiista tiedostosta, johon yhdistettiin {{output}} segmenttiä.",
+  "transcoding.job.outputCheck.content":
+    "Lähteen virta {{stream}} kopioitiin, mutta sen paketit lähteen kohdasta {{source}} ms eroavat valmiin tiedoston kohdan {{output}} ms paketeista.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Lähteen virta {{stream}} kopioitiin, mutta sen paketit lähteen kohdasta {{source}} ms puuttuvat valmiista tiedostosta.",
+  "transcoding.job.outputCheck.turn":
+    "Lähteen kuva on kierretty {{source}}°, mutta valmiin tiedoston video on kierretty {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Lähteen kuva on kierretty {{source}}°, mutta valmiin tiedoston videosta kierto katosi.",
   "transcoding.job.reason.placementFailed":
     "Transkoodattua tiedostoa ei voitu sijoittaa kirjastoon. Alkuperäinen jätettiin ennalleen.",
   "transcoding.job.reason.destinationTaken":

@@ -7363,6 +7363,26 @@ const en: LocaleDictionary = {
     "The transcode is not smaller than the original, so it was not added to the library.",
   "transcoding.job.reason.outputRejected":
     "The transcode failed verification, so it was not added to the library.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "The finished file failed a check against the source, so it was not added to the library. The original was kept.",
+  "transcoding.job.outputCheck.tracks":
+    "The finished file has {{output}} tracks, but the source has {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Source stream {{stream}} starts at {{output}} ms in the finished file, but at {{source}} ms in the source.",
+  "transcoding.job.outputCheck.end":
+    "Source stream {{stream}} ends at {{output}} ms in the finished file, but at {{source}} ms in the source.",
+  "transcoding.job.outputCheck.packets":
+    "The video of source stream {{stream}} has no frames in the finished file.",
+  "transcoding.job.outputCheck.segments":
+    "Encoded video segment {{source}} is missing from the finished file, which joined {{output}} segments.",
+  "transcoding.job.outputCheck.content":
+    "Source stream {{stream}} was copied, but its packets from {{source}} ms in the source differ from those at {{output}} ms in the finished file.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Source stream {{stream}} was copied, but its packets from {{source}} ms in the source are missing from the finished file.",
+  "transcoding.job.outputCheck.turn":
+    "The source's picture is rotated {{source}}°, but the finished file's video is rotated {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "The source's picture is rotated {{source}}°, but the finished file's video lost that rotation.",
   "transcoding.job.reason.placementFailed":
     "The transcode could not be placed in the library. The original was left as it was.",
   "transcoding.job.reason.destinationTaken":

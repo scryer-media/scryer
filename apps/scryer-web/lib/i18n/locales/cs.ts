@@ -4615,6 +4615,26 @@ const cs: LocaleDictionary = {
     "Překódovaný soubor není menší než originál, proto nebyl přidán do knihovny.",
   "transcoding.job.reason.outputRejected":
     "Překódovaný soubor neprošel ověřením, proto nebyl přidán do knihovny.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Hotový soubor neprošel kontrolou proti zdroji, proto nebyl přidán do knihovny. Originál zůstal zachován.",
+  "transcoding.job.outputCheck.tracks":
+    "Hotový soubor má {{output}} stop, ale zdroj jich má {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Zdrojový datový proud {{stream}} začíná v hotovém souboru v {{output}} ms, ale ve zdroji v {{source}} ms.",
+  "transcoding.job.outputCheck.end":
+    "Zdrojový datový proud {{stream}} končí v hotovém souboru v {{output}} ms, ale ve zdroji v {{source}} ms.",
+  "transcoding.job.outputCheck.packets":
+    "Video zdrojového datového proudu {{stream}} nemá v hotovém souboru žádné snímky.",
+  "transcoding.job.outputCheck.segments":
+    "V hotovém souboru chybí zakódovaný úsek videa {{source}}; spojeno bylo {{output}} úseků.",
+  "transcoding.job.outputCheck.content":
+    "Zdrojový datový proud {{stream}} byl zkopírován, ale jeho pakety od {{source}} ms ve zdroji se liší od paketů v {{output}} ms v hotovém souboru.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Zdrojový datový proud {{stream}} byl zkopírován, ale jeho pakety od {{source}} ms ve zdroji v hotovém souboru chybí.",
+  "transcoding.job.outputCheck.turn":
+    "Obraz zdroje je otočený o {{source}}°, ale video hotového souboru je otočené o {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Obraz zdroje je otočený o {{source}}°, ale video hotového souboru toto otočení ztratilo.",
   "transcoding.job.reason.placementFailed":
     "Překódovaný soubor se nepodařilo umístit do knihovny. Originál zůstal beze změny.",
   "transcoding.job.reason.destinationTaken":

@@ -7847,6 +7847,26 @@ const pt_BR: LocaleDictionary = {
     "A transcodificação não é menor que o original, então não foi adicionada à biblioteca.",
   "transcoding.job.reason.outputRejected":
     "A transcodificação falhou na verificação, então não foi adicionada à biblioteca.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "O arquivo finalizado não passou em uma verificação contra a origem, então não foi adicionado à biblioteca. O original foi mantido.",
+  "transcoding.job.outputCheck.tracks":
+    "O arquivo finalizado tem {{output}} faixas, mas a origem tem {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "O fluxo de origem {{stream}} começa em {{output}} ms no arquivo finalizado, mas em {{source}} ms na origem.",
+  "transcoding.job.outputCheck.end":
+    "O fluxo de origem {{stream}} termina em {{output}} ms no arquivo finalizado, mas em {{source}} ms na origem.",
+  "transcoding.job.outputCheck.packets":
+    "O vídeo do fluxo de origem {{stream}} não tem quadros no arquivo finalizado.",
+  "transcoding.job.outputCheck.segments":
+    "O segmento de vídeo codificado {{source}} está faltando no arquivo finalizado, que juntou {{output}} segmentos.",
+  "transcoding.job.outputCheck.content":
+    "O fluxo de origem {{stream}} foi copiado, mas seus pacotes a partir de {{source}} ms na origem diferem dos de {{output}} ms no arquivo finalizado.",
+  "transcoding.job.outputCheck.contentMissing":
+    "O fluxo de origem {{stream}} foi copiado, mas seus pacotes a partir de {{source}} ms na origem estão faltando no arquivo finalizado.",
+  "transcoding.job.outputCheck.turn":
+    "A imagem da origem está girada {{source}}°, mas o vídeo do arquivo finalizado está girado {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "A imagem da origem está girada {{source}}°, mas o vídeo do arquivo finalizado perdeu essa rotação.",
   "transcoding.job.reason.placementFailed":
     "Não foi possível colocar a transcodificação na biblioteca. O original ficou como estava.",
   "transcoding.job.reason.destinationTaken":

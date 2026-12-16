@@ -7841,6 +7841,26 @@ const de: LocaleDictionary = {
     "Die transkodierte Datei ist nicht kleiner als das Original und wurde daher nicht in die Bibliothek aufgenommen.",
   "transcoding.job.reason.outputRejected":
     "Die transkodierte Datei hat die Prüfung nicht bestanden und wurde daher nicht in die Bibliothek aufgenommen.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Die fertige Datei hat eine Prüfung gegen die Quelle nicht bestanden und wurde daher nicht in die Bibliothek aufgenommen. Das Original wurde behalten.",
+  "transcoding.job.outputCheck.tracks":
+    "Die fertige Datei hat {{output}} Spuren, die Quelle aber {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Quellstream {{stream}} beginnt in der fertigen Datei bei {{output}} ms, in der Quelle aber bei {{source}} ms.",
+  "transcoding.job.outputCheck.end":
+    "Quellstream {{stream}} endet in der fertigen Datei bei {{output}} ms, in der Quelle aber bei {{source}} ms.",
+  "transcoding.job.outputCheck.packets":
+    "Das Video von Quellstream {{stream}} hat in der fertigen Datei keine Bilder.",
+  "transcoding.job.outputCheck.segments":
+    "Das kodierte Videosegment {{source}} fehlt in der fertigen Datei, die {{output}} Segmente zusammengefügt hat.",
+  "transcoding.job.outputCheck.content":
+    "Quellstream {{stream}} wurde kopiert, aber seine Pakete ab {{source}} ms in der Quelle weichen von denen bei {{output}} ms in der fertigen Datei ab.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Quellstream {{stream}} wurde kopiert, aber seine Pakete ab {{source}} ms in der Quelle fehlen in der fertigen Datei.",
+  "transcoding.job.outputCheck.turn":
+    "Das Bild der Quelle ist um {{source}}° gedreht, das Video der fertigen Datei aber um {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Das Bild der Quelle ist um {{source}}° gedreht, aber das Video der fertigen Datei hat diese Drehung verloren.",
   "transcoding.job.reason.placementFailed":
     "Die transkodierte Datei konnte nicht in der Bibliothek abgelegt werden. Das Original blieb unverändert.",
   "transcoding.job.reason.destinationTaken":

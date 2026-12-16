@@ -7625,6 +7625,26 @@ const ko: LocaleDictionary = {
     "트랜스코딩 결과가 원본보다 작지 않아 라이브러리에 추가하지 않았습니다.",
   "transcoding.job.reason.outputRejected":
     "트랜스코딩 결과가 검증에 실패하여 라이브러리에 추가하지 않았습니다.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "완성된 파일이 소스와의 검사를 통과하지 못해 라이브러리에 추가하지 않았습니다. 원본은 그대로 두었습니다.",
+  "transcoding.job.outputCheck.tracks":
+    "완성된 파일에는 트랙이 {{output}}개 있지만 소스에는 {{source}}개 있습니다.",
+  "transcoding.job.outputCheck.start":
+    "소스 스트림 {{stream}}은(는) 완성된 파일에서 {{output}} ms에 시작하지만 소스에서는 {{source}} ms에 시작합니다.",
+  "transcoding.job.outputCheck.end":
+    "소스 스트림 {{stream}}은(는) 완성된 파일에서 {{output}} ms에 끝나지만 소스에서는 {{source}} ms에 끝납니다.",
+  "transcoding.job.outputCheck.packets":
+    "완성된 파일에서 소스 스트림 {{stream}}의 영상에 프레임이 없습니다.",
+  "transcoding.job.outputCheck.segments":
+    "인코딩된 영상 세그먼트 {{source}}이(가) 완성된 파일에 없습니다. 합쳐진 세그먼트는 {{output}}개입니다.",
+  "transcoding.job.outputCheck.content":
+    "소스 스트림 {{stream}}이(가) 복사되었지만, 소스의 {{source}} ms부터의 패킷이 완성된 파일의 {{output}} ms 패킷과 다릅니다.",
+  "transcoding.job.outputCheck.contentMissing":
+    "소스 스트림 {{stream}}이(가) 복사되었지만, 소스의 {{source}} ms부터의 패킷이 완성된 파일에 없습니다.",
+  "transcoding.job.outputCheck.turn":
+    "소스의 화면은 {{source}}° 회전되어 있지만 완성된 파일의 영상은 {{output}}° 회전되어 있습니다.",
+  "transcoding.job.outputCheck.turnLost":
+    "소스의 화면은 {{source}}° 회전되어 있지만 완성된 파일의 영상에서는 그 회전이 사라졌습니다.",
   "transcoding.job.reason.placementFailed":
     "트랜스코딩 결과를 라이브러리에 배치할 수 없습니다. 원본은 그대로 두었습니다.",
   "transcoding.job.reason.destinationTaken":

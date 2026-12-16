@@ -7870,6 +7870,26 @@ const es: LocaleDictionary = {
     "La transcodificación no es más pequeña que el original, así que no se añadió a la biblioteca.",
   "transcoding.job.reason.outputRejected":
     "La transcodificación no superó la verificación, así que no se añadió a la biblioteca.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "El archivo terminado no superó una comprobación con el origen, así que no se añadió a la biblioteca. Se conservó el original.",
+  "transcoding.job.outputCheck.tracks":
+    "El archivo terminado tiene {{output}} pistas, pero el origen tiene {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "El flujo de origen {{stream}} empieza en {{output}} ms en el archivo terminado, pero en {{source}} ms en el origen.",
+  "transcoding.job.outputCheck.end":
+    "El flujo de origen {{stream}} termina en {{output}} ms en el archivo terminado, pero en {{source}} ms en el origen.",
+  "transcoding.job.outputCheck.packets":
+    "El vídeo del flujo de origen {{stream}} no tiene fotogramas en el archivo terminado.",
+  "transcoding.job.outputCheck.segments":
+    "Falta el segmento de vídeo codificado {{source}} en el archivo terminado, que unió {{output}} segmentos.",
+  "transcoding.job.outputCheck.content":
+    "El flujo de origen {{stream}} se copió, pero sus paquetes desde {{source}} ms en el origen difieren de los de {{output}} ms en el archivo terminado.",
+  "transcoding.job.outputCheck.contentMissing":
+    "El flujo de origen {{stream}} se copió, pero sus paquetes desde {{source}} ms en el origen faltan en el archivo terminado.",
+  "transcoding.job.outputCheck.turn":
+    "La imagen del origen está girada {{source}}°, pero el vídeo del archivo terminado está girado {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "La imagen del origen está girada {{source}}°, pero el vídeo del archivo terminado perdió ese giro.",
   "transcoding.job.reason.placementFailed":
     "No se pudo colocar la transcodificación en la biblioteca. El original quedó como estaba.",
   "transcoding.job.reason.destinationTaken":

@@ -7364,6 +7364,26 @@ const tr: LocaleDictionary = {
     "Dönüştürülen dosya özgün dosyadan küçük değil, bu yüzden kitaplığa eklenmedi.",
   "transcoding.job.reason.outputRejected":
     "Dönüştürülen dosya doğrulamayı geçemedi, bu yüzden kitaplığa eklenmedi.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Tamamlanan dosya kaynağa karşı bir denetimi geçemedi, bu yüzden kitaplığa eklenmedi. Özgün dosya korundu.",
+  "transcoding.job.outputCheck.tracks":
+    "Tamamlanan dosyada {{output}} parça var, ancak kaynakta {{source}} parça var.",
+  "transcoding.job.outputCheck.start":
+    "Kaynak akışı {{stream}}, tamamlanan dosyada {{output}} ms'de, kaynakta ise {{source}} ms'de başlıyor.",
+  "transcoding.job.outputCheck.end":
+    "Kaynak akışı {{stream}}, tamamlanan dosyada {{output}} ms'de, kaynakta ise {{source}} ms'de bitiyor.",
+  "transcoding.job.outputCheck.packets":
+    "Kaynak akışı {{stream}} videosunun tamamlanan dosyada hiç karesi yok.",
+  "transcoding.job.outputCheck.segments":
+    "Kodlanan video kesimi {{source}}, {{output}} kesimi birleştiren tamamlanan dosyada yok.",
+  "transcoding.job.outputCheck.content":
+    "Kaynak akışı {{stream}} kopyalandı, ancak kaynaktaki {{source}} ms'den itibaren paketleri tamamlanan dosyadaki {{output}} ms'deki paketlerden farklı.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Kaynak akışı {{stream}} kopyalandı, ancak kaynaktaki {{source}} ms'den itibaren paketleri tamamlanan dosyada yok.",
+  "transcoding.job.outputCheck.turn":
+    "Kaynağın görüntüsü {{source}}° döndürülmüş, ancak tamamlanan dosyanın videosu {{output}}° döndürülmüş.",
+  "transcoding.job.outputCheck.turnLost":
+    "Kaynağın görüntüsü {{source}}° döndürülmüş, ancak tamamlanan dosyanın videosu bu dönüşü kaybetti.",
   "transcoding.job.reason.placementFailed":
     "Dönüştürülen dosya kitaplığa yerleştirilemedi. Özgün dosya olduğu gibi bırakıldı.",
   "transcoding.job.reason.destinationTaken":

@@ -7783,6 +7783,26 @@ const ja: LocaleDictionary = {
     "トランスコード結果が元のファイルより小さくないため、ライブラリに追加しませんでした。",
   "transcoding.job.reason.outputRejected":
     "トランスコード結果が検証に失敗したため、ライブラリに追加しませんでした。",
+  "transcoding.job.reason.outputTrackMismatch":
+    "完成したファイルがソースとの照合チェックに失敗したため、ライブラリに追加しませんでした。元のファイルは残しています。",
+  "transcoding.job.outputCheck.tracks":
+    "完成したファイルのトラックは {{output}} 本ですが、ソースは {{source}} 本です。",
+  "transcoding.job.outputCheck.start":
+    "ソースのストリーム {{stream}} は、完成したファイルでは {{output}} ms から始まりますが、ソースでは {{source}} ms から始まります。",
+  "transcoding.job.outputCheck.end":
+    "ソースのストリーム {{stream}} は、完成したファイルでは {{output}} ms で終わりますが、ソースでは {{source}} ms で終わります。",
+  "transcoding.job.outputCheck.packets":
+    "完成したファイルでは、ソースのストリーム {{stream}} の映像にフレームがありません。",
+  "transcoding.job.outputCheck.segments":
+    "エンコードした映像セグメント {{source}} が完成したファイルにありません。結合されたセグメントは {{output}} 個です。",
+  "transcoding.job.outputCheck.content":
+    "ソースのストリーム {{stream}} はコピーされましたが、ソースの {{source}} ms 以降のパケットが、完成したファイルの {{output}} ms のパケットと異なります。",
+  "transcoding.job.outputCheck.contentMissing":
+    "ソースのストリーム {{stream}} はコピーされましたが、ソースの {{source}} ms 以降のパケットが完成したファイルにありません。",
+  "transcoding.job.outputCheck.turn":
+    "ソースの映像は {{source}}° 回転していますが、完成したファイルの映像は {{output}}° 回転しています。",
+  "transcoding.job.outputCheck.turnLost":
+    "ソースの映像は {{source}}° 回転していますが、完成したファイルの映像ではその回転が失われています。",
   "transcoding.job.reason.placementFailed":
     "トランスコード結果をライブラリに配置できませんでした。元のファイルはそのままです。",
   "transcoding.job.reason.destinationTaken":

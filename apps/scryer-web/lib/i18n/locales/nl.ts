@@ -7711,6 +7711,26 @@ const nl: LocaleDictionary = {
     "De transcode is niet kleiner dan het origineel en is daarom niet aan de bibliotheek toegevoegd.",
   "transcoding.job.reason.outputRejected":
     "De transcode is niet door de controle gekomen en is daarom niet aan de bibliotheek toegevoegd.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Het voltooide bestand is niet door een controle tegen de bron gekomen en is daarom niet aan de bibliotheek toegevoegd. Het origineel is bewaard.",
+  "transcoding.job.outputCheck.tracks":
+    "Het voltooide bestand heeft {{output}} sporen, maar de bron heeft er {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Bronstream {{stream}} begint in het voltooide bestand op {{output}} ms, maar in de bron op {{source}} ms.",
+  "transcoding.job.outputCheck.end":
+    "Bronstream {{stream}} eindigt in het voltooide bestand op {{output}} ms, maar in de bron op {{source}} ms.",
+  "transcoding.job.outputCheck.packets":
+    "De video van bronstream {{stream}} heeft geen beelden in het voltooide bestand.",
+  "transcoding.job.outputCheck.segments":
+    "Het gecodeerde videosegment {{source}} ontbreekt in het voltooide bestand, dat {{output}} segmenten heeft samengevoegd.",
+  "transcoding.job.outputCheck.content":
+    "Bronstream {{stream}} is gekopieerd, maar de pakketten vanaf {{source}} ms in de bron verschillen van die op {{output}} ms in het voltooide bestand.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Bronstream {{stream}} is gekopieerd, maar de pakketten vanaf {{source}} ms in de bron ontbreken in het voltooide bestand.",
+  "transcoding.job.outputCheck.turn":
+    "Het beeld van de bron is {{source}}° gedraaid, maar de video van het voltooide bestand is {{output}}° gedraaid.",
+  "transcoding.job.outputCheck.turnLost":
+    "Het beeld van de bron is {{source}}° gedraaid, maar de video van het voltooide bestand is die draaiing kwijt.",
   "transcoding.job.reason.placementFailed":
     "De transcode kon niet in de bibliotheek worden geplaatst. Het origineel is gebleven zoals het was.",
   "transcoding.job.reason.destinationTaken":

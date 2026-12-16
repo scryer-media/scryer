@@ -815,3 +815,85 @@ test("a queue refusal is filled from its facts, and plain without them", () => {
     en["transcoding.refusal.profileNameTaken"],
   );
 });
+
+test("an output check failure names the check from its facts", () => {
+  const facts = (entries: Record<string, string>) =>
+    Object.entries(entries).map(([key, value]) => ({ key, value }));
+  const said = (entries: Record<string, string>) =>
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH",
+      facts(entries),
+      t,
+      (value) => value,
+    );
+  const general = en["transcoding.job.reason.outputTrackMismatch"];
+  assert.equal(
+    said({ check: "tracks", sourceValue: "3", outputValue: "2" }),
+    `${general} The finished file has 2 tracks, but the source has 3.`,
+  );
+  assert.equal(
+    said({
+      stream: "1",
+      check: "start",
+      sourceValue: "0",
+      outputValue: "1500",
+    }),
+    `${general} Source stream 1 starts at 1,500 ms in the finished file, but at 0 ms in the source.`,
+  );
+  assert.equal(
+    said({
+      stream: "2",
+      check: "end",
+      sourceValue: "60000",
+      outputValue: "59000",
+    }),
+    `${general} Source stream 2 ends at 59,000 ms in the finished file, but at 60,000 ms in the source.`,
+  );
+  assert.equal(
+    said({ stream: "0", check: "packets", sourceValue: "1", outputValue: "0" }),
+    `${general} The video of source stream 0 has no frames in the finished file.`,
+  );
+  assert.equal(
+    said({ check: "segments", sourceValue: "4", outputValue: "9" }),
+    `${general} Encoded video segment 4 is missing from the finished file, which joined 9 segments.`,
+  );
+  assert.equal(
+    said({
+      stream: "1",
+      check: "content",
+      sourceValue: "2000",
+      outputValue: "2040",
+    }),
+    `${general} Source stream 1 was copied, but its packets from 2,000 ms in the source differ from those at 2,040 ms in the finished file.`,
+  );
+  assert.equal(
+    said({
+      stream: "1",
+      check: "content",
+      sourceValue: "2000",
+      outputValue: "",
+    }),
+    `${general} Source stream 1 was copied, but its packets from 2,000 ms in the source are missing from the finished file.`,
+  );
+  assert.equal(
+    said({ stream: "0", check: "turn", sourceValue: "90", outputValue: "270" }),
+    `${general} The source's picture is rotated 90°, but the finished file's video is rotated 270°.`,
+  );
+  assert.equal(
+    said({
+      stream: "0",
+      check: "turn",
+      sourceValue: "90",
+      outputValue: "none",
+    }),
+    `${general} The source's picture is rotated 90°, but the finished file's video lost that rotation.`,
+  );
+  // A check this client does not know, or one without its facts, says only
+  // that the check failed.
+  assert.equal(
+    said({ check: "colour", sourceValue: "1", outputValue: "2" }),
+    general,
+  );
+  assert.equal(said({ check: "start", sourceValue: "0" }), general);
+  assert.equal(said({}), general);
+});

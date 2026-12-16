@@ -2249,6 +2249,26 @@ const ru: LocaleDictionary = {
     "Перекодированный файл не меньше оригинала, поэтому он не добавлен в библиотеку.",
   "transcoding.job.reason.outputRejected":
     "Перекодированный файл не прошёл проверку, поэтому он не добавлен в библиотеку.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Готовый файл не прошёл проверку по источнику, поэтому он не добавлен в библиотеку. Оригинал сохранён.",
+  "transcoding.job.outputCheck.tracks":
+    "В готовом файле дорожек: {{output}}, а в источнике: {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Поток источника {{stream}} начинается в готовом файле на {{output}} мс, а в источнике — на {{source}} мс.",
+  "transcoding.job.outputCheck.end":
+    "Поток источника {{stream}} заканчивается в готовом файле на {{output}} мс, а в источнике — на {{source}} мс.",
+  "transcoding.job.outputCheck.packets":
+    "У видео потока источника {{stream}} в готовом файле нет кадров.",
+  "transcoding.job.outputCheck.segments":
+    "В готовом файле нет закодированного сегмента видео {{source}}; объединено сегментов: {{output}}.",
+  "transcoding.job.outputCheck.content":
+    "Поток источника {{stream}} скопирован, но его пакеты с {{source}} мс в источнике отличаются от пакетов на {{output}} мс в готовом файле.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Поток источника {{stream}} скопирован, но его пакетов с {{source}} мс в источнике нет в готовом файле.",
+  "transcoding.job.outputCheck.turn":
+    "Изображение источника повёрнуто на {{source}}°, а видео готового файла — на {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Изображение источника повёрнуто на {{source}}°, но видео готового файла потеряло этот поворот.",
   "transcoding.job.reason.placementFailed":
     "Не удалось поместить перекодированный файл в библиотеку. Оригинал остался без изменений.",
   "transcoding.job.reason.destinationTaken":
