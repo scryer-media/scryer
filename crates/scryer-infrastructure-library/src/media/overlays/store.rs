@@ -17,6 +17,7 @@ use scryer_application::overlays::{
     PosterOverlayLibraryUpdate, PosterOverlayPreviewPoster, PosterOverlayRepository,
     PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
     PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat,
+    StoredTemplateDrawing,
 };
 use scryer_application::{AppResult, TitleImageKind};
 
@@ -475,7 +476,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn get_settings(&self) -> AppResult<PosterOverlaySettings> {
         let row = SqlRuntime::fetch_optional(
             self.read(),
-            "SELECT reconcile_interval_seconds, show_deletion_dates, countdown_style
+            "SELECT reconcile_interval_seconds, show_deletion_dates
                FROM poster_overlay_settings WHERE id = {}",
             &[SqlArg::Text(SETTINGS_ID.into())],
         )
@@ -490,7 +491,6 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 seconds => seconds,
             },
             show_deletion_dates: row.bool("show_deletion_dates")?,
-            countdown_style: countdown_style(row.opt_text("countdown_style")?),
         })
     }
 
@@ -499,18 +499,16 @@ impl PosterOverlayRepository for PosterOverlayStore {
             &self.datastore,
             "save_poster_overlay_settings",
             "INSERT INTO poster_overlay_settings
-                (id, reconcile_interval_seconds, show_deletion_dates, countdown_style, updated_at)
-             VALUES ({}, {}, {}, {}, {})
+                (id, reconcile_interval_seconds, show_deletion_dates, updated_at)
+             VALUES ({}, {}, {}, {})
              ON CONFLICT (id) DO UPDATE SET
                 reconcile_interval_seconds = excluded.reconcile_interval_seconds,
                 show_deletion_dates = excluded.show_deletion_dates,
-                countdown_style = excluded.countdown_style,
                 updated_at = excluded.updated_at",
             vec![
                 SqlArg::Text(SETTINGS_ID.into()),
                 SqlArg::I64(i64::try_from(settings.reconcile_interval_seconds).unwrap_or(i64::MAX)),
                 SqlArg::Bool(settings.show_deletion_dates),
-                SqlArg::Text(settings.countdown_style.as_str().into()),
                 SqlArg::Timestamp(Utc::now()),
             ],
         )
@@ -598,7 +596,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             )
         };
         // The episode template is written only when one is chosen; a new
-        // row otherwise starts on the built-in one.
+        // row otherwise starts on the default one.
         let keeps_episode_template = episode_template_id.is_none();
         let upsert = format!(
             "INSERT INTO poster_overlay_libraries
@@ -675,21 +673,43 @@ impl PosterOverlayRepository for PosterOverlayStore {
         .collect()
     }
 
-    async fn list_template_countdown_styles(
+    async fn get_template_drawings(
         &self,
-    ) -> AppResult<Vec<(String, PosterCountdownStyle)>> {
-        SqlRuntime::fetch_all(
-            self.read(),
-            "SELECT id, countdown_style FROM poster_overlay_templates WHERE shape = {}",
-            &[SqlArg::Text(
-                OverlayTemplateShape::Poster.as_str().to_string(),
-            )],
+        template_ids: &[String],
+    ) -> AppResult<HashMap<String, StoredTemplateDrawing>> {
+        self.fetch_by_ids(
+            "SELECT id, svg, countdown_style FROM poster_overlay_templates WHERE id IN ({ids})",
+            &[],
+            template_ids,
         )
         .await?
         .iter()
         .map(|row| {
             Ok((
                 row.text("id")?,
+                StoredTemplateDrawing {
+                    svg: row.text("svg")?,
+                    countdown_style: countdown_style(row.opt_text("countdown_style")?),
+                },
+            ))
+        })
+        .collect()
+    }
+
+    async fn list_template_countdown_styles(
+        &self,
+    ) -> AppResult<Vec<(String, OverlayTemplateShape, PosterCountdownStyle)>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT id, shape, countdown_style FROM poster_overlay_templates",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok((
+                row.text("id")?,
+                template_shape(&row.text("shape")?)?,
                 countdown_style(row.opt_text("countdown_style")?),
             ))
         })
@@ -738,8 +758,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
     }
 
     async fn delete_template(&self, template_id: &str) -> AppResult<bool> {
-        // Libraries using it fall back to the built-in template by foreign
-        // key (`ON DELETE SET NULL`).
+        // Libraries using it fall back to the default template of its
+        // shape by foreign key (`ON DELETE SET NULL`).
         let rows = SqlRuntime::execute_write(
             &self.datastore,
             "delete_poster_overlay_template",
@@ -763,7 +783,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
                           WHERE x.title_id = t.id AND (x.source || '') = 'tvdb') AS tvdb_id,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
                           WHERE x.title_id = t.id AND (x.source || '') = 'imdb') AS imdb_id,
-                        pol.enabled, pol.template_id, ti.source_url, ti.source_etag
+                        pol.enabled, pol.template_id, pol.episode_template_id, ti.source_url,
+                        ti.source_etag
                    FROM titles t
                    LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
                    LEFT JOIN title_images ti ON ti.title_id = t.id AND ti.kind = 'poster'
@@ -814,6 +835,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     library_id: title.opt_text("library_id")?,
                     overlay_enabled: title.opt_bool("enabled")?.unwrap_or(false),
                     template_id: title.opt_text("template_id")?,
+                    episode_template_id: title.opt_text("episode_template_id")?,
                     poster_source_url: match title.opt_text("source_url")? {
                         Some(url) => Some(url),
                         // The image cache is empty after a restore until
@@ -864,7 +886,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                           WHERE x.title_id = t.id AND (x.source || '') = 'tvdb') AS tvdb_id,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
                           WHERE x.title_id = t.id AND (x.source || '') = 'imdb') AS imdb_id,
-                        pol.enabled
+                        pol.enabled, pol.episode_template_id
                    FROM titles t
                    LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
                   WHERE t.id IN ({ids})",
@@ -885,6 +907,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     title_id: title.text("id")?,
                     library_id: title.opt_text("library_id")?,
                     overlay_enabled: title.opt_bool("enabled")?.unwrap_or(false),
+                    episode_template_id: title.opt_text("episode_template_id")?,
                     facet: title.opt_text("facet")?,
                     tmdb_id: title.opt_text("tmdb_id")?,
                     tvdb_id: title.opt_text("tvdb_id")?,

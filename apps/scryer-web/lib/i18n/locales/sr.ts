@@ -8702,11 +8702,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "Епизоде нису могле да се преброје.",
   "settings.overlays.turnOn": "Укључи",
-  "settings.overlays.builtinTemplate": "Уграђени",
   "settings.overlays.countdownTitle": "Одбројавање до брисања",
-  "settings.overlays.builtinCountdown": "Одбројавање уграђеног шаблона",
-  "settings.overlays.builtinCountdownHelp":
-    "Сопствени шаблони постера бирају своје. Картице наслова епизода задржавају уграђену значку у једном реду.",
   "settings.overlays.templateCountdownHelp":
     "Приказује се на насловима које правило животног циклуса ускоро брише, осим ако шаблон сам не приказује поље животног циклуса.",
   "settings.overlays.countdownStyle.cornerRibbon": "Трака у углу, горе десно",
@@ -8715,6 +8711,9 @@ const sr: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Заставица",
   "settings.overlays.countdownStyle.bookmark": "Обележивач",
   "settings.overlays.countdownStyle.badge": "Значка",
+  "settings.overlays.episodeCountdownStyle.band": "Трака дуж доње ивице",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Трака у углу, доле лево",
   "settings.overlays.renderingTitle": "Исцртавање",
   "settings.overlays.reconcileHours": "Сигурносна провера (сати)",
   "settings.overlays.reconcileHelp":
@@ -8723,8 +8722,6 @@ const sr: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "Унесите број за оба подешавања.",
   "settings.overlays.templatesTitle": "Шаблони",
   "settings.overlays.newTemplate": "Нови шаблон",
-  "settings.overlays.noTemplates":
-    "Нема прилагођених шаблона. Библиотеке користе уграђени шаблон.",
   "settings.overlays.templateName": "Име",
   "settings.overlays.templateNameRequired": "Дајте шаблону име.",
   "settings.overlays.templateSvg": "SVG",
@@ -8773,17 +8770,25 @@ const sr: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Приказано на привременој слици. Још није сачувана ниједна слика епизоде из ваше библиотеке.",
   "settings.overlays.episodeTemplatesTitle": "Шаблони епизода",
+  "settings.overlays.defaultTemplateBadge": "Подразумевани",
   "settings.overlays.newEpisodeTemplate": "Нови шаблон епизоде",
-  "settings.overlays.noEpisodeTemplates":
-    "Нема прилагођених шаблона епизода. Библиотеке користе уграђени шаблон епизоде.",
   "settings.overlays.episodeTemplate": "Шаблон епизоде",
   "settings.overlays.episodeTemplateFor": "Шаблон епизоде за {{library}}",
   "settings.overlays.duplicateTemplate": "Дуплирај",
   "settings.overlays.templateCopyName": "{{name}} (копија)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Библиотеке које користе „{{name}}“ прелазе на уграђени шаблон епизоде и њихове слике епизода се поново исцртавају.",
+    "Библиотеке које користе „{{name}}“ прелазе на подразумевани шаблон епизоде и њихове слике епизода се поново исцртавају.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Овај шаблон је за други облик слике. Користите шаблон постера за постере и шаблон епизоде за епизоде.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Подразумевани шаблон не може да се обрише. Уредите га или почните поново.",
+  "settings.overlays.refusal.libraryNotFound":
+    "Ова библиотека више не постоји.",
+  "settings.overlays.refusal.templateNotFound": "Овај шаблон више не постоји.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Ова веза са медијским сервером више не постоји.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Ова листа више не постоји.",
   "settings.overlays.previewOnMovies": "Филмови",
   "settings.overlays.previewOnSeries": "Серије",
   "settings.overlays.previewOnAnime": "Аниме",
@@ -8825,7 +8830,8 @@ const sr: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Уреди као SVG",
   "settings.overlays.unsupportedTemplate":
     "Овај шаблон користи SVG који визуелни уређивач не може да прикаже, па може да се уређује само као SVG испод.",
-  "settings.overlays.resetToBuiltin": "Почни поново од уграђеног шаблона",
+  "settings.overlays.resetToShipped":
+    "Почни поново од испорученог подразумеваног",
   "settings.overlays.preview": "Преглед",
   "settings.overlays.previewRendering": "Исцртавање прегледа",
   "settings.overlays.previewLibraryPoster":
@@ -8841,7 +8847,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.templateValid": "Шаблон је исправан.",
   "settings.overlays.deleteTemplateTitle": "Обрисати шаблон?",
   "settings.overlays.deleteTemplateConfirm":
-    "Библиотеке које користе „{{name}}“ прелазе на уграђени шаблон и њихови постери се поново граде.",
+    "Библиотеке које користе „{{name}}“ прелазе на подразумевани шаблон постера и њихови постери се поново граде.",
   "settings.subtitlesDescription":
     "Подесите језике титлова, прагове подударања, понашање синхронизације и везе са добављачима.",
   "settings.existingSubtitleProviders": "Подешени добављачи титлова",

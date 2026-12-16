@@ -14824,11 +14824,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "エピソードを集計できませんでした。",
   "settings.overlays.turnOn": "オンにする",
-  "settings.overlays.builtinTemplate": "組み込み",
   "settings.overlays.countdownTitle": "削除カウントダウン",
-  "settings.overlays.builtinCountdown": "組み込みテンプレートのカウントダウン",
-  "settings.overlays.builtinCountdownHelp":
-    "カスタムのポスターテンプレートはそれぞれ独自に設定します。エピソードのタイトルカードは組み込みの 1 行バッジのままです。",
   "settings.overlays.templateCountdownHelp":
     "ライフサイクルルールがまもなく削除する作品に表示されます。テンプレート自体がライフサイクルの項目を表示する場合は除きます。",
   "settings.overlays.countdownStyle.cornerRibbon": "右上のコーナーリボン",
@@ -14836,6 +14832,9 @@ const ja: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "フラッグ",
   "settings.overlays.countdownStyle.bookmark": "しおり",
   "settings.overlays.countdownStyle.badge": "バッジ",
+  "settings.overlays.episodeCountdownStyle.band": "下端の帯",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "左下のコーナーリボン",
   "settings.overlays.renderingTitle": "描画",
   "settings.overlays.reconcileHours": "定期確認（時間）",
   "settings.overlays.reconcileHelp":
@@ -14844,8 +14843,6 @@ const ja: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "両方の設定に数値を入力してください。",
   "settings.overlays.templatesTitle": "テンプレート",
   "settings.overlays.newTemplate": "新しいテンプレート",
-  "settings.overlays.noTemplates":
-    "カスタムテンプレートはありません。ライブラリは組み込みテンプレートを使います。",
   "settings.overlays.templateName": "名前",
   "settings.overlays.templateNameRequired":
     "テンプレートに名前を付けてください。",
@@ -14894,18 +14891,27 @@ const ja: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "プレースホルダーに表示しています。ライブラリのエピソード画像はまだ保存されていません。",
   "settings.overlays.episodeTemplatesTitle": "エピソードテンプレート",
+  "settings.overlays.defaultTemplateBadge": "デフォルト",
   "settings.overlays.newEpisodeTemplate": "新しいエピソードテンプレート",
-  "settings.overlays.noEpisodeTemplates":
-    "カスタムエピソードテンプレートはありません。ライブラリは組み込みのエピソードテンプレートを使います。",
   "settings.overlays.episodeTemplate": "エピソードテンプレート",
   "settings.overlays.episodeTemplateFor":
     "{{library}} のエピソードテンプレート",
   "settings.overlays.duplicateTemplate": "複製",
   "settings.overlays.templateCopyName": "{{name}}（コピー）",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "「{{name}}」を使っているライブラリは組み込みのエピソードテンプレートに切り替わり、エピソード画像が描き直されます。",
+    "「{{name}}」を使っているライブラリはデフォルトのエピソードテンプレートに切り替わり、エピソード画像が描き直されます。",
   "settings.overlays.refusal.templateShapeMismatch":
     "このテンプレートは別の画像の形に対応しています。ポスターにはポスターテンプレートを、エピソードにはエピソードテンプレートを使ってください。",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "デフォルトのテンプレートは削除できません。編集するか、やり直してください。",
+  "settings.overlays.refusal.libraryNotFound":
+    "このライブラリはもう存在しません。",
+  "settings.overlays.refusal.templateNotFound":
+    "このテンプレートはもう存在しません。",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "このメディアサーバー接続はもう存在しません。",
+  "settings.overlays.refusal.collectionListNotFound":
+    "このリストはもう存在しません。",
   "settings.overlays.previewOnMovies": "映画",
   "settings.overlays.previewOnSeries": "シリーズ",
   "settings.overlays.previewOnAnime": "アニメ",
@@ -14947,7 +14953,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.editAsSvg": "SVG として編集",
   "settings.overlays.unsupportedTemplate":
     "このテンプレートはビジュアルエディターで表示できない SVG を使っているため、下で SVG として編集するしかありません。",
-  "settings.overlays.resetToBuiltin": "組み込みテンプレートからやり直す",
+  "settings.overlays.resetToShipped": "出荷時のデフォルトからやり直す",
   "settings.overlays.preview": "プレビュー",
   "settings.overlays.previewRendering": "プレビューを描画中",
   "settings.overlays.previewLibraryPoster":
@@ -14963,7 +14969,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.templateValid": "テンプレートは有効です。",
   "settings.overlays.deleteTemplateTitle": "テンプレートを削除しますか？",
   "settings.overlays.deleteTemplateConfirm":
-    "「{{name}}」を使っているライブラリは組み込みテンプレートに切り替わり、ポスターが再構築されます。",
+    "「{{name}}」を使っているライブラリはデフォルトのポスターテンプレートに切り替わり、ポスターが再構築されます。",
   "lists.plexCollection.heading": "Plex コレクション",
   "lists.plexCollection.toggle": "このリストを Plex でコレクションとして表示",
   "lists.plexCollection.help":

@@ -14984,11 +14984,7 @@ const ru: LocaleDictionary = {
     "Не удалось загрузить состояние кадров эпизодов.",
   "settings.overlays.episodeStillsCountError": "Не удалось подсчитать эпизоды.",
   "settings.overlays.turnOn": "Включить",
-  "settings.overlays.builtinTemplate": "Встроенный",
   "settings.overlays.countdownTitle": "Обратный отсчёт до удаления",
-  "settings.overlays.builtinCountdown": "Обратный отсчёт встроенного шаблона",
-  "settings.overlays.builtinCountdownHelp":
-    "Собственные шаблоны постеров задают свой. Карточки эпизодов сохраняют встроенный однострочный значок.",
   "settings.overlays.templateCountdownHelp":
     "Показывается на тайтлах, которые правило жизненного цикла скоро удалит, если шаблон сам не выводит поле жизненного цикла.",
   "settings.overlays.countdownStyle.cornerRibbon":
@@ -14998,6 +14994,9 @@ const ru: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Флажок",
   "settings.overlays.countdownStyle.bookmark": "Закладка",
   "settings.overlays.countdownStyle.badge": "Значок",
+  "settings.overlays.episodeCountdownStyle.band": "Полоса вдоль нижнего края",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Угловая лента слева внизу",
   "settings.overlays.renderingTitle": "Отрисовка",
   "settings.overlays.reconcileHours": "Контрольная проверка (часы)",
   "settings.overlays.reconcileHelp":
@@ -15006,8 +15005,6 @@ const ru: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "Введите число для обеих настроек.",
   "settings.overlays.templatesTitle": "Шаблоны",
   "settings.overlays.newTemplate": "Новый шаблон",
-  "settings.overlays.noTemplates":
-    "Своих шаблонов нет. Библиотеки используют встроенный шаблон.",
   "settings.overlays.templateName": "Название",
   "settings.overlays.templateNameRequired": "Дайте шаблону название.",
   "settings.overlays.templateSvg": "SVG",
@@ -15057,17 +15054,26 @@ const ru: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Показано на заглушке. Изображение эпизода из вашей библиотеки ещё не сохранено.",
   "settings.overlays.episodeTemplatesTitle": "Шаблоны эпизодов",
+  "settings.overlays.defaultTemplateBadge": "По умолчанию",
   "settings.overlays.newEpisodeTemplate": "Новый шаблон эпизодов",
-  "settings.overlays.noEpisodeTemplates":
-    "Своих шаблонов эпизодов нет. Библиотеки используют встроенный шаблон эпизодов.",
   "settings.overlays.episodeTemplate": "Шаблон эпизодов",
   "settings.overlays.episodeTemplateFor": "Шаблон эпизодов для {{library}}",
   "settings.overlays.duplicateTemplate": "Дублировать",
   "settings.overlays.templateCopyName": "{{name}} (копия)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Библиотеки с шаблоном «{{name}}» переходят на встроенный шаблон эпизодов, и их изображения эпизодов перерисовываются.",
+    "Библиотеки с шаблоном «{{name}}» переходят на шаблон эпизодов по умолчанию, и их изображения эпизодов перерисовываются.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Этот шаблон предназначен для другой формы изображения. Используйте шаблон постера для постеров и шаблон эпизодов для эпизодов.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Шаблон по умолчанию нельзя удалить. Измените его или начните заново.",
+  "settings.overlays.refusal.libraryNotFound":
+    "Эта библиотека больше не существует.",
+  "settings.overlays.refusal.templateNotFound":
+    "Этот шаблон больше не существует.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Это подключение к медиасерверу больше не существует.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Этот список больше не существует.",
   "settings.overlays.previewOnMovies": "Фильмы",
   "settings.overlays.previewOnSeries": "Сериалы",
   "settings.overlays.previewOnAnime": "Аниме",
@@ -15109,7 +15115,8 @@ const ru: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Править как SVG",
   "settings.overlays.unsupportedTemplate":
     "В этом шаблоне есть SVG, который визуальный редактор не может показать, поэтому его можно править только как SVG ниже.",
-  "settings.overlays.resetToBuiltin": "Начать заново со встроенного шаблона",
+  "settings.overlays.resetToShipped":
+    "Начать заново с исходного шаблона по умолчанию",
   "settings.overlays.preview": "Предпросмотр",
   "settings.overlays.previewRendering": "Отрисовка предпросмотра",
   "settings.overlays.previewLibraryPoster":
@@ -15126,7 +15133,7 @@ const ru: LocaleDictionary = {
   "settings.overlays.templateValid": "Шаблон корректен.",
   "settings.overlays.deleteTemplateTitle": "Удалить шаблон?",
   "settings.overlays.deleteTemplateConfirm":
-    "Библиотеки с шаблоном «{{name}}» переходят на встроенный шаблон, и их постеры перестраиваются.",
+    "Библиотеки с шаблоном «{{name}}» переходят на шаблон постеров по умолчанию, и их постеры перестраиваются.",
   "lists.plexCollection.heading": "Коллекция Plex",
   "lists.plexCollection.toggle": "Показывать этот список в Plex как коллекцию",
   "lists.plexCollection.help":

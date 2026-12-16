@@ -357,8 +357,45 @@ fn unknown_sample_tokens_and_oversized_editions_are_rejected() {
             ..OverlaySampleValues::default()
         },
     ] {
-        assert!(OverlayFields::from_sample(&sample).is_err(), "{sample:?}");
+        let error = OverlayFields::from_sample(&sample).expect_err("refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(reasons::PREVIEW_SAMPLE_INVALID),
+            "{sample:?}"
+        );
     }
+}
+
+#[test]
+fn a_refused_sample_names_its_field_and_value() {
+    let fact = |error: &crate::AppError, key: &str| {
+        error
+            .refusal_facts()
+            .iter()
+            .find(|fact| fact.key == key)
+            .map(|fact| fact.value.clone())
+    };
+    let text = |value: &str| Some(crate::RefusalFactValue::Text(value.to_string()));
+
+    let unknown = OverlayFields::from_sample(&OverlaySampleValues {
+        audio_channels: Some("9.2".into()),
+        ..OverlaySampleValues::default()
+    })
+    .expect_err("unknown layout");
+    assert_eq!(
+        fact(&unknown, reasons::facts::FIELD),
+        text("audio_channels")
+    );
+    assert_eq!(fact(&unknown, reasons::facts::VALUE), text("9.2"));
+
+    // An oversized edition names the field alone.
+    let oversized = OverlayFields::from_sample(&OverlaySampleValues {
+        edition: Some("x".repeat(MAX_SAMPLE_EDITION_CHARS + 1)),
+        ..OverlaySampleValues::default()
+    })
+    .expect_err("oversized edition");
+    assert_eq!(fact(&oversized, reasons::facts::FIELD), text("edition"));
+    assert_eq!(fact(&oversized, reasons::facts::VALUE), None);
 }
 
 #[test]

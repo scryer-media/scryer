@@ -155,72 +155,95 @@ pub struct EpisodeOverlayCandidate {
     /// BLAKE3 digest of the stored overlay; `None` when none was drawn, or
     /// when no badge applies and the plain master is served.
     pub render_output_digest: Option<String>,
-    /// The episode template the library chooses; `None` draws the built-in
+    /// The episode template the library chooses; `None` draws the default
     /// one.
     pub template_id: Option<String>,
 }
 
-/// The episode templates one page of episodes is drawn with, each with its
-/// version: the built-in one, and the custom ones its libraries choose.
+/// One episode template as a page of episodes is drawn with it: its SVG,
+/// the version that joins the episodes' change keys, and the landscape form
+/// of the countdown it chooses.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct EpisodeTemplate {
+    pub(crate) svg: std::sync::Arc<str>,
+    pub(crate) version: String,
+    pub(crate) countdown: super::Countdown,
+}
+
+impl EpisodeTemplate {
+    pub(crate) fn new(svg: &str, countdown_svg: &str) -> Self {
+        Self {
+            version: super::template_version(svg),
+            svg: std::sync::Arc::from(svg),
+            countdown: super::Countdown::new(countdown_svg),
+        }
+    }
+}
+
+/// The episode templates one page of episodes is drawn with: the default
+/// one, and the others its libraries choose.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct EpisodeTemplates {
-    pub(crate) builtin: Option<(std::sync::Arc<str>, String)>,
-    pub(crate) custom: std::collections::HashMap<String, (std::sync::Arc<str>, String)>,
+    pub(crate) default: Option<EpisodeTemplate>,
+    pub(crate) custom: std::collections::HashMap<String, EpisodeTemplate>,
 }
 
 impl EpisodeTemplates {
-    /// The built-in template `files` draws, with the custom templates among
-    /// `candidates`' choices read in one statement. A custom template that
-    /// is gone leaves its episodes on the built-in one.
+    /// The default episode template, with the templates among
+    /// `candidates`' choices, read in one statement. The default template
+    /// is drawn as shipped until it is stored; a chosen template that is
+    /// gone leaves its episodes on the default one.
     pub(crate) async fn for_candidates<'a>(
         repository: &dyn super::PosterOverlayRepository,
         files: &dyn EpisodeMasterFiles,
+        engine: &dyn super::PosterOverlayEngine,
         candidates: impl IntoIterator<Item = &'a EpisodeOverlayCandidate>,
     ) -> crate::AppResult<Self> {
-        let Some(builtin) = files.overlay_template() else {
+        let Some(shipped) = files.overlay_template() else {
             return Ok(Self::default());
         };
-        let builtin = std::sync::Arc::<str>::from(builtin);
-        let ids = candidates
+        let mut ids = candidates
             .into_iter()
             .filter_map(|candidate| candidate.template_id.clone())
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .collect::<Vec<_>>();
-        let custom = if ids.is_empty() {
-            std::collections::HashMap::new()
-        } else {
-            repository
-                .get_template_svgs(&ids)
-                .await?
-                .into_iter()
-                .map(|(id, svg)| {
-                    let svg = std::sync::Arc::<str>::from(svg);
-                    let version = super::template_version(&svg);
-                    (id, (svg, version))
-                })
-                .collect()
+            .collect::<std::collections::BTreeSet<_>>();
+        ids.insert(super::DEFAULT_EPISODE_TEMPLATE_ID.to_string());
+        let ids = ids.into_iter().collect::<Vec<_>>();
+        let mut drawings = repository.get_template_drawings(&ids).await?;
+        let template = |drawing: super::StoredTemplateDrawing| {
+            EpisodeTemplate::new(
+                &drawing.svg,
+                engine.landscape_countdown_template(drawing.countdown_style),
+            )
         };
-        let version = super::template_version(&builtin);
+        let default = match drawings.remove(super::DEFAULT_EPISODE_TEMPLATE_ID) {
+            Some(drawing) => template(drawing),
+            None => EpisodeTemplate::new(
+                shipped,
+                engine.landscape_countdown_template(super::DEFAULT_COUNTDOWN_STYLE),
+            ),
+        };
         Ok(Self {
-            builtin: Some((builtin, version)),
-            custom,
+            default: Some(default),
+            custom: drawings
+                .into_iter()
+                .map(|(id, drawing)| (id, template(drawing)))
+                .collect(),
         })
     }
 
-    /// The template `candidate` is drawn with and its version; `None` where
-    /// no episode overlays are drawn.
+    /// The template `candidate` is drawn with; `None` where no episode
+    /// overlays are drawn.
     pub(crate) fn for_candidate(
         &self,
         candidate: &EpisodeOverlayCandidate,
-    ) -> Option<&(std::sync::Arc<str>, String)> {
-        let builtin = self.builtin.as_ref()?;
+    ) -> Option<&EpisodeTemplate> {
+        let default = self.default.as_ref()?;
         Some(
             candidate
                 .template_id
                 .as_ref()
                 .and_then(|id| self.custom.get(id))
-                .unwrap_or(builtin),
+                .unwrap_or(default),
         )
     }
 }
@@ -341,11 +364,12 @@ pub trait EpisodeMasterFiles: Send + Sync {
         episode_id: &str,
         variant: EpisodeMasterVariant,
     ) -> AppResult<Option<Vec<u8>>>;
-    /// The built-in template episode overlays are drawn with when a library
-    /// chooses none, or `None` where no episode overlay is drawn.
+    /// The SVG the default episode template ships with, or `None` where no
+    /// episode overlay is drawn.
     fn overlay_template(&self) -> Option<&'static str>;
     /// Read the stored master, then on the artwork pool draw `template_svg`
-    /// with `values` over its pixels, encode the overlay and its small copy
+    /// with `values` over its pixels, and `countdown_svg` over it where the
+    /// template shows no lifecycle field, encode the overlay and its small copy
     /// made from the drawn pixels, and store both atomically, replacing
     /// earlier ones. The overlay carries Scryer's marker with `input_hash`,
     /// since media servers are sent it as it is. Returns the stored overlay;
@@ -355,6 +379,7 @@ pub trait EpisodeMasterFiles: Send + Sync {
         title_id: &str,
         episode_id: &str,
         template_svg: &str,
+        countdown_svg: &str,
         values: std::collections::BTreeMap<&'static str, String>,
         input_hash: &str,
     ) -> AppResult<EpisodeMasterImage>;
@@ -1503,9 +1528,9 @@ impl super::AppPosterOverlayServices {
     /// master in a library with the episode switch on, whose episode has a
     /// file, is drawn over again when the master, the template, the
     /// episode's badge fields or its countdown changed since its overlay was
-    /// drawn. A dated episode gets the landscape countdown on top, as its
-    /// pushed image does, and its key carries the countdown's day and
-    /// template, so a new day draws it again. A few titles are read at a
+    /// drawn. A dated episode gets the landscape form of its template's
+    /// countdown on top, as its pushed image does, and its key carries the
+    /// countdown's day and template, so a new day draws it again. A few titles are read at a
     /// time: their masters in one statement, their episodes' files in
     /// another, and, where `context` dates episodes, their dates in a third
     /// unless `rows` holds them. The draws of a batch run on the artwork
@@ -1529,7 +1554,6 @@ impl super::AppPosterOverlayServices {
             return Ok(());
         }
         let excluded_facets = context.excluded_facets.as_slice();
-        let countdown_key = super::countdown_version(self.engine.landscape_countdown_template());
         let mut rendered = 0usize;
         let mut failed = 0usize;
         // Episodes whose overlay went because no badge applies any more.
@@ -1545,6 +1569,7 @@ impl super::AppPosterOverlayServices {
             let templates = EpisodeTemplates::for_candidates(
                 self.repository.as_ref(),
                 files.as_ref(),
+                self.engine.as_ref(),
                 &candidates,
             )
             .await?;
@@ -1571,16 +1596,16 @@ impl super::AppPosterOverlayServices {
                     .get(&candidate.episode_id)
                     .map(|files| super::OverlayFields::aggregate(files))
                     .unwrap_or_default();
-                let Some((template, version)) = templates.for_candidate(&candidate) else {
+                let Some(template) = templates.for_candidate(&candidate) else {
                     continue;
                 };
                 let template = template.clone();
                 let countdown = countdowns.get(&candidate.episode_id).copied();
                 // Undated, the key is the one drawn before countdowns were.
                 let hash = super::push_change_key(
-                    &super::input_hash(&candidate.master_digest, version, &fields),
+                    &super::input_hash(&candidate.master_digest, &template.version, &fields),
                     countdown,
-                    &countdown_key,
+                    &template.countdown.version,
                 );
                 let fields = fields.with_countdown(countdown);
                 if candidate.render_input_hash.as_deref() == Some(hash.as_str()) {
@@ -1730,7 +1755,7 @@ async fn draw_one(
     files: std::sync::Arc<dyn EpisodeMasterFiles>,
     (candidate, template, input_hash, fields): (
         EpisodeOverlayCandidate,
-        std::sync::Arc<str>,
+        EpisodeTemplate,
         String,
         super::OverlayFields,
     ),
@@ -1745,7 +1770,8 @@ async fn draw_one(
         .render_overlay(
             &candidate.title_id,
             &candidate.episode_id,
-            &template,
+            &template.svg,
+            &template.countdown.svg,
             fields.template_values(),
             &input_hash,
         )

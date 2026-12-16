@@ -8868,12 +8868,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "Episoadele nu au putut fi numărate.",
   "settings.overlays.turnOn": "Pornește",
-  "settings.overlays.builtinTemplate": "Integrat",
   "settings.overlays.countdownTitle": "Numărătoare inversă până la ștergere",
-  "settings.overlays.builtinCountdown":
-    "Numărătoarea inversă a șablonului integrat",
-  "settings.overlays.builtinCountdownHelp":
-    "Șabloanele de poster proprii își aleg propria numărătoare. Cardurile de titlu ale episoadelor păstrează insigna integrată pe un singur rând.",
   "settings.overlays.templateCountdownHelp":
     "Apare pe titlurile pe care o regulă de ciclu de viață urmează să le șteargă, cu excepția cazului în care șablonul afișează deja un câmp de ciclu de viață.",
   "settings.overlays.countdownStyle.cornerRibbon":
@@ -8883,6 +8878,10 @@ const ro: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Steag",
   "settings.overlays.countdownStyle.bookmark": "Semn de carte",
   "settings.overlays.countdownStyle.badge": "Insignă",
+  "settings.overlays.episodeCountdownStyle.band":
+    "Bandă de-a lungul marginii de jos",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Panglică de colț, stânga jos",
   "settings.overlays.renderingTitle": "Randare",
   "settings.overlays.reconcileHours": "Verificare de siguranță (ore)",
   "settings.overlays.reconcileHelp":
@@ -8892,8 +8891,6 @@ const ro: LocaleDictionary = {
     "Introduceți un număr pentru ambele setări.",
   "settings.overlays.templatesTitle": "Șabloane",
   "settings.overlays.newTemplate": "Șablon nou",
-  "settings.overlays.noTemplates":
-    "Niciun șablon personalizat. Bibliotecile folosesc șablonul integrat.",
   "settings.overlays.templateName": "Nume",
   "settings.overlays.templateNameRequired": "Dați un nume șablonului.",
   "settings.overlays.templateSvg": "SVG",
@@ -8943,18 +8940,26 @@ const ro: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Afișat pe un substituent. Încă nu este stocată nicio imagine de episod din biblioteca dvs.",
   "settings.overlays.episodeTemplatesTitle": "Șabloane pentru episoade",
+  "settings.overlays.defaultTemplateBadge": "Implicit",
   "settings.overlays.newEpisodeTemplate": "Șablon nou pentru episoade",
-  "settings.overlays.noEpisodeTemplates":
-    "Niciun șablon personalizat pentru episoade. Bibliotecile folosesc șablonul integrat pentru episoade.",
   "settings.overlays.episodeTemplate": "Șablon pentru episoade",
   "settings.overlays.episodeTemplateFor":
     "Șablonul de episod pentru {{library}}",
   "settings.overlays.duplicateTemplate": "Duplică",
   "settings.overlays.templateCopyName": "{{name}} (copie)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Bibliotecile care folosesc „{{name}}” trec la șablonul integrat pentru episoade, iar imaginile episoadelor lor sunt redesenate.",
+    "Bibliotecile care folosesc „{{name}}” trec la șablonul implicit pentru episoade, iar imaginile episoadelor lor sunt redesenate.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Acest șablon este pentru o altă formă de imagine. Folosiți un șablon de poster pentru postere și un șablon de episod pentru episoade.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Un șablon implicit nu poate fi șters. Editați-l sau reîncepeți-l.",
+  "settings.overlays.refusal.libraryNotFound":
+    "Această bibliotecă nu mai există.",
+  "settings.overlays.refusal.templateNotFound": "Acest șablon nu mai există.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Această conexiune la serverul media nu mai există.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Această listă nu mai există.",
   "settings.overlays.previewOnMovies": "Filme",
   "settings.overlays.previewOnSeries": "Seriale",
   "settings.overlays.previewOnAnime": "Anime",
@@ -8996,7 +9001,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Editează ca SVG",
   "settings.overlays.unsupportedTemplate":
     "Acest șablon folosește SVG pe care editorul vizual nu îl poate afișa, așa că poate fi editat doar ca SVG mai jos.",
-  "settings.overlays.resetToBuiltin": "Reîncepe de la șablonul integrat",
+  "settings.overlays.resetToShipped": "Reîncepe de la șablonul implicit livrat",
   "settings.overlays.preview": "Previzualizare",
   "settings.overlays.previewRendering": "Se randează previzualizarea",
   "settings.overlays.previewLibraryPoster":
@@ -9013,7 +9018,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.templateValid": "Șablonul este valid.",
   "settings.overlays.deleteTemplateTitle": "Ștergeți șablonul?",
   "settings.overlays.deleteTemplateConfirm":
-    "Bibliotecile care folosesc „{{name}}” trec la șablonul integrat, iar posterele lor sunt reconstruite.",
+    "Bibliotecile care folosesc „{{name}}” trec la șablonul implicit pentru postere, iar posterele lor sunt reconstruite.",
   "settings.subtitlesDescription":
     "Configurați limbile subtitrărilor, pragurile de potrivire, comportamentul de sincronizare și conexiunile cu furnizorii.",
   "settings.existingSubtitleProviders": "Furnizori de subtitrări configurați",

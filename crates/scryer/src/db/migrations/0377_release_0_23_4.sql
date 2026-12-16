@@ -18,6 +18,14 @@ CREATE TABLE poster_overlay_templates (
     name TEXT NOT NULL,
     svg TEXT NOT NULL,
     content_hash TEXT NOT NULL,
+    -- What the template is drawn on: `poster` for a portrait title poster,
+    -- `episode` for a landscape episode image.
+    shape TEXT NOT NULL DEFAULT 'poster' CHECK (shape IN ('poster', 'episode')),
+    -- The countdown drawn over a dated title, or episode, whose template
+    -- shows no lifecycle field itself: its portrait form on a poster, its
+    -- landscape form on an episode image. Unknown values read back as the
+    -- default corner ribbon.
+    countdown_style TEXT NOT NULL DEFAULT 'corner_ribbon',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -25,7 +33,8 @@ CREATE TABLE poster_overlay_templates (
 CREATE TABLE poster_overlay_libraries (
     library_id TEXT PRIMARY KEY NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
     enabled INTEGER NOT NULL DEFAULT 0,
-    -- NULL selects the built-in default template.
+    -- NULL selects the default poster template, stored with the fixed id
+    -- `poster-default` when overlays first start.
     template_id TEXT REFERENCES poster_overlay_templates(id) ON DELETE SET NULL,
     updated_at TEXT NOT NULL
 );
@@ -530,20 +539,6 @@ CREATE UNIQUE INDEX idx_lifecycle_sequence_terminal_memberships_active
 ALTER TABLE media_requests
     ADD COLUMN rule_switched_off_profiles_json TEXT NOT NULL DEFAULT '[]';
 
--- section: poster_overlay_countdown_template
-
--- The template drawn as the lifecycle deletion countdown. NULL draws the
--- built-in one, as it does once the chosen template is deleted.
-ALTER TABLE poster_overlay_settings
-    ADD COLUMN countdown_template_id TEXT REFERENCES poster_overlay_templates(id) ON DELETE SET NULL;
-
--- section: poster_overlay_countdown_style
-
--- The built-in countdown style drawn when no countdown template is chosen.
--- Unknown values read back as the default corner ribbon.
-ALTER TABLE poster_overlay_settings
-    ADD COLUMN countdown_style TEXT NOT NULL DEFAULT 'corner_ribbon';
-
 -- section: media_issue_queue_reporter_index
 
 CREATE INDEX idx_media_issues_library_reporter_created
@@ -731,14 +726,10 @@ CREATE INDEX idx_poster_overlay_episode_masters_title_rendered
 
 -- section: poster_overlay_episode_templates
 
--- What a template is drawn on: `poster` for a portrait title poster,
--- `episode` for a landscape episode image. Every template saved before is
--- a poster template.
-ALTER TABLE poster_overlay_templates
-    ADD COLUMN shape TEXT NOT NULL DEFAULT 'poster' CHECK (shape IN ('poster', 'episode'));
-
 -- The episode template a library draws on its episode images. NULL selects
--- the built-in one, as it does once the chosen template is deleted.
+-- the default episode template, stored with the fixed id `episode-default`
+-- when overlays first start, as it does once the chosen template is
+-- deleted.
 ALTER TABLE poster_overlay_libraries
     ADD COLUMN episode_template_id TEXT REFERENCES poster_overlay_templates(id) ON DELETE SET NULL;
 
@@ -1231,21 +1222,3 @@ ALTER TABLE library_scan_unmatched_items ADD COLUMN linked_target TEXT;
 -- left above its target is still on that volume. NULL until a scan sees the
 -- file.
 ALTER TABLE media_files ADD COLUMN link_volume TEXT;
-
--- section: poster_overlay_template_countdown_style
-
--- The countdown a poster template draws over a dated title whose template
--- shows no lifecycle field itself. Unknown values read back as the default
--- corner ribbon. Episode templates keep the default and never draw it. Each
--- poster template starts with the style the settings chose for all of them,
--- which stays the built-in template's.
-ALTER TABLE poster_overlay_templates
-    ADD COLUMN countdown_style TEXT NOT NULL DEFAULT 'corner_ribbon';
-UPDATE poster_overlay_templates
-   SET countdown_style = COALESCE(
-       (SELECT countdown_style FROM poster_overlay_settings WHERE id = 'default'),
-       'corner_ribbon')
- WHERE shape = 'poster';
--- No template is drawn as the countdown any more; the column is not read.
-UPDATE poster_overlay_settings SET countdown_template_id = NULL
- WHERE countdown_template_id IS NOT NULL;

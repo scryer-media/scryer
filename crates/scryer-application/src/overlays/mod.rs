@@ -65,7 +65,8 @@ pub use item_badges::{
 };
 pub use plex::maintenance_remaining;
 pub use ports::{
-    CollectionPosterRequest, DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS, EpisodePreviewMaster,
+    CollectionPosterRequest, DEFAULT_COUNTDOWN_STYLE, DEFAULT_EPISODE_TEMPLATE_ID,
+    DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS, DEFAULT_POSTER_TEMPLATE_ID, EpisodePreviewMaster,
     ItemBadgeCountdown, ItemBadgeRenderRequest, ItemBadgeTemplate,
     MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, OverlayTemplateShape, PageDeletionDates,
     PlexCollectionList, PlexCollectionMember, PlexCollectionMemberSummary, PlexCollectionRef,
@@ -77,7 +78,7 @@ pub use ports::{
     PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
     PosterOverlayThumbnailRequest, PosterOverlayVariant, PosterPushConnection,
     PosterPushConnectionCounts, PosterPushState, PushComposeRequest, PushComposeSource, PushPixels,
-    StoredOriginal,
+    StoredOriginal, StoredTemplateDrawing,
 };
 pub use push::PosterPushCounts;
 pub use push_format::{

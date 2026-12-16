@@ -68,7 +68,10 @@ impl AppUseCase {
             .await?
             .into_iter()
             .find(|library| library.library_id == library_id)
-            .ok_or_else(|| AppError::NotFound(format!("library {library_id}")))?;
+            .ok_or_else(|| AppError::NotFoundReason {
+                message: format!("library {library_id}"),
+                reason: super::reasons::LIBRARY_NOT_FOUND,
+            })?;
         let posters = match parts.posters {
             true => OverlayDiskUsage::of(
                 repository.count_library_titles(library_id).await?,

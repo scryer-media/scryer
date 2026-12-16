@@ -15090,12 +15090,7 @@ const es: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "No se pudieron contar los episodios.",
   "settings.overlays.turnOn": "Activar",
-  "settings.overlays.builtinTemplate": "Integrada",
   "settings.overlays.countdownTitle": "Cuenta atrás de eliminación",
-  "settings.overlays.builtinCountdown":
-    "Cuenta atrás de la plantilla integrada",
-  "settings.overlays.builtinCountdownHelp":
-    "Las plantillas de póster propias eligen la suya. Las tarjetas de episodio mantienen la insignia integrada de una línea.",
   "settings.overlays.templateCountdownHelp":
     "Aparece en los títulos que una regla de ciclo de vida va a eliminar, salvo que la plantilla ya muestre un campo de ciclo de vida.",
   "settings.overlays.countdownStyle.cornerRibbon":
@@ -15105,6 +15100,9 @@ const es: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Banderín",
   "settings.overlays.countdownStyle.bookmark": "Marcapáginas",
   "settings.overlays.countdownStyle.badge": "Insignia",
+  "settings.overlays.episodeCountdownStyle.band": "Franja en la parte inferior",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Cinta de esquina, abajo a la izquierda",
   "settings.overlays.renderingTitle": "Dibujo",
   "settings.overlays.reconcileHours": "Comprobación de seguridad (horas)",
   "settings.overlays.reconcileHelp":
@@ -15113,8 +15111,6 @@ const es: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "Introduce un número en ambos ajustes.",
   "settings.overlays.templatesTitle": "Plantillas",
   "settings.overlays.newTemplate": "Nueva plantilla",
-  "settings.overlays.noTemplates":
-    "No hay plantillas personalizadas. Las bibliotecas usan la plantilla integrada.",
   "settings.overlays.templateName": "Nombre",
   "settings.overlays.templateNameRequired": "Ponle un nombre a la plantilla.",
   "settings.overlays.templateSvg": "SVG",
@@ -15161,18 +15157,25 @@ const es: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Se muestra sobre un marcador de posición. Aún no hay ninguna imagen de episodio de tu biblioteca guardada.",
   "settings.overlays.episodeTemplatesTitle": "Plantillas de episodio",
+  "settings.overlays.defaultTemplateBadge": "Predeterminada",
   "settings.overlays.newEpisodeTemplate": "Nueva plantilla de episodio",
-  "settings.overlays.noEpisodeTemplates":
-    "No hay plantillas de episodio personalizadas. Las bibliotecas usan la plantilla de episodio integrada.",
   "settings.overlays.episodeTemplate": "Plantilla de episodio",
   "settings.overlays.episodeTemplateFor":
     "Plantilla de episodio para {{library}}",
   "settings.overlays.duplicateTemplate": "Duplicar",
   "settings.overlays.templateCopyName": "{{name}} (copia)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Las bibliotecas que usan «{{name}}» pasan a la plantilla de episodio integrada y sus imágenes de episodio se vuelven a dibujar.",
+    "Las bibliotecas que usan «{{name}}» pasan a la plantilla de episodio predeterminada y sus imágenes de episodio se vuelven a dibujar.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Esta plantilla es para otra forma de imagen. Usa una plantilla de póster para los pósteres y una plantilla de episodio para los episodios.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Una plantilla predeterminada no se puede eliminar. Edítala o empieza de nuevo.",
+  "settings.overlays.refusal.libraryNotFound": "Esta biblioteca ya no existe.",
+  "settings.overlays.refusal.templateNotFound": "Esta plantilla ya no existe.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Esta conexión con el servidor multimedia ya no existe.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Esta lista ya no existe.",
   "settings.overlays.previewOnMovies": "Películas",
   "settings.overlays.previewOnSeries": "Series",
   "settings.overlays.previewOnAnime": "Anime",
@@ -15214,8 +15217,8 @@ const es: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Editar como SVG",
   "settings.overlays.unsupportedTemplate":
     "Esta plantilla usa SVG que el editor visual no puede mostrar, así que solo se puede editar como SVG abajo.",
-  "settings.overlays.resetToBuiltin":
-    "Empezar de nuevo desde la plantilla integrada",
+  "settings.overlays.resetToShipped":
+    "Empezar de nuevo desde la predeterminada original",
   "settings.overlays.preview": "Vista previa",
   "settings.overlays.previewRendering": "Dibujando vista previa",
   "settings.overlays.previewLibraryPoster":
@@ -15232,7 +15235,7 @@ const es: LocaleDictionary = {
   "settings.overlays.templateValid": "La plantilla es válida.",
   "settings.overlays.deleteTemplateTitle": "¿Eliminar la plantilla?",
   "settings.overlays.deleteTemplateConfirm":
-    "Las bibliotecas que usan «{{name}}» pasan a la plantilla integrada y sus pósteres se regeneran.",
+    "Las bibliotecas que usan «{{name}}» pasan a la plantilla de póster predeterminada y sus pósteres se regeneran.",
   "lists.plexCollection.heading": "Colección de Plex",
   "lists.plexCollection.toggle": "Mostrar esta lista en Plex como colección",
   "lists.plexCollection.help":

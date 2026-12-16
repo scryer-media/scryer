@@ -8718,11 +8718,7 @@ const nb: LocaleDictionary = {
     "Fremdriften for stillbilder kunne ikke lastes inn.",
   "settings.overlays.episodeStillsCountError": "Episodene kunne ikke telles.",
   "settings.overlays.turnOn": "Slå på",
-  "settings.overlays.builtinTemplate": "Innebygd",
   "settings.overlays.countdownTitle": "Nedtelling til sletting",
-  "settings.overlays.builtinCountdown": "Nedtelling for den innebygde malen",
-  "settings.overlays.builtinCountdownHelp":
-    "Egne plakatmaler velger sin egen. Tittelkort for episoder beholder det innebygde merket på én linje.",
   "settings.overlays.templateCountdownHelp":
     "Vises på titler som en livssyklusregel snart sletter, med mindre malen selv viser et livssyklusfelt.",
   "settings.overlays.countdownStyle.cornerRibbon":
@@ -8732,6 +8728,9 @@ const nb: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flagg",
   "settings.overlays.countdownStyle.bookmark": "Bokmerke",
   "settings.overlays.countdownStyle.badge": "Merke",
+  "settings.overlays.episodeCountdownStyle.band": "Bånd langs bunnen",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Hjørnebånd, nederst til venstre",
   "settings.overlays.renderingTitle": "Gjengivelse",
   "settings.overlays.reconcileHours": "Sikkerhetssjekk (timer)",
   "settings.overlays.reconcileHelp":
@@ -8741,8 +8740,6 @@ const nb: LocaleDictionary = {
     "Skriv inn et tall for begge innstillingene.",
   "settings.overlays.templatesTitle": "Maler",
   "settings.overlays.newTemplate": "Ny mal",
-  "settings.overlays.noTemplates":
-    "Ingen egendefinerte maler. Bibliotekene bruker den innebygde malen.",
   "settings.overlays.templateName": "Navn",
   "settings.overlays.templateNameRequired": "Gi malen et navn.",
   "settings.overlays.templateSvg": "SVG",
@@ -8788,17 +8785,26 @@ const nb: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Vist på en plassholder. Ingen episodebilder fra biblioteket ditt er lagret ennå.",
   "settings.overlays.episodeTemplatesTitle": "Episodemaler",
+  "settings.overlays.defaultTemplateBadge": "Standard",
   "settings.overlays.newEpisodeTemplate": "Ny episodemal",
-  "settings.overlays.noEpisodeTemplates":
-    "Ingen egendefinerte episodemaler. Bibliotekene bruker den innebygde episodemalen.",
   "settings.overlays.episodeTemplate": "Episodemal",
   "settings.overlays.episodeTemplateFor": "Episodemal for {{library}}",
   "settings.overlays.duplicateTemplate": "Dupliser",
   "settings.overlays.templateCopyName": "{{name}} (kopi)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Biblioteker som bruker «{{name}}», bytter til den innebygde episodemalen, og episodebildene deres tegnes på nytt.",
+    "Biblioteker som bruker «{{name}}», bytter til standard episodemal, og episodebildene deres tegnes på nytt.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Denne malen er for en annen bildeform. Bruk en plakatmal for plakater og en episodemal for episoder.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "En standardmal kan ikke slettes. Rediger den eller begynn på nytt i stedet.",
+  "settings.overlays.refusal.libraryNotFound":
+    "Dette biblioteket finnes ikke lenger.",
+  "settings.overlays.refusal.templateNotFound":
+    "Denne malen finnes ikke lenger.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Denne tilkoblingen til medieserveren finnes ikke lenger.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Denne listen finnes ikke lenger.",
   "settings.overlays.previewOnMovies": "Filmer",
   "settings.overlays.previewOnSeries": "Serier",
   "settings.overlays.previewOnAnime": "Anime",
@@ -8840,7 +8846,8 @@ const nb: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Rediger som SVG",
   "settings.overlays.unsupportedTemplate":
     "Denne malen bruker SVG som det visuelle redigeringsverktøyet ikke kan vise, så den kan bare redigeres som SVG nedenfor.",
-  "settings.overlays.resetToBuiltin": "Begynn på nytt fra den innebygde malen",
+  "settings.overlays.resetToShipped":
+    "Begynn på nytt fra den medfølgende standarden",
   "settings.overlays.preview": "Forhåndsvisning",
   "settings.overlays.previewRendering": "Gjengir forhåndsvisning",
   "settings.overlays.previewLibraryPoster":
@@ -8856,7 +8863,7 @@ const nb: LocaleDictionary = {
   "settings.overlays.templateValid": "Malen er gyldig.",
   "settings.overlays.deleteTemplateTitle": "Slette malen?",
   "settings.overlays.deleteTemplateConfirm":
-    "Biblioteker som bruker «{{name}}», bytter til den innebygde malen, og plakatene deres bygges på nytt.",
+    "Biblioteker som bruker «{{name}}», bytter til standard plakatmal, og plakatene deres bygges på nytt.",
   "settings.subtitlesDescription":
     "Konfigurer undertekstspråk, terskler for treff, synkroniseringsatferd og leverandørtilkoblinger.",
   "settings.existingSubtitleProviders": "Konfigurerte undertekstleverandører",

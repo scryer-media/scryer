@@ -42,8 +42,8 @@ use scryer_domain::{
 };
 use scryer_infrastructure_datastore::SqliteServices;
 use scryer_infrastructure_library::overlays::{
-    COUNTDOWN_TEMPLATE, EpisodeMasterEngine, OverlayEngine, OverlaySourceFetch, PosterOverlayStore,
-    has_marker,
+    COUNTDOWN_LANDSCAPE_TEMPLATE, COUNTDOWN_TEMPLATE, EpisodeMasterEngine, OverlayEngine,
+    OverlaySourceFetch, PosterOverlayStore, has_marker,
 };
 use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
@@ -655,7 +655,12 @@ fn undated_pass() -> OverlayPass {
         deletion_dates: None,
         now: None,
         item_badges: ItemBadges::Off,
-        countdowns: Countdowns::uniform(COUNTDOWN_TEMPLATE),
+        countdowns: Countdowns::new(
+            COUNTDOWN_TEMPLATE,
+            std::iter::empty(),
+            COUNTDOWN_LANDSCAPE_TEMPLATE,
+            std::iter::empty(),
+        ),
     }
 }
 
@@ -734,7 +739,13 @@ impl PosterOverlayRepository for CountingStore {
     }
     async fn list_template_countdown_styles(
         &self,
-    ) -> AppResult<Vec<(String, scryer_application::overlays::PosterCountdownStyle)>> {
+    ) -> AppResult<
+        Vec<(
+            String,
+            scryer_application::overlays::OverlayTemplateShape,
+            scryer_application::overlays::PosterCountdownStyle,
+        )>,
+    > {
         self.inner.list_template_countdown_styles().await
     }
     async fn get_template(&self, template_id: &str) -> AppResult<Option<PosterOverlayTemplate>> {
@@ -962,9 +973,15 @@ impl PosterOverlayRepository for CountingStore {
     }
     async fn get_template_svgs(
         &self,
-        _template_ids: &[String],
+        template_ids: &[String],
     ) -> AppResult<HashMap<String, String>> {
-        unimplemented!("not read by item badge passes")
+        self.inner.get_template_svgs(template_ids).await
+    }
+    async fn get_template_drawings(
+        &self,
+        template_ids: &[String],
+    ) -> AppResult<HashMap<String, scryer_application::overlays::StoredTemplateDrawing>> {
+        self.inner.get_template_drawings(template_ids).await
     }
     async fn load_inputs(&self, _title_id: &str) -> AppResult<Option<PosterOverlayInputs>> {
         unimplemented!("not read by item badge passes")

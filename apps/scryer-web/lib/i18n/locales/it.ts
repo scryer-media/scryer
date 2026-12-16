@@ -15027,12 +15027,7 @@ const it: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "Impossibile contare gli episodi.",
   "settings.overlays.turnOn": "Attiva",
-  "settings.overlays.builtinTemplate": "Integrato",
   "settings.overlays.countdownTitle": "Conto alla rovescia di eliminazione",
-  "settings.overlays.builtinCountdown":
-    "Conto alla rovescia del modello integrato",
-  "settings.overlays.builtinCountdownHelp":
-    "I modelli di poster personalizzati scelgono il proprio. Le schede degli episodi mantengono il badge integrato su una riga.",
   "settings.overlays.templateCountdownHelp":
     "Compare sui titoli che una regola del ciclo di vita sta per eliminare, a meno che il modello non mostri già un campo del ciclo di vita.",
   "settings.overlays.countdownStyle.cornerRibbon":
@@ -15042,6 +15037,10 @@ const it: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Bandierina",
   "settings.overlays.countdownStyle.bookmark": "Segnalibro",
   "settings.overlays.countdownStyle.badge": "Etichetta",
+  "settings.overlays.episodeCountdownStyle.band":
+    "Fascia lungo il bordo inferiore",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Nastro d’angolo, in basso a sinistra",
   "settings.overlays.renderingTitle": "Disegno",
   "settings.overlays.reconcileHours": "Controllo di sicurezza (ore)",
   "settings.overlays.reconcileHelp":
@@ -15051,8 +15050,6 @@ const it: LocaleDictionary = {
     "Inserisci un numero per entrambe le impostazioni.",
   "settings.overlays.templatesTitle": "Modelli",
   "settings.overlays.newTemplate": "Nuovo modello",
-  "settings.overlays.noTemplates":
-    "Nessun modello personalizzato. Le librerie usano il modello integrato.",
   "settings.overlays.templateName": "Nome",
   "settings.overlays.templateNameRequired": "Dai un nome al modello.",
   "settings.overlays.templateSvg": "SVG",
@@ -15101,17 +15098,26 @@ const it: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Mostrato su un segnaposto. Nessuna immagine di episodio della tua libreria è ancora salvata.",
   "settings.overlays.episodeTemplatesTitle": "Modelli per episodi",
+  "settings.overlays.defaultTemplateBadge": "Predefinito",
   "settings.overlays.newEpisodeTemplate": "Nuovo modello per episodi",
-  "settings.overlays.noEpisodeTemplates":
-    "Nessun modello per episodi personalizzato. Le librerie usano il modello per episodi integrato.",
   "settings.overlays.episodeTemplate": "Modello per episodi",
   "settings.overlays.episodeTemplateFor": "Modello per episodi di {{library}}",
   "settings.overlays.duplicateTemplate": "Duplica",
   "settings.overlays.templateCopyName": "{{name}} (copia)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Le librerie che usano «{{name}}» passano al modello per episodi integrato e le loro immagini degli episodi vengono ridisegnate.",
+    "Le librerie che usano «{{name}}» passano al modello per episodi predefinito e le loro immagini degli episodi vengono ridisegnate.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Questo modello è per un’altra forma di immagine. Usa un modello per poster per i poster e un modello per episodi per gli episodi.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Un modello predefinito non può essere eliminato. Modificalo o ricomincialo.",
+  "settings.overlays.refusal.libraryNotFound":
+    "Questa libreria non esiste più.",
+  "settings.overlays.refusal.templateNotFound":
+    "Questo modello non esiste più.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Questa connessione al media server non esiste più.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Questa lista non esiste più.",
   "settings.overlays.previewOnMovies": "Film",
   "settings.overlays.previewOnSeries": "Serie",
   "settings.overlays.previewOnAnime": "Anime",
@@ -15153,7 +15159,7 @@ const it: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Modifica come SVG",
   "settings.overlays.unsupportedTemplate":
     "Questo modello usa SVG che l’editor visivo non può mostrare, quindi si può modificare solo come SVG qui sotto.",
-  "settings.overlays.resetToBuiltin": "Ricomincia dal modello integrato",
+  "settings.overlays.resetToShipped": "Ricomincia dal predefinito originale",
   "settings.overlays.preview": "Anteprima",
   "settings.overlays.previewRendering": "Disegno dell’anteprima",
   "settings.overlays.previewLibraryPoster":
@@ -15170,7 +15176,7 @@ const it: LocaleDictionary = {
   "settings.overlays.templateValid": "Il modello è valido.",
   "settings.overlays.deleteTemplateTitle": "Eliminare il modello?",
   "settings.overlays.deleteTemplateConfirm":
-    "Le librerie che usano «{{name}}» passano al modello integrato e i loro poster vengono ricostruiti.",
+    "Le librerie che usano «{{name}}» passano al modello per poster predefinito e i loro poster vengono ricostruiti.",
   "lists.plexCollection.heading": "Collezione Plex",
   "lists.plexCollection.toggle": "Mostra questa lista in Plex come collezione",
   "lists.plexCollection.help":

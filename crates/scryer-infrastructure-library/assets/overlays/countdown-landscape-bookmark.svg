@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" data-scryer-version="1">
+  <!-- Scryer lifecycle countdown for 16:9 episode title cards: a bookmark
+       hanging from the top edge in the gap between the default episode
+       template's top badges, with the days left as a large number. -->
+  <g data-scryer-if="lifecycle_days_left">
+    <polygon points="1085,0 1325,0 1325,520 1205,450 1085,520" fill="#b3261e" fill-opacity="0.95"/>
+    <text x="1205" y="105" font-family="Inter" font-weight="700" fill="#ffffff" text-anchor="middle" font-size="39" letter-spacing="4">LEAVING</text>
+    <text data-scryer-if="lifecycle_days_left=0" x="1205" y="300" font-family="Inter" font-weight="700" fill="#ffffff" text-anchor="middle" font-size="66" data-scryer-fit="1100 225 210 120">TODAY</text>
+    <text data-scryer-unless="lifecycle_days_left=0" x="1205" y="285" font-family="Inter" font-weight="700" fill="#ffffff" text-anchor="middle" font-size="165" data-scryer-fit="1100 142 210 165">{{lifecycle_days_left}}</text>
+    <text data-scryer-if="lifecycle_days_left=1" x="1205" y="375" font-family="Inter" font-weight="700" fill="#ffffff" text-anchor="middle" font-size="60">DAY</text>
+    <text data-scryer-unless="lifecycle_days_left=0|1" x="1205" y="375" font-family="Inter" font-weight="700" fill="#ffffff" text-anchor="middle" font-size="60">DAYS</text>
+  </g>
+</svg>

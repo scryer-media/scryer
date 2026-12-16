@@ -915,8 +915,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The overlay template list shows a picture of each saved template
     // through `overlayTemplateThumbnails`: 249.
     assert!(query_field_names.contains(&"overlayTemplateThumbnails"));
+    // Starting a default template again reads the shipped one through
+    // `overlayShippedTemplate`: 250.
+    assert!(query_field_names.contains(&"overlayShippedTemplate"));
     assert_eq!(
-        query_field_count, 249,
+        query_field_count, 250,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -2016,9 +2019,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // and OverlayTemplateThumbnailsInput: 1315.
     // An ffmpeg a transcode run stopped that has not ended adds
     // TranscodeLingeringFfmpeg: 1316.
+    // Starting a default overlay template again adds
+    // OverlayShippedTemplate: 1317.
     assert_eq!(
         public_types.len(),
-        1316,
+        1317,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2141,7 +2146,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // An ffmpeg a transcode run stopped that has not ended adds
     // TranscodeLingeringFfmpeg: 690->691.
     assert!(public_type_names.contains(&"TranscodeLingeringFfmpeg"));
-    assert_eq!(kind_count("OBJECT"), 691);
+    // Starting a default overlay template again adds OverlayShippedTemplate:
+    // 691->692.
+    assert!(public_type_names.contains(&"OverlayShippedTemplate"));
+    assert_eq!(kind_count("OBJECT"), 692);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

@@ -55,8 +55,8 @@ use scryer_application::overlays::{
 use scryer_application::{AppError, AppResult, HashDomain, blake3_identity_hex_of_bytes};
 
 use super::engine::{HttpOverlaySourceFetch, OverlaySourceFetch, is_staging_name, write_atomic};
-use super::render::{COUNTDOWN_LANDSCAPE_TEMPLATE, OverlayRenderer, marker_exif};
-use super::template::EPISODE_BUILTIN_TEMPLATE;
+use super::render::{OverlayRenderer, marker_exif};
+use super::template::EPISODE_SHIPPED_TEMPLATE;
 use crate::media::images::encode_policy::{
     EPISODE_MASTER_WEBP_CHROMA, EPISODE_MASTER_WEBP_QUALITY,
 };
@@ -203,10 +203,11 @@ pub(crate) fn encode_overlay(
     renderer: &OverlayRenderer,
     master: &[u8],
     template_svg: &str,
+    countdown_svg: &str,
     values: &BTreeMap<&'static str, String>,
     input_hash: &str,
 ) -> AppResult<EncodedMaster> {
-    let composed = renderer.compose(master, template_svg, COUNTDOWN_LANDSCAPE_TEMPLATE, values)?;
+    let composed = renderer.compose(master, template_svg, countdown_svg, values)?;
     let (width, height) = (composed.width(), composed.height());
     let small_width = EPISODE_MASTER_SMALL_WIDTH.min(width);
     let small_height = scaled_height(width, height, small_width);
@@ -290,7 +291,7 @@ impl EpisodeMasterFiles for EpisodeMasterEngine {
     }
 
     fn overlay_template(&self) -> Option<&'static str> {
-        Some(EPISODE_BUILTIN_TEMPLATE)
+        Some(EPISODE_SHIPPED_TEMPLATE)
     }
 
     async fn render_overlay(
@@ -298,6 +299,7 @@ impl EpisodeMasterFiles for EpisodeMasterEngine {
         title_id: &str,
         episode_id: &str,
         template_svg: &str,
+        countdown_svg: &str,
         values: BTreeMap<&'static str, String>,
         input_hash: &str,
     ) -> AppResult<EpisodeMasterImage> {
@@ -310,11 +312,19 @@ impl EpisodeMasterFiles for EpisodeMasterEngine {
             .ok_or_else(|| AppError::Repository("episode master file is missing".into()))?;
         let renderer = self.renderer.clone();
         let template_svg = template_svg.to_string();
+        let countdown_svg = countdown_svg.to_string();
         let input_hash = input_hash.to_string();
         let encoded = self
             .processor
             .run_on_artwork_pool("episode overlay", move || {
-                encode_overlay(&renderer, &master, &template_svg, &values, &input_hash)
+                encode_overlay(
+                    &renderer,
+                    &master,
+                    &template_svg,
+                    &countdown_svg,
+                    &values,
+                    &input_hash,
+                )
             })
             .await?;
         let (width, height, overlay_bytes) = encoded.master;

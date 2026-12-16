@@ -41,7 +41,7 @@ const BUILTIN = readFileSync(
   "utf8",
 );
 
-const BUILTIN_EPISODE = readFileSync(
+const SHIPPED_EPISODE = readFileSync(
   new URL(
     "../../../../crates/scryer-infrastructure-library/assets/overlays/episode-default.svg",
     import.meta.url,
@@ -390,13 +390,13 @@ test("poster and episode templates do not open as each other", () => {
   assert.equal(parseOverlay(episode, keys()), null);
 });
 
-test("the built-in episode template opens in the episode editor", () => {
-  const parsed = parseOverlay(BUILTIN_EPISODE, keys(), "EPISODE");
+test("the shipped default episode template opens in the episode editor", () => {
+  const parsed = parseOverlay(SHIPPED_EPISODE, keys(), "EPISODE");
   assert.ok(
     parsed && parsed.length > 0,
-    "built-in episode template must be editable",
+    "shipped default episode template must be editable",
   );
-  assert.equal(parseOverlay(BUILTIN_EPISODE, keys()), null);
+  assert.equal(parseOverlay(SHIPPED_EPISODE, keys()), null);
   for (const element of parsed) {
     assert.ok(element.x + element.width <= EPISODE_CANVAS_WIDTH);
     assert.ok(element.y + element.height <= EPISODE_CANVAS_HEIGHT);

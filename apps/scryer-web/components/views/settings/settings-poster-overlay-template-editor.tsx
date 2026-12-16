@@ -99,6 +99,17 @@ export const COUNTDOWN_STYLE_KEYS: Record<PosterCountdownStyle, string> = {
   BADGE: "settings.overlays.countdownStyle.badge",
 };
 
+/** The name of each countdown style as an episode template draws it, along the landscape image. */
+export const EPISODE_COUNTDOWN_STYLE_KEYS: Record<
+  PosterCountdownStyle,
+  string
+> = {
+  ...COUNTDOWN_STYLE_KEYS,
+  CORNER_RIBBON: "settings.overlays.episodeCountdownStyle.band",
+  CORNER_RIBBON_LEFT:
+    "settings.overlays.episodeCountdownStyle.cornerRibbonLeft",
+};
+
 type SettingsPosterOverlayTemplateEditorProps = {
   overview: OverlayOverview;
   draft: OverlayTemplateDraft;
@@ -113,6 +124,8 @@ type SettingsPosterOverlayTemplateEditorProps = {
   onShufflePreview: () => void;
   sample: OverlaySample;
   setSample: React.Dispatch<React.SetStateAction<OverlaySample>>;
+  /** Puts the shipped SVG and countdown of the default episode template in the draft. */
+  onResetToShipped: () => void;
 };
 
 export function SettingsPosterOverlayTemplateEditor({
@@ -129,6 +142,7 @@ export function SettingsPosterOverlayTemplateEditor({
   onShufflePreview,
   sample,
   setSample,
+  onResetToShipped,
 }: SettingsPosterOverlayTemplateEditorProps) {
   const t = useTranslate();
   const shape: OverlayCanvasShape = draft.shape ?? "POSTER";
@@ -265,50 +279,53 @@ export function SettingsPosterOverlayTemplateEditor({
             </p>
           ) : null}
         </div>
-        {shape === "POSTER" ? (
-          <div className="w-full space-y-1.5 sm:w-[240px]">
-            <div className="flex items-center gap-1">
-              <Label htmlFor="settings-poster-overlays-template-countdown">
-                {t("settings.overlays.countdownTitle")}
-              </Label>
-              <InfoHelp
-                text={t("settings.overlays.templateCountdownHelp")}
-                ariaLabel={t("settings.overlays.countdownTitle")}
-              />
-            </div>
-            <Select
-              value={
-                draft.countdownStyle ?? overview.countdownStyles[0]?.style ?? ""
-              }
-              disabled={busy}
-              onValueChange={(value) =>
-                setDraft((current) =>
-                  current
-                    ? {
-                        ...current,
-                        countdownStyle: value as PosterCountdownStyle,
-                      }
-                    : current,
-                )
-              }
-            >
-              <SelectTrigger id="settings-poster-overlays-template-countdown">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {overview.countdownStyles.map(({ style }) => (
-                  <SelectItem
-                    key={style}
-                    id={`settings-poster-overlays-template-countdown-option-${style.toLowerCase()}`}
-                    value={style}
-                  >
-                    {t(COUNTDOWN_STYLE_KEYS[style])}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        {/* Poster and episode templates each draw a countdown of their own. */}
+        <div className="w-full space-y-1.5 sm:w-[240px]">
+          <div className="flex items-center gap-1">
+            <Label htmlFor="settings-poster-overlays-template-countdown">
+              {t("settings.overlays.countdownTitle")}
+            </Label>
+            <InfoHelp
+              text={t("settings.overlays.templateCountdownHelp")}
+              ariaLabel={t("settings.overlays.countdownTitle")}
+            />
           </div>
-        ) : null}
+          <Select
+            value={
+              draft.countdownStyle ?? overview.countdownStyles[0]?.style ?? ""
+            }
+            disabled={busy}
+            onValueChange={(value) =>
+              setDraft((current) =>
+                current
+                  ? {
+                      ...current,
+                      countdownStyle: value as PosterCountdownStyle,
+                    }
+                  : current,
+              )
+            }
+          >
+            <SelectTrigger id="settings-poster-overlays-template-countdown">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {overview.countdownStyles.map(({ style }) => (
+                <SelectItem
+                  key={style}
+                  id={`settings-poster-overlays-template-countdown-option-${style.toLowerCase()}`}
+                  value={style}
+                >
+                  {t(
+                    (shape === "EPISODE"
+                      ? EPISODE_COUNTDOWN_STYLE_KEYS
+                      : COUNTDOWN_STYLE_KEYS)[style],
+                  )}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,340px)]">
@@ -419,27 +436,16 @@ export function SettingsPosterOverlayTemplateEditor({
             >
               <p>{t("settings.overlays.unsupportedTemplate")}</p>
               <Button
-                id="settings-poster-overlays-reset-builtin"
+                id="settings-poster-overlays-reset-shipped"
                 type="button"
                 variant="secondary"
                 size="sm"
                 disabled={busy}
-                onClick={() =>
-                  setDraft((current) =>
-                    current
-                      ? {
-                          ...current,
-                          svg:
-                            current.startSvg ??
-                            (shape === "EPISODE"
-                              ? overview.builtinEpisodeTemplate
-                              : overview.builtinTemplate),
-                        }
-                      : current,
-                  )
-                }
+                // Starts again from its shape's default template as it
+                // ships, which is read when it is needed.
+                onClick={onResetToShipped}
               >
-                {t("settings.overlays.resetToBuiltin")}
+                {t("settings.overlays.resetToShipped")}
               </Button>
             </div>
           )}
@@ -548,6 +554,17 @@ export function SettingsPosterOverlayTemplateEditor({
         >
           {t("settings.overlays.validate")}
         </Button>
+        {draft.isDefault ? (
+          <Button
+            id="settings-poster-overlays-template-reset-shipped"
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            onClick={onResetToShipped}
+          >
+            {t("settings.overlays.resetToShipped")}
+          </Button>
+        ) : null}
         <Button
           id="settings-poster-overlays-template-cancel"
           type="button"

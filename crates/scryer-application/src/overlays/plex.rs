@@ -27,12 +27,14 @@ type MaintenanceCache = HashMap<String, (Instant, Option<PlexMaintenanceWindow>)
 /// selected, so there is nothing to push to.
 const PLEX_SERVICE_HOST: &str = "plex.tv";
 
+/// The connections last read, and when.
+type CachedConnections = (Instant, Vec<MediaServerConnection>);
+
 #[derive(Clone)]
 pub(crate) struct PlexPush {
     pub(super) connections: Arc<dyn MediaServerConnectionRepository>,
     pub(super) client: Arc<dyn PosterOverlayPlexClient>,
-    #[allow(clippy::type_complexity)]
-    cache: Arc<Mutex<Option<(Instant, Vec<MediaServerConnection>)>>>,
+    cache: Arc<Mutex<Option<CachedConnections>>>,
     maintenance: Arc<Mutex<MaintenanceCache>>,
     /// When deferred work should run: the end of the earliest maintenance
     /// window that held work back.

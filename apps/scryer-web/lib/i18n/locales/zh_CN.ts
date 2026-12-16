@@ -13312,11 +13312,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.episodeStillsLoadError": "无法加载单集剧照进度。",
   "settings.overlays.episodeStillsCountError": "无法统计单集。",
   "settings.overlays.turnOn": "开启",
-  "settings.overlays.builtinTemplate": "内置",
   "settings.overlays.countdownTitle": "删除倒计时",
-  "settings.overlays.builtinCountdown": "内置模板的倒计时",
-  "settings.overlays.builtinCountdownHelp":
-    "自定义海报模板各自设置。剧集标题卡保留内置的单行徽章。",
   "settings.overlays.templateCountdownHelp":
     "显示在生命周期规则即将删除的作品上，除非模板本身已显示生命周期字段。",
   "settings.overlays.countdownStyle.cornerRibbon": "右上角丝带",
@@ -13324,6 +13320,8 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "旗帜",
   "settings.overlays.countdownStyle.bookmark": "书签",
   "settings.overlays.countdownStyle.badge": "徽章",
+  "settings.overlays.episodeCountdownStyle.band": "底部横条",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft": "左下角丝带",
   "settings.overlays.renderingTitle": "绘制",
   "settings.overlays.reconcileHours": "兜底检查（小时）",
   "settings.overlays.reconcileHelp":
@@ -13332,7 +13330,6 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "请为两项设置都输入数字。",
   "settings.overlays.templatesTitle": "模板",
   "settings.overlays.newTemplate": "新建模板",
-  "settings.overlays.noTemplates": "没有自定义模板。媒体库使用内置模板。",
   "settings.overlays.templateName": "名称",
   "settings.overlays.templateNameRequired": "请为模板命名。",
   "settings.overlays.templateSvg": "SVG",
@@ -13378,17 +13375,23 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "显示在占位图上。尚未存储媒体库中的单集图片。",
   "settings.overlays.episodeTemplatesTitle": "单集模板",
+  "settings.overlays.defaultTemplateBadge": "默认",
   "settings.overlays.newEpisodeTemplate": "新建单集模板",
-  "settings.overlays.noEpisodeTemplates":
-    "没有自定义单集模板。媒体库使用内置单集模板。",
   "settings.overlays.episodeTemplate": "单集模板",
   "settings.overlays.episodeTemplateFor": "{{library}} 的单集模板",
   "settings.overlays.duplicateTemplate": "复制",
   "settings.overlays.templateCopyName": "{{name}}（副本）",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "使用“{{name}}”的媒体库会改用内置单集模板，其单集图片将重新绘制。",
+    "使用“{{name}}”的媒体库会改用默认单集模板，其单集图片将重新绘制。",
   "settings.overlays.refusal.templateShapeMismatch":
     "此模板用于另一种图片形状。海报请使用海报模板，单集请使用单集模板。",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "默认模板无法删除。请改为编辑它或重新开始。",
+  "settings.overlays.refusal.libraryNotFound": "此媒体库已不存在。",
+  "settings.overlays.refusal.templateNotFound": "此模板已不存在。",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "此媒体服务器连接已不存在。",
+  "settings.overlays.refusal.collectionListNotFound": "此列表已不存在。",
   "settings.overlays.previewOnMovies": "电影",
   "settings.overlays.previewOnSeries": "剧集",
   "settings.overlays.previewOnAnime": "动画",
@@ -13429,7 +13432,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.editAsSvg": "以 SVG 编辑",
   "settings.overlays.unsupportedTemplate":
     "此模板使用了可视化编辑器无法显示的 SVG，因此只能在下方以 SVG 编辑。",
-  "settings.overlays.resetToBuiltin": "从内置模板重新开始",
+  "settings.overlays.resetToShipped": "从随附的默认模板重新开始",
   "settings.overlays.preview": "预览",
   "settings.overlays.previewRendering": "正在绘制预览",
   "settings.overlays.previewLibraryPoster": "显示在您媒体库中的一张海报上。",
@@ -13444,7 +13447,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.templateValid": "模板有效。",
   "settings.overlays.deleteTemplateTitle": "删除模板？",
   "settings.overlays.deleteTemplateConfirm":
-    "使用“{{name}}”的媒体库会改用内置模板，其海报将重建。",
+    "使用“{{name}}”的媒体库会改用默认海报模板，其海报将重建。",
   "lists.plexCollection.heading": "Plex 合集",
   "lists.plexCollection.toggle": "在 Plex 中将此列表显示为合集",
   "lists.plexCollection.help":

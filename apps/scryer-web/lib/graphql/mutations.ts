@@ -3804,7 +3804,7 @@ export const setOverlayLibraryMutation = `mutation SetOverlayLibrary($input: Set
 }`;
 
 export const updateOverlaySettingsMutation = `mutation UpdateOverlaySettings($input: UpdateOverlaySettingsInput!) {
-  updateOverlaySettings(input: $input) { reconcileIntervalSeconds countdownStyle }
+  updateOverlaySettings(input: $input) { reconcileIntervalSeconds }
 }`;
 
 export const setPosterPushConnectionMutation = `mutation SetPosterPushConnection($connectionId: ID!, $enabled: Boolean!) {
@@ -3812,7 +3812,7 @@ export const setPosterPushConnectionMutation = `mutation SetPosterPushConnection
 }`;
 
 export const saveOverlayTemplateMutation = `mutation SaveOverlayTemplate($input: SaveOverlayTemplateInput!) {
-  saveOverlayTemplate(input: $input) { id name shape }
+  saveOverlayTemplate(input: $input) { id name shape contentHash isDefault }
 }`;
 
 export const deleteOverlayTemplateMutation = `mutation DeleteOverlayTemplate($id: ID!) {

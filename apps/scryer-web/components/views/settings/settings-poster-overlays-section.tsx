@@ -5,10 +5,7 @@ import { Copy, Edit, Plus, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { FacetTags } from "@/components/common/facet-select";
 import { LoadingMark } from "@/components/common/loading-mark";
-import {
-  COUNTDOWN_STYLE_KEYS,
-  SettingsPosterOverlayTemplateEditor,
-} from "@/components/views/settings/settings-poster-overlay-template-editor";
+import { SettingsPosterOverlayTemplateEditor } from "@/components/views/settings/settings-poster-overlay-template-editor";
 import { SettingsCollectionPosters } from "@/components/views/settings/settings-collection-posters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,7 +41,6 @@ import { useFacets } from "@/lib/facets/use-facets";
 import { usePosterOverlayEpisodeMasters } from "@/lib/hooks/use-poster-overlays";
 import { episodeStillFailureKey } from "@/lib/utils/overlay-error-message";
 import type {
-  PosterCountdownStyle,
   OverlayLibrary,
   OverlayOverview,
   OverlayPreviewFacet,
@@ -58,9 +54,6 @@ import type {
   PosterPushTarget,
 } from "@/lib/types/poster-overlays";
 import { selectorId } from "@/lib/utils/dom-ids";
-
-/** Radix Select forbids an empty value, so the built-in template needs a token. */
-export const BUILTIN_TEMPLATE_VALUE = "__builtin__";
 
 const PANEL_CLASS =
   "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
@@ -110,14 +103,13 @@ type SettingsPosterOverlaysSectionProps = {
     React.SetStateAction<OverlayTemplateDraft | null>
   >;
   onStartTemplate: (shape: OverlayTemplateShape) => void;
-  /** The countdown the built-in template draws. */
-  onSetBuiltinCountdown: (style: PosterCountdownStyle) => void;
   onEditTemplate: (templateId: string) => void;
   /** Opens a new template with the SVG of `templateId`. */
   onDuplicateTemplate: (templateId: string) => void;
   onRequestDeleteTemplate: (templateId: string) => void;
   onSaveTemplate: (event: React.FormEvent<HTMLFormElement>) => void;
   onValidateTemplate: () => void;
+  onResetTemplateToShipped: () => void;
   validation: OverlayTemplateValidation | null;
   preview: OverlayPreviewState;
   previewFacet: OverlayPreviewFacet;
@@ -151,12 +143,12 @@ export function SettingsPosterOverlaysSection({
   templateDraft,
   setTemplateDraft,
   onStartTemplate,
-  onSetBuiltinCountdown,
   onEditTemplate,
   onDuplicateTemplate,
   onRequestDeleteTemplate,
   onSaveTemplate,
   onValidateTemplate,
+  onResetTemplateToShipped,
   validation,
   preview,
   previewFacet,
@@ -201,12 +193,19 @@ export function SettingsPosterOverlaysSection({
   const showsEpisodeSwitch = (library: OverlayLibrary) =>
     library.episodesOffered || library.episodesEnabled;
   const episodesOffered = libraries.some(showsEpisodeSwitch);
-  const posterTemplates = templates.filter(
-    (template) => template.shape !== "EPISODE",
-  );
-  const episodeTemplates = templates.filter(
-    (template) => template.shape === "EPISODE",
-  );
+  // Each shape's default template leads its list and every library's
+  // choice; the others follow by name. A library that chooses none draws
+  // the default.
+  const ofShape = (shape: OverlayTemplateShape) =>
+    templates
+      .filter((template) => template.shape === shape)
+      .sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+  const posterTemplates = ofShape("POSTER");
+  const episodeTemplates = ofShape("EPISODE");
+  const defaultPosterTemplateId =
+    posterTemplates.find((template) => template.isDefault)?.id ?? "";
+  const defaultEpisodeTemplateId =
+    episodeTemplates.find((template) => template.isDefault)?.id ?? "";
   // Episode templates are offered while a facet with episodes is shown; a
   // library that already chose one keeps it listed.
   const episodeTemplatesOffered =
@@ -224,6 +223,7 @@ export function SettingsPosterOverlaysSection({
       busy={busy}
       onSave={onSaveTemplate}
       onValidate={onValidateTemplate}
+      onResetToShipped={onResetTemplateToShipped}
       validation={validation}
       preview={preview}
       previewFacet={previewFacet}
@@ -434,13 +434,13 @@ export function SettingsPosterOverlaysSection({
                     </TableCell>
                     <TableCell>
                       <Select
-                        value={library.templateId ?? BUILTIN_TEMPLATE_VALUE}
+                        value={library.templateId ?? defaultPosterTemplateId}
                         disabled={disabled}
                         onValueChange={(value) =>
                           onSetLibrary(
                             library.libraryId,
                             library.enabled,
-                            value === BUILTIN_TEMPLATE_VALUE ? null : value,
+                            value === defaultPosterTemplateId ? null : value,
                           )
                         }
                       >
@@ -454,16 +454,6 @@ export function SettingsPosterOverlaysSection({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem
-                            id={selectorId(
-                              "settings-poster-overlays-template-option",
-                              library.libraryId,
-                              BUILTIN_TEMPLATE_VALUE,
-                            )}
-                            value={BUILTIN_TEMPLATE_VALUE}
-                          >
-                            {t("settings.overlays.builtinTemplate")}
-                          </SelectItem>
                           {posterTemplates.map((template) => (
                             <SelectItem
                               key={template.id}
@@ -537,7 +527,7 @@ export function SettingsPosterOverlaysSection({
                           <Select
                             value={
                               library.episodeTemplateId ??
-                              BUILTIN_TEMPLATE_VALUE
+                              defaultEpisodeTemplateId
                             }
                             disabled={disabled}
                             onValueChange={(value) =>
@@ -546,7 +536,9 @@ export function SettingsPosterOverlaysSection({
                                 library.enabled,
                                 library.templateId,
                                 undefined,
-                                value === BUILTIN_TEMPLATE_VALUE ? null : value,
+                                value === defaultEpisodeTemplateId
+                                  ? null
+                                  : value,
                               )
                             }
                           >
@@ -564,16 +556,6 @@ export function SettingsPosterOverlaysSection({
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem
-                                id={selectorId(
-                                  "settings-poster-overlays-library-episode-template-option",
-                                  library.libraryId,
-                                  BUILTIN_TEMPLATE_VALUE,
-                                )}
-                                value={BUILTIN_TEMPLATE_VALUE}
-                              >
-                                {t("settings.overlays.builtinTemplate")}
-                              </SelectItem>
                               {episodeTemplates.map((template) => (
                                 <SelectItem
                                   key={template.id}
@@ -596,46 +578,6 @@ export function SettingsPosterOverlaysSection({
                 ))}
               </TableBody>
             </Table>
-            <div
-              className={`${SETTING_ROW_CLASS} flex-col border-t border-[var(--scry-border3)] sm:flex-row sm:items-center`}
-            >
-              <div className={SETTING_TEXT_CLASS}>
-                <Label htmlFor="settings-poster-overlays-builtin-countdown">
-                  {t("settings.overlays.builtinCountdown")}
-                </Label>
-                <p className={`text-xs text-pretty ${MUTED_TEXT_CLASS}`}>
-                  {t("settings.overlays.builtinCountdownHelp")}
-                </p>
-              </div>
-              <Select
-                value={overview.settings.countdownStyle}
-                disabled={disabled}
-                onValueChange={(value) =>
-                  onSetBuiltinCountdown(value as PosterCountdownStyle)
-                }
-              >
-                <SelectTrigger
-                  id="settings-poster-overlays-builtin-countdown"
-                  className="w-full shrink-0 sm:w-[220px]"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {overview.countdownStyles.map(({ style }) => (
-                    <SelectItem
-                      key={style}
-                      id={selectorId(
-                        "settings-poster-overlays-builtin-countdown-option",
-                        style,
-                      )}
-                      value={style}
-                    >
-                      {t(COUNTDOWN_STYLE_KEYS[style])}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
           </section>
 
           <EpisodeStillsPanel libraries={libraries} />
@@ -768,6 +710,14 @@ function TemplateListPanel({
                       name={template.name}
                     />
                     <span>{template.name}</span>
+                    {template.isDefault ? (
+                      <Badge
+                        id={selectorId(`${prefix}-default`, template.id)}
+                        tone="neutral"
+                      >
+                        {t("settings.overlays.defaultTemplateBadge")}
+                      </Badge>
+                    ) : null}
                   </div>
                 </TableCell>
                 <TableActionsCell>
@@ -790,30 +740,25 @@ function TemplateListPanel({
                     >
                       <Copy className="h-4 w-4" />
                     </IconButton>
-                    <IconButton
-                      id={selectorId(`${prefix}-delete`, template.id)}
-                      label={t("label.delete")}
-                      tone="delete"
-                      disabled={disabled}
-                      onClick={() => onRequestDelete(template.id)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </IconButton>
+                    {/* A default template is edited, never deleted. */}
+                    {template.isDefault ? null : (
+                      <IconButton
+                        id={selectorId(`${prefix}-delete`, template.id)}
+                        label={t("label.delete")}
+                        tone="delete"
+                        disabled={disabled}
+                        onClick={() => onRequestDelete(template.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </IconButton>
+                    )}
                   </div>
                 </TableActionsCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
-      ) : editor ? null : (
-        <p className={`${PANEL_BODY_CLASS} ${MUTED_TEXT_CLASS}`}>
-          {t(
-            episode
-              ? "settings.overlays.noEpisodeTemplates"
-              : "settings.overlays.noTemplates",
-          )}
-        </p>
-      )}
+      ) : null}
       {editor}
     </section>
   );
