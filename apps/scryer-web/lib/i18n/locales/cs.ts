@@ -15394,6 +15394,28 @@ const cs: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Úspěch na {{machine}}: snímků {{frames}}, za {{seconds}} s",
   "transcoding.expert.testFailed": "Selhalo na {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Přidejte argumenty videa nebo zvuku k otestování.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Testy zatím běží jen na vzdálených workerech.",
+  "transcoding.refusal.testMachineNotFound":
+    "Tento worker už neexistuje.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Tento worker není připojen.",
+  "transcoding.refusal.testMachineTooOld":
+    "Verze tohoto workeru neumí spouštět testy. Aktualizujte jej, abyste mohli argumenty testovat.",
+  "transcoding.refusal.testMachineBusy":
+    "Tento stroj právě zpracovává úlohu překódování. Zkuste to znovu, až skončí.",
+  "transcoding.refusal.testMachineTesting":
+    "Tento stroj už spouští jiný test.",
+  "transcoding.refusal.testConnectionLost":
+    "Worker se odpojil dřív, než test skončil.",
+  "transcoding.refusal.testNoAnswer":
+    "Worker neoznámil, jak test skončil.",
+  "transcoding.refusal.testMachineUnable":
+    "Worker nemohl test spustit: jeho ffmpeg nebo pracovní složka nejsou použitelné.",
+  "transcoding.refusal.testTimedOut":
+    "Test neskončil v časovém limitu.",
   "transcoding.qualityProfile.help":
     "Převádět soubory získané tímto profilem kvality pomocí profilu překódování.",
   "transcoding.qualityProfile.noProfiles":

@@ -14048,6 +14048,28 @@ const zh_TW: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "在 {{machine}} 上通過：{{seconds}} 秒處理 {{frames}} 個影格",
   "transcoding.expert.testFailed": "在 {{machine}} 上失敗",
+  "transcoding.refusal.testNothingToTest":
+    "請新增要測試的影片或音訊參數。",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "目前只能在遠端工作節點上執行測試。",
+  "transcoding.refusal.testMachineNotFound":
+    "該工作節點已不存在。",
+  "transcoding.refusal.testMachineNotConnected":
+    "該工作節點未連線。",
+  "transcoding.refusal.testMachineTooOld":
+    "該工作節點的版本無法執行測試。請更新後再測試參數。",
+  "transcoding.refusal.testMachineBusy":
+    "該機器正在執行轉碼工作。請在工作完成後重試。",
+  "transcoding.refusal.testMachineTesting":
+    "該機器已在執行另一項測試。",
+  "transcoding.refusal.testConnectionLost":
+    "測試完成前工作節點已中斷連線。",
+  "transcoding.refusal.testNoAnswer":
+    "工作節點未回報測試的結束情況。",
+  "transcoding.refusal.testMachineUnable":
+    "工作節點無法執行測試：其 ffmpeg 或暫存資料夾無法使用。",
+  "transcoding.refusal.testTimedOut":
+    "測試未在時限內完成。",
   "transcoding.qualityProfile.help": "用轉碼配置轉換此品質配置取得的檔案。",
   "transcoding.qualityProfile.noProfiles":
     "還沒有轉碼配置。請在「自動化」的「轉碼」中建立。",

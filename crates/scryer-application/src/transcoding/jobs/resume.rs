@@ -200,10 +200,15 @@ pub struct ResumePoint {
 
 /// Whether side track `index` of `pass` is made again from the source's
 /// start in every run, instead of going on from a held piece: an Opus
-/// track whose source stream has no measured grid.
+/// track whose source stream has no measured grid, and a track an Expert
+/// profile's audio arguments encode, whose encoder is not known to start
+/// again on any grid.
 pub fn starts_over(pass: &TranscodePass, index: usize) -> bool {
-    matches!(pass.tracks.get(index), Some(PlannedTrack::Opus { .. }))
-        && !pass.opus.contains_key(&index)
+    match pass.tracks.get(index) {
+        Some(PlannedTrack::Opus { .. }) => !pass.opus.contains_key(&index),
+        Some(PlannedTrack::Audio { .. }) => true,
+        _ => false,
+    }
 }
 
 /// Where a run of `pass` starts, given the video segments held and the

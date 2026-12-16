@@ -15196,6 +15196,28 @@ const ko: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "{{machine}}에서 통과: {{seconds}}초 동안 {{frames}}프레임",
   "transcoding.expert.testFailed": "{{machine}}에서 실패",
+  "transcoding.refusal.testNothingToTest":
+    "테스트할 비디오 또는 오디오 인수를 추가하세요.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "테스트는 현재 원격 워커에서만 실행됩니다.",
+  "transcoding.refusal.testMachineNotFound":
+    "해당 워커는 더 이상 존재하지 않습니다.",
+  "transcoding.refusal.testMachineNotConnected":
+    "해당 워커가 연결되어 있지 않습니다.",
+  "transcoding.refusal.testMachineTooOld":
+    "해당 워커의 버전은 테스트를 실행할 수 없습니다. 인수를 테스트하려면 업데이트하세요.",
+  "transcoding.refusal.testMachineBusy":
+    "해당 머신이 트랜스코드 작업을 실행 중입니다. 작업이 끝난 뒤 다시 시도하세요.",
+  "transcoding.refusal.testMachineTesting":
+    "해당 머신이 이미 테스트를 실행 중입니다.",
+  "transcoding.refusal.testConnectionLost":
+    "테스트가 끝나기 전에 워커 연결이 끊어졌습니다.",
+  "transcoding.refusal.testNoAnswer":
+    "워커가 테스트 종료 결과를 보고하지 않았습니다.",
+  "transcoding.refusal.testMachineUnable":
+    "워커가 테스트를 실행할 수 없습니다: ffmpeg 또는 작업 폴더를 사용할 수 없습니다.",
+  "transcoding.refusal.testTimedOut":
+    "테스트가 제한 시간 안에 끝나지 않았습니다.",
   "transcoding.qualityProfile.help":
     "이 품질 프로필로 가져온 파일을 트랜스코딩 프로필로 변환합니다.",
   "transcoding.qualityProfile.noProfiles":

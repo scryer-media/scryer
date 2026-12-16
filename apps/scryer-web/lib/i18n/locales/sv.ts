@@ -15637,6 +15637,28 @@ const sv: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Godkänt på {{machine}}: {{frames}} bildrutor på {{seconds}} sekunder",
   "transcoding.expert.testFailed": "Misslyckades på {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Lägg till video- eller ljudargument att testa.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Tester körs tills vidare bara på fjärranslutna arbetare.",
+  "transcoding.refusal.testMachineNotFound":
+    "Den arbetaren finns inte längre.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Den arbetaren är inte ansluten.",
+  "transcoding.refusal.testMachineTooOld":
+    "Den arbetarens version kan inte köra tester. Uppdatera den för att testa argument.",
+  "transcoding.refusal.testMachineBusy":
+    "Maskinen kör ett omkodningsjobb. Försök igen när det är klart.",
+  "transcoding.refusal.testMachineTesting":
+    "Maskinen kör redan ett test.",
+  "transcoding.refusal.testConnectionLost":
+    "Arbetaren kopplade från innan testet var klart.",
+  "transcoding.refusal.testNoAnswer":
+    "Arbetaren rapporterade inte hur testet slutade.",
+  "transcoding.refusal.testMachineUnable":
+    "Arbetaren kunde inte köra testet: dess ffmpeg eller arbetsmapp går inte att använda.",
+  "transcoding.refusal.testTimedOut":
+    "Testet blev inte klart inom tidsgränsen.",
   "transcoding.qualityProfile.help":
     "Konvertera filerna som den här kvalitetsprofilen tar in med en omkodningsprofil.",
   "transcoding.qualityProfile.noProfiles":

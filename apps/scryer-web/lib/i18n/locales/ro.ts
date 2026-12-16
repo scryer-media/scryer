@@ -15899,6 +15899,28 @@ const ro: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Reușit pe {{machine}}: cadre {{frames}}, în {{seconds}} s",
   "transcoding.expert.testFailed": "Eșuat pe {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Adăugați argumente video sau audio de testat.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Deocamdată testele rulează doar pe lucrători la distanță.",
+  "transcoding.refusal.testMachineNotFound":
+    "Acel lucrător nu mai există.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Acel lucrător nu este conectat.",
+  "transcoding.refusal.testMachineTooOld":
+    "Versiunea acelui lucrător nu poate rula teste. Actualizați-l pentru a testa argumente.",
+  "transcoding.refusal.testMachineBusy":
+    "Acea mașină rulează o sarcină de transcodare. Încercați din nou după ce se termină.",
+  "transcoding.refusal.testMachineTesting":
+    "Acea mașină rulează deja un test.",
+  "transcoding.refusal.testConnectionLost":
+    "Lucrătorul s-a deconectat înainte de terminarea testului.",
+  "transcoding.refusal.testNoAnswer":
+    "Lucrătorul nu a raportat cum s-a încheiat testul.",
+  "transcoding.refusal.testMachineUnable":
+    "Lucrătorul nu a putut rula testul: ffmpeg-ul sau folderul său de lucru nu poate fi folosit.",
+  "transcoding.refusal.testTimedOut":
+    "Testul nu s-a terminat în limita de timp.",
   "transcoding.qualityProfile.help":
     "Convertiți cu un profil de transcodare fișierele aduse de acest profil de calitate.",
   "transcoding.qualityProfile.noProfiles":

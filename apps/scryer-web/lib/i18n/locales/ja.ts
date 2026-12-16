@@ -15584,6 +15584,28 @@ const ja: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "{{machine}} で成功: {{frames}} フレームを {{seconds}} 秒で処理",
   "transcoding.expert.testFailed": "{{machine}} で失敗",
+  "transcoding.refusal.testNothingToTest":
+    "テストする映像または音声の引数を追加してください。",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "テストは現在リモートワーカーでのみ実行できます。",
+  "transcoding.refusal.testMachineNotFound":
+    "そのワーカーは存在しません。",
+  "transcoding.refusal.testMachineNotConnected":
+    "そのワーカーは接続されていません。",
+  "transcoding.refusal.testMachineTooOld":
+    "そのワーカーのバージョンではテストを実行できません。引数をテストするには更新してください。",
+  "transcoding.refusal.testMachineBusy":
+    "そのマシンはトランスコードジョブを実行中です。完了してから再試行してください。",
+  "transcoding.refusal.testMachineTesting":
+    "そのマシンは別のテストを実行中です。",
+  "transcoding.refusal.testConnectionLost":
+    "テストが終わる前にワーカーの接続が切れました。",
+  "transcoding.refusal.testNoAnswer":
+    "ワーカーはテストの終わり方を報告しませんでした。",
+  "transcoding.refusal.testMachineUnable":
+    "ワーカーはテストを実行できませんでした: ffmpeg または作業フォルダーが使用できません。",
+  "transcoding.refusal.testTimedOut":
+    "テストは制限時間内に終わりませんでした。",
   "transcoding.qualityProfile.help":
     "この品質プロファイルで取得したファイルを、トランスコードプロファイルで変換します。",
   "transcoding.qualityProfile.noProfiles":

@@ -15853,6 +15853,28 @@ const es: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Correcto en {{machine}}: {{frames}} fotogramas en {{seconds}} segundos",
   "transcoding.expert.testFailed": "Falló en {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Añade argumentos de vídeo o audio para probar.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Por ahora las pruebas solo se ejecutan en workers remotos.",
+  "transcoding.refusal.testMachineNotFound":
+    "Ese worker ya no existe.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Ese worker no está conectado.",
+  "transcoding.refusal.testMachineTooOld":
+    "La versión de ese worker no puede ejecutar pruebas. Actualízalo para probar argumentos.",
+  "transcoding.refusal.testMachineBusy":
+    "Esa máquina está ejecutando una tarea de transcodificación. Inténtalo de nuevo cuando termine.",
+  "transcoding.refusal.testMachineTesting":
+    "Esa máquina ya está ejecutando una prueba.",
+  "transcoding.refusal.testConnectionLost":
+    "El worker se desconectó antes de que terminara la prueba.",
+  "transcoding.refusal.testNoAnswer":
+    "El worker no informó de cómo terminó la prueba.",
+  "transcoding.refusal.testMachineUnable":
+    "El worker no pudo ejecutar la prueba: su ffmpeg o su carpeta de trabajo no se pueden usar.",
+  "transcoding.refusal.testTimedOut":
+    "La prueba no terminó dentro de su límite de tiempo.",
   "transcoding.qualityProfile.help":
     "Convierte con un perfil de transcodificación los archivos que trae este perfil de calidad.",
   "transcoding.qualityProfile.noProfiles":

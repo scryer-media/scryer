@@ -15611,6 +15611,28 @@ const hu: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Sikeres ezen: {{machine}}: {{frames}} képkocka, {{seconds}} mp",
   "transcoding.expert.testFailed": "Sikertelen ezen: {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Adjon meg tesztelendő video- vagy hangargumentumokat.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "A tesztek egyelőre csak távoli feldolgozókon futnak.",
+  "transcoding.refusal.testMachineNotFound":
+    "Ez a feldolgozó már nem létezik.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Ez a feldolgozó nincs csatlakozva.",
+  "transcoding.refusal.testMachineTooOld":
+    "Ennek a feldolgozónak a verziója nem tud teszteket futtatni. Frissítse az argumentumok teszteléséhez.",
+  "transcoding.refusal.testMachineBusy":
+    "Ez a gép átkódolási feladatot futtat. Próbálja újra, ha végzett.",
+  "transcoding.refusal.testMachineTesting":
+    "Ez a gép már futtat egy tesztet.",
+  "transcoding.refusal.testConnectionLost":
+    "A feldolgozó kapcsolata megszakadt, mielőtt a teszt befejeződött.",
+  "transcoding.refusal.testNoAnswer":
+    "A feldolgozó nem jelentette, hogyan ért véget a teszt.",
+  "transcoding.refusal.testMachineUnable":
+    "A feldolgozó nem tudta futtatni a tesztet: az ffmpeg-je vagy a munkamappája nem használható.",
+  "transcoding.refusal.testTimedOut":
+    "A teszt nem fejeződött be az időkorláton belül.",
   "transcoding.qualityProfile.help":
     "Az ezzel a minőségi profillal beérkező fájlok konvertálása egy átkódolási profillal.",
   "transcoding.qualityProfile.noProfiles":

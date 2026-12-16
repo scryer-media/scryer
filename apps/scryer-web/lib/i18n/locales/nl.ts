@@ -15653,6 +15653,28 @@ const nl: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Geslaagd op {{machine}}: {{frames}} frames in {{seconds}} seconden",
   "transcoding.expert.testFailed": "Mislukt op {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Voeg video- of audioargumenten toe om te testen.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Tests draaien voorlopig alleen op externe workers.",
+  "transcoding.refusal.testMachineNotFound":
+    "Die worker bestaat niet meer.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Die worker is niet verbonden.",
+  "transcoding.refusal.testMachineTooOld":
+    "De versie van die worker kan geen tests uitvoeren. Werk hem bij om argumenten te testen.",
+  "transcoding.refusal.testMachineBusy":
+    "Die machine voert een transcodeertaak uit. Probeer het opnieuw als die klaar is.",
+  "transcoding.refusal.testMachineTesting":
+    "Die machine voert al een test uit.",
+  "transcoding.refusal.testConnectionLost":
+    "De worker verbrak de verbinding voordat de test klaar was.",
+  "transcoding.refusal.testNoAnswer":
+    "De worker meldde niet hoe de test afliep.",
+  "transcoding.refusal.testMachineUnable":
+    "De worker kon de test niet uitvoeren: zijn ffmpeg of werkmap is onbruikbaar.",
+  "transcoding.refusal.testTimedOut":
+    "De test werd niet binnen de tijdslimiet voltooid.",
   "transcoding.qualityProfile.help":
     "Zet de bestanden die dit kwaliteitsprofiel binnenhaalt om met een transcodeerprofiel.",
   "transcoding.qualityProfile.noProfiles":

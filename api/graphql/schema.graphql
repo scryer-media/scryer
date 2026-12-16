@@ -25197,6 +25197,24 @@ type MutationRoot {
 		input: UpdateTranscodeSettingsInput!
 	): TranscodeSettingsPayload!
 	"""
+	Test Expert arguments with a very short encode of generated input
+	on a machine. Takes the permission writing them takes. The result
+	reports what ffmpeg said; a machine that cannot take the test now
+	(unknown, not connected, too old, busy) is refused with a
+	`TRANSCODE_TEST_*` reason, and a test neither waits for nor
+	interrupts a job.
+	"""
+	testTranscodeArguments(
+		"""
+		The arguments to test.
+		"""
+		expert: TranscodeExpertInput!,
+		"""
+		Where to run the test.
+		"""
+		machine: TranscodeTestMachineInput!
+	): TranscodeArgumentsTestPayload!
+	"""
 	Delete a transcode profile no quality profile names.
 	"""
 	deleteTranscodeProfile(
@@ -30935,6 +30953,19 @@ type QueryRoot {
 	transcode on offers only those that run remotely.
 	"""
 	transcodeProfileEncoders: [TranscodeEncoderValue!]!
+	"""
+	The ffmpeg command Expert arguments run in, built as a job's command
+	is built, for an hour-long HEVC source with one audio and one
+	subtitle track. Arguments a job would refuse are refused the same
+	way: the reason is the refusal's code, with `field`, `argument` and
+	`accepted` extensions where they apply.
+	"""
+	transcodeCommandPreview(
+		"""
+		The arguments to preview.
+		"""
+		expert: TranscodeExpertInput!
+	): TranscodeCommandPreview!
 	"""
 	The transcoding settings and whether transcoding is allowed now.
 	"""
@@ -40937,6 +40968,43 @@ input TrackedRulePackTagFilterInput {
 }
 
 """
+How a test of Expert arguments ended. A test the machine did not take
+is refused instead, with a `TRANSCODE_TEST_*` reason.
+"""
+type TranscodeArgumentsTestPayload {
+	"""
+	ffmpeg exited 0.
+	"""
+	passed: Boolean!
+	"""
+	The frames ffmpeg last reported.
+	"""
+	frames: Int
+	"""
+	The output length ffmpeg last reported, in seconds.
+	"""
+	seconds: Float
+	"""
+	The end of ffmpeg's log, for a test that did not pass.
+	"""
+	errorOutput: String
+	"""
+	Why the test ended other than by ffmpeg's exit:
+	`TRANSCODE_TEST_TIMED_OUT`, `TRANSCODE_TEST_MACHINE_UNABLE`, or the
+	code the machine refused the arguments with.
+	"""
+	reason: String
+	"""
+	The argument the machine refused, when it named one.
+	"""
+	argument: String
+	"""
+	The spelling the machine accepts instead, when it named one.
+	"""
+	accepted: String
+}
+
+"""
 Whether audio tracks are converted or a stereo track is added.
 """
 enum TranscodeAudioActionValue {
@@ -41097,6 +41165,29 @@ enum TranscodeBlockValue {
 	Now is outside every window.
 	"""
 	OUTSIDE_WINDOW
+}
+
+"""
+The ffmpeg command an Expert profile's arguments run in.
+"""
+type TranscodeCommandPreview {
+	segments: [TranscodeCommandSegment!]!
+}
+
+"""
+One piece of a previewed ffmpeg command. The pieces, joined as they
+are, make the command line.
+"""
+type TranscodeCommandSegment {
+	"""
+	The text, quoted as a POSIX shell reads it. The source is shown as
+	`{input}` and the video's output as `{output}`.
+	"""
+	text: String!
+	"""
+	The command's own text, which the profile's arguments cannot change.
+	"""
+	fixed: Boolean!
 }
 
 """
@@ -42661,6 +42752,37 @@ input TranscodeStorageMappingInput {
 	or a UNC share.
 	"""
 	hostPrefix: String!
+}
+
+"""
+The machine a test of Expert arguments runs on.
+"""
+input TranscodeTestMachineInput {
+	kind: TranscodeTestMachineKind!
+	"""
+	The SSH host's or the worker's id; not used for Scryer's own ffmpeg.
+	"""
+	id: ID
+}
+
+"""
+The kind of machine a test of Expert arguments runs on.
+"""
+enum TranscodeTestMachineKind {
+	"""
+	Scryer's own ffmpeg. Refused with
+	`TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED` for now.
+	"""
+	SCRYER_FFMPEG
+	"""
+	An SSH host. Refused with `TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED`
+	for now.
+	"""
+	SSH_HOST
+	"""
+	A connected remote worker.
+	"""
+	REMOTE_WORKER
 }
 
 """

@@ -15628,6 +15628,28 @@ const uk: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Успішно на {{machine}}: кадрів: {{frames}}, час: {{seconds}} с",
   "transcoding.expert.testFailed": "Помилка на {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Додайте аргументи відео або аудіо для перевірки.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Поки що перевірки виконуються лише на віддалених обробниках.",
+  "transcoding.refusal.testMachineNotFound":
+    "Цього обробника більше немає.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Цей обробник не підключено.",
+  "transcoding.refusal.testMachineTooOld":
+    "Версія цього обробника не підтримує перевірки. Оновіть його, щоб перевіряти аргументи.",
+  "transcoding.refusal.testMachineBusy":
+    "Ця машина виконує завдання перекодування. Спробуйте знову, коли воно завершиться.",
+  "transcoding.refusal.testMachineTesting":
+    "Ця машина вже виконує перевірку.",
+  "transcoding.refusal.testConnectionLost":
+    "Обробник від'єднався до завершення перевірки.",
+  "transcoding.refusal.testNoAnswer":
+    "Обробник не повідомив, чим закінчилася перевірка.",
+  "transcoding.refusal.testMachineUnable":
+    "Обробник не зміг виконати перевірку: його ffmpeg або робоча тека непридатні.",
+  "transcoding.refusal.testTimedOut":
+    "Перевірка не завершилася у відведений час.",
   "transcoding.qualityProfile.help":
     "Конвертувати файли, які приносить цей профіль якості, за профілем перекодування.",
   "transcoding.qualityProfile.noProfiles":

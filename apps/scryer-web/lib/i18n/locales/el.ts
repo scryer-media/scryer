@@ -15935,6 +15935,28 @@ const el: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Επιτυχία στο {{machine}}: καρέ {{frames}} σε {{seconds}} δευτ.",
   "transcoding.expert.testFailed": "Αποτυχία στο {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Προσθέστε ορίσματα βίντεο ή ήχου για δοκιμή.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Οι δοκιμές εκτελούνται προς το παρόν μόνο σε απομακρυσμένους εργάτες.",
+  "transcoding.refusal.testMachineNotFound":
+    "Αυτός ο εργάτης δεν υπάρχει πλέον.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Αυτός ο εργάτης δεν είναι συνδεδεμένος.",
+  "transcoding.refusal.testMachineTooOld":
+    "Η έκδοση αυτού του εργάτη δεν εκτελεί δοκιμές. Ενημερώστε τον για να δοκιμάσετε ορίσματα.",
+  "transcoding.refusal.testMachineBusy":
+    "Αυτό το μηχάνημα εκτελεί μια εργασία μετακωδικοποίησης. Δοκιμάστε ξανά όταν τελειώσει.",
+  "transcoding.refusal.testMachineTesting":
+    "Αυτό το μηχάνημα εκτελεί ήδη μια δοκιμή.",
+  "transcoding.refusal.testConnectionLost":
+    "Ο εργάτης αποσυνδέθηκε πριν τελειώσει η δοκιμή.",
+  "transcoding.refusal.testNoAnswer":
+    "Ο εργάτης δεν ανέφερε πώς τελείωσε η δοκιμή.",
+  "transcoding.refusal.testMachineUnable":
+    "Ο εργάτης δεν μπόρεσε να εκτελέσει τη δοκιμή: το ffmpeg ή ο φάκελος εργασίας του δεν είναι χρησιμοποιήσιμα.",
+  "transcoding.refusal.testTimedOut":
+    "Η δοκιμή δεν ολοκληρώθηκε εντός του χρονικού ορίου.",
   "transcoding.qualityProfile.help":
     "Μετατροπή των αρχείων που φέρνει αυτό το προφίλ ποιότητας με ένα προφίλ διακωδικοποίησης.",
   "transcoding.qualityProfile.noProfiles":

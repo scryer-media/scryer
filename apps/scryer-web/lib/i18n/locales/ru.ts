@@ -15748,6 +15748,28 @@ const ru: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Успешно на {{machine}}: кадров: {{frames}}, время: {{seconds}} с",
   "transcoding.expert.testFailed": "Ошибка на {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Добавьте аргументы видео или аудио для проверки.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Пока проверки выполняются только на удалённых обработчиках.",
+  "transcoding.refusal.testMachineNotFound":
+    "Этого обработчика больше нет.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Этот обработчик не подключён.",
+  "transcoding.refusal.testMachineTooOld":
+    "Версия этого обработчика не поддерживает проверки. Обновите его, чтобы проверять аргументы.",
+  "transcoding.refusal.testMachineBusy":
+    "Эта машина выполняет задание перекодирования. Повторите, когда оно завершится.",
+  "transcoding.refusal.testMachineTesting":
+    "Эта машина уже выполняет проверку.",
+  "transcoding.refusal.testConnectionLost":
+    "Обработчик отключился до завершения проверки.",
+  "transcoding.refusal.testNoAnswer":
+    "Обработчик не сообщил, чем закончилась проверка.",
+  "transcoding.refusal.testMachineUnable":
+    "Обработчик не смог выполнить проверку: его ffmpeg или рабочая папка непригодны.",
+  "transcoding.refusal.testTimedOut":
+    "Проверка не завершилась за отведённое время.",
   "transcoding.qualityProfile.help":
     "Преобразовывать файлы, полученные по этому профилю качества, с помощью профиля перекодирования.",
   "transcoding.qualityProfile.noProfiles":

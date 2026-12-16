@@ -15612,6 +15612,28 @@ const nb: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Bestått på {{machine}}: {{frames}} bilder på {{seconds}} sekunder",
   "transcoding.expert.testFailed": "Mislyktes på {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Legg til video- eller lydargumenter som skal testes.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Tester kjører foreløpig bare på eksterne arbeidere.",
+  "transcoding.refusal.testMachineNotFound":
+    "Den arbeideren finnes ikke lenger.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Den arbeideren er ikke tilkoblet.",
+  "transcoding.refusal.testMachineTooOld":
+    "Versjonen til den arbeideren kan ikke kjøre tester. Oppdater den for å teste argumenter.",
+  "transcoding.refusal.testMachineBusy":
+    "Maskinen kjører en transkodingsjobb. Prøv igjen når den er ferdig.",
+  "transcoding.refusal.testMachineTesting":
+    "Maskinen kjører allerede en test.",
+  "transcoding.refusal.testConnectionLost":
+    "Arbeideren koblet fra før testen var ferdig.",
+  "transcoding.refusal.testNoAnswer":
+    "Arbeideren meldte ikke hvordan testen endte.",
+  "transcoding.refusal.testMachineUnable":
+    "Arbeideren kunne ikke kjøre testen: ffmpeg eller arbeidsmappen kan ikke brukes.",
+  "transcoding.refusal.testTimedOut":
+    "Testen ble ikke ferdig innen tidsgrensen.",
   "transcoding.qualityProfile.help":
     "Konverter filene denne kvalitetsprofilen henter inn, med en omkodingsprofil.",
   "transcoding.qualityProfile.noProfiles":

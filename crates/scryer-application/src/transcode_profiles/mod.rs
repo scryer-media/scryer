@@ -9,6 +9,7 @@
 //! original. This module stores and validates both; nothing here runs an
 //! encode, and the keep-or-delete choice is a stored setting only.
 
+pub mod arguments_test;
 pub mod not_carried_out;
 pub mod refusal;
 
@@ -705,7 +706,7 @@ fn validate_rav1e(settings: &Rav1eSettings) -> AppResult<()> {
     at_most(settings.film_grain, 50, "video.rav1e.filmGrain")
 }
 
-fn trim_optional(value: &mut Option<String>) {
+pub(crate) fn trim_optional(value: &mut Option<String>) {
     *value = value
         .take()
         .map(|text| text.trim().to_string())

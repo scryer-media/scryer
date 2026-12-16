@@ -26,6 +26,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import {
   TRANSCODE_REFUSAL_KEYS,
   transcodeErrorMessage,
+  transcodeExpertRefusalMessage,
 } from "@/lib/utils/transcode-error-message";
 import { STATUS_TONE_CLASS } from "./transcode-section-card";
 import {
@@ -401,12 +402,17 @@ function TestResult({ test }: { test: TestOutcome }) {
     );
   }
   const reason = test.state === "done" ? test.result.reason : null;
+  const expertRefusal =
+    test.state === "done" && reason
+      ? transcodeExpertRefusalMessage(reason, test.result, t)
+      : null;
   const message =
     test.state === "failed"
       ? test.message
-      : reason && Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)
-        ? t(TRANSCODE_REFUSAL_KEYS[reason])
-        : t("transcoding.expert.testFailed", { machine: test.machine });
+      : (expertRefusal ??
+        (reason && Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)
+          ? t(TRANSCODE_REFUSAL_KEYS[reason])
+          : t("transcoding.expert.testFailed", { machine: test.machine })));
   const output = test.state === "done" ? test.result.errorOutput : null;
   return (
     <div className="space-y-2">

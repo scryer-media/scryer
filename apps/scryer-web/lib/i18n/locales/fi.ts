@@ -15546,6 +15546,28 @@ const fi: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Onnistui koneella {{machine}}: kuvia {{frames}}, aika {{seconds}} s",
   "transcoding.expert.testFailed": "Epäonnistui koneella {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Lisää testattavat video- tai ääniargumentit.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Testit toimivat toistaiseksi vain etätyöntekijöillä.",
+  "transcoding.refusal.testMachineNotFound":
+    "Tätä työntekijää ei ole enää olemassa.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Tämä työntekijä ei ole yhteydessä.",
+  "transcoding.refusal.testMachineTooOld":
+    "Tämän työntekijän versio ei pysty ajamaan testejä. Päivitä se testataksesi argumentteja.",
+  "transcoding.refusal.testMachineBusy":
+    "Tämä kone ajaa transkoodaustyötä. Yritä uudelleen, kun se valmistuu.",
+  "transcoding.refusal.testMachineTesting":
+    "Tämä kone ajaa jo testiä.",
+  "transcoding.refusal.testConnectionLost":
+    "Työntekijän yhteys katkesi ennen kuin testi valmistui.",
+  "transcoding.refusal.testNoAnswer":
+    "Työntekijä ei ilmoittanut, miten testi päättyi.",
+  "transcoding.refusal.testMachineUnable":
+    "Työntekijä ei voinut ajaa testiä: sen ffmpeg tai työkansio ei ole käytettävissä.",
+  "transcoding.refusal.testTimedOut":
+    "Testi ei valmistunut aikarajansa sisällä.",
   "transcoding.qualityProfile.help":
     "Muunna tämän laatuprofiilin tuomat tiedostot transkoodausprofiililla.",
   "transcoding.qualityProfile.noProfiles":
