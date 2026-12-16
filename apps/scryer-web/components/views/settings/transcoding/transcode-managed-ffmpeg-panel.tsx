@@ -1,10 +1,13 @@
 import { Download, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
-import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import {
+  STATUS_TONE_CLASS,
+  SwitchRow,
+  TranscodeSectionCard,
+} from "@/components/views/settings/transcoding/transcode-section-card";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
@@ -17,6 +20,7 @@ import {
   updateTranscodeManagedFfmpegMutation,
   type TranscodeManagedFfmpeg,
 } from "@/lib/graphql/transcoding";
+import { cn } from "@/lib/utils";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
@@ -50,8 +54,8 @@ const MUTATIONS: Record<Mutation, string> = {
 /**
  * Scryer's own ffmpeg build: install it, see the installed release, look for
  * and install a newer one, choose whether newer releases install
- * themselves, and turn it on or off as a transcode executor. Installs run on the server; the panel follows one while the
- * tab is visible.
+ * themselves, and turn it on or off as a transcode executor. Installs run on the
+ * server; the panel follows one while the tab is visible.
  */
 export function TranscodeManagedFfmpegPanel() {
   const t = useTranslate();
@@ -153,42 +157,35 @@ export function TranscodeManagedFfmpegPanel() {
     [client, setGlobalStatus, t],
   );
 
-  const header = (
-    <div className="space-y-1">
-      <h2 className="text-sm font-semibold text-foreground">
-        {t("transcoding.managedFfmpeg.title")}
-      </h2>
-      <p className="max-w-[640px] text-xs text-muted-foreground">
-        {t("transcoding.managedFfmpeg.help")}
-      </p>
-    </div>
+  const card = (children: ReactNode) => (
+    <TranscodeSectionCard
+      id="settings-transcoding-managed-ffmpeg"
+      title={t("transcoding.managedFfmpeg.title")}
+      help={t("transcoding.managedFfmpeg.help")}
+    >
+      <div className="px-4 pb-1 pt-4 sm:px-5">{children}</div>
+    </TranscodeSectionCard>
   );
 
   if (loading || !state) {
-    return (
-      <section id="settings-transcoding-managed-ffmpeg" className="space-y-4">
-        {header}
-        {loading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <LoadingMark className="h-4 w-4" />
-            {t("label.loading")}
-          </div>
-        ) : null}
-      </section>
+    return card(
+      loading ? (
+        <div className="flex items-center gap-2 pb-3 text-sm text-muted-foreground">
+          <LoadingMark className="h-4 w-4" />
+          {t("label.loading")}
+        </div>
+      ) : null,
     );
   }
 
   if (!state.target) {
-    return (
-      <section id="settings-transcoding-managed-ffmpeg" className="space-y-4">
-        {header}
-        <p
-          id="settings-transcoding-managed-ffmpeg-unavailable"
-          className="text-sm text-muted-foreground"
-        >
-          {t("transcoding.managedFfmpeg.unavailable")}
-        </p>
-      </section>
+    return card(
+      <p
+        id="settings-transcoding-managed-ffmpeg-unavailable"
+        className="pb-3 text-sm text-muted-foreground"
+      >
+        {t("transcoding.managedFfmpeg.unavailable")}
+      </p>,
     );
   }
 
@@ -212,14 +209,9 @@ export function TranscodeManagedFfmpegPanel() {
           })
     : null;
 
-  return (
-    <section
-      id="settings-transcoding-managed-ffmpeg"
-      className="max-w-[960px] space-y-4"
-    >
-      {header}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
+  return card(
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
         <div className="space-y-1">
           <p
             id="settings-transcoding-managed-ffmpeg-version"
@@ -232,14 +224,19 @@ export function TranscodeManagedFfmpegPanel() {
               : t("transcoding.managedFfmpeg.notInstalled")}
           </p>
           {state.path ? (
-            <p className="break-all font-mono text-xs text-muted-foreground">
+            <p className="break-all font-mono text-xs text-[var(--scry-ink2)]">
               {state.path}
             </p>
           ) : null}
           {state.installedVersion ? (
             <p
               id="settings-transcoding-managed-ffmpeg-update-state"
-              className="text-xs text-muted-foreground"
+              className={cn(
+                "text-xs",
+                state.updateVersion
+                  ? STATUS_TONE_CLASS.warn
+                  : "text-muted-foreground",
+              )}
             >
               {state.updateVersion
                 ? t("transcoding.managedFfmpeg.updateAvailable", {
@@ -256,7 +253,7 @@ export function TranscodeManagedFfmpegPanel() {
           {state.installedVersion && state.binaryMissing ? (
             <p
               id="settings-transcoding-managed-ffmpeg-binary-missing"
-              className="text-xs text-destructive"
+              className={cn("text-xs", STATUS_TONE_CLASS.bad)}
               role="alert"
             >
               {t("transcoding.managedFfmpeg.binaryMissing")}
@@ -345,7 +342,7 @@ export function TranscodeManagedFfmpegPanel() {
       {progressText ? (
         <p
           id="settings-transcoding-managed-ffmpeg-progress"
-          className="flex items-center gap-2 text-sm text-foreground"
+          className="flex items-center gap-2 pb-4 text-sm text-foreground"
           role="status"
         >
           <LoadingMark className="h-4 w-4" />
@@ -356,7 +353,7 @@ export function TranscodeManagedFfmpegPanel() {
       {lastFailure && !progress ? (
         <p
           id="settings-transcoding-managed-ffmpeg-failure"
-          className="text-sm text-destructive"
+          className={cn("pb-4 text-sm", STATUS_TONE_CLASS.bad)}
           role="alert"
         >
           {t("transcoding.managedFfmpeg.lastFailure", {
@@ -369,7 +366,7 @@ export function TranscodeManagedFfmpegPanel() {
       {lingering ? (
         <p
           id="settings-transcoding-managed-ffmpeg-lingering"
-          className="text-sm text-destructive"
+          className={cn("pb-4 text-sm", STATUS_TONE_CLASS.bad)}
           role="alert"
         >
           {lingering.pid === null
@@ -384,48 +381,31 @@ export function TranscodeManagedFfmpegPanel() {
       ) : null}
 
       {localSwitch.shown ? (
-        <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <Label htmlFor="settings-transcoding-managed-ffmpeg-enabled">
-              {t("transcoding.managedFfmpeg.enabled")}
-            </Label>
-            <p className="max-w-[560px] text-xs text-muted-foreground">
-              {t(localSwitch.helpKey)}
-            </p>
-          </div>
-          <SettingsToggleSwitch
-            id="settings-transcoding-managed-ffmpeg-enabled"
-            checked={localSwitch.checked}
-            disabled={busy}
-            onChange={(checked) =>
-              void run(
-                "setTranscodeLocalFfmpegEnabled",
-                localFfmpegSwitchVariables(checked),
-                null,
-              )
-            }
-          />
-        </div>
-      ) : null}
-
-      <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <Label htmlFor="settings-transcoding-managed-ffmpeg-auto-update">
-            {t("transcoding.managedFfmpeg.autoUpdate")}
-          </Label>
-          <p className="max-w-[560px] text-xs text-muted-foreground">
-            {t("transcoding.managedFfmpeg.autoUpdateHelp")}
-          </p>
-        </div>
-        <SettingsToggleSwitch
-          id="settings-transcoding-managed-ffmpeg-auto-update"
-          checked={state.autoUpdate}
+        <SwitchRow
+          id="settings-transcoding-managed-ffmpeg-enabled"
+          label={t("transcoding.managedFfmpeg.enabled")}
+          help={t(localSwitch.helpKey)}
+          checked={localSwitch.checked}
           disabled={busy}
-          onChange={(enabled) =>
-            void run("setTranscodeManagedFfmpegAutoUpdate", { enabled }, null)
+          onChange={(checked) =>
+            void run(
+              "setTranscodeLocalFfmpegEnabled",
+              localFfmpegSwitchVariables(checked),
+              null,
+            )
           }
         />
-      </div>
-    </section>
+      ) : null}
+      <SwitchRow
+        id="settings-transcoding-managed-ffmpeg-auto-update"
+        label={t("transcoding.managedFfmpeg.autoUpdate")}
+        help={t("transcoding.managedFfmpeg.autoUpdateHelp")}
+        checked={state.autoUpdate}
+        disabled={busy}
+        onChange={(enabled) =>
+          void run("setTranscodeManagedFfmpegAutoUpdate", { enabled }, null)
+        }
+      />
+    </>,
   );
 }
