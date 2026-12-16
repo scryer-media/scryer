@@ -51,6 +51,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
             rate: Some(match video.rate {
                 PassRate::Crf { value } => command::RateControl::Crf { value },
                 PassRate::Cq { value } => command::RateControl::Cq { value },
+                PassRate::Quality { value } => command::RateControl::Quality { value },
                 PassRate::Bitrate { bits_per_second } => {
                     command::RateControl::Bitrate { bits_per_second }
                 }
@@ -433,6 +434,47 @@ pub(super) mod tests {
             ]
         );
         assert!(spec.attachments);
+    }
+
+    /// An x265 pass that keeps Dolby Vision carries its HRD to the worker,
+    /// which turns Dolby Vision on over that VBV.
+    #[test]
+    fn an_x265_dolby_vision_pass_writes_its_vbv() {
+        let mut pass = pass(PlannedEncoder::X265);
+        let video = pass.video.as_mut().unwrap();
+        video.preset = None;
+        video.film_grain = None;
+        video.dolby_vision = true;
+        video.rate_cap = Some(PlannedRateCap {
+            max_kbps: 130_000,
+            buffer_kbits: Some(160_000),
+        });
+        pass.attachments = false;
+        let spec = pass_spec(&pass);
+        spec.validate().expect("the spec is valid");
+        let devices = std::collections::HashMap::new();
+        let dialect = command::Dialect::for_build(Some(command::FFMPEG_FLOOR), command::Os::Linux)
+            .expect("dialect");
+        let argv = command::translate(
+            &spec,
+            &dialect,
+            &command::PassContext {
+                input: command::Input::Link("http://127.0.0.1:1/source.mkv"),
+                devices: &devices,
+                filters: command::Filters::Unknown,
+                decoders: Default::default(),
+                encoders: Default::default(),
+                fork: None,
+            },
+        )
+        .expect("x265 writes Dolby Vision")
+        .argv;
+        let at = argv.iter().position(|a| a == "-maxrate").expect("a VBV");
+        assert_eq!(
+            argv[at..at + 4],
+            ["-maxrate", "130000k", "-bufsize", "160000k"]
+        );
+        assert!(argv.windows(2).any(|w| w == ["-dolbyvision", "1"]));
     }
 
     /// The core decides which worker reads a pass from its own list of the

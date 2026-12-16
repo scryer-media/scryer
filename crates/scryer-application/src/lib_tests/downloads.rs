@@ -30774,8 +30774,8 @@ async fn a_dolby_vision_disc_that_would_lose_its_layer_is_held() {
     use crate::error_reasons::import as reason;
     use crate::transcode_profiles::tests::{simple_audio, simple_video};
     use crate::transcode_profiles::{
-        TranscodeEncoder, TranscodeLevel, TranscodeProfileDraft, TranscodeVideo,
-        TranscodeVideoFormat,
+        TranscodeEncoder, TranscodeHardware, TranscodeHdr, TranscodeLevel, TranscodeProfileDraft,
+        TranscodeVideo, TranscodeVideoFormat,
     };
     let draft = |video, audio| TranscodeProfileDraft {
         name: "Convert".to_string(),
@@ -30786,14 +30786,21 @@ async fn a_dolby_vision_disc_that_would_lose_its_layer_is_held() {
     };
     for (case, profile, unclear, why) in [
         (
-            "video encoded to HEVC",
-            draft(
-                Some(TranscodeVideo {
-                    format: TranscodeVideoFormat::Hevc,
-                    ..simple_video()
-                }),
-                Some(simple_audio()),
-            ),
+            "video encoded to HEVC on a GPU",
+            TranscodeProfileDraft {
+                level: TranscodeLevel::Intermediate,
+                ..draft(
+                    Some(TranscodeVideo {
+                        format: TranscodeVideoFormat::Hevc,
+                        hardware: TranscodeHardware::GpuOnly,
+                        quality_preset: None,
+                        quality_scale: Some(7),
+                        hdr: TranscodeHdr::Keep,
+                        ..simple_video()
+                    }),
+                    None,
+                )
+            },
             false,
             reason::DISC_DOLBY_VISION_NEEDS_REMUX,
         ),

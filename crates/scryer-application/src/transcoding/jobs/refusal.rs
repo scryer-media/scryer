@@ -200,15 +200,17 @@ pub const DISC_APPEND_FAILED: &str = "TRANSCODE_JOB_DISC_APPEND_FAILED";
 pub const DISC_DOLBY_VISION_NOT_CARRIED: &str = "TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED";
 /// The source has Dolby Vision that an encode cannot carry: a profile or
 /// base layer other than an HDR10, HLG or SDR compatible one (profile 7 or
-/// 8 HEVC), or one whose colour tags do not say which. The `doviProfile`
+/// 8 HEVC), or one whose colour tags do not say which, or profile 5 for an
+/// AV1 encode or with colour tags other than IPT or unspecified. The
+/// `doviProfile`
 /// and `doviCompatibilityId` facts hold what the source's record says.
 /// The profile can drop Dolby Vision on purpose with "Keep HDR, drop Dolby
 /// Vision".
 pub const DOLBY_VISION_SOURCE_UNSUPPORTED: &str = "TRANSCODE_JOB_DOLBY_VISION_SOURCE_UNSUPPORTED";
 /// The source has Dolby Vision and the profile keeps it, but a profile
-/// setting rules out every encoder that writes it: only AV1 from SVT-AV1
-/// or libaom, at 10 bits, carries it. The `setting` fact names the
-/// setting.
+/// setting rules out every encoder that writes it: only software encoders
+/// carry it, at 10 bits (SVT-AV1 or libaom for AV1, x265 for HEVC). The
+/// `setting` fact names the setting.
 pub const DOLBY_VISION_SETTING_UNSUPPORTED: &str = "TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED";
 /// The job was to carry the source's Dolby Vision, and the joined output
 /// has none, or another profile than the one expected; it was kept out of
