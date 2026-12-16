@@ -19,7 +19,6 @@ pub mod readiness;
 pub mod refusal;
 pub mod remote_ffmpeg;
 pub mod run;
-pub mod source_server;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};

@@ -15,42 +15,31 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use async_trait::async_trait;
 use chrono::Utc;
 use tokio::sync::watch;
 use tracing::{debug, info, warn};
 
 use super::executor::{ProxySshTranscodeExecutor, SshFfmpegProbe};
 use super::host_ops;
-use super::run::{FORWARD_RETRY, HostHold, SshPass, SshPassLimits, SshPassSink, run_ssh_pass};
+use super::run::{FORWARD_RETRY, HostHold, SshPass, SshPassLimits, run_ssh_pass};
 use super::{TranscodeSshHost, readiness, refusal};
 use crate::AppUseCase;
+use crate::transcoding::driven::{JobSink, PROBE_RETRY, SCRATCH_LOW_HOLD, probed_check_in};
 use crate::transcoding::jobs::plan::EncoderDepths;
 use crate::transcoding::jobs::{
-    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeStart,
-    pass_spec,
+    TranscodePassEnd, TranscodePassOutcome, TranscodeRunAnswer, TranscodeStart, pass_spec,
 };
 use crate::transcoding::workers::capabilities::WorkerCapabilities;
-use crate::transcoding::workers::check_in::{
-    ScratchWriteTest, WorkerDistribution, WorkerFfmpeg, WorkerRuntime,
-};
 use crate::transcoding::workers::release::WorkerVersionStanding;
 use crate::transcoding::workers::{
-    FfmpegRelease, FfmpegSource, TranscodeWorker, TranscodeWorkerView, WorkerCheckIn,
-    WorkerEnrolment, WorkerStatus,
+    FfmpegSource, TranscodeWorker, TranscodeWorkerView, WorkerCheckIn, WorkerEnrolment,
+    WorkerStatus,
 };
 
 /// The executor ids of SSH hosts begin with this.
 pub const SSH_EXECUTOR_PREFIX: &str = "ssh:";
-
-/// How long a host whose scratch fell below the floor is left before it is
-/// tried again; its next run reads the space again before it starts.
-pub const SCRATCH_LOW_HOLD: Duration = Duration::from_secs(10 * 60);
-
-/// How long after a failed probe a host is probed again.
-pub const PROBE_RETRY: Duration = Duration::from_secs(60);
 
 /// The executor id of an SSH host.
 pub fn executor_id(host_id: &str) -> String {
@@ -231,100 +220,6 @@ fn check_in_of(probe: &KnownProbe, scratch_low: bool) -> WorkerCheckIn {
         FfmpegSource::Operator,
         scratch_low,
     )
-}
-
-/// A check-in for the dispatcher from an ffmpeg Scryer probed itself: its
-/// version line and what its listings said. Hardware is not probed: only
-/// software encoders are offered. The pass is built in this build, so every
-/// field it reads is known.
-pub(crate) fn probed_check_in(
-    version: Option<&str>,
-    capabilities: Option<&WorkerCapabilities>,
-    source: FfmpegSource,
-    scratch_low: bool,
-) -> WorkerCheckIn {
-    let release = version
-        .and_then(scryer_transcode_command::FfmpegRelease::from_version_line)
-        .map(|release| FfmpegRelease::new(release.major, release.minor));
-    let encoders = capabilities
-        .map(|caps| {
-            caps.ffmpeg
-                .encoders
-                .iter()
-                .map(|codec| codec.name.clone())
-                .collect()
-        })
-        .unwrap_or_default();
-    WorkerCheckIn {
-        runtime: WorkerRuntime::Native,
-        distribution: WorkerDistribution::Unknown,
-        scratch_write_test: ScratchWriteTest::Passed,
-        scratch_below_floor: scratch_low,
-        ffmpeg: WorkerFfmpeg {
-            found: true,
-            version: version.map(str::to_string),
-            release,
-            source,
-            encoders,
-            fork_level: version
-                .and_then(scryer_transcode_command::ForkLevel::from_version_line)
-                .map(|level| level.0),
-        },
-        hardware_encoders_passed: Vec::new(),
-        hardware_only: false,
-        pass_fields: scryer_transcode_command::fields::ALL
-            .iter()
-            .map(|field| (*field).to_string())
-            .collect(),
-        ..WorkerCheckIn::default()
-    }
-}
-
-/// The job layer, as a run Scryer drives (on an SSH host or on its own
-/// machine) reports to it.
-pub(crate) struct JobSink {
-    pub(crate) app: AppUseCase,
-    pub(crate) executor_id: String,
-    pub(crate) job_id: String,
-    /// The job's run this pass belongs to.
-    pub(crate) run: u32,
-}
-
-#[async_trait]
-impl SshPassSink for JobSink {
-    async fn encoded_progress(&self, encoded_us: u64) {
-        self.app
-            .transcode_job_encoded_progress(&self.executor_id, &self.job_id, self.run, encoded_us)
-            .await;
-    }
-
-    async fn record_piece(&self, piece: TranscodePiece) -> bool {
-        match self
-            .app
-            .record_transcode_piece(&self.executor_id, &self.job_id, piece)
-            .await
-        {
-            Ok(kept) => kept,
-            Err(error) => {
-                warn!(job_id = %self.job_id, executor_id = %self.executor_id, error = %error, "could not record a piece of a run Scryer drives");
-                false
-            }
-        }
-    }
-
-    async fn scratch_room(&self) -> bool {
-        self.app.transcode_scratch_room(&self.job_id).await
-    }
-
-    fn scratch_floor(&self) -> Option<u64> {
-        Some(self.app.transcode_queue().ssh.scratch_floor())
-    }
-
-    async fn command_built(&self, arguments: &[String]) {
-        self.app
-            .record_transcode_arguments(&self.job_id, self.run, arguments.to_vec())
-            .await;
-    }
 }
 
 impl AppUseCase {

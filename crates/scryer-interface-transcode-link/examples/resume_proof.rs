@@ -23,6 +23,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use scryer_application::transcoding::driven::PassSink;
 use scryer_application::transcoding::jobs::pass_spec::pass_spec;
 use scryer_application::transcoding::jobs::plan::{
     PassOpus, PassPreset, PassRate, PassVideo, PlannedBitDepth, PlannedEncoder,
@@ -39,7 +40,6 @@ use scryer_application::transcoding::jobs::{
 use scryer_application::transcoding::local_ffmpeg::run::{
     LocalPass, LocalPassLimits, ScratchSpace, run_local_pass,
 };
-use scryer_application::transcoding::ssh_hosts::run::SshPassSink;
 use scryer_interface_transcode_link::MatroskaJoinAssembler;
 use tokio::sync::watch;
 
@@ -51,7 +51,7 @@ struct Sink {
 }
 
 #[async_trait]
-impl SshPassSink for Sink {
+impl PassSink for Sink {
     async fn encoded_progress(&self, _encoded_us: u64) {}
 
     async fn command_built(&self, arguments: &[String]) {

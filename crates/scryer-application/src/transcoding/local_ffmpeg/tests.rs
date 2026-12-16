@@ -126,11 +126,11 @@ mod scripts {
     use tokio::sync::{Notify, watch};
 
     use super::*;
+    use crate::transcoding::driven::PassSink;
     use crate::transcoding::jobs::plan::{
         PassRate, PassVideo, PlannedBitDepth, PlannedEncoder, PlannedSourceFormat, PlannedTrack,
     };
     use crate::transcoding::jobs::{TranscodePass, TranscodePassOutcome, TranscodePiece};
-    use crate::transcoding::ssh_hosts::run::SshPassSink;
     use run::{LocalPassResult, ScratchSpace};
     use scryer_transcode_link::messages::PassEnd;
 
@@ -294,7 +294,7 @@ mod scripts {
     }
 
     #[async_trait]
-    impl SshPassSink for Sink {
+    impl PassSink for Sink {
         async fn encoded_progress(&self, encoded_us: u64) {
             self.progress.lock().expect("progress").push(encoded_us);
         }

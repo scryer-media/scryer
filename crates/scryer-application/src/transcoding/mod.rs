@@ -3,6 +3,7 @@
 
 pub mod availability;
 pub mod content;
+pub mod driven;
 pub mod jobs;
 pub mod record;
 pub mod refusal;

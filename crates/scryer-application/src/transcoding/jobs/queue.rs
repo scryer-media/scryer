@@ -1429,7 +1429,7 @@ async fn clear_ended_job_runs(scratch: Option<&Path>, job_id: &str) {
     let Some(root) = scratch else {
         return;
     };
-    if !crate::transcoding::ssh_hosts::host_ops::plain_job_id(job_id) {
+    if !crate::transcoding::driven::plain_job_id(job_id) {
         return;
     }
     let dir = root.join(job_id);
