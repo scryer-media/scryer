@@ -44345,6 +44345,10 @@ enum UiPaletteValue {
 	Black with a terminal-green accent and square corners, always dark.
 	"""
 	TERMINAL
+	"""
+	Translucent glass panels over a soft colour field, light or dark.
+	"""
+	LIQUID_GLASS
 }
 
 """

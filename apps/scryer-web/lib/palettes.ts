@@ -83,6 +83,15 @@ export const PALETTES = [
     accent: "#00ff00",
     ink: "#ffffff",
   },
+  {
+    id: "LIQUID_GLASS",
+    labelKey: "palette.liquidGlass",
+    mode: null,
+    background: "linear-gradient(135deg, #5e5ce6, #bf5af2 48%, #64d2ff)",
+    surface: "rgba(255, 255, 255, 0.34)",
+    accent: "#0071e3",
+    ink: "#ffffff",
+  },
 ] as const;
 
 export function normalizePalette(value: unknown): UiPalette {

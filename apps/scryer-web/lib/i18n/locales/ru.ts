@@ -11588,6 +11588,7 @@ const ru: LocaleDictionary = {
   "palette.graphite": "Графит",
   "palette.papyrus": "Папирус",
   "palette.terminal": "Терминал",
+  "palette.liquidGlass": "Жидкое стекло",
   "palette.choose": "Выбрать цветовую палитру",
   "palette.saveFailed":
     "Не удалось сохранить оформление. Восстановлен предыдущий вариант.",

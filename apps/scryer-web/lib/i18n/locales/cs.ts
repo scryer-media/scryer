@@ -1493,6 +1493,7 @@ const cs: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminál",
+  "palette.liquidGlass": "Tekuté sklo",
   "palette.choose": "Zvolit barevnou paletu",
   "palette.saveFailed":
     "Vzhled se nepodařilo uložit. Byl obnoven předchozí výběr.",

@@ -148,7 +148,8 @@ export type UiPalette =
   | "EMBER"
   | "GRAPHITE"
   | "PAPYRUS"
-  | "TERMINAL";
+  | "TERMINAL"
+  | "LIQUID_GLASS";
 
 /** Facet spelling of the UI settings API (`UiSettingsFacetValue`). */
 export type UiSettingsFacet = "MOVIES" | "SERIES" | "ANIME";

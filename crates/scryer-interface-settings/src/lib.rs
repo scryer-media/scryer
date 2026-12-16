@@ -203,6 +203,7 @@ mod tests {
             UiPaletteValue::Graphite,
             UiPaletteValue::Papyrus,
             UiPaletteValue::Terminal,
+            UiPaletteValue::LiquidGlass,
         ] {
             let app = to_app_ui_palette(palette);
             assert!(from_ui_palette(app) == palette);
@@ -593,6 +594,7 @@ fn from_ui_palette(value: scryer_application::UiPalette) -> UiPaletteValue {
         scryer_application::UiPalette::Graphite => UiPaletteValue::Graphite,
         scryer_application::UiPalette::Papyrus => UiPaletteValue::Papyrus,
         scryer_application::UiPalette::Terminal => UiPaletteValue::Terminal,
+        scryer_application::UiPalette::LiquidGlass => UiPaletteValue::LiquidGlass,
     }
 }
 
@@ -608,6 +610,7 @@ fn to_app_ui_palette(value: UiPaletteValue) -> scryer_application::UiPalette {
         UiPaletteValue::Graphite => scryer_application::UiPalette::Graphite,
         UiPaletteValue::Papyrus => scryer_application::UiPalette::Papyrus,
         UiPaletteValue::Terminal => scryer_application::UiPalette::Terminal,
+        UiPaletteValue::LiquidGlass => scryer_application::UiPalette::LiquidGlass,
     }
 }
 

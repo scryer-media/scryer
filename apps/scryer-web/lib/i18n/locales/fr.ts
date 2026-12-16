@@ -3940,6 +3940,7 @@ const fr: LocaleDictionary = {
   "palette.graphite": "Graphite",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
+  "palette.liquidGlass": "Verre liquide",
   "palette.choose": "Choisir une palette de couleurs",
   "palette.saveFailed":
     "Impossible d'enregistrer votre apparence. Votre sélection précédente a été restaurée.",

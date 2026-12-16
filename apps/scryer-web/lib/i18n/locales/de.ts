@@ -4064,6 +4064,7 @@ const de: LocaleDictionary = {
   "palette.graphite": "Graphit",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
+  "palette.liquidGlass": "Flüssiges Glas",
   "palette.choose": "Farbpalette wählen",
   "palette.saveFailed":
     "Dein Erscheinungsbild konnte nicht gespeichert werden. Deine vorherige Auswahl wurde wiederhergestellt.",
