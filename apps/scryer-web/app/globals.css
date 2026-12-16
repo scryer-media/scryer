@@ -888,6 +888,17 @@ body {
   color: var(--foreground);
 }
 
+/* A table framed by a rounded border is clipped to the frame, so the header
+ * fill does not show square past the rounded corners. clip, not hidden, keeps
+ * the frame from becoming a scroll container, so the sticky actions column
+ * still pins inside the table's own scroller. */
+:is(.rounded, [class*="rounded-"]):has(
+    > [data-slot="table-wrapper"],
+    > * > [data-slot="table-wrapper"]
+  ) {
+  overflow: clip;
+}
+
 /* The checkbox and actions header cells replace the table-head slot with their
  * own, so every header rule has to name all three or those columns fall back to
  * the row background. */
