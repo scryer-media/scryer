@@ -2851,8 +2851,9 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) 
         },
         // A hardware encoder's constant quality, where the run's worker
         // proved the mode, on the encoder's own scale. Only VideoToolbox's
-        // is higher-better, and steep: on synthetic 720p grain, quality 60
-        // is about x265's size at CRF 22 and 70 six times it. The others are
+        // is higher-better, and steep: on a grainy 1080p film, quality 64
+        // is about a quarter of the size of 72, and 82 more than twice 72's
+        // size for 4 dB. The others are
         // quantiser-like: QSV's and VAAPI's ICQ, AMF's and Vulkan's QP on
         // HEVC's 0 to 51 and AV1's 0 to 255 index. A constant quality
         // spends little on easy pictures, where a bit rate overspends.
@@ -2863,7 +2864,7 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) 
             value: factor(scale, 16, 34),
         },
         PlannedEncoder::HevcVideotoolbox if choices.hardware_quality => PassRate::Quality {
-            value: 70 - factor(scale, 0, 25),
+            value: VIDEOTOOLBOX_QUALITY[usize::from(scale.clamp(1, 10) - 1)],
         },
         PlannedEncoder::HevcQsv
         | PlannedEncoder::Av1Qsv
@@ -2888,6 +2889,11 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) 
         },
     }
 }
+
+/// VideoToolbox's `-q:v` for scales 1 to 10: Small file (4) at 60, Balanced
+/// (6) at 64, High (8) at 68, and no higher than 72, past which size climbs
+/// fast.
+const VIDEOTOOLBOX_QUALITY: [u8; 10] = [52, 54, 57, 60, 62, 64, 66, 68, 70, 72];
 
 /// A target bit rate for encoders that take only a bit rate: a share of the
 /// source's, more of it at higher quality, less for AV1. The 500 kbps floor
@@ -5668,7 +5674,7 @@ mod tests {
         for (encoder, proven) in [
             (
                 PlannedEncoder::HevcVideotoolbox,
-                quality(70 - factor(7, 0, 25)),
+                quality(VIDEOTOOLBOX_QUALITY[6]),
             ),
             (PlannedEncoder::HevcQsv, quality(factor(7, 18, 34))),
             (PlannedEncoder::Av1Qsv, quality(factor(7, 18, 34))),
@@ -5744,6 +5750,47 @@ mod tests {
         assert!(RunChoices::settled(&noted).hardware_quality);
         note_encoder(&mut noted, Some(PlannedEncoder::HevcAmf), Some(&check_in));
         assert!(!RunChoices::settled(&noted).hardware_quality);
+    }
+
+    /// VideoToolbox's constant quality runs 52 to 72 over the scale, with
+    /// Balanced at 64: above 72 the size climbs steeply for little gain.
+    #[test]
+    fn videotoolbox_quality_rises_over_the_scale_with_balanced_at_64() {
+        let proven = RunChoices {
+            hardware_quality: true,
+            ..RunChoices::default()
+        };
+        let rate = |video: TranscodeVideo| {
+            let mut video = video;
+            video.format = TranscodeVideoFormat::Hevc;
+            let plan = planned_with(video, video_stream(Some(10))).unwrap();
+            match resolve_with(&plan, Some(PlannedEncoder::HevcVideotoolbox), proven)
+                .video
+                .unwrap()
+                .rate
+            {
+                PassRate::Quality { value } => value,
+                other => panic!("{other:?}"),
+            }
+        };
+        let preset = |preset| {
+            let mut video = crate::transcode_profiles::tests::simple_video();
+            video.quality_preset = Some(preset);
+            rate(video)
+        };
+        assert_eq!(preset(TranscodeQualityPreset::Balanced), 64);
+        assert_eq!(preset(TranscodeQualityPreset::High), 68);
+        assert_eq!(preset(TranscodeQualityPreset::SmallFile), 60);
+        let scaled: Vec<u8> = (1..=10)
+            .map(|scale| {
+                let mut video = intermediate_video();
+                video.quality_scale = Some(scale);
+                rate(video)
+            })
+            .collect();
+        assert_eq!(scaled.first(), Some(&52));
+        assert_eq!(scaled.last(), Some(&72));
+        assert!(scaled.windows(2).all(|pair| pair[0] < pair[1]), "{scaled:?}");
     }
 
     /// An executor that does not read the variance boost, or whose ffmpeg
