@@ -1,7 +1,7 @@
 -- A transcode profile's kind: encode, or remux (a Blu-ray disc's title
 -- copied into one Matroska file). Only an Encode profile has a level, and an
 -- Expert one keeps its own ffmpeg arguments in expert_json. A profile that
--- copied both the video and the audio becomes a Remux profile; every other
+-- copied both the video and the audio becomes a Remux profile, and every other
 -- one is an Encode profile.
 --
 -- SQLite cannot drop NOT NULL from a column, so the table is rebuilt. The
