@@ -717,7 +717,7 @@ fn install_panic_logging_hook() {
     }));
 }
 
-fn main() {
+fn main() -> std::process::ExitCode {
     #[cfg(target_os = "linux")]
     configure_jemalloc();
     if std::env::args().nth(1).as_deref() == Some("__import-file-worker") {
@@ -725,8 +725,16 @@ fn main() {
             scryer_infrastructure_workflow::workflow::file_importer::run_import_file_worker(),
         );
     }
+    // The transcode worker Scryer starts as its own child for "Transcode on
+    // this machine", with its link on the standard streams. It runs before
+    // any of Scryer's own start-up and ends with the worker's exit code.
+    if std::env::args().nth(1).as_deref()
+        == Some(scryer_application::transcoding::local_worker::WORKER_MODE)
+    {
+        return scryer_transcode_worker::cli::run(std::env::args().skip(2));
+    }
     match application_upgrade_helper::maybe_run_upgrade_helper() {
-        Ok(true) => return,
+        Ok(true) => return std::process::ExitCode::SUCCESS,
         Ok(false) => {}
         Err(error) => {
             eprintln!("{error}");
@@ -749,6 +757,7 @@ fn main() {
     #[cfg(all(feature = "jemalloc-prof", not(target_os = "windows")))]
     jemalloc_prof::spawn_dump_thread();
     run_application();
+    std::process::ExitCode::SUCCESS
 }
 
 #[tokio::main]
@@ -1901,6 +1910,8 @@ async fn bootstrap_application(
     let services = datastore
         .app_services_builder(indexer_client, download_client)
         .with_transcode_worker_connections(transcode_link.clone())
+        // "Transcode on this machine" starts this executable as its worker.
+        .with_transcode_worker_executable(std::env::current_exe().ok())
         .with_transcode_assembler(Arc::new(
             scryer_interface_transcode_link::MatroskaJoinAssembler,
         ))
