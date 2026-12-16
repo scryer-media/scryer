@@ -31201,6 +31201,98 @@ async fn rejected_import_events(fixture: &DispositionFixture) -> usize {
         .len()
 }
 
+/// A file importer whose volume is busy: every placement fails with an
+/// error that may pass.
+#[cfg(feature = "runtime-media-analysis")]
+struct BusyVolumeImporter;
+
+#[cfg(feature = "runtime-media-analysis")]
+#[async_trait::async_trait]
+impl FileImporter for BusyVolumeImporter {
+    async fn snapshot_import_source(
+        &self,
+        source: &std::path::Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        CopyingFileImporter.snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        _source: &std::path::Path,
+        _dest: &std::path::Path,
+        _mode: scryer_domain::ImportMode,
+        _expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        Err(AppError::Repository("synthetic busy volume".to_string()))
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        _guard: scryer_domain::ImportSourceCleanupGuard,
+        _final_dest_path: &std::path::Path,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+}
+
+/// A disc title whose placement fails in a way that may pass leaves its
+/// import waiting for the copy, so the job's next try can still place it.
+/// The import settles only when the job ends.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_disc_placement_that_may_pass_keeps_its_import_open_until_the_job_ends() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let (queued, job) = queue_clear_disc_copy(&fixture, &root).await;
+    let waiting = stored_record(&fixture, &queued.import_id).await;
+
+    let scratch = tempfile::tempdir().expect("scratch");
+    let title_file = scratch.path().join(&job.id).join("title.mkv");
+    std::fs::create_dir_all(title_file.parent().expect("job folder")).expect("job folder");
+    std::fs::write(&title_file, b"synthetic copied title").expect("title");
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_file_importer(Arc::new(BusyVolumeImporter)));
+    let placed = crate::import_workflow::disc_import::complete_disc_import(
+        &app,
+        &queued.import_id,
+        &fixture.title.id,
+        &title_file,
+        &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
+    )
+    .await;
+    assert!(
+        matches!(&placed, Err(AppError::Repository(_))),
+        "{placed:?}"
+    );
+    let (record, still) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_eq!(record.status, waiting.status, "the import stays open");
+    assert_eq!(
+        still.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED),
+        "{still:?}"
+    );
+    assert!(
+        title_file.exists(),
+        "the copied title is kept for the next try"
+    );
+
+    // The job's end settles the import.
+    fixture
+        .app
+        .cancel_transcode_job_now(&job.id)
+        .await
+        .expect("cancelled");
+    let (_, settled) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_eq!(
+        settled.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED)
+    );
+}
+
 /// Place the copied title of `job` through the import `import_id`, as the
 /// job does when its copy is joined.
 #[cfg(feature = "runtime-media-analysis")]

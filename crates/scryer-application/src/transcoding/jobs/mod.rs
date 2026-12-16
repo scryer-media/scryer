@@ -37,11 +37,11 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
-pub(crate) use place::PlacementRequest;
 #[cfg(test)]
 pub(crate) use place::{
     PlacedTranscode, PlacementFailure, place_transcode_output, transcode_destination,
 };
+pub(crate) use place::{PlacementRequest, placement_error_may_pass};
 pub use plan::{TranscodePass, TranscodePlan};
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(unused_imports))]
 pub(crate) use queue::DiscImportJob;
