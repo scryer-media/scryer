@@ -2678,7 +2678,7 @@ fn resolve_with(
             rate: tuned_rate(rate_for(video, encoder, choices), video.quality, &tuning),
             preset: video
                 .preset
-                .or_else(|| default_preset(encoder, video.effort)),
+                .or_else(|| default_preset(encoder, video.quality, video.effort)),
             film_grain: video
                 .film_grain
                 .filter(|_| encoder == PlannedEncoder::SvtAv1),
@@ -2804,7 +2804,12 @@ pub fn compose_disc(
     })
 }
 
-fn default_preset(encoder: PlannedEncoder, effort: TranscodeEffort) -> Option<PassPreset> {
+/// The encoder's speed where the profile gives none, by effort.
+fn default_preset(
+    encoder: PlannedEncoder,
+    quality: PlannedQuality,
+    effort: TranscodeEffort,
+) -> Option<PassPreset> {
     fn by_effort<T>(effort: TranscodeEffort, slow: T, normal: T, fast: T) -> T {
         match effort {
             TranscodeEffort::Slow => slow,
@@ -2817,8 +2822,15 @@ fn default_preset(encoder: PlannedEncoder, effort: TranscodeEffort) -> Option<Pa
         PlannedEncoder::SvtAv1 => Some(PassPreset::SvtAv1 {
             level: pick(3, 4, 6),
         }),
+        // Only a simple profile has the Smaller file preset, and it is at
+        // Slow without offering the choice.
         PlannedEncoder::Aom => Some(PassPreset::Aom {
-            cpu_used: pick(4, 5, 6),
+            cpu_used: match quality {
+                PlannedQuality::Preset {
+                    preset: TranscodeQualityPreset::SmallFile,
+                } => 5,
+                _ => pick(4, 5, 6),
+            },
         }),
         PlannedEncoder::X265 => Some(PassPreset::X265 {
             speed: by_effort(
@@ -4351,10 +4363,11 @@ mod tests {
     }
 
     /// libaom's default speed is cpu-used 4 at Slow, 5 at Normal and 6 at
-    /// Fast, in the pass and in the run's record. A preset the profile gives
+    /// Fast, in the pass and in the run's record. The Smaller file preset,
+    /// whose profiles offer no effort, is at 5. A preset the profile gives
     /// is used as given.
     #[test]
-    fn libaom_runs_cpu_used_four_to_six_by_effort() {
+    fn libaom_runs_cpu_used_four_to_six_by_effort_and_five_at_smaller_file() {
         use crate::transcoding::record::{
             EncoderInput, PresetSource, RecordExecutor, ToolIdentity, TranscodeRecord,
         };
@@ -4364,9 +4377,13 @@ mod tests {
         video.hardware = TranscodeHardware::CpuOnly;
         video.quality_preset = Some(TranscodeQualityPreset::SmallFile);
         let base = planned_with(video, video_stream(Some(10))).unwrap();
-        let run = |effort, preset: Option<PassPreset>| {
+        let smaller = PlannedQuality::Preset {
+            preset: TranscodeQualityPreset::SmallFile,
+        };
+        let run = |quality, effort, preset: Option<PassPreset>| {
             let mut plan = base.clone();
             let video = plan.video.as_mut().unwrap();
+            video.quality = quality;
             video.effort = effort;
             video.preset = preset;
             let encoder = choose_encoder(&plan, &both, None).flatten();
@@ -4392,7 +4409,7 @@ mod tests {
             (TranscodeEffort::Fast, 6),
         ] {
             assert_eq!(
-                run(effort, None),
+                run(PlannedQuality::Scale { value: 4 }, effort, None),
                 (
                     Some(PassPreset::Aom { cpu_used }),
                     small,
@@ -4401,9 +4418,15 @@ mod tests {
                 "{effort:?}"
             );
         }
+        // A simple profile is at Slow without having chosen it.
+        assert_eq!(base.video.as_ref().unwrap().effort, TranscodeEffort::Slow);
+        assert_eq!(
+            run(smaller, TranscodeEffort::Slow, None).0,
+            Some(PassPreset::Aom { cpu_used: 5 })
+        );
         let given = Some(PassPreset::Aom { cpu_used: 2 });
         assert_eq!(
-            run(TranscodeEffort::Normal, given),
+            run(smaller, TranscodeEffort::Normal, given),
             (given, small, Some(PresetSource::Profile))
         );
     }
