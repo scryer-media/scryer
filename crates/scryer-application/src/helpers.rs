@@ -701,6 +701,59 @@ pub(crate) fn sanitize_ids(ids: Vec<ExternalId>) -> Vec<ExternalId> {
         .collect()
 }
 
+/// Run `work` to its end while `other` keeps being polled, its output kept in
+/// `finished`.
+///
+/// On sqlite a write holds the process-wide writer gate for its whole
+/// transaction. A future left unpolled while it holds the gate keeps it held,
+/// so a write awaited beside it waits forever, and every other write in the
+/// process with it. Any write awaited while a long-lived future is parked
+/// goes through here.
+pub(crate) async fn while_polling<W, O>(
+    work: W,
+    mut other: std::pin::Pin<&mut O>,
+    finished: &mut Option<O::Output>,
+) -> W::Output
+where
+    W: Future,
+    O: Future + ?Sized,
+{
+    tokio::pin!(work);
+    loop {
+        tokio::select! {
+            biased;
+            output = &mut work => return output,
+            output = other.as_mut(), if finished.is_none() => *finished = Some(output),
+        }
+    }
+}
+
+/// [`while_polling`] for a set of futures in flight: each that ends meanwhile
+/// is queued on `finished`.
+pub(crate) async fn while_polling_all<W, S>(
+    work: W,
+    in_flight: &mut S,
+    finished: &mut std::collections::VecDeque<S::Item>,
+) -> W::Output
+where
+    W: Future,
+    S: futures_util::Stream + Unpin,
+{
+    use futures_util::StreamExt;
+    tokio::pin!(work);
+    let mut open = true;
+    loop {
+        tokio::select! {
+            biased;
+            output = &mut work => return output,
+            item = in_flight.next(), if open => match item {
+                Some(item) => finished.push_back(item),
+                None => open = false,
+            },
+        }
+    }
+}
+
 pub(crate) async fn await_cancellable<T, F>(
     cancel_token: Option<&tokio_util::sync::CancellationToken>,
     future: F,
@@ -735,6 +788,89 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A long-lived future that takes the modeled writer gate and is in the
+    /// middle of its "transaction" when first parked: it holds the gate
+    /// until polled again.
+    fn gate_holder(
+        gate: std::sync::Arc<tokio::sync::Mutex<()>>,
+        held: tokio::sync::oneshot::Sender<()>,
+    ) -> impl Future<Output = &'static str> {
+        async move {
+            let hold = gate.lock().await;
+            let _ = held.send(());
+            tokio::task::yield_now().await;
+            drop(hold);
+            "held work done"
+        }
+    }
+
+    #[tokio::test]
+    async fn a_write_beside_a_parked_gate_holder_keeps_it_polled() {
+        let gate = std::sync::Arc::new(tokio::sync::Mutex::new(()));
+        let (held_tx, held_rx) = tokio::sync::oneshot::channel();
+        let holder = gate_holder(gate.clone(), held_tx);
+        tokio::pin!(holder);
+        // Park the holder with the gate taken, as a select! arm leaves it.
+        tokio::select! {
+            biased;
+            _ = &mut holder => panic!("the holder must still hold the gate"),
+            held = held_rx => held.unwrap(),
+        }
+        let mut finished = None;
+        let write = async {
+            let _gate = gate.lock().await;
+            "write done"
+        };
+        let written = crate::test_wait::within_deadline(
+            "a write while the gate holder is parked",
+            while_polling(write, holder.as_mut(), &mut finished),
+        )
+        .await;
+        assert_eq!(written, "write done");
+        assert_eq!(finished, Some("held work done"));
+    }
+
+    #[tokio::test]
+    async fn a_write_beside_parked_work_in_flight_keeps_it_polled() {
+        use futures_util::StreamExt;
+        let gate = std::sync::Arc::new(tokio::sync::Mutex::new(()));
+        let (held_tx, held_rx) = tokio::sync::oneshot::channel();
+        let mut in_flight = futures_util::stream::FuturesUnordered::new();
+        in_flight.push(futures_util::future::Either::Left(gate_holder(
+            gate.clone(),
+            held_tx,
+        )));
+        in_flight.push(futures_util::future::Either::Right(std::future::ready(
+            "ready work done",
+        )));
+        // Drive the set until the holder has the gate, then leave it parked.
+        let mut held_rx = held_rx;
+        let mut ended = Vec::new();
+        loop {
+            tokio::select! {
+                biased;
+                held = &mut held_rx => {
+                    held.unwrap();
+                    break;
+                }
+                item = in_flight.next() => ended.push(item.unwrap()),
+            }
+        }
+        assert!(!ended.contains(&"held work done"));
+        let mut finished = std::collections::VecDeque::new();
+        let write = async {
+            let _gate = gate.lock().await;
+            "write done"
+        };
+        let written = crate::test_wait::within_deadline(
+            "a write while work in flight holds the gate",
+            while_polling_all(write, &mut in_flight, &mut finished),
+        )
+        .await;
+        assert_eq!(written, "write done");
+        assert!(finished.contains(&"held work done"));
+    }
 
     #[test]
     fn identity_digests_are_unchanged_and_bytes_match_strings() {

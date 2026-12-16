@@ -936,6 +936,8 @@ async fn walk_selected_scopes(
             })
     };
     let mut in_flight = FuturesUnordered::new();
+    // Walks that ended while a write of this loop was awaited.
+    let mut finished = VecDeque::new();
     let mut round = SelectedScopesWalk::default();
     let season_due_counts = &season_due_counts;
 
@@ -1054,14 +1056,25 @@ async fn walk_selected_scopes(
             });
         }
 
-        let Some((title_id, scope_count, result, yielded)) = in_flight.next().await else {
+        let next = match finished.pop_front() {
+            Some(next) => Some(next),
+            None => in_flight.next().await,
+        };
+        let Some((title_id, scope_count, result, yielded)) = next else {
             break;
         };
         round.titles_walked += 1;
         if let Ok(stats) = &result {
             round.indexer_queries += stats.queries;
             if stats.queries > 0 {
-                walk_run.searched(app).await;
+                // Starting the run is a write; the other walks in flight
+                // may hold the writer gate, so they stay polled meanwhile.
+                crate::helpers::while_polling_all(
+                    walk_run.searched(app),
+                    &mut in_flight,
+                    &mut finished,
+                )
+                .await;
             }
         }
         if yielded {

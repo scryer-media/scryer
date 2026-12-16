@@ -3764,9 +3764,17 @@ impl AppUseCase {
                     // ingested, so the producer is held back meanwhile.
                     Some(mut page) => {
                         let results = std::mem::take(&mut page.results);
-                        if let Err(error) = self
-                            .ingest_rss_feed_page(results, &unknown_age, &title_context_bank, &mut intake)
-                            .await
+                        // Ingesting writes; the feed read may hold the
+                        // writer gate, so it stays polled meanwhile.
+                        let ingest = self.ingest_rss_feed_page(
+                            results, &unknown_age, &title_context_bank, &mut intake,
+                        );
+                        if let Err(error) = crate::helpers::while_polling(
+                            ingest,
+                            producer.as_mut(),
+                            &mut feed_response,
+                        )
+                        .await
                         {
                             intake_error = Some(error);
                             break;
