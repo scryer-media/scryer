@@ -879,8 +879,8 @@ mod tests {
         let (store, pool) = fixture().await;
         seed_profiles(&pool).await;
         sqlx::query(
-            "INSERT INTO transcode_profiles (id, name, kind, encoder, level, revision, created_at, updated_at)
-             VALUES ('tp-1', 'Fixture Encode', 'encode', 'in_scryer', 'simple', 1,
+            "INSERT INTO transcode_profiles (id, name, kind, level, revision, created_at, updated_at)
+             VALUES ('tp-1', 'Fixture Encode', 'encode', 'simple', 1,
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
         )
         .execute(&pool)

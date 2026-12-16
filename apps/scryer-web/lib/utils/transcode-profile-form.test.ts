@@ -7,13 +7,13 @@ import type {
 } from "../graphql/transcoding.ts";
 import {
   TRANSCODE_GPU_RULES,
+  TRANSCODE_HARDWARE_CHOICES,
   audioFormatsFor,
   choicesOnHardware,
   draftFromTranscodeProfile,
   emptyTranscodeProfileDraft,
   formatTestNumbers,
   gpuNoteKey,
-  hardwareChoicesFor,
   hdrChoicesFor,
   offeredOnHardware,
   sameExpertArguments,
@@ -42,7 +42,6 @@ test("a new Simple profile sends a preset, never a scale", () => {
   assert.deepEqual(sent(transcodeProfileInput(draft)), {
     name: "Lantern",
     kind: "ENCODE",
-    encoder: "REMOTE_WORKER",
     level: "SIMPLE",
     video: {
       format: "AV_1",
@@ -93,7 +92,6 @@ test("a Remux profile sends no level and no settings", () => {
     {
       name: "Disc copy",
       kind: "REMUX",
-      encoder: "REMOTE_WORKER",
       level: null,
       video: null,
       audio: null,
@@ -157,7 +155,6 @@ test("Expert sends its trimmed arguments and no modelled settings", () => {
     {
       name: "Expert",
       kind: "ENCODE",
-      encoder: "REMOTE_WORKER",
       level: "EXPERT",
       video: null,
       audio: null,
@@ -180,20 +177,8 @@ test("Expert sends its trimmed arguments and no modelled settings", () => {
   );
 });
 
-test("encoding in Scryer forces AV1 and drops the hardware choice", () => {
-  const base = emptyTranscodeProfileDraft();
-  const draft = effectiveTranscodeProfileDraft({
-    ...base,
-    encoder: "IN_SCRYER",
-    level: "INTERMEDIATE",
-    video: { ...base.video, format: "HEVC", hardware: "GPU_ONLY" },
-  });
-  assert.equal(draft.video.format, "AV_1");
-  assert.equal(draft.video.hardware, "PREFER_GPU");
-});
-
-test("a remote worker offers every hardware choice at Simple and Intermediate", () => {
-  assert.deepEqual(hardwareChoicesFor("REMOTE_WORKER"), [
+test("every hardware choice is offered at Simple and Intermediate", () => {
+  assert.deepEqual(TRANSCODE_HARDWARE_CHOICES, [
     "CPU_ONLY",
     "PREFER_GPU",
     "GPU_ONLY",
@@ -429,7 +414,6 @@ test("a saved Expert profile round-trips through the draft", () => {
     id: "p1",
     name: "Harbor",
     kind: "ENCODE",
-    encoder: "REMOTE_WORKER",
     level: "EXPERT",
     video: null,
     audio: null,
@@ -441,7 +425,6 @@ test("a saved Expert profile round-trips through the draft", () => {
   assert.deepEqual(sent(transcodeProfileInput(draft)), {
     name: "Harbor",
     kind: "ENCODE",
-    encoder: "REMOTE_WORKER",
     level: "EXPERT",
     video: null,
     audio: null,
@@ -454,7 +437,6 @@ test("a saved Remux profile opens as Remux and keeps Simple ready for Encode", (
     id: "p2",
     name: "Discs",
     kind: "REMUX",
-    encoder: "REMOTE_WORKER",
     level: null,
     video: null,
     audio: null,
@@ -618,44 +600,38 @@ const REPORTED: TranscodeVideoChoices = {
 };
 
 test("a profile is offered what the machines reported", () => {
-  assert.deepEqual(
-    reportedHardware("REMOTE_WORKER", REPORTED, "AV_1", "CPU_ONLY"),
-    ["CPU_ONLY", "PREFER_GPU"],
-  );
-  assert.deepEqual(
-    reportedHardware("REMOTE_WORKER", REPORTED, "HEVC", "PREFER_GPU"),
-    ["PREFER_GPU", "GPU_ONLY"],
-  );
+  assert.deepEqual(reportedHardware(REPORTED, "AV_1", "CPU_ONLY"), [
+    "CPU_ONLY",
+    "PREFER_GPU",
+  ]);
+  assert.deepEqual(reportedHardware(REPORTED, "HEVC", "PREFER_GPU"), [
+    "PREFER_GPU",
+    "GPU_ONLY",
+  ]);
   assert.deepEqual(machinesFor(REPORTED, "HEVC", "PREFER_GPU"), ["gpu"]);
   assert.deepEqual(machinesFor(REPORTED, "AV_1", "GPU_ONLY"), []);
 });
 
 test("a picker keeps the saved choice no machine reports", () => {
-  assert.deepEqual(
-    reportedHardware("REMOTE_WORKER", REPORTED, "AV_1", "GPU_ONLY"),
-    ["CPU_ONLY", "PREFER_GPU", "GPU_ONLY"],
-  );
+  assert.deepEqual(reportedHardware(REPORTED, "AV_1", "GPU_ONLY"), [
+    "CPU_ONLY",
+    "PREFER_GPU",
+    "GPU_ONLY",
+  ]);
   const avOnly: TranscodeVideoChoices = {
     ...REPORTED,
     formats: [REPORTED.formats[0]],
   };
-  assert.deepEqual(reportedVideoFormats("REMOTE_WORKER", avOnly, "AV_1"), [
-    "AV_1",
-  ]);
-  assert.deepEqual(reportedVideoFormats("REMOTE_WORKER", avOnly, "HEVC"), [
-    "AV_1",
-    "HEVC",
-  ]);
+  assert.deepEqual(reportedVideoFormats(avOnly, "AV_1"), ["AV_1"]);
+  assert.deepEqual(reportedVideoFormats(avOnly, "HEVC"), ["AV_1", "HEVC"]);
 });
 
 test("with no machine reported every choice is offered", () => {
   const none: TranscodeVideoChoices = { machines: [], formats: [] };
-  assert.deepEqual(reportedVideoFormats("REMOTE_WORKER", none, "AV_1"), [
-    "AV_1",
-    "HEVC",
+  assert.deepEqual(reportedVideoFormats(none, "AV_1"), ["AV_1", "HEVC"]);
+  assert.deepEqual(reportedHardware(null, "HEVC", "CPU_ONLY"), [
+    "CPU_ONLY",
+    "PREFER_GPU",
+    "GPU_ONLY",
   ]);
-  assert.deepEqual(
-    reportedHardware("REMOTE_WORKER", null, "HEVC", "CPU_ONLY"),
-    ["CPU_ONLY", "PREFER_GPU", "GPU_ONLY"],
-  );
 });

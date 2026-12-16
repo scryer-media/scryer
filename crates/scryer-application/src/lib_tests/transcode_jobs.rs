@@ -12,7 +12,7 @@ use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
 
 use super::*;
 use crate::transcode_profiles::tests::{simple_audio, simple_video};
-use crate::transcode_profiles::{TranscodeEncoder, TranscodeHardware, TranscodeProfileDraft};
+use crate::transcode_profiles::{TranscodeHardware, TranscodeProfileDraft};
 use crate::transcoding::TranscodeSettings;
 use crate::transcoding::jobs::plan::PlannedEncoder;
 use crate::transcoding::jobs::{
@@ -450,7 +450,6 @@ impl Fixture {
                 TranscodeProfileDraft {
                     name: name.to_string(),
                     kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
-                    encoder: TranscodeEncoder::RemoteWorker,
                     level: Some(crate::transcode_profiles::TranscodeLevel::Intermediate),
                     video: Some(video),
                     audio: Some(audio),
@@ -5163,7 +5162,6 @@ async fn disc_fixture_using(
     let copy_profile = |name: &str, audio| TranscodeProfileDraft {
         name: name.to_string(),
         kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
-        encoder: TranscodeEncoder::RemoteWorker,
         level: Some(crate::transcode_profiles::TranscodeLevel::Intermediate),
         video: None,
         audio,
@@ -5383,7 +5381,6 @@ async fn a_disc_title_is_planned_from_the_profile_the_job_was_queued_with() {
                     TranscodeProfileDraft {
                         name: "Edited".to_string(),
                         kind: edited.kind,
-                        encoder: edited.encoder,
                         level: edited.level,
                         video: edited.video,
                         audio: edited.audio,
@@ -6843,7 +6840,6 @@ async fn a_disabled_instance_refuses_what_starts_or_sets_up_transcoding() {
     let draft = || TranscodeProfileDraft {
         name: "Synthetic".to_string(),
         kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
-        encoder: TranscodeEncoder::RemoteWorker,
         level: Some(crate::transcode_profiles::TranscodeLevel::Simple),
         video: Some(simple_video()),
         audio: Some(simple_audio()),
@@ -7376,7 +7372,6 @@ async fn paused_with_pieces(
             TranscodeProfileDraft {
                 name: "Keep and add stereo".to_string(),
                 kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
-                encoder: TranscodeEncoder::RemoteWorker,
                 level: Some(crate::transcode_profiles::TranscodeLevel::Intermediate),
                 video: Some(video),
                 audio: Some(audio),

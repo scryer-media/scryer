@@ -2235,8 +2235,6 @@ const ru: LocaleDictionary = {
     "Очередь перекодирования заполнена. Дождитесь завершения заданий в очереди.",
   "transcoding.job.reason.queueFullMax":
     "Очередь перекодирования заполнена: в ней не больше {{max}} незавершённых заданий.",
-  "transcoding.job.reason.executorUnavailable":
-    "Ни один обработчик или хост перекодирования пока не может выполнить этот профиль.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Файл ещё не проанализирован, поэтому его дорожки неизвестны. Сначала проанализируйте его.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15823,7 +15821,6 @@ const ru: LocaleDictionary = {
   "transcoding.record.sectionInput": "Входные данные кодировщика",
   "transcoding.record.sectionTool": "Перекодировщик",
   "transcoding.record.profile": "Профиль",
-  "transcoding.record.runsOn": "Где выполняется",
   "transcoding.record.revision": "Ревизия",
   "transcoding.record.videoEncoder": "Видеокодировщик",
   "transcoding.record.rate": "Управление битрейтом",
@@ -15921,7 +15918,6 @@ const ru: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "Битрейт на канал",
   "transcoding.field.channels": "Каналы",
   "transcoding.field.effort": "Усилие",
-  "transcoding.field.encoder": "Кодировщик",
   "transcoding.field.format": "Формат",
   "transcoding.field.hardware": "Оборудование",
   "transcoding.field.byContent":
@@ -15932,7 +15928,6 @@ const ru: LocaleDictionary = {
   "transcoding.field.lossless": "Аудио без потерь",
   "transcoding.field.quality": "Качество",
   "transcoding.field.qualityScale": "Качество (от 1 до 10)",
-  "transcoding.field.rav1e": "Настройки rav1e",
   "transcoding.field.resolution": "Разрешение",
   "transcoding.help.effort":
     "Большее усилие даёт файл меньшего размера при том же качестве, но занимает больше времени.",
@@ -15944,12 +15939,6 @@ const ru: LocaleDictionary = {
     "«Как в источнике» сохраняет исходный размер кадра.",
   "transcoding.help.simpleVideo":
     "На уровне Простой HDR обрабатывается автоматически, а глубину цвета и усилие выбирает Scryer.",
-  "transcoding.encoder.REMOTE_WORKER": "Удалённый обработчик",
-  "transcoding.encoder.IN_SCRYER": "В Scryer",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "Обработчик на другой машине кодирует через ffmpeg и использует аппаратные кодировщики, если они есть.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Scryer сам кодирует в AV1 на машине, где он работает.",
   "transcoding.level.SIMPLE": "Простой",
   "transcoding.level.INTERMEDIATE": "Средний",
   "transcoding.level.EXPERT": "Эксперт",
@@ -16024,23 +16013,8 @@ const ru: LocaleDictionary = {
   "transcoding.audioLanguages.ALL": "Все языки",
   "transcoding.audioLanguages.ORIGINAL_AND_USER":
     "Оригинальный и предпочитаемые языки",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "Психовизуальная",
-  "transcoding.expert.filmGrain": "Плёночное зерно",
-  "transcoding.expert.tune": "Настройка",
-  "transcoding.expert.speed": "Скорость",
-  "transcoding.expert.quantizer": "Квантователь",
-  "transcoding.expert.tiles": "Тайлы",
-  "transcoding.expert.minKeyframeInterval":
-    "Минимальный интервал ключевых кадров",
-  "transcoding.expert.maxKeyframeInterval":
-    "Максимальный интервал ключевых кадров",
-  "transcoding.expert.lowLatency": "Низкая задержка",
   "transcoding.refusal.audioBitrateNotOffered":
     "Такой битрейт аудио недоступен.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "Эти экспертные настройки относятся к другому кодировщику.",
-  "transcoding.refusal.expertValueInvalid": "Значение {{field}} недопустимо.",
   "transcoding.refusal.expertArguments":
     "Эти аргументы ffmpeg не подходят для этого профиля. Проверьте, что в них указан кодировщик профиля.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -16083,10 +16057,6 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "Укажите видеокодировщик через -c:v.",
   "transcoding.refusal.expertEncoderNamed":
     "Замените {{argument}} кодировщиком. Чтобы оставить поток без изменений, оставьте аргументы пустыми.",
-  "transcoding.refusal.formatNotOffered":
-    "Этот формат недоступен для данного кодировщика.",
-  "transcoding.refusal.hardwareNotOffered":
-    "Такой выбор оборудования недоступен для данного кодировщика.",
   "transcoding.refusal.nameRequired": "Введите имя.",
   "transcoding.refusal.nameTooLong": "Имя слишком длинное.",
   "transcoding.refusal.profileInUse":
@@ -16100,8 +16070,6 @@ const ru: LocaleDictionary = {
     "Этот профиль качества больше не существует.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Сохраните этот профиль качества, прежде чем выбирать для него профиль перекодирования.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Кодирование внутри Scryer пока недоступно. Выберите кодировщик, который работает на обработчике.",
   "transcoding.refusal.originalNotChosen":
     "Выберите, сохранять исходный файл или удалять.",
   "transcoding.refusal.settingNotAtLevel":

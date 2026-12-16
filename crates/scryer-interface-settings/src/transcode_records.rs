@@ -14,8 +14,8 @@ use scryer_interface_media::types::Long;
 
 use crate::transcode_jobs::TranscodeJobNoticePayload;
 use crate::transcode_profiles::{
-    TranscodeAudioPayload, TranscodeEncoderValue, TranscodeExpert, TranscodeLevelValue,
-    TranscodeProfileKindValue, TranscodeQualityPresetValue, TranscodeVideoPayload,
+    TranscodeAudioPayload, TranscodeExpert, TranscodeLevelValue, TranscodeProfileKindValue,
+    TranscodeQualityPresetValue, TranscodeVideoPayload,
 };
 
 /// The profile a transcode was planned from, as it stood when it was queued.
@@ -28,8 +28,6 @@ pub struct TranscodeRecordProfilePayload {
     name: String,
     /// Encode, or Remux.
     kind: TranscodeProfileKindValue,
-    /// Where its encode runs.
-    encoder: TranscodeEncoderValue,
     /// How many settings it exposed; null for Remux.
     level: Option<TranscodeLevelValue>,
     /// Null when the video is copied unchanged.
@@ -48,7 +46,6 @@ impl From<ProfileSnapshot> for TranscodeRecordProfilePayload {
             profile_id: ID(value.profile_id),
             name: value.name,
             kind: value.kind.into(),
-            encoder: value.encoder.into(),
             level: value.level.map(Into::into),
             video: value.video.map(Into::into),
             audio: value.audio.map(Into::into),

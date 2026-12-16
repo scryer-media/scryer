@@ -21,9 +21,9 @@ use std::time::Duration;
 use common::{TestContext, wait_until};
 use scryer_application::transcode_profiles::{
     TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels, TranscodeAudioFormat,
-    TranscodeAudioLanguages, TranscodeBitDepth, TranscodeEffort, TranscodeEncoder,
-    TranscodeHardware, TranscodeHdr, TranscodeLevel, TranscodeLosslessAudio, TranscodeProfileDraft,
-    TranscodeProfileKind, TranscodeResolution, TranscodeVideo, TranscodeVideoFormat,
+    TranscodeAudioLanguages, TranscodeBitDepth, TranscodeEffort, TranscodeHardware, TranscodeHdr,
+    TranscodeLevel, TranscodeLosslessAudio, TranscodeProfileDraft, TranscodeProfileKind,
+    TranscodeResolution, TranscodeVideo, TranscodeVideoFormat,
 };
 use scryer_application::transcoding::executors::ExecutorRef;
 use scryer_application::transcoding::jobs::{TranscodeJob, TranscodeJobState, TranscodeSourceMode};
@@ -1060,7 +1060,6 @@ async fn seed_profile(ctx: &TestContext, admin: &scryer_domain::User) -> String 
             TranscodeProfileDraft {
                 name: "Synthetic AV1".to_string(),
                 kind: TranscodeProfileKind::Encode,
-                encoder: TranscodeEncoder::RemoteWorker,
                 level: Some(TranscodeLevel::Intermediate),
                 video: Some(TranscodeVideo {
                     format: TranscodeVideoFormat::Av1,
@@ -1072,7 +1071,6 @@ async fn seed_profile(ctx: &TestContext, admin: &scryer_domain::User) -> String 
                     effort: TranscodeEffort::Slow,
                     hardware: TranscodeHardware::CpuOnly,
                     by_content: true,
-                    rav1e: None,
                 }),
                 audio: Some(TranscodeAudio {
                     action: TranscodeAudioAction::ConvertEveryTrack,

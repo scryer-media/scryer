@@ -7628,8 +7628,6 @@ const ro: LocaleDictionary = {
     "Coada de transcodare este plină. Așteptați să se termine lucrările din coadă.",
   "transcoding.job.reason.queueFullMax":
     "Coada de transcodare este plină: încap cel mult {{max}} lucrări neterminate.",
-  "transcoding.job.reason.executorUnavailable":
-    "Niciun lucrător sau gazdă de transcodare nu poate rula încă acest profil.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Fișierul nu a fost încă analizat, așa că pistele lui nu sunt cunoscute. Analizați-l mai întâi.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15974,7 +15972,6 @@ const ro: LocaleDictionary = {
   "transcoding.record.sectionInput": "Intrarea codificatorului",
   "transcoding.record.sectionTool": "Transcodor",
   "transcoding.record.profile": "Profil",
-  "transcoding.record.runsOn": "Rulează pe",
   "transcoding.record.revision": "Revizie",
   "transcoding.record.videoEncoder": "Codificator video",
   "transcoding.record.rate": "Controlul ratei",
@@ -16073,7 +16070,6 @@ const ro: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "Bitrate pe canal",
   "transcoding.field.channels": "Canale",
   "transcoding.field.effort": "Efort",
-  "transcoding.field.encoder": "Codificator",
   "transcoding.field.format": "Format",
   "transcoding.field.hardware": "Hardware",
   "transcoding.field.byContent":
@@ -16084,7 +16080,6 @@ const ro: LocaleDictionary = {
   "transcoding.field.lossless": "Audio fără pierderi",
   "transcoding.field.quality": "Calitate",
   "transcoding.field.qualityScale": "Calitate (de la 1 la 10)",
-  "transcoding.field.rav1e": "Setări rav1e",
   "transcoding.field.resolution": "Rezoluție",
   "transcoding.help.effort":
     "Mai mult efort produce un fișier mai mic la aceeași calitate și durează mai mult.",
@@ -16096,12 +16091,6 @@ const ro: LocaleDictionary = {
     "„La fel ca sursa” păstrează dimensiunea originală a cadrului.",
   "transcoding.help.simpleVideo":
     "La Simplu, HDR este gestionat automat, iar Scryer alege adâncimea de biți și efortul.",
-  "transcoding.encoder.REMOTE_WORKER": "Lucrător la distanță",
-  "transcoding.encoder.IN_SCRYER": "În Scryer",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "Un lucrător pe care îl rulați pe altă mașină codifică cu ffmpeg, folosind codificatoare hardware acolo unde le are.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Scryer codifică singur AV1, pe mașina pe care rulează.",
   "transcoding.level.SIMPLE": "Simplu",
   "transcoding.level.INTERMEDIATE": "Intermediar",
   "transcoding.level.EXPERT": "Expert",
@@ -16176,22 +16165,8 @@ const ro: LocaleDictionary = {
   "transcoding.audioLanguages.ALL": "Toate limbile",
   "transcoding.audioLanguages.ORIGINAL_AND_USER":
     "Limba originală și limbile preferate",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "Psihovizual",
-  "transcoding.expert.filmGrain": "Granulație de film",
-  "transcoding.expert.tune": "Reglaj",
-  "transcoding.expert.speed": "Viteză",
-  "transcoding.expert.quantizer": "Cuantizator",
-  "transcoding.expert.tiles": "Tile-uri",
-  "transcoding.expert.minKeyframeInterval": "Interval minim între cadre cheie",
-  "transcoding.expert.maxKeyframeInterval": "Interval maxim între cadre cheie",
-  "transcoding.expert.lowLatency": "Latență redusă",
   "transcoding.refusal.audioBitrateNotOffered":
     "Acel bitrate audio nu este oferit.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "Aceste setări expert aparțin celuilalt codificator.",
-  "transcoding.refusal.expertValueInvalid":
-    "{{field}} are o valoare nepermisă.",
   "transcoding.refusal.expertArguments":
     "Aceste argumente ffmpeg nu se potrivesc cu acest profil. Verificați că numesc encoderul profilului.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -16234,10 +16209,6 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "Numiți encoderul video cu -c:v.",
   "transcoding.refusal.expertEncoderNamed":
     "Înlocuiți {{argument}} cu un encoder. Pentru a păstra fluxul așa cum este, lăsați argumentele goale.",
-  "transcoding.refusal.formatNotOffered":
-    "Acel format nu este oferit pentru acest codificator.",
-  "transcoding.refusal.hardwareNotOffered":
-    "Acea opțiune hardware nu este oferită pentru acest codificator.",
   "transcoding.refusal.nameRequired": "Introduceți un nume.",
   "transcoding.refusal.nameTooLong": "Numele este prea lung.",
   "transcoding.refusal.profileInUse":
@@ -16252,8 +16223,6 @@ const ro: LocaleDictionary = {
     "Acest profil de calitate nu mai există.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Salvați acest profil de calitate înainte de a-i alege un profil de transcodare.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Codarea în Scryer nu este încă disponibilă. Alegeți un encoder care rulează pe un lucrător.",
   "transcoding.refusal.originalNotChosen":
     "Alegeți dacă fișierul original este păstrat sau șters.",
   "transcoding.refusal.settingNotAtLevel":

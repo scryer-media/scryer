@@ -6531,7 +6531,6 @@ mod tests {
                 name: "Synthetic".into(),
                 kind: scryer_application::transcode_profiles::TranscodeProfileKind::Remux,
                 level: None,
-                encoder: scryer_application::transcode_profiles::TranscodeEncoder::RemoteWorker,
                 video: None,
                 audio: None,
                 expert: None,

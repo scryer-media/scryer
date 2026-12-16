@@ -7348,8 +7348,6 @@ const tr: LocaleDictionary = {
     "Dönüştürme kuyruğu dolu. Kuyruktaki işlerin bitmesini bekleyin.",
   "transcoding.job.reason.queueFullMax":
     "Dönüştürme kuyruğu dolu: en fazla {{max}} bitmemiş iş alır.",
-  "transcoding.job.reason.executorUnavailable":
-    "Henüz hiçbir dönüştürme çalışanı veya ana bilgisayarı bu profili çalıştıramaz.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Dosya henüz analiz edilmedi, bu yüzden akışları bilinmiyor. Önce analiz edin.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15416,7 +15414,6 @@ const tr: LocaleDictionary = {
   "transcoding.record.sectionInput": "Kodlayıcı girdisi",
   "transcoding.record.sectionTool": "Dönüştürücü",
   "transcoding.record.profile": "Profil",
-  "transcoding.record.runsOn": "Çalıştığı yer",
   "transcoding.record.revision": "Revizyon",
   "transcoding.record.videoEncoder": "Video kodlayıcı",
   "transcoding.record.rate": "Hız denetimi",
@@ -15515,7 +15512,6 @@ const tr: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "Kanal başına bit hızı",
   "transcoding.field.channels": "Kanallar",
   "transcoding.field.effort": "Efor",
-  "transcoding.field.encoder": "Kodlayıcı",
   "transcoding.field.format": "Biçim",
   "transcoding.field.hardware": "Donanım",
   "transcoding.field.byContent": "Kodlayıcı ayarlarını içerik türüne göre seç",
@@ -15525,7 +15521,6 @@ const tr: LocaleDictionary = {
   "transcoding.field.lossless": "Kayıpsız ses",
   "transcoding.field.quality": "Kalite",
   "transcoding.field.qualityScale": "Kalite (1 ile 10 arası)",
-  "transcoding.field.rav1e": "rav1e ayarları",
   "transcoding.field.resolution": "Çözünürlük",
   "transcoding.help.effort":
     "Daha fazla efor aynı kalitede daha küçük bir dosya oluşturur ve daha uzun sürer.",
@@ -15536,12 +15531,6 @@ const tr: LocaleDictionary = {
     "Kaynakla aynı seçeneği özgün kare boyutunu korur.",
   "transcoding.help.simpleVideo":
     "Basit düzeyde HDR otomatik işlenir; bit derinliğini ve eforu Scryer seçer.",
-  "transcoding.encoder.REMOTE_WORKER": "Uzak çalışan",
-  "transcoding.encoder.IN_SCRYER": "Scryer içinde",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "Başka bir makinede çalıştırdığınız bir çalışan ffmpeg ile, varsa donanım kodlayıcılarını kullanarak kodlar.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Scryer AV1'i kendisi, çalıştığı makinede kodlar.",
   "transcoding.level.SIMPLE": "Basit",
   "transcoding.level.INTERMEDIATE": "Orta",
   "transcoding.level.EXPERT": "Uzman",
@@ -15615,21 +15604,7 @@ const tr: LocaleDictionary = {
   "transcoding.audioLanguages.ALL": "Tüm diller",
   "transcoding.audioLanguages.ORIGINAL_AND_USER":
     "Özgün ve tercih edilen diller",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "Psikogörsel",
-  "transcoding.expert.filmGrain": "Film greni",
-  "transcoding.expert.tune": "İnce ayar",
-  "transcoding.expert.speed": "Hız",
-  "transcoding.expert.quantizer": "Nicemleyici",
-  "transcoding.expert.tiles": "Döşemeler",
-  "transcoding.expert.minKeyframeInterval": "En kısa anahtar kare aralığı",
-  "transcoding.expert.maxKeyframeInterval": "En uzun anahtar kare aralığı",
-  "transcoding.expert.lowLatency": "Düşük gecikme",
   "transcoding.refusal.audioBitrateNotOffered": "Bu ses bit hızı sunulmuyor.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "Bu uzman ayarları diğer kodlayıcıya ait.",
-  "transcoding.refusal.expertValueInvalid":
-    "{{field}} izin verilmeyen bir değere sahip.",
   "transcoding.refusal.expertArguments":
     "Bu ffmpeg bağımsız değişkenleri bu profile uymuyor. Profilin kodlayıcısını belirttiklerinden emin olun.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -15672,10 +15647,6 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "Video kodlayıcısını -c:v ile belirtin.",
   "transcoding.refusal.expertEncoderNamed":
     "{{argument}} yerine bir kodlayıcı yazın. Akışı olduğu gibi tutmak için bağımsız değişkenleri boş bırakın.",
-  "transcoding.refusal.formatNotOffered":
-    "Bu biçim bu kodlayıcı için sunulmuyor.",
-  "transcoding.refusal.hardwareNotOffered":
-    "Bu donanım seçimi bu kodlayıcı için sunulmuyor.",
   "transcoding.refusal.nameRequired": "Bir ad girin.",
   "transcoding.refusal.nameTooLong": "Ad çok uzun.",
   "transcoding.refusal.profileInUse":
@@ -15688,8 +15659,6 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotFound": "Bu kalite profili artık yok.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Bu kalite profili için bir dönüştürme profili seçmeden önce onu kaydedin.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Scryer içinde kodlama henüz kullanılamıyor. Bir çalışanda çalışan bir kodlayıcı seçin.",
   "transcoding.refusal.originalNotChosen":
     "Özgün dosyanın korunacağını mı yoksa silineceğini mi seçin.",
   "transcoding.refusal.settingNotAtLevel": "{{field}} bu düzeyde kullanılamaz.",

@@ -7352,8 +7352,6 @@ const en: LocaleDictionary = {
     "The transcode queue is full. Wait for queued jobs to finish.",
   "transcoding.job.reason.queueFullMax":
     "The transcode queue is full: it holds at most {{max}} jobs that have not finished.",
-  "transcoding.job.reason.executorUnavailable":
-    "No transcode worker or host can run this profile yet.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "The file has not been analyzed yet, so its streams are not known. Analyze it first.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15361,7 +15359,6 @@ const en: LocaleDictionary = {
   "transcoding.record.sectionInput": "Encoder input",
   "transcoding.record.sectionTool": "Transcoder",
   "transcoding.record.profile": "Profile",
-  "transcoding.record.runsOn": "Runs on",
   "transcoding.record.revision": "Revision",
   "transcoding.record.videoEncoder": "Video encoder",
   "transcoding.record.rate": "Rate control",
@@ -15458,7 +15455,6 @@ const en: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "Bitrate per channel",
   "transcoding.field.channels": "Channels",
   "transcoding.field.effort": "Effort",
-  "transcoding.field.encoder": "Encoder",
   "transcoding.field.format": "Format",
   "transcoding.field.hardware": "Hardware",
   "transcoding.field.byContent": "Choose encoder settings by content type",
@@ -15468,7 +15464,6 @@ const en: LocaleDictionary = {
   "transcoding.field.lossless": "Lossless audio",
   "transcoding.field.quality": "Quality",
   "transcoding.field.qualityScale": "Quality (1 to 10)",
-  "transcoding.field.rav1e": "rav1e settings",
   "transcoding.field.resolution": "Resolution",
   "transcoding.help.effort":
     "More effort makes a smaller file at the same quality, and takes longer.",
@@ -15480,12 +15475,6 @@ const en: LocaleDictionary = {
     "Same as source keeps the original frame size.",
   "transcoding.help.simpleVideo":
     "At Simple, HDR is handled automatically, and Scryer picks the bit depth and effort.",
-  "transcoding.encoder.REMOTE_WORKER": "Remote worker",
-  "transcoding.encoder.IN_SCRYER": "In Scryer",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "A worker you run on another machine encodes with ffmpeg, using hardware encoders where it has them.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Scryer encodes AV1 itself, on the machine it runs on.",
   "transcoding.level.SIMPLE": "Simple",
   "transcoding.level.INTERMEDIATE": "Intermediate",
   "transcoding.level.EXPERT": "Expert",
@@ -15558,22 +15547,8 @@ const en: LocaleDictionary = {
   "transcoding.audioLanguages.ALL": "All languages",
   "transcoding.audioLanguages.ORIGINAL_AND_USER":
     "Original and preferred languages",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "Psychovisual",
-  "transcoding.expert.filmGrain": "Film grain",
-  "transcoding.expert.tune": "Tuning",
-  "transcoding.expert.speed": "Speed",
-  "transcoding.expert.quantizer": "Quantizer",
-  "transcoding.expert.tiles": "Tiles",
-  "transcoding.expert.minKeyframeInterval": "Minimum keyframe interval",
-  "transcoding.expert.maxKeyframeInterval": "Maximum keyframe interval",
-  "transcoding.expert.lowLatency": "Low latency",
   "transcoding.refusal.audioBitrateNotOffered":
     "That audio bitrate is not offered.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "These expert settings belong to the other encoder.",
-  "transcoding.refusal.expertValueInvalid":
-    "{{field}} has a value that is not allowed.",
   "transcoding.refusal.expertArguments":
     "These ffmpeg arguments do not fit this profile. Check that they name the profile's encoder.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -15616,10 +15591,6 @@ const en: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "Name the video encoder with -c:v.",
   "transcoding.refusal.expertEncoderNamed":
     "Replace {{argument}} with an encoder. To keep the stream as it is, leave the arguments empty.",
-  "transcoding.refusal.formatNotOffered":
-    "That format is not offered for this encoder.",
-  "transcoding.refusal.hardwareNotOffered":
-    "That hardware choice is not offered for this encoder.",
   "transcoding.refusal.nameRequired": "Enter a name.",
   "transcoding.refusal.nameTooLong": "The name is too long.",
   "transcoding.refusal.profileInUse":
@@ -15633,8 +15604,6 @@ const en: LocaleDictionary = {
     "This quality profile no longer exists.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Save this quality profile before choosing a transcode profile for it.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Encoding inside Scryer is not available yet. Choose an encoder that runs on a worker.",
   "transcoding.refusal.originalNotChosen":
     "Choose whether the original file is kept or deleted.",
   "transcoding.refusal.settingNotAtLevel":

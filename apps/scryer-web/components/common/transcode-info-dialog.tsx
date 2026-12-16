@@ -20,7 +20,6 @@ import {
 } from "@/lib/graphql/transcoding";
 import { useSessionUser } from "@/lib/hooks/use-auth";
 import { copyText } from "@/lib/utils/clipboard";
-import { RAV1E_KEYS, expertEntries } from "@/lib/utils/transcode-record-rows";
 import { APP_PERMISSIONS, hasAppPermission } from "@/lib/utils/permissions";
 import {
   transcodeErrorMessage,
@@ -290,29 +289,8 @@ function profileRows(record: TranscodeRecord, t: Translate): Row[] {
           },
         ]
       : []),
-    {
-      label: t("transcoding.record.runsOn"),
-      value: t(`transcoding.encoder.${profile.encoder}`),
-    },
     { label: t("transcoding.record.revision"), value: profile.revision },
   ];
-}
-
-function expertRows(
-  settings: object | null,
-  keys: readonly string[],
-  t: Translate,
-  enumPrefix: Record<string, string> = {},
-): Row[] {
-  return expertEntries(settings, keys).map(({ key, value }) => ({
-    label: t(`transcoding.expert.${key}`),
-    value:
-      value === true
-        ? t("label.yes")
-        : Object.hasOwn(enumPrefix, key)
-          ? t(`${enumPrefix[key]}.${String(value)}`)
-          : String(value),
-  }));
 }
 
 function videoRows(
@@ -362,9 +340,6 @@ function videoRows(
       label: t("transcoding.field.byContent"),
       value: video.byContent ? t("label.yes") : t("label.no"),
     },
-    ...expertRows(video.rav1E, RAV1E_KEYS, t, {
-      tune: "transcoding.rav1eTune",
-    }),
   );
   return rows;
 }

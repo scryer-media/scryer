@@ -1,7 +1,5 @@
 import type { ScheduleWeekdayValue } from "../types/scripts.ts";
 
-/** Where a transcode profile's encodes run. */
-export type TranscodeEncoder = "IN_SCRYER" | "REMOTE_WORKER";
 /** How many of a profile's settings the editor offers. */
 export type TranscodeLevel = "SIMPLE" | "INTERMEDIATE" | "EXPERT";
 export type TranscodeVideoFormat = "AV_1" | "HEVC";
@@ -19,20 +17,8 @@ export type TranscodeAudioChannels =
   "STEREO" | "SAME_AS_SOURCE" | "SURROUND_51";
 export type TranscodeLosslessAudio = "KEEP" | "CONVERT";
 export type TranscodeAudioLanguages = "ALL" | "ORIGINAL_AND_USER";
-export type Rav1eTune = "PSNR" | "PSYCHOVISUAL";
 /** What happens to the original file once its transcode is in the library. */
 export type TranscodeOriginal = "KEEP" | "DELETE";
-
-export type Rav1eSettings = {
-  speed: number | null;
-  quantizer: number | null;
-  tiles: number | null;
-  minKeyframeInterval: number | null;
-  maxKeyframeInterval: number | null;
-  tune: Rav1eTune | null;
-  filmGrain: number | null;
-  lowLatency: boolean;
-};
 
 export type TranscodeVideo = {
   format: TranscodeVideoFormat;
@@ -44,11 +30,6 @@ export type TranscodeVideo = {
   effort: TranscodeEffort;
   hardware: TranscodeHardware;
   byContent: boolean;
-};
-
-/** A transcode record's video settings, which may carry rav1e's own. */
-export type TranscodeRecordVideo = TranscodeVideo & {
-  rav1E: Rav1eSettings | null;
 };
 
 export type TranscodeAudio = {
@@ -74,7 +55,6 @@ export type TranscodeProfile = {
   id: string;
   name: string;
   kind: TranscodeProfileKind;
-  encoder: TranscodeEncoder;
   /** Null for a Remux profile. */
   level: TranscodeLevel | null;
   video: TranscodeVideo | null;
@@ -379,7 +359,6 @@ const PROFILE_FIELDS = `
     id
     name
     kind
-    encoder
     level
     video {
       format resolution qualityPreset qualityScale hdr bitDepth effort hardware
@@ -421,7 +400,7 @@ export const TRANSCODE_WORKER_FIELDS = `
     dispatchRefusalReason
     cpuThreads { mode count }`;
 
-/** The profiles table: every profile, what uses it, and the encoders offered. */
+/** The profiles table: every profile, what uses it, and the video choices. */
 /** The id of Scryer's own worker. */
 export const LOCAL_TRANSCODE_WORKER_ID = "local";
 
@@ -446,7 +425,6 @@ export const transcodeProfilesQuery = `query TranscodeProfiles {
       rules { id name }
     }
   }
-  transcodeProfileEncoders
   transcodeProfileVideoChoices {
     machines { id name }
     formats { format softwareMachineIds hardwareMachineIds hardwareEncoders }
@@ -508,9 +486,8 @@ export type TranscodeRecord = {
   run: number;
   profile: {
     name: string;
-    encoder: TranscodeEncoder;
     level: TranscodeLevel | null;
-    video: TranscodeRecordVideo | null;
+    video: TranscodeVideo | null;
     audio: TranscodeAudio | null;
     revision: number;
   };
@@ -571,16 +548,11 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
     run
     profile {
       name
-      encoder
       level
       revision
       video {
         format resolution qualityPreset qualityScale hdr bitDepth effort hardware
         byContent
-        rav1E {
-          speed quantizer tiles minKeyframeInterval maxKeyframeInterval tune
-          filmGrain lowLatency
-        }
       }
       audio {
         action format qualityPreset bitratePerChannelKbps channels lossless languages

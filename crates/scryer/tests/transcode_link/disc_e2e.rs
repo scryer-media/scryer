@@ -35,8 +35,8 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::transcode_profiles::{
-    TranscodeEffort, TranscodeEncoder, TranscodeHdr, TranscodeLevel, TranscodeOriginal,
-    TranscodeProfileDraft, TranscodeProfileKind, TranscodeVideo,
+    TranscodeEffort, TranscodeHdr, TranscodeLevel, TranscodeOriginal, TranscodeProfileDraft,
+    TranscodeProfileKind, TranscodeVideo,
 };
 use scryer_application::transcoding::jobs::disc::{DiscRemux, DiscStage, DiscTrackKind};
 use scryer_application::transcoding::jobs::resume::{
@@ -469,7 +469,6 @@ fn av1_draft() -> TranscodeProfileDraft {
     TranscodeProfileDraft {
         name: "AV1".to_string(),
         kind: TranscodeProfileKind::Encode,
-        encoder: TranscodeEncoder::RemoteWorker,
         level: Some(TranscodeLevel::Intermediate),
         video: Some(TranscodeVideo {
             format: scryer_application::transcode_profiles::TranscodeVideoFormat::Av1,
@@ -481,7 +480,6 @@ fn av1_draft() -> TranscodeProfileDraft {
             effort: TranscodeEffort::Fast,
             hardware: scryer_application::transcode_profiles::TranscodeHardware::PreferGpu,
             by_content: false,
-            rav1e: None,
         }),
         audio: None,
         expert: None,
@@ -493,7 +491,6 @@ fn remux_draft() -> TranscodeProfileDraft {
     TranscodeProfileDraft {
         name: "Remux".to_string(),
         kind: TranscodeProfileKind::Remux,
-        encoder: TranscodeEncoder::RemoteWorker,
         level: None,
         video: None,
         audio: None,

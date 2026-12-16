@@ -1,14 +1,14 @@
 use async_trait::async_trait;
 use scryer_application::transcode_profiles::{
-    QualityProfileTranscoding, TranscodeEncoder, TranscodeLevel, TranscodeOriginal,
-    TranscodeProfile, TranscodeProfileKind, TranscodeProfileRepository, in_use, name_taken,
-    not_found,
+    QualityProfileTranscoding, TranscodeLevel, TranscodeOriginal, TranscodeProfile,
+    TranscodeProfileKind, TranscodeProfileRepository, in_use, name_taken, not_found,
 };
 use scryer_application::{AppError, AppResult};
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
 
-const TRANSCODE_PROFILE_COLUMNS: &str = "id, name, kind, encoder, level, video_json, audio_json, expert_json, revision, created_at, updated_at";
+const TRANSCODE_PROFILE_COLUMNS: &str =
+    "id, name, kind, level, video_json, audio_json, expert_json, revision, created_at, updated_at";
 
 const NAME_CONFLICT_SQL: &str =
     "SELECT id FROM transcode_profiles WHERE LOWER(name) = LOWER({}) AND id <> {}";
@@ -64,9 +64,9 @@ impl TranscodeProfileRepository for TranscodeProfileStore {
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "INSERT INTO transcode_profiles (
-                         id, name, kind, encoder, level, video_json, audio_json,
+                         id, name, kind, level, video_json, audio_json,
                          expert_json, revision, created_at, updated_at
-                     ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
+                     ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
                     &args,
                 )
                 .await?;
@@ -90,7 +90,7 @@ impl TranscodeProfileRepository for TranscodeProfileStore {
                 let rows = SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "UPDATE transcode_profiles SET
-                         name = {}, kind = {}, encoder = {}, level = {}, video_json = {},
+                         name = {}, kind = {}, level = {}, video_json = {},
                          audio_json = {}, expert_json = {}, revision = {}, updated_at = {}
                      WHERE id = {}",
                     &args,
@@ -247,7 +247,7 @@ async fn ensure_unique_name(exec: SqlExec<'_, '_>, name: &str, id: &str) -> AppR
     Ok(())
 }
 
-/// Every column in table order: id, name, kind, encoder, level, video,
+/// Every column in table order: id, name, kind, level, video,
 /// audio, expert, revision, created_at, updated_at.
 fn profile_args(profile: &TranscodeProfile) -> AppResult<Vec<SqlArg>> {
     fn json<T: serde::Serialize>(value: Option<&T>) -> AppResult<SqlArg> {
@@ -262,7 +262,6 @@ fn profile_args(profile: &TranscodeProfile) -> AppResult<Vec<SqlArg>> {
         SqlArg::Text(profile.id.clone()),
         SqlArg::Text(profile.name.clone()),
         SqlArg::Text(profile.kind.as_str().to_string()),
-        SqlArg::Text(profile.encoder.as_str().to_string()),
         SqlArg::OptText(profile.level.map(|level| level.as_str().to_string())),
         json(profile.video.as_ref())?,
         json(profile.audio.as_ref())?,
@@ -281,7 +280,6 @@ fn encode_err(error: serde_json::Error) -> AppError {
 
 fn row_to_profile(row: &SqlRow) -> AppResult<TranscodeProfile> {
     let kind = row.text("kind")?;
-    let encoder = row.text("encoder")?;
     let level = row.opt_text("level")?;
     fn decode<T: serde::de::DeserializeOwned>(
         row: &SqlRow,
@@ -298,8 +296,6 @@ fn row_to_profile(row: &SqlRow) -> AppResult<TranscodeProfile> {
         name: row.text("name")?,
         kind: TranscodeProfileKind::from_stored(&kind)
             .ok_or_else(|| repo_err(format!("unknown stored transcode profile kind {kind:?}")))?,
-        encoder: TranscodeEncoder::from_stored(&encoder)
-            .ok_or_else(|| repo_err(format!("unknown stored transcode encoder {encoder:?}")))?,
         level: level
             .map(|level| {
                 TranscodeLevel::from_stored(&level)

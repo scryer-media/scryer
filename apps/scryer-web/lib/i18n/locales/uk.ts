@@ -7492,8 +7492,6 @@ const uk: LocaleDictionary = {
     "Черга транскодування заповнена. Дочекайтеся завершення завдань у черзі.",
   "transcoding.job.reason.queueFullMax":
     "Черга транскодування заповнена: у ній не більше {{max}} незавершених завдань.",
-  "transcoding.job.reason.executorUnavailable":
-    "Жоден обробник чи хост транскодування поки не може виконати цей профіль.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Файл ще не проаналізовано, тож його доріжки невідомі. Спочатку проаналізуйте його.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15702,7 +15700,6 @@ const uk: LocaleDictionary = {
   "transcoding.record.sectionInput": "Вхід кодувальника",
   "transcoding.record.sectionTool": "Перекодувальник",
   "transcoding.record.profile": "Профіль",
-  "transcoding.record.runsOn": "Виконується на",
   "transcoding.record.revision": "Ревізія",
   "transcoding.record.videoEncoder": "Відеокодувальник",
   "transcoding.record.rate": "Керування бітрейтом",
@@ -15801,7 +15798,6 @@ const uk: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "Бітрейт на канал",
   "transcoding.field.channels": "Канали",
   "transcoding.field.effort": "Зусилля",
-  "transcoding.field.encoder": "Кодувальник",
   "transcoding.field.format": "Формат",
   "transcoding.field.hardware": "Апаратне забезпечення",
   "transcoding.field.byContent":
@@ -15812,7 +15808,6 @@ const uk: LocaleDictionary = {
   "transcoding.field.lossless": "Аудіо без втрат",
   "transcoding.field.quality": "Якість",
   "transcoding.field.qualityScale": "Якість (від 1 до 10)",
-  "transcoding.field.rav1e": "Налаштування rav1e",
   "transcoding.field.resolution": "Роздільність",
   "transcoding.help.effort":
     "Більше зусиль дає менший файл за тієї самої якості, але триває довше.",
@@ -15823,12 +15818,6 @@ const uk: LocaleDictionary = {
     "«Як у джерела» зберігає оригінальний розмір кадру.",
   "transcoding.help.simpleVideo":
     "На рівні Простий HDR обробляється автоматично, а глибину кольору та зусилля вибирає Scryer.",
-  "transcoding.encoder.REMOTE_WORKER": "Віддалений обробник",
-  "transcoding.encoder.IN_SCRYER": "У Scryer",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "Обробник, який ви запускаєте на іншій машині, кодує за допомогою ffmpeg, використовуючи апаратні кодувальники, якщо вони є.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Scryer сам кодує AV1 на машині, на якій працює.",
   "transcoding.level.SIMPLE": "Простий",
   "transcoding.level.INTERMEDIATE": "Середній",
   "transcoding.level.EXPERT": "Експертний",
@@ -15902,24 +15891,8 @@ const uk: LocaleDictionary = {
   "transcoding.audioLanguages.ALL": "Усі мови",
   "transcoding.audioLanguages.ORIGINAL_AND_USER":
     "Мова оригіналу й бажані мови",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "Психовізуальне",
-  "transcoding.expert.filmGrain": "Зернистість плівки",
-  "transcoding.expert.tune": "Налаштування",
-  "transcoding.expert.speed": "Швидкість",
-  "transcoding.expert.quantizer": "Квантувальник",
-  "transcoding.expert.tiles": "Тайли",
-  "transcoding.expert.minKeyframeInterval":
-    "Мінімальний інтервал ключових кадрів",
-  "transcoding.expert.maxKeyframeInterval":
-    "Максимальний інтервал ключових кадрів",
-  "transcoding.expert.lowLatency": "Низька затримка",
   "transcoding.refusal.audioBitrateNotOffered":
     "Такий бітрейт аудіо не пропонується.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "Ці експертні налаштування належать іншому кодувальнику.",
-  "transcoding.refusal.expertValueInvalid":
-    "{{field}} має недозволене значення.",
   "transcoding.refusal.expertArguments":
     "Ці аргументи ffmpeg не підходять для цього профілю. Перевірте, що в них вказано кодувальник профілю.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -15962,10 +15935,6 @@ const uk: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "Вкажіть відеокодувальник через -c:v.",
   "transcoding.refusal.expertEncoderNamed":
     "Замініть {{argument}} кодувальником. Щоб залишити потік без змін, залиште аргументи порожніми.",
-  "transcoding.refusal.formatNotOffered":
-    "Цей формат не пропонується для цього кодувальника.",
-  "transcoding.refusal.hardwareNotOffered":
-    "Цей вибір апаратного забезпечення не пропонується для цього кодувальника.",
   "transcoding.refusal.nameRequired": "Введіть назву.",
   "transcoding.refusal.nameTooLong": "Назва задовга.",
   "transcoding.refusal.profileInUse":
@@ -15979,8 +15948,6 @@ const uk: LocaleDictionary = {
     "Цього профілю якості більше не існує.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Збережіть цей профіль якості, перш ніж вибирати для нього профіль перекодування.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Кодування всередині Scryer поки недоступне. Виберіть кодувальник, що працює на обробнику.",
   "transcoding.refusal.originalNotChosen":
     "Виберіть, зберегти чи видалити оригінальний файл.",
   "transcoding.refusal.settingNotAtLevel":

@@ -7699,8 +7699,6 @@ const nl: LocaleDictionary = {
     "De transcodeerwachtrij is vol. Wacht tot taken in de wachtrij klaar zijn.",
   "transcoding.job.reason.queueFullMax":
     "De transcodeerwachtrij is vol: er passen hoogstens {{max}} onvoltooide taken in.",
-  "transcoding.job.reason.executorUnavailable":
-    "Nog geen transcodeer-worker of -host kan dit profiel uitvoeren.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Het bestand is nog niet geanalyseerd, dus de sporen zijn onbekend. Analyseer het eerst.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15729,7 +15727,6 @@ const nl: LocaleDictionary = {
   "transcoding.record.sectionInput": "Encoderinvoer",
   "transcoding.record.sectionTool": "Transcoder",
   "transcoding.record.profile": "Profiel",
-  "transcoding.record.runsOn": "Draait op",
   "transcoding.record.revision": "Revisie",
   "transcoding.record.videoEncoder": "Video-encoder",
   "transcoding.record.rate": "Bitrateregeling",
@@ -15828,7 +15825,6 @@ const nl: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "Bitrate per kanaal",
   "transcoding.field.channels": "Kanalen",
   "transcoding.field.effort": "Inspanning",
-  "transcoding.field.encoder": "Encoder",
   "transcoding.field.format": "Formaat",
   "transcoding.field.hardware": "Hardware",
   "transcoding.field.byContent":
@@ -15839,7 +15835,6 @@ const nl: LocaleDictionary = {
   "transcoding.field.lossless": "Lossless audio",
   "transcoding.field.quality": "Kwaliteit",
   "transcoding.field.qualityScale": "Kwaliteit (1 tot 10)",
-  "transcoding.field.rav1e": "rav1e-instellingen",
   "transcoding.field.resolution": "Resolutie",
   "transcoding.help.effort":
     "Meer inspanning geeft een kleiner bestand bij dezelfde kwaliteit, maar duurt langer.",
@@ -15851,12 +15846,6 @@ const nl: LocaleDictionary = {
     "‘Zelfde als bron’ behoudt de oorspronkelijke beeldgrootte.",
   "transcoding.help.simpleVideo":
     "Bij Eenvoudig wordt HDR automatisch afgehandeld en kiest Scryer de bitdiepte en inspanning.",
-  "transcoding.encoder.REMOTE_WORKER": "Externe worker",
-  "transcoding.encoder.IN_SCRYER": "In Scryer",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "Een worker die je op een andere machine draait, encodeert met ffmpeg en gebruikt hardware-encoders als die er zijn.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Scryer encodeert zelf naar AV1, op de machine waarop het draait.",
   "transcoding.level.SIMPLE": "Eenvoudig",
   "transcoding.level.INTERMEDIATE": "Gemiddeld",
   "transcoding.level.EXPERT": "Expert",
@@ -15930,22 +15919,8 @@ const nl: LocaleDictionary = {
   "transcoding.lossless.CONVERT": "Lossless sporen omzetten",
   "transcoding.audioLanguages.ALL": "Alle talen",
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "Originele en voorkeurstalen",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "Psychovisueel",
-  "transcoding.expert.filmGrain": "Filmkorrel",
-  "transcoding.expert.tune": "Afstemming",
-  "transcoding.expert.speed": "Snelheid",
-  "transcoding.expert.quantizer": "Quantizer",
-  "transcoding.expert.tiles": "Tegels",
-  "transcoding.expert.minKeyframeInterval": "Minimaal keyframe-interval",
-  "transcoding.expert.maxKeyframeInterval": "Maximaal keyframe-interval",
-  "transcoding.expert.lowLatency": "Lage latentie",
   "transcoding.refusal.audioBitrateNotOffered":
     "Die audiobitrate wordt niet aangeboden.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "Deze expertinstellingen horen bij de andere encoder.",
-  "transcoding.refusal.expertValueInvalid":
-    "{{field}} heeft een waarde die niet is toegestaan.",
   "transcoding.refusal.expertArguments":
     "Deze ffmpeg-argumenten passen niet bij dit profiel. Controleer of ze de encoder van het profiel noemen.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -15988,10 +15963,6 @@ const nl: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "Noem de video-encoder met -c:v.",
   "transcoding.refusal.expertEncoderNamed":
     "Vervang {{argument}} door een encoder. Laat de argumenten leeg om de stream te houden zoals hij is.",
-  "transcoding.refusal.formatNotOffered":
-    "Dat formaat wordt voor deze encoder niet aangeboden.",
-  "transcoding.refusal.hardwareNotOffered":
-    "Die hardwarekeuze wordt voor deze encoder niet aangeboden.",
   "transcoding.refusal.nameRequired": "Voer een naam in.",
   "transcoding.refusal.nameTooLong": "De naam is te lang.",
   "transcoding.refusal.profileInUse":
@@ -16006,8 +15977,6 @@ const nl: LocaleDictionary = {
     "Dit kwaliteitsprofiel bestaat niet meer.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Sla dit kwaliteitsprofiel op voordat je er een transcodeerprofiel voor kiest.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Coderen binnen Scryer is nog niet beschikbaar. Kies een encoder die op een worker draait.",
   "transcoding.refusal.originalNotChosen":
     "Kies of het originele bestand behouden of verwijderd wordt.",
   "transcoding.refusal.settingNotAtLevel":

@@ -7508,8 +7508,6 @@ const hu: LocaleDictionary = {
     "Az átkódolási sor megtelt. Várja meg, amíg a sorban lévő feladatok befejeződnek.",
   "transcoding.job.reason.queueFullMax":
     "Az átkódolási sor megtelt: legfeljebb {{max}} be nem fejezett feladatot tartalmazhat.",
-  "transcoding.job.reason.executorUnavailable":
-    "Ezt a profilt még egyetlen átkódoló feldolgozó vagy gazdagép sem tudja futtatni.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "A fájl még nincs elemezve, így a sávjai nem ismertek. Előbb elemezze.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15686,7 +15684,6 @@ const hu: LocaleDictionary = {
   "transcoding.record.sectionInput": "Kódoló bemenete",
   "transcoding.record.sectionTool": "Átkódoló",
   "transcoding.record.profile": "Profil",
-  "transcoding.record.runsOn": "Futtatás helye",
   "transcoding.record.revision": "Revízió",
   "transcoding.record.videoEncoder": "Videokódoló",
   "transcoding.record.rate": "Bitrátaszabályozás",
@@ -15784,7 +15781,6 @@ const hu: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "Bitráta csatornánként",
   "transcoding.field.channels": "Csatornák",
   "transcoding.field.effort": "Ráfordítás",
-  "transcoding.field.encoder": "Kódoló",
   "transcoding.field.format": "Formátum",
   "transcoding.field.hardware": "Hardver",
   "transcoding.field.byContent":
@@ -15795,7 +15791,6 @@ const hu: LocaleDictionary = {
   "transcoding.field.lossless": "Veszteségmentes hang",
   "transcoding.field.quality": "Minőség",
   "transcoding.field.qualityScale": "Minőség (1–10)",
-  "transcoding.field.rav1e": "rav1e-beállítások",
   "transcoding.field.resolution": "Felbontás",
   "transcoding.help.effort":
     "Nagyobb ráfordítással azonos minőség mellett kisebb fájl készül, de tovább tart.",
@@ -15807,12 +15802,6 @@ const hu: LocaleDictionary = {
     "Az „Ugyanaz, mint a forrás” megtartja az eredeti képméretet.",
   "transcoding.help.simpleVideo":
     "Az Egyszerű szinten a HDR kezelése automatikus, a bitmélységet és a ráfordítást a Scryer választja.",
-  "transcoding.encoder.REMOTE_WORKER": "Távoli feldolgozó",
-  "transcoding.encoder.IN_SCRYER": "A Scryerben",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "Egy Ön által másik gépen futtatott feldolgozó kódol ffmpeg-gel, ahol van, hardveres kódolókkal.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "A Scryer maga kódol AV1-be, azon a gépen, amelyen fut.",
   "transcoding.level.SIMPLE": "Egyszerű",
   "transcoding.level.INTERMEDIATE": "Középhaladó",
   "transcoding.level.EXPERT": "Szakértő",
@@ -15887,21 +15876,8 @@ const hu: LocaleDictionary = {
   "transcoding.audioLanguages.ALL": "Minden nyelv",
   "transcoding.audioLanguages.ORIGINAL_AND_USER":
     "Eredeti és előnyben részesített nyelvek",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "Pszichovizuális",
-  "transcoding.expert.filmGrain": "Filmszemcse",
-  "transcoding.expert.tune": "Hangolás",
-  "transcoding.expert.speed": "Sebesség",
-  "transcoding.expert.quantizer": "Kvantáló",
-  "transcoding.expert.tiles": "Csempék",
-  "transcoding.expert.minKeyframeInterval": "Minimális kulcskocka-időköz",
-  "transcoding.expert.maxKeyframeInterval": "Maximális kulcskocka-időköz",
-  "transcoding.expert.lowLatency": "Alacsony késleltetés",
   "transcoding.refusal.audioBitrateNotOffered":
     "Ez a hangbitráta nem választható.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "Ezek a szakértői beállítások a másik kódolóhoz tartoznak.",
-  "transcoding.refusal.expertValueInvalid": "{{field}}: nem megengedett érték.",
   "transcoding.refusal.expertArguments":
     "Ezek az ffmpeg-argumentumok nem illenek ehhez a profilhoz. Ellenőrizze, hogy a profil kódolóját nevezik-e meg.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -15945,10 +15921,6 @@ const hu: LocaleDictionary = {
     "Nevezze meg a videókódolót a -c:v opcióval.",
   "transcoding.refusal.expertEncoderNamed":
     "Cserélje a(z) {{argument}} értéket egy kódolóra. Ha a folyamot változatlanul szeretné megtartani, hagyja üresen az argumentumokat.",
-  "transcoding.refusal.formatNotOffered":
-    "Ez a formátum nem választható ennél a kódolónál.",
-  "transcoding.refusal.hardwareNotOffered":
-    "Ez a hardverválasztás nem érhető el ennél a kódolónál.",
   "transcoding.refusal.nameRequired": "Adjon meg egy nevet.",
   "transcoding.refusal.nameTooLong": "A név túl hosszú.",
   "transcoding.refusal.profileInUse":
@@ -15963,8 +15935,6 @@ const hu: LocaleDictionary = {
     "Ez a minőségi profil már nem létezik.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Mentse a minőségi profilt, mielőtt átkódolási profilt választ hozzá.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "A Scryeren belüli kódolás még nem érhető el. Válasszon feldolgozón futó kódolót.",
   "transcoding.refusal.originalNotChosen":
     "Válassza ki, hogy az eredeti fájl megmaradjon vagy törlődjön.",
   "transcoding.refusal.settingNotAtLevel":

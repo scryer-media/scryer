@@ -30,16 +30,6 @@ pub const QUALITY_SCALE: std::ops::RangeInclusive<u8> = 1..=10;
 /// The audio bitrates per channel offered at Intermediate and Expert, in kbit/s.
 pub const AUDIO_BITRATES_PER_CHANNEL_KBPS: &[u16] = &[32, 48, 64, 80, 96, 128, 160];
 
-/// Where a profile's encode runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TranscodeEncoder {
-    /// rav1e, in the Scryer process. AV1 only.
-    InScryer,
-    /// ffmpeg on a remote worker. AV1 or HEVC.
-    RemoteWorker,
-}
-
 /// What a profile does with the files it is given.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -92,53 +82,7 @@ macro_rules! stored_tokens {
     };
 }
 
-stored_tokens!(TranscodeEncoder { InScryer => "in_scryer", RemoteWorker => "remote_worker" });
 stored_tokens!(TranscodeProfileKind { Encode => "encode", Remux => "remux" });
-
-impl TranscodeEncoder {
-    /// Whether the encode runs on Scryer's own hardware.
-    pub fn runs_on_this_host(self) -> bool {
-        match self {
-            Self::InScryer => true,
-            Self::RemoteWorker => false,
-        }
-    }
-
-    /// Whether Scryer can run this encoder's jobs. Encoding in Scryer is to
-    /// be done in a future phase: the choice is kept in the model and is
-    /// offered to no profile until then.
-    pub fn is_built(self) -> bool {
-        match self {
-            Self::InScryer => false,
-            Self::RemoteWorker => true,
-        }
-    }
-}
-
-/// The encoders a new profile may name: those Scryer can run.
-pub fn encoders_offered() -> Vec<TranscodeEncoder> {
-    TranscodeEncoder::ALL
-        .iter()
-        .copied()
-        .filter(|encoder| encoder.is_built())
-        .collect()
-}
-
-/// Refuse a profile that newly names an encoder Scryer cannot run. `saved`
-/// is the encoder the profile already has, which it may keep.
-fn ensure_encoder_offered(
-    encoder: TranscodeEncoder,
-    saved: Option<TranscodeEncoder>,
-) -> AppResult<()> {
-    if saved == Some(encoder) || encoders_offered().contains(&encoder) {
-        return Ok(());
-    }
-    Err(refused(
-        refusal::ENCODER_NOT_AVAILABLE_ON_HOST,
-        "encoder",
-        "Encoding in Scryer is not available yet; choose an encoder that runs remotely.",
-    ))
-}
 
 /// A machine this instance encodes on, as the video choices name it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -343,30 +287,8 @@ pub enum TranscodeAudioLanguages {
     OriginalAndUser,
 }
 
-/// rav1e's tuning target.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Rav1eTune {
-    Psnr,
-    Psychovisual,
-}
-
 /// The largest rate-control buffer a planned encode is given, kbit.
 pub const MAX_RATE_BUFFER_KBITS: u32 = 4_000_000;
-
-/// rav1e's settings, named, for an Expert in-Scryer profile.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Rav1eSettings {
-    pub speed: Option<u8>,
-    pub quantizer: Option<u8>,
-    pub tiles: Option<u16>,
-    pub min_keyframe_interval: Option<u32>,
-    pub max_keyframe_interval: Option<u32>,
-    pub tune: Option<Rav1eTune>,
-    pub film_grain: Option<u8>,
-    pub low_latency: bool,
-}
 
 /// An Expert profile's own ffmpeg arguments, one text for the video and one
 /// for the audio, split and checked by [`check_expert_side`]. A
@@ -473,8 +395,6 @@ pub struct TranscodeVideo {
     /// ([`crate::transcoding::tuning`]). Always on at Simple, a choice at
     /// Intermediate, and never at Expert.
     pub by_content: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rav1e: Option<Rav1eSettings>,
 }
 
 /// How a profile converts audio.
@@ -498,7 +418,6 @@ pub struct TranscodeAudio {
 pub struct TranscodeProfileDraft {
     pub name: String,
     pub kind: TranscodeProfileKind,
-    pub encoder: TranscodeEncoder,
     /// Required for Encode; a Remux profile has none.
     pub level: Option<TranscodeLevel>,
     /// `None` copies the video stream unchanged. Simple and Intermediate.
@@ -515,7 +434,6 @@ pub struct TranscodeProfile {
     pub id: String,
     pub name: String,
     pub kind: TranscodeProfileKind,
-    pub encoder: TranscodeEncoder,
     pub level: Option<TranscodeLevel>,
     pub video: Option<TranscodeVideo>,
     pub audio: Option<TranscodeAudio>,
@@ -530,7 +448,6 @@ pub struct TranscodeProfile {
 impl TranscodeProfile {
     fn produces_the_same_as(&self, draft: &TranscodeProfileDraft) -> bool {
         self.kind == draft.kind
-            && self.encoder == draft.encoder
             && self.level == draft.level
             && self.video == draft.video
             && self.audio == draft.audio
@@ -586,7 +503,7 @@ impl TranscodeProfileDraft {
         self
     }
 
-    /// Checks the draft against its encoder and level. The name's uniqueness
+    /// Checks the draft against its kind and level. The name's uniqueness
     /// is checked where it is stored.
     pub fn validate(&self) -> AppResult<()> {
         if self.name.is_empty() {
@@ -607,16 +524,10 @@ impl TranscodeProfileDraft {
             TranscodeProfileKind::Remux => return self.validate_remux(),
             TranscodeProfileKind::Encode => self.level.ok_or_else(|| setting_required("level"))?,
         };
-        if level == TranscodeLevel::Expert && self.encoder == TranscodeEncoder::RemoteWorker {
+        if level == TranscodeLevel::Expert {
             return self.validate_expert_arguments();
         }
-        if self.expert.is_some() {
-            return Err(if level == TranscodeLevel::Expert {
-                other_encoder("expert")
-            } else {
-                not_at_level_error("expert")
-            });
-        }
+        not_at_level(self.expert.is_some(), "expert")?;
         if self.video.is_none() && self.audio.is_none() {
             return Err(nothing_to_encode("video"));
         }
@@ -649,7 +560,7 @@ impl TranscodeProfileDraft {
         Ok(())
     }
 
-    /// Expert on a remote worker is the operator's own ffmpeg arguments:
+    /// Expert is the operator's own ffmpeg arguments:
     /// no modelled video or audio settings, and at least one text.
     fn validate_expert_arguments(&self) -> AppResult<()> {
         not_at_level(self.video.is_some(), "video")?;
@@ -680,21 +591,6 @@ impl TranscodeProfileDraft {
 
     fn validate_video(&self, level: TranscodeLevel, video: &TranscodeVideo) -> AppResult<()> {
         let simple = level == TranscodeLevel::Simple;
-        let in_scryer = self.encoder == TranscodeEncoder::InScryer;
-        if in_scryer && video.format != TranscodeVideoFormat::Av1 {
-            return Err(refused(
-                refusal::FORMAT_NOT_OFFERED_BY_ENCODER,
-                "video.format",
-                "Encoding in Scryer makes AV1 only.",
-            ));
-        }
-        if in_scryer && video.hardware != TranscodeHardware::PreferGpu {
-            return Err(refused(
-                refusal::HARDWARE_NOT_OFFERED_BY_ENCODER,
-                "video.hardware",
-                "Encoding in Scryer has no hardware choice.",
-            ));
-        }
         if simple {
             not_at_level(
                 video.resolution == TranscodeResolution::P2160,
@@ -720,17 +616,7 @@ impl TranscodeProfileDraft {
             }
             not_at_level(video.hdr == TranscodeHdr::Automatic, "video.hdr")?;
         }
-        if level != TranscodeLevel::Expert {
-            not_at_level(video.rav1e.is_some(), "video.rav1e")?;
-            return Ok(());
-        }
-        // Only an in-Scryer profile reaches here: Expert on a remote worker
-        // takes ffmpeg arguments instead.
-        not_at_level(video.by_content, "video.byContent")?;
-        match &video.rav1e {
-            Some(rav1e) => validate_rav1e(rav1e),
-            None => Ok(()),
-        }
+        Ok(())
     }
 
     fn validate_audio(&self, level: TranscodeLevel, audio: &TranscodeAudio) -> AppResult<()> {
@@ -770,52 +656,11 @@ impl TranscodeProfileDraft {
     }
 }
 
-fn validate_rav1e(settings: &Rav1eSettings) -> AppResult<()> {
-    at_most(settings.speed, 10, "video.rav1e.speed")?;
-    positive_at_most(settings.tiles, 4096, "video.rav1e.tiles")?;
-    positive_at_most(
-        settings.min_keyframe_interval,
-        100_000,
-        "video.rav1e.minKeyframeInterval",
-    )?;
-    positive_at_most(
-        settings.max_keyframe_interval,
-        100_000,
-        "video.rav1e.maxKeyframeInterval",
-    )?;
-    if let (Some(min), Some(max)) = (
-        settings.min_keyframe_interval,
-        settings.max_keyframe_interval,
-    ) && min > max
-    {
-        return Err(expert_value_invalid("video.rav1e.minKeyframeInterval"));
-    }
-    at_most(settings.film_grain, 50, "video.rav1e.filmGrain")
-}
-
 pub(crate) fn trim_optional(value: &mut Option<String>) {
     *value = value
         .take()
         .map(|text| text.trim().to_string())
         .filter(|text| !text.is_empty());
-}
-
-fn at_most<T: PartialOrd>(value: Option<T>, max: T, field: &'static str) -> AppResult<()> {
-    match value {
-        Some(value) if value > max => Err(expert_value_invalid(field)),
-        _ => Ok(()),
-    }
-}
-
-fn positive_at_most<T: PartialOrd + Default>(
-    value: Option<T>,
-    max: T,
-    field: &'static str,
-) -> AppResult<()> {
-    match value {
-        Some(value) if value <= T::default() || value > max => Err(expert_value_invalid(field)),
-        _ => Ok(()),
-    }
 }
 
 fn refused(reason: &'static str, field: &'static str, message: impl Into<String>) -> AppError {
@@ -863,22 +708,6 @@ fn nothing_to_encode(field: &'static str) -> AppError {
         refusal::NOTHING_TO_ENCODE,
         field,
         "An Encode profile converts the video, the audio or both; a profile that copies everything is a Remux profile.",
-    )
-}
-
-fn other_encoder(field: &'static str) -> AppError {
-    refused(
-        refusal::EXPERT_SETTINGS_FOR_OTHER_ENCODER,
-        field,
-        "These expert settings belong to the other encoder.",
-    )
-}
-
-fn expert_value_invalid(field: &'static str) -> AppError {
-    refused(
-        refusal::EXPERT_VALUE_INVALID,
-        field,
-        format!("{field} is not a value that setting accepts."),
     )
 }
 
@@ -1054,16 +883,6 @@ impl AppUseCase {
         self.services.config.transcode_profiles.list().await
     }
 
-    /// The encoders a new profile may name.
-    pub async fn transcode_profile_encoders(
-        &self,
-        actor: &User,
-    ) -> AppResult<Vec<TranscodeEncoder>> {
-        self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
-            .await?;
-        Ok(encoders_offered())
-    }
-
     /// The video formats and hardware a profile is offered, from what this
     /// instance's machines last reported. One read of the worker records.
     pub async fn transcode_profile_video_choices(
@@ -1107,7 +926,6 @@ impl AppUseCase {
         if draft.level == Some(TranscodeLevel::Expert) {
             self.ensure_may_write_expert_arguments(actor).await?;
         }
-        ensure_encoder_offered(draft.encoder, None)?;
         let now = Utc::now();
         let profile = self
             .services
@@ -1117,7 +935,6 @@ impl AppUseCase {
                 id: scryer_domain::Id::new().0,
                 name: draft.name,
                 kind: draft.kind,
-                encoder: draft.encoder,
                 level: draft.level,
                 video: draft.video,
                 audio: draft.audio,
@@ -1153,7 +970,6 @@ impl AppUseCase {
         }
         let repository = &self.services.config.transcode_profiles;
         let current = repository.get(id).await?.ok_or_else(|| not_found(id))?;
-        ensure_encoder_offered(draft.encoder, Some(current.encoder))?;
         let revision = if current.produces_the_same_as(&draft) {
             current.revision
         } else {
@@ -1164,7 +980,6 @@ impl AppUseCase {
                 id: current.id,
                 name: draft.name,
                 kind: draft.kind,
-                encoder: draft.encoder,
                 level: draft.level,
                 video: draft.video,
                 audio: draft.audio,

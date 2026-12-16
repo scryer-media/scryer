@@ -7771,8 +7771,6 @@ const ja: LocaleDictionary = {
     "トランスコードキューがいっぱいです。キュー内のジョブが終わるまでお待ちください。",
   "transcoding.job.reason.queueFullMax":
     "トランスコードキューがいっぱいです: 終わっていないジョブは最大 {{max}} 件までです。",
-  "transcoding.job.reason.executorUnavailable":
-    "このプロファイルを実行できるトランスコードのワーカーやホストはまだありません。",
   "transcoding.job.reason.sourceNotAnalyzed":
     "ファイルがまだ解析されていないため、ストリームがわかりません。先に解析してください。",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15659,7 +15657,6 @@ const ja: LocaleDictionary = {
   "transcoding.record.sectionInput": "エンコーダーへの入力",
   "transcoding.record.sectionTool": "トランスコーダー",
   "transcoding.record.profile": "プロファイル",
-  "transcoding.record.runsOn": "実行場所",
   "transcoding.record.revision": "リビジョン",
   "transcoding.record.videoEncoder": "映像エンコーダー",
   "transcoding.record.rate": "レート制御",
@@ -15756,7 +15753,6 @@ const ja: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "チャンネルあたりのビットレート",
   "transcoding.field.channels": "チャンネル",
   "transcoding.field.effort": "処理負荷",
-  "transcoding.field.encoder": "エンコーダー",
   "transcoding.field.format": "形式",
   "transcoding.field.hardware": "ハードウェア",
   "transcoding.field.byContent":
@@ -15767,7 +15763,6 @@ const ja: LocaleDictionary = {
   "transcoding.field.lossless": "ロスレス音声",
   "transcoding.field.quality": "品質",
   "transcoding.field.qualityScale": "品質（1～10）",
-  "transcoding.field.rav1e": "rav1e の設定",
   "transcoding.field.resolution": "解像度",
   "transcoding.help.effort":
     "処理負荷を上げると、同じ品質でファイルが小さくなりますが、時間がかかります。",
@@ -15779,12 +15774,6 @@ const ja: LocaleDictionary = {
     "「元と同じ」を選ぶと元のフレームサイズを保ちます。",
   "transcoding.help.simpleVideo":
     "シンプルでは HDR は自動で処理され、ビット深度と処理負荷は Scryer が選びます。",
-  "transcoding.encoder.REMOTE_WORKER": "リモートワーカー",
-  "transcoding.encoder.IN_SCRYER": "Scryer 内",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "別のマシンで動かすワーカーが ffmpeg でエンコードし、ハードウェアエンコーダーがあれば使います。",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Scryer が自身の動作するマシンで AV1 をエンコードします。",
   "transcoding.level.SIMPLE": "シンプル",
   "transcoding.level.INTERMEDIATE": "中級",
   "transcoding.level.EXPERT": "エキスパート",
@@ -15857,21 +15846,8 @@ const ja: LocaleDictionary = {
   "transcoding.lossless.CONVERT": "ロスレストラックを変換",
   "transcoding.audioLanguages.ALL": "すべての言語",
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "オリジナルと優先言語",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "心理視覚",
-  "transcoding.expert.filmGrain": "フィルムグレイン",
-  "transcoding.expert.tune": "チューニング",
-  "transcoding.expert.speed": "速度",
-  "transcoding.expert.quantizer": "量子化値",
-  "transcoding.expert.tiles": "タイル",
-  "transcoding.expert.minKeyframeInterval": "最小キーフレーム間隔",
-  "transcoding.expert.maxKeyframeInterval": "最大キーフレーム間隔",
-  "transcoding.expert.lowLatency": "低遅延",
   "transcoding.refusal.audioBitrateNotOffered":
     "その音声ビットレートは選べません。",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "これらのエキスパート設定はもう一方のエンコーダー用です。",
-  "transcoding.refusal.expertValueInvalid": "{{field}} の値は使用できません。",
   "transcoding.refusal.expertArguments":
     "この ffmpeg 引数はこのプロファイルに合いません。プロファイルのエンコーダーを指定しているか確認してください。",
   "transcoding.refusal.expertArgumentsNamed":
@@ -15915,10 +15891,6 @@ const ja: LocaleDictionary = {
     "映像エンコーダーを -c:v で指定してください。",
   "transcoding.refusal.expertEncoderNamed":
     "{{argument}} をエンコーダーに置き換えてください。ストリームをそのまま残すには、引数を空にしてください。",
-  "transcoding.refusal.formatNotOffered":
-    "その形式はこのエンコーダーでは選べません。",
-  "transcoding.refusal.hardwareNotOffered":
-    "そのハードウェアの選択はこのエンコーダーでは選べません。",
   "transcoding.refusal.nameRequired": "名前を入力してください。",
   "transcoding.refusal.nameTooLong": "名前が長すぎます。",
   "transcoding.refusal.profileInUse":
@@ -15932,8 +15904,6 @@ const ja: LocaleDictionary = {
     "この品質プロファイルはもう存在しません。",
   "transcoding.refusal.qualityProfileNotSaved":
     "トランスコードプロファイルを選ぶ前に、この品質プロファイルを保存してください。",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Scryer 内でのエンコードはまだ利用できません。ワーカーで動作するエンコーダーを選択してください。",
   "transcoding.refusal.originalNotChosen":
     "元のファイルを残すか削除するかを選択してください。",
   "transcoding.refusal.settingNotAtLevel":

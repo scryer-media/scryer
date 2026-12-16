@@ -7265,8 +7265,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.queueFull": "转码队列已满。请等待队列中的任务完成。",
   "transcoding.job.reason.queueFullMax":
     "转码队列已满：最多容纳 {{max}} 个未结束的任务。",
-  "transcoding.job.reason.executorUnavailable":
-    "目前没有转码工作节点或主机能运行此配置。",
   "transcoding.job.reason.sourceNotAnalyzed":
     "该文件尚未分析，因此其流信息未知。请先分析。",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -14078,7 +14076,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.sectionInput": "编码器输入",
   "transcoding.record.sectionTool": "转码器",
   "transcoding.record.profile": "配置文件",
-  "transcoding.record.runsOn": "运行位置",
   "transcoding.record.revision": "修订版本",
   "transcoding.record.videoEncoder": "视频编码器",
   "transcoding.record.rate": "码率控制",
@@ -14171,7 +14168,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "每声道码率",
   "transcoding.field.channels": "声道",
   "transcoding.field.effort": "编码强度",
-  "transcoding.field.encoder": "编码器",
   "transcoding.field.format": "格式",
   "transcoding.field.hardware": "硬件",
   "transcoding.field.byContent": "按内容类型选择编码器设置",
@@ -14181,7 +14177,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.field.lossless": "无损音频",
   "transcoding.field.quality": "质量",
   "transcoding.field.qualityScale": "质量（1 到 10）",
-  "transcoding.field.rav1e": "rav1e 设置",
   "transcoding.field.resolution": "分辨率",
   "transcoding.help.effort": "强度越高，同等质量下文件越小，但耗时越长。",
   "transcoding.help.byContent":
@@ -14190,11 +14185,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.help.resolution": "“与来源相同”会保留原始画面尺寸。",
   "transcoding.help.simpleVideo":
     "在简单级别，HDR 会自动处理，位深和编码强度由 Scryer 选择。",
-  "transcoding.encoder.REMOTE_WORKER": "远程工作节点",
-  "transcoding.encoder.IN_SCRYER": "在 Scryer 中",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "在另一台机器上运行的工作节点用 ffmpeg 编码，有硬件编码器时会使用。",
-  "transcoding.encoderHelp.IN_SCRYER": "Scryer 在其运行的机器上自行编码 AV1。",
   "transcoding.level.SIMPLE": "简单",
   "transcoding.level.INTERMEDIATE": "中级",
   "transcoding.level.EXPERT": "专家",
@@ -14263,20 +14253,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.lossless.CONVERT": "转换无损音轨",
   "transcoding.audioLanguages.ALL": "所有语言",
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "原始语言和首选语言",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "心理视觉",
-  "transcoding.expert.filmGrain": "胶片颗粒",
-  "transcoding.expert.tune": "调校",
-  "transcoding.expert.speed": "速度",
-  "transcoding.expert.quantizer": "量化值",
-  "transcoding.expert.tiles": "分块",
-  "transcoding.expert.minKeyframeInterval": "最小关键帧间隔",
-  "transcoding.expert.maxKeyframeInterval": "最大关键帧间隔",
-  "transcoding.expert.lowLatency": "低延迟",
   "transcoding.refusal.audioBitrateNotOffered": "不提供该音频码率。",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "这些专家设置属于另一个编码器。",
-  "transcoding.refusal.expertValueInvalid": "{{field}} 的值不被允许。",
   "transcoding.refusal.expertArguments":
     "这些 ffmpeg 参数不适合此配置文件。请确认它们指定了配置文件的编码器。",
   "transcoding.refusal.expertArgumentsNamed":
@@ -14317,8 +14294,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "请用 -c:v 指定视频编码器。",
   "transcoding.refusal.expertEncoderNamed":
     "请将 {{argument}} 替换为编码器。要保持流不变，请将参数留空。",
-  "transcoding.refusal.formatNotOffered": "该编码器不提供此格式。",
-  "transcoding.refusal.hardwareNotOffered": "该编码器不提供此硬件选项。",
   "transcoding.refusal.nameRequired": "请输入名称。",
   "transcoding.refusal.nameTooLong": "名称过长。",
   "transcoding.refusal.profileInUse":
@@ -14329,8 +14304,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotFound": "此质量配置已不存在。",
   "transcoding.refusal.qualityProfileNotSaved":
     "请先保存此质量配置，再为它选择转码配置。",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "尚不支持在 Scryer 内编码。请选择在工作节点上运行的编码器。",
   "transcoding.refusal.originalNotChosen": "请选择保留还是删除原始文件。",
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此级别不可用。",
   "transcoding.refusal.settingNotCarriedOut":

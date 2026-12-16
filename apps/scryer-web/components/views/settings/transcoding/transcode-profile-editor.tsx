@@ -19,7 +19,6 @@ import { useTranslate } from "@/lib/context/translate-context";
 import type { Translate } from "@/components/root/types";
 import {
   LOCAL_TRANSCODE_WORKER_ID,
-  type TranscodeEncoder,
   type TranscodeVideoChoices,
 } from "@/lib/graphql/transcoding";
 import { cn } from "@/lib/utils";
@@ -317,7 +316,6 @@ export function TranscodeProfileEditor({
   draft,
   canManageSystem,
   blankArguments,
-  encoders,
   videoChoices,
   disabled: editorDisabled,
   saving,
@@ -332,7 +330,6 @@ export function TranscodeProfileEditor({
   /** Whether the viewer may write Expert ffmpeg arguments. */
   canManageSystem: boolean;
   blankArguments: BlankArguments;
-  encoders: readonly TranscodeEncoder[];
   /** What this instance's machines reported they can encode. */
   videoChoices: TranscodeVideoChoices | null;
   disabled: boolean;
@@ -350,7 +347,6 @@ export function TranscodeProfileEditor({
   const { level, video, audio } = draft;
   const simple = level === "SIMPLE";
   const expert = level === "EXPERT";
-  const remote = draft.encoder === "REMOTE_WORKER";
   const nameLabel = t("label.name");
   const expertAccess = transcodeExpertAccess(draft, canManageSystem);
   // An Expert profile the viewer may not edit: only its level can change.
@@ -392,7 +388,7 @@ export function TranscodeProfileEditor({
                 onChange={(kind) => onChange({ kind })}
               />
             </div>
-            {encode && remote ? (
+            {encode ? (
               expert ? (
                 <Field
                   id={id("hardware")}
@@ -418,7 +414,6 @@ export function TranscodeProfileEditor({
                   help={t("transcoding.help.hardware")}
                   value={video.hardware}
                   options={reportedHardware(
-                    draft.encoder,
                     videoChoices,
                     video.format,
                     video.hardware,
@@ -444,18 +439,6 @@ export function TranscodeProfileEditor({
                   onChange={(hardware) => onChangeVideo({ hardware })}
                 />
               )
-            ) : null}
-            {encode && encoders.length > 1 ? (
-              <ChoiceField
-                id={id("encoder")}
-                label={t("transcoding.field.encoder")}
-                help={t(`transcoding.encoderHelp.${draft.encoder}`)}
-                value={draft.encoder}
-                options={encoders}
-                optionLabel={(value) => t(`transcoding.encoder.${value}`)}
-                disabled={disabled}
-                onChange={(encoder) => onChange({ encoder })}
-              />
             ) : null}
           </div>
         </div>
@@ -676,7 +659,7 @@ function VideoFields({
 }) {
   const t = useTranslate();
   const id = (name: string) => selectorId(EDITOR_ID, name);
-  const { video, level, encoder } = draft;
+  const { video, level } = draft;
   const simple = level === "SIMPLE";
   const qualityLabel = t("transcoding.field.qualityScale");
   const { hardware } = video;
@@ -691,7 +674,7 @@ function VideoFields({
           id={id("format")}
           label={t("transcoding.field.format")}
           value={video.format}
-          options={reportedVideoFormats(encoder, videoChoices, video.format)}
+          options={reportedVideoFormats(videoChoices, video.format)}
           optionLabel={(value) => t(`transcoding.videoFormat.${value}`)}
           optionNote={(value) =>
             reportedByNote(

@@ -11,7 +11,6 @@ pub(crate) fn simple_video() -> TranscodeVideo {
         effort: TranscodeEffort::Slow,
         hardware: TranscodeHardware::PreferGpu,
         by_content: true,
-        rav1e: None,
     }
 }
 
@@ -31,7 +30,6 @@ pub(crate) fn simple_draft(name: &str) -> TranscodeProfileDraft {
     TranscodeProfileDraft {
         name: name.to_string(),
         kind: TranscodeProfileKind::Encode,
-        encoder: TranscodeEncoder::RemoteWorker,
         level: Some(TranscodeLevel::Simple),
         video: Some(simple_video()),
         audio: Some(simple_audio()),
@@ -43,7 +41,6 @@ pub(crate) fn remux_draft(name: &str) -> TranscodeProfileDraft {
     TranscodeProfileDraft {
         name: name.to_string(),
         kind: TranscodeProfileKind::Remux,
-        encoder: TranscodeEncoder::RemoteWorker,
         level: None,
         video: None,
         audio: None,
@@ -51,7 +48,7 @@ pub(crate) fn remux_draft(name: &str) -> TranscodeProfileDraft {
     }
 }
 
-fn intermediate_draft(encoder: TranscodeEncoder) -> TranscodeProfileDraft {
+fn intermediate_draft() -> TranscodeProfileDraft {
     let mut video = simple_video();
     video.quality_preset = None;
     video.quality_scale = Some(7);
@@ -62,7 +59,6 @@ fn intermediate_draft(encoder: TranscodeEncoder) -> TranscodeProfileDraft {
     TranscodeProfileDraft {
         name: "Intermediate".to_string(),
         kind: TranscodeProfileKind::Encode,
-        encoder,
         level: Some(TranscodeLevel::Intermediate),
         video: Some(video),
         audio: Some(audio),
@@ -70,17 +66,7 @@ fn intermediate_draft(encoder: TranscodeEncoder) -> TranscodeProfileDraft {
     }
 }
 
-/// Expert in Scryer: the modelled settings with rav1e's own.
-fn expert_in_scryer_draft() -> TranscodeProfileDraft {
-    let mut draft = TranscodeProfileDraft {
-        level: Some(TranscodeLevel::Expert),
-        ..intermediate_draft(TranscodeEncoder::InScryer)
-    };
-    draft.video.as_mut().unwrap().by_content = false;
-    draft
-}
-
-/// Expert on a remote worker: ffmpeg arguments and nothing else.
+/// Expert: ffmpeg arguments and nothing else.
 pub(crate) fn expert_arguments_draft(
     video: Option<&str>,
     audio: Option<&str>,
@@ -88,7 +74,6 @@ pub(crate) fn expert_arguments_draft(
     TranscodeProfileDraft {
         name: "Expert".to_string(),
         kind: TranscodeProfileKind::Encode,
-        encoder: TranscodeEncoder::RemoteWorker,
         level: Some(TranscodeLevel::Expert),
         video: None,
         audio: None,
@@ -121,12 +106,7 @@ fn refusal_of(draft: &TranscodeProfileDraft) -> (&'static str, Option<String>) {
 #[test]
 fn each_level_accepts_its_own_settings() {
     simple_draft("Simple").validate().expect("simple");
-    intermediate_draft(TranscodeEncoder::InScryer)
-        .validate()
-        .expect("intermediate in Scryer");
-    intermediate_draft(TranscodeEncoder::RemoteWorker)
-        .validate()
-        .expect("intermediate on a worker");
+    intermediate_draft().validate().expect("intermediate");
 
     expert_arguments_draft(
         Some("-c:v libsvtav1 -crf 28 -preset 4"),
@@ -156,19 +136,6 @@ fn each_level_accepts_its_own_settings() {
     remux_draft("Remux")
         .validate()
         .expect("a remux takes nothing");
-
-    let mut in_scryer = expert_in_scryer_draft();
-    in_scryer.video.as_mut().unwrap().rav1e = Some(Rav1eSettings {
-        speed: Some(6),
-        quantizer: Some(100),
-        tiles: Some(4),
-        min_keyframe_interval: Some(12),
-        max_keyframe_interval: Some(240),
-        tune: Some(Rav1eTune::Psychovisual),
-        film_grain: Some(8),
-        low_latency: false,
-    });
-    in_scryer.validate().expect("expert in Scryer");
 
     let mut video_only = simple_draft("Video only");
     video_only.audio = None;
@@ -266,20 +233,19 @@ fn expert_on_a_worker_takes_arguments_only() {
         (refusal::NOTHING_TO_ENCODE, Some("expert".to_string()))
     );
 
-    let mut arguments_at_intermediate = intermediate_draft(TranscodeEncoder::RemoteWorker);
+    let mut arguments_at_intermediate = intermediate_draft();
     arguments_at_intermediate.expert = expert_arguments_draft(Some("-c:v libsvtav1"), None).expert;
     assert_eq!(
         refusal_of(&arguments_at_intermediate),
         (refusal::SETTING_NOT_AT_LEVEL, Some("expert".to_string()))
     );
-    let mut arguments_in_scryer = expert_in_scryer_draft();
-    arguments_in_scryer.expert = expert_arguments_draft(Some("-c:v libsvtav1"), None).expert;
+    // Expert takes ffmpeg arguments only, never the modelled settings.
+    let mut modelled_at_expert = intermediate_draft();
+    modelled_at_expert.level = Some(TranscodeLevel::Expert);
+    modelled_at_expert.expert = expert_arguments_draft(Some("-c:v libsvtav1"), None).expert;
     assert_eq!(
-        refusal_of(&arguments_in_scryer),
-        (
-            refusal::EXPERT_SETTINGS_FOR_OTHER_ENCODER,
-            Some("expert".to_string())
-        )
+        refusal_of(&modelled_at_expert),
+        (refusal::SETTING_NOT_AT_LEVEL, Some("video".to_string()))
     );
 }
 
@@ -366,28 +332,6 @@ fn expert_arguments_are_refused_by_the_command_guard_with_their_side_and_argumen
 }
 
 #[test]
-fn encoding_in_scryer_makes_av1_with_no_hardware_choice() {
-    let mut hevc = intermediate_draft(TranscodeEncoder::InScryer);
-    hevc.video.as_mut().unwrap().format = TranscodeVideoFormat::Hevc;
-    assert_eq!(
-        refusal_of(&hevc),
-        (
-            refusal::FORMAT_NOT_OFFERED_BY_ENCODER,
-            Some("video.format".to_string())
-        )
-    );
-    let mut gpu = intermediate_draft(TranscodeEncoder::InScryer);
-    gpu.video.as_mut().unwrap().hardware = TranscodeHardware::CpuOnly;
-    assert_eq!(
-        refusal_of(&gpu),
-        (
-            refusal::HARDWARE_NOT_OFFERED_BY_ENCODER,
-            Some("video.hardware".to_string())
-        )
-    );
-}
-
-#[test]
 fn simple_offers_only_its_own_choices() {
     #[allow(clippy::type_complexity)]
     let cases: Vec<(fn(&mut TranscodeProfileDraft), &str, &str)> = vec![
@@ -415,11 +359,6 @@ fn simple_offers_only_its_own_choices() {
             |d| d.video.as_mut().unwrap().effort = TranscodeEffort::Fast,
             refusal::SETTING_NOT_AT_LEVEL,
             "video.effort",
-        ),
-        (
-            |d| d.video.as_mut().unwrap().rav1e = Some(Rav1eSettings::default()),
-            refusal::SETTING_NOT_AT_LEVEL,
-            "video.rav1e",
         ),
         (
             |d| d.video.as_mut().unwrap().by_content = false,
@@ -459,85 +398,44 @@ fn simple_offers_only_its_own_choices() {
 }
 
 #[test]
-fn intermediate_and_expert_take_a_bounded_scale_and_an_offered_bitrate() {
-    // Expert takes the modelled settings in Scryer only.
-    for (level, encoder) in [
-        (TranscodeLevel::Intermediate, TranscodeEncoder::RemoteWorker),
-        (TranscodeLevel::Expert, TranscodeEncoder::InScryer),
-    ] {
-        for (scale, accepted) in [(0, false), (1, true), (10, true), (11, false)] {
-            let mut draft = intermediate_draft(encoder);
-            draft.level = Some(level);
-            draft.video.as_mut().unwrap().by_content = level != TranscodeLevel::Expert;
-            draft.video.as_mut().unwrap().quality_scale = Some(scale);
-            if accepted {
-                draft.validate().expect("in range");
-            } else {
-                assert_eq!(
-                    refusal_of(&draft),
-                    (
-                        refusal::QUALITY_OUT_OF_RANGE,
-                        Some("video.qualityScale".to_string())
-                    )
-                );
-            }
+fn intermediate_takes_a_bounded_scale_and_an_offered_bitrate() {
+    for (scale, accepted) in [(0, false), (1, true), (10, true), (11, false)] {
+        let mut draft = intermediate_draft();
+        draft.video.as_mut().unwrap().quality_scale = Some(scale);
+        if accepted {
+            draft.validate().expect("in range");
+        } else {
+            assert_eq!(
+                refusal_of(&draft),
+                (
+                    refusal::QUALITY_OUT_OF_RANGE,
+                    Some("video.qualityScale".to_string())
+                )
+            );
         }
-        let mut no_scale = intermediate_draft(encoder);
-        no_scale.level = Some(level);
-        no_scale.video.as_mut().unwrap().by_content = level != TranscodeLevel::Expert;
-        no_scale.video.as_mut().unwrap().quality_scale = None;
-        assert_eq!(
-            refusal_of(&no_scale),
-            (
-                refusal::SETTING_REQUIRED,
-                Some("video.qualityScale".to_string())
-            )
-        );
-        let mut automatic = intermediate_draft(encoder);
-        automatic.level = Some(level);
-        automatic.video.as_mut().unwrap().by_content = level != TranscodeLevel::Expert;
-        automatic.video.as_mut().unwrap().hdr = TranscodeHdr::Automatic;
-        assert_eq!(
-            refusal_of(&automatic),
-            (refusal::SETTING_NOT_AT_LEVEL, Some("video.hdr".to_string()))
-        );
-        let mut odd_bitrate = intermediate_draft(encoder);
-        odd_bitrate.level = Some(level);
-        odd_bitrate.video.as_mut().unwrap().by_content = level != TranscodeLevel::Expert;
-        odd_bitrate.audio.as_mut().unwrap().bitrate_per_channel_kbps = Some(65);
-        assert_eq!(
-            refusal_of(&odd_bitrate),
-            (
-                refusal::AUDIO_BITRATE_NOT_OFFERED,
-                Some("audio.bitratePerChannelKbps".to_string())
-            )
-        );
     }
-}
-
-#[test]
-fn rav1e_settings_belong_to_encoding_in_scryer_and_stay_in_bounds() {
-    let mut rav1e_at_intermediate = intermediate_draft(TranscodeEncoder::InScryer);
-    rav1e_at_intermediate.video.as_mut().unwrap().rav1e = Some(Rav1eSettings::default());
+    let mut no_scale = intermediate_draft();
+    no_scale.video.as_mut().unwrap().quality_scale = None;
     assert_eq!(
-        refusal_of(&rav1e_at_intermediate),
+        refusal_of(&no_scale),
         (
-            refusal::SETTING_NOT_AT_LEVEL,
-            Some("video.rav1e".to_string())
+            refusal::SETTING_REQUIRED,
+            Some("video.qualityScale".to_string())
         )
     );
-
-    let mut backwards = expert_in_scryer_draft();
-    backwards.video.as_mut().unwrap().rav1e = Some(Rav1eSettings {
-        min_keyframe_interval: Some(300),
-        max_keyframe_interval: Some(240),
-        ..Default::default()
-    });
+    let mut automatic = intermediate_draft();
+    automatic.video.as_mut().unwrap().hdr = TranscodeHdr::Automatic;
     assert_eq!(
-        refusal_of(&backwards),
+        refusal_of(&automatic),
+        (refusal::SETTING_NOT_AT_LEVEL, Some("video.hdr".to_string()))
+    );
+    let mut odd_bitrate = intermediate_draft();
+    odd_bitrate.audio.as_mut().unwrap().bitrate_per_channel_kbps = Some(65);
+    assert_eq!(
+        refusal_of(&odd_bitrate),
         (
-            refusal::EXPERT_VALUE_INVALID,
-            Some("video.rav1e.minKeyframeInterval".to_string())
+            refusal::AUDIO_BITRATE_NOT_OFFERED,
+            Some("audio.bitratePerChannelKbps".to_string())
         )
     );
 }
@@ -559,12 +457,6 @@ fn normalizing_trims_the_name_and_the_expert_texts() {
 
 #[test]
 fn stored_tokens_round_trip() {
-    for encoder in TranscodeEncoder::ALL {
-        assert_eq!(
-            TranscodeEncoder::from_stored(encoder.as_str()),
-            Some(*encoder)
-        );
-    }
     for level in TranscodeLevel::ALL {
         assert_eq!(TranscodeLevel::from_stored(level.as_str()), Some(*level));
     }
@@ -581,17 +473,12 @@ fn stored_tokens_round_trip() {
             Some(*original)
         );
     }
-    assert_eq!(TranscodeEncoder::from_stored("ffmpeg"), None);
+    assert_eq!(TranscodeProfileKind::from_stored("ffmpeg"), None);
 }
 
 #[test]
 fn video_and_audio_settings_round_trip_through_json() {
-    let mut draft = expert_in_scryer_draft();
-    draft.video.as_mut().unwrap().rav1e = Some(Rav1eSettings {
-        speed: Some(4),
-        tune: Some(Rav1eTune::Psnr),
-        ..Default::default()
-    });
+    let draft = intermediate_draft();
     let video = draft.video.unwrap();
     let json = serde_json::to_string(&video).expect("encode");
     assert_eq!(
@@ -604,32 +491,6 @@ fn video_and_audio_settings_round_trip_through_json() {
         serde_json::from_str::<TranscodeAudio>(&json).expect("decode"),
         audio
     );
-}
-
-#[test]
-fn encoding_in_scryer_is_not_offered() {
-    assert_eq!(encoders_offered(), vec![TranscodeEncoder::RemoteWorker]);
-}
-
-#[test]
-fn a_profile_that_newly_encodes_in_scryer_is_refused() {
-    let reason = |encoder, saved| {
-        ensure_encoder_offered(encoder, saved)
-            .err()
-            .and_then(|error| error.validation_reason().map(str::to_string))
-    };
-    let (in_scryer, remote) = (TranscodeEncoder::InScryer, TranscodeEncoder::RemoteWorker);
-    assert_eq!(
-        reason(in_scryer, None).as_deref(),
-        Some(refusal::ENCODER_NOT_AVAILABLE_ON_HOST)
-    );
-    assert_eq!(
-        reason(in_scryer, Some(remote)).as_deref(),
-        Some(refusal::ENCODER_NOT_AVAILABLE_ON_HOST)
-    );
-    // A profile saved before keeps its encoder; a remote one is always offered.
-    assert_eq!(reason(in_scryer, Some(in_scryer)), None);
-    assert_eq!(reason(remote, None), None);
 }
 
 fn machine(
@@ -726,47 +587,30 @@ fn with_no_machine_reported_the_choices_name_no_machine() {
 }
 
 #[test]
-fn content_tuning_is_on_for_simple_a_choice_for_intermediate_and_off_for_expert() {
-    let mut off = intermediate_draft(TranscodeEncoder::RemoteWorker);
+fn content_tuning_is_on_for_simple_and_a_choice_for_intermediate() {
+    let mut off = intermediate_draft();
     off.video.as_mut().unwrap().by_content = false;
     off.validate().expect("Intermediate may turn it off");
-    intermediate_draft(TranscodeEncoder::RemoteWorker)
+    intermediate_draft()
         .validate()
         .expect("Intermediate may leave it on");
-    let mut expert = intermediate_draft(TranscodeEncoder::InScryer);
-    expert.level = Some(TranscodeLevel::Expert);
-    assert_eq!(
-        refusal_of(&expert),
-        (
-            refusal::SETTING_NOT_AT_LEVEL,
-            Some("video.byContent".to_string())
-        )
-    );
-    expert.video.as_mut().unwrap().by_content = false;
-    expert.validate().expect("Expert takes its own settings");
 }
 
 #[test]
 fn a_setting_no_transcode_carries_out_is_refused_by_its_field() {
     #[allow(clippy::type_complexity)]
-    let cases: Vec<(TranscodeLevel, fn(&mut TranscodeProfileDraft), &str)> = vec![
+    let cases: Vec<(fn(&mut TranscodeProfileDraft), &str)> = vec![
         (
-            TranscodeLevel::Intermediate,
             |d| d.video.as_mut().unwrap().hdr = TranscodeHdr::ToSdr,
             "video.hdr",
         ),
         (
-            TranscodeLevel::Intermediate,
             |d| d.audio.as_mut().unwrap().format = TranscodeAudioFormat::Aac,
             "audio.format",
         ),
     ];
-    for (level, change, field) in cases {
-        let mut draft = match level {
-            TranscodeLevel::Simple => simple_draft("Simple"),
-            TranscodeLevel::Intermediate => intermediate_draft(TranscodeEncoder::RemoteWorker),
-            TranscodeLevel::Expert => expert_in_scryer_draft(),
-        };
+    for (change, field) in cases {
+        let mut draft = intermediate_draft();
         change(&mut draft);
         assert_eq!(
             refusal_of(&draft),
@@ -778,7 +622,7 @@ fn a_setting_no_transcode_carries_out_is_refused_by_its_field() {
 
 #[test]
 fn a_resolution_is_carried_out_at_intermediate() {
-    let mut draft = intermediate_draft(TranscodeEncoder::RemoteWorker);
+    let mut draft = intermediate_draft();
     draft.video.as_mut().unwrap().resolution = TranscodeResolution::P1080;
     draft.validate().expect("a resolution is no longer refused");
 }

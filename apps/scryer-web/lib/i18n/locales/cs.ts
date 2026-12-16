@@ -4604,8 +4604,6 @@ const cs: LocaleDictionary = {
     "Fronta překódování je plná. Počkejte, až úlohy ve frontě skončí.",
   "transcoding.job.reason.queueFullMax":
     "Fronta překódování je plná: pojme nejvýše {{max}} neukončených úloh.",
-  "transcoding.job.reason.executorUnavailable":
-    "Tento profil zatím nemůže spustit žádný pracovní uzel ani hostitel překódování.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Soubor zatím nebyl analyzován, takže jeho stopy nejsou známé. Nejprve ho analyzujte.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15465,7 +15463,6 @@ const cs: LocaleDictionary = {
   "transcoding.record.sectionInput": "Vstup kodéru",
   "transcoding.record.sectionTool": "Překódovač",
   "transcoding.record.profile": "Profil",
-  "transcoding.record.runsOn": "Běží na",
   "transcoding.record.revision": "Revize",
   "transcoding.record.videoEncoder": "Kodér videa",
   "transcoding.record.rate": "Řízení datového toku",
@@ -15565,7 +15562,6 @@ const cs: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "Datový tok na kanál",
   "transcoding.field.channels": "Kanály",
   "transcoding.field.effort": "Úsilí",
-  "transcoding.field.encoder": "Kodér",
   "transcoding.field.format": "Formát",
   "transcoding.field.hardware": "Hardware",
   "transcoding.field.byContent": "Volit nastavení kodéru podle typu obsahu",
@@ -15575,7 +15571,6 @@ const cs: LocaleDictionary = {
   "transcoding.field.lossless": "Bezeztrátový zvuk",
   "transcoding.field.quality": "Kvalita",
   "transcoding.field.qualityScale": "Kvalita (1 až 10)",
-  "transcoding.field.rav1e": "Nastavení rav1e",
   "transcoding.field.resolution": "Rozlišení",
   "transcoding.help.effort":
     "Větší úsilí vytvoří menší soubor při stejné kvalitě, ale trvá déle.",
@@ -15586,12 +15581,6 @@ const cs: LocaleDictionary = {
     "Volba Stejné jako zdroj zachová původní velikost obrazu.",
   "transcoding.help.simpleVideo":
     "Na úrovni Jednoduchá se HDR řeší automaticky a Scryer zvolí bitovou hloubku a úsilí.",
-  "transcoding.encoder.REMOTE_WORKER": "Vzdálený worker",
-  "transcoding.encoder.IN_SCRYER": "Ve Scryeru",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "Worker spuštěný na jiném počítači kóduje pomocí ffmpeg a využívá hardwarové kodéry, pokud je má.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Scryer kóduje AV1 sám, na počítači, na kterém běží.",
   "transcoding.level.SIMPLE": "Jednoduchá",
   "transcoding.level.INTERMEDIATE": "Pokročilá",
   "transcoding.level.EXPERT": "Expertní",
@@ -15665,23 +15654,8 @@ const cs: LocaleDictionary = {
   "transcoding.audioLanguages.ALL": "Všechny jazyky",
   "transcoding.audioLanguages.ORIGINAL_AND_USER":
     "Původní a preferované jazyky",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "Psychovizuální",
-  "transcoding.expert.filmGrain": "Filmové zrno",
-  "transcoding.expert.tune": "Ladění",
-  "transcoding.expert.speed": "Rychlost",
-  "transcoding.expert.quantizer": "Kvantizér",
-  "transcoding.expert.tiles": "Dlaždice",
-  "transcoding.expert.minKeyframeInterval":
-    "Minimální interval klíčových snímků",
-  "transcoding.expert.maxKeyframeInterval":
-    "Maximální interval klíčových snímků",
-  "transcoding.expert.lowLatency": "Nízká latence",
   "transcoding.refusal.audioBitrateNotOffered":
     "Tento datový tok zvuku není k dispozici.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "Tato expertní nastavení patří k jinému kodéru.",
-  "transcoding.refusal.expertValueInvalid": "{{field}} má nepovolenou hodnotu.",
   "transcoding.refusal.expertArguments":
     "Tyto argumenty ffmpeg neodpovídají tomuto profilu. Zkontrolujte, že uvádějí kodér profilu.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -15724,10 +15698,6 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "Uveďte kodér videa pomocí -c:v.",
   "transcoding.refusal.expertEncoderNamed":
     "Nahraďte {{argument}} kodérem. Chcete-li stopu ponechat beze změny, nechte argumenty prázdné.",
-  "transcoding.refusal.formatNotOffered":
-    "Tento formát není pro tento kodér k dispozici.",
-  "transcoding.refusal.hardwareNotOffered":
-    "Tato volba hardwaru není pro tento kodér k dispozici.",
   "transcoding.refusal.nameRequired": "Zadejte název.",
   "transcoding.refusal.nameTooLong": "Název je příliš dlouhý.",
   "transcoding.refusal.profileInUse":
@@ -15741,8 +15711,6 @@ const cs: LocaleDictionary = {
     "Tento profil kvality již neexistuje.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Před výběrem profilu překódování tento profil kvality uložte.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Kódování přímo ve Scryeru zatím není k dispozici. Zvolte kodér, který běží na workeru.",
   "transcoding.refusal.originalNotChosen":
     "Zvolte, zda se původní soubor ponechá, nebo smaže.",
   "transcoding.refusal.settingNotAtLevel":

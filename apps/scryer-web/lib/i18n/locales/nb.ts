@@ -7482,8 +7482,6 @@ const nb: LocaleDictionary = {
     "Omkodingskøen er full. Vent til jobbene i køen er ferdige.",
   "transcoding.job.reason.queueFullMax":
     "Omkodingskøen er full: den rommer høyst {{max}} jobber som ikke er ferdige.",
-  "transcoding.job.reason.executorUnavailable":
-    "Ingen omkodingsarbeider eller -vert kan kjøre denne profilen ennå.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Filen er ikke analysert ennå, så sporene er ukjente. Analyser den først.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15686,7 +15684,6 @@ const nb: LocaleDictionary = {
   "transcoding.record.sectionInput": "Inndata til koderen",
   "transcoding.record.sectionTool": "Omkoder",
   "transcoding.record.profile": "Profil",
-  "transcoding.record.runsOn": "Kjører på",
   "transcoding.record.revision": "Revisjon",
   "transcoding.record.videoEncoder": "Videokoder",
   "transcoding.record.rate": "Ratekontroll",
@@ -15783,7 +15780,6 @@ const nb: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "Bithastighet per kanal",
   "transcoding.field.channels": "Kanaler",
   "transcoding.field.effort": "Innsats",
-  "transcoding.field.encoder": "Koder",
   "transcoding.field.format": "Format",
   "transcoding.field.hardware": "Maskinvare",
   "transcoding.field.byContent": "Velg koderinnstillinger etter innholdstype",
@@ -15793,7 +15789,6 @@ const nb: LocaleDictionary = {
   "transcoding.field.lossless": "Tapsfri lyd",
   "transcoding.field.quality": "Kvalitet",
   "transcoding.field.qualityScale": "Kvalitet (1 til 10)",
-  "transcoding.field.rav1e": "rav1e-innstillinger",
   "transcoding.field.resolution": "Oppløsning",
   "transcoding.help.effort":
     "Mer innsats gir en mindre fil med samme kvalitet, og tar lengre tid.",
@@ -15804,12 +15799,6 @@ const nb: LocaleDictionary = {
     "Samme som kilden beholder den opprinnelige bildestørrelsen.",
   "transcoding.help.simpleVideo":
     "På Enkel håndteres HDR automatisk, og Scryer velger bitdybde og innsats.",
-  "transcoding.encoder.REMOTE_WORKER": "Ekstern arbeider",
-  "transcoding.encoder.IN_SCRYER": "I Scryer",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "En arbeider du kjører på en annen maskin, koder med ffmpeg og bruker maskinvarekodere der den har dem.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Scryer koder AV1 selv, på maskinen den kjører på.",
   "transcoding.level.SIMPLE": "Enkel",
   "transcoding.level.INTERMEDIATE": "Middels",
   "transcoding.level.EXPERT": "Ekspert",
@@ -15883,22 +15872,8 @@ const nb: LocaleDictionary = {
   "transcoding.audioLanguages.ALL": "Alle språk",
   "transcoding.audioLanguages.ORIGINAL_AND_USER":
     "Original- og foretrukne språk",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "Psykovisuell",
-  "transcoding.expert.filmGrain": "Filmkorn",
-  "transcoding.expert.tune": "Tuning",
-  "transcoding.expert.speed": "Hastighet",
-  "transcoding.expert.quantizer": "Kvantiserer",
-  "transcoding.expert.tiles": "Fliser",
-  "transcoding.expert.minKeyframeInterval": "Minste nøkkelbildeintervall",
-  "transcoding.expert.maxKeyframeInterval": "Største nøkkelbildeintervall",
-  "transcoding.expert.lowLatency": "Lav forsinkelse",
   "transcoding.refusal.audioBitrateNotOffered":
     "Den lydbithastigheten tilbys ikke.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "Disse ekspertinnstillingene hører til den andre koderen.",
-  "transcoding.refusal.expertValueInvalid":
-    "{{field}} har en verdi som ikke er tillatt.",
   "transcoding.refusal.expertArguments":
     "Disse ffmpeg-argumentene passer ikke til denne profilen. Kontroller at de angir profilens koder.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -15941,10 +15916,6 @@ const nb: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "Angi videokoderen med -c:v.",
   "transcoding.refusal.expertEncoderNamed":
     "Erstatt {{argument}} med en koder. La argumentene være tomme for å beholde strømmen som den er.",
-  "transcoding.refusal.formatNotOffered":
-    "Det formatet tilbys ikke for denne koderen.",
-  "transcoding.refusal.hardwareNotOffered":
-    "Det maskinvarevalget tilbys ikke for denne koderen.",
   "transcoding.refusal.nameRequired": "Skriv inn et navn.",
   "transcoding.refusal.nameTooLong": "Navnet er for langt.",
   "transcoding.refusal.profileInUse":
@@ -15958,8 +15929,6 @@ const nb: LocaleDictionary = {
     "Denne kvalitetsprofilen finnes ikke lenger.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Lagre denne kvalitetsprofilen før du velger en omkodingsprofil for den.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Koding inne i Scryer er ikke tilgjengelig ennå. Velg en koder som kjører på en arbeider.",
   "transcoding.refusal.originalNotChosen":
     "Velg om originalfilen skal beholdes eller slettes.",
   "transcoding.refusal.settingNotAtLevel":

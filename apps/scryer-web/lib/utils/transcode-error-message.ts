@@ -67,10 +67,6 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_PROFILE_NAME_TOO_LONG: "transcoding.refusal.nameTooLong",
   TRANSCODE_PROFILE_NAME_TAKEN: "transcoding.refusal.profileNameTaken",
   TRANSCODE_PROFILE_NOT_FOUND: "transcoding.refusal.profileNotFound",
-  TRANSCODE_PROFILE_FORMAT_NOT_OFFERED_BY_ENCODER:
-    "transcoding.refusal.formatNotOffered",
-  TRANSCODE_PROFILE_HARDWARE_NOT_OFFERED_BY_ENCODER:
-    "transcoding.refusal.hardwareNotOffered",
   TRANSCODE_PROFILE_SETTING_NOT_AT_LEVEL:
     "transcoding.refusal.settingNotAtLevel",
   TRANSCODE_PROFILE_SETTING_REQUIRED: "transcoding.refusal.settingRequired",
@@ -80,10 +76,6 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.qualityOutOfRange",
   TRANSCODE_PROFILE_AUDIO_BITRATE_NOT_OFFERED:
     "transcoding.refusal.audioBitrateNotOffered",
-  TRANSCODE_PROFILE_EXPERT_SETTINGS_FOR_OTHER_ENCODER:
-    "transcoding.refusal.expertSettingsForOtherEncoder",
-  TRANSCODE_PROFILE_EXPERT_VALUE_INVALID:
-    "transcoding.refusal.expertValueInvalid",
   TRANSCODE_PROFILE_IN_USE: "transcoding.refusal.profileInUse",
   TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_FOUND:
     "transcoding.refusal.qualityProfileNotFound",
@@ -96,8 +88,6 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_PROFILE_NOTHING_TO_ENCODE: "transcoding.refusal.nothingToEncode",
   // Filled with the permission's name by `transcodeErrorMessage`.
   TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED: "transcoding.expert.needsPermission",
-  TRANSCODE_PROFILE_ENCODER_NOT_AVAILABLE_ON_HOST:
-    "transcoding.refusal.encoderNotAvailableOnHost",
   TRANSCODE_JOB_SOURCE_INTERLACED: "transcoding.job.reason.sourceInterlaced",
   TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN: "transcoding.job.reason.sourceScanUnknown",
   TRANSCODE_SCHEDULE_TOO_MANY_WINDOWS: "transcoding.refusal.tooManyWindows",
@@ -300,7 +290,6 @@ export const TRANSCODE_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   "video.effort": "transcoding.field.effort",
   "video.hardware": "transcoding.field.hardware",
   "video.byContent": "transcoding.field.byContent",
-  "video.rav1e": "transcoding.field.rav1e",
   "audio.format": "transcoding.field.format",
   "audio.qualityPreset": "transcoding.field.quality",
   "audio.bitratePerChannelKbps": "transcoding.field.bitratePerChannel",
@@ -320,7 +309,6 @@ const FIELD_REASONS = new Set([
   "TRANSCODE_PROFILE_SETTING_REQUIRED",
   "TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT",
   "TRANSCODE_PROFILE_SETTING_NOT_FOR_KIND",
-  "TRANSCODE_PROFILE_EXPERT_VALUE_INVALID",
 ]);
 
 /** Reasons whose copy names the schedule window from the `windowIndex` fact. */
@@ -363,13 +351,6 @@ function transcodeRefusal(
 export function transcodeFieldLabel(path: string, t: Translate): string {
   if (Object.hasOwn(TRANSCODE_FIELD_LABEL_KEYS, path)) {
     return t(TRANSCODE_FIELD_LABEL_KEYS[path]);
-  }
-  // rav1e settings name their own flag; the record labels them the same way.
-  const expert = /^video\.rav1e\.(\w+)$/.exec(path);
-  if (expert) {
-    const key = `transcoding.expert.${expert[1]}`;
-    const label = t(key);
-    if (label !== key) return label;
   }
   return path;
 }

@@ -4309,8 +4309,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.job.reason.queueFull": "轉碼佇列已滿。請等候佇列中的工作完成。",
   "transcoding.job.reason.queueFullMax":
     "轉碼佇列已滿：最多容納 {{max}} 個未完結的工作。",
-  "transcoding.job.reason.executorUnavailable":
-    "目前未有轉碼工作節點或主機可執行此設定檔。",
   "transcoding.job.reason.sourceNotAnalyzed":
     "該檔案尚未分析，因此其串流資料未知。請先分析。",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -14096,7 +14094,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.record.sectionInput": "編碼器輸入",
   "transcoding.record.sectionTool": "轉碼器",
   "transcoding.record.profile": "設定檔",
-  "transcoding.record.runsOn": "執行位置",
   "transcoding.record.revision": "修訂版本",
   "transcoding.record.videoEncoder": "視像編碼器",
   "transcoding.record.rate": "碼率控制",
@@ -14189,7 +14186,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "每聲道位元率",
   "transcoding.field.channels": "聲道",
   "transcoding.field.effort": "編碼強度",
-  "transcoding.field.encoder": "編碼器",
   "transcoding.field.format": "格式",
   "transcoding.field.hardware": "硬件",
   "transcoding.field.byContent": "按內容類型選擇編碼器設定",
@@ -14199,7 +14195,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.field.lossless": "無損音訊",
   "transcoding.field.quality": "質素",
   "transcoding.field.qualityScale": "質素（1 至 10）",
-  "transcoding.field.rav1e": "rav1e 設定",
   "transcoding.field.resolution": "解像度",
   "transcoding.help.effort": "強度越高，同等質素下檔案越細，但耗時越長。",
   "transcoding.help.byContent":
@@ -14208,11 +14203,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.help.resolution": "「與來源相同」會保留原始畫面尺寸。",
   "transcoding.help.simpleVideo":
     "在簡單級別，HDR 會自動處理，位元深度和編碼強度由 Scryer 選擇。",
-  "transcoding.encoder.REMOTE_WORKER": "遠端工作節點",
-  "transcoding.encoder.IN_SCRYER": "在 Scryer 中",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "在另一部機器上執行的工作節點用 ffmpeg 編碼，有硬件編碼器時會使用。",
-  "transcoding.encoderHelp.IN_SCRYER": "Scryer 在其執行的機器上自行編碼 AV1。",
   "transcoding.level.SIMPLE": "簡單",
   "transcoding.level.INTERMEDIATE": "中級",
   "transcoding.level.EXPERT": "專家",
@@ -14281,20 +14271,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.lossless.CONVERT": "轉換無損音軌",
   "transcoding.audioLanguages.ALL": "所有語言",
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "原始語言和首選語言",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "心理視覺",
-  "transcoding.expert.filmGrain": "菲林顆粒",
-  "transcoding.expert.tune": "調校",
-  "transcoding.expert.speed": "速度",
-  "transcoding.expert.quantizer": "量化值",
-  "transcoding.expert.tiles": "分塊",
-  "transcoding.expert.minKeyframeInterval": "最小關鍵幀間隔",
-  "transcoding.expert.maxKeyframeInterval": "最大關鍵幀間隔",
-  "transcoding.expert.lowLatency": "低延遲",
   "transcoding.refusal.audioBitrateNotOffered": "不提供該音訊位元率。",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "這些專家設定屬於另一個編碼器。",
-  "transcoding.refusal.expertValueInvalid": "{{field}} 的值不被允許。",
   "transcoding.refusal.expertArguments":
     "這些 ffmpeg 參數不適用於此設定檔。請確認它們指定了設定檔的編碼器。",
   "transcoding.refusal.expertArgumentsNamed":
@@ -14334,8 +14311,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "請用 -c:v 指定影片編碼器。",
   "transcoding.refusal.expertEncoderNamed":
     "請將 {{argument}} 換成編碼器。如要保持串流不變，請將參數留空。",
-  "transcoding.refusal.formatNotOffered": "該編碼器不提供此格式。",
-  "transcoding.refusal.hardwareNotOffered": "該編碼器不提供此硬件選項。",
   "transcoding.refusal.nameRequired": "請輸入名稱。",
   "transcoding.refusal.nameTooLong": "名稱過長。",
   "transcoding.refusal.profileInUse":
@@ -14346,8 +14321,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotFound": "此質素配置已不存在。",
   "transcoding.refusal.qualityProfileNotSaved":
     "請先儲存此質素配置，再為它選擇轉碼配置。",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "尚未支援在 Scryer 內編碼。請選擇在工作節點上執行的編碼器。",
   "transcoding.refusal.originalNotChosen": "請選擇保留還是刪除原始檔案。",
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此級別不可用。",
   "transcoding.refusal.settingNotCarriedOut":

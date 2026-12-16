@@ -7610,8 +7610,6 @@ const ko: LocaleDictionary = {
     "트랜스코딩 대기열이 가득 찼습니다. 대기열의 작업이 끝날 때까지 기다려 주세요.",
   "transcoding.job.reason.queueFullMax":
     "트랜스코딩 대기열이 가득 찼습니다: 끝나지 않은 작업은 최대 {{max}}개까지입니다.",
-  "transcoding.job.reason.executorUnavailable":
-    "아직 이 프로필을 실행할 수 있는 트랜스코딩 작업자나 호스트가 없습니다.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "파일이 아직 분석되지 않아 스트림을 알 수 없습니다. 먼저 분석하세요.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15272,7 +15270,6 @@ const ko: LocaleDictionary = {
   "transcoding.record.sectionInput": "인코더 입력",
   "transcoding.record.sectionTool": "트랜스코더",
   "transcoding.record.profile": "프로필",
-  "transcoding.record.runsOn": "실행 위치",
   "transcoding.record.revision": "리비전",
   "transcoding.record.videoEncoder": "비디오 인코더",
   "transcoding.record.rate": "전송률 제어",
@@ -15368,7 +15365,6 @@ const ko: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "채널당 비트레이트",
   "transcoding.field.channels": "채널",
   "transcoding.field.effort": "처리 강도",
-  "transcoding.field.encoder": "인코더",
   "transcoding.field.format": "형식",
   "transcoding.field.hardware": "하드웨어",
   "transcoding.field.byContent": "콘텐츠 유형에 따라 인코더 설정 선택",
@@ -15378,7 +15374,6 @@ const ko: LocaleDictionary = {
   "transcoding.field.lossless": "무손실 오디오",
   "transcoding.field.quality": "품질",
   "transcoding.field.qualityScale": "품질(1~10)",
-  "transcoding.field.rav1e": "rav1e 설정",
   "transcoding.field.resolution": "해상도",
   "transcoding.help.effort":
     "강도를 높이면 같은 품질에서 파일이 작아지지만 시간이 더 걸립니다.",
@@ -15390,12 +15385,6 @@ const ko: LocaleDictionary = {
     "‘원본과 동일’은 원래 프레임 크기를 유지합니다.",
   "transcoding.help.simpleVideo":
     "간단에서는 HDR이 자동으로 처리되고, 비트 심도와 처리 강도는 Scryer가 고릅니다.",
-  "transcoding.encoder.REMOTE_WORKER": "원격 워커",
-  "transcoding.encoder.IN_SCRYER": "Scryer 내부",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "다른 컴퓨터에서 실행하는 워커가 ffmpeg로 인코딩하며, 하드웨어 인코더가 있으면 사용합니다.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Scryer가 실행 중인 컴퓨터에서 직접 AV1로 인코딩합니다.",
   "transcoding.level.SIMPLE": "간단",
   "transcoding.level.INTERMEDIATE": "중급",
   "transcoding.level.EXPERT": "전문가",
@@ -15468,22 +15457,8 @@ const ko: LocaleDictionary = {
   "transcoding.lossless.CONVERT": "무손실 트랙 변환",
   "transcoding.audioLanguages.ALL": "모든 언어",
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "원어 및 선호 언어",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "심리시각",
-  "transcoding.expert.filmGrain": "필름 그레인",
-  "transcoding.expert.tune": "튜닝",
-  "transcoding.expert.speed": "속도",
-  "transcoding.expert.quantizer": "양자화 값",
-  "transcoding.expert.tiles": "타일",
-  "transcoding.expert.minKeyframeInterval": "최소 키프레임 간격",
-  "transcoding.expert.maxKeyframeInterval": "최대 키프레임 간격",
-  "transcoding.expert.lowLatency": "저지연",
   "transcoding.refusal.audioBitrateNotOffered":
     "해당 오디오 비트레이트는 제공되지 않습니다.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "이 전문가 설정은 다른 인코더용입니다.",
-  "transcoding.refusal.expertValueInvalid":
-    "{{field}}의 값이 허용되지 않습니다.",
   "transcoding.refusal.expertArguments":
     "이 ffmpeg 인수는 이 프로필에 맞지 않습니다. 프로필의 인코더를 지정하는지 확인하세요.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -15525,10 +15500,6 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "-c:v로 비디오 인코더를 지정하세요.",
   "transcoding.refusal.expertEncoderNamed":
     "{{argument}}을(를) 인코더로 바꾸세요. 스트림을 그대로 두려면 인수를 비워 두세요.",
-  "transcoding.refusal.formatNotOffered":
-    "해당 형식은 이 인코더에서 제공되지 않습니다.",
-  "transcoding.refusal.hardwareNotOffered":
-    "해당 하드웨어 선택은 이 인코더에서 제공되지 않습니다.",
   "transcoding.refusal.nameRequired": "이름을 입력하세요.",
   "transcoding.refusal.nameTooLong": "이름이 너무 깁니다.",
   "transcoding.refusal.profileInUse":
@@ -15542,8 +15513,6 @@ const ko: LocaleDictionary = {
     "이 품질 프로필은 더 이상 존재하지 않습니다.",
   "transcoding.refusal.qualityProfileNotSaved":
     "트랜스코딩 프로필을 고르기 전에 이 품질 프로필을 저장하세요.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Scryer 내부 인코딩은 아직 사용할 수 없습니다. 워커에서 실행되는 인코더를 선택하세요.",
   "transcoding.refusal.originalNotChosen":
     "원본 파일을 유지할지 삭제할지 선택하세요.",
   "transcoding.refusal.settingNotAtLevel":

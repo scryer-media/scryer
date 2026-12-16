@@ -705,8 +705,6 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_PROFILE_NOT_FOUND: "transcoding.job.reason.profileNotFound",
   TRANSCODE_JOB_ALREADY_QUEUED: "transcoding.job.reason.alreadyQueued",
   TRANSCODE_JOB_QUEUE_FULL: "transcoding.job.reason.queueFull",
-  TRANSCODE_JOB_EXECUTOR_UNAVAILABLE:
-    "transcoding.job.reason.executorUnavailable",
   TRANSCODE_JOB_SOURCE_NOT_ANALYZED: "transcoding.job.reason.sourceNotAnalyzed",
   TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED:
     "transcoding.job.reason.sourceFormatUnsupported",

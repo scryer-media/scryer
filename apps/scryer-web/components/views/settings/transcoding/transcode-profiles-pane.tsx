@@ -20,7 +20,6 @@ import {
   deleteTranscodeProfileMutation,
   transcodeProfilesQuery,
   updateTranscodeProfileMutation,
-  type TranscodeEncoder,
   type TranscodeVideoChoices,
   type TranscodeProfile,
   type TranscodeProfileRow,
@@ -30,7 +29,6 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { lifecycleRulePath, qualityProfilePath } from "@/lib/utils/routing";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
 import {
-  TRANSCODE_ENCODERS,
   draftFromTranscodeProfile,
   effectiveTranscodeProfileDraft,
   emptyTranscodeProfileDraft,
@@ -58,7 +56,6 @@ const USER_LINK_CLASS =
 
 type ProfilesResult = {
   transcodeProfiles?: TranscodeProfileRow[] | null;
-  transcodeProfileEncoders?: TranscodeEncoder[] | null;
   transcodeProfileVideoChoices?: TranscodeVideoChoices | null;
 };
 
@@ -118,9 +115,6 @@ export function TranscodeProfilesPane({
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
   const [profiles, setProfiles] = useState<TranscodeProfileRow[] | null>(null);
-  // The encoders this host offers a new profile; all of them until loaded.
-  const [encodersOffered, setEncodersOffered] =
-    useState<readonly TranscodeEncoder[]>(TRANSCODE_ENCODERS);
   // What this instance's machines reported they can encode, read with the
   // profiles.
   const [videoChoices, setVideoChoices] =
@@ -150,7 +144,6 @@ export function TranscodeProfilesPane({
         .toPromise();
       if (error) throw error;
       setProfiles(data?.transcodeProfiles ?? []);
-      setEncodersOffered(data?.transcodeProfileEncoders ?? TRANSCODE_ENCODERS);
       setVideoChoices(data?.transcodeProfileVideoChoices ?? null);
     } catch (error) {
       setGlobalStatus(
@@ -293,9 +286,6 @@ export function TranscodeProfilesPane({
                 {t("transcoding.field.output")}
               </SectionTableHead>
               <SectionTableHead>
-                {t("transcoding.field.encoder")}
-              </SectionTableHead>
-              <SectionTableHead>
                 {t("transcoding.field.level")}
               </SectionTableHead>
               <SectionTableHead>
@@ -317,7 +307,7 @@ export function TranscodeProfilesPane({
               <TableRow className={SECTION_TABLE_ROW_CLASS}>
                 <TableCell
                   id="settings-transcoding-no-profiles"
-                  colSpan={8}
+                  colSpan={7}
                   className="py-6 text-center text-muted-foreground"
                 >
                   {t("transcoding.profile.empty")}
@@ -341,9 +331,6 @@ export function TranscodeProfilesPane({
                     </TableCell>
                     <TableCell id={selectorId(idPrefix, "kind")}>
                       {t(`transcoding.profile.kind.${profile.kind}`)}
-                    </TableCell>
-                    <TableCell>
-                      {t(`transcoding.encoder.${profile.encoder}`)}
                     </TableCell>
                     <TableCell>
                       {profile.level
@@ -396,13 +383,6 @@ export function TranscodeProfilesPane({
           draft={effectiveTranscodeProfileDraft(draft)}
           canManageSystem={canManageSystem}
           blankArguments={blankArguments}
-          encoders={TRANSCODE_ENCODERS.filter(
-            (encoder) =>
-              encodersOffered.includes(encoder) ||
-              // A saved profile keeps the encoder it already has.
-              profiles.find((profile) => profile.id === draft.id)?.encoder ===
-                encoder,
-          )}
           videoChoices={videoChoices}
           disabled={disabled}
           saving={saving}

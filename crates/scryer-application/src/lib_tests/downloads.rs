@@ -30712,7 +30712,7 @@ async fn a_dolby_vision_disc_is_copied_with_its_enhancement_layer() {
 async fn a_dolby_vision_disc_whose_profile_encodes_av1_is_queued() {
     use crate::error_reasons::import as reason;
     use crate::transcode_profiles::tests::{simple_audio, simple_video};
-    use crate::transcode_profiles::{TranscodeEncoder, TranscodeLevel, TranscodeProfileDraft};
+    use crate::transcode_profiles::{TranscodeLevel, TranscodeProfileDraft};
     let fixture = disposition_fixture("Quillon", "Quillon.2026.2160p.BluRay-SYNTH").await;
     let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
     let download_dir = PathBuf::from(&fixture.completed.dest_dir);
@@ -30722,7 +30722,6 @@ async fn a_dolby_vision_disc_whose_profile_encodes_av1_is_queued() {
         TranscodeProfileDraft {
             name: "Encode".to_string(),
             kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
-            encoder: TranscodeEncoder::RemoteWorker,
             level: Some(TranscodeLevel::Simple),
             video: Some(simple_video()),
             audio: Some(simple_audio()),
@@ -30766,13 +30765,12 @@ async fn a_dolby_vision_disc_that_would_lose_its_layer_is_held() {
     use crate::error_reasons::import as reason;
     use crate::transcode_profiles::tests::{simple_audio, simple_video};
     use crate::transcode_profiles::{
-        TranscodeEncoder, TranscodeHardware, TranscodeHdr, TranscodeLevel, TranscodeProfileDraft,
-        TranscodeVideo, TranscodeVideoFormat,
+        TranscodeHardware, TranscodeHdr, TranscodeLevel, TranscodeProfileDraft, TranscodeVideo,
+        TranscodeVideoFormat,
     };
     let draft = |video, audio| TranscodeProfileDraft {
         name: "Convert".to_string(),
         kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
-        encoder: TranscodeEncoder::RemoteWorker,
         level: Some(TranscodeLevel::Simple),
         video,
         audio,

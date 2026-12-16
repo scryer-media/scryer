@@ -64,7 +64,6 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
                 name: "Synthetic".to_string(),
                 kind: scryer_application::transcode_profiles::TranscodeProfileKind::Remux,
                 level: None,
-                encoder: scryer_application::transcode_profiles::TranscodeEncoder::RemoteWorker,
                 video: None,
                 audio: None,
                 expert: None,

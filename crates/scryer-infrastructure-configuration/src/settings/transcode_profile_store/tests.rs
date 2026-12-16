@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use chrono::{TimeZone, Utc};
 use scryer_application::transcode_profiles::{
-    Rav1eSettings, Rav1eTune, TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels,
-    TranscodeAudioFormat, TranscodeAudioLanguages, TranscodeBitDepth, TranscodeEffort,
-    TranscodeExpert, TranscodeHardware, TranscodeHdr, TranscodeLosslessAudio, TranscodeResolution,
-    TranscodeVideo, TranscodeVideoFormat, refusal,
+    TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels, TranscodeAudioFormat,
+    TranscodeAudioLanguages, TranscodeBitDepth, TranscodeEffort, TranscodeExpert,
+    TranscodeHardware, TranscodeHdr, TranscodeLosslessAudio, TranscodeResolution, TranscodeVideo,
+    TranscodeVideoFormat, refusal,
 };
 use sqlx::sqlite::SqlitePoolOptions;
 
@@ -40,8 +40,7 @@ fn profile(id: &str, name: &str) -> TranscodeProfile {
         id: id.to_string(),
         name: name.to_string(),
         kind: TranscodeProfileKind::Encode,
-        encoder: TranscodeEncoder::InScryer,
-        level: Some(TranscodeLevel::Expert),
+        level: Some(TranscodeLevel::Intermediate),
         video: Some(TranscodeVideo {
             format: TranscodeVideoFormat::Av1,
             resolution: TranscodeResolution::P1080,
@@ -52,11 +51,6 @@ fn profile(id: &str, name: &str) -> TranscodeProfile {
             effort: TranscodeEffort::Normal,
             hardware: TranscodeHardware::PreferGpu,
             by_content: false,
-            rav1e: Some(Rav1eSettings {
-                speed: Some(6),
-                tune: Some(Rav1eTune::Psychovisual),
-                ..Default::default()
-            }),
         }),
         audio: Some(TranscodeAudio {
             action: TranscodeAudioAction::AddStereoTrack,
@@ -96,7 +90,6 @@ async fn a_profile_round_trips_and_names_are_unique_ignoring_case() {
     audio_only.video = None;
     store.create(audio_only.clone()).await.expect("created");
     let mut expert = profile("tp-4", "Expert");
-    expert.encoder = TranscodeEncoder::RemoteWorker;
     expert.video = None;
     expert.audio = None;
     expert.expert = Some(TranscodeExpert {
@@ -106,7 +99,6 @@ async fn a_profile_round_trips_and_names_are_unique_ignoring_case() {
     store.create(expert.clone()).await.expect("created");
     let mut remux = profile("tp-5", "Remux");
     remux.kind = TranscodeProfileKind::Remux;
-    remux.encoder = TranscodeEncoder::RemoteWorker;
     remux.level = None;
     remux.video = None;
     remux.audio = None;

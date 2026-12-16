@@ -349,7 +349,6 @@ mod tests {
             id: id.to_string(),
             name: format!("Synthetic {id}"),
             kind: crate::transcode_profiles::TranscodeProfileKind::Remux,
-            encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
             level: None,
             video: None,
             audio: None,
@@ -555,7 +554,7 @@ mod tests {
     fn a_refused_file_holds_the_step_and_nothing_else_does() {
         let provenance = serde_json::json!({"synthetic": true});
         let refused = [
-            ("f-a".to_string(), "TRANSCODE_EXECUTOR_UNAVAILABLE"),
+            ("f-a".to_string(), "TRANSCODE_JOB_QUEUE_FULL"),
             ("f-b".to_string(), "TRANSCODE_SOURCE_NOT_ANALYZED"),
         ];
         // Every file refused, or some queued and one refused: held, with
@@ -565,7 +564,7 @@ mod tests {
                 queued_outcome(queued_any, &refused, provenance.clone()),
                 LifecycleTranscodeOutcome::Refused {
                     provenance: provenance.clone(),
-                    cause: "TRANSCODE_EXECUTOR_UNAVAILABLE",
+                    cause: "TRANSCODE_JOB_QUEUE_FULL",
                 }
             );
         }

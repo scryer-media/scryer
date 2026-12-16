@@ -8479,13 +8479,13 @@ async fn migration_0377_keeps_a_remux_profile_without_a_level() {
         .expect("0377 should apply");
     for statement in [
         "INSERT INTO transcode_profiles
-             (id, name, kind, encoder, level, video_json, audio_json, expert_json, revision,
+             (id, name, kind, level, video_json, audio_json, expert_json, revision,
               created_at, updated_at)
-         VALUES ('synthetic-expert', 'Synthetic', 'encode', 'remote_worker', 'expert', NULL,
+         VALUES ('synthetic-expert', 'Synthetic', 'encode', 'expert', NULL,
                  NULL, '{}', 3, '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z')",
         "INSERT INTO transcode_profiles
-             (id, name, kind, encoder, level, revision, created_at, updated_at)
-         VALUES ('synthetic-remux', 'Remux', 'remux', 'remote_worker', NULL, 1,
+             (id, name, kind, level, revision, created_at, updated_at)
+         VALUES ('synthetic-remux', 'Remux', 'remux', NULL, 1,
                  '2026-12-03T00:00:00Z', '2026-12-03T00:00:00Z')",
         "INSERT INTO quality_profile_transcoding
              (quality_profile_id, transcode_profile_id, original, updated_at)
@@ -8522,8 +8522,8 @@ async fn migration_0377_keeps_a_remux_profile_without_a_level() {
 
     let without_kind = sqlx::query(
         "INSERT INTO transcode_profiles
-             (id, name, encoder, level, revision, created_at, updated_at)
-         VALUES ('synthetic-kindless', 'Kindless', 'remote_worker', 'simple', 1,
+             (id, name, level, revision, created_at, updated_at)
+         VALUES ('synthetic-kindless', 'Kindless', 'simple', 1,
                  '2026-12-03T00:00:00Z', '2026-12-03T00:00:00Z')",
     )
     .execute(&pool)
@@ -8539,8 +8539,8 @@ async fn migration_0377_keeps_a_remux_profile_without_a_level() {
     assert!(missing.is_err(), "the reference is enforced");
     let duplicate = sqlx::query(
         "INSERT INTO transcode_profiles
-             (id, name, kind, encoder, level, revision, created_at, updated_at)
-         VALUES ('synthetic-other', 'SYNTHETIC', 'encode', 'remote_worker', 'simple', 1,
+             (id, name, kind, level, revision, created_at, updated_at)
+         VALUES ('synthetic-other', 'SYNTHETIC', 'encode', 'simple', 1,
                  '2026-12-03T00:00:00Z', '2026-12-03T00:00:00Z')",
     )
     .execute(&pool)

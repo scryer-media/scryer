@@ -737,7 +737,6 @@ CREATE TABLE transcode_profiles (
     id text PRIMARY KEY NOT NULL,
     name text NOT NULL,
     kind text NOT NULL,
-    encoder text NOT NULL,
     level text,
     video_json text,
     audio_json text,

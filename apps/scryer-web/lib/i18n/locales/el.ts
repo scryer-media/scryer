@@ -7646,8 +7646,6 @@ const el: LocaleDictionary = {
     "Η ουρά διακωδικοποίησης είναι γεμάτη. Περιμένετε να τελειώσουν οι εργασίες της ουράς.",
   "transcoding.job.reason.queueFullMax":
     "Η ουρά διακωδικοποίησης είναι γεμάτη: χωράει έως {{max}} εργασίες που δεν έχουν τελειώσει.",
-  "transcoding.job.reason.executorUnavailable":
-    "Κανένας εργάτης ή κεντρικός υπολογιστής διακωδικοποίησης δεν μπορεί ακόμη να εκτελέσει αυτό το προφίλ.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Το αρχείο δεν έχει αναλυθεί ακόμη, οπότε οι ροές του δεν είναι γνωστές. Αναλύστε το πρώτα.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -16014,7 +16012,6 @@ const el: LocaleDictionary = {
   "transcoding.record.sectionInput": "Είσοδος κωδικοποιητή",
   "transcoding.record.sectionTool": "Διακωδικοποιητής",
   "transcoding.record.profile": "Προφίλ",
-  "transcoding.record.runsOn": "Εκτελείται σε",
   "transcoding.record.revision": "Αναθεώρηση",
   "transcoding.record.videoEncoder": "Κωδικοποιητής βίντεο",
   "transcoding.record.rate": "Έλεγχος ρυθμού",
@@ -16112,7 +16109,6 @@ const el: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "Ρυθμός bit ανά κανάλι",
   "transcoding.field.channels": "Κανάλια",
   "transcoding.field.effort": "Προσπάθεια",
-  "transcoding.field.encoder": "Κωδικοποιητής",
   "transcoding.field.format": "Μορφή",
   "transcoding.field.hardware": "Υλικό",
   "transcoding.field.byContent":
@@ -16123,7 +16119,6 @@ const el: LocaleDictionary = {
   "transcoding.field.lossless": "Ήχος χωρίς απώλειες",
   "transcoding.field.quality": "Ποιότητα",
   "transcoding.field.qualityScale": "Ποιότητα (1 έως 10)",
-  "transcoding.field.rav1e": "Ρυθμίσεις rav1e",
   "transcoding.field.resolution": "Ανάλυση",
   "transcoding.help.effort":
     "Περισσότερη προσπάθεια δίνει μικρότερο αρχείο στην ίδια ποιότητα, αλλά διαρκεί περισσότερο.",
@@ -16135,12 +16130,6 @@ const el: LocaleDictionary = {
     "Η επιλογή «Ίδιο με την πηγή» διατηρεί το αρχικό μέγεθος καρέ.",
   "transcoding.help.simpleVideo":
     "Στο Απλό, το HDR χειρίζεται αυτόματα και το Scryer επιλέγει βάθος bit και προσπάθεια.",
-  "transcoding.encoder.REMOTE_WORKER": "Απομακρυσμένος εργάτης",
-  "transcoding.encoder.IN_SCRYER": "Στο Scryer",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "Ένας εργάτης που εκτελείτε σε άλλο μηχάνημα κωδικοποιεί με ffmpeg, χρησιμοποιώντας κωδικοποιητές υλικού όπου διαθέτει.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Το Scryer κωδικοποιεί το ίδιο σε AV1, στο μηχάνημα όπου εκτελείται.",
   "transcoding.level.SIMPLE": "Απλό",
   "transcoding.level.INTERMEDIATE": "Ενδιάμεσο",
   "transcoding.level.EXPERT": "Για ειδικούς",
@@ -16215,22 +16204,8 @@ const el: LocaleDictionary = {
   "transcoding.audioLanguages.ALL": "Όλες οι γλώσσες",
   "transcoding.audioLanguages.ORIGINAL_AND_USER":
     "Πρωτότυπη και προτιμώμενες γλώσσες",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "Ψυχοοπτικό",
-  "transcoding.expert.filmGrain": "Κόκκος φιλμ",
-  "transcoding.expert.tune": "Βελτιστοποίηση",
-  "transcoding.expert.speed": "Ταχύτητα",
-  "transcoding.expert.quantizer": "Κβαντιστής",
-  "transcoding.expert.tiles": "Πλακίδια",
-  "transcoding.expert.minKeyframeInterval": "Ελάχιστο διάστημα καρέ-κλειδιών",
-  "transcoding.expert.maxKeyframeInterval": "Μέγιστο διάστημα καρέ-κλειδιών",
-  "transcoding.expert.lowLatency": "Χαμηλή καθυστέρηση",
   "transcoding.refusal.audioBitrateNotOffered":
     "Αυτός ο ρυθμός bit ήχου δεν προσφέρεται.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "Αυτές οι ρυθμίσεις για ειδικούς ανήκουν στον άλλο κωδικοποιητή.",
-  "transcoding.refusal.expertValueInvalid":
-    "Το πεδίο {{field}} έχει τιμή που δεν επιτρέπεται.",
   "transcoding.refusal.expertArguments":
     "Αυτά τα ορίσματα ffmpeg δεν ταιριάζουν σε αυτό το προφίλ. Ελέγξτε ότι ορίζουν τον κωδικοποιητή του προφίλ.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -16274,10 +16249,6 @@ const el: LocaleDictionary = {
     "Ορίστε τον κωδικοποιητή βίντεο με -c:v.",
   "transcoding.refusal.expertEncoderNamed":
     "Αντικαταστήστε το {{argument}} με έναν κωδικοποιητή. Για να μείνει η ροή ως έχει, αφήστε τα ορίσματα κενά.",
-  "transcoding.refusal.formatNotOffered":
-    "Αυτή η μορφή δεν προσφέρεται για αυτόν τον κωδικοποιητή.",
-  "transcoding.refusal.hardwareNotOffered":
-    "Αυτή η επιλογή υλικού δεν προσφέρεται για αυτόν τον κωδικοποιητή.",
   "transcoding.refusal.nameRequired": "Εισαγάγετε όνομα.",
   "transcoding.refusal.nameTooLong": "Το όνομα είναι πολύ μεγάλο.",
   "transcoding.refusal.profileInUse":
@@ -16292,8 +16263,6 @@ const el: LocaleDictionary = {
     "Αυτό το προφίλ ποιότητας δεν υπάρχει πλέον.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Αποθηκεύστε αυτό το προφίλ ποιότητας πριν επιλέξετε προφίλ διακωδικοποίησης για αυτό.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Η κωδικοποίηση μέσα στο Scryer δεν είναι ακόμη διαθέσιμη. Επιλέξτε έναν κωδικοποιητή που εκτελείται σε εργάτη.",
   "transcoding.refusal.originalNotChosen":
     "Επιλέξτε αν το πρωτότυπο αρχείο θα διατηρηθεί ή θα διαγραφεί.",
   "transcoding.refusal.settingNotAtLevel":

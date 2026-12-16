@@ -15,8 +15,6 @@ pub const PROFILE_NOT_FOUND: &str = "TRANSCODE_JOB_PROFILE_NOT_FOUND";
 pub const ALREADY_QUEUED: &str = "TRANSCODE_JOB_ALREADY_QUEUED";
 /// The queue holds as many jobs that have not ended as it takes.
 pub const QUEUE_FULL: &str = "TRANSCODE_JOB_QUEUE_FULL";
-/// The profile encodes somewhere no executor serves yet.
-pub const EXECUTOR_UNAVAILABLE: &str = "TRANSCODE_JOB_EXECUTOR_UNAVAILABLE";
 /// The media file has not been analyzed, so its streams are not known.
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
 /// The media file's container is not one a transcode reads.
@@ -281,7 +279,6 @@ pub const ALL: &[&str] = &[
     PROFILE_NOT_FOUND,
     ALREADY_QUEUED,
     QUEUE_FULL,
-    EXECUTOR_UNAVAILABLE,
     SOURCE_NOT_ANALYZED,
     SOURCE_FORMAT_UNSUPPORTED,
     NOTHING_TO_CHANGE,

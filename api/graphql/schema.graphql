@@ -30953,10 +30953,6 @@ type QueryRoot {
 	"""
 	transcodeProfileVideoChoices: TranscodeVideoChoices!
 	"""
-	The encoders a new profile may name: those Scryer can run.
-	"""
-	transcodeProfileEncoders: [TranscodeEncoderValue!]!
-	"""
 	The ffmpeg command Expert arguments run in, built as a job's command
 	is built, for an hour-long HEVC source with one audio and one
 	subtitle track. Arguments a job would refuse are refused the same
@@ -32343,96 +32339,6 @@ type QueueUnlinkedReleasePayload {
 	Release name as the indexer announced it.
 	"""
 	sourceTitle: String!
-}
-
-"""
-rav1e's settings for an Expert in-Scryer profile.
-"""
-type Rav1ESettings {
-	"""
-	rav1e speed, 0 to 10.
-	"""
-	speed: Int
-	"""
-	Base quantizer, 0 to 255.
-	"""
-	quantizer: Int
-	"""
-	Tile count.
-	"""
-	tiles: Int
-	"""
-	Fewest frames between keyframes.
-	"""
-	minKeyframeInterval: Int
-	"""
-	Most frames between keyframes.
-	"""
-	maxKeyframeInterval: Int
-	"""
-	What rav1e tunes for.
-	"""
-	tune: Rav1ETuneValue
-	"""
-	Film grain synthesis strength.
-	"""
-	filmGrain: Int
-	"""
-	Whether to encode for low latency.
-	"""
-	lowLatency: Boolean!
-}
-
-"""
-What rav1e tunes for.
-"""
-enum Rav1ETuneValue {
-	"""
-	Measured fidelity.
-	"""
-	PSNR
-	"""
-	How the picture looks to a viewer.
-	"""
-	PSYCHOVISUAL
-}
-
-"""
-rav1e's settings for an Expert in-Scryer profile.
-"""
-input Rav1eSettingsInput {
-	"""
-	rav1e speed, 0 to 10.
-	"""
-	speed: Int
-	"""
-	Base quantizer, 0 to 255.
-	"""
-	quantizer: Int
-	"""
-	Tile count.
-	"""
-	tiles: Int
-	"""
-	Fewest frames between keyframes.
-	"""
-	minKeyframeInterval: Int
-	"""
-	Most frames between keyframes.
-	"""
-	maxKeyframeInterval: Int
-	"""
-	What rav1e tunes for.
-	"""
-	tune: Rav1ETuneValue
-	"""
-	Film grain synthesis strength.
-	"""
-	filmGrain: Int
-	"""
-	Whether to encode for low latency.
-	"""
-	lowLatency: Boolean! = false
 }
 
 """
@@ -41177,6 +41083,10 @@ enum TranscodeBlockValue {
 The ffmpeg command an Expert profile's arguments run in.
 """
 type TranscodeCommandPreview {
+	"""
+	The command, in order: what Scryer sets and the profile's own
+	arguments, each marked as which.
+	"""
 	segments: [TranscodeCommandSegment!]!
 }
 
@@ -41212,20 +41122,6 @@ enum TranscodeEffortValue {
 	Faster, for a larger file.
 	"""
 	FAST
-}
-
-"""
-Where a transcode profile's encode runs.
-"""
-enum TranscodeEncoderValue {
-	"""
-	rav1e, in the Scryer process. AV1 only.
-	"""
-	IN_SCRYER
-	"""
-	ffmpeg on a remote worker. AV1 or HEVC.
-	"""
-	REMOTE_WORKER
 }
 
 """
@@ -41853,10 +41749,6 @@ input TranscodeProfileInput {
 	"""
 	kind: TranscodeProfileKindValue!
 	"""
-	Where the encode runs; decides which settings apply.
-	"""
-	encoder: TranscodeEncoderValue!
-	"""
 	How many settings the profile exposes. Required for ENCODE; refused
 	for REMUX.
 	"""
@@ -41908,10 +41800,6 @@ type TranscodeProfilePayload {
 	Encode, or Remux for Blu-ray discs only.
 	"""
 	kind: TranscodeProfileKindValue!
-	"""
-	Where the encode runs.
-	"""
-	encoder: TranscodeEncoderValue!
 	"""
 	How many settings an Encode profile exposes; null for Remux.
 	"""
@@ -42294,10 +42182,6 @@ type TranscodeRecordProfile {
 	"""
 	kind: TranscodeProfileKindValue!
 	"""
-	Where its encode runs.
-	"""
-	encoder: TranscodeEncoderValue!
-	"""
 	How many settings it exposed; null for Remux.
 	"""
 	level: TranscodeLevelValue
@@ -42545,8 +42429,7 @@ type TranscodeSshHost {
 	"""
 	ffmpegPath: String!
 	"""
-	The absolute path of `scryer-transcode-worker` on the host; empty for
-	a host saved before it was asked for, which runs nothing.
+	The absolute path of `scryer-transcode-worker` on the host.
 	"""
 	workerPath: String!
 	"""
@@ -42572,7 +42455,7 @@ type TranscodeSshHost {
 	"""
 	The worker Scryer starts on the host, once it has started there:
 	whether it is connected, its status and its check-in. Read only when
-	asked for.
+	asked for; the host list reads every host's in one go.
 	"""
 	worker: TranscodeWorker
 	"""
@@ -42658,6 +42541,9 @@ input TranscodeStorageMappingInput {
 The machine a test of Expert arguments runs on.
 """
 input TranscodeTestMachineInput {
+	"""
+	Which kind of machine it is.
+	"""
 	kind: TranscodeTestMachineKind!
 	"""
 	The SSH host's or the worker's id; not used for Scryer's own ffmpeg.
@@ -42716,6 +42602,9 @@ type TranscodeVideoChoices {
 What this instance's machines can encode in one video format.
 """
 type TranscodeVideoFormatChoice {
+	"""
+	The video format.
+	"""
 	format: TranscodeVideoFormatValue!
 	"""
 	Ids of the machines with a software encoder for it.
@@ -42789,10 +42678,6 @@ input TranscodeVideoInput {
 	except at Expert, which refuses it; Simple refuses it off.
 	"""
 	byContent: Boolean
-	"""
-	Expert, in Scryer only.
-	"""
-	rav1E: Rav1eSettingsInput
 }
 
 """
@@ -42835,10 +42720,6 @@ type TranscodeVideoPayload {
 	Whether encoder settings are chosen by the title's content type.
 	"""
 	byContent: Boolean!
-	"""
-	Expert rav1e settings.
-	"""
-	rav1E: Rav1ESettings
 }
 
 """

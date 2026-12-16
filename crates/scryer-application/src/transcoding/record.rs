@@ -11,8 +11,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::transcode_profiles::{
-    TranscodeAudio, TranscodeEncoder, TranscodeExpert, TranscodeLevel, TranscodeProfile,
-    TranscodeProfileKind, TranscodeVideo,
+    TranscodeAudio, TranscodeExpert, TranscodeLevel, TranscodeProfile, TranscodeProfileKind,
+    TranscodeVideo,
 };
 use crate::transcoding::content::ContentClassification;
 use crate::transcoding::jobs::notice::PlanNotice;
@@ -31,7 +31,6 @@ pub struct ProfileSnapshot {
     pub name: String,
     pub kind: TranscodeProfileKind,
     pub level: Option<TranscodeLevel>,
-    pub encoder: TranscodeEncoder,
     pub video: Option<TranscodeVideo>,
     pub audio: Option<TranscodeAudio>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -46,7 +45,6 @@ impl ProfileSnapshot {
             name: profile.name.clone(),
             kind: profile.kind,
             level: profile.level,
-            encoder: profile.encoder,
             video: profile.video.clone(),
             audio: profile.audio.clone(),
             expert: profile.expert.clone(),
@@ -61,7 +59,6 @@ impl ProfileSnapshot {
             id: self.profile_id.clone(),
             name: self.name.clone(),
             kind: self.kind,
-            encoder: self.encoder,
             level: self.level,
             video: self.video.clone(),
             audio: self.audio.clone(),
@@ -596,7 +593,6 @@ mod tests {
             name: "Expert AV1".into(),
             kind: TranscodeProfileKind::Encode,
             level: Some(TranscodeLevel::Expert),
-            encoder: TranscodeEncoder::RemoteWorker,
             video: None,
             audio: None,
             expert: Some(TranscodeExpert {

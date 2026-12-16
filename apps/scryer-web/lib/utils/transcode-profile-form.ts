@@ -7,7 +7,6 @@ import type {
   TranscodeAudioLanguages,
   TranscodeBitDepth,
   TranscodeEffort,
-  TranscodeEncoder,
   TranscodeHardware,
   TranscodeHdr,
   TranscodeLevel,
@@ -30,13 +29,6 @@ export const TRANSCODE_AUDIO_BITRATES_PER_CHANNEL_KBPS = [
   32, 48, 64, 80, 96, 128, 160,
 ] as const;
 
-/**
- * The encoders a profile is offered. Encoding in Scryer is to be done in a
- * future phase and is left out until then.
- */
-export const TRANSCODE_ENCODERS: readonly TranscodeEncoder[] = [
-  "REMOTE_WORKER",
-];
 export const TRANSCODE_PROFILE_KINDS: readonly TranscodeProfileKind[] = [
   "ENCODE",
   "REMUX",
@@ -96,26 +88,23 @@ export const TRANSCODE_SETTINGS_NOT_CARRIED_OUT = [
   "audio.format",
 ] as const;
 
-/** The video formats an encoder makes. */
-export function videoFormatsFor(
-  encoder: TranscodeEncoder,
-): readonly TranscodeVideoFormat[] {
-  return encoder === "IN_SCRYER" ? ["AV_1"] : ["AV_1", "HEVC"];
-}
+/** The video formats a transcode makes. */
+export const TRANSCODE_VIDEO_FORMATS: readonly TranscodeVideoFormat[] = [
+  "AV_1",
+  "HEVC",
+];
 
 /**
  * The video formats a profile is offered: those some machine of this
  * instance reported it can encode, and `current`, which a picker keeps.
- * While no machine has reported, every format the encoder writes.
+ * While no machine has reported, every format a transcode makes.
  */
 export function reportedVideoFormats(
-  encoder: TranscodeEncoder,
   choices: TranscodeVideoChoices | null,
   current: TranscodeVideoFormat,
 ): readonly TranscodeVideoFormat[] {
-  const all = videoFormatsFor(encoder);
-  if (encoder !== "REMOTE_WORKER" || !choices?.machines.length) return all;
-  return all.filter(
+  if (!choices?.machines.length) return TRANSCODE_VIDEO_FORMATS;
+  return TRANSCODE_VIDEO_FORMATS.filter(
     (format) =>
       format === current ||
       machinesFor(choices, format, "PREFER_GPU").length > 0,
@@ -126,17 +115,15 @@ export function reportedVideoFormats(
  * The hardware a profile is offered for `format`: CPU when a machine has a
  * software encoder for it, GPU when one has a hardware encoder that passed
  * its probe, either for Prefer GPU, and `current`, which a picker keeps.
- * While no machine has reported, every choice the encoder offers.
+ * While no machine has reported, every choice.
  */
 export function reportedHardware(
-  encoder: TranscodeEncoder,
   choices: TranscodeVideoChoices | null,
   format: TranscodeVideoFormat,
   current: TranscodeHardware,
 ): readonly TranscodeHardware[] {
-  const all = hardwareChoicesFor(encoder);
-  if (encoder !== "REMOTE_WORKER" || !choices?.machines.length) return all;
-  return all.filter(
+  if (!choices?.machines.length) return TRANSCODE_HARDWARE_CHOICES;
+  return TRANSCODE_HARDWARE_CHOICES.filter(
     (hardware) =>
       hardware === current || machinesFor(choices, format, hardware).length > 0,
   );
@@ -205,17 +192,14 @@ export function audioFormatsFor(
 }
 
 /**
- * The hardware choices an encoder offers; encoding in Scryer has none. A
- * remote worker offers all three at Simple and Intermediate: with Prefer GPU
+ * The hardware choices offered at Simple and Intermediate: with Prefer GPU
  * the form offers the GPU's settings and the encode falls back to the CPU.
  */
-export function hardwareChoicesFor(
-  encoder: TranscodeEncoder,
-): readonly TranscodeHardware[] {
-  return encoder === "IN_SCRYER"
-    ? ["PREFER_GPU"]
-    : ["CPU_ONLY", "PREFER_GPU", "GPU_ONLY"];
-}
+export const TRANSCODE_HARDWARE_CHOICES: readonly TranscodeHardware[] = [
+  "CPU_ONLY",
+  "PREFER_GPU",
+  "GPU_ONLY",
+];
 
 /** A video setting whose effect depends on whether the encode is on a GPU. */
 export type TranscodeGpuSetting = "byContent" | "bitDepth" | "hdr" | "effort";
@@ -370,7 +354,6 @@ export type TranscodeProfileDraft = {
   id: string | null;
   name: string;
   kind: TranscodeProfileKind;
-  encoder: TranscodeEncoder;
   /** The level an Encode profile is at; a Remux profile sends none. */
   level: TranscodeLevel;
   videoOn: boolean;
@@ -388,7 +371,6 @@ export function emptyTranscodeProfileDraft(): TranscodeProfileDraft {
     id: null,
     name: "",
     kind: "ENCODE",
-    encoder: "REMOTE_WORKER",
     level: "SIMPLE",
     videoOn: true,
     video: {
@@ -429,7 +411,6 @@ export function draftFromTranscodeProfile(
   draft.id = profile.id;
   draft.name = profile.name;
   draft.kind = profile.kind;
-  draft.encoder = profile.encoder;
   draft.level = profile.level ?? draft.level;
   if (profile.kind === "ENCODE") {
     if (profile.level === "EXPERT") {
@@ -552,8 +533,8 @@ function pick<T>(value: T, allowed: readonly T[]): T {
 }
 
 /**
- * The draft as its encoder and level take it, for the pickers to show and
- * the input to send: a stored choice the encoder or level does not offer
+ * The draft as its level takes it, for the pickers to show and
+ * the input to send: a stored choice the level does not offer
  * reads as one it does, and Simple's fixed settings read as their values.
  * The stored draft is left alone, so a level switched to and back keeps
  * what was entered.
@@ -561,14 +542,14 @@ function pick<T>(value: T, allowed: readonly T[]): T {
 export function effectiveTranscodeProfileDraft(
   draft: TranscodeProfileDraft,
 ): TranscodeProfileDraft {
-  const { encoder, level } = draft;
+  const { level } = draft;
   const simple = level === "SIMPLE";
   const video: VideoDraft = {
     ...draft.video,
-    format: pick(draft.video.format, videoFormatsFor(encoder)),
+    format: pick(draft.video.format, TRANSCODE_VIDEO_FORMATS),
     resolution: pick(draft.video.resolution, resolutionsFor(level)),
     hdr: pick(draft.video.hdr, hdrChoicesFor(level, draft.video.hdr)),
-    hardware: pick(draft.video.hardware, hardwareChoicesFor(encoder)),
+    hardware: pick(draft.video.hardware, TRANSCODE_HARDWARE_CHOICES),
     bitDepth: simple ? "TEN" : draft.video.bitDepth,
     effort: simple ? "SLOW" : draft.video.effort,
     byContent: simple || draft.video.byContent,
@@ -651,8 +632,8 @@ export type TranscodeProfileInputResult =
   | { ok: false; problem: TranscodeDraftProblem };
 
 /**
- * The `TranscodeProfileInput` for a draft. A Remux profile sends its name and
- * encoder only; Expert sends its arguments and no modelled settings; Simple
+ * The `TranscodeProfileInput` for a draft. A Remux profile sends its name
+ * only; Expert sends its arguments and no modelled settings; Simple
  * and Intermediate send the settings their level takes for each side that is
  * on.
  */
@@ -660,7 +641,7 @@ export function transcodeProfileInput(
   draft: TranscodeProfileDraft,
 ): TranscodeProfileInputResult {
   const normalized = effectiveTranscodeProfileDraft(draft);
-  const { encoder, level, kind } = normalized;
+  const { level, kind } = normalized;
   const name = normalized.name.trim();
   if (kind === "REMUX") {
     return {
@@ -668,7 +649,6 @@ export function transcodeProfileInput(
       input: {
         name,
         kind,
-        encoder,
         level: null,
         video: null,
         audio: null,
@@ -691,7 +671,7 @@ export function transcodeProfileInput(
     }
     return {
       ok: true,
-      input: { name, kind, encoder, level, video: null, audio: null, expert },
+      input: { name, kind, level, video: null, audio: null, expert },
     };
   }
   if (!normalized.videoOn && !normalized.audioOn) {
@@ -703,7 +683,6 @@ export function transcodeProfileInput(
     input: {
       name,
       kind,
-      encoder,
       level,
       video: normalized.videoOn ? videoInput(normalized.video, simple) : null,
       audio: normalized.audioOn ? audioInput(normalized.audio, simple) : null,

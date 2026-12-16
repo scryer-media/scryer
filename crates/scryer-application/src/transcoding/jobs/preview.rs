@@ -11,9 +11,7 @@ use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
 use scryer_transcode_command as command;
 
 use super::expert::ExpertArguments;
-use crate::transcode_profiles::{
-    TranscodeEncoder, TranscodeLevel, TranscodeProfile, TranscodeProfileKind,
-};
+use crate::transcode_profiles::{TranscodeLevel, TranscodeProfile, TranscodeProfileKind};
 use crate::{AppResult, AppUseCase, User};
 
 /// What the preview shows in place of the source.
@@ -156,7 +154,6 @@ fn preview_profile() -> TranscodeProfile {
         id: String::new(),
         name: String::new(),
         kind: TranscodeProfileKind::Encode,
-        encoder: TranscodeEncoder::RemoteWorker,
         level: Some(TranscodeLevel::Expert),
         video: None,
         audio: None,

@@ -924,8 +924,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(!query_field_names.contains(&"transcodeSshHostProbe"));
     assert!(query_field_names.contains(&"transcodeLocalWorker"));
     assert!(query_field_names.contains(&"transcodeProfileVideoChoices"));
+    // Encoding in the Scryer process will not be built, so a profile names
+    // no encoder and `transcodeProfileEncoders` goes: 250.
     assert_eq!(
-        query_field_count, 251,
+        query_field_count, 250,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2051,10 +2053,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeSshScratchCheckValue (listed with the OBJECT and ENUM counts
     // below): 1319. Scryer's own worker, the machines a profile is offered
     // and the profiles a quality profile uses arrived without a census
-    // update: 1322.
+    // update: 1322. A profile names no encoder and has no rav1e settings:
+    // Rav1ESettings, Rav1eSettingsInput, Rav1ETuneValue and
+    // TranscodeEncoderValue go (listed with the counts below): 1318.
     assert_eq!(
         public_types.len(),
-        1322,
+        1318,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2210,7 +2214,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("OBJECT"), 696);
+    // Rav1ESettings goes with the encoder in the Scryer process: 695.
+    assert_eq!(kind_count("OBJECT"), 695);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2247,7 +2252,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"TranscodeExpertInput"));
     // TranscodeTestMachineInput: 305->306.
     assert!(public_type_names.contains(&"TranscodeTestMachineInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 306);
+    // Rav1eSettingsInput goes with the encoder in the Scryer process: 305.
+    assert_eq!(kind_count("INPUT_OBJECT"), 305);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2316,7 +2322,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"TranscodeTestMachineKind"));
     // The SSH host probe's scratch check goes with the probe: 309->308.
     assert!(!public_type_names.contains(&"TranscodeSshScratchCheckValue"));
-    assert_eq!(kind_count("ENUM"), 308);
+    // Rav1ETuneValue and TranscodeEncoderValue go with the encoder in the
+    // Scryer process: 306.
+    assert_eq!(kind_count("ENUM"), 306);
     assert!(!public_type_names.contains(&"TranscodeSshForwardCheckValue"));
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);

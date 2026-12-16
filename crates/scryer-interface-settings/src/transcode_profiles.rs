@@ -33,15 +33,6 @@ macro_rules! mirrored_enum {
 }
 
 mirrored_enum!(
-    /// Where a transcode profile's encode runs.
-    TranscodeEncoderValue => TranscodeEncoder {
-        /// rav1e, in the Scryer process. AV1 only.
-        InScryer,
-        /// ffmpeg on a remote worker. AV1 or HEVC.
-        RemoteWorker,
-    }
-);
-mirrored_enum!(
     /// What a transcode profile does with the files it is given.
     TranscodeProfileKindValue => TranscodeProfileKind {
         /// Re-encodes the video, the audio, or both, at the profile's level.
@@ -202,70 +193,6 @@ mirrored_enum!(
         OriginalAndUser,
     }
 );
-mirrored_enum!(
-    /// What rav1e tunes for.
-    #[graphql(name = "Rav1ETuneValue")]
-    Rav1eTuneValue => Rav1eTune {
-        /// Measured fidelity.
-        Psnr,
-        /// How the picture looks to a viewer.
-        Psychovisual,
-    }
-);
-
-/// rav1e's settings for an Expert in-Scryer profile.
-#[derive(InputObject, SimpleObject, Clone, Default)]
-#[graphql(name = "Rav1ESettings", input_name = "Rav1eSettingsInput")]
-pub struct Rav1eSettings {
-    /// rav1e speed, 0 to 10.
-    pub speed: Option<u8>,
-    /// Base quantizer, 0 to 255.
-    pub quantizer: Option<u8>,
-    /// Tile count.
-    pub tiles: Option<u16>,
-    /// Fewest frames between keyframes.
-    pub min_keyframe_interval: Option<u32>,
-    /// Most frames between keyframes.
-    pub max_keyframe_interval: Option<u32>,
-    /// What rav1e tunes for.
-    pub tune: Option<Rav1eTuneValue>,
-    /// Film grain synthesis strength.
-    pub film_grain: Option<u8>,
-    /// Whether to encode for low latency.
-    #[graphql(default)]
-    pub low_latency: bool,
-}
-
-impl From<Rav1eSettings> for domain::Rav1eSettings {
-    fn from(value: Rav1eSettings) -> Self {
-        Self {
-            speed: value.speed,
-            quantizer: value.quantizer,
-            tiles: value.tiles,
-            min_keyframe_interval: value.min_keyframe_interval,
-            max_keyframe_interval: value.max_keyframe_interval,
-            tune: value.tune.map(Into::into),
-            film_grain: value.film_grain,
-            low_latency: value.low_latency,
-        }
-    }
-}
-
-impl From<domain::Rav1eSettings> for Rav1eSettings {
-    fn from(value: domain::Rav1eSettings) -> Self {
-        Self {
-            speed: value.speed,
-            quantizer: value.quantizer,
-            tiles: value.tiles,
-            min_keyframe_interval: value.min_keyframe_interval,
-            max_keyframe_interval: value.max_keyframe_interval,
-            tune: value.tune.map(Into::into),
-            film_grain: value.film_grain,
-            low_latency: value.low_latency,
-        }
-    }
-}
-
 /// An Expert profile's own ffmpeg arguments, passed to ffmpeg after
 /// Scryer's input and before its output. Scryer refuses a second input
 /// (`-i`), an output and a container (`-f`) in either text.
@@ -321,9 +248,6 @@ pub struct TranscodeVideoInput {
     /// Choose encoder settings by the title's content type. Defaults to on,
     /// except at Expert, which refuses it; Simple refuses it off.
     by_content: Option<bool>,
-    /// Expert, in Scryer only.
-    #[graphql(name = "rav1E")]
-    rav1e: Option<Rav1eSettings>,
 }
 
 impl TranscodeVideoInput {
@@ -355,7 +279,6 @@ impl TranscodeVideoInput {
             by_content: self
                 .by_content
                 .unwrap_or(level != domain::TranscodeLevel::Expert),
-            rav1e: self.rav1e.map(Into::into),
         }
     }
 }
@@ -419,8 +342,6 @@ pub struct TranscodeProfileInput {
     name: String,
     /// Encode, or Remux for Blu-ray discs only.
     kind: TranscodeProfileKindValue,
-    /// Where the encode runs; decides which settings apply.
-    encoder: TranscodeEncoderValue,
     /// How many settings the profile exposes. Required for ENCODE; refused
     /// for REMUX.
     level: Option<TranscodeLevelValue>,
@@ -443,7 +364,6 @@ impl From<TranscodeProfileInput> for domain::TranscodeProfileDraft {
         Self {
             name: value.name,
             kind: value.kind.into(),
-            encoder: value.encoder.into(),
             level,
             video: value.video.map(|video| video.into_domain(defaults)),
             audio: value.audio.map(|audio| audio.into_domain(defaults)),
@@ -473,9 +393,6 @@ pub struct TranscodeVideoPayload {
     hardware: TranscodeHardwareValue,
     /// Whether encoder settings are chosen by the title's content type.
     by_content: bool,
-    /// Expert rav1e settings.
-    #[graphql(name = "rav1E")]
-    rav1e: Option<Rav1eSettings>,
 }
 
 impl From<domain::TranscodeVideo> for TranscodeVideoPayload {
@@ -490,7 +407,6 @@ impl From<domain::TranscodeVideo> for TranscodeVideoPayload {
             effort: value.effort.into(),
             hardware: value.hardware.into(),
             by_content: value.by_content,
-            rav1e: value.rav1e.map(Into::into),
         }
     }
 }
@@ -574,8 +490,6 @@ pub struct TranscodeProfilePayload {
     name: String,
     /// Encode, or Remux for Blu-ray discs only.
     kind: TranscodeProfileKindValue,
-    /// Where the encode runs.
-    encoder: TranscodeEncoderValue,
     /// How many settings an Encode profile exposes; null for Remux.
     level: Option<TranscodeLevelValue>,
     /// Null when the video is copied unchanged, at Expert and for Remux.
@@ -602,7 +516,6 @@ impl From<domain::TranscodeProfile> for TranscodeProfilePayload {
             id: ID(value.id),
             name: value.name,
             kind: value.kind.into(),
-            encoder: value.encoder.into(),
             level: value.level.map(Into::into),
             video: value.video.map(Into::into),
             audio: value.audio.map(Into::into),
@@ -823,22 +736,6 @@ impl TranscodeProfileQueries {
             .await
             .map(Into::into)
             .map_err(to_gql_error)
-    }
-
-    /// The encoders a new profile may name: those Scryer can run.
-    async fn transcode_profile_encoders(
-        &self,
-        ctx: &Context<'_>,
-    ) -> GqlResult<Vec<TranscodeEncoderValue>> {
-        let app = app_from_ctx(ctx)?;
-        let actor = actor_from_ctx(ctx)?;
-        Ok(app
-            .transcode_profile_encoders(&actor)
-            .await
-            .map_err(to_gql_error)?
-            .into_iter()
-            .map(Into::into)
-            .collect())
     }
 
     /// The ffmpeg command Expert arguments run in, built as a job's command

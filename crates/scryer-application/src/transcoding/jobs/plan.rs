@@ -17,9 +17,9 @@ use super::refusal;
 use crate::transcode_profiles::not_carried_out;
 use crate::transcode_profiles::{
     TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels, TranscodeAudioLanguages,
-    TranscodeBitDepth, TranscodeEffort, TranscodeEncoder, TranscodeHardware, TranscodeHdr,
-    TranscodeLosslessAudio, TranscodeProfile, TranscodeQualityPreset, TranscodeResolution,
-    TranscodeVideo, TranscodeVideoFormat,
+    TranscodeBitDepth, TranscodeEffort, TranscodeHardware, TranscodeHdr, TranscodeLosslessAudio,
+    TranscodeProfile, TranscodeQualityPreset, TranscodeResolution, TranscodeVideo,
+    TranscodeVideoFormat,
 };
 use crate::transcoding::workers::WorkerCheckIn;
 use crate::transcoding::workers::capabilities::WorkerFfmpegCapabilities;
@@ -1351,12 +1351,6 @@ fn compose_scanned(
     scan_later: bool,
     expert: Option<super::expert::ExpertArguments>,
 ) -> AppResult<TranscodePlan> {
-    if profile.encoder != TranscodeEncoder::RemoteWorker {
-        return Err(AppError::validation_refused(
-            refusal::EXECUTOR_UNAVAILABLE,
-            "Transcodes run on remote workers only for now.",
-        ));
-    }
     if source.streams.is_empty() {
         return Err(AppError::validation_refused(
             refusal::SOURCE_NOT_ANALYZED,
@@ -2239,9 +2233,6 @@ fn plan_video(
             && stream.metadata.color.provenance != scryer_media_types::Provenance::Bitstream,
         expert: None,
     };
-    if settings.rav1e.is_some() {
-        return Err(unsupported("video.rav1e"));
-    }
     // 8-bit output is made by software encoders only.
     if planned.bit_depth == PlannedBitDepth::Eight
         && (settings.hardware == TranscodeHardware::GpuOnly
@@ -3219,17 +3210,10 @@ pub fn remux_pass(plan: &TranscodePlan, item: &super::disc::DiscItem) -> Transco
 
 /// The plan of a disc job's copy: the title's play items copied into one
 /// Matroska file, with the profile kept for the encode that may follow.
-/// The profile must run where any transcode runs, as [`compose`] requires.
 pub fn compose_disc(
     profile: &TranscodeProfile,
     disc: &super::disc::DiscRemux,
 ) -> AppResult<TranscodePlan> {
-    if profile.encoder != TranscodeEncoder::RemoteWorker {
-        return Err(AppError::validation_refused(
-            refusal::EXECUTOR_UNAVAILABLE,
-            "Transcodes run on remote workers only for now.",
-        ));
-    }
     let ticks = disc.items.iter().fold(0u64, |sum, item| {
         sum.saturating_add(u64::from(item.out_45k.saturating_sub(item.in_45k)))
     });
@@ -3467,7 +3451,6 @@ pub(crate) fn tests_snapshot() -> crate::transcoding::record::ProfileSnapshot {
         name: "Synthetic".to_string(),
         kind: crate::transcode_profiles::TranscodeProfileKind::Remux,
         level: None,
-        encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
         video: None,
         audio: None,
         expert: None,
@@ -3504,7 +3487,6 @@ mod tests {
             id: "synthetic-profile".into(),
             name: "Synthetic".into(),
             kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
-            encoder: TranscodeEncoder::RemoteWorker,
             level: Some(crate::transcode_profiles::TranscodeLevel::Intermediate),
             video: Some(video),
             audio: Some(audio),
@@ -3851,10 +3833,6 @@ mod tests {
             ..WorkerCheckIn::default()
         };
         assert!(pass.read_by(&knows_all));
-
-        let mut local = profile.clone();
-        local.encoder = TranscodeEncoder::InScryer;
-        assert!(compose_disc(&local, &disc).is_err());
     }
 
     fn check_in_offering(encoders: &[&str], hardware: &[&str]) -> WorkerCheckIn {

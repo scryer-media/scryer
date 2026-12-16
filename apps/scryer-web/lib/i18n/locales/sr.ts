@@ -7489,8 +7489,6 @@ const sr: LocaleDictionary = {
     "Ред за транскодирање је пун. Сачекајте да се задаци у реду заврше.",
   "transcoding.job.reason.queueFullMax":
     "Ред за транскодирање је пун: прима највише {{max}} незавршених задатака.",
-  "transcoding.job.reason.executorUnavailable":
-    "Ниједан радник ни хост за транскодирање још не може да покрене овај профил.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Датотека још није анализирана, па њени токови нису познати. Прво је анализирајте.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15682,7 +15680,6 @@ const sr: LocaleDictionary = {
   "transcoding.record.sectionInput": "Улаз кодера",
   "transcoding.record.sectionTool": "Транскодер",
   "transcoding.record.profile": "Профил",
-  "transcoding.record.runsOn": "Ради на",
   "transcoding.record.revision": "Ревизија",
   "transcoding.record.videoEncoder": "Видео кодер",
   "transcoding.record.rate": "Контрола протока",
@@ -15780,7 +15777,6 @@ const sr: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "Проток по каналу",
   "transcoding.field.channels": "Канали",
   "transcoding.field.effort": "Труд",
-  "transcoding.field.encoder": "Кодер",
   "transcoding.field.format": "Формат",
   "transcoding.field.hardware": "Хардвер",
   "transcoding.field.byContent": "Бирај подешавања кодера по типу садржаја",
@@ -15790,7 +15786,6 @@ const sr: LocaleDictionary = {
   "transcoding.field.lossless": "Звук без губитака",
   "transcoding.field.quality": "Квалитет",
   "transcoding.field.qualityScale": "Квалитет (1 до 10)",
-  "transcoding.field.rav1e": "rav1e подешавања",
   "transcoding.field.resolution": "Резолуција",
   "transcoding.help.effort":
     "Више труда даје мању датотеку истог квалитета и траје дуже.",
@@ -15801,12 +15796,6 @@ const sr: LocaleDictionary = {
     "Опција „Исто као извор“ задржава оригиналну величину кадра.",
   "transcoding.help.simpleVideo":
     "На нивоу Једноставно HDR се обрађује аутоматски, а Scryer бира битску дубину и труд.",
-  "transcoding.encoder.REMOTE_WORKER": "Удаљени радник",
-  "transcoding.encoder.IN_SCRYER": "У Scryer-у",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "Радник који покрећете на другом рачунару кодира помоћу ffmpeg-а, уз хардверске кодере где их има.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Scryer сам кодира AV1, на рачунару на коме ради.",
   "transcoding.level.SIMPLE": "Једноставно",
   "transcoding.level.INTERMEDIATE": "Средње",
   "transcoding.level.EXPERT": "Стручно",
@@ -15878,22 +15867,8 @@ const sr: LocaleDictionary = {
   "transcoding.lossless.CONVERT": "Конвертуј записе без губитака",
   "transcoding.audioLanguages.ALL": "Сви језици",
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "Оригинални и пожељни језици",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "Психовизуелно",
-  "transcoding.expert.filmGrain": "Филмско зрно",
-  "transcoding.expert.tune": "Подешавање",
-  "transcoding.expert.speed": "Брзина",
-  "transcoding.expert.quantizer": "Квантизатор",
-  "transcoding.expert.tiles": "Плочице",
-  "transcoding.expert.minKeyframeInterval": "Најмањи интервал кључних кадрова",
-  "transcoding.expert.maxKeyframeInterval": "Највећи интервал кључних кадрова",
-  "transcoding.expert.lowLatency": "Мало кашњење",
   "transcoding.refusal.audioBitrateNotOffered":
     "Тај проток звука није понуђен.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "Ова стручна подешавања припадају другом кодеру.",
-  "transcoding.refusal.expertValueInvalid":
-    "{{field}} има недозвољену вредност.",
   "transcoding.refusal.expertArguments":
     "Ови ffmpeg аргументи не одговарају овом профилу. Проверите да ли наводе кодер профила.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -15936,10 +15911,6 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "Наведите видео кодер помоћу -c:v.",
   "transcoding.refusal.expertEncoderNamed":
     "Замените {{argument}} кодером. Да бисте ток задржали какав јесте, оставите аргументе празне.",
-  "transcoding.refusal.formatNotOffered":
-    "Тај формат није понуђен за овај кодер.",
-  "transcoding.refusal.hardwareNotOffered":
-    "Тај избор хардвера није понуђен за овај кодер.",
   "transcoding.refusal.nameRequired": "Унесите име.",
   "transcoding.refusal.nameTooLong": "Име је предуго.",
   "transcoding.refusal.profileInUse":
@@ -15953,8 +15924,6 @@ const sr: LocaleDictionary = {
     "Овај профил квалитета више не постоји.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Сачувајте овај профил квалитета пре него што за њега изаберете профил транскодирања.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Кодирање унутар Scryer-а још није доступно. Изаберите кодер који ради на раднику.",
   "transcoding.refusal.originalNotChosen":
     "Изаберите да ли се оригинална датотека задржава или брише.",
   "transcoding.refusal.settingNotAtLevel":

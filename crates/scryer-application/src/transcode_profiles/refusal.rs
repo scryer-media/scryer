@@ -17,11 +17,6 @@ pub const NAME_TOO_LONG: &str = "TRANSCODE_PROFILE_NAME_TOO_LONG";
 pub const NAME_TAKEN: &str = "TRANSCODE_PROFILE_NAME_TAKEN";
 /// No transcode profile has the given id.
 pub const NOT_FOUND: &str = "TRANSCODE_PROFILE_NOT_FOUND";
-/// The chosen encoder does not offer the chosen video format.
-pub const FORMAT_NOT_OFFERED_BY_ENCODER: &str = "TRANSCODE_PROFILE_FORMAT_NOT_OFFERED_BY_ENCODER";
-/// A hardware choice was made for an encoder that runs in Scryer.
-pub const HARDWARE_NOT_OFFERED_BY_ENCODER: &str =
-    "TRANSCODE_PROFILE_HARDWARE_NOT_OFFERED_BY_ENCODER";
 /// A setting was given that the profile's level does not offer.
 pub const SETTING_NOT_AT_LEVEL: &str = "TRANSCODE_PROFILE_SETTING_NOT_AT_LEVEL";
 /// A setting the profile's level asks for was not given.
@@ -30,11 +25,6 @@ pub const SETTING_REQUIRED: &str = "TRANSCODE_PROFILE_SETTING_REQUIRED";
 pub const QUALITY_OUT_OF_RANGE: &str = "TRANSCODE_PROFILE_QUALITY_OUT_OF_RANGE";
 /// The audio bitrate per channel is not one of the offered values.
 pub const AUDIO_BITRATE_NOT_OFFERED: &str = "TRANSCODE_PROFILE_AUDIO_BITRATE_NOT_OFFERED";
-/// Expert settings were given for an encoder other than the profile's.
-pub const EXPERT_SETTINGS_FOR_OTHER_ENCODER: &str =
-    "TRANSCODE_PROFILE_EXPERT_SETTINGS_FOR_OTHER_ENCODER";
-/// An expert setting's value is outside what the setting accepts.
-pub const EXPERT_VALUE_INVALID: &str = "TRANSCODE_PROFILE_EXPERT_VALUE_INVALID";
 /// A quality profile still uses the transcode profile.
 pub const IN_USE: &str = "TRANSCODE_PROFILE_IN_USE";
 /// No quality profile has the given id.
@@ -45,9 +35,6 @@ pub const QUALITY_PROFILE_NOT_SAVED: &str = "TRANSCODE_PROFILE_QUALITY_PROFILE_N
 /// A transcode profile was named for a quality profile without choosing
 /// whether the original is kept or deleted. There is no default.
 pub const ORIGINAL_NOT_CHOSEN: &str = "TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN";
-/// The profile newly names an encoder Scryer cannot run yet (encoding in
-/// the Scryer process).
-pub const ENCODER_NOT_AVAILABLE_ON_HOST: &str = "TRANSCODE_PROFILE_ENCODER_NOT_AVAILABLE_ON_HOST";
 /// A setting holds a value no transcode carries out yet
 /// ([`super::not_carried_out`]); the setting travels as the `field` fact.
 pub const SETTING_NOT_CARRIED_OUT: &str = "TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT";
@@ -68,19 +55,14 @@ pub const ALL: &[&str] = &[
     NAME_TOO_LONG,
     NAME_TAKEN,
     NOT_FOUND,
-    FORMAT_NOT_OFFERED_BY_ENCODER,
-    HARDWARE_NOT_OFFERED_BY_ENCODER,
     SETTING_NOT_AT_LEVEL,
     SETTING_REQUIRED,
     QUALITY_OUT_OF_RANGE,
     AUDIO_BITRATE_NOT_OFFERED,
-    EXPERT_SETTINGS_FOR_OTHER_ENCODER,
-    EXPERT_VALUE_INVALID,
     IN_USE,
     QUALITY_PROFILE_NOT_FOUND,
     QUALITY_PROFILE_NOT_SAVED,
     ORIGINAL_NOT_CHOSEN,
-    ENCODER_NOT_AVAILABLE_ON_HOST,
     SETTING_NOT_CARRIED_OUT,
     SETTING_NOT_FOR_KIND,
     NOTHING_TO_ENCODE,

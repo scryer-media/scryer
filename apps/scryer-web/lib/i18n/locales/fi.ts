@@ -7456,8 +7456,6 @@ const fi: LocaleDictionary = {
     "Transkoodausjono on täynnä. Odota, että jonossa olevat työt valmistuvat.",
   "transcoding.job.reason.queueFullMax":
     "Transkoodausjono on täynnä: siihen mahtuu enintään {{max}} päättymätöntä työtä.",
-  "transcoding.job.reason.executorUnavailable":
-    "Mikään transkoodauksen työntekijä tai isäntä ei vielä voi ajaa tätä profiilia.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Tiedostoa ei ole vielä analysoitu, joten sen raitoja ei tunneta. Analysoi se ensin.",
   "transcoding.job.reason.sourceFormatUnsupported":
@@ -15622,7 +15620,6 @@ const fi: LocaleDictionary = {
   "transcoding.record.sectionInput": "Kooderin syöte",
   "transcoding.record.sectionTool": "Transkooderi",
   "transcoding.record.profile": "Profiili",
-  "transcoding.record.runsOn": "Suoritetaan",
   "transcoding.record.revision": "Revisio",
   "transcoding.record.videoEncoder": "Videokooderi",
   "transcoding.record.rate": "Bittinopeuden ohjaus",
@@ -15719,7 +15716,6 @@ const fi: LocaleDictionary = {
   "transcoding.field.bitratePerChannel": "Bittinopeus kanavaa kohden",
   "transcoding.field.channels": "Kanavat",
   "transcoding.field.effort": "Työmäärä",
-  "transcoding.field.encoder": "Kooderi",
   "transcoding.field.format": "Muoto",
   "transcoding.field.hardware": "Laitteisto",
   "transcoding.field.byContent":
@@ -15730,7 +15726,6 @@ const fi: LocaleDictionary = {
   "transcoding.field.lossless": "Häviötön ääni",
   "transcoding.field.quality": "Laatu",
   "transcoding.field.qualityScale": "Laatu (1–10)",
-  "transcoding.field.rav1e": "rav1e-asetukset",
   "transcoding.field.resolution": "Resoluutio",
   "transcoding.help.effort":
     "Suurempi työmäärä tekee pienemmän tiedoston samalla laadulla ja kestää kauemmin.",
@@ -15741,12 +15736,6 @@ const fi: LocaleDictionary = {
     "Sama kuin lähde säilyttää alkuperäisen kuvakoon.",
   "transcoding.help.simpleVideo":
     "Yksinkertaisessa HDR käsitellään automaattisesti, ja Scryer valitsee bittisyvyyden ja työmäärän.",
-  "transcoding.encoder.REMOTE_WORKER": "Etätyöntekijä",
-  "transcoding.encoder.IN_SCRYER": "Scryerissä",
-  "transcoding.encoderHelp.REMOTE_WORKER":
-    "Toisella koneella ajamasi työntekijä koodaa ffmpegillä ja käyttää laitteistokoodereita, jos niitä on.",
-  "transcoding.encoderHelp.IN_SCRYER":
-    "Scryer koodaa AV1:n itse koneella, jolla se on käynnissä.",
   "transcoding.level.SIMPLE": "Yksinkertainen",
   "transcoding.level.INTERMEDIATE": "Keskitaso",
   "transcoding.level.EXPERT": "Asiantuntija",
@@ -15820,22 +15809,8 @@ const fi: LocaleDictionary = {
   "transcoding.audioLanguages.ALL": "Kaikki kielet",
   "transcoding.audioLanguages.ORIGINAL_AND_USER":
     "Alkuperäinen ja ensisijaiset kielet",
-  "transcoding.rav1eTune.PSNR": "PSNR",
-  "transcoding.rav1eTune.PSYCHOVISUAL": "Psykovisuaalinen",
-  "transcoding.expert.filmGrain": "Filmin rakeisuus",
-  "transcoding.expert.tune": "Viritys",
-  "transcoding.expert.speed": "Nopeus",
-  "transcoding.expert.quantizer": "Kvantisoija",
-  "transcoding.expert.tiles": "Ruudut",
-  "transcoding.expert.minKeyframeInterval": "Pienin avainkehysväli",
-  "transcoding.expert.maxKeyframeInterval": "Suurin avainkehysväli",
-  "transcoding.expert.lowLatency": "Pieni viive",
   "transcoding.refusal.audioBitrateNotOffered":
     "Tätä äänen bittinopeutta ei tarjota.",
-  "transcoding.refusal.expertSettingsForOtherEncoder":
-    "Nämä asiantuntija-asetukset kuuluvat toiselle kooderille.",
-  "transcoding.refusal.expertValueInvalid":
-    "Kentällä {{field}} on arvo, joka ei ole sallittu.",
   "transcoding.refusal.expertArguments":
     "Nämä ffmpeg-argumentit eivät sovi tähän profiiliin. Tarkista, että ne nimeävät profiilin enkooderin.",
   "transcoding.refusal.expertArgumentsNamed":
@@ -15878,10 +15853,6 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.expertEncoder": "Nimeä videoenkooderi valinnalla -c:v.",
   "transcoding.refusal.expertEncoderNamed":
     "Korvaa {{argument}} enkooderilla. Jos haluat pitää virran ennallaan, jätä argumentit tyhjiksi.",
-  "transcoding.refusal.formatNotOffered":
-    "Tätä muotoa ei tarjota tälle kooderille.",
-  "transcoding.refusal.hardwareNotOffered":
-    "Tätä laitteistovalintaa ei tarjota tälle kooderille.",
   "transcoding.refusal.nameRequired": "Anna nimi.",
   "transcoding.refusal.nameTooLong": "Nimi on liian pitkä.",
   "transcoding.refusal.profileInUse":
@@ -15895,8 +15866,6 @@ const fi: LocaleDictionary = {
     "Tätä laatuprofiilia ei ole enää olemassa.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Tallenna tämä laatuprofiili ennen kuin valitset sille transkoodausprofiilin.",
-  "transcoding.refusal.encoderNotAvailableOnHost":
-    "Koodaus Scryerin sisällä ei ole vielä käytettävissä. Valitse kooderi, joka toimii työntekijällä.",
   "transcoding.refusal.originalNotChosen":
     "Valitse, säilytetäänkö vai poistetaanko alkuperäinen tiedosto.",
   "transcoding.refusal.settingNotAtLevel":
