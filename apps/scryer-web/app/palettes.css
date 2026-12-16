@@ -834,25 +834,9 @@ html[data-palette="LIQUID_GLASS"] {
   --glass-select: rgba(0, 0, 0, 0.08);
   --glass-blur: blur(28px) saturate(180%);
   --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 20px rgba(0, 0, 0, 0.05);
-  /* A soft colour field from the highlight colour and a warm counter-tone,
-     so the glass has something to blur. */
-  --glass-wallpaper:
-    radial-gradient(
-      70% 60% at 8% 0%,
-      rgba(var(--scry-accent-rgb), 0.3),
-      transparent 70%
-    ),
-    radial-gradient(
-      60% 55% at 100% 100%,
-      rgba(255, 166, 102, 0.24),
-      transparent 70%
-    ),
-    radial-gradient(
-      45% 40% at 70% 20%,
-      rgba(var(--scry-accent-rgb), 0.16),
-      transparent 70%
-    ),
-    linear-gradient(180deg, #f3f3f6, #e8e8ed);
+  /* Layered bands in dusk tones, fog blue over slate over clay, with hard
+     edges and no glow, so the glass has shapes to blur. */
+  --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%23dbe5f2'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%23cbd9ec'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%23dcdbe6'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%23ead3c4'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%23e0b89d'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
 }
 
 html.dark[data-palette="LIQUID_GLASS"] {
@@ -873,23 +857,7 @@ html.dark[data-palette="LIQUID_GLASS"] {
   --glass-hover: rgba(255, 255, 255, 0.07);
   --glass-select: rgba(255, 255, 255, 0.12);
   --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.22);
-  --glass-wallpaper:
-    radial-gradient(
-      70% 60% at 8% 0%,
-      rgba(var(--scry-accent-rgb), 0.55),
-      transparent 70%
-    ),
-    radial-gradient(
-      60% 55% at 100% 100%,
-      rgba(255, 150, 90, 0.24),
-      transparent 70%
-    ),
-    radial-gradient(
-      45% 40% at 70% 20%,
-      rgba(var(--scry-accent-rgb), 0.3),
-      transparent 70%
-    ),
-    linear-gradient(180deg, #17171b, #0e0e11);
+  --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%230e1829'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%2316233c'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%231f2236'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%2333252b'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%234a2c1f'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
 }
 
 html[data-palette="LIQUID_GLASS"] {
@@ -979,6 +947,14 @@ html[data-palette="LIQUID_GLASS"]
     [data-timeline-kind="collection"]
   ) {
   background: transparent !important;
+}
+
+/* The wallpaper fills the window and stays put while the page scrolls. */
+html[data-palette="LIQUID_GLASS"] :is(body, [data-slot="root-app-frame"]) {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 /* The toolbar is clear: its controls float on the page. */
