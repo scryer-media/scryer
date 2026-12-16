@@ -17,7 +17,7 @@ import {
   Archive,
   Bell,
   Captions,
-  Clapperboard,
+  Repeat2,
   ChevronRight,
   Database,
   Download,
@@ -571,7 +571,7 @@ export const SettingsContainer = memo(function SettingsContainer({
       case "subtitles":
         return Captions;
       case "transcoding":
-        return Clapperboard;
+        return Repeat2;
       case "acquisition":
         return Rss;
       case "indexers":
