@@ -44377,6 +44377,22 @@ enum UiPaletteValue {
 	Black and white with strong borders, light or dark.
 	"""
 	HIGH_CONTRAST
+	"""
+	Warm sand, light or dark; layered waves in the Glass style.
+	"""
+	DUNE
+	"""
+	Forest green, light or dark; layered waves in the Glass style.
+	"""
+	SEQUOIA
+	"""
+	Twilight violet, light or dark; layered waves in the Glass style.
+	"""
+	DUSK
+	"""
+	Sea teal, light or dark; layered waves in the Glass style.
+	"""
+	LAGOON
 }
 
 """

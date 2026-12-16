@@ -5755,6 +5755,10 @@ pub enum UiPalette {
     Terminal,
     Arctic,
     HighContrast,
+    Dune,
+    Sequoia,
+    Dusk,
+    Lagoon,
 }
 
 impl UiPalette {
@@ -5772,6 +5776,10 @@ impl UiPalette {
             Self::Terminal => "TERMINAL",
             Self::Arctic => "ARCTIC",
             Self::HighContrast => "HIGH_CONTRAST",
+            Self::Dune => "DUNE",
+            Self::Sequoia => "SEQUOIA",
+            Self::Dusk => "DUSK",
+            Self::Lagoon => "LAGOON",
         }
     }
 
@@ -5789,6 +5797,10 @@ impl UiPalette {
             "TERMINAL" => Some(Self::Terminal),
             "ARCTIC" => Some(Self::Arctic),
             "HIGH_CONTRAST" => Some(Self::HighContrast),
+            "DUNE" => Some(Self::Dune),
+            "SEQUOIA" => Some(Self::Sequoia),
+            "DUSK" => Some(Self::Dusk),
+            "LAGOON" => Some(Self::Lagoon),
             _ => None,
         }
     }

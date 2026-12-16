@@ -150,7 +150,11 @@ export type UiPalette =
   | "PAPYRUS"
   | "TERMINAL"
   | "ARCTIC"
-  | "HIGH_CONTRAST";
+  | "HIGH_CONTRAST"
+  | "DUNE"
+  | "SEQUOIA"
+  | "DUSK"
+  | "LAGOON";
 
 /** Shape and material of the interface, apart from its colours. */
 export type UiStyle = "STANDARD" | "SQUARE" | "GLASS";

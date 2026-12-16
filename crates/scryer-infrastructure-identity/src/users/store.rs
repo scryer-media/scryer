@@ -2512,7 +2512,14 @@ mod tests {
                 "STANDARD".into()
             )
         );
-        for palette in ["ARCTIC", "HIGH_CONTRAST"] {
+        for palette in [
+            "ARCTIC",
+            "HIGH_CONTRAST",
+            "DUNE",
+            "SEQUOIA",
+            "DUSK",
+            "LAGOON",
+        ] {
             sqlx::query("UPDATE user_ui_settings SET palette = ?")
                 .bind(palette)
                 .execute(&pool)

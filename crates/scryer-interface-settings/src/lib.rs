@@ -205,6 +205,10 @@ mod tests {
             UiPaletteValue::Terminal,
             UiPaletteValue::Arctic,
             UiPaletteValue::HighContrast,
+            UiPaletteValue::Dune,
+            UiPaletteValue::Sequoia,
+            UiPaletteValue::Dusk,
+            UiPaletteValue::Lagoon,
         ] {
             let app = to_app_ui_palette(palette);
             assert!(from_ui_palette(app) == palette);
@@ -611,6 +615,10 @@ fn from_ui_palette(value: scryer_application::UiPalette) -> UiPaletteValue {
         scryer_application::UiPalette::Terminal => UiPaletteValue::Terminal,
         scryer_application::UiPalette::Arctic => UiPaletteValue::Arctic,
         scryer_application::UiPalette::HighContrast => UiPaletteValue::HighContrast,
+        scryer_application::UiPalette::Dune => UiPaletteValue::Dune,
+        scryer_application::UiPalette::Sequoia => UiPaletteValue::Sequoia,
+        scryer_application::UiPalette::Dusk => UiPaletteValue::Dusk,
+        scryer_application::UiPalette::Lagoon => UiPaletteValue::Lagoon,
     }
 }
 
@@ -628,6 +636,10 @@ fn to_app_ui_palette(value: UiPaletteValue) -> scryer_application::UiPalette {
         UiPaletteValue::Terminal => scryer_application::UiPalette::Terminal,
         UiPaletteValue::Arctic => scryer_application::UiPalette::Arctic,
         UiPaletteValue::HighContrast => scryer_application::UiPalette::HighContrast,
+        UiPaletteValue::Dune => scryer_application::UiPalette::Dune,
+        UiPaletteValue::Sequoia => scryer_application::UiPalette::Sequoia,
+        UiPaletteValue::Dusk => scryer_application::UiPalette::Dusk,
+        UiPaletteValue::Lagoon => scryer_application::UiPalette::Lagoon,
     }
 }
 

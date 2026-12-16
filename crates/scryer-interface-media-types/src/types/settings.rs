@@ -415,6 +415,14 @@ pub enum UiPaletteValue {
     Arctic,
     /// Black and white with strong borders, light or dark.
     HighContrast,
+    /// Warm sand, light or dark; layered waves in the Glass style.
+    Dune,
+    /// Forest green, light or dark; layered waves in the Glass style.
+    Sequoia,
+    /// Twilight violet, light or dark; layered waves in the Glass style.
+    Dusk,
+    /// Sea teal, light or dark; layered waves in the Glass style.
+    Lagoon,
 }
 
 /// Shape and material of the interface, chosen apart from its colours.

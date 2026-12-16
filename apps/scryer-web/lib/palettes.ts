@@ -91,6 +91,7 @@ export const PALETTES = [
     surface: "#f4f7fa",
     accent: "#0071e3",
     ink: "#1d1d1f",
+    wave: ["#e4ebf2", "#d3dee9", "#c3d1df", "#b3c3d4", "#a2b4c7"],
   },
   {
     id: "HIGH_CONTRAST",
@@ -101,7 +102,65 @@ export const PALETTES = [
     accent: "#ffd400",
     ink: "#ffffff",
   },
+  {
+    id: "DUNE",
+    labelKey: "palette.dune",
+    mode: null,
+    background: "#f3ede4",
+    surface: "#fbf8f3",
+    accent: "#b05a17",
+    ink: "#2a2118",
+    wave: ["#f3ede4", "#e8dccb", "#dccab2", "#cfb798", "#c1a37f"],
+    glassOnly: true,
+  },
+  {
+    id: "SEQUOIA",
+    labelKey: "palette.sequoia",
+    mode: null,
+    background: "#e8eee8",
+    surface: "#f7faf7",
+    accent: "#248a3d",
+    ink: "#18231b",
+    wave: ["#e8eee8", "#d5e2d6", "#c1d4c3", "#adc5b0", "#98b59c"],
+    glassOnly: true,
+  },
+  {
+    id: "DUSK",
+    labelKey: "palette.dusk",
+    mode: null,
+    background: "#eeeaf3",
+    surface: "#f9f7fb",
+    accent: "#8944ab",
+    ink: "#221d2b",
+    wave: ["#eeeaf3", "#e0d8ea", "#d2c6df", "#c3b3d3", "#b3a0c6"],
+    glassOnly: true,
+  },
+  {
+    id: "LAGOON",
+    labelKey: "palette.lagoon",
+    mode: null,
+    background: "#e5f0ef",
+    surface: "#f6fafa",
+    accent: "#00808a",
+    ink: "#142424",
+    wave: ["#e5f0ef", "#d0e4e1", "#bad7d3", "#a4cac5", "#8dbcb6"],
+    glassOnly: true,
+  },
 ] as const;
+
+/** Layered wave colours, page first, drawn behind the Glass style. */
+export function paletteWave(
+  palette: (typeof PALETTES)[number],
+): readonly string[] | null {
+  return "wave" in palette ? palette.wave : null;
+}
+
+/** Wave palettes made for Glass, offered only while Glass is chosen. */
+export function isGlassOnlyPalette(
+  palette: (typeof PALETTES)[number],
+): boolean {
+  return "glassOnly" in palette && palette.glassOnly;
+}
 
 export const STYLES = [
   { id: "STANDARD", labelKey: "palette.styleStandard" },
