@@ -4575,6 +4575,7 @@ const da: LocaleDictionary = {
   "palette.ember": "Glød",
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papyrus",
+  "palette.terminal": "Terminal",
   "palette.choose": "Vælg farvepalet",
   "palette.saveFailed":
     "Dit udseende kunne ikke gemmes. Dit tidligere valg er gendannet.",

@@ -4578,6 +4578,7 @@ const nb: LocaleDictionary = {
   "palette.ember": "Glød",
   "palette.graphite": "Grafitt",
   "palette.papyrus": "Papyrus",
+  "palette.terminal": "Terminal",
   "palette.choose": "Velg fargepalett",
   "palette.saveFailed":
     "Kunne ikke lagre utseendet ditt. Det forrige valget ditt er gjenopprettet.",

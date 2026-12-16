@@ -1081,6 +1081,7 @@ const zh_TW: LocaleDictionary = {
   "palette.ember": "餘燼",
   "palette.graphite": "石墨",
   "palette.papyrus": "莎草紙",
+  "palette.terminal": "終端機",
   "palette.choose": "選擇色彩配置",
   "palette.saveFailed": "無法儲存您的外觀。已還原先前的選擇。",
   "titleDelete.refusal.selection": "請選取不重複的作品。",

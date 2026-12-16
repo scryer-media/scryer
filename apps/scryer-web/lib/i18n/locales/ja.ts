@@ -4045,6 +4045,7 @@ const ja: LocaleDictionary = {
   "palette.ember": "エンバー",
   "palette.graphite": "グラファイト",
   "palette.papyrus": "パピルス",
+  "palette.terminal": "ターミナル",
   "palette.choose": "カラーパレットを選択",
   "palette.saveFailed": "外観を保存できませんでした。以前の選択に戻しました。",
   "titleDelete.refusal.selection": "重複しないタイトルを選択してください。",

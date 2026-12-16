@@ -3563,6 +3563,7 @@ const zh_CN: LocaleDictionary = {
   "palette.ember": "余烬",
   "palette.graphite": "石墨",
   "palette.papyrus": "莎草纸",
+  "palette.terminal": "终端",
   "palette.choose": "选择色彩配置",
   "palette.saveFailed": "无法保存您的外观。已还原先前的选择。",
   "titleDelete.refusal.selection": "请选择不重复的标题。",

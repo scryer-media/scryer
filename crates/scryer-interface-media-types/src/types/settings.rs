@@ -407,6 +407,8 @@ pub enum UiPaletteValue {
     Graphite,
     /// Warm parchment with a sepia accent, always light.
     Papyrus,
+    /// Black with a terminal-green accent and square corners, always dark.
+    Terminal,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

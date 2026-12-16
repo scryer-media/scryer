@@ -4500,6 +4500,7 @@ const tr: LocaleDictionary = {
   "palette.ember": "Kor",
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirüs",
+  "palette.terminal": "Terminal",
   "palette.choose": "Renk paleti seçin",
   "palette.saveFailed":
     "Görünümünüz kaydedilemedi. Önceki seçiminiz geri yüklendi.",

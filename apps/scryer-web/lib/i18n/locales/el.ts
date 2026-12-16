@@ -4654,6 +4654,7 @@ const el: LocaleDictionary = {
   "palette.ember": "Χόβολη",
   "palette.graphite": "Γραφίτης",
   "palette.papyrus": "Πάπυρος",
+  "palette.terminal": "Τερματικό",
   "palette.choose": "Επιλογή χρωματικής παλέτας",
   "palette.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της εμφάνισης. Η προηγούμενη επιλογή σας επαναφέρθηκε.",

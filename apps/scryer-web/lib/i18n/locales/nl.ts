@@ -4006,6 +4006,7 @@ const nl: LocaleDictionary = {
   "palette.ember": "Gloed",
   "palette.graphite": "Grafiet",
   "palette.papyrus": "Papyrus",
+  "palette.terminal": "Terminal",
   "palette.choose": "Kleurenpalet kiezen",
   "palette.saveFailed":
     "Je weergave kon niet worden opgeslagen. Je vorige keuze is hersteld.",
