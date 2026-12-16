@@ -5790,7 +5790,10 @@ mod tests {
             .collect();
         assert_eq!(scaled.first(), Some(&52));
         assert_eq!(scaled.last(), Some(&72));
-        assert!(scaled.windows(2).all(|pair| pair[0] < pair[1]), "{scaled:?}");
+        assert!(
+            scaled.windows(2).all(|pair| pair[0] < pair[1]),
+            "{scaled:?}"
+        );
     }
 
     /// An executor that does not read the variance boost, or whose ffmpeg
