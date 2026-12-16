@@ -3668,6 +3668,8 @@ mod tests {
         let video = plan.video.as_ref().unwrap();
         assert_eq!(video.expert, Some(words("-c:v libsvtav1 -crf 28")));
         assert_eq!(video.pinned_encoder, Some(PlannedEncoder::SvtAv1));
+        // The arguments own the picture: nothing is scaled for them.
+        assert_eq!(video.scale, None);
         // Arguments the guard refuses are refused when the job is planned,
         // with the guard's code and the profile field.
         expert.expert = Some(TranscodeExpert {
@@ -4684,6 +4686,30 @@ mod tests {
                 "{resolution:?} {source:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_simple_profile_scales_as_the_other_levels_do() {
+        let mut video = crate::transcode_profiles::tests::simple_video();
+        video.resolution = TranscodeResolution::P720;
+        let mut simple = profile(video, crate::transcode_profiles::tests::simple_audio());
+        simple.level = Some(crate::transcode_profiles::TranscodeLevel::Simple);
+        let plan = compose(
+            &simple,
+            &source(vec![
+                sized(video_stream(Some(10)), 1920, 1080),
+                audio_stream(Some("en")),
+            ]),
+            &[],
+        )
+        .unwrap();
+        assert_eq!(
+            plan.video.unwrap().scale,
+            Some(PlannedScale {
+                width: 1280,
+                height: 720
+            })
+        );
     }
 
     #[test]

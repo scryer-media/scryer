@@ -6697,6 +6697,56 @@ async fn a_disc_title_is_copied_item_by_item_into_one_file() {
     );
 }
 
+/// A disc job's copied title is planned from the profile as it stood when
+/// the job was queued: an edit that would scale the 1080p title to 720p,
+/// or deleting the profile, changes nothing about it.
+#[tokio::test]
+async fn a_disc_title_is_planned_from_the_profile_the_job_was_queued_with() {
+    for deleted in [false, true] {
+        let mut d = disc_fixture(1).await;
+        d.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+        let queued = d.job.plan.profile.clone();
+        if deleted {
+            d.f.app
+                .delete_transcode_profile(&d.f.admin, &queued.profile_id)
+                .await
+                .expect("profile deleted");
+        } else {
+            let mut edited = queued.profile(Utc::now());
+            let video = edited.video.as_mut().expect("video");
+            video.resolution = crate::transcode_profiles::TranscodeResolution::P720;
+            d.f.app
+                .update_transcode_profile(
+                    &d.f.admin,
+                    &queued.profile_id,
+                    TranscodeProfileDraft {
+                        name: "Edited".to_string(),
+                        kind: edited.kind,
+                        encoder: edited.encoder,
+                        level: edited.level,
+                        video: edited.video,
+                        audio: edited.audio,
+                        expert: None,
+                    },
+                )
+                .await
+                .expect("profile edited");
+        }
+        d.copy_item(&d.f.app, 0).await;
+        let copied = wait_for("the title to be planned", || async {
+            let job = d.f.job(&d.job.id).await;
+            job.disc
+                .as_ref()
+                .is_some_and(|disc| disc.stage == crate::transcoding::jobs::disc::DiscStage::Encode)
+                .then_some(job)
+        })
+        .await;
+        assert_eq!(copied.plan.profile, queued, "deleted: {deleted}");
+        let video = copied.plan.video.as_ref().expect("the title is encoded");
+        assert_eq!(video.scale, None, "deleted: {deleted}");
+    }
+}
+
 /// Reports `analysed_source()` for any file.
 struct DiscTitleAnalyzer;
 
