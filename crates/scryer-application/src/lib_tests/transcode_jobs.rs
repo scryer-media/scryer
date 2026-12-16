@@ -3298,6 +3298,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for JoiningAssembler {
             blake3: blake3::hash(b"synthetic joined").to_hex().to_string(),
             tracks: None,
             source_edges: None,
+            copy_mismatch: None,
         })
     }
 }
@@ -5629,6 +5630,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for CreateNewAssembler {
             blake3: blake3::hash(b"synthetic joined").to_hex().to_string(),
             tracks: None,
             source_edges: None,
+            copy_mismatch: None,
         })
     }
 }
@@ -5669,6 +5671,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for ShortVideoAssembler {
             blake3: blake3::hash(b"synthetic joined").to_hex().to_string(),
             tracks: Some(tracks),
             source_edges: None,
+            copy_mismatch: None,
         })
     }
 }
@@ -6242,6 +6245,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for DiscAssembler {
             blake3: blake3::hash(&title).to_hex().to_string(),
             tracks: None,
             source_edges: None,
+            copy_mismatch: None,
         }))
     }
 }

@@ -76,6 +76,7 @@ use super::source_server::SourceServer;
 use crate::RefusalFact;
 use crate::disk::{Disk, Open, Parents, Remove};
 use crate::transcoding::jobs::refusal as jobs_refusal;
+use crate::transcoding::jobs::served_taps::ServedTaps;
 use crate::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeSource, TranscodeSourceMode,
     TranscodeSourceUse,
@@ -498,7 +499,10 @@ pub async fn run_ssh_pass(
     let (forward, url) = if mapped_path.is_some() {
         (None, None)
     } else {
-        let serving = server.clone();
+        // What the host's ffmpeg reads through the forward is kept for the
+        // check of the run's copied tracks.
+        ServedTaps::process().begin(pass.job_id, pass.run, pass.source);
+        let serving = server.clone().tapped(pass.job_id);
         let forward = session
             .forward_remote(move |connection| {
                 let serving = serving.clone();

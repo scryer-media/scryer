@@ -3,7 +3,8 @@
 
 use std::path::PathBuf;
 
-use super::super::output_check::{OutputCheck, Verdict, missing_segment};
+use super::super::output_check::{CopiedTrack, EdgeFormat, OutputCheck, Verdict, missing_segment};
+use super::super::plan::{PlannedSubtitleAction, PlannedTrack};
 use super::super::{AssembledFile, AssemblyCheck, TranscodeJob, refusal};
 use crate::RefusalFact;
 
@@ -24,7 +25,45 @@ pub(super) fn assembly_check(job: &TranscodeJob) -> Option<AssemblyCheck> {
             encoded: job.plan.video.as_ref().map(|video| video.stream),
         },
         source: PathBuf::from(&job.source_path),
+        run: job.run,
+        copies: copied_tracks(job),
     })
+}
+
+/// The joined file's tracks that copy a Matroska source's: those the
+/// pass copies as they are, after the encoded video when there is one.
+fn copied_tracks(job: &TranscodeJob) -> Vec<CopiedTrack> {
+    let Some(timing) = job.plan.source_timing.as_ref() else {
+        return Vec::new();
+    };
+    if timing.edge_format != Some(EdgeFormat::Matroska) {
+        return Vec::new();
+    }
+    let first = usize::from(job.plan.video.is_some());
+    job.plan
+        .tracks
+        .iter()
+        .enumerate()
+        .filter_map(|(index, track)| {
+            let PlannedTrack::Copy {
+                stream, subtitle, ..
+            } = track
+            else {
+                return None;
+            };
+            if subtitle
+                .as_ref()
+                .is_some_and(|subtitle| subtitle.action != PlannedSubtitleAction::Copy)
+            {
+                return None;
+            }
+            Some(CopiedTrack {
+                output_index: first + index,
+                stream: *stream,
+                source_track: *timing.track_numbers.get(stream)?,
+            })
+        })
+        .collect()
 }
 
 /// The facts of the first way `file` differs from `job`'s source, or
@@ -35,7 +74,7 @@ pub(super) fn output_mismatch(
 ) -> Option<Vec<RefusalFact>> {
     let segments: Vec<u32> = job
         .ledger
-        .video_segments(job.run)
+        .held_segments()
         .iter()
         .filter_map(|piece| piece.segment)
         .collect();
@@ -51,8 +90,9 @@ pub(super) fn output_mismatch(
     }
     let tracks = file.tracks.as_deref()?;
     let check = assembly_check(job)?.check;
-    let Verdict::Differs(mismatch) = check.verify(tracks, file.source_edges.as_ref()) else {
-        return None;
+    let mismatch = match check.verify(tracks, file.source_edges.as_ref()) {
+        Verdict::Differs(mismatch) => mismatch,
+        _ => file.copy_mismatch.clone()?,
     };
     let mut facts = Vec::with_capacity(4);
     if let Some(stream) = mismatch.stream {

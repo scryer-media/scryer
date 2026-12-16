@@ -5977,6 +5977,7 @@ dependencies = [
  "scryer-disk",
  "scryer-domain",
  "scryer-logging",
+ "scryer-matroska-join",
  "scryer-media-types",
  "scryer-outbound-http",
  "scryer-plugin-sdk",

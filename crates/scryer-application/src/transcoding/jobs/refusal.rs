@@ -57,13 +57,17 @@ pub const ASSEMBLY_UNAVAILABLE: &str = "TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE";
 pub const ASSEMBLY_FAILED: &str = "TRANSCODE_JOB_ASSEMBLY_FAILED";
 /// The joined file differs from its source: a track starts or ends apart
 /// from where it does in the source, a video track holds no frames, the
-/// file holds another number of tracks, or a video segment the run made is
-/// missing from the join. Nothing is placed and the source is untouched.
+/// file holds another number of tracks, a video segment the run made is
+/// missing from the join, or a copied track holds other bytes than the
+/// source served to its run. Nothing is placed and the source is untouched.
 /// `check` names the check (`tracks`, `start`, `end`, `packets`,
-/// `segments`), `stream` the source stream when one track differs, and
-/// `sourceValue` and `outputValue` the two values: milliseconds from each
-/// file's earliest track start, or a count (for `segments`, the first
-/// missing segment number and the segments joined).
+/// `segments`, `content`), `stream` the source stream when one track
+/// differs, and `sourceValue` and `outputValue` the two values: milliseconds
+/// from each file's earliest track start, or a count (for `segments`, the
+/// first missing segment number and the segments joined). For `content`
+/// they are the milliseconds, in each file's own time, of the first packet
+/// of the source's packets that differ and of the output packet found in
+/// their place.
 pub const OUTPUT_TRACK_MISMATCH: &str = "TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH";
 /// Scryer's scratch folder for transcodes could not be used.
 pub const SCRATCH_UNAVAILABLE: &str = "TRANSCODE_JOB_SCRATCH_UNAVAILABLE";

@@ -95,6 +95,31 @@ impl Kept for LacingChecked {
     }
 }
 
+/// [`LacingChecked`], and each copied track checked against what was
+/// served of its source as its blocks are written.
+struct CopiesChecked<'a> {
+    lacing: LacingChecked,
+    checking: crate::served::Checking<'a>,
+}
+
+impl Kept for CopiesChecked<'_> {
+    type Track = Option<crate::ServedOutcome>;
+    fn add_block(&mut self, t: usize, b: Block) -> Result<(), Malformation> {
+        let lacing = &self.lacing;
+        frames(
+            &b,
+            lacing.default_duration_ns[t],
+            lacing.scale,
+            |_, _, _| {},
+        )?;
+        self.checking.block(t, &b);
+        Ok(())
+    }
+    fn finish(self) -> Vec<Option<crate::ServedOutcome>> {
+        self.checking.finish()
+    }
+}
+
 pub(crate) type Reader<'a> = MkvReader<Box<dyn Read + 'a>>;
 
 pub(crate) fn open<'a, S: InputSource + ?Sized>(
@@ -158,6 +183,65 @@ pub fn join_without_digests<S: InputSource, W: Write + Seek>(
         default_duration_ns: entries.iter().map(|t| t.default_duration_ns).collect(),
         scale,
     })
+}
+
+/// [`join_without_digests`], checking each copied track of `check` as it
+/// is written: the same output and refusals, and one
+/// [`crate::ServedOutcome`] per copy, in `check`'s order. Nothing is read
+/// back.
+pub fn join_checking_copies<S: InputSource, W: Write + Seek>(
+    job: &JoinJob<S>,
+    sink: W,
+    check: &crate::CopyCheck,
+) -> Result<(JoinReport<()>, Vec<crate::ServedOutcome>), JoinError> {
+    let report = join_keeping(job, sink, |entries, scale, max_frame| CopiesChecked {
+        lacing: LacingChecked {
+            default_duration_ns: entries.iter().map(|t| t.default_duration_ns).collect(),
+            scale,
+        },
+        checking: check.bind(entries, scale, max_frame),
+    })?;
+    let by_track: Vec<Option<crate::ServedOutcome>> =
+        report.tracks.iter().map(|t| t.digest.clone()).collect();
+    let outcomes = check.outcomes(&by_track);
+    let JoinReport {
+        timestamp_scale,
+        tracks,
+        clusters,
+        cue_points,
+        bytes,
+        duration_ticks,
+        chapters,
+        tags,
+        attachments,
+    } = report;
+    let tracks = tracks
+        .into_iter()
+        .map(|t| TrackReport {
+            number: t.number,
+            uid: t.uid,
+            kind: t.kind,
+            codec_id: t.codec_id,
+            packets: t.packets,
+            first_timestamp: t.first_timestamp,
+            last_timestamp: t.last_timestamp,
+            digest: (),
+        })
+        .collect();
+    Ok((
+        JoinReport {
+            timestamp_scale,
+            tracks,
+            clusters,
+            cue_points,
+            bytes,
+            duration_ticks,
+            chapters,
+            tags,
+            attachments,
+        },
+        outcomes,
+    ))
 }
 
 fn join_keeping<S: InputSource, W: Write + Seek, K: Kept>(
