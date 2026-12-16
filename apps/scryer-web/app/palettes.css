@@ -826,54 +826,28 @@ html[data-palette="LIQUID_GLASS"] {
   --glass-line: rgba(29, 29, 31, 0.1);
   --glass-hover: rgba(29, 29, 31, 0.06);
   --glass-blur: blur(28px) saturate(180%);
-  --glass-lift: 0 8px 28px rgba(31, 38, 80, 0.1);
-  --glass-wallpaper:
-    radial-gradient(60vw 60vh at 0% 0%, rgba(94, 92, 230, 0.38), transparent),
-    radial-gradient(55vw 55vh at 100% 0%, rgba(255, 55, 95, 0.24), transparent),
-    radial-gradient(
-      60vw 60vh at 0% 100%,
-      rgba(100, 210, 255, 0.4),
-      transparent
-    ),
-    radial-gradient(
-      55vw 55vh at 100% 100%,
-      rgba(48, 209, 88, 0.22),
-      transparent
-    ),
-    linear-gradient(160deg, #f4f5fb, #e6e9f4);
+  --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 20px rgba(0, 0, 0, 0.05);
+  --glass-wallpaper: linear-gradient(180deg, #f3f3f6, #e8e8ed);
 }
 
 html.dark[data-palette="LIQUID_GLASS"] {
-  --palette-page: #101018;
-  --palette-surface: #1e1e2a;
+  --palette-page: #121215;
+  --palette-surface: #1f1f23;
   --palette-ink: #f5f5f7;
   --scry-accent: #0a84ff;
   --scry-accent-rgb: 10, 132, 255;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
   --scry-muted: #a8a8b3;
-  --glass-tint: rgba(44, 44, 62, 0.42);
-  --glass-tint-strong: rgba(32, 32, 46, 0.74);
+  --glass-tint: rgba(40, 40, 44, 0.55);
+  --glass-tint-strong: rgba(30, 30, 34, 0.86);
   --glass-field: rgba(255, 255, 255, 0.07);
-  --glass-edge: rgba(255, 255, 255, 0.2);
-  --glass-rim: rgba(255, 255, 255, 0.1);
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --glass-rim: rgba(255, 255, 255, 0.07);
   --glass-line: rgba(255, 255, 255, 0.1);
   --glass-hover: rgba(255, 255, 255, 0.07);
-  --glass-lift: 0 10px 32px rgba(0, 0, 0, 0.35);
-  --glass-wallpaper:
-    radial-gradient(70vw 70vh at 5% 0%, rgba(94, 92, 230, 0.75), transparent),
-    radial-gradient(60vw 60vh at 100% 5%, rgba(191, 90, 242, 0.5), transparent),
-    radial-gradient(
-      70vw 70vh at 0% 100%,
-      rgba(10, 132, 255, 0.55),
-      transparent
-    ),
-    radial-gradient(
-      60vw 60vh at 100% 100%,
-      rgba(255, 55, 95, 0.38),
-      transparent
-    ),
-    linear-gradient(160deg, #0e0c1c, #1a1030);
+  --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.22);
+  --glass-wallpaper: linear-gradient(180deg, #17171b, #0e0e11);
 }
 
 html[data-palette="LIQUID_GLASS"] {
@@ -1049,4 +1023,22 @@ html[data-palette="LIQUID_GLASS"]
     [class*="bg-card"]
   ) {
   background-color: transparent;
+}
+
+/* Header controls are neutral glass, without the accent halo other palettes
+   give them. */
+html[data-palette="LIQUID_GLASS"] [aria-controls="account-menu-content"] {
+  border-color: var(--glass-rim) !important;
+  background: var(--glass-field) !important;
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    var(--glass-lift) !important;
+}
+
+html[data-palette="LIQUID_GLASS"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"]
+  kbd {
+  border-color: var(--glass-line);
+  background: var(--glass-hover);
+  color: var(--scry-muted);
 }

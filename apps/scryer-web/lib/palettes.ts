@@ -87,10 +87,10 @@ export const PALETTES = [
     id: "LIQUID_GLASS",
     labelKey: "palette.liquidGlass",
     mode: null,
-    background: "linear-gradient(135deg, #5e5ce6, #bf5af2 48%, #64d2ff)",
-    surface: "rgba(255, 255, 255, 0.34)",
+    background: "#ebebf0",
+    surface: "rgba(255, 255, 255, 0.55)",
     accent: "#0071e3",
-    ink: "#ffffff",
+    ink: "#1d1d1f",
   },
 ] as const;
 
