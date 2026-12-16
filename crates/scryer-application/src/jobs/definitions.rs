@@ -492,7 +492,7 @@ pub enum JobKey {
 }
 
 /// Every job key [`JobKey::is_long_running`] is true for.
-pub const LONG_RUNNING_JOB_KEYS: [JobKey; 13] = [
+pub const LONG_RUNNING_JOB_KEYS: [JobKey; 14] = [
     JobKey::LibraryScanMovies,
     JobKey::LibraryScanSeries,
     JobKey::LibraryScanAnime,
@@ -506,6 +506,7 @@ pub const LONG_RUNNING_JOB_KEYS: [JobKey; 13] = [
     JobKey::RecycleBinRestore,
     JobKey::RecycleBinPurge,
     JobKey::PosterOverlayReconcile,
+    JobKey::ArtworkEncoding,
 ];
 
 /// Operation-type prefix of a user-defined job's runs.
