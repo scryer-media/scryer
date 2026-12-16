@@ -7156,6 +7156,8 @@ const tr: LocaleDictionary = {
   "activity.jobs.resume": "Sürdür",
   "activity.jobs.cancel": "İptal et",
   "activity.jobs.controlFailed": "İş değiştirilemedi.",
+  "activity.jobs.retryFailed":
+    "İş yeniden denenemedi.",
   "activity.jobs.services.title": "Arka plan hizmetleri",
   "activity.jobs.services.wantedWalk": "Arananlar turu",
   "activity.jobs.services.titleHydration": "Yapım üst verisi",
@@ -7375,6 +7377,20 @@ const tr: LocaleDictionary = {
     "Dosya artık hiçbir bölüme bağlı değil, bu yüzden dönüştürülen dosya yerleştirilmedi ve özgün dosya olduğu gibi bırakıldı.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer bu dönüştürmeyi kendisi çalıştırırken durdu, bu yüzden dönüştürme yeniden başlatılmadı.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Son çalıştırması ana bilgisayar veya bağlantı yüzünden kaybedildi, bu yüzden sonraki çalıştırma bir süre bekler.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Son çalıştırması ana bilgisayar veya bağlantı yüzünden kaybedildi (art arda {{count}}), bu yüzden sonraki çalıştırma bir süre bekler.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Çalıştırmaları yeni parça bitirmeden ana bilgisayar veya bağlantı yüzünden kaybedilmeye devam etti, bu yüzden dönüştürme durdu.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Çalıştırmaları yeni parça bitirmeden ana bilgisayar veya bağlantı yüzünden art arda {{count}} kez kaybedildi, bu yüzden dönüştürme durdu.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Çalışanı Scryer'ın beklediğinden uzun süre uzakta kaldı, bu yüzden dönüştürme başka bir çalışan için kuyruğa döndü.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Çalışanı {{minutes}} dakikadan uzun süre uzakta kaldı, bu yüzden dönüştürme başka bir çalışan için kuyruğa döndü.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer kendi çalıştırdığı bu adım ({{phase}}) sırasında {{count}} kez durdu, bu yüzden dönüştürme yeniden başlatılmadı.",
   "transcoding.job.reason.runPanicked":
     "Dönüştürme Scryer'daki bir iç hata nedeniyle durdu.",
   "transcoding.job.reason.ffmpegCrashed":

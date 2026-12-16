@@ -7157,6 +7157,8 @@ const en: LocaleDictionary = {
   "activity.jobs.resume": "Resume",
   "activity.jobs.cancel": "Cancel",
   "activity.jobs.controlFailed": "Could not change the job.",
+  "activity.jobs.retryFailed":
+    "Could not retry the job.",
   "activity.jobs.services.title": "Background services",
   "activity.jobs.services.wantedWalk": "Wanted walk",
   "activity.jobs.services.titleHydration": "Title metadata",
@@ -7372,6 +7374,20 @@ const en: LocaleDictionary = {
     "The file is no longer linked to any episode, so its transcode was not placed and the original was left as it was.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer stopped while it was running this transcode itself, so the transcode was not started again.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Its last run was lost to its host or connection, so the next run waits a while.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Its last run was lost to its host or connection ({{count}} in a row), so the next run waits a while.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Its runs kept being lost to their host or connection without finishing any new segments, so the transcode stopped.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Its runs were lost to their host or connection {{count}} times in a row without finishing any new segments, so the transcode stopped.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Its worker was away longer than Scryer waits, so the transcode went back to the queue for another worker.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Its worker was away for more than {{minutes}} min, so the transcode went back to the queue for another worker.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer stopped {{count}} times during this step it runs itself ({{phase}}), so the transcode was not started again.",
   "transcoding.job.reason.runPanicked":
     "The transcode stopped on an internal error in Scryer.",
   "transcoding.job.reason.ffmpegCrashed":

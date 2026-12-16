@@ -7307,6 +7307,8 @@ const hu: LocaleDictionary = {
   "activity.jobs.resume": "Folytatás",
   "activity.jobs.cancel": "Megszakítás",
   "activity.jobs.controlFailed": "Nem sikerült módosítani a feladatot.",
+  "activity.jobs.retryFailed":
+    "A feladatot nem sikerült újrapróbálni.",
   "activity.jobs.services.title": "Háttérszolgáltatások",
   "activity.jobs.services.wantedWalk": "Keresettek bejárása",
   "activity.jobs.services.titleHydration": "Címmetaadatok",
@@ -7532,6 +7534,20 @@ const hu: LocaleDictionary = {
     "A fájl már egyetlen epizódhoz sincs kapcsolva, ezért a Scryer nem helyezte el az átkódolt változatot, és az eredeti változatlan maradt.",
   "transcoding.job.reason.diedWithScryer":
     "A Scryer leállt, miközben maga futtatta ezt az átkódolást, ezért az átkódolás nem indult újra.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Az utolsó futása elveszett a gazdagép vagy a kapcsolat miatt, ezért a következő futás vár egy ideig.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Az utolsó futása elveszett a gazdagép vagy a kapcsolat miatt ({{count}} egymás után), ezért a következő futás vár egy ideig.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "A futásai ismételten elvesztek a gazdagép vagy a kapcsolat miatt anélkül, hogy új szegmenseket fejeztek volna be, ezért az átkódolás leállt.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "A futásai {{count}} alkalommal egymás után elvesztek a gazdagép vagy a kapcsolat miatt anélkül, hogy új szegmenseket fejeztek volna be, ezért az átkódolás leállt.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "A feldolgozója tovább volt távol, mint amennyit a Scryer vár, ezért az átkódolás visszakerült a sorba egy másik feldolgozó számára.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "A feldolgozója több mint {{minutes}} percig volt távol, ezért az átkódolás visszakerült a sorba egy másik feldolgozó számára.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "A Scryer {{count}} alkalommal leállt az általa futtatott lépés közben ({{phase}}), ezért az átkódolás nem indult újra.",
   "transcoding.job.reason.runPanicked":
     "Az átkódolás a Scryer belső hibája miatt leállt.",
   "transcoding.job.reason.ffmpegCrashed":

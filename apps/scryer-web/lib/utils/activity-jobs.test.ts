@@ -19,7 +19,9 @@ import {
   jobRunErrorMessage,
   jobRunOutcomeKey,
   jobRunPhaseKey,
+  jobRunOutcomeText,
   jobRunRefusalKey,
+  jobRunRetryOffered,
   jobRunSourceText,
   jobRunWaitingText,
   jobSubjectText,
@@ -56,6 +58,7 @@ function run(overrides: Partial<ActivityJobRun> = {}): ActivityJobRun {
     summaryText: null,
     errorText: null,
     outcomeReason: null,
+    outcomeFacts: [],
     worker: null,
     progress: {
       done: null,
@@ -273,11 +276,16 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
     id: "run-transcode",
     jobKey: "TRANSCODE",
     progress: { phase: "TRANSCODE_ENCODING" },
-    queue: { position: 2, waitingFor: "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER" },
+    queue: {
+      position: 2,
+      waitingFor: "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER",
+      reasonFacts: [],
+    },
   });
   assert.deepEqual(normalized?.queue, {
     position: 2,
     waitingFor: "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER",
+    reasonFacts: [],
   });
   assert.equal(normalized?.progress.phase, "TRANSCODE_ENCODING");
   assert.equal(
@@ -301,6 +309,7 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
         queue: {
           position: null,
           waitingFor: "TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH",
+          reasonFacts: [],
         },
       }),
       fill,
@@ -312,7 +321,11 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
     jobRunWaitingText(
       run({
         summaryText: "Synthetic server sentence",
-        queue: { position: null, waitingFor: "TRANSCODE_JOB_SOMETHING_NEW" },
+        queue: {
+          position: null,
+          waitingFor: "TRANSCODE_JOB_SOMETHING_NEW",
+          reasonFacts: [],
+        },
       }),
       fill,
     ),
@@ -326,6 +339,7 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
         queue: {
           position: 1,
           waitingFor: "TRANSCODE_SSH_HOST_CONNECTION_LOST",
+          reasonFacts: [],
         },
       }),
       fill,
@@ -339,6 +353,7 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
         queue: {
           position: 1,
           waitingFor: "TRANSCODE_SSH_HOST_PROBE_TIMED_OUT",
+          reasonFacts: [],
         },
       }),
       fill,
@@ -352,6 +367,7 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
         queue: {
           position: 2,
           waitingFor: "TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE",
+          reasonFacts: [],
         },
       }),
       fill,
@@ -487,6 +503,7 @@ test("a transcode job no run shows yet is a running-list row with its own contro
   assert.deepEqual(queued?.queue, {
     position: null,
     waitingFor: "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER",
+    reasonFacts: [],
   });
   assert.deepEqual(queued?.controls, { cancellable: true, pausable: true });
 
@@ -596,4 +613,143 @@ test("a paused transcode run offers resume only while transcoding is available",
     ),
     false,
   );
+});
+
+const tp = (key: string, params?: Record<string, unknown>) => {
+  let value = dictionary[key] ?? key;
+  for (const [name, replacement] of Object.entries(params ?? {})) {
+    value = value.replaceAll(`{{${name}}}`, String(replacement));
+  }
+  return value;
+};
+
+test("a wait after a lost run says how many and when the next run may start", () => {
+  const normalized = normalizeActivityJobRun({
+    id: "run-lost",
+    jobKey: "TRANSCODE",
+    status: "QUEUED",
+    queue: {
+      position: null,
+      waitingFor: "TRANSCODE_JOB_WAITING_AFTER_LOST_RUN",
+      reasonFacts: [
+        { key: "lostRuns", value: "2", values: [] },
+        { key: "retryAt", value: "2026-12-15T18:00:00Z", values: [] },
+      ],
+    },
+  });
+  assert.ok(normalized);
+  assert.equal(
+    jobRunWaitingText(normalized, tp, (value) => `at ${value}`),
+    "Its last run was lost to its host or connection (2 in a row), so the next run waits a while. Scryer tries again by at 2026-12-15T18:00:00Z.",
+  );
+  // Without facts the plain sentence is shown.
+  assert.equal(
+    jobRunWaitingText(
+      run({
+        queue: {
+          position: null,
+          waitingFor: "TRANSCODE_JOB_WAITING_AFTER_LOST_RUN",
+          reasonFacts: [],
+        },
+      }),
+      tp,
+    ),
+    en["transcoding.job.reason.waitingAfterLostRun"],
+  );
+});
+
+test("a waiting job's facts go with its reason, not with what it waits for", () => {
+  const job = normalizeWaitingTranscodeJob({
+    id: "job-1",
+    state: "QUEUED",
+    reason: "TRANSCODE_JOB_PLACEMENT_WAITING",
+    waitingFor: "TRANSCODE_JOB_WAITING_FOR_WORKER",
+    reasonFacts: [{ key: "retryAt", value: "2026-12-15T18:00:00Z" }],
+  });
+  assert.deepEqual(job?.queue?.reasonFacts, []);
+  const placement = normalizeWaitingTranscodeJob({
+    id: "job-2",
+    state: "QUEUED",
+    reason: "TRANSCODE_JOB_PLACEMENT_WAITING",
+    waitingFor: null,
+    reasonFacts: [{ key: "retryAt", value: "2026-12-15T18:00:00Z" }],
+  });
+  assert.deepEqual(placement?.queue?.reasonFacts, [
+    { key: "retryAt", value: "2026-12-15T18:00:00Z" },
+  ]);
+});
+
+test("a failure is filled from the facts kept with its reason", () => {
+  assert.equal(
+    jobRunOutcomeText(
+      {
+        outcomeReason: "TRANSCODE_JOB_RUNS_KEPT_BEING_LOST",
+        outcomeFacts: [
+          { key: "lostRuns", value: "5" },
+          { key: "passEnd", value: "PASS_STALLED" },
+        ],
+      },
+      tp,
+    ),
+    `Its runs were lost to their host or connection 5 times in a row without finishing any new segments, so the transcode stopped. ${en["transcoding.job.reason.passEnd.stalled"]}`,
+  );
+  assert.equal(
+    jobRunOutcomeText(
+      {
+        outcomeReason: "TRANSCODE_JOB_DIED_WITH_SCRYER",
+        outcomeFacts: [
+          { key: "phase", value: "JOIN" },
+          { key: "scryerDeaths", value: "3" },
+        ],
+      },
+      tp,
+    ),
+    "Scryer stopped 3 times during this step it runs itself (Joining pieces), so the transcode was not started again.",
+  );
+  assert.equal(
+    jobRunOutcomeText(
+      { outcomeReason: "TRANSCODE_JOB_DIED_WITH_SCRYER", outcomeFacts: [] },
+      tp,
+    ),
+    en["transcoding.job.reason.diedWithScryer"],
+  );
+  assert.equal(
+    jobRunOutcomeText({ outcomeReason: "SOMETHING_NEW", outcomeFacts: [] }, tp),
+    null,
+  );
+});
+
+test("retry is offered on an ended transcode run that still names its job", () => {
+  const failed = run({
+    jobKey: "TRANSCODE",
+    status: "FAILED",
+    runOfTranscodeJob: "job-1",
+  });
+  assert.equal(jobRunRetryOffered(failed, true, true), true);
+  assert.equal(
+    jobRunRetryOffered({ ...failed, status: "CANCELLED" }, true, true),
+    true,
+  );
+  assert.equal(jobRunRetryOffered(failed, false, true), false);
+  assert.equal(jobRunRetryOffered(failed, true, false), false);
+  assert.equal(
+    jobRunRetryOffered({ ...failed, runOfTranscodeJob: null }, true, true),
+    false,
+  );
+  assert.equal(
+    jobRunRetryOffered({ ...failed, jobKey: "RSS_SYNC" }, true, true),
+    false,
+  );
+  // A failed run keeps its job id once it has ended.
+  const ended = normalizeActivityJobRun({
+    id: "run-ended",
+    jobKey: "TRANSCODE",
+    status: "FAILED",
+    transcodeJobId: "job-9",
+    outcomeFacts: [{ key: "lostRuns", value: "5", values: ["a", 1] }],
+  });
+  assert.equal(ended?.runOfTranscodeJob, "job-9");
+  assert.deepEqual(ended?.outcomeFacts, [
+    { key: "lostRuns", value: "5", values: ["a"] },
+  ]);
 });

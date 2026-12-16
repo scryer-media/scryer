@@ -7572,6 +7572,8 @@ const ja: LocaleDictionary = {
   "activity.jobs.resume": "再開",
   "activity.jobs.cancel": "キャンセル",
   "activity.jobs.controlFailed": "ジョブを変更できませんでした。",
+  "activity.jobs.retryFailed":
+    "ジョブを再試行できませんでした。",
   "activity.jobs.services.title": "バックグラウンドサービス",
   "activity.jobs.services.wantedWalk": "ウォンテッドの巡回",
   "activity.jobs.services.titleHydration": "タイトルのメタデータ",
@@ -7792,6 +7794,20 @@ const ja: LocaleDictionary = {
     "ファイルがどのエピソードにもリンクされていないため、トランスコードは配置されず、元のファイルはそのままです。",
   "transcoding.job.reason.diedWithScryer":
     "Scryer がこのトランスコードを自身で実行中に停止したため、トランスコードは再開されませんでした。",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "前回の実行がホストまたは接続のために失われたため、次の実行はしばらく待機します。",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "前回の実行がホストまたは接続のために失われたため ({{count}} 回連続)、次の実行はしばらく待機します。",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "新しいセグメントを完了しないまま、実行がホストまたは接続のために失われ続けたため、トランスコードを停止しました。",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "新しいセグメントを完了しないまま、実行がホストまたは接続のために {{count}} 回連続で失われたため、トランスコードを停止しました。",
+  "transcoding.job.reason.workerAwayTooLong":
+    "ワーカーが Scryer の待機時間より長く離れていたため、トランスコードは別のワーカー用にキューへ戻りました。",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "ワーカーが {{minutes}} 分を超えて離れていたため、トランスコードは別のワーカー用にキューへ戻りました。",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer 自身が実行するこの段階 ({{phase}}) の間に Scryer が {{count}} 回停止したため、トランスコードを再開しませんでした。",
   "transcoding.job.reason.runPanicked":
     "Scryer の内部エラーによりトランスコードが停止しました。",
   "transcoding.job.reason.ffmpegCrashed":

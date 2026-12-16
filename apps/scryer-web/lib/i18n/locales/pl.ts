@@ -7357,6 +7357,8 @@ const pl: LocaleDictionary = {
   "activity.jobs.resume": "Wznów",
   "activity.jobs.cancel": "Anuluj",
   "activity.jobs.controlFailed": "Nie udało się zmienić zadania.",
+  "activity.jobs.retryFailed":
+    "Nie udało się ponowić zadania.",
   "activity.jobs.services.title": "Usługi w tle",
   "activity.jobs.services.wantedWalk": "Przegląd poszukiwanych",
   "activity.jobs.services.titleHydration": "Metadane tytułów",
@@ -7582,6 +7584,20 @@ const pl: LocaleDictionary = {
     "Plik nie jest już powiązany z żadnym odcinkiem, więc jego transkodu nie umieszczono, a oryginał pozostawiono bez zmian.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer zatrzymał się, gdy sam wykonywał ten transkod, więc transkod nie został uruchomiony ponownie.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Jego ostatnie uruchomienie zostało utracone przez hosta lub połączenie, więc następne chwilę poczeka.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Jego ostatnie uruchomienie zostało utracone przez hosta lub połączenie ({{count}} z rzędu), więc następne chwilę poczeka.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Jego uruchomienia wciąż były tracone przez hosta lub połączenie bez ukończenia nowych segmentów, więc transkodowanie zostało zatrzymane.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Jego uruchomienia zostały utracone przez hosta lub połączenie {{count}} razy z rzędu bez ukończenia nowych segmentów, więc transkodowanie zostało zatrzymane.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Jego węzeł roboczy był nieobecny dłużej, niż Scryer czeka, więc transkodowanie wróciło do kolejki dla innego węzła.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Jego węzeł roboczy był nieobecny ponad {{minutes}} min, więc transkodowanie wróciło do kolejki dla innego węzła.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer zatrzymał się {{count}} razy podczas tego kroku, który wykonuje sam ({{phase}}), więc transkodowanie nie zostało ponownie uruchomione.",
   "transcoding.job.reason.runPanicked":
     "Transkod zatrzymał się na wewnętrznym błędzie Scryera.",
   "transcoding.job.reason.ffmpegCrashed":

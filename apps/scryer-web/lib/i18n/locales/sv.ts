@@ -7285,6 +7285,8 @@ const sv: LocaleDictionary = {
   "activity.jobs.resume": "Återuppta",
   "activity.jobs.cancel": "Avbryt",
   "activity.jobs.controlFailed": "Det gick inte att ändra jobbet.",
+  "activity.jobs.retryFailed":
+    "Jobbet kunde inte försökas igen.",
   "activity.jobs.services.title": "Bakgrundstjänster",
   "activity.jobs.services.wantedWalk": "Genomgång av önskade",
   "activity.jobs.services.titleHydration": "Titelmetadata",
@@ -7504,6 +7506,20 @@ const sv: LocaleDictionary = {
     "Filen är inte längre kopplad till något avsnitt, så dess omkodning placerades inte och originalet lämnades orört.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer stoppades medan den själv körde den här omkodningen, så omkodningen startades inte igen.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Den senaste körningen förlorades på grund av värden eller anslutningen, så nästa körning väntar en stund.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Den senaste körningen förlorades på grund av värden eller anslutningen ({{count}} i rad), så nästa körning väntar en stund.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Körningarna fortsatte att förloras på grund av värden eller anslutningen utan att slutföra nya segment, så omkodningen stoppades.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Körningarna förlorades på grund av värden eller anslutningen {{count}} gånger i rad utan att slutföra nya segment, så omkodningen stoppades.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Arbetaren var borta längre än Scryer väntar, så omkodningen gick tillbaka till kön för en annan arbetare.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Arbetaren var borta i mer än {{minutes}} min, så omkodningen gick tillbaka till kön för en annan arbetare.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer stoppades {{count}} gånger under det här steget som den kör själv ({{phase}}), så omkodningen startades inte igen.",
   "transcoding.job.reason.runPanicked":
     "Omkodningen stoppades av ett internt fel i Scryer.",
   "transcoding.job.reason.ffmpegCrashed":

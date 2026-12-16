@@ -7622,6 +7622,8 @@ const de: LocaleDictionary = {
   "activity.jobs.resume": "Fortsetzen",
   "activity.jobs.cancel": "Abbrechen",
   "activity.jobs.controlFailed": "Der Job konnte nicht geändert werden.",
+  "activity.jobs.retryFailed":
+    "Der Auftrag konnte nicht wiederholt werden.",
   "activity.jobs.services.title": "Hintergrunddienste",
   "activity.jobs.services.wantedWalk": "Durchlauf der gesuchten Elemente",
   "activity.jobs.services.titleHydration": "Titel-Metadaten",
@@ -7849,6 +7851,20 @@ const de: LocaleDictionary = {
     "Die Datei ist mit keiner Episode mehr verknüpft; die Transkodierung wurde daher nicht abgelegt und das Original blieb unverändert.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer wurde beendet, während es diese Transkodierung selbst ausführte; sie wurde daher nicht erneut gestartet.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Sein letzter Lauf ging durch den Host oder die Verbindung verloren, daher wartet der nächste Lauf eine Weile.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Sein letzter Lauf ging durch den Host oder die Verbindung verloren ({{count}} in Folge), daher wartet der nächste Lauf eine Weile.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Seine Läufe gingen immer wieder durch den Host oder die Verbindung verloren, ohne neue Segmente fertigzustellen, daher wurde die Transkodierung beendet.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Seine Läufe gingen {{count}}-mal in Folge durch den Host oder die Verbindung verloren, ohne neue Segmente fertigzustellen, daher wurde die Transkodierung beendet.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Sein Worker war länger weg, als Scryer wartet, daher ging die Transkodierung für einen anderen Worker zurück in die Warteschlange.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Sein Worker war mehr als {{minutes}} Min. weg, daher ging die Transkodierung für einen anderen Worker zurück in die Warteschlange.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer wurde {{count}}-mal während dieses Schritts beendet, den es selbst ausführt ({{phase}}), daher wurde die Transkodierung nicht erneut gestartet.",
   "transcoding.job.reason.runPanicked":
     "Die Transkodierung wurde durch einen internen Fehler in Scryer abgebrochen.",
   "transcoding.job.reason.ffmpegCrashed":

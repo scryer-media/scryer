@@ -7293,6 +7293,8 @@ const sr: LocaleDictionary = {
   "activity.jobs.resume": "Настави",
   "activity.jobs.cancel": "Откажи",
   "activity.jobs.controlFailed": "Посао није могао да се промени.",
+  "activity.jobs.retryFailed":
+    "Задатак није могао поново да се покуша.",
   "activity.jobs.services.title": "Позадински сервиси",
   "activity.jobs.services.wantedWalk": "Обилазак тражених",
   "activity.jobs.services.titleHydration": "Метаподаци наслова",
@@ -7510,6 +7512,20 @@ const sr: LocaleDictionary = {
     "Датотека више није повезана ни са једном епизодом, па транскодирана датотека није смештена, а оригинал је остао нетакнут.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer се зауставио док је сам извршавао ово транскодирање, па транскодирање није поново покренуто.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Његово последње покретање изгубљено је због хоста или везе, па следеће покретање мало чека.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Његово последње покретање изгубљено је због хоста или везе ({{count}} заредом), па следеће покретање мало чека.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Његова покретања су се стално губила због хоста или везе без завршених нових сегмената, па је транскодирање заустављено.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Његова покретања изгубљена су због хоста или везе {{count}} пута заредом без завршених нових сегмената, па је транскодирање заустављено.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Његов радник је био одсутан дуже него што Scryer чека, па се транскодирање вратило у ред за другог радника.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Његов радник је био одсутан дуже од {{minutes}} мин, па се транскодирање вратило у ред за другог радника.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer се зауставио {{count}} пута током овог корака који сам извршава ({{phase}}), па транскодирање није поново покренуто.",
   "transcoding.job.reason.runPanicked":
     "Транскодирање се зауставило због интерне грешке у Scryer-у.",
   "transcoding.job.reason.ffmpegCrashed":

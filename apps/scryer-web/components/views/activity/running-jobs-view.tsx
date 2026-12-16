@@ -1,5 +1,5 @@
 import { memo, useState } from "react";
-import { ChevronRight, Pause, Play, X } from "lucide-react";
+import { ChevronRight, Pause, Play, RotateCcw, X } from "lucide-react";
 import { Link } from "react-router";
 
 import { Badge } from "@/components/ui/badge";
@@ -15,8 +15,9 @@ import {
   JOB_RUN_STATUS_KEYS,
   JOB_TRIGGER_SOURCE_KEYS,
   jobRunCancelOffered,
-  jobRunOutcomeKey,
+  jobRunOutcomeText,
   jobRunPhaseKey,
+  jobRunRetryOffered,
   jobRunResumeOffered,
   jobRunSourceText,
   jobRunWaitingText,
@@ -68,6 +69,8 @@ export type RunningJobsViewState = {
   transcodingAvailable: boolean;
   onControl: (run: ActivityJobRun, control: JobRunControl) => void;
   onDismiss: (runs: readonly ActivityJobRun[]) => void;
+  /** Queue a failed or cancelled transcode run's job again. */
+  onRetry: (run: ActivityJobRun) => void;
 };
 
 function statusTone(
@@ -208,7 +211,7 @@ const ActiveJobRow = memo(function ActiveJobRow({
     ]
       .filter((part) => part !== null)
       .join(" · "),
-    jobRunWaitingText(run, t),
+    jobRunWaitingText(run, t, time),
     jobRunSourceText(run, t),
   ].filter((line) => line !== null);
   return (
@@ -303,19 +306,25 @@ const FailedJobRow = memo(function FailedJobRow({
   run,
   busy,
   canOpenRun,
+  canRetry,
   onDismiss,
+  onRetry,
 }: {
   run: ActivityJobRun;
   busy: boolean;
   canOpenRun: boolean;
+  canRetry: boolean;
   onDismiss: RunningJobsViewState["onDismiss"];
+  onRetry: RunningJobsViewState["onRetry"];
 }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
-  const outcomeKey = jobRunOutcomeKey(run.outcomeReason);
-  const reason = outcomeKey
-    ? t(outcomeKey)
-    : (run.errorText ?? run.summaryText);
+  const reason =
+    jobRunOutcomeText(run, t, (value) =>
+      formatUiDateTime(value, dateTimeFormat, { fallback: value }),
+    ) ??
+    run.errorText ??
+    run.summaryText;
   const endedAt = run.completedAt ?? run.startedAt;
   const rowId = selectorId("failed-job", run.id);
   return (
@@ -337,6 +346,18 @@ const FailedJobRow = memo(function FailedJobRow({
         </p>
       </div>
       <div className={cn(FULL_CLASS, ACTIONS_CLASS)}>
+        {canRetry && (
+          <Button
+            id={`${rowId}-retry`}
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => onRetry(run)}
+          >
+            <RotateCcw aria-hidden="true" />
+            {t("label.retry")}
+          </Button>
+        )}
         {canOpenRun && (
           <Button asChild variant="outline" size="sm">
             <Link
@@ -388,6 +409,7 @@ export const RunningJobsView = memo(function RunningJobsView({
     transcodingAvailable,
     onControl,
     onDismiss,
+    onRetry,
   } = state;
   if (activeRuns.length + waitingCount + failedRuns.length === 0) return null;
   const failures = allFailures
@@ -478,7 +500,13 @@ export const RunningJobsView = memo(function RunningJobsView({
             run={run}
             busy={busyRunIds.has(run.id)}
             canOpenRun={canManageSystemSettings}
+            canRetry={jobRunRetryOffered(
+              run,
+              canManageSystemSettings,
+              transcodingAvailable,
+            )}
             onDismiss={onDismiss}
+            onRetry={onRetry}
           />
         ))}
         {failedRuns.length > 1 && (

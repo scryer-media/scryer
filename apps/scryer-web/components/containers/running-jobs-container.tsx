@@ -6,6 +6,8 @@ import { useTours } from "@/lib/context/tours-context";
 import { RunningJobsView } from "@/components/views/activity/running-jobs-view";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import { formatUiDateTime } from "@/lib/utils/date-format";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
@@ -16,6 +18,7 @@ import {
   pauseTranscodeJobMutation,
   resumeJobRunMutation,
   resumeTranscodeJobMutation,
+  retryTranscodeJobMutation,
 } from "@/lib/graphql/mutations";
 import {
   activityJobRunEventsSubscription,
@@ -34,6 +37,7 @@ import {
   normalizeActivityJobRun,
   normalizeActivityJobRuns,
   normalizeWaitingTranscodeJobs,
+  transcodeJobErrorMessage,
   type ActivityJobRun,
   type JobRunControl,
   type RunningJobsState,
@@ -344,6 +348,36 @@ export function RunningJobsContainer({
     [client, refreshRuns, reportError, update, whileBusy],
   );
 
+  // A retried job is a new job with its own run, so its failure leaves.
+  const dateTimeFormat = useUiDateTimeFormat();
+  const onRetry = useCallback(
+    (run: ActivityJobRun) => {
+      const jobId = run.runOfTranscodeJob;
+      if (jobId === null) return;
+      void whileBusy([run.id], async () => {
+        const { error } = await client
+          .mutation(retryTranscodeJobMutation, { id: jobId })
+          .toPromise();
+        if (error) {
+          setGlobalStatus(
+            transcodeJobErrorMessage(
+              error,
+              t,
+              t("activity.jobs.retryFailed"),
+              (value) =>
+                formatUiDateTime(value, dateTimeFormat, { fallback: value }),
+            ),
+            { level: "ERROR" },
+          );
+          return;
+        }
+        setGlobalStatus(t("transcoding.queue.queued"), { level: "SUCCESS" });
+        onDismiss([run]);
+      });
+    },
+    [client, dateTimeFormat, onDismiss, setGlobalStatus, t, whileBusy],
+  );
+
   const waitingOpen = waitingLimit > 0;
   const waitingJobs = useMemo(
     () =>
@@ -383,6 +417,7 @@ export function RunningJobsContainer({
         transcodingAvailable,
         onControl,
         onDismiss,
+        onRetry,
       }}
     />
   );

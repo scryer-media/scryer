@@ -44,6 +44,8 @@ export type ActivityJobRun = {
   summaryText: string | null;
   errorText: string | null;
   outcomeReason: string | null;
+  /** The facts behind `outcomeReason`; empty when it has none. */
+  outcomeFacts: TranscodeJobReasonFact[];
   /** The worker the run executes on; null when it runs in Scryer itself. */
   worker: string | null;
   progress: {
@@ -54,8 +56,15 @@ export type ActivityJobRun = {
     /** Stable code for the step the run is on. */
     phase: string | null;
   };
-  /** Where a waiting or held run stands, or null when it is not waiting. */
-  queue: { position: number | null; waitingFor: string } | null;
+  /**
+   * Where a waiting or held run stands, or null when it is not waiting,
+   * with the facts behind what it waits for.
+   */
+  queue: {
+    position: number | null;
+    waitingFor: string;
+    reasonFacts: TranscodeJobReasonFact[];
+  } | null;
   /**
    * How a transcode run reads its source, or null when it reads over the
    * link with nothing more to say.
@@ -73,12 +82,31 @@ export type ActivityJobRun = {
    */
   transcodeJobId: string | null;
   /**
-   * The transcode job an active transcode run shows, so the job's waiting
-   * row leaves once its run is listed. Null for a waiting row and any other
-   * run.
+   * The transcode job a transcode run shows, kept once the run has ended so
+   * the job can be retried from it, and so the job's waiting row leaves once
+   * its run is listed. Null for a waiting row, any other run, and a job that
+   * is gone.
    */
   runOfTranscodeJob: string | null;
 };
+
+/** Facts as `TranscodeJobFact` carries them; malformed entries are dropped. */
+function normalizeFacts(value: unknown): TranscodeJobReasonFact[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry: unknown) => {
+    if (!isRecord(entry) || typeof entry.key !== "string") return [];
+    const values = Array.isArray(entry.values)
+      ? entry.values.filter((item): item is string => typeof item === "string")
+      : undefined;
+    return [
+      {
+        key: entry.key,
+        value: typeof entry.value === "string" ? entry.value : null,
+        ...(values && values.length > 0 ? { values } : {}),
+      },
+    ];
+  });
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -160,6 +188,7 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
     summaryText: optionalString(value.summaryText),
     errorText: optionalString(value.errorText),
     outcomeReason: optionalString(value.outcomeReason),
+    outcomeFacts: normalizeFacts(value.outcomeFacts),
     worker: optionalString(runsOn.worker),
     progress: {
       done: optionalCount(progress.done),
@@ -170,7 +199,11 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
     },
     queue:
       queue && waitingFor !== null
-        ? { position: optionalCount(queue.position), waitingFor }
+        ? {
+            position: optionalCount(queue.position),
+            waitingFor,
+            reasonFacts: normalizeFacts(queue.reasonFacts),
+          }
         : null,
     sourceRead:
       sourceRead && sourceMode !== null
@@ -202,8 +235,13 @@ export function normalizeWaitingTranscodeJob(
 ): ActivityJobRun | null {
   if (!isRecord(value) || typeof value.id !== "string") return null;
   const status: JobRunStatus = value.state === "PAUSED" ? "PAUSED" : "QUEUED";
-  const waitingFor =
-    optionalString(value.waitingFor) ?? optionalString(value.reason);
+  const reason = optionalString(value.reason);
+  const waitingFor = optionalString(value.waitingFor) ?? reason;
+  // The facts are the reason's, so they go with it only when it is shown.
+  const reasonFacts =
+    waitingFor !== null && waitingFor === reason
+      ? normalizeFacts(value.reasonFacts)
+      : [];
   const queuedAt = typeof value.queuedAt === "string" ? value.queuedAt : "";
   return {
     id: waitingTranscodeJobRowId(value.id),
@@ -219,6 +257,7 @@ export function normalizeWaitingTranscodeJob(
     summaryText: null,
     errorText: null,
     outcomeReason: null,
+    outcomeFacts: [],
     worker: null,
     progress: {
       done: null,
@@ -227,7 +266,8 @@ export function normalizeWaitingTranscodeJob(
       estimatedFinishAt: null,
       phase: null,
     },
-    queue: waitingFor === null ? null : { position: null, waitingFor },
+    queue:
+      waitingFor === null ? null : { position: null, waitingFor, reasonFacts },
     sourceRead: null,
     controls: { cancellable: true, pausable: true },
     longRunning: true,
@@ -508,7 +548,7 @@ export function transcodeJobErrorMessage(
     graphQlErrorExtension(error, "VALIDATION_ERROR", "reason") ??
     graphQlErrorExtension(error, "NOT_FOUND", "reason");
   if (reason !== null && Object.hasOwn(TRANSCODE_JOB_REASON_KEYS, reason)) {
-    const filled = transcodeJobReasonMessage(
+    const filled = transcodeReasonText(
       reason,
       graphQlErrorFacts(error, reason),
       t,
@@ -643,6 +683,12 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN: "transcoding.job.reason.originalNotChosen",
   TRANSCODE_JOB_EPISODE_UNLINKED: "transcoding.job.reason.episodeUnlinked",
   TRANSCODE_JOB_DIED_WITH_SCRYER: "transcoding.job.reason.diedWithScryer",
+  TRANSCODE_JOB_WAITING_AFTER_LOST_RUN:
+    "transcoding.job.reason.waitingAfterLostRun",
+  TRANSCODE_JOB_RUNS_KEPT_BEING_LOST:
+    "transcoding.job.reason.runsKeptBeingLost",
+  TRANSCODE_JOB_WORKER_AWAY_TOO_LONG:
+    "transcoding.job.reason.workerAwayTooLong",
   TRANSCODE_JOB_RUN_PANICKED: "transcoding.job.reason.runPanicked",
   TRANSCODE_JOB_FFMPEG_CRASHED: "transcoding.job.reason.ffmpegCrashed",
   TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED:
@@ -732,6 +778,122 @@ export function jobRunOutcomeKey(reason: string | null): string | null {
   );
 }
 
+/**
+ * How a run ended, in the viewer's language and filled from the facts kept
+ * with its reason, or null when this client does not know the reason.
+ */
+export function jobRunOutcomeText(
+  run: Pick<ActivityJobRun, "outcomeReason" | "outcomeFacts">,
+  t: Translate,
+  formatTime: (value: string) => string = (value) => value,
+): string | null {
+  const key = jobRunOutcomeKey(run.outcomeReason);
+  if (key === null || run.outcomeReason === null) return null;
+  return (
+    (Object.hasOwn(TRANSCODE_JOB_REASON_KEYS, run.outcomeReason)
+      ? transcodeReasonText(run.outcomeReason, run.outcomeFacts, t, formatTime)
+      : null) ?? t(key)
+  );
+}
+
+/**
+ * Whether a failed row offers Retry: a transcode run that failed or was
+ * cancelled and still names its job, for an administrator while transcoding
+ * is offered, as the server's `retryTranscodeJob` allows.
+ */
+export function jobRunRetryOffered(
+  run: Pick<ActivityJobRun, "jobKey" | "status" | "runOfTranscodeJob">,
+  canManageSystemSettings: boolean,
+  transcodingAvailable: boolean,
+): boolean {
+  return (
+    canManageSystemSettings &&
+    transcodingAvailable &&
+    run.jobKey === "TRANSCODE" &&
+    run.runOfTranscodeJob !== null &&
+    (run.status === "FAILED" || run.status === "CANCELLED")
+  );
+}
+
+/** The part of a job Scryer ran itself, as the `phase` fact names it. */
+const SCRYER_PHASE_KEYS: Readonly<Record<string, string>> = {
+  PASS: "transcoding.job.phase.encoding",
+  JOIN: "transcoding.job.phase.assembling",
+  PLACEMENT: "transcoding.job.phase.placing",
+};
+
+/**
+ * A transcode job reason filled from its facts: the lost-run waits and
+ * failures and Scryer's deaths here, which name a pass end, and every other
+ * reason through `transcodeJobReasonMessage`. Null when the facts add
+ * nothing, so the plain sentence is shown.
+ */
+export function transcodeReasonText(
+  code: string,
+  facts: readonly TranscodeJobReasonFact[],
+  t: Translate,
+  formatTime: (value: string) => string,
+): string | null {
+  const fact = (key: string) =>
+    facts.find((item) => item.key === key)?.value ?? "";
+  const count = (key: string) => {
+    const number = Number(fact(key));
+    return Number.isSafeInteger(number) && number > 0 ? number : 0;
+  };
+  const retryAt = fact("retryAt");
+  const retry =
+    retryAt === ""
+      ? null
+      : t("transcoding.job.reason.placementRetryAt", {
+          time: formatTime(retryAt),
+        });
+  switch (code) {
+    case "TRANSCODE_JOB_WAITING_AFTER_LOST_RUN": {
+      const lost = count("lostRuns");
+      const text =
+        lost > 0
+          ? t("transcoding.job.reason.waitingAfterLostRunCounted", {
+              count: lost.toLocaleString(),
+            })
+          : t("transcoding.job.reason.waitingAfterLostRun");
+      return retry ? `${text} ${retry}` : text;
+    }
+    case "TRANSCODE_JOB_RUNS_KEPT_BEING_LOST": {
+      const lost = count("lostRuns");
+      const passEndKey = keyFor(TRANSCODE_JOB_REASON_KEYS, fact("passEnd"));
+      if (lost === 0 && passEndKey === null) return null;
+      const text =
+        lost > 0
+          ? t("transcoding.job.reason.runsKeptBeingLostCounted", {
+              count: lost.toLocaleString(),
+            })
+          : t("transcoding.job.reason.runsKeptBeingLost");
+      return passEndKey ? `${text} ${t(passEndKey)}` : text;
+    }
+    case "TRANSCODE_JOB_WORKER_AWAY_TOO_LONG": {
+      const away = count("awaySeconds");
+      const text =
+        away > 0
+          ? t("transcoding.job.reason.workerAwayTooLongFor", {
+              minutes: Math.max(1, Math.ceil(away / 60)).toLocaleString(),
+            })
+          : t("transcoding.job.reason.workerAwayTooLong");
+      return retry ? `${text} ${retry}` : text;
+    }
+    case "TRANSCODE_JOB_DIED_WITH_SCRYER": {
+      const deaths = count("scryerDeaths");
+      const phaseKey = keyFor(SCRYER_PHASE_KEYS, fact("phase"));
+      if (deaths === 0 || phaseKey === null) return null;
+      return t("transcoding.job.reason.diedWithScryerCounted", {
+        count: deaths.toLocaleString(),
+        phase: t(phaseKey),
+      });
+    }
+    default:
+      return transcodeJobReasonMessage(code, facts, t, formatTime);
+  }
+}
+
 /** The translation key for the step a run is on, or null when unknown. */
 export function jobRunPhaseKey(phase: string | null): string | null {
   return keyFor(JOB_RUN_PHASE_KEYS, phase);
@@ -804,11 +966,17 @@ function sshHostRunWaitText(code: string, t: Translate): string | null {
 export function jobRunWaitingText(
   run: Pick<ActivityJobRun, "queue" | "summaryText">,
   t: Translate,
+  formatTime: (value: string) => string = (value) => value,
 ): string | null {
   if (run.queue === null) return null;
   const key = keyFor(TRANSCODE_JOB_REASON_KEYS, run.queue.waitingFor);
   const reason = key
-    ? t(key)
+    ? (transcodeReasonText(
+        run.queue.waitingFor,
+        run.queue.reasonFacts,
+        t,
+        formatTime,
+      ) ?? t(key))
     : (sshHostRunWaitText(run.queue.waitingFor, t) ?? run.summaryText);
   if (reason === null) return null;
   return run.queue.position === null

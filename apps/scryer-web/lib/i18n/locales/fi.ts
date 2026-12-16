@@ -7259,6 +7259,8 @@ const fi: LocaleDictionary = {
   "activity.jobs.resume": "Jatka",
   "activity.jobs.cancel": "Peruuta",
   "activity.jobs.controlFailed": "Tehtävää ei voitu muuttaa.",
+  "activity.jobs.retryFailed":
+    "Työtä ei voitu yrittää uudelleen.",
   "activity.jobs.services.title": "Taustapalvelut",
   "activity.jobs.services.wantedWalk": "Haluttujen hakukierros",
   "activity.jobs.services.titleHydration": "Nimikkeiden metatiedot",
@@ -7480,6 +7482,20 @@ const fi: LocaleDictionary = {
     "Tiedosto ei ole enää linkitetty mihinkään jaksoon, joten sen transkoodattua versiota ei sijoitettu ja alkuperäinen jätettiin ennalleen.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer pysähtyi ajaessaan tätä transkoodausta itse, joten transkoodausta ei käynnistetty uudelleen.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Sen viimeisin ajo menetettiin isännän tai yhteyden takia, joten seuraava ajo odottaa hetken.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Sen viimeisin ajo menetettiin isännän tai yhteyden takia ({{count}} peräkkäin), joten seuraava ajo odottaa hetken.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Sen ajot menetettiin toistuvasti isännän tai yhteyden takia ilman uusia valmiita segmenttejä, joten transkoodaus pysähtyi.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Sen ajot menetettiin isännän tai yhteyden takia {{count}} kertaa peräkkäin ilman uusia valmiita segmenttejä, joten transkoodaus pysähtyi.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Sen työntekijä oli poissa pidempään kuin Scryer odottaa, joten transkoodaus palasi jonoon toiselle työntekijälle.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Sen työntekijä oli poissa yli {{minutes}} min, joten transkoodaus palasi jonoon toiselle työntekijälle.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer pysähtyi {{count}} kertaa tämän itse ajamansa vaiheen aikana ({{phase}}), joten transkoodausta ei käynnistetty uudelleen.",
   "transcoding.job.reason.runPanicked":
     "Transkoodaus pysähtyi Scryerin sisäiseen virheeseen.",
   "transcoding.job.reason.ffmpegCrashed":

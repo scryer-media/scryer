@@ -7632,6 +7632,8 @@ const pt_BR: LocaleDictionary = {
   "activity.jobs.resume": "Retomar",
   "activity.jobs.cancel": "Cancelar",
   "activity.jobs.controlFailed": "Não foi possível alterar a tarefa.",
+  "activity.jobs.retryFailed":
+    "Não foi possível tentar o trabalho de novo.",
   "activity.jobs.services.title": "Serviços em segundo plano",
   "activity.jobs.services.wantedWalk": "Varredura de procurados",
   "activity.jobs.services.titleHydration": "Metadados de títulos",
@@ -7855,6 +7857,20 @@ const pt_BR: LocaleDictionary = {
     "O arquivo não está mais vinculado a nenhum episódio, então a transcodificação não foi colocada e o original ficou como estava.",
   "transcoding.job.reason.diedWithScryer":
     "O Scryer parou enquanto executava esta transcodificação por conta própria, então ela não foi iniciada novamente.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "A última execução foi perdida por causa do host ou da conexão, então a próxima espera um pouco.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "A última execução foi perdida por causa do host ou da conexão ({{count}} seguidas), então a próxima espera um pouco.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "As execuções continuaram sendo perdidas por causa do host ou da conexão sem concluir novos segmentos, então a transcodificação parou.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "As execuções foram perdidas por causa do host ou da conexão {{count}} vezes seguidas sem concluir novos segmentos, então a transcodificação parou.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "O worker ficou ausente por mais tempo do que o Scryer espera, então a transcodificação voltou para a fila para outro worker.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "O worker ficou ausente por mais de {{minutes}} min, então a transcodificação voltou para a fila para outro worker.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "O Scryer parou {{count}} vezes durante esta etapa que ele mesmo executa ({{phase}}), então a transcodificação não foi iniciada de novo.",
   "transcoding.job.reason.runPanicked":
     "A transcodificação parou por um erro interno do Scryer.",
   "transcoding.job.reason.ffmpegCrashed":

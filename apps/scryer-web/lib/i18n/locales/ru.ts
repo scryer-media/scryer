@@ -2036,6 +2036,8 @@ const ru: LocaleDictionary = {
   "activity.jobs.resume": "Возобновить",
   "activity.jobs.cancel": "Отменить",
   "activity.jobs.controlFailed": "Не удалось изменить задание.",
+  "activity.jobs.retryFailed":
+    "Не удалось повторить задание.",
   "activity.jobs.services.title": "Фоновые службы",
   "activity.jobs.services.wantedWalk": "Обход разыскиваемого",
   "activity.jobs.services.titleHydration": "Метаданные тайтлов",
@@ -2259,6 +2261,20 @@ const ru: LocaleDictionary = {
     "Файл больше не связан ни с одним эпизодом, поэтому результат перекодирования не размещён, а оригинал остался без изменений.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer остановился, пока сам выполнял это перекодирование, поэтому оно не было запущено повторно.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Его последний запуск потерян из-за хоста или соединения, поэтому следующий запуск немного подождёт.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Его последний запуск потерян из-за хоста или соединения ({{count}} подряд), поэтому следующий запуск немного подождёт.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Его запуски раз за разом терялись из-за хоста или соединения, не завершив новых сегментов, поэтому перекодирование остановлено.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Его запуски терялись из-за хоста или соединения {{count}} раз подряд, не завершив новых сегментов, поэтому перекодирование остановлено.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Его обработчик отсутствовал дольше, чем ждёт Scryer, поэтому перекодирование вернулось в очередь для другого обработчика.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Его обработчик отсутствовал больше {{minutes}} мин, поэтому перекодирование вернулось в очередь для другого обработчика.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer останавливался {{count}} раз во время этого шага, который выполняет сам ({{phase}}), поэтому перекодирование не запущено снова.",
   "transcoding.job.reason.runPanicked":
     "Перекодирование остановилось из-за внутренней ошибки Scryer.",
   "transcoding.job.reason.ffmpegCrashed":

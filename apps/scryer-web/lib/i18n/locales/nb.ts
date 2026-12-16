@@ -7287,6 +7287,8 @@ const nb: LocaleDictionary = {
   "activity.jobs.resume": "Fortsett",
   "activity.jobs.cancel": "Avbryt",
   "activity.jobs.controlFailed": "Kunne ikke endre jobben.",
+  "activity.jobs.retryFailed":
+    "Kunne ikke prøve jobben på nytt.",
   "activity.jobs.services.title": "Bakgrunnstjenester",
   "activity.jobs.services.wantedWalk": "Gjennomgang av ønskede",
   "activity.jobs.services.titleHydration": "Tittelmetadata",
@@ -7506,6 +7508,20 @@ const nb: LocaleDictionary = {
     "Filen er ikke lenger knyttet til noen episode, så omkodingen ble ikke plassert, og originalen ble latt være som den var.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer stoppet mens den selv kjørte denne omkodingen, så omkodingen ble ikke startet på nytt.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Den siste kjøringen gikk tapt på grunn av verten eller tilkoblingen, så neste kjøring venter en stund.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Den siste kjøringen gikk tapt på grunn av verten eller tilkoblingen ({{count}} på rad), så neste kjøring venter en stund.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Kjøringene fortsatte å gå tapt på grunn av verten eller tilkoblingen uten å fullføre nye segmenter, så omkodingen stoppet.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Kjøringene gikk tapt på grunn av verten eller tilkoblingen {{count}} ganger på rad uten å fullføre nye segmenter, så omkodingen stoppet.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Arbeideren var borte lenger enn Scryer venter, så omkodingen gikk tilbake i køen for en annen arbeider.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Arbeideren var borte i mer enn {{minutes}} min, så omkodingen gikk tilbake i køen for en annen arbeider.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer stoppet {{count}} ganger under dette trinnet den kjører selv ({{phase}}), så omkodingen ble ikke startet igjen.",
   "transcoding.job.reason.runPanicked":
     "Omkodingen stoppet på grunn av en intern feil i Scryer.",
   "transcoding.job.reason.ffmpegCrashed":

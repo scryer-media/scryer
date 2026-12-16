@@ -7441,6 +7441,8 @@ const el: LocaleDictionary = {
   "activity.jobs.resume": "Συνέχιση",
   "activity.jobs.cancel": "Ακύρωση",
   "activity.jobs.controlFailed": "Δεν ήταν δυνατή η αλλαγή της εργασίας.",
+  "activity.jobs.retryFailed":
+    "Δεν ήταν δυνατή η επανάληψη της εργασίας.",
   "activity.jobs.services.title": "Υπηρεσίες παρασκηνίου",
   "activity.jobs.services.wantedWalk": "Κύκλος ζητούμενων",
   "activity.jobs.services.titleHydration": "Μεταδεδομένα τίτλων",
@@ -7664,6 +7666,20 @@ const el: LocaleDictionary = {
     "Το αρχείο δεν συνδέεται πλέον με κανένα επεισόδιο, οπότε η διακωδικοποίησή του δεν τοποθετήθηκε και το πρωτότυπο έμεινε όπως ήταν.",
   "transcoding.job.reason.diedWithScryer":
     "Το Scryer σταμάτησε ενώ εκτελούσε το ίδιο αυτή τη διακωδικοποίηση, οπότε η διακωδικοποίηση δεν ξεκίνησε ξανά.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Η τελευταία εκτέλεσή της χάθηκε λόγω του κεντρικού υπολογιστή ή της σύνδεσης, οπότε η επόμενη εκτέλεση περιμένει λίγο.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Η τελευταία εκτέλεσή της χάθηκε λόγω του κεντρικού υπολογιστή ή της σύνδεσης ({{count}} συνεχόμενες), οπότε η επόμενη εκτέλεση περιμένει λίγο.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Οι εκτελέσεις της χάνονταν συνεχώς λόγω του κεντρικού υπολογιστή ή της σύνδεσης χωρίς να ολοκληρώνουν νέα τμήματα, οπότε η διακωδικοποίηση σταμάτησε.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Οι εκτελέσεις της χάθηκαν λόγω του κεντρικού υπολογιστή ή της σύνδεσης {{count}} φορές συνεχόμενα χωρίς να ολοκληρώσουν νέα τμήματα, οπότε η διακωδικοποίηση σταμάτησε.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Ο εργάτης της έλειπε περισσότερο απ' όσο περιμένει το Scryer, οπότε η διακωδικοποίηση επέστρεψε στην ουρά για άλλον εργάτη.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Ο εργάτης της έλειπε πάνω από {{minutes}} λεπτά, οπότε η διακωδικοποίηση επέστρεψε στην ουρά για άλλον εργάτη.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Το Scryer σταμάτησε {{count}} φορές σε αυτό το βήμα που εκτελεί το ίδιο ({{phase}}), οπότε η διακωδικοποίηση δεν ξεκίνησε ξανά.",
   "transcoding.job.reason.runPanicked":
     "Η διακωδικοποίηση σταμάτησε λόγω εσωτερικού σφάλματος στο Scryer.",
   "transcoding.job.reason.ffmpegCrashed":

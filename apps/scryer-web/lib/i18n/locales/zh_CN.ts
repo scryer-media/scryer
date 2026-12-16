@@ -7084,6 +7084,8 @@ const zh_CN: LocaleDictionary = {
   "activity.jobs.resume": "继续",
   "activity.jobs.cancel": "取消",
   "activity.jobs.controlFailed": "无法更改该任务。",
+  "activity.jobs.retryFailed":
+    "无法重试该任务。",
   "activity.jobs.services.title": "后台服务",
   "activity.jobs.services.wantedWalk": "待寻巡检",
   "activity.jobs.services.titleHydration": "标题元数据",
@@ -7290,6 +7292,20 @@ const zh_CN: LocaleDictionary = {
     "该文件已不再关联任何单集，因此未放置转码文件，原文件保持不变。",
   "transcoding.job.reason.diedWithScryer":
     "Scryer 在自行执行此转码时停止，因此未再次启动该转码。",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "其上一次运行因主机或连接而丢失，因此下一次运行会稍等一会。",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "其上一次运行因主机或连接而丢失（连续 {{count}} 次），因此下一次运行会稍等一会。",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "其运行不断因主机或连接而丢失，且没有完成新的分段，因此转码已停止。",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "其运行因主机或连接连续丢失 {{count}} 次，且没有完成新的分段，因此转码已停止。",
+  "transcoding.job.reason.workerAwayTooLong":
+    "其工作节点离开的时间超过 Scryer 的等待时间，因此转码已回到队列，交给其他工作节点。",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "其工作节点离开超过 {{minutes}} 分钟，因此转码已回到队列，交给其他工作节点。",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer 在其自行运行的这一步（{{phase}}）中停止了 {{count}} 次，因此未再启动转码。",
   "transcoding.job.reason.runPanicked": "转码因 Scryer 内部错误而停止。",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg 在编码过程中崩溃，因此未重试该转码，原文件保持不变。",

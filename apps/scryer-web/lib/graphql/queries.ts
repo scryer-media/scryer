@@ -2777,6 +2777,7 @@ export const ACTIVITY_JOB_RUN_FIELDS = `
   summaryText
   errorText
   outcomeReason
+  outcomeFacts { key value values }
   runsOn {
     worker
   }
@@ -2790,6 +2791,7 @@ export const ACTIVITY_JOB_RUN_FIELDS = `
   queue {
     position
     waitingFor
+    reasonFacts { key value values }
   }
   sourceRead {
     mode
@@ -2842,6 +2844,7 @@ export const activityWaitingTranscodeJobsQuery = `query ActivityWaitingTranscode
       id
       state
       reason
+      reasonFacts { key value values }
       waitingFor
       queuedAt
       startedBy

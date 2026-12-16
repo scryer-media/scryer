@@ -7428,6 +7428,8 @@ const ro: LocaleDictionary = {
   "activity.jobs.resume": "Reia",
   "activity.jobs.cancel": "Anulează",
   "activity.jobs.controlFailed": "Sarcina nu a putut fi modificată.",
+  "activity.jobs.retryFailed":
+    "Lucrarea nu a putut fi reîncercată.",
   "activity.jobs.services.title": "Servicii de fundal",
   "activity.jobs.services.wantedWalk": "Parcurgerea elementelor dorite",
   "activity.jobs.services.titleHydration": "Metadatele titlurilor",
@@ -7652,6 +7654,20 @@ const ro: LocaleDictionary = {
     "Fișierul nu mai este legat de niciun episod, așa că transcodarea lui nu a fost plasată și originalul a rămas neschimbat.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer s-a oprit în timp ce rula chiar el această transcodare, așa că transcodarea nu a fost pornită din nou.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Ultima ei rulare s-a pierdut din cauza gazdei sau a conexiunii, așa că următoarea rulare așteaptă puțin.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Ultima ei rulare s-a pierdut din cauza gazdei sau a conexiunii ({{count}} la rând), așa că următoarea rulare așteaptă puțin.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Rulările ei s-au tot pierdut din cauza gazdei sau a conexiunii fără a termina segmente noi, așa că transcodarea s-a oprit.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Rulările ei s-au pierdut din cauza gazdei sau a conexiunii de {{count}} ori la rând fără a termina segmente noi, așa că transcodarea s-a oprit.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Lucrătorul ei a lipsit mai mult decât așteaptă Scryer, așa că transcodarea s-a întors în coadă pentru alt lucrător.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Lucrătorul ei a lipsit mai mult de {{minutes}} min, așa că transcodarea s-a întors în coadă pentru alt lucrător.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer s-a oprit de {{count}} ori în timpul acestui pas pe care îl rulează singur ({{phase}}), așa că transcodarea nu a mai fost pornită.",
   "transcoding.job.reason.runPanicked":
     "Transcodarea s-a oprit din cauza unei erori interne în Scryer.",
   "transcoding.job.reason.ffmpegCrashed":

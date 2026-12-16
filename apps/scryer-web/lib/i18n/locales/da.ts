@@ -7281,6 +7281,8 @@ const da: LocaleDictionary = {
   "activity.jobs.resume": "Genoptag",
   "activity.jobs.cancel": "Annuller",
   "activity.jobs.controlFailed": "Kunne ikke ændre jobbet.",
+  "activity.jobs.retryFailed":
+    "Jobbet kunne ikke prøves igen.",
   "activity.jobs.services.title": "Baggrundstjenester",
   "activity.jobs.services.wantedWalk": "Gennemløb af ønskede",
   "activity.jobs.services.titleHydration": "Titelmetadata",
@@ -7500,6 +7502,20 @@ const da: LocaleDictionary = {
     "Filen er ikke længere knyttet til noget afsnit, så dens transkodning blev ikke placeret, og originalen blev efterladt uændret.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer stoppede, mens den selv kørte denne transkodning, så transkodningen blev ikke startet igen.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Dens seneste kørsel gik tabt på grund af værten eller forbindelsen, så næste kørsel venter et stykke tid.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Dens seneste kørsel gik tabt på grund af værten eller forbindelsen ({{count}} i træk), så næste kørsel venter et stykke tid.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Dens kørsler blev ved med at gå tabt på grund af værten eller forbindelsen uden at gøre nye segmenter færdige, så transkodningen stoppede.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Dens kørsler gik tabt på grund af værten eller forbindelsen {{count}} gange i træk uden at gøre nye segmenter færdige, så transkodningen stoppede.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Dens arbejder var væk længere, end Scryer venter, så transkodningen gik tilbage i køen til en anden arbejder.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Dens arbejder var væk i mere end {{minutes}} min, så transkodningen gik tilbage i køen til en anden arbejder.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer stoppede {{count}} gange under dette trin, som den selv kører ({{phase}}), så transkodningen blev ikke startet igen.",
   "transcoding.job.reason.runPanicked":
     "Transkodningen stoppede på en intern fejl i Scryer.",
   "transcoding.job.reason.ffmpegCrashed":

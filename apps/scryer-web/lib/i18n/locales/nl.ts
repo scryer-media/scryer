@@ -7500,6 +7500,8 @@ const nl: LocaleDictionary = {
   "activity.jobs.resume": "Hervatten",
   "activity.jobs.cancel": "Annuleren",
   "activity.jobs.controlFailed": "De taak kon niet worden gewijzigd.",
+  "activity.jobs.retryFailed":
+    "De taak kon niet opnieuw worden geprobeerd.",
   "activity.jobs.services.title": "Achtergronddiensten",
   "activity.jobs.services.wantedWalk": "Ronde langs gezochte items",
   "activity.jobs.services.titleHydration": "Titelmetadata",
@@ -7720,6 +7722,20 @@ const nl: LocaleDictionary = {
     "Het bestand is aan geen enkele aflevering meer gekoppeld; de transcode is daarom niet geplaatst en het origineel is gebleven zoals het was.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer stopte terwijl het deze transcode zelf uitvoerde; de transcode is daarom niet opnieuw gestart.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "De laatste run ging verloren door de host of de verbinding, dus de volgende run wacht even.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "De laatste run ging verloren door de host of de verbinding ({{count}} op rij), dus de volgende run wacht even.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "De runs gingen steeds verloren door de host of de verbinding zonder nieuwe segmenten af te ronden, dus de transcode is gestopt.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "De runs gingen {{count}} keer op rij verloren door de host of de verbinding zonder nieuwe segmenten af te ronden, dus de transcode is gestopt.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "De worker was langer weg dan Scryer wacht, dus de transcode ging terug in de wachtrij voor een andere worker.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "De worker was meer dan {{minutes}} min weg, dus de transcode ging terug in de wachtrij voor een andere worker.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer stopte {{count}} keer tijdens deze stap die het zelf uitvoert ({{phase}}), dus de transcode is niet opnieuw gestart.",
   "transcoding.job.reason.runPanicked":
     "De transcode is gestopt door een interne fout in Scryer.",
   "transcoding.job.reason.ffmpegCrashed":

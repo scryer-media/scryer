@@ -7625,6 +7625,8 @@ const it: LocaleDictionary = {
   "activity.jobs.resume": "Riprendi",
   "activity.jobs.cancel": "Annulla",
   "activity.jobs.controlFailed": "Impossibile modificare il job.",
+  "activity.jobs.retryFailed":
+    "Impossibile riprovare il lavoro.",
   "activity.jobs.services.title": "Servizi in background",
   "activity.jobs.services.wantedWalk": "Scansione dei ricercati",
   "activity.jobs.services.titleHydration": "Metadati dei titoli",
@@ -7853,6 +7855,20 @@ const it: LocaleDictionary = {
     "Il file non è più collegato ad alcun episodio, quindi la transcodifica non è stata collocata e l'originale è rimasto com'era.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer si è arrestato mentre eseguiva direttamente questa transcodifica, quindi non è stata riavviata.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "La sua ultima esecuzione è andata persa per l'host o la connessione, quindi la prossima attende un po'.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "La sua ultima esecuzione è andata persa per l'host o la connessione ({{count}} di fila), quindi la prossima attende un po'.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Le sue esecuzioni continuavano ad andare perse per l'host o la connessione senza completare nuovi segmenti, quindi la transcodifica si è fermata.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Le sue esecuzioni sono andate perse per l'host o la connessione {{count}} volte di fila senza completare nuovi segmenti, quindi la transcodifica si è fermata.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Il suo worker è rimasto assente più a lungo di quanto Scryer attende, quindi la transcodifica è tornata in coda per un altro worker.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Il suo worker è rimasto assente per più di {{minutes}} min, quindi la transcodifica è tornata in coda per un altro worker.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer si è fermato {{count}} volte durante questo passaggio che esegue da sé ({{phase}}), quindi la transcodifica non è stata riavviata.",
   "transcoding.job.reason.runPanicked":
     "La transcodifica si è interrotta per un errore interno di Scryer.",
   "transcoding.job.reason.ffmpegCrashed":

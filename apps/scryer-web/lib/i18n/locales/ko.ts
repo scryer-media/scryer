@@ -7419,6 +7419,8 @@ const ko: LocaleDictionary = {
   "activity.jobs.resume": "재개",
   "activity.jobs.cancel": "취소",
   "activity.jobs.controlFailed": "작업을 변경하지 못했습니다.",
+  "activity.jobs.retryFailed":
+    "작업을 다시 시도할 수 없습니다.",
   "activity.jobs.services.title": "백그라운드 서비스",
   "activity.jobs.services.wantedWalk": "찾는 항목 순회",
   "activity.jobs.services.titleHydration": "타이틀 메타데이터",
@@ -7635,6 +7637,20 @@ const ko: LocaleDictionary = {
     "파일이 더 이상 어떤 에피소드에도 연결되어 있지 않아 트랜스코드를 배치하지 않았고 원본은 그대로 두었습니다.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer가 이 트랜스코드를 직접 실행하던 중 중지되어 트랜스코드를 다시 시작하지 않았습니다.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "마지막 실행이 호스트나 연결 문제로 끊어져 다음 실행은 잠시 기다립니다.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "마지막 실행이 호스트나 연결 문제로 끊어져({{count}}회 연속) 다음 실행은 잠시 기다립니다.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "새 세그먼트를 완료하지 못한 채 실행이 호스트나 연결 문제로 계속 끊어져 트랜스코딩을 중단했습니다.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "새 세그먼트를 완료하지 못한 채 실행이 호스트나 연결 문제로 {{count}}회 연속 끊어져 트랜스코딩을 중단했습니다.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "작업자가 Scryer가 기다리는 시간보다 오래 자리를 비워 트랜스코딩이 다른 작업자를 위해 대기열로 돌아갔습니다.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "작업자가 {{minutes}}분 넘게 자리를 비워 트랜스코딩이 다른 작업자를 위해 대기열로 돌아갔습니다.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer가 직접 실행하는 이 단계({{phase}}) 중에 {{count}}회 멈춰 트랜스코딩을 다시 시작하지 않았습니다.",
   "transcoding.job.reason.runPanicked":
     "Scryer 내부 오류로 트랜스코드가 중지되었습니다.",
   "transcoding.job.reason.ffmpegCrashed":

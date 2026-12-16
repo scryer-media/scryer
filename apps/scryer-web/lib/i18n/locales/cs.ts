@@ -4412,6 +4412,8 @@ const cs: LocaleDictionary = {
   "activity.jobs.resume": "Pokračovat",
   "activity.jobs.cancel": "Zrušit",
   "activity.jobs.controlFailed": "Úlohu se nepodařilo změnit.",
+  "activity.jobs.retryFailed":
+    "Úlohu se nepodařilo zopakovat.",
   "activity.jobs.services.title": "Služby na pozadí",
   "activity.jobs.services.wantedWalk": "Procházení požadovaných",
   "activity.jobs.services.titleHydration": "Metadata titulů",
@@ -4626,6 +4628,20 @@ const cs: LocaleDictionary = {
     "Soubor už není propojen s žádnou epizodou, proto překódování nebylo umístěno a originál zůstal beze změny.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer se zastavil, zatímco toto překódování sám prováděl, proto nebylo spuštěno znovu.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Jeho poslední běh se ztratil kvůli hostiteli nebo spojení, takže další běh chvíli počká.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Jeho poslední běh se ztratil kvůli hostiteli nebo spojení ({{count}} za sebou), takže další běh chvíli počká.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Jeho běhy se opakovaně ztrácely kvůli hostiteli nebo spojení, aniž by dokončily nové segmenty, takže překódování skončilo.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Jeho běhy se {{count}}× za sebou ztratily kvůli hostiteli nebo spojení, aniž by dokončily nové segmenty, takže překódování skončilo.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Jeho pracovní uzel byl pryč déle, než Scryer čeká, takže se překódování vrátilo do fronty pro jiný uzel.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Jeho pracovní uzel byl pryč déle než {{minutes}} min, takže se překódování vrátilo do fronty pro jiný uzel.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer se {{count}}× zastavil během kroku, který provádí sám ({{phase}}), takže překódování nebylo znovu spuštěno.",
   "transcoding.job.reason.runPanicked":
     "Překódování se zastavilo kvůli vnitřní chybě Scryeru.",
   "transcoding.job.reason.ffmpegCrashed":
