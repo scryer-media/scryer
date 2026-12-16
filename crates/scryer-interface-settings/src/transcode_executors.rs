@@ -9,6 +9,7 @@ use scryer_application::transcoding::local_ffmpeg::install::{
 use scryer_application::transcoding::ssh_hosts::{TranscodeSshHostInput, TranscodeSshHostView};
 use scryer_application::transcoding::storage_mappings::{StorageMapping, StorageMappingInput};
 use scryer_application::transcoding::threads::{ExecutorThreads, ExecutorThreadsInput};
+use scryer_application::transcoding::workers::TranscodeWorkerView;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 
 use crate::transcode_workers::TranscodeWorkerPayload;
@@ -133,8 +134,7 @@ pub struct TranscodeSshHostPayload {
     /// The ffmpeg the host runs: a program name on its PATH, or an absolute
     /// path.
     ffmpeg_path: String,
-    /// The absolute path of `scryer-transcode-worker` on the host; empty for
-    /// a host saved before it was asked for, which runs nothing.
+    /// The absolute path of `scryer-transcode-worker` on the host.
     worker_path: String,
     /// The folder on the host a pass writes its output to.
     scratch_dir: String,
@@ -146,20 +146,28 @@ pub struct TranscodeSshHostPayload {
     updated_at: DateTime<Utc>,
     /// The CPU threads the host gives a pass's software work.
     cpu_threads: TranscodeExecutorThreadsPayload,
+    /// The host's worker, read with every other host's when the list asks
+    /// for it; `None` when not read.
+    #[graphql(skip)]
+    preloaded_worker: Option<Option<TranscodeWorkerView>>,
 }
 
 #[ComplexObject]
 impl TranscodeSshHostPayload {
     /// The worker Scryer starts on the host, once it has started there:
     /// whether it is connected, its status and its check-in. Read only when
-    /// asked for.
+    /// asked for; the host list reads every host's in one go.
     async fn worker(&self, ctx: &Context<'_>) -> GqlResult<Option<TranscodeWorkerPayload>> {
+        if let Some(preloaded) = &self.preloaded_worker {
+            return Ok(preloaded.clone().map(Into::into));
+        }
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        app.transcode_ssh_host_worker(&actor, self.id.as_str())
+        let mut workers = app
+            .transcode_ssh_host_workers(&actor)
             .await
-            .map(|worker| worker.map(Into::into))
-            .map_err(to_gql_error)
+            .map_err(to_gql_error)?;
+        Ok(workers.remove(self.id.as_str()).map(Into::into))
     }
 
     /// Why the host's worker last ended with a failure: a stable
@@ -210,6 +218,7 @@ impl From<TranscodeSshHostView> for TranscodeSshHostPayload {
             created_at: host.created_at,
             updated_at: host.updated_at,
             cpu_threads: host.cpu_threads.into(),
+            preloaded_worker: None,
         }
     }
 }
@@ -434,10 +443,30 @@ impl TranscodeExecutorQueries {
     ) -> GqlResult<Vec<TranscodeSshHostPayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        app.list_transcode_ssh_hosts(&actor)
+        let hosts = app
+            .list_transcode_ssh_hosts(&actor)
             .await
-            .map(|hosts| hosts.into_iter().map(Into::into).collect())
-            .map_err(to_gql_error)
+            .map_err(to_gql_error)?;
+        let mut workers = if ctx.look_ahead().field("worker").exists() && !hosts.is_empty() {
+            Some(
+                app.transcode_ssh_host_workers(&actor)
+                    .await
+                    .map_err(to_gql_error)?,
+            )
+        } else {
+            None
+        };
+        Ok(hosts
+            .into_iter()
+            .map(|view| {
+                let worker = workers
+                    .as_mut()
+                    .map(|workers| workers.remove(view.host.id.as_str()));
+                let mut payload = TranscodeSshHostPayload::from(view);
+                payload.preloaded_worker = worker;
+                payload
+            })
+            .collect())
     }
 
     /// Scryer's own transcode worker: its record, how it last ended and when

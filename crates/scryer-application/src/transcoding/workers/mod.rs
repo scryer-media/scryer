@@ -220,10 +220,6 @@ pub enum WorkerEnrolOutcome {
     TokenExpired,
 }
 
-/// How often a connected worker's last heartbeat is written to its record.
-/// Between writes it is kept in memory and shown from there.
-pub const HEARTBEAT_PERSIST_INTERVAL: Duration = Duration::minutes(5);
-
 /// What a connected worker last said in its heartbeat that changes between
 /// check-ins.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -698,6 +694,24 @@ impl AppUseCase {
         count_parked: bool,
     ) -> AppResult<TranscodeWorkers> {
         self.require_transcode_worker_admin(actor).await?;
+        let workers = self
+            .transcode_worker_views_where(count_parked, |id| !is_started_worker_id(id))
+            .await?;
+        Ok(TranscodeWorkers {
+            workers,
+            latest_release: self.services.config.transcode_worker_releases.latest(),
+        })
+    }
+
+    /// The workers whose id `keep` accepts, with the link's live state laid
+    /// over them and, when `count_parked`, their parked jobs counted: one
+    /// read of the workers and one of the counts, however many there are.
+    /// The caller checks the actor's permission.
+    pub(crate) async fn transcode_worker_views_where(
+        &self,
+        count_parked: bool,
+        keep: impl Fn(&str) -> bool,
+    ) -> AppResult<Vec<TranscodeWorkerView>> {
         let parked = if count_parked {
             Some(
                 self.services
@@ -720,7 +734,7 @@ impl AppUseCase {
             .list()
             .await?
             .into_iter()
-            .filter(|worker| !is_started_worker_id(&worker.id))
+            .filter(|worker| keep(&worker.id))
             .map(|worker| {
                 let live = live.get(&worker.id);
                 let parked_jobs = parked
@@ -733,10 +747,7 @@ impl AppUseCase {
                 view
             })
             .collect();
-        Ok(TranscodeWorkers {
-            workers,
-            latest_release: latest,
-        })
+        Ok(workers)
     }
 
     /// Every worker with its parked jobs counted, for the transcode
@@ -753,6 +764,10 @@ impl AppUseCase {
         let latest = self.services.config.transcode_worker_releases.latest();
         let live = self.services.config.transcode_worker_connections.live();
         let queue = self.transcode_queue();
+        // A worker Scryer starts is offered only while Scryer keeps it
+        // running: once stopped (its host turned off, removed or changed),
+        // its running job goes back at the next pass without a loss.
+        let kept: std::collections::HashSet<String> = queue.started.ids().into_iter().collect();
         let now = Utc::now();
         let mut views: Vec<TranscodeWorkerView> = self
             .services
@@ -761,6 +776,7 @@ impl AppUseCase {
             .list()
             .await?
             .into_iter()
+            .filter(|worker| !is_started_worker_id(&worker.id) || kept.contains(&worker.id))
             .map(|worker| {
                 let parked_jobs = parked.get(&worker.id).copied().unwrap_or(0);
                 let parked_for_failures = queue.worker_parked_for_failures(&worker.id);
@@ -958,9 +974,9 @@ impl AppUseCase {
         Ok(outcome)
     }
 
-    /// Write when a connected worker was last seen. The link calls this at
-    /// most once per [`HEARTBEAT_PERSIST_INTERVAL`] per worker, and when its
-    /// last connection closes.
+    /// Write when a worker was last seen. The link calls this when its last
+    /// connection closes; while it is connected, the time is kept in memory
+    /// and every view reads it from there.
     pub async fn record_transcode_worker_heartbeat(
         &self,
         worker_id: &str,

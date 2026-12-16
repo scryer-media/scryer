@@ -3583,6 +3583,9 @@ impl AppUseCase {
         // Running and paused jobs first: they decide which workers are busy.
         let mut active: Vec<String> = state.active.iter().cloned().collect();
         active.sort_unstable();
+        // Workers Scryer started again with new settings: their runs ended
+        // by Scryer's hand.
+        let restarted = queue.started.take_restarted();
         for job_id in active {
             let Some(job) = state.jobs.get(&job_id).cloned() else {
                 continue;
@@ -3590,11 +3593,16 @@ impl AppUseCase {
             match job.state {
                 TranscodeJobState::Running => {
                     let worker = job.worker_id.as_deref().and_then(|id| views_by_id.get(id));
+                    // A worker Scryer stopped or started again is not in
+                    // the views or was restarted: its run goes back with no
+                    // loss counted.
                     let gone = worker.is_none_or(|view| {
-                        view.worker.revoked_at.is_some() || view.status == WorkerStatus::Revoked
+                        view.worker.revoked_at.is_some()
+                            || view.status == WorkerStatus::Revoked
+                            || restarted.contains(&view.worker.id)
                     });
                     if gone {
-                        info!(job_id = %job.id, "a transcode job's worker was removed or revoked; it goes back to the queue");
+                        info!(job_id = %job.id, "a transcode job's worker was removed, revoked, stopped or started again; it goes back to the queue");
                         self.requeue_transcode_job(&mut state, &job.id, true)
                             .await?;
                     } else if !allowance.allowed {

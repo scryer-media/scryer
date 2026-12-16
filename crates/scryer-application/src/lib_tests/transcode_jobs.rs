@@ -489,6 +489,14 @@ impl Fixture {
             .worker
             .worker
             .id;
+        self.report_as(&id, check_in, capabilities).await;
+        id
+    }
+
+    /// Enrol the worker record `id`, check it in with `check_in` and
+    /// `capabilities`, and connect it.
+    async fn report_as(&self, id: &str, check_in: WorkerCheckIn, capabilities: WorkerCapabilities) {
+        let id = id.to_string();
         self.workers.mark_enrolled(&id).await;
         self.app
             .record_transcode_worker_check_in(
@@ -508,7 +516,6 @@ impl Fixture {
             .await
             .expect("capabilities recorded");
         self.link.connect(&id);
-        id
     }
 
     /// Every transcode run stored, ended or not: the runs' history.
@@ -1571,6 +1578,151 @@ async fn pause_and_resume_go_through_the_runs_controls() {
     let running = f.job(&job.id).await;
     assert_eq!(running.state, TranscodeJobState::Running);
     assert_eq!(running.run, 2);
+}
+
+/// A started worker's run that lasts until it is stopped.
+struct RunsUntilStopped;
+
+struct NoExit;
+
+impl std::fmt::Display for NoExit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("none")
+    }
+}
+
+impl crate::transcoding::started_workers::StartedWorkerExit for NoExit {
+    fn reason(&self) -> Option<&str> {
+        None
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::transcoding::started_workers::StartedWorkerRunner for RunsUntilStopped {
+    type Exit = NoExit;
+
+    async fn run_once(
+        &self,
+        _seat: &crate::transcoding::started_workers::StartedWorkerSeat,
+        stop: &tokio_util::sync::CancellationToken,
+    ) -> crate::transcoding::started_workers::RunOnce<NoExit> {
+        stop.cancelled().await;
+        crate::transcoding::started_workers::RunOnce::Stopped
+    }
+}
+
+/// A started worker Scryer stops (its host turned off, removed or no longer
+/// starting) gives its running job back at the next pass, and the run does
+/// not count as lost.
+#[tokio::test]
+async fn a_job_on_a_started_worker_scryer_stops_goes_back_at_once_without_a_loss() {
+    use crate::transcoding::started_workers::StartedWorkerSeat;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let seat = StartedWorkerSeat::new("ssh:synthetic-host".to_string(), Default::default());
+    let id = f
+        .app
+        .started_worker_seat(&seat)
+        .await
+        .expect("its record")
+        .worker_id;
+    let check_in = software_worker();
+    let capabilities = listed_capabilities(&check_in, &[8, 10]);
+    f.report_as(&id, check_in, capabilities).await;
+
+    // Not kept running: never given a job.
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
+
+    f.app
+        .keep_started_worker(seat, "launch".to_string(), Arc::new(RunsUntilStopped))
+        .await;
+    f.pass().await;
+    let running = f.job(&job.id).await;
+    assert_eq!(running.state, TranscodeJobState::Running);
+    assert_eq!(running.worker_id.as_deref(), Some(id.as_str()));
+
+    f.app.stop_started_worker(&id).await;
+    f.pass().await;
+    let back = f.job(&job.id).await;
+    assert_eq!(back.state, TranscodeJobState::Queued);
+    assert_eq!(back.worker_id, None);
+    assert!(back.ledger.lost.is_none(), "the run is not counted as lost");
+}
+
+/// A started worker's run that, told to stop, takes `ends_after` to end,
+/// as a worker whose passes are ending does; it notes that it ended.
+struct EndsSlowly {
+    ends_after: std::time::Duration,
+    ended: Arc<std::sync::atomic::AtomicBool>,
+}
+
+#[async_trait::async_trait]
+impl crate::transcoding::started_workers::StartedWorkerRunner for EndsSlowly {
+    type Exit = NoExit;
+
+    async fn run_once(
+        &self,
+        _seat: &crate::transcoding::started_workers::StartedWorkerSeat,
+        stop: &tokio_util::sync::CancellationToken,
+    ) -> crate::transcoding::started_workers::RunOnce<NoExit> {
+        stop.cancelled().await;
+        tokio::time::sleep(self.ends_after).await;
+        self.ended.store(true, std::sync::atomic::Ordering::SeqCst);
+        crate::transcoding::started_workers::RunOnce::Stopped
+    }
+}
+
+/// A started worker told to stop is given its whole stop grace to end on
+/// its own, past the worker's own bound; all are told at once and waited
+/// for together, and one that never ends is dropped after the grace.
+#[tokio::test(start_paused = true)]
+async fn a_stopped_started_worker_is_given_its_whole_stop_grace() {
+    use crate::transcoding::started_workers::{STOP_GRACE, StartedWorkerSeat};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let f = fixture();
+    let slow = |id: &str, ends_after| {
+        let ended = Arc::new(AtomicBool::new(false));
+        let seat = StartedWorkerSeat::new(id.to_string(), Default::default());
+        let runner = Arc::new(EndsSlowly {
+            ends_after,
+            ended: ended.clone(),
+        });
+        (seat, runner, ended)
+    };
+    let near_grace = STOP_GRACE - std::time::Duration::from_secs(1);
+    let (seat_a, runner_a, ended_a) = slow("ssh:synthetic-a", near_grace);
+    let (seat_b, runner_b, ended_b) = slow("ssh:synthetic-b", near_grace);
+    f.app
+        .keep_started_worker(seat_a, "launch".to_string(), runner_a)
+        .await;
+    f.app
+        .keep_started_worker(seat_b, "launch".to_string(), runner_b)
+        .await;
+    tokio::task::yield_now().await;
+
+    let at = tokio::time::Instant::now();
+    f.app.stop_started_workers().await;
+    assert!(ended_a.load(Ordering::SeqCst) && ended_b.load(Ordering::SeqCst));
+    assert!(
+        at.elapsed() < STOP_GRACE + std::time::Duration::from_secs(1),
+        "both were waited for together: {:?}",
+        at.elapsed()
+    );
+
+    // One that would take far longer is dropped once the grace and the
+    // time to end it by force have passed.
+    let (seat, runner, ended) = slow("ssh:synthetic-c", STOP_GRACE * 10);
+    f.app
+        .keep_started_worker(seat, "launch".to_string(), runner)
+        .await;
+    tokio::task::yield_now().await;
+    let at = tokio::time::Instant::now();
+    f.app.stop_started_worker("ssh:synthetic-c").await;
+    assert!(!ended.load(Ordering::SeqCst));
+    assert!(at.elapsed() > STOP_GRACE && at.elapsed() < STOP_GRACE * 2);
+    assert!(f.app.transcode_queue().started.ids().is_empty());
 }
 
 #[tokio::test]

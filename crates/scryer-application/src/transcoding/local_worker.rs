@@ -36,7 +36,8 @@ use tracing::{info, warn};
 use crate::AppUseCase;
 use crate::transcoding::local_ffmpeg::{LOCAL_EXECUTOR_ID, available_on};
 use crate::transcoding::started_workers::{
-    RunOnce, StartedKeyPolicy, StartedWorkerExit, StartedWorkerRunner, StartedWorkerSeat,
+    RunOnce, STOP_GRACE, StartedKeyPolicy, StartedWorkerExit, StartedWorkerRunner,
+    StartedWorkerSeat,
 };
 use crate::transcoding::threads::ExecutorThreads;
 
@@ -158,13 +159,6 @@ pub fn spawn_worker(executable: &Path, args: &[OsString]) -> io::Result<WorkerCh
     })
 }
 
-/// How long a worker whose link closed is given to end its passes and exit
-/// before it is killed: longer than the worker waits for its passes
-/// ([`exit::STOP_BOUND`]) plus its ffmpeg's own stop
-/// ([`scryer_transcode_run::supervise::STOP_WAIT`]), so a stop Scryer asks
-/// for is never a kill the worker counts against a job.
-const STOP_GRACE: Duration =
-    exit::STOP_BOUND.saturating_add(scryer_transcode_run::supervise::STOP_WAIT);
 /// The longest line of the worker's standard error kept for the log.
 const MAX_STDERR_LINE: u64 = 8 * 1024;
 
@@ -634,7 +628,7 @@ impl LocalWorkerRunner {
         if let Some(Err(error)) = &served {
             warn!(error = %error, "the local transcode worker's link ended");
         }
-        let status = match tokio::time::timeout(STOP_GRACE, child.wait()).await {
+        let status = match tokio::time::timeout(self.stop_grace(), child.wait()).await {
             Ok(status) => status,
             Err(_) => {
                 warn!("the local transcode worker did not end; killing it");
