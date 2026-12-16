@@ -538,8 +538,8 @@ export function CalendarEventHoverCard({
   );
   const badge = formatEpisodeBadge(episode, t);
   const availabilityPill = availabilityPillOf(episode, t);
-  // Only the episodes of a run that have something of their own to say.
-  const runDetails = (episode.run ?? []).filter(
+  // A run lists all of its episodes once any of them has details of its own.
+  const runHasDetails = episode.run?.some(
     (ep) =>
       hasRealEpisodeTitle(ep) ||
       realText(ep.overview) ||
@@ -601,9 +601,9 @@ export function CalendarEventHoverCard({
         </div>
         <h3 className="fc-scryer-hover-card-title">{episode.titleName}</h3>
         {episode.run ? (
-          runDetails.length > 0 ? (
+          runHasDetails ? (
             <ul className="fc-scryer-hover-card-episodes">
-              {runDetails.map((ep) => {
+              {episode.run.map((ep) => {
                 const overview = realText(ep.overview);
                 return (
                   <li key={ep.id}>
@@ -615,6 +615,10 @@ export function CalendarEventHoverCard({
                         <span className="fc-scryer-hover-card-episode-name">
                           {ep.episodeTitle}
                         </span>
+                      ) : !overview ? (
+                        <span className="fc-scryer-hover-card-episode-name is-tba">
+                          {t("episode.titleTba")}
+                        </span>
                       ) : null}
                       {overview ? <p>{overview}</p> : null}
                     </div>
@@ -623,7 +627,11 @@ export function CalendarEventHoverCard({
                 );
               })}
             </ul>
-          ) : null
+          ) : (
+            <p className="fc-scryer-hover-card-episode-title">
+              {t("episode.titleTba")}
+            </p>
+          )
         ) : (
           <>
             {!isMovie && showsEpisodeTitle(episode) ? (

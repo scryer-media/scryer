@@ -1900,6 +1900,10 @@ body {
   font-size: 0.78rem;
   font-weight: 650;
 }
+.fc-scryer-hover-card-episode-name.is-tba {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
 .fc-scryer-hover-card-episodes p {
   color: var(--muted-foreground);
   display: -webkit-box;
