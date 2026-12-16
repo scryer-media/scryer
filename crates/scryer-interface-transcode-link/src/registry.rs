@@ -1,12 +1,15 @@
 //! The link's live connections and what they last reported, kept in memory.
 //! A heartbeat updates this only; the worker's stored last-seen time is
 //! written at most once per [`HEARTBEAT_PERSIST_INTERVAL`] and when its last
-//! connection closes.
+//! connection closes. A worker Scryer started is written only when its
+//! check-in changes and when it closes: Scryer supervises it, so a worker
+//! that stays connected and idle writes nothing.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
+use scryer_application::transcoding::started_workers::is_started_worker_id;
 use scryer_application::transcoding::trials::TrialUnavailable;
 use scryer_application::transcoding::workers::{
     HEARTBEAT_PERSIST_INTERVAL, LiveTranscodeWorker, WorkerLiveStatus,
@@ -190,6 +193,9 @@ impl Registry {
         connection.last_seen = now;
         connection.status = Some(status);
         let worker_id = connection.worker_id.clone();
+        if is_started_worker_id(&worker_id) {
+            return None;
+        }
         let written = inner.written.entry(worker_id.clone()).or_default();
         if written
             .seen_at
@@ -219,11 +225,11 @@ impl Registry {
         connection.status = Some(status);
         connection.trials = Some(trials);
         let worker_id = connection.worker_id.clone();
+        let started = is_started_worker_id(&worker_id);
         let written = inner.written.entry(worker_id.clone()).or_default();
-        if written
-            .check_in
-            .is_some_and(|(last, at)| last == digest && now - at < HEARTBEAT_PERSIST_INTERVAL)
-        {
+        if written.check_in.is_some_and(|(last, at)| {
+            last == digest && (started || now - at < HEARTBEAT_PERSIST_INTERVAL)
+        }) {
             return None;
         }
         written.check_in = Some((digest, now));
@@ -508,6 +514,38 @@ mod tests {
             registry.heartbeat(1, status, start + HEARTBEAT_PERSIST_INTERVAL),
             Some("worker-a".to_string())
         );
+    }
+
+    #[test]
+    fn a_started_worker_writes_no_heartbeat_and_only_a_changed_check_in() {
+        let registry = Registry::default();
+        let start = Utc::now();
+        registry.remember("fp-s", known("ssh:synthetic-host"));
+        registry.open(1, "fp-s", Closer::default(), start).unwrap();
+        let status = WorkerLiveStatus::default();
+        let later = start + HEARTBEAT_PERSIST_INTERVAL * 3;
+        assert_eq!(registry.heartbeat(1, status.clone(), start), None);
+        assert_eq!(registry.heartbeat(1, status.clone(), later), None);
+        assert_eq!(registry.live()["ssh:synthetic-host"].last_seen_at, later);
+        let facts = blake3::hash(b"facts");
+        assert!(
+            registry
+                .check_in(1, facts, status.clone(), true, start)
+                .is_some()
+        );
+        assert!(
+            registry
+                .check_in(1, facts, status.clone(), true, later)
+                .is_none(),
+            "the same check-in is not written again, however late"
+        );
+        assert!(
+            registry
+                .check_in(1, blake3::hash(b"other"), status, true, later)
+                .is_some()
+        );
+        // Its last-seen time is still written when it closes.
+        assert!(registry.close(1).is_some());
     }
 
     #[test]

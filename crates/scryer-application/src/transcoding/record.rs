@@ -210,7 +210,7 @@ impl RecordExecutor {
     pub fn of(executor_id: &str) -> Self {
         if crate::transcoding::local_ffmpeg::is_local(executor_id) {
             Self::ScryerFfmpeg
-        } else if crate::transcoding::ssh_hosts::dispatch::host_of(executor_id).is_some() {
+        } else if crate::transcoding::ssh_workers::host_of(executor_id).is_some() {
             Self::SshHost
         } else {
             Self::RemoteWorker

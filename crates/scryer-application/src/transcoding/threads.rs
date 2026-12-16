@@ -127,7 +127,8 @@ impl AppUseCase {
                     .config
                     .transcode_executors
                     .set_ssh_host_cpu_threads(id, threads)
-                    .await?
+                    .await?;
+                self.reconcile_ssh_workers_after_change().await;
             }
             ExecutorRef::LocalFfmpeg => self.store_local_ffmpeg_threads(actor, threads).await?,
         }

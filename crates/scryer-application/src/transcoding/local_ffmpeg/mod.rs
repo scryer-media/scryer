@@ -27,8 +27,6 @@ use crate::{AppError, AppResult, AppUseCase, User};
 /// The executor id of Scryer's own worker. Enrolled workers' ids are UUIDs
 /// and SSH hosts' begin with `ssh:`, so it names nothing else.
 pub const LOCAL_EXECUTOR_ID: &str = "local";
-/// The name Scryer's own worker goes by where executors are listed.
-pub const LOCAL_EXECUTOR_NAME: &str = "Scryer";
 /// Whether the local ffmpeg takes jobs. Default off.
 pub const LOCAL_FFMPEG_ENABLED_KEY: &str = "transcode.local_ffmpeg.enabled";
 /// The CPU threads the local ffmpeg gives a pass: `null` for automatic, or a
@@ -189,15 +187,10 @@ impl AppUseCase {
             .await?;
         // The running local worker's record takes the setting at once, as an
         // SSH host's does; its next pass runs with it.
-        let workers = &self.services.config.transcode_workers;
-        if workers
-            .get(LOCAL_EXECUTOR_ID)
-            .await?
-            .is_some_and(|worker| worker.cpu_threads != threads)
-        {
-            workers.set_cpu_threads(LOCAL_EXECUTOR_ID, threads).await?;
+        if let Some(seat) = self.transcode_queue().started.seat(LOCAL_EXECUTOR_ID) {
+            seat.set_cpu_threads(threads);
         }
-        Ok(())
+        self.sync_started_worker(LOCAL_EXECUTOR_ID, threads).await
     }
 
     async fn store_local_ffmpeg_setting(

@@ -444,6 +444,7 @@ impl AppUseCase {
             crate::tunnel_proxy::TunnelHostKeyLedger::shared()
                 .register(&config)
                 .map_err(AppError::Repository)?;
+            self.restart_ssh_workers_after_proxy_change(&config.id).await;
         }
         Ok(config)
     }
@@ -549,6 +550,7 @@ impl AppUseCase {
             .register(&config)
             .map_err(AppError::Repository)?;
         crate::tunnel_proxy::stop_tunnel(&config.id);
+        self.restart_ssh_workers_after_proxy_change(&config.id).await;
         Ok(config)
     }
 

@@ -483,7 +483,26 @@ fn checked_name(name: &str) -> AppResult<String> {
             format!("A transcode worker's name is at most {MAX_NAME_CHARS} characters."),
         ));
     }
+    // A worker Scryer starts is named after its executor id; names are
+    // unique ignoring case, so none of those may be taken.
+    if is_started_worker_id(&name.to_lowercase()) {
+        return Err(AppError::validation_refused(
+            refusal::NAME_RESERVED,
+            "A transcode worker's name may not hold a colon or be \"local\".",
+        ));
+    }
     Ok(name)
+}
+
+/// Refuse to manage a worker Scryer starts as if it were enrolled.
+fn refuse_started_worker(id: &str) -> AppResult<()> {
+    if is_started_worker_id(id) {
+        return Err(AppError::validation_refused(
+            refusal::STARTED_BY_SCRYER,
+            "Scryer starts this worker itself; change it through its SSH host or the local worker setting.",
+        ));
+    }
+    Ok(())
 }
 
 /// The BLAKE3 hash under which an enrolment token is stored.
@@ -654,7 +673,7 @@ impl AppUseCase {
         };
         Ok(LocalWorkerStatus {
             worker,
-            last_exit_reason: state.last_exit.map(LocalWorkerExit::reason),
+            last_exit_reason: state.last_exit.map(LocalWorkerExit::code),
             restarting_at: state.restarting_at,
         })
     }
@@ -701,9 +720,7 @@ impl AppUseCase {
             .list()
             .await?
             .into_iter()
-            .filter(|worker| {
-                !is_started_worker_id(&worker.id) && !local_ffmpeg::is_local(&worker.id)
-            })
+            .filter(|worker| !is_started_worker_id(&worker.id))
             .map(|worker| {
                 let live = live.get(&worker.id);
                 let parked_jobs = parked
@@ -754,7 +771,6 @@ impl AppUseCase {
                 view
             })
             .collect();
-        views.extend(self.transcode_ssh_views_for_dispatch().await?);
         // The local worker's record is an executor only while the worker is
         // wanted; while it is not, a job it ran goes back to the queue.
         if !self.transcode_queue().local.worker.is_wanted() {
@@ -820,6 +836,7 @@ impl AppUseCase {
         name: &str,
     ) -> AppResult<TranscodeWorkerView> {
         self.require_transcode_worker_admin(actor).await?;
+        refuse_started_worker(id)?;
         self.ensure_transcoding_allowed()?;
         let name = checked_name(name)?;
         self.services
@@ -837,6 +854,7 @@ impl AppUseCase {
         id: &str,
     ) -> AppResult<TranscodeWorkerView> {
         self.require_transcode_worker_admin(actor).await?;
+        refuse_started_worker(id)?;
         let worker = self.transcode_worker(id).await?;
         if worker.revoked_at.is_some() {
             return Err(AppError::validation_refused(
@@ -862,6 +880,7 @@ impl AppUseCase {
     /// Remove a worker's record. Its live connections end first.
     pub async fn remove_transcode_worker(&self, actor: &User, id: &str) -> AppResult<()> {
         self.require_transcode_worker_admin(actor).await?;
+        refuse_started_worker(id)?;
         self.transcode_worker(id).await?;
         self.services
             .config

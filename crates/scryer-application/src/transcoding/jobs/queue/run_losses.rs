@@ -228,13 +228,6 @@ impl AppUseCase {
     }
 }
 
-/// Whether a run given back for `why` was lost. A host that cannot forward
-/// the source link gave the job back whole: the dispatch pass keeps the job
-/// off that host while it says so, so the run does not count.
-pub(super) fn counts_as_lost(why: &RequeueReason) -> bool {
-    why.code != crate::transcoding::ssh_hosts::refusal::FORWARD_UNAVAILABLE
-}
-
 /// A running job's worker has been away for `away`: the reason its job goes
 /// back to the queue.
 pub(super) fn worker_away_reason(away: StdDuration) -> RequeueReason {

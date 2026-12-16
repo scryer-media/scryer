@@ -22,7 +22,11 @@ use scryer_application::transcode_profiles::{
 };
 use scryer_application::transcoding::executors::ExecutorRef;
 use scryer_application::transcoding::jobs::{TranscodeJob, TranscodeJobState, TranscodeSourceMode};
+use scryer_application::transcoding::started_workers::{
+    StartedKeyPolicy, StartedWorkerSeat, refusal as started_refusal,
+};
 use scryer_application::transcoding::storage_mappings::StorageMappingInput;
+use scryer_application::transcoding::workers::refusal as worker_refusal;
 use scryer_application::transcoding::workers::{TranscodeWorkerView, WorkerStatus};
 use scryer_application::{
     InsertMediaFileInput, MediaFileAnalysis, MediaFileRepository, TitleRepository,
@@ -652,6 +656,148 @@ async fn an_unknown_key_is_refused_and_a_bad_body_carries_its_code() {
         .await,
         (400, Some(ErrorKind::CheckinMismatch.code().to_string()))
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is_reserved() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.expect("admin");
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let address = listener.local_addr().expect("address");
+    tokio::spawn(
+        ctx.transcode_link
+            .start_on(
+                ctx.app.clone(),
+                listener,
+                address.to_string(),
+                ServeLimits::default(),
+            )
+            .await
+            .expect("the link listens"),
+    );
+    let pin = CorePin::Fingerprint(
+        ctx.transcode_link
+            .fingerprint()
+            .expect("listening")
+            .to_string(),
+    );
+
+    // A started worker takes its key on the stream Scryer started it on.
+    let seat = StartedWorkerSeat::new("ssh:synthetic-host".to_string(), Default::default());
+    let started = ctx.app.started_worker_seat(&seat).await.expect("seat");
+    let (ours, theirs) = tokio::io::duplex(64 * 1024);
+    let served = {
+        let app = ctx.app.clone();
+        tokio::spawn(async move {
+            app.serve_started_worker(started, "synthetic stream", Box::new(ours))
+                .await
+        })
+    };
+    let me = Identity::generate();
+    let facts = facts();
+    let link = client_handshake(
+        theirs,
+        &me,
+        &pin,
+        ClientHello {
+            token: Some("offered"),
+            name: "synthetic-worker",
+            facts: &facts,
+        },
+        BOUND,
+    )
+    .await
+    .expect("the started worker is served");
+    drop(link);
+    let _ = served.await;
+
+    // The same key dialled in is not served: the record is a started
+    // worker's.
+    assert_eq!(
+        connect(address, &me, &pin, None).await.err(),
+        Some(ErrorKind::WorkerUnknown)
+    );
+    assert_eq!(
+        connect(address, &me, &pin, Some("offered")).await.err(),
+        Some(ErrorKind::TokenUnknown)
+    );
+
+    // Started again with another key, the strict seat refuses it; the
+    // record keeps its first key.
+    let other = Identity::generate();
+    let (linked, served) = start_with(&ctx, &pin, &seat, &other).await;
+    assert_eq!(linked, Err(ErrorKind::WorkerUnknown));
+    assert_eq!(served.as_deref(), Some(started_refusal::KEY_MISMATCH));
+    assert_eq!(
+        start_with(&ctx, &pin, &seat, &me).await.0,
+        Ok(()),
+        "the first key still links"
+    );
+
+    // A seat that takes the presented key gives the record the new one.
+    let local = StartedWorkerSeat::new("ssh:synthetic-host".to_string(), Default::default())
+        .with_key_policy(StartedKeyPolicy::PresentedKey);
+    assert_eq!(start_with(&ctx, &pin, &local, &other).await.0, Ok(()));
+    assert_eq!(
+        start_with(&ctx, &pin, &seat, &me).await.0,
+        Err(ErrorKind::WorkerUnknown),
+        "the old key is no longer the record's"
+    );
+
+    // An enrolled worker cannot take a started worker's name.
+    for name in ["ssh:synthetic-host", "Local", "box: attic"] {
+        let error = ctx
+            .app
+            .register_transcode_worker(&admin, name)
+            .await
+            .expect_err(name);
+        assert_eq!(
+            error.validation_reason(),
+            Some(worker_refusal::NAME_RESERVED),
+            "{name}"
+        );
+    }
+}
+
+/// Start a worker on `seat` presenting `key`, on a stream of its own: how
+/// its handshake ended, and the reason code serving it ended with.
+async fn start_with(
+    ctx: &TestContext,
+    pin: &CorePin,
+    seat: &StartedWorkerSeat,
+    key: &Identity,
+) -> (Result<(), ErrorKind>, Option<String>) {
+    let started = ctx.app.started_worker_seat(seat).await.expect("seat");
+    let (ours, theirs) = tokio::io::duplex(64 * 1024);
+    let served = {
+        let app = ctx.app.clone();
+        tokio::spawn(async move {
+            app.serve_started_worker(started, "synthetic stream", Box::new(ours))
+                .await
+        })
+    };
+    let facts = facts();
+    let linked = client_handshake(
+        theirs,
+        key,
+        pin,
+        ClientHello {
+            token: Some("offered"),
+            name: "synthetic-worker",
+            facts: &facts,
+        },
+        BOUND,
+    )
+    .await
+    .map(drop)
+    .map_err(|error| error.kind());
+    let served = served.await.expect("served");
+    (
+        linked,
+        served
+            .err()
+            .and_then(|error| error.validation_reason().map(str::to_string)),
+    )
 }
 
 /// A full answer: status, headers and body.
@@ -2047,8 +2193,7 @@ async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_
         )
         .await
         .expect("proxy config");
-    // Off, so the SSH host route that runs ffmpeg itself leaves it alone:
-    // only the started worker runs its jobs.
+    // Saving an enabled host starts its worker.
     let host = ctx
         .app
         .create_transcode_ssh_host(
@@ -2057,22 +2202,14 @@ async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_
                 name: "Synthetic SSH host".to_string(),
                 proxy_config_id: proxy.id.clone(),
                 ffmpeg_path: Some(ffmpeg.to_string_lossy().into_owned()),
+                worker_path: worker_script.to_string_lossy().into_owned(),
                 scratch_dir: scratch.to_string_lossy().into_owned(),
-                is_enabled: false,
+                is_enabled: true,
             },
         )
         .await
         .expect("ssh host")
         .host;
-    let runner_stop = CancellationToken::new();
-    let runner = {
-        let app = ctx.app.clone();
-        let stop = runner_stop.clone();
-        let host = host.clone();
-        let script = worker_script.to_string_lossy().into_owned();
-        tokio::spawn(async move { app.run_ssh_worker(&host, &script, stop).await })
-    };
-
     // The started worker checks in as the host's own worker record.
     wait_until("the started worker to check in", || async {
         host_worker(&ctx, &admin, &host.id)
@@ -2150,10 +2287,12 @@ async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_
         first_key
     );
 
-    // Stopping closes the channel, which ends the worker and frees its
-    // scratch folder.
-    runner_stop.cancel();
-    runner.await.expect("the runner stops");
+    // Turning the host off stops its worker: the channel closes, which ends
+    // the worker and frees its scratch folder.
+    ctx.app
+        .set_transcode_ssh_host_enabled(&admin, &host.id, false)
+        .await
+        .expect("host turned off");
     server
         .wait_for_remote(|records| {
             (records
@@ -2351,14 +2490,31 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .expect("the local worker reads");
     assert_eq!(status.restarting_at, None);
 
-    // On again, then moved to another ffmpeg while it runs: the new worker
-    // starts only once the one before has ended, so it never finds its
-    // scratch held.
+    // Its state folder, and with it its key, is lost while it is off: on
+    // again, its record takes the new key it presents.
+    let key_before = local_worker(&ctx, &admin)
+        .await
+        .expect("its record stays")
+        .worker
+        .public_key;
+    assert!(key_before.is_some(), "its first start kept its key");
+    std::fs::remove_dir_all(worker_scratch.join("scryer-transcode-state"))
+        .expect("its state folder goes");
     ctx.app
         .set_transcode_local_ffmpeg_enabled(&admin, true)
         .await
         .expect("switched on");
     wait_for_local_ffmpeg(&ctx, &admin, "8.1.1").await;
+    let key_after = local_worker(&ctx, &admin)
+        .await
+        .expect("its record")
+        .worker
+        .public_key;
+    assert!(key_after.is_some());
+    assert_ne!(key_after, key_before, "the record took the presented key");
+
+    // Moved to another ffmpeg while it runs: the new worker starts only
+    // once the one before has ended, so it never finds its scratch held.
     // The moved ffmpeg reports another version, so its worker is told apart.
     let moved = tools.path().join("ffmpeg-moved");
     std::fs::copy(&ffmpeg, &moved).expect("stand-in copied");

@@ -782,6 +782,8 @@ pub struct TranscodeCommandSegment {
 /// The ffmpeg command an Expert profile's arguments run in.
 #[derive(SimpleObject)]
 pub struct TranscodeCommandPreview {
+    /// The command, in order: what Scryer sets and the profile's own
+    /// arguments, each marked as which.
     segments: Vec<TranscodeCommandSegment>,
 }
 
@@ -912,6 +914,7 @@ pub enum TranscodeTestMachineKind {
 /// The machine a test of Expert arguments runs on.
 #[derive(InputObject)]
 pub struct TranscodeTestMachineInput {
+    /// Which kind of machine it is.
     kind: TranscodeTestMachineKind,
     /// The SSH host's or the worker's id; not used for Scryer's own ffmpeg.
     id: Option<ID>,
@@ -1096,6 +1099,7 @@ pub struct TranscodeEncodingMachinePayload {
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeVideoFormatChoice")]
 pub struct TranscodeVideoFormatChoicePayload {
+    /// The video format.
     format: TranscodeVideoFormatValue,
     /// Ids of the machines with a software encoder for it.
     software_machine_ids: Vec<ID>,

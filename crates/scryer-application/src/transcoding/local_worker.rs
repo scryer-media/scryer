@@ -18,9 +18,10 @@ use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
 use scryer_transcode_link::exit;
@@ -33,8 +34,10 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
 use crate::AppUseCase;
-use crate::transcoding::local_ffmpeg::{LOCAL_EXECUTOR_ID, LOCAL_EXECUTOR_NAME, available_on};
-use crate::transcoding::started_workers::StartedWorkerSeat;
+use crate::transcoding::local_ffmpeg::{LOCAL_EXECUTOR_ID, available_on};
+use crate::transcoding::started_workers::{
+    RunOnce, StartedKeyPolicy, StartedWorkerExit, StartedWorkerRunner, StartedWorkerSeat,
+};
 use crate::transcoding::threads::ExecutorThreads;
 
 /// The first argument that starts Scryer's executable as the transcode
@@ -155,12 +158,6 @@ pub fn spawn_worker(executable: &Path, args: &[OsString]) -> io::Result<WorkerCh
     })
 }
 
-/// The first wait before the local worker is started again.
-const FIRST_BACKOFF: Duration = Duration::from_secs(1);
-/// The longest wait before the local worker is started again.
-const MAX_BACKOFF: Duration = Duration::from_secs(60);
-/// A worker that ran at least this long starts again after the first wait.
-const STEADY_RUN: Duration = Duration::from_secs(60);
 /// How long a worker whose link closed is given to end its passes and exit
 /// before it is killed: longer than the worker waits for its passes
 /// ([`exit::STOP_BOUND`]) plus its ffmpeg's own stop
@@ -199,6 +196,10 @@ pub mod exit_reason {
     pub const KILLED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_KILLED";
     /// It could not be started.
     pub const START_FAILED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_START_FAILED";
+    /// Its record was revoked, so it is not started again. The started
+    /// workers' own code, which every started worker shares; it is listed
+    /// with theirs, not in [`ALL`].
+    pub const REVOKED: &str = crate::transcoding::started_workers::refusal::REVOKED;
 
     pub const ALL: &[&str] = &[
         ENDED,
@@ -232,6 +233,8 @@ pub enum LocalWorkerExit {
     /// It could not be started: its scratch folder could not be made, or
     /// the process could not be spawned or waited for.
     StartFailed,
+    /// Its record was revoked: it is not started again.
+    Revoked,
 }
 
 impl LocalWorkerExit {
@@ -250,7 +253,7 @@ impl LocalWorkerExit {
     }
 
     /// The reason code ([`exit_reason`]) for this end.
-    pub fn reason(self) -> &'static str {
+    pub fn code(self) -> &'static str {
         match self {
             Self::Ended => exit_reason::ENDED,
             Self::Usage => exit_reason::USAGE,
@@ -260,6 +263,23 @@ impl LocalWorkerExit {
             Self::Failed => exit_reason::FAILED,
             Self::Killed => exit_reason::KILLED,
             Self::StartFailed => exit_reason::START_FAILED,
+            Self::Revoked => exit_reason::REVOKED,
+        }
+    }
+}
+
+impl std::fmt::Display for LocalWorkerExit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.code())
+    }
+}
+
+/// A clean end has no reason; a revoked one is never started again.
+impl StartedWorkerExit for LocalWorkerExit {
+    fn reason(&self) -> Option<&str> {
+        match self {
+            Self::Ended => None,
+            exit => Some(exit.code()),
         }
     }
 }
@@ -273,15 +293,16 @@ pub struct LocalWorkerState {
     pub restarting_at: Option<DateTime<Utc>>,
 }
 
-/// The local worker's supervisor: running while it is wanted, started again
-/// after it ends, and stopped when it is no longer wanted.
+/// The local worker's supervisor: what it was last asked to run, and what
+/// the settings page shows of it. The worker itself is kept running by the
+/// started workers' loop ([`AppUseCase::keep_started_worker`]).
 pub struct LocalWorker {
-    running: Mutex<Option<(LocalWorkerWanted, CancellationToken)>>,
-    /// The newest supervision task. Each waits for the one before it to end
-    /// before it starts a worker, so two never run at once.
+    wanted: Mutex<Option<LocalWorkerWanted>>,
+    /// The newest change's task. Each waits for the one before it, so the
+    /// worker is started and stopped in the order the changes came.
     task: Mutex<Option<JoinHandle<()>>>,
     /// The supervision the state belongs to, and the state. A supervision
-    /// that was stopped writes nothing more.
+    /// that was replaced writes nothing more.
     state: Mutex<(u64, LocalWorkerState)>,
     /// Counts up whenever what the settings page shows of the local worker
     /// may have changed: a start, an end, a wait, a check-in.
@@ -291,7 +312,7 @@ pub struct LocalWorker {
 impl Default for LocalWorker {
     fn default() -> Self {
         Self {
-            running: Mutex::new(None),
+            wanted: Mutex::new(None),
             task: Mutex::new(None),
             state: Mutex::new((0, LocalWorkerState::default())),
             changed: watch::channel(0).0,
@@ -338,7 +359,7 @@ impl LocalWorker {
     }
 
     /// Change the state of supervision `generation`; `false` when that
-    /// supervision was stopped.
+    /// supervision was replaced.
     fn update(&self, generation: u64, change: impl FnOnce(&mut LocalWorkerState)) -> bool {
         let changed = {
             let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
@@ -360,8 +381,8 @@ impl LocalWorker {
         self.lock().is_some()
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Option<(LocalWorkerWanted, CancellationToken)>> {
-        self.running.lock().unwrap_or_else(|p| p.into_inner())
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<LocalWorkerWanted>> {
+        self.wanted.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     fn note_exit(&self, generation: u64, exit: LocalWorkerExit) {
@@ -374,6 +395,20 @@ impl LocalWorker {
     fn note_wait(&self, generation: u64, until: Option<DateTime<Utc>>) {
         self.update(generation, |state| state.restarting_at = until);
     }
+}
+
+/// The seat of Scryer's own worker. Its record takes the key it presents:
+/// the key lives in the local worker's scratch folder, which can be lost.
+fn local_worker_seat(threads: ExecutorThreads) -> StartedWorkerSeat {
+    StartedWorkerSeat::new(LOCAL_EXECUTOR_ID.to_string(), threads)
+        .with_key_policy(StartedKeyPolicy::PresentedKey)
+}
+
+/// What starting the local worker depends on; a change starts it again.
+fn launch_key(wanted: &LocalWorkerWanted) -> String {
+    [&wanted.executable, &wanted.ffmpeg, &wanted.scratch]
+        .map(|path| path.to_string_lossy())
+        .join("\n")
 }
 
 impl AppUseCase {
@@ -404,9 +439,9 @@ impl AppUseCase {
 
     /// Start, start again or stop the local worker to match what is wanted.
     /// Called by each dispatch pass; it does nothing when nothing changed.
-    /// Nothing is started once Scryer is stopping. A new worker starts only
-    /// after the one before it has ended; the receiver, given when anything
-    /// changed, is told when it has.
+    /// Nothing is started once Scryer is stopping. A change is carried out
+    /// on its own task, after the change before it; the receiver, given
+    /// when anything changed, is told when the worker before has ended.
     pub(crate) fn sync_local_worker(
         &self,
         wanted: Option<LocalWorkerWanted>,
@@ -414,19 +449,16 @@ impl AppUseCase {
         let queue = self.transcode_queue();
         let wanted = wanted.filter(|_| !queue.stopping.load(std::sync::atomic::Ordering::SeqCst));
         let supervisor = queue.local.worker.clone();
-        let mut running = supervisor.lock();
-        if running.as_ref().map(|(was, _)| was) == wanted.as_ref() {
+        let mut kept = supervisor.lock();
+        if *kept == wanted {
             return None;
         }
-        if let Some((_, stop)) = running.take() {
-            stop.cancel();
-            info!("stopping the local transcode worker");
+        match &wanted {
+            Some(_) => info!("starting the local transcode worker"),
+            None => info!("stopping the local transcode worker"),
         }
+        kept.clone_from(&wanted);
         let generation = supervisor.next_generation();
-        let stop = CancellationToken::new();
-        if let Some(wanted) = &wanted {
-            *running = Some((wanted.clone(), stop.clone()));
-        }
         let previous = supervisor.take_task();
         let (ended, ended_rx) = tokio::sync::oneshot::channel();
         let app = self.clone();
@@ -434,15 +466,25 @@ impl AppUseCase {
             if let Some(previous) = previous {
                 let _ = previous.await;
             }
-            let _ = ended.send(());
-            if let Some(wanted) = wanted
-                && !stop.is_cancelled()
-            {
-                app.supervise_local_worker(wanted, stop, generation).await;
+            match wanted {
+                Some(wanted) => {
+                    let threads = app.local_worker_threads().await;
+                    let key = launch_key(&wanted);
+                    let runner = Arc::new(LocalWorkerRunner {
+                        app: app.clone(),
+                        wanted,
+                        generation,
+                    });
+                    // Stops the worker before when the key changed.
+                    app.keep_started_worker(local_worker_seat(threads), key, runner)
+                        .await;
+                }
+                None => app.stop_started_worker(LOCAL_EXECUTOR_ID).await,
             }
+            let _ = ended.send(());
         });
         supervisor.set_task(task);
-        drop(running);
+        drop(kept);
         Some(ended_rx)
     }
 
@@ -462,15 +504,14 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Stop the local worker and wait for it to end: its link is closed, it
-    /// ends its passes, and it is killed only past [`STOP_GRACE`]. For
-    /// Scryer's own shutdown, after `stopping` is set.
+    /// Stop the local worker and wait for it to end. For Scryer's own
+    /// shutdown, after `stopping` is set.
     pub(crate) async fn stop_local_worker(&self) {
         let _ = self.sync_local_worker(None);
         let Some(task) = self.transcode_queue().local.worker.take_task() else {
             return;
         };
-        // The task kills the worker at STOP_GRACE; this bound is only for a
+        // The stop is bounded where it is made; this bound is only for a
         // task that never returns.
         if tokio::time::timeout(STOP_GRACE + Duration::from_secs(5), task)
             .await
@@ -480,89 +521,83 @@ impl AppUseCase {
         }
     }
 
-    /// Keep the local worker running until `stop`: start it, serve it, and
-    /// start it again after a wait that grows while it keeps ending.
-    async fn supervise_local_worker(
+    /// The local worker's thread setting; the default when it cannot be
+    /// read.
+    async fn local_worker_threads(&self) -> ExecutorThreads {
+        match self.local_ffmpeg_threads().await {
+            Ok(threads) => threads,
+            Err(error) => {
+                warn!(error = %error, "could not read the local transcode worker's thread setting");
+                ExecutorThreads::default()
+            }
+        }
+    }
+}
+
+/// Runs Scryer's own worker as a child of Scryer's executable, linked over
+/// its standard streams.
+struct LocalWorkerRunner {
+    app: AppUseCase,
+    wanted: LocalWorkerWanted,
+    /// The supervision this runner reports to.
+    generation: u64,
+}
+
+#[async_trait]
+impl StartedWorkerRunner for LocalWorkerRunner {
+    type Exit = LocalWorkerExit;
+
+    async fn cpu_threads(&self, _seat: &StartedWorkerSeat) -> ExecutorThreads {
+        self.app.local_worker_threads().await
+    }
+
+    async fn run_once(
         &self,
-        wanted: LocalWorkerWanted,
-        stop: CancellationToken,
-        generation: u64,
-    ) {
-        // One seat while the thread setting stays: a worker that keeps
-        // failing before its first handshake does not write its record again.
-        let mut seat: Option<StartedWorkerSeat> = None;
-        let mut backoff = FIRST_BACKOFF;
-        while !stop.is_cancelled() {
-            let threads = match self.local_ffmpeg_threads().await {
-                Ok(threads) => threads,
-                Err(error) => {
-                    warn!(error = %error, "could not read the local transcode worker's thread setting");
-                    ExecutorThreads::default()
-                }
-            };
-            if seat.as_ref().is_none_or(|seat| seat.cpu_threads != threads) {
-                seat = Some(StartedWorkerSeat::new(
-                    LOCAL_EXECUTOR_ID.to_string(),
-                    LOCAL_EXECUTOR_NAME.to_string(),
-                    threads,
-                ));
+        seat: &StartedWorkerSeat,
+        stop: &CancellationToken,
+    ) -> RunOnce<LocalWorkerExit> {
+        match self.start_and_serve(seat, stop).await {
+            Ok(_) if stop.is_cancelled() => RunOnce::Stopped,
+            Ok(exit) => RunOnce::Exited(exit),
+            Err(error) if error.validation_reason() == Some(exit_reason::REVOKED) => {
+                RunOnce::Final(LocalWorkerExit::Revoked)
             }
-            let Some(seat) = seat.as_ref() else {
-                return;
-            };
-            let supervisor = self.transcode_queue().local.worker.clone();
-            supervisor.note_wait(generation, None);
-            let started = tokio::time::Instant::now();
-            let exit = match self.run_local_worker_once(&wanted, seat, &stop).await {
-                Ok(exit) => {
-                    match exit {
-                        LocalWorkerExit::Ended => info!("the local transcode worker ended"),
-                        exit => warn!(exit = ?exit, "the local transcode worker stopped"),
-                    }
-                    exit
-                }
-                Err(error) => {
-                    warn!(error = %error, "the local transcode worker could not run");
-                    LocalWorkerExit::StartFailed
-                }
-            };
-            supervisor.note_exit(generation, exit);
-            if stop.is_cancelled() {
-                return;
+            Err(error) => {
+                warn!(error = %error, "the local transcode worker could not run");
+                RunOnce::Exited(LocalWorkerExit::StartFailed)
             }
-            if started.elapsed() >= STEADY_RUN {
-                backoff = FIRST_BACKOFF;
-            }
-            let until = chrono::Duration::from_std(backoff)
-                .ok()
-                .map(|wait| Utc::now() + wait);
-            supervisor.note_wait(generation, until);
-            // A stop that came in meanwhile has cleared the wait already, or
-            // clears it here.
-            if stop.is_cancelled() {
-                supervisor.note_wait(generation, None);
-                return;
-            }
-            tokio::select! {
-                () = stop.cancelled() => {
-                    supervisor.note_wait(generation, None);
-                    return;
-                }
-                () = tokio::time::sleep(backoff) => {}
-            }
-            backoff = (backoff * 2).min(MAX_BACKOFF);
         }
     }
 
+    fn exited(&self, exit: &LocalWorkerExit) {
+        self.app
+            .transcode_queue()
+            .local
+            .worker
+            .note_exit(self.generation, *exit);
+    }
+
+    fn waiting(&self, until: Option<DateTime<Utc>>) {
+        self.app
+            .transcode_queue()
+            .local
+            .worker
+            .note_wait(self.generation, until);
+    }
+}
+
+impl LocalWorkerRunner {
     /// Start the local worker once and serve it until its link ends or
     /// `stop`; then let it end, or end it, and say how it ended.
-    async fn run_local_worker_once(
+    async fn start_and_serve(
         &self,
-        wanted: &LocalWorkerWanted,
         seat: &StartedWorkerSeat,
         stop: &CancellationToken,
     ) -> crate::AppResult<LocalWorkerExit> {
-        let core = self.started_worker_core_fingerprint()?;
+        let app = &self.app;
+        let wanted = &self.wanted;
+        let core = app.started_worker_core_fingerprint()?;
+        let started = app.started_worker_seat(seat).await?;
         let scratch = local_worker_scratch(&wanted.scratch);
         crate::disk::Disk::process()
             .create_dir(scratch.clone(), crate::disk::Parents::Create)
@@ -572,7 +607,7 @@ impl AppUseCase {
                     "could not make the local transcode worker's scratch folder: {error}"
                 ))
             })?;
-        let floor = self.services.config.transcode_scratch_floor;
+        let floor = app.services.config.transcode_scratch_floor;
         let args = worker_args(&core, &scratch, &wanted.ffmpeg, floor);
         let worker = spawn_worker(&wanted.executable, &args).map_err(|error| {
             crate::AppError::Repository(format!(
@@ -591,7 +626,7 @@ impl AppUseCase {
         info!(pid = child.id(), "started the local transcode worker");
         let io = Box::new(tokio::io::join(stdout, stdin));
         let served = tokio::select! {
-            served = self.serve_started_worker(seat, "this machine", io) => Some(served),
+            served = app.serve_started_worker(started, "this machine", io) => Some(served),
             () = stop.cancelled() => None,
         };
         // The link's stream is dropped: the worker sees its input close,
@@ -843,9 +878,26 @@ mod tests {
             LocalWorkerExit::Failed,
             LocalWorkerExit::Killed,
             LocalWorkerExit::StartFailed,
+            LocalWorkerExit::Revoked,
         ];
-        let reasons: Vec<&str> = ends.iter().map(|end| end.reason()).collect();
-        assert_eq!(reasons, exit_reason::ALL);
+        let codes: Vec<&str> = ends.iter().map(|end| end.code()).collect();
+        let mut own = exit_reason::ALL.to_vec();
+        own.push(exit_reason::REVOKED);
+        assert_eq!(codes, own);
+    }
+
+    #[test]
+    fn the_loop_reads_a_clean_end_as_no_failure_and_a_revoked_one_as_final() {
+        use crate::transcoding::started_workers::refusal;
+        assert_eq!(StartedWorkerExit::reason(&LocalWorkerExit::Ended), None);
+        assert_eq!(
+            StartedWorkerExit::reason(&LocalWorkerExit::Killed),
+            Some(exit_reason::KILLED)
+        );
+        assert_eq!(
+            StartedWorkerExit::reason(&LocalWorkerExit::Revoked),
+            Some(refusal::REVOKED)
+        );
     }
 
     #[test]

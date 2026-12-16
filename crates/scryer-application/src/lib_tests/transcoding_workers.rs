@@ -167,6 +167,42 @@ async fn names_are_required_bounded_and_unique() {
 }
 
 #[tokio::test]
+async fn a_worker_scryer_starts_is_not_renamed_revoked_or_removed_as_an_enrolled_one() {
+    let f = fixture();
+    let seat = crate::transcoding::started_workers::StartedWorkerSeat::new(
+        "ssh:synthetic-host".to_string(),
+        Default::default(),
+    );
+    f.app.started_worker_seat(&seat).await.expect("its record");
+    for id in ["ssh:synthetic-host", "local"] {
+        let renamed = f.app.rename_transcode_worker(&f.admin, id, "Other").await;
+        let revoked = f.app.revoke_transcode_worker(&f.admin, id).await;
+        let removed = f.app.remove_transcode_worker(&f.admin, id).await;
+        for refused in [
+            renamed.map(|_| ()).expect_err("rename refused"),
+            revoked.map(|_| ()).expect_err("revoke refused"),
+            removed.expect_err("remove refused"),
+        ] {
+            assert_eq!(
+                refused.validation_reason(),
+                Some(refusal::STARTED_BY_SCRYER)
+            );
+        }
+    }
+    assert!(
+        f.app
+            .services
+            .config
+            .transcode_workers
+            .get("ssh:synthetic-host")
+            .await
+            .expect("read")
+            .is_some_and(|worker| worker.revoked_at.is_none()),
+        "the record is as it was"
+    );
+}
+
+#[tokio::test]
 async fn revoking_ends_connections_and_drops_the_token() {
     let f = fixture();
     let registered = f

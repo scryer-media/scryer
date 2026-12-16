@@ -10,19 +10,23 @@
 //! host's worker is a started worker ([`crate::transcoding::started_workers`])
 //! under the executor id `ssh:<host id>`.
 
+use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use scryer_transcode_link::exit;
 use scryer_tunnel::RemoteExit;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, info, warn};
+use tracing::{debug, info};
 
 use crate::transcoding::driven::AbortOnDrop;
-use crate::transcoding::ssh_hosts::dispatch::executor_id;
-use crate::transcoding::ssh_hosts::executor::{ProxySshTranscodeExecutor, classify_tunnel_error};
+use crate::transcoding::ssh_hosts::session::{ssh_session, tunnel_error};
 use crate::transcoding::ssh_hosts::{DEFAULT_FFMPEG_PATH, TranscodeSshHost};
-use crate::transcoding::started_workers::{self, StartedWorkerSeat};
+use crate::transcoding::started_workers::{
+    RunOnce, StartedWorkerExit, StartedWorkerRunner, StartedWorkerSeat, started_worker_id,
+};
 use crate::transcoding::workers::TranscodeWorkerView;
 use crate::{AppError, AppResult, AppUseCase, User};
 use scryer_domain::AppPermission;
@@ -60,17 +64,26 @@ pub mod refusal {
     ];
 }
 
-/// The first wait before a host's worker is started again.
-const FIRST_BACKOFF: Duration = Duration::from_secs(1);
-/// The longest wait before a host's worker is started again.
-const MAX_BACKOFF: Duration = Duration::from_secs(60);
-/// A worker that ran at least this long starts again after the first wait.
-const STEADY_RUN: Duration = Duration::from_secs(60);
 /// How long the host is given to report the worker's exit once its stream
 /// ended.
 const EXIT_WAIT: Duration = Duration::from_secs(10);
 /// The longest line of the worker's standard error kept for the log.
 const MAX_STDERR_LINE: usize = 8 * 1024;
+
+/// What starts an SSH host's worker's executor id.
+pub const SSH_EXECUTOR_KIND: &str = "ssh";
+
+/// The executor id of an SSH host's worker: `ssh:<host id>`.
+pub fn executor_id(host_id: &str) -> String {
+    started_worker_id(SSH_EXECUTOR_KIND, host_id)
+}
+
+/// The SSH host an executor id names, if it names one.
+pub fn host_of(executor_id: &str) -> Option<&str> {
+    executor_id
+        .strip_prefix(SSH_EXECUTOR_KIND)
+        .and_then(|rest| rest.strip_prefix(':'))
+}
 
 /// The command that starts the worker on the host. Its standard error
 /// carries warnings only: its log reaches Scryer over the link.
@@ -95,7 +108,7 @@ pub fn worker_argv(host: &TranscodeSshHost, worker_path: &str, core: &str) -> Ve
 /// The seat of an SSH host's worker: its executor id, `ssh:<host id>`, is
 /// never an enrolled worker's.
 pub fn ssh_worker_seat(host: &TranscodeSshHost) -> StartedWorkerSeat {
-    StartedWorkerSeat::new(executor_id(&host.id), host.name.clone(), host.cpu_threads)
+    StartedWorkerSeat::new(executor_id(&host.id), host.cpu_threads)
 }
 
 /// Why the worker ended, from the exit the host reported. `None` for a
@@ -155,6 +168,16 @@ impl AppUseCase {
         self.transcode_worker_view(&executor).await.map(Some)
     }
 
+    /// What Scryer knows of an SSH host's worker beyond its record: why its
+    /// last run ended, and when it starts again. For a caller that already
+    /// checked the actor's permission.
+    pub fn transcode_ssh_host_worker_state(
+        &self,
+        host_id: &str,
+    ) -> crate::transcoding::started_workers::StartedWorkerState {
+        self.transcode_queue().started.state(&executor_id(host_id))
+    }
+
     /// Forget the key an SSH host's worker presented, so its next start
     /// keeps the key that worker presents then: after the worker's state
     /// folder was lost or the host was rebuilt. Its running job, if any, is
@@ -177,23 +200,211 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Start the host's worker once and serve it until its stream ends.
-    pub async fn run_ssh_worker_once(
-        &self,
-        host: &TranscodeSshHost,
-        worker_path: &str,
-        seat: &StartedWorkerSeat,
-    ) -> AppResult<()> {
-        let core = self.started_worker_core_fingerprint()?;
-        let session =
-            ProxySshTranscodeExecutor::new(self.services.integrations.proxy_configs.clone())
-                .session(host)
+    /// Bring the SSH hosts' workers in line with the hosts: each enabled
+    /// host with a worker path has its worker kept running, and every other
+    /// is stopped. A host whose launch settings changed has its worker
+    /// started again; a thread change reaches its record without a
+    /// restart. Nothing runs while transcoding is off. Called
+    /// when Scryer starts and after every change to a host or the proxy it
+    /// is reached through; it does nothing between.
+    pub async fn reconcile_ssh_workers(&self) -> AppResult<()> {
+        let hosts: Vec<TranscodeSshHost> = if self.transcoding_disabled_by_environment() {
+            Vec::new()
+        } else {
+            self.services
+                .config
+                .transcode_executors
+                .list_ssh_hosts()
+                .await?
+                .into_iter()
+                .filter(|host| host.is_enabled && !host.worker_path.is_empty())
+                .collect()
+        };
+        let wanted: HashSet<String> = hosts.iter().map(|host| executor_id(&host.id)).collect();
+        for kept in self.transcode_queue().started.ids() {
+            if host_of(&kept).is_some() && !wanted.contains(&kept) {
+                self.stop_started_worker(&kept).await;
+            }
+        }
+        for host in hosts {
+            self.sync_started_worker(&executor_id(&host.id), host.cpu_threads)
                 .await?;
-        let mut command = session
-            .provider()
-            .exec(&worker_argv(host, worker_path, &core))
-            .await
-            .map_err(|error| classify_tunnel_error(&error).into_app_error())?;
+            let key = launch_key(&host);
+            let runner = Arc::new(SshWorkerRunner {
+                app: self.clone(),
+                host: host.clone(),
+            });
+            self.keep_started_worker(ssh_worker_seat(&host), key, runner)
+                .await;
+        }
+        Ok(())
+    }
+
+    /// [`Self::reconcile_ssh_workers`] after an operator's change, on its
+    /// own task: stopping a worker can take a while, and the change stands
+    /// whether or not the workers could be brought in line.
+    pub(crate) async fn reconcile_ssh_workers_after_change(&self) {
+        let app = self.clone();
+        tokio::spawn(async move {
+            if let Err(error) = app.reconcile_ssh_workers().await {
+                tracing::warn!(error = %error, "could not bring the SSH hosts' transcode workers in line");
+            }
+        });
+    }
+
+    /// [`Self::restart_ssh_workers_using_proxy`] after a proxy change, on its
+    /// own task, for the same reasons.
+    pub(crate) async fn restart_ssh_workers_after_proxy_change(&self, proxy_config_id: &str) {
+        let app = self.clone();
+        let proxy_config_id = proxy_config_id.to_string();
+        tokio::spawn(async move {
+            if let Err(error) = app.restart_ssh_workers_using_proxy(&proxy_config_id).await {
+                tracing::warn!(error = %error, "could not start again the SSH hosts' transcode workers after a proxy change");
+            }
+        });
+    }
+
+    /// Stop an SSH host's worker and remove its record, on its own task,
+    /// after the host was removed.
+    pub(crate) fn remove_ssh_worker_after_host_removed(&self, host_id: &str) {
+        let app = self.clone();
+        let worker = executor_id(host_id);
+        tokio::spawn(async move {
+            app.stop_started_worker(&worker).await;
+            if let Err(error) = app.remove_started_worker(&worker).await {
+                tracing::warn!(error = %error, worker_id = %worker, "could not remove a removed SSH host's transcode worker");
+            }
+        });
+    }
+
+    /// Start again the workers of the SSH hosts reached through this proxy
+    /// configuration, after it changed.
+    pub async fn restart_ssh_workers_using_proxy(&self, proxy_config_id: &str) -> AppResult<()> {
+        let hosts = self
+            .services
+            .config
+            .transcode_executors
+            .list_ssh_hosts()
+            .await?;
+        for host in hosts
+            .iter()
+            .filter(|host| host.proxy_config_id == proxy_config_id)
+        {
+            self.stop_started_worker(&executor_id(&host.id)).await;
+        }
+        self.reconcile_ssh_workers().await
+    }
+}
+
+/// What starting a host's worker depends on; a change starts it again.
+fn launch_key(host: &TranscodeSshHost) -> String {
+    [
+        host.proxy_config_id.as_str(),
+        host.worker_path.as_str(),
+        host.scratch_dir.as_str(),
+        host.ffmpeg_path.as_str(),
+    ]
+    .join("\n")
+}
+
+/// How one run of an SSH host's worker ended.
+#[derive(Debug)]
+pub enum SshWorkerExit {
+    /// Its link ended without a failure.
+    Ended,
+    /// It could not be started, or ended with a failure.
+    Failed(AppError),
+}
+
+impl std::fmt::Display for SshWorkerExit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Ended => f.write_str("ended"),
+            Self::Failed(error) => match error.validation_reason() {
+                Some(reason) => write!(f, "{reason}: {error}"),
+                None => write!(f, "{error}"),
+            },
+        }
+    }
+}
+
+impl StartedWorkerExit for SshWorkerExit {
+    fn reason(&self) -> Option<&str> {
+        match self {
+            Self::Ended => None,
+            Self::Failed(error) => error.validation_reason(),
+        }
+    }
+}
+
+/// Runs an SSH host's worker over the session Scryer opens to it.
+struct SshWorkerRunner {
+    app: AppUseCase,
+    host: TranscodeSshHost,
+}
+
+#[async_trait]
+impl StartedWorkerRunner for SshWorkerRunner {
+    type Exit = SshWorkerExit;
+
+    async fn run_once(
+        &self,
+        seat: &StartedWorkerSeat,
+        stop: &CancellationToken,
+    ) -> RunOnce<SshWorkerExit> {
+        match self.start_and_serve(seat, stop).await {
+            Ok(false) => RunOnce::Stopped,
+            Ok(true) => RunOnce::Exited(SshWorkerExit::Ended),
+            // A revoked record's exit is final: the loop reads its reason.
+            Err(error) => RunOnce::Exited(SshWorkerExit::Failed(error)),
+        }
+    }
+
+    fn exited(&self, exit: &SshWorkerExit) {
+        let (reason, message) = match exit {
+            SshWorkerExit::Ended => (None, None),
+            SshWorkerExit::Failed(error) => (
+                error.validation_reason().map(str::to_string),
+                Some(error.to_string()),
+            ),
+        };
+        self.app
+            .transcode_queue()
+            .started
+            .update_state(&executor_id(&self.host.id), |state| {
+                state.last_exit_reason = reason;
+                state.last_exit_message = message;
+            });
+    }
+
+    fn waiting(&self, until: Option<chrono::DateTime<chrono::Utc>>) {
+        self.app
+            .transcode_queue()
+            .started
+            .update_state(&executor_id(&self.host.id), |state| {
+                state.starting_again_at = until;
+            });
+    }
+}
+
+impl SshWorkerRunner {
+    /// Start the worker and serve it. `Ok(true)` when its link ended,
+    /// `Ok(false)` when `stop` ended it.
+    async fn start_and_serve(
+        &self,
+        seat: &StartedWorkerSeat,
+        stop: &CancellationToken,
+    ) -> AppResult<bool> {
+        let app = &self.app;
+        let host = &self.host;
+        let core = app.started_worker_core_fingerprint()?;
+        let started = app.started_worker_seat(seat).await?;
+        let session = ssh_session(app.services.integrations.proxy_configs.as_ref(), host).await?;
+        let argv = worker_argv(host, &host.worker_path, &core);
+        let mut command = tokio::select! {
+            () = stop.cancelled() => return Ok(false),
+            command = session.exec(&argv) => command.map_err(|error| tunnel_error(&error))?,
+        };
         let (Some(stdin), Some(stdout)) = (command.stdin.take(), command.stdout.take()) else {
             return Err(AppError::validation_refused(
                 refusal::STREAMS_MISSING,
@@ -202,68 +413,29 @@ impl AppUseCase {
         };
         // Standard error is read on its own task, as a slow reader of one
         // stream holds back the connection.
-        let _stderr = command.stderr.take().map(|stderr| {
-            let host_id = host.id.clone();
-            AbortOnDrop::spawn(log_stderr(stderr, host_id))
-        });
+        let _stderr = command
+            .stderr
+            .take()
+            .map(|stderr| AbortOnDrop::spawn(log_stderr(stderr, host.id.clone())));
         info!(ssh_host_id = %host.id, "started the transcode worker over SSH");
-        let served = self
-            .serve_started_worker(
-                seat,
-                &format!("SSH host {}", host.name),
-                Box::new(tokio::io::join(stdout, stdin)),
-            )
-            .await;
-        // The exit names a worker that never linked better than the link
-        // can; a worker that ran is ended by closing its channel.
-        let exit = match &served {
-            Ok(()) => None,
-            Err(_) => tokio::time::timeout(EXIT_WAIT, command.wait())
-                .await
-                .ok()
-                .and_then(Result::ok),
+        let peer = format!("SSH host {}", host.name);
+        let io = Box::new(tokio::io::join(stdout, stdin));
+        let served = tokio::select! {
+            () = stop.cancelled() => None,
+            served = app.serve_started_worker(started, &peer, io) => Some(served),
         };
-        drop(command);
-        match exit.as_ref().and_then(exit_refusal) {
-            Some(error) => Err(error),
-            None => served,
-        }
-    }
-
-    /// Keep the host's worker running until `stop`: start it, serve it, and
-    /// start it again after a wait that grows while starts keep failing.
-    /// Ends by itself when the host's worker is revoked.
-    pub async fn run_ssh_worker(
-        &self,
-        host: &TranscodeSshHost,
-        worker_path: &str,
-        stop: CancellationToken,
-    ) {
-        let seat = ssh_worker_seat(host);
-        let mut backoff = FIRST_BACKOFF;
-        loop {
-            let started = tokio::time::Instant::now();
-            let ran = tokio::select! {
-                () = stop.cancelled() => return,
-                ran = self.run_ssh_worker_once(host, worker_path, &seat) => ran,
-            };
-            match ran {
-                Ok(()) => info!(ssh_host_id = %host.id, "the SSH host's transcode worker ended"),
-                Err(error) => {
-                    warn!(ssh_host_id = %host.id, reason = ?error.validation_reason(), error = %error, "the SSH host's transcode worker stopped");
-                    if error.validation_reason() == Some(started_workers::refusal::REVOKED) {
-                        return;
-                    }
-                }
-            }
-            if started.elapsed() >= STEADY_RUN {
-                backoff = FIRST_BACKOFF;
-            }
-            tokio::select! {
-                () = stop.cancelled() => return,
-                () = tokio::time::sleep(backoff) => {}
-            }
-            backoff = (backoff * 2).min(MAX_BACKOFF);
+        // The worker's standard input is closed by now, which ends it; its
+        // exit is waited for a while, and the channel and session are closed
+        // after, which ends it by force.
+        let exit = tokio::time::timeout(EXIT_WAIT, command.wait())
+            .await
+            .ok()
+            .and_then(Result::ok);
+        match served {
+            None => Ok(false),
+            Some(Ok(())) => Ok(true),
+            // How the worker exited says more than its link did.
+            Some(Err(error)) => Err(exit.as_ref().and_then(exit_refusal).unwrap_or(error)),
         }
     }
 }
@@ -304,7 +476,39 @@ async fn log_stderr(mut stderr: impl AsyncRead + Unpin, host_id: String) {
 
 #[cfg(test)]
 mod tests {
-    use super::refusal;
+    use super::*;
+
+    #[test]
+    fn the_worker_s_exit_status_becomes_a_code() {
+        let code = |status: u32| {
+            exit_refusal(&RemoteExit::Status(status))
+                .and_then(|error| error.validation_reason().map(str::to_string))
+        };
+        assert_eq!(code(0), None, "a clean end is no refusal");
+        assert_eq!(code(127).as_deref(), Some(refusal::NOT_FOUND));
+        assert_eq!(code(126).as_deref(), Some(refusal::NOT_EXECUTABLE));
+        assert_eq!(
+            code(u32::from(exit::USAGE)).as_deref(),
+            Some(refusal::USAGE)
+        );
+        assert_eq!(
+            code(u32::from(exit::STATE_UNUSABLE)).as_deref(),
+            Some(refusal::STATE_UNUSABLE)
+        );
+        assert_eq!(
+            code(u32::from(exit::SCRATCH_UNUSABLE)).as_deref(),
+            Some(refusal::SCRATCH_UNUSABLE)
+        );
+        assert_eq!(
+            code(u32::from(exit::SCRATCH_LOCKED)).as_deref(),
+            Some(refusal::SCRATCH_LOCKED)
+        );
+        assert_eq!(
+            code(u32::from(exit::FAILURE)).as_deref(),
+            Some(refusal::FAILED)
+        );
+        assert_eq!(code(255).as_deref(), Some(refusal::FAILED));
+    }
 
     #[test]
     fn reason_codes_are_distinct_and_prefixed() {
