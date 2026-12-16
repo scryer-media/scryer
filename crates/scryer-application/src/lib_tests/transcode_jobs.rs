@@ -2982,6 +2982,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for JoiningAssembler {
             size: 16,
             blake3: blake3::hash(b"synthetic joined").to_hex().to_string(),
             tracks: None,
+            source_edges: None,
         })
     }
 }
@@ -5008,6 +5009,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for CreateNewAssembler {
             size: 16,
             blake3: blake3::hash(b"synthetic joined").to_hex().to_string(),
             tracks: None,
+            source_edges: None,
         })
     }
 }
@@ -5047,6 +5049,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for ShortVideoAssembler {
             size: 16,
             blake3: blake3::hash(b"synthetic joined").to_hex().to_string(),
             tracks: Some(tracks),
+            source_edges: None,
         })
     }
 }
@@ -5070,7 +5073,9 @@ async fn a_joined_file_cut_short_is_refused_before_placement() {
         ready.plan.source_timing = Some(SourceTiming {
             duration_ns: Some(60_000_000_000),
             frame_ns: Some(41_666_667),
-            constant_frame_rate: true,
+            // The video stream's own duration, as the source states it.
+            stream_durations_ns: std::collections::BTreeMap::from([(0, 60_000_000_000)]),
+            video_streams: std::collections::BTreeSet::from([0]),
             ..SourceTiming::default()
         });
         let stream = ready.plan.video.as_ref().expect("encoded video").stream;
@@ -5587,6 +5592,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for DiscAssembler {
             size: title.len() as u64,
             blake3: blake3::hash(&title).to_hex().to_string(),
             tracks: None,
+            source_edges: None,
         }))
     }
 }
@@ -6025,6 +6031,88 @@ async fn an_analysis_without_the_picture_scan_is_read_again_before_planning() {
                 Some(refusal::SOURCE_SCAN_UNKNOWN)
             );
             assert_eq!(stored.streams[0].metadata.picture_scan, None);
+        }
+    }
+}
+
+/// A rule's batch queues a file whose stored analysis predates the picture
+/// scan without reading it; the one re-read comes when its job is about to
+/// start, and the job then starts or is refused for review.
+#[tokio::test]
+async fn a_rule_batch_reads_the_pictures_only_when_the_job_is_about_to_start() {
+    use crate::transcoding::jobs::refusal;
+
+    let progressive = {
+        let mut scan = scryer_media_types::PictureScan::default();
+        scan.pictures = 16;
+        scan.progressive = 16;
+        scan
+    };
+    for (scan, ends) in [
+        (Some(progressive), TranscodeJobState::Running),
+        (None, TranscodeJobState::Refused),
+    ] {
+        let mut f = fixture();
+        let analyzer = Arc::new(PictureScanAnalyzer {
+            scan,
+            calls: AtomicUsize::new(0),
+        });
+        f.app.services.library.media_analyzer = analyzer.clone();
+        let profile_id = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+        let profile = f
+            .app
+            .services
+            .config
+            .transcode_profiles
+            .get(&profile_id)
+            .await
+            .expect("profile read")
+            .expect("profile");
+        f.media_file("old-film").await;
+        f.files.store.lock().await[0].analysis_details = old_shaped_h264();
+        let files: Vec<TitleMediaFile> = f.files.store.lock().await.clone();
+
+        let outcome = f
+            .app
+            .queue_rule_transcode_jobs(
+                &files,
+                &profile,
+                crate::transcoding::jobs::TranscodeJobOrigin {
+                    queued_by: None,
+                    original: None,
+                    trigger: JobTriggerSource::Rule,
+                    trigger_ref_id: Some("synthetic-rule".to_string()),
+                },
+            )
+            .await
+            .expect("queued");
+        assert!(outcome.refused.is_empty(), "{:?}", outcome.refused);
+        assert_eq!(
+            analyzer.calls.load(AtomicOrdering::SeqCst),
+            0,
+            "not read in the batch"
+        );
+        let jobs = f.jobs.list_open(10).await.expect("jobs");
+        let job = jobs.first().expect("one job").clone();
+        assert_eq!(job.plan.scan_pending, Some(0));
+
+        // No worker: nothing is about to start, so nothing is read.
+        f.pass().await;
+        assert_eq!(
+            analyzer.calls.load(AtomicOrdering::SeqCst),
+            0,
+            "not read while waiting"
+        );
+
+        f.worker("Only", software_worker()).await;
+        f.pass().await;
+        assert_eq!(analyzer.calls.load(AtomicOrdering::SeqCst), 1, "read once");
+        let after = f.job(&job.id).await;
+        assert_eq!(after.state, ends);
+        if ends == TranscodeJobState::Running {
+            assert_eq!(after.plan.scan_pending, None, "settled");
+        } else {
+            assert_eq!(after.reason.as_deref(), Some(refusal::SOURCE_SCAN_UNKNOWN));
         }
     }
 }

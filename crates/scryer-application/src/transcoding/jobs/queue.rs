@@ -313,6 +313,9 @@ struct ProofWanted {
     job_id: String,
     worker_id: String,
     source_path: String,
+    /// The job's plan waits on a re-read of its source's pictures: that,
+    /// not a proof, is taken.
+    pictures: bool,
 }
 
 impl TranscodeQueue {
@@ -2214,7 +2217,14 @@ impl AppUseCase {
                 .as_deref()
                 .and_then(|source| source.analysis.as_ref())
                 .map(|analysis| &analysis.details);
-            match plan::compose_from(profile, &file.analysis_details, produced_from, languages) {
+            // A file whose pictures need a re-read is read when its job is
+            // about to start, not here.
+            match plan::compose_scan_later(
+                profile,
+                &file.analysis_details,
+                produced_from,
+                languages,
+            ) {
                 Ok(mut plan) => {
                     plan.content = known.map(|(_, classification)| classification.clone());
                     let facet = known.map(|(facet, _)| facet.clone());
@@ -3237,7 +3247,11 @@ impl AppUseCase {
             }
             // Each pair is read once, so the rounds end.
             for wanted in wanted {
-                self.prepare_transcode_proof(wanted).await;
+                if wanted.pictures {
+                    self.settle_transcode_picture_scan(&wanted.job_id).await;
+                } else {
+                    self.prepare_transcode_proof(wanted).await;
+                }
             }
         }
     }
@@ -3563,13 +3577,15 @@ impl AppUseCase {
                 let worker_id = worker_id.to_string();
                 let view = views_by_id[worker_id.as_str()];
                 let job = job.clone();
-                if needs_proof(&queue, &job, &worker_id) {
+                let pictures = job.plan.scan_pending.is_some();
+                if pictures || needs_proof(&queue, &job, &worker_id) {
                     // The job stays queued for this round and the worker is
                     // kept for it; the proof is taken with the lock released.
                     wanted.push(ProofWanted {
                         job_id: job.id.clone(),
                         worker_id: worker_id.clone(),
                         source_path: job.source_path.clone(),
+                        pictures,
                     });
                     busy.insert(worker_id);
                     continue;
@@ -3699,6 +3715,7 @@ impl AppUseCase {
                 job_id,
                 worker_id,
                 source_path,
+                ..
             } = wanted;
             let mappings = match self
                 .transcode_storage_mappings_for(&executor_ref(&worker_id))
@@ -4102,6 +4119,7 @@ impl AppUseCase {
                     job_id: job.id.clone(),
                     worker_id: worker_id.to_string(),
                     source_path: job.source_path.clone(),
+                    pictures: false,
                 })
             })
         };
@@ -5064,6 +5082,7 @@ impl AppUseCase {
             let mut job = job;
             job.output_path = Some(output_text);
             let request = AssemblyRequest {
+                check: output_check::assembly_check(&job),
                 job_id: job.id.clone(),
                 video_segments: segments,
                 metadata: (side.is_none() && job.plan.join_reads_source_metadata()).then(|| {

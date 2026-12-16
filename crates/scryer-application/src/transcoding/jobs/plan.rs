@@ -556,6 +556,11 @@ pub struct TranscodePlan {
     /// analysis the plan was composed from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_timing: Option<super::output_check::SourceTiming>,
+    /// The video stream whose pictures are read again before the job
+    /// starts, as [`compose_scan_later`] left it; `None` once settled and
+    /// for every plan composed whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scan_pending: Option<u32>,
 }
 
 /// What every copy pass of a disc job asks of the executor.
@@ -976,6 +981,51 @@ pub fn compose_from(
     produced_from: Option<&AnalysisDetails>,
     keep_languages: &[String],
 ) -> AppResult<TranscodePlan> {
+    compose_scanned(profile, source, produced_from, keep_languages, false)
+}
+
+/// [`compose_from`] for a job queued with others, whose source a re-read
+/// must settle before it starts: a video the analysis cannot say is
+/// progressive ([`refusal::SOURCE_SCAN_UNKNOWN`]) is planned as the rest,
+/// and the plan's [`TranscodePlan::scan_pending`] names it. Its pictures
+/// are read again when the job is about to start ([`settle_picture_scan`]).
+pub fn compose_scan_later(
+    profile: &TranscodeProfile,
+    source: &AnalysisDetails,
+    produced_from: Option<&AnalysisDetails>,
+    keep_languages: &[String],
+) -> AppResult<TranscodePlan> {
+    compose_scanned(profile, source, produced_from, keep_languages, true)
+}
+
+/// What a re-read of a [`TranscodePlan::scan_pending`] source settles: the
+/// plan with the scan's notice, if any, and the stream no longer pending;
+/// or the refusal that holds the job.
+pub fn settle_picture_scan(
+    mut plan: TranscodePlan,
+    source: &AnalysisDetails,
+) -> AppResult<TranscodePlan> {
+    let Some(index) = plan.scan_pending.take() else {
+        return Ok(plan);
+    };
+    let stream = source.streams.get(index as usize).ok_or_else(|| {
+        AppError::validation_refused_with_facts(
+            refusal::SOURCE_SCAN_UNKNOWN,
+            "The source no longer has the video stream its plan was made for.",
+            vec![RefusalFact::new(refusal::STREAM_FACT, index.to_string())],
+        )
+    })?;
+    plan.notices.extend(picture_scan_check(index, stream)?);
+    Ok(plan)
+}
+
+fn compose_scanned(
+    profile: &TranscodeProfile,
+    source: &AnalysisDetails,
+    produced_from: Option<&AnalysisDetails>,
+    keep_languages: &[String],
+    scan_later: bool,
+) -> AppResult<TranscodePlan> {
     if profile.encoder != TranscodeEncoder::RemoteWorker {
         return Err(AppError::validation_refused(
             refusal::EXECUTOR_UNAVAILABLE,
@@ -1009,6 +1059,7 @@ pub fn compose_from(
     let mut tracks = Vec::new();
     let mut notices = Vec::new();
     let mut video = None;
+    let mut scan_pending = None;
     let mut cover_streams = false;
     for (index, stream) in source.streams.iter().enumerate() {
         let index = stream_index(index)?;
@@ -1025,7 +1076,17 @@ pub fn compose_from(
             }
             StreamKind::Video if Some(index) == main_video => match &profile.video {
                 Some(settings) => {
-                    let scan = picture_scan_check(index, stream)?;
+                    let scan = match picture_scan_check(index, stream) {
+                        Err(error)
+                            if scan_later
+                                && error.validation_reason()
+                                    == Some(refusal::SOURCE_SCAN_UNKNOWN) =>
+                        {
+                            scan_pending = Some(index);
+                            None
+                        }
+                        other => other?,
+                    };
                     video = Some(plan_video(index, stream, settings, source)?);
                     notices.extend(encode_notices(stream, source));
                     notices.extend(scan);
@@ -1107,6 +1168,7 @@ pub fn compose_from(
         duration_us: duration_us(source),
         remux: None,
         source_timing: Some(source_timing),
+        scan_pending,
     })
 }
 
@@ -2530,6 +2592,7 @@ pub fn compose_disc(
         duration_us: (ticks > 0).then(|| ticks.saturating_mul(1_000_000) / 45_000),
         remux: Some(PlanRemux { lpcm }),
         source_timing: None,
+        scan_pending: None,
     })
 }
 
@@ -2849,6 +2912,7 @@ mod tests {
             &TranscodePlan {
                 remux: None,
                 source_timing: None,
+                scan_pending: None,
                 profile: super::tests_snapshot(),
                 source_format: PlannedSourceFormat::Matroska,
                 video: Some(video),
@@ -2992,6 +3056,7 @@ mod tests {
         TranscodePlan {
             remux: None,
             source_timing: None,
+            scan_pending: None,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video,
@@ -3416,6 +3481,7 @@ mod tests {
         let plan = TranscodePlan {
             remux: None,
             source_timing: None,
+            scan_pending: None,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video: Some(video),
@@ -4492,6 +4558,7 @@ mod tests {
         let plan = TranscodePlan {
             remux: None,
             source_timing: None,
+            scan_pending: None,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video: Some(video),
