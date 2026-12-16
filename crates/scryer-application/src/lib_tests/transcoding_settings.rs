@@ -1,5 +1,5 @@
 use super::*;
-use crate::transcoding::UpdateTranscodeSettings;
+use crate::transcoding::TranscodeSettings;
 use crate::transcoding::refusal;
 use crate::transcoding::schedule::{TranscodeBlock, TranscodeSchedule, TranscodeWindow};
 use scryer_domain::ScheduleWeekday;
@@ -12,8 +12,8 @@ fn window(days: &[ScheduleWeekday], start: &str, end: &str) -> TranscodeWindow {
     }
 }
 
-fn update(paused: bool, windows: Vec<TranscodeWindow>) -> UpdateTranscodeSettings {
-    UpdateTranscodeSettings {
+fn update(paused: bool, windows: Vec<TranscodeWindow>) -> TranscodeSettings {
+    TranscodeSettings {
         paused,
         schedule: TranscodeSchedule { windows },
     }

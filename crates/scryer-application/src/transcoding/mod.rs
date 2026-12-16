@@ -22,5 +22,4 @@ pub mod trials;
 
 pub use settings::{
     TRANSCODE_PAUSED_KEY, TRANSCODE_SCHEDULE_KEY, TranscodeSettings, TranscodeSettingsState,
-    UpdateTranscodeSettings,
 };

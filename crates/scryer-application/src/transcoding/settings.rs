@@ -19,9 +19,6 @@ pub struct TranscodeSettings {
     pub schedule: TranscodeSchedule,
 }
 
-/// The settings to save.
-pub type UpdateTranscodeSettings = TranscodeSettings;
-
 /// The settings with the allowance they give at the moment they were read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscodeSettingsState {
@@ -69,7 +66,7 @@ impl AppUseCase {
     pub async fn update_transcode_settings(
         &self,
         actor: &User,
-        input: UpdateTranscodeSettings,
+        input: TranscodeSettings,
     ) -> AppResult<TranscodeSettingsState> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;

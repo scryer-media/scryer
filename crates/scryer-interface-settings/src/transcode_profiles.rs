@@ -997,7 +997,7 @@ impl TranscodeProfileMutations {
         let actor = actor_from_ctx(ctx)?;
         app.update_transcode_settings(
             &actor,
-            transcoding::UpdateTranscodeSettings {
+            transcoding::TranscodeSettings {
                 paused: input.paused,
                 schedule: transcoding::schedule::TranscodeSchedule {
                     windows: input.windows.into_iter().map(Into::into).collect(),
