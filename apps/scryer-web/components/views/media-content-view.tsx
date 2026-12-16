@@ -679,18 +679,54 @@ function TitleContextMoreLikeThisStrip({
   );
 }
 
+const CATALOG_DISCOVER_COLLAPSED_KEY = "scryer.catalogDiscoverCollapsed";
+
+function readCatalogDiscoverCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(CATALOG_DISCOVER_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function useCatalogDiscoverCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = React.useState(
+    readCatalogDiscoverCollapsed,
+  );
+  const toggle = React.useCallback(() => {
+    setCollapsed((current) => {
+      const next = !current;
+      try {
+        window.localStorage.setItem(
+          CATALOG_DISCOVER_COLLAPSED_KEY,
+          next ? "1" : "0",
+        );
+      } catch {
+        // Storage is unavailable; the choice lasts for this visit only.
+      }
+      return next;
+    });
+  }, []);
+  return [collapsed, toggle];
+}
+
 function TitleContextForYouPanel({
   discoveryGroups,
   view,
   canManageTitle,
   canRequestMedia,
   onDiscoveryAction,
+  collapsed = false,
+  onToggleCollapsed,
 }: {
   discoveryGroups: CatalogDiscoveryGroup[];
   view: ViewId;
   canManageTitle: boolean;
   canRequestMedia: boolean;
   onDiscoveryAction: (item: CatalogDiscoveryItem) => void;
+  /** Collapsing is offered only when a toggle is given. */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }) {
   const t = useTranslate();
   const recommendationGroups = React.useMemo(
@@ -698,25 +734,50 @@ function TitleContextForYouPanel({
     [discoveryGroups, t, view],
   );
 
+  const heading = (
+    <>
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.32),rgba(155,91,255,0.2))] text-[var(--scry-accent-text)]">
+        <Sparkles className="h-[18px] w-[18px]" />
+      </div>
+      <span className="min-w-0 flex-1 text-[16px] font-semibold text-[var(--scry-ink2)]">
+        {t("title.contextForYouTitle")}
+      </span>
+    </>
+  );
+
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto bg-[var(--scry-surf)] p-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.035),inset_0_0_0_1px_rgba(var(--scry-accent-rgb),0.035)]">
+    <div
+      className={cn(
+        "relative flex min-h-0 flex-col bg-[var(--scry-surf)] p-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.035),inset_0_0_0_1px_rgba(var(--scry-accent-rgb),0.035)]",
+        collapsed ? "shrink-0" : "flex-1 overflow-y-auto",
+      )}
+    >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(var(--scry-accent-rgb),0.34),transparent)]"
       />
-      <div className="flex items-center gap-3">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.32),rgba(155,91,255,0.2))] text-[var(--scry-accent-text)]">
-          <Sparkles className="h-[18px] w-[18px]" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-[16px] font-semibold text-[var(--scry-ink2)]">
-            {t("title.contextForYouTitle")}
-          </p>
-        </div>
-      </div>
+      {onToggleCollapsed ? (
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          onClick={onToggleCollapsed}
+          className="-m-1 flex items-center gap-3 rounded-[12px] p-1 text-left transition-colors hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+        >
+          {heading}
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              "mr-1 h-4 w-4 shrink-0 text-[var(--scry-muted3)] transition-transform",
+              collapsed && "-rotate-90",
+            )}
+          />
+        </button>
+      ) : (
+        <div className="flex items-center gap-3">{heading}</div>
+      )}
 
-      {recommendationGroups.length === 0 ? (
-        <div className="flex min-h-[42rem] flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+      {collapsed ? null : recommendationGroups.length === 0 ? (
+        <div className="flex min-h-[12rem] flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
           <div className="flex size-12 items-center justify-center rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[var(--scry-muted2)]">
             <LayoutList className="h-5 w-5" />
           </div>
@@ -730,7 +791,7 @@ function TitleContextForYouPanel({
           </div>
         </div>
       ) : (
-        <div className="mt-5 min-h-[42rem] space-y-5">
+        <div className="mt-5 space-y-5">
           {recommendationGroups.map((group) => (
             <section
               key={group.id}
@@ -1247,6 +1308,8 @@ function TitleContextPanel({
       ),
     [title?.wantedItems],
   );
+  const [discoverCollapsed, toggleDiscoverCollapsed] =
+    useCatalogDiscoverCollapsed();
   const panelClassName = cn(
     "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1024px]:overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
     className,
@@ -1374,15 +1437,22 @@ function TitleContextPanel({
           onToggleQuickStatus={onToggleQuickStatus}
           onClearQuickFilters={onClearQuickFilters}
           onCollapse={onCollapseCatalogRail}
-          className="shrink-0 border-b border-[var(--scry-border2)]"
+          className="min-h-0 flex-1 border-b border-[var(--scry-border2)]"
         />
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div
+          className={cn(
+            "flex min-h-0 overflow-hidden",
+            discoverCollapsed ? "shrink-0" : "flex-1",
+          )}
+        >
           <TitleContextForYouPanel
             discoveryGroups={discoveryGroups}
             view={view}
             canManageTitle={canManageTitle}
             canRequestMedia={canRequestMedia}
             onDiscoveryAction={onDiscoveryAction}
+            collapsed={discoverCollapsed}
+            onToggleCollapsed={toggleDiscoverCollapsed}
           />
         </div>
       </aside>
