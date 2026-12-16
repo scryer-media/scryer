@@ -24,6 +24,7 @@ pub mod parked;
 pub mod refusal;
 pub mod release;
 
+use crate::transcoding::started_workers::is_started_worker_id;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -395,12 +396,12 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     /// the connection ends. `peer` says where it runs, for the log.
     async fn serve_started(
         &self,
-        seat: crate::transcoding::ssh_workers::StartedWorker,
+        seat: crate::transcoding::started_workers::StartedWorker,
         peer: String,
-        io: Box<dyn crate::transcoding::ssh_workers::WorkerStream>,
+        io: Box<dyn crate::transcoding::started_workers::WorkerStream>,
     ) -> AppResult<()> {
         let _ = (seat, peer, io);
-        Err(crate::transcoding::ssh_workers::link_down())
+        Err(crate::transcoding::started_workers::link_down())
     }
 }
 
@@ -584,7 +585,7 @@ impl AppUseCase {
             .ok_or_else(|| not_found(id))
     }
 
-    async fn transcode_worker_view(&self, id: &str) -> AppResult<TranscodeWorkerView> {
+    pub(crate) async fn transcode_worker_view(&self, id: &str) -> AppResult<TranscodeWorkerView> {
         let worker = self.transcode_worker(id).await?;
         let latest = self.services.config.transcode_worker_releases.latest();
         let live = self.services.config.transcode_worker_connections.live();
@@ -601,6 +602,7 @@ impl AppUseCase {
     }
 
     /// Every registered worker, with the newest release as last looked up.
+    /// A worker Scryer starts itself is shown with what starts it, not here.
     pub async fn list_transcode_workers(&self, actor: &User) -> AppResult<TranscodeWorkers> {
         self.list_transcode_workers_with(actor, false).await
     }
@@ -635,6 +637,7 @@ impl AppUseCase {
             .list()
             .await?
             .into_iter()
+            .filter(|worker| !is_started_worker_id(&worker.id))
             .map(|worker| {
                 let live = live.get(&worker.id);
                 let parked_jobs = parked

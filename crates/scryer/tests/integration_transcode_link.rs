@@ -1960,19 +1960,16 @@ fn ssh_host_files(dir: &Path) -> (PathBuf, PathBuf, PathBuf) {
     (scratch, ffmpeg, worker)
 }
 
-/// The worker with this id as listed, once it is.
-async fn listed_if_any(
+/// The worker an SSH host runs, as its host shows it.
+async fn host_worker(
     ctx: &TestContext,
     admin: &scryer_domain::User,
-    id: &str,
+    host_id: &str,
 ) -> Option<TranscodeWorkerView> {
     ctx.app
-        .list_transcode_workers(admin)
+        .transcode_ssh_host_worker(admin, host_id)
         .await
-        .expect("listed")
-        .workers
-        .into_iter()
-        .find(|view| view.worker.id == id)
+        .expect("the host's worker")
 }
 
 /// Whether the worker's scratch folder is free: no worker process holds
@@ -2067,14 +2064,14 @@ async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_
     let runner = {
         let app = ctx.app.clone();
         let stop = runner_stop.clone();
-        let host_id = host.id.clone();
+        let host = host.clone();
         let script = worker_script.to_string_lossy().into_owned();
-        tokio::spawn(async move { app.run_ssh_worker(&host_id, &script, stop).await })
+        tokio::spawn(async move { app.run_ssh_worker(&host, &script, stop).await })
     };
 
     // The started worker checks in as the host's own worker record.
     wait_until("the started worker to check in", || async {
-        listed_if_any(&ctx, &admin, &host.id)
+        host_worker(&ctx, &admin, &host.id)
             .await
             .is_some_and(|view| view.connected && view.status == WorkerStatus::Seen)
     })
@@ -2100,8 +2097,7 @@ async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_
     let (copy, _) = ctx.transcode_joined_copy(&ended.id);
     let joined = std::fs::read(&copy).expect("joined file");
     assert_eq!(ended.output_size, Some(joined.len() as u64));
-    // A remote-worker profile runs only on a worker, and the host's is the
-    // only one.
+    // The host's worker is shown with the host, not among enrolled workers.
     let workers: Vec<String> = ctx
         .app
         .list_transcode_workers(&admin)
@@ -2111,11 +2107,15 @@ async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_
         .into_iter()
         .map(|view| view.worker.id)
         .collect();
-    assert_eq!(workers, [host.id.clone()]);
+    assert!(workers.is_empty(), "{workers:?}");
 
     // A session that ends is opened again, and the host's worker started
     // again presents the same key.
-    let first_key = listed(&ctx, &admin, &host.id).await.worker.public_key;
+    let first_key = host_worker(&ctx, &admin, &host.id)
+        .await
+        .expect("the host's worker")
+        .worker
+        .public_key;
     assert!(first_key.is_some());
     server.drop_connections();
     let started = |count: usize| {
@@ -2131,12 +2131,18 @@ async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_
                 .filter(|command| command.contains("--link-stdio"))
                 .count()
                 == count
-                && listed(ctx, admin, &host_id).await.connected
+                && host_worker(ctx, admin, &host_id)
+                    .await
+                    .is_some_and(|view| view.connected)
         }
     };
     wait_until("the worker to be started again", || started(2)).await;
     assert_eq!(
-        listed(&ctx, &admin, &host.id).await.worker.public_key,
+        host_worker(&ctx, &admin, &host.id)
+            .await
+            .expect("the host's worker")
+            .worker
+            .public_key,
         first_key
     );
 
@@ -2160,7 +2166,10 @@ async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_
     })
     .await;
     wait_until("the worker to be disconnected", || async {
-        !listed(&ctx, &admin, &host.id).await.connected
+        !host_worker(&ctx, &admin, &host.id)
+            .await
+            .expect("the host's worker")
+            .connected
     })
     .await;
 

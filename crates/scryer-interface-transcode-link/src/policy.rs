@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use scryer_application::AppUseCase;
-use scryer_application::transcoding::ssh_workers::StartedWorker;
+use scryer_application::transcoding::started_workers::StartedWorker;
 use scryer_application::transcoding::workers::{WorkerEnrolOutcome, WorkerEnrolment};
 use scryer_transcode_link::ErrorKind;
 use scryer_transcode_link::handshake::{ServerPolicy, WorkerRecord};
