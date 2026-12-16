@@ -522,6 +522,9 @@ impl AppUseCase {
             .transcode_executors
             .remove_ssh_host(id)
             .await?;
+        // The host's worker goes with it.
+        self.remove_started_worker(&crate::transcoding::ssh_hosts::dispatch::executor_id(id))
+            .await?;
         info!(ssh_host_id = %id, "removed an SSH transcode host");
         self.ring_transcode_queue();
         Ok(())

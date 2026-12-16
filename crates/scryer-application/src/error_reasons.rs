@@ -7217,6 +7217,14 @@ mod tests {
                 crate::transcoding::ssh_hosts::refusal::ALL,
             ),
             (
+                "TRANSCODE_STARTED_WORKER_",
+                crate::transcoding::started_workers::refusal::ALL,
+            ),
+            (
+                "TRANSCODE_SSH_WORKER_",
+                crate::transcoding::ssh_workers::refusal::ALL,
+            ),
+            (
                 "TRANSCODE_LOCAL_FFMPEG_",
                 crate::transcoding::local_ffmpeg::refusal::ALL,
             ),

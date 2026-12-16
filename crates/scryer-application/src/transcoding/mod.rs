@@ -19,6 +19,7 @@ pub mod local_ffmpeg;
 pub mod local_worker;
 pub mod ssh_hosts;
 pub mod ssh_workers;
+pub mod started_workers;
 pub mod storage_mappings;
 pub mod threads;
 pub mod trials;

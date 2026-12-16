@@ -35,7 +35,7 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use scryer_application::AppUseCase;
-use scryer_application::transcoding::ssh_workers::{self, StartedWorker, WorkerStream};
+use scryer_application::transcoding::started_workers::{self, StartedWorker, WorkerStream};
 use scryer_application::transcoding::trials::TrialUnavailable;
 use scryer_application::transcoding::workers::{
     self, LiveTranscodeWorker, TranscodeWorkerConnections,
@@ -253,7 +253,7 @@ impl TranscodeWorkerConnections for TranscodeLink {
         peer: String,
         io: Box<dyn WorkerStream>,
     ) -> scryer_application::AppResult<()> {
-        let serving = self.serving.get().ok_or_else(ssh_workers::link_down)?;
+        let serving = self.serving.get().ok_or_else(started_workers::link_down)?;
         let policy = StartedPolicy::new(serving.app.clone(), self.registry.clone(), seat);
         serve_one(
             io,
@@ -264,12 +264,7 @@ impl TranscodeWorkerConnections for TranscodeLink {
             serving.handler.clone(),
         )
         .await
-        .map_err(|error| {
-            scryer_application::AppError::validation_refused(
-                ssh_workers::refusal::HANDSHAKE_FAILED,
-                format!("The worker started over SSH did not link: {error}"),
-            )
-        })
+        .map_err(started_link_error)
     }
 
     async fn run_trial(
@@ -305,6 +300,26 @@ async fn await_trial(
         Ok(Err(_)) => Err(TrialUnavailable::LinkDropped),
         Err(_) => Err(TrialUnavailable::DeadlinePassed),
     }
+}
+
+/// A started worker's failed link, as a reason code.
+fn started_link_error(error: scryer_transcode_link::LinkError) -> scryer_application::AppError {
+    use scryer_transcode_link::ErrorKind;
+    use started_workers::refusal;
+    let reason = if error.protocol().is_some() {
+        refusal::PROTOCOL_MISMATCH
+    } else {
+        match error.kind() {
+            ErrorKind::WorkerUnknown => refusal::KEY_MISMATCH,
+            ErrorKind::WorkerRevoked => refusal::REVOKED,
+            ErrorKind::ProtocolTooOld | ErrorKind::ProtocolTooNew => refusal::PROTOCOL_MISMATCH,
+            _ => refusal::HANDSHAKE_FAILED,
+        }
+    };
+    scryer_application::AppError::validation_refused(
+        reason,
+        format!("The started worker did not link: {error}"),
+    )
 }
 
 #[cfg(test)]
