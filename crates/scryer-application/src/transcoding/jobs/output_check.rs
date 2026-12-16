@@ -30,7 +30,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use scryer_media_types::{AnalysisDetails, StreamIdSource, StreamKind};
 use serde::{Deserialize, Serialize};
 
-use super::plan::PlannedSourceFormat;
+use super::plan::{PlannedSourceFormat, PlannedTurn};
 
 /// The least difference, in ns, the check refuses.
 const TOLERANCE_NS: f64 = 500_000_000.0;
@@ -141,6 +141,9 @@ pub struct OutputCheck {
     pub tracks: Vec<u32>,
     /// The source video stream the pass encodes; `None` when it is copied.
     pub encoded: Option<u32>,
+    /// The display turn the encoded video must carry; `None` when the
+    /// plan knows of none, and then any pose passes.
+    pub turn: Option<PlannedTurn>,
 }
 
 /// One track of the joined file, as the join wrote it; times in ns.
@@ -149,6 +152,8 @@ pub struct OutputTrackTiming {
     pub packets: u64,
     pub first_ns: Option<i64>,
     pub last_ns: Option<i64>,
+    /// The display turn the track's entry states.
+    pub turn: Option<PlannedTurn>,
 }
 
 /// Each source stream's block timestamps at its edges, in ns, as read from
@@ -195,6 +200,8 @@ pub const CHECK_PACKETS: &str = "packets";
 pub const CHECK_SEGMENTS: &str = "segments";
 /// A copied track does not hold the packets served of its source track.
 pub const CHECK_CONTENT: &str = "content";
+/// The encoded video does not carry the source's display turn.
+pub const CHECK_TURN: &str = "turn";
 
 /// A track of the joined file that copies a source track: checked against
 /// the source bytes its run was served.
@@ -223,6 +230,21 @@ impl OutputCheck {
                 check: CHECK_TRACKS,
                 source: self.tracks.len().to_string(),
                 output: tracks.len().to_string(),
+            });
+        }
+        if let Some(turn) = self.turn
+            && let Some(at) = self
+                .encoded
+                .and_then(|v| self.tracks.iter().position(|s| *s == v))
+            && !tracks[at].turn.is_some_and(|t| t.same(turn))
+        {
+            return Verdict::Differs(TrackMismatch {
+                stream: self.encoded,
+                check: CHECK_TURN,
+                source: turn.degrees().to_string(),
+                output: tracks[at]
+                    .turn
+                    .map_or_else(|| "none".to_string(), |t| t.degrees().to_string()),
             });
         }
         let timing = &self.timing;
@@ -371,6 +393,7 @@ mod tests {
                 },
                 tracks: vec![0, 1, 2],
                 encoded: Some(0),
+                turn: None,
             }
         }
 
@@ -409,16 +432,19 @@ mod tests {
                     packets: frames,
                     first_ns: Some(ns(video.0)),
                     last_ns: Some(ns(video.1)),
+                    turn: None,
                 },
                 OutputTrackTiming {
                     packets: 3000,
                     first_ns: Some(ns(self.audio.0)),
                     last_ns: Some(ns(self.audio.1)),
+                    turn: None,
                 },
                 OutputTrackTiming {
                     packets: 2,
                     first_ns: Some(ns(self.subtitle.0)),
                     last_ns: Some(ns(self.subtitle.1)),
+                    turn: None,
                 },
             ]
         }
@@ -628,6 +654,47 @@ mod tests {
             differs(check.verify(&empty, None)),
             (Some(0), CHECK_PACKETS)
         );
+    }
+
+    #[test]
+    fn the_encoded_video_must_carry_the_planned_turn() {
+        let clip = Clip {
+            video: (0.0, 59.96),
+            audio: (0.0, 59.98),
+            subtitle: (5.0, 50.0),
+        };
+        let turn = |d| PlannedTurn::from_degrees(d);
+        let mut check = clip.check();
+        let mut joined = clip.joined(None);
+
+        // No planned turn: any pose passes.
+        joined[0].turn = turn(-90.0);
+        assert_eq!(check.verify(&joined, None), Verdict::Matches);
+
+        check.turn = turn(90.0);
+        joined[0].turn = turn(450.0);
+        assert_eq!(check.verify(&joined, None), Verdict::Matches);
+        for (output, stated) in [(turn(-90.0), "-90"), (None, "none")] {
+            joined[0].turn = output;
+            let Verdict::Differs(m) = check.verify(&joined, None) else {
+                panic!("{stated}")
+            };
+            assert_eq!(
+                (m.stream, m.check, m.source.as_str(), m.output.as_str()),
+                (Some(0), CHECK_TURN, "90", stated)
+            );
+        }
+
+        // +180 and -180 are one turn.
+        check.turn = turn(-180.0);
+        joined[0].turn = turn(180.0);
+        assert_eq!(check.verify(&joined, None), Verdict::Matches);
+
+        // A turned copied track is not judged.
+        check.turn = turn(90.0);
+        joined[0].turn = turn(90.0);
+        joined[1].turn = turn(-90.0);
+        assert_eq!(check.verify(&joined, None), Verdict::Matches);
     }
 
     #[test]

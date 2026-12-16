@@ -5748,11 +5748,13 @@ impl crate::transcoding::jobs::TranscodeAssembler for ShortVideoAssembler {
             packets: frames,
             first_ns: Some(0),
             last_ns: Some((frames as i64 - 1) * frame),
+            turn: request.video_turn,
         }];
         tracks.extend((0..request.side_tracks).map(|_| OutputTrackTiming {
             packets: 3000,
             first_ns: Some(0),
             last_ns: Some(59_980_000_000),
+            turn: None,
         }));
         Ok(crate::transcoding::jobs::AssembledFile {
             size: 16,

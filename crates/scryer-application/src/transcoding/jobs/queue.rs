@@ -5473,6 +5473,7 @@ impl AppUseCase {
                 check: output_check::assembly_check(&job),
                 job_id: job.id.clone(),
                 video_segments: segments,
+                video_turn: job.plan.video.as_ref().and_then(|video| video.turn),
                 metadata: (side.is_empty() && job.plan.join_reads_source_metadata()).then(|| {
                     AssemblyMetadata {
                         source: PathBuf::from(&job.source_path),

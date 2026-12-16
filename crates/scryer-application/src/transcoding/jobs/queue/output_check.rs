@@ -23,6 +23,7 @@ pub(super) fn assembly_check(job: &TranscodeJob) -> Option<AssemblyCheck> {
             timing,
             tracks,
             encoded: job.plan.video.as_ref().map(|video| video.stream),
+            turn: job.plan.video.as_ref().and_then(|video| video.turn),
         },
         source: PathBuf::from(&job.source_path),
         run: job.run,

@@ -401,6 +401,58 @@ pub struct PlannedVideo {
     /// of the frames carries it into the encode.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub container_colour: bool,
+    /// The source video's display turn. The pass keeps the stored picture,
+    /// and the joined video track carries this turn whatever the worker's
+    /// ffmpeg wrote. `None` when the source states none, or a pose that is
+    /// not a plain turn (a mirror).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn: Option<PlannedTurn>,
+}
+
+/// A display turn, counter-clockwise as a display matrix states it, in
+/// thousandths of a degree and in (-180, 180].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct PlannedTurn(pub i32);
+
+/// Thousandths of a degree in a full turn.
+const FULL_TURN: i64 = 360_000;
+/// Thousandths of a degree within which two turns are the same: a display
+/// matrix is 16.16 fixed point.
+const SAME_TURN: i64 = 10;
+
+impl PlannedTurn {
+    /// The turn of `degrees`, or `None` for no turn at all.
+    pub fn from_degrees(degrees: f64) -> Option<Self> {
+        if !degrees.is_finite() {
+            return None;
+        }
+        let m = ((degrees * 1000.0).round() as i64).rem_euclid(FULL_TURN);
+        if m <= SAME_TURN || m >= FULL_TURN - SAME_TURN {
+            return None;
+        }
+        let folded = if m > FULL_TURN / 2 { m - FULL_TURN } else { m };
+        i32::try_from(folded).ok().map(Self)
+    }
+
+    pub fn degrees(self) -> f64 {
+        f64::from(self.0) / 1000.0
+    }
+
+    /// Whether `other` is the same turn, modulo a full turn.
+    pub fn same(self, other: Self) -> bool {
+        let d = (i64::from(self.0) - i64::from(other.0)).rem_euclid(FULL_TURN);
+        d.min(FULL_TURN - d) <= SAME_TURN
+    }
+}
+
+/// The display turn `stream` states, as its plan records it. A mirrored
+/// picture states none: the analysis reads no turn from a reflection.
+pub fn planned_turn(stream: &StreamDetail) -> Option<PlannedTurn> {
+    stream
+        .metadata
+        .rotation_degrees
+        .and_then(PlannedTurn::from_degrees)
 }
 
 /// The Dolby Vision profile an AV1 encode writes.
@@ -1921,6 +1973,7 @@ fn plan_video(
             },
         ),
         dolby_vision_dual_layer: dolby_vision && dolby_vision_dual_layer(stream),
+        turn: planned_turn(stream),
         container_colour: !dolby_vision_ipt
             && colour_of(stream).is_some()
             && stream.metadata.color.provenance != scryer_media_types::Provenance::Bitstream,
@@ -3492,6 +3545,7 @@ mod tests {
             dolby_vision_hrd: None,
             dolby_vision_dual_layer: false,
             container_colour: false,
+            turn: None,
         }
     }
 
@@ -4747,6 +4801,7 @@ mod tests {
             dolby_vision_hrd: None,
             dolby_vision_dual_layer: false,
             container_colour: false,
+            turn: None,
         };
         let rate = |source| bitrate_for(&video(source), PlannedEncoder::HevcVaapi, 1);
         // A low-rate source is not given more than it has.
@@ -6218,5 +6273,60 @@ mod tests {
         );
         note_encoder(&mut plan, None, Some(&executor(Some(1), true)));
         assert!(RunChoices::settled(&plan).x265_sao);
+    }
+
+    #[test]
+    fn the_plan_records_the_sources_display_turn_from_mov_and_matroska() {
+        let audio = crate::transcode_profiles::tests::simple_audio();
+        // The analysis states a turn in [-180, 180): a MOV matrix and a
+        // Matroska roll of 180 and 270 read as -180 and -90.
+        for container in ["mov,mp4,m4a,3gp,3g2,mj2", "matroska"] {
+            for (stated, planned) in [
+                (Some(90.0), Some(90_000)),
+                (Some(-180.0), Some(180_000)),
+                (Some(-90.0), Some(-90_000)),
+                (Some(270.0), Some(-90_000)),
+                (Some(-0.0), None),
+                (Some(360.0), None),
+                (None, None),
+            ] {
+                let mut video = video_stream(Some(10));
+                video.metadata.rotation_degrees = stated;
+                let mut source = source(vec![video, audio_stream(Some("eng"))]);
+                source.container_format = Some(container.into());
+                let plan =
+                    compose(&profile(intermediate_video(), audio.clone()), &source, &[]).unwrap();
+                let turn = plan.video.as_ref().unwrap().turn;
+                assert_eq!(turn.map(|t| t.0), planned, "{container} {stated:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_plan_without_a_turn_serializes_as_before() {
+        let video = keyed_video();
+        assert_eq!(video.turn, None);
+        let json = serde_json::to_value(&video).unwrap();
+        assert!(json.get("turn").is_none());
+        let turned = PlannedVideo {
+            turn: PlannedTurn::from_degrees(90.0),
+            ..video
+        };
+        let json = serde_json::to_value(&turned).unwrap();
+        assert_eq!(json["turn"], 90_000);
+        let back: PlannedVideo = serde_json::from_value(json).unwrap();
+        assert_eq!(back, turned);
+    }
+
+    #[test]
+    fn turns_are_the_same_modulo_a_full_turn() {
+        let turn = |d| PlannedTurn::from_degrees(d).unwrap();
+        assert_eq!(turn(-180.0), turn(180.0));
+        assert_eq!(turn(180.0).0, 180_000);
+        assert!(turn(90.0).same(turn(450.0)));
+        assert!(turn(180.0).same(turn(-179.995)));
+        assert!(!turn(90.0).same(turn(-90.0)));
+        assert_eq!(PlannedTurn::from_degrees(f64::NAN), None);
+        assert_eq!(PlannedTurn::from_degrees(0.004), None);
     }
 }

@@ -23,8 +23,8 @@ use async_trait::async_trait;
 use scryer_application::transcoding::jobs::pass_spec::pass_spec;
 use scryer_application::transcoding::jobs::plan::{
     PassOpus, PassPreset, PassRate, PassVideo, PlannedBitDepth, PlannedEncoder,
-    PlannedSourceFormat, PlannedSubtitle, PlannedSubtitleAction, PlannedTrack, TranscodePass,
-    X265Preset,
+    PlannedSourceFormat, PlannedSubtitle, PlannedSubtitleAction, PlannedTrack, PlannedTurn,
+    TranscodePass, X265Preset,
 };
 use scryer_application::transcoding::jobs::resume::{
     CutSide, HeldVideo, OpusGrid, PhaseReader, TrackMark, place_opus_tracks, starts_over,
@@ -164,8 +164,9 @@ fn pass(encoder: PlannedEncoder, grid: Option<OpusGrid>) -> TranscodePass {
             bit_depth: PlannedBitDepth::Ten,
             stream: Some(0),
             rate_cap: None,
-            pad_even: false,
+            crop_even: false,
             dolby_vision: false,
+            dolby_vision_dual_layer: false,
             tuning: Vec::new(),
         }),
         tracks: vec![
@@ -261,14 +262,23 @@ async fn join(job: &str, args: &Args, segments: Vec<PathBuf>, side: Vec<Assembly
         .assemble(AssemblyRequest {
             job_id: job.to_string(),
             video_segments: segments,
+            video_turn: source_turn(),
             side,
             side_tracks: 4,
             output: output.clone(),
             metadata: None,
+            check: None,
         })
         .await
         .unwrap_or_else(|failure| panic!("join {job}: {failure:?}"));
     output
+}
+
+/// The display turn the plan records for the source's video, as
+/// `RESUME_PROOF_TURN` states it in degrees counter-clockwise.
+fn source_turn() -> Option<PlannedTurn> {
+    let degrees = std::env::var("RESUME_PROOF_TURN").ok()?;
+    PlannedTurn::from_degrees(degrees.parse().expect("RESUME_PROOF_TURN is degrees"))
 }
 
 /// One line per packet: stream, dts, pts, duration, size, crc.

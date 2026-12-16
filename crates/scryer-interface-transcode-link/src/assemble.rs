@@ -18,6 +18,7 @@ use scryer_application::transcoding::jobs::output_check::{
     CHECK_CONTENT, EdgeFormat, OutputTrackTiming, SourceEdges, TrackMismatch, Verdict,
 };
 use scryer_application::transcoding::jobs::pass_spec::remux_track_outputs;
+use scryer_application::transcoding::jobs::plan::PlannedTurn;
 use scryer_application::transcoding::jobs::refusal;
 use scryer_application::transcoding::jobs::resume::{
     CutSideEnds, OpusGrid, PhaseAsk, PhaseMiss, PieceReadFailure, SegmentTimes, TrackMark,
@@ -612,6 +613,7 @@ fn track_timing(report: &JoinReport<()>) -> Vec<OutputTrackTiming> {
             last_ns: track
                 .last_timestamp
                 .map(|ticks| ticks.saturating_mul(scale)),
+            turn: track.turn.and_then(PlannedTurn::from_degrees),
         })
         .collect()
 }
@@ -707,6 +709,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
                 source: DiskInput(m.source.clone()),
                 attachments: m.attachments,
             }),
+            video_turn: request.video_turn.map(PlannedTurn::degrees),
             limits: JoinLimits::default(),
         };
         let failure = |error: JoinError| AssemblyFailure {
@@ -944,6 +947,7 @@ fn digest_reading_tracks(
                 last_ns: track
                     .last_timestamp
                     .map(|ticks| ticks.saturating_mul(scale)),
+                turn: track.turn.and_then(PlannedTurn::from_degrees),
             })
             .collect()
     });
@@ -1037,6 +1041,7 @@ mod tests {
                 check: None,
                 job_id: "synthetic-job".into(),
                 video_segments: vec![a, b],
+                video_turn: None,
                 side: vec![AssemblySide::whole(side, 1)],
                 side_tracks: 1,
                 output: output.clone(),
@@ -1061,6 +1066,43 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_joined_video_carries_the_planned_turn_and_refuses_another() {
+        let dir = scratch("turn");
+        let a = dir.join("r1-s0.mkv");
+        let b = dir.join("r1-s1.mkv");
+        std::fs::write(&a, segment(0, 5)).unwrap();
+        std::fs::write(&b, segment(5, 5)).unwrap();
+        let request = |turn: f64, output: &str| AssemblyRequest {
+            check: None,
+            job_id: "synthetic-job".into(),
+            video_segments: vec![a.clone(), b.clone()],
+            video_turn: PlannedTurn::from_degrees(turn),
+            side: Vec::new(),
+            side_tracks: 0,
+            output: dir.join(output),
+            metadata: None,
+        };
+        let file = MatroskaJoinAssembler
+            .assemble(request(270.0, "r1-joined.mkv"))
+            .await
+            .expect("joined");
+        let tracks = file.tracks.expect("the join's tracks");
+        assert_eq!(tracks[0].turn, PlannedTurn::from_degrees(-90.0));
+
+        // A segment already stating another turn is refused.
+        std::fs::copy(dir.join("r1-joined.mkv"), &b).unwrap();
+        let failure = MatroskaJoinAssembler
+            .assemble(request(90.0, "r2-joined.mkv"))
+            .await
+            .expect_err("another turn");
+        assert_eq!(
+            failure.code.as_deref(),
+            Some(scryer_matroska_join::reasons::TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH)
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
     async fn with_the_video_copied_the_side_stream_is_the_file() {
         let dir = scratch("copied");
         let side = dir.join("r1-side.mkv");
@@ -1073,6 +1115,7 @@ mod tests {
                 check: None,
                 job_id: "synthetic-job".into(),
                 video_segments: vec![],
+                video_turn: None,
                 side: vec![AssemblySide::whole(side.clone(), 1)],
                 side_tracks: 1,
                 output: output.clone(),
@@ -1131,6 +1174,7 @@ mod tests {
             },
             tracks: vec![0, 1],
             encoded: None,
+            turn: None,
         };
         let joined = MatroskaJoinAssembler
             .assemble(AssemblyRequest {
@@ -1142,6 +1186,7 @@ mod tests {
                 }),
                 job_id: "synthetic-job".into(),
                 video_segments: vec![],
+                video_turn: None,
                 side: vec![AssemblySide::whole(side, 2)],
                 side_tracks: 2,
                 output: output.clone(),
@@ -1249,6 +1294,7 @@ mod tests {
                                 timing: SourceTiming::default(),
                                 tracks: vec![0, 1],
                                 encoded: None,
+                                turn: None,
                             },
                             source: check.source.clone(),
                             run: 1,
@@ -1256,6 +1302,7 @@ mod tests {
                         }),
                         job_id: job.into(),
                         video_segments: vec![],
+                        video_turn: None,
                         side: vec![AssemblySide::whole(side, 2)],
                         side_tracks: 2,
                         output,
@@ -1307,6 +1354,7 @@ mod tests {
                 check: None,
                 job_id: "synthetic-job".into(),
                 video_segments: vec![a],
+                video_turn: None,
                 side: Vec::new(),
                 side_tracks: 0,
                 output: output.clone(),
@@ -1342,6 +1390,7 @@ mod tests {
                 check: None,
                 job_id: "synthetic-job".into(),
                 video_segments: vec![a.clone()],
+                video_turn: None,
                 side: Vec::new(),
                 side_tracks: 0,
                 output: output.clone(),
@@ -1359,6 +1408,7 @@ mod tests {
                 check: None,
                 job_id: "synthetic-job".into(),
                 video_segments: vec![a],
+                video_turn: None,
                 side: Vec::new(),
                 side_tracks: 0,
                 output: output.clone(),
