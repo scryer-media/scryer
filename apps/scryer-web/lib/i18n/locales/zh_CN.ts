@@ -14552,7 +14552,7 @@ const zh_CN: LocaleDictionary = {
     "SSH 主机通过 SSH 隧道代理连接，但尚未设置任何此类代理。",
   "transcoding.sshHosts.openProxies": "设置代理",
   "transcoding.sshHosts.enabledFor": "启用 {{name}}",
-  "transcoding.sshHosts.proxyMissing": "一个已不存在的代理",
+  "transcoding.sshHosts.proxyRemoved": "代理已删除",
   "transcoding.sshHosts.proxyMissingHelp":
     "此主机使用的代理已不存在。请编辑主机并选择其他代理。",
   "transcoding.sshHosts.proxyOffHelp":

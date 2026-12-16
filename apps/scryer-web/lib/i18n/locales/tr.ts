@@ -15925,7 +15925,7 @@ const tr: LocaleDictionary = {
     "Bir SSH ana makinesine bir SSH tüneli proksisi üzerinden erişilir ve henüz hiçbiri ayarlanmadı.",
   "transcoding.sshHosts.openProxies": "Proksileri ayarla",
   "transcoding.sshHosts.enabledFor": "Etkin: {{name}}",
-  "transcoding.sshHosts.proxyMissing": "artık var olmayan bir proksi",
+  "transcoding.sshHosts.proxyRemoved": "Proksi kaldırıldı",
   "transcoding.sshHosts.proxyMissingHelp":
     "Bu ana makinenin kullandığı proksi artık yok. Ana makineyi düzenleyip başka bir tane seçin.",
   "transcoding.sshHosts.proxyOffHelp":

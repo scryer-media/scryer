@@ -585,7 +585,7 @@ export function TranscodeSshHostsPanel() {
                         }
                       >
                         {host.proxyName ??
-                          t("transcoding.sshHosts.proxyMissing")}
+                          t("transcoding.sshHosts.proxyRemoved")}
                       </TableCell>
                       <TableCell className="break-all font-mono text-xs text-[var(--scry-ink2)]">
                         {host.ffmpegPath}

@@ -15982,7 +15982,7 @@ const cs: LocaleDictionary = {
     "K SSH hostiteli se připojuje přes SSH tunel proxy a zatím žádná není nastavena.",
   "transcoding.sshHosts.openProxies": "Nastavit proxy servery",
   "transcoding.sshHosts.enabledFor": "{{name}} zapnuto",
-  "transcoding.sshHosts.proxyMissing": "proxy, která již neexistuje",
+  "transcoding.sshHosts.proxyRemoved": "Proxy odstraněna",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxy, kterou tento hostitel používal, již neexistuje. Upravte hostitele a vyberte jinou.",
   "transcoding.sshHosts.proxyOffHelp":

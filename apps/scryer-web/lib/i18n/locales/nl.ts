@@ -16246,7 +16246,7 @@ const nl: LocaleDictionary = {
     "Een SSH-host wordt bereikt via een SSH-tunnelproxy, en er is er nog geen ingesteld.",
   "transcoding.sshHosts.openProxies": "Proxy's instellen",
   "transcoding.sshHosts.enabledFor": "{{name}} ingeschakeld",
-  "transcoding.sshHosts.proxyMissing": "een proxy die niet meer bestaat",
+  "transcoding.sshHosts.proxyRemoved": "Proxy verwijderd",
   "transcoding.sshHosts.proxyMissingHelp":
     "De proxy die deze host gebruikte bestaat niet meer. Bewerk de host en kies een andere.",
   "transcoding.sshHosts.proxyOffHelp":

@@ -14589,7 +14589,7 @@ const zh_TW: LocaleDictionary = {
     "SSH 主機透過 SSH 通道代理連線，但尚未設定任何此類代理。",
   "transcoding.sshHosts.openProxies": "設定代理",
   "transcoding.sshHosts.enabledFor": "啟用 {{name}}",
-  "transcoding.sshHosts.proxyMissing": "一個已不存在的代理",
+  "transcoding.sshHosts.proxyRemoved": "代理已刪除",
   "transcoding.sshHosts.proxyMissingHelp":
     "此主機使用的代理已不存在。請編輯主機並選擇其他代理。",
   "transcoding.sshHosts.proxyOffHelp":

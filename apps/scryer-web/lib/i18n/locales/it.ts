@@ -16401,7 +16401,7 @@ const it: LocaleDictionary = {
     "Un host SSH si raggiunge tramite un proxy tunnel SSH, e non ne è ancora configurato nessuno.",
   "transcoding.sshHosts.openProxies": "Configura i proxy",
   "transcoding.sshHosts.enabledFor": "{{name}} attivo",
-  "transcoding.sshHosts.proxyMissing": "un proxy che non esiste più",
+  "transcoding.sshHosts.proxyRemoved": "Proxy rimosso",
   "transcoding.sshHosts.proxyMissingHelp":
     "Il proxy usato da questo host non esiste più. Modifica l'host e scegline un altro.",
   "transcoding.sshHosts.proxyOffHelp":

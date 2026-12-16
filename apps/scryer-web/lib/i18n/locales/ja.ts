@@ -16175,7 +16175,7 @@ const ja: LocaleDictionary = {
     "SSH ホストには SSH トンネルプロキシ経由で接続しますが、まだ設定されていません。",
   "transcoding.sshHosts.openProxies": "プロキシを設定",
   "transcoding.sshHosts.enabledFor": "{{name}} を有効化",
-  "transcoding.sshHosts.proxyMissing": "存在しなくなったプロキシ",
+  "transcoding.sshHosts.proxyRemoved": "プロキシは削除済み",
   "transcoding.sshHosts.proxyMissingHelp":
     "このホストが使っていたプロキシはもう存在しません。ホストを編集して別のプロキシを選んでください。",
   "transcoding.sshHosts.proxyOffHelp":

@@ -16503,7 +16503,7 @@ const ro: LocaleDictionary = {
     "O gazdă SSH este accesată printr-un proxy de tunel SSH și încă nu este configurat niciunul.",
   "transcoding.sshHosts.openProxies": "Configurează proxy-uri",
   "transcoding.sshHosts.enabledFor": "{{name}} activat",
-  "transcoding.sshHosts.proxyMissing": "un proxy care nu mai există",
+  "transcoding.sshHosts.proxyRemoved": "Proxy eliminat",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxy-ul folosit de această gazdă nu mai există. Editați gazda și alegeți altul.",
   "transcoding.sshHosts.proxyOffHelp":

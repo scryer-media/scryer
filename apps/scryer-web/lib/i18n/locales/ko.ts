@@ -15783,7 +15783,7 @@ const ko: LocaleDictionary = {
     "SSH 호스트는 SSH 터널 프록시를 통해 연결하는데, 아직 설정된 프록시가 없습니다.",
   "transcoding.sshHosts.openProxies": "프록시 설정",
   "transcoding.sshHosts.enabledFor": "{{name}} 사용",
-  "transcoding.sshHosts.proxyMissing": "더 이상 존재하지 않는 프록시",
+  "transcoding.sshHosts.proxyRemoved": "프록시 삭제됨",
   "transcoding.sshHosts.proxyMissingHelp":
     "이 호스트가 사용하던 프록시가 더 이상 존재하지 않습니다. 호스트를 편집해 다른 프록시를 선택하세요.",
   "transcoding.sshHosts.proxyOffHelp":

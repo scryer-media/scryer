@@ -16209,7 +16209,7 @@ const hu: LocaleDictionary = {
     "Az SSH-gazdagép SSH-alagútproxyn keresztül érhető el, és még nincs ilyen beállítva.",
   "transcoding.sshHosts.openProxies": "Proxyk beállítása",
   "transcoding.sshHosts.enabledFor": "{{name}} engedélyezve",
-  "transcoding.sshHosts.proxyMissing": "egy már nem létező proxy",
+  "transcoding.sshHosts.proxyRemoved": "Proxy eltávolítva",
   "transcoding.sshHosts.proxyMissingHelp":
     "A gazdagép által használt proxy már nem létezik. Szerkessze a gazdagépet, és válasszon másikat.",
   "transcoding.sshHosts.proxyOffHelp":

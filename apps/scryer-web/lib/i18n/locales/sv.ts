@@ -16228,7 +16228,7 @@ const sv: LocaleDictionary = {
     "En SSH-värd nås via en SSH-tunnelproxy, och ingen är konfigurerad än.",
   "transcoding.sshHosts.openProxies": "Konfigurera proxyer",
   "transcoding.sshHosts.enabledFor": "{{name}} aktiverad",
-  "transcoding.sshHosts.proxyMissing": "en proxy som inte längre finns",
+  "transcoding.sshHosts.proxyRemoved": "Proxy borttagen",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxyn som värden använde finns inte längre. Redigera värden och välj en annan.",
   "transcoding.sshHosts.proxyOffHelp":

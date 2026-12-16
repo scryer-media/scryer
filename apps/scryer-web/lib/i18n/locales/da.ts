@@ -16178,7 +16178,7 @@ const da: LocaleDictionary = {
     "En SSH-vært nås via en SSH-tunnelproxy, og der er endnu ikke sat nogen op.",
   "transcoding.sshHosts.openProxies": "Opsæt proxyer",
   "transcoding.sshHosts.enabledFor": "{{name}} aktiveret",
-  "transcoding.sshHosts.proxyMissing": "en proxy, der ikke længere findes",
+  "transcoding.sshHosts.proxyRemoved": "Proxy fjernet",
   "transcoding.sshHosts.proxyMissingHelp":
     "Den proxy, denne vært brugte, findes ikke længere. Rediger værten, og vælg en anden.",
   "transcoding.sshHosts.proxyOffHelp":

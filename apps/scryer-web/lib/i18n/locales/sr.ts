@@ -16196,7 +16196,7 @@ const sr: LocaleDictionary = {
     "SSH хосту се приступа преко SSH тунел проксија, а ниједан још није подешен.",
   "transcoding.sshHosts.openProxies": "Подеси проксије",
   "transcoding.sshHosts.enabledFor": "{{name}} укључен",
-  "transcoding.sshHosts.proxyMissing": "проксија који више не постоји",
+  "transcoding.sshHosts.proxyRemoved": "Прокси уклоњен",
   "transcoding.sshHosts.proxyMissingHelp":
     "Прокси који је овај хост користио више не постоји. Уредите хост и изаберите други.",
   "transcoding.sshHosts.proxyOffHelp":

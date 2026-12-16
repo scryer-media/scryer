@@ -16221,7 +16221,7 @@ const uk: LocaleDictionary = {
     "До SSH-хоста підключаються через проксі SSH-тунелю, а жодного такого проксі ще не налаштовано.",
   "transcoding.sshHosts.openProxies": "Налаштувати проксі",
   "transcoding.sshHosts.enabledFor": "{{name}} увімкнено",
-  "transcoding.sshHosts.proxyMissing": "проксі, якого більше не існує",
+  "transcoding.sshHosts.proxyRemoved": "Проксі видалено",
   "transcoding.sshHosts.proxyMissingHelp":
     "Проксі, який використовував цей хост, більше не існує. Відредагуйте хост і виберіть інший.",
   "transcoding.sshHosts.proxyOffHelp":

@@ -16143,8 +16143,7 @@ const fi: LocaleDictionary = {
     "SSH-isäntään yhdistetään SSH-tunnelivälityspalvelimen kautta, eikä sellaista ole vielä määritetty.",
   "transcoding.sshHosts.openProxies": "Määritä välityspalvelimet",
   "transcoding.sshHosts.enabledFor": "Käytössä: {{name}}",
-  "transcoding.sshHosts.proxyMissing":
-    "välityspalvelin, jota ei ole enää olemassa",
+  "transcoding.sshHosts.proxyRemoved": "Välityspalvelin poistettu",
   "transcoding.sshHosts.proxyMissingHelp":
     "Välityspalvelinta, jota tämä isäntä käytti, ei ole enää olemassa. Muokkaa isäntää ja valitse toinen.",
   "transcoding.sshHosts.proxyOffHelp":

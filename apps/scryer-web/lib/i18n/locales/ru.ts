@@ -16342,7 +16342,7 @@ const ru: LocaleDictionary = {
     "К SSH-хосту подключаются через прокси SSH-туннеля, а он ещё не настроен.",
   "transcoding.sshHosts.openProxies": "Настроить прокси",
   "transcoding.sshHosts.enabledFor": "{{name}} включён",
-  "transcoding.sshHosts.proxyMissing": "прокси, которого больше нет",
+  "transcoding.sshHosts.proxyRemoved": "Прокси удалён",
   "transcoding.sshHosts.proxyMissingHelp":
     "Прокси, который использовал этот хост, больше не существует. Измени хост и выбери другой.",
   "transcoding.sshHosts.proxyOffHelp":

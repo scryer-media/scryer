@@ -16540,7 +16540,7 @@ const el: LocaleDictionary = {
     "Η πρόσβαση σε κεντρικό υπολογιστή SSH γίνεται μέσω proxy σήραγγας SSH, και δεν έχει ρυθμιστεί ακόμα κανένα.",
   "transcoding.sshHosts.openProxies": "Ρύθμιση proxy",
   "transcoding.sshHosts.enabledFor": "Ενεργό: {{name}}",
-  "transcoding.sshHosts.proxyMissing": "ενός proxy που δεν υπάρχει πλέον",
+  "transcoding.sshHosts.proxyRemoved": "Το proxy αφαιρέθηκε",
   "transcoding.sshHosts.proxyMissingHelp":
     "Το proxy που χρησιμοποιούσε αυτός ο κεντρικός υπολογιστής δεν υπάρχει πλέον. Επεξεργαστείτε τον κεντρικό υπολογιστή και επιλέξτε άλλο.",
   "transcoding.sshHosts.proxyOffHelp":

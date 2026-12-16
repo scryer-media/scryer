@@ -16203,7 +16203,7 @@ const nb: LocaleDictionary = {
     "En SSH-vert nås via en SSH-tunnelproxy, og ingen er satt opp ennå.",
   "transcoding.sshHosts.openProxies": "Sett opp proxyer",
   "transcoding.sshHosts.enabledFor": "{{name}} aktivert",
-  "transcoding.sshHosts.proxyMissing": "en proxy som ikke finnes lenger",
+  "transcoding.sshHosts.proxyRemoved": "Proxy fjernet",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxyen denne verten brukte, finnes ikke lenger. Rediger verten og velg en annen.",
   "transcoding.sshHosts.proxyOffHelp":
