@@ -247,12 +247,15 @@ pub fn mp4_edges<R: Read + io::Seek>(
 }
 
 /// One track of a whole file read by [`file_tracks`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FileTrack {
     pub number: u64,
     pub packets: u64,
     pub first_timestamp: Option<i64>,
     pub last_timestamp: Option<i64>,
+    /// The display turn the track's entry states, as
+    /// [`crate::TrackReport::turn`] gives it.
+    pub turn: Option<f64>,
 }
 
 /// Every track of a Matroska file in its header's order, with its blocks
@@ -299,6 +302,7 @@ fn read_tracks<'a, R: Read>(
         .iter()
         .map(|t| FileTrack {
             number: t.number,
+            turn: crate::pose::turn_of(&t.children),
             ..FileTrack::default()
         })
         .collect();
@@ -434,19 +438,22 @@ mod tests {
                     number: 1,
                     packets: 50,
                     first_timestamp: Some(1000),
-                    last_timestamp: Some(2960)
+                    last_timestamp: Some(2960),
+                    turn: None,
                 },
                 FileTrack {
                     number: 2,
                     packets: 150,
                     first_timestamp: Some(0),
-                    last_timestamp: Some(2980)
+                    last_timestamp: Some(2980),
+                    turn: None,
                 },
                 FileTrack {
                     number: 3,
                     packets: 2,
                     first_timestamp: Some(1000),
-                    last_timestamp: Some(4000)
+                    last_timestamp: Some(4000),
+                    turn: None,
                 },
             ]
         );

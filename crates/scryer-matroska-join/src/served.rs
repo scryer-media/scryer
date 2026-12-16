@@ -1166,6 +1166,7 @@ mod tests {
                     tracks: (1..=3).map(TrackContinuation::whole).collect(),
                 }],
                 metadata: None,
+                video_turn: None,
                 limits: JoinLimits::default(),
             };
             let check = CopyCheck::new(served.clone(), copies());
@@ -1340,6 +1341,7 @@ mod tests {
                 piece(file().to_bytes(&later), Some(cut), None),
             ],
             metadata: None,
+            video_turn: None,
             limits: JoinLimits::default(),
         };
         let check = CopyCheck::new(served, copies());

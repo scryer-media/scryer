@@ -349,5 +349,12 @@ pub struct JoinJob<S> {
     /// Read only when there is no side piece: the chapters and attachments
     /// the segments do not carry come from here.
     pub metadata: Option<MetadataInput<S>>,
+    /// The source video's display turn in degrees, counter-clockwise, as
+    /// its display matrix states it; `None` when none is known. When set,
+    /// the joined video track carries it: a segment that states the same
+    /// turn is copied as it is, one that states none gets the Projection
+    /// FFmpeg writes, and one that states another pose is refused. When
+    /// `None`, the segments' entries are copied as they are.
+    pub video_turn: Option<f64>,
     pub limits: JoinLimits,
 }

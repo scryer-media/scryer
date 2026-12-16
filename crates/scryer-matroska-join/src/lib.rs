@@ -263,6 +263,7 @@ mod job;
 mod join;
 mod pgs;
 mod phase;
+mod pose;
 mod reader;
 mod scan;
 mod served;
@@ -311,6 +312,7 @@ pub use join::{
 pub use pgs::build as pgs_build;
 pub use pgs::{PgsForcedScan, PgsMalformed, pgs_all_forced};
 pub use phase::{PhaseFailure, PhaseLimits, PhaseRequest, audio_phase};
+pub use pose::same_turn;
 pub use scan::{PieceEnds, SegmentSpan, TrackEnd, segment_span, side_piece_ends};
 pub use served::{
     CopyCheck, ServedCopy, ServedOptions, ServedOutcome, ServedPackets, ServedStop, ServedTap,

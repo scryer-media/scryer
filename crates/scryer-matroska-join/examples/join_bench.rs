@@ -181,6 +181,7 @@ fn job(dir: &Path) -> (JoinJob<FileInput>, Plan) {
             },
         ],
         metadata: None,
+        video_turn: None,
         limits: JoinLimits::default(),
     };
     (job, p)

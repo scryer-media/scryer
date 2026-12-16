@@ -52,6 +52,12 @@ pub(crate) mod id {
     pub const VIDEO: u32 = 0xE0;
     pub const PIXEL_WIDTH: u32 = 0xB0;
     pub const PIXEL_HEIGHT: u32 = 0xBA;
+    pub const PROJECTION: u32 = 0x7670;
+    pub const PROJECTION_TYPE: u32 = 0x7671;
+    pub const PROJECTION_PRIVATE: u32 = 0x7672;
+    pub const PROJECTION_POSE_YAW: u32 = 0x7673;
+    pub const PROJECTION_POSE_PITCH: u32 = 0x7674;
+    pub const PROJECTION_POSE_ROLL: u32 = 0x7675;
     pub const BLOCK_ADDITION_MAPPING: u32 = 0x41E4;
     pub const BLOCK_ADD_ID_NAME: u32 = 0x41A4;
     pub const BLOCK_ADD_ID_TYPE: u32 = 0x41E7;

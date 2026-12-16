@@ -354,6 +354,7 @@ fn parse_spec(path: &str) -> JoinJob<FileInput> {
         segments: vec![],
         side: vec![],
         metadata: None,
+        video_turn: None,
         limits: JoinLimits::default(),
     };
     for line in spec.lines() {

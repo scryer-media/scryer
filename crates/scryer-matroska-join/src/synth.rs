@@ -32,6 +32,9 @@ pub struct SynthTrack {
     /// BlockAdditionMapping elements, encoded, as the track entry carries
     /// them.
     pub block_addition_mappings: Option<Vec<u8>>,
+    /// Encoded elements appended to Video after the picture size, such as
+    /// a Projection.
+    pub video_extra: Option<Vec<u8>>,
 }
 
 impl SynthTrack {
@@ -54,6 +57,7 @@ impl SynthTrack {
             audio: None,
             content_encodings: None,
             block_addition_mappings: None,
+            video_extra: None,
         }
     }
 
@@ -100,6 +104,7 @@ impl SynthTrack {
             audio: Some((48_000.0, 2)),
             content_encodings: None,
             block_addition_mappings: None,
+            video_extra: None,
         }
     }
 
@@ -122,6 +127,7 @@ impl SynthTrack {
             audio: Some((48_000.0, 8)),
             content_encodings: None,
             block_addition_mappings: None,
+            video_extra: None,
         }
     }
 
@@ -145,6 +151,7 @@ impl SynthTrack {
             audio: Some((48_000.0, 6)),
             content_encodings: None,
             block_addition_mappings: None,
+            video_extra: None,
         }
     }
 
@@ -168,6 +175,7 @@ impl SynthTrack {
             audio: None,
             content_encodings: None,
             block_addition_mappings: None,
+            video_extra: None,
         }
     }
 
@@ -189,6 +197,7 @@ impl SynthTrack {
             audio: None,
             content_encodings: None,
             block_addition_mappings: None,
+            video_extra: None,
         }
     }
 
@@ -232,6 +241,9 @@ impl SynthTrack {
             let mut v = vec![];
             ebml::put_uint(&mut v, id::PIXEL_WIDTH, w);
             ebml::put_uint(&mut v, id::PIXEL_HEIGHT, h);
+            if let Some(extra) = &self.video_extra {
+                v.extend_from_slice(extra);
+            }
             ebml::put_elem(&mut e, id::VIDEO, &v);
         }
         if let Some((f, c)) = self.audio {

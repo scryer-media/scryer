@@ -91,6 +91,7 @@ fn main() {
                         attachments: args[6] == "1",
                     }),
                     video_segments: args[7..].iter().map(PathBuf::from).collect(),
+                    video_turn: None,
                 };
                 match MatroskaJoinAssembler.assemble(request).await {
                     Ok(file) => format!("assembled {} {}", file.size, file.blake3),

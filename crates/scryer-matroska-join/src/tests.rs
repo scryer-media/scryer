@@ -206,6 +206,7 @@ fn plain_job() -> (JoinJob<Vec<u8>>, Vec<SynthPacket>, Vec<SynthPacket>) {
             tracks: vec![whole(1), whole(2), whole(3)],
         }],
         metadata: None,
+        video_turn: None,
         limits: JoinLimits::default(),
     };
     (job, video, side)
@@ -939,6 +940,7 @@ fn a_finer_timestamp_scale_is_carried_without_conversion() {
         segments: vec![mk(100_000, &a), mk(100_000, &b)],
         side: vec![],
         metadata: None,
+        video_turn: None,
         limits: JoinLimits::default(),
     };
     let (out, report) = run(&job).unwrap();
@@ -956,6 +958,7 @@ fn a_finer_timestamp_scale_is_carried_without_conversion() {
         segments: vec![mk(100_000, &a), mk(1_000_000, &b)],
         side: vec![],
         metadata: None,
+        video_turn: None,
         limits: JoinLimits::default(),
     };
     assert_eq!(
@@ -1601,6 +1604,7 @@ fn refuses_elements_past_the_limits() {
         segments: vec![],
         side: vec![],
         metadata: None,
+        video_turn: None,
         limits: JoinLimits::default(),
     };
     assert_eq!(refuse(&job), JoinError::JobOutOfBounds);
@@ -1767,6 +1771,7 @@ fn damaged_inputs_never_panic() {
                     tracks: vec![whole(1), whole(2), whole(3)],
                 }],
                 metadata: None,
+                video_turn: None,
                 limits: JoinLimits::default(),
             };
             if which == 0 {
@@ -1794,6 +1799,7 @@ fn refuses_an_input_that_cannot_be_opened() {
         segments: vec![FileInput("/nonexistent/synthetic/v0000.mkv".into())],
         side: vec![],
         metadata: None,
+        video_turn: None,
         limits: JoinLimits::default(),
     };
     let mut out = Cursor::new(vec![]);
@@ -3469,4 +3475,131 @@ mod tap {
         ));
         assert_eq!(tap.feed(0, &file).unwrap_err(), e);
     }
+}
+
+// ---------------------------------------------------------------- display turn
+
+/// A Projection as FFmpeg's muxer writes it for a display matrix: a
+/// ProjectionPoseRoll alone, or a yaw of 180 too for a flipped one.
+fn projection(roll: f64, flipped: bool) -> Vec<u8> {
+    let mut p = vec![];
+    if flipped {
+        ebml::put_float(&mut p, id::PROJECTION_POSE_YAW, 180.0);
+    }
+    ebml::put_float(&mut p, id::PROJECTION_POSE_ROLL, roll);
+    let mut out = vec![];
+    ebml::put_elem(&mut out, id::PROJECTION, &p);
+    out
+}
+
+/// A plain job whose segments carry `poses[i]` in their Video.
+fn posed_job(poses: [Option<Vec<u8>>; 4], turn: Option<f64>) -> JoinJob<Vec<u8>> {
+    let (mut job, _, _) = plain_job();
+    for (s, pose) in poses.into_iter().enumerate() {
+        let s64 = s as u64;
+        let video = SynthTrack {
+            video_extra: pose,
+            ..SynthTrack::video(1, VIDEO_UID)
+        };
+        job.segments[s] = segment_file(video).to_bytes(&frames(s64 * GOP..(s64 + 1) * GOP, 0));
+    }
+    job.video_turn = turn;
+    job
+}
+
+/// The joined file's video Video payload and the turn the report gives.
+fn joined_video(job: &JoinJob<Vec<u8>>) -> (Vec<u8>, Option<f64>, Vec<u8>) {
+    let (out, report) = run(job).unwrap();
+    let (header, _) = crate::reader::read_all(&out).unwrap();
+    let video = header.tracks[0]
+        .children
+        .iter()
+        .find(|(cid, _)| *cid == id::VIDEO)
+        .map(|(_, p)| p.clone())
+        .unwrap();
+    (video, report.tracks[0].turn, out)
+}
+
+fn bare_video(extra: &[u8]) -> Vec<u8> {
+    let mut v = vec![];
+    ebml::put_uint(&mut v, id::PIXEL_WIDTH, 1920);
+    ebml::put_uint(&mut v, id::PIXEL_HEIGHT, 1080);
+    v.extend_from_slice(extra);
+    v
+}
+
+#[test]
+fn a_planned_turn_is_written_to_segments_that_lost_it() {
+    // The source's turn as mediaprobe reads it (counter-clockwise, in
+    // [-180, 180)), and the roll FFmpeg writes for it.
+    for (turn, roll) in [
+        (90.0, 90.0),
+        (-180.0, 180.0),
+        (-90.0, -90.0),
+        (270.0, -90.0),
+    ] {
+        let (video, reported, _) = joined_video(&posed_job([None, None, None, None], Some(turn)));
+        assert_eq!(video, bare_video(&projection(roll, false)), "{turn}");
+        assert!(crate::same_turn(reported.unwrap(), turn), "{turn}");
+    }
+}
+
+#[test]
+fn segments_that_kept_the_planned_turn_join_as_they_would_without_a_plan() {
+    for (turn, roll) in [(90.0, 90.0), (-180.0, 180.0), (-90.0, -90.0)] {
+        let poses = || std::array::from_fn(|_| Some(projection(roll, false)));
+        let (_, reported, planned) = joined_video(&posed_job(poses(), Some(turn)));
+        let (_, _, unplanned) = joined_video(&posed_job(poses(), None));
+        assert_eq!(planned, unplanned, "{turn}");
+        assert_eq!(reported, Some(roll));
+    }
+}
+
+#[test]
+fn a_resumed_encode_whose_runs_differ_in_carrying_the_turn_joins_with_it() {
+    // The first run's ffmpeg dropped the turn; the resumed run's kept it,
+    // and the other way round.
+    let p = || Some(projection(90.0, false));
+    for poses in [
+        [None, None, p(), p()],
+        [p(), p(), None, None],
+        [None, p(), None, p()],
+    ] {
+        let (video, reported, _) = joined_video(&posed_job(poses, Some(90.0)));
+        assert_eq!(video, bare_video(&projection(90.0, false)));
+        assert_eq!(reported, Some(90.0));
+    }
+    // Without a planned turn the segments must still agree.
+    let job = posed_job([None, None, p(), p()], None);
+    assert_eq!(refuse(&job), JoinError::SegmentTrackMismatch { segment: 2 });
+}
+
+#[test]
+fn a_segment_with_another_pose_than_the_planned_turn_fails_the_join() {
+    let job = posed_job(
+        [None, None, Some(projection(-90.0, false)), None],
+        Some(90.0),
+    );
+    assert_eq!(refuse(&job), JoinError::SegmentTurnMismatch { segment: 2 });
+    assert_eq!(
+        refuse(&job).reason(),
+        crate::reasons::TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH
+    );
+    // A flip is another pose too.
+    let job = posed_job([Some(projection(90.0, true)), None, None, None], Some(90.0));
+    assert_eq!(refuse(&job), JoinError::SegmentTurnMismatch { segment: 0 });
+}
+
+#[test]
+fn without_a_planned_turn_the_segments_pose_is_left_as_it_is() {
+    // No turn known and none written: no Projection, as before.
+    let (video, reported, _) = joined_video(&posed_job([None, None, None, None], None));
+    assert_eq!(video, bare_video(&[]));
+    assert_eq!(reported, None);
+    // A mirrored source: mediaprobe gives no turn, and the flip ffmpeg
+    // wrote stays.
+    let flip = || Some(projection(90.0, true));
+    let (video, reported, _) = joined_video(&posed_job([flip(), flip(), flip(), flip()], None));
+    assert_eq!(video, bare_video(&projection(90.0, true)));
+    assert_eq!(reported, None);
 }

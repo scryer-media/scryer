@@ -805,6 +805,9 @@ pub struct AssemblyRequest {
     /// The source whose header gives the chapters and attachments, when no
     /// side stream carries them.
     pub metadata: Option<AssemblyMetadata>,
+    /// The display turn the joined video track carries: the plan's
+    /// [`plan::PlannedVideo::turn`]. `None` leaves the segments' own pose.
+    pub video_turn: Option<plan::PlannedTurn>,
     /// What the joined file's tracks are checked against.
     pub check: Option<AssemblyCheck>,
 }

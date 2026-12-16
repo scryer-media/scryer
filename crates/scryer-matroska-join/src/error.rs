@@ -32,6 +32,8 @@ pub mod reasons {
     pub const TRANSCODE_JOIN_SEGMENT_NOT_VIDEO_ONLY: &str = "TRANSCODE_JOIN_SEGMENT_NOT_VIDEO_ONLY";
     /// A video segment's track differs from the first segment's.
     pub const TRANSCODE_JOIN_SEGMENT_TRACK_MISMATCH: &str = "TRANSCODE_JOIN_SEGMENT_TRACK_MISMATCH";
+    /// A video segment's track states another display turn than the job's.
+    pub const TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH: &str = "TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH";
     /// A video segment holds no packets.
     pub const TRANSCODE_JOIN_SEGMENT_EMPTY: &str = "TRANSCODE_JOIN_SEGMENT_EMPTY";
     /// A video segment's first packet is not a key frame.
@@ -106,6 +108,7 @@ pub mod reasons {
         TRANSCODE_JOIN_UNKNOWN_TRACK,
         TRANSCODE_JOIN_SEGMENT_NOT_VIDEO_ONLY,
         TRANSCODE_JOIN_SEGMENT_TRACK_MISMATCH,
+        TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH,
         TRANSCODE_JOIN_SEGMENT_EMPTY,
         TRANSCODE_JOIN_SEGMENT_NOT_KEY_START,
         TRANSCODE_JOIN_SEGMENT_OVERLAP,
@@ -316,6 +319,9 @@ pub enum JoinError {
     SegmentNotVideoOnly { segment: usize },
     /// The segment's video track differs from the first segment's.
     SegmentTrackMismatch { segment: usize },
+    /// The segment's video track states a pose other than the job's
+    /// [`crate::JoinJob::video_turn`].
+    SegmentTurnMismatch { segment: usize },
     /// The segment holds no packets.
     SegmentEmpty { segment: usize },
     /// The segment's first packet is not a key frame.
@@ -460,6 +466,7 @@ impl JoinError {
             Self::UnknownTrack { .. } => TRANSCODE_JOIN_UNKNOWN_TRACK,
             Self::SegmentNotVideoOnly { .. } => TRANSCODE_JOIN_SEGMENT_NOT_VIDEO_ONLY,
             Self::SegmentTrackMismatch { .. } => TRANSCODE_JOIN_SEGMENT_TRACK_MISMATCH,
+            Self::SegmentTurnMismatch { .. } => TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH,
             Self::SegmentEmpty { .. } => TRANSCODE_JOIN_SEGMENT_EMPTY,
             Self::SegmentNotKeyStart { .. } => TRANSCODE_JOIN_SEGMENT_NOT_KEY_START,
             Self::SegmentOverlap { .. } => TRANSCODE_JOIN_SEGMENT_OVERLAP,
@@ -553,6 +560,12 @@ impl fmt::Display for JoinError {
                 write!(
                     f,
                     "video segment {segment} has a different video track from the first segment"
+                )
+            }
+            Self::SegmentTurnMismatch { segment } => {
+                write!(
+                    f,
+                    "video segment {segment} states another display turn than the source's"
                 )
             }
             Self::SegmentEmpty { segment } => write!(f, "video segment {segment} holds no frames"),

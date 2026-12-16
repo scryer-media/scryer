@@ -184,6 +184,7 @@ fn a_side_stream_killed_twice_joins_into_every_packet_once() {
             },
         ],
         metadata: None,
+        video_turn: None,
         limits: JoinLimits::default(),
     };
     let mut out = Cursor::new(vec![]);
@@ -233,6 +234,7 @@ fn a_piece_that_lacks_its_recorded_end_is_refused() {
             tracks: conts(&none, &ends),
         }],
         metadata: None,
+        video_turn: None,
         limits: JoinLimits::default(),
     };
     let err = join(&job, &mut Cursor::new(vec![])).unwrap_err();
