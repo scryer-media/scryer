@@ -1888,7 +1888,7 @@ libx265 AVOptions:\n\
                     bit_depth: PlannedBitDepth::Ten,
                     stream: Some(0),
                     rate_cap: None,
-                    pad_even: false,
+                    crop_even: false,
                     dolby_vision: false,
                     tuning: Vec::new(),
                 }),

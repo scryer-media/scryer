@@ -356,7 +356,7 @@ pub struct PlannedVideo {
     #[serde(default)]
     pub source_bit_depth: Option<u8>,
     /// The source picture's width or height is odd. x265 cannot encode
-    /// that, so a pass with x265 pads it to an even size.
+    /// that, so a pass with x265 crops it to an even size.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub odd_size: bool,
     /// The Expert profile's maximum bit rate; only an encoder that keeps it
@@ -635,10 +635,11 @@ pub struct PassVideo {
     /// The maximum bit rate, with the buffer the encoder keeps it over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate_cap: Option<PlannedRateCap>,
-    /// Pad an odd-sized picture to an even size before the encoder (x265);
-    /// the output gains one row or column.
+    /// Crop an odd-sized picture to an even size before the encoder (x265,
+    /// which refuses odd 4:2:0 sizes); the output loses its last row or
+    /// column and keeps its pixel aspect ratio.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub pad_even: bool,
+    pub crop_even: bool,
     /// Turn the encoder's Dolby Vision on: the plan's
     /// [`PlannedVideo::dolby_vision`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -756,8 +757,8 @@ impl TranscodePass {
         {
             used.push(fields::RATE_CAP);
         }
-        if self.video.as_ref().is_some_and(|video| video.pad_even) {
-            used.push(fields::PAD_EVEN);
+        if self.video.as_ref().is_some_and(|video| video.crop_even) {
+            used.push(fields::CROP_EVEN);
         }
         if self.covers {
             used.push(fields::COVERS);
@@ -2197,14 +2198,14 @@ pub fn choose_encoder_for(
                 _ => true,
             }
     };
-    // x265 takes an odd-sized picture only padded, which a worker that
-    // does not read the pad field would not do.
-    let pads = |encoder: PlannedEncoder| {
+    // x265 takes an odd-sized picture only cropped, which a worker that
+    // does not read the crop field would not do.
+    let crops = |encoder: PlannedEncoder| {
         !(video.odd_size && encoder == PlannedEncoder::X265)
             || check_in
                 .pass_fields
                 .iter()
-                .any(|field| field == scryer_transcode_command::fields::PAD_EVEN)
+                .any(|field| field == scryer_transcode_command::fields::CROP_EVEN)
     };
     // Dolby Vision is carried only by an encoder that writes it, on a
     // worker whose ffmpeg lists its option. Leaving the depths out leaves
@@ -2217,7 +2218,7 @@ pub fn choose_encoder_for(
     if let Some(pinned) = video.pinned_encoder {
         return (worker_offers(check_in, pinned)
             && depth_fits(pinned)
-            && pads(pinned)
+            && crops(pinned)
             && carries(pinned))
         .then_some(Some(pinned));
     }
@@ -2228,7 +2229,7 @@ pub fn choose_encoder_for(
             && video
                 .rate_cap_buffer
                 .is_none_or(|buffer| encoder.keeps_rate_cap(buffer))
-            && pads(*encoder)
+            && crops(*encoder)
             && worker_offers(check_in, *encoder)
             && depth_fits(*encoder)
     };
@@ -2359,7 +2360,7 @@ fn resolve_with(
                 }),
                 ..cap
             }),
-            pad_even: video.odd_size && encoder == PlannedEncoder::X265,
+            crop_even: video.odd_size && encoder == PlannedEncoder::X265,
             // Set whatever the encoder: one that cannot write it refuses
             // the pass rather than dropping it.
             dolby_vision: video.dolby_vision,
@@ -3247,19 +3248,19 @@ mod tests {
             ("libsvtav1", &[8, 10]),
         ]);
 
-        // x265 runs an odd-sized picture only where the pad is read.
+        // x265 runs an odd-sized picture only where the crop is read.
         let odd = of("odd size");
-        let mut no_pad = check_in_offering(&["libx265"], &[]);
-        no_pad.pass_fields = all_fields
+        let mut no_crop = check_in_offering(&["libx265"], &[]);
+        no_crop.pass_fields = all_fields
             .iter()
-            .filter(|field| *field != fields::PAD_EVEN)
+            .filter(|field| *field != fields::CROP_EVEN)
             .cloned()
             .collect();
         assert_eq!(
-            eligibility(&base, &no_pad, &listed).0,
+            eligibility(&base, &no_crop, &listed).0,
             Some((Some(PlannedEncoder::X265), true))
         );
-        assert_eq!(eligibility(&odd, &no_pad, &listed).0, None);
+        assert_eq!(eligibility(&odd, &no_crop, &listed).0, None);
         assert_ne!(CapabilityKey::of(&odd), CapabilityKey::of(&base));
 
         // VAAPI cannot keep a maximum rate; x265 can, over a buffer.
@@ -4230,7 +4231,7 @@ mod tests {
     }
 
     #[test]
-    fn x265_pads_an_odd_sized_picture_for_a_worker_that_reads_the_pad() {
+    fn x265_crops_an_odd_sized_picture_for_a_worker_that_reads_the_crop() {
         use scryer_transcode_command::fields;
         let mut odd = video_stream(Some(10));
         odd.width = Some(1919);
@@ -4245,7 +4246,7 @@ mod tests {
         )
         .unwrap();
         assert!(plan.video.as_ref().unwrap().odd_size);
-        // A worker that does not read the pad field is not given x265.
+        // A worker that does not read the crop field is not given x265.
         let older = check_in_offering(&["libx265"], &[]);
         assert_eq!(choose_encoder(&plan, &older, None), None);
         let mut newer = older.clone();
@@ -4255,14 +4256,14 @@ mod tests {
             Some(Some(PlannedEncoder::X265))
         );
         let pass = resolve(&plan, Some(PlannedEncoder::X265));
-        assert!(pass.video.as_ref().unwrap().pad_even);
-        assert!(pass.fields_used().contains(&fields::PAD_EVEN));
+        assert!(pass.video.as_ref().unwrap().crop_even);
+        assert!(pass.fields_used().contains(&fields::CROP_EVEN));
         assert!(!pass.read_by(&older));
         let spec = super::super::pass_spec::pass_spec(&pass);
         spec.validate().expect("the spec is valid");
-        assert!(spec.video.as_ref().unwrap().pad_even);
+        assert!(spec.video.as_ref().unwrap().crop_even);
 
-        // Pinned, it is planned, and chosen only where the pad is read.
+        // Pinned, it is planned, and chosen only where the crop is read.
         let mut pinned = hevc;
         pinned.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
             encoder: Some("libx265".into()),
@@ -4280,7 +4281,7 @@ mod tests {
             Some(Some(PlannedEncoder::X265))
         );
 
-        // An even picture is never padded.
+        // An even picture is never cropped.
         let plan = compose(
             &profile(intermediate_video(), audio),
             &source(vec![video_stream(Some(10)), audio_stream(None)]),
@@ -4288,8 +4289,8 @@ mod tests {
         )
         .unwrap();
         let pass = resolve(&plan, Some(PlannedEncoder::X265));
-        assert!(!pass.video.as_ref().unwrap().pad_even);
-        assert!(!pass.fields_used().contains(&fields::PAD_EVEN));
+        assert!(!pass.video.as_ref().unwrap().crop_even);
+        assert!(!pass.fields_used().contains(&fields::CROP_EVEN));
     }
 
     #[test]
