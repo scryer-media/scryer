@@ -230,7 +230,7 @@ pub struct TranscodeQueue {
     waiting_changed: tokio::sync::watch::Sender<u64>,
     /// The SSH hosts' runs, holds and probes.
     pub(crate) ssh: crate::transcoding::ssh_hosts::dispatch::SshRuns,
-    /// The local ffmpeg's run, hold and probe.
+    /// Scryer's own worker: its supervisor, and the managed ffmpeg's install.
     pub(crate) local: crate::transcoding::local_ffmpeg::LocalRuns,
     /// The executors a trial of Expert arguments holds, by executor id: the
     /// dispatcher gives them no job until the trial lets go. Taken with the
@@ -1186,7 +1186,7 @@ struct RequeueReason {
 
 impl RequeueReason {
     /// The reason a not-held end carries, when its code is one Scryer's SSH
-    /// route or local ffmpeg gives. A worker's own not-held end carries none.
+    /// route gives. A worker's own not-held end carries none.
     fn of(end: &TranscodePassEnd, detail: Option<String>) -> Option<Self> {
         let code = ssh_requeue_reason(Some(end.code.as_str()))?;
         Some(Self {
@@ -4435,8 +4435,8 @@ impl AppUseCase {
         job: &mut TranscodeJob,
         worker_id: &str,
     ) -> Option<MappedSource> {
-        // The local ffmpeg reads the source where Scryer stores it, and a
-        // disc's clips are read only through Scryer.
+        // Scryer's own worker reads the source over its link, as it has no
+        // storage mappings, and a disc's clips are read only through Scryer.
         if local_ffmpeg::is_local(worker_id) || job.disc.is_some() {
             return None;
         }

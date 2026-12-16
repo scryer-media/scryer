@@ -24,10 +24,10 @@ use crate::host_tier::HostTier;
 use crate::transcoding::threads::ExecutorThreads;
 use crate::{AppError, AppResult, AppUseCase, User};
 
-/// The dispatcher's id for the local ffmpeg. Worker ids are UUIDs and SSH
-/// hosts' begin with `ssh:`, so it names nothing else.
+/// The executor id of Scryer's own worker. Enrolled workers' ids are UUIDs
+/// and SSH hosts' begin with `ssh:`, so it names nothing else.
 pub const LOCAL_EXECUTOR_ID: &str = "local";
-/// The name the local ffmpeg goes by where executors are listed.
+/// The name Scryer's own worker goes by where executors are listed.
 pub const LOCAL_EXECUTOR_NAME: &str = "Scryer";
 /// Whether the local ffmpeg takes jobs. Default off.
 pub const LOCAL_FFMPEG_ENABLED_KEY: &str = "transcode.local_ffmpeg.enabled";
@@ -95,7 +95,7 @@ impl LocalRuns {
     }
 
     /// Run as a host of `tier`, for tests.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "runtime-plugin-trust"))]
     pub(crate) fn set_host_tier(&self, tier: HostTier) {
         *self.tier.lock().unwrap_or_else(|p| p.into_inner()) = Some(tier);
     }

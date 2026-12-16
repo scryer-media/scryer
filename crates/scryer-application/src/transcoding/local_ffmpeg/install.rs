@@ -294,7 +294,7 @@ impl InstallState {
     }
 
     /// Read releases from `source`, for tests.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "runtime-plugin-trust"))]
     pub(crate) fn set_source(&self, source: ReleaseSource) {
         *self
             .source
@@ -303,7 +303,7 @@ impl InstallState {
     }
 
     /// Install as if the host's glibc were `host`, for tests.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "runtime-plugin-trust"))]
     pub(crate) fn set_host_glibc(&self, host: Option<&str>) {
         *self
             .host_glibc
@@ -314,7 +314,7 @@ impl InstallState {
 
     /// Check manifests with `verify` in place of the signature check, for
     /// tests.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "runtime-plugin-trust"))]
     pub(crate) fn set_verifier(&self, verify: VerifyManifest) {
         *self
             .verify
@@ -380,9 +380,9 @@ impl AppUseCase {
         }))
     }
 
-    /// Make the stored managed ffmpeg the one the local executor runs. Called
-    /// once at startup; it reads the settings only and touches no file, so a
-    /// missing binary shows as a failed probe.
+    /// Make the stored managed ffmpeg the one Scryer's own worker runs.
+    /// Called once at startup; it reads the settings only and touches no
+    /// file, so a missing binary shows in the worker's check-in.
     pub async fn load_managed_ffmpeg(&self) -> AppResult<()> {
         let installed = self.installed_managed_ffmpeg().await?;
         let path = installed

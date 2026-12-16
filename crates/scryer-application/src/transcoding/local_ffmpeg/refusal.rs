@@ -6,7 +6,7 @@
 //! language instead of showing or matching the sentence. A name states the
 //! condition, never the wording, and is API once released.
 
-/// The local ffmpeg reads each source where Scryer reads it, so it takes no
+/// Scryer's own worker reads each source over its link, so it takes no
 /// storage mappings.
 pub const NO_STORAGE_MAPPINGS: &str = "TRANSCODE_LOCAL_FFMPEG_NO_STORAGE_MAPPINGS";
 /// Scryer's machine is a small host: it transcodes on remote workers and
