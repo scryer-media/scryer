@@ -983,7 +983,7 @@ html[data-palette="LIQUID_GLASS"]
 
 /* The title panel beside the catalog (filters or title details) is the
    same kind of pane. */
-html[data-palette="LIQUID_GLASS"] #title-context-panel {
+html[data-palette="LIQUID_GLASS"] [id^="title-context-panel"] {
   border-color: transparent !important;
   border-radius: 24px !important;
   background: var(--glass-tint) !important;

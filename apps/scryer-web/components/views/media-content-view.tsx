@@ -1485,7 +1485,7 @@ function TitleContextPanel({
               />
             </TitleWorkspacePosterFrame>
             <div className="flex w-full min-w-0 flex-1 flex-col sm:w-auto">
-              <h2 className="text-[21px] font-bold leading-[1.1] tracking-normal text-white sm:pr-12">
+              <h2 className="text-[21px] font-bold leading-[1.1] tracking-normal text-foreground dark:text-white sm:pr-12">
                 {title.name}
                 {yearLabel ? (
                   <span className="font-medium text-[var(--scry-muted3)]">
@@ -1524,7 +1524,7 @@ function TitleContextPanel({
                   <span
                     id={selectorId("title-hero-certification", title.id)}
                     title={title.certificationLabel}
-                    className="inline-flex h-6 max-w-[8rem] items-center truncate rounded-[5px] border border-white/25 px-1.5 text-[11px] font-bold tracking-wide text-[#e6ebf7]"
+                    className="inline-flex h-6 max-w-[8rem] items-center truncate rounded-[5px] border border-[var(--scry-border2)] px-1.5 text-[11px] font-bold tracking-wide text-[var(--scry-ink2)] dark:border-white/25 dark:text-[#e6ebf7]"
                   >
                     {title.certificationLabel}
                   </span>
@@ -1563,7 +1563,7 @@ function TitleContextPanel({
                   {heroGenreLabels.map((genre) => (
                     <span
                       key={genre}
-                      className="inline-flex h-6 max-w-[9.5rem] items-center rounded-[7px] border border-white/10 bg-white/[0.06] px-2.5 text-[11px] font-semibold text-[#cfd7ee]"
+                      className="inline-flex h-6 max-w-[9.5rem] items-center rounded-[7px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-2.5 text-[11px] font-semibold text-[var(--scry-ink2)] dark:border-white/10 dark:bg-white/[0.06] dark:text-[#cfd7ee]"
                     >
                       <span className="min-w-0 truncate">{genre}</span>
                     </span>
@@ -1587,7 +1587,7 @@ function TitleContextPanel({
                 sentence={t("title.sameFilmAsSeriesMovie", {
                   titles: SAME_FILM_TITLES_SLOT,
                 })}
-                className="mt-2 text-[#b7c0dd]"
+                className="mt-2 text-[var(--scry-muted)] dark:text-[#b7c0dd]"
               />
               {title.sameFilmElsewhere
                 ?.filter((pairing) => pairing.movieTitleId === title.id)
@@ -1602,12 +1602,12 @@ function TitleContextPanel({
                     }
                   />
                 ))}
-              <p className="mt-3 min-h-[6.25rem] line-clamp-5 text-[12.5px] leading-5 text-[#b7c0dd]">
+              <p className="mt-3 min-h-[6.25rem] line-clamp-5 text-[12.5px] leading-5 text-[var(--scry-muted)] dark:text-[#b7c0dd]">
                 {overviewText}
               </p>
               <div className="mt-auto flex min-h-11 flex-wrap items-center gap-2 pt-3 text-[11px] text-[var(--scry-faint2)]">
                 {hasExternalLinks ? (
-                  <div className="hidden flex-wrap items-center gap-2 sm:flex [&_a]:h-8 [&_a]:rounded-[8px] [&_a]:border-white/10 [&_a]:bg-white/[0.07] [&_a]:px-2.5 [&_a]:py-1 [&_a]:text-[11px] [&_a]:text-[#dbe4fb] [&_a:hover]:bg-white/[0.12] [&_img]:h-4 [&_img]:w-4 [&_span]:text-[#dbe4fb]">
+                  <div className="hidden flex-wrap items-center gap-2 sm:flex [&_a]:h-8 [&_a]:rounded-[8px] [&_a]:border-[var(--scry-border2)] [&_a]:bg-[var(--scry-soft)] [&_a]:px-2.5 [&_a]:py-1 [&_a]:text-[11px] [&_a]:text-[var(--scry-ink2)] [&_a:hover]:bg-[var(--scry-hover)] [&_img]:h-4 [&_img]:w-4 [&_span]:text-[var(--scry-ink2)] dark:[&_a]:border-white/10 dark:[&_a]:bg-white/[0.07] dark:[&_a]:text-[#dbe4fb] dark:[&_a:hover]:bg-white/[0.12] dark:[&_span]:text-[#dbe4fb]">
                     <ImdbExternalLink imdbId={imdbId} />
                     {view === "movies" ? (
                       <TvdbMovieExternalLink
