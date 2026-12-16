@@ -944,7 +944,7 @@ mod tests {
                 }),
                 job_id: "synthetic-job".into(),
                 video_segments: vec![],
-                side: Some(side),
+                side: vec![AssemblySide::whole(side, 2)],
                 side_tracks: 2,
                 output: output.clone(),
                 metadata: None,

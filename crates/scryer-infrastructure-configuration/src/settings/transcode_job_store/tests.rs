@@ -836,6 +836,7 @@ async fn record_writes_for_a_superseded_run_change_nothing() {
         covers: false,
         stream_ids: Default::default(),
         threads: None,
+        resume: None,
     };
     let record_of = |run: u32| {
         TranscodeRecord::of_run(
@@ -946,6 +947,7 @@ async fn an_ended_jobs_unreported_record_reads_as_not_reported() {
         covers: false,
         stream_ids: Default::default(),
         threads: None,
+        resume: None,
     };
     let record = TranscodeRecord::of_run(
         &held.plan,
@@ -996,6 +998,7 @@ async fn a_workers_report_is_kept_for_its_own_run_only() {
         covers: false,
         stream_ids: Default::default(),
         threads: None,
+        resume: None,
     };
     let record_of = |run: u32| {
         TranscodeRecord::of_run(

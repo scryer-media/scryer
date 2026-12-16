@@ -106,6 +106,8 @@ pub enum TranscodeRecordRateKind {
     Crf,
     /// A constant quantizer.
     Cq,
+    /// A hardware encoder's own constant quality, on its own scale.
+    Quality,
     /// A target bit rate, in bits per second.
     Bitrate,
 }
@@ -125,6 +127,7 @@ impl From<PassRate> for TranscodeRecordRatePayload {
         let (kind, value) = match value {
             PassRate::Crf { value } => (TranscodeRecordRateKind::Crf, i64::from(value)),
             PassRate::Cq { value } => (TranscodeRecordRateKind::Cq, i64::from(value)),
+            PassRate::Quality { value } => (TranscodeRecordRateKind::Quality, i64::from(value)),
             PassRate::Bitrate { bits_per_second } => {
                 (TranscodeRecordRateKind::Bitrate, i64::from(bits_per_second))
             }

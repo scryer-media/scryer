@@ -42364,6 +42364,10 @@ enum TranscodeRecordRateKind {
 	"""
 	CQ
 	"""
+	A hardware encoder's own constant quality, on its own scale.
+	"""
+	QUALITY
+	"""
 	A target bit rate, in bits per second.
 	"""
 	BITRATE
