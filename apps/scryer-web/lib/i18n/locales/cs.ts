@@ -4529,6 +4529,42 @@ const cs: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "dolní půlsnímek první",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Čeká se na volné místo v pracovní složce Scryeru pro překódování: volno {{available}}, potřeba {{required}}.",
+  "transcoding.job.reason.notFound":
+    "Úloha překódování už neexistuje.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Mediální soubor už neexistuje.",
+  "transcoding.job.reason.profileNotFound":
+    "Profil překódování už neexistuje.",
+  "transcoding.job.reason.alreadyQueued":
+    "Tento soubor už má překódování, které ještě neskončilo.",
+  "transcoding.job.reason.queueFull":
+    "Fronta překódování je plná. Počkejte, až úlohy ve frontě skončí.",
+  "transcoding.job.reason.queueFullMax":
+    "Fronta překódování je plná: pojme nejvýše {{max}} neukončených úloh.",
+  "transcoding.job.reason.executorUnavailable":
+    "Tento profil zatím nemůže spustit žádný pracovní uzel ani hostitel překódování.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Soubor zatím nebyl analyzován, takže jeho stopy nejsou známé. Nejprve ho analyzujte.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Překódování nedokáže číst kontejner tohoto souboru.",
+  "transcoding.job.reason.nothingToChange":
+    "Profil kopíruje video i všechny zvukové stopy a soubor už je ve formátu Matroska, takže překódování by nic nezměnilo.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Soubor má přílohy a překódování je z tohoto kontejneru nedokáže přenést.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profil požaduje nastavení, které překódování zatím neumí provést.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profil požaduje nastavení, které překódování zatím neumí provést: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Úloha překódování je ve stavu, který to neumožňuje.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Zaznamenaná pracovní cesta leží mimo pracovní složku Scryeru pro překódování, proto nebyla smazána.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Kopii z importu disku zařadí znovu jeho import, ne tato akce.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Na {{destination}}, kam by měl překódovaný soubor přijít, už je jiný soubor. Nic nebylo přepsáno.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Pracovní uzel by úlohu mohl spustit, ale jeho ffmpeg je starší než vydání, které úloha potřebuje. Aktualizujte ffmpeg na pracovním uzlu.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Překódovaný soubor je ověřený a zachovaný, ale svazek knihovny pro něj zatím nemá místo.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15220,6 +15256,26 @@ const cs: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Vytvořeno",
   "transcoding.mediaInfo.kind.TRANSCODE": "Překódování ve Scryeru",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Kódování mimo Scryer",
+  "transcoding.queue.action":
+    "Překódovat",
+  "transcoding.queue.title":
+    "Překódovat tento soubor",
+  "transcoding.queue.description":
+    "Scryer zakóduje tento soubor zvoleným profilem a originál ponechá vedle něj, pokud nezvolíte jeho nahrazení.",
+  "transcoding.queue.pickProfile":
+    "Vyberte profil",
+  "transcoding.queue.replace":
+    "Nahradit originál",
+  "transcoding.queue.replaceHelp":
+    "Originál bude odstraněn, jakmile bude zakódovaný soubor v knihovně, podle nastavení koše.",
+  "transcoding.queue.queued":
+    "Zařazeno k překódování.",
+  "transcoding.queue.failed":
+    "Překódování se nepodařilo zařadit.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Originál nahrazen",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Soubor, ze kterého bylo toto kódování vytvořeno, byl mezitím vylepšen, nahrazen nebo smazán.",
   "transcoding.mediaInfo.sourceFile": "Zdrojový soubor",
   "transcoding.mediaInfo.quality": "Kvalita",
   "transcoding.record.button": "Informace o překódování",
@@ -15583,6 +15639,10 @@ const cs: LocaleDictionary = {
     "Analýza nedokázala určit, zda je zdrojové video prokládané; kódování neprovádí odstranění prokládání.",
   "transcoding.notice.scanUndecidedCounted":
     "Z {{pictures}} snímků, které analýza přečetla, je {{progressive}} progresivních a {{interlaced}} prokládaných, takže nedokázala určit, zda je zdrojové video prokládané; kódování neprovádí odstranění prokládání.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Barevné podvzorkování zdroje je {{chroma}}; kódování je 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Objektová zvuková stopa ({{objectAudio}}) se kopíruje beze změny, místo aby se převedla na Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "Zdroj HDR vynechává část popisu barev ({{missing}}); kódování zapíše jen to, co zdroj uvádí.",
   "transcoding.notice.hdrMasteringNotWritten":

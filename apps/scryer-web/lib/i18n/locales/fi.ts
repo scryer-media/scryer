@@ -7380,6 +7380,42 @@ const fi: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "alakenttä ensin",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Odotetaan vapaata tilaa Scryerin transkoodauksen työkansiossa: vapaana {{available}}, tarvitaan {{required}}.",
+  "transcoding.job.reason.notFound":
+    "Transkoodaustyötä ei enää ole.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Mediatiedostoa ei enää ole.",
+  "transcoding.job.reason.profileNotFound":
+    "Transkoodausprofiilia ei enää ole.",
+  "transcoding.job.reason.alreadyQueued":
+    "Tällä tiedostolla on jo transkoodaus, joka ei ole päättynyt.",
+  "transcoding.job.reason.queueFull":
+    "Transkoodausjono on täynnä. Odota, että jonossa olevat työt valmistuvat.",
+  "transcoding.job.reason.queueFullMax":
+    "Transkoodausjono on täynnä: siihen mahtuu enintään {{max}} päättymätöntä työtä.",
+  "transcoding.job.reason.executorUnavailable":
+    "Mikään transkoodauksen työntekijä tai isäntä ei vielä voi ajaa tätä profiilia.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Tiedostoa ei ole vielä analysoitu, joten sen raitoja ei tunneta. Analysoi se ensin.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Transkoodaus ei pysty lukemaan tämän tiedoston säiliötä.",
+  "transcoding.job.reason.nothingToChange":
+    "Profiili kopioi videon ja kaikki ääniraidat, ja tiedosto on jo Matroska, joten transkoodaus ei muuttaisi mitään.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Tiedostossa on liitteitä, eikä transkoodaus voi siirtää niitä tästä säiliöstä.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profiili pyytää asetusta, jota transkoodaus ei vielä pysty toteuttamaan.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profiili pyytää asetusta, jota transkoodaus ei vielä pysty toteuttamaan: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Transkoodaustyö on tilassa, joka ei salli tätä.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Tallennettu työpolku on Scryerin transkoodauksen työkansion ulkopuolella, joten sitä ei poistettu.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Levytuonnin kopion jonottaa uudelleen sen tuonti, ei tämä toiminto.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Kohteessa {{destination}}, johon transkoodattu tiedosto sijoitettaisiin, on jo toinen tiedosto. Mitään ei korvattu.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Työntekijä voisi ajaa tämän työn, mutta sen ffmpeg on vanhempi kuin työn tarvitsema julkaisu. Päivitä ffmpeg työntekijällä.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Transkoodattu tiedosto on varmistettu ja säilytetty, mutta kirjaston taltiolla ei ole vielä tilaa sille.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15373,6 +15409,26 @@ const fi: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryerin transkoodaus",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Scryerin ulkopuolella tehty koodaus",
+  "transcoding.queue.action":
+    "Transkoodaa",
+  "transcoding.queue.title":
+    "Transkoodaa tämä tiedosto",
+  "transcoding.queue.description":
+    "Scryer koodaa tämän tiedoston valitsemallasi profiililla ja säilyttää alkuperäisen sen vieressä, ellet valitse sen korvaamista.",
+  "transcoding.queue.pickProfile":
+    "Valitse profiili",
+  "transcoding.queue.replace":
+    "Korvaa alkuperäinen",
+  "transcoding.queue.replaceHelp":
+    "Alkuperäinen poistetaan, kun koodattu tiedosto on kirjastossa, roskakoriasetuksen mukaisesti.",
+  "transcoding.queue.queued":
+    "Jonossa transkoodattavaksi.",
+  "transcoding.queue.failed":
+    "Transkoodausta ei voitu lisätä jonoon.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Alkuperäinen korvattu",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Tiedosto, josta tämä koodaus tehtiin, on sittemmin päivitetty, korvattu tai poistettu.",
   "transcoding.mediaInfo.sourceFile": "Lähdetiedosto",
   "transcoding.mediaInfo.quality": "Laatu",
   "transcoding.record.button": "Transkoodauksen tiedot",
@@ -15736,6 +15792,10 @@ const fi: LocaleDictionary = {
     "Analyysi ei voinut päätellä, onko lähdevideo lomitettu; koodauksesta ei poisteta lomitusta.",
   "transcoding.notice.scanUndecidedCounted":
     "Analyysin lukemista {{pictures}} kuvasta {{progressive}} on progressiivisia ja {{interlaced}} lomitettuja, joten se ei voinut päätellä, onko lähdevideo lomitettu; koodauksesta ei poisteta lomitusta.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Lähteen värialinäytteistys on {{chroma}}; koodaus on 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Objektiääniraita ({{objectAudio}}) kopioidaan sellaisenaan sen sijaan, että se muunnettaisiin Opukseksi.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-lähteen värikuvauksesta puuttuu osa ({{missing}}); koodaus kirjoittaa vain sen, mitä lähde ilmoittaa.",
   "transcoding.notice.hdrMasteringNotWritten":

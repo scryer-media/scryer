@@ -7275,6 +7275,42 @@ const en: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "bottom field first",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Waiting for free space in Scryer's transcode scratch folder: {{available}} free, {{required}} needed.",
+  "transcoding.job.reason.notFound":
+    "The transcode job no longer exists.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "The media file no longer exists.",
+  "transcoding.job.reason.profileNotFound":
+    "The transcode profile no longer exists.",
+  "transcoding.job.reason.alreadyQueued":
+    "This file already has a transcode that has not finished.",
+  "transcoding.job.reason.queueFull":
+    "The transcode queue is full. Wait for queued jobs to finish.",
+  "transcoding.job.reason.queueFullMax":
+    "The transcode queue is full: it holds at most {{max}} jobs that have not finished.",
+  "transcoding.job.reason.executorUnavailable":
+    "No transcode worker or host can run this profile yet.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "The file has not been analyzed yet, so its streams are not known. Analyze it first.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "A transcode cannot read this file's container.",
+  "transcoding.job.reason.nothingToChange":
+    "The profile copies the video and every audio track, and the file is already Matroska, so a transcode would change nothing.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "The file has attachments, and a transcode has no way to carry them across from this container.",
+  "transcoding.job.reason.settingUnsupported":
+    "The profile asks for a setting a transcode cannot carry out yet.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "The profile asks for a setting a transcode cannot carry out yet: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "The transcode job is in a state that does not allow this.",
+  "transcoding.job.reason.scratchPathOutside":
+    "A recorded scratch path lies outside Scryer's transcode scratch folder, so it was not deleted.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "A disc import's copy is queued again by its import, not here.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Another file is already at {{destination}}, where the transcode would go. Nothing was overwritten.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "A worker could run this job, but its ffmpeg is older than the release the job needs. Update ffmpeg on the worker.",
   "transcoding.job.reason.placementWaitingForSpace":
     "The transcode is verified and kept, but the library's volume does not have room for it yet.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15113,6 +15149,26 @@ const en: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Made by",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer transcode",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Encode made outside Scryer",
+  "transcoding.queue.action":
+    "Transcode",
+  "transcoding.queue.title":
+    "Transcode this file",
+  "transcoding.queue.description":
+    "Scryer encodes this file with the profile you pick and keeps the original beside the encode, unless you choose to replace it.",
+  "transcoding.queue.pickProfile":
+    "Choose a profile",
+  "transcoding.queue.replace":
+    "Replace the original",
+  "transcoding.queue.replaceHelp":
+    "The original is removed once the encode is in the library, following the recycle bin setting.",
+  "transcoding.queue.queued":
+    "Queued for transcoding.",
+  "transcoding.queue.failed":
+    "Could not queue the transcode.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Original replaced",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "The file this encode was made from has since been upgraded, replaced or deleted.",
   "transcoding.mediaInfo.sourceFile": "Source file",
   "transcoding.mediaInfo.quality": "Quality",
   "transcoding.record.button": "Transcode info",
@@ -15472,6 +15528,10 @@ const en: LocaleDictionary = {
     "The analysis could not tell whether the source video is interlaced; the encode is not deinterlaced.",
   "transcoding.notice.scanUndecidedCounted":
     "Of the {{pictures}} pictures the analysis read, {{progressive}} are progressive and {{interlaced}} interlaced, so it could not tell whether the source video is interlaced; the encode is not deinterlaced.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "The source's chroma is {{chroma}}; the encode is 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "An object audio track ({{objectAudio}}) is copied as it is instead of being converted to Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "The HDR source leaves part of its colour description out ({{missing}}); the encode writes only what the source states.",
   "transcoding.notice.hdrMasteringNotWritten":

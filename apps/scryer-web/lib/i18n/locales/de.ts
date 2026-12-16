@@ -7748,6 +7748,42 @@ const de: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "unteres Halbbild zuerst",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Wartet auf freien Speicherplatz im Scryer-Arbeitsordner für Transkodierungen: {{available}} frei, {{required}} benötigt.",
+  "transcoding.job.reason.notFound":
+    "Der Transkodierungsauftrag existiert nicht mehr.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Die Mediendatei existiert nicht mehr.",
+  "transcoding.job.reason.profileNotFound":
+    "Das Transkodierungsprofil existiert nicht mehr.",
+  "transcoding.job.reason.alreadyQueued":
+    "Für diese Datei gibt es bereits eine Transkodierung, die noch nicht beendet ist.",
+  "transcoding.job.reason.queueFull":
+    "Die Transkodierungswarteschlange ist voll. Warten Sie, bis Aufträge in der Warteschlange beendet sind.",
+  "transcoding.job.reason.queueFullMax":
+    "Die Transkodierungswarteschlange ist voll: Sie fasst höchstens {{max}} nicht beendete Aufträge.",
+  "transcoding.job.reason.executorUnavailable":
+    "Noch kein Transkodierungs-Worker oder -Host kann dieses Profil ausführen.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Die Datei wurde noch nicht analysiert, daher sind ihre Spuren nicht bekannt. Analysieren Sie sie zuerst.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Eine Transkodierung kann den Container dieser Datei nicht lesen.",
+  "transcoding.job.reason.nothingToChange":
+    "Das Profil kopiert das Video und alle Tonspuren, und die Datei ist bereits Matroska, daher würde eine Transkodierung nichts ändern.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Die Datei hat Anhänge, und eine Transkodierung kann sie aus diesem Container nicht übernehmen.",
+  "transcoding.job.reason.settingUnsupported":
+    "Das Profil verlangt eine Einstellung, die eine Transkodierung noch nicht umsetzen kann.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Das Profil verlangt eine Einstellung, die eine Transkodierung noch nicht umsetzen kann: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Der Transkodierungsauftrag ist in einem Zustand, der dies nicht zulässt.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Ein gespeicherter Arbeitspfad liegt außerhalb des Scryer-Arbeitsordners für Transkodierungen und wurde daher nicht gelöscht.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Die Kopie eines Disc-Imports wird von ihrem Import erneut eingereiht, nicht hier.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Unter {{destination}}, wo die transkodierte Datei abgelegt würde, liegt bereits eine andere Datei. Es wurde nichts überschrieben.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Ein Worker könnte diesen Auftrag ausführen, aber sein ffmpeg ist älter als die Version, die der Auftrag braucht. Aktualisieren Sie ffmpeg auf dem Worker.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Die transkodierte Datei ist geprüft und bleibt erhalten, aber auf dem Volume der Bibliothek ist noch kein Platz für sie.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15618,6 +15654,26 @@ const de: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Erstellt durch",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-Transkodierung",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Außerhalb von Scryer kodiert",
+  "transcoding.queue.action":
+    "Transkodieren",
+  "transcoding.queue.title":
+    "Diese Datei transkodieren",
+  "transcoding.queue.description":
+    "Scryer kodiert diese Datei mit dem gewählten Profil und behält das Original daneben, es sei denn, Sie wählen, es zu ersetzen.",
+  "transcoding.queue.pickProfile":
+    "Profil wählen",
+  "transcoding.queue.replace":
+    "Original ersetzen",
+  "transcoding.queue.replaceHelp":
+    "Das Original wird entfernt, sobald die Kodierung in der Bibliothek ist, gemäß der Papierkorb-Einstellung.",
+  "transcoding.queue.queued":
+    "Zur Transkodierung eingereiht.",
+  "transcoding.queue.failed":
+    "Die Transkodierung konnte nicht eingereiht werden.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Original ersetzt",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Die Datei, aus der diese Kodierung erstellt wurde, wurde inzwischen verbessert, ersetzt oder gelöscht.",
   "transcoding.mediaInfo.sourceFile": "Quelldatei",
   "transcoding.mediaInfo.quality": "Qualität",
   "transcoding.record.button": "Transkodierungsinfo",
@@ -15986,6 +16042,10 @@ const de: LocaleDictionary = {
     "Die Analyse konnte nicht feststellen, ob das Quellvideo im Zeilensprungverfahren ist; die Kodierung entfernt den Zeilensprung nicht.",
   "transcoding.notice.scanUndecidedCounted":
     "Von den {{pictures}} Bildern, die die Analyse gelesen hat, sind {{progressive}} progressiv und {{interlaced}} im Zeilensprung, daher konnte sie nicht feststellen, ob das Quellvideo im Zeilensprungverfahren ist; die Kodierung entfernt den Zeilensprung nicht.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Die Farbunterabtastung der Quelle ist {{chroma}}; die Kodierung ist 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Eine objektbasierte Tonspur ({{objectAudio}}) wird unverändert kopiert, statt in Opus umgewandelt zu werden.",
   "transcoding.notice.hdrColourIncomplete":
     "Die HDR-Quelle lässt einen Teil ihrer Farbbeschreibung aus ({{missing}}); die Kodierung schreibt nur, was die Quelle angibt.",
   "transcoding.notice.hdrMasteringNotWritten":

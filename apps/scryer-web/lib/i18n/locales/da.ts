@@ -7400,6 +7400,42 @@ const da: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "nederste felt først",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Venter på ledig plads i Scryers midlertidige mappe til transkodning: {{available}} ledig, {{required}} nødvendig.",
+  "transcoding.job.reason.notFound":
+    "Transkodningsjobbet findes ikke længere.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Mediefilen findes ikke længere.",
+  "transcoding.job.reason.profileNotFound":
+    "Transkodningsprofilen findes ikke længere.",
+  "transcoding.job.reason.alreadyQueued":
+    "Denne fil har allerede en transkodning, der ikke er færdig.",
+  "transcoding.job.reason.queueFull":
+    "Transkodningskøen er fuld. Vent på, at jobbene i køen bliver færdige.",
+  "transcoding.job.reason.queueFullMax":
+    "Transkodningskøen er fuld: den rummer højst {{max}} job, der ikke er færdige.",
+  "transcoding.job.reason.executorUnavailable":
+    "Ingen transkodningsarbejder eller -vært kan køre denne profil endnu.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Filen er ikke analyseret endnu, så dens spor kendes ikke. Analysér den først.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "En transkodning kan ikke læse denne fils container.",
+  "transcoding.job.reason.nothingToChange":
+    "Profilen kopierer videoen og alle lydspor, og filen er allerede Matroska, så en transkodning ville ikke ændre noget.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Filen har vedhæftninger, og en transkodning kan ikke føre dem over fra denne container.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profilen beder om en indstilling, som en transkodning endnu ikke kan udføre.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profilen beder om en indstilling, som en transkodning endnu ikke kan udføre: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Transkodningsjobbet er i en tilstand, der ikke tillader dette.",
+  "transcoding.job.reason.scratchPathOutside":
+    "En registreret midlertidig sti ligger uden for Scryers midlertidige mappe til transkodning, så den blev ikke slettet.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "En diskimports kopi sættes i kø igen af dens import, ikke her.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Der ligger allerede en anden fil på {{destination}}, hvor transkodningen skulle placeres. Intet blev overskrevet.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "En arbejder kunne køre dette job, men dens ffmpeg er ældre end den udgivelse, jobbet kræver. Opdater ffmpeg på arbejderen.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Transkodningen er verificeret og bevaret, men bibliotekets diskenhed har endnu ikke plads til den.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15411,6 +15447,26 @@ const da: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Lavet af",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-transkodning",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Kodning lavet uden for Scryer",
+  "transcoding.queue.action":
+    "Transkod",
+  "transcoding.queue.title":
+    "Transkod denne fil",
+  "transcoding.queue.description":
+    "Scryer koder denne fil med den profil, du vælger, og beholder originalen ved siden af, medmindre du vælger at erstatte den.",
+  "transcoding.queue.pickProfile":
+    "Vælg en profil",
+  "transcoding.queue.replace":
+    "Erstat originalen",
+  "transcoding.queue.replaceHelp":
+    "Originalen fjernes, når kodningen er i biblioteket, efter papirkurvsindstillingen.",
+  "transcoding.queue.queued":
+    "Sat i kø til transkodning.",
+  "transcoding.queue.failed":
+    "Transkodningen kunne ikke sættes i kø.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Original erstattet",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Filen, denne kodning blev lavet ud fra, er siden blevet opgraderet, erstattet eller slettet.",
   "transcoding.mediaInfo.sourceFile": "Kildefil",
   "transcoding.mediaInfo.quality": "Kvalitet",
   "transcoding.record.button": "Transkodningsinfo",
@@ -15773,6 +15829,10 @@ const da: LocaleDictionary = {
     "Analysen kunne ikke afgøre, om kildevideoen er interlaced; kodningen deinterlaces ikke.",
   "transcoding.notice.scanUndecidedCounted":
     "Af de {{pictures}} billeder, analysen læste, er {{progressive}} progressive og {{interlaced}} interlaced, så den kunne ikke afgøre, om kildevideoen er interlaced; kodningen deinterlaces ikke.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Kildens chroma er {{chroma}}; kodningen er 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Et objektlydspor ({{objectAudio}}) kopieres uændret i stedet for at blive konverteret til Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-kilden udelader en del af sin farvebeskrivelse ({{missing}}); kodningen skriver kun det, kilden angiver.",
   "transcoding.notice.hdrMasteringNotWritten":

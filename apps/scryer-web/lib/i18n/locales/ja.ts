@@ -7693,6 +7693,42 @@ const ja: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "ボトムフィールドファースト",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Scryer のトランスコード用一時フォルダーの空き容量を待っています: 空き {{available}}、必要 {{required}}。",
+  "transcoding.job.reason.notFound":
+    "トランスコードジョブはもう存在しません。",
+  "transcoding.job.reason.mediaFileNotFound":
+    "メディアファイルはもう存在しません。",
+  "transcoding.job.reason.profileNotFound":
+    "トランスコードプロファイルはもう存在しません。",
+  "transcoding.job.reason.alreadyQueued":
+    "このファイルには、まだ終わっていないトランスコードがあります。",
+  "transcoding.job.reason.queueFull":
+    "トランスコードキューがいっぱいです。キュー内のジョブが終わるまでお待ちください。",
+  "transcoding.job.reason.queueFullMax":
+    "トランスコードキューがいっぱいです: 終わっていないジョブは最大 {{max}} 件までです。",
+  "transcoding.job.reason.executorUnavailable":
+    "このプロファイルを実行できるトランスコードのワーカーやホストはまだありません。",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "ファイルがまだ解析されていないため、ストリームがわかりません。先に解析してください。",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "トランスコードはこのファイルのコンテナーを読み取れません。",
+  "transcoding.job.reason.nothingToChange":
+    "プロファイルは映像とすべての音声トラックをコピーし、ファイルはすでに Matroska のため、トランスコードしても何も変わりません。",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "ファイルに添付ファイルがあり、このコンテナーからはトランスコードで引き継ぐ方法がありません。",
+  "transcoding.job.reason.settingUnsupported":
+    "プロファイルが、トランスコードではまだ実行できない設定を求めています。",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "プロファイルが、トランスコードではまだ実行できない設定を求めています: {{setting}}。",
+  "transcoding.job.reason.stateConflict":
+    "トランスコードジョブはこの操作を受け付けない状態です。",
+  "transcoding.job.reason.scratchPathOutside":
+    "記録された一時パスが Scryer のトランスコード用一時フォルダーの外にあるため、削除しませんでした。",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "ディスク取り込みのコピーは、ここではなくその取り込みから再度キューに入ります。",
+  "transcoding.job.reason.destinationTakenAt":
+    "トランスコード結果の配置先 {{destination}} には、すでに別のファイルがあります。何も上書きしていません。",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "このジョブを実行できるワーカーはありますが、その ffmpeg はジョブに必要なリリースより古いです。ワーカーの ffmpeg を更新してください。",
   "transcoding.job.reason.placementWaitingForSpace":
     "トランスコード結果は検証済みで保持されていますが、ライブラリのボリュームにまだ空きがありません。",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15408,6 +15444,26 @@ const ja: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "作成元",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer のトランスコード",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Scryer 外で作成したエンコード",
+  "transcoding.queue.action":
+    "トランスコード",
+  "transcoding.queue.title":
+    "このファイルをトランスコード",
+  "transcoding.queue.description":
+    "Scryer は選んだプロファイルでこのファイルをエンコードし、置き換えを選ばない限り元のファイルを横に残します。",
+  "transcoding.queue.pickProfile":
+    "プロファイルを選択",
+  "transcoding.queue.replace":
+    "元のファイルを置き換える",
+  "transcoding.queue.replaceHelp":
+    "エンコード結果がライブラリに入った時点で、ごみ箱の設定に従って元のファイルを削除します。",
+  "transcoding.queue.queued":
+    "トランスコードのキューに入れました。",
+  "transcoding.queue.failed":
+    "トランスコードをキューに入れられませんでした。",
+  "transcoding.mediaInfo.originalReplaced":
+    "元のファイルは置き換え済み",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "このエンコードの元になったファイルは、その後アップグレード、置き換え、または削除されました。",
   "transcoding.mediaInfo.sourceFile": "元のファイル",
   "transcoding.mediaInfo.quality": "品質",
   "transcoding.record.button": "トランスコード情報",
@@ -15767,6 +15823,10 @@ const ja: LocaleDictionary = {
     "解析ではソース映像がインターレースかどうか判断できませんでした。エンコードではインターレース解除を行いません。",
   "transcoding.notice.scanUndecidedCounted":
     "解析で読み取った {{pictures}} 枚のうち、プログレッシブが {{progressive}} 枚、インターレースが {{interlaced}} 枚で、ソース映像がインターレースかどうか判断できませんでした。エンコードではインターレース解除を行いません。",
+  "transcoding.notice.chromaSubsampledTo420":
+    "ソースのクロマは {{chroma}} です。エンコードは 4:2:0 になります。",
+  "transcoding.notice.objectAudioCopied":
+    "オブジェクトオーディオのトラック ({{objectAudio}}) は Opus に変換せず、そのままコピーします。",
   "transcoding.notice.hdrColourIncomplete":
     "HDR ソースは色情報の一部 ({{missing}}) を省いています。エンコードではソースが示す内容のみを書き込みます。",
   "transcoding.notice.hdrMasteringNotWritten":

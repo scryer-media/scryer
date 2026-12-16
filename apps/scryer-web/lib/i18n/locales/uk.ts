@@ -7416,6 +7416,42 @@ const uk: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "спочатку нижнє поле",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Очікування вільного місця в тимчасовій папці транскодування Scryer: вільно {{available}}, потрібно {{required}}.",
+  "transcoding.job.reason.notFound":
+    "Завдання транскодування більше не існує.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Медіафайл більше не існує.",
+  "transcoding.job.reason.profileNotFound":
+    "Профіль транскодування більше не існує.",
+  "transcoding.job.reason.alreadyQueued":
+    "Цей файл уже має незавершене транскодування.",
+  "transcoding.job.reason.queueFull":
+    "Черга транскодування заповнена. Дочекайтеся завершення завдань у черзі.",
+  "transcoding.job.reason.queueFullMax":
+    "Черга транскодування заповнена: у ній не більше {{max}} незавершених завдань.",
+  "transcoding.job.reason.executorUnavailable":
+    "Жоден обробник чи хост транскодування поки не може виконати цей профіль.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Файл ще не проаналізовано, тож його доріжки невідомі. Спочатку проаналізуйте його.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Транскодування не може прочитати контейнер цього файлу.",
+  "transcoding.job.reason.nothingToChange":
+    "Профіль копіює відео й усі звукові доріжки, а файл уже в Matroska, тож транскодування нічого не змінить.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "У файлі є вкладення, і транскодування не може перенести їх із цього контейнера.",
+  "transcoding.job.reason.settingUnsupported":
+    "Профіль вимагає налаштування, яке транскодування поки не вміє застосувати.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Профіль вимагає налаштування, яке транскодування поки не вміє застосувати: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Завдання транскодування в стані, який цього не дозволяє.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Записаний тимчасовий шлях лежить поза тимчасовою папкою транскодування Scryer, тож його не видалено.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Копію імпорту диска знову ставить у чергу сам імпорт, а не ця дія.",
+  "transcoding.job.reason.destinationTakenAt":
+    "За шляхом {{destination}}, куди потрапив би транскодований файл, уже є інший файл. Нічого не перезаписано.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Обробник міг би виконати це завдання, але його ffmpeg старіший за випуск, потрібний завданню. Оновіть ffmpeg на обробнику.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Транскодований файл перевірено й збережено, але на томі бібліотеки для нього поки немає місця.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15453,6 +15489,26 @@ const uk: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Перекодування Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Кодування, зроблене поза Scryer",
+  "transcoding.queue.action":
+    "Транскодувати",
+  "transcoding.queue.title":
+    "Транскодувати цей файл",
+  "transcoding.queue.description":
+    "Scryer кодує цей файл вибраним профілем і залишає оригінал поруч, якщо ви не виберете його заміну.",
+  "transcoding.queue.pickProfile":
+    "Виберіть профіль",
+  "transcoding.queue.replace":
+    "Замінити оригінал",
+  "transcoding.queue.replaceHelp":
+    "Оригінал вилучається, щойно закодований файл опиниться в бібліотеці, згідно з налаштуванням кошика.",
+  "transcoding.queue.queued":
+    "Поставлено в чергу на транскодування.",
+  "transcoding.queue.failed":
+    "Не вдалося поставити транскодування в чергу.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Оригінал замінено",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Файл, з якого зроблено це кодування, відтоді покращено, замінено або видалено.",
   "transcoding.mediaInfo.sourceFile": "Вихідний файл",
   "transcoding.mediaInfo.quality": "Якість",
   "transcoding.record.button": "Відомості про перекодування",
@@ -15818,6 +15874,10 @@ const uk: LocaleDictionary = {
     "Аналіз не зміг визначити, чи відео джерела черезрядкове; деінтерлейсинг під час кодування не виконується.",
   "transcoding.notice.scanUndecidedCounted":
     "Із {{pictures}} кадрів, прочитаних аналізом, {{progressive}} прогресивні та {{interlaced}} черезрядкові, тож він не зміг визначити, чи відео джерела черезрядкове; деінтерлейсинг під час кодування не виконується.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Субдискретизація кольоровості джерела — {{chroma}}; кодування йде у 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Об'єктна звукова доріжка ({{objectAudio}}) копіюється як є, а не перетворюється на Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-джерело опускає частину опису кольору ({{missing}}); кодування записує лише те, що вказує джерело.",
   "transcoding.notice.hdrMasteringNotWritten":

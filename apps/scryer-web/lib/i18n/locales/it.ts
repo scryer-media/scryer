@@ -7753,6 +7753,42 @@ const it: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "campo inferiore per primo",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "In attesa di spazio libero nella cartella temporanea di transcodifica di Scryer: {{available}} liberi, {{required}} necessari.",
+  "transcoding.job.reason.notFound":
+    "Il lavoro di transcodifica non esiste più.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Il file multimediale non esiste più.",
+  "transcoding.job.reason.profileNotFound":
+    "Il profilo di transcodifica non esiste più.",
+  "transcoding.job.reason.alreadyQueued":
+    "Questo file ha già una transcodifica non ancora terminata.",
+  "transcoding.job.reason.queueFull":
+    "La coda di transcodifica è piena. Attendi che i lavori in coda terminino.",
+  "transcoding.job.reason.queueFullMax":
+    "La coda di transcodifica è piena: contiene al massimo {{max}} lavori non terminati.",
+  "transcoding.job.reason.executorUnavailable":
+    "Nessun worker o host di transcodifica può ancora eseguire questo profilo.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Il file non è ancora stato analizzato, quindi le sue tracce non sono note. Analizzalo prima.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Una transcodifica non può leggere il contenitore di questo file.",
+  "transcoding.job.reason.nothingToChange":
+    "Il profilo copia il video e tutte le tracce audio, e il file è già Matroska, quindi una transcodifica non cambierebbe nulla.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Il file ha allegati e una transcodifica non può trasferirli da questo contenitore.",
+  "transcoding.job.reason.settingUnsupported":
+    "Il profilo richiede un'impostazione che una transcodifica non può ancora applicare.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Il profilo richiede un'impostazione che una transcodifica non può ancora applicare: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Il lavoro di transcodifica è in uno stato che non lo consente.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Un percorso temporaneo registrato si trova fuori dalla cartella temporanea di transcodifica di Scryer, quindi non è stato eliminato.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "La copia di un'importazione da disco viene rimessa in coda dalla sua importazione, non da qui.",
+  "transcoding.job.reason.destinationTakenAt":
+    "In {{destination}}, dove andrebbe la transcodifica, c'è già un altro file. Non è stato sovrascritto nulla.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Un worker potrebbe eseguire questo lavoro, ma il suo ffmpeg è più vecchio della versione richiesta. Aggiorna ffmpeg sul worker.",
   "transcoding.job.reason.placementWaitingForSpace":
     "La transcodifica è verificata e conservata, ma il volume della libreria non ha ancora spazio per accoglierla.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15617,6 +15653,26 @@ const it: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodifica di Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Codifica fatta fuori da Scryer",
+  "transcoding.queue.action":
+    "Transcodifica",
+  "transcoding.queue.title":
+    "Transcodifica questo file",
+  "transcoding.queue.description":
+    "Scryer codifica questo file con il profilo scelto e conserva l'originale accanto, a meno che tu non scelga di sostituirlo.",
+  "transcoding.queue.pickProfile":
+    "Scegli un profilo",
+  "transcoding.queue.replace":
+    "Sostituisci l'originale",
+  "transcoding.queue.replaceHelp":
+    "L'originale viene rimosso quando la codifica è nella libreria, secondo l'impostazione del cestino.",
+  "transcoding.queue.queued":
+    "In coda per la transcodifica.",
+  "transcoding.queue.failed":
+    "Impossibile mettere in coda la transcodifica.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Originale sostituito",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Il file da cui è stata creata questa codifica è stato nel frattempo migliorato, sostituito o eliminato.",
   "transcoding.mediaInfo.sourceFile": "File di origine",
   "transcoding.mediaInfo.quality": "Qualità",
   "transcoding.record.button": "Info transcodifica",
@@ -15988,6 +16044,10 @@ const it: LocaleDictionary = {
     "L'analisi non ha potuto stabilire se il video sorgente è interlacciato; la codifica non lo deinterlaccia.",
   "transcoding.notice.scanUndecidedCounted":
     "Delle {{pictures}} immagini lette dall'analisi, {{progressive}} sono progressive e {{interlaced}} interlacciate, quindi non ha potuto stabilire se il video sorgente è interlacciato; la codifica non lo deinterlaccia.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Il sottocampionamento cromatico della sorgente è {{chroma}}; la codifica è 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Una traccia audio a oggetti ({{objectAudio}}) viene copiata così com'è invece di essere convertita in Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "La sorgente HDR omette parte della descrizione del colore ({{missing}}); la codifica scrive solo ciò che la sorgente indica.",
   "transcoding.notice.hdrMasteringNotWritten":

@@ -7566,6 +7566,42 @@ const el: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "πρώτα το κάτω πεδίο",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Αναμονή για ελεύθερο χώρο στον προσωρινό φάκελο διακωδικοποίησης του Scryer: {{available}} ελεύθερα, χρειάζονται {{required}}.",
+  "transcoding.job.reason.notFound":
+    "Η εργασία διακωδικοποίησης δεν υπάρχει πια.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Το αρχείο πολυμέσων δεν υπάρχει πια.",
+  "transcoding.job.reason.profileNotFound":
+    "Το προφίλ διακωδικοποίησης δεν υπάρχει πια.",
+  "transcoding.job.reason.alreadyQueued":
+    "Αυτό το αρχείο έχει ήδη μια διακωδικοποίηση που δεν έχει τελειώσει.",
+  "transcoding.job.reason.queueFull":
+    "Η ουρά διακωδικοποίησης είναι γεμάτη. Περιμένετε να τελειώσουν οι εργασίες της ουράς.",
+  "transcoding.job.reason.queueFullMax":
+    "Η ουρά διακωδικοποίησης είναι γεμάτη: χωράει έως {{max}} εργασίες που δεν έχουν τελειώσει.",
+  "transcoding.job.reason.executorUnavailable":
+    "Κανένας εργάτης ή κεντρικός υπολογιστής διακωδικοποίησης δεν μπορεί ακόμη να εκτελέσει αυτό το προφίλ.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Το αρχείο δεν έχει αναλυθεί ακόμη, οπότε οι ροές του δεν είναι γνωστές. Αναλύστε το πρώτα.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Η διακωδικοποίηση δεν μπορεί να διαβάσει το κοντέινερ αυτού του αρχείου.",
+  "transcoding.job.reason.nothingToChange":
+    "Το προφίλ αντιγράφει το βίντεο και κάθε κομμάτι ήχου, και το αρχείο είναι ήδη Matroska, οπότε η διακωδικοποίηση δεν θα άλλαζε τίποτα.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Το αρχείο έχει συνημμένα, και η διακωδικοποίηση δεν έχει τρόπο να τα μεταφέρει από αυτό το κοντέινερ.",
+  "transcoding.job.reason.settingUnsupported":
+    "Το προφίλ ζητά μια ρύθμιση που η διακωδικοποίηση δεν μπορεί ακόμη να εφαρμόσει.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Το προφίλ ζητά μια ρύθμιση που η διακωδικοποίηση δεν μπορεί ακόμη να εφαρμόσει: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Η εργασία διακωδικοποίησης βρίσκεται σε κατάσταση που δεν το επιτρέπει.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Μια καταγεγραμμένη προσωρινή διαδρομή βρίσκεται εκτός του προσωρινού φακέλου διακωδικοποίησης του Scryer, οπότε δεν διαγράφηκε.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Το αντίγραφο μιας εισαγωγής δίσκου μπαίνει ξανά στην ουρά από την εισαγωγή του, όχι από εδώ.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Υπάρχει ήδη άλλο αρχείο στο {{destination}}, όπου θα τοποθετούνταν η διακωδικοποίηση. Δεν αντικαταστάθηκε τίποτα.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Ένας εργάτης θα μπορούσε να εκτελέσει αυτή την εργασία, αλλά το ffmpeg του είναι παλαιότερο από την έκδοση που χρειάζεται η εργασία. Ενημερώστε το ffmpeg στον εργάτη.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Η διακωδικοποίηση επαληθεύτηκε και διατηρείται, αλλά ο τόμος της βιβλιοθήκης δεν έχει ακόμη χώρο για αυτήν.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15753,6 +15789,26 @@ const el: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Δημιουργήθηκε από",
   "transcoding.mediaInfo.kind.TRANSCODE": "Διακωδικοποίηση Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Κωδικοποίηση εκτός Scryer",
+  "transcoding.queue.action":
+    "Διακωδικοποίηση",
+  "transcoding.queue.title":
+    "Διακωδικοποίηση αυτού του αρχείου",
+  "transcoding.queue.description":
+    "Το Scryer κωδικοποιεί αυτό το αρχείο με το προφίλ που επιλέγετε και κρατά το πρωτότυπο δίπλα, εκτός αν επιλέξετε να το αντικαταστήσετε.",
+  "transcoding.queue.pickProfile":
+    "Επιλέξτε προφίλ",
+  "transcoding.queue.replace":
+    "Αντικατάσταση του πρωτοτύπου",
+  "transcoding.queue.replaceHelp":
+    "Το πρωτότυπο αφαιρείται μόλις η κωδικοποίηση μπει στη βιβλιοθήκη, σύμφωνα με τη ρύθμιση του κάδου ανακύκλωσης.",
+  "transcoding.queue.queued":
+    "Μπήκε στην ουρά για διακωδικοποίηση.",
+  "transcoding.queue.failed":
+    "Δεν ήταν δυνατή η προσθήκη της διακωδικοποίησης στην ουρά.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Το πρωτότυπο αντικαταστάθηκε",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Το αρχείο από το οποίο φτιάχτηκε αυτή η κωδικοποίηση έχει στο μεταξύ αναβαθμιστεί, αντικατασταθεί ή διαγραφεί.",
   "transcoding.mediaInfo.sourceFile": "Αρχείο πηγής",
   "transcoding.mediaInfo.quality": "Ποιότητα",
   "transcoding.record.button": "Πληροφορίες διακωδικοποίησης",
@@ -16123,6 +16179,10 @@ const el: LocaleDictionary = {
     "Η ανάλυση δεν μπόρεσε να κρίνει αν το βίντεο της πηγής είναι πεπλεγμένο· η κωδικοποίηση δεν κάνει αποπλέξη.",
   "transcoding.notice.scanUndecidedCounted":
     "Από τις {{pictures}} εικόνες που διάβασε η ανάλυση, οι {{progressive}} είναι προοδευτικές και οι {{interlaced}} πεπλεγμένες, οπότε δεν μπόρεσε να κρίνει αν το βίντεο της πηγής είναι πεπλεγμένο· η κωδικοποίηση δεν κάνει αποπλέξη.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Η χρωματική υποδειγματοληψία της πηγής είναι {{chroma}}· η κωδικοποίηση είναι 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Ένα κομμάτι ήχου αντικειμένων ({{objectAudio}}) αντιγράφεται ως έχει αντί να μετατραπεί σε Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "Η πηγή HDR παραλείπει μέρος της περιγραφής χρώματός της ({{missing}})· η κωδικοποίηση γράφει μόνο ό,τι δηλώνει η πηγή.",
   "transcoding.notice.hdrMasteringNotWritten":

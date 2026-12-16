@@ -5,6 +5,11 @@ import {
   userFacingGraphQlErrorMessage,
 } from "../graphql/error-message.ts";
 import {
+  transcodeErrorMessage,
+  transcodeJobReasonMessage,
+  type TranscodeJobReasonFact,
+} from "./transcode-error-message.ts";
+import {
   isTerminalJobRunStatus,
   normalizeCustomJobId,
   normalizeJobRunStatus,
@@ -487,6 +492,62 @@ export function jobRunErrorMessage(
   return key ? t(key) : userFacingGraphQlErrorMessage(error, fallback, t);
 }
 
+/**
+ * What to show for a refused transcode job request (queue, retry): the
+ * reason in the viewer's language, filled from the facts the refusal
+ * carries when there are some, the transcoding refusal copy for a profile
+ * or worker code, and otherwise the server's own sentence.
+ */
+export function transcodeJobErrorMessage(
+  error: unknown,
+  t: Translate,
+  fallback: string,
+  formatTime: (value: string) => string = (value) => value,
+): string {
+  const reason =
+    graphQlErrorExtension(error, "VALIDATION_ERROR", "reason") ??
+    graphQlErrorExtension(error, "NOT_FOUND", "reason");
+  if (reason !== null && Object.hasOwn(TRANSCODE_JOB_REASON_KEYS, reason)) {
+    const filled = transcodeJobReasonMessage(
+      reason,
+      graphQlErrorFacts(error, reason),
+      t,
+      formatTime,
+    );
+    return filled ?? t(TRANSCODE_JOB_REASON_KEYS[reason]);
+  }
+  return transcodeErrorMessage(error, t, fallback);
+}
+
+/** The extensions of the error entry that carries `reason`, as facts. */
+function graphQlErrorFacts(
+  error: unknown,
+  reason: string,
+): TranscodeJobReasonFact[] {
+  const errors =
+    typeof error === "object" && error !== null && "graphQLErrors" in error
+      ? (error as { graphQLErrors?: unknown }).graphQLErrors
+      : null;
+  if (!Array.isArray(errors)) return [];
+  for (const entry of errors) {
+    const extensions = (entry as { extensions?: unknown } | null)?.extensions;
+    if (
+      typeof extensions !== "object" ||
+      extensions === null ||
+      (extensions as { reason?: unknown }).reason !== reason
+    ) {
+      continue;
+    }
+    return Object.entries(extensions as Record<string, unknown>).flatMap(
+      ([key, value]) =>
+        typeof value === "string" || typeof value === "number"
+          ? [{ key, value: String(value) }]
+          : [],
+    );
+  }
+  return [];
+}
+
 /** How a run ended, by the reason code it recorded. */
 export const JOB_RUN_OUTCOME_KEYS: Readonly<Record<string, string>> = {
   JOB_RUN_CANCELLED: "activity.jobs.outcome.cancelled",
@@ -537,6 +598,8 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_ASSEMBLY_FAILED: "transcoding.job.reason.assemblyFailed",
   TRANSCODE_JOB_SCRATCH_UNAVAILABLE:
     "transcoding.job.reason.scratchUnavailable",
+  TRANSCODE_JOB_WAITING_FOR_FFMPEG_FIX:
+    "transcoding.job.reason.waitingForFfmpegFix",
   TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE:
     "transcoding.job.reason.waitingForScratchSpace",
   TRANSCODE_JOB_PAUSED_BY_OPERATOR: "transcoding.job.reason.pausedByOperator",
@@ -594,6 +657,27 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED:
     "transcoding.job.reason.dolbyVisionSettingUnsupported",
   TRANSCODE_JOB_DOLBY_VISION_LOST: "transcoding.job.reason.dolbyVisionLost",
+  TRANSCODE_JOB_NOT_FOUND: "transcoding.job.reason.notFound",
+  TRANSCODE_JOB_MEDIA_FILE_NOT_FOUND:
+    "transcoding.job.reason.mediaFileNotFound",
+  TRANSCODE_JOB_PROFILE_NOT_FOUND: "transcoding.job.reason.profileNotFound",
+  TRANSCODE_JOB_ALREADY_QUEUED: "transcoding.job.reason.alreadyQueued",
+  TRANSCODE_JOB_QUEUE_FULL: "transcoding.job.reason.queueFull",
+  TRANSCODE_JOB_EXECUTOR_UNAVAILABLE:
+    "transcoding.job.reason.executorUnavailable",
+  TRANSCODE_JOB_SOURCE_NOT_ANALYZED: "transcoding.job.reason.sourceNotAnalyzed",
+  TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED:
+    "transcoding.job.reason.sourceFormatUnsupported",
+  TRANSCODE_JOB_NOTHING_TO_CHANGE: "transcoding.job.reason.nothingToChange",
+  TRANSCODE_JOB_ATTACHMENTS_WITHOUT_SIDE_TRACK:
+    "transcoding.job.reason.attachmentsWithoutSideTrack",
+  TRANSCODE_JOB_SETTING_UNSUPPORTED:
+    "transcoding.job.reason.settingUnsupported",
+  TRANSCODE_JOB_STATE_CONFLICT: "transcoding.job.reason.stateConflict",
+  TRANSCODE_JOB_SCRATCH_PATH_OUTSIDE:
+    "transcoding.job.reason.scratchPathOutside",
+  TRANSCODE_JOB_RETRY_UNSUPPORTED_SUBJECT:
+    "transcoding.job.reason.retryUnsupportedSubject",
   TRANSCODE_JOB_SOURCE_INTERLACED: "transcoding.job.reason.sourceInterlaced",
   TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN: "transcoding.job.reason.sourceScanUnknown",
   // A queued job whose facet was turned off for the instance.

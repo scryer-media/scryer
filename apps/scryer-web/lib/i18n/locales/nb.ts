@@ -7406,6 +7406,42 @@ const nb: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "nedre felt først",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Venter på ledig plass i den midlertidige omkodingsmappen til Scryer: {{available}} ledig, {{required}} trengs.",
+  "transcoding.job.reason.notFound":
+    "Omkodingsjobben finnes ikke lenger.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Mediefilen finnes ikke lenger.",
+  "transcoding.job.reason.profileNotFound":
+    "Omkodingsprofilen finnes ikke lenger.",
+  "transcoding.job.reason.alreadyQueued":
+    "Denne filen har allerede en omkoding som ikke er ferdig.",
+  "transcoding.job.reason.queueFull":
+    "Omkodingskøen er full. Vent til jobbene i køen er ferdige.",
+  "transcoding.job.reason.queueFullMax":
+    "Omkodingskøen er full: den rommer høyst {{max}} jobber som ikke er ferdige.",
+  "transcoding.job.reason.executorUnavailable":
+    "Ingen omkodingsarbeider eller -vert kan kjøre denne profilen ennå.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Filen er ikke analysert ennå, så sporene er ukjente. Analyser den først.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "En omkoding kan ikke lese containeren til denne filen.",
+  "transcoding.job.reason.nothingToChange":
+    "Profilen kopierer videoen og alle lydspor, og filen er allerede Matroska, så en omkoding ville ikke endret noe.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Filen har vedlegg, og en omkoding kan ikke føre dem over fra denne containeren.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profilen ber om en innstilling som en omkoding ikke kan utføre ennå.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profilen ber om en innstilling som en omkoding ikke kan utføre ennå: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Omkodingsjobben er i en tilstand som ikke tillater dette.",
+  "transcoding.job.reason.scratchPathOutside":
+    "En registrert midlertidig sti ligger utenfor den midlertidige omkodingsmappen til Scryer, så den ble ikke slettet.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Kopien fra en plateimport settes i kø igjen av importen, ikke her.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Det ligger allerede en annen fil på {{destination}}, der omkodingen skulle plasseres. Ingenting ble overskrevet.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "En arbeider kunne kjørt denne jobben, men ffmpeg på den er eldre enn utgivelsen jobben trenger. Oppdater ffmpeg på arbeideren.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Omkodingen er bekreftet og beholdt, men bibliotekets volum har ikke plass til den ennå.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15439,6 +15475,26 @@ const nb: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Laget av",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-omkoding",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Koding laget utenfor Scryer",
+  "transcoding.queue.action":
+    "Omkod",
+  "transcoding.queue.title":
+    "Omkod denne filen",
+  "transcoding.queue.description":
+    "Scryer koder denne filen med profilen du velger, og beholder originalen ved siden av, med mindre du velger å erstatte den.",
+  "transcoding.queue.pickProfile":
+    "Velg en profil",
+  "transcoding.queue.replace":
+    "Erstatt originalen",
+  "transcoding.queue.replaceHelp":
+    "Originalen fjernes når kodingen er i biblioteket, etter innstillingen for papirkurven.",
+  "transcoding.queue.queued":
+    "Satt i kø for omkoding.",
+  "transcoding.queue.failed":
+    "Kunne ikke sette omkodingen i kø.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Original erstattet",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Filen denne kodingen ble laget fra, er siden blitt oppgradert, erstattet eller slettet.",
   "transcoding.mediaInfo.sourceFile": "Kildefil",
   "transcoding.mediaInfo.quality": "Kvalitet",
   "transcoding.record.button": "Omkodingsinfo",
@@ -15801,6 +15857,10 @@ const nb: LocaleDictionary = {
     "Analysen kunne ikke avgjøre om kildevideoen er linjeflettet; kodingen blir ikke avflettet.",
   "transcoding.notice.scanUndecidedCounted":
     "Av de {{pictures}} bildene analysen leste, er {{progressive}} progressive og {{interlaced}} linjeflettet, så den kunne ikke avgjøre om kildevideoen er linjeflettet; kodingen blir ikke avflettet.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Kroma i kilden er {{chroma}}; kodingen er 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Et objektbasert lydspor ({{objectAudio}}) kopieres som det er i stedet for å bli gjort om til Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-kilden utelater deler av fargebeskrivelsen sin ({{missing}}); kodingen skriver bare det kilden oppgir.",
   "transcoding.notice.hdrMasteringNotWritten":

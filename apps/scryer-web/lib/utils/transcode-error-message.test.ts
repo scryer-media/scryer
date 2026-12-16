@@ -24,6 +24,7 @@ import {
   transcodeWorkerHealthMessage,
   transcodeWorkerProblemMessage,
 } from "./transcode-error-message.ts";
+import { transcodeJobErrorMessage } from "./activity-jobs.ts";
 
 const dictionary = en as Record<string, string>;
 const t = (key: string, params?: Record<string, unknown>) => {
@@ -745,5 +746,72 @@ test("a managed ffmpeg failure follows its stored code", () => {
       t,
     ),
     "server words",
+  );
+});
+
+test("a chroma or object audio notice names what the facts say", () => {
+  assert.equal(
+    transcodePlanNoticeMessage(
+      "TRANSCODE_PLAN_CHROMA_SUBSAMPLED_TO_420",
+      [{ key: "chromaSubsampling", value: "4:2:2" }],
+      t,
+    ),
+    "The source's chroma is 4:2:2; the encode is 4:2:0.",
+  );
+  assert.equal(
+    transcodePlanNoticeMessage(
+      "TRANSCODE_PLAN_OBJECT_AUDIO_COPIED",
+      [
+        { key: "stream", value: "2" },
+        { key: "objectAudio", value: "dts_x" },
+      ],
+      t,
+    ),
+    "An object audio track (DTS:X) is copied as it is instead of being converted to Opus.",
+  );
+});
+
+test("a queue refusal is filled from its facts, and plain without them", () => {
+  const full = refusal("validation: the queue is full", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_JOB_QUEUE_FULL",
+    maxOpenJobs: 500,
+  });
+  assert.equal(
+    transcodeJobErrorMessage(full, t, "Could not queue"),
+    "The transcode queue is full: it holds at most 500 jobs that have not finished.",
+  );
+  const taken = refusal("validation: taken", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_JOB_DESTINATION_TAKEN",
+    destination: "/library/Film (2020)/Film (2020).enc.mkv",
+  });
+  assert.match(
+    transcodeJobErrorMessage(taken, t, "Could not queue"),
+    /^Another file is already at \/library\/Film \(2020\)\/Film \(2020\)\.enc\.mkv,/,
+  );
+  const queued = refusal("validation: already", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_JOB_ALREADY_QUEUED",
+  });
+  assert.equal(
+    transcodeJobErrorMessage(queued, t, "Could not queue"),
+    en["transcoding.job.reason.alreadyQueued"],
+  );
+  const missing = refusal("not found", {
+    code: "NOT_FOUND",
+    reason: "TRANSCODE_JOB_PROFILE_NOT_FOUND",
+  });
+  assert.equal(
+    transcodeJobErrorMessage(missing, t, "Could not queue"),
+    en["transcoding.job.reason.profileNotFound"],
+  );
+  const profile = refusal("validation: name", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_PROFILE_NAME_TAKEN",
+  });
+  assert.equal(
+    transcodeJobErrorMessage(profile, t, "Could not queue"),
+    en["transcoding.refusal.profileNameTaken"],
   );
 });

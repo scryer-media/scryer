@@ -7406,6 +7406,42 @@ const sv: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "nedre fältet först",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Väntar på ledigt utrymme i Scryers mellanlagringsmapp för omkodning: {{available}} ledigt, {{required}} behövs.",
+  "transcoding.job.reason.notFound":
+    "Omkodningsjobbet finns inte längre.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Mediefilen finns inte längre.",
+  "transcoding.job.reason.profileNotFound":
+    "Omkodningsprofilen finns inte längre.",
+  "transcoding.job.reason.alreadyQueued":
+    "Den här filen har redan en omkodning som inte är klar.",
+  "transcoding.job.reason.queueFull":
+    "Omkodningskön är full. Vänta tills jobben i kön är klara.",
+  "transcoding.job.reason.queueFullMax":
+    "Omkodningskön är full: den rymmer högst {{max}} jobb som inte är klara.",
+  "transcoding.job.reason.executorUnavailable":
+    "Ingen omkodningsarbetare eller -värd kan köra den här profilen ännu.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Filen har inte analyserats ännu, så dess spår är okända. Analysera den först.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "En omkodning kan inte läsa den här filens behållare.",
+  "transcoding.job.reason.nothingToChange":
+    "Profilen kopierar videon och alla ljudspår, och filen är redan Matroska, så en omkodning skulle inte ändra något.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Filen har bilagor, och en omkodning kan inte föra över dem från den här behållaren.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profilen begär en inställning som en omkodning inte kan utföra ännu.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profilen begär en inställning som en omkodning inte kan utföra ännu: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Omkodningsjobbet är i ett tillstånd som inte tillåter detta.",
+  "transcoding.job.reason.scratchPathOutside":
+    "En registrerad mellanlagringssökväg ligger utanför Scryers mellanlagringsmapp för omkodning, så den togs inte bort.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Kopian från en skivimport köas igen av importen, inte här.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Det finns redan en annan fil på {{destination}}, där omkodningen skulle hamna. Inget skrevs över.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "En arbetare skulle kunna köra jobbet, men dess ffmpeg är äldre än den version jobbet behöver. Uppdatera ffmpeg på arbetaren.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Omkodningen är verifierad och sparad, men bibliotekets volym har inte plats för den ännu.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15465,6 +15501,26 @@ const sv: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Skapad av",
   "transcoding.mediaInfo.kind.TRANSCODE": "Omkodning i Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Kodning gjord utanför Scryer",
+  "transcoding.queue.action":
+    "Koda om",
+  "transcoding.queue.title":
+    "Koda om den här filen",
+  "transcoding.queue.description":
+    "Scryer kodar filen med den profil du väljer och behåller originalet bredvid, om du inte väljer att ersätta det.",
+  "transcoding.queue.pickProfile":
+    "Välj en profil",
+  "transcoding.queue.replace":
+    "Ersätt originalet",
+  "transcoding.queue.replaceHelp":
+    "Originalet tas bort när kodningen finns i biblioteket, enligt inställningen för papperskorgen.",
+  "transcoding.queue.queued":
+    "Köad för omkodning.",
+  "transcoding.queue.failed":
+    "Omkodningen kunde inte köas.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Originalet ersatt",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Filen som kodningen gjordes från har sedan uppgraderats, ersatts eller tagits bort.",
   "transcoding.mediaInfo.sourceFile": "Källfil",
   "transcoding.mediaInfo.quality": "Kvalitet",
   "transcoding.record.button": "Omkodningsinfo",
@@ -15826,6 +15882,10 @@ const sv: LocaleDictionary = {
     "Analysen kunde inte avgöra om källvideon är sammanflätad; kodningen avflätas inte.",
   "transcoding.notice.scanUndecidedCounted":
     "Av de {{pictures}} bilder som analysen läste är {{progressive}} progressiva och {{interlaced}} sammanflätade, så den kunde inte avgöra om källvideon är sammanflätad; kodningen avflätas inte.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Källans kroma är {{chroma}}; kodningen är 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Ett objektbaserat ljudspår ({{objectAudio}}) kopieras som det är i stället för att konverteras till Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-källan utelämnar en del av sin färgbeskrivning ({{missing}}); kodningen skriver bara det källan anger.",
   "transcoding.notice.hdrMasteringNotWritten":

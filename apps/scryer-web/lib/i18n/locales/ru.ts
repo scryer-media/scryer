@@ -2159,6 +2159,42 @@ const ru: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "сначала нижнее поле",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Ожидание свободного места во временной папке Scryer для перекодирования: свободно {{available}}, нужно {{required}}.",
+  "transcoding.job.reason.notFound":
+    "Задание перекодирования больше не существует.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Медиафайл больше не существует.",
+  "transcoding.job.reason.profileNotFound":
+    "Профиль перекодирования больше не существует.",
+  "transcoding.job.reason.alreadyQueued":
+    "У этого файла уже есть незавершённое перекодирование.",
+  "transcoding.job.reason.queueFull":
+    "Очередь перекодирования заполнена. Дождитесь завершения заданий в очереди.",
+  "transcoding.job.reason.queueFullMax":
+    "Очередь перекодирования заполнена: в ней не больше {{max}} незавершённых заданий.",
+  "transcoding.job.reason.executorUnavailable":
+    "Ни один обработчик или хост перекодирования пока не может выполнить этот профиль.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Файл ещё не проанализирован, поэтому его дорожки неизвестны. Сначала проанализируйте его.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Перекодирование не может прочитать контейнер этого файла.",
+  "transcoding.job.reason.nothingToChange":
+    "Профиль копирует видео и все звуковые дорожки, а файл уже в Matroska, поэтому перекодирование ничего не изменит.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "В файле есть вложения, и перекодирование не может перенести их из этого контейнера.",
+  "transcoding.job.reason.settingUnsupported":
+    "Профиль требует настройку, которую перекодирование пока не умеет применять.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Профиль требует настройку, которую перекодирование пока не умеет применять: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Задание перекодирования находится в состоянии, которое этого не допускает.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Записанный временный путь лежит вне временной папки Scryer для перекодирования, поэтому он не удалён.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Копию импорта диска снова ставит в очередь сам импорт, а не это действие.",
+  "transcoding.job.reason.destinationTakenAt":
+    "По пути {{destination}}, куда должен попасть перекодированный файл, уже есть другой файл. Ничего не перезаписано.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Обработчик мог бы выполнить это задание, но его ffmpeg старше выпуска, который нужен заданию. Обновите ffmpeg на обработчике.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Перекодированный файл проверен и сохранён, но на томе библиотеки для него пока нет места.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15571,6 +15607,26 @@ const ru: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Создано",
   "transcoding.mediaInfo.kind.TRANSCODE": "Перекодирование в Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Кодирование вне Scryer",
+  "transcoding.queue.action":
+    "Перекодировать",
+  "transcoding.queue.title":
+    "Перекодировать этот файл",
+  "transcoding.queue.description":
+    "Scryer кодирует этот файл выбранным профилем и оставляет оригинал рядом, если вы не выберете его замену.",
+  "transcoding.queue.pickProfile":
+    "Выберите профиль",
+  "transcoding.queue.replace":
+    "Заменить оригинал",
+  "transcoding.queue.replaceHelp":
+    "Оригинал удаляется, когда закодированный файл окажется в библиотеке, согласно настройке корзины.",
+  "transcoding.queue.queued":
+    "Поставлено в очередь на перекодирование.",
+  "transcoding.queue.failed":
+    "Не удалось поставить перекодирование в очередь.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Оригинал заменён",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Файл, из которого сделано это кодирование, с тех пор был улучшен, заменён или удалён.",
   "transcoding.mediaInfo.sourceFile": "Исходный файл",
   "transcoding.mediaInfo.quality": "Качество",
   "transcoding.record.button": "Сведения о перекодировании",
@@ -15936,6 +15992,10 @@ const ru: LocaleDictionary = {
     "Анализ не смог определить, чересстрочное ли исходное видео; при кодировании чересстрочность не устраняется.",
   "transcoding.notice.scanUndecidedCounted":
     "Из {{pictures}} кадров, прочитанных анализом, {{progressive}} прогрессивные и {{interlaced}} чересстрочные, поэтому он не смог определить, чересстрочное ли исходное видео; при кодировании чересстрочность не устраняется.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Цветовая субдискретизация источника — {{chroma}}; кодирование идёт в 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Объектная звуковая дорожка ({{objectAudio}}) копируется как есть, а не преобразуется в Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "В HDR-источнике нет части описания цвета ({{missing}}); при кодировании записывается только то, что указано в источнике.",
   "transcoding.notice.hdrMasteringNotWritten":

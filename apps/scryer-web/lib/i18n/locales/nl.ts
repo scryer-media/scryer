@@ -7621,6 +7621,42 @@ const nl: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "onderste veld eerst",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Wacht op vrije ruimte in de tijdelijke transcodeermap van Scryer: {{available}} vrij, {{required}} nodig.",
+  "transcoding.job.reason.notFound":
+    "De transcodeertaak bestaat niet meer.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Het mediabestand bestaat niet meer.",
+  "transcoding.job.reason.profileNotFound":
+    "Het transcodeerprofiel bestaat niet meer.",
+  "transcoding.job.reason.alreadyQueued":
+    "Dit bestand heeft al een transcode die nog niet klaar is.",
+  "transcoding.job.reason.queueFull":
+    "De transcodeerwachtrij is vol. Wacht tot taken in de wachtrij klaar zijn.",
+  "transcoding.job.reason.queueFullMax":
+    "De transcodeerwachtrij is vol: er passen hoogstens {{max}} onvoltooide taken in.",
+  "transcoding.job.reason.executorUnavailable":
+    "Nog geen transcodeer-worker of -host kan dit profiel uitvoeren.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Het bestand is nog niet geanalyseerd, dus de sporen zijn onbekend. Analyseer het eerst.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Een transcode kan de container van dit bestand niet lezen.",
+  "transcoding.job.reason.nothingToChange":
+    "Het profiel kopieert de video en elk audiospoor, en het bestand is al Matroska, dus een transcode zou niets veranderen.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Het bestand heeft bijlagen, en een transcode kan die niet uit deze container overnemen.",
+  "transcoding.job.reason.settingUnsupported":
+    "Het profiel vraagt een instelling die een transcode nog niet kan uitvoeren.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Het profiel vraagt een instelling die een transcode nog niet kan uitvoeren: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "De transcodeertaak is in een toestand die dit niet toestaat.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Een vastgelegd tijdelijk pad ligt buiten de tijdelijke transcodeermap van Scryer en is daarom niet verwijderd.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "De kopie van een schijfimport wordt door die import opnieuw in de wachtrij gezet, niet hier.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Op {{destination}}, waar de transcode zou komen, staat al een ander bestand. Er is niets overschreven.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Een worker zou deze taak kunnen uitvoeren, maar zijn ffmpeg is ouder dan de versie die de taak nodig heeft. Werk ffmpeg op de worker bij.",
   "transcoding.job.reason.placementWaitingForSpace":
     "De transcode is gecontroleerd en bewaard, maar het volume van de bibliotheek heeft er nog geen ruimte voor.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15474,6 +15510,26 @@ const nl: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Gemaakt door",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-transcodering",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Encode gemaakt buiten Scryer",
+  "transcoding.queue.action":
+    "Transcoderen",
+  "transcoding.queue.title":
+    "Dit bestand transcoderen",
+  "transcoding.queue.description":
+    "Scryer codeert dit bestand met het gekozen profiel en houdt het origineel ernaast, tenzij je kiest om het te vervangen.",
+  "transcoding.queue.pickProfile":
+    "Kies een profiel",
+  "transcoding.queue.replace":
+    "Origineel vervangen",
+  "transcoding.queue.replaceHelp":
+    "Het origineel wordt verwijderd zodra de codering in de bibliotheek staat, volgens de instelling van de prullenbak.",
+  "transcoding.queue.queued":
+    "In de wachtrij gezet voor transcoderen.",
+  "transcoding.queue.failed":
+    "De transcode kon niet in de wachtrij worden gezet.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Origineel vervangen",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Het bestand waaruit deze codering is gemaakt, is sindsdien verbeterd, vervangen of verwijderd.",
   "transcoding.mediaInfo.sourceFile": "Bronbestand",
   "transcoding.mediaInfo.quality": "Kwaliteit",
   "transcoding.record.button": "Transcodeerinfo",
@@ -15839,6 +15895,10 @@ const nl: LocaleDictionary = {
     "De analyse kon niet bepalen of de bronvideo geïnterlinieerd is; de codering deïnterlinieert niet.",
   "transcoding.notice.scanUndecidedCounted":
     "Van de {{pictures}} beelden die de analyse las, zijn er {{progressive}} progressief en {{interlaced}} geïnterlinieerd, dus kon ze niet bepalen of de bronvideo geïnterlinieerd is; de codering deïnterlinieert niet.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "De chroma van de bron is {{chroma}}; de codering is 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Een objectgebaseerd audiospoor ({{objectAudio}}) wordt ongewijzigd gekopieerd in plaats van naar Opus omgezet.",
   "transcoding.notice.hdrColourIncomplete":
     "De HDR-bron laat een deel van de kleurbeschrijving weg ({{missing}}); de codering schrijft alleen wat de bron vermeldt.",
   "transcoding.notice.hdrMasteringNotWritten":

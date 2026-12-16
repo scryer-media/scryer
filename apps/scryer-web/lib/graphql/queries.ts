@@ -506,7 +506,7 @@ export const TITLE_MEDIA_FILE_SCORE_FIELDS = `
  */
 export const TITLE_MEDIA_FILE_SOURCE_FIELDS = `
       transcoded
-      source { kind filePath sizeBytes qualityLabel resolution videoCodecParsed }`;
+      source { kind filePath sizeBytes qualityLabel resolution videoCodecParsed originalReplaced }`;
 
 const WANTED_ITEM_FIELDS = `
       id

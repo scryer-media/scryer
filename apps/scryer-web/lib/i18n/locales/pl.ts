@@ -7481,6 +7481,42 @@ const pl: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "najpierw pole dolne",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Oczekiwanie na wolne miejsce w folderze roboczym transkodowania Scryera: wolne {{available}}, potrzeba {{required}}.",
+  "transcoding.job.reason.notFound":
+    "Zadanie transkodowania już nie istnieje.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Plik multimedialny już nie istnieje.",
+  "transcoding.job.reason.profileNotFound":
+    "Profil transkodowania już nie istnieje.",
+  "transcoding.job.reason.alreadyQueued":
+    "Ten plik ma już niezakończone transkodowanie.",
+  "transcoding.job.reason.queueFull":
+    "Kolejka transkodowania jest pełna. Poczekaj, aż zadania w kolejce się zakończą.",
+  "transcoding.job.reason.queueFullMax":
+    "Kolejka transkodowania jest pełna: mieści najwyżej {{max}} niezakończonych zadań.",
+  "transcoding.job.reason.executorUnavailable":
+    "Żaden węzeł roboczy ani host transkodowania nie może jeszcze uruchomić tego profilu.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Plik nie został jeszcze przeanalizowany, więc jego ścieżki nie są znane. Najpierw go przeanalizuj.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Transkodowanie nie potrafi odczytać kontenera tego pliku.",
+  "transcoding.job.reason.nothingToChange":
+    "Profil kopiuje wideo i wszystkie ścieżki dźwiękowe, a plik jest już w formacie Matroska, więc transkodowanie niczego by nie zmieniło.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Plik ma załączniki, a transkodowanie nie ma jak przenieść ich z tego kontenera.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profil wymaga ustawienia, którego transkodowanie jeszcze nie potrafi zastosować.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profil wymaga ustawienia, którego transkodowanie jeszcze nie potrafi zastosować: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Zadanie transkodowania jest w stanie, który na to nie pozwala.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Zapisana ścieżka robocza leży poza folderem roboczym transkodowania Scryera, więc nie została usunięta.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Kopię z importu dysku ponownie kolejkuje jej import, nie ta akcja.",
+  "transcoding.job.reason.destinationTakenAt":
+    "W miejscu {{destination}}, gdzie trafiłby transkod, jest już inny plik. Niczego nie nadpisano.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Węzeł roboczy mógłby uruchomić to zadanie, ale jego ffmpeg jest starszy niż wydanie, którego zadanie potrzebuje. Zaktualizuj ffmpeg na węźle roboczym.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Transkod jest zweryfikowany i zachowany, ale na woluminie biblioteki nie ma jeszcze na niego miejsca.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15540,6 +15576,26 @@ const pl: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Transkodowanie Scryera",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Kodowanie wykonane poza Scryerem",
+  "transcoding.queue.action":
+    "Transkoduj",
+  "transcoding.queue.title":
+    "Transkoduj ten plik",
+  "transcoding.queue.description":
+    "Scryer zakoduje ten plik wybranym profilem i zachowa obok niego oryginał, chyba że zdecydujesz się go zastąpić.",
+  "transcoding.queue.pickProfile":
+    "Wybierz profil",
+  "transcoding.queue.replace":
+    "Zastąp oryginał",
+  "transcoding.queue.replaceHelp":
+    "Oryginał zostanie usunięty, gdy zakodowany plik trafi do biblioteki, zgodnie z ustawieniem kosza.",
+  "transcoding.queue.queued":
+    "Dodano do kolejki transkodowania.",
+  "transcoding.queue.failed":
+    "Nie udało się dodać transkodowania do kolejki.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Oryginał zastąpiony",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Plik, z którego wykonano to kodowanie, został od tego czasu ulepszony, zastąpiony lub usunięty.",
   "transcoding.mediaInfo.sourceFile": "Plik źródłowy",
   "transcoding.mediaInfo.quality": "Jakość",
   "transcoding.record.button": "Informacje o transkodowaniu",
@@ -15910,6 +15966,10 @@ const pl: LocaleDictionary = {
     "Analiza nie mogła stwierdzić, czy wideo źródłowe ma przeplot; kodowanie nie usuwa przeplotu.",
   "transcoding.notice.scanUndecidedCounted":
     "Spośród {{pictures}} obrazów odczytanych przez analizę {{progressive}} jest progresywnych, a {{interlaced}} z przeplotem, więc nie mogła stwierdzić, czy wideo źródłowe ma przeplot; kodowanie nie usuwa przeplotu.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Podpróbkowanie chrominancji źródła to {{chroma}}; kodowanie jest w 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Obiektowa ścieżka dźwiękowa ({{objectAudio}}) jest kopiowana bez zmian zamiast konwersji do Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "Źródło HDR pomija część opisu kolorów ({{missing}}); kodowanie zapisuje tylko to, co podaje źródło.",
   "transcoding.notice.hdrMasteringNotWritten":

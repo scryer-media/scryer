@@ -7431,6 +7431,42 @@ const hu: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "alsó félkép először",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Várakozás szabad helyre a Scryer átkódolási ideiglenes mappájában: {{available}} szabad, {{required}} szükséges.",
+  "transcoding.job.reason.notFound":
+    "Az átkódolási feladat már nem létezik.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "A médiafájl már nem létezik.",
+  "transcoding.job.reason.profileNotFound":
+    "Az átkódolási profil már nem létezik.",
+  "transcoding.job.reason.alreadyQueued":
+    "Ehhez a fájlhoz már van egy be nem fejezett átkódolás.",
+  "transcoding.job.reason.queueFull":
+    "Az átkódolási sor megtelt. Várja meg, amíg a sorban lévő feladatok befejeződnek.",
+  "transcoding.job.reason.queueFullMax":
+    "Az átkódolási sor megtelt: legfeljebb {{max}} be nem fejezett feladatot tartalmazhat.",
+  "transcoding.job.reason.executorUnavailable":
+    "Ezt a profilt még egyetlen átkódoló feldolgozó vagy gazdagép sem tudja futtatni.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "A fájl még nincs elemezve, így a sávjai nem ismertek. Előbb elemezze.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Az átkódolás nem tudja olvasni ennek a fájlnak a konténerét.",
+  "transcoding.job.reason.nothingToChange":
+    "A profil másolja a videót és minden hangsávot, a fájl pedig már Matroska, így az átkódolás semmit sem változtatna.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "A fájlnak mellékletei vannak, és az átkódolás ebből a konténerből nem tudja átvinni őket.",
+  "transcoding.job.reason.settingUnsupported":
+    "A profil olyan beállítást kér, amelyet az átkódolás még nem tud végrehajtani.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "A profil olyan beállítást kér, amelyet az átkódolás még nem tud végrehajtani: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Az átkódolási feladat olyan állapotban van, amely ezt nem engedi.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Egy rögzített ideiglenes útvonal a Scryer átkódolási ideiglenes mappáján kívül esik, ezért nem lett törölve.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Egy lemezimport másolatát az importja állítja újra sorba, nem ez a művelet.",
+  "transcoding.job.reason.destinationTakenAt":
+    "A(z) {{destination}} helyen, ahová az átkódolt fájl kerülne, már van egy másik fájl. Semmi sem lett felülírva.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Egy feldolgozó futtathatná ezt a feladatot, de az ffmpegje régebbi, mint amire a feladatnak szüksége van. Frissítse az ffmpeget a feldolgozón.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Az átkódolt fájl ellenőrzött és megmarad, de a könyvtár kötetén még nincs hely számára.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15434,6 +15470,26 @@ const hu: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-átkódolás",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "A Scryeren kívül készült kódolás",
+  "transcoding.queue.action":
+    "Átkódolás",
+  "transcoding.queue.title":
+    "Fájl átkódolása",
+  "transcoding.queue.description":
+    "A Scryer a választott profillal kódolja ezt a fájlt, és megtartja mellette az eredetit, hacsak nem választja a cseréjét.",
+  "transcoding.queue.pickProfile":
+    "Válasszon profilt",
+  "transcoding.queue.replace":
+    "Az eredeti cseréje",
+  "transcoding.queue.replaceHelp":
+    "Az eredeti eltávolításra kerül, amint a kódolt fájl a könyvtárban van, a lomtár beállítása szerint.",
+  "transcoding.queue.queued":
+    "Átkódolásra sorba állítva.",
+  "transcoding.queue.failed":
+    "Az átkódolást nem sikerült sorba állítani.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Eredeti lecserélve",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "A fájlt, amelyből ez a kódolás készült, azóta frissítették, lecserélték vagy törölték.",
   "transcoding.mediaInfo.sourceFile": "Forrásfájl",
   "transcoding.mediaInfo.quality": "Minőség",
   "transcoding.record.button": "Átkódolási adatok",
@@ -15800,6 +15856,10 @@ const hu: LocaleDictionary = {
     "Az elemzés nem tudta megállapítani, hogy a forrásvideó váltottsoros-e; a kódolás nem szünteti meg a váltottsorosságot.",
   "transcoding.notice.scanUndecidedCounted":
     "Az elemzés által beolvasott {{pictures}} képből {{progressive}} progresszív és {{interlaced}} váltottsoros, így nem tudta megállapítani, hogy a forrásvideó váltottsoros-e; a kódolás nem szünteti meg a váltottsorosságot.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "A forrás színalmintavételezése {{chroma}}; a kódolás 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Egy objektumalapú hangsáv ({{objectAudio}}) változatlanul másolódik ahelyett, hogy Opusra alakulna.",
   "transcoding.notice.hdrColourIncomplete":
     "A HDR-forrás színleírásának egy része hiányzik ({{missing}}); a kódolás csak azt írja ki, amit a forrás megad.",
   "transcoding.notice.hdrMasteringNotWritten":

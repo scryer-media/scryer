@@ -713,10 +713,19 @@ export const TRANSCODE_PLAN_NOTICE_KEYS: Readonly<Record<string, string>> = {
     "transcoding.notice.losesEmbeddedCaptions",
   TRANSCODE_PLAN_COVER_NOT_CARRIED: "transcoding.notice.coverNotCarried",
   TRANSCODE_PLAN_SCAN_UNDECIDED: "transcoding.notice.scanUndecided",
+  TRANSCODE_PLAN_CHROMA_SUBSAMPLED_TO_420:
+    "transcoding.notice.chromaSubsampledTo420",
+  TRANSCODE_PLAN_OBJECT_AUDIO_COPIED: "transcoding.notice.objectAudioCopied",
   TRANSCODE_PLAN_HDR_COLOUR_INCOMPLETE:
     "transcoding.notice.hdrColourIncomplete",
   TRANSCODE_PLAN_HDR_MASTERING_NOT_WRITTEN:
     "transcoding.notice.hdrMasteringNotWritten",
+};
+
+/** The product names of the object audio formats a notice names. */
+const OBJECT_AUDIO_NAMES: Readonly<Record<string, string>> = {
+  dolby_atmos: "Dolby Atmos",
+  dts_x: "DTS:X",
 };
 
 /** A notice's fact, as `TranscodeJobNotice.facts` carries it. */
@@ -744,7 +753,13 @@ export function transcodePlanNoticeMessage(
     code === "TRANSCODE_PLAN_SCAN_UNDECIDED" && fact("pictures") !== ""
       ? "transcoding.notice.scanUndecidedCounted"
       : TRANSCODE_PLAN_NOTICE_KEYS[code];
+  const objectAudio = fact("objectAudio");
   return t(key, {
+    chroma: fact("chromaSubsampling") || "?",
+    objectAudio: Object.hasOwn(OBJECT_AUDIO_NAMES, objectAudio)
+      ? OBJECT_AUDIO_NAMES[objectAudio]
+      : objectAudio || "?",
+    stream: fact("stream"),
     pictures: fact("pictures"),
     progressive: fact("progressivePictures"),
     interlaced: fact("interlacedPictures"),
@@ -814,6 +829,28 @@ export function transcodeJobReasonMessage(
       return codec !== "" && codec !== "unknown"
         ? t("transcoding.job.reason.sourceScanUnknownCodec", { codec })
         : t("transcoding.job.reason.sourceScanUnknown");
+    }
+    case "TRANSCODE_JOB_QUEUE_FULL": {
+      const max = counts("maxOpenJobs");
+      return max > 0
+        ? t("transcoding.job.reason.queueFullMax", {
+            max: max.toLocaleString(),
+          })
+        : null;
+    }
+    case "TRANSCODE_JOB_SETTING_UNSUPPORTED": {
+      const setting = fact("setting");
+      return setting !== ""
+        ? t("transcoding.job.reason.settingUnsupportedNamed", {
+            setting: transcodeFieldLabel(setting, t),
+          })
+        : null;
+    }
+    case "TRANSCODE_JOB_DESTINATION_TAKEN": {
+      const destination = fact("destination");
+      return destination !== ""
+        ? t("transcoding.job.reason.destinationTakenAt", { destination })
+        : null;
     }
     case "TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE": {
       const available = bytesFact(fact("availableBytes"));

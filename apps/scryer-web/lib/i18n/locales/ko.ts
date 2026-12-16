@@ -7535,6 +7535,42 @@ const ko: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "하위 필드 우선",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다: 여유 {{available}}, 필요 {{required}}.",
+  "transcoding.job.reason.notFound":
+    "트랜스코딩 작업이 더 이상 없습니다.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "미디어 파일이 더 이상 없습니다.",
+  "transcoding.job.reason.profileNotFound":
+    "트랜스코딩 프로필이 더 이상 없습니다.",
+  "transcoding.job.reason.alreadyQueued":
+    "이 파일에는 아직 끝나지 않은 트랜스코딩이 있습니다.",
+  "transcoding.job.reason.queueFull":
+    "트랜스코딩 대기열이 가득 찼습니다. 대기열의 작업이 끝날 때까지 기다려 주세요.",
+  "transcoding.job.reason.queueFullMax":
+    "트랜스코딩 대기열이 가득 찼습니다: 끝나지 않은 작업은 최대 {{max}}개까지입니다.",
+  "transcoding.job.reason.executorUnavailable":
+    "아직 이 프로필을 실행할 수 있는 트랜스코딩 작업자나 호스트가 없습니다.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "파일이 아직 분석되지 않아 스트림을 알 수 없습니다. 먼저 분석하세요.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "트랜스코딩으로 이 파일의 컨테이너를 읽을 수 없습니다.",
+  "transcoding.job.reason.nothingToChange":
+    "프로필이 영상과 모든 오디오 트랙을 복사하고 파일이 이미 Matroska이므로 트랜스코딩해도 바뀌는 것이 없습니다.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "파일에 첨부 파일이 있으며, 트랜스코딩으로 이 컨테이너에서 이를 옮길 방법이 없습니다.",
+  "transcoding.job.reason.settingUnsupported":
+    "프로필이 트랜스코딩에서 아직 수행할 수 없는 설정을 요구합니다.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "프로필이 트랜스코딩에서 아직 수행할 수 없는 설정을 요구합니다: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "트랜스코딩 작업이 이 요청을 허용하지 않는 상태입니다.",
+  "transcoding.job.reason.scratchPathOutside":
+    "기록된 임시 경로가 Scryer의 트랜스코딩 임시 폴더 밖에 있어 삭제하지 않았습니다.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "디스크 가져오기의 복사본은 여기가 아니라 해당 가져오기에서 다시 대기열에 넣습니다.",
+  "transcoding.job.reason.destinationTakenAt":
+    "트랜스코딩 결과가 놓일 {{destination}}에 이미 다른 파일이 있습니다. 아무것도 덮어쓰지 않았습니다.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "이 작업을 실행할 수 있는 작업자가 있지만, 그 ffmpeg가 작업에 필요한 릴리스보다 오래되었습니다. 작업자의 ffmpeg를 업데이트하세요.",
   "transcoding.job.reason.placementWaitingForSpace":
     "트랜스코딩 결과는 검증되어 보관 중이지만 라이브러리 볼륨에 아직 공간이 없습니다.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15024,6 +15060,26 @@ const ko: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "생성 방식",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 트랜스코딩",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Scryer 밖에서 만든 인코딩",
+  "transcoding.queue.action":
+    "트랜스코딩",
+  "transcoding.queue.title":
+    "이 파일 트랜스코딩",
+  "transcoding.queue.description":
+    "Scryer가 선택한 프로필로 이 파일을 인코딩하며, 바꾸기를 선택하지 않으면 원본을 옆에 그대로 둡니다.",
+  "transcoding.queue.pickProfile":
+    "프로필 선택",
+  "transcoding.queue.replace":
+    "원본 바꾸기",
+  "transcoding.queue.replaceHelp":
+    "인코딩 결과가 라이브러리에 들어가면 휴지통 설정에 따라 원본을 제거합니다.",
+  "transcoding.queue.queued":
+    "트랜스코딩 대기열에 추가했습니다.",
+  "transcoding.queue.failed":
+    "트랜스코딩을 대기열에 추가할 수 없습니다.",
+  "transcoding.mediaInfo.originalReplaced":
+    "원본이 바뀜",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "이 인코딩의 원본 파일이 그 후 업그레이드, 교체 또는 삭제되었습니다.",
   "transcoding.mediaInfo.sourceFile": "원본 파일",
   "transcoding.mediaInfo.quality": "품질",
   "transcoding.record.button": "트랜스코딩 정보",
@@ -15381,6 +15437,10 @@ const ko: LocaleDictionary = {
     "분석에서 소스 영상이 인터레이스인지 판단할 수 없었습니다. 인코딩 시 디인터레이스하지 않습니다.",
   "transcoding.notice.scanUndecidedCounted":
     "분석에서 읽은 픽처 {{pictures}}개 중 {{progressive}}개는 프로그레시브, {{interlaced}}개는 인터레이스여서 소스 영상이 인터레이스인지 판단할 수 없었습니다. 인코딩 시 디인터레이스하지 않습니다.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "소스의 크로마는 {{chroma}}이며, 인코딩은 4:2:0입니다.",
+  "transcoding.notice.objectAudioCopied":
+    "객체 기반 오디오 트랙({{objectAudio}})은 Opus로 변환하지 않고 그대로 복사합니다.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR 소스에 색 정보 일부({{missing}})가 빠져 있습니다. 인코딩 시 소스가 밝힌 내용만 기록합니다.",
   "transcoding.notice.hdrMasteringNotWritten":

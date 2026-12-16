@@ -4244,6 +4244,42 @@ const zh_HK: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "底場優先",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "正在等候 Scryer 的轉碼暫存資料夾騰出可用空間：可用 {{available}}，需要 {{required}}。",
+  "transcoding.job.reason.notFound":
+    "該轉碼工作已不存在。",
+  "transcoding.job.reason.mediaFileNotFound":
+    "該媒體檔案已不存在。",
+  "transcoding.job.reason.profileNotFound":
+    "該轉碼設定檔已不存在。",
+  "transcoding.job.reason.alreadyQueued":
+    "此檔案已有一個尚未完結的轉碼。",
+  "transcoding.job.reason.queueFull":
+    "轉碼佇列已滿。請等候佇列中的工作完成。",
+  "transcoding.job.reason.queueFullMax":
+    "轉碼佇列已滿：最多容納 {{max}} 個未完結的工作。",
+  "transcoding.job.reason.executorUnavailable":
+    "目前未有轉碼工作節點或主機可執行此設定檔。",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "該檔案尚未分析，因此其串流資料未知。請先分析。",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "轉碼無法讀取此檔案的容器。",
+  "transcoding.job.reason.nothingToChange":
+    "該設定檔複製影片和所有音軌，而檔案已是 Matroska，因此轉碼不會帶來任何變化。",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "該檔案含有附件，而轉碼無法從此容器帶出這些附件。",
+  "transcoding.job.reason.settingUnsupported":
+    "該設定檔要求的設定轉碼暫時未能執行。",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "該設定檔要求的設定轉碼暫時未能執行：{{setting}}。",
+  "transcoding.job.reason.stateConflict":
+    "該轉碼工作所處的狀態不容許此操作。",
+  "transcoding.job.reason.scratchPathOutside":
+    "記錄的暫存路徑位於 Scryer 的轉碼暫存資料夾之外，因此未有刪除。",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "光碟匯入的副本由其匯入重新排隊，而非在此處。",
+  "transcoding.job.reason.destinationTakenAt":
+    "轉碼結果要放入的位置 {{destination}} 已有其他檔案。未有覆寫任何內容。",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "有工作節點可執行此工作，但其 ffmpeg 舊於工作所需的版本。請更新該工作節點上的 ffmpeg。",
   "transcoding.job.reason.placementWaitingForSpace":
     "轉碼結果已通過驗證並保留，但媒體庫所在的磁碟區暫時未有足夠空間。",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -13872,6 +13908,26 @@ const zh_HK: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "生成方式",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 轉碼",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "在 Scryer 以外完成的編碼",
+  "transcoding.queue.action":
+    "轉碼",
+  "transcoding.queue.title":
+    "轉碼此檔案",
+  "transcoding.queue.description":
+    "Scryer 會以你選擇的設定檔編碼此檔案，並在旁保留原檔案，除非你選擇取代。",
+  "transcoding.queue.pickProfile":
+    "選擇設定檔",
+  "transcoding.queue.replace":
+    "取代原檔案",
+  "transcoding.queue.replaceHelp":
+    "編碼結果放入媒體庫後，會按資源回收筒設定移除原檔案。",
+  "transcoding.queue.queued":
+    "已加入轉碼佇列。",
+  "transcoding.queue.failed":
+    "無法將轉碼加入佇列。",
+  "transcoding.mediaInfo.originalReplaced":
+    "原檔案已被取代",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "此編碼所依據的檔案其後已被升級、取代或刪除。",
   "transcoding.mediaInfo.sourceFile": "來源檔案",
   "transcoding.mediaInfo.quality": "質素",
   "transcoding.record.button": "轉碼資訊",
@@ -14204,6 +14260,10 @@ const zh_HK: LocaleDictionary = {
     "分析無法判斷來源影片是否為交錯掃描；編碼不會進行去交錯處理。",
   "transcoding.notice.scanUndecidedCounted":
     "分析讀取的 {{pictures}} 格中，{{progressive}} 格為漸進、{{interlaced}} 格為交錯，因此無法判斷來源影片是否為交錯掃描；編碼不會進行去交錯處理。",
+  "transcoding.notice.chromaSubsampledTo420":
+    "來源的色度取樣為 {{chroma}}；編碼為 4:2:0。",
+  "transcoding.notice.objectAudioCopied":
+    "物件音訊音軌（{{objectAudio}}）會原樣複製，而不是轉換為 Opus。",
   "transcoding.notice.hdrColourIncomplete":
     "HDR 來源缺少部分色彩描述（{{missing}}）；編碼只寫入來源提供的資訊。",
   "transcoding.notice.hdrMasteringNotWritten":

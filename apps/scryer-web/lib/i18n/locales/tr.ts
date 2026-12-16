@@ -7274,6 +7274,42 @@ const tr: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "önce alt alan",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Scryer'ın dönüştürme geçici klasöründe boş alan bekleniyor: {{available}} boş, {{required}} gerekli.",
+  "transcoding.job.reason.notFound":
+    "Dönüştürme işi artık yok.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Medya dosyası artık yok.",
+  "transcoding.job.reason.profileNotFound":
+    "Dönüştürme profili artık yok.",
+  "transcoding.job.reason.alreadyQueued":
+    "Bu dosyanın henüz bitmemiş bir dönüştürmesi var.",
+  "transcoding.job.reason.queueFull":
+    "Dönüştürme kuyruğu dolu. Kuyruktaki işlerin bitmesini bekleyin.",
+  "transcoding.job.reason.queueFullMax":
+    "Dönüştürme kuyruğu dolu: en fazla {{max}} bitmemiş iş alır.",
+  "transcoding.job.reason.executorUnavailable":
+    "Henüz hiçbir dönüştürme çalışanı veya ana bilgisayarı bu profili çalıştıramaz.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Dosya henüz analiz edilmedi, bu yüzden akışları bilinmiyor. Önce analiz edin.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Dönüştürme bu dosyanın kapsayıcısını okuyamaz.",
+  "transcoding.job.reason.nothingToChange":
+    "Profil videoyu ve tüm ses parçalarını kopyalıyor ve dosya zaten Matroska, bu yüzden dönüştürme hiçbir şeyi değiştirmez.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Dosyada ekler var ve dönüştürmenin bunları bu kapsayıcıdan taşıma yolu yok.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profil, dönüştürmenin henüz uygulayamadığı bir ayar istiyor.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profil, dönüştürmenin henüz uygulayamadığı bir ayar istiyor: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Dönüştürme işi buna izin vermeyen bir durumda.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Kayıtlı bir geçici yol Scryer'ın dönüştürme geçici klasörünün dışında, bu yüzden silinmedi.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Bir disk içe aktarmasının kopyasını burası değil, kendi içe aktarması yeniden kuyruğa alır.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Dönüştürülen dosyanın gideceği {{destination}} konumunda zaten başka bir dosya var. Hiçbir şeyin üzerine yazılmadı.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Bir çalışan bu işi çalıştırabilir, ancak ffmpeg'i işin gerektirdiği sürümden eski. Çalışandaki ffmpeg'i güncelleyin.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Dönüştürülen dosya doğrulandı ve saklanıyor, ancak kitaplığın biriminde henüz ona yer yok.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15170,6 +15206,26 @@ const tr: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer dönüştürmesi",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Scryer dışında yapılan kodlama",
+  "transcoding.queue.action":
+    "Dönüştür",
+  "transcoding.queue.title":
+    "Bu dosyayı dönüştür",
+  "transcoding.queue.description":
+    "Scryer bu dosyayı seçtiğiniz profille kodlar ve değiştirmeyi seçmediğiniz sürece özgün dosyayı yanında tutar.",
+  "transcoding.queue.pickProfile":
+    "Bir profil seçin",
+  "transcoding.queue.replace":
+    "Özgün dosyayı değiştir",
+  "transcoding.queue.replaceHelp":
+    "Kodlanan dosya kitaplığa girdiğinde, geri dönüşüm kutusu ayarına göre özgün dosya kaldırılır.",
+  "transcoding.queue.queued":
+    "Dönüştürme kuyruğuna alındı.",
+  "transcoding.queue.failed":
+    "Dönüştürme kuyruğa alınamadı.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Özgün dosya değiştirildi",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Bu kodlamanın yapıldığı dosya o zamandan beri yükseltildi, değiştirildi veya silindi.",
   "transcoding.mediaInfo.sourceFile": "Kaynak dosya",
   "transcoding.mediaInfo.quality": "Kalite",
   "transcoding.record.button": "Dönüştürme bilgisi",
@@ -15527,6 +15583,10 @@ const tr: LocaleDictionary = {
     "Analiz kaynak videonun geçmeli taramalı olup olmadığını söyleyemedi; kodlamada taramasızlaştırma yapılmaz.",
   "transcoding.notice.scanUndecidedCounted":
     "Analizin okuduğu {{pictures}} resmin {{progressive}} tanesi aşamalı, {{interlaced}} tanesi geçmeli; bu yüzden kaynak videonun geçmeli taramalı olup olmadığını söyleyemedi. Kodlamada taramasızlaştırma yapılmaz.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Kaynağın renk alt örneklemesi {{chroma}}; kodlama 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Nesne tabanlı bir ses parçası ({{objectAudio}}) Opus'a dönüştürülmek yerine olduğu gibi kopyalanır.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR kaynağı renk tanımının bir kısmını dışarıda bırakıyor ({{missing}}); kodlama yalnızca kaynağın belirttiğini yazar.",
   "transcoding.notice.hdrMasteringNotWritten":

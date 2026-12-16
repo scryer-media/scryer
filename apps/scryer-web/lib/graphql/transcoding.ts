@@ -562,6 +562,21 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
   }
 }`;
 
+/** The profiles a file's Transcode action picks from. */
+export const transcodeFileProfilesQuery = `query TranscodeFileProfiles {
+  transcodeProfiles { id name }
+}`;
+
+/**
+ * Queue one media file to be encoded. The Transcode action keeps the
+ * original; `DELETE` is sent only for an explicit replace choice.
+ */
+export const queueTranscodeJobMutation = `mutation QueueTranscodeJob($mediaFileId: ID!, $profileId: ID!, $original: TranscodeOriginalValue) {
+  queueTranscodeJob(mediaFileId: $mediaFileId, profileId: $profileId, original: $original) {
+    id
+  }
+}`;
+
 /** The profile names a rule's transcode action picks from. */
 export const transcodeProfileNamesQuery = `query TranscodeProfileNames {
   transcodeProfiles { name }

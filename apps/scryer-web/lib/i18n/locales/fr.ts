@@ -7806,6 +7806,42 @@ const fr: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "trame inférieure en premier",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "En attente d'espace libre dans le dossier temporaire de transcodage de Scryer : {{available}} libres, {{required}} nécessaires.",
+  "transcoding.job.reason.notFound":
+    "La tâche de transcodage n'existe plus.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Le fichier multimédia n'existe plus.",
+  "transcoding.job.reason.profileNotFound":
+    "Le profil de transcodage n'existe plus.",
+  "transcoding.job.reason.alreadyQueued":
+    "Ce fichier a déjà un transcodage qui n'est pas terminé.",
+  "transcoding.job.reason.queueFull":
+    "La file de transcodage est pleine. Attendez que les tâches en file se terminent.",
+  "transcoding.job.reason.queueFullMax":
+    "La file de transcodage est pleine : elle contient au plus {{max}} tâches non terminées.",
+  "transcoding.job.reason.executorUnavailable":
+    "Aucun worker ni hôte de transcodage ne peut encore exécuter ce profil.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Le fichier n'a pas encore été analysé, ses pistes ne sont donc pas connues. Analysez-le d'abord.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Un transcodage ne peut pas lire le conteneur de ce fichier.",
+  "transcoding.job.reason.nothingToChange":
+    "Le profil copie la vidéo et toutes les pistes audio, et le fichier est déjà en Matroska : un transcodage ne changerait rien.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Le fichier a des pièces jointes, et un transcodage n'a aucun moyen de les reprendre depuis ce conteneur.",
+  "transcoding.job.reason.settingUnsupported":
+    "Le profil demande un réglage qu'un transcodage ne peut pas encore appliquer.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Le profil demande un réglage qu'un transcodage ne peut pas encore appliquer : {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "La tâche de transcodage est dans un état qui ne le permet pas.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Un chemin temporaire enregistré se trouve hors du dossier temporaire de transcodage de Scryer ; il n'a donc pas été supprimé.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "La copie d'une importation de disque est remise en file par son importation, pas ici.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Un autre fichier se trouve déjà à {{destination}}, là où irait le transcodage. Rien n'a été écrasé.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Un worker pourrait exécuter cette tâche, mais son ffmpeg est plus ancien que la version dont elle a besoin. Mettez à jour ffmpeg sur le worker.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Le transcodage est vérifié et conservé, mais le volume de la bibliothèque n'a pas encore la place de l'accueillir.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15739,6 +15775,26 @@ const fr: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodage Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Encodage réalisé hors de Scryer",
+  "transcoding.queue.action":
+    "Transcoder",
+  "transcoding.queue.title":
+    "Transcoder ce fichier",
+  "transcoding.queue.description":
+    "Scryer encode ce fichier avec le profil choisi et conserve l'original à côté, sauf si vous choisissez de le remplacer.",
+  "transcoding.queue.pickProfile":
+    "Choisir un profil",
+  "transcoding.queue.replace":
+    "Remplacer l'original",
+  "transcoding.queue.replaceHelp":
+    "L'original est retiré une fois l'encodage dans la bibliothèque, selon le réglage de la corbeille.",
+  "transcoding.queue.queued":
+    "Mis en file pour transcodage.",
+  "transcoding.queue.failed":
+    "Impossible de mettre le transcodage en file.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Original remplacé",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Le fichier à partir duquel cet encodage a été fait a depuis été amélioré, remplacé ou supprimé.",
   "transcoding.mediaInfo.sourceFile": "Fichier source",
   "transcoding.mediaInfo.quality": "Qualité",
   "transcoding.record.button": "Infos de transcodage",
@@ -16106,6 +16162,10 @@ const fr: LocaleDictionary = {
     "L'analyse n'a pas pu dire si la vidéo source est entrelacée ; l'encodage ne la désentrelace pas.",
   "transcoding.notice.scanUndecidedCounted":
     "Sur les {{pictures}} images lues par l'analyse, {{progressive}} sont progressives et {{interlaced}} entrelacées ; elle n'a donc pas pu dire si la vidéo source est entrelacée. L'encodage ne la désentrelace pas.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Le sous-échantillonnage de chrominance de la source est {{chroma}} ; l'encodage est en 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Une piste audio objet ({{objectAudio}}) est copiée telle quelle au lieu d'être convertie en Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "La source HDR omet une partie de sa description des couleurs ({{missing}}) ; l'encodage n'écrit que ce que la source indique.",
   "transcoding.notice.hdrMasteringNotWritten":

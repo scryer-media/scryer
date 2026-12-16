@@ -7412,6 +7412,42 @@ const sr: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "прво доње поље",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Чекање на слободан простор у радној фасцикли за транскодирање у Scryer-у: слободно {{available}}, потребно {{required}}.",
+  "transcoding.job.reason.notFound":
+    "Задатак транскодирања више не постоји.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Медијска датотека више не постоји.",
+  "transcoding.job.reason.profileNotFound":
+    "Профил транскодирања више не постоји.",
+  "transcoding.job.reason.alreadyQueued":
+    "Ова датотека већ има транскодирање које није завршено.",
+  "transcoding.job.reason.queueFull":
+    "Ред за транскодирање је пун. Сачекајте да се задаци у реду заврше.",
+  "transcoding.job.reason.queueFullMax":
+    "Ред за транскодирање је пун: прима највише {{max}} незавршених задатака.",
+  "transcoding.job.reason.executorUnavailable":
+    "Ниједан радник ни хост за транскодирање још не може да покрене овај профил.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Датотека још није анализирана, па њени токови нису познати. Прво је анализирајте.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Транскодирање не може да прочита контејнер ове датотеке.",
+  "transcoding.job.reason.nothingToChange":
+    "Профил копира видео и све аудио записе, а датотека је већ Matroska, па транскодирање не би ништа променило.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Датотека има прилоге, а транскодирање не може да их пренесе из овог контејнера.",
+  "transcoding.job.reason.settingUnsupported":
+    "Профил тражи подешавање које транскодирање још не може да изврши.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Профил тражи подешавање које транскодирање још не може да изврши: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Задатак транскодирања је у стању које то не дозвољава.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Забележена радна путања је ван радне фасцикле за транскодирање у Scryer-у, па није обрисана.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Копију увоза диска поново у ред ставља њен увоз, а не ова радња.",
+  "transcoding.job.reason.destinationTakenAt":
+    "На {{destination}}, где би транскодирана датотека била смештена, већ постоји друга датотека. Ништа није преписано.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Радник би могао да покрене овај задатак, али је његов ffmpeg старији од издања које задатку треба. Ажурирајте ffmpeg на раднику.",
   "transcoding.job.reason.placementWaitingForSpace":
     "Транскодирана датотека је проверена и задржана, али волумен библиотеке још нема места за њу.",
   "transcoding.job.reason.placementWaitingForSpaceBytes":
@@ -15434,6 +15470,26 @@ const sr: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer транскодирање",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Кодирање направљено ван Scryer-а",
+  "transcoding.queue.action":
+    "Транскодирај",
+  "transcoding.queue.title":
+    "Транскодирај ову датотеку",
+  "transcoding.queue.description":
+    "Scryer кодира ову датотеку изабраним профилом и задржава оригинал поред ње, осим ако не изаберете да га замените.",
+  "transcoding.queue.pickProfile":
+    "Изаберите профил",
+  "transcoding.queue.replace":
+    "Замени оригинал",
+  "transcoding.queue.replaceHelp":
+    "Оригинал се уклања када кодирана датотека буде у библиотеци, према подешавању корпе за отпатке.",
+  "transcoding.queue.queued":
+    "Стављено у ред за транскодирање.",
+  "transcoding.queue.failed":
+    "Транскодирање није могло да се стави у ред.",
+  "transcoding.mediaInfo.originalReplaced":
+    "Оригинал замењен",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Датотека од које је направљено ово кодирање од тада је побољшана, замењена или обрисана.",
   "transcoding.mediaInfo.sourceFile": "Изворна датотека",
   "transcoding.mediaInfo.quality": "Квалитет",
   "transcoding.record.button": "Подаци о транскодирању",
@@ -15792,6 +15848,10 @@ const sr: LocaleDictionary = {
     "Анализа није могла да утврди да ли је изворни видео проплетен; проплитање се при кодирању не уклања.",
   "transcoding.notice.scanUndecidedCounted":
     "Од {{pictures}} слика које је анализа прочитала, {{progressive}} је прогресивно и {{interlaced}} проплетено, па није могла да утврди да ли је изворни видео проплетен; проплитање се при кодирању не уклања.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Поддискретизација хроме извора је {{chroma}}; кодирање је 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Објектни аудио запис ({{objectAudio}}) се копира непромењен уместо да се претвори у Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR извор изоставља део описа боја ({{missing}}); кодирање уписује само оно што извор наводи.",
   "transcoding.notice.hdrMasteringNotWritten":
