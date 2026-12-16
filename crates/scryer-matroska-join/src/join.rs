@@ -7,6 +7,7 @@ use crate::digest::{Digests, TrackDigest, frames};
 use crate::ebml::{self, id};
 use crate::error::{InputRef, JoinError, Malformation};
 use crate::job::{InputSource, JoinJob, JoinLimits};
+use crate::pose;
 use crate::reader::{Block, Header, MkvReader, RawErr, TrackEntry};
 use crate::tags::{self, TagSource};
 
@@ -54,6 +55,10 @@ pub struct TrackReport<D = TrackDigest> {
     pub packets: u64,
     pub first_timestamp: Option<i64>,
     pub last_timestamp: Option<i64>,
+    /// The display turn the written entry states, in degrees
+    /// counter-clockwise; `None` when it states none or a pose that is not
+    /// a plain turn (a flip or a spherical projection).
+    pub turn: Option<f64>,
     /// The packets as written, in the form a source's are compared by.
     pub digest: D,
 }
@@ -225,6 +230,7 @@ pub fn join_checking_copies<S: InputSource, W: Write + Seek>(
             packets: t.packets,
             first_timestamp: t.first_timestamp,
             last_timestamp: t.last_timestamp,
+            turn: t.turn,
             digest: (),
         })
         .collect();
@@ -288,8 +294,21 @@ fn join_keeping<S: InputSource, W: Write + Seek, K: Kept>(
         if h.tracks.len() != 1 || h.tracks[0].kind != 1 {
             return Err(JoinError::SegmentNotVideoOnly { segment: i });
         }
+        let mut h = h;
+        if let Some(turn) = job.video_turn {
+            // Segments of one encode can come from ffmpeg builds that
+            // differ in whether they carry the turn: each states it or
+            // none, and the rest of the entry is the same.
+            let video = &mut h.tracks[0];
+            video.children = pose::turned_children(&video.children, turn)
+                .ok_or(JoinError::SegmentTurnMismatch { segment: i })?;
+        }
+        let same = |a: &TrackEntry, b: &TrackEntry| match job.video_turn {
+            Some(_) => pose::without_pose(&a.children) == pose::without_pose(&b.children),
+            None => a.same_stream(b),
+        };
         match &seg0 {
-            Some(h0) if !h0.tracks[0].same_stream(&h.tracks[0]) => {
+            Some(h0) if !same(&h0.tracks[0], &h.tracks[0]) => {
                 return Err(JoinError::SegmentTrackMismatch { segment: i });
             }
             Some(_) => {}
@@ -754,6 +773,7 @@ fn join_keeping<S: InputSource, W: Write + Seek, K: Kept>(
                 packets: stats[i].packets,
                 first_timestamp: stats[i].first,
                 last_timestamp: stats[i].last,
+                turn: pose::turn_of(&t.children),
                 digest: d,
             })
             .collect(),

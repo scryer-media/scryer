@@ -61,6 +61,7 @@ fuzz_target!(|data: &[u8]| {
                 segments: vec![input],
                 side: vec![],
                 metadata: None,
+                video_turn: None,
                 limits,
             };
             let _ = join(&job, Cursor::new(Vec::new()));
@@ -73,6 +74,7 @@ fuzz_target!(|data: &[u8]| {
                     tracks: vec![],
                 }],
                 metadata: None,
+                video_turn: None,
                 limits,
             };
             let _ = join(&job, Cursor::new(Vec::new()));
