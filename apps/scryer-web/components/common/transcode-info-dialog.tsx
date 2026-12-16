@@ -158,7 +158,13 @@ function TranscodeRecordView({
         heading={t("transcoding.record.sectionProfile")}
         rows={profileRows(record, t)}
       />
-      {profile.video ? (
+      {profile.level === "EXPERT" ? (
+        // An Expert profile carries its own ffmpeg arguments rather than
+        // video and audio settings; the command below shows them.
+        <p className="text-xs text-muted-foreground">
+          {t("transcoding.profile.customArguments")}
+        </p>
+      ) : profile.video ? (
         <FieldTable
           id="transcode-info-video"
           heading={t("transcoding.profile.video")}
@@ -169,7 +175,7 @@ function TranscodeRecordView({
           {t("transcoding.profile.videoCopied")}
         </p>
       )}
-      {profile.audio ? (
+      {profile.level === "EXPERT" ? null : profile.audio ? (
         <FieldTable
           id="transcode-info-audio"
           heading={t("transcoding.profile.audio")}
