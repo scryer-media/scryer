@@ -590,10 +590,11 @@ pub trait PosterOverlayRepository: Send + Sync {
         limit: usize,
     ) -> AppResult<Vec<PosterOverlayPreviewPoster>>;
 
-    /// Titles whose poster Scryer serves from its own image store, for a
-    /// preview when no title has a stored original: `title_id` alone when
-    /// given and usable, otherwise up to `limit` at random, limited to
-    /// `facet` when given. Each carries the URL its poster is served at.
+    /// Titles with a poster, for a preview when no title has a stored
+    /// original: `title_id` alone when given and usable, otherwise up to
+    /// `limit` at random, limited to `facet` when given. Each carries the
+    /// URL its poster is shown at: Scryer's own copy when it has one, else
+    /// the upstream poster.
     async fn preview_library_posters(
         &self,
         facet: Option<&str>,

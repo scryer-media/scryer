@@ -8609,8 +8609,6 @@ const nb: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Krymp for å passe",
   "settings.overlays.textFitWrap": "Bryt, opptil {{lines}} linjer",
   "settings.overlays.formatLogos": "Vis formatlogoer",
-  "settings.overlays.formatLogosHelp":
-    "Tegner Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD og IMAX som logoene sine, tilpasset tekststørrelsen. Andre verdier forblir tekst.",
   "settings.overlays.badgeKindCodec": "Videokodek",
   "settings.overlays.badgeKindSource": "Kilde",
   "settings.overlays.badgeKindCountdown": "Nedtelling til sletting",
@@ -8618,8 +8616,6 @@ const nb: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Forsvinner i morgen",
   "settings.overlays.countdownInDays": "Forsvinner om {{count}} dager",
   "settings.overlays.previewOn": "Forhåndsvis på en plakat fra",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Posisjoner og størrelser angis på et rutenett på {{width}} x {{height}} som skaleres til hvert episodebilde. Dra et merke i forhåndsvisningen for å flytte det.",
   "settings.overlays.previewOnEpisodes": "Forhåndsvis på en episode fra",
   "settings.overlays.previewEpisodePlaceholder":
     "Vist på en plassholder. Ingen episodebilder fra biblioteket ditt er lagret ennå.",
@@ -8673,8 +8669,6 @@ const nb: LocaleDictionary = {
   "settings.overlays.alignLeft": "Venstre",
   "settings.overlays.alignCenter": "Midtstilt",
   "settings.overlays.alignRight": "Høyre",
-  "settings.overlays.coordinatesHelp":
-    "Posisjoner og størrelser angis på et rutenett på {{width}} x {{height}} som skaleres til hver plakat. Dra et merke i forhåndsvisningen for å flytte det.",
   "settings.overlays.editAsSvg": "Rediger som SVG",
   "settings.overlays.unsupportedTemplate":
     "Denne malen bruker SVG som det visuelle redigeringsverktøyet ikke kan vise, så den kan bare redigeres som SVG nedenfor.",
@@ -8689,6 +8683,7 @@ const nb: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Forhåndsvisningsverdier",
   "settings.overlays.sampleChannels": "Kanaler",
   "settings.overlays.sampleNone": "Ingen",
+  "settings.overlays.sampleShowCountdown": "Vis nedtelling til sletting",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "Malen er gyldig.",
   "settings.overlays.deleteTemplateTitle": "Slette malen?",

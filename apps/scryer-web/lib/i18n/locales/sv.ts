@@ -8615,8 +8615,6 @@ const sv: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Krymp för att passa",
   "settings.overlays.textFitWrap": "Radbryt, upp till {{lines}} rader",
   "settings.overlays.formatLogos": "Visa formatlogotyper",
-  "settings.overlays.formatLogosHelp":
-    "Ritar Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD och IMAX som sina logotyper, anpassade till textens storlek. Andra värden förblir text.",
   "settings.overlays.badgeKindCodec": "Videokodek",
   "settings.overlays.badgeKindSource": "Källa",
   "settings.overlays.badgeKindCountdown": "Nedräkning till radering",
@@ -8624,8 +8622,6 @@ const sv: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Försvinner i morgon",
   "settings.overlays.countdownInDays": "Försvinner om {{count}} dagar",
   "settings.overlays.previewOn": "Förhandsgranska på en affisch från",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Positioner och storlekar anges på ett rutnät på {{width}} x {{height}} som skalas till varje avsnittsbild. Dra ett märke i förhandsvisningen för att flytta det.",
   "settings.overlays.previewOnEpisodes": "Förhandsgranska på ett avsnitt från",
   "settings.overlays.previewEpisodePlaceholder":
     "Visas på en platshållare. Ingen avsnittsbild från ditt bibliotek har lagrats än.",
@@ -8679,8 +8675,6 @@ const sv: LocaleDictionary = {
   "settings.overlays.alignLeft": "Vänster",
   "settings.overlays.alignCenter": "Centrerat",
   "settings.overlays.alignRight": "Höger",
-  "settings.overlays.coordinatesHelp":
-    "Positioner och storlekar anges på ett rutnät på {{width}} x {{height}} som skalas till varje affisch. Dra ett märke i förhandsvisningen för att flytta det.",
   "settings.overlays.editAsSvg": "Redigera som SVG",
   "settings.overlays.unsupportedTemplate":
     "Den här mallen använder SVG som den visuella redigeraren inte kan visa, så den kan bara redigeras som SVG nedan.",
@@ -8695,6 +8689,7 @@ const sv: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Förhandsvisningsvärden",
   "settings.overlays.sampleChannels": "Kanaler",
   "settings.overlays.sampleNone": "Ingen",
+  "settings.overlays.sampleShowCountdown": "Visa nedräkning till radering",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "Mallen är giltig.",
   "settings.overlays.deleteTemplateTitle": "Radera mallen?",

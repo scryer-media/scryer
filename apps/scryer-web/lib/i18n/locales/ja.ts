@@ -14712,8 +14712,6 @@ const ja: LocaleDictionary = {
   "settings.overlays.textFitShrink": "縮小して収める",
   "settings.overlays.textFitWrap": "最大 {{lines}} 行で折り返す",
   "settings.overlays.formatLogos": "フォーマットのロゴを表示",
-  "settings.overlays.formatLogosHelp":
-    "Dolby Vision、HDR10+、HDR、Dolby Atmos、TrueHD、Digital Plus、DTS-HD、IMAX をテキストと同じ大きさのロゴで描画します。その他の値はテキストのままです。",
   "settings.overlays.badgeKindCodec": "映像コーデック",
   "settings.overlays.badgeKindSource": "ソース",
   "settings.overlays.badgeKindCountdown": "削除までのカウントダウン",
@@ -14721,8 +14719,6 @@ const ja: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "明日削除",
   "settings.overlays.countdownInDays": "{{count}}日後に削除",
   "settings.overlays.previewOn": "プレビューに使うポスター",
-  "settings.overlays.episodeCoordinatesHelp":
-    "位置とサイズは各エピソード画像に合わせて拡大縮小される {{width}} x {{height}} のグリッド上の値です。プレビュー上でバッジをドラッグすると移動できます。",
   "settings.overlays.previewOnEpisodes": "プレビューに使うエピソード",
   "settings.overlays.previewEpisodePlaceholder":
     "プレースホルダーに表示しています。ライブラリのエピソード画像はまだ保存されていません。",
@@ -14777,8 +14773,6 @@ const ja: LocaleDictionary = {
   "settings.overlays.alignLeft": "左",
   "settings.overlays.alignCenter": "中央",
   "settings.overlays.alignRight": "右",
-  "settings.overlays.coordinatesHelp":
-    "位置とサイズは各ポスターに合わせて拡大縮小される {{width}} x {{height}} のグリッド上の値です。プレビュー上でバッジをドラッグすると移動できます。",
   "settings.overlays.editAsSvg": "SVG として編集",
   "settings.overlays.unsupportedTemplate":
     "このテンプレートはビジュアルエディターで表示できない SVG を使っているため、下で SVG として編集するしかありません。",
@@ -14793,6 +14787,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.sampleTitle": "プレビュー用の値",
   "settings.overlays.sampleChannels": "チャンネル",
   "settings.overlays.sampleNone": "なし",
+  "settings.overlays.sampleShowCountdown": "削除カウントダウンを表示",
   "settings.overlays.sampleEditionDefault": "ディレクターズカット",
   "settings.overlays.templateValid": "テンプレートは有効です。",
   "settings.overlays.deleteTemplateTitle": "テンプレートを削除しますか？",

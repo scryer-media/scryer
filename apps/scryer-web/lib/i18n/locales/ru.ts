@@ -14873,8 +14873,6 @@ const ru: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Уменьшать по размеру",
   "settings.overlays.textFitWrap": "Переносить, до {{lines}} строк",
   "settings.overlays.formatLogos": "Показывать логотипы форматов",
-  "settings.overlays.formatLogosHelp":
-    "Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD и IMAX рисуются логотипами по размеру текста. Остальные значения остаются текстом.",
   "settings.overlays.badgeKindCodec": "Видеокодек",
   "settings.overlays.badgeKindSource": "Источник",
   "settings.overlays.badgeKindCountdown": "Отсчёт до удаления",
@@ -14885,8 +14883,6 @@ const ru: LocaleDictionary = {
   "settings.overlays.countdownInDays.few": "Удаление через {{count}} дня",
   "settings.overlays.countdownInDays.many": "Удаление через {{count}} дней",
   "settings.overlays.previewOn": "Предпросмотр на постере из",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Позиции и размеры задаются на сетке {{width}} x {{height}}, которая масштабируется под каждое изображение эпизода. Перетащите значок в предпросмотре, чтобы переместить его.",
   "settings.overlays.previewOnEpisodes": "Предпросмотр на эпизоде из",
   "settings.overlays.previewEpisodePlaceholder":
     "Показано на заглушке. Изображение эпизода из вашей библиотеки ещё не сохранено.",
@@ -14940,8 +14936,6 @@ const ru: LocaleDictionary = {
   "settings.overlays.alignLeft": "По левому краю",
   "settings.overlays.alignCenter": "По центру",
   "settings.overlays.alignRight": "По правому краю",
-  "settings.overlays.coordinatesHelp":
-    "Положения и размеры задаются на сетке {{width}} x {{height}}, которая масштабируется под каждый постер. Перетащите значок в предпросмотре, чтобы переместить его.",
   "settings.overlays.editAsSvg": "Править как SVG",
   "settings.overlays.unsupportedTemplate":
     "В этом шаблоне есть SVG, который визуальный редактор не может показать, поэтому его можно править только как SVG ниже.",
@@ -14956,6 +14950,8 @@ const ru: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Значения для предпросмотра",
   "settings.overlays.sampleChannels": "Каналы",
   "settings.overlays.sampleNone": "Нет",
+  "settings.overlays.sampleShowCountdown":
+    "Показать обратный отсчёт до удаления",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "Шаблон корректен.",
   "settings.overlays.deleteTemplateTitle": "Удалить шаблон?",

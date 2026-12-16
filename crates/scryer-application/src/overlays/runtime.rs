@@ -480,11 +480,31 @@ pub(crate) async fn follow_pass<T, E>(
                     continue;
                 }
                 let current = pass.borrow_and_update().clone();
-                if current.running {
-                    let progress = pass_progress(&current);
-                    if handle.record().activity.progress != progress {
-                        handle.set_progress(progress).await;
+                if !current.running {
+                    continue;
+                }
+                let progress = pass_progress(&current);
+                if handle.record().activity.progress == progress {
+                    continue;
+                }
+                // Storing the progress waits for the writer gate, which the
+                // pass may hold between two statements of a transaction. The
+                // pass is polled meanwhile, or neither ever finishes and every
+                // write in the process waits behind them.
+                let ended = {
+                    let store = handle.set_progress(progress);
+                    tokio::pin!(store);
+                    tokio::select! {
+                        biased;
+                        () = &mut store => None,
+                        result = &mut work => Some(result),
                     }
+                };
+                if let Some(result) = ended {
+                    if result.is_ok() {
+                        handle.set_final_progress(pass_progress(&pass.borrow()));
+                    }
+                    return result;
                 }
             }
         }

@@ -509,3 +509,39 @@ async fn the_overlay_worker_shows_its_next_check_and_takes_a_run_started_by_hand
         .await
         .expect("the worker does not panic");
 }
+
+#[tokio::test]
+async fn an_overlay_pass_holding_the_writer_gate_is_polled_while_its_progress_is_stored() {
+    let (app, _, _, _, _) = walk_app();
+    let writer_gate = Arc::new(Mutex::new(()));
+    let job_runs = Arc::new(RecordingJobRunRepo::gated_on(writer_gate.clone()));
+    let app = app.with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    let mut handle = app
+        .register_job_run(overlay_pass_registration())
+        .await
+        .expect("the run is recorded");
+    let (pass, follow) =
+        tokio::sync::watch::channel(crate::overlays::PosterOverlayPassProgress::default());
+    // The pass holds the gate across an await, as it does between two
+    // statements of a transaction, and its counts change meanwhile: storing
+    // them waits for the gate the pass still holds.
+    let work = async move {
+        let transaction = writer_gate.lock().await;
+        pass.send_replace(crate::overlays::PosterOverlayPassProgress {
+            running: true,
+            total: 3,
+            processed: 1,
+            ..Default::default()
+        });
+        tokio::task::yield_now().await;
+        drop(transaction);
+        Ok::<_, AppError>(())
+    };
+    let following =
+        tokio::spawn(async move { crate::overlays::follow_pass(&mut handle, follow, work).await });
+
+    within_deadline("the pass to end", following)
+        .await
+        .expect("the follower does not panic")
+        .expect("the pass ends cleanly");
+}

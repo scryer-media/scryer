@@ -5281,7 +5281,7 @@ async fn badge_inputs_match_the_fields_of_the_full_read() {
 }
 
 #[tokio::test]
-async fn without_an_original_a_preview_picks_a_poster_from_the_image_store() {
+async fn without_an_original_a_preview_picks_a_poster_scryer_serves() {
     let dir = tempfile::tempdir().unwrap();
     let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
         .await
@@ -5324,6 +5324,24 @@ async fn without_an_original_a_preview_picks_a_poster_from_the_image_store() {
         pick(Some("movie"), Some(bare[0].clone())).await,
         picked,
         "a pin without a stored poster falls back to a random one"
+    );
+
+    // A title Scryer holds no copy of shows its upstream poster.
+    let upstream = "https://image.example/fixture-poster.jpg";
+    exec(
+        &datastore,
+        "UPDATE titles SET poster_url = {} WHERE id = {}",
+        vec![SqlArg::Text(upstream.into()), SqlArg::Text(bare[0].clone())],
+    )
+    .await;
+    assert_eq!(
+        pick(Some("movie"), Some(bare[0].clone())).await,
+        [(
+            bare[0].clone(),
+            "Fixture 2".to_string(),
+            Some(upstream.to_string())
+        )],
+        "the pinned title, on its upstream poster"
     );
 }
 

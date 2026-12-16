@@ -14533,8 +14533,6 @@ const cs: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Zmenšit, aby se vešel",
   "settings.overlays.textFitWrap": "Zalomit, nejvýše řádků: {{lines}}",
   "settings.overlays.formatLogos": "Zobrazit loga formátů",
-  "settings.overlays.formatLogosHelp":
-    "Kreslí Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD a IMAX jako jejich loga ve velikosti textu. Ostatní hodnoty zůstávají textem.",
   "settings.overlays.badgeKindCodec": "Video kodek",
   "settings.overlays.badgeKindSource": "Zdroj",
   "settings.overlays.badgeKindCountdown": "Odpočet do smazání",
@@ -14542,8 +14540,6 @@ const cs: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Odchází zítra",
   "settings.overlays.countdownInDays": "Odchází za {{count}} dní",
   "settings.overlays.previewOn": "Náhled na plakátu z",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Pozice a velikosti jsou na mřížce {{width}} x {{height}}, která se přizpůsobí každému obrázku epizody. Odznak přesunete přetažením v náhledu.",
   "settings.overlays.previewOnEpisodes": "Náhled na epizodě z",
   "settings.overlays.previewEpisodePlaceholder":
     "Zobrazeno na zástupném obrázku. Z vaší knihovny zatím není uložen žádný obrázek epizody.",
@@ -14597,8 +14593,6 @@ const cs: LocaleDictionary = {
   "settings.overlays.alignLeft": "Vlevo",
   "settings.overlays.alignCenter": "Na střed",
   "settings.overlays.alignRight": "Vpravo",
-  "settings.overlays.coordinatesHelp":
-    "Polohy a velikosti jsou na mřížce {{width}} x {{height}}, která se přizpůsobí každému plakátu. Přetažením odznaku v náhledu ho přesunete.",
   "settings.overlays.editAsSvg": "Upravit jako SVG",
   "settings.overlays.unsupportedTemplate":
     "Tato šablona používá SVG, které vizuální editor neumí zobrazit, takže ji lze upravit jen jako SVG níže.",
@@ -14613,6 +14607,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Hodnoty náhledu",
   "settings.overlays.sampleChannels": "Kanály",
   "settings.overlays.sampleNone": "Žádné",
+  "settings.overlays.sampleShowCountdown": "Zobrazit odpočet smazání",
   "settings.overlays.sampleEditionDefault": "Režisérská verze",
   "settings.overlays.templateValid": "Šablona je platná.",
   "settings.overlays.deleteTemplateTitle": "Smazat šablonu?",

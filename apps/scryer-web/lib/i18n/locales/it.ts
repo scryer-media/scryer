@@ -14918,8 +14918,6 @@ const it: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Riduci per adattare",
   "settings.overlays.textFitWrap": "A capo, fino a {{lines}} righe",
   "settings.overlays.formatLogos": "Mostra i loghi dei formati",
-  "settings.overlays.formatLogosHelp":
-    "Disegna Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD e IMAX come loghi, alla dimensione del testo. Gli altri valori restano testo.",
   "settings.overlays.badgeKindCodec": "Codec video",
   "settings.overlays.badgeKindSource": "Origine",
   "settings.overlays.badgeKindCountdown":
@@ -14928,8 +14926,6 @@ const it: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Esce domani",
   "settings.overlays.countdownInDays": "Esce tra {{count}} giorni",
   "settings.overlays.previewOn": "Anteprima su un poster da",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Posizioni e dimensioni sono su una griglia di {{width}} x {{height}} che si adatta a ogni immagine dell’episodio. Trascina un badge nell’anteprima per spostarlo.",
   "settings.overlays.previewOnEpisodes": "Anteprima su un episodio da",
   "settings.overlays.previewEpisodePlaceholder":
     "Mostrato su un segnaposto. Nessuna immagine di episodio della tua libreria è ancora salvata.",
@@ -14983,8 +14979,6 @@ const it: LocaleDictionary = {
   "settings.overlays.alignLeft": "Sinistra",
   "settings.overlays.alignCenter": "Centro",
   "settings.overlays.alignRight": "Destra",
-  "settings.overlays.coordinatesHelp":
-    "Posizioni e dimensioni sono su una griglia di {{width}} x {{height}} che si adatta a ogni poster. Trascina un badge nell’anteprima per spostarlo.",
   "settings.overlays.editAsSvg": "Modifica come SVG",
   "settings.overlays.unsupportedTemplate":
     "Questo modello usa SVG che l’editor visivo non può mostrare, quindi si può modificare solo come SVG qui sotto.",
@@ -14999,6 +14993,8 @@ const it: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Valori di anteprima",
   "settings.overlays.sampleChannels": "Canali",
   "settings.overlays.sampleNone": "Nessuno",
+  "settings.overlays.sampleShowCountdown":
+    "Mostra il conto alla rovescia di eliminazione",
   "settings.overlays.sampleEditionDefault": "Versione del regista",
   "settings.overlays.templateValid": "Il modello è valido.",
   "settings.overlays.deleteTemplateTitle": "Eliminare il modello?",

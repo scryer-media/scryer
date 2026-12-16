@@ -8446,8 +8446,6 @@ const tr: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Sığacak şekilde küçült",
   "settings.overlays.textFitWrap": "Kaydır, en fazla {{lines}} satır",
   "settings.overlays.formatLogos": "Biçim logolarını göster",
-  "settings.overlays.formatLogosHelp":
-    "Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD ve IMAX'i, metne göre boyutlandırılmış logoları olarak çizer. Diğer değerler metin olarak kalır.",
   "settings.overlays.badgeKindCodec": "Video kodeki",
   "settings.overlays.badgeKindSource": "Kaynak",
   "settings.overlays.badgeKindCountdown": "Silme geri sayımı",
@@ -8455,8 +8453,6 @@ const tr: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Yarın ayrılıyor",
   "settings.overlays.countdownInDays": "{{count}} gün içinde ayrılıyor",
   "settings.overlays.previewOn": "Şuradan bir afişte önizle",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Konumlar ve boyutlar, her bölüm görseline ölçeklenen {{width}} x {{height}} boyutunda bir ızgara üzerindedir. Taşımak için önizlemedeki bir rozeti sürükleyin.",
   "settings.overlays.previewOnEpisodes": "Şuradan bir bölümde önizle",
   "settings.overlays.previewEpisodePlaceholder":
     "Yer tutucu üzerinde gösteriliyor. Kitaplığınızdan henüz hiçbir bölüm görseli saklanmadı.",
@@ -8510,8 +8506,6 @@ const tr: LocaleDictionary = {
   "settings.overlays.alignLeft": "Sol",
   "settings.overlays.alignCenter": "Orta",
   "settings.overlays.alignRight": "Sağ",
-  "settings.overlays.coordinatesHelp":
-    "Konumlar ve boyutlar, her afişe ölçeklenen {{width}} x {{height}} boyutunda bir ızgara üzerindedir. Taşımak için önizlemedeki bir rozeti sürükleyin.",
   "settings.overlays.editAsSvg": "SVG olarak düzenle",
   "settings.overlays.unsupportedTemplate":
     "Bu şablon, görsel düzenleyicinin gösteremediği SVG kullanıyor, bu yüzden yalnızca aşağıda SVG olarak düzenlenebilir.",
@@ -8526,6 +8520,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Önizleme değerleri",
   "settings.overlays.sampleChannels": "Kanallar",
   "settings.overlays.sampleNone": "Yok",
+  "settings.overlays.sampleShowCountdown": "Silme geri sayımını göster",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "Şablon geçerli.",
   "settings.overlays.deleteTemplateTitle": "Şablon silinsin mi?",

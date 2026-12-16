@@ -8630,8 +8630,6 @@ const hu: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Kicsinyítés, hogy elférjen",
   "settings.overlays.textFitWrap": "Tördelés, legfeljebb {{lines}} sorba",
   "settings.overlays.formatLogos": "Formátumlogók megjelenítése",
-  "settings.overlays.formatLogosHelp":
-    "A Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD és IMAX értékeket a logójukkal rajzolja meg, a szöveghez méretezve. A többi érték szöveg marad.",
   "settings.overlays.badgeKindCodec": "Videokodek",
   "settings.overlays.badgeKindSource": "Forrás",
   "settings.overlays.badgeKindCountdown": "Törlési visszaszámlálás",
@@ -8639,8 +8637,6 @@ const hu: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Holnap távozik",
   "settings.overlays.countdownInDays": "{{count}} nap múlva távozik",
   "settings.overlays.previewOn": "Előnézet egy poszteren innen:",
-  "settings.overlays.episodeCoordinatesHelp":
-    "A pozíciók és méretek egy {{width}} x {{height}} méretű rácson értendők, amely minden epizódképhez igazodik. Egy jelvény áthelyezéséhez húzza az előnézeten.",
   "settings.overlays.previewOnEpisodes": "Előnézet egy epizódon innen:",
   "settings.overlays.previewEpisodePlaceholder":
     "Helyőrzőn látható. A könyvtárából még nincs tárolt epizódkép.",
@@ -8693,8 +8689,6 @@ const hu: LocaleDictionary = {
   "settings.overlays.alignLeft": "Balra",
   "settings.overlays.alignCenter": "Középre",
   "settings.overlays.alignRight": "Jobbra",
-  "settings.overlays.coordinatesHelp":
-    "A pozíciók és méretek egy {{width}} x {{height}} méretű rácson értendők, amely minden poszterhez igazodik. Egy jelvény áthelyezéséhez húzza az előnézeten.",
   "settings.overlays.editAsSvg": "Szerkesztés SVG-ként",
   "settings.overlays.unsupportedTemplate":
     "Ez a sablon olyan SVG-t használ, amelyet a vizuális szerkesztő nem tud megjeleníteni, ezért csak alább, SVG-ként szerkeszthető.",
@@ -8709,6 +8703,8 @@ const hu: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Előnézeti értékek",
   "settings.overlays.sampleChannels": "Csatornák",
   "settings.overlays.sampleNone": "Nincs",
+  "settings.overlays.sampleShowCountdown":
+    "Törlési visszaszámlálás megjelenítése",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "A sablon érvényes.",
   "settings.overlays.deleteTemplateTitle": "Törli a sablont?",
