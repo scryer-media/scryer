@@ -8531,8 +8531,8 @@ const sv: LocaleDictionary = {
   "settings.overlays.templateName": "Namn",
   "settings.overlays.templateNameRequired": "Ge mallen ett namn.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Mallformat version {{version}}. Fält: {{fields}}.",
+  "settings.overlays.templateFormatVersion": "Mallformat version {{version}}",
+  "settings.overlays.templateFieldsTitle": "Fält",
   "settings.overlays.validate": "Kontrollera mall",
   "settings.overlays.addBadge": "Lägg till märke",
   "settings.overlays.badges": "Märken",

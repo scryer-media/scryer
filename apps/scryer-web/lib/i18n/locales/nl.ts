@@ -14690,8 +14690,9 @@ const nl: LocaleDictionary = {
   "settings.overlays.templateName": "Naam",
   "settings.overlays.templateNameRequired": "Geef de template een naam.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Templateformaat versie {{version}}. Velden: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Templateformaat versie {{version}}",
+  "settings.overlays.templateFieldsTitle": "Velden",
   "settings.overlays.validate": "Template controleren",
   "settings.overlays.addBadge": "Badge toevoegen",
   "settings.overlays.badges": "Badges",

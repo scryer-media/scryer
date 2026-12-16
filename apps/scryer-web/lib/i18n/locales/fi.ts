@@ -8491,8 +8491,8 @@ const fi: LocaleDictionary = {
   "settings.overlays.templateName": "Nimi",
   "settings.overlays.templateNameRequired": "Anna mallille nimi.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Mallin muotoversio {{version}}. Kentät: {{fields}}.",
+  "settings.overlays.templateFormatVersion": "Mallin muotoversio {{version}}",
+  "settings.overlays.templateFieldsTitle": "Kentät",
   "settings.overlays.validate": "Tarkista malli",
   "settings.overlays.addBadge": "Lisää merkki",
   "settings.overlays.badges": "Merkit",

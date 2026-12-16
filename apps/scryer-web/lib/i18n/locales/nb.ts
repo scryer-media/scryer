@@ -8525,8 +8525,8 @@ const nb: LocaleDictionary = {
   "settings.overlays.templateName": "Navn",
   "settings.overlays.templateNameRequired": "Gi malen et navn.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Malformatversjon {{version}}. Felt: {{fields}}.",
+  "settings.overlays.templateFormatVersion": "Malformatversjon {{version}}",
+  "settings.overlays.templateFieldsTitle": "Felt",
   "settings.overlays.validate": "Sjekk malen",
   "settings.overlays.addBadge": "Legg til merke",
   "settings.overlays.badges": "Merker",

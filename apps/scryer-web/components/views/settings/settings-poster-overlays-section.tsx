@@ -2,6 +2,8 @@ import * as React from "react";
 import { Copy, Edit, Plus, RefreshCw, Trash2, Undo2 } from "lucide-react";
 
 import { AddNewButton } from "@/components/common/add-new-button";
+import { FacetTags } from "@/components/common/facet-select";
+import { LoadingMark } from "@/components/common/loading-mark";
 import { SettingsPosterOverlayTemplateEditor } from "@/components/views/settings/settings-poster-overlay-template-editor";
 import { SettingsCollectionPosters } from "@/components/views/settings/settings-collection-posters";
 import { Badge } from "@/components/ui/badge";
@@ -250,7 +252,7 @@ export function SettingsPosterOverlaysSection({
                   disabled={disabled}
                   onClick={onRebuild}
                 >
-                  <RefreshCw className="size-4" />
+                  <RefreshCw className="h-4 w-4" />
                   {t("settings.overlays.rebuild")}
                 </Button>
                 <Button
@@ -260,7 +262,7 @@ export function SettingsPosterOverlaysSection({
                   disabled={disabled || counts.rendered === 0}
                   onClick={onRequestRevertAll}
                 >
-                  <Undo2 className="size-4" />
+                  <Undo2 className="h-4 w-4" />
                   {t("settings.overlays.revertAll")}
                 </Button>
               </div>
@@ -416,6 +418,7 @@ export function SettingsPosterOverlaysSection({
               <TableBody>
                 {libraries.map((library) => (
                   <TableRow
+                    data-ui="settings-table-row"
                     key={library.libraryId}
                     id={selectorId(
                       "settings-poster-overlays-library",
@@ -423,12 +426,12 @@ export function SettingsPosterOverlaysSection({
                     )}
                   >
                     <TableCell>
-                      <span className="font-medium text-[var(--scry-ink2)]">
-                        {library.libraryName}
-                      </span>
-                      <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
-                        {library.facet}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-[var(--scry-ink2)]">
+                          {library.libraryName}
+                        </span>
+                        <FacetTags values={[library.facet]} emptyLabel={null} />
+                      </div>
                     </TableCell>
                     <TableCell>
                       <Select
@@ -764,35 +767,41 @@ function TemplateListPanel({
           <TableBody>
             {templates.map((template) => (
               <TableRow
+                data-ui="settings-table-row"
                 key={template.id}
                 id={selectorId(`${prefix}-row`, template.id)}
               >
                 <TableCell>{template.name}</TableCell>
                 <TableActionsCell>
-                  <IconButton
-                    id={selectorId(`${prefix}-edit`, template.id)}
-                    label={t("label.edit")}
-                    disabled={disabled}
-                    onClick={() => onEdit(template.id)}
-                  >
-                    <Edit className="size-4" />
-                  </IconButton>
-                  <IconButton
-                    id={selectorId(`${prefix}-duplicate`, template.id)}
-                    label={t("settings.overlays.duplicateTemplate")}
-                    disabled={disabled || drafting}
-                    onClick={() => onDuplicate(template.id)}
-                  >
-                    <Copy className="size-4" />
-                  </IconButton>
-                  <IconButton
-                    id={selectorId(`${prefix}-delete`, template.id)}
-                    label={t("label.delete")}
-                    disabled={disabled}
-                    onClick={() => onRequestDelete(template.id)}
-                  >
-                    <Trash2 className="size-4" />
-                  </IconButton>
+                  <div className="flex items-center justify-center gap-1">
+                    <IconButton
+                      id={selectorId(`${prefix}-edit`, template.id)}
+                      label={t("label.edit")}
+                      tone="edit"
+                      disabled={disabled}
+                      onClick={() => onEdit(template.id)}
+                    >
+                      <Edit className="h-4 w-4" />
+                    </IconButton>
+                    <IconButton
+                      id={selectorId(`${prefix}-duplicate`, template.id)}
+                      label={t("settings.overlays.duplicateTemplate")}
+                      tone="neutral"
+                      disabled={disabled || drafting}
+                      onClick={() => onDuplicate(template.id)}
+                    >
+                      <Copy className="h-4 w-4" />
+                    </IconButton>
+                    <IconButton
+                      id={selectorId(`${prefix}-delete`, template.id)}
+                      label={t("label.delete")}
+                      tone="delete"
+                      disabled={disabled}
+                      onClick={() => onRequestDelete(template.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </IconButton>
+                  </div>
                 </TableActionsCell>
               </TableRow>
             ))}
@@ -867,7 +876,11 @@ function EpisodeStillsProgress({
           aria-busy={counting}
           onClick={() => void count()}
         >
-          <RefreshCw className={counting ? "size-4 animate-spin" : "size-4"} />
+          {counting ? (
+            <LoadingMark className="h-4 w-4" />
+          ) : (
+            <RefreshCw className="h-4 w-4" />
+          )}
           {t(
             counting
               ? "settings.overlays.episodeStillsCounting"
@@ -1091,21 +1104,28 @@ function PushTargetsPanel({
                     </p>
                   ))}
                 </div>
-                <Checkbox
-                  id={selectorId(
-                    "settings-poster-overlays-push",
-                    target.connectionId,
-                  )}
-                  size="large"
-                  aria-label={t("settings.overlays.pushFor", {
-                    server: target.displayName,
-                  })}
-                  checked={target.enabled}
-                  disabled={disabled || (!target.enabled && !target.available)}
-                  onCheckedChange={(checked) =>
-                    onSetPush(target, checked === true)
-                  }
-                />
+                <label className="flex shrink-0 items-center gap-3">
+                  <Checkbox
+                    id={selectorId(
+                      "settings-poster-overlays-push",
+                      target.connectionId,
+                    )}
+                    size="large"
+                    aria-label={t("settings.overlays.pushFor", {
+                      server: target.displayName,
+                    })}
+                    checked={target.enabled}
+                    disabled={
+                      disabled || (!target.enabled && !target.available)
+                    }
+                    onCheckedChange={(checked) =>
+                      onSetPush(target, checked === true)
+                    }
+                  />
+                  <span className="text-sm font-medium text-[var(--scry-ink2)]">
+                    {t("label.enabled")}
+                  </span>
+                </label>
               </li>
             ))}
           </ul>

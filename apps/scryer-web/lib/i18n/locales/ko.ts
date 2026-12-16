@@ -14260,8 +14260,8 @@ const ko: LocaleDictionary = {
   "settings.overlays.templateName": "이름",
   "settings.overlays.templateNameRequired": "템플릿 이름을 입력하세요.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "템플릿 형식 버전 {{version}}. 필드: {{fields}}.",
+  "settings.overlays.templateFormatVersion": "템플릿 형식 버전 {{version}}",
+  "settings.overlays.templateFieldsTitle": "필드",
   "settings.overlays.validate": "템플릿 확인",
   "settings.overlays.addBadge": "배지 추가",
   "settings.overlays.badges": "배지",

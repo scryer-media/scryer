@@ -8513,8 +8513,9 @@ const da: LocaleDictionary = {
   "settings.overlays.templateName": "Navn",
   "settings.overlays.templateNameRequired": "Giv skabelonen et navn.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Skabelonformat version {{version}}. Felter: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Skabelonformat version {{version}}",
+  "settings.overlays.templateFieldsTitle": "Felter",
   "settings.overlays.validate": "Kontrollér skabelon",
   "settings.overlays.addBadge": "Tilføj mærkat",
   "settings.overlays.badges": "Mærkater",
