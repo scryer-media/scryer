@@ -484,6 +484,11 @@ fn join_keeping<S: InputSource, W: Write + Seek, K: Kept>(
     let mut owner = vec![0usize; side_index.len()];
     // Per side track: the last packet joined (piece, timestamp).
     let mut joined_last: Vec<Option<i64>> = vec![None; side_index.len()];
+    // The timestamp of the last key packet joined per side track. Packets
+    // of a fast track such as TrueHD share millisecond timestamps, so a
+    // piece may go on at the timestamp the previous one ended on, but only
+    // at a key packet the previous piece did not already hold.
+    let mut joined_last_key: Vec<Option<i64>> = vec![None; side_index.len()];
     // A piece is opened when it first owns a track and released when its
     // last continuation ends, so the pieces open at once are those owning a
     // track plus those waiting on a track an earlier piece still owns.
@@ -551,7 +556,7 @@ fn join_keeping<S: InputSource, W: Write + Seek, K: Kept>(
                     if !b.key {
                         return Err(JoinError::SideResumeNotKey { piece, track });
                     }
-                    if b.ts <= prev {
+                    if b.ts < prev || joined_last_key[t] == Some(b.ts) {
                         return Err(JoinError::SideOverlap {
                             piece,
                             track,
@@ -562,6 +567,9 @@ fn join_keeping<S: InputSource, W: Write + Seek, K: Kept>(
                 }
             }
             joined_last[t] = Some(b.ts);
+            if b.key {
+                joined_last_key[t] = Some(b.ts);
+            }
             s.advance()?;
             let out_track = side_base + t as u64 + 1;
             clusters.write(&mut w, out_track, &b, InputRef::SidePiece(piece))?;

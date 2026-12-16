@@ -1379,6 +1379,80 @@ fn refuses_a_side_piece_that_overlaps_the_previous_one() {
     );
 }
 
+/// A TrueHD-like packet 5/6 ms long, so neighbours share a millisecond;
+/// every seventh is a sync packet.
+fn thd_shared(k: i64) -> SynthPacket {
+    SynthPacket::simple(
+        2,
+        k * 5 / 6,
+        k % 7 == 0,
+        synth::packet_bytes(21, k as u64, 30),
+    )
+}
+
+/// Two side pieces whose TrueHD track packets share milliseconds: the
+/// first keeps `keep` of packets 0..100, the second holds 40..200 and goes
+/// on `skip` packets in.
+fn shared_millisecond_job(keep: u64, skip: u64) -> JoinJob<Vec<u8>> {
+    let (mut job, _, _) = plain_job();
+    let piece = |opus_k: Range<i64>, seed, thd_k: Range<i64>, sub_k: Range<i64>| {
+        let mut p: Vec<SynthPacket> = opus_k.map(|k| opus(k, seed)).collect();
+        p.extend(thd_k.map(thd_shared));
+        p.extend(sub_k.map(sub));
+        p.sort_by_key(|x| (x.ts, x.track));
+        side_file().to_bytes(&p)
+    };
+    job.side = vec![
+        SidePiece {
+            source: piece(0..121, 0, 0..100, 0..5),
+            tracks: vec![
+                cont(1, 0, Some(100), None),
+                cont(2, 0, Some(keep), None),
+                cont(3, 0, Some(4), None),
+            ],
+        },
+        SidePiece {
+            source: piece(50..200, 1, 40..200, 2..8),
+            tracks: vec![
+                cont(1, 50, None, None),
+                cont(2, skip, None, None),
+                cont(3, 2, None, None),
+            ],
+        },
+    ];
+    job
+}
+
+#[test]
+fn a_copied_track_goes_on_at_a_sync_packet_sharing_the_last_kept_millisecond() {
+    // Packet 48 (kept) and sync packet 49 (the resume) are both at 40 ms.
+    assert_eq!(thd_shared(48).ts, thd_shared(49).ts);
+    let (out, _) = run(&shared_millisecond_job(49, 9)).expect("joins");
+    let joined = by_track(&synth::read_packets(&out).unwrap());
+    let expected: Vec<_> = (0..200)
+        .map(thd_shared)
+        .map(|p| (p.ts, p.key, p.data))
+        .collect();
+    // The joined file numbers video 1, so the TrueHD track is 3.
+    assert_eq!(joined[&3], expected);
+}
+
+#[test]
+fn refuses_a_copied_resume_that_repeats_a_sync_packet_of_the_last_kept_millisecond() {
+    // The first piece ends on sync packet 42 and packet 43, both at 35 ms;
+    // the second goes on at packet 42 again.
+    assert_eq!(thd_shared(42).ts, thd_shared(43).ts);
+    assert_eq!(
+        refuse(&shared_millisecond_job(44, 2)),
+        JoinError::SideOverlap {
+            piece: 1,
+            track: 2,
+            previous_last: 35,
+            first: 35,
+        }
+    );
+}
+
 #[test]
 fn refuses_a_copied_resume_off_a_sync_packet() {
     let job = two_piece_job(
