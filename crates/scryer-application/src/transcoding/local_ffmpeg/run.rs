@@ -46,14 +46,13 @@ use tokio_util::sync::CancellationToken;
 use super::refusal;
 use crate::RefusalFact;
 use crate::disk::{Disk, FileInFolderRemoval, FolderFilesRemoval, Parents, Remove, reason};
-use crate::transcoding::jobs::refusal as jobs_refusal;
-use crate::transcoding::jobs::{TranscodePassEnd, TranscodePassOutcome, TranscodeSource};
-use crate::transcoding::ssh_hosts::executor::AbortOnDrop;
-use crate::transcoding::ssh_hosts::run::{
-    HostHold, ListedNames, Pieces, SshPassSink, cancelled_end, pass_context, refused_end,
+use crate::transcoding::driven::source_server::SourceServer;
+use crate::transcoding::driven::{
+    AbortOnDrop, HostHold, ListedNames, PassSink, Pieces, cancelled_end, pass_context, refused_end,
     simple_end, wait_for_room,
 };
-use crate::transcoding::ssh_hosts::source_server::SourceServer;
+use crate::transcoding::jobs::refusal as jobs_refusal;
+use crate::transcoding::jobs::{TranscodePassEnd, TranscodePassOutcome, TranscodeSource};
 use crate::transcoding::workers::capabilities::WorkerCapabilities;
 
 /// How long a pass may do no work before it is stopped, as the worker's.
@@ -144,7 +143,7 @@ pub trait ScratchSpace: Send + Sync {
 /// A run that could not start: the job goes back to the queue, and the
 /// executor is held.
 fn not_held(reason: &'static str, detail: String, until_probe: bool) -> LocalPassResult {
-    let mut end = simple_end(TranscodePassOutcome::NotHeld, reason, detail).end;
+    let mut end = simple_end(TranscodePassOutcome::NotHeld, reason, detail);
     end.facts = Vec::new();
     LocalPassResult {
         end,
@@ -182,25 +181,19 @@ impl LocalInput {
         if let TranscodeSource::File { path, .. } = source {
             return match path.to_str() {
                 Some(path) => Ok(Self::File(path.to_string())),
-                None => Err(plain(
-                    simple_end(
-                        TranscodePassOutcome::Failed,
-                        refusal::SOURCE_PATH_UNUSABLE,
-                        "the source's path is not valid UTF-8".to_string(),
-                    )
-                    .end,
-                )),
+                None => Err(plain(simple_end(
+                    TranscodePassOutcome::Failed,
+                    refusal::SOURCE_PATH_UNUSABLE,
+                    "the source's path is not valid UTF-8".to_string(),
+                ))),
             };
         }
         let server = SourceServer::for_source(source).map_err(|error| {
-            plain(
-                simple_end(
-                    TranscodePassOutcome::Failed,
-                    jobs_refusal::SOURCE_UNREADABLE,
-                    error.to_string(),
-                )
-                .end,
-            )
+            plain(simple_end(
+                TranscodePassOutcome::Failed,
+                jobs_refusal::SOURCE_UNREADABLE,
+                error.to_string(),
+            ))
         })?;
         let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
             .await
@@ -244,19 +237,16 @@ pub fn run_dir(job_dir: &Path, run: u32) -> PathBuf {
 pub async fn run_local_pass<S: ScratchSpace>(
     pass: LocalPass<'_>,
     limits: LocalPassLimits,
-    sink: &dyn SshPassSink,
+    sink: &dyn PassSink,
     space: &S,
     cancel: watch::Receiver<bool>,
 ) -> LocalPassResult {
-    if !crate::transcoding::ssh_hosts::host_ops::plain_job_id(pass.job_id) {
-        return plain(
-            simple_end(
-                TranscodePassOutcome::Failed,
-                refusal::RUN_DIR_UNUSABLE,
-                "the job's id cannot name a run folder".to_string(),
-            )
-            .end,
-        );
+    if !crate::transcoding::driven::plain_job_id(pass.job_id) {
+        return plain(simple_end(
+            TranscodePassOutcome::Failed,
+            refusal::RUN_DIR_UNUSABLE,
+            "the job's id cannot name a run folder".to_string(),
+        ));
     }
     let input = match LocalInput::open(pass.source).await {
         Ok(input) => input,
@@ -272,7 +262,7 @@ pub async fn run_local_pass<S: ScratchSpace>(
         Os::this_build(),
     ) {
         Ok(dialect) => dialect,
-        Err(refused) => return plain(refused_end(refused).end),
+        Err(refused) => return plain(refused_end(refused)),
     };
     let command = match scryer_transcode_command::translate(
         pass.spec,
@@ -286,20 +276,20 @@ pub async fn run_local_pass<S: ScratchSpace>(
         ),
     ) {
         Ok(command) => command,
-        Err(refused) => return plain(refused_end(refused).end),
+        Err(refused) => return plain(refused_end(refused)),
     };
     sink.command_built(&command.shown).await;
 
     let stop = CancellationToken::new();
     let watching = stop.clone();
     let mut cancel_watch = cancel.clone();
-    let _cancel_relay = crate::transcoding::ssh_hosts::executor::AbortOnDrop::spawn(async move {
+    let _cancel_relay = AbortOnDrop::spawn(async move {
         if cancel_watch.wait_for(|cancelled| *cancelled).await.is_ok() {
             watching.cancel();
         }
     });
     if !wait_for_room(sink, &stop).await {
-        return plain(cancelled_end(no_source(), String::new()).end);
+        return plain(cancelled_end(no_source(), String::new()));
     }
 
     let job_dir = pass.scratch.join(pass.job_id);
@@ -333,14 +323,11 @@ pub async fn run_local_pass<S: ScratchSpace>(
             Ok(file) => Box::new(file),
             Err(error) => {
                 finish_run_dir(&dir).await;
-                return plain(
-                    simple_end(
-                        TranscodePassOutcome::Failed,
-                        PassEnd::PassUploadFailed.code(),
-                        format!("could not create the side stream's piece file: {error}"),
-                    )
-                    .end,
-                );
+                return plain(simple_end(
+                    TranscodePassOutcome::Failed,
+                    PassEnd::PassUploadFailed.code(),
+                    format!("could not create the side stream's piece file: {error}"),
+                ));
             }
         }
     } else {
@@ -700,7 +687,7 @@ struct LocalSegments<'a, S> {
     dir: &'a Path,
     scratch: &'a Path,
     pieces: &'a Pieces,
-    sink: &'a dyn SshPassSink,
+    sink: &'a dyn PassSink,
     space: &'a S,
     quit: &'a CancellationToken,
     space_every: Duration,

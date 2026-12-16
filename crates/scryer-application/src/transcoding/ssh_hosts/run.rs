@@ -46,17 +46,14 @@
 
 use std::collections::BTreeSet;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use async_trait::async_trait;
 use scryer_transcode_command::segments::{closed_segments, segment_index};
 use scryer_transcode_command::translate::SEGMENT_LIST;
-use scryer_transcode_command::{
-    Codecs, Dialect, FfmpegRelease, Filters, ForkLevel, Input, Os, PassContext, PassSpec,
-};
+use scryer_transcode_command::{Dialect, FfmpegRelease, ForkLevel, Input, Os, PassSpec};
 use scryer_transcode_link::messages::PassEnd;
 use scryer_transcode_link::pass::{Around, Ended, PassWatch, Stall, end_of};
 use tokio::io::AsyncWriteExt;
@@ -72,17 +69,19 @@ use super::remote_ffmpeg::{
     CANCEL_MARGIN, DEFAULT_GRACE, DEFAULT_HEARTBEAT, DEFAULT_QUIET, RemoteFfmpeg, RemoteFfmpegEnd,
     RemoteFfmpegOptions, RemoteFfmpegReport, RemoteRun, SideSink,
 };
-use super::source_server::SourceServer;
 use crate::RefusalFact;
-use crate::disk::{Disk, Open, Parents, Remove};
+use crate::transcoding::driven::source_server::SourceServer;
+pub(crate) use crate::transcoding::driven::{
+    HostHold, ListedNames, PassSink as SshPassSink, Pieces, pass_context, wait_for_room,
+};
 use crate::transcoding::jobs::refusal as jobs_refusal;
 use crate::transcoding::jobs::served_taps::ServedTaps;
 use crate::transcoding::jobs::{
-    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeSource, TranscodeSourceMode,
+    TranscodePassEnd, TranscodePassOutcome, TranscodeSource, TranscodeSourceMode,
     TranscodeSourceUse,
 };
 use crate::transcoding::storage_mappings::MappedSource;
-use crate::transcoding::workers::capabilities::{WorkerCapabilities, WorkerFfmpegListing};
+use crate::transcoding::workers::capabilities::WorkerCapabilities;
 
 /// How long a pass may do no work before it is stopped, as the worker's.
 pub const DEFAULT_STALL: Duration = Duration::from_secs(120);
@@ -153,39 +152,6 @@ impl Default for SshPassLimits {
             scratch_floor: host_ops::HOST_SCRATCH_FLOOR,
         }
     }
-}
-
-/// What a run asks of the job layer.
-#[async_trait]
-pub trait SshPassSink: Send + Sync {
-    /// How much media time the pass has encoded: ffmpeg's output time, in
-    /// microseconds.
-    async fn encoded_progress(&self, encoded_us: u64);
-    /// Keep a piece written and checked in Scryer's scratch. `false` when
-    /// the job no longer wants it: the run deletes it again.
-    async fn record_piece(&self, piece: TranscodePiece) -> bool;
-    /// Whether Scryer's scratch has room for another piece.
-    async fn scratch_room(&self) -> bool;
-    /// The host scratch floor as it stands now, read at each space check in
-    /// place of [`SshPassLimits::scratch_floor`]; `None` keeps the limit.
-    fn scratch_floor(&self) -> Option<u64> {
-        None
-    }
-    /// The run built ffmpeg's command: its shown arguments, with the source
-    /// and devices replaced by placeholders, for the transcode's record.
-    async fn command_built(&self, arguments: &[String]) {
-        let _ = arguments;
-    }
-}
-
-/// Why a host is given no further job for now.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct HostHold {
-    pub reason: &'static str,
-    pub facts: Vec<RefusalFact>,
-    /// The hold lasts until the host is probed again; otherwise until its
-    /// scratch is read again later.
-    pub until_probe: bool,
 }
 
 /// How a run ended.
@@ -296,89 +262,8 @@ pub(crate) fn simple_end(
     }
 }
 
-/// The context ffmpeg's command is resolved against: the host's listings
-/// where the last probe read them, and nothing claimed where it did not.
-pub(crate) fn pass_context<'a>(
-    input: Input<'a>,
-    capabilities: Option<&'a WorkerCapabilities>,
-    devices: &'a std::collections::HashMap<String, String>,
-    names: &'a ListedNames,
-    fork: Option<ForkLevel>,
-) -> PassContext<'a> {
-    let listed = |listing: WorkerFfmpegListing| {
-        capabilities.is_some_and(|caps| !caps.ffmpeg.unavailable.contains(&listing))
-    };
-    PassContext {
-        input,
-        devices,
-        filters: if listed(WorkerFfmpegListing::Filters) {
-            Filters::Listed(&names.filters)
-        } else {
-            Filters::Unknown
-        },
-        decoders: if listed(WorkerFfmpegListing::Decoders) {
-            Codecs::Listed(&names.decoders)
-        } else {
-            Codecs::Unknown
-        },
-        encoders: if listed(WorkerFfmpegListing::Encoders) {
-            Codecs::Listed(&names.encoders)
-        } else {
-            Codecs::Unknown
-        },
-        fork,
-    }
-}
-
-/// The names the host's listings hold.
-#[derive(Default)]
-pub(crate) struct ListedNames {
-    filters: Vec<String>,
-    decoders: Vec<String>,
-    encoders: Vec<String>,
-}
-
-impl ListedNames {
-    pub(crate) fn of(capabilities: Option<&WorkerCapabilities>) -> Self {
-        let Some(caps) = capabilities else {
-            return Self::default();
-        };
-        Self {
-            filters: caps.ffmpeg.filters.clone(),
-            decoders: caps
-                .ffmpeg
-                .decoders
-                .iter()
-                .map(|codec| codec.name.clone())
-                .collect(),
-            encoders: caps
-                .ffmpeg
-                .encoders
-                .iter()
-                .map(|codec| codec.name.clone())
-                .collect(),
-        }
-    }
-}
-
 /// A placeholder address for checking a pass before a forward is opened.
 const CHECK_URL: &str = "http://127.0.0.1:1/source.mkv";
-
-/// Wait until Scryer's scratch has room. `false` when cancelled first.
-pub(crate) async fn wait_for_room(sink: &dyn SshPassSink, stop: &CancellationToken) -> bool {
-    loop {
-        if stop.is_cancelled() {
-            return false;
-        }
-        if sink.scratch_room().await {
-            return true;
-        }
-        tokio::select! {
-            () = tokio::time::sleep(ROOM_RETRY) => {}
-            () = stop.cancelled() => return false,
-        }
-    }
-}
 
 /// Run one pass on the host. `cancel` turning `true` stops it.
 pub async fn run_ssh_pass(
@@ -980,105 +865,6 @@ async fn finish_run_dir(session: &SshHostSession, run_dir: &str) {
             reason = error.reason(),
             "could not remove an SSH run folder"
         );
-    }
-}
-
-/// Piece files of one run in the job's folder in Scryer's scratch. Only the
-/// files this run creates are ever deleted, each by its exact path.
-pub(crate) struct Pieces {
-    dir: PathBuf,
-    run: u32,
-}
-
-impl Pieces {
-    pub(crate) fn new(dir: &Path, run: u32) -> Self {
-        Self {
-            dir: dir.to_path_buf(),
-            run,
-        }
-    }
-
-    /// The part file of the side stream (`None`) or of a segment, named as
-    /// the link names its uploads.
-    pub(crate) fn part(&self, segment: Option<u32>) -> PathBuf {
-        let name = match segment {
-            Some(index) => format!("r{}-v{index}", self.run),
-            None => format!("r{}-side", self.run),
-        };
-        self.dir.join(format!("{name}.part"))
-    }
-
-    pub(crate) async fn create(&self, path: &Path) -> io::Result<tokio::fs::File> {
-        let disk = Disk::process();
-        disk.create_dir(self.dir.clone(), Parents::Create).await?;
-        Ok(disk.open(path, Open::create()).await?)
-    }
-
-    /// Delete a part file this run created.
-    pub(crate) async fn discard(&self, path: &Path) {
-        if let Err(error) = Disk::process().remove(path, Remove::File).await {
-            tracing::warn!(path = %path.display(), reason = error.reason(), error = %error, "could not delete an SSH pass's piece file");
-        }
-    }
-
-    /// Check a written part file's size, sync it, rename it to its piece
-    /// name and record it. A piece the job does not take is deleted.
-    ///
-    /// `sent` is the size and CRC64-NVMe the bytes had as they arrived, when
-    /// they crossed a stream Scryer read; the piece must hold that many
-    /// bytes. A piece Scryer's own ffmpeg wrote into the job's folder has
-    /// none, and its size is what the file holds. Returns the size kept.
-    pub(crate) async fn commit(
-        &self,
-        part: &Path,
-        segment: Option<u32>,
-        sent: Option<(u64, u64)>,
-        sink: &dyn SshPassSink,
-    ) -> Result<u64, String> {
-        let checked = async {
-            let disk = Disk::process();
-            let file = disk.open(part, Open::write_existing()).await?;
-            let len = file.metadata().await?.len();
-            if let Some((size, _)) = sent
-                && len != size
-            {
-                return Err(io::Error::other(format!(
-                    "the piece holds {len} bytes, not {size}"
-                )));
-            }
-            // A piece is kept only when the disk confirms it is stored.
-            disk.finish(part, file).await?.required()?;
-            Ok(len)
-        }
-        .await;
-        let size = match checked {
-            Ok(len) => len,
-            Err(error) => {
-                self.discard(part).await;
-                return Err(error.to_string());
-            }
-        };
-        let piece_path = part.with_extension("mkv");
-        // The piece name is this run's own: a piece an earlier attempt left
-        // under it is replaced.
-        if let Err(error) = Disk::process().move_replacing(part, &piece_path).await {
-            self.discard(part).await;
-            return Err(error.to_string());
-        }
-        let piece = TranscodePiece {
-            run: self.run,
-            segment,
-            path: piece_path.to_string_lossy().into_owned(),
-            size,
-            crc: sent.map(|(_, crc)| crc),
-            item: None,
-        };
-        if sink.record_piece(piece).await {
-            Ok(size)
-        } else {
-            self.discard(&piece_path).await;
-            Err("the job no longer takes this run's pieces".to_string())
-        }
     }
 }
 

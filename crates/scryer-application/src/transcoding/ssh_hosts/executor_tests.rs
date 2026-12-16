@@ -9,6 +9,8 @@ use chrono::Utc;
 use scryer_domain::ProxyConfig;
 
 use super::*;
+use crate::transcoding::driven::listings::MAX_VERSION_LINE_CHARS;
+use crate::transcoding::workers::capabilities_from_link::ffmpeg_capabilities;
 use crate::tunnel_proxy::TunnelHostKeyLedger;
 
 /// A generous bound on every wait, so a missed condition fails rather than

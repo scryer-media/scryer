@@ -15,6 +15,7 @@
 //! only an empty folder). Nothing is removed by a pattern, and nothing is
 //! removed recursively.
 
+pub(crate) use crate::transcoding::driven::plain_job_id;
 use std::time::Duration;
 
 use scryer_transcode_command::segments::segment_index;
@@ -45,8 +46,6 @@ pub const RUN_MARKER_NAME: &str = ".scryer-run";
 pub const RUN_MARKER_TAG: &str = "scryer-transcode-run";
 /// The most run folders one look at a scratch folder considers.
 pub const MAX_RUN_DIRS_LISTED: usize = 4096;
-/// The longest job id a run folder is named with.
-const MAX_JOB_ID_CHARS: usize = 64;
 /// The worker's scratch floor, applied to a host's scratch folder: a host
 /// with less free space than this is given no run, and a run is stopped when
 /// its scratch falls below it.
@@ -127,16 +126,6 @@ fn sh(script: &str, name: &str, args: &[&str]) -> Vec<String> {
 /// The host's pid file.
 pub fn pid_file(scratch_dir: &str) -> String {
     format!("{}/{PID_FILE_NAME}", scratch_dir.trim_end_matches('/'))
-}
-
-/// Whether `job_id` is one a run folder is named with: plain letters, digits
-/// and dashes, and not too long.
-pub(crate) fn plain_job_id(job_id: &str) -> bool {
-    !job_id.is_empty()
-        && job_id.len() <= MAX_JOB_ID_CHARS
-        && job_id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
 /// The job's run folder, or `None` for a job id that is not plain letters,

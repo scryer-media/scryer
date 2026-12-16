@@ -37,12 +37,11 @@ use probe::{LocalProbe, PROBE_COMMAND_TIMEOUT, probe_local_ffmpeg};
 use run::{LocalPass, LocalPassLimits, ScratchSpace, run_local_pass};
 
 use crate::host_tier::HostTier;
+use crate::transcoding::driven::{HostHold, JobSink, PROBE_RETRY, SCRATCH_LOW_HOLD};
 use crate::transcoding::jobs::plan::EncoderDepths;
 use crate::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodeRunAnswer, TranscodeStart, pass_spec,
 };
-use crate::transcoding::ssh_hosts::dispatch::{JobSink, PROBE_RETRY, SCRATCH_LOW_HOLD};
-use crate::transcoding::ssh_hosts::run::HostHold;
 use crate::transcoding::threads::ExecutorThreads;
 use crate::transcoding::workers::release::WorkerVersionStanding;
 use crate::transcoding::workers::{
@@ -274,7 +273,7 @@ fn scratch_low_hold(state: &LocalState) -> bool {
 }
 
 fn check_in_of(probe: &LocalProbe, scratch_low: bool) -> WorkerCheckIn {
-    crate::transcoding::ssh_hosts::dispatch::probed_check_in(
+    crate::transcoding::driven::probed_check_in(
         probe.version.as_deref(),
         probe.capabilities.as_deref(),
         FfmpegSource::Bundled,

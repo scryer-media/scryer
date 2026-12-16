@@ -23,30 +23,29 @@
 //! hardware path is proven and none is offered.
 
 use std::future::Future;
-use std::pin::Pin;
 use std::sync::Arc;
-use std::task::{Context, Poll};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_transcode_command::{FfmpegRelease, Os};
 use scryer_transcode_link::checkin::FfmpegSource as LinkFfmpegSource;
-use scryer_transcode_link::listings::{self, LISTINGS, Listings, MAX_LISTING, Output, Query};
+use scryer_transcode_link::listings::{self, LISTINGS, MAX_LISTING, Output, Query};
 use scryer_tunnel::{
     ForwardedConnection, RemoteExit, RemoteOutput, SshTunnelProvider, TunnelError,
 };
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncReadExt;
-use tokio::task::JoinHandle;
 use tracing::warn;
 
 use super::refusal;
 use super::{SshExecutorTarget, SshTranscodeExecutor, TranscodeSshHost};
-use crate::transcoding::workers::capabilities::{
-    WorkerCapabilities, WorkerFfmpegCapabilities, WorkerFfmpegListing,
+pub(crate) use crate::transcoding::driven::AbortOnDrop;
+use crate::transcoding::driven::listings::{
+    LISTING_CONCURRENCY, ListingRun, capabilities_of, read_encoder_help, read_listings,
+    version_line, version_only_capabilities,
 };
-use crate::transcoding::workers::capabilities_from_link::ffmpeg_capabilities;
+use crate::transcoding::workers::capabilities::{WorkerCapabilities, WorkerFfmpegListing};
 use crate::{AppError, AppResult, ProxyConfigRepository, RefusalFact};
 
 /// How long a probe may take, connection included, unless told otherwise.
@@ -58,11 +57,6 @@ pub const DEFAULT_PROBE_MAX_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 /// How long one listing command may run unless told otherwise. One that runs
 /// past it is ended and named as unavailable.
 pub const DEFAULT_LISTING_TIMEOUT: Duration = Duration::from_secs(20);
-/// How many listing commands a probe runs at once on the host's one SSH
-/// connection.
-pub const LISTING_CONCURRENCY: usize = 4;
-/// The longest version line kept, in characters.
-pub const MAX_VERSION_LINE_CHARS: usize = 512;
 /// The start of the name of the file the scratch check creates and removes:
 /// `<scratch>/.scryer-probe-<32 hex digits>.<8 characters from mktemp>`.
 pub const PROBE_FILE_PREFIX: &str = ".scryer-probe-";
@@ -91,34 +85,6 @@ pub(crate) fn niced(argv: &[String]) -> Vec<String> {
     ];
     command.extend(argv.iter().cloned());
     command
-}
-
-/// A task that is aborted when its handle is dropped, so nothing a probe or a
-/// run started outlives it.
-pub(crate) struct AbortOnDrop<T>(JoinHandle<T>);
-
-impl<T> AbortOnDrop<T> {
-    pub(crate) fn spawn<F>(task: F) -> Self
-    where
-        F: Future<Output = T> + Send + 'static,
-        T: Send + 'static,
-    {
-        Self(tokio::spawn(task))
-    }
-}
-
-impl<T> Drop for AbortOnDrop<T> {
-    fn drop(&mut self) {
-        self.0.abort();
-    }
-}
-
-impl<T> Future for AbortOnDrop<T> {
-    type Output = Result<T, tokio::task::JoinError>;
-
-    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        Pin::new(&mut self.0).poll(cx)
-    }
 }
 
 /// How talking to an SSH host, or a command on it, failed.
@@ -824,22 +790,6 @@ async fn probe_host(
     }
 }
 
-/// What one listing command printed and how it exited.
-pub(crate) struct ListingRun {
-    pub(crate) success: bool,
-    /// At most [`MAX_LISTING`]` + 1` bytes.
-    pub(crate) stdout: Vec<u8>,
-}
-
-impl ListingRun {
-    pub(crate) fn output(&self) -> Output<'_> {
-        Output {
-            success: self.success,
-            stdout: &self.stdout,
-        }
-    }
-}
-
 /// What the host's ffmpeg can do, read from its listings with the worker
 /// link's reader, after `-version` printed `version_stdout`.
 async fn read_capabilities(
@@ -870,76 +820,6 @@ async fn read_capabilities(
         LinkFfmpegSource::Path
     };
     capabilities_of(source, &version, read)
-}
-
-/// What the listings printed, run in [`LISTINGS`]' order, read with the
-/// worker link's reader. The encoder help is read separately
-/// ([`read_encoder_help`]), once the encoders are known.
-pub(crate) fn read_listings(runs: &[Option<ListingRun>]) -> Listings {
-    let mut read = Listings {
-        encoders: Err(listings::Unavailable::NotRun),
-        decoders: Err(listings::Unavailable::NotRun),
-        hwaccels: Err(listings::Unavailable::NotRun),
-        demuxers: Err(listings::Unavailable::NotRun),
-        muxers: Err(listings::Unavailable::NotRun),
-        filters: Err(listings::Unavailable::NotRun),
-        bitstream_filters: Err(listings::Unavailable::NotRun),
-        protocols: Err(listings::Unavailable::NotRun),
-        build_configuration: Err(listings::Unavailable::NotRun),
-        encoder_help: Vec::new(),
-    };
-    for (query, run) in LISTINGS.iter().zip(runs) {
-        let out = run.as_ref().map(ListingRun::output);
-        match query {
-            Query::Encoders => read.encoders = listings::read_encoders(out),
-            Query::Decoders => read.decoders = listings::read_decoders(out),
-            Query::Hwaccels => read.hwaccels = listings::read_hwaccels(out),
-            Query::Demuxers => read.demuxers = listings::read_demuxers(out),
-            Query::Muxers => read.muxers = listings::read_muxers(out),
-            Query::Filters => read.filters = listings::read_filters(out),
-            Query::BitstreamFilters => {
-                read.bitstream_filters = listings::read_bitstream_filters(out);
-            }
-            Query::Protocols => read.protocols = listings::read_protocols(out),
-            Query::BuildConf => {
-                read.build_configuration = listings::read_build_configuration(out);
-            }
-            Query::Version | Query::EncoderHelp(..) => {}
-        }
-    }
-    read
-}
-
-/// What each encoder help query printed, read in the queries' order.
-pub(crate) fn read_encoder_help(
-    queries: &[Query],
-    runs: &[Option<ListingRun>],
-) -> Vec<listings::Read<Option<scryer_transcode_link::checkin::VideoEncoderDetail>>> {
-    queries
-        .iter()
-        .zip(runs)
-        .map(|(query, run)| {
-            listings::read_encoder_help(*query, run.as_ref().map(ListingRun::output))
-        })
-        .collect()
-}
-
-/// What an ffmpeg can do, from its version and what its listings say.
-pub(crate) fn capabilities_of(
-    source: LinkFfmpegSource,
-    version: &listings::Version,
-    read: Listings,
-) -> WorkerCapabilities {
-    let assembled = listings::assemble(source, version, read);
-    WorkerCapabilities {
-        ffmpeg: ffmpeg_capabilities(&assembled.ffmpeg.capabilities),
-        hwaccels: if assembled.ffmpeg.found {
-            assembled.hwaccels
-        } else {
-            Vec::new()
-        },
-        ..WorkerCapabilities::default()
-    }
 }
 
 /// Run each query against the host's ffmpeg, [`LISTING_CONCURRENCY`] at a
@@ -1049,43 +929,6 @@ async fn ffmpeg_exists(
     )
     .await?;
     Ok(found.exit == RemoteExit::Status(0))
-}
-
-/// The first line of `ffmpeg -version`, without control characters and cut
-/// to [`MAX_VERSION_LINE_CHARS`].
-pub(crate) fn version_line(stdout: &[u8]) -> Option<String> {
-    let text = String::from_utf8_lossy(stdout);
-    let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
-    let line: String = line
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(MAX_VERSION_LINE_CHARS)
-        .collect();
-    (!line.is_empty()).then_some(line)
-}
-
-/// The capabilities `ffmpeg -version` alone can tell: none of the listings.
-/// They are all named as unavailable, so nothing (no encoder in particular)
-/// is offered from this probe.
-pub(crate) fn version_only_capabilities() -> WorkerCapabilities {
-    WorkerCapabilities {
-        ffmpeg: WorkerFfmpegCapabilities {
-            unavailable: vec![
-                WorkerFfmpegListing::Decoders,
-                WorkerFfmpegListing::Encoders,
-                WorkerFfmpegListing::EncoderHelp,
-                WorkerFfmpegListing::Hwaccels,
-                WorkerFfmpegListing::Demuxers,
-                WorkerFfmpegListing::Muxers,
-                WorkerFfmpegListing::Filters,
-                WorkerFfmpegListing::BitstreamFilters,
-                WorkerFfmpegListing::Protocols,
-                WorkerFfmpegListing::BuildConf,
-            ],
-            ..WorkerFfmpegCapabilities::default()
-        },
-        ..WorkerCapabilities::default()
-    }
 }
 
 /// Check the scratch folder: it is a folder, and a file can be created in
