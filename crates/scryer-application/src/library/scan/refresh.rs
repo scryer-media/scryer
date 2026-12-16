@@ -43,6 +43,25 @@ fn movie_refresh_entry_to_library_file(entry: &MovieTopLevelEntry) -> LibraryFil
     }
 }
 
+/// `files` of the changed movie folder `folder` without links that lead
+/// nowhere: where the folder's listings hide links the walk lists those as
+/// files, and the refresh compares paths alone, so each file is read there
+/// once. Elsewhere the walk already dropped them and nothing is read.
+async fn without_dead_links(folder: &Path, files: Vec<LibraryFile>) -> Vec<LibraryFile> {
+    let disk = crate::disk::Disk::process();
+    if files.is_empty() || !disk.listings_hide_links_at(folder).await {
+        return files;
+    }
+    let mut kept = Vec::with_capacity(files.len());
+    for file in files {
+        let path = crate::stored_paths::stored_path_to_path_buf(&file.path);
+        if disk.follow(path).await.exists() != Some(false) {
+            kept.push(file);
+        }
+    }
+    kept
+}
+
 fn movie_refresh_entry_contains_path(entry: &MovieTopLevelEntry, path: &str) -> bool {
     let entry_path = path_to_stored_string(&entry.path);
     if entry.is_dir {
@@ -161,7 +180,7 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
                     super::scan_title_scan::TitleFolderLinks::background(Some(session_id)),
                 )
                 .await?;
-                scan.files
+                without_dead_links(&entry.path, scan.files).await
             } else {
                 vec![movie_refresh_entry_to_library_file(entry)]
             };
@@ -1149,5 +1168,68 @@ mod tests {
             .expect("child dirs");
 
         assert_eq!(child_dirs, vec![link]);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod dead_link_tests {
+    use super::*;
+
+    /// A movie folder with a file, a live link and a dead one: the files the
+    /// refresh compares, and the reads made for them.
+    async fn compared(hides_links: bool) -> (Vec<String>, usize) {
+        let root_dir = tempfile::tempdir().unwrap();
+        let outside_dir = tempfile::tempdir().unwrap();
+        let root = root_dir.path().canonicalize().unwrap();
+        let outside = outside_dir.path().canonicalize().unwrap();
+        let folder = root.join("Example Film Alpha (2026)");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("file.mkv"), b"film").unwrap();
+        std::fs::write(outside.join("target.mkv"), b"film").unwrap();
+        for (target, name) in [("target.mkv", "live.mkv"), ("gone.mkv", "dead.mkv")] {
+            std::os::unix::fs::symlink(outside.join(target), folder.join(name)).unwrap();
+        }
+        let disk = crate::disk::Disk::process();
+        let _roots = crate::disk::test_support::install_volumes(
+            &disk,
+            [(root.clone(), crate::disk::VolumeClass::LibraryRoot)],
+        );
+        let reads = if hides_links {
+            crate::disk::test_support::list_links_as_files(&disk, &root)
+        } else {
+            crate::disk::test_support::count_reads(&disk, &root)
+        }
+        .unwrap();
+        let files = ["file.mkv", "live.mkv", "dead.mkv"]
+            .map(|name| LibraryFile {
+                path: path_to_stored_string(&folder.join(name)),
+                display_name: name.to_string(),
+                nfo_path: None,
+                size_bytes: None,
+                source_signature_scheme: None,
+                source_signature_value: None,
+            })
+            .to_vec();
+        let kept = without_dead_links(&folder, files).await;
+        let names = kept.into_iter().map(|file| file.display_name).collect();
+        (names, reads.followed_reads())
+    }
+
+    #[tokio::test]
+    async fn a_refresh_compares_no_dead_link_where_listings_hide_links() {
+        let (names, reads) = compared(true).await;
+        assert_eq!(names, ["file.mkv", "live.mkv"]);
+        assert_eq!(reads, 3);
+    }
+
+    #[tokio::test]
+    async fn a_refresh_reads_no_file_again_where_listings_show_links() {
+        if crate::disk::Disk::process()
+            .listings_hide_links_at(std::env::temp_dir())
+            .await
+        {
+            return;
+        }
+        assert_eq!(compared(false).await.1, 0);
     }
 }
