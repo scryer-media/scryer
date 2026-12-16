@@ -7388,6 +7388,76 @@ const nb: LocaleDictionary = {
     "Alle delene er på plass, men denne Scryer-instansen kan ikke slå dem sammen til én fil ennå.",
   "transcoding.job.reason.assemblyFailed":
     "Sammenslåingen av delene til én fil mislyktes.",
+  "transcoding.join.reason.inputUnreadable": "En del kunne ikke leses.",
+  "transcoding.join.reason.outputUnwritable":
+    "Den sammenslåtte filen kunne ikke skrives.",
+  "transcoding.join.reason.notMatroska": "En del er ikke en Matroska-fil.",
+  "transcoding.join.reason.malformed": "En del inneholder skadede data.",
+  "transcoding.join.reason.truncated": "En del slutter for tidlig.",
+  "transcoding.join.reason.elementTooLarge":
+    "En del inneholder et element som er større enn sammenslåingen tillater.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "Jobben har flere deler eller spor enn sammenslåingen tillater, eller ingen.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Delene deler ikke én tidsstempelskala.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Et tidsstempel får ikke plass i den sammenslåtte filen.",
+  "transcoding.join.reason.unknownTrack":
+    "En del inneholder pakker fra et spor den ikke oppgir.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Et kodet videosegment inneholder ikke nøyaktig ett videospor.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Sporet i et kodet videosegment avviker fra det første segmentets.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Et kodet videosegment oppgir en annen bilderotasjon enn kildens.",
+  "transcoding.join.reason.segmentEmpty":
+    "Et kodet videosegment har ingen bilder.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Et kodet videosegment starter ikke med et nøkkelbilde.",
+  "transcoding.join.reason.segmentOverlap":
+    "Et kodet videosegment overlapper det forrige.",
+  "transcoding.join.reason.segmentGap":
+    "Det er et hull mellom to kodede videosegmenter.",
+  "transcoding.join.reason.segmentTooLong":
+    "Et kodet videosegment har flere bilder enn sammenslåingen tillater.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "En del av lyden og undertekstene har andre spor enn den første delen.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Registreringen for en del av lyden og undertekstene nevner ikke hvert av sporene sine én gang.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "En del av lyden og undertekstene fortsetter ikke ved pakken registreringen nevner.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "En del av lyden og undertekstene fortsetter et spor på en pakke som ikke er en nøkkelpakke.",
+  "transcoding.join.reason.sideOverlap":
+    "En del av lyden og undertekstene overlapper den forrige.",
+  "transcoding.join.reason.sidePieceShort":
+    "En del av lyden og undertekstene slutter før pakkene registreringen beholder.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Kildens vedlegg, for eksempel skrifter, mangler i delen som skulle bære dem.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "Planen for å slå sammen filmens deler er ikke gyldig.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "En del av filmen mangler et spor, eller har en annen strøm i stedet.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Der to deler av filmen møtes, har et spor et hull eller en overlapping over grensen.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Lengden på et spor stemmer ikke med filmens.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Et video- eller lydspor mangler bilder i en del av filmen.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Tidsstemplene i et lydspor går bakover.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Fremdriftsregistreringen for kopien tilhører en annen kopi eller kan ikke leses.",
+  "transcoding.join.reason.appendRecordIo":
+    "Fremdriftsregistreringen for kopien kunne ikke leses eller skrives.",
+  "transcoding.join.reason.appendOutputShort":
+    "Filmfilen er kortere enn fremdriftsregistreringen sier.",
+  "transcoding.join.reason.appendIncomplete":
+    "Kopieringen sluttet før alle filmens deler var lagt til.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "I en del av filmen danner ikke Dolby Visions basislag og forbedringslag par.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Et Dolby Vision-lag kunne ikke slås sammen slik det ble lest.",
   "transcoding.job.reason.scratchUnavailable":
     "Den midlertidige omkodingsmappen til Scryer kunne ikke brukes.",
   "transcoding.job.reason.waitingForScratchSpace":
@@ -7496,6 +7566,26 @@ const nb: LocaleDictionary = {
     "Omkodingen er ikke mindre enn originalen, så den ble ikke lagt til i biblioteket.",
   "transcoding.job.reason.outputRejected":
     "Omkodingen besto ikke bekreftelsen, så den ble ikke lagt til i biblioteket.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Den ferdige filen besto ikke en kontroll mot kilden, så den ble ikke lagt til i biblioteket. Originalen ble beholdt.",
+  "transcoding.job.outputCheck.tracks":
+    "Den ferdige filen har {{output}} spor, men kilden har {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Kildestrøm {{stream}} starter ved {{output}} ms i den ferdige filen, men ved {{source}} ms i kilden.",
+  "transcoding.job.outputCheck.end":
+    "Kildestrøm {{stream}} slutter ved {{output}} ms i den ferdige filen, men ved {{source}} ms i kilden.",
+  "transcoding.job.outputCheck.packets":
+    "Videoen i kildestrøm {{stream}} har ingen bilder i den ferdige filen.",
+  "transcoding.job.outputCheck.segments":
+    "Det kodede videosegmentet {{source}} mangler i den ferdige filen, som slo sammen {{output}} segmenter.",
+  "transcoding.job.outputCheck.content":
+    "Kildestrøm {{stream}} ble kopiert, men pakkene fra {{source}} ms i kilden avviker fra dem ved {{output}} ms i den ferdige filen.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Kildestrøm {{stream}} ble kopiert, men pakkene fra {{source}} ms i kilden mangler i den ferdige filen.",
+  "transcoding.job.outputCheck.turn":
+    "Kildens bilde er rotert {{source}}°, men videoen i den ferdige filen er rotert {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Kildens bilde er rotert {{source}}°, men videoen i den ferdige filen har mistet den rotasjonen.",
   "transcoding.job.reason.placementFailed":
     "Omkodingen kunne ikke plasseres i biblioteket. Originalen ble latt være som den var.",
   "transcoding.job.reason.destinationTaken":

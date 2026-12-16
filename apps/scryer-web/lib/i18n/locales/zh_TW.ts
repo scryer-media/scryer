@@ -4227,6 +4227,68 @@ const zh_TW: LocaleDictionary = {
   "transcoding.job.reason.assemblyUnavailable":
     "所有分段皆已就緒，但此 Scryer 目前還無法將它們合併成一個檔案。",
   "transcoding.job.reason.assemblyFailed": "將分段合併成一個檔案失敗。",
+  "transcoding.join.reason.inputUnreadable": "無法讀取某個區段。",
+  "transcoding.join.reason.outputUnwritable": "無法寫入合併後的檔案。",
+  "transcoding.join.reason.notMatroska": "某個區段不是 Matroska 檔案。",
+  "transcoding.join.reason.malformed": "某個區段包含損毀的資料。",
+  "transcoding.join.reason.truncated": "某個區段過早結束。",
+  "transcoding.join.reason.elementTooLarge":
+    "某個區段包含的元素超出合併所允許的大小。",
+  "transcoding.join.reason.jobOutOfBounds":
+    "該工作的區段或軌道超出合併所允許的數量，或者一個也沒有。",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "各區段的時間戳記刻度不一致。",
+  "transcoding.join.reason.timestampOutOfRange":
+    "某個時間戳記無法放入合併後的檔案。",
+  "transcoding.join.reason.unknownTrack": "某個區段包含其未宣告之軌道的封包。",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "某個編碼後的視訊區段並非恰好包含一條視訊軌道。",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "某個編碼後的視訊區段的軌道與第一個區段的不同。",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "某個編碼後的視訊區段宣告的畫面旋轉與來源不同。",
+  "transcoding.join.reason.segmentEmpty": "某個編碼後的視訊區段沒有任何影格。",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "某個編碼後的視訊區段不是從關鍵影格開始。",
+  "transcoding.join.reason.segmentOverlap":
+    "某個編碼後的視訊區段與前一個區段重疊。",
+  "transcoding.join.reason.segmentGap": "兩個編碼後的視訊區段之間有空隙。",
+  "transcoding.join.reason.segmentTooLong":
+    "某個編碼後的視訊區段的影格數超出合併所允許的數量。",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "音訊與字幕的某個區段的軌道與第一個區段不同。",
+  "transcoding.join.reason.ledgerMismatch":
+    "音訊與字幕的某個區段的紀錄沒有將其每條軌道恰好列出一次。",
+  "transcoding.join.reason.sideResumeMismatch":
+    "音訊與字幕的某個區段沒有從其紀錄指定的封包處接續。",
+  "transcoding.join.reason.sideResumeNotKey":
+    "音訊與字幕的某個區段從非關鍵封包處接續某條軌道。",
+  "transcoding.join.reason.sideOverlap":
+    "音訊與字幕的某個區段與前一個區段重疊。",
+  "transcoding.join.reason.sidePieceShort":
+    "音訊與字幕的某個區段在其紀錄保留的封包之前就結束了。",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "來源的附件（例如字型）在應承載它們的區段中缺失。",
+  "transcoding.join.reason.appendPlanInvalid": "合併正片各部分的計畫無效。",
+  "transcoding.join.reason.appendTrackMismatch":
+    "正片的某個部分缺少一條軌道，或在其位置上承載了另一條串流。",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "在正片兩個部分的銜接處，某條軌道的空隙或重疊超出限度。",
+  "transcoding.join.reason.appendDurationMismatch":
+    "某條軌道的長度與正片不符。",
+  "transcoding.join.reason.appendFramesMissing":
+    "正片的某個部分中，視訊或音訊軌道缺少影格。",
+  "transcoding.join.reason.appendNotMonotonic": "某條音訊軌道的時間戳記倒退。",
+  "transcoding.join.reason.appendRecordMismatch":
+    "複製的進度紀錄屬於另一次複製，或無法讀取。",
+  "transcoding.join.reason.appendRecordIo": "無法讀取或寫入複製的進度紀錄。",
+  "transcoding.join.reason.appendOutputShort": "影片檔案比進度紀錄所示的短。",
+  "transcoding.join.reason.appendIncomplete":
+    "複製在正片所有部分加入之前就結束了。",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "在正片的某個部分中，Dolby Vision 基礎層與增強層無法配對。",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "無法依讀取的原樣合併某個 Dolby Vision 層。",
   "transcoding.job.reason.scratchUnavailable":
     "無法使用 Scryer 的轉碼暫存資料夾。",
   "transcoding.job.reason.waitingForScratchSpace":
@@ -4323,6 +4385,26 @@ const zh_TW: LocaleDictionary = {
     "轉碼結果不小於原始檔案，因此未加入媒體庫。",
   "transcoding.job.reason.outputRejected":
     "轉碼結果未通過驗證，因此未加入媒體庫。",
+  "transcoding.job.reason.outputTrackMismatch":
+    "完成的檔案未通過與來源的檢查，因此未加入媒體庫。原始檔案已保留。",
+  "transcoding.job.outputCheck.tracks":
+    "完成的檔案有 {{output}} 條軌道，但來源有 {{source}} 條。",
+  "transcoding.job.outputCheck.start":
+    "來源的串流 {{stream}} 在完成的檔案中從 {{output}} 毫秒開始，而在來源中從 {{source}} 毫秒開始。",
+  "transcoding.job.outputCheck.end":
+    "來源的串流 {{stream}} 在完成的檔案中於 {{output}} 毫秒結束，而在來源中於 {{source}} 毫秒結束。",
+  "transcoding.job.outputCheck.packets":
+    "在完成的檔案中，來源的串流 {{stream}} 的視訊沒有任何影格。",
+  "transcoding.job.outputCheck.segments":
+    "完成的檔案缺少編碼後的視訊區段 {{source}}；共合併了 {{output}} 個區段。",
+  "transcoding.job.outputCheck.content":
+    "來源的串流 {{stream}} 已複製，但來源中從 {{source}} 毫秒起的封包與完成的檔案中 {{output}} 毫秒處的封包不同。",
+  "transcoding.job.outputCheck.contentMissing":
+    "來源的串流 {{stream}} 已複製，但來源中從 {{source}} 毫秒起的封包在完成的檔案中缺失。",
+  "transcoding.job.outputCheck.turn":
+    "來源的畫面旋轉了 {{source}}°，但完成的檔案的視訊旋轉了 {{output}}°。",
+  "transcoding.job.outputCheck.turnLost":
+    "來源的畫面旋轉了 {{source}}°，但完成的檔案的視訊遺失了該旋轉。",
   "transcoding.job.reason.placementFailed":
     "無法將轉碼結果放入媒體庫。原始檔案維持不變。",
   "transcoding.job.reason.destinationTaken":

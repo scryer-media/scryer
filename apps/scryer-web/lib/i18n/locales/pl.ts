@@ -7463,6 +7463,76 @@ const pl: LocaleDictionary = {
     "Wszystkie części dotarły, ale ten Scryer nie potrafi jeszcze połączyć ich w jeden plik.",
   "transcoding.job.reason.assemblyFailed":
     "Łączenie części w jeden plik nie powiodło się.",
+  "transcoding.join.reason.inputUnreadable": "Nie udało się odczytać części.",
+  "transcoding.join.reason.outputUnwritable":
+    "Nie udało się zapisać połączonego pliku.",
+  "transcoding.join.reason.notMatroska": "Część nie jest plikiem Matroska.",
+  "transcoding.join.reason.malformed": "Część zawiera uszkodzone dane.",
+  "transcoding.join.reason.truncated": "Część kończy się za wcześnie.",
+  "transcoding.join.reason.elementTooLarge":
+    "Część zawiera element większy, niż pozwala łączenie.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "Zadanie ma więcej części lub ścieżek, niż pozwala łączenie, albo nie ma żadnych.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Części nie mają wspólnej skali znaczników czasu.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Znacznik czasu nie mieści się w połączonym pliku.",
+  "transcoding.join.reason.unknownTrack":
+    "Część zawiera pakiety ścieżki, której nie deklaruje.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Zakodowany segment wideo nie zawiera dokładnie jednej ścieżki wideo.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Ścieżka zakodowanego segmentu wideo różni się od ścieżki pierwszego segmentu.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Zakodowany segment wideo podaje inny obrót obrazu niż źródło.",
+  "transcoding.join.reason.segmentEmpty":
+    "Zakodowany segment wideo nie ma klatek.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Zakodowany segment wideo nie zaczyna się od klatki kluczowej.",
+  "transcoding.join.reason.segmentOverlap":
+    "Zakodowany segment wideo nakłada się na poprzedni.",
+  "transcoding.join.reason.segmentGap":
+    "Między dwoma zakodowanymi segmentami wideo jest przerwa.",
+  "transcoding.join.reason.segmentTooLong":
+    "Zakodowany segment wideo ma więcej klatek, niż pozwala łączenie.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "Część dźwięku i napisów ma inne ścieżki niż pierwsza część.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Zapis części dźwięku i napisów nie wymienia każdej jej ścieżki dokładnie raz.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Część dźwięku i napisów nie wznawia się od pakietu podanego w jej zapisie.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Część dźwięku i napisów wznawia ścieżkę od pakietu, który nie jest kluczowy.",
+  "transcoding.join.reason.sideOverlap":
+    "Część dźwięku i napisów nakłada się na poprzednią.",
+  "transcoding.join.reason.sidePieceShort":
+    "Część dźwięku i napisów kończy się przed pakietami, które zachowuje jej zapis.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Załączników źródła, na przykład czcionek, brakuje w części, która powinna je nieść.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "Plan łączenia części filmu jest nieprawidłowy.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "Części filmu brakuje ścieżki albo w jej miejscu niesie inny strumień.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "W miejscu połączenia dwóch części filmu ścieżka ma przerwę lub nakładanie się ponad limit.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Długość ścieżki nie zgadza się z długością filmu.",
+  "transcoding.join.reason.appendFramesMissing":
+    "W części filmu ścieżce wideo lub audio brakuje klatek.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Znaczniki czasu ścieżki audio cofają się.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Zapis postępu kopiowania należy do innego kopiowania albo nie można go odczytać.",
+  "transcoding.join.reason.appendRecordIo":
+    "Nie udało się odczytać ani zapisać zapisu postępu kopiowania.",
+  "transcoding.join.reason.appendOutputShort":
+    "Plik filmu jest krótszy, niż podaje zapis postępu.",
+  "transcoding.join.reason.appendIncomplete":
+    "Kopiowanie zakończyło się, zanim dodano wszystkie części filmu.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "W części filmu warstwy bazowa i rozszerzająca Dolby Vision nie tworzą par.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Nie udało się scalić warstwy Dolby Vision w odczytanej postaci.",
   "transcoding.job.reason.scratchUnavailable":
     "Nie można użyć folderu roboczego transkodowania Scryera.",
   "transcoding.job.reason.waitingForScratchSpace":
@@ -7573,6 +7643,26 @@ const pl: LocaleDictionary = {
     "Transkod nie jest mniejszy od oryginału, więc nie dodano go do biblioteki.",
   "transcoding.job.reason.outputRejected":
     "Transkod nie przeszedł weryfikacji, więc nie dodano go do biblioteki.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Gotowy plik nie przeszedł kontroli względem źródła, więc nie dodano go do biblioteki. Oryginał zachowano.",
+  "transcoding.job.outputCheck.tracks":
+    "Gotowy plik ma ścieżek: {{output}}, a źródło: {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Strumień źródła {{stream}} zaczyna się w gotowym pliku w {{output}} ms, a w źródle w {{source}} ms.",
+  "transcoding.job.outputCheck.end":
+    "Strumień źródła {{stream}} kończy się w gotowym pliku w {{output}} ms, a w źródle w {{source}} ms.",
+  "transcoding.job.outputCheck.packets":
+    "Wideo strumienia źródła {{stream}} nie ma w gotowym pliku żadnych klatek.",
+  "transcoding.job.outputCheck.segments":
+    "W gotowym pliku brakuje zakodowanego segmentu wideo {{source}}; połączono segmentów: {{output}}.",
+  "transcoding.job.outputCheck.content":
+    "Strumień źródła {{stream}} został skopiowany, ale jego pakiety od {{source}} ms w źródle różnią się od pakietów w {{output}} ms w gotowym pliku.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Strumień źródła {{stream}} został skopiowany, ale w gotowym pliku brakuje jego pakietów od {{source}} ms w źródle.",
+  "transcoding.job.outputCheck.turn":
+    "Obraz źródła jest obrócony o {{source}}°, a wideo gotowego pliku o {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Obraz źródła jest obrócony o {{source}}°, ale wideo gotowego pliku utraciło ten obrót.",
   "transcoding.job.reason.placementFailed":
     "Nie udało się umieścić transkodu w bibliotece. Oryginał pozostawiono bez zmian.",
   "transcoding.job.reason.destinationTaken":

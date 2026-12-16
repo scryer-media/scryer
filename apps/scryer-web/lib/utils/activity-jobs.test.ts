@@ -753,3 +753,32 @@ test("retry is offered on an ended transcode run that still names its job", () =
     { key: "lostRuns", value: "5", values: ["a"] },
   ]);
 });
+
+test("a run that failed the output check says which check from its facts", () => {
+  const general = en["transcoding.job.reason.outputTrackMismatch"];
+  assert.equal(
+    jobRunOutcomeText(
+      {
+        outcomeReason: "TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH",
+        outcomeFacts: [
+          { key: "stream", value: "0" },
+          { key: "check", value: "turn" },
+          { key: "sourceValue", value: "90" },
+          { key: "outputValue", value: "none" },
+        ],
+      },
+      tp,
+    ),
+    `${general} The source's picture is rotated 90°, but the finished file's video lost that rotation.`,
+  );
+  assert.equal(
+    jobRunOutcomeText(
+      {
+        outcomeReason: "TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH",
+        outcomeFacts: [{ key: "check", value: "something_new" }],
+      },
+      tp,
+    ),
+    general,
+  );
+});

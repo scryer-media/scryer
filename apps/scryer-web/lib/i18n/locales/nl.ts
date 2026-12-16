@@ -7603,6 +7603,77 @@ const nl: LocaleDictionary = {
     "Alle delen zijn binnen, maar deze Scryer kan ze nog niet samenvoegen tot één bestand.",
   "transcoding.job.reason.assemblyFailed":
     "Het samenvoegen van de delen tot één bestand is mislukt.",
+  "transcoding.join.reason.inputUnreadable":
+    "Een deel kon niet worden gelezen.",
+  "transcoding.join.reason.outputUnwritable":
+    "Het samengevoegde bestand kon niet worden geschreven.",
+  "transcoding.join.reason.notMatroska": "Een deel is geen Matroska-bestand.",
+  "transcoding.join.reason.malformed": "Een deel bevat beschadigde gegevens.",
+  "transcoding.join.reason.truncated": "Een deel eindigt te vroeg.",
+  "transcoding.join.reason.elementTooLarge":
+    "Een deel bevat een element dat groter is dan het samenvoegen toestaat.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "De taak heeft meer delen of sporen dan het samenvoegen toestaat, of geen.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "De delen delen geen gemeenschappelijke tijdstempelschaal.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Een tijdstempel past niet in het samengevoegde bestand.",
+  "transcoding.join.reason.unknownTrack":
+    "Een deel bevat pakketten van een spoor dat het niet opgeeft.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Een gecodeerd videosegment bevat niet precies één videospoor.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Het spoor van een gecodeerd videosegment wijkt af van dat van het eerste segment.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Een gecodeerd videosegment geeft een andere beelddraaiing op dan de bron.",
+  "transcoding.join.reason.segmentEmpty":
+    "Een gecodeerd videosegment heeft geen beelden.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Een gecodeerd videosegment begint niet met een sleutelbeeld.",
+  "transcoding.join.reason.segmentOverlap":
+    "Een gecodeerd videosegment overlapt het vorige.",
+  "transcoding.join.reason.segmentGap":
+    "Er zit een gat tussen twee gecodeerde videosegmenten.",
+  "transcoding.join.reason.segmentTooLong":
+    "Een gecodeerd videosegment heeft meer beelden dan het samenvoegen toestaat.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "Een deel van de audio en ondertitels heeft andere sporen dan het eerste deel.",
+  "transcoding.join.reason.ledgerMismatch":
+    "De registratie van een deel van de audio en ondertitels noemt niet elk van zijn sporen precies één keer.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Een deel van de audio en ondertitels gaat niet verder bij het pakket dat zijn registratie noemt.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Een deel van de audio en ondertitels zet een spoor voort op een pakket dat geen sleutelpakket is.",
+  "transcoding.join.reason.sideOverlap":
+    "Een deel van de audio en ondertitels overlapt het vorige.",
+  "transcoding.join.reason.sidePieceShort":
+    "Een deel van de audio en ondertitels eindigt vóór de pakketten die zijn registratie bewaart.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "De bijlagen van de bron, zoals lettertypen, ontbreken in het deel dat ze moet dragen.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "Het plan om de delen van de film samen te voegen is ongeldig.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "Een deel van de film mist een spoor, of draagt in plaats daarvan een andere stream.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Waar twee delen van de film samenkomen, heeft een spoor een gat of overlap boven de grens.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "De lengte van een spoor komt niet overeen met die van de film.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Een video- of audiospoor mist beelden in een deel van de film.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "De tijdstempels van een audiospoor lopen terug.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "De voortgangsregistratie van de kopie hoort bij een andere kopie of kan niet worden gelezen.",
+  "transcoding.join.reason.appendRecordIo":
+    "De voortgangsregistratie van de kopie kon niet worden gelezen of geschreven.",
+  "transcoding.join.reason.appendOutputShort":
+    "Het filmbestand is korter dan de voortgangsregistratie aangeeft.",
+  "transcoding.join.reason.appendIncomplete":
+    "De kopie is gestopt voordat alle delen van de film waren toegevoegd.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "In een deel van de film vormen de basis- en verbeteringslaag van Dolby Vision geen paren.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Een Dolby Vision-laag kon niet worden samengevoegd zoals hij is gelezen.",
   "transcoding.job.reason.scratchUnavailable":
     "De tijdelijke transcodeermap van Scryer kon niet worden gebruikt.",
   "transcoding.job.reason.waitingForScratchSpace":
@@ -7711,6 +7782,26 @@ const nl: LocaleDictionary = {
     "De transcode is niet kleiner dan het origineel en is daarom niet aan de bibliotheek toegevoegd.",
   "transcoding.job.reason.outputRejected":
     "De transcode is niet door de controle gekomen en is daarom niet aan de bibliotheek toegevoegd.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Het voltooide bestand is niet door een controle tegen de bron gekomen en is daarom niet aan de bibliotheek toegevoegd. Het origineel is bewaard.",
+  "transcoding.job.outputCheck.tracks":
+    "Het voltooide bestand heeft {{output}} sporen, maar de bron heeft er {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Bronstream {{stream}} begint in het voltooide bestand op {{output}} ms, maar in de bron op {{source}} ms.",
+  "transcoding.job.outputCheck.end":
+    "Bronstream {{stream}} eindigt in het voltooide bestand op {{output}} ms, maar in de bron op {{source}} ms.",
+  "transcoding.job.outputCheck.packets":
+    "De video van bronstream {{stream}} heeft geen beelden in het voltooide bestand.",
+  "transcoding.job.outputCheck.segments":
+    "Het gecodeerde videosegment {{source}} ontbreekt in het voltooide bestand, dat {{output}} segmenten heeft samengevoegd.",
+  "transcoding.job.outputCheck.content":
+    "Bronstream {{stream}} is gekopieerd, maar de pakketten vanaf {{source}} ms in de bron verschillen van die op {{output}} ms in het voltooide bestand.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Bronstream {{stream}} is gekopieerd, maar de pakketten vanaf {{source}} ms in de bron ontbreken in het voltooide bestand.",
+  "transcoding.job.outputCheck.turn":
+    "Het beeld van de bron is {{source}}° gedraaid, maar de video van het voltooide bestand is {{output}}° gedraaid.",
+  "transcoding.job.outputCheck.turnLost":
+    "Het beeld van de bron is {{source}}° gedraaid, maar de video van het voltooide bestand is die draaiing kwijt.",
   "transcoding.job.reason.placementFailed":
     "De transcode kon niet in de bibliotheek worden geplaatst. Het origineel is gebleven zoals het was.",
   "transcoding.job.reason.destinationTaken":

@@ -7760,6 +7760,76 @@ const es: LocaleDictionary = {
     "Todas las partes están listas, pero este Scryer aún no puede unirlas en un solo archivo.",
   "transcoding.job.reason.assemblyFailed":
     "No se pudieron unir las partes en un solo archivo.",
+  "transcoding.join.reason.inputUnreadable": "No se pudo leer una parte.",
+  "transcoding.join.reason.outputUnwritable":
+    "No se pudo escribir el archivo unido.",
+  "transcoding.join.reason.notMatroska": "Una parte no es un archivo Matroska.",
+  "transcoding.join.reason.malformed": "Una parte contiene datos dañados.",
+  "transcoding.join.reason.truncated": "Una parte termina demasiado pronto.",
+  "transcoding.join.reason.elementTooLarge":
+    "Una parte contiene un elemento más grande de lo que permite la unión.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "El trabajo tiene más partes o pistas de las que permite la unión, o ninguna.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Las partes no comparten una misma escala de marcas de tiempo.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Una marca de tiempo no cabe en el archivo unido.",
+  "transcoding.join.reason.unknownTrack":
+    "Una parte contiene paquetes de una pista que no declara.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Un segmento de vídeo codificado no contiene exactamente una pista de vídeo.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "La pista de un segmento de vídeo codificado difiere de la del primer segmento.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Un segmento de vídeo codificado indica un giro de imagen distinto del del origen.",
+  "transcoding.join.reason.segmentEmpty":
+    "Un segmento de vídeo codificado no tiene fotogramas.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Un segmento de vídeo codificado no empieza con un fotograma clave.",
+  "transcoding.join.reason.segmentOverlap":
+    "Un segmento de vídeo codificado se solapa con el anterior.",
+  "transcoding.join.reason.segmentGap":
+    "Hay un hueco entre dos segmentos de vídeo codificados.",
+  "transcoding.join.reason.segmentTooLong":
+    "Un segmento de vídeo codificado tiene más fotogramas de los que permite la unión.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "Una parte del audio y los subtítulos tiene pistas distintas de las de la primera parte.",
+  "transcoding.join.reason.ledgerMismatch":
+    "El registro de una parte del audio y los subtítulos no nombra cada una de sus pistas una sola vez.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Una parte del audio y los subtítulos no continúa en el paquete que nombra su registro.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Una parte del audio y los subtítulos continúa una pista en un paquete que no es clave.",
+  "transcoding.join.reason.sideOverlap":
+    "Una parte del audio y los subtítulos se solapa con la anterior.",
+  "transcoding.join.reason.sidePieceShort":
+    "Una parte del audio y los subtítulos termina antes de los paquetes que conserva su registro.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Faltan los adjuntos del origen, como las fuentes, en la parte que debería llevarlos.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "El plan para unir las partes de la película no es válido.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "A una parte de la película le falta una pista, o lleva otro flujo en su lugar.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Donde se unen dos partes de la película, una pista tiene un hueco o un solapamiento que supera el límite.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "La duración de una pista no coincide con la de la película.",
+  "transcoding.join.reason.appendFramesMissing":
+    "A una pista de vídeo o audio le faltan fotogramas en una parte de la película.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Las marcas de tiempo de una pista de audio van hacia atrás.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "El registro de progreso de la copia pertenece a otra copia o no se puede leer.",
+  "transcoding.join.reason.appendRecordIo":
+    "No se pudo leer ni escribir el registro de progreso de la copia.",
+  "transcoding.join.reason.appendOutputShort":
+    "El archivo de la película es más corto de lo que indica el registro de progreso.",
+  "transcoding.join.reason.appendIncomplete":
+    "La copia terminó antes de añadir todas las partes de la película.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "En una parte de la película, las capas base y de mejora de Dolby Vision no se emparejan.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "No se pudo fusionar una capa de Dolby Vision tal como se leyó.",
   "transcoding.job.reason.scratchUnavailable":
     "No se pudo usar la carpeta temporal de transcodificación de Scryer.",
   "transcoding.job.reason.waitingForScratchSpace":
@@ -7870,6 +7940,26 @@ const es: LocaleDictionary = {
     "La transcodificación no es más pequeña que el original, así que no se añadió a la biblioteca.",
   "transcoding.job.reason.outputRejected":
     "La transcodificación no superó la verificación, así que no se añadió a la biblioteca.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "El archivo terminado no superó una comprobación con el origen, así que no se añadió a la biblioteca. Se conservó el original.",
+  "transcoding.job.outputCheck.tracks":
+    "El archivo terminado tiene {{output}} pistas, pero el origen tiene {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "El flujo de origen {{stream}} empieza en {{output}} ms en el archivo terminado, pero en {{source}} ms en el origen.",
+  "transcoding.job.outputCheck.end":
+    "El flujo de origen {{stream}} termina en {{output}} ms en el archivo terminado, pero en {{source}} ms en el origen.",
+  "transcoding.job.outputCheck.packets":
+    "El vídeo del flujo de origen {{stream}} no tiene fotogramas en el archivo terminado.",
+  "transcoding.job.outputCheck.segments":
+    "Falta el segmento de vídeo codificado {{source}} en el archivo terminado, que unió {{output}} segmentos.",
+  "transcoding.job.outputCheck.content":
+    "El flujo de origen {{stream}} se copió, pero sus paquetes desde {{source}} ms en el origen difieren de los de {{output}} ms en el archivo terminado.",
+  "transcoding.job.outputCheck.contentMissing":
+    "El flujo de origen {{stream}} se copió, pero sus paquetes desde {{source}} ms en el origen faltan en el archivo terminado.",
+  "transcoding.job.outputCheck.turn":
+    "La imagen del origen está girada {{source}}°, pero el vídeo del archivo terminado está girado {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "La imagen del origen está girada {{source}}°, pero el vídeo del archivo terminado perdió ese giro.",
   "transcoding.job.reason.placementFailed":
     "No se pudo colocar la transcodificación en la biblioteca. El original quedó como estaba.",
   "transcoding.job.reason.destinationTaken":

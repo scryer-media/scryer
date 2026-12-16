@@ -7398,6 +7398,76 @@ const uk: LocaleDictionary = {
     "Усі частини отримано, але цей Scryer поки не може об'єднати їх в один файл.",
   "transcoding.job.reason.assemblyFailed":
     "Не вдалося об'єднати частини в один файл.",
+  "transcoding.join.reason.inputUnreadable": "Не вдалося прочитати частину.",
+  "transcoding.join.reason.outputUnwritable":
+    "Не вдалося записати об'єднаний файл.",
+  "transcoding.join.reason.notMatroska": "Частина не є файлом Matroska.",
+  "transcoding.join.reason.malformed": "Частина містить пошкоджені дані.",
+  "transcoding.join.reason.truncated": "Частина закінчується надто рано.",
+  "transcoding.join.reason.elementTooLarge":
+    "Частина містить елемент, більший, ніж дозволяє об'єднання.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "Завдання має більше частин або доріжок, ніж дозволяє об'єднання, або жодної.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Частини не мають спільної шкали позначок часу.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Позначка часу не вміщається в об'єднаний файл.",
+  "transcoding.join.reason.unknownTrack":
+    "Частина містить пакети доріжки, яку вона не оголошує.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Закодований сегмент відео містить не рівно одну відеодоріжку.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Доріжка закодованого сегмента відео відрізняється від доріжки першого сегмента.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Закодований сегмент відео вказує інший поворот зображення, ніж джерело.",
+  "transcoding.join.reason.segmentEmpty":
+    "Закодований сегмент відео не має кадрів.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Закодований сегмент відео починається не з ключового кадру.",
+  "transcoding.join.reason.segmentOverlap":
+    "Закодований сегмент відео перекриває попередній.",
+  "transcoding.join.reason.segmentGap":
+    "Між двома закодованими сегментами відео є розрив.",
+  "transcoding.join.reason.segmentTooLong":
+    "Закодований сегмент відео має більше кадрів, ніж дозволяє об'єднання.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "Частина звуку й субтитрів має інші доріжки, ніж перша частина.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Запис частини звуку й субтитрів називає не кожну її доріжку рівно один раз.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Частина звуку й субтитрів продовжується не з пакета, указаного в її записі.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Частина звуку й субтитрів продовжує доріжку з пакета, який не є ключовим.",
+  "transcoding.join.reason.sideOverlap":
+    "Частина звуку й субтитрів перекриває попередню.",
+  "transcoding.join.reason.sidePieceShort":
+    "Частина звуку й субтитрів закінчується раніше за пакети, які зберігає її запис.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Вкладень джерела, наприклад шрифтів, немає в частині, яка мала б їх нести.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "План об'єднання частин фільму недійсний.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "У частині фільму немає доріжки, або замість неї інший потік.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "У місці стику двох частин фільму доріжка має розрив або перекриття понад допуск.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Тривалість доріжки не збігається з тривалістю фільму.",
+  "transcoding.join.reason.appendFramesMissing":
+    "У частині фільму відео- чи аудіодоріжці бракує кадрів.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Позначки часу аудіодоріжки йдуть назад.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Запис про хід копіювання належить іншому копіюванню або не читається.",
+  "transcoding.join.reason.appendRecordIo":
+    "Не вдалося прочитати чи записати запис про хід копіювання.",
+  "transcoding.join.reason.appendOutputShort":
+    "Файл фільму коротший, ніж зазначено в записі про хід копіювання.",
+  "transcoding.join.reason.appendIncomplete":
+    "Копіювання завершилося до того, як було додано всі частини фільму.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "У частині фільму базовий шар і шар покращення Dolby Vision не утворюють пар.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Не вдалося об'єднати шар Dolby Vision у прочитаному вигляді.",
   "transcoding.job.reason.scratchUnavailable":
     "Не вдалося використати тимчасову папку транскодування Scryer.",
   "transcoding.job.reason.waitingForScratchSpace":
@@ -7506,6 +7576,26 @@ const uk: LocaleDictionary = {
     "Транскодований файл не менший за оригінал, тож його не додано до бібліотеки.",
   "transcoding.job.reason.outputRejected":
     "Транскодований файл не пройшов перевірку, тож його не додано до бібліотеки.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Готовий файл не пройшов перевірку за джерелом, тож його не додано до бібліотеки. Оригінал збережено.",
+  "transcoding.job.outputCheck.tracks":
+    "У готовому файлі доріжок: {{output}}, а в джерелі: {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Потік джерела {{stream}} починається в готовому файлі на {{output}} мс, а в джерелі — на {{source}} мс.",
+  "transcoding.job.outputCheck.end":
+    "Потік джерела {{stream}} закінчується в готовому файлі на {{output}} мс, а в джерелі — на {{source}} мс.",
+  "transcoding.job.outputCheck.packets":
+    "Відео потоку джерела {{stream}} не має кадрів у готовому файлі.",
+  "transcoding.job.outputCheck.segments":
+    "У готовому файлі немає закодованого сегмента відео {{source}}; об'єднано сегментів: {{output}}.",
+  "transcoding.job.outputCheck.content":
+    "Потік джерела {{stream}} скопійовано, але його пакети з {{source}} мс у джерелі відрізняються від пакетів на {{output}} мс у готовому файлі.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Потік джерела {{stream}} скопійовано, але його пакетів з {{source}} мс у джерелі немає в готовому файлі.",
+  "transcoding.job.outputCheck.turn":
+    "Зображення джерела повернуте на {{source}}°, а відео готового файлу — на {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Зображення джерела повернуте на {{source}}°, але відео готового файлу втратило цей поворот.",
   "transcoding.job.reason.placementFailed":
     "Не вдалося розмістити транскодований файл у бібліотеці. Оригінал залишено без змін.",
   "transcoding.job.reason.destinationTaken":

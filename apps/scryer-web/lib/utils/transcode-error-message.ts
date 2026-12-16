@@ -778,6 +778,146 @@ const FIELD_ORDER_KEYS: Readonly<Record<string, string>> = {
   bottom_first: "transcoding.job.fieldOrder.bottomFirst",
 };
 
+/**
+ * The checks of a joined file against its source, by the `check` fact of
+ * `TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH`.
+ */
+const OUTPUT_CHECK_KEYS: Readonly<Record<string, string>> = {
+  tracks: "transcoding.job.outputCheck.tracks",
+  start: "transcoding.job.outputCheck.start",
+  end: "transcoding.job.outputCheck.end",
+  packets: "transcoding.job.outputCheck.packets",
+  segments: "transcoding.job.outputCheck.segments",
+  content: "transcoding.job.outputCheck.content",
+  turn: "transcoding.job.outputCheck.turn",
+};
+
+/** The checks whose sentence names the source stream. */
+const OUTPUT_CHECKS_OF_A_STREAM: ReadonlySet<string> = new Set([
+  "start",
+  "end",
+  "packets",
+  "content",
+]);
+
+/**
+ * The join's own reason codes, by the `joinReason` fact of a failed
+ * assembly or disc append.
+ */
+export const TRANSCODE_JOIN_REASON_KEYS: Readonly<Record<string, string>> = {
+  TRANSCODE_JOIN_INPUT_UNREADABLE: "transcoding.join.reason.inputUnreadable",
+  TRANSCODE_JOIN_OUTPUT_UNWRITABLE: "transcoding.join.reason.outputUnwritable",
+  TRANSCODE_JOIN_NOT_MATROSKA: "transcoding.join.reason.notMatroska",
+  TRANSCODE_JOIN_MALFORMED: "transcoding.join.reason.malformed",
+  TRANSCODE_JOIN_TRUNCATED: "transcoding.join.reason.truncated",
+  TRANSCODE_JOIN_ELEMENT_TOO_LARGE: "transcoding.join.reason.elementTooLarge",
+  TRANSCODE_JOIN_JOB_OUT_OF_BOUNDS: "transcoding.join.reason.jobOutOfBounds",
+  TRANSCODE_JOIN_TIMESTAMP_SCALE_MISMATCH:
+    "transcoding.join.reason.timestampScaleMismatch",
+  TRANSCODE_JOIN_TIMESTAMP_OUT_OF_RANGE:
+    "transcoding.join.reason.timestampOutOfRange",
+  TRANSCODE_JOIN_UNKNOWN_TRACK: "transcoding.join.reason.unknownTrack",
+  TRANSCODE_JOIN_SEGMENT_NOT_VIDEO_ONLY:
+    "transcoding.join.reason.segmentNotVideoOnly",
+  TRANSCODE_JOIN_SEGMENT_TRACK_MISMATCH:
+    "transcoding.join.reason.segmentTrackMismatch",
+  TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH:
+    "transcoding.join.reason.segmentTurnMismatch",
+  TRANSCODE_JOIN_SEGMENT_EMPTY: "transcoding.join.reason.segmentEmpty",
+  TRANSCODE_JOIN_SEGMENT_NOT_KEY_START:
+    "transcoding.join.reason.segmentNotKeyStart",
+  TRANSCODE_JOIN_SEGMENT_OVERLAP: "transcoding.join.reason.segmentOverlap",
+  TRANSCODE_JOIN_SEGMENT_GAP: "transcoding.join.reason.segmentGap",
+  TRANSCODE_JOIN_SEGMENT_TOO_LONG: "transcoding.join.reason.segmentTooLong",
+  TRANSCODE_JOIN_SIDE_LAYOUT_MISMATCH:
+    "transcoding.join.reason.sideLayoutMismatch",
+  TRANSCODE_JOIN_LEDGER_MISMATCH: "transcoding.join.reason.ledgerMismatch",
+  TRANSCODE_JOIN_SIDE_RESUME_MISMATCH:
+    "transcoding.join.reason.sideResumeMismatch",
+  TRANSCODE_JOIN_SIDE_RESUME_NOT_KEY:
+    "transcoding.join.reason.sideResumeNotKey",
+  TRANSCODE_JOIN_SIDE_OVERLAP: "transcoding.join.reason.sideOverlap",
+  TRANSCODE_JOIN_SIDE_PIECE_SHORT: "transcoding.join.reason.sidePieceShort",
+  TRANSCODE_JOIN_METADATA_ATTACHMENTS_MISSING:
+    "transcoding.join.reason.metadataAttachmentsMissing",
+  TRANSCODE_JOIN_APPEND_PLAN_INVALID:
+    "transcoding.join.reason.appendPlanInvalid",
+  TRANSCODE_JOIN_APPEND_TRACK_MISMATCH:
+    "transcoding.join.reason.appendTrackMismatch",
+  TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED:
+    "transcoding.join.reason.appendSeamCheckFailed",
+  TRANSCODE_JOIN_APPEND_DURATION_MISMATCH:
+    "transcoding.join.reason.appendDurationMismatch",
+  TRANSCODE_JOIN_APPEND_FRAMES_MISSING:
+    "transcoding.join.reason.appendFramesMissing",
+  TRANSCODE_JOIN_APPEND_NOT_MONOTONIC:
+    "transcoding.join.reason.appendNotMonotonic",
+  TRANSCODE_JOIN_APPEND_RECORD_MISMATCH:
+    "transcoding.join.reason.appendRecordMismatch",
+  TRANSCODE_JOIN_APPEND_RECORD_IO: "transcoding.join.reason.appendRecordIo",
+  TRANSCODE_JOIN_APPEND_OUTPUT_SHORT:
+    "transcoding.join.reason.appendOutputShort",
+  TRANSCODE_JOIN_APPEND_INCOMPLETE: "transcoding.join.reason.appendIncomplete",
+  TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH:
+    "transcoding.join.reason.appendDvLayerMismatch",
+  TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED:
+    "transcoding.join.reason.appendDvLayerMalformed",
+};
+
+/** The job reasons whose `joinReason` fact names the join's own code. */
+const JOIN_FAILURE_KEYS: Readonly<Record<string, string>> = {
+  TRANSCODE_JOB_ASSEMBLY_FAILED: "transcoding.job.reason.assemblyFailed",
+  TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED:
+    "transcoding.job.reason.discSeamCheckFailed",
+  TRANSCODE_JOB_DISC_APPEND_FAILED: "transcoding.job.reason.discAppendFailed",
+  TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED:
+    "transcoding.job.reason.discDolbyVisionNotCarried",
+};
+
+/** A whole-number fact in the viewer's format, else the value as sent. */
+function integerFact(value: string): string {
+  const number = Number(value);
+  return value !== "" && Number.isSafeInteger(number)
+    ? number.toLocaleString()
+    : value;
+}
+
+/**
+ * Which check of a joined file against its source failed, from the facts
+ * of `TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH`: `check`, `stream`, and
+ * `sourceValue` and `outputValue` (milliseconds for `start`, `end` and
+ * `content`, counts for `tracks`, `packets` and `segments`, degrees or
+ * `none` for `turn`). Null for a check this client does not know or facts
+ * it cannot fill, so the caller says only that the check failed.
+ */
+export function transcodeOutputCheckText(
+  facts: readonly TranscodeJobReasonFact[],
+  t: Translate,
+): string | null {
+  const fact = (key: string) =>
+    facts.find((item) => item.key === key)?.value ?? "";
+  const check = fact("check");
+  if (!Object.hasOwn(OUTPUT_CHECK_KEYS, check)) return null;
+  const stream = fact("stream");
+  const source = fact("sourceValue");
+  const output = fact("outputValue");
+  if (OUTPUT_CHECKS_OF_A_STREAM.has(check) && stream === "") return null;
+  if (check !== "packets" && source === "") return null;
+  let key = OUTPUT_CHECK_KEYS[check];
+  if (check === "content" && output === "") {
+    key = "transcoding.job.outputCheck.contentMissing";
+  } else if (check === "turn" && (output === "" || output === "none")) {
+    key = "transcoding.job.outputCheck.turnLost";
+  } else if (check !== "packets" && output === "") {
+    return null;
+  }
+  return t(key, {
+    stream,
+    source: integerFact(source),
+    output: integerFact(output),
+  });
+}
+
 /** A byte count fact, formatted, or null when it is missing or malformed. */
 function bytesFact(value: string): string | null {
   if (value === "") return null;
@@ -829,6 +969,20 @@ export function transcodeJobReasonMessage(
       return codec !== "" && codec !== "unknown"
         ? t("transcoding.job.reason.sourceScanUnknownCodec", { codec })
         : t("transcoding.job.reason.sourceScanUnknown");
+    }
+    case "TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH": {
+      const text = t("transcoding.job.reason.outputTrackMismatch");
+      const detail = transcodeOutputCheckText(facts, t);
+      return detail ? `${text} ${detail}` : text;
+    }
+    case "TRANSCODE_JOB_ASSEMBLY_FAILED":
+    case "TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED":
+    case "TRANSCODE_JOB_DISC_APPEND_FAILED":
+    case "TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED": {
+      const join = fact("joinReason");
+      return Object.hasOwn(TRANSCODE_JOIN_REASON_KEYS, join)
+        ? `${t(JOIN_FAILURE_KEYS[code])} ${t(TRANSCODE_JOIN_REASON_KEYS[join])}`
+        : null;
     }
     case "TRANSCODE_JOB_QUEUE_FULL": {
       const max = counts("maxOpenJobs");

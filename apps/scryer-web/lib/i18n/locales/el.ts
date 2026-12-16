@@ -7548,6 +7548,78 @@ const el: LocaleDictionary = {
     "Όλα τα τμήματα έφτασαν, αλλά αυτό το Scryer δεν μπορεί ακόμα να τα ενώσει σε ένα αρχείο.",
   "transcoding.job.reason.assemblyFailed":
     "Η ένωση των τμημάτων σε ένα αρχείο απέτυχε.",
+  "transcoding.join.reason.inputUnreadable":
+    "Ένα τμήμα δεν μπόρεσε να διαβαστεί.",
+  "transcoding.join.reason.outputUnwritable":
+    "Το ενωμένο αρχείο δεν μπόρεσε να γραφτεί.",
+  "transcoding.join.reason.notMatroska": "Ένα τμήμα δεν είναι αρχείο Matroska.",
+  "transcoding.join.reason.malformed":
+    "Ένα τμήμα περιέχει κατεστραμμένα δεδομένα.",
+  "transcoding.join.reason.truncated": "Ένα τμήμα τελειώνει πολύ νωρίς.",
+  "transcoding.join.reason.elementTooLarge":
+    "Ένα τμήμα περιέχει στοιχείο μεγαλύτερο από όσο επιτρέπει η ένωση.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "Η εργασία έχει περισσότερα τμήματα ή κομμάτια από όσα επιτρέπει η ένωση, ή κανένα.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Τα τμήματα δεν έχουν κοινή κλίμακα χρονοσφραγίδων.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Μια χρονοσφραγίδα δεν χωρά στο ενωμένο αρχείο.",
+  "transcoding.join.reason.unknownTrack":
+    "Ένα τμήμα περιέχει πακέτα κομματιού που δεν δηλώνει.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Ένα κωδικοποιημένο τμήμα βίντεο δεν περιέχει ακριβώς ένα κομμάτι βίντεο.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Το κομμάτι ενός κωδικοποιημένου τμήματος βίντεο διαφέρει από εκείνο του πρώτου τμήματος.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Ένα κωδικοποιημένο τμήμα βίντεο δηλώνει άλλη περιστροφή εικόνας από την πηγή.",
+  "transcoding.join.reason.segmentEmpty":
+    "Ένα κωδικοποιημένο τμήμα βίντεο δεν έχει καρέ.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Ένα κωδικοποιημένο τμήμα βίντεο δεν ξεκινά με καρέ-κλειδί.",
+  "transcoding.join.reason.segmentOverlap":
+    "Ένα κωδικοποιημένο τμήμα βίντεο επικαλύπτει το προηγούμενο.",
+  "transcoding.join.reason.segmentGap":
+    "Υπάρχει κενό ανάμεσα σε δύο κωδικοποιημένα τμήματα βίντεο.",
+  "transcoding.join.reason.segmentTooLong":
+    "Ένα κωδικοποιημένο τμήμα βίντεο έχει περισσότερα καρέ από όσα επιτρέπει η ένωση.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "Ένα τμήμα του ήχου και των υποτίτλων έχει άλλα κομμάτια από το πρώτο τμήμα.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Η καταγραφή ενός τμήματος του ήχου και των υποτίτλων δεν αναφέρει κάθε κομμάτι του ακριβώς μία φορά.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Ένα τμήμα του ήχου και των υποτίτλων δεν συνεχίζει από το πακέτο που αναφέρει η καταγραφή του.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Ένα τμήμα του ήχου και των υποτίτλων συνεχίζει ένα κομμάτι σε πακέτο που δεν είναι πακέτο-κλειδί.",
+  "transcoding.join.reason.sideOverlap":
+    "Ένα τμήμα του ήχου και των υποτίτλων επικαλύπτει το προηγούμενο.",
+  "transcoding.join.reason.sidePieceShort":
+    "Ένα τμήμα του ήχου και των υποτίτλων τελειώνει πριν από τα πακέτα που κρατά η καταγραφή του.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Τα συνημμένα της πηγής, όπως γραμματοσειρές, λείπουν από το τμήμα που θα έπρεπε να τα φέρει.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "Το σχέδιο ένωσης των μερών της ταινίας δεν είναι έγκυρο.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "Σε ένα μέρος της ταινίας λείπει ένα κομμάτι ή υπάρχει άλλη ροή στη θέση του.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Εκεί που συναντώνται δύο μέρη της ταινίας, ένα κομμάτι έχει κενό ή επικάλυψη πέρα από το όριο.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Η διάρκεια ενός κομματιού δεν ταιριάζει με της ταινίας.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Σε ένα κομμάτι βίντεο ή ήχου λείπουν καρέ σε ένα μέρος της ταινίας.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Οι χρονοσφραγίδες ενός κομματιού ήχου πηγαίνουν προς τα πίσω.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Η καταγραφή προόδου της αντιγραφής ανήκει σε άλλη αντιγραφή ή δεν μπορεί να διαβαστεί.",
+  "transcoding.join.reason.appendRecordIo":
+    "Η καταγραφή προόδου της αντιγραφής δεν μπόρεσε να διαβαστεί ή να γραφτεί.",
+  "transcoding.join.reason.appendOutputShort":
+    "Το αρχείο ταινίας είναι μικρότερο από όσο λέει η καταγραφή προόδου.",
+  "transcoding.join.reason.appendIncomplete":
+    "Η αντιγραφή τελείωσε πριν προστεθούν όλα τα μέρη της ταινίας.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "Σε ένα μέρος της ταινίας, τα επίπεδα βάσης και βελτίωσης του Dolby Vision δεν ταιριάζουν μεταξύ τους.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Ένα επίπεδο Dolby Vision δεν μπόρεσε να συγχωνευθεί όπως διαβάστηκε.",
   "transcoding.job.reason.scratchUnavailable":
     "Ο προσωρινός φάκελος διακωδικοποίησης του Scryer δεν ήταν δυνατό να χρησιμοποιηθεί.",
   "transcoding.job.reason.waitingForScratchSpace":
@@ -7656,6 +7728,26 @@ const el: LocaleDictionary = {
     "Η διακωδικοποίηση δεν είναι μικρότερη από το πρωτότυπο, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
   "transcoding.job.reason.outputRejected":
     "Η διακωδικοποίηση απέτυχε στην επαλήθευση, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Το τελικό αρχείο απέτυχε σε έλεγχο έναντι της πηγής, οπότε δεν προστέθηκε στη βιβλιοθήκη. Το πρωτότυπο διατηρήθηκε.",
+  "transcoding.job.outputCheck.tracks":
+    "Το τελικό αρχείο έχει {{output}} κομμάτια, αλλά η πηγή έχει {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Η ροή πηγής {{stream}} ξεκινά στα {{output}} ms στο τελικό αρχείο, αλλά στα {{source}} ms στην πηγή.",
+  "transcoding.job.outputCheck.end":
+    "Η ροή πηγής {{stream}} τελειώνει στα {{output}} ms στο τελικό αρχείο, αλλά στα {{source}} ms στην πηγή.",
+  "transcoding.job.outputCheck.packets":
+    "Το βίντεο της ροής πηγής {{stream}} δεν έχει καρέ στο τελικό αρχείο.",
+  "transcoding.job.outputCheck.segments":
+    "Το κωδικοποιημένο τμήμα βίντεο {{source}} λείπει από το τελικό αρχείο, το οποίο ένωσε {{output}} τμήματα.",
+  "transcoding.job.outputCheck.content":
+    "Η ροή πηγής {{stream}} αντιγράφηκε, αλλά τα πακέτα της από τα {{source}} ms στην πηγή διαφέρουν από αυτά στα {{output}} ms στο τελικό αρχείο.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Η ροή πηγής {{stream}} αντιγράφηκε, αλλά τα πακέτα της από τα {{source}} ms στην πηγή λείπουν από το τελικό αρχείο.",
+  "transcoding.job.outputCheck.turn":
+    "Η εικόνα της πηγής είναι περιστραμμένη κατά {{source}}°, αλλά το βίντεο του τελικού αρχείου κατά {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Η εικόνα της πηγής είναι περιστραμμένη κατά {{source}}°, αλλά το βίντεο του τελικού αρχείου έχασε αυτή την περιστροφή.",
   "transcoding.job.reason.placementFailed":
     "Η διακωδικοποίηση δεν ήταν δυνατό να τοποθετηθεί στη βιβλιοθήκη. Το πρωτότυπο έμεινε όπως ήταν.",
   "transcoding.job.reason.destinationTaken":

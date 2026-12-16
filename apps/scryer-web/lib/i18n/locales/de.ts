@@ -7730,6 +7730,77 @@ const de: LocaleDictionary = {
     "Alle Teile sind da, aber dieser Scryer kann sie noch nicht zu einer Datei zusammenfügen.",
   "transcoding.job.reason.assemblyFailed":
     "Das Zusammenfügen der Teile zu einer Datei ist fehlgeschlagen.",
+  "transcoding.join.reason.inputUnreadable":
+    "Ein Teil konnte nicht gelesen werden.",
+  "transcoding.join.reason.outputUnwritable":
+    "Die zusammengefügte Datei konnte nicht geschrieben werden.",
+  "transcoding.join.reason.notMatroska": "Ein Teil ist keine Matroska-Datei.",
+  "transcoding.join.reason.malformed": "Ein Teil enthält beschädigte Daten.",
+  "transcoding.join.reason.truncated": "Ein Teil endet zu früh.",
+  "transcoding.join.reason.elementTooLarge":
+    "Ein Teil enthält ein Element, das größer ist, als das Zusammenfügen erlaubt.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "Der Auftrag hat mehr Teile oder Spuren, als das Zusammenfügen erlaubt, oder keine.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Die Teile haben keine gemeinsame Zeitstempelskala.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Ein Zeitstempel passt nicht in die zusammengefügte Datei.",
+  "transcoding.join.reason.unknownTrack":
+    "Ein Teil enthält Pakete einer Spur, die er nicht angibt.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Ein kodiertes Videosegment enthält nicht genau eine Videospur.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Die Spur eines kodierten Videosegments weicht von der des ersten Segments ab.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Ein kodiertes Videosegment gibt eine andere Bilddrehung an als die Quelle.",
+  "transcoding.join.reason.segmentEmpty":
+    "Ein kodiertes Videosegment hat keine Bilder.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Ein kodiertes Videosegment beginnt nicht mit einem Schlüsselbild.",
+  "transcoding.join.reason.segmentOverlap":
+    "Ein kodiertes Videosegment überlappt das vorherige.",
+  "transcoding.join.reason.segmentGap":
+    "Zwischen zwei kodierten Videosegmenten ist eine Lücke.",
+  "transcoding.join.reason.segmentTooLong":
+    "Ein kodiertes Videosegment hat mehr Bilder, als das Zusammenfügen erlaubt.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "Ein Teil von Audio und Untertiteln hat andere Spuren als der erste Teil.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Der Eintrag eines Teils von Audio und Untertiteln nennt nicht jede seiner Spuren genau einmal.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Ein Teil von Audio und Untertiteln setzt nicht bei dem Paket fort, das sein Eintrag nennt.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Ein Teil von Audio und Untertiteln setzt eine Spur bei einem Paket fort, das kein Schlüsselpaket ist.",
+  "transcoding.join.reason.sideOverlap":
+    "Ein Teil von Audio und Untertiteln überlappt den vorherigen.",
+  "transcoding.join.reason.sidePieceShort":
+    "Ein Teil von Audio und Untertiteln endet vor den Paketen, die sein Eintrag behält.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Die Anhänge der Quelle, etwa Schriftarten, fehlen in dem Teil, der sie tragen soll.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "Der Plan zum Zusammenfügen der Teile des Films ist ungültig.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "Einem Teil des Films fehlt eine Spur, oder er trägt stattdessen einen anderen Stream.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Wo zwei Teile des Films aufeinandertreffen, hat eine Spur eine Lücke oder Überlappung über dem Grenzwert.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Die Länge einer Spur passt nicht zu der des Films.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Einer Video- oder Audiospur fehlen in einem Teil des Films Bilder.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Die Zeitstempel einer Audiospur laufen rückwärts.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Der Fortschrittseintrag der Kopie gehört zu einer anderen Kopie oder kann nicht gelesen werden.",
+  "transcoding.join.reason.appendRecordIo":
+    "Der Fortschrittseintrag der Kopie konnte nicht gelesen oder geschrieben werden.",
+  "transcoding.join.reason.appendOutputShort":
+    "Die Filmdatei ist kürzer, als der Fortschrittseintrag angibt.",
+  "transcoding.join.reason.appendIncomplete":
+    "Die Kopie endete, bevor alle Teile des Films hinzugefügt waren.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "In einem Teil des Films passen Basis- und Erweiterungsschicht von Dolby Vision nicht zusammen.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Eine Dolby-Vision-Schicht konnte so, wie sie gelesen wurde, nicht zusammengeführt werden.",
   "transcoding.job.reason.scratchUnavailable":
     "Der Scryer-Arbeitsordner für Transkodierungen konnte nicht verwendet werden.",
   "transcoding.job.reason.waitingForScratchSpace":
@@ -7841,6 +7912,26 @@ const de: LocaleDictionary = {
     "Die transkodierte Datei ist nicht kleiner als das Original und wurde daher nicht in die Bibliothek aufgenommen.",
   "transcoding.job.reason.outputRejected":
     "Die transkodierte Datei hat die Prüfung nicht bestanden und wurde daher nicht in die Bibliothek aufgenommen.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Die fertige Datei hat eine Prüfung gegen die Quelle nicht bestanden und wurde daher nicht in die Bibliothek aufgenommen. Das Original wurde behalten.",
+  "transcoding.job.outputCheck.tracks":
+    "Die fertige Datei hat {{output}} Spuren, die Quelle aber {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Quellstream {{stream}} beginnt in der fertigen Datei bei {{output}} ms, in der Quelle aber bei {{source}} ms.",
+  "transcoding.job.outputCheck.end":
+    "Quellstream {{stream}} endet in der fertigen Datei bei {{output}} ms, in der Quelle aber bei {{source}} ms.",
+  "transcoding.job.outputCheck.packets":
+    "Das Video von Quellstream {{stream}} hat in der fertigen Datei keine Bilder.",
+  "transcoding.job.outputCheck.segments":
+    "Das kodierte Videosegment {{source}} fehlt in der fertigen Datei, die {{output}} Segmente zusammengefügt hat.",
+  "transcoding.job.outputCheck.content":
+    "Quellstream {{stream}} wurde kopiert, aber seine Pakete ab {{source}} ms in der Quelle weichen von denen bei {{output}} ms in der fertigen Datei ab.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Quellstream {{stream}} wurde kopiert, aber seine Pakete ab {{source}} ms in der Quelle fehlen in der fertigen Datei.",
+  "transcoding.job.outputCheck.turn":
+    "Das Bild der Quelle ist um {{source}}° gedreht, das Video der fertigen Datei aber um {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Das Bild der Quelle ist um {{source}}° gedreht, aber das Video der fertigen Datei hat diese Drehung verloren.",
   "transcoding.job.reason.placementFailed":
     "Die transkodierte Datei konnte nicht in der Bibliothek abgelegt werden. Das Original blieb unverändert.",
   "transcoding.job.reason.destinationTaken":

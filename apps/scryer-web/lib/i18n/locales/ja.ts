@@ -7675,6 +7675,77 @@ const ja: LocaleDictionary = {
     "すべての部分がそろいましたが、この Scryer はまだ 1 つのファイルに結合できません。",
   "transcoding.job.reason.assemblyFailed":
     "部分を 1 つのファイルに結合できませんでした。",
+  "transcoding.join.reason.inputUnreadable": "部分を読み取れませんでした。",
+  "transcoding.join.reason.outputUnwritable":
+    "結合したファイルを書き込めませんでした。",
+  "transcoding.join.reason.notMatroska":
+    "部分が Matroska ファイルではありません。",
+  "transcoding.join.reason.malformed": "部分に破損したデータがあります。",
+  "transcoding.join.reason.truncated": "部分が途中で終わっています。",
+  "transcoding.join.reason.elementTooLarge":
+    "部分に、結合で扱える上限より大きい要素があります。",
+  "transcoding.join.reason.jobOutOfBounds":
+    "ジョブの部分またはトラックが、結合で扱える上限を超えているか、1 つもありません。",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "部分のタイムスタンプの単位がそろっていません。",
+  "transcoding.join.reason.timestampOutOfRange":
+    "結合したファイルに収まらないタイムスタンプがあります。",
+  "transcoding.join.reason.unknownTrack":
+    "部分に、宣言していないトラックのパケットがあります。",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "エンコードした映像セグメントに、映像トラックがちょうど 1 本ではありません。",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "エンコードした映像セグメントのトラックが、最初のセグメントのものと異なります。",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "エンコードした映像セグメントの映像の回転が、ソースと異なります。",
+  "transcoding.join.reason.segmentEmpty":
+    "エンコードした映像セグメントにフレームがありません。",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "エンコードした映像セグメントがキーフレームから始まっていません。",
+  "transcoding.join.reason.segmentOverlap":
+    "エンコードした映像セグメントが前のセグメントと重なっています。",
+  "transcoding.join.reason.segmentGap":
+    "エンコードした 2 つの映像セグメントの間に隙間があります。",
+  "transcoding.join.reason.segmentTooLong":
+    "エンコードした映像セグメントのフレーム数が、結合で扱える上限を超えています。",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "音声と字幕の部分のトラックが、最初の部分と異なります。",
+  "transcoding.join.reason.ledgerMismatch":
+    "音声と字幕の部分の記録が、各トラックをちょうど 1 回ずつ挙げていません。",
+  "transcoding.join.reason.sideResumeMismatch":
+    "音声と字幕の部分が、記録にあるパケットから再開していません。",
+  "transcoding.join.reason.sideResumeNotKey":
+    "音声と字幕の部分が、キーパケットではないパケットからトラックを再開しています。",
+  "transcoding.join.reason.sideOverlap":
+    "音声と字幕の部分が前の部分と重なっています。",
+  "transcoding.join.reason.sidePieceShort":
+    "音声と字幕の部分が、記録上残すべきパケットより前で終わっています。",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "フォントなどソースの添付ファイルが、それを運ぶはずの部分にありません。",
+  "transcoding.join.reason.appendPlanInvalid":
+    "本編の部分を結合する計画が正しくありません。",
+  "transcoding.join.reason.appendTrackMismatch":
+    "本編の部分にトラックがないか、代わりに別のストリームが入っています。",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "本編の 2 つの部分のつなぎ目で、トラックの隙間か重なりが上限を超えています。",
+  "transcoding.join.reason.appendDurationMismatch":
+    "トラックの長さが本編の長さと合いません。",
+  "transcoding.join.reason.appendFramesMissing":
+    "本編の部分で、映像または音声トラックのフレームが欠けています。",
+  "transcoding.join.reason.appendNotMonotonic":
+    "音声トラックのタイムスタンプが逆戻りしています。",
+  "transcoding.join.reason.appendRecordMismatch":
+    "コピーの進行記録が別のコピーのものか、読み取れません。",
+  "transcoding.join.reason.appendRecordIo":
+    "コピーの進行記録を読み書きできませんでした。",
+  "transcoding.join.reason.appendOutputShort":
+    "動画ファイルが進行記録の示す長さより短くなっています。",
+  "transcoding.join.reason.appendIncomplete":
+    "本編のすべての部分を追加する前にコピーが終わりました。",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "本編の部分で、Dolby Vision のベースレイヤーとエンハンスメントレイヤーが対になっていません。",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Dolby Vision のレイヤーを読み取ったとおりに結合できませんでした。",
   "transcoding.job.reason.scratchUnavailable":
     "Scryer のトランスコード用一時フォルダーを使用できませんでした。",
   "transcoding.job.reason.waitingForScratchSpace":
@@ -7783,6 +7854,26 @@ const ja: LocaleDictionary = {
     "トランスコード結果が元のファイルより小さくないため、ライブラリに追加しませんでした。",
   "transcoding.job.reason.outputRejected":
     "トランスコード結果が検証に失敗したため、ライブラリに追加しませんでした。",
+  "transcoding.job.reason.outputTrackMismatch":
+    "完成したファイルがソースとの照合チェックに失敗したため、ライブラリに追加しませんでした。元のファイルは残しています。",
+  "transcoding.job.outputCheck.tracks":
+    "完成したファイルのトラックは {{output}} 本ですが、ソースは {{source}} 本です。",
+  "transcoding.job.outputCheck.start":
+    "ソースのストリーム {{stream}} は、完成したファイルでは {{output}} ms から始まりますが、ソースでは {{source}} ms から始まります。",
+  "transcoding.job.outputCheck.end":
+    "ソースのストリーム {{stream}} は、完成したファイルでは {{output}} ms で終わりますが、ソースでは {{source}} ms で終わります。",
+  "transcoding.job.outputCheck.packets":
+    "完成したファイルでは、ソースのストリーム {{stream}} の映像にフレームがありません。",
+  "transcoding.job.outputCheck.segments":
+    "エンコードした映像セグメント {{source}} が完成したファイルにありません。結合されたセグメントは {{output}} 個です。",
+  "transcoding.job.outputCheck.content":
+    "ソースのストリーム {{stream}} はコピーされましたが、ソースの {{source}} ms 以降のパケットが、完成したファイルの {{output}} ms のパケットと異なります。",
+  "transcoding.job.outputCheck.contentMissing":
+    "ソースのストリーム {{stream}} はコピーされましたが、ソースの {{source}} ms 以降のパケットが完成したファイルにありません。",
+  "transcoding.job.outputCheck.turn":
+    "ソースの映像は {{source}}° 回転していますが、完成したファイルの映像は {{output}}° 回転しています。",
+  "transcoding.job.outputCheck.turnLost":
+    "ソースの映像は {{source}}° 回転していますが、完成したファイルの映像ではその回転が失われています。",
   "transcoding.job.reason.placementFailed":
     "トランスコード結果をライブラリに配置できませんでした。元のファイルはそのままです。",
   "transcoding.job.reason.destinationTaken":
