@@ -44256,6 +44256,10 @@ enum UiPaletteValue {
 	Warm parchment with a sepia accent, always light.
 	"""
 	PAPYRUS
+	"""
+	Black with a terminal-green accent and square corners, always dark.
+	"""
+	TERMINAL
 }
 
 """

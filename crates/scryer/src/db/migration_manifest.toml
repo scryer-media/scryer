@@ -4682,17 +4682,34 @@ scope = "all"
 
 [[migration]]
 version = 379
-description = "transcode disc jobs"
+description = "terminal palette"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0379_transcode_disc_jobs.sql"
+file = "migrations/0379_terminal_palette.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0379_transcode_disc_jobs.sql"
+file = "postgres/migrations/0379_terminal_palette.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 380
+description = "transcode disc jobs"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0380_transcode_disc_jobs.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0380_transcode_disc_jobs.sql"
 engine = "postgres"
 scope = "all"

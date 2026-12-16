@@ -8,7 +8,7 @@
 --
 -- Nothing references transcode_jobs, so the rebuild drops the old table
 -- directly.
-CREATE TABLE transcode_jobs_0379 (
+CREATE TABLE transcode_jobs_0380 (
     id TEXT PRIMARY KEY NOT NULL,
     media_file_id TEXT,
     import_id TEXT,
@@ -53,7 +53,7 @@ CREATE TABLE transcode_jobs_0379 (
     CHECK ((media_file_id IS NULL) <> (import_id IS NULL))
 );
 
-INSERT INTO transcode_jobs_0379 (
+INSERT INTO transcode_jobs_0380 (
     id, media_file_id, import_id, title_id, facet, episode_id, profile_id, profile_revision,
     executor, state, worker_id, run, failed_runs, confirmed_segments, plan_json, ledger_json,
     disc_json, source_path, source_size, output_path, output_size, output_blake3, reason,
@@ -73,7 +73,7 @@ SELECT id, media_file_id, NULL, title_id, facet, episode_id, profile_id, profile
 
 DROP TABLE transcode_jobs;
 
-ALTER TABLE transcode_jobs_0379 RENAME TO transcode_jobs;
+ALTER TABLE transcode_jobs_0380 RENAME TO transcode_jobs;
 
 -- One job that has not ended per media file, and per disc import.
 CREATE UNIQUE INDEX idx_transcode_jobs_open_media_file

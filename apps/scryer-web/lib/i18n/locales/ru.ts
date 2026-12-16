@@ -11417,6 +11417,7 @@ const ru: LocaleDictionary = {
   "palette.ember": "Угли",
   "palette.graphite": "Графит",
   "palette.papyrus": "Папирус",
+  "palette.terminal": "Терминал",
   "palette.choose": "Выбрать цветовую палитру",
   "palette.saveFailed":
     "Не удалось сохранить оформление. Восстановлен предыдущий вариант.",

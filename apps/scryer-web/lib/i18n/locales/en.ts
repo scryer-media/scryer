@@ -4541,6 +4541,7 @@ const en: LocaleDictionary = {
   "palette.ember": "Ember",
   "palette.graphite": "Graphite",
   "palette.papyrus": "Papyrus",
+  "palette.terminal": "Terminal",
   "palette.choose": "Choose color palette",
   "palette.saveFailed":
     "Could not save your appearance. Your previous selection has been restored.",

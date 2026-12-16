@@ -4603,6 +4603,7 @@ const hu: LocaleDictionary = {
   "palette.ember": "Parázs",
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirusz",
+  "palette.terminal": "Terminál",
   "palette.choose": "Színpaletta kiválasztása",
   "palette.saveFailed":
     "Nem sikerült menteni a megjelenést. Az előző választás visszaállt.",

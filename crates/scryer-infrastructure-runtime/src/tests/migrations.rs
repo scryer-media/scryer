@@ -8291,7 +8291,7 @@ async fn migration_0377_media_file_sources_follow_their_media_file() {
 }
 
 #[test]
-fn migration_0379_is_registered_for_sqlite_and_postgres() {
+fn migration_0380_is_registered_for_sqlite_and_postgres() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let repo_root = manifest_dir
         .parent()
@@ -8301,8 +8301,8 @@ fn migration_0379_is_registered_for_sqlite_and_postgres() {
         std::fs::read_to_string(repo_root.join("crates/scryer/src/db/migration_manifest.toml"))
             .expect("migration manifest should load");
     for file in [
-        "migrations/0379_transcode_disc_jobs.sql",
-        "postgres/migrations/0379_transcode_disc_jobs.sql",
+        "migrations/0380_transcode_disc_jobs.sql",
+        "postgres/migrations/0380_transcode_disc_jobs.sql",
     ] {
         assert!(
             manifest.contains(&format!("file = \"{file}\"")),

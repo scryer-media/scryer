@@ -1492,6 +1492,7 @@ const cs: LocaleDictionary = {
   "palette.ember": "Žhavé uhlíky",
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papyrus",
+  "palette.terminal": "Terminál",
   "palette.choose": "Zvolit barevnou paletu",
   "palette.saveFailed":
     "Vzhled se nepodařilo uložit. Byl obnoven předchozí výběr.",

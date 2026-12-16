@@ -3939,6 +3939,7 @@ const fr: LocaleDictionary = {
   "palette.ember": "Braise",
   "palette.graphite": "Graphite",
   "palette.papyrus": "Papyrus",
+  "palette.terminal": "Terminal",
   "palette.choose": "Choisir une palette de couleurs",
   "palette.saveFailed":
     "Impossible d'enregistrer votre apparence. Votre sélection précédente a été restaurée.",

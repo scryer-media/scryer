@@ -4580,6 +4580,7 @@ const sr: LocaleDictionary = {
   "palette.ember": "Жар",
   "palette.graphite": "Графит",
   "palette.papyrus": "Папирус",
+  "palette.terminal": "Терминал",
   "palette.choose": "Изаберите палету боја",
   "palette.saveFailed":
     "Изглед није могао да се сачува. Враћен је претходни избор.",

@@ -912,8 +912,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Activity reads the failed runs nobody dismissed through
     // `failedJobRuns`: 248.
     assert!(query_field_names.contains(&"failedJobRuns"));
+    // The overlay template list shows a picture of each saved template
+    // through `overlayTemplateThumbnails`: 249.
+    assert!(query_field_names.contains(&"overlayTemplateThumbnails"));
     assert_eq!(
-        query_field_count, 248,
+        query_field_count, 249,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -2006,9 +2009,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // DownloadRemovalOptionsPayload, and running a waiting import now adds
     // RetryTrackedDownloadImportInput: 1312.
     // What a job works on adds JobSubject: 1313.
+    // Pictures of the saved overlay templates add OverlayTemplateThumbnail
+    // and OverlayTemplateThumbnailsInput: 1315.
     assert_eq!(
         public_types.len(),
-        1313,
+        1315,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2126,7 +2131,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"DownloadRemovalOptionsPayload"));
     // What a job works on adds JobSubject: 688->689.
     assert!(public_type_names.contains(&"JobSubject"));
-    assert_eq!(kind_count("OBJECT"), 689);
+    // Saved overlay template pictures add OverlayTemplateThumbnail: 689->690.
+    assert!(public_type_names.contains(&"OverlayTemplateThumbnail"));
+    assert_eq!(kind_count("OBJECT"), 690);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2155,7 +2162,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 303->305.
     assert!(public_type_names.contains(&"DownloadRemovalOptionsInput"));
     assert!(public_type_names.contains(&"RetryTrackedDownloadImportInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 305);
+    // Saved overlay template pictures add OverlayTemplateThumbnailsInput:
+    // 305->306.
+    assert!(public_type_names.contains(&"OverlayTemplateThumbnailsInput"));
+    assert_eq!(kind_count("INPUT_OBJECT"), 306);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule

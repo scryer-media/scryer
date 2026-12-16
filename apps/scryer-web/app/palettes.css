@@ -138,6 +138,24 @@ html[data-palette="GRAPHITE"] {
   --scry-muted: #a09d96;
 }
 
+/* Black and terminal green with square corners, after Weaver's terminal look. */
+html[data-palette="TERMINAL"] {
+  --radius: 0px;
+  --palette-page: #000000;
+  --palette-surface: #0a0a0a;
+  --palette-ink: #ffffff;
+  --palette-on-accent: #000000;
+  --scry-accent: #00ff00;
+  --scry-accent-rgb: 0, 255, 0;
+  --scry-accent2: #33ff33;
+  --scry-accent-text: #00ff00;
+  --scry-muted: #b2b2b2;
+}
+
+html[data-palette="TERMINAL"] :is(*, *::before, *::after) {
+  border-radius: 0 !important;
+}
+
 html[data-palette]:not([data-palette="CLASSIC"]):not(
     [data-palette="SCRYER_DEFAULT"]
   ) {

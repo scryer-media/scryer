@@ -74,6 +74,15 @@ export const PALETTES = [
     accent: "#80634b",
     ink: "#37312b",
   },
+  {
+    id: "TERMINAL",
+    labelKey: "palette.terminal",
+    mode: "dark",
+    background: "#000000",
+    surface: "#0a0a0a",
+    accent: "#00ff00",
+    ink: "#ffffff",
+  },
 ] as const;
 
 export function normalizePalette(value: unknown): UiPalette {
