@@ -53,6 +53,24 @@ impl ProfileSnapshot {
             revision: profile.revision,
         }
     }
+
+    /// The profile as it stood when the job was queued, for the steps that
+    /// plan from it later. Its times are not kept and read as `at`.
+    pub fn profile(&self, at: chrono::DateTime<chrono::Utc>) -> TranscodeProfile {
+        TranscodeProfile {
+            id: self.profile_id.clone(),
+            name: self.name.clone(),
+            kind: self.kind,
+            encoder: self.encoder,
+            level: self.level,
+            video: self.video.clone(),
+            audio: self.audio.clone(),
+            expert: self.expert.clone(),
+            revision: self.revision,
+            created_at: at,
+            updated_at: at,
+        }
+    }
 }
 
 /// Where a pass's speed preset came from.
@@ -572,6 +590,28 @@ impl TranscodeRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_snapshot_gives_back_the_profile_it_was_taken_of() {
+        let snapshot = ProfileSnapshot {
+            profile_id: "profile-1".into(),
+            name: "Expert AV1".into(),
+            kind: TranscodeProfileKind::Encode,
+            level: Some(TranscodeLevel::Expert),
+            encoder: TranscodeEncoder::RemoteWorker,
+            video: None,
+            audio: None,
+            expert: Some(TranscodeExpert {
+                video_arguments: Some("-c:v libsvtav1 -crf 28".into()),
+                audio_arguments: None,
+            }),
+            revision: 7,
+        };
+        let at = chrono::DateTime::UNIX_EPOCH;
+        let profile = snapshot.profile(at);
+        assert_eq!(ProfileSnapshot::of(&profile), snapshot);
+        assert_eq!((profile.created_at, profile.updated_at), (at, at));
+    }
 
     #[test]
     fn fork_release_tag_reads_only_scryer_builds() {

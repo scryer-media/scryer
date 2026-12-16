@@ -27,6 +27,7 @@ pub mod output_check;
 pub mod pass_spec;
 mod place;
 pub mod plan;
+pub mod preview;
 mod queue;
 pub mod read_progress;
 pub mod refusal;

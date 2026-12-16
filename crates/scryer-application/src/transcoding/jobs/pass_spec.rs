@@ -116,6 +116,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     .stream
                     .and_then(|stream| pass.stream_ids.get(&stream).copied()),
                 crop_even: video.crop_even,
+                scale: None,
                 dolby_vision: video.dolby_vision,
                 dolby_vision_dual_layer: video.dolby_vision_dual_layer,
                 trim_us: pass.resume.and_then(|resume| resume.trim_us),
@@ -223,6 +224,7 @@ fn expert_video(
         stream,
         stream_id: stream.and_then(|stream| pass.stream_ids.get(&stream).copied()),
         crop_even: false,
+        scale: None,
         dolby_vision: false,
         dolby_vision_dual_layer: false,
         trim_us: pass.resume.and_then(|resume| resume.trim_us),

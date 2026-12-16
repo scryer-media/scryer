@@ -30936,6 +30936,19 @@ type QueryRoot {
 	"""
 	transcodeProfileEncoders: [TranscodeEncoderValue!]!
 	"""
+	The ffmpeg command Expert arguments run in, built as a job's command
+	is built, for an hour-long HEVC source with one audio and one
+	subtitle track. Arguments a job would refuse are refused the same
+	way: the reason is the refusal's code, with `field`, `argument` and
+	`accepted` extensions where they apply.
+	"""
+	transcodeCommandPreview(
+		"""
+		The arguments to preview.
+		"""
+		expert: TranscodeExpertInput!
+	): TranscodeCommandPreview!
+	"""
 	The transcoding settings and whether transcoding is allowed now.
 	"""
 	transcodeSettings: TranscodeSettingsPayload!
@@ -41097,6 +41110,29 @@ enum TranscodeBlockValue {
 	Now is outside every window.
 	"""
 	OUTSIDE_WINDOW
+}
+
+"""
+The ffmpeg command an Expert profile's arguments run in.
+"""
+type TranscodeCommandPreview {
+	segments: [TranscodeCommandSegment!]!
+}
+
+"""
+One piece of a previewed ffmpeg command. The pieces, joined as they
+are, make the command line.
+"""
+type TranscodeCommandSegment {
+	"""
+	The text, quoted as a POSIX shell reads it. The source is shown as
+	`{input}` and the video's output as `{output}`.
+	"""
+	text: String!
+	"""
+	The command's own text, which the profile's arguments cannot change.
+	"""
+	fixed: Boolean!
 }
 
 """

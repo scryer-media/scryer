@@ -5820,33 +5820,11 @@ impl AppUseCase {
         else {
             return Ok(());
         };
-        let profile = match self
-            .services
-            .config
-            .transcode_profiles
-            .get(&job.profile_id)
-            .await
-        {
-            Ok(Some(profile)) => profile,
-            Ok(None) => {
-                let mut state = queue.state.lock().await;
-                return self
-                    .end_transcode_job(
-                        &mut state,
-                        job_id,
-                        TranscodeJobState::Failed,
-                        Some(refusal::PROFILE_NOT_FOUND),
-                        Vec::new(),
-                        None,
-                        "the job's transcode profile is gone",
-                    )
-                    .await;
-            }
-            Err(error) => return Err(error),
-        };
-        // A Remux profile's job is the copy alone, as the profile stood when
-        // the job was queued.
-        if job.plan.profile.kind == crate::transcode_profiles::TranscodeProfileKind::Remux {
+        // The title is planned from the profile as it stood when the job
+        // was queued: an edit or a deletion since then changes nothing here.
+        let profile = job.plan.profile.profile(job.queued_at);
+        // A Remux profile's job is the copy alone.
+        if profile.kind == crate::transcode_profiles::TranscodeProfileKind::Remux {
             return self.place_transcode_job(job_id, PlacementMode::Place).await;
         }
         // The import holds a Dolby Vision title whose profile copies its
