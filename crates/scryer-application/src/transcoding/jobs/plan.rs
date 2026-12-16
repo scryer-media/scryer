@@ -1273,6 +1273,12 @@ fn compose_scanned(
             "Transcodes run on remote workers only for now.",
         ));
     }
+    if profile.expert.is_some() {
+        return Err(AppError::validation_refused(
+            refusal::EXPERT_NOT_CARRIED_OUT,
+            "Expert ffmpeg arguments are not carried out by transcodes yet.",
+        ));
+    }
     if source.streams.is_empty() {
         return Err(AppError::validation_refused(
             refusal::SOURCE_NOT_ANALYZED,
@@ -2121,7 +2127,7 @@ fn dolby_vision_setting_refused(setting: &'static str) -> AppError {
 }
 
 /// The picture height a resolution setting asks for; `None` keeps the
-/// source's.
+/// source's. Its caller is the planner's scale, which lands separately.
 #[allow(dead_code)]
 fn resolution_height(resolution: TranscodeResolution) -> Option<i32> {
     match resolution {
@@ -3265,6 +3271,38 @@ mod tests {
         )
         .unwrap();
         assert_eq!(audio_streams_planned(&plan), vec![1, 2]);
+    }
+
+    #[test]
+    fn an_expert_profile_with_its_own_arguments_is_not_planned_yet_and_holds_dolby_vision() {
+        use crate::transcode_profiles::{TranscodeExpert, TranscodeLevel};
+        let mut expert = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        expert.level = Some(TranscodeLevel::Expert);
+        expert.video = None;
+        expert.audio = None;
+        expert.expert = Some(TranscodeExpert {
+            video_arguments: Some("-c:v libsvtav1 -crf 28".into()),
+            audio_arguments: None,
+        });
+        let error = compose(&expert, &source_with_languages(&[Some("eng")]), &[])
+            .expect_err("Expert arguments are not carried out yet");
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::EXPERT_NOT_CARRIED_OUT)
+        );
+        // Its video arguments name an encoder nothing shows writes Dolby
+        // Vision; its copied video with converted audio needs the copy.
+        assert!(super::super::disc::dolby_vision_lost_by(&expert));
+        assert!(!super::super::disc::dolby_vision_needs_copy(&expert));
+        expert.expert = Some(TranscodeExpert {
+            video_arguments: None,
+            audio_arguments: Some("-c:a libopus -b:a 128k".into()),
+        });
+        assert!(super::super::disc::dolby_vision_needs_copy(&expert));
+        assert!(super::super::disc::dolby_vision_lost_by(&expert));
     }
 
     fn source_with_languages(languages: &[Option<&str>]) -> AnalysisDetails {
