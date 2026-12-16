@@ -15128,18 +15128,59 @@ const ko: LocaleDictionary = {
   "transcoding.profile.deleteHelp":
     "트랜스코딩 프로필이 삭제됩니다. 되돌릴 수 없습니다.",
   "transcoding.profile.deleteTitle": "{{name}}을(를) 삭제할까요?",
-  "transcoding.profile.edit": "편집",
   "transcoding.profile.empty": "아직 트랜스코딩 프로필이 없습니다.",
-  "transcoding.profile.intro":
-    "트랜스코딩 프로필은 파일을 변환하는 방법을 정합니다. 사용하려면 품질 프로필에서 선택하세요.",
-  "transcoding.profile.mkvNote": "인코딩은 MKV 파일로 저장됩니다.",
   "transcoding.profile.new": "새 프로필",
-  "transcoding.profile.notWholeNumber": "{{field}}은(는) 정수여야 합니다.",
   "transcoding.profile.saved": "트랜스코딩 프로필을 저장했습니다.",
-  "transcoding.profile.remux":
-    "리먹스: 비디오와 오디오를 모두 그대로 Matroska 파일에 복사합니다. 다시 인코딩하지 않습니다.",
   "transcoding.profile.video": "비디오",
   "transcoding.profile.videoCopied": "비디오는 변경 없이 복사됩니다.",
+  "transcoding.profile.title": "트랜스코딩 프로필",
+  "transcoding.profile.editTitle": "트랜스코딩 프로필 편집",
+  "transcoding.profile.usedBy": "사용처",
+  "transcoding.profile.rules": "규칙:",
+  "transcoding.profile.notUsed": "사용 안 함",
+  "transcoding.profile.copiedUnchanged": "그대로 복사",
+  "transcoding.profile.customArguments": "사용자 지정 인수",
+  "transcoding.profile.qualityValue": "품질 {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "비디오와 오디오가 모두 꺼져 있어 이 프로필은 아무것도 바꾸지 않습니다. 디스크를 그대로 복사하려면 리먹스를 선택하세요.",
+  "transcoding.profile.kind.ENCODE": "인코딩",
+  "transcoding.profile.kind.REMUX": "리먹스",
+  "transcoding.profile.kindHelp.ENCODE":
+    "비디오, 오디오 또는 둘 다 다시 인코딩합니다.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Blu-ray 디스크를 MKV 파일 하나로 복사합니다. 다시 인코딩하지 않으며 다른 파일은 그대로 둡니다.",
+  "transcoding.profile.videoOffHelp": "끄면 비디오를 그대로 복사합니다.",
+  "transcoding.profile.audioOffHelp":
+    "끄면 모든 오디오 트랙을 그대로 복사합니다.",
+  "transcoding.profile.appliesTo": "적용 대상",
+  "transcoding.profile.blurayDiscs": "Blu-ray 디스크",
+  "transcoding.profile.remuxDiscs": "MKV 하나로 복사",
+  "transcoding.profile.otherFiles": "그 밖의 모든 파일",
+  "transcoding.profile.otherFilesLeft": "그대로 둠",
+  "transcoding.profile.discFirst": "먼저",
+  "transcoding.profile.discFirstValue": "메인 타이틀을 MKV 하나로 복사",
+  "transcoding.profile.discThen": "그다음",
+  "transcoding.profile.discThenEncode": "위 설정으로 인코딩",
+  "transcoding.profile.discThenRemux": "복사한 그대로 원래 코덱으로 유지",
+  "transcoding.profile.discAlwaysKept": "항상 유지",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD, DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM 오디오",
+  "transcoding.profile.discLpcmValue": "FLAC으로 저장",
+  "transcoding.field.output": "출력",
+  "transcoding.hardware.setByArguments": "비디오 인수로 정해짐",
+  "transcoding.help.hardware":
+    "GPU 우선은 GPU에서 인코딩하고, 작업을 맡을 GPU가 없으면 CPU에서 인코딩합니다. GPU 필수는 GPU에서만 인코딩합니다.",
+  "transcoding.expert.videoArguments": "비디오 인수",
+  "transcoding.expert.audioArguments": "오디오 인수",
+  "transcoding.expert.commandLine": "명령줄",
+  "transcoding.expert.test": "테스트",
+  "transcoding.expert.testMachine": "테스트 대상",
+  "transcoding.expert.scryerFfmpeg": "Scryer의 ffmpeg",
+  "transcoding.expert.noTestMachine":
+    "테스트할 머신이 없습니다. Scryer의 ffmpeg을 켜거나, SSH 호스트를 추가하거나, 워커를 연결하세요.",
+  "transcoding.expert.testPassed":
+    "{{machine}}에서 통과: {{seconds}}초 동안 {{frames}}프레임",
+  "transcoding.expert.testFailed": "{{machine}}에서 실패",
   "transcoding.qualityProfile.help":
     "이 품질 프로필로 가져온 파일을 트랜스코딩 프로필로 변환합니다.",
   "transcoding.qualityProfile.noProfiles":
@@ -15281,8 +15322,6 @@ const ko: LocaleDictionary = {
   "transcoding.field.channels": "채널",
   "transcoding.field.effort": "처리 강도",
   "transcoding.field.encoder": "인코더",
-  "transcoding.field.ffmpegAudio": "ffmpeg 오디오 설정",
-  "transcoding.field.ffmpegVideo": "ffmpeg 비디오 설정",
   "transcoding.field.format": "형식",
   "transcoding.field.hardware": "하드웨어",
   "transcoding.field.byContent": "콘텐츠 유형에 따라 인코더 설정 선택",
@@ -15298,15 +15337,13 @@ const ko: LocaleDictionary = {
     "강도를 높이면 같은 품질에서 파일이 작아지지만 시간이 더 걸립니다.",
   "transcoding.help.byContent":
     "Scryer는 애니메이션과 실사를 구분하고, 해당 영상 유형에 맞게 인코더가 제공하는 튜닝을 더합니다. 품질, 비트레이트, 속도는 설정한 그대로 유지됩니다.",
-  "transcoding.help.expertBlank":
-    "필드를 비워 두면 인코더 기본값을 사용합니다.",
   "transcoding.help.qualityScale":
     "10이 가장 높은 품질이며 파일도 가장 큽니다.",
   "transcoding.help.audioOpus": "오디오는 Opus로 인코딩됩니다.",
   "transcoding.help.resolution":
     "‘원본과 동일’은 원래 프레임 크기를 유지합니다.",
   "transcoding.help.simpleVideo":
-    "‘간단’에서는 HDR이 자동으로 처리되며 Scryer가 비트 심도, 처리 강도, 하드웨어를 고릅니다.",
+    "간단에서는 HDR이 자동으로 처리되고, 비트 심도와 처리 강도는 Scryer가 고릅니다.",
   "transcoding.encoder.REMOTE_WORKER": "원격 워커",
   "transcoding.encoder.IN_SCRYER": "Scryer 내부",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15319,9 +15356,8 @@ const ko: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "품질 사전 설정을 고르면 나머지는 Scryer가 정합니다.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "품질을 1~10으로 정하고 HDR, 비트 심도, 처리 강도, 하드웨어를 고릅니다.",
-  "transcoding.levelHelp.EXPERT":
-    "중급의 모든 항목에 인코더 고유 설정이 더해집니다.",
+    "품질을 1~10으로 정하고 HDR, 비트 심도, 처리 강도를 선택합니다.",
+  "transcoding.levelHelp.EXPERT": "ffmpeg 인수를 직접 작성합니다.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "원본과 동일",
@@ -15343,7 +15379,7 @@ const ko: LocaleDictionary = {
   "transcoding.effort.NORMAL": "보통",
   "transcoding.effort.FAST": "빠름(큰 파일)",
   "transcoding.hardware.PREFER_GPU": "GPU 우선",
-  "transcoding.hardware.GPU_ONLY": "GPU만",
+  "transcoding.hardware.GPU_ONLY": "GPU 필수",
   "transcoding.hardware.CPU_ONLY": "CPU만",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "모든 트랙 변환",
   "transcoding.audioAction.ADD_STEREO_TRACK": "스테레오 트랙 추가",
@@ -15358,34 +15394,14 @@ const ko: LocaleDictionary = {
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "원어 및 선호 언어",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "심리시각",
-  "transcoding.expert.encoder": "인코더",
-  "transcoding.expert.crf": "CRF(고정 품질)",
-  "transcoding.expert.preset": "프리셋",
   "transcoding.expert.filmGrain": "필름 그레인",
   "transcoding.expert.tune": "튜닝",
-  "transcoding.expert.keyframeInterval": "키프레임 간격",
-  "transcoding.expert.pixelFormat": "픽셀 형식",
-  "transcoding.expert.toneMap": "톤 매핑",
-  "transcoding.expert.scaler": "스케일러",
-  "transcoding.expert.encoderParams": "인코더 매개변수",
-  "transcoding.expert.extraArgs": "추가 ffmpeg 인수",
-  "transcoding.expert.maxBitrateKbps": "최대 비트레이트(kbps)",
-  "transcoding.expert.bufferKbits": "레이트 버퍼(kbit)",
-  "transcoding.expert.deinterlace": "디인터레이스",
-  "transcoding.expert.bitrateKbps": "비트레이트(kbps)",
-  "transcoding.expert.vbr": "VBR 모드",
-  "transcoding.expert.frameDuration": "프레임 길이",
-  "transcoding.expert.application": "애플리케이션",
-  "transcoding.expert.downmix": "다운믹스",
-  "transcoding.expert.loudness": "라우드니스",
-  "transcoding.expert.trackRule": "트랙 규칙",
   "transcoding.expert.speed": "속도",
   "transcoding.expert.quantizer": "양자화 값",
   "transcoding.expert.tiles": "타일",
   "transcoding.expert.minKeyframeInterval": "최소 키프레임 간격",
   "transcoding.expert.maxKeyframeInterval": "최대 키프레임 간격",
   "transcoding.expert.lowLatency": "저지연",
-  "transcoding.expert.encoderDefault": "인코더 기본값",
   "transcoding.refusal.audioBitrateNotOffered":
     "해당 오디오 비트레이트는 제공되지 않습니다.",
   "transcoding.refusal.expertSettingsForOtherEncoder":

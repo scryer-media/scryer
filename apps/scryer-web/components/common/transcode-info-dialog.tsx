@@ -20,12 +20,7 @@ import {
 } from "@/lib/graphql/transcoding";
 import { useSessionUser } from "@/lib/hooks/use-auth";
 import { copyText } from "@/lib/utils/clipboard";
-import {
-  AUDIO_FFMPEG_KEYS,
-  RAV1E_KEYS,
-  VIDEO_FFMPEG_KEYS,
-  expertEntries,
-} from "@/lib/utils/transcode-record-rows";
+import { RAV1E_KEYS, expertEntries } from "@/lib/utils/transcode-record-rows";
 import { APP_PERMISSIONS, hasAppPermission } from "@/lib/utils/permissions";
 import {
   transcodeErrorMessage,
@@ -281,10 +276,14 @@ function profileRows(record: TranscodeRecord, t: Translate): Row[] {
   const { profile } = record;
   return [
     { label: t("transcoding.record.profile"), value: profile.name },
-    {
-      label: t("transcoding.field.level"),
-      value: t(`transcoding.level.${profile.level}`),
-    },
+    ...(profile.level
+      ? [
+          {
+            label: t("transcoding.field.level"),
+            value: t(`transcoding.level.${profile.level}`),
+          },
+        ]
+      : []),
     {
       label: t("transcoding.record.runsOn"),
       value: t(`transcoding.encoder.${profile.encoder}`),
@@ -357,7 +356,6 @@ function videoRows(
       label: t("transcoding.field.byContent"),
       value: video.byContent ? t("label.yes") : t("label.no"),
     },
-    ...expertRows(video.ffmpeg, VIDEO_FFMPEG_KEYS, t),
     ...expertRows(video.rav1E, RAV1E_KEYS, t, {
       tune: "transcoding.rav1eTune",
     }),
@@ -404,7 +402,6 @@ function audioRows(
       label: t("transcoding.field.languages"),
       value: t(`transcoding.audioLanguages.${audio.languages}`),
     },
-    ...expertRows(audio.ffmpeg, AUDIO_FFMPEG_KEYS, t),
   );
   return rows;
 }

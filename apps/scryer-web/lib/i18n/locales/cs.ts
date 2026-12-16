@@ -15324,18 +15324,61 @@ const cs: LocaleDictionary = {
   "transcoding.profile.deleteHelp":
     "Profil překódování bude smazán. Tuto akci nelze vrátit.",
   "transcoding.profile.deleteTitle": "Smazat {{name}}?",
-  "transcoding.profile.edit": "Upravit",
   "transcoding.profile.empty": "Zatím žádné profily překódování.",
-  "transcoding.profile.intro":
-    "Profil překódování určuje, jak soubor převést. Chcete-li ho použít, vyberte ho v profilu kvality.",
-  "transcoding.profile.mkvNote": "Kódované soubory se zapisují jako MKV.",
   "transcoding.profile.new": "Nový profil",
-  "transcoding.profile.notWholeNumber": "{{field}} musí být celé číslo.",
   "transcoding.profile.saved": "Profil překódování byl uložen.",
-  "transcoding.profile.remux":
-    "Remux: video i zvuk se beze změny zkopírují do souboru Matroska. Nic se znovu nekóduje.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video se zkopíruje beze změny.",
+  "transcoding.profile.title": "Profily překódování",
+  "transcoding.profile.editTitle": "Upravit profil překódování",
+  "transcoding.profile.usedBy": "Používá",
+  "transcoding.profile.rules": "Pravidla:",
+  "transcoding.profile.notUsed": "Nepoužito",
+  "transcoding.profile.copiedUnchanged": "Zkopírováno beze změny",
+  "transcoding.profile.customArguments": "Vlastní argumenty",
+  "transcoding.profile.qualityValue": "Kvalita {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Video i zvuk jsou vypnuté, takže tento profil by nic nezměnil. Chcete-li disk zkopírovat beze změny, zvolte Remux.",
+  "transcoding.profile.kind.ENCODE": "Kódovat",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Znovu zakódovat video, zvuk nebo obojí.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Zkopírovat disk Blu-ray do jednoho souboru MKV. Nic se znovu nekóduje a ostatní soubory zůstanou beze změny.",
+  "transcoding.profile.videoOffHelp": "Vypnuto zkopíruje video beze změny.",
+  "transcoding.profile.audioOffHelp":
+    "Vypnuto zkopíruje každou zvukovou stopu beze změny.",
+  "transcoding.profile.appliesTo": "Platí pro",
+  "transcoding.profile.blurayDiscs": "Disky Blu-ray",
+  "transcoding.profile.remuxDiscs": "Zkopírováno do jednoho MKV",
+  "transcoding.profile.otherFiles": "Každý jiný soubor",
+  "transcoding.profile.otherFilesLeft": "Zůstane, jak je",
+  "transcoding.profile.discFirst": "Nejprve",
+  "transcoding.profile.discFirstValue":
+    "Hlavní titul se zkopíruje do jednoho MKV",
+  "transcoding.profile.discThen": "Poté",
+  "transcoding.profile.discThenEncode": "Zakódováno podle nastavení výše",
+  "transcoding.profile.discThenRemux":
+    "Ponecháno, jak bylo zkopírováno, v původním kodeku",
+  "transcoding.profile.discAlwaysKept": "Vždy zachováno",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD a DTS-HD",
+  "transcoding.profile.discLpcm": "Zvuk LPCM",
+  "transcoding.profile.discLpcmValue": "Uloženo jako FLAC",
+  "transcoding.field.output": "Výstup",
+  "transcoding.hardware.setByArguments": "Určeno argumenty videa",
+  "transcoding.help.hardware":
+    "Upřednostnit GPU kóduje na GPU, a na CPU, když žádné GPU úlohu nepřevezme. Vyžadovat GPU kóduje jen na GPU.",
+  "transcoding.expert.videoArguments": "Argumenty videa",
+  "transcoding.expert.audioArguments": "Argumenty zvuku",
+  "transcoding.expert.commandLine": "Příkazový řádek",
+  "transcoding.expert.test": "Otestovat",
+  "transcoding.expert.testMachine": "Otestovat na",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg Scryeru",
+  "transcoding.expert.noTestMachine":
+    "Není na čem testovat. Zapněte ffmpeg Scryeru, přidejte SSH hostitele nebo připojte worker.",
+  "transcoding.expert.testPassed":
+    "Úspěch na {{machine}}: snímků {{frames}}, za {{seconds}} s",
+  "transcoding.expert.testFailed": "Selhalo na {{machine}}",
   "transcoding.qualityProfile.help":
     "Převádět soubory získané tímto profilem kvality pomocí profilu překódování.",
   "transcoding.qualityProfile.noProfiles":
@@ -15481,8 +15524,6 @@ const cs: LocaleDictionary = {
   "transcoding.field.channels": "Kanály",
   "transcoding.field.effort": "Úsilí",
   "transcoding.field.encoder": "Kodér",
-  "transcoding.field.ffmpegAudio": "Nastavení zvuku ffmpeg",
-  "transcoding.field.ffmpegVideo": "Nastavení videa ffmpeg",
   "transcoding.field.format": "Formát",
   "transcoding.field.hardware": "Hardware",
   "transcoding.field.byContent": "Volit nastavení kodéru podle typu obsahu",
@@ -15498,14 +15539,12 @@ const cs: LocaleDictionary = {
     "Větší úsilí vytvoří menší soubor při stejné kvalitě, ale trvá déle.",
   "transcoding.help.byContent":
     "Scryer rozliší anime a animaci od hraného obsahu a přidá ladění kodéru určené pro takový obraz. Kvalita, datový tok a rychlost zůstávají podle nastavení.",
-  "transcoding.help.expertBlank":
-    "Ponechte pole prázdné, chcete-li použít výchozí hodnotu kodéru.",
   "transcoding.help.qualityScale": "10 je nejvyšší kvalita a největší soubor.",
   "transcoding.help.audioOpus": "Zvuk se kóduje do formátu Opus.",
   "transcoding.help.resolution":
     "Volba Stejné jako zdroj zachová původní velikost obrazu.",
   "transcoding.help.simpleVideo":
-    "Na úrovni Jednoduchá se HDR řeší automaticky a Scryer zvolí bitovou hloubku, úsilí i hardware.",
+    "Na úrovni Jednoduchá se HDR řeší automaticky a Scryer zvolí bitovou hloubku a úsilí.",
   "transcoding.encoder.REMOTE_WORKER": "Vzdálený worker",
   "transcoding.encoder.IN_SCRYER": "Ve Scryeru",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15518,9 +15557,8 @@ const cs: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Vyberte předvolbu kvality; zbytek zvolí Scryer.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Nastavte kvalitu od 1 do 10 a zvolte HDR, bitovou hloubku, úsilí a hardware.",
-  "transcoding.levelHelp.EXPERT":
-    "Vše z úrovně Pokročilá a navíc vlastní nastavení kodéru.",
+    "Nastavte kvalitu od 1 do 10 a zvolte HDR, bitovou hloubku a úsilí.",
+  "transcoding.levelHelp.EXPERT": "Argumenty ffmpeg napište sami.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Stejné jako zdroj",
@@ -15543,7 +15581,7 @@ const cs: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normální",
   "transcoding.effort.FAST": "Rychlé (větší soubor)",
   "transcoding.hardware.PREFER_GPU": "Upřednostnit GPU",
-  "transcoding.hardware.GPU_ONLY": "Pouze GPU",
+  "transcoding.hardware.GPU_ONLY": "Vyžadovat GPU",
   "transcoding.hardware.CPU_ONLY": "Pouze CPU",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Převést každou stopu",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Přidat stereo stopu",
@@ -15559,27 +15597,8 @@ const cs: LocaleDictionary = {
     "Původní a preferované jazyky",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psychovizuální",
-  "transcoding.expert.encoder": "Kodér",
-  "transcoding.expert.crf": "CRF (konstantní kvalita)",
-  "transcoding.expert.preset": "Předvolba",
   "transcoding.expert.filmGrain": "Filmové zrno",
   "transcoding.expert.tune": "Ladění",
-  "transcoding.expert.keyframeInterval": "Interval klíčových snímků",
-  "transcoding.expert.pixelFormat": "Formát pixelů",
-  "transcoding.expert.toneMap": "Mapování tónů",
-  "transcoding.expert.scaler": "Škálovač",
-  "transcoding.expert.encoderParams": "Parametry kodéru",
-  "transcoding.expert.extraArgs": "Další argumenty ffmpeg",
-  "transcoding.expert.maxBitrateKbps": "Maximální datový tok (kbps)",
-  "transcoding.expert.bufferKbits": "Vyrovnávací paměť toku (kbit)",
-  "transcoding.expert.deinterlace": "Odstranit prokládání",
-  "transcoding.expert.bitrateKbps": "Datový tok (kbps)",
-  "transcoding.expert.vbr": "Režim VBR",
-  "transcoding.expert.frameDuration": "Délka rámce",
-  "transcoding.expert.application": "Typ použití",
-  "transcoding.expert.downmix": "Downmix",
-  "transcoding.expert.loudness": "Hlasitost",
-  "transcoding.expert.trackRule": "Pravidlo stop",
   "transcoding.expert.speed": "Rychlost",
   "transcoding.expert.quantizer": "Kvantizér",
   "transcoding.expert.tiles": "Dlaždice",
@@ -15588,7 +15607,6 @@ const cs: LocaleDictionary = {
   "transcoding.expert.maxKeyframeInterval":
     "Maximální interval klíčových snímků",
   "transcoding.expert.lowLatency": "Nízká latence",
-  "transcoding.expert.encoderDefault": "Výchozí kodéru",
   "transcoding.refusal.audioBitrateNotOffered":
     "Tento datový tok zvuku není k dispozici.",
   "transcoding.refusal.expertSettingsForOtherEncoder":

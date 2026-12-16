@@ -1,0 +1,737 @@
+import type { ReactNode } from "react";
+import { InfoHelp } from "@/components/common/info-help";
+import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/range-slider";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { ActionTooltip } from "@/components/ui/tooltip";
+import { useTranslate } from "@/lib/context/translate-context";
+import type { TranscodeEncoder } from "@/lib/graphql/transcoding";
+import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  TRANSCODE_AUDIO_ACTIONS,
+  TRANSCODE_AUDIO_BITRATES_PER_CHANNEL_KBPS,
+  TRANSCODE_AUDIO_CHANNELS,
+  TRANSCODE_AUDIO_LANGUAGES,
+  TRANSCODE_BIT_DEPTHS,
+  TRANSCODE_EFFORTS,
+  TRANSCODE_LEVELS,
+  TRANSCODE_LOSSLESS_AUDIO,
+  TRANSCODE_PROFILE_KINDS,
+  TRANSCODE_PROFILE_NAME_MAX_CHARS,
+  TRANSCODE_QUALITY_PRESETS,
+  TRANSCODE_QUALITY_SCALE_MAX,
+  TRANSCODE_QUALITY_SCALE_MIN,
+  audioFormatsFor,
+  hardwareChoicesFor,
+  hdrChoicesFor,
+  resolutionsFor,
+  transcodeExpertInput,
+  videoFormatsFor,
+  type AudioDraft,
+  type TranscodeProfileDraft,
+  type VideoDraft,
+} from "@/lib/utils/transcode-profile-form";
+import { TranscodeExpertCommand } from "./transcode-expert-command";
+
+export const EDITOR_ID = "settings-transcoding-profile-editor";
+
+const SECTION_CLASS =
+  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
+const SECTION_HEAD_CLASS =
+  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
+const PANEL_CLASS =
+  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+const FIELD_LABEL_CLASS = "mb-2 flex h-5 items-center gap-2";
+const ARGUMENTS_CLASS = "min-h-24 resize-y font-mono text-sm leading-[1.7]";
+
+function Field({
+  id,
+  label,
+  help,
+  className,
+  children,
+}: {
+  id: string;
+  label: string;
+  help?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <div className={FIELD_LABEL_CLASS}>
+        <Label htmlFor={id}>{label}</Label>
+        {help ? <InfoHelp text={help} ariaLabel={label} /> : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** A select over a fixed set of values. */
+function ChoiceField<T extends string | number>({
+  id,
+  label,
+  help,
+  value,
+  options,
+  optionLabel,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  help?: string;
+  value: T;
+  options: readonly T[];
+  optionLabel: (value: T) => string;
+  disabled: boolean;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <Field id={id} label={label} help={help}>
+      <Select
+        value={String(value)}
+        disabled={disabled || options.length < 2}
+        onValueChange={(next) => {
+          const match = options.find((option) => String(option) === next);
+          if (match !== undefined) onChange(match);
+        }}
+      >
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem
+              key={String(option)}
+              id={selectorId(id, "option", String(option))}
+              value={String(option)}
+            >
+              {optionLabel(option)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
+/** Two or three buttons of which one is chosen. */
+function ToggleGroup<T extends string>({
+  id,
+  label,
+  value,
+  options,
+  optionLabel,
+  optionHelp,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: T;
+  options: readonly T[];
+  optionLabel: (value: T) => string;
+  optionHelp: (value: T) => string;
+  disabled: boolean;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div
+      id={id}
+      role="group"
+      aria-label={label}
+      className="inline-flex max-w-full flex-wrap gap-1 rounded-md border border-border p-1"
+    >
+      {options.map((option) => (
+        <ActionTooltip key={option} content={optionHelp(option)}>
+          <Button
+            id={selectorId(id, option)}
+            type="button"
+            variant={option === value ? "default" : "ghost"}
+            aria-pressed={option === value}
+            disabled={disabled}
+            onClick={() => onChange(option)}
+          >
+            {optionLabel(option)}
+          </Button>
+        </ActionTooltip>
+      ))}
+    </div>
+  );
+}
+
+/** A panel with an on/off switch in its header; off hides the body. */
+function SwitchPanel({
+  id,
+  title,
+  help,
+  on,
+  disabled,
+  onChange,
+  children,
+}: {
+  id: string;
+  title: string;
+  help: string;
+  on: boolean;
+  disabled: boolean;
+  onChange: (on: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div id={id} className={`${PANEL_CLASS} overflow-hidden`}>
+      <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--scry-ink2)]">
+          {title}
+          <InfoHelp text={help} ariaLabel={title} />
+        </span>
+        <SettingsToggleSwitch
+          id={selectorId(id, "on")}
+          checked={on}
+          disabled={disabled}
+          ariaLabel={title}
+          onChange={onChange}
+        />
+      </div>
+      {on ? (
+        <div className="space-y-4 border-t border-[var(--scry-border3)] p-4">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function FactsBlock({
+  id,
+  title,
+  facts,
+}: {
+  id: string;
+  title: string;
+  facts: readonly (readonly [string, string])[];
+}) {
+  return (
+    <div id={id} className={`${PANEL_CLASS} overflow-hidden`}>
+      <div className="px-4 py-3 text-sm font-semibold text-[var(--scry-ink2)]">
+        {title}
+      </div>
+      <dl className="grid gap-x-8 gap-y-3 border-t border-[var(--scry-border3)] p-4 sm:grid-cols-2 lg:grid-cols-4">
+        {facts.map(([term, value]) => (
+          <div key={term} className="min-w-0 space-y-1">
+            <dt className="text-xs text-muted-foreground">{term}</dt>
+            <dd className="text-sm text-[var(--scry-ink2)]">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+export function TranscodeProfileEditor({
+  draft,
+  encoders,
+  disabled,
+  saving,
+  error,
+  onChange,
+  onChangeVideo,
+  onChangeAudio,
+  onSave,
+  onCancel,
+}: {
+  draft: TranscodeProfileDraft;
+  encoders: readonly TranscodeEncoder[];
+  disabled: boolean;
+  saving: boolean;
+  error: string | null;
+  onChange: (patch: Partial<TranscodeProfileDraft>) => void;
+  onChangeVideo: (patch: Partial<VideoDraft>) => void;
+  onChangeAudio: (patch: Partial<AudioDraft>) => void;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslate();
+  const id = (name: string) => selectorId(EDITOR_ID, name);
+  const encode = draft.kind === "ENCODE";
+  const { level, video, audio } = draft;
+  const simple = level === "SIMPLE";
+  const expert = level === "EXPERT";
+  const remote = draft.encoder === "REMOTE_WORKER";
+  const nameLabel = t("label.name");
+
+  return (
+    <section id={EDITOR_ID} className={SECTION_CLASS}>
+      <div className={SECTION_HEAD_CLASS}>
+        <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--scry-ink2)]">
+          {draft.id
+            ? t("transcoding.profile.editTitle")
+            : t("transcoding.profile.new")}
+        </h2>
+      </div>
+      <div className="space-y-4 p-4 sm:p-5">
+        <div className={`${PANEL_CLASS} p-4`}>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field id={id("name")} label={nameLabel}>
+              <Input
+                id={id("name")}
+                value={draft.name}
+                maxLength={TRANSCODE_PROFILE_NAME_MAX_CHARS}
+                disabled={disabled}
+                onChange={(event) => onChange({ name: event.target.value })}
+              />
+            </Field>
+            <div>
+              <div className={FIELD_LABEL_CLASS}>
+                <Label>{t("transcoding.field.output")}</Label>
+              </div>
+              <ToggleGroup
+                id={id("kind")}
+                label={t("transcoding.field.output")}
+                value={draft.kind}
+                options={TRANSCODE_PROFILE_KINDS}
+                optionLabel={(kind) => t(`transcoding.profile.kind.${kind}`)}
+                optionHelp={(kind) => t(`transcoding.profile.kindHelp.${kind}`)}
+                disabled={disabled}
+                onChange={(kind) => onChange({ kind })}
+              />
+            </div>
+            {encode && remote ? (
+              expert ? (
+                <Field
+                  id={id("hardware")}
+                  label={t("transcoding.field.hardware")}
+                >
+                  <div className="pointer-events-none opacity-50">
+                    <Select value="ARGUMENTS" disabled>
+                      <SelectTrigger id={id("hardware")}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ARGUMENTS">
+                          {t("transcoding.hardware.setByArguments")}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </Field>
+              ) : (
+                <ChoiceField
+                  id={id("hardware")}
+                  label={t("transcoding.field.hardware")}
+                  help={t("transcoding.help.hardware")}
+                  value={video.hardware}
+                  options={hardwareChoicesFor(draft.encoder)}
+                  optionLabel={(value) => t(`transcoding.hardware.${value}`)}
+                  disabled={disabled}
+                  onChange={(hardware) => onChangeVideo({ hardware })}
+                />
+              )
+            ) : null}
+            {encode && encoders.length > 1 ? (
+              <ChoiceField
+                id={id("encoder")}
+                label={t("transcoding.field.encoder")}
+                help={t(`transcoding.encoderHelp.${draft.encoder}`)}
+                value={draft.encoder}
+                options={encoders}
+                optionLabel={(value) => t(`transcoding.encoder.${value}`)}
+                disabled={disabled}
+                onChange={(encoder) => onChange({ encoder })}
+              />
+            ) : null}
+          </div>
+        </div>
+
+        {encode ? (
+          <div className="overflow-hidden rounded-[12px] border border-[var(--scry-line2)]">
+            <div className="flex justify-center px-4 pt-4">
+              <ToggleGroup
+                id={id("level")}
+                label={t("transcoding.field.level")}
+                value={level}
+                options={TRANSCODE_LEVELS}
+                optionLabel={(value) => t(`transcoding.level.${value}`)}
+                optionHelp={(value) => t(`transcoding.levelHelp.${value}`)}
+                disabled={disabled}
+                onChange={(next) => onChange({ level: next })}
+              />
+            </div>
+            <div className="space-y-4 p-4">
+              <SwitchPanel
+                id={id("video")}
+                title={t("transcoding.profile.video")}
+                help={t("transcoding.profile.videoOffHelp")}
+                on={draft.videoOn}
+                disabled={disabled}
+                onChange={(videoOn) => onChange({ videoOn })}
+              >
+                {expert ? (
+                  <Field
+                    id={id("video-arguments")}
+                    label={t("transcoding.expert.videoArguments")}
+                  >
+                    <Textarea
+                      id={id("video-arguments")}
+                      className={ARGUMENTS_CLASS}
+                      spellCheck={false}
+                      value={draft.videoArguments}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        onChange({ videoArguments: event.target.value })
+                      }
+                    />
+                  </Field>
+                ) : (
+                  <VideoFields
+                    draft={draft}
+                    disabled={disabled}
+                    onChangeVideo={onChangeVideo}
+                  />
+                )}
+              </SwitchPanel>
+              <SwitchPanel
+                id={id("audio")}
+                title={t("transcoding.profile.audio")}
+                help={t("transcoding.profile.audioOffHelp")}
+                on={draft.audioOn}
+                disabled={disabled}
+                onChange={(audioOn) => onChange({ audioOn })}
+              >
+                {expert ? (
+                  <Field
+                    id={id("audio-arguments")}
+                    label={t("transcoding.expert.audioArguments")}
+                  >
+                    <Textarea
+                      id={id("audio-arguments")}
+                      className={ARGUMENTS_CLASS}
+                      spellCheck={false}
+                      value={draft.audioArguments}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        onChange({ audioArguments: event.target.value })
+                      }
+                    />
+                  </Field>
+                ) : (
+                  <AudioFields
+                    audio={audio}
+                    simple={simple}
+                    disabled={disabled}
+                    onChangeAudio={onChangeAudio}
+                  />
+                )}
+              </SwitchPanel>
+              {expert ? (
+                <TranscodeExpertCommand
+                  idPrefix={id("expert")}
+                  expert={transcodeExpertInput(draft)}
+                  disabled={disabled}
+                />
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <FactsBlock
+            id={id("applies-to")}
+            title={t("transcoding.profile.appliesTo")}
+            facts={[
+              [
+                t("transcoding.profile.blurayDiscs"),
+                t("transcoding.profile.remuxDiscs"),
+              ],
+              [
+                t("transcoding.profile.otherFiles"),
+                t("transcoding.profile.otherFilesLeft"),
+              ],
+            ]}
+          />
+        )}
+
+        <FactsBlock
+          id={id("bluray")}
+          title={t("transcoding.profile.blurayDiscs")}
+          facts={[
+            [
+              t("transcoding.profile.discFirst"),
+              t("transcoding.profile.discFirstValue"),
+            ],
+            [
+              t("transcoding.profile.discThen"),
+              encode
+                ? t("transcoding.profile.discThenEncode")
+                : t("transcoding.profile.discThenRemux"),
+            ],
+            [
+              t("transcoding.profile.discAlwaysKept"),
+              t("transcoding.profile.discAlwaysKeptValue"),
+            ],
+            [
+              t("transcoding.profile.discLpcm"),
+              t("transcoding.profile.discLpcmValue"),
+            ],
+          ]}
+        />
+
+        {error ? (
+          <p id={id("error")} role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex justify-end gap-2 border-t border-[var(--scry-border3)] bg-[var(--scry-inset)] px-4 py-3">
+        <Button
+          id={id("cancel")}
+          type="button"
+          variant="secondary"
+          disabled={saving}
+          onClick={onCancel}
+        >
+          {t("label.cancel")}
+        </Button>
+        <Button
+          id={id("save")}
+          type="button"
+          disabled={disabled || draft.name.trim() === ""}
+          onClick={onSave}
+        >
+          {t("label.save")}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function VideoFields({
+  draft,
+  disabled,
+  onChangeVideo,
+}: {
+  draft: TranscodeProfileDraft;
+  disabled: boolean;
+  onChangeVideo: (patch: Partial<VideoDraft>) => void;
+}) {
+  const t = useTranslate();
+  const id = (name: string) => selectorId(EDITOR_ID, name);
+  const { video, level, encoder } = draft;
+  const simple = level === "SIMPLE";
+  const qualityLabel = t("transcoding.field.quality");
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ChoiceField
+          id={id("format")}
+          label={t("transcoding.field.format")}
+          value={video.format}
+          options={videoFormatsFor(encoder)}
+          optionLabel={(value) => t(`transcoding.videoFormat.${value}`)}
+          disabled={disabled}
+          onChange={(format) => onChangeVideo({ format })}
+        />
+        <ChoiceField
+          id={id("resolution")}
+          label={t("transcoding.field.resolution")}
+          help={t("transcoding.help.resolution")}
+          value={video.resolution}
+          options={resolutionsFor(level)}
+          optionLabel={(value) => t(`transcoding.resolution.${value}`)}
+          disabled={disabled}
+          onChange={(resolution) => onChangeVideo({ resolution })}
+        />
+        {simple ? (
+          <ChoiceField
+            id={id("quality")}
+            label={t("transcoding.field.quality")}
+            help={t("transcoding.help.simpleVideo")}
+            value={video.qualityPreset}
+            options={TRANSCODE_QUALITY_PRESETS}
+            optionLabel={(value) => t(`transcoding.qualityPreset.${value}`)}
+            disabled={disabled}
+            onChange={(qualityPreset) => onChangeVideo({ qualityPreset })}
+          />
+        ) : (
+          <Field
+            id={id("quality-scale")}
+            label={qualityLabel}
+            help={t("transcoding.help.qualityScale")}
+          >
+            <div className="flex h-10 items-center gap-3">
+              <Slider
+                id={id("quality-scale")}
+                ariaLabel={qualityLabel}
+                min={TRANSCODE_QUALITY_SCALE_MIN}
+                max={TRANSCODE_QUALITY_SCALE_MAX}
+                value={video.qualityScale}
+                disabled={disabled}
+                onValueChange={(qualityScale) =>
+                  onChangeVideo({ qualityScale })
+                }
+                className="flex-1"
+              />
+              <span className="w-5 shrink-0 text-right text-sm font-medium text-[var(--scry-ink2)]">
+                {video.qualityScale}
+              </span>
+            </div>
+          </Field>
+        )}
+        {simple ? null : (
+          <>
+            <ChoiceField
+              id={id("hdr")}
+              label={t("transcoding.field.hdr")}
+              value={video.hdr}
+              options={hdrChoicesFor(level, video.hdr)}
+              optionLabel={(value) => t(`transcoding.hdr.${value}`)}
+              disabled={disabled}
+              onChange={(hdr) => onChangeVideo({ hdr })}
+            />
+            <ChoiceField
+              id={id("bit-depth")}
+              label={t("transcoding.field.bitDepth")}
+              value={video.bitDepth}
+              options={TRANSCODE_BIT_DEPTHS}
+              optionLabel={(value) => t(`transcoding.bitDepth.${value}`)}
+              disabled={disabled}
+              onChange={(bitDepth) => onChangeVideo({ bitDepth })}
+            />
+            <ChoiceField
+              id={id("effort")}
+              label={t("transcoding.field.effort")}
+              help={t("transcoding.help.effort")}
+              value={video.effort}
+              options={TRANSCODE_EFFORTS}
+              optionLabel={(value) => t(`transcoding.effort.${value}`)}
+              disabled={disabled}
+              onChange={(effort) => onChangeVideo({ effort })}
+            />
+          </>
+        )}
+      </div>
+      {simple ? null : (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={id("by-content")}
+            checked={video.byContent}
+            disabled={disabled}
+            onCheckedChange={(checked) =>
+              onChangeVideo({ byContent: checked === true })
+            }
+          />
+          <Label htmlFor={id("by-content")}>
+            {t("transcoding.field.byContent")}
+          </Label>
+          <InfoHelp
+            text={t("transcoding.help.byContent")}
+            ariaLabel={t("transcoding.field.byContent")}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+function AudioFields({
+  audio,
+  simple,
+  disabled,
+  onChangeAudio,
+}: {
+  audio: AudioDraft;
+  simple: boolean;
+  disabled: boolean;
+  onChangeAudio: (patch: Partial<AudioDraft>) => void;
+}) {
+  const t = useTranslate();
+  const id = (name: string) => selectorId(EDITOR_ID, name);
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ChoiceField
+        id={id("audio-action")}
+        label={t("transcoding.field.audioAction")}
+        help={t("transcoding.help.audioOpus")}
+        value={audio.action}
+        options={TRANSCODE_AUDIO_ACTIONS}
+        optionLabel={(value) => t(`transcoding.audioAction.${value}`)}
+        disabled={disabled}
+        onChange={(action) => onChangeAudio({ action })}
+      />
+      {audioFormatsFor(audio.format).length > 1 ? (
+        <ChoiceField
+          id={id("audio-format")}
+          label={t("transcoding.field.format")}
+          value={audio.format}
+          options={audioFormatsFor(audio.format)}
+          optionLabel={(value) => t(`transcoding.audioFormat.${value}`)}
+          disabled={disabled}
+          onChange={(format) => onChangeAudio({ format })}
+        />
+      ) : null}
+      {simple ? (
+        <ChoiceField
+          id={id("audio-quality")}
+          label={t("transcoding.field.quality")}
+          value={audio.qualityPreset}
+          options={TRANSCODE_QUALITY_PRESETS}
+          optionLabel={(value) => t(`transcoding.qualityPreset.${value}`)}
+          disabled={disabled}
+          onChange={(qualityPreset) => onChangeAudio({ qualityPreset })}
+        />
+      ) : (
+        <>
+          <ChoiceField
+            id={id("audio-bitrate")}
+            label={t("transcoding.field.bitratePerChannel")}
+            value={audio.bitratePerChannelKbps}
+            options={TRANSCODE_AUDIO_BITRATES_PER_CHANNEL_KBPS}
+            optionLabel={(value) => `${value} kbps`}
+            disabled={disabled}
+            onChange={(bitratePerChannelKbps) =>
+              onChangeAudio({ bitratePerChannelKbps })
+            }
+          />
+          <ChoiceField
+            id={id("audio-channels")}
+            label={t("transcoding.field.channels")}
+            value={audio.channels}
+            options={TRANSCODE_AUDIO_CHANNELS}
+            optionLabel={(value) => t(`transcoding.audioChannels.${value}`)}
+            disabled={disabled}
+            onChange={(channels) => onChangeAudio({ channels })}
+          />
+          <ChoiceField
+            id={id("audio-lossless")}
+            label={t("transcoding.field.lossless")}
+            value={audio.lossless}
+            options={TRANSCODE_LOSSLESS_AUDIO}
+            optionLabel={(value) => t(`transcoding.lossless.${value}`)}
+            disabled={disabled}
+            onChange={(lossless) => onChangeAudio({ lossless })}
+          />
+          <ChoiceField
+            id={id("audio-languages")}
+            label={t("transcoding.field.languages")}
+            value={audio.languages}
+            options={TRANSCODE_AUDIO_LANGUAGES}
+            optionLabel={(value) => t(`transcoding.audioLanguages.${value}`)}
+            disabled={disabled}
+            onChange={(languages) => onChangeAudio({ languages })}
+          />
+        </>
+      )}
+    </div>
+  );
+}

@@ -15829,19 +15829,61 @@ const ro: LocaleDictionary = {
   "transcoding.profile.deleteHelp":
     "Profilul de transcodare este șters. Acțiunea nu poate fi anulată.",
   "transcoding.profile.deleteTitle": "Ștergeți {{name}}?",
-  "transcoding.profile.edit": "Editează",
   "transcoding.profile.empty": "Încă niciun profil de transcodare.",
-  "transcoding.profile.intro":
-    "Un profil de transcodare spune cum se convertește un fișier. Alegeți-l într-un profil de calitate pentru a-l folosi.",
-  "transcoding.profile.mkvNote": "Codificările sunt scrise ca fișiere MKV.",
   "transcoding.profile.new": "Profil nou",
-  "transcoding.profile.notWholeNumber":
-    "{{field}} trebuie să fie un număr întreg.",
   "transcoding.profile.saved": "Profilul de transcodare a fost salvat.",
-  "transcoding.profile.remux":
-    "Remux: video și audio sunt copiate neschimbate într-un fișier Matroska. Nimic nu este recodificat.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video este copiat neschimbat.",
+  "transcoding.profile.title": "Profiluri de transcodare",
+  "transcoding.profile.editTitle": "Editează profilul de transcodare",
+  "transcoding.profile.usedBy": "Folosit de",
+  "transcoding.profile.rules": "Reguli:",
+  "transcoding.profile.notUsed": "Nefolosit",
+  "transcoding.profile.copiedUnchanged": "Copiat neschimbat",
+  "transcoding.profile.customArguments": "Argumente proprii",
+  "transcoding.profile.qualityValue": "Calitate {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Video și audio sunt ambele oprite, deci acest profil nu ar schimba nimic. Pentru a copia un disc neschimbat, alege Remux.",
+  "transcoding.profile.kind.ENCODE": "Codifică",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Recodifică video, audio sau pe amândouă.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Copiază un disc Blu-ray într-un singur fișier MKV. Nimic nu este recodificat, iar celelalte fișiere rămân neatinse.",
+  "transcoding.profile.videoOffHelp": "Oprit copiază video neschimbat.",
+  "transcoding.profile.audioOffHelp":
+    "Oprit copiază fiecare pistă audio neschimbată.",
+  "transcoding.profile.appliesTo": "Se aplică la",
+  "transcoding.profile.blurayDiscs": "Discuri Blu-ray",
+  "transcoding.profile.remuxDiscs": "Copiate într-un singur MKV",
+  "transcoding.profile.otherFiles": "Orice alt fișier",
+  "transcoding.profile.otherFilesLeft": "Rămâne cum este",
+  "transcoding.profile.discFirst": "Mai întâi",
+  "transcoding.profile.discFirstValue":
+    "Titlul principal este copiat într-un singur MKV",
+  "transcoding.profile.discThen": "Apoi",
+  "transcoding.profile.discThenEncode": "Codificat cu setările de mai sus",
+  "transcoding.profile.discThenRemux":
+    "Păstrat așa cum a fost copiat, în codecul original",
+  "transcoding.profile.discAlwaysKept": "Păstrate mereu",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD și DTS-HD",
+  "transcoding.profile.discLpcm": "Audio LPCM",
+  "transcoding.profile.discLpcmValue": "Stocat ca FLAC",
+  "transcoding.field.output": "Ieșire",
+  "transcoding.hardware.setByArguments": "Stabilit de argumentele video",
+  "transcoding.help.hardware":
+    "Preferă GPU codifică pe un GPU, iar pe CPU când niciun GPU nu poate prelua lucrarea. Necesită GPU codifică doar pe un GPU.",
+  "transcoding.expert.videoArguments": "Argumente video",
+  "transcoding.expert.audioArguments": "Argumente audio",
+  "transcoding.expert.commandLine": "Linie de comandă",
+  "transcoding.expert.test": "Testează",
+  "transcoding.expert.testMachine": "Testează pe",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg-ul Scryer",
+  "transcoding.expert.noTestMachine":
+    "Nicio mașină pe care să testezi. Pornește ffmpeg-ul Scryer, adaugă o gazdă SSH sau conectează un lucrător.",
+  "transcoding.expert.testPassed":
+    "Reușit pe {{machine}}: cadre {{frames}}, în {{seconds}} s",
+  "transcoding.expert.testFailed": "Eșuat pe {{machine}}",
   "transcoding.qualityProfile.help":
     "Convertiți cu un profil de transcodare fișierele aduse de acest profil de calitate.",
   "transcoding.qualityProfile.noProfiles":
@@ -15987,8 +16029,6 @@ const ro: LocaleDictionary = {
   "transcoding.field.channels": "Canale",
   "transcoding.field.effort": "Efort",
   "transcoding.field.encoder": "Codificator",
-  "transcoding.field.ffmpegAudio": "Setări audio ffmpeg",
-  "transcoding.field.ffmpegVideo": "Setări video ffmpeg",
   "transcoding.field.format": "Format",
   "transcoding.field.hardware": "Hardware",
   "transcoding.field.byContent":
@@ -16005,15 +16045,13 @@ const ro: LocaleDictionary = {
     "Mai mult efort produce un fișier mai mic la aceeași calitate și durează mai mult.",
   "transcoding.help.byContent":
     "Scryer deosebește anime-ul și animația de filmările reale și adaugă reglajele proprii ale codificatorului pentru acel tip de imagine. Calitatea, rata și viteza rămân cum au fost setate.",
-  "transcoding.help.expertBlank":
-    "Lăsați un câmp gol pentru a folosi valoarea implicită a codificatorului.",
   "transcoding.help.qualityScale":
     "10 este cea mai înaltă calitate și cel mai mare fișier.",
   "transcoding.help.audioOpus": "Sunetul este codificat în Opus.",
   "transcoding.help.resolution":
     "„La fel ca sursa” păstrează dimensiunea originală a cadrului.",
   "transcoding.help.simpleVideo":
-    "La nivelul „Simplu”, HDR este gestionat automat, iar Scryer alege adâncimea de biți, efortul și hardware-ul.",
+    "La Simplu, HDR este gestionat automat, iar Scryer alege adâncimea de biți și efortul.",
   "transcoding.encoder.REMOTE_WORKER": "Lucrător la distanță",
   "transcoding.encoder.IN_SCRYER": "În Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -16026,9 +16064,8 @@ const ro: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Alegeți o presetare de calitate; Scryer alege restul.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Setați calitatea de la 1 la 10 și alegeți HDR, adâncimea de biți, efortul și hardware-ul.",
-  "transcoding.levelHelp.EXPERT":
-    "Tot ce este în „Intermediar”, plus setările proprii ale codificatorului.",
+    "Setează calitatea de la 1 la 10 și alege HDR, adâncimea de biți și efortul.",
+  "transcoding.levelHelp.EXPERT": "Scrie singur argumentele ffmpeg.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "La fel ca sursa",
@@ -16051,7 +16088,7 @@ const ro: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normal",
   "transcoding.effort.FAST": "Rapid (fișier mai mare)",
   "transcoding.hardware.PREFER_GPU": "Preferă GPU",
-  "transcoding.hardware.GPU_ONLY": "Doar GPU",
+  "transcoding.hardware.GPU_ONLY": "Necesită GPU",
   "transcoding.hardware.CPU_ONLY": "Doar CPU",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Convertește fiecare pistă",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Adaugă o pistă stereo",
@@ -16067,34 +16104,14 @@ const ro: LocaleDictionary = {
     "Limba originală și limbile preferate",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psihovizual",
-  "transcoding.expert.encoder": "Codificator",
-  "transcoding.expert.crf": "CRF (calitate constantă)",
-  "transcoding.expert.preset": "Presetare",
   "transcoding.expert.filmGrain": "Granulație de film",
   "transcoding.expert.tune": "Reglaj",
-  "transcoding.expert.keyframeInterval": "Interval între cadre cheie",
-  "transcoding.expert.pixelFormat": "Format de pixel",
-  "transcoding.expert.toneMap": "Mapare de tonuri",
-  "transcoding.expert.scaler": "Scalare",
-  "transcoding.expert.encoderParams": "Parametri ai codificatorului",
-  "transcoding.expert.extraArgs": "Argumente ffmpeg suplimentare",
-  "transcoding.expert.maxBitrateKbps": "Bitrate maxim (kbps)",
-  "transcoding.expert.bufferKbits": "Buffer de rată (kbit)",
-  "transcoding.expert.deinterlace": "Deîntrețesere",
-  "transcoding.expert.bitrateKbps": "Bitrate (kbps)",
-  "transcoding.expert.vbr": "Mod VBR",
-  "transcoding.expert.frameDuration": "Durata cadrului",
-  "transcoding.expert.application": "Aplicație",
-  "transcoding.expert.downmix": "Downmix",
-  "transcoding.expert.loudness": "Intensitate sonoră",
-  "transcoding.expert.trackRule": "Regulă pentru piste",
   "transcoding.expert.speed": "Viteză",
   "transcoding.expert.quantizer": "Cuantizator",
   "transcoding.expert.tiles": "Tile-uri",
   "transcoding.expert.minKeyframeInterval": "Interval minim între cadre cheie",
   "transcoding.expert.maxKeyframeInterval": "Interval maxim între cadre cheie",
   "transcoding.expert.lowLatency": "Latență redusă",
-  "transcoding.expert.encoderDefault": "Implicit al codificatorului",
   "transcoding.refusal.audioBitrateNotOffered":
     "Acel bitrate audio nu este oferit.",
   "transcoding.refusal.expertSettingsForOtherEncoder":

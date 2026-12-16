@@ -15582,18 +15582,62 @@ const nl: LocaleDictionary = {
   "transcoding.profile.deleteHelp":
     "Het transcodeerprofiel wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
   "transcoding.profile.deleteTitle": "{{name}} verwijderen?",
-  "transcoding.profile.edit": "Bewerken",
   "transcoding.profile.empty": "Nog geen transcodeerprofielen.",
-  "transcoding.profile.intro":
-    "Een transcodeerprofiel bepaalt hoe een bestand wordt omgezet. Kies het in een kwaliteitsprofiel om het te gebruiken.",
-  "transcoding.profile.mkvNote": "Encodes worden als MKV-bestanden geschreven.",
   "transcoding.profile.new": "Nieuw profiel",
-  "transcoding.profile.notWholeNumber": "{{field}} moet een geheel getal zijn.",
   "transcoding.profile.saved": "Transcodeerprofiel opgeslagen.",
-  "transcoding.profile.remux":
-    "Remux: video en audio worden ongewijzigd naar een Matroska-bestand gekopieerd. Er wordt niets opnieuw gecodeerd.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video wordt ongewijzigd gekopieerd.",
+  "transcoding.profile.title": "Transcodeerprofielen",
+  "transcoding.profile.editTitle": "Transcodeerprofiel bewerken",
+  "transcoding.profile.usedBy": "Gebruikt door",
+  "transcoding.profile.rules": "Regels:",
+  "transcoding.profile.notUsed": "Niet gebruikt",
+  "transcoding.profile.copiedUnchanged": "Ongewijzigd gekopieerd",
+  "transcoding.profile.customArguments": "Eigen argumenten",
+  "transcoding.profile.qualityValue": "Kwaliteit {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Video en audio staan allebei uit, dus dit profiel zou niets veranderen. Kies Remux om een disc ongewijzigd te kopiëren.",
+  "transcoding.profile.kind.ENCODE": "Coderen",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "De video, de audio of beide opnieuw coderen.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Een Blu-ray-disc naar één MKV-bestand kopiëren. Er wordt niets opnieuw gecodeerd en andere bestanden blijven ongemoeid.",
+  "transcoding.profile.videoOffHelp": "Uit kopieert de video ongewijzigd.",
+  "transcoding.profile.audioOffHelp":
+    "Uit kopieert elk audiospoor ongewijzigd.",
+  "transcoding.profile.appliesTo": "Geldt voor",
+  "transcoding.profile.blurayDiscs": "Blu-ray-discs",
+  "transcoding.profile.remuxDiscs": "Naar één MKV gekopieerd",
+  "transcoding.profile.otherFiles": "Elk ander bestand",
+  "transcoding.profile.otherFilesLeft": "Blijft zoals het is",
+  "transcoding.profile.discFirst": "Eerst",
+  "transcoding.profile.discFirstValue":
+    "De hoofdtitel wordt naar één MKV gekopieerd",
+  "transcoding.profile.discThen": "Daarna",
+  "transcoding.profile.discThenEncode":
+    "Gecodeerd met de instellingen hierboven",
+  "transcoding.profile.discThenRemux":
+    "Behouden zoals gekopieerd, in de oorspronkelijke codec",
+  "transcoding.profile.discAlwaysKept": "Altijd behouden",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD en DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM-audio",
+  "transcoding.profile.discLpcmValue": "Opgeslagen als FLAC",
+  "transcoding.field.output": "Uitvoer",
+  "transcoding.hardware.setByArguments": "Bepaald door de videoargumenten",
+  "transcoding.help.hardware":
+    "GPU voorkeur codeert op een GPU, en op de CPU als geen GPU de taak kan nemen. GPU vereist codeert alleen op een GPU.",
+  "transcoding.expert.videoArguments": "Videoargumenten",
+  "transcoding.expert.audioArguments": "Audioargumenten",
+  "transcoding.expert.commandLine": "Opdrachtregel",
+  "transcoding.expert.test": "Testen",
+  "transcoding.expert.testMachine": "Testen op",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg van Scryer",
+  "transcoding.expert.noTestMachine":
+    "Geen machine om op te testen. Zet de ffmpeg van Scryer aan, voeg een SSH-host toe of verbind een worker.",
+  "transcoding.expert.testPassed":
+    "Geslaagd op {{machine}}: {{frames}} frames in {{seconds}} seconden",
+  "transcoding.expert.testFailed": "Mislukt op {{machine}}",
   "transcoding.qualityProfile.help":
     "Zet de bestanden die dit kwaliteitsprofiel binnenhaalt om met een transcodeerprofiel.",
   "transcoding.qualityProfile.noProfiles":
@@ -15739,8 +15783,6 @@ const nl: LocaleDictionary = {
   "transcoding.field.channels": "Kanalen",
   "transcoding.field.effort": "Inspanning",
   "transcoding.field.encoder": "Encoder",
-  "transcoding.field.ffmpegAudio": "ffmpeg-audio-instellingen",
-  "transcoding.field.ffmpegVideo": "ffmpeg-video-instellingen",
   "transcoding.field.format": "Formaat",
   "transcoding.field.hardware": "Hardware",
   "transcoding.field.byContent":
@@ -15757,15 +15799,13 @@ const nl: LocaleDictionary = {
     "Meer inspanning geeft een kleiner bestand bij dezelfde kwaliteit, maar duurt langer.",
   "transcoding.help.byContent":
     "Scryer onderscheidt anime en animatie van live-action en voegt de afstemming toe die de encoder zelf voor dat soort beeld biedt. Kwaliteit, bitrate en snelheid blijven zoals ingesteld.",
-  "transcoding.help.expertBlank":
-    "Laat een veld leeg om de standaardwaarde van de encoder te gebruiken.",
   "transcoding.help.qualityScale":
     "10 is de hoogste kwaliteit en het grootste bestand.",
   "transcoding.help.audioOpus": "Audio wordt gecodeerd als Opus.",
   "transcoding.help.resolution":
     "‘Zelfde als bron’ behoudt de oorspronkelijke beeldgrootte.",
   "transcoding.help.simpleVideo":
-    "Bij Eenvoudig wordt HDR automatisch afgehandeld en kiest Scryer de bitdiepte, inspanning en hardware.",
+    "Bij Eenvoudig wordt HDR automatisch afgehandeld en kiest Scryer de bitdiepte en inspanning.",
   "transcoding.encoder.REMOTE_WORKER": "Externe worker",
   "transcoding.encoder.IN_SCRYER": "In Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15778,9 +15818,8 @@ const nl: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Kies een kwaliteitsvoorinstelling; Scryer kiest de rest.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Stel de kwaliteit in van 1 tot 10 en kies HDR, bitdiepte, inspanning en hardware.",
-  "transcoding.levelHelp.EXPERT":
-    "Alles uit Gemiddeld, plus de eigen instellingen van de encoder.",
+    "Stel de kwaliteit in van 1 tot 10 en kies HDR, bitdiepte en inspanning.",
+  "transcoding.levelHelp.EXPERT": "Schrijf de ffmpeg-argumenten zelf.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Zelfde als bron",
@@ -15803,7 +15842,7 @@ const nl: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normaal",
   "transcoding.effort.FAST": "Snel (groter bestand)",
   "transcoding.hardware.PREFER_GPU": "GPU voorkeur",
-  "transcoding.hardware.GPU_ONLY": "Alleen GPU",
+  "transcoding.hardware.GPU_ONLY": "GPU vereist",
   "transcoding.hardware.CPU_ONLY": "Alleen CPU",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Elk spoor omzetten",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Stereospoor toevoegen",
@@ -15818,34 +15857,14 @@ const nl: LocaleDictionary = {
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "Originele en voorkeurstalen",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psychovisueel",
-  "transcoding.expert.encoder": "Encoder",
-  "transcoding.expert.crf": "CRF (constante kwaliteit)",
-  "transcoding.expert.preset": "Voorinstelling",
   "transcoding.expert.filmGrain": "Filmkorrel",
   "transcoding.expert.tune": "Afstemming",
-  "transcoding.expert.keyframeInterval": "Keyframe-interval",
-  "transcoding.expert.pixelFormat": "Pixelformaat",
-  "transcoding.expert.toneMap": "Tonemapping",
-  "transcoding.expert.scaler": "Schaler",
-  "transcoding.expert.encoderParams": "Encoderparameters",
-  "transcoding.expert.extraArgs": "Extra ffmpeg-argumenten",
-  "transcoding.expert.maxBitrateKbps": "Maximale bitrate (kbps)",
-  "transcoding.expert.bufferKbits": "Ratebuffer (kbit)",
-  "transcoding.expert.deinterlace": "Deïnterliniëren",
-  "transcoding.expert.bitrateKbps": "Bitrate (kbps)",
-  "transcoding.expert.vbr": "VBR-modus",
-  "transcoding.expert.frameDuration": "Frameduur",
-  "transcoding.expert.application": "Toepassing",
-  "transcoding.expert.downmix": "Downmix",
-  "transcoding.expert.loudness": "Luidheid",
-  "transcoding.expert.trackRule": "Spoorregel",
   "transcoding.expert.speed": "Snelheid",
   "transcoding.expert.quantizer": "Quantizer",
   "transcoding.expert.tiles": "Tegels",
   "transcoding.expert.minKeyframeInterval": "Minimaal keyframe-interval",
   "transcoding.expert.maxKeyframeInterval": "Maximaal keyframe-interval",
   "transcoding.expert.lowLatency": "Lage latentie",
-  "transcoding.expert.encoderDefault": "Encoderstandaard",
   "transcoding.refusal.audioBitrateNotOffered":
     "Die audiobitrate wordt niet aangeboden.",
   "transcoding.refusal.expertSettingsForOtherEncoder":

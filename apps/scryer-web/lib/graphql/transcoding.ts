@@ -23,35 +23,6 @@ export type Rav1eTune = "PSNR" | "PSYCHOVISUAL";
 /** What happens to the original file once its transcode is in the library. */
 export type TranscodeOriginal = "KEEP" | "DELETE";
 
-export type FfmpegVideoSettings = {
-  encoder: string | null;
-  crf: number | null;
-  preset: string | null;
-  filmGrain: number | null;
-  tune: string | null;
-  keyframeInterval: number | null;
-  pixelFormat: string | null;
-  toneMap: string | null;
-  scaler: string | null;
-  deinterlace: boolean;
-  encoderParams: string | null;
-  extraArgs: string | null;
-  maxBitrateKbps: number | null;
-  bufferKbits: number | null;
-};
-
-export type FfmpegAudioSettings = {
-  encoder: string | null;
-  bitrateKbps: number | null;
-  vbr: string | null;
-  frameDuration: string | null;
-  application: string | null;
-  downmix: string | null;
-  loudness: string | null;
-  trackRule: string | null;
-  extraArgs: string | null;
-};
-
 export type Rav1eSettings = {
   speed: number | null;
   quantizer: number | null;
@@ -73,7 +44,10 @@ export type TranscodeVideo = {
   effort: TranscodeEffort;
   hardware: TranscodeHardware;
   byContent: boolean;
-  ffmpeg: FfmpegVideoSettings | null;
+};
+
+/** A transcode record's video settings, which may carry rav1e's own. */
+export type TranscodeRecordVideo = TranscodeVideo & {
   rav1E: Rav1eSettings | null;
 };
 
@@ -85,16 +59,54 @@ export type TranscodeAudio = {
   channels: TranscodeAudioChannels;
   lossless: TranscodeLosslessAudio;
   languages: TranscodeAudioLanguages;
-  ffmpeg: FfmpegAudioSettings | null;
+};
+
+/** Whether a profile encodes, or copies a disc into one MKV unchanged. */
+export type TranscodeProfileKind = "ENCODE" | "REMUX";
+
+/** An Expert profile's own ffmpeg arguments; null or blank copies that side. */
+export type TranscodeExpert = {
+  videoArguments: string | null;
+  audioArguments: string | null;
 };
 
 export type TranscodeProfile = {
   id: string;
   name: string;
+  kind: TranscodeProfileKind;
   encoder: TranscodeEncoder;
-  level: TranscodeLevel;
+  /** Null for a Remux profile. */
+  level: TranscodeLevel | null;
   video: TranscodeVideo | null;
   audio: TranscodeAudio | null;
+  expert: TranscodeExpert | null;
+};
+
+/** A quality profile or rule that uses a transcode profile. */
+export type TranscodeProfileUser = { id: string; name: string };
+
+/** A transcode profile as the profiles table shows it, with what uses it. */
+export type TranscodeProfileRow = TranscodeProfile & {
+  usedBy: {
+    qualityProfiles: TranscodeProfileUser[];
+    rules: TranscodeProfileUser[];
+  };
+};
+
+/** One part of a command line; `fixed` parts are Scryer's own. */
+export type TranscodeCommandSegment = { text: string; fixed: boolean };
+
+/** The kinds of machine an Expert profile's arguments can be tested on. */
+export type TranscodeTestMachineKind =
+  "SCRYER_FFMPEG" | "SSH_HOST" | "REMOTE_WORKER";
+
+/** The result of a short test encode of an Expert profile's arguments. */
+export type TranscodeArgumentsTest = {
+  passed: boolean;
+  frames: number | null;
+  seconds: number | null;
+  errorOutput: string | null;
+  reason: string | null;
 };
 
 /** A quality profile's choice of transcode profile. */
@@ -369,27 +381,17 @@ export type TranscodeWorkers = {
 const PROFILE_FIELDS = `
     id
     name
+    kind
     encoder
     level
     video {
       format resolution qualityPreset qualityScale hdr bitDepth effort hardware
       byContent
-      ffmpeg {
-        encoder crf preset filmGrain tune keyframeInterval pixelFormat toneMap
-        scaler deinterlace encoderParams extraArgs maxBitrateKbps bufferKbits
-      }
-      rav1E {
-        speed quantizer tiles minKeyframeInterval maxKeyframeInterval tune
-        filmGrain lowLatency
-      }
     }
     audio {
       action format qualityPreset bitratePerChannelKbps channels lossless languages
-      ffmpeg {
-        encoder bitrateKbps vbr frameDuration application downmix loudness
-        trackRule extraArgs
-      }
-    }`;
+    }
+    expert { videoArguments audioArguments }`;
 
 const SETTINGS_FIELDS = `
     paused
@@ -422,10 +424,42 @@ const WORKER_FIELDS = `
     dispatchRefusalReason
     cpuThreads { mode count }`;
 
+/** The profiles table: every profile, what uses it, and the encoders offered. */
 export const transcodeProfilesQuery = `query TranscodeProfiles {
   transcodeProfiles {${PROFILE_FIELDS}
+    usedBy {
+      qualityProfiles { id name }
+      rules { id name }
+    }
   }
   transcodeProfileEncoders
+}`;
+
+/** The command line Scryer would run for an Expert profile's arguments. */
+export const transcodeCommandPreviewQuery = `query TranscodeCommandPreview($expert: TranscodeExpertInput!) {
+  transcodeCommandPreview(expert: $expert) {
+    segments { text fixed }
+  }
+}`;
+
+/** The machines an Expert profile's arguments can be tested on. */
+export const transcodeTestMachinesQuery = `query TranscodeTestMachines {
+  transcodeManagedFfmpeg { enabled }
+  transcodeSshHosts { id name isEnabled }
+  transcodeWorkers {
+    workers { id name connected }
+  }
+}`;
+
+/** A very short encode of a generated test pattern with the arguments given. */
+export const testTranscodeArgumentsMutation = `mutation TestTranscodeArguments($expert: TranscodeExpertInput!, $machine: TranscodeTestMachineInput!) {
+  testTranscodeArguments(expert: $expert, machine: $machine) {
+    passed
+    frames
+    seconds
+    errorOutput
+    reason
+  }
 }`;
 
 export type TranscodeRecordQualityKind = "PRESET" | "SCALE" | "FACTOR";
@@ -455,8 +489,8 @@ export type TranscodeRecord = {
   profile: {
     name: string;
     encoder: TranscodeEncoder;
-    level: TranscodeLevel;
-    video: TranscodeVideo | null;
+    level: TranscodeLevel | null;
+    video: TranscodeRecordVideo | null;
     audio: TranscodeAudio | null;
     revision: number;
   };
@@ -523,10 +557,6 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
       video {
         format resolution qualityPreset qualityScale hdr bitDepth effort hardware
         byContent
-        ffmpeg {
-          encoder crf preset filmGrain tune keyframeInterval pixelFormat toneMap
-          scaler deinterlace encoderParams extraArgs maxBitrateKbps bufferKbits
-        }
         rav1E {
           speed quantizer tiles minKeyframeInterval maxKeyframeInterval tune
           filmGrain lowLatency
@@ -534,10 +564,6 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
       }
       audio {
         action format qualityPreset bitratePerChannelKbps channels lossless languages
-        ffmpeg {
-          encoder bitrateKbps vbr frameDuration application downmix loudness
-          trackRule extraArgs
-        }
       }
     }
     choices {
@@ -720,13 +746,16 @@ export const transcodeWorkerCapabilitiesQuery = `query TranscodeWorkerCapabiliti
   }
 }`;
 
+/** Saving answers with the id alone; the table reloads to show what uses it. */
 export const createTranscodeProfileMutation = `mutation CreateTranscodeProfile($input: TranscodeProfileInput!) {
-  createTranscodeProfile(input: $input) {${PROFILE_FIELDS}
+  createTranscodeProfile(input: $input) {
+    id
   }
 }`;
 
 export const updateTranscodeProfileMutation = `mutation UpdateTranscodeProfile($id: ID!, $input: TranscodeProfileInput!) {
-  updateTranscodeProfile(id: $id, input: $input) {${PROFILE_FIELDS}
+  updateTranscodeProfile(id: $id, input: $input) {
+    id
   }
 }`;
 

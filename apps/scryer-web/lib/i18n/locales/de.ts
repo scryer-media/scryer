@@ -15727,18 +15727,60 @@ const de: LocaleDictionary = {
   "transcoding.profile.deleteHelp":
     "Das Transkodierungsprofil wird gelöscht. Dies kann nicht rückgängig gemacht werden.",
   "transcoding.profile.deleteTitle": "{{name}} löschen?",
-  "transcoding.profile.edit": "Bearbeiten",
   "transcoding.profile.empty": "Noch keine Transkodierungsprofile.",
-  "transcoding.profile.intro":
-    "Ein Transkodierungsprofil legt fest, wie eine Datei umgewandelt wird. Wählen Sie es in einem Qualitätsprofil aus, um es zu verwenden.",
-  "transcoding.profile.mkvNote": "Kodierte Dateien werden als MKV geschrieben.",
   "transcoding.profile.new": "Neues Profil",
-  "transcoding.profile.notWholeNumber": "{{field}} muss eine ganze Zahl sein.",
   "transcoding.profile.saved": "Transkodierungsprofil gespeichert.",
-  "transcoding.profile.remux":
-    "Remux: Video und Audio werden unverändert in eine Matroska-Datei kopiert. Nichts wird neu kodiert.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video wird unverändert kopiert.",
+  "transcoding.profile.title": "Transkodierungsprofile",
+  "transcoding.profile.editTitle": "Transkodierungsprofil bearbeiten",
+  "transcoding.profile.usedBy": "Verwendet von",
+  "transcoding.profile.rules": "Regeln:",
+  "transcoding.profile.notUsed": "Nicht verwendet",
+  "transcoding.profile.copiedUnchanged": "Unverändert kopiert",
+  "transcoding.profile.customArguments": "Eigene Argumente",
+  "transcoding.profile.qualityValue": "Qualität {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Video und Audio sind beide aus, dieses Profil würde also nichts ändern. Um eine Disc unverändert zu kopieren, wählen Sie Remux.",
+  "transcoding.profile.kind.ENCODE": "Kodieren",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Video, Audio oder beides neu kodieren.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Eine Blu-ray-Disc in eine einzige MKV-Datei kopieren. Nichts wird neu kodiert, und andere Dateien bleiben unberührt.",
+  "transcoding.profile.videoOffHelp": "Aus kopiert das Video unverändert.",
+  "transcoding.profile.audioOffHelp": "Aus kopiert jede Audiospur unverändert.",
+  "transcoding.profile.appliesTo": "Gilt für",
+  "transcoding.profile.blurayDiscs": "Blu-ray-Discs",
+  "transcoding.profile.remuxDiscs": "In eine MKV kopiert",
+  "transcoding.profile.otherFiles": "Jede andere Datei",
+  "transcoding.profile.otherFilesLeft": "Bleibt, wie sie ist",
+  "transcoding.profile.discFirst": "Zuerst",
+  "transcoding.profile.discFirstValue":
+    "Der Haupttitel wird in eine MKV kopiert",
+  "transcoding.profile.discThen": "Dann",
+  "transcoding.profile.discThenEncode": "Mit den obigen Einstellungen kodiert",
+  "transcoding.profile.discThenRemux":
+    "Wie kopiert behalten, im ursprünglichen Codec",
+  "transcoding.profile.discAlwaysKept": "Immer behalten",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD und DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM-Audio",
+  "transcoding.profile.discLpcmValue": "Als FLAC gespeichert",
+  "transcoding.field.output": "Ausgabe",
+  "transcoding.hardware.setByArguments": "Durch die Videoargumente festgelegt",
+  "transcoding.help.hardware":
+    "GPU bevorzugen kodiert auf einer GPU und auf der CPU, wenn keine GPU den Auftrag übernehmen kann. GPU erforderlich kodiert nur auf einer GPU.",
+  "transcoding.expert.videoArguments": "Videoargumente",
+  "transcoding.expert.audioArguments": "Audioargumente",
+  "transcoding.expert.commandLine": "Befehlszeile",
+  "transcoding.expert.test": "Testen",
+  "transcoding.expert.testMachine": "Testen auf",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg von Scryer",
+  "transcoding.expert.noTestMachine":
+    "Kein Rechner zum Testen. Schalten Sie das ffmpeg von Scryer ein, fügen Sie einen SSH-Host hinzu oder verbinden Sie einen Worker.",
+  "transcoding.expert.testPassed":
+    "Bestanden auf {{machine}}: {{frames}} Frames in {{seconds}} Sekunden",
+  "transcoding.expert.testFailed": "Fehlgeschlagen auf {{machine}}",
   "transcoding.qualityProfile.help":
     "Die von diesem Qualitätsprofil geholten Dateien mit einem Transkodierungsprofil umwandeln.",
   "transcoding.qualityProfile.noProfiles":
@@ -15885,8 +15927,6 @@ const de: LocaleDictionary = {
   "transcoding.field.channels": "Kanäle",
   "transcoding.field.effort": "Aufwand",
   "transcoding.field.encoder": "Encoder",
-  "transcoding.field.ffmpegAudio": "ffmpeg-Audioeinstellungen",
-  "transcoding.field.ffmpegVideo": "ffmpeg-Videoeinstellungen",
   "transcoding.field.format": "Format",
   "transcoding.field.hardware": "Hardware",
   "transcoding.field.byContent": "Encoder-Einstellungen nach Inhaltstyp wählen",
@@ -15902,15 +15942,13 @@ const de: LocaleDictionary = {
     "Mehr Aufwand ergibt bei gleicher Qualität eine kleinere Datei, dauert aber länger.",
   "transcoding.help.byContent":
     "Scryer unterscheidet Anime und Animation von Realfilm und ergänzt die Abstimmung, die der Encoder für diese Art von Bild selbst anbietet. Qualität, Rate und Geschwindigkeit bleiben wie eingestellt.",
-  "transcoding.help.expertBlank":
-    "Lassen Sie ein Feld leer, um den Standardwert des Encoders zu verwenden.",
   "transcoding.help.qualityScale":
     "10 ist die höchste Qualität und die größte Datei.",
   "transcoding.help.audioOpus": "Audio wird als Opus kodiert.",
   "transcoding.help.resolution":
     "„Wie Quelle“ behält die ursprüngliche Bildgröße bei.",
   "transcoding.help.simpleVideo":
-    "In der Stufe „Einfach“ wird HDR automatisch behandelt, und Scryer wählt Bittiefe, Aufwand und Hardware.",
+    "Bei Einfach wird HDR automatisch behandelt, und Scryer wählt Bittiefe und Aufwand.",
   "transcoding.encoder.REMOTE_WORKER": "Externer Worker",
   "transcoding.encoder.IN_SCRYER": "In Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15923,9 +15961,8 @@ const de: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Wählen Sie eine Qualitätsvorgabe; Scryer wählt den Rest.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Legen Sie die Qualität von 1 bis 10 fest und wählen Sie HDR, Bittiefe, Aufwand und Hardware.",
-  "transcoding.levelHelp.EXPERT":
-    "Alles aus „Fortgeschritten“ plus die eigenen Einstellungen des Encoders.",
+    "Legen Sie die Qualität von 1 bis 10 fest und wählen Sie HDR, Bittiefe und Aufwand.",
+  "transcoding.levelHelp.EXPERT": "Schreiben Sie die ffmpeg-Argumente selbst.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Wie Quelle",
@@ -15948,7 +15985,7 @@ const de: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normal",
   "transcoding.effort.FAST": "Schnell (größere Datei)",
   "transcoding.hardware.PREFER_GPU": "GPU bevorzugen",
-  "transcoding.hardware.GPU_ONLY": "Nur GPU",
+  "transcoding.hardware.GPU_ONLY": "GPU erforderlich",
   "transcoding.hardware.CPU_ONLY": "Nur CPU",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Jede Spur umwandeln",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Stereospur hinzufügen",
@@ -15964,34 +16001,14 @@ const de: LocaleDictionary = {
     "Originalsprache und bevorzugte Sprachen",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psychovisuell",
-  "transcoding.expert.encoder": "Encoder",
-  "transcoding.expert.crf": "CRF (konstante Qualität)",
-  "transcoding.expert.preset": "Voreinstellung",
   "transcoding.expert.filmGrain": "Filmkorn",
   "transcoding.expert.tune": "Abstimmung",
-  "transcoding.expert.keyframeInterval": "Keyframe-Intervall",
-  "transcoding.expert.pixelFormat": "Pixelformat",
-  "transcoding.expert.toneMap": "Tone-Mapping",
-  "transcoding.expert.scaler": "Skalierer",
-  "transcoding.expert.encoderParams": "Encoder-Parameter",
-  "transcoding.expert.extraArgs": "Zusätzliche ffmpeg-Argumente",
-  "transcoding.expert.maxBitrateKbps": "Maximale Bitrate (kbps)",
-  "transcoding.expert.bufferKbits": "Ratenpuffer (kbit)",
-  "transcoding.expert.deinterlace": "Deinterlacing",
-  "transcoding.expert.bitrateKbps": "Bitrate (kbps)",
-  "transcoding.expert.vbr": "VBR-Modus",
-  "transcoding.expert.frameDuration": "Frame-Dauer",
-  "transcoding.expert.application": "Anwendungstyp",
-  "transcoding.expert.downmix": "Downmix",
-  "transcoding.expert.loudness": "Lautheit",
-  "transcoding.expert.trackRule": "Spurregel",
   "transcoding.expert.speed": "Geschwindigkeit",
   "transcoding.expert.quantizer": "Quantisierer",
   "transcoding.expert.tiles": "Kacheln",
   "transcoding.expert.minKeyframeInterval": "Minimales Keyframe-Intervall",
   "transcoding.expert.maxKeyframeInterval": "Maximales Keyframe-Intervall",
   "transcoding.expert.lowLatency": "Niedrige Latenz",
-  "transcoding.expert.encoderDefault": "Encoder-Standard",
   "transcoding.refusal.audioBitrateNotOffered":
     "Diese Audio-Bitrate wird nicht angeboten.",
   "transcoding.refusal.expertSettingsForOtherEncoder":

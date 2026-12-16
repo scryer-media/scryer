@@ -15678,19 +15678,61 @@ const ru: LocaleDictionary = {
   "transcoding.profile.deleteHelp":
     "Профиль перекодирования будет удалён. Это действие нельзя отменить.",
   "transcoding.profile.deleteTitle": "Удалить {{name}}?",
-  "transcoding.profile.edit": "Изменить",
   "transcoding.profile.empty": "Профилей перекодирования пока нет.",
-  "transcoding.profile.intro":
-    "Профиль перекодирования задаёт, как преобразовать файл. Чтобы использовать его, выберите его в профиле качества.",
-  "transcoding.profile.mkvNote":
-    "Результаты кодирования записываются в файлы MKV.",
   "transcoding.profile.new": "Новый профиль",
-  "transcoding.profile.notWholeNumber": "{{field}}: нужно целое число.",
   "transcoding.profile.saved": "Профиль перекодирования сохранён.",
-  "transcoding.profile.remux":
-    "Ремукс: видео и аудио копируются без изменений в файл Matroska. Ничего не перекодируется.",
   "transcoding.profile.video": "Видео",
   "transcoding.profile.videoCopied": "Видео копируется без изменений.",
+  "transcoding.profile.title": "Профили перекодирования",
+  "transcoding.profile.editTitle": "Изменить профиль перекодирования",
+  "transcoding.profile.usedBy": "Используется",
+  "transcoding.profile.rules": "Правила:",
+  "transcoding.profile.notUsed": "Не используется",
+  "transcoding.profile.copiedUnchanged": "Копируется без изменений",
+  "transcoding.profile.customArguments": "Свои аргументы",
+  "transcoding.profile.qualityValue": "Качество {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Видео и аудио выключены, поэтому профиль ничего бы не изменил. Чтобы скопировать диск без изменений, выберите Ремукс.",
+  "transcoding.profile.kind.ENCODE": "Кодировать",
+  "transcoding.profile.kind.REMUX": "Ремукс",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Перекодировать видео, аудио или и то и другое.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Скопировать диск Blu-ray в один файл MKV. Ничего не перекодируется, а остальные файлы не затрагиваются.",
+  "transcoding.profile.videoOffHelp":
+    "Когда выключено, видео копируется без изменений.",
+  "transcoding.profile.audioOffHelp":
+    "Когда выключено, каждая звуковая дорожка копируется без изменений.",
+  "transcoding.profile.appliesTo": "Применяется к",
+  "transcoding.profile.blurayDiscs": "Диски Blu-ray",
+  "transcoding.profile.remuxDiscs": "Копируются в один MKV",
+  "transcoding.profile.otherFiles": "Любой другой файл",
+  "transcoding.profile.otherFilesLeft": "Остаётся как есть",
+  "transcoding.profile.discFirst": "Сначала",
+  "transcoding.profile.discFirstValue": "Основной фильм копируется в один MKV",
+  "transcoding.profile.discThen": "Затем",
+  "transcoding.profile.discThenEncode": "Кодируется с настройками выше",
+  "transcoding.profile.discThenRemux":
+    "Остаётся как скопирован, в исходном кодеке",
+  "transcoding.profile.discAlwaysKept": "Сохраняются всегда",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD и DTS-HD",
+  "transcoding.profile.discLpcm": "Аудио LPCM",
+  "transcoding.profile.discLpcmValue": "Хранится как FLAC",
+  "transcoding.field.output": "Результат",
+  "transcoding.hardware.setByArguments": "Задаётся аргументами видео",
+  "transcoding.help.hardware":
+    "Предпочитать GPU кодирует на GPU, а на CPU — когда ни один GPU не может взять задачу. Требовать GPU кодирует только на GPU.",
+  "transcoding.expert.videoArguments": "Аргументы видео",
+  "transcoding.expert.audioArguments": "Аргументы аудио",
+  "transcoding.expert.commandLine": "Командная строка",
+  "transcoding.expert.test": "Проверить",
+  "transcoding.expert.testMachine": "Проверить на",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg Scryer",
+  "transcoding.expert.noTestMachine":
+    "Не на чем проверить. Включите ffmpeg Scryer, добавьте SSH-хост или подключите обработчик.",
+  "transcoding.expert.testPassed":
+    "Успешно на {{machine}}: кадров: {{frames}}, время: {{seconds}} с",
+  "transcoding.expert.testFailed": "Ошибка на {{machine}}",
   "transcoding.qualityProfile.help":
     "Преобразовывать файлы, полученные по этому профилю качества, с помощью профиля перекодирования.",
   "transcoding.qualityProfile.noProfiles":
@@ -15834,8 +15876,6 @@ const ru: LocaleDictionary = {
   "transcoding.field.channels": "Каналы",
   "transcoding.field.effort": "Усилие",
   "transcoding.field.encoder": "Кодировщик",
-  "transcoding.field.ffmpegAudio": "Настройки аудио ffmpeg",
-  "transcoding.field.ffmpegVideo": "Настройки видео ffmpeg",
   "transcoding.field.format": "Формат",
   "transcoding.field.hardware": "Оборудование",
   "transcoding.field.byContent":
@@ -15852,15 +15892,13 @@ const ru: LocaleDictionary = {
     "Большее усилие даёт файл меньшего размера при том же качестве, но занимает больше времени.",
   "transcoding.help.byContent":
     "Scryer отличает аниме и анимацию от игрового видео и добавляет настройку, которую кодировщик предусматривает для такого изображения. Качество, битрейт и скорость остаются заданными.",
-  "transcoding.help.expertBlank":
-    "Оставьте поле пустым, чтобы использовать значение кодировщика по умолчанию.",
   "transcoding.help.qualityScale":
     "10 — наивысшее качество и самый большой файл.",
   "transcoding.help.audioOpus": "Звук кодируется в Opus.",
   "transcoding.help.resolution":
     "«Как в источнике» сохраняет исходный размер кадра.",
   "transcoding.help.simpleVideo":
-    "На уровне «Простой» HDR обрабатывается автоматически, а глубину цвета, усилие и оборудование выбирает Scryer.",
+    "На уровне Простой HDR обрабатывается автоматически, а глубину цвета и усилие выбирает Scryer.",
   "transcoding.encoder.REMOTE_WORKER": "Удалённый обработчик",
   "transcoding.encoder.IN_SCRYER": "В Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15873,9 +15911,8 @@ const ru: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Выберите пресет качества, остальное выберет Scryer.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Задайте качество от 1 до 10 и выберите HDR, глубину цвета, усилие и оборудование.",
-  "transcoding.levelHelp.EXPERT":
-    "Всё из уровня «Средний», плюс собственные настройки кодировщика.",
+    "Задайте качество от 1 до 10 и выберите HDR, глубину цвета и усилие.",
+  "transcoding.levelHelp.EXPERT": "Напишите аргументы ffmpeg сами.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Как в источнике",
@@ -15898,7 +15935,7 @@ const ru: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Обычно",
   "transcoding.effort.FAST": "Быстро (больший файл)",
   "transcoding.hardware.PREFER_GPU": "Предпочитать GPU",
-  "transcoding.hardware.GPU_ONLY": "Только GPU",
+  "transcoding.hardware.GPU_ONLY": "Требовать GPU",
   "transcoding.hardware.CPU_ONLY": "Только CPU",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Преобразовать каждую дорожку",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Добавить стереодорожку",
@@ -15914,27 +15951,8 @@ const ru: LocaleDictionary = {
     "Оригинальный и предпочитаемые языки",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Психовизуальная",
-  "transcoding.expert.encoder": "Кодировщик",
-  "transcoding.expert.crf": "CRF (постоянное качество)",
-  "transcoding.expert.preset": "Пресет",
   "transcoding.expert.filmGrain": "Плёночное зерно",
   "transcoding.expert.tune": "Настройка",
-  "transcoding.expert.keyframeInterval": "Интервал ключевых кадров",
-  "transcoding.expert.pixelFormat": "Формат пикселей",
-  "transcoding.expert.toneMap": "Тональная компрессия",
-  "transcoding.expert.scaler": "Масштабатор",
-  "transcoding.expert.encoderParams": "Параметры кодировщика",
-  "transcoding.expert.extraArgs": "Дополнительные аргументы ffmpeg",
-  "transcoding.expert.maxBitrateKbps": "Максимальный битрейт (кбит/с)",
-  "transcoding.expert.bufferKbits": "Буфер битрейта (кбит)",
-  "transcoding.expert.deinterlace": "Деинтерлейсинг",
-  "transcoding.expert.bitrateKbps": "Битрейт (кбит/с)",
-  "transcoding.expert.vbr": "Режим VBR",
-  "transcoding.expert.frameDuration": "Длительность кадра",
-  "transcoding.expert.application": "Тип применения",
-  "transcoding.expert.downmix": "Понижающее микширование",
-  "transcoding.expert.loudness": "Громкость",
-  "transcoding.expert.trackRule": "Правило дорожек",
   "transcoding.expert.speed": "Скорость",
   "transcoding.expert.quantizer": "Квантователь",
   "transcoding.expert.tiles": "Тайлы",
@@ -15943,7 +15961,6 @@ const ru: LocaleDictionary = {
   "transcoding.expert.maxKeyframeInterval":
     "Максимальный интервал ключевых кадров",
   "transcoding.expert.lowLatency": "Низкая задержка",
-  "transcoding.expert.encoderDefault": "По умолчанию кодировщика",
   "transcoding.refusal.audioBitrateNotOffered":
     "Такой битрейт аудио недоступен.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
