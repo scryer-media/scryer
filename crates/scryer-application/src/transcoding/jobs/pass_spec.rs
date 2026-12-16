@@ -632,7 +632,7 @@ mod tests {
         let with = vec![command::LPCM_DECODER.to_string()];
         let dialect = command::Dialect::for_build(Some(command::FFMPEG_FLOOR), command::Os::Linux)
             .expect("dialect");
-        let translate = |decoders: &[String]| {
+        let translate = |decoders: &[String], fork: Option<command::ForkLevel>| {
             command::translate(
                 &spec,
                 &dialect,
@@ -642,12 +642,16 @@ mod tests {
                     filters: command::Filters::Unknown,
                     decoders: command::Codecs::Listed(decoders),
                     encoders: command::Codecs::Listed(&encoders),
-                    fork: None,
+                    fork,
                 },
             )
         };
-        let refused = translate(&without).expect_err("no pcm_bluray decoder");
+        let fixed = Some(command::ForkLevel::LPCM_TO_FLAC);
+        let refused = translate(&without, fixed).expect_err("no pcm_bluray decoder");
         assert_eq!(refused.code, command::codes::AUDIO_CODEC);
-        translate(&with).expect("the decoder and encoder are listed");
+        translate(&with, fixed).expect("the decoder and encoder are listed");
+        // Below the fix level the conversion is refused as a build matter.
+        let refused = translate(&with, None).expect_err("not Scryer's ffmpeg");
+        assert_eq!(refused.code, command::codes::FFMPEG_BUILD);
     }
 }
