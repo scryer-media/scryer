@@ -4057,6 +4057,7 @@ const pt_BR: LocaleDictionary = {
   "palette.graphite": "Grafite",
   "palette.papyrus": "Papiro",
   "palette.terminal": "Terminal",
+  "palette.liquidGlass": "Vidro líquido",
   "palette.choose": "Escolher paleta de cores",
   "palette.saveFailed":
     "Não foi possível salvar sua aparência. Sua seleção anterior foi restaurada.",

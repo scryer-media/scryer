@@ -407,7 +407,8 @@ export const IndexerCategoryPicker = React.memo(function IndexerCategoryPicker({
             onScroll={(event) => {
               panelScrollTopRef.current = event.currentTarget.scrollTop;
             }}
-            className="z-50 overflow-y-auto rounded-xl border border-border bg-popover p-2 shadow-[0_18px_42px_rgba(0,0,0,0.42)]"
+            data-slot="floating-panel"
+            className="z-50 overflow-y-auto rounded-xl border border-border bg-popover p-2"
             style={{
               position: "fixed",
               top: panelPlacement.top,

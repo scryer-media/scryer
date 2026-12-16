@@ -411,6 +411,8 @@ pub enum UiPaletteValue {
     Papyrus,
     /// Black with a terminal-green accent and square corners, always dark.
     Terminal,
+    /// Translucent glass panels over a soft colour field, light or dark.
+    LiquidGlass,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

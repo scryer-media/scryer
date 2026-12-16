@@ -152,8 +152,205 @@ html[data-palette="TERMINAL"] {
   --scry-muted: #b2b2b2;
 }
 
-html[data-palette="TERMINAL"] :is(*, *::before, *::after) {
+/* :is() cannot match pseudo-elements, so they are listed on their own. */
+html[data-palette="TERMINAL"] *,
+html[data-palette="TERMINAL"] *::before,
+html[data-palette="TERMINAL"] *::after {
   border-radius: 0 !important;
+}
+
+/* Terminal surfaces are flat: no drop shadows, glows, glass or sheen.
+   Focus rings stay, because Tailwind draws them through --tw-ring-shadow. */
+html[data-palette="TERMINAL"] *,
+html[data-palette="TERMINAL"] *::before,
+html[data-palette="TERMINAL"] *::after {
+  --tw-shadow: 0 0 #0000 !important;
+  --tw-inset-shadow: 0 0 #0000 !important;
+  text-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Charts that are round by meaning keep their shape. */
+html[data-palette="TERMINAL"] [data-shape="round"] {
+  border-radius: 9999px !important;
+}
+
+/* !important: the shared palette rule is more specific, and the highlight
+   colour picker writes --scry-accent-grad inline on the root element. */
+html[data-palette="TERMINAL"] {
+  --palette-chrome-bg: var(--palette-chrome-surface) !important;
+  --scry-shell-bg: var(--palette-page) !important;
+  --scry-shell-side-bg: var(--palette-chrome-surface) !important;
+  --scry-search-panel-bg: var(--palette-surface) !important;
+  --scry-search-overlay-bg: rgba(0, 0, 0, 0.8) !important;
+  --scry-mobile-search-bg: var(--palette-page) !important;
+  --scry-search-sticky-bg: var(--palette-page) !important;
+  --scry-accent-grad: linear-gradient(
+    var(--scry-accent),
+    var(--scry-accent)
+  ) !important;
+  --scry-facet-movie-grad: linear-gradient(
+    var(--scry-facet-movie),
+    var(--scry-facet-movie)
+  );
+  --scry-facet-series-grad: linear-gradient(
+    var(--scry-facet-series),
+    var(--scry-facet-series)
+  );
+  --scry-facet-anime-grad: linear-gradient(
+    var(--scry-facet-anime),
+    var(--scry-facet-anime)
+  );
+}
+
+/* Gradient fills written as Tailwind classes in components, flattened. */
+html[data-palette="TERMINAL"]
+  :is(
+    [class*="bg-[linear-gradient(180deg,rgba(255,255,255,0.0"],
+    [class*="bg-[radial-gradient(circle_at_50%_18%"]
+  ) {
+  background-image: none !important;
+}
+
+html[data-palette="TERMINAL"]
+  :is(
+    [class*="bg-[linear-gradient(180deg,var(--scry-soft),"],
+    [class*="bg-[linear-gradient(180deg,var(--scry-surfC),"]
+  ) {
+  background: var(--popover) !important;
+}
+
+/* Page and panel icon tiles mix the accent with a fixed violet. */
+html[data-palette="TERMINAL"]
+  :is([class*="rgba(123,91,255,0.22))]"], [class*="rgba(155,91,255,0.2))]"]) {
+  background: rgba(var(--scry-accent-rgb), 0.16) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-facet-movie-rgb),0.96)"] {
+  background: rgb(var(--scry-facet-movie-rgb)) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-facet-series-rgb),0.96)"] {
+  background: rgb(var(--scry-facet-series-rgb)) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-facet-anime-rgb),0.96)"] {
+  background: rgb(var(--scry-facet-anime-rgb)) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-danger-rgb),0.96)"] {
+  background: rgb(var(--scry-danger-rgb)) !important;
+}
+
+html[data-palette="TERMINAL"]
+  :is(
+    [class*="bg-[linear-gradient(135deg,var(--scry-accent),var(--scry-accent2))]"],
+    [class*="from-[var(--scry-accent)]"][class*="to-[var(--scry-accent-ring)]"]
+  ) {
+  background: var(--scry-accent) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(90deg,rgba(var(--scry-accent-rgb),0.26)"] {
+  background: rgba(var(--scry-accent-rgb), 0.16) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(90deg,transparent,rgba(var(--scry-accent-rgb),0.34),transparent)]"] {
+  background: rgba(var(--scry-accent-rgb), 0.34) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[radial-gradient(circle_at_center,rgba(var(--scry-accent-rgb),0.3)"] {
+  display: none;
+}
+
+/* The header search draws its border as a gradient behind an inset fill. */
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"] {
+  background: var(--field) !important;
+  border: 1px solid var(--scry-accent) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"]::before {
+  content: none !important;
+}
+
+/* The account badge colours come inline from the user id. */
+html[data-palette="TERMINAL"]
+  [aria-controls="account-menu-content"]
+  > span:first-child {
+  background: rgba(var(--scry-accent-rgb), 0.16) !important;
+  box-shadow: inset 0 0 0 1px var(--scry-accent) !important;
+  color: var(--scry-accent-text) !important;
+}
+
+html[data-palette="TERMINAL"] [data-slot="global-search-panel"] {
+  background: var(--scry-search-panel-bg) !important;
+}
+
+/* Calendar */
+html[data-palette="TERMINAL"] .fc-scryer .fc-scryer-button.is-selected {
+  background: var(--scry-accent);
+  box-shadow: none;
+}
+
+html[data-palette="TERMINAL"] .fc-scryer .fc-scryer-event {
+  background: rgba(var(--scryer-event-rgb), 0.16);
+  box-shadow: none;
+}
+
+html[data-palette="TERMINAL"]
+  :is(
+    [data-slot="card"]:not(.bg-transparent),
+    [data-slot="dialog-content"],
+    [data-slot="sheet-content"],
+    [data-slot="select-content"],
+    [data-slot="popover-content"],
+    [data-slot="dropdown-menu-content"]
+  ) {
+  background: var(--popover) !important;
+}
+
+html[data-palette="TERMINAL"] [data-slot="card"]:not(.bg-transparent)::before {
+  content: none;
+}
+
+html[data-palette="TERMINAL"]
+  :is(
+    [data-slot="table-head"],
+    [data-slot="table-checkbox-head"],
+    [data-slot="table-actions-head"]
+  ) {
+  background: var(--palette-surface) !important;
+}
+
+/* The pinned actions head keeps its divider shadow. */
+html[data-palette="TERMINAL"]
+  :is([data-slot="table-head"], [data-slot="table-checkbox-head"]) {
+  box-shadow: none !important;
+}
+
+html[data-palette="TERMINAL"] [data-ui="calendar-facet-dot"] {
+  box-shadow: none !important;
+}
+
+html[data-palette="TERMINAL"] [data-slot="root-header"],
+html[data-palette="TERMINAL"] [data-slot="sidebar"] > * {
+  box-shadow: none;
+}
+
+html[data-palette="TERMINAL"]
+  :is(
+    [data-slot="sidebar-menu-button"],
+    [data-slot="sidebar-menu-sub-button"]
+  )[data-active="true"] {
+  background: rgba(var(--scry-accent-rgb), 0.16) !important;
 }
 
 html[data-palette]:not([data-palette="CLASSIC"]):not(
@@ -569,4 +766,287 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
   [data-timeline-kind="collection"]
   > [role="button"]:hover {
   background: var(--scry-hover);
+}
+
+/* Floating layers (popovers, menus, selects, tooltips, dialogs, sheets and the
+   search panel) lift off the page with one shadow per theme. Terminal keeps
+   its flat surfaces but still separates layers, without the inner sheen. */
+:root {
+  --scry-float-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.dark {
+  --scry-float-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.5), 0 4px 14px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+html[data-palette="TERMINAL"] {
+  --scry-float-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.72), 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+html:root
+  :is(
+    [data-radix-popper-content-wrapper] > *,
+    [data-slot="popover-content"],
+    [data-slot="select-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="tooltip-content"],
+    [data-slot="dialog-content"],
+    [data-slot="sheet-content"],
+    [data-slot="global-search-panel"],
+    [data-slot="floating-panel"],
+    .fc-scryer-hover-card
+  ) {
+  box-shadow: var(--scry-float-shadow) !important;
+}
+
+/* Liquid Glass: translucent, blurred panels over a soft colour field, with a
+   bright specular edge, large radii and capsule controls. It follows the
+   light or dark mode the user picked. !important: the shared palette rule is
+   more specific, and the highlight colour picker writes accent variables
+   inline on the root element. */
+html[data-palette="LIQUID_GLASS"] {
+  --radius: 1rem;
+  --palette-page: #eef0f7;
+  --palette-surface: #ffffff;
+  --palette-ink: #1d1d1f;
+  --scry-accent: #0071e3;
+  --scry-accent-rgb: 0, 113, 227;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
+  --scry-muted: #5f5f66;
+  --glass-tint: rgba(255, 255, 255, 0.5);
+  --glass-tint-strong: rgba(255, 255, 255, 0.72);
+  --glass-field: rgba(255, 255, 255, 0.55);
+  --glass-edge: rgba(255, 255, 255, 0.85);
+  --glass-rim: rgba(255, 255, 255, 0.6);
+  --glass-line: rgba(29, 29, 31, 0.1);
+  --glass-hover: rgba(29, 29, 31, 0.06);
+  --glass-blur: blur(28px) saturate(180%);
+  --glass-lift: 0 8px 28px rgba(31, 38, 80, 0.1);
+  --glass-wallpaper:
+    radial-gradient(60vw 60vh at 0% 0%, rgba(94, 92, 230, 0.38), transparent),
+    radial-gradient(55vw 55vh at 100% 0%, rgba(255, 55, 95, 0.24), transparent),
+    radial-gradient(
+      60vw 60vh at 0% 100%,
+      rgba(100, 210, 255, 0.4),
+      transparent
+    ),
+    radial-gradient(
+      55vw 55vh at 100% 100%,
+      rgba(48, 209, 88, 0.22),
+      transparent
+    ),
+    linear-gradient(160deg, #f4f5fb, #e6e9f4);
+}
+
+html.dark[data-palette="LIQUID_GLASS"] {
+  --palette-page: #101018;
+  --palette-surface: #1e1e2a;
+  --palette-ink: #f5f5f7;
+  --scry-accent: #0a84ff;
+  --scry-accent-rgb: 10, 132, 255;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
+  --scry-muted: #a8a8b3;
+  --glass-tint: rgba(44, 44, 62, 0.42);
+  --glass-tint-strong: rgba(32, 32, 46, 0.74);
+  --glass-field: rgba(255, 255, 255, 0.07);
+  --glass-edge: rgba(255, 255, 255, 0.2);
+  --glass-rim: rgba(255, 255, 255, 0.1);
+  --glass-line: rgba(255, 255, 255, 0.1);
+  --glass-hover: rgba(255, 255, 255, 0.07);
+  --glass-lift: 0 10px 32px rgba(0, 0, 0, 0.35);
+  --glass-wallpaper:
+    radial-gradient(70vw 70vh at 5% 0%, rgba(94, 92, 230, 0.75), transparent),
+    radial-gradient(60vw 60vh at 100% 5%, rgba(191, 90, 242, 0.5), transparent),
+    radial-gradient(
+      70vw 70vh at 0% 100%,
+      rgba(10, 132, 255, 0.55),
+      transparent
+    ),
+    radial-gradient(
+      60vw 60vh at 100% 100%,
+      rgba(255, 55, 95, 0.38),
+      transparent
+    ),
+    linear-gradient(160deg, #0e0c1c, #1a1030);
+}
+
+html[data-palette="LIQUID_GLASS"] {
+  --scry-shell-bg: var(--glass-wallpaper) !important;
+  --scry-shell-side-bg: var(--glass-tint) !important;
+  --palette-chrome-bg: var(--glass-tint) !important;
+  --palette-sheen: transparent !important;
+  --scry-search-panel-bg: var(--glass-tint-strong) !important;
+  --scry-search-overlay-bg: rgba(0, 0, 0, 0.18) !important;
+  --scry-mobile-search-bg: var(--glass-wallpaper) !important;
+  --scry-search-sticky-bg: var(--glass-tint-strong) !important;
+  --scry-accent-grad: linear-gradient(
+    180deg,
+    var(--scry-accent2),
+    var(--scry-accent)
+  ) !important;
+  --scry-card2: var(--glass-tint) !important;
+  --card: var(--glass-tint) !important;
+  --popover: var(--glass-tint-strong) !important;
+  --sidebar: transparent !important;
+  --scry-surf: var(--glass-tint) !important;
+  --scry-surfA: var(--glass-tint) !important;
+  --scry-surfB: var(--glass-tint) !important;
+  --scry-surfC: var(--glass-tint) !important;
+  --scry-surfD: var(--glass-tint) !important;
+  --scry-surfE: var(--glass-tint) !important;
+  --scry-surfF: var(--glass-tint) !important;
+  --scry-pp1: var(--glass-tint) !important;
+  --scry-pp2: var(--glass-tint) !important;
+  --scry-side1: var(--glass-tint) !important;
+  --scry-side2: var(--glass-tint) !important;
+  --scry-border: var(--glass-line) !important;
+  --border-color: var(--glass-line) !important;
+  --scry-hover: var(--glass-hover) !important;
+  --scry-table-hover-bg: var(--glass-hover) !important;
+  --scry-inset: var(--glass-field) !important;
+  --field: var(--glass-field) !important;
+  --scry-float-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.22), 0 4px 16px rgba(0, 0, 0, 0.1),
+    inset 0 1px 0 var(--glass-edge), inset 0 0 0 1px var(--glass-rim);
+}
+
+/* Panels resting on the colour field. */
+html[data-palette="LIQUID_GLASS"]
+  :is(
+    [data-slot="card"]:not(.bg-transparent),
+    [data-slot="settings-subnav-scroll"],
+    [data-slot="facet-settings-subnav"],
+    [data-slot="facet-secondary-nav"]
+  ) {
+  background: var(--glass-tint) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift) !important;
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="card"]:not(.bg-transparent) {
+  border-color: transparent;
+}
+
+/* Floating layers carry more tint so their text stays readable. */
+html[data-palette="LIQUID_GLASS"]
+  :is(
+    [data-slot="popover-content"],
+    [data-slot="select-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dialog-content"],
+    [data-slot="sheet-content"],
+    [data-slot="global-search-panel"],
+    [data-slot="floating-panel"],
+    .fc-scryer-hover-card
+  ) {
+  background: var(--glass-tint-strong) !important;
+  border-color: transparent !important;
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+  backdrop-filter: blur(40px) saturate(200%);
+}
+
+/* Grounds that other palettes paint solid let the colour field through. */
+html[data-palette="LIQUID_GLASS"]
+  :is(
+    [data-slot="title-list-scroll"],
+    [data-slot="title-context-scroll"],
+    [data-ui="title-overview-hero"][data-full-bleed],
+    [data-timeline-kind="collection"]
+  ) {
+  background: transparent !important;
+}
+
+/* The toolbar is clear: its controls float on the colour field. */
+html[data-palette="LIQUID_GLASS"] [data-slot="root-header"] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* The sidebar is a pane inset from the window edge. The glass is drawn
+   behind the content so the sidebar keeps its width and layout. */
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="sidebar"]:not([data-mobile="true"]) {
+  isolation: isolate;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="sidebar"]:not([data-mobile="true"])::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0 8px 8px;
+  z-index: -1;
+  border-radius: 24px;
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift);
+  pointer-events: none;
+}
+
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="sidebar"]:not([data-mobile="true"])
+  [data-slot="sidebar-header"] {
+  padding-left: 22px;
+}
+
+/* The header search is a glass capsule; other palettes draw its border as an
+   accent gradient behind an inset fill. */
+html[data-palette="LIQUID_GLASS"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"] {
+  border-radius: 9999px !important;
+  background: var(--glass-field) !important;
+  border: 1px solid var(--glass-rim) !important;
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    var(--glass-lift) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+html[data-palette="LIQUID_GLASS"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"]::before {
+  content: none !important;
+}
+
+/* Controls are capsules, unless they are joined to a neighbour. */
+html[data-palette="LIQUID_GLASS"]
+  :is([data-slot="button"], [data-slot="badge"]):not(
+    [class*="rounded-none"]
+  ):not([class*="rounded-l-none"]):not([class*="rounded-r-none"]):not(
+    [class*="rounded-s-none"]
+  ):not([class*="rounded-e-none"]) {
+  border-radius: 9999px;
+}
+
+/* Glass stacked on glass would darken into a solid fill, so a surface inside
+   another surface lets the outer pane show through. */
+html[data-palette="LIQUID_GLASS"]
+  :is(
+    [class*="bg-[var(--scry-surf"],
+    [class*="bg-[var(--scry-card"],
+    [class*="bg-card"]
+  )
+  :is(
+    [class*="bg-[var(--scry-surf"],
+    [class*="bg-[var(--scry-card"],
+    [class*="bg-card"]
+  ) {
+  background-color: transparent;
 }

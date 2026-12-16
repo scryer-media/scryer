@@ -4585,6 +4585,7 @@ const fi: LocaleDictionary = {
   "palette.graphite": "Grafiitti",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Pääte",
+  "palette.liquidGlass": "Nestemäinen lasi",
   "palette.choose": "Valitse väripaletti",
   "palette.saveFailed":
     "Ulkoasua ei voitu tallentaa. Edellinen valintasi on palautettu.",

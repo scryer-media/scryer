@@ -2487,6 +2487,26 @@ mod tests {
             .execute(&pool)
             .await
             .expect("terminal accepted");
+        let liquid_glass =
+            include_str!("../../../scryer/src/db/migrations/0382_liquid_glass_palette.sql");
+        assert_eq!(
+            liquid_glass,
+            include_str!(
+                "../../../scryer/src/db/postgres/migrations/0382_liquid_glass_palette.sql"
+            )
+        );
+        sqlx::raw_sql(liquid_glass)
+            .execute(&pool)
+            .await
+            .expect("liquid glass migration");
+        let row: (String, String, String) = sqlx::query_as(
+            "SELECT theme, highlight_color, palette FROM user_ui_settings WHERE user_id = 'existing'")
+            .fetch_one(&pool).await.expect("preserved terminal preference");
+        assert_eq!(row, ("system".into(), "#123456".into(), "TERMINAL".into()));
+        sqlx::query("UPDATE user_ui_settings SET palette = 'LIQUID_GLASS'")
+            .execute(&pool)
+            .await
+            .expect("liquid glass accepted");
         assert!(
             sqlx::query("UPDATE user_ui_settings SET palette = 'CUSTOM'")
                 .execute(&pool)

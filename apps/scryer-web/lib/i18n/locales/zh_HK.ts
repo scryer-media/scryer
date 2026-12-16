@@ -1082,6 +1082,7 @@ const zh_HK: LocaleDictionary = {
   "palette.graphite": "石墨",
   "palette.papyrus": "莎草紙",
   "palette.terminal": "終端機",
+  "palette.liquidGlass": "液態玻璃",
   "palette.choose": "選擇色彩配置",
   "palette.saveFailed": "無法儲存您的外觀。已還原先前的選擇。",
   "titleDelete.refusal.selection": "請選擇不重複的標題。",

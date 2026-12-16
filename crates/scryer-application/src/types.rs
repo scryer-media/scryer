@@ -5753,6 +5753,7 @@ pub enum UiPalette {
     Graphite,
     Papyrus,
     Terminal,
+    LiquidGlass,
 }
 
 impl UiPalette {
@@ -5768,6 +5769,7 @@ impl UiPalette {
             Self::Graphite => "GRAPHITE",
             Self::Papyrus => "PAPYRUS",
             Self::Terminal => "TERMINAL",
+            Self::LiquidGlass => "LIQUID_GLASS",
         }
     }
 
@@ -5783,6 +5785,7 @@ impl UiPalette {
             "GRAPHITE" => Some(Self::Graphite),
             "PAPYRUS" => Some(Self::Papyrus),
             "TERMINAL" => Some(Self::Terminal),
+            "LIQUID_GLASS" => Some(Self::LiquidGlass),
             _ => None,
         }
     }

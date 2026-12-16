@@ -1543,7 +1543,7 @@ export const RootHeader = React.memo(function RootHeader({
                           </IconButton>
                         </div>
                         <div
-                          className="flex gap-x-5 gap-y-1 overflow-x-auto border-b border-[var(--scry-border)] px-[18px] py-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                          className="flex flex-wrap gap-x-1 gap-y-1 border-b border-[var(--scry-border)] px-[18px] py-2"
                           role="group"
                           aria-label={t("search.title")}
                         >

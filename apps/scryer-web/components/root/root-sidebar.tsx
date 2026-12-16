@@ -354,7 +354,8 @@ const DEFAULT_SETTINGS_SECTION_ORDER: SettingsSection[] = [
 
 type RootSidebarProps = {
   topNav: NavItem[];
-  view: ViewId;
+  /** The page being shown, or null when the address matches no page. */
+  view: ViewId | null;
   settingsSection: SettingsSection;
   contentSettingsSection: ContentSettingsSection;
   systemSection: SystemSection;
@@ -840,7 +841,7 @@ function RootSidebarContent({
   const openSubnav = promotedEntry ? `settings/${promotedEntry}` : view;
   if (activeTourId === null) {
     if (tourSubnavs.size > 0) setTourSubnavs(new Set());
-  } else if (!tourSubnavs.has(openSubnav)) {
+  } else if (openSubnav !== null && !tourSubnavs.has(openSubnav)) {
     setTourSubnavs(new Set([...tourSubnavs, openSubnav]));
   }
   const isPromotedSubnavOpen = (entryId: SettingsSection) =>

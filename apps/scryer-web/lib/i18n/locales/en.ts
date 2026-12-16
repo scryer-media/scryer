@@ -4542,6 +4542,7 @@ const en: LocaleDictionary = {
   "palette.graphite": "Graphite",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
+  "palette.liquidGlass": "Liquid Glass",
   "palette.choose": "Choose color palette",
   "palette.saveFailed":
     "Could not save your appearance. Your previous selection has been restored.",

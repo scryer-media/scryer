@@ -2002,7 +2002,11 @@ function AuthenticatedHomePage({
                           >
                             <RootSidebar
                               topNav={topNav}
-                              view={view}
+                              view={
+                                routeResolution.kind === "not-found"
+                                  ? null
+                                  : view
+                              }
                               settingsSection={settingsSection}
                               contentSettingsSection={contentSettingsSection}
                               systemSection={systemSection}
