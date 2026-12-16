@@ -16505,6 +16505,19 @@ const pl: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Folder roboczy",
   "transcoding.sshHosts.scratchDirHelp":
     "Folder na hoście, w którym kodowania zapisują wynik.",
+  "transcoding.sshHosts.workerPathMissing": "Brak ścieżki procesu roboczego",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Podaj ścieżkę procesu roboczego, aby Scryer mógł go uruchomić na tym hoście.",
+  "transcoding.sshHosts.workerNotStarted": "Jeszcze nie uruchomiono",
+  "transcoding.sshHosts.workerStartingAgainAt":
+    "Ponowne uruchomienie o {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Zresetuj klucz procesu roboczego",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Zresetować klucz procesu roboczego dla {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer zapomni klucz, który przedstawił proces roboczy tego hosta, i zachowa ten, który przedstawi przy następnym uruchomieniu. Zrób to, gdy folder stanu procesu roboczego zaginął lub host został odbudowany. Jego połączenie zostanie zakończone, a trwające zadanie wróci do kolejki.",
+  "transcoding.sshHosts.resetWorkerKeyDone":
+    "Klucz procesu roboczego został zresetowany.",
   "transcoding.sshHosts.removeTitle": "Usunąć {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Host i jego mapowania magazynu znikną z tej listy. Na hoście nic się nie zmieni.",

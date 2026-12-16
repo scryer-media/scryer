@@ -16337,6 +16337,18 @@ const fi: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Työkansio",
   "transcoding.sshHosts.scratchDirHelp":
     "Isännän kansio, johon koodaukset kirjoittavat tulosteensa.",
+  "transcoding.sshHosts.workerPathMissing": "Ei työntekijän polkua",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Anna työntekijän polku, jotta Scryer voi käynnistää työntekijän tällä isännällä.",
+  "transcoding.sshHosts.workerNotStarted": "Ei vielä käynnistetty",
+  "transcoding.sshHosts.workerStartingAgainAt":
+    "Käynnistyy uudelleen klo {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Nollaa työntekijän avain",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Nollataanko työntekijän avain isännälle {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer unohtaa avaimen, jonka tämän isännän työntekijä esitti, ja tallentaa sen, jonka se esittää seuraavalla käynnistyksellä. Tee tämä, kun työntekijän tilakansio on kadonnut tai isäntä on rakennettu uudelleen. Sen yhteys katkeaa, ja käynnissä oleva työ palaa jonoon.",
+  "transcoding.sshHosts.resetWorkerKeyDone": "Työntekijän avain nollattiin.",
   "transcoding.sshHosts.removeTitle": "Poistetaanko {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Isäntä ja sen tallennustilan kohdistukset poistuvat tästä luettelosta. Isännällä ei muuteta mitään.",

@@ -16384,6 +16384,17 @@ const sr: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Радна фасцикла",
   "transcoding.sshHosts.scratchDirHelp":
     "Фасцикла на хосту у коју кодирања уписују свој излаз.",
+  "transcoding.sshHosts.workerPathMissing": "Нема путање до радника",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Унесите путању до радника да би га Scryer могао покренути на овом хосту.",
+  "transcoding.sshHosts.workerNotStarted": "Још није покренут",
+  "transcoding.sshHosts.workerStartingAgainAt": "Поново се покреће у {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Ресетуј кључ радника",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Ресетовати кључ радника за {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer заборавља кључ који је радник овог хоста показао и чува онај који покаже при следећем покретању. Урадите ово када је фасцикла стања радника изгубљена или је хост поново изграђен. Његова веза се прекида, а посао који је у току враћа се у ред.",
+  "transcoding.sshHosts.resetWorkerKeyDone": "Кључ радника је ресетован.",
   "transcoding.sshHosts.removeTitle": "Уклонити {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Хост и његова мапирања складишта напуштају ову листу. Ништа се на хосту не мења.",

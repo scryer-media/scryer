@@ -16404,6 +16404,18 @@ const hu: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Munkamappa",
   "transcoding.sshHosts.scratchDirHelp":
     "Mappa a gazdagépen, ahová a kódolások a kimenetüket írják.",
+  "transcoding.sshHosts.workerPathMissing": "Nincs feldolgozó útvonal",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Adja meg a feldolgozó útvonalát, hogy a Scryer elindíthassa ezen a gazdagépen.",
+  "transcoding.sshHosts.workerNotStarted": "Még nem indult el",
+  "transcoding.sshHosts.workerStartingAgainAt": "Újraindul ekkor: {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Feldolgozó kulcsának visszaállítása",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Visszaállítja a feldolgozó kulcsát ennél: {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "A Scryer elfelejti a kulcsot, amelyet a gazdagép feldolgozója bemutatott, és azt tárolja, amelyet a következő indításkor mutat be. Akkor tegye ezt, ha a feldolgozó állapotmappája elveszett, vagy a gazdagépet újraépítették. A kapcsolata megszakad, és a futó feladat visszakerül a sorba.",
+  "transcoding.sshHosts.resetWorkerKeyDone":
+    "A feldolgozó kulcsa vissza lett állítva.",
   "transcoding.sshHosts.removeTitle": "Eltávolítja: {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "A gazdagép és tárolóleképezései kikerülnek a listából. A gazdagépen semmi sem változik.",

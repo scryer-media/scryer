@@ -16553,6 +16553,18 @@ const pt_BR: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Pasta de trabalho",
   "transcoding.sshHosts.scratchDirHelp":
     "Uma pasta no host onde as codificações gravam a saída.",
+  "transcoding.sshHosts.workerPathMissing": "Sem caminho do worker",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Informe o caminho do worker para que o Scryer possa iniciá-lo neste host.",
+  "transcoding.sshHosts.workerNotStarted": "Ainda não iniciado",
+  "transcoding.sshHosts.workerStartingAgainAt": "Inicia de novo às {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Redefinir chave do worker",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Redefinir a chave do worker de {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "O Scryer esquece a chave que o worker deste host apresentou e guarda a que ele apresentar no próximo início. Faça isso quando a pasta de estado do worker tiver sido perdida ou o host tiver sido reconstruído. A conexão dele termina, e um trabalho em andamento volta para a fila.",
+  "transcoding.sshHosts.resetWorkerKeyDone":
+    "A chave do worker foi redefinida.",
   "transcoding.sshHosts.removeTitle": "Remover {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "O host e seus mapeamentos de armazenamento saem desta lista. Nada é alterado no host.",

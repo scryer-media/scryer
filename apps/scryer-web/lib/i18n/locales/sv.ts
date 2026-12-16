@@ -16418,6 +16418,18 @@ const sv: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Arbetsmapp",
   "transcoding.sshHosts.scratchDirHelp":
     "En mapp på värden där kodningar skriver sina utdata.",
+  "transcoding.sshHosts.workerPathMissing": "Ingen sökväg till arbetaren",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Ange sökvägen till arbetaren så att Scryer kan starta den på den här värden.",
+  "transcoding.sshHosts.workerNotStarted": "Inte startad än",
+  "transcoding.sshHosts.workerStartingAgainAt": "Startar igen kl. {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Återställ arbetarens nyckel",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Återställa arbetarens nyckel för {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer glömmer nyckeln som den här värdens arbetare visade och sparar den som den visar vid nästa start. Gör det när arbetarens tillståndsmapp har gått förlorad eller värden har byggts om. Dess anslutning avslutas och ett pågående jobb går tillbaka till kön.",
+  "transcoding.sshHosts.resetWorkerKeyDone":
+    "Arbetarens nyckel har återställts.",
   "transcoding.sshHosts.removeTitle": "Ta bort {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Värden och dess lagringsmappningar tas bort från listan. Inget på värden ändras.",

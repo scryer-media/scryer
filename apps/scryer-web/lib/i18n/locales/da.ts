@@ -16370,6 +16370,17 @@ const da: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Arbejdsmappe",
   "transcoding.sshHosts.scratchDirHelp":
     "En mappe på værten, hvor kodninger skriver deres output.",
+  "transcoding.sshHosts.workerPathMissing": "Ingen sti til worker",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Angiv stien til workeren, så Scryer kan starte den på denne vært.",
+  "transcoding.sshHosts.workerNotStarted": "Ikke startet endnu",
+  "transcoding.sshHosts.workerStartingAgainAt": "Starter igen kl. {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Nulstil workerens nøgle",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Nulstil workerens nøgle for {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer glemmer den nøgle, som denne værts worker viste, og gemmer den, den viser ved næste start. Gør det, når workerens tilstandsmappe er gået tabt, eller værten er bygget op igen. Dens forbindelse afsluttes, og et kørende job går tilbage i køen.",
+  "transcoding.sshHosts.resetWorkerKeyDone": "Workerens nøgle er nulstillet.",
   "transcoding.sshHosts.removeTitle": "Fjern {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Værten og dens lagertilknytninger fjernes fra denne liste. Intet på værten ændres.",

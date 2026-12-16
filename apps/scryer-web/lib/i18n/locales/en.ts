@@ -16066,6 +16066,17 @@ const en: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Scratch folder",
   "transcoding.sshHosts.scratchDirHelp":
     "A folder on the host where encodes write their output.",
+  "transcoding.sshHosts.workerPathMissing": "No worker path",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Enter the worker path so Scryer can start the worker on this host.",
+  "transcoding.sshHosts.workerNotStarted": "Not started yet",
+  "transcoding.sshHosts.workerStartingAgainAt": "Starting again at {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Reset worker key",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Reset the worker key for {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer forgets the key this host's worker presented and keeps the one it presents at its next start. Do this after the worker's state folder was lost or the host was rebuilt. Its connection ends, and a running job goes back to the queue.",
+  "transcoding.sshHosts.resetWorkerKeyDone": "The worker key was reset.",
   "transcoding.sshHosts.removeTitle": "Remove {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "The host and its storage mappings leave this list. Nothing on the host is changed.",

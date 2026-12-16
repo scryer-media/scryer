@@ -16171,6 +16171,17 @@ const cs: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Pracovní složka",
   "transcoding.sshHosts.scratchDirHelp":
     "Složka na hostiteli, do které kódování zapisuje výstup.",
+  "transcoding.sshHosts.workerPathMissing": "Chybí cesta k workeru",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Zadejte cestu k workeru, aby ho Scryer mohl na tomto hostiteli spustit.",
+  "transcoding.sshHosts.workerNotStarted": "Zatím nespuštěno",
+  "transcoding.sshHosts.workerStartingAgainAt": "Znovu se spustí v {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Obnovit klíč workeru",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Obnovit klíč workeru pro {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer zapomene klíč, který worker tohoto hostitele předložil, a uchová ten, který předloží při dalším spuštění. Udělejte to, když se ztratila složka stavu workeru nebo byl hostitel znovu sestaven. Jeho spojení skončí a běžící úloha se vrátí do fronty.",
+  "transcoding.sshHosts.resetWorkerKeyDone": "Klíč workeru byl obnoven.",
   "transcoding.sshHosts.removeTitle": "Odebrat {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Hostitel a jeho mapování úložiště zmizí z tohoto seznamu. Na hostiteli se nic nezmění.",

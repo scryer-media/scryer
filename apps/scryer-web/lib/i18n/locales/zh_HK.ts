@@ -14745,6 +14745,17 @@ const zh_HK: LocaleDictionary = {
     "主機上 scryer-transcode-worker 執行檔的完整路徑，例如 /usr/local/bin/scryer-transcode-worker。",
   "transcoding.sshHosts.scratchDir": "臨時資料夾",
   "transcoding.sshHosts.scratchDirHelp": "主機上供編碼寫入輸出的資料夾。",
+  "transcoding.sshHosts.workerPathMissing": "沒有工作節點路徑",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "請輸入工作節點路徑，讓 Scryer 可在此主機上啟動工作節點。",
+  "transcoding.sshHosts.workerNotStarted": "尚未啟動",
+  "transcoding.sshHosts.workerStartingAgainAt": "將於 {{time}} 再次啟動。",
+  "transcoding.sshHosts.resetWorkerKey": "重設工作節點金鑰",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "要重設 {{name}} 的工作節點金鑰嗎？",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer 會忘記此主機的工作節點出示的金鑰，並儲存它下次啟動時出示的金鑰。請在工作節點的狀態資料夾遺失或主機重建後執行此操作。它的連線會結束，正在執行的工作會返回佇列。",
+  "transcoding.sshHosts.resetWorkerKeyDone": "工作節點金鑰已重設。",
   "transcoding.sshHosts.removeTitle": "移除 {{name}}？",
   "transcoding.sshHosts.removeHelp":
     "該主機及其儲存對應會從此清單中移除。主機上的內容不會改變。",

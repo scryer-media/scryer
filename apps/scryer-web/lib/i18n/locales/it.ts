@@ -16594,6 +16594,18 @@ const it: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Cartella di lavoro",
   "transcoding.sshHosts.scratchDirHelp":
     "Una cartella sull'host in cui le codifiche scrivono il loro output.",
+  "transcoding.sshHosts.workerPathMissing": "Nessun percorso del worker",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Inserisci il percorso del worker perché Scryer possa avviarlo su questo host.",
+  "transcoding.sshHosts.workerNotStarted": "Non ancora avviato",
+  "transcoding.sshHosts.workerStartingAgainAt": "Si riavvia alle {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Reimposta la chiave del worker",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Reimpostare la chiave del worker di {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer dimentica la chiave presentata dal worker di questo host e conserva quella che presenterà al prossimo avvio. Fallo quando la cartella di stato del worker è andata persa o l’host è stato ricostruito. La sua connessione termina e un lavoro in corso torna in coda.",
+  "transcoding.sshHosts.resetWorkerKeyDone":
+    "La chiave del worker è stata reimpostata.",
   "transcoding.sshHosts.removeTitle": "Rimuovere {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "L'host e le sue mappature di archiviazione escono da questo elenco. Sull'host non cambia nulla.",

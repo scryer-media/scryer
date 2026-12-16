@@ -14727,6 +14727,17 @@ const zh_CN: LocaleDictionary = {
     "主机上 scryer-transcode-worker 可执行文件的完整路径，例如 /usr/local/bin/scryer-transcode-worker。",
   "transcoding.sshHosts.scratchDir": "临时文件夹",
   "transcoding.sshHosts.scratchDirHelp": "主机上供编码写入输出的文件夹。",
+  "transcoding.sshHosts.workerPathMissing": "没有工作节点路径",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "请输入工作节点路径，以便 Scryer 在此主机上启动工作节点。",
+  "transcoding.sshHosts.workerNotStarted": "尚未启动",
+  "transcoding.sshHosts.workerStartingAgainAt": "将于 {{time}} 再次启动。",
+  "transcoding.sshHosts.resetWorkerKey": "重置工作节点密钥",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "要重置 {{name}} 的工作节点密钥吗？",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer 会忘记此主机的工作节点出示的密钥，并保存它下次启动时出示的密钥。请在工作节点的状态文件夹丢失或主机重建后执行此操作。它的连接会结束，正在运行的任务会回到队列。",
+  "transcoding.sshHosts.resetWorkerKeyDone": "工作节点密钥已重置。",
   "transcoding.sshHosts.removeTitle": "移除 {{name}}？",
   "transcoding.sshHosts.removeHelp":
     "该主机及其存储映射会从此列表中移除。主机上的内容不会改变。",

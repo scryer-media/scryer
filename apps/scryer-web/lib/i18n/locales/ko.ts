@@ -15975,6 +15975,17 @@ const ko: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "작업 폴더",
   "transcoding.sshHosts.scratchDirHelp":
     "인코딩이 출력을 쓰는 호스트의 폴더입니다.",
+  "transcoding.sshHosts.workerPathMissing": "워커 경로 없음",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Scryer가 이 호스트에서 워커를 시작할 수 있도록 워커 경로를 입력하세요.",
+  "transcoding.sshHosts.workerNotStarted": "아직 시작되지 않음",
+  "transcoding.sshHosts.workerStartingAgainAt": "{{time}}에 다시 시작합니다.",
+  "transcoding.sshHosts.resetWorkerKey": "워커 키 재설정",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "{{name}}의 워커 키를 재설정할까요?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer는 이 호스트의 워커가 제시한 키를 잊고, 다음 시작 때 제시하는 키를 저장합니다. 워커의 상태 폴더가 사라졌거나 호스트를 다시 구축한 경우에 사용하세요. 연결이 끊기고 실행 중인 작업은 대기열로 돌아갑니다.",
+  "transcoding.sshHosts.resetWorkerKeyDone": "워커 키를 재설정했습니다.",
   "transcoding.sshHosts.removeTitle": "{{name}}을(를) 제거할까요?",
   "transcoding.sshHosts.removeHelp":
     "호스트와 저장소 매핑이 이 목록에서 사라집니다. 호스트에서는 아무것도 바뀌지 않습니다.",

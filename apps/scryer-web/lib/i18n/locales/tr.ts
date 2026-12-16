@@ -16118,6 +16118,18 @@ const tr: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Geçici klasör",
   "transcoding.sshHosts.scratchDirHelp":
     "Ana makinede kodlamaların çıktılarını yazdığı klasör.",
+  "transcoding.sshHosts.workerPathMissing": "Çalışan yolu yok",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Scryer'ın çalışanı bu ana bilgisayarda başlatabilmesi için çalışan yolunu girin.",
+  "transcoding.sshHosts.workerNotStarted": "Henüz başlatılmadı",
+  "transcoding.sshHosts.workerStartingAgainAt":
+    "{{time}} saatinde yeniden başlar.",
+  "transcoding.sshHosts.resetWorkerKey": "Çalışan anahtarını sıfırla",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "{{name}} için çalışan anahtarı sıfırlansın mı?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer, bu ana bilgisayarın çalışanının sunduğu anahtarı unutur ve bir sonraki başlangıçta sunduğu anahtarı saklar. Bunu çalışanın durum klasörü kaybolduğunda veya ana bilgisayar yeniden kurulduğunda yapın. Bağlantısı sona erer ve çalışan bir iş kuyruğa geri döner.",
+  "transcoding.sshHosts.resetWorkerKeyDone": "Çalışan anahtarı sıfırlandı.",
   "transcoding.sshHosts.removeTitle": "Kaldırılsın mı: {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Ana makine ve depolama eşlemeleri bu listeden çıkar. Ana makinede hiçbir şey değişmez.",

@@ -16593,6 +16593,18 @@ const de: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Arbeitsordner",
   "transcoding.sshHosts.scratchDirHelp":
     "Ein Ordner auf dem Host, in den Kodierungen ihre Ausgabe schreiben.",
+  "transcoding.sshHosts.workerPathMissing": "Kein Worker-Pfad",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Gib den Worker-Pfad an, damit Scryer den Worker auf diesem Host starten kann.",
+  "transcoding.sshHosts.workerNotStarted": "Noch nicht gestartet",
+  "transcoding.sshHosts.workerStartingAgainAt": "Startet erneut um {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Worker-Schlüssel zurücksetzen",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Worker-Schlüssel für {{name}} zurücksetzen?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer vergisst den Schlüssel, den der Worker dieses Hosts vorgelegt hat, und speichert den, den er beim nächsten Start vorlegt. Tu das, wenn der Zustandsordner des Workers verloren ging oder der Host neu aufgesetzt wurde. Seine Verbindung endet, und ein laufender Auftrag geht zurück in die Warteschlange.",
+  "transcoding.sshHosts.resetWorkerKeyDone":
+    "Der Worker-Schlüssel wurde zurückgesetzt.",
   "transcoding.sshHosts.removeTitle": "{{name}} entfernen?",
   "transcoding.sshHosts.removeHelp":
     "Der Host und seine Speicherzuordnungen verschwinden aus dieser Liste. Auf dem Host wird nichts geändert.",

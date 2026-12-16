@@ -16696,6 +16696,18 @@ const ro: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Folder de lucru",
   "transcoding.sshHosts.scratchDirHelp":
     "Un folder de pe gazdă în care codificările își scriu rezultatul.",
+  "transcoding.sshHosts.workerPathMissing": "Nicio cale a lucrătorului",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Introduceți calea lucrătorului, ca Scryer să-l poată porni pe această gazdă.",
+  "transcoding.sshHosts.workerNotStarted": "Încă nepornit",
+  "transcoding.sshHosts.workerStartingAgainAt": "Pornește din nou la {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Resetați cheia lucrătorului",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Resetați cheia lucrătorului pentru {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer uită cheia prezentată de lucrătorul acestei gazde și o păstrează pe cea pe care o prezintă la următoarea pornire. Faceți asta când folderul de stare al lucrătorului s-a pierdut sau gazda a fost reconstruită. Conexiunea lui se încheie, iar o sarcină în desfășurare revine în coadă.",
+  "transcoding.sshHosts.resetWorkerKeyDone":
+    "Cheia lucrătorului a fost resetată.",
   "transcoding.sshHosts.removeTitle": "Eliminați {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Gazda și mapările sale de stocare ies din această listă. Nimic nu se modifică pe gazdă.",

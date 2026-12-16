@@ -16411,6 +16411,17 @@ const uk: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Тимчасова папка",
   "transcoding.sshHosts.scratchDirHelp":
     "Папка на хості, куди кодування записують свої результати.",
+  "transcoding.sshHosts.workerPathMissing": "Немає шляху до обробника",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Укажіть шлях до обробника, щоб Scryer міг запустити його на цьому хості.",
+  "transcoding.sshHosts.workerNotStarted": "Ще не запущено",
+  "transcoding.sshHosts.workerStartingAgainAt": "Знову запуститься о {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Скинути ключ обробника",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Скинути ключ обробника для {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer забуде ключ, який надав обробник цього хоста, і збереже той, що він надасть під час наступного запуску. Робіть це, якщо теку стану обробника втрачено або хост перебудовано. Його з’єднання завершиться, а завдання, що виконується, повернеться в чергу.",
+  "transcoding.sshHosts.resetWorkerKeyDone": "Ключ обробника скинуто.",
   "transcoding.sshHosts.removeTitle": "Вилучити {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Хост і його зіставлення сховища зникнуть із цього списку. На хості нічого не змінюється.",

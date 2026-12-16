@@ -16714,6 +16714,18 @@ const fr: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Dossier de travail",
   "transcoding.sshHosts.scratchDirHelp":
     "Un dossier de l'hôte où les encodages écrivent leur sortie.",
+  "transcoding.sshHosts.workerPathMissing": "Aucun chemin de worker",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Saisissez le chemin du worker pour que Scryer puisse le démarrer sur cet hôte.",
+  "transcoding.sshHosts.workerNotStarted": "Pas encore démarré",
+  "transcoding.sshHosts.workerStartingAgainAt": "Redémarre à {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Réinitialiser la clé du worker",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Réinitialiser la clé du worker de {{name}} ?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer oublie la clé présentée par le worker de cet hôte et conserve celle qu’il présentera à son prochain démarrage. Faites-le quand le dossier d’état du worker a été perdu ou que l’hôte a été reconstruit. Sa connexion prend fin et une tâche en cours retourne dans la file.",
+  "transcoding.sshHosts.resetWorkerKeyDone":
+    "La clé du worker a été réinitialisée.",
   "transcoding.sshHosts.removeTitle": "Supprimer {{name}} ?",
   "transcoding.sshHosts.removeHelp":
     "L'hôte et ses correspondances de stockage quittent cette liste. Rien n'est modifié sur l'hôte.",

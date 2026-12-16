@@ -16368,6 +16368,17 @@ const ja: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "作業フォルダー",
   "transcoding.sshHosts.scratchDirHelp":
     "エンコードが出力を書き込むホスト上のフォルダー。",
+  "transcoding.sshHosts.workerPathMissing": "ワーカーのパスがありません",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Scryer がこのホストでワーカーを起動できるよう、ワーカーのパスを入力してください。",
+  "transcoding.sshHosts.workerNotStarted": "まだ起動していません",
+  "transcoding.sshHosts.workerStartingAgainAt": "{{time}} に再び起動します。",
+  "transcoding.sshHosts.resetWorkerKey": "ワーカーの鍵をリセット",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "{{name}} のワーカーの鍵をリセットしますか？",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer はこのホストのワーカーが提示した鍵を破棄し、次回の起動時に提示される鍵を保存します。ワーカーの状態フォルダーが失われたときや、ホストを再構築したときに行ってください。接続は切断され、実行中のジョブはキューに戻ります。",
+  "transcoding.sshHosts.resetWorkerKeyDone": "ワーカーの鍵をリセットしました。",
   "transcoding.sshHosts.removeTitle": "{{name}} を削除しますか？",
   "transcoding.sshHosts.removeHelp":
     "ホストとそのストレージマッピングがこの一覧から外れます。ホスト上では何も変更されません。",

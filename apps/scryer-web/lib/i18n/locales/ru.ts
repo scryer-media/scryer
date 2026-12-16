@@ -16535,6 +16535,17 @@ const ru: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Рабочая папка",
   "transcoding.sshHosts.scratchDirHelp":
     "Папка на хосте, куда кодирование записывает результат.",
+  "transcoding.sshHosts.workerPathMissing": "Нет пути к обработчику",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Укажите путь к обработчику, чтобы Scryer мог запустить его на этом хосте.",
+  "transcoding.sshHosts.workerNotStarted": "Ещё не запущен",
+  "transcoding.sshHosts.workerStartingAgainAt": "Снова запустится в {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Сбросить ключ обработчика",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Сбросить ключ обработчика для {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer забудет ключ, который предъявил обработчик этого хоста, и сохранит тот, что он предъявит при следующем запуске. Делайте это, если папка состояния обработчика потеряна или хост пересобран. Его соединение завершится, а выполняемое задание вернётся в очередь.",
+  "transcoding.sshHosts.resetWorkerKeyDone": "Ключ обработчика сброшен.",
   "transcoding.sshHosts.removeTitle": "Удалить {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Хост и его сопоставления хранилища исчезнут из этого списка. На самом хосте ничего не изменится.",

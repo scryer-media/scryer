@@ -16441,6 +16441,17 @@ const nl: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Werkmap",
   "transcoding.sshHosts.scratchDirHelp":
     "Een map op de host waarin coderingen hun uitvoer schrijven.",
+  "transcoding.sshHosts.workerPathMissing": "Geen workerpad",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Vul het workerpad in zodat Scryer de worker op deze host kan starten.",
+  "transcoding.sshHosts.workerNotStarted": "Nog niet gestart",
+  "transcoding.sshHosts.workerStartingAgainAt": "Start opnieuw om {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Workersleutel herstellen",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Workersleutel van {{name}} herstellen?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer vergeet de sleutel die de worker van deze host toonde en bewaart de sleutel die hij bij de volgende start toont. Doe dit als de statusmap van de worker verloren is gegaan of de host opnieuw is opgebouwd. Zijn verbinding wordt verbroken en een lopende taak gaat terug naar de wachtrij.",
+  "transcoding.sshHosts.resetWorkerKeyDone": "De workersleutel is hersteld.",
   "transcoding.sshHosts.removeTitle": "{{name}} verwijderen?",
   "transcoding.sshHosts.removeHelp":
     "De host en zijn opslagkoppelingen verdwijnen uit deze lijst. Op de host verandert niets.",

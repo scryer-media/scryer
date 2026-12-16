@@ -16395,6 +16395,18 @@ const nb: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Midlertidig mappe",
   "transcoding.sshHosts.scratchDirHelp":
     "En mappe på verten der kodinger skriver resultatet sitt.",
+  "transcoding.sshHosts.workerPathMissing": "Ingen sti til arbeideren",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Angi stien til arbeideren slik at Scryer kan starte den på denne verten.",
+  "transcoding.sshHosts.workerNotStarted": "Ikke startet ennå",
+  "transcoding.sshHosts.workerStartingAgainAt": "Starter igjen kl. {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Tilbakestill arbeiderens nøkkel",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Tilbakestille arbeiderens nøkkel for {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer glemmer nøkkelen arbeideren på denne verten viste, og lagrer den den viser ved neste oppstart. Gjør dette når arbeiderens tilstandsmappe har gått tapt eller verten er bygget på nytt. Forbindelsen avsluttes, og en jobb som kjører, går tilbake i køen.",
+  "transcoding.sshHosts.resetWorkerKeyDone":
+    "Arbeiderens nøkkel er tilbakestilt.",
   "transcoding.sshHosts.removeTitle": "Fjerne {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Verten og lagringstilordningene dens forsvinner fra denne listen. Ingenting på verten endres.",

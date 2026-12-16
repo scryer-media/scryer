@@ -16737,6 +16737,18 @@ const el: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Προσωρινός φάκελος",
   "transcoding.sshHosts.scratchDirHelp":
     "Φάκελος στον κεντρικό υπολογιστή όπου οι κωδικοποιήσεις γράφουν την έξοδό τους.",
+  "transcoding.sshHosts.workerPathMissing": "Δεν υπάρχει διαδρομή εργάτη",
+  "transcoding.sshHosts.workerPathMissingHelp":
+    "Εισαγάγετε τη διαδρομή του εργάτη, ώστε το Scryer να μπορεί να τον ξεκινήσει σε αυτόν τον κεντρικό υπολογιστή.",
+  "transcoding.sshHosts.workerNotStarted": "Δεν ξεκίνησε ακόμη",
+  "transcoding.sshHosts.workerStartingAgainAt": "Ξεκινά ξανά στις {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Επαναφορά κλειδιού εργάτη",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Επαναφορά του κλειδιού εργάτη για το {{name}};",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Το Scryer ξεχνά το κλειδί που παρουσίασε ο εργάτης αυτού του κεντρικού υπολογιστή και κρατά αυτό που θα παρουσιάσει στην επόμενη εκκίνησή του. Κάντε το όταν χάθηκε ο φάκελος κατάστασης του εργάτη ή όταν ο κεντρικός υπολογιστής στήθηκε ξανά. Η σύνδεσή του τερματίζεται και μια εργασία που εκτελείται επιστρέφει στην ουρά.",
+  "transcoding.sshHosts.resetWorkerKeyDone":
+    "Έγινε επαναφορά του κλειδιού εργάτη.",
   "transcoding.sshHosts.removeTitle": "Αφαίρεση {{name}};",
   "transcoding.sshHosts.removeHelp":
     "Ο κεντρικός υπολογιστής και οι αντιστοιχίσεις αποθήκευσής του φεύγουν από αυτή τη λίστα. Τίποτα δεν αλλάζει στον κεντρικό υπολογιστή.",
