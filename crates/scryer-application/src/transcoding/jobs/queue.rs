@@ -5844,8 +5844,9 @@ impl AppUseCase {
             }
             Err(error) => return Err(error),
         };
-        // A Remux profile's job is the copy alone.
-        if profile.is_remux() {
+        // A Remux profile's job is the copy alone, as the profile stood when
+        // the job was queued.
+        if job.plan.profile.kind == crate::transcode_profiles::TranscodeProfileKind::Remux {
             return self.place_transcode_job(job_id, PlacementMode::Place).await;
         }
         // The import holds a Dolby Vision title whose profile copies its

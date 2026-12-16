@@ -111,6 +111,20 @@ impl AppUseCase {
         {
             return Ok(outcome);
         }
+        let Some(profile) = self
+            .services
+            .config
+            .transcode_profiles
+            .get(&choice.transcode_profile_id)
+            .await?
+        else {
+            return Ok(outcome);
+        };
+        // A Remux profile copies Blu-ray discs only: an imported media file
+        // gets no job under it.
+        if profile.is_remux() {
+            return Ok(outcome);
+        }
         let files: Vec<TitleMediaFile> = self
             .services
             .library
@@ -123,15 +137,6 @@ impl AppUseCase {
         if files.is_empty() {
             return Ok(outcome);
         }
-        let Some(profile) = self
-            .services
-            .config
-            .transcode_profiles
-            .get(&choice.transcode_profile_id)
-            .await?
-        else {
-            return Ok(outcome);
-        };
         let origin = TranscodeJobOrigin {
             queued_by: None,
             original: Some(choice.original),
