@@ -8568,7 +8568,7 @@ async fn an_ended_job_is_queued_again_with_its_own_choice() {
     assert_eq!(again.subject, job.subject);
     assert_eq!(again.profile_id, job.profile_id);
     assert_eq!(again.original, Some(TranscodeOriginal::Delete));
-    assert_eq!(again.started_by, Some(crate::JobTriggerSource::Rule));
+    assert_eq!(again.started_by, crate::JobTriggerSource::Rule);
     assert_eq!(again.started_by_ref_id.as_deref(), Some("rule-synthetic"));
     assert_eq!(again.queued_by.as_deref(), Some(f.admin.id.as_str()));
 

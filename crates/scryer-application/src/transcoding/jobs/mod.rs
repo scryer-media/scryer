@@ -484,9 +484,8 @@ pub struct TranscodeJob {
     /// the job was queued with it. `None` for a job queued before the choice
     /// was stored, or by hand; [`original_choice_for`] reads it.
     pub original: Option<TranscodeOriginal>,
-    /// What queued the job: a person, a rule or a quality profile. `None`
-    /// for a job queued before this was stored.
-    pub started_by: Option<JobTriggerSource>,
+    /// What queued the job: a person, a rule or a quality profile.
+    pub started_by: JobTriggerSource,
     /// The rule or quality profile that queued the job.
     pub started_by_ref_id: Option<String>,
     /// Scryer died while it placed this job's file, and a start has begun
@@ -557,7 +556,7 @@ pub struct WaitingTranscodeJob {
     pub reason_facts: Vec<RefusalFact>,
     pub queued_by: Option<String>,
     pub queued_at: DateTime<Utc>,
-    pub started_by: Option<JobTriggerSource>,
+    pub started_by: JobTriggerSource,
     /// A code from [`refusal`] for what a queued job waits for, as the last
     /// dispatch pass found it. Kept in memory, so `None` until a pass after
     /// a restart decided it. Never read from the store.

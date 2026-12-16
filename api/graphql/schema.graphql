@@ -46315,7 +46315,7 @@ type WaitingTranscodeJob {
 	"""
 	What queued the job, as a job run's trigger.
 	"""
-	startedBy: JobTriggerSourceValue
+	startedBy: JobTriggerSourceValue!
 	"""
 	The title and episode the media file belongs to, or null when they are
 	not available to the caller.

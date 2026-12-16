@@ -249,9 +249,7 @@ export function normalizeWaitingTranscodeJob(
     customJobId: null,
     displayName: "TRANSCODE",
     status,
-    // A job queued with nothing named started it is the system's, as its
-    // run will say.
-    triggerSource: normalizeTriggerSource(value.startedBy ?? "SYSTEM_INTERNAL"),
+    triggerSource: normalizeTriggerSource(value.startedBy),
     startedAt: queuedAt,
     completedAt: null,
     summaryText: null,

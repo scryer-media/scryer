@@ -6,7 +6,7 @@ use tracing::info;
 
 use super::super::{TranscodeJob, TranscodeJobState, TranscodeSubject, refusal};
 use super::TranscodeJobOrigin;
-use crate::{AppError, AppResult, AppUseCase, JobTriggerSource};
+use crate::{AppError, AppResult, AppUseCase};
 
 impl AppUseCase {
     /// Queue the failed or cancelled job `job_id` again, for whoever may
@@ -62,7 +62,7 @@ impl AppUseCase {
                 TranscodeJobOrigin {
                     queued_by: Some(actor.id.clone()),
                     original: ended.original,
-                    trigger: ended.started_by.unwrap_or(JobTriggerSource::Manual),
+                    trigger: ended.started_by,
                     trigger_ref_id: ended.started_by_ref_id.clone(),
                 },
             )

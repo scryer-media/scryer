@@ -202,7 +202,7 @@ fn job_for(placement: &Placement, run: u32) -> crate::transcoding::jobs::Transco
         updated_at: now,
         finished_at: None,
         original: None,
-        started_by: None,
+        started_by: crate::JobTriggerSource::Manual,
         started_by_ref_id: None,
         placement_settle: false,
     }
@@ -1774,10 +1774,7 @@ async fn an_import_queues_the_quality_profiles_replace_for_each_file_it_placed()
     let quality_profile = quality_profile_id(&placement).await;
     for job in &jobs {
         assert_eq!(job.original, Some(TranscodeOriginal::Delete));
-        assert_eq!(
-            job.started_by,
-            Some(crate::JobTriggerSource::QualityProfile)
-        );
+        assert_eq!(job.started_by, crate::JobTriggerSource::QualityProfile);
         assert_eq!(
             job.started_by_ref_id.as_deref(),
             Some(quality_profile.as_str())

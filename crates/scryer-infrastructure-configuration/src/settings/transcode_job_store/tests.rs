@@ -111,7 +111,7 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         updated_at: at,
         finished_at: None,
         original: None,
-        started_by: None,
+        started_by: JobTriggerSource::Manual,
         started_by_ref_id: None,
         placement_settle: false,
     }
@@ -122,7 +122,7 @@ async fn a_rule_started_job_keeps_its_original_choice_and_rule() {
     let (store, _pool) = store().await;
     let mut rule_job = job("job-rule", "file-rule", 0);
     rule_job.original = Some(TranscodeOriginal::Delete);
-    rule_job.started_by = Some(JobTriggerSource::Rule);
+    rule_job.started_by = JobTriggerSource::Rule;
     rule_job.started_by_ref_id = Some("rule-synthetic".to_string());
     assert!(store.insert_if_none_open(&rule_job).await.unwrap());
     assert!(
@@ -137,7 +137,7 @@ async fn a_rule_started_job_keeps_its_original_choice_and_rule() {
         scryer_application::transcoding::jobs::original_choice_for(&read),
         Some(TranscodeOriginal::Delete)
     );
-    assert_eq!(read.started_by, Some(JobTriggerSource::Rule));
+    assert_eq!(read.started_by, JobTriggerSource::Rule);
     assert_eq!(read.started_by_ref_id.as_deref(), Some("rule-synthetic"));
     // A later write of the job's progress keeps what it was queued with.
     let mut running = read.clone();
@@ -515,7 +515,7 @@ async fn the_waiting_jobs_read_pages_in_queue_order_and_skips_started_and_ended_
         row.job_run_id = started.then(|| format!("run-{index}"));
         row.reason =
             (state == TranscodeJobState::Paused).then(|| refusal::PAUSED_BY_OPERATOR.to_string());
-        row.started_by = Some(JobTriggerSource::Manual);
+        row.started_by = JobTriggerSource::Manual;
         store.insert_if_none_open(&row).await.unwrap();
     }
     let ids = |jobs: Vec<WaitingTranscodeJob>| -> Vec<String> {
@@ -551,7 +551,7 @@ async fn the_waiting_jobs_read_pages_in_queue_order_and_skips_started_and_ended_
         .expect("paused job listed");
     assert_eq!(paused.state, TranscodeJobState::Paused);
     assert_eq!(paused.reason.as_deref(), Some(refusal::PAUSED_BY_OPERATOR));
-    assert_eq!(paused.started_by, Some(JobTriggerSource::Manual));
+    assert_eq!(paused.started_by, JobTriggerSource::Manual);
     assert_eq!(paused.waiting_for, None);
 
     let mut open_runs = store.open_job_run_ids().await.unwrap();

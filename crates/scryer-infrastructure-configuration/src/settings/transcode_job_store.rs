@@ -130,9 +130,7 @@ fn insert_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
     args.push(SqlArg::OptText(
         job.original.map(|original| original.as_str().to_string()),
     ));
-    args.push(SqlArg::OptText(
-        job.started_by.map(|source| source.as_str().to_string()),
-    ));
+    args.push(SqlArg::Text(job.started_by.as_str().to_string()));
     args.push(SqlArg::OptText(job.started_by_ref_id.clone()));
     args.push(SqlArg::OptText(
         job.facet.as_ref().map(|facet| facet.as_str().to_string()),
@@ -734,6 +732,13 @@ fn subject(row: &SqlRow) -> AppResult<TranscodeSubject> {
     }
 }
 
+/// What queued a job, as the row stores it.
+fn started_by(row: &SqlRow) -> AppResult<JobTriggerSource> {
+    let stored = row.text("started_by")?;
+    JobTriggerSource::parse(&stored)
+        .ok_or_else(|| repo_err(format!("unknown stored transcode job trigger {stored:?}")))
+}
+
 fn row_to_waiting_job(row: &SqlRow) -> AppResult<WaitingTranscodeJob> {
     let state = row.text("state")?;
     Ok(WaitingTranscodeJob {
@@ -747,10 +752,7 @@ fn row_to_waiting_job(row: &SqlRow) -> AppResult<WaitingTranscodeJob> {
         reason_facts: facts_from_stored(row.opt_text("reason_facts_json")?.as_deref()),
         queued_by: row.opt_text("queued_by")?,
         queued_at: row.timestamp("queued_at")?,
-        started_by: row
-            .opt_text("started_by")?
-            .as_deref()
-            .and_then(JobTriggerSource::parse),
+        started_by: started_by(row)?,
         waiting_for: None,
     })
 }
@@ -835,10 +837,7 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
             .opt_text("original_choice")?
             .as_deref()
             .and_then(TranscodeOriginal::from_stored),
-        started_by: row
-            .opt_text("started_by")?
-            .as_deref()
-            .and_then(JobTriggerSource::parse),
+        started_by: started_by(row)?,
         started_by_ref_id: row.opt_text("started_by_ref_id")?,
         placement_settle: row.bool("placement_settle")?,
         id,

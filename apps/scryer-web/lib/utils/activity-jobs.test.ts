@@ -507,18 +507,17 @@ test("a transcode job no run shows yet is a running-list row with its own contro
   });
   assert.deepEqual(queued?.controls, { cancellable: true, pausable: true });
 
-  // A held job says why it is held, and one nothing named started is the
-  // system's.
+  // A held job says why it is held and what queued it.
   const held = normalizeWaitingTranscodeJob({
     id: "job-2",
     state: "PAUSED",
     reason: "TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH",
     waitingFor: null,
     queuedAt: "2026-12-01T09:05:00Z",
-    startedBy: null,
+    startedBy: "RULE",
   });
   assert.equal(held?.status, "PAUSED");
-  assert.equal(held?.triggerSource, "SYSTEM_INTERNAL");
+  assert.equal(held?.triggerSource, "RULE");
   assert.equal(held?.queue?.waitingFor, "TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH");
 
   assert.equal(normalizeWaitingTranscodeJob({ state: "QUEUED" }), null);

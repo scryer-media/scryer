@@ -283,7 +283,7 @@ pub struct WaitingTranscodeJobPayload {
     /// When the job was queued.
     queued_at: chrono::DateTime<chrono::Utc>,
     /// What queued the job, as a job run's trigger.
-    started_by: Option<JobTriggerSourceValue>,
+    started_by: JobTriggerSourceValue,
 }
 
 impl From<WaitingTranscodeJob> for WaitingTranscodeJobPayload {
@@ -300,7 +300,7 @@ impl From<WaitingTranscodeJob> for WaitingTranscodeJobPayload {
             waiting_for: job.waiting_for,
             queued_by: job.queued_by.map(ID),
             queued_at: job.queued_at,
-            started_by: job.started_by.map(JobTriggerSourceValue::from_application),
+            started_by: JobTriggerSourceValue::from_application(job.started_by),
         }
     }
 }

@@ -155,7 +155,7 @@ fn new_transcode_job(
         updated_at: now,
         finished_at: None,
         original: origin.original,
-        started_by: Some(origin.trigger),
+        started_by: origin.trigger,
         started_by_ref_id: origin.trigger_ref_id.clone(),
         placement_settle: false,
     }
@@ -1992,7 +1992,7 @@ impl AppUseCase {
             updated_at: now,
             finished_at: None,
             original: origin.original,
-            started_by: Some(origin.trigger),
+            started_by: origin.trigger,
             started_by_ref_id: origin.trigger_ref_id,
             placement_settle: false,
         };
@@ -2476,7 +2476,7 @@ impl AppUseCase {
     fn transcode_run_registration(&self, job: &TranscodeJob) -> JobRunRegistration {
         JobRunRegistration::new(
             JobKey::Transcode,
-            job.started_by.unwrap_or(JobTriggerSource::SystemInternal),
+            job.started_by,
             DomainEventActor::from(job.queued_by.clone()),
         )
         .owner(job.queued_by.clone())
@@ -6055,7 +6055,7 @@ impl AppUseCase {
         };
         let original = DiscOriginalChoice {
             original: super::original_choice_for(job),
-            quality_profile_id: (job.started_by == Some(JobTriggerSource::QualityProfile))
+            quality_profile_id: (job.started_by == JobTriggerSource::QualityProfile)
                 .then(|| job.started_by_ref_id.clone())
                 .flatten(),
         };
