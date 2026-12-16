@@ -1380,3 +1380,19 @@ export function readEnableFormLoginIntent(state: unknown): boolean {
     (state as { enableFormLogin?: unknown }).enableFormLogin === true
   );
 }
+
+/// The query parameter that names one item a list page opens on arrival: the
+/// Quality Profiles page opens that profile's editor, the lifecycle rules
+/// list that rule's editor. An id the page does not hold leaves the list as
+/// it is.
+export const OPEN_ITEM_PARAM = "open";
+
+/// Address of the Quality Profiles page with one profile's editor open.
+export function qualityProfilePath(id: string): string {
+  return `${buildViewPath("settings", "qualityProfiles")}?${OPEN_ITEM_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/// Address of the lifecycle rules list with one rule's editor open.
+export function lifecycleRulePath(id: string): string {
+  return `${buildRulesPath("lifecycle")}?${OPEN_ITEM_PARAM}=${encodeURIComponent(id)}`;
+}

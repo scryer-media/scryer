@@ -237,6 +237,11 @@ type SettingsQualityProfilesSectionProps = {
   ) => Promise<void> | void;
   archivalQualityOptions: Array<{ value: string; label: string }>;
   deleteQualityProfile: (profileId: string) => Promise<void>;
+  /// A profile the address asked to open, read once the profiles have
+  /// loaded. An id the page does not hold leaves the list as it is.
+  openProfileId?: string | null;
+  /// Called once the address's profile has been opened or found missing.
+  onOpenProfileHandled?: () => void;
 };
 
 type PendingQualityProfileEditorAction =
@@ -542,6 +547,8 @@ export function SettingsQualityProfilesSection({
   saveCategoryScoringPersona,
   archivalQualityOptions,
   deleteQualityProfile,
+  openProfileId = null,
+  onOpenProfileHandled,
 }: SettingsQualityProfilesSectionProps) {
   const t = useTranslate();
   const { filter: visibleFacetItems } = useFacets();
@@ -726,6 +733,40 @@ export function SettingsQualityProfilesSection({
     },
     [isEditorOpen, isProfileDraftDirty, loadQualityProfileById],
   );
+
+  // A link to one profile opens its editor once, after the first load, and
+  // brings it into view. The editor renders on the next commit, so the
+  // scroll waits for it to be open.
+  const openedFromAddressRef = React.useRef(false);
+  const scrollToEditorRef = React.useRef(false);
+  React.useEffect(() => {
+    if (
+      !openProfileId ||
+      !initialLoadComplete ||
+      openedFromAddressRef.current
+    ) {
+      return;
+    }
+    openedFromAddressRef.current = true;
+    if (qualityProfiles.some((profile) => profile.id === openProfileId)) {
+      scrollToEditorRef.current = true;
+      handleEditProfile(openProfileId);
+    }
+    onOpenProfileHandled?.();
+  }, [
+    handleEditProfile,
+    initialLoadComplete,
+    onOpenProfileHandled,
+    openProfileId,
+    qualityProfiles,
+  ]);
+  React.useEffect(() => {
+    if (!isEditorOpen || !scrollToEditorRef.current) return;
+    scrollToEditorRef.current = false;
+    document
+      .getElementById("settings-quality-profile-editor")
+      ?.scrollIntoView({ block: "start" });
+  }, [isEditorOpen]);
 
   const handleSaveQualityProfile = React.useCallback(async () => {
     if (!qualityProfileDraft.name.trim()) {
