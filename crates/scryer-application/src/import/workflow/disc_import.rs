@@ -758,7 +758,8 @@ pub(super) async fn start_disc_import(
         let Some(policy) = policy else {
             return Ok(DiscStart::Held(Some(reason::DISC_NO_REMUX_POLICY)));
         };
-        // An AV1 encode carries Dolby Vision, and a copy keeps it. A profile
+        // A 10-bit AV1 or HEVC encode by a software encoder carries Dolby
+        // Vision, and a copy keeps it. A profile
         // that encodes with settings no Dolby Vision encoder meets, or that
         // rewrites the file only to convert audio, would lose it.
         if remux.has_dolby_vision()

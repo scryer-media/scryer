@@ -155,11 +155,11 @@ impl PlannedEncoder {
     }
 
     /// Whether a pass may ask the encoder to carry the source's Dolby
-    /// Vision: the AV1 software encoders, which write it as profile 10.
-    /// x265 cannot write a profile 7 source's, and the hardware encoders
-    /// have no option for it.
+    /// Vision: the AV1 software encoders, which write it as profile 10, and
+    /// x265, which writes profile 5 or 8. The hardware encoders have no
+    /// option for it.
     pub fn writes_dolby_vision(self) -> bool {
-        matches!(self, Self::SvtAv1 | Self::Aom)
+        matches!(self, Self::SvtAv1 | Self::Aom | Self::X265)
     }
 
     /// Whether the encoder keeps a maximum bit rate, with or without a
@@ -363,11 +363,23 @@ pub struct PlannedVideo {
     /// is chosen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate_cap: Option<PlannedRateCap>,
-    /// Carry the source's Dolby Vision into the encode, as profile
-    /// [`AV1_DOLBY_VISION_PROFILE`]: only an encoder that writes it is
-    /// chosen, and the output must have it.
+    /// Carry the source's Dolby Vision into the encode, as the profile
+    /// [`PlannedVideo::dolby_vision_profile`] names: only an encoder that
+    /// writes it is chosen, and the output must have it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dolby_vision: bool,
+    /// The Dolby Vision source is profile 5, whose base layer is an IPT
+    /// picture no player shows without Dolby Vision. An HEVC encode writes
+    /// profile 5 again, so it states no colour or HDR10 metadata of its
+    /// own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dolby_vision_ipt: bool,
+    /// The HRD an x265 Dolby Vision encode keeps, from the output's size
+    /// and frame rate (see [`dolby_vision_hrd`]). x265 writes its Dolby
+    /// Vision profiles only over a VBV; the rate factor still decides the
+    /// size beneath it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dolby_vision_hrd: Option<PlannedRateCap>,
     /// The Dolby Vision source is dual layer (profile 7). The encode has no
     /// enhancement layer, so it runs only on Scryer's ffmpeg at the fix
     /// level whose RPUs say so.
@@ -382,6 +394,87 @@ pub struct PlannedVideo {
 
 /// The Dolby Vision profile an AV1 encode writes.
 pub const AV1_DOLBY_VISION_PROFILE: u8 = 10;
+/// The Dolby Vision profile an HEVC encode writes over an HDR10, HLG or SDR
+/// base layer (8.1, 8.4 and 8.2), profile 7's included.
+pub const HEVC_DOLBY_VISION_PROFILE: u8 = 8;
+/// The Dolby Vision profile an HEVC encode of a profile 5 source writes.
+pub const HEVC_IPT_DOLBY_VISION_PROFILE: u8 = 5;
+
+impl PlannedVideo {
+    /// The Dolby Vision profile the encode writes, when it carries it.
+    /// ffmpeg chooses it (`dovi_configure_ext` in libavcodec/dovi_rpuenc.c)
+    /// from the codec and, for HEVC, the colour tags: unspecified or IPT
+    /// colour is profile 5, any other profile 8.
+    pub fn dolby_vision_profile(&self) -> Option<u8> {
+        self.dolby_vision.then_some(match self.format {
+            TranscodeVideoFormat::Av1 => AV1_DOLBY_VISION_PROFILE,
+            TranscodeVideoFormat::Hevc if self.dolby_vision_ipt => HEVC_IPT_DOLBY_VISION_PROFILE,
+            TranscodeVideoFormat::Hevc => HEVC_DOLBY_VISION_PROFILE,
+        })
+    }
+}
+
+/// The highest rate and buffer an x265 Dolby Vision encode keeps, for a
+/// picture of `width` by `height` at `fps` frames a second.
+///
+/// The rate is the high-tier bit rate of the Dolby Vision level ffmpeg
+/// signals for that picture: the first level of `dv_levels` in
+/// libavcodec/dovi_rpuenc.c whose pixel rate and width hold it. The high
+/// tier is the one a high-quality 4K encode needs; the main tier would hold
+/// a UHD disc's rate to 25 Mbit/s. The buffer is the high-tier CPB of the
+/// HEVC level x265 then signals: the first level of `levels` in x265's
+/// encoder/level.cpp that holds the picture, its sample rate and that bit
+/// rate.
+pub fn dolby_vision_hrd(width: u32, height: u32, fps: f64) -> PlannedRateCap {
+    // (most pixels a second, widest picture, high tier Mbit/s)
+    const DV_LEVELS: [(u64, u32, u32); 13] = [
+        (1280 * 720 * 24, 1280, 50),
+        (1280 * 720 * 30, 1280, 50),
+        (1920 * 1080 * 24, 1920, 70),
+        (1920 * 1080 * 30, 2560, 70),
+        (1920 * 1080 * 60, 3840, 70),
+        (3840 * 2160 * 24, 3840, 130),
+        (3840 * 2160 * 30, 3840, 130),
+        (3840 * 2160 * 48, 3840, 130),
+        (3840 * 2160 * 60, 3840, 130),
+        (3840 * 2160 * 120, 3840, 240),
+        (3840 * 2160 * 120, 7680, 240),
+        (7680 * 4320 * 60, 7680, 450),
+        (7680 * 4320 * 120, 7680, 800),
+    ];
+    // HEVC levels 4 to 6.2 (the ones with a high tier): (most luma
+    // samples, most luma samples a second, high tier kbit/s, high tier CPB
+    // kbit).
+    const HEVC_LEVELS: [(u64, u64, u32, u32); 8] = [
+        (2_228_224, 66_846_720, 30_000, 30_000),
+        (2_228_224, 133_693_440, 50_000, 50_000),
+        (8_912_896, 267_386_880, 100_000, 100_000),
+        (8_912_896, 534_773_760, 160_000, 160_000),
+        (8_912_896, 1_069_547_520, 240_000, 240_000),
+        (35_651_584, 1_069_547_520, 240_000, 240_000),
+        (35_651_584, 2_139_095_040, 480_000, 480_000),
+        (35_651_584, 4_278_190_080, 800_000, 800_000),
+    ];
+    let samples = u64::from(width) * u64::from(height);
+    let per_second = (samples as f64 * fps) as u64;
+    let (_, _, mbps) = DV_LEVELS
+        .iter()
+        .copied()
+        .find(|(pps, widest, _)| per_second <= *pps && width <= *widest)
+        .unwrap_or(DV_LEVELS[DV_LEVELS.len() - 1]);
+    let max_kbps = mbps * 1000;
+    let side = |most: u64| f64::from(width.max(height)) <= (most as f64 * 8.0).sqrt();
+    let buffer_kbits = HEVC_LEVELS
+        .iter()
+        .find(|(most, rate, high, _)| {
+            samples <= *most && per_second <= *rate && max_kbps <= *high && side(*most)
+        })
+        .map_or(max_kbps, |level| level.3);
+    PlannedRateCap {
+        max_kbps,
+        buffer_kbits: Some(buffer_kbits),
+    }
+}
 
 /// A maximum bit rate and the buffer it is kept over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1501,8 +1594,9 @@ fn plan_video(
         return Err(unsupported("video.hdr"));
     }
     let dolby_vision = keeps_dolby_vision(settings.hdr) && has_dolby_vision(stream);
+    let mut dolby_vision_ipt = false;
     if dolby_vision {
-        dolby_vision_encodable(stream)?;
+        dolby_vision_ipt = dolby_vision_encodable(stream, settings.format)?;
         if let Some(setting) = dolby_vision_ruled_out_by(settings) {
             return Err(dolby_vision_setting_refused(setting));
         }
@@ -1586,15 +1680,34 @@ fn plan_video(
         source_pixels: width
             .zip(height)
             .and_then(|(w, h)| u64::try_from(i64::from(w) * i64::from(h)).ok()),
-        colour: colour_of(stream),
-        hdr: is_hdr.then(|| hdr_of(stream)).flatten(),
+        // A profile 5 picture keeps the decoder's own colour tags, which
+        // tell ffmpeg to write profile 5 again; HDR10 tags or metadata
+        // would relabel its IPT base as HDR10.
+        colour: colour_of(stream).filter(|_| !dolby_vision_ipt),
+        hdr: is_hdr
+            .then(|| hdr_of(stream))
+            .flatten()
+            .filter(|_| !dolby_vision_ipt),
         bit_depth,
         source_bit_depth,
         odd_size: width.is_some_and(|w| w % 2 != 0) || height.is_some_and(|h| h % 2 != 0),
         rate_cap: None,
         dolby_vision,
+        dolby_vision_ipt,
+        dolby_vision_hrd: (dolby_vision && settings.format == TranscodeVideoFormat::Hevc).then(
+            || {
+                // x265 crops an odd picture to even; a size not read is
+                // taken as 4K.
+                let even = |side: Option<i32>, unread: u32| {
+                    side.and_then(|side| u32::try_from(side).ok())
+                        .map_or(unread, |side| side & !1)
+                };
+                dolby_vision_hrd(even(width, 3840), even(height, 2160), frame_rate(stream))
+            },
+        ),
         dolby_vision_dual_layer: dolby_vision && dolby_vision_dual_layer(stream),
-        container_colour: colour_of(stream).is_some()
+        container_colour: !dolby_vision_ipt
+            && colour_of(stream).is_some()
             && stream.metadata.color.provenance != scryer_media_types::Provenance::Bitstream,
     };
     if settings.rav1e.is_some() {
@@ -1719,18 +1832,42 @@ fn dolby_vision_dual_layer(stream: &StreamDetail) -> bool {
         .is_some_and(|dovi| dovi.profile == Some(7) || dovi.enhancement_layer_present == Some(true))
 }
 
+/// The source's frame rate, as declared, measured or stated; 60 when none
+/// is read, which never gives a lower Dolby Vision level than the
+/// picture's.
+fn frame_rate(stream: &StreamDetail) -> f64 {
+    let metadata = &stream.metadata;
+    metadata
+        .declared_frame_rate
+        .and_then(|rate| rate.as_f64())
+        .or_else(|| metadata.observed_frame_rate.and_then(|rate| rate.as_f64()))
+        .or(metadata.nominal_frame_rate_fps)
+        .filter(|fps| fps.is_finite() && *fps > 0.0)
+        .unwrap_or(60.0)
+}
+
 fn has_dolby_vision(stream: &StreamDetail) -> bool {
     stream.metadata.hdr.dovi.is_some() || stream.metadata.hdr.dolby_vision == Some(true)
 }
 
-/// Refuses Dolby Vision an encode cannot carry. ffmpeg's encoders are not
-/// given the source's RPU before they start, so they choose the profile 10
-/// base-layer signal from the colour tags alone: BT.2020 with PQ (HDR10),
-/// BT.2020 with HLG, or BT.709 (SDR). A profile 5 picture is none of these,
-/// and profile 7 or 8 base layers are, when the tags say the same as the
-/// record. Profile 7's enhancement layer is not carried into the encode;
-/// its RPU is.
-fn dolby_vision_encodable(stream: &StreamDetail) -> AppResult<()> {
+/// Refuses Dolby Vision an encode to `format` cannot carry, and says
+/// whether the source is profile 5 (an IPT base layer).
+///
+/// ffmpeg's encoders are not given the source's RPU before they start, so
+/// `dovi_configure_ext` (libavcodec/dovi_rpuenc.c) chooses the profile and
+/// base-layer signal from the codec and the colour tags alone: BT.2020 with
+/// PQ (HDR10), BT.2020 with HLG, or BT.709 (SDR) become 10.1, 10.4 and 10.2
+/// on AV1, and 8.1, 8.4 and 8.2 on HEVC. Profile 7 or 8 base layers are one
+/// of these when the tags say the same as the record. Profile 7's
+/// enhancement layer is not carried into the encode; its RPU is.
+///
+/// On HEVC alone, unspecified or IPT colour is profile 5 again; AV1 has no
+/// such signal and would label the IPT picture by its tags, so a profile 5
+/// source is encoded to HEVC only. x265 writes 8.1 only with a mastering
+/// display: ffmpeg hands it the one the source's first frame carries (a
+/// global frame side data, cloned to the encoder in `fftools`), which the
+/// probe of the file need not have read, so it is not asked for here.
+fn dolby_vision_encodable(stream: &StreamDetail, format: TranscodeVideoFormat) -> AppResult<bool> {
     let dovi = stream.metadata.hdr.dovi.as_ref();
     let profile = dovi.and_then(|dovi| dovi.profile);
     let compatibility = dovi.and_then(|dovi| dovi.base_layer_compatibility_id);
@@ -1752,8 +1889,18 @@ fn dolby_vision_encodable(stream: &StreamDetail) -> AppResult<()> {
         }
         _ => false,
     };
+    let raw = &stream.metadata.color;
+    // ffmpeg reads profile 5 from IPT colour (matrix 15), or from matrix
+    // and transfer both unspecified (2, or not stated at all).
+    let unspecified = |value: Option<u32>| value.is_none_or(|value| value == 2);
+    let ipt_tagged =
+        raw.matrix == Some(15) || (unspecified(raw.matrix) && unspecified(raw.transfer));
+    let on_hevc = format == TranscodeVideoFormat::Hevc;
+    if hevc && on_hevc && profile == Some(5) && ipt_tagged {
+        return Ok(true);
+    }
     if hevc && matches!(profile, Some(7 | 8)) && base_layer_tagged {
-        return Ok(());
+        return Ok(false);
     }
     let mut facts = Vec::new();
     if let Some(profile) = profile {
@@ -1776,12 +1923,9 @@ fn dolby_vision_encodable(stream: &StreamDetail) -> AppResult<()> {
 }
 
 /// The profile video setting that rules out every encoder that writes
-/// Dolby Vision, if one does: only AV1 from SVT-AV1 or libaom, at 10
-/// bits, carries it.
+/// Dolby Vision, if one does: only software encoders carry it, at 10 bits
+/// (SVT-AV1 or libaom for AV1, x265 for HEVC).
 pub fn dolby_vision_ruled_out_by(settings: &TranscodeVideo) -> Option<&'static str> {
-    if settings.format != TranscodeVideoFormat::Av1 {
-        return Some("video.format");
-    }
     if settings.hardware == TranscodeHardware::GpuOnly {
         return Some("video.hardware");
     }
@@ -1803,7 +1947,7 @@ pub fn dolby_vision_ruled_out_by(settings: &TranscodeVideo) -> Option<&'static s
 fn dolby_vision_setting_refused(setting: &'static str) -> AppError {
     AppError::validation_refused_with_facts(
         refusal::DOLBY_VISION_SETTING_UNSUPPORTED,
-        "The media file has Dolby Vision, which only a 10-bit AV1 encode by SVT-AV1 or libaom carries.",
+        "The media file has Dolby Vision, which only a 10-bit encode by SVT-AV1, libaom or x265 carries.",
         vec![RefusalFact::new(refusal::SETTING_FACT, setting)],
     )
 }
@@ -2491,17 +2635,33 @@ fn resolve_with(
             }),
             bit_depth: video.bit_depth,
             stream: Some(video.stream),
-            rate_cap: video.rate_cap.map(|cap| PlannedRateCap {
-                buffer_kbits: cap.buffer_kbits.or_else(|| {
-                    // x265 keeps a maximum only over a buffer.
-                    (encoder == PlannedEncoder::X265).then(|| {
-                        cap.max_kbps
-                            .saturating_mul(2)
-                            .min(crate::transcode_profiles::MAX_RATE_BUFFER_KBITS)
-                    })
+            rate_cap: match video
+                .dolby_vision_hrd
+                .filter(|_| encoder == PlannedEncoder::X265)
+            {
+                // The profile's own cap wins, within the Dolby Vision HRD.
+                Some(hrd) => Some(match video.rate_cap {
+                    Some(cap) => PlannedRateCap {
+                        max_kbps: cap.max_kbps.min(hrd.max_kbps),
+                        buffer_kbits: match (cap.buffer_kbits, hrd.buffer_kbits) {
+                            (Some(own), Some(most)) => Some(own.min(most)),
+                            (own, most) => own.or(most),
+                        },
+                    },
+                    None => hrd,
                 }),
-                ..cap
-            }),
+                None => video.rate_cap.map(|cap| PlannedRateCap {
+                    buffer_kbits: cap.buffer_kbits.or_else(|| {
+                        // x265 keeps a maximum only over a buffer.
+                        (encoder == PlannedEncoder::X265).then(|| {
+                            cap.max_kbps
+                                .saturating_mul(2)
+                                .min(crate::transcode_profiles::MAX_RATE_BUFFER_KBITS)
+                        })
+                    }),
+                    ..cap
+                }),
+            },
             crop_even: video.odd_size && encoder == PlannedEncoder::X265,
             // Set whatever the encoder: one that cannot write it refuses
             // the pass rather than dropping it.
@@ -3083,6 +3243,8 @@ mod tests {
             odd_size: false,
             rate_cap: None,
             dolby_vision: false,
+            dolby_vision_ipt: false,
+            dolby_vision_hrd: None,
             dolby_vision_dual_layer: false,
             container_colour: false,
         }
@@ -3681,7 +3843,9 @@ mod tests {
         let setting = |change: &dyn Fn(&mut TranscodeVideo)| {
             let mut video = av1_video();
             change(&mut video);
-            refused_setting(planned_with(video, dolby_vision_stream(16, Some((8, 1)))).unwrap_err())
+            refused_setting(
+                planned_with(video, mastered(dolby_vision_stream(16, Some((8, 1))))).unwrap_err(),
+            )
         };
         let expect = |name: &str| {
             (
@@ -3690,8 +3854,14 @@ mod tests {
             )
         };
         assert_eq!(
-            setting(&|v| v.format = TranscodeVideoFormat::Hevc),
-            expect("video.format")
+            setting(&|v| {
+                v.format = TranscodeVideoFormat::Hevc;
+                v.ffmpeg = Some(FfmpegVideoSettings {
+                    encoder: Some("hevc_nvenc".into()),
+                    ..Default::default()
+                })
+            }),
+            expect("video.ffmpeg.encoder")
         );
         assert_eq!(
             setting(&|v| v.hardware = TranscodeHardware::GpuOnly),
@@ -3735,6 +3905,188 @@ mod tests {
                 Some(refusal::SETTING_UNSUPPORTED),
                 vec![text_fact(refusal::SETTING_FACT, "video.hdr")]
             )
+        );
+    }
+
+    fn hevc_video() -> TranscodeVideo {
+        let mut video = intermediate_video();
+        video.format = TranscodeVideoFormat::Hevc;
+        video.hardware = TranscodeHardware::PreferGpu;
+        video
+    }
+
+    /// A Dolby Vision stream with the mastering display its HDR10 base
+    /// layer states.
+    fn mastered(mut stream: StreamDetail) -> StreamDetail {
+        stream.metadata.color.mastering_display = Some(scryer_media_types::MasteringDisplay {
+            red_x: Some(0.708),
+            red_y: Some(0.292),
+            green_x: Some(0.17),
+            green_y: Some(0.797),
+            blue_x: Some(0.131),
+            blue_y: Some(0.046),
+            white_x: Some(0.3127),
+            white_y: Some(0.329),
+            min_luminance: Some(0.0001),
+            max_luminance: Some(1000.0),
+        });
+        stream
+    }
+
+    /// A profile 5 stream: an IPT base layer whose colour is unspecified.
+    fn ipt_stream() -> StreamDetail {
+        let mut stream = dolby_vision_stream(16, Some((5, 0)));
+        stream.metadata.color.primaries = Some(2);
+        stream.metadata.color.transfer = Some(2);
+        stream.metadata.color.matrix = Some(2);
+        stream.metadata.color.full_range = Some(true);
+        stream.metadata.hdr.hdr10 = Some(false);
+        stream
+    }
+
+    #[test]
+    fn a_dolby_vision_source_is_encoded_to_hevc_by_x265_over_the_dolby_vision_hrd() {
+        let mut check_in = check_in_offering(&["libx265"], &["hevc_nvenc"]);
+        check_in.pass_fields = fields::ALL.iter().map(|field| field.to_string()).collect();
+        let mut listed = depths(&[("libx265", &[8, 10]), ("hevc_nvenc", &[8, 10])]);
+        listed.dolby_vision.insert("libx265".into());
+        listed.dolby_vision.insert("hevc_nvenc".into());
+        // 8.1, profile 7 over its HDR10 base layer, 8.4 over HLG and 8.2
+        // over SDR become profile 8; profile 5 stays profile 5.
+        for (stream, profile, dual) in [
+            (mastered(dolby_vision_stream(16, Some((8, 1)))), 8, false),
+            (mastered(dolby_vision_stream(16, Some((7, 6)))), 8, true),
+            (dolby_vision_stream(18, Some((8, 4))), 8, false),
+            (ipt_stream(), 5, false),
+        ] {
+            let plan = planned_with(hevc_video(), stream)
+                .unwrap_or_else(|error| panic!("{profile}: {error}"));
+            let video = plan.video.as_ref().unwrap();
+            assert!(video.dolby_vision);
+            assert_eq!(video.dolby_vision_profile(), Some(profile));
+            assert_eq!(video.dolby_vision_dual_layer, dual);
+            assert_eq!(FixNeeds::of(&plan).dolby_vision_dual_layer, dual);
+            // The encoder is left open: x265 writes it, NVENC does not.
+            assert_eq!(
+                choose_encoder(&plan, &check_in, Some(&listed)),
+                Some(Some(PlannedEncoder::X265))
+            );
+            let pass = resolve(&plan, Some(PlannedEncoder::X265));
+            let pass_video = pass.video.as_ref().unwrap();
+            assert!(pass_video.dolby_vision);
+            // 1920x1080 with no frame rate read, taken as 60: Dolby Vision
+            // level 5, under HEVC level 5 high tier.
+            assert_eq!(
+                pass_video.rate_cap,
+                Some(PlannedRateCap {
+                    max_kbps: 70_000,
+                    buffer_kbits: Some(100_000),
+                })
+            );
+            assert!(pass.fields_used().contains(&fields::DOLBY_VISION));
+            if profile == 5 {
+                // Nothing relabels the IPT base layer as HDR10.
+                assert_eq!((pass_video.colour, pass_video.hdr), (None, None));
+                assert!(!video.container_colour);
+            } else {
+                assert!(pass_video.colour.is_some());
+            }
+        }
+        let plan = planned_with(
+            hevc_video(),
+            mastered(dolby_vision_stream(16, Some((8, 1)))),
+        )
+        .unwrap();
+        assert!(
+            resolve(&plan, Some(PlannedEncoder::X265))
+                .video
+                .unwrap()
+                .hdr
+                .and_then(|hdr| hdr.mastering)
+                .is_some(),
+            "8.1 states its HDR10 base layer's mastering display"
+        );
+        // Without x265 it waits; a pinned hardware encoder is refused.
+        let nvenc_only = check_in_offering(&[], &["hevc_nvenc"]);
+        assert_eq!(choose_encoder(&plan, &nvenc_only, Some(&listed)), None);
+        // An AV1 encode keeps profile 10.
+        let plan =
+            planned_with(av1_video(), mastered(dolby_vision_stream(16, Some((8, 1))))).unwrap();
+        assert_eq!(
+            plan.video.as_ref().unwrap().dolby_vision_profile(),
+            Some(10)
+        );
+        assert_eq!(plan.video.as_ref().unwrap().dolby_vision_hrd, None);
+    }
+
+    #[test]
+    fn dolby_vision_hevc_cannot_write_is_refused_with_a_code() {
+        let refused = |video, stream| refused_setting(planned_with(video, stream).unwrap_err()).0;
+        // The probe need not have read the mastering display that ffmpeg
+        // hands x265 from the first frame, so 8.1 is planned without one.
+        assert!(planned_with(hevc_video(), dolby_vision_stream(16, Some((8, 1)))).is_ok());
+        // HDR10 tags on a profile 5 stream would make ffmpeg write 8.1.
+        assert_eq!(
+            refused(hevc_video(), dolby_vision_stream(16, Some((5, 0)))),
+            Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED)
+        );
+        // AV1 has no profile 5.
+        assert_eq!(
+            refused(av1_video(), ipt_stream()),
+            Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED)
+        );
+        // IPT colour itself is profile 5.
+        let mut ipt = ipt_stream();
+        ipt.metadata.color.matrix = Some(15);
+        ipt.metadata.color.transfer = Some(16);
+        let plan = planned_with(hevc_video(), ipt).unwrap();
+        assert_eq!(plan.video.unwrap().dolby_vision_profile(), Some(5));
+    }
+
+    #[test]
+    fn the_dolby_vision_hrd_is_the_levels_high_tier() {
+        let hrd = |w, h, fps| {
+            let cap = dolby_vision_hrd(w, h, fps);
+            (cap.max_kbps, cap.buffer_kbits.unwrap())
+        };
+        // Level 6 at 130 Mbit/s; x265 signals HEVC 5.1 high tier.
+        assert_eq!(hrd(3840, 2160, 24_000.0 / 1001.0), (130_000, 160_000));
+        assert_eq!(hrd(3840, 2160, 60.0), (130_000, 160_000));
+        // Level 10, HEVC 5.2.
+        assert_eq!(hrd(3840, 2160, 120.0), (240_000, 240_000));
+        // Level 3 at 70 Mbit/s; HEVC 5 high tier holds it.
+        assert_eq!(hrd(1920, 1080, 24.0), (70_000, 100_000));
+        // Level 1, HEVC 4.1 high tier.
+        assert_eq!(hrd(1280, 720, 24.0), (50_000, 50_000));
+        // Past every level: the last.
+        assert_eq!(hrd(7680, 4320, 240.0), (800_000, 800_000));
+    }
+
+    #[test]
+    fn the_profiles_own_cap_wins_within_the_dolby_vision_hrd() {
+        let capped = |cap| {
+            let mut plan = planned_with(
+                hevc_video(),
+                mastered(dolby_vision_stream(16, Some((8, 1)))),
+            )
+            .unwrap();
+            plan.video.as_mut().unwrap().rate_cap = cap;
+            resolve(&plan, Some(PlannedEncoder::X265))
+                .video
+                .unwrap()
+                .rate_cap
+        };
+        let cap = |max_kbps, buffer_kbits| {
+            Some(PlannedRateCap {
+                max_kbps,
+                buffer_kbits,
+            })
+        };
+        assert_eq!(capped(cap(20_000, None)), cap(20_000, Some(100_000)));
+        assert_eq!(capped(cap(20_000, Some(30_000))), cap(20_000, Some(30_000)));
+        assert_eq!(
+            capped(cap(200_000, Some(400_000))),
+            cap(70_000, Some(100_000))
         );
     }
 
@@ -4143,6 +4495,8 @@ mod tests {
             odd_size: false,
             rate_cap: None,
             dolby_vision: false,
+            dolby_vision_ipt: false,
+            dolby_vision_hrd: None,
             dolby_vision_dual_layer: false,
             container_colour: false,
         };

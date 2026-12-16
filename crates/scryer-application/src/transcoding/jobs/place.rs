@@ -770,14 +770,13 @@ async fn name_kept_transcode(
     }
 }
 
-/// The Dolby Vision profile a job's output must have: an encode that
-/// carries the source's has it as the AV1 profile.
+/// The Dolby Vision profile a job's output must have: the one the encode
+/// that carries the source's writes.
 pub(crate) fn expected_dolby_vision(job: &TranscodeJob) -> Option<u8> {
     job.plan
         .video
         .as_ref()
-        .filter(|video| video.dolby_vision)
-        .map(|_| super::plan::AV1_DOLBY_VISION_PROFILE)
+        .and_then(super::plan::PlannedVideo::dolby_vision_profile)
 }
 
 /// Fails an output that was to carry Dolby Vision `expected` and has
