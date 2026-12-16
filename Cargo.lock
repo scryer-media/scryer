@@ -3831,9 +3831,9 @@ dependencies = [
 
 [[package]]
 name = "mediaprobe"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4cf7e51751eb6961299c50e67de9b27c673fc23f2e9c4561b2ee36aea73b64b"
+checksum = "e47ce1a0383e00341591f698cdfaa0e4f2c630bd21342b88fd13eb927b6ec905"
 dependencies = [
  "isolang",
  "mp4parse",
@@ -5963,7 +5963,7 @@ dependencies = [
  "jsonwebtoken",
  "libc",
  "md-5",
- "mediaprobe 0.3.0",
+ "mediaprobe 0.4.0",
  "metrics",
  "metrics-util",
  "proxy-tunnels",
@@ -6603,7 +6603,7 @@ dependencies = [
 name = "scryer-media-types"
 version = "0.23.3"
 dependencies = [
- "mediaprobe 0.3.0",
+ "mediaprobe 0.4.0",
 ]
 
 [[package]]
@@ -6720,7 +6720,7 @@ version = "0.23.3"
 [[package]]
 name = "scryer-transcode-command"
 version = "0.1.2"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b3335ad53ce726297be0c51f841e37ef97a0a21c#b3335ad53ce726297be0c51f841e37ef97a0a21c"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4#4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4"
 dependencies = [
  "serde",
 ]
@@ -6728,7 +6728,7 @@ dependencies = [
 [[package]]
 name = "scryer-transcode-link"
 version = "0.1.2"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b3335ad53ce726297be0c51f841e37ef97a0a21c#b3335ad53ce726297be0c51f841e37ef97a0a21c"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4#4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4"
 dependencies = [
  "aes-gcm",
  "blake3",
@@ -6749,7 +6749,7 @@ dependencies = [
 [[package]]
 name = "scryer-transcode-run"
 version = "0.1.2"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b3335ad53ce726297be0c51f841e37ef97a0a21c#b3335ad53ce726297be0c51f841e37ef97a0a21c"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4#4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4"
 dependencies = [
  "anyhow",
  "crc-turbo",
