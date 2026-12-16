@@ -4646,7 +4646,12 @@ const ro: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirus",
   "palette.terminal": "Terminal",
-  "palette.liquidGlass": "Sticlă lichidă",
+  "palette.arctic": "Arctic",
+  "palette.highContrast": "Contrast ridicat",
+  "palette.style": "Stil",
+  "palette.styleStandard": "Standard",
+  "palette.styleSquare": "Pătrat",
+  "palette.styleGlass": "Sticlă",
   "palette.choose": "Alege paleta de culori",
   "palette.saveFailed":
     "Aspectul nu a putut fi salvat. Selecția anterioară a fost restaurată.",

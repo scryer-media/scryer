@@ -3985,7 +3985,12 @@ const ko: LocaleDictionary = {
   "palette.graphite": "그래파이트",
   "palette.papyrus": "파피루스",
   "palette.terminal": "터미널",
-  "palette.liquidGlass": "리퀴드 글래스",
+  "palette.arctic": "북극",
+  "palette.highContrast": "고대비",
+  "palette.style": "스타일",
+  "palette.styleStandard": "표준",
+  "palette.styleSquare": "사각형",
+  "palette.styleGlass": "글래스",
   "palette.choose": "색상 팔레트 선택",
   "palette.saveFailed":
     "테마를 저장하지 못했습니다. 이전 선택으로 되돌렸습니다.",

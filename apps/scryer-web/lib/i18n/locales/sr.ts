@@ -4581,7 +4581,12 @@ const sr: LocaleDictionary = {
   "palette.graphite": "Графит",
   "palette.papyrus": "Папирус",
   "palette.terminal": "Терминал",
-  "palette.liquidGlass": "Течно стакло",
+  "palette.arctic": "Арктик",
+  "palette.highContrast": "Висок контраст",
+  "palette.style": "Стил",
+  "palette.styleStandard": "Стандардни",
+  "palette.styleSquare": "Четвртасти",
+  "palette.styleGlass": "Стакло",
   "palette.choose": "Изаберите палету боја",
   "palette.saveFailed":
     "Изглед није могао да се сачува. Враћен је претходни избор.",

@@ -4661,7 +4661,12 @@ const el: LocaleDictionary = {
   "palette.graphite": "Γραφίτης",
   "palette.papyrus": "Πάπυρος",
   "palette.terminal": "Τερματικό",
-  "palette.liquidGlass": "Υγρό γυαλί",
+  "palette.arctic": "Αρκτικό",
+  "palette.highContrast": "Υψηλή αντίθεση",
+  "palette.style": "Στυλ",
+  "palette.styleStandard": "Τυπικό",
+  "palette.styleSquare": "Τετράγωνο",
+  "palette.styleGlass": "Γυαλί",
   "palette.choose": "Επιλογή χρωματικής παλέτας",
   "palette.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της εμφάνισης. Η προηγούμενη επιλογή σας επαναφέρθηκε.",

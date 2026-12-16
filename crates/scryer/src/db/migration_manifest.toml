@@ -4733,17 +4733,17 @@ scope = "all"
 
 [[migration]]
 version = 382
-description = "liquid glass palette"
+description = "ui style"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0382_liquid_glass_palette.sql"
+file = "migrations/0382_ui_style.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0382_liquid_glass_palette.sql"
+file = "postgres/migrations/0382_ui_style.sql"
 engine = "postgres"
 scope = "all"

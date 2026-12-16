@@ -149,13 +149,18 @@ export type UiPalette =
   | "GRAPHITE"
   | "PAPYRUS"
   | "TERMINAL"
-  | "LIQUID_GLASS";
+  | "ARCTIC"
+  | "HIGH_CONTRAST";
+
+/** Shape and material of the interface, apart from its colours. */
+export type UiStyle = "STANDARD" | "SQUARE" | "GLASS";
 
 /** Facet spelling of the UI settings API (`UiSettingsFacetValue`). */
 export type UiSettingsFacet = "MOVIES" | "SERIES" | "ANIME";
 
 export type UiSettings = {
   palette: UiPalette;
+  style: UiStyle;
   theme: "LIGHT" | "DARK" | "PRIDE" | "SYSTEM";
   dateTimeFormat: UiDateTimeFormat;
   highlightColor: string | null;

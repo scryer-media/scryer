@@ -2021,9 +2021,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeLingeringFfmpeg: 1316.
     // Starting a default overlay template again adds
     // OverlayShippedTemplate: 1317.
+    // The interface style apart from its colours adds UiStyleValue: 1318.
     assert_eq!(
         public_types.len(),
-        1317,
+        1318,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2245,7 +2246,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A Blu-ray folder title's audio codec and layout: 305->307.
     assert!(public_type_names.contains(&"ManualImportDiscAudioCodecValue"));
     assert!(public_type_names.contains(&"ManualImportDiscAudioLayoutValue"));
-    assert_eq!(kind_count("ENUM"), 307);
+    // The interface style apart from its colours: 307->308.
+    assert!(public_type_names.contains(&"UiStyleValue"));
+    assert_eq!(kind_count("ENUM"), 308);
     assert!(!public_type_names.contains(&"TranscodeSshForwardCheckValue"));
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);

@@ -1,4 +1,4 @@
-import type { UiPalette, UiSettings } from "./types/settings.ts";
+import type { UiPalette, UiSettings, UiStyle } from "./types/settings.ts";
 import { fromUiThemeValue, type ThemePreference } from "./theme.ts";
 
 export const PALETTES = [
@@ -84,15 +84,34 @@ export const PALETTES = [
     ink: "#ffffff",
   },
   {
-    id: "LIQUID_GLASS",
-    labelKey: "palette.liquidGlass",
+    id: "ARCTIC",
+    labelKey: "palette.arctic",
     mode: null,
-    background: "#ebebf0",
-    surface: "rgba(255, 255, 255, 0.55)",
+    background: "#d3dee9",
+    surface: "#f4f7fa",
     accent: "#0071e3",
     ink: "#1d1d1f",
   },
+  {
+    id: "HIGH_CONTRAST",
+    labelKey: "palette.highContrast",
+    mode: null,
+    background: "#000000",
+    surface: "#000000",
+    accent: "#ffd400",
+    ink: "#ffffff",
+  },
 ] as const;
+
+export const STYLES = [
+  { id: "STANDARD", labelKey: "palette.styleStandard" },
+  { id: "SQUARE", labelKey: "palette.styleSquare" },
+  { id: "GLASS", labelKey: "palette.styleGlass" },
+] as const satisfies readonly { id: UiStyle; labelKey: string }[];
+
+export function normalizeStyle(value: unknown): UiStyle {
+  return STYLES.find((style) => style.id === value)?.id ?? "STANDARD";
+}
 
 export function normalizePalette(value: unknown): UiPalette {
   // Both saved identifiers refer to the single default appearance.

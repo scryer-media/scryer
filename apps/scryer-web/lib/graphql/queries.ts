@@ -3659,6 +3659,7 @@ export const myUiSettingsQuery = `query MyUiSettings {
   myUiSettings {
     theme
     palette
+    style
     dateTimeFormat
     highlightColor
     secondaryColor

@@ -4578,7 +4578,12 @@ const sv: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
-  "palette.liquidGlass": "Flytande glas",
+  "palette.arctic": "Arktisk",
+  "palette.highContrast": "Hög kontrast",
+  "palette.style": "Stil",
+  "palette.styleStandard": "Standard",
+  "palette.styleSquare": "Fyrkantig",
+  "palette.styleGlass": "Glas",
   "palette.choose": "Välj färgpalett",
   "palette.saveFailed":
     "Det gick inte att spara ditt utseende. Ditt tidigare val har återställts.",

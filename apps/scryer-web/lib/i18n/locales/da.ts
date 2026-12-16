@@ -4582,7 +4582,12 @@ const da: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
-  "palette.liquidGlass": "Flydende glas",
+  "palette.arctic": "Arktisk",
+  "palette.highContrast": "Høj kontrast",
+  "palette.style": "Stil",
+  "palette.styleStandard": "Standard",
+  "palette.styleSquare": "Firkantet",
+  "palette.styleGlass": "Glas",
   "palette.choose": "Vælg farvepalet",
   "palette.saveFailed":
     "Dit udseende kunne ikke gemmes. Dit tidligere valg er gendannet.",

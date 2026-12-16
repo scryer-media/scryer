@@ -4047,7 +4047,12 @@ const it: LocaleDictionary = {
   "palette.graphite": "Grafite",
   "palette.papyrus": "Papiro",
   "palette.terminal": "Terminale",
-  "palette.liquidGlass": "Vetro liquido",
+  "palette.arctic": "Artico",
+  "palette.highContrast": "Contrasto elevato",
+  "palette.style": "Stile",
+  "palette.styleStandard": "Standard",
+  "palette.styleSquare": "Squadrato",
+  "palette.styleGlass": "Vetro",
   "palette.choose": "Scegli la tavolozza dei colori",
   "palette.saveFailed":
     "Impossibile salvare l'aspetto. La selezione precedente è stata ripristinata.",

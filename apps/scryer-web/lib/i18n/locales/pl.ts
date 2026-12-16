@@ -4626,7 +4626,12 @@ const pl: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirus",
   "palette.terminal": "Terminal",
-  "palette.liquidGlass": "Płynne szkło",
+  "palette.arctic": "Arktyka",
+  "palette.highContrast": "Wysoki kontrast",
+  "palette.style": "Styl",
+  "palette.styleStandard": "Standardowy",
+  "palette.styleSquare": "Kanciasty",
+  "palette.styleGlass": "Szkło",
   "palette.choose": "Wybierz paletę kolorów",
   "palette.saveFailed":
     "Nie udało się zapisać wyglądu. Przywrócono poprzedni wybór.",

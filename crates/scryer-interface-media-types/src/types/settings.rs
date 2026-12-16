@@ -409,10 +409,24 @@ pub enum UiPaletteValue {
     Graphite,
     /// Warm parchment with a sepia accent, always light.
     Papyrus,
-    /// Black with a terminal-green accent and square corners, always dark.
+    /// Black with a terminal-green accent, always dark.
     Terminal,
-    /// Translucent glass panels over a soft colour field, light or dark.
-    LiquidGlass,
+    /// Ice grey and steel blue, light or dark; layered waves in the Glass style.
+    Arctic,
+    /// Black and white with strong borders, light or dark.
+    HighContrast,
+}
+
+/// Shape and material of the interface, chosen apart from its colours.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum UiStyleValue {
+    /// Rounded panels with soft depth.
+    Standard,
+    /// Square corners and flat surfaces.
+    Square,
+    /// Translucent, blurred panels with large radii.
+    Glass,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -538,6 +552,8 @@ pub struct UiTableColumnSettingPayload {
 pub struct UiSettingsPayload {
     /// Selected curated color palette.
     pub palette: UiPaletteValue,
+    /// Selected interface style.
+    pub style: UiStyleValue,
     /// Selected theme.
     pub theme: UiThemeValue,
     /// Selected date and time format.
@@ -696,6 +712,8 @@ pub struct UiTableColumnSettingInput {
 pub struct SetMyUiSettingsInput {
     /// Curated color palette; omitted or null preserves the existing selection.
     pub palette: Option<UiPaletteValue>,
+    /// Interface style; omitted or null preserves the existing selection.
+    pub style: Option<UiStyleValue>,
     /// Selected theme.
     pub theme: UiThemeValue,
     /// Optional date and time format; null preserves the existing value.

@@ -36672,6 +36672,10 @@ input SetMyUiSettingsInput {
 	"""
 	palette: UiPaletteValue
 	"""
+	Interface style; omitted or null preserves the existing selection.
+	"""
+	style: UiStyleValue
+	"""
 	Selected theme.
 	"""
 	theme: UiThemeValue!
@@ -44362,13 +44366,17 @@ enum UiPaletteValue {
 	"""
 	PAPYRUS
 	"""
-	Black with a terminal-green accent and square corners, always dark.
+	Black with a terminal-green accent, always dark.
 	"""
 	TERMINAL
 	"""
-	Translucent glass panels over a soft colour field, light or dark.
+	Ice grey and steel blue, light or dark; layered waves in the Glass style.
 	"""
-	LIQUID_GLASS
+	ARCTIC
+	"""
+	Black and white with strong borders, light or dark.
+	"""
+	HIGH_CONTRAST
 }
 
 """
@@ -44397,6 +44405,10 @@ type UiSettingsPayload {
 	Selected curated color palette.
 	"""
 	palette: UiPaletteValue!
+	"""
+	Selected interface style.
+	"""
+	style: UiStyleValue!
 	"""
 	Selected theme.
 	"""
@@ -44488,6 +44500,24 @@ enum UiSidebarModeValue {
 	Keep the sidebar expanded.
 	"""
 	EXPANDED
+}
+
+"""
+Shape and material of the interface, chosen apart from its colours.
+"""
+enum UiStyleValue {
+	"""
+	Rounded panels with soft depth.
+	"""
+	STANDARD
+	"""
+	Square corners and flat surfaces.
+	"""
+	SQUARE
+	"""
+	Translucent, blurred panels with large radii.
+	"""
+	GLASS
 }
 
 """

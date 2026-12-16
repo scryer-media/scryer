@@ -1090,6 +1090,7 @@ export const setMyUiSettingsMutation = `mutation SetMyUiSettings($input: SetMyUi
   setMyUiSettings(input: $input) {
     theme
     palette
+    style
     dateTimeFormat
     highlightColor
     secondaryColor
@@ -1144,6 +1145,7 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
   setMyCatalogView(input: $input) {
     theme
     palette
+    style
     dateTimeFormat
     highlightColor
     secondaryColor
@@ -1197,6 +1199,7 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
 const UI_SETTINGS_PAYLOAD_FIELDS = `
     theme
     palette
+    style
     dateTimeFormat
     highlightColor
     secondaryColor

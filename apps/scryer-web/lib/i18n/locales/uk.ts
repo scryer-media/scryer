@@ -4577,7 +4577,12 @@ const uk: LocaleDictionary = {
   "palette.graphite": "Графіт",
   "palette.papyrus": "Папірус",
   "palette.terminal": "Термінал",
-  "palette.liquidGlass": "Рідке скло",
+  "palette.arctic": "Арктика",
+  "palette.highContrast": "Висока контрастність",
+  "palette.style": "Стиль",
+  "palette.styleStandard": "Стандартний",
+  "palette.styleSquare": "Квадратний",
+  "palette.styleGlass": "Скло",
   "palette.choose": "Вибрати палітру кольорів",
   "palette.saveFailed":
     "Не вдалося зберегти оформлення. Попередній вибір відновлено.",

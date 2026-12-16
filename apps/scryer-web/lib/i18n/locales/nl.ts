@@ -4011,7 +4011,12 @@ const nl: LocaleDictionary = {
   "palette.graphite": "Grafiet",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
-  "palette.liquidGlass": "Vloeibaar glas",
+  "palette.arctic": "Arctisch",
+  "palette.highContrast": "Hoog contrast",
+  "palette.style": "Stijl",
+  "palette.styleStandard": "Standaard",
+  "palette.styleSquare": "Hoekig",
+  "palette.styleGlass": "Glas",
   "palette.choose": "Kleurenpalet kiezen",
   "palette.saveFailed":
     "Je weergave kon niet worden opgeslagen. Je vorige keuze is hersteld.",

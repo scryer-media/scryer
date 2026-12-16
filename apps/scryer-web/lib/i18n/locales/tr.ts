@@ -4507,7 +4507,12 @@ const tr: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirüs",
   "palette.terminal": "Terminal",
-  "palette.liquidGlass": "Sıvı cam",
+  "palette.arctic": "Arktik",
+  "palette.highContrast": "Yüksek kontrast",
+  "palette.style": "Stil",
+  "palette.styleStandard": "Standart",
+  "palette.styleSquare": "Köşeli",
+  "palette.styleGlass": "Cam",
   "palette.choose": "Renk paleti seçin",
   "palette.saveFailed":
     "Görünümünüz kaydedilemedi. Önceki seçiminiz geri yüklendi.",
