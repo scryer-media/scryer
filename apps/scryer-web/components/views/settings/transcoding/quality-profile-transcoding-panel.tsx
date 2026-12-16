@@ -17,18 +17,22 @@ import {
   setQualityProfileTranscodingMutation,
   type QualityProfileTranscoding,
   type TranscodeOriginal,
+  type TranscodeProfile,
 } from "@/lib/graphql/transcoding";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import { APP_PERMISSIONS, hasAnyAppPermission } from "@/lib/utils/permissions";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
+import { transcodeProfileOptionLabel } from "@/lib/utils/transcode-profile-form";
 
 const NO_PROFILE = "NONE";
 const ORIGINALS: readonly TranscodeOriginal[] = ["KEEP", "DELETE"];
 const PANEL_ID = "settings-quality-profile-transcoding";
 
+type ProfileOption = Pick<TranscodeProfile, "id" | "name" | "kind">;
+
 type ChoicesResult = {
-  transcodeProfiles?: { id: string; name: string }[] | null;
+  transcodeProfiles?: ProfileOption[] | null;
   qualityProfileTranscodings?: QualityProfileTranscoding[] | null;
 };
 
@@ -75,7 +79,7 @@ function QualityProfileTranscodingChoice({
   const t = useTranslate();
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
-  const [profiles, setProfiles] = useState<{ id: string; name: string }[]>([]);
+  const [profiles, setProfiles] = useState<ProfileOption[]>([]);
   const [choice, setChoice] = useState<QualityProfileTranscoding | null>(null);
   // A transcode profile picked before keep or delete is chosen. It is saved
   // with the operator's choice: there is no default.
@@ -154,6 +158,8 @@ function QualityProfileTranscodingChoice({
   const profileId = pendingProfileId ?? choice?.transcodeProfileId ?? null;
   const selected = profileId ?? NO_PROFILE;
   const original = pendingProfileId ? null : (choice?.original ?? null);
+  const pickedRemux =
+    profiles.find((profile) => profile.id === profileId)?.kind === "REMUX";
 
   const pickProfile = (value: string) => {
     if (value === NO_PROFILE) {
@@ -216,7 +222,7 @@ function QualityProfileTranscodingChoice({
                       id={`${PANEL_ID}-profile-option-${profile.id}`}
                       value={profile.id}
                     >
-                      {profile.name}
+                      {transcodeProfileOptionLabel(profile, t)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -224,6 +230,13 @@ function QualityProfileTranscodingChoice({
               {profiles.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                   {t("transcoding.qualityProfile.noProfiles")}
+                </p>
+              ) : pickedRemux ? (
+                <p
+                  id={`${PANEL_ID}-profile-remux-help`}
+                  className="text-xs text-muted-foreground"
+                >
+                  {t("transcoding.profile.kindHelp.REMUX")}
                 </p>
               ) : null}
             </div>

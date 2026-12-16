@@ -591,7 +591,7 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
 
 /** The profiles a file's Transcode action picks from. */
 export const transcodeFileProfilesQuery = `query TranscodeFileProfiles {
-  transcodeProfiles { id name }
+  transcodeProfiles { id name kind }
 }`;
 
 /**
@@ -606,12 +606,12 @@ export const queueTranscodeJobMutation = `mutation QueueTranscodeJob($mediaFileI
 
 /** The profile names a rule's transcode action picks from. */
 export const transcodeProfileNamesQuery = `query TranscodeProfileNames {
-  transcodeProfiles { name }
+  transcodeProfiles { name kind }
 }`;
 
 /** The profile names a quality profile's picker offers, and the choices made. */
 export const qualityProfileTranscodingQuery = `query QualityProfileTranscoding {
-  transcodeProfiles { id name }
+  transcodeProfiles { id name kind }
   qualityProfileTranscodings { qualityProfileId transcodeProfileId original }
 }`;
 

@@ -494,3 +494,16 @@ export function transcodeAudioSummary(
     t(`transcoding.audioAction.${audio.action}`),
   ].join(" · ");
 }
+
+/**
+ * How a picker names a transcode profile. A Remux profile says so beside its
+ * name, since it applies to Blu-ray discs only.
+ */
+export function transcodeProfileOptionLabel(
+  profile: Pick<TranscodeProfile, "name" | "kind">,
+  t: Translate,
+): string {
+  return profile.kind === "REMUX"
+    ? `${profile.name} · ${t("transcoding.profile.kind.REMUX")}`
+    : profile.name;
+}

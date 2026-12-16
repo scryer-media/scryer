@@ -27,10 +27,14 @@ import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
   queueTranscodeJobMutation,
   transcodeFileProfilesQuery,
+  type TranscodeProfile,
 } from "@/lib/graphql/transcoding";
 import { transcodeJobErrorMessage } from "@/lib/utils/activity-jobs";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { transcodeProfileOptionLabel } from "@/lib/utils/transcode-profile-form";
+
+type FileProfileOption = Pick<TranscodeProfile, "id" | "name" | "kind">;
 
 /**
  * The file row's Transcode action: queue the file to be encoded with a
@@ -110,7 +114,7 @@ function TranscodeFileDialog({
   const setGlobalStatus = useGlobalStatus();
   const dateTimeFormat = useUiDateTimeFormat();
   const [profiles, setProfiles] = React.useState<
-    readonly { id: string; name: string }[] | null
+    readonly FileProfileOption[] | null
   >(null);
   const [profileId, setProfileId] = React.useState("");
   const [replace, setReplace] = React.useState(false);
@@ -120,7 +124,7 @@ function TranscodeFileDialog({
     let cancelled = false;
     void (async () => {
       const { data, error } = await client
-        .query<{ transcodeProfiles?: { id: string; name: string }[] }>(
+        .query<{ transcodeProfiles?: FileProfileOption[] }>(
           transcodeFileProfilesQuery,
           {},
           { requestPolicy: "network-only" },
@@ -141,6 +145,9 @@ function TranscodeFileDialog({
       cancelled = true;
     };
   }, [client, setGlobalStatus, t]);
+
+  const pickedRemux =
+    profiles?.find((profile) => profile.id === profileId)?.kind === "REMUX";
 
   const queue = async () => {
     setQueueing(true);
@@ -206,11 +213,19 @@ function TranscodeFileDialog({
                     id={selectorId(id, "profile-option", profile.id)}
                     value={profile.id}
                   >
-                    {profile.name}
+                    {transcodeProfileOptionLabel(profile, t)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {pickedRemux ? (
+              <p
+                id={selectorId(id, "profile-remux-help")}
+                className="text-xs text-muted-foreground"
+              >
+                {t("transcoding.profile.kindHelp.REMUX")}
+              </p>
+            ) : null}
           </div>
         )}
         {profiles !== null && profiles.length > 0 ? (

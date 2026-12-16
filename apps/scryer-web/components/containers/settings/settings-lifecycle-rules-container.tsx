@@ -257,13 +257,13 @@ export function SettingsLifecycleRulesContainer({
   const builderOptionLoaders = useMemo(
     () => ({
       qualityProfiles: () => loadQualityProfileNames(client),
-      transcodeProfiles: () => loadTranscodeProfileNames(client),
+      transcodeProfiles: () => loadTranscodeProfileNames(client, t),
       titleTags: () => loadTitleTagLabels(client),
       qualityProfileIds: () => loadQualityProfileIdOptions(client),
       lists: () => loadListIdOptions(client),
       ...(canListUsers ? { users: () => loadUserIdOptions(client) } : {}),
     }),
-    [client, canListUsers],
+    [client, canListUsers, t],
   );
   const servedSchema = useRuleBuilderSchema(LIFECYCLE_RULE_BUILDER_BASE);
   const transcodingAvailable = useTranscodingAvailable();

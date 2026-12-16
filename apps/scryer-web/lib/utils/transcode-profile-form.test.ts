@@ -10,6 +10,7 @@ import {
   hdrChoicesFor,
   normalizeTranscodeProfileDraft,
   resolutionsFor,
+  transcodeProfileOptionLabel,
   transcodeAudioSummary,
   transcodeExpertInput,
   transcodeProfileInput,
@@ -360,5 +361,18 @@ test("the table summarises each kind and level", () => {
       t,
     ),
     'transcoding.videoFormat.AV_1 · transcoding.resolution.P1080 · transcoding.profile.qualityValue({"value":8}) · transcoding.bitDepth.TEN',
+  );
+});
+
+test("a picker names a Remux profile as Remux and an Encode profile by name", () => {
+  const t = (key: string) =>
+    key === "transcoding.profile.kind.REMUX" ? "Remux" : key;
+  assert.equal(
+    transcodeProfileOptionLabel({ name: "Discs", kind: "REMUX" }, t),
+    "Discs · Remux",
+  );
+  assert.equal(
+    transcodeProfileOptionLabel({ name: "Smaller", kind: "ENCODE" }, t),
+    "Smaller",
   );
 });
