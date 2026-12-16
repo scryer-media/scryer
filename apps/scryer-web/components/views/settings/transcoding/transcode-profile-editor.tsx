@@ -34,12 +34,17 @@ import {
   TRANSCODE_QUALITY_SCALE_MAX,
   TRANSCODE_QUALITY_SCALE_MIN,
   audioFormatsFor,
+  choicesOnHardware,
+  gpuNoteKey,
   hardwareChoicesFor,
   hdrChoicesFor,
+  offeredOnHardware,
   resolutionsFor,
+  simpleGpuNoteKeys,
   transcodeExpertInput,
   videoFormatsFor,
   type AudioDraft,
+  type TranscodeGpuSetting,
   type TranscodeProfileDraft,
   type VideoDraft,
 } from "@/lib/utils/transcode-profile-form";
@@ -51,10 +56,13 @@ import {
 
 export const EDITOR_ID = "settings-transcoding-profile-editor";
 
+/** The Expert side refused at Save for being on with no arguments. */
+export type BlankArguments = "video" | "audio" | null;
+
 const PANEL_CLASS =
   "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 const FIELD_LABEL_CLASS = "mb-2 flex h-5 items-center gap-2";
-const ARGUMENTS_CLASS = "min-h-24 resize-y font-mono text-sm leading-[1.7]";
+const ARGUMENTS_CLASS = "min-h-0 resize-y font-mono text-sm leading-[1.7]";
 
 function Field({
   id,
@@ -80,6 +88,14 @@ function Field({
   );
 }
 
+/** A field's help followed by a note, either of which may be missing. */
+function joinHelp(
+  help: string | undefined,
+  note: string | null,
+): string | undefined {
+  return [help, note].filter(Boolean).join(" ") || undefined;
+}
+
 /** A select over a fixed set of values. */
 function ChoiceField<T extends string | number>({
   id,
@@ -88,6 +104,7 @@ function ChoiceField<T extends string | number>({
   value,
   options,
   optionLabel,
+  optionNote,
   disabled,
   onChange,
 }: {
@@ -97,11 +114,14 @@ function ChoiceField<T extends string | number>({
   value: T;
   options: readonly T[];
   optionLabel: (value: T) => string;
+  /** A choice's tooltip; the chosen one's also joins the field's help. */
+  optionNote?: (value: T) => string | null;
   disabled: boolean;
   onChange: (value: T) => void;
 }) {
+  const chosenNote = optionNote?.(value) ?? null;
   return (
-    <Field id={id} label={label} help={help}>
+    <Field id={id} label={label} help={joinHelp(help, chosenNote)}>
       <Select
         value={String(value)}
         disabled={disabled || options.length < 2}
@@ -119,6 +139,7 @@ function ChoiceField<T extends string | number>({
               key={String(option)}
               id={selectorId(id, "option", String(option))}
               value={String(option)}
+              title={optionNote?.(option) ?? undefined}
             >
               {optionLabel(option)}
             </SelectItem>
@@ -163,12 +184,22 @@ function ToggleGroup<T extends string>({
             type="button"
             variant={option === value ? "default" : "ghost"}
             aria-pressed={option === value}
+            aria-describedby={selectorId(id, option, "help")}
             disabled={disabled}
             onClick={() => onChange(option)}
           >
             {optionLabel(option)}
           </Button>
         </ActionTooltip>
+      ))}
+      {options.map((option) => (
+        <span
+          key={option}
+          id={selectorId(id, option, "help")}
+          className="sr-only"
+        >
+          {optionHelp(option)}
+        </span>
       ))}
     </div>
   );
@@ -230,20 +261,23 @@ function FactsBlock({
       <div className="px-4 py-3 text-sm font-semibold text-[var(--scry-ink2)]">
         {title}
       </div>
-      <dl className="grid gap-x-8 gap-y-3 border-t border-[var(--scry-border3)] p-4 sm:grid-cols-2 lg:grid-cols-4">
-        {facts.map(([term, value]) => (
-          <div key={term} className="min-w-0 space-y-1">
-            <dt className="text-xs text-muted-foreground">{term}</dt>
-            <dd className="text-sm text-[var(--scry-ink2)]">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="border-t border-[var(--scry-border3)] p-4">
+        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+          {facts.map(([term, value]) => (
+            <div key={term} className="min-w-0 space-y-1">
+              <dt className="text-xs text-muted-foreground">{term}</dt>
+              <dd className="text-sm text-[var(--scry-ink2)]">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </div>
   );
 }
 
 export function TranscodeProfileEditor({
   draft,
+  blankArguments,
   encoders,
   disabled,
   saving,
@@ -255,6 +289,7 @@ export function TranscodeProfileEditor({
   onCancel,
 }: {
   draft: TranscodeProfileDraft;
+  blankArguments: BlankArguments;
   encoders: readonly TranscodeEncoder[];
   disabled: boolean;
   saving: boolean;
@@ -337,6 +372,14 @@ export function TranscodeProfileEditor({
                   value={video.hardware}
                   options={hardwareChoicesFor(draft.encoder)}
                   optionLabel={(value) => t(`transcoding.hardware.${value}`)}
+                  optionNote={
+                    simple
+                      ? (value) =>
+                          simpleGpuNoteKeys(value)
+                            .map((key) => t(key))
+                            .join(" ") || null
+                      : undefined
+                  }
                   disabled={disabled}
                   onChange={(hardware) => onChangeVideo({ hardware })}
                 />
@@ -387,7 +430,14 @@ export function TranscodeProfileEditor({
                   >
                     <Textarea
                       id={id("video-arguments")}
+                      aria-invalid={blankArguments === "video" || undefined}
+                      aria-describedby={
+                        blankArguments === "video"
+                          ? id("video-arguments-blank")
+                          : undefined
+                      }
                       className={ARGUMENTS_CLASS}
+                      rows={3}
                       spellCheck={false}
                       value={draft.videoArguments}
                       disabled={disabled}
@@ -395,6 +445,15 @@ export function TranscodeProfileEditor({
                         onChange({ videoArguments: event.target.value })
                       }
                     />
+                    {blankArguments === "video" ? (
+                      <p
+                        id={id("video-arguments-blank")}
+                        role="alert"
+                        className="mt-2 text-sm text-destructive"
+                      >
+                        {t("transcoding.expert.argumentsBlank")}
+                      </p>
+                    ) : null}
                   </Field>
                 ) : (
                   <VideoFields
@@ -419,7 +478,14 @@ export function TranscodeProfileEditor({
                   >
                     <Textarea
                       id={id("audio-arguments")}
+                      aria-invalid={blankArguments === "audio" || undefined}
+                      aria-describedby={
+                        blankArguments === "audio"
+                          ? id("audio-arguments-blank")
+                          : undefined
+                      }
                       className={ARGUMENTS_CLASS}
+                      rows={1}
                       spellCheck={false}
                       value={draft.audioArguments}
                       disabled={disabled}
@@ -427,6 +493,15 @@ export function TranscodeProfileEditor({
                         onChange({ audioArguments: event.target.value })
                       }
                     />
+                    {blankArguments === "audio" ? (
+                      <p
+                        id={id("audio-arguments-blank")}
+                        role="alert"
+                        className="mt-2 text-sm text-destructive"
+                      >
+                        {t("transcoding.expert.argumentsBlank")}
+                      </p>
+                    ) : null}
                   </Field>
                 ) : (
                   <AudioFields
@@ -439,6 +514,7 @@ export function TranscodeProfileEditor({
               </SwitchPanel>
               {expert ? (
                 <TranscodeExpertCommand
+                  key={draft.id ?? "new"}
                   idPrefix={id("expert")}
                   expert={transcodeExpertInput(draft)}
                   disabled={disabled}
@@ -530,7 +606,12 @@ function VideoFields({
   const id = (name: string) => selectorId(EDITOR_ID, name);
   const { video, level, encoder } = draft;
   const simple = level === "SIMPLE";
-  const qualityLabel = t("transcoding.field.quality");
+  const qualityLabel = t("transcoding.field.qualityScale");
+  const { hardware } = video;
+  const note = (setting: TranscodeGpuSetting, choice: string | null = null) => {
+    const key = gpuNoteKey(hardware, setting, choice);
+    return key ? t(key) : null;
+  };
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -574,6 +655,9 @@ function VideoFields({
               <Slider
                 id={id("quality-scale")}
                 ariaLabel={qualityLabel}
+                valueText={t("transcoding.profile.qualityValue", {
+                  value: video.qualityScale,
+                })}
                 min={TRANSCODE_QUALITY_SCALE_MIN}
                 max={TRANSCODE_QUALITY_SCALE_MAX}
                 value={video.qualityScale}
@@ -583,7 +667,10 @@ function VideoFields({
                 }
                 className="flex-1"
               />
-              <span className="w-5 shrink-0 text-right text-sm font-medium text-[var(--scry-ink2)]">
+              <span
+                aria-hidden="true"
+                className="w-5 shrink-0 text-right text-sm font-medium text-[var(--scry-ink2)]"
+              >
                 {video.qualityScale}
               </span>
             </div>
@@ -595,8 +682,14 @@ function VideoFields({
               id={id("hdr")}
               label={t("transcoding.field.hdr")}
               value={video.hdr}
-              options={hdrChoicesFor(level, video.hdr)}
+              options={choicesOnHardware(
+                hardware,
+                "hdr",
+                hdrChoicesFor(level, video.hdr),
+                video.hdr,
+              )}
               optionLabel={(value) => t(`transcoding.hdr.${value}`)}
+              optionNote={(value) => note("hdr", value)}
               disabled={disabled}
               onChange={(hdr) => onChangeVideo({ hdr })}
             />
@@ -604,15 +697,21 @@ function VideoFields({
               id={id("bit-depth")}
               label={t("transcoding.field.bitDepth")}
               value={video.bitDepth}
-              options={TRANSCODE_BIT_DEPTHS}
+              options={choicesOnHardware(
+                hardware,
+                "bitDepth",
+                TRANSCODE_BIT_DEPTHS,
+                video.bitDepth,
+              )}
               optionLabel={(value) => t(`transcoding.bitDepth.${value}`)}
+              optionNote={(value) => note("bitDepth", value)}
               disabled={disabled}
               onChange={(bitDepth) => onChangeVideo({ bitDepth })}
             />
             <ChoiceField
               id={id("effort")}
               label={t("transcoding.field.effort")}
-              help={t("transcoding.help.effort")}
+              help={joinHelp(t("transcoding.help.effort"), note("effort"))}
               value={video.effort}
               options={TRANSCODE_EFFORTS}
               optionLabel={(value) => t(`transcoding.effort.${value}`)}
@@ -621,26 +720,33 @@ function VideoFields({
             />
           </>
         )}
+        {simple || !offeredOnHardware(hardware, "byContent") ? null : (
+          <div className="col-span-full flex min-w-0 items-center gap-3">
+            <Checkbox
+              id={id("by-content")}
+              checked={video.byContent}
+              disabled={disabled}
+              onCheckedChange={(checked) =>
+                onChangeVideo({ byContent: checked === true })
+              }
+            />
+            <span className="inline-flex items-center gap-2 text-sm">
+              <Label htmlFor={id("by-content")}>
+                {t("transcoding.field.byContent")}
+              </Label>
+              <InfoHelp
+                text={
+                  joinHelp(
+                    t("transcoding.help.byContent"),
+                    note("byContent"),
+                  ) ?? ""
+                }
+                ariaLabel={t("transcoding.field.byContent")}
+              />
+            </span>
+          </div>
+        )}
       </div>
-      {simple ? null : (
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id={id("by-content")}
-            checked={video.byContent}
-            disabled={disabled}
-            onCheckedChange={(checked) =>
-              onChangeVideo({ byContent: checked === true })
-            }
-          />
-          <Label htmlFor={id("by-content")}>
-            {t("transcoding.field.byContent")}
-          </Label>
-          <InfoHelp
-            text={t("transcoding.help.byContent")}
-            ariaLabel={t("transcoding.field.byContent")}
-          />
-        </div>
-      )}
     </>
   );
 }
@@ -663,7 +769,9 @@ function AudioFields({
       <ChoiceField
         id={id("audio-action")}
         label={t("transcoding.field.audioAction")}
-        help={t("transcoding.help.audioOpus")}
+        help={t(`transcoding.help.audioAction.${audio.action}`, {
+          format: t(`transcoding.audioFormat.${audio.format}`),
+        })}
         value={audio.action}
         options={TRANSCODE_AUDIO_ACTIONS}
         optionLabel={(value) => t(`transcoding.audioAction.${value}`)}
@@ -698,7 +806,7 @@ function AudioFields({
             label={t("transcoding.field.bitratePerChannel")}
             value={audio.bitratePerChannelKbps}
             options={TRANSCODE_AUDIO_BITRATES_PER_CHANNEL_KBPS}
-            optionLabel={(value) => `${value} kbps`}
+            optionLabel={(value) => `${value} ${t("uiText.kbps")}`}
             disabled={disabled}
             onChange={(bitratePerChannelKbps) =>
               onChangeAudio({ bitratePerChannelKbps })

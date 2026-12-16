@@ -15754,7 +15754,6 @@ const sr: LocaleDictionary = {
   "transcoding.help.byContent":
     "Scryer разликује аниме и анимацију од играног садржаја и додаје сопствено подешавање кодера за ту врсту слике. Квалитет, проток и брзина остају како су подешени.",
   "transcoding.help.qualityScale": "10 је највиши квалитет и највећа датотека.",
-  "transcoding.help.audioOpus": "Звук се кодира у Opus.",
   "transcoding.help.resolution":
     "Опција „Исто као извор“ задржава оригиналну величину кадра.",
   "transcoding.help.simpleVideo":
@@ -15796,6 +15795,29 @@ const sr: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Предност GPU-у",
   "transcoding.hardware.GPU_ONLY": "Захтевај GPU",
   "transcoding.hardware.CPU_ONLY": "Само CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Звучни записи се кодирају у {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Оригинални звучни записи се задржавају и додаје се стерео запис у {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Укључено је без аргумената. Унесите ffmpeg аргументе или га искључите.",
+  "transcoding.profile.confirmDiscardTitle": "Одбацити измене овог профила?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Несачуване измене овог профила биће изгубљене.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU кодери не могу да упишу Dolby Vision, па се уз Захтевај GPU медијска датотека са Dolby Vision одбија.",
+  "transcoding.gpu.byContentOnCpu":
+    "Важи само када се кодирање ради на CPU-у, са SVT-AV1 или x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8-битни излаз прави само кодирање на CPU-у, па се извор дубљи од 8 бита кодира на CPU-у.",
+  "transcoding.gpu.eightBitRefused":
+    "8-битни излаз прави само кодирање на CPU-у, па се уз Захтевај GPU извор дубљи од 8 бита одбија.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU кодери не могу да упишу Dolby Vision, па се медијска датотека са Dolby Vision кодира на CPU-у.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU кодери не могу да упишу Dolby Vision, па се уз Захтевај GPU медијска датотека са Dolby Vision одбија. Задржи HDR, избаци Dolby Vision је кодира на GPU-у.",
+  "transcoding.gpu.effortNvencOnly":
+    "На GPU-у труд користе само NVIDIA кодери.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Конвертуј сваки запис",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Додај стерео запис",
   "transcoding.audioFormat.OPUS": "Opus",

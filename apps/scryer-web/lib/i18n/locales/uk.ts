@@ -15775,7 +15775,6 @@ const uk: LocaleDictionary = {
   "transcoding.help.byContent":
     "Scryer відрізняє аніме й анімацію від ігрового кіно та додає власне налаштування кодувальника для такого зображення. Якість, бітрейт і швидкість залишаються як задано.",
   "transcoding.help.qualityScale": "10 — найвища якість і найбільший файл.",
-  "transcoding.help.audioOpus": "Звук кодується в Opus.",
   "transcoding.help.resolution":
     "«Як у джерела» зберігає оригінальний розмір кадру.",
   "transcoding.help.simpleVideo":
@@ -15818,6 +15817,29 @@ const uk: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Надавати перевагу GPU",
   "transcoding.hardware.GPU_ONLY": "Вимагати GPU",
   "transcoding.hardware.CPU_ONLY": "Лише CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Звукові доріжки кодуються в {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Початкові звукові доріжки зберігаються, і додається стереодоріжка в {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Увімкнено без аргументів. Введіть аргументи ffmpeg або вимкніть.",
+  "transcoding.profile.confirmDiscardTitle": "Скасувати зміни цього профілю?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Незбережені зміни цього профілю буде втрачено.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Кодувальники GPU не вміють записувати Dolby Vision, тому з параметром «Вимагати GPU» медіафайл із Dolby Vision відхиляється.",
+  "transcoding.gpu.byContentOnCpu":
+    "Діє, лише коли кодування йде на CPU, з SVT-AV1 або x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8-бітний результат дає лише кодування на CPU, тому джерело глибше за 8 біт кодується на CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "8-бітний результат дає лише кодування на CPU, тому з параметром «Вимагати GPU» джерело глибше за 8 біт відхиляється.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Кодувальники GPU не вміють записувати Dolby Vision, тому медіафайл із Dolby Vision кодується на CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Кодувальники GPU не вміють записувати Dolby Vision, тому з параметром «Вимагати GPU» медіафайл із Dolby Vision відхиляється. Варіант «Зберегти HDR, відкинути Dolby Vision» кодує його на GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "На GPU зусилля враховують лише кодувальники NVIDIA.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Конвертувати кожну доріжку",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Додати стереодоріжку",
   "transcoding.audioFormat.OPUS": "Opus",

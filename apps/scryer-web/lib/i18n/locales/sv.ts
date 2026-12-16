@@ -15780,7 +15780,6 @@ const sv: LocaleDictionary = {
     "Scryer skiljer anime och animation från spelfilm och lägger till kodarens egen justering för den typen av bild. Kvalitet, hastighet och fart förblir som de är inställda.",
   "transcoding.help.qualityScale":
     "10 är den högsta kvaliteten och den största filen.",
-  "transcoding.help.audioOpus": "Ljudet kodas som Opus.",
   "transcoding.help.resolution":
     "Samma som källan behåller den ursprungliga bildstorleken.",
   "transcoding.help.simpleVideo":
@@ -15822,6 +15821,30 @@ const sv: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Föredra GPU",
   "transcoding.hardware.GPU_ONLY": "Kräv GPU",
   "transcoding.hardware.CPU_ONLY": "Endast CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Ljudspår kodas som {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "De ursprungliga ljudspåren behålls och ett stereospår i {{format}} läggs till.",
+  "transcoding.expert.argumentsBlank":
+    "Den här är påslagen utan argument. Ange dess ffmpeg-argument eller stäng av den.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Ignorera ändringarna i den här profilen?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Dina osparade ändringar i den här profilen går förlorade.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU-kodare kan inte skriva Dolby Vision, så med Kräv GPU avvisas en mediefil med Dolby Vision.",
+  "transcoding.gpu.byContentOnCpu":
+    "Gäller bara när kodningen körs på processorn, med SVT-AV1 eller x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Bara kodning på processorn ger 8-bitars utdata, så en källa med mer än 8 bitar kodas på processorn.",
+  "transcoding.gpu.eightBitRefused":
+    "Bara kodning på processorn ger 8-bitars utdata, så med Kräv GPU avvisas en källa med mer än 8 bitar.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU-kodare kan inte skriva Dolby Vision, så en mediefil med Dolby Vision kodas på processorn.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU-kodare kan inte skriva Dolby Vision, så med Kräv GPU avvisas en mediefil med Dolby Vision. Behåll HDR, ta bort Dolby Vision kodar den på en GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "På en GPU är det bara NVIDIA-kodare som använder ansträngning.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Konvertera alla spår",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Lägg till ett stereospår",
   "transcoding.audioFormat.OPUS": "Opus",

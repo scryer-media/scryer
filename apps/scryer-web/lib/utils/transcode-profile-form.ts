@@ -164,6 +164,128 @@ export function hardwareChoicesFor(
     : ["CPU_ONLY", "PREFER_GPU", "GPU_ONLY"];
 }
 
+/** A video setting whose effect depends on whether the encode is on a GPU. */
+export type TranscodeGpuSetting = "byContent" | "bitDepth" | "hdr" | "effort";
+
+/**
+ * How a GPU encode treats one setting, or one choice of it, and the note its
+ * tooltip carries in each GPU mode (`null` for none). With Require GPU a
+ * setting the encode ignores or refuses is not offered.
+ */
+export type TranscodeGpuRule = {
+  setting: TranscodeGpuSetting;
+  /** The one choice the rule is about, or `null` for the whole setting. */
+  choice: string | null;
+  preferGpu: string;
+  requireGpu: { offered: boolean; note: string | null };
+};
+
+/**
+ * What the planner does differently on a GPU. Only the software encoders
+ * (SVT-AV1, libaom, x265) make 8-bit output or write Dolby Vision, only
+ * SVT-AV1 and x265 are tuned by content type, and of the hardware encoders
+ * only NVENC is given a speed by effort.
+ */
+export const TRANSCODE_GPU_RULES: readonly TranscodeGpuRule[] = [
+  {
+    setting: "byContent",
+    choice: null,
+    preferGpu: "transcoding.gpu.byContentOnCpu",
+    requireGpu: { offered: false, note: null },
+  },
+  {
+    setting: "bitDepth",
+    choice: "EIGHT",
+    preferGpu: "transcoding.gpu.eightBitOnCpu",
+    requireGpu: { offered: false, note: "transcoding.gpu.eightBitRefused" },
+  },
+  {
+    setting: "hdr",
+    choice: "KEEP",
+    preferGpu: "transcoding.gpu.dolbyVisionOnCpu",
+    requireGpu: { offered: true, note: "transcoding.gpu.dolbyVisionRefused" },
+  },
+  // Simple's HDR, which keeps Dolby Vision as Keep HDR does.
+  {
+    setting: "hdr",
+    choice: "AUTOMATIC",
+    preferGpu: "transcoding.gpu.dolbyVisionOnCpu",
+    requireGpu: {
+      offered: true,
+      note: "transcoding.gpu.dolbyVisionRefusedAutomatic",
+    },
+  },
+  {
+    setting: "effort",
+    choice: null,
+    preferGpu: "transcoding.gpu.effortNvencOnly",
+    requireGpu: { offered: true, note: "transcoding.gpu.effortNvencOnly" },
+  },
+];
+
+function gpuRule(
+  setting: TranscodeGpuSetting,
+  choice: string | null,
+): TranscodeGpuRule | undefined {
+  return TRANSCODE_GPU_RULES.find(
+    (rule) => rule.setting === setting && rule.choice === choice,
+  );
+}
+
+/** Whether the form offers a setting, or one choice of it, with this hardware. */
+export function offeredOnHardware(
+  hardware: TranscodeHardware,
+  setting: TranscodeGpuSetting,
+  choice: string | null = null,
+): boolean {
+  if (hardware !== "GPU_ONLY") return true;
+  return gpuRule(setting, choice)?.requireGpu.offered ?? true;
+}
+
+/**
+ * The choices of a setting to offer with this hardware. The choice the
+ * profile holds stays offered, so a saved profile opens showing it.
+ */
+export function choicesOnHardware<T extends string>(
+  hardware: TranscodeHardware,
+  setting: TranscodeGpuSetting,
+  choices: readonly T[],
+  current: T,
+): readonly T[] {
+  return choices.filter(
+    (choice) =>
+      choice === current || offeredOnHardware(hardware, setting, choice),
+  );
+}
+
+/**
+ * The translation key of the note a setting, or one choice of it, carries
+ * with this hardware; `null` when it works the same on any encoder.
+ */
+export function gpuNoteKey(
+  hardware: TranscodeHardware,
+  setting: TranscodeGpuSetting,
+  choice: string | null = null,
+): string | null {
+  if (hardware === "CPU_ONLY") return null;
+  const rule = gpuRule(setting, choice);
+  if (rule === undefined) return null;
+  return hardware === "PREFER_GPU" ? rule.preferGpu : rule.requireGpu.note;
+}
+
+/**
+ * The notes on Simple's fixed settings with this hardware, for the hardware
+ * field: Simple keeps Dolby Vision, chooses by content type and runs at Slow
+ * effort without showing those settings.
+ */
+export function simpleGpuNoteKeys(hardware: TranscodeHardware): string[] {
+  return [
+    gpuNoteKey(hardware, "hdr", "AUTOMATIC"),
+    gpuNoteKey(hardware, "byContent"),
+    gpuNoteKey(hardware, "effort"),
+  ].filter((key): key is string => key !== null);
+}
+
 export type VideoDraft = {
   format: TranscodeVideoFormat;
   resolution: TranscodeResolution;
@@ -294,7 +416,65 @@ export function draftFromTranscodeProfile(
       languages: audio.languages,
     };
   }
-  return normalizeTranscodeProfileDraft(draft);
+  return draft;
+}
+
+/**
+ * Whether a draft differs from the one the editor opened with. Switching the
+ * level and back changes nothing, since the draft keeps every level's values.
+ */
+export function transcodeDraftChanged(
+  start: TranscodeProfileDraft,
+  current: TranscodeProfileDraft,
+): boolean {
+  return canonicalJson(start) !== canonicalJson(current);
+}
+
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner && typeof inner === "object" && !Array.isArray(inner)
+      ? Object.fromEntries(
+          Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : inner,
+  );
+}
+
+/** Whether two sets of Expert arguments are the same, as sent. */
+export function sameExpertArguments(
+  a: { videoArguments: string | null; audioArguments: string | null },
+  b: { videoArguments: string | null; audioArguments: string | null },
+): boolean {
+  return (
+    a.videoArguments === b.videoArguments &&
+    a.audioArguments === b.audioArguments
+  );
+}
+
+/**
+ * Frames and seconds of a passed test, written for `locale` (an app locale
+ * code such as `pt_BR`); seconds to one decimal place.
+ */
+export function formatTestNumbers(
+  frames: number,
+  seconds: number,
+  locale: string | undefined,
+): { frames: string; seconds: string } {
+  const tag = locale?.replace("_", "-");
+  const format = (options: Intl.NumberFormatOptions) => {
+    try {
+      return new Intl.NumberFormat(tag, options);
+    } catch {
+      return new Intl.NumberFormat(undefined, options);
+    }
+  };
+  return {
+    frames: format({ maximumFractionDigits: 0 }).format(frames),
+    seconds: format({
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(seconds),
+  };
 }
 
 function pick<T>(value: T, allowed: readonly T[]): T {
@@ -302,11 +482,13 @@ function pick<T>(value: T, allowed: readonly T[]): T {
 }
 
 /**
- * Brings every choice in line with the draft's encoder and level, after
- * either changes: what the encoder or level does not offer moves to what it
- * does, and Simple's fixed settings return to their values.
+ * The draft as its encoder and level take it, for the pickers to show and
+ * the input to send: a stored choice the encoder or level does not offer
+ * reads as one it does, and Simple's fixed settings read as their values.
+ * The stored draft is left alone, so a level switched to and back keeps
+ * what was entered.
  */
-export function normalizeTranscodeProfileDraft(
+export function effectiveTranscodeProfileDraft(
   draft: TranscodeProfileDraft,
 ): TranscodeProfileDraft {
   const { encoder, level } = draft;
@@ -387,7 +569,12 @@ export function transcodeExpertInput(draft: TranscodeProfileDraft): {
  * neither video nor audio would copy the file unchanged, which is what Remux
  * is for; it is refused here rather than saved as a hidden remux.
  */
-export type TranscodeDraftProblem = "NOTHING_ENCODED";
+export type TranscodeDraftProblem =
+  | "NOTHING_ENCODED"
+  /** Expert video is switched on with no arguments. */
+  | "VIDEO_ARGUMENTS_BLANK"
+  /** Expert audio is switched on with no arguments. */
+  | "AUDIO_ARGUMENTS_BLANK";
 
 export type TranscodeProfileInputResult =
   | { ok: true; input: Record<string, unknown> }
@@ -402,7 +589,7 @@ export type TranscodeProfileInputResult =
 export function transcodeProfileInput(
   draft: TranscodeProfileDraft,
 ): TranscodeProfileInputResult {
-  const normalized = normalizeTranscodeProfileDraft(draft);
+  const normalized = effectiveTranscodeProfileDraft(draft);
   const { encoder, level, kind } = normalized;
   const name = normalized.name.trim();
   if (kind === "REMUX") {
@@ -420,6 +607,14 @@ export function transcodeProfileInput(
     };
   }
   if (level === "EXPERT") {
+    // A side switched on is meant to be encoded; blank, it is refused rather
+    // than copied.
+    if (normalized.videoOn && !hasText(normalized.videoArguments)) {
+      return { ok: false, problem: "VIDEO_ARGUMENTS_BLANK" };
+    }
+    if (normalized.audioOn && !hasText(normalized.audioArguments)) {
+      return { ok: false, problem: "AUDIO_ARGUMENTS_BLANK" };
+    }
     const expert = transcodeExpertInput(normalized);
     if (expert.videoArguments === null && expert.audioArguments === null) {
       return { ok: false, problem: "NOTHING_ENCODED" };

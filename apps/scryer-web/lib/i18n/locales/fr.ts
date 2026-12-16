@@ -16065,7 +16065,6 @@ const fr: LocaleDictionary = {
     "Scryer distingue l'anime et l'animation des prises de vues réelles et ajoute le réglage que l'encodeur prévoit pour ce type d'image. La qualité, le débit et la vitesse restent tels que définis.",
   "transcoding.help.qualityScale":
     "10 correspond à la meilleure qualité et au fichier le plus gros.",
-  "transcoding.help.audioOpus": "L’audio est encodé en Opus.",
   "transcoding.help.resolution":
     "« Identique à la source » conserve la taille d’image d’origine.",
   "transcoding.help.simpleVideo":
@@ -16108,6 +16107,30 @@ const fr: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Préférer le GPU",
   "transcoding.hardware.GPU_ONLY": "GPU requis",
   "transcoding.hardware.CPU_ONLY": "CPU uniquement",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Les pistes audio sont encodées en {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Les pistes audio d’origine sont conservées et une piste stéréo en {{format}} est ajoutée.",
+  "transcoding.expert.argumentsBlank":
+    "Cette partie est activée sans arguments. Saisissez ses arguments ffmpeg ou désactivez-la.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Abandonner les modifications de ce profil ?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Vos modifications non enregistrées de ce profil seront perdues.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Les encodeurs GPU ne savent pas écrire le Dolby Vision ; avec GPU requis, un fichier média avec Dolby Vision est donc refusé.",
+  "transcoding.gpu.byContentOnCpu":
+    "S'applique seulement quand l'encodage se fait sur le CPU, avec SVT-AV1 ou x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Seul un encodage sur le CPU produit une sortie 8 bits ; une source de plus de 8 bits est donc encodée sur le CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "Seul un encodage sur le CPU produit une sortie 8 bits ; avec GPU requis, une source de plus de 8 bits est donc refusée.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Les encodeurs GPU ne savent pas écrire le Dolby Vision ; un fichier média avec Dolby Vision est donc encodé sur le CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Les encodeurs GPU ne savent pas écrire le Dolby Vision ; avec GPU requis, un fichier média avec Dolby Vision est donc refusé. Conserver le HDR, retirer le Dolby Vision l'encode sur un GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Sur un GPU, seuls les encodeurs NVIDIA tiennent compte de l'effort.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Convertir chaque piste",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Ajouter une piste stéréo",
   "transcoding.audioFormat.OPUS": "Opus",

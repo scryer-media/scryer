@@ -15540,7 +15540,6 @@ const cs: LocaleDictionary = {
   "transcoding.help.byContent":
     "Scryer rozliší anime a animaci od hraného obsahu a přidá ladění kodéru určené pro takový obraz. Kvalita, datový tok a rychlost zůstávají podle nastavení.",
   "transcoding.help.qualityScale": "10 je nejvyšší kvalita a největší soubor.",
-  "transcoding.help.audioOpus": "Zvuk se kóduje do formátu Opus.",
   "transcoding.help.resolution":
     "Volba Stejné jako zdroj zachová původní velikost obrazu.",
   "transcoding.help.simpleVideo":
@@ -15583,6 +15582,29 @@ const cs: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Upřednostnit GPU",
   "transcoding.hardware.GPU_ONLY": "Vyžadovat GPU",
   "transcoding.hardware.CPU_ONLY": "Pouze CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Zvukové stopy se kódují do formátu {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Původní zvukové stopy zůstanou zachovány a přidá se stereo stopa ve formátu {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Tato část je zapnutá, ale nemá žádné argumenty. Zadejte argumenty ffmpeg, nebo ji vypněte.",
+  "transcoding.profile.confirmDiscardTitle": "Zahodit změny tohoto profilu?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Vaše neuložené změny tohoto profilu budou ztraceny.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Kodéry GPU neumějí zapsat Dolby Vision, takže s volbou Vyžadovat GPU se mediální soubor s Dolby Vision odmítne.",
+  "transcoding.gpu.byContentOnCpu":
+    "Platí jen tehdy, když kódování běží na CPU, se SVT-AV1 nebo x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8bitový výstup vytváří jen kódování na CPU, takže zdroj s hloubkou větší než 8 bitů se kóduje na CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "8bitový výstup vytváří jen kódování na CPU, takže s volbou Vyžadovat GPU se zdroj s hloubkou větší než 8 bitů odmítne.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Kodéry GPU neumějí zapsat Dolby Vision, takže mediální soubor s Dolby Vision se kóduje na CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Kodéry GPU neumějí zapsat Dolby Vision, takže s volbou Vyžadovat GPU se mediální soubor s Dolby Vision odmítne. Volba Ponechat HDR, odebrat Dolby Vision ho zakóduje na GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Na GPU používají úsilí jen kodéry NVIDIA.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Převést každou stopu",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Přidat stereo stopu",
   "transcoding.audioFormat.OPUS": "Opus",

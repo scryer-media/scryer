@@ -15801,7 +15801,6 @@ const nl: LocaleDictionary = {
     "Scryer onderscheidt anime en animatie van live-action en voegt de afstemming toe die de encoder zelf voor dat soort beeld biedt. Kwaliteit, bitrate en snelheid blijven zoals ingesteld.",
   "transcoding.help.qualityScale":
     "10 is de hoogste kwaliteit en het grootste bestand.",
-  "transcoding.help.audioOpus": "Audio wordt gecodeerd als Opus.",
   "transcoding.help.resolution":
     "‘Zelfde als bron’ behoudt de oorspronkelijke beeldgrootte.",
   "transcoding.help.simpleVideo":
@@ -15844,6 +15843,30 @@ const nl: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "GPU voorkeur",
   "transcoding.hardware.GPU_ONLY": "GPU vereist",
   "transcoding.hardware.CPU_ONLY": "Alleen CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Audiotracks worden gecodeerd als {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "De oorspronkelijke audiotracks blijven behouden en er wordt een stereotrack in {{format}} toegevoegd.",
+  "transcoding.expert.argumentsBlank":
+    "Dit staat aan zonder argumenten. Voer de ffmpeg-argumenten in of zet het uit.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Wijzigingen aan dit profiel negeren?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Je niet-opgeslagen wijzigingen aan dit profiel gaan verloren.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU-encoders kunnen geen Dolby Vision schrijven, dus met GPU vereist wordt een mediabestand met Dolby Vision geweigerd.",
+  "transcoding.gpu.byContentOnCpu":
+    "Geldt alleen als de codering op de CPU draait, met SVT-AV1 of x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Alleen een codering op de CPU maakt 8-bits uitvoer, dus een bron van meer dan 8 bits wordt op de CPU gecodeerd.",
+  "transcoding.gpu.eightBitRefused":
+    "Alleen een codering op de CPU maakt 8-bits uitvoer, dus met GPU vereist wordt een bron van meer dan 8 bits geweigerd.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU-encoders kunnen geen Dolby Vision schrijven, dus een mediabestand met Dolby Vision wordt op de CPU gecodeerd.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU-encoders kunnen geen Dolby Vision schrijven, dus met GPU vereist wordt een mediabestand met Dolby Vision geweigerd. HDR behouden, Dolby Vision verwijderen codeert het op een GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Op een GPU gebruiken alleen NVIDIA-encoders de inspanning.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Elk spoor omzetten",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Stereospoor toevoegen",
   "transcoding.audioFormat.OPUS": "Opus",

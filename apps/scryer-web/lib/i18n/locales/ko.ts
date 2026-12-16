@@ -15339,7 +15339,6 @@ const ko: LocaleDictionary = {
     "Scryer는 애니메이션과 실사를 구분하고, 해당 영상 유형에 맞게 인코더가 제공하는 튜닝을 더합니다. 품질, 비트레이트, 속도는 설정한 그대로 유지됩니다.",
   "transcoding.help.qualityScale":
     "10이 가장 높은 품질이며 파일도 가장 큽니다.",
-  "transcoding.help.audioOpus": "오디오는 Opus로 인코딩됩니다.",
   "transcoding.help.resolution":
     "‘원본과 동일’은 원래 프레임 크기를 유지합니다.",
   "transcoding.help.simpleVideo":
@@ -15381,6 +15380,30 @@ const ko: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "GPU 우선",
   "transcoding.hardware.GPU_ONLY": "GPU 필수",
   "transcoding.hardware.CPU_ONLY": "CPU만",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "오디오 트랙은 {{format}}(으)로 인코딩됩니다.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "원본 오디오 트랙은 유지되고 {{format}} 스테레오 트랙이 추가됩니다.",
+  "transcoding.expert.argumentsBlank":
+    "인수 없이 켜져 있습니다. ffmpeg 인수를 입력하거나 끄세요.",
+  "transcoding.profile.confirmDiscardTitle":
+    "이 프로필의 변경 사항을 버릴까요?",
+  "transcoding.profile.confirmDiscardDescription":
+    "이 프로필에서 저장하지 않은 변경 사항이 사라집니다.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU 인코더는 Dolby Vision을 기록할 수 없으므로, GPU 필수에서는 Dolby Vision이 있는 미디어 파일이 거부됩니다.",
+  "transcoding.gpu.byContentOnCpu":
+    "SVT-AV1 또는 x265로 CPU에서 인코딩할 때만 적용됩니다.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8비트 출력은 CPU 인코딩으로만 만들 수 있으므로, 8비트보다 깊은 원본은 CPU에서 인코딩됩니다.",
+  "transcoding.gpu.eightBitRefused":
+    "8비트 출력은 CPU 인코딩으로만 만들 수 있으므로, GPU 필수에서는 8비트보다 깊은 원본이 거부됩니다.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU 인코더는 Dolby Vision을 기록할 수 없으므로, Dolby Vision이 있는 미디어 파일은 CPU에서 인코딩됩니다.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU 인코더는 Dolby Vision을 기록할 수 없으므로, GPU 필수에서는 Dolby Vision이 있는 미디어 파일이 거부됩니다. HDR 유지, Dolby Vision 제거를 선택하면 GPU에서 인코딩됩니다.",
+  "transcoding.gpu.effortNvencOnly":
+    "GPU에서는 NVIDIA 인코더만 처리 강도를 사용합니다.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "모든 트랙 변환",
   "transcoding.audioAction.ADD_STEREO_TRACK": "스테레오 트랙 추가",
   "transcoding.audioFormat.OPUS": "Opus",

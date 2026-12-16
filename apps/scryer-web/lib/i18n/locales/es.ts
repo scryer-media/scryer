@@ -16000,7 +16000,6 @@ const es: LocaleDictionary = {
     "Scryer distingue el anime y la animación de la imagen real y añade el ajuste propio del codificador para ese tipo de imagen. La calidad, la tasa y la velocidad se mantienen como están.",
   "transcoding.help.qualityScale":
     "10 es la máxima calidad y el archivo más grande.",
-  "transcoding.help.audioOpus": "El audio se codifica en Opus.",
   "transcoding.help.resolution":
     "«Igual que el origen» mantiene el tamaño de imagen original.",
   "transcoding.help.simpleVideo":
@@ -16042,6 +16041,30 @@ const es: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Preferir GPU",
   "transcoding.hardware.GPU_ONLY": "Requerir GPU",
   "transcoding.hardware.CPU_ONLY": "Solo CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Las pistas de audio se codifican en {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Se conservan las pistas de audio originales y se añade una pista estéreo en {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Está activado sin argumentos. Introduzca sus argumentos de ffmpeg o desactívelo.",
+  "transcoding.profile.confirmDiscardTitle":
+    "¿Descartar los cambios de este perfil?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Se perderán los cambios no guardados de este perfil.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Los codificadores de GPU no pueden escribir Dolby Vision, así que con Requerir GPU un archivo multimedia con Dolby Vision se rechaza.",
+  "transcoding.gpu.byContentOnCpu":
+    "Solo se aplica cuando la codificación se hace en la CPU, con SVT-AV1 o x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Solo una codificación en la CPU produce salida de 8 bits, así que un origen de más de 8 bits se codifica en la CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "Solo una codificación en la CPU produce salida de 8 bits, así que con Requerir GPU un origen de más de 8 bits se rechaza.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Los codificadores de GPU no pueden escribir Dolby Vision, así que un archivo multimedia con Dolby Vision se codifica en la CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Los codificadores de GPU no pueden escribir Dolby Vision, así que con Requerir GPU un archivo multimedia con Dolby Vision se rechaza. Mantener HDR, quitar Dolby Vision lo codifica en una GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "En una GPU, solo los codificadores NVIDIA usan el esfuerzo.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Convertir todas las pistas",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Añadir una pista estéreo",
   "transcoding.audioFormat.OPUS": "Opus",

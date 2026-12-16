@@ -16047,7 +16047,6 @@ const ro: LocaleDictionary = {
     "Scryer deosebește anime-ul și animația de filmările reale și adaugă reglajele proprii ale codificatorului pentru acel tip de imagine. Calitatea, rata și viteza rămân cum au fost setate.",
   "transcoding.help.qualityScale":
     "10 este cea mai înaltă calitate și cel mai mare fișier.",
-  "transcoding.help.audioOpus": "Sunetul este codificat în Opus.",
   "transcoding.help.resolution":
     "„La fel ca sursa” păstrează dimensiunea originală a cadrului.",
   "transcoding.help.simpleVideo":
@@ -16090,6 +16089,30 @@ const ro: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Preferă GPU",
   "transcoding.hardware.GPU_ONLY": "Necesită GPU",
   "transcoding.hardware.CPU_ONLY": "Doar CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Pistele audio sunt codificate în {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Pistele audio originale se păstrează și se adaugă o pistă stereo în {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Este activat fără argumente. Introduceți argumentele ffmpeg sau dezactivați-l.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Renunțați la modificările acestui profil?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Modificările nesalvate ale acestui profil se vor pierde.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Codificatoarele GPU nu pot scrie Dolby Vision, așa că, cu Necesită GPU, un fișier media cu Dolby Vision este refuzat.",
+  "transcoding.gpu.byContentOnCpu":
+    "Se aplică doar când codarea rulează pe CPU, cu SVT-AV1 sau x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Doar o codare pe CPU produce ieșire pe 8 biți, așa că o sursă cu mai mult de 8 biți este codată pe CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "Doar o codare pe CPU produce ieșire pe 8 biți, așa că, cu Necesită GPU, o sursă cu mai mult de 8 biți este refuzată.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Codificatoarele GPU nu pot scrie Dolby Vision, așa că un fișier media cu Dolby Vision este codat pe CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Codificatoarele GPU nu pot scrie Dolby Vision, așa că, cu Necesită GPU, un fișier media cu Dolby Vision este refuzat. Păstrează HDR, renunță la Dolby Vision îl codează pe un GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Pe un GPU, doar codificatoarele NVIDIA folosesc efortul.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Convertește fiecare pistă",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Adaugă o pistă stereo",
   "transcoding.audioFormat.OPUS": "Opus",
