@@ -1174,8 +1174,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Turning Scryer's own ffmpeg on or off adds
     // `setTranscodeLocalFfmpegEnabled`: 367->368.
     assert!(mutation_field_names.contains(&"setTranscodeLocalFfmpegEnabled"));
+    // Queueing a failed or cancelled transcode job again adds
+    // `retryTranscodeJob`: 368->369.
+    assert!(mutation_field_names.contains(&"retryTranscodeJob"));
     assert_eq!(
-        mutation_field_count, 368,
+        mutation_field_count, 369,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2011,9 +2014,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // What a job works on adds JobSubject: 1313.
     // Pictures of the saved overlay templates add OverlayTemplateThumbnail
     // and OverlayTemplateThumbnailsInput: 1315.
+    // An ffmpeg a transcode run stopped that has not ended adds
+    // TranscodeLingeringFfmpeg: 1316.
     assert_eq!(
         public_types.len(),
-        1315,
+        1316,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2133,7 +2138,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"JobSubject"));
     // Saved overlay template pictures add OverlayTemplateThumbnail: 689->690.
     assert!(public_type_names.contains(&"OverlayTemplateThumbnail"));
-    assert_eq!(kind_count("OBJECT"), 690);
+    // An ffmpeg a transcode run stopped that has not ended adds
+    // TranscodeLingeringFfmpeg: 690->691.
+    assert!(public_type_names.contains(&"TranscodeLingeringFfmpeg"));
+    assert_eq!(kind_count("OBJECT"), 691);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
