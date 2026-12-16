@@ -15934,7 +15934,6 @@ const uk: LocaleDictionary = {
   "transcoding.workers.scratch": "Тимчасове місце",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} вільно з {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Знайдено",
   "transcoding.workers.ffmpegNotFound": "Не знайдено",
   "transcoding.workers.ffmpegNoRelease": "Без номера випуску",
   "transcoding.workers.ffmpegSource.BUNDLED": "Постачається з обробником",

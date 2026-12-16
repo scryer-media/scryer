@@ -15697,7 +15697,6 @@ const cs: LocaleDictionary = {
   "transcoding.workers.scratch": "Pracovní prostor",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} volných z {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Nalezen",
   "transcoding.workers.ffmpegNotFound": "Nenalezen",
   "transcoding.workers.ffmpegNoRelease": "Bez čísla verze",
   "transcoding.workers.ffmpegSource.BUNDLED": "Dodáno s workerem",

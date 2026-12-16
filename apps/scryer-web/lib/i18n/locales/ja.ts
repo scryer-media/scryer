@@ -15885,7 +15885,6 @@ const ja: LocaleDictionary = {
   "transcoding.workers.scratch": "作業領域",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中 {{free}} 空き",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "検出済み",
   "transcoding.workers.ffmpegNotFound": "見つかりません",
   "transcoding.workers.ffmpegNoRelease": "バージョン番号なし",
   "transcoding.workers.ffmpegSource.BUNDLED": "ワーカーに同梱",

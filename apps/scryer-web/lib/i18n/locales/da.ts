@@ -15889,7 +15889,6 @@ const da: LocaleDictionary = {
   "transcoding.workers.scratch": "Arbejdsplads",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ledig af {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Fundet",
   "transcoding.workers.ffmpegNotFound": "Ikke fundet",
   "transcoding.workers.ffmpegNoRelease": "Intet udgivelsesnummer",
   "transcoding.workers.ffmpegSource.BUNDLED": "Medfølger workeren",

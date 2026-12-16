@@ -15640,7 +15640,6 @@ const tr: LocaleDictionary = {
   "transcoding.workers.scratch": "Geçici alan",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} boş / {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Bulundu",
   "transcoding.workers.ffmpegNotFound": "Bulunamadı",
   "transcoding.workers.ffmpegNoRelease": "Sürüm numarası yok",
   "transcoding.workers.ffmpegSource.BUNDLED": "Çalışanla birlikte gelen",

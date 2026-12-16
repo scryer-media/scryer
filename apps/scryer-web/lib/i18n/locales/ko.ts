@@ -15495,7 +15495,6 @@ const ko: LocaleDictionary = {
   "transcoding.workers.scratch": "작업 공간",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 중 {{free}} 여유",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "찾음",
   "transcoding.workers.ffmpegNotFound": "찾을 수 없음",
   "transcoding.workers.ffmpegNoRelease": "버전 번호 없음",
   "transcoding.workers.ffmpegSource.BUNDLED": "워커에 포함됨",

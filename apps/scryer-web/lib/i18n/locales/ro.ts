@@ -16207,7 +16207,6 @@ const ro: LocaleDictionary = {
   "transcoding.workers.scratch": "Spațiu de lucru",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} liber din {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Găsit",
   "transcoding.workers.ffmpegNotFound": "Negăsit",
   "transcoding.workers.ffmpegNoRelease": "Fără număr de versiune",
   "transcoding.workers.ffmpegSource.BUNDLED": "Inclus cu lucrătorul",

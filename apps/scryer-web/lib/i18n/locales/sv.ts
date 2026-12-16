@@ -15940,7 +15940,6 @@ const sv: LocaleDictionary = {
   "transcoding.workers.scratch": "Arbetsutrymme",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ledigt av {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Hittad",
   "transcoding.workers.ffmpegNotFound": "Hittades inte",
   "transcoding.workers.ffmpegNoRelease": "Inget utgåvenummer",
   "transcoding.workers.ffmpegSource.BUNDLED": "Medföljer arbetaren",

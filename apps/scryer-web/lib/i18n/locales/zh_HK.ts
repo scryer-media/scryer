@@ -14310,7 +14310,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.workers.scratch": "臨時工作空間",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中可用 {{free}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "已找到",
   "transcoding.workers.ffmpegNotFound": "找不到",
   "transcoding.workers.ffmpegNoRelease": "沒有版本號",
   "transcoding.workers.ffmpegSource.BUNDLED": "隨工作節點附帶",

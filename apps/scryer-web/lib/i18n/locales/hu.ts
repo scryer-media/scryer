@@ -15916,7 +15916,6 @@ const hu: LocaleDictionary = {
   "transcoding.workers.scratch": "Munkaterület",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} szabad / {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Megtalálva",
   "transcoding.workers.ffmpegNotFound": "Nem található",
   "transcoding.workers.ffmpegNoRelease": "Nincs kiadási szám",
   "transcoding.workers.ffmpegSource.BUNDLED":

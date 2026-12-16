@@ -15914,7 +15914,6 @@ const nb: LocaleDictionary = {
   "transcoding.workers.scratch": "Midlertidig lagringsplass",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ledig av {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Funnet",
   "transcoding.workers.ffmpegNotFound": "Ikke funnet",
   "transcoding.workers.ffmpegNoRelease": "Ikke noe utgivelsesnummer",
   "transcoding.workers.ffmpegSource.BUNDLED": "Følger med arbeideren",

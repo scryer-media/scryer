@@ -15909,7 +15909,6 @@ const sr: LocaleDictionary = {
   "transcoding.workers.scratch": "Радни простор",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} слободно од {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Пронађен",
   "transcoding.workers.ffmpegNotFound": "Није пронађен",
   "transcoding.workers.ffmpegNoRelease": "Нема броја издања",
   "transcoding.workers.ffmpegSource.BUNDLED": "Испоручен уз радника",

@@ -16244,7 +16244,6 @@ const el: LocaleDictionary = {
   "transcoding.workers.scratch": "Προσωρινός χώρος",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ελεύθερα από {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Βρέθηκε",
   "transcoding.workers.ffmpegNotFound": "Δεν βρέθηκε",
   "transcoding.workers.ffmpegNoRelease": "Χωρίς αριθμό έκδοσης",
   "transcoding.workers.ffmpegSource.BUNDLED": "Συνοδεύει τον εργάτη",

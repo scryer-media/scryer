@@ -15851,7 +15851,6 @@ const fi: LocaleDictionary = {
   "transcoding.workers.scratch": "Työtila",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} vapaana / {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Löytyi",
   "transcoding.workers.ffmpegNotFound": "Ei löytynyt",
   "transcoding.workers.ffmpegNoRelease": "Ei julkaisunumeroa",
   "transcoding.workers.ffmpegSource.BUNDLED": "Toimitettu työntekijän mukana",

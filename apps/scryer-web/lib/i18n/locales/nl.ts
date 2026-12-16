@@ -15957,7 +15957,6 @@ const nl: LocaleDictionary = {
   "transcoding.workers.scratch": "Werkruimte",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} vrij van {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Gevonden",
   "transcoding.workers.ffmpegNotFound": "Niet gevonden",
   "transcoding.workers.ffmpegNoRelease": "Geen versienummer",
   "transcoding.workers.ffmpegSource.BUNDLED": "Meegeleverd met de worker",

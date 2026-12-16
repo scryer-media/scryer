@@ -14291,7 +14291,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.scratch": "临时工作空间",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中可用 {{free}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "已找到",
   "transcoding.workers.ffmpegNotFound": "未找到",
   "transcoding.workers.ffmpegNoRelease": "无版本号",
   "transcoding.workers.ffmpegSource.BUNDLED": "随工作节点提供",

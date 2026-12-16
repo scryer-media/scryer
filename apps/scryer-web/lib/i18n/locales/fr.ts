@@ -16224,7 +16224,6 @@ const fr: LocaleDictionary = {
   "transcoding.workers.scratch": "Espace de travail",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} libres sur {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Trouvé",
   "transcoding.workers.ffmpegNotFound": "Introuvable",
   "transcoding.workers.ffmpegNoRelease": "Aucun numéro de version",
   "transcoding.workers.ffmpegSource.BUNDLED": "Fourni avec le worker",

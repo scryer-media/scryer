@@ -16054,7 +16054,6 @@ const ru: LocaleDictionary = {
   "transcoding.workers.scratch": "Рабочее пространство",
   "transcoding.workers.scratchFreeOfTotal": "Свободно {{free}} из {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Найден",
   "transcoding.workers.ffmpegNotFound": "Не найден",
   "transcoding.workers.ffmpegNoRelease": "Без номера версии",
   "transcoding.workers.ffmpegSource.BUNDLED": "Поставляется с обработчиком",
