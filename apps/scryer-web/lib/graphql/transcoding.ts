@@ -107,6 +107,10 @@ export type TranscodeArgumentsTest = {
   seconds: number | null;
   errorOutput: string | null;
   reason: string | null;
+  /** The argument the machine refused, when it named one. */
+  argument: string | null;
+  /** The spelling the machine accepts instead, when it named one. */
+  accepted: string | null;
 };
 
 /** A quality profile's choice of transcode profile. */
@@ -457,6 +461,8 @@ export const testTranscodeArgumentsMutation = `mutation TestTranscodeArguments($
     seconds
     errorOutput
     reason
+    argument
+    accepted
   }
 }`;
 

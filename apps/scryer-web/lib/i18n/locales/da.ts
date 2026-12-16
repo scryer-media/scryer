@@ -15587,6 +15587,28 @@ const da: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Bestået på {{machine}}: {{frames}} billeder på {{seconds}} sekunder",
   "transcoding.expert.testFailed": "Fejlede på {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Tilføj video- eller lydargumenter for at teste.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Test kører indtil videre kun på eksterne workers.",
+  "transcoding.refusal.testMachineNotFound":
+    "Den worker findes ikke længere.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Den worker er ikke forbundet.",
+  "transcoding.refusal.testMachineTooOld":
+    "Den workers version kan ikke køre test. Opdater den for at teste argumenter.",
+  "transcoding.refusal.testMachineBusy":
+    "Maskinen kører et transkodningsjob. Prøv igen, når det er færdigt.",
+  "transcoding.refusal.testMachineTesting":
+    "Maskinen kører allerede en test.",
+  "transcoding.refusal.testConnectionLost":
+    "Workeren afbrød forbindelsen, før testen var færdig.",
+  "transcoding.refusal.testNoAnswer":
+    "Workeren meldte ikke, hvordan testen endte.",
+  "transcoding.refusal.testMachineUnable":
+    "Workeren kunne ikke køre testen: dens ffmpeg eller arbejdsmappe kan ikke bruges.",
+  "transcoding.refusal.testTimedOut":
+    "Testen blev ikke færdig inden for tidsgrænsen.",
   "transcoding.qualityProfile.help":
     "Konvertér de filer, denne kvalitetsprofil henter ind, med en transkodningsprofil.",
   "transcoding.qualityProfile.noProfiles":

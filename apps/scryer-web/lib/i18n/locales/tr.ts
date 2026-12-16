@@ -15342,6 +15342,28 @@ const tr: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "{{machine}} üzerinde başarılı: {{seconds}} saniyede {{frames}} kare",
   "transcoding.expert.testFailed": "{{machine}} üzerinde başarısız",
+  "transcoding.refusal.testNothingToTest":
+    "Test etmek için video veya ses argümanları ekleyin.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Testler şimdilik yalnızca uzak çalışanlarda çalışır.",
+  "transcoding.refusal.testMachineNotFound":
+    "Bu çalışan artık yok.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Bu çalışan bağlı değil.",
+  "transcoding.refusal.testMachineTooOld":
+    "Bu çalışanın sürümü test çalıştıramıyor. Argümanları test etmek için güncelleyin.",
+  "transcoding.refusal.testMachineBusy":
+    "Bu makine bir dönüştürme işi çalıştırıyor. İş bitince yeniden deneyin.",
+  "transcoding.refusal.testMachineTesting":
+    "Bu makine zaten bir test çalıştırıyor.",
+  "transcoding.refusal.testConnectionLost":
+    "Çalışanın bağlantısı test bitmeden kesildi.",
+  "transcoding.refusal.testNoAnswer":
+    "Çalışan testin nasıl bittiğini bildirmedi.",
+  "transcoding.refusal.testMachineUnable":
+    "Çalışan testi çalıştıramadı: ffmpeg'i veya çalışma klasörü kullanılamıyor.",
+  "transcoding.refusal.testTimedOut":
+    "Test süre sınırı içinde bitmedi.",
   "transcoding.qualityProfile.help":
     "Bu kalite profilinin getirdiği dosyaları bir dönüştürme profiliyle dönüştürün.",
   "transcoding.qualityProfile.noProfiles":

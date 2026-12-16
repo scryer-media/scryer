@@ -15609,6 +15609,28 @@ const sr: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Успело на {{machine}}: кадрова: {{frames}}, време: {{seconds}} s",
   "transcoding.expert.testFailed": "Није успело на {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Додајте аргументе за видео или звук које желите да тестирате.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Тестови се за сада покрећу само на удаљеним радницима.",
+  "transcoding.refusal.testMachineNotFound":
+    "Тај радник више не постоји.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Тај радник није повезан.",
+  "transcoding.refusal.testMachineTooOld":
+    "Верзија тог радника не може да покреће тестове. Ажурирајте га да бисте тестирали аргументе.",
+  "transcoding.refusal.testMachineBusy":
+    "Та машина извршава посао транскодирања. Покушајте поново када се заврши.",
+  "transcoding.refusal.testMachineTesting":
+    "Та машина већ извршава тест.",
+  "transcoding.refusal.testConnectionLost":
+    "Радник је прекинуо везу пре него што је тест завршен.",
+  "transcoding.refusal.testNoAnswer":
+    "Радник није пријавио како се тест завршио.",
+  "transcoding.refusal.testMachineUnable":
+    "Радник није могао да покрене тест: његов ffmpeg или радна фасцикла нису употребљиви.",
+  "transcoding.refusal.testTimedOut":
+    "Тест се није завршио у задатом времену.",
   "transcoding.qualityProfile.help":
     "Конвертујте датотеке које овај профил квалитета доноси помоћу профила транскодирања.",
   "transcoding.qualityProfile.noProfiles":

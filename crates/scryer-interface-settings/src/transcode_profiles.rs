@@ -880,6 +880,76 @@ impl TranscodeProfileQueries {
     }
 }
 
+/// The kind of machine a test of Expert arguments runs on.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+pub enum TranscodeTestMachineKind {
+    /// Scryer's own ffmpeg. Refused with
+    /// `TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED` for now.
+    ScryerFfmpeg,
+    /// An SSH host. Refused with `TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED`
+    /// for now.
+    SshHost,
+    /// A connected remote worker.
+    RemoteWorker,
+}
+
+/// The machine a test of Expert arguments runs on.
+#[derive(InputObject)]
+pub struct TranscodeTestMachineInput {
+    kind: TranscodeTestMachineKind,
+    /// The SSH host's or the worker's id; not used for Scryer's own ffmpeg.
+    id: Option<ID>,
+}
+
+impl From<TranscodeTestMachineInput> for domain::arguments_test::TestMachine {
+    fn from(value: TranscodeTestMachineInput) -> Self {
+        let id = value.id.map(|id| id.0).unwrap_or_default();
+        match value.kind {
+            TranscodeTestMachineKind::ScryerFfmpeg => Self::ScryerFfmpeg,
+            TranscodeTestMachineKind::SshHost => Self::SshHost(id),
+            TranscodeTestMachineKind::RemoteWorker => Self::RemoteWorker(id),
+        }
+    }
+}
+
+/// How a test of Expert arguments ended. A test the machine did not take
+/// is refused instead, with a `TRANSCODE_TEST_*` reason.
+#[derive(SimpleObject)]
+pub struct TranscodeArgumentsTestPayload {
+    /// ffmpeg exited 0.
+    passed: bool,
+    /// The frames ffmpeg last reported.
+    frames: Option<i32>,
+    /// The output length ffmpeg last reported, in seconds.
+    seconds: Option<f64>,
+    /// The end of ffmpeg's log, for a test that did not pass.
+    error_output: Option<String>,
+    /// Why the test ended other than by ffmpeg's exit:
+    /// `TRANSCODE_TEST_TIMED_OUT`, `TRANSCODE_TEST_MACHINE_UNABLE`, or the
+    /// code the machine refused the arguments with.
+    reason: Option<String>,
+    /// The argument the machine refused, when it named one.
+    argument: Option<String>,
+    /// The spelling the machine accepts instead, when it named one.
+    accepted: Option<String>,
+}
+
+impl From<domain::arguments_test::ArgumentsTest> for TranscodeArgumentsTestPayload {
+    fn from(value: domain::arguments_test::ArgumentsTest) -> Self {
+        Self {
+            passed: value.passed,
+            frames: value
+                .frames
+                .map(|frames| i32::try_from(frames).unwrap_or(i32::MAX)),
+            seconds: value.seconds,
+            error_output: value.error_output,
+            reason: value.reason,
+            argument: value.argument,
+            accepted: value.accepted,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct TranscodeProfileMutations;
 
@@ -937,6 +1007,26 @@ impl TranscodeProfileMutations {
         .await
         .map(Into::into)
         .map_err(to_gql_error)
+    }
+
+    /// Test Expert arguments with a very short encode of generated input
+    /// on a machine. Takes the permission writing them takes. The result
+    /// reports what ffmpeg said; a machine that cannot take the test now
+    /// (unknown, not connected, too old, busy) is refused with a
+    /// `TRANSCODE_TEST_*` reason, and a test neither waits for nor
+    /// interrupts a job.
+    async fn test_transcode_arguments(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The arguments to test.")] expert: TranscodeExpert,
+        #[graphql(desc = "Where to run the test.")] machine: TranscodeTestMachineInput,
+    ) -> GqlResult<TranscodeArgumentsTestPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.test_transcode_arguments(&actor, &expert.into(), machine.into())
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
     }
 
     /// Delete a transcode profile no quality profile names.

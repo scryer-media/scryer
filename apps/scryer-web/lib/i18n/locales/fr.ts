@@ -15918,6 +15918,28 @@ const fr: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "Réussi sur {{machine}} : {{frames}} images en {{seconds}} secondes",
   "transcoding.expert.testFailed": "Échec sur {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Ajoutez des arguments vidéo ou audio à tester.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Pour l'instant, les tests ne s'exécutent que sur des workers distants.",
+  "transcoding.refusal.testMachineNotFound":
+    "Ce worker n'existe plus.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Ce worker n'est pas connecté.",
+  "transcoding.refusal.testMachineTooOld":
+    "La version de ce worker ne peut pas exécuter de tests. Mettez-le à jour pour tester des arguments.",
+  "transcoding.refusal.testMachineBusy":
+    "Cette machine exécute une tâche de transcodage. Réessayez quand elle sera terminée.",
+  "transcoding.refusal.testMachineTesting":
+    "Cette machine exécute déjà un test.",
+  "transcoding.refusal.testConnectionLost":
+    "Le worker s'est déconnecté avant la fin du test.",
+  "transcoding.refusal.testNoAnswer":
+    "Le worker n'a pas indiqué comment le test s'est terminé.",
+  "transcoding.refusal.testMachineUnable":
+    "Le worker n'a pas pu exécuter le test : son ffmpeg ou son dossier de travail est inutilisable.",
+  "transcoding.refusal.testTimedOut":
+    "Le test ne s'est pas terminé dans le temps imparti.",
   "transcoding.qualityProfile.help":
     "Convertit avec un profil de transcodage les fichiers obtenus par ce profil de qualité.",
   "transcoding.qualityProfile.noProfiles":

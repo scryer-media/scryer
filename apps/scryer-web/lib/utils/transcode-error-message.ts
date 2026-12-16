@@ -257,6 +257,19 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.localFfmpegStopTimedOut",
   TRANSCODE_LOCAL_FFMPEG_VERIFICATION_NOT_COMPILED:
     "transcoding.refusal.managedFfmpegVerificationNotCompiled",
+  TRANSCODE_TEST_NOTHING_TO_TEST: "transcoding.refusal.testNothingToTest",
+  TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED:
+    "transcoding.refusal.testMachineKindNotSupported",
+  TRANSCODE_TEST_MACHINE_NOT_FOUND: "transcoding.refusal.testMachineNotFound",
+  TRANSCODE_TEST_MACHINE_NOT_CONNECTED:
+    "transcoding.refusal.testMachineNotConnected",
+  TRANSCODE_TEST_MACHINE_TOO_OLD: "transcoding.refusal.testMachineTooOld",
+  TRANSCODE_TEST_MACHINE_BUSY: "transcoding.refusal.testMachineBusy",
+  TRANSCODE_TEST_MACHINE_TESTING: "transcoding.refusal.testMachineTesting",
+  TRANSCODE_TEST_CONNECTION_LOST: "transcoding.refusal.testConnectionLost",
+  TRANSCODE_TEST_NO_ANSWER: "transcoding.refusal.testNoAnswer",
+  TRANSCODE_TEST_MACHINE_UNABLE: "transcoding.refusal.testMachineUnable",
+  TRANSCODE_TEST_TIMED_OUT: "transcoding.refusal.testTimedOut",
 };
 
 /** Storage mapping refusals whose copy names the mapping and its side. */
