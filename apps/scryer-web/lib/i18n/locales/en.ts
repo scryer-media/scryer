@@ -15213,7 +15213,7 @@ const en: LocaleDictionary = {
     "Transcoding runs only inside these windows, in this instance's local time.",
   "transcoding.settings.windowEnd": "End",
   "transcoding.settings.windowHelp":
-    "A window whose end is not after its start runs past midnight; the same start and end means the whole day.",
+    "A window whose end is not after its start runs past midnight; the same start and end runs a full 24 hours from the start.",
   "transcoding.settings.windowStart": "Start",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "Audio is copied unchanged.",

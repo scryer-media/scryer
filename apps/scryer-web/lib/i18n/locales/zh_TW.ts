@@ -13976,7 +13976,7 @@ const zh_TW: LocaleDictionary = {
     "轉碼只在這些時段內執行，依此實例的本地時間計算。",
   "transcoding.settings.windowEnd": "結束",
   "transcoding.settings.windowHelp":
-    "結束時間不晚於開始時間的時段會跨過午夜；開始和結束相同表示全天。",
+    "結束時間不晚於開始時間的時段會跨過午夜；開始和結束相同表示從開始起整整 24 小時。",
   "transcoding.settings.windowStart": "開始",
   "transcoding.profile.audio": "音訊",
   "transcoding.profile.audioCopied": "音訊按原樣複製。",

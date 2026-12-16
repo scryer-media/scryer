@@ -15639,7 +15639,7 @@ const pl: LocaleDictionary = {
     "Transkodowanie działa tylko w tych oknach, według czasu lokalnego tej instancji.",
   "transcoding.settings.windowEnd": "Koniec",
   "transcoding.settings.windowHelp":
-    "Okno, którego koniec nie jest po początku, trwa przez północ; ten sam początek i koniec oznacza cały dzień.",
+    "Okno, którego koniec nie jest po początku, trwa przez północ; ten sam początek i koniec oznacza pełne 24 godziny od początku.",
   "transcoding.settings.windowStart": "Początek",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "Audio jest kopiowane bez zmian.",

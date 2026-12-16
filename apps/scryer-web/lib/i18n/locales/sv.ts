@@ -15563,7 +15563,7 @@ const sv: LocaleDictionary = {
     "Omkodning körs bara inom de här fönstren, i instansens lokala tid.",
   "transcoding.settings.windowEnd": "Slut",
   "transcoding.settings.windowHelp":
-    "Ett fönster vars slut inte ligger efter dess start går över midnatt; samma start och slut betyder hela dygnet.",
+    "Ett fönster vars slut inte ligger efter dess start går över midnatt; samma start och slut betyder hela 24 timmar från starten.",
   "transcoding.settings.windowStart": "Start",
   "transcoding.profile.audio": "Ljud",
   "transcoding.profile.audioCopied": "Ljudet kopieras oförändrat.",

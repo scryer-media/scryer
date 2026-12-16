@@ -15317,7 +15317,7 @@ const cs: LocaleDictionary = {
     "Překódování běží jen v těchto oknech, v místním čase této instance.",
   "transcoding.settings.windowEnd": "Konec",
   "transcoding.settings.windowHelp":
-    "Okno, jehož konec není po začátku, pokračuje přes půlnoc; stejný začátek a konec znamená celý den.",
+    "Okno, jehož konec není po začátku, pokračuje přes půlnoc; stejný začátek a konec znamená celých 24 hodin od začátku.",
   "transcoding.settings.windowStart": "Začátek",
   "transcoding.profile.audio": "Zvuk",
   "transcoding.profile.audioCopied": "Zvuk se zkopíruje beze změny.",

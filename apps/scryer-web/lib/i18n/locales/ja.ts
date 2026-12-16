@@ -15508,7 +15508,7 @@ const ja: LocaleDictionary = {
     "トランスコードは、このインスタンスの現地時間で、これらの時間帯の中でのみ実行されます。",
   "transcoding.settings.windowEnd": "終了",
   "transcoding.settings.windowHelp":
-    "終了が開始より後でない時間帯は深夜 0 時をまたぎます。開始と終了が同じ場合は終日です。",
+    "終了が開始より後でない時間帯は深夜 0 時をまたぎます。開始と終了が同じ場合は、開始から丸 24 時間です。",
   "transcoding.settings.windowStart": "開始",
   "transcoding.profile.audio": "音声",
   "transcoding.profile.audioCopied": "音声はそのままコピーされます。",

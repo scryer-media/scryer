@@ -13944,7 +13944,7 @@ const zh_CN: LocaleDictionary = {
     "转码只在这些时段内运行，按此实例的本地时间计算。",
   "transcoding.settings.windowEnd": "结束",
   "transcoding.settings.windowHelp":
-    "结束时间不晚于开始时间的时段会跨过午夜；开始和结束相同表示全天。",
+    "结束时间不晚于开始时间的时段会跨过午夜；开始和结束相同表示从开始起整整 24 小时。",
   "transcoding.settings.windowStart": "开始",
   "transcoding.profile.audio": "音频",
   "transcoding.profile.audioCopied": "音频按原样复制。",

@@ -15511,7 +15511,7 @@ const da: LocaleDictionary = {
     "Transkodning kører kun inden for disse tidsrum, i denne instans' lokale tid.",
   "transcoding.settings.windowEnd": "Slut",
   "transcoding.settings.windowHelp":
-    "Et tidsrum, hvis slutning ikke ligger efter starten, løber hen over midnat; samme start og slut betyder hele døgnet.",
+    "Et tidsrum, hvis slutning ikke ligger efter starten, løber hen over midnat; samme start og slut varer hele 24 timer fra starten.",
   "transcoding.settings.windowStart": "Start",
   "transcoding.profile.audio": "Lyd",
   "transcoding.profile.audioCopied": "Lyden kopieres uændret.",

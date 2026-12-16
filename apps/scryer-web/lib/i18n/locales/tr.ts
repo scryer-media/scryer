@@ -15265,7 +15265,7 @@ const tr: LocaleDictionary = {
     "Dönüştürme yalnızca bu pencerelerin içinde, bu kurulumun yerel saatiyle çalışır.",
   "transcoding.settings.windowEnd": "Bitiş",
   "transcoding.settings.windowHelp":
-    "Bitişi başlangıcından sonra olmayan bir pencere gece yarısını geçer; aynı başlangıç ve bitiş tüm gün anlamına gelir.",
+    "Bitişi başlangıcından sonra olmayan bir pencere gece yarısını geçer; aynı başlangıç ve bitiş, başlangıçtan itibaren tam 24 saat anlamına gelir.",
   "transcoding.settings.windowStart": "Başlangıç",
   "transcoding.profile.audio": "Ses",
   "transcoding.profile.audioCopied": "Ses değiştirilmeden kopyalanır.",

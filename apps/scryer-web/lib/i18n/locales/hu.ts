@@ -15534,7 +15534,7 @@ const hu: LocaleDictionary = {
     "Az átkódolás csak ezekben az időablakokban fut, a példány helyi idejében.",
   "transcoding.settings.windowEnd": "Vége",
   "transcoding.settings.windowHelp":
-    "Az az időablak, amelynek vége nem a kezdete után van, átnyúlik éjfélen; az azonos kezdet és vég az egész napot jelenti.",
+    "Az az időablak, amelynek vége nem a kezdete után van, átnyúlik éjfélen; az azonos kezdet és vég a kezdettől számított teljes 24 órát jelenti.",
   "transcoding.settings.windowStart": "Kezdete",
   "transcoding.profile.audio": "Hang",
   "transcoding.profile.audioCopied": "A hang változatlanul átmásolódik.",

@@ -15840,7 +15840,7 @@ const fr: LocaleDictionary = {
     "Le transcodage ne s’exécute que dans ces plages, à l’heure locale de cette instance.",
   "transcoding.settings.windowEnd": "Fin",
   "transcoding.settings.windowHelp":
-    "Une plage dont la fin n’est pas après le début dépasse minuit ; le même début et la même fin signifient toute la journée.",
+    "Une plage dont la fin n’est pas après le début dépasse minuit ; le même début et la même fin signifient 24 heures pleines à partir du début.",
   "transcoding.settings.windowStart": "Début",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "L’audio est copié sans modification.",

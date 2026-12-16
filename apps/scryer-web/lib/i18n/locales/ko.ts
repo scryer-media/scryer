@@ -15121,7 +15121,7 @@ const ko: LocaleDictionary = {
     "트랜스코딩은 이 인스턴스의 현지 시간 기준으로 이 시간대 안에서만 실행됩니다.",
   "transcoding.settings.windowEnd": "종료",
   "transcoding.settings.windowHelp":
-    "종료가 시작보다 늦지 않은 시간대는 자정을 넘어 이어집니다. 시작과 종료가 같으면 하루 종일입니다.",
+    "종료가 시작보다 늦지 않은 시간대는 자정을 넘어 이어집니다. 시작과 종료가 같으면 시작부터 꼬박 24시간입니다.",
   "transcoding.settings.windowStart": "시작",
   "transcoding.profile.audio": "오디오",
   "transcoding.profile.audioCopied": "오디오는 변경 없이 복사됩니다.",

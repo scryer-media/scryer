@@ -15718,7 +15718,7 @@ const it: LocaleDictionary = {
     "La transcodifica viene eseguita solo in queste fasce, nell’ora locale di questa istanza.",
   "transcoding.settings.windowEnd": "Fine",
   "transcoding.settings.windowHelp":
-    "Una fascia la cui fine non è dopo l’inizio supera la mezzanotte; lo stesso inizio e fine significano l’intera giornata.",
+    "Una fascia la cui fine non è dopo l’inizio supera la mezzanotte; lo stesso inizio e fine significano 24 ore piene dall’inizio.",
   "transcoding.settings.windowStart": "Inizio",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "L’audio viene copiato senza modifiche.",

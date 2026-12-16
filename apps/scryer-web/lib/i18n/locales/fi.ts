@@ -15469,7 +15469,7 @@ const fi: LocaleDictionary = {
     "Transkoodaus on käynnissä vain näiden aikaikkunoiden sisällä, tämän instanssin paikallista aikaa.",
   "transcoding.settings.windowEnd": "Loppu",
   "transcoding.settings.windowHelp":
-    "Aikaikkuna, jonka loppu ei ole alun jälkeen, jatkuu keskiyön yli; sama alku ja loppu tarkoittaa koko päivää.",
+    "Aikaikkuna, jonka loppu ei ole alun jälkeen, jatkuu keskiyön yli; sama alku ja loppu tarkoittaa täyttä 24 tuntia alusta.",
   "transcoding.settings.windowStart": "Alku",
   "transcoding.profile.audio": "Ääni",
   "transcoding.profile.audioCopied": "Ääni kopioidaan muuttamattomana.",

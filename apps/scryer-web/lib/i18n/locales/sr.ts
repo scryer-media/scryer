@@ -15533,7 +15533,7 @@ const sr: LocaleDictionary = {
     "Транскодирање ради само унутар ових прозора, по локалном времену ове инстанце.",
   "transcoding.settings.windowEnd": "Крај",
   "transcoding.settings.windowHelp":
-    "Прозор чији крај није после почетка траје преко поноћи; исти почетак и крај значе цео дан.",
+    "Прозор чији крај није после почетка траје преко поноћи; исти почетак и крај значе пуна 24 сата од почетка.",
   "transcoding.settings.windowStart": "Почетак",
   "transcoding.profile.audio": "Звук",
   "transcoding.profile.audioCopied": "Звук се копира непромењен.",

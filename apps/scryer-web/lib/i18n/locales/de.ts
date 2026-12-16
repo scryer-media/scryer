@@ -15720,7 +15720,7 @@ const de: LocaleDictionary = {
     "Transkodierung läuft nur innerhalb dieser Zeitfenster, in der Ortszeit dieser Instanz.",
   "transcoding.settings.windowEnd": "Ende",
   "transcoding.settings.windowHelp":
-    "Ein Zeitfenster, dessen Ende nicht nach dem Beginn liegt, läuft über Mitternacht; gleicher Beginn und gleiches Ende bedeutet den ganzen Tag.",
+    "Ein Zeitfenster, dessen Ende nicht nach dem Beginn liegt, läuft über Mitternacht; gleicher Beginn und gleiches Ende bedeutet volle 24 Stunden ab dem Beginn.",
   "transcoding.settings.windowStart": "Beginn",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "Audio wird unverändert kopiert.",

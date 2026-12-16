@@ -15682,7 +15682,7 @@ const pt_BR: LocaleDictionary = {
     "A transcodificação só é executada dentro destas janelas, no horário local desta instância.",
   "transcoding.settings.windowEnd": "Fim",
   "transcoding.settings.windowHelp":
-    "Uma janela cujo fim não é depois do início passa da meia-noite; o mesmo início e fim significa o dia inteiro.",
+    "Uma janela cujo fim não é depois do início passa da meia-noite; o mesmo início e fim significa 24 horas completas a partir do início.",
   "transcoding.settings.windowStart": "Início",
   "transcoding.profile.audio": "Áudio",
   "transcoding.profile.audioCopied": "O áudio é copiado sem alterações.",

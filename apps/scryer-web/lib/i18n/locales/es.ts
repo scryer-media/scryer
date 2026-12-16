@@ -15776,7 +15776,7 @@ const es: LocaleDictionary = {
     "La transcodificación solo se ejecuta dentro de estas franjas, en la hora local de esta instancia.",
   "transcoding.settings.windowEnd": "Fin",
   "transcoding.settings.windowHelp":
-    "Una franja cuyo fin no es posterior a su inicio pasa de la medianoche; el mismo inicio y fin significa el día entero.",
+    "Una franja cuyo fin no es posterior a su inicio pasa de la medianoche; el mismo inicio y fin significa 24 horas completas desde el inicio.",
   "transcoding.settings.windowStart": "Inicio",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "El audio se copia sin cambios.",
