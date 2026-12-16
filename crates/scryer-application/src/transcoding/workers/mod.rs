@@ -54,6 +54,7 @@ pub use release::{
     WorkerVersionStanding, version_standing,
 };
 
+use crate::transcoding::local_ffmpeg;
 use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
 
 /// The longest a worker's name may be, in characters.
@@ -619,6 +620,28 @@ impl AppUseCase {
         Ok(view)
     }
 
+    /// Scryer's own worker, as the dispatcher sees it, once it has a record:
+    /// whether it is connected, its check-in and its problems. `None` before
+    /// it first started.
+    pub async fn transcode_local_worker(
+        &self,
+        actor: &User,
+    ) -> AppResult<Option<TranscodeWorkerView>> {
+        self.require_transcode_worker_admin(actor).await?;
+        let id = local_ffmpeg::LOCAL_EXECUTOR_ID;
+        if self
+            .services
+            .config
+            .transcode_workers
+            .get(id)
+            .await?
+            .is_none()
+        {
+            return Ok(None);
+        }
+        self.transcode_worker_view(id).await.map(Some)
+    }
+
     /// Every registered worker, with the newest release as last looked up.
     pub async fn list_transcode_workers(&self, actor: &User) -> AppResult<TranscodeWorkers> {
         self.list_transcode_workers_with(actor, false).await
@@ -654,6 +677,8 @@ impl AppUseCase {
             .list()
             .await?
             .into_iter()
+            // Scryer's own worker is shown as "Transcode on this machine".
+            .filter(|worker| !local_ffmpeg::is_local(&worker.id))
             .map(|worker| {
                 let live = live.get(&worker.id);
                 let parked_jobs = parked
@@ -705,7 +730,11 @@ impl AppUseCase {
             })
             .collect();
         views.extend(self.transcode_ssh_views_for_dispatch().await?);
-        views.extend(self.transcode_local_view_for_dispatch().await?);
+        // The local worker's record is an executor only while the worker is
+        // wanted; while it is not, a job it ran goes back to the queue.
+        if !self.transcode_queue().local.worker.is_wanted() {
+            views.retain(|view| !local_ffmpeg::is_local(&view.worker.id));
+        }
         Ok(views)
     }
 

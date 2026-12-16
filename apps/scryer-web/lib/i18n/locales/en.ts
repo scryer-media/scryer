@@ -15133,10 +15133,6 @@ const en: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Downloading {{version}}: {{downloaded}} of {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Unpacking {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "An ffmpeg that Scryer stopped ({{time}}) has not ended. No other job runs on Scryer's ffmpeg until it does.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "An ffmpeg that Scryer stopped ({{time}}, process {{pid}}) has not ended. No other job runs on Scryer's ffmpeg until it does.",
   "transcoding.managedFfmpeg.lastFailure":
     "The last attempt failed ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Update automatically",
@@ -15188,8 +15184,6 @@ const en: LocaleDictionary = {
     "Scryer's ffmpeg {{version}} was downloaded but reports a version older than Scryer needs, so it was not installed.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryer's ffmpeg {{version}} was downloaded but reports a version older than Scryer needs, so it was not used. {{kept}} stays in use.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryer's ffmpeg was told to stop and has not ended, so this run ended without it. No other job runs on Scryer's ffmpeg until it does.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer's ffmpeg could not be installed. The server log has the details.",
   "transcoding.settings.addWindow": "Add window",

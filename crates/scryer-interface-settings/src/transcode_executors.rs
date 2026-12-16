@@ -615,20 +615,6 @@ pub struct TranscodeManagedFfmpegPayload {
     /// False on a host too small to transcode itself, where it cannot be
     /// turned on.
     available: bool,
-    /// An ffmpeg a run stopped that has not ended (code
-    /// `TRANSCODE_LOCAL_FFMPEG_STOP_TIMED_OUT`): no other job runs on
-    /// Scryer's own ffmpeg until it has. Null when there is none.
-    lingering: Option<TranscodeLingeringFfmpegPayload>,
-}
-
-/// An ffmpeg a run stopped that has not ended.
-#[derive(SimpleObject)]
-#[graphql(name = "TranscodeLingeringFfmpeg")]
-pub struct TranscodeLingeringFfmpegPayload {
-    /// When the run ended without it.
-    since: DateTime<Utc>,
-    /// Its process id; null when the system gave none.
-    pid: Option<i64>,
 }
 
 impl From<ManagedFfmpegStatus> for TranscodeManagedFfmpegPayload {
@@ -647,12 +633,6 @@ impl From<ManagedFfmpegStatus> for TranscodeManagedFfmpegPayload {
             last_failure: status.last_failure.map(Into::into),
             enabled: status.enabled,
             available: status.available,
-            lingering: status
-                .lingering
-                .map(|lingering| TranscodeLingeringFfmpegPayload {
-                    since: lingering.since,
-                    pid: lingering.pid.map(i64::from),
-                }),
         }
     }
 }

@@ -15453,10 +15453,6 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Преузимање {{version}}: {{downloaded}} од {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Распакивање {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "ffmpeg који је Scryer зауставио ({{time}}) није се завршио. Док се не заврши, ниједан други посао не ради на Scryer-овом ffmpeg-у.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "ffmpeg који је Scryer зауставио ({{time}}, процес {{pid}}) није се завршио. Док се не заврши, ниједан други посао не ради на Scryer-овом ffmpeg-у.",
   "transcoding.managedFfmpeg.lastFailure":
     "Последњи покушај није успео ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Ажурирај аутоматски",
@@ -15508,8 +15504,6 @@ const sr: LocaleDictionary = {
     "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што Scryer захтева, па није инсталиран.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што Scryer захтева, па се не користи. И даље се користи {{kept}}.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryer-ов ffmpeg је добио налог да стане и није се завршио, па се ово покретање завршило без њега. Док се не заврши, ниједан други посао не ради на Scryer-овом ffmpeg-у.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer-ов ffmpeg није могао да се инсталира. Детаљи су у дневнику сервера.",
   "transcoding.settings.addWindow": "Додај прозор",

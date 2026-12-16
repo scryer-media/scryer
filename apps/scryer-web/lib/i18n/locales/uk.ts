@@ -15471,10 +15471,6 @@ const uk: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Завантаження {{version}}: {{downloaded}} з {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Розпакування {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "ffmpeg, зупинений Scryer ({{time}}), не завершився. Доки він не завершиться, інші завдання на ffmpeg від Scryer не запускаються.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "ffmpeg, зупинений Scryer ({{time}}, процес {{pid}}), не завершився. Доки він не завершиться, інші завдання на ffmpeg від Scryer не запускаються.",
   "transcoding.managedFfmpeg.lastFailure":
     "Остання спроба не вдалася ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Оновлювати автоматично",
@@ -15526,8 +15522,6 @@ const uk: LocaleDictionary = {
     "ffmpeg {{version}} від Scryer завантажено, але він повідомляє версію, старішу за потрібну Scryer, тому його не встановлено.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "ffmpeg {{version}} від Scryer завантажено, але він повідомляє версію, старішу за потрібну Scryer, тому він не використовується. Далі використовується {{kept}}.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "ffmpeg від Scryer отримав команду зупинитися, але не завершився, тому цей запуск закінчився без нього. Доки він не завершиться, інші завдання на ffmpeg від Scryer не запускаються.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не вдалося встановити ffmpeg від Scryer. Подробиці — в журналі сервера.",
   "transcoding.settings.addWindow": "Додати вікно",

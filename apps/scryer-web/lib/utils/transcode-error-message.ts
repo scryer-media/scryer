@@ -206,8 +206,6 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.managedFfmpegInstallFailed",
   TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED:
     "transcoding.refusal.managedFfmpegNewBinaryDidNotRun",
-  TRANSCODE_LOCAL_FFMPEG_STOP_TIMED_OUT:
-    "transcoding.refusal.localFfmpegStopTimedOut",
   TRANSCODE_LOCAL_FFMPEG_VERIFICATION_NOT_COMPILED:
     "transcoding.refusal.managedFfmpegVerificationNotCompiled",
 };

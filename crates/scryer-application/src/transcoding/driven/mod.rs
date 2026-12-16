@@ -17,15 +17,12 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use scryer_transcode_command::{Codecs, Filters, ForkLevel, Input, PassContext};
-use scryer_transcode_link::messages::PassEnd;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
 use crate::disk::{Disk, Open, Parents, Remove};
-use crate::transcoding::jobs::{
-    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeSourceUse,
-};
+use crate::transcoding::jobs::TranscodePiece;
 use crate::transcoding::workers::capabilities::{WorkerCapabilities, WorkerFfmpegListing};
 use crate::transcoding::workers::check_in::{
     ScratchWriteTest, WorkerDistribution, WorkerFfmpeg, WorkerRuntime,
@@ -77,53 +74,6 @@ pub struct HostHold {
     /// The hold lasts until the host is probed again; otherwise until its
     /// scratch is read again later.
     pub until_probe: bool,
-}
-
-/// A pass end with only an outcome, a code and a detail.
-pub(crate) fn simple_end(
-    outcome: TranscodePassOutcome,
-    code: &str,
-    detail: String,
-) -> TranscodePassEnd {
-    TranscodePassEnd {
-        ran: None,
-        outcome,
-        code: code.to_string(),
-        facts: Vec::new(),
-        guard: None,
-        detail,
-        source: None,
-        attachments: None,
-        guard_filter: None,
-        guard_stream: None,
-        exit_code: None,
-    }
-}
-
-/// The end of a pass the pass builder refused.
-pub(crate) fn refused_end(refused: scryer_transcode_command::Refusal) -> TranscodePassEnd {
-    TranscodePassEnd {
-        guard: Some(refused.code.to_string()),
-        guard_filter: refused.filter,
-        guard_stream: refused.stream,
-        ..simple_end(
-            TranscodePassOutcome::Refused,
-            PassEnd::PassRefused.code(),
-            refused.detail,
-        )
-    }
-}
-
-/// The end of a cancelled pass, with the source it used.
-pub(crate) fn cancelled_end(used: TranscodeSourceUse, detail: String) -> TranscodePassEnd {
-    TranscodePassEnd {
-        source: Some(used),
-        ..simple_end(
-            TranscodePassOutcome::Cancelled,
-            PassEnd::PassCancelled.code(),
-            detail,
-        )
-    }
 }
 
 /// The context ffmpeg's command is resolved against: the host's listings

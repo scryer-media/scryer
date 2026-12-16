@@ -15185,10 +15185,6 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} indiriliyor: {{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} açılıyor…",
-  "transcoding.managedFfmpeg.lingering":
-    "Scryer'ın durdurduğu bir ffmpeg ({{time}}) sonlanmadı. Sonlanana kadar Scryer'ın ffmpeg'inde başka iş çalışmaz.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Scryer'ın durdurduğu bir ffmpeg ({{time}}, işlem {{pid}}) sonlanmadı. Sonlanana kadar Scryer'ın ffmpeg'inde başka iş çalışmaz.",
   "transcoding.managedFfmpeg.lastFailure":
     "Son deneme başarısız oldu ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Otomatik güncelle",
@@ -15240,8 +15236,6 @@ const tr: LocaleDictionary = {
     "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak Scryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kurulmadı.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak Scryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kullanılmıyor. {{kept}} kullanılmaya devam ediyor.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryer'ın ffmpeg'ine durması söylendi ancak sonlanmadı, bu yüzden bu çalıştırma onsuz bitti. Sonlanana kadar Scryer'ın ffmpeg'inde başka iş çalışmaz.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer'ın ffmpeg'i kurulamadı. Ayrıntılar sunucu günlüğünde.",
   "transcoding.settings.addWindow": "Pencere ekle",

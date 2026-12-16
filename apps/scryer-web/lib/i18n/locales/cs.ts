@@ -15237,10 +15237,6 @@ const cs: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Stahuje se {{version}}: {{downloaded}} z {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Rozbaluje se {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "ffmpeg, který Scryer zastavil ({{time}}), dosud neskončil. Dokud neskončí, na ffmpeg Scryeru neběží žádná jiná úloha.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "ffmpeg, který Scryer zastavil ({{time}}, proces {{pid}}), dosud neskončil. Dokud neskončí, na ffmpeg Scryeru neběží žádná jiná úloha.",
   "transcoding.managedFfmpeg.lastFailure":
     "Poslední pokus selhal ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Aktualizovat automaticky",
@@ -15292,8 +15288,6 @@ const cs: LocaleDictionary = {
     "ffmpeg Scryeru {{version}} byl stažen, ale hlásí starší verzi, než Scryer potřebuje, proto nebyl nainstalován.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "ffmpeg Scryeru {{version}} byl stažen, ale hlásí starší verzi, než Scryer potřebuje, proto nebyl použit. Dál se používá {{kept}}.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "ffmpeg Scryeru dostal pokyn k ukončení a dosud neskončil, proto tento běh skončil bez něj. Dokud neskončí, na ffmpeg Scryeru neběží žádná jiná úloha.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg Scryeru se nepodařilo nainstalovat. Podrobnosti jsou v protokolu serveru.",
   "transcoding.settings.addWindow": "Přidat okno",

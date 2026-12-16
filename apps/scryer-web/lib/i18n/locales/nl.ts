@@ -15495,10 +15495,6 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} downloaden: {{downloaded}} van {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} uitpakken…",
-  "transcoding.managedFfmpeg.lingering":
-    "Een ffmpeg die Scryer stopte ({{time}}) is niet beëindigd. Er draait geen andere taak op Scryers ffmpeg tot hij beëindigd is.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Een ffmpeg die Scryer stopte ({{time}}, proces {{pid}}) is niet beëindigd. Er draait geen andere taak op Scryers ffmpeg tot hij beëindigd is.",
   "transcoding.managedFfmpeg.lastFailure":
     "De laatste poging is mislukt ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatisch bijwerken",
@@ -15550,8 +15546,6 @@ const nl: LocaleDictionary = {
     "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan Scryer nodig heeft, dus is niet geïnstalleerd.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan Scryer nodig heeft, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryers ffmpeg moest stoppen maar is niet beëindigd, dus deze run is zonder hem geëindigd. Er draait geen andere taak op Scryers ffmpeg tot hij beëindigd is.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kon niet worden geïnstalleerd. Het serverlogboek bevat de details.",
   "transcoding.settings.addWindow": "Tijdvak toevoegen",

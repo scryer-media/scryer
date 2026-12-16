@@ -15775,10 +15775,6 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Λήψη {{version}}: {{downloaded}} από {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Αποσυμπίεση {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "Ένα ffmpeg που σταμάτησε το Scryer ({{time}}) δεν έχει τερματιστεί. Καμία άλλη εργασία δεν εκτελείται στο ffmpeg του Scryer μέχρι να τερματιστεί.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Ένα ffmpeg που σταμάτησε το Scryer ({{time}}, διεργασία {{pid}}) δεν έχει τερματιστεί. Καμία άλλη εργασία δεν εκτελείται στο ffmpeg του Scryer μέχρι να τερματιστεί.",
   "transcoding.managedFfmpeg.lastFailure":
     "Η τελευταία προσπάθεια απέτυχε ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Αυτόματη ενημέρωση",
@@ -15830,8 +15826,6 @@ const el: LocaleDictionary = {
     "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν εγκαταστάθηκε.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Το ffmpeg του Scryer κλήθηκε να σταματήσει και δεν έχει τερματιστεί, οπότε αυτή η εκτέλεση τελείωσε χωρίς αυτό. Καμία άλλη εργασία δεν εκτελείται στο ffmpeg του Scryer μέχρι να τερματιστεί.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Δεν ήταν δυνατή η εγκατάσταση του ffmpeg του Scryer. Οι λεπτομέρειες υπάρχουν στο αρχείο καταγραφής του διακομιστή.",
   "transcoding.settings.addWindow": "Προσθήκη παραθύρου",

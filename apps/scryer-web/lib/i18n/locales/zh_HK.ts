@@ -13886,10 +13886,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "正在下載 {{version}}：{{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "正在解壓 {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "Scryer 停止的一個 ffmpeg（{{time}}）仲未結束。喺佢結束之前，Scryer 的 ffmpeg 唔會運行其他工作。",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Scryer 停止的一個 ffmpeg（{{time}}，程序 {{pid}}）仲未結束。喺佢結束之前，Scryer 的 ffmpeg 唔會運行其他工作。",
   "transcoding.managedFfmpeg.lastFailure":
     "上次嘗試失敗（{{time}}）：{{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自動更新",
@@ -13941,8 +13937,6 @@ const zh_HK: LocaleDictionary = {
     "Scryer 的 ffmpeg {{version}} 已下載，但報告的版本低於 Scryer 所需，因此未有安裝。",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryer 的 ffmpeg {{version}} 已下載，但報告的版本低於 Scryer 所需，因此未有啟用。繼續使用 {{kept}}。",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "已要求 Scryer 的 ffmpeg 停止，但它仲未結束，因此今次運行喺冇佢嘅情況下結束。喺佢結束之前，Scryer 的 ffmpeg 唔會運行其他工作。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "無法安裝 Scryer 的 ffmpeg。詳情請查看伺服器記錄。",
   "transcoding.settings.addWindow": "新增時段",

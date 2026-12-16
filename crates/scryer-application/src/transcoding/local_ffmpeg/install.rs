@@ -179,9 +179,6 @@ pub struct ManagedFfmpegStatus {
     /// `false` on a small host: Scryer's own ffmpeg cannot be turned on
     /// there.
     pub available: bool,
-    /// An ffmpeg a run stopped that has not ended: no other local run
-    /// starts until it has.
-    pub lingering: Option<super::LingeringFfmpeg>,
 }
 
 /// What Scryer holds in memory about the managed ffmpeg's installs. A
@@ -444,7 +441,6 @@ impl AppUseCase {
                 .local
                 .host_tier()
                 .transcodes_locally(),
-            lingering: self.transcode_queue().local.lingering(),
         })
     }
 
@@ -783,8 +779,7 @@ impl AppUseCase {
             .config
             .managed_ffmpeg
             .set_active_ffmpeg(Some(binary.clone()));
-        // The check stands for the dispatcher's probe of the new binary.
-        self.transcode_queue().local.passed_probe(probe);
+        // The local worker starts again on the new binary.
         self.ring_transcode_queue();
         // The replaced binary and any leftover go once the new one is
         // recorded and active. A pass already running keeps its ffmpeg: on
@@ -818,8 +813,7 @@ impl AppUseCase {
     }
 }
 
-/// Run the new binary's own check: the probe the dispatcher runs on the
-/// active ffmpeg, its version line and then its listings.
+/// Run the new binary's own check: its version line.
 #[cfg(not(all(test, not(unix))))]
 async fn check_new_binary(binary: &std::path::Path) -> super::probe::LocalProbe {
     super::probe::probe_local_ffmpeg(binary, super::probe::PROBE_COMMAND_TIMEOUT).await
@@ -833,7 +827,6 @@ async fn check_new_binary(binary: &std::path::Path) -> super::probe::LocalProbe 
         path: binary.to_path_buf(),
         refused: None,
         version: Some("ffmpeg version 9.1-synthetic".to_string()),
-        capabilities: None,
     }
 }
 

@@ -15457,10 +15457,6 @@ const nb: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Laster ned {{version}}: {{downloaded}} av {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Pakker ut {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "En ffmpeg som Scryer stoppet ({{time}}), har ikke avsluttet. Ingen andre jobber kjører på Scryers ffmpeg før den har avsluttet.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "En ffmpeg som Scryer stoppet ({{time}}, prosess {{pid}}), har ikke avsluttet. Ingen andre jobber kjører på Scryers ffmpeg før den har avsluttet.",
   "transcoding.managedFfmpeg.lastFailure":
     "Siste forsøk mislyktes ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Oppdater automatisk",
@@ -15512,8 +15508,6 @@ const nb: LocaleDictionary = {
     "Scryers ffmpeg {{version}} ble lastet ned, men oppgir en eldre versjon enn Scryer trenger, så den ble ikke installert.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryers ffmpeg {{version}} ble lastet ned, men oppgir en eldre versjon enn Scryer trenger, så den blir ikke brukt. {{kept}} brukes fortsatt.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryers ffmpeg ble bedt om å stoppe og har ikke avsluttet, så denne kjøringen endte uten den. Ingen andre jobber kjører på Scryers ffmpeg før den har avsluttet.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunne ikke installeres. Serverloggen har detaljene.",
   "transcoding.settings.addWindow": "Legg til tidsvindu",

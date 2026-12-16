@@ -194,7 +194,7 @@ export function TranscodeManagedFfmpegPanel() {
 
   const disabled = busy || installing;
   const localSwitch = localFfmpegSwitch(state);
-  const { progress, lastFailure, lingering } = state;
+  const { progress, lastFailure } = state;
   const progressText = progress
     ? progress.phase === "DOWNLOADING"
       ? t("transcoding.managedFfmpeg.phase.downloading", {
@@ -363,23 +363,6 @@ export function TranscodeManagedFfmpegPanel() {
             time: formatUiDateTime(lastFailure.at, dateTimeFormat),
             reason: transcodeManagedFfmpegFailureMessage(lastFailure, t),
           })}
-        </p>
-      ) : null}
-
-      {lingering ? (
-        <p
-          id="settings-transcoding-managed-ffmpeg-lingering"
-          className="text-sm text-destructive"
-          role="alert"
-        >
-          {lingering.pid === null
-            ? t("transcoding.managedFfmpeg.lingering", {
-                time: formatUiDateTime(lingering.since, dateTimeFormat),
-              })
-            : t("transcoding.managedFfmpeg.lingeringPid", {
-                time: formatUiDateTime(lingering.since, dateTimeFormat),
-                pid: lingering.pid,
-              })}
         </p>
       ) : null}
 

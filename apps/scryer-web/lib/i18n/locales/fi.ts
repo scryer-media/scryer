@@ -15389,10 +15389,6 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Ladataan {{version}}: {{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Puretaan {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "Scryerin pysäyttämä ffmpeg ({{time}}) ei ole päättynyt. Mikään muu työ ei käy Scryerin ffmpegillä ennen kuin se päättyy.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Scryerin pysäyttämä ffmpeg ({{time}}, prosessi {{pid}}) ei ole päättynyt. Mikään muu työ ei käy Scryerin ffmpegillä ennen kuin se päättyy.",
   "transcoding.managedFfmpeg.lastFailure":
     "Viimeisin yritys epäonnistui ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Päivitä automaattisesti",
@@ -15444,8 +15440,6 @@ const fi: LocaleDictionary = {
     "Scryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin Scryer tarvitsee, joten sitä ei asennettu.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin Scryer tarvitsee, joten sitä ei otettu käyttöön. {{kept}} pysyy käytössä.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryerin ffmpeg käskettiin pysähtymään, mutta se ei ole päättynyt, joten tämä ajo päättyi ilman sitä. Mikään muu työ ei käy Scryerin ffmpegillä ennen kuin se päättyy.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryerin ffmpegiä ei voitu asentaa. Palvelimen lokissa on lisätiedot.",
   "transcoding.settings.addWindow": "Lisää aikaikkuna",

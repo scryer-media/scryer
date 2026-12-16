@@ -15483,10 +15483,6 @@ const sv: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Laddar ner {{version}}: {{downloaded}} av {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Packar upp {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "En ffmpeg som Scryer stoppade ({{time}}) har inte avslutats. Inga andra jobb körs på Scryers ffmpeg förrän den har avslutats.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "En ffmpeg som Scryer stoppade ({{time}}, process {{pid}}) har inte avslutats. Inga andra jobb körs på Scryers ffmpeg förrän den har avslutats.",
   "transcoding.managedFfmpeg.lastFailure":
     "Det senaste försöket misslyckades ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Uppdatera automatiskt",
@@ -15538,8 +15534,6 @@ const sv: LocaleDictionary = {
     "Scryers ffmpeg {{version}} laddades ned men anger en äldre version än Scryer behöver, så den installerades inte.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryers ffmpeg {{version}} laddades ned men anger en äldre version än Scryer behöver, så den används inte. {{kept}} används fortfarande.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryers ffmpeg ombads att stoppa och har inte avslutats, så den här körningen avslutades utan den. Inga andra jobb körs på Scryers ffmpeg förrän den har avslutats.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunde inte installeras. Serverloggen innehåller detaljerna.",
   "transcoding.settings.addWindow": "Lägg till fönster",

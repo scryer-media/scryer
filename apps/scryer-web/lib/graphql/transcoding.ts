@@ -144,11 +144,6 @@ export type TranscodeManagedFfmpeg = {
   enabled: boolean;
   /** False on a host too small to transcode itself. */
   available: boolean;
-  /**
-   * An ffmpeg a run stopped that has not ended; no other job runs on
-   * Scryer's own ffmpeg until it has.
-   */
-  lingering: { since: string; pid: number | null } | null;
 };
 
 /** The last install, update or check of Scryer's ffmpeg that failed. */
@@ -620,11 +615,7 @@ const MANAGED_FFMPEG_FIELDS = `
       checkReason
     }
     enabled
-    available
-    lingering {
-      since
-      pid
-    }`;
+    available`;
 
 export const transcodeManagedFfmpegQuery = `query TranscodeManagedFfmpeg {
   transcodeManagedFfmpeg {${MANAGED_FFMPEG_FIELDS}

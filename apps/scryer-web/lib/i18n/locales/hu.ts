@@ -15454,10 +15454,6 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} letöltése: {{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} kibontása…",
-  "transcoding.managedFfmpeg.lingering":
-    "Egy ffmpeg, amelyet a Scryer leállított ({{time}}), nem állt le. Amíg le nem áll, más feladat nem fut a Scryer ffmpeg-jén.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Egy ffmpeg, amelyet a Scryer leállított ({{time}}, {{pid}}. folyamat), nem állt le. Amíg le nem áll, más feladat nem fut a Scryer ffmpeg-jén.",
   "transcoding.managedFfmpeg.lastFailure":
     "Az utolsó kísérlet sikertelen volt ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatikus frissítés",
@@ -15509,8 +15505,6 @@ const hu: LocaleDictionary = {
     "A Scryer ffmpeg {{version}} letöltődött, de a Scryer által igényeltnél régebbi verziót jelez, ezért nem lett telepítve.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "A Scryer ffmpeg {{version}} letöltődött, de a Scryer által igényeltnél régebbi verziót jelez, ezért nincs használatban. Továbbra is a(z) {{kept}} van használatban.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "A Scryer ffmpeg-je leállítási utasítást kapott, de nem állt le, ezért ez a futás nélküle ért véget. Amíg le nem áll, más feladat nem fut a Scryer ffmpeg-jén.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "A Scryer ffmpeg-jét nem sikerült telepíteni. A részletek a szervernaplóban találhatók.",
   "transcoding.settings.addWindow": "Időablak hozzáadása",

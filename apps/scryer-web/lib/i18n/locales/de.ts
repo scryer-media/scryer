@@ -15640,10 +15640,6 @@ const de: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} wird heruntergeladen: {{downloaded}} von {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} wird entpackt …",
-  "transcoding.managedFfmpeg.lingering":
-    "Ein ffmpeg, den Scryer angehalten hat ({{time}}), hat sich nicht beendet. Bis er sich beendet, läuft kein anderer Auftrag auf Scryers ffmpeg.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Ein ffmpeg, den Scryer angehalten hat ({{time}}, Prozess {{pid}}), hat sich nicht beendet. Bis er sich beendet, läuft kein anderer Auftrag auf Scryers ffmpeg.",
   "transcoding.managedFfmpeg.lastFailure":
     "Der letzte Versuch ist fehlgeschlagen ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatisch aktualisieren",
@@ -15695,8 +15691,6 @@ const de: LocaleDictionary = {
     "Scryers ffmpeg {{version}} wurde heruntergeladen, meldet aber eine ältere Version, als Scryer braucht, und wurde daher nicht installiert.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryers ffmpeg {{version}} wurde heruntergeladen, meldet aber eine ältere Version, als Scryer braucht, und wird daher nicht verwendet. {{kept}} bleibt in Gebrauch.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryers ffmpeg sollte anhalten und hat sich nicht beendet, daher endete dieser Lauf ohne ihn. Bis er sich beendet, läuft kein anderer Auftrag auf Scryers ffmpeg.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg konnte nicht installiert werden. Details stehen im Serverprotokoll.",
   "transcoding.settings.addWindow": "Zeitfenster hinzufügen",
