@@ -164,8 +164,9 @@ fn pass(encoder: PlannedEncoder, grid: Option<OpusGrid>) -> TranscodePass {
             bit_depth: PlannedBitDepth::Ten,
             stream: Some(0),
             rate_cap: None,
-            pad_even: false,
+            crop_even: false,
             dolby_vision: false,
+            dolby_vision_dual_layer: false,
             tuning: Vec::new(),
         }),
         tracks: vec![
@@ -259,6 +260,7 @@ async fn join(job: &str, args: &Args, segments: Vec<PathBuf>, side: Vec<Assembly
     let _ = std::fs::remove_file(&output);
     MatroskaJoinAssembler
         .assemble(AssemblyRequest {
+            check: None,
             job_id: job.to_string(),
             video_segments: segments,
             side,
