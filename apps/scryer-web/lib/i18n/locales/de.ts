@@ -15629,6 +15629,24 @@ const de: LocaleDictionary = {
     "Die Transkodierung wurde auf diesem Server von seinem Host ausgeschaltet.",
   "transcoding.tab.settings": "Einstellungen",
   "transcoding.tab.profiles": "Profile",
+  "transcoding.localWorker.heading": "Worker dieses Rechners",
+  "transcoding.localWorker.notStarted": "Noch nicht gestartet",
+  "transcoding.localWorker.restartingAt": "Startet erneut um {{time}}.",
+  "transcoding.localWorker.exit.ended": "Er wurde beendet.",
+  "transcoding.localWorker.exit.usage":
+    "Er wurde beendet: Er hat die Argumente abgelehnt, mit denen Scryer ihn gestartet hat.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Er wurde beendet: Sein Statusordner konnte nicht verwendet werden.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Er wurde beendet: Sein Arbeitsordner konnte nicht verwendet werden.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Er wurde beendet: Ein anderer Worker-Prozess verwendet seinen Arbeitsordner.",
+  "transcoding.localWorker.exit.failed":
+    "Er wurde nach einem Fehler beendet. Details stehen im Scryer-Protokoll.",
+  "transcoding.localWorker.exit.killed":
+    "Er wurde abrupt beendet. Details stehen im Scryer-Protokoll.",
+  "transcoding.localWorker.exit.startFailed":
+    "Er konnte nicht gestartet werden. Details stehen im Scryer-Protokoll.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer kann einen eigenen ffmpeg-Build herunterladen, um Transkodierungen auf diesem Rechner auszuführen. Installiert werden nur signierte ffmpeg-Releases von Scryer, und jedes wird vor der Verwendung geprüft.",

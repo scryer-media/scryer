@@ -15731,6 +15731,24 @@ const ro: LocaleDictionary = {
     "Transcodarea a fost dezactivată pe acest server de gazda sa.",
   "transcoding.tab.settings": "Setări",
   "transcoding.tab.profiles": "Profiluri",
+  "transcoding.localWorker.heading": "Lucrătorul acestui calculator",
+  "transcoding.localWorker.notStarted": "Încă nepornit",
+  "transcoding.localWorker.restartingAt": "Pornește din nou la {{time}}.",
+  "transcoding.localWorker.exit.ended": "S-a oprit.",
+  "transcoding.localWorker.exit.usage":
+    "S-a oprit: a refuzat argumentele cu care l-a pornit Scryer.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "S-a oprit: folderul său de stare nu a putut fi folosit.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "S-a oprit: folderul său de lucru nu a putut fi folosit.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "S-a oprit: alt proces de lucrător folosește folderul său de lucru.",
+  "transcoding.localWorker.exit.failed":
+    "S-a oprit după o eroare. Jurnalul Scryer conține detaliile.",
+  "transcoding.localWorker.exit.killed":
+    "A fost oprit brusc. Jurnalul Scryer conține detaliile.",
+  "transcoding.localWorker.exit.startFailed":
+    "Nu a putut fi pornit. Jurnalul Scryer conține detaliile.",
   "transcoding.managedFfmpeg.title": "ffmpeg-ul Scryer",
   "transcoding.managedFfmpeg.help":
     "Scryer își poate descărca propria versiune de ffmpeg pentru a rula transcodări pe această mașină. Se instalează doar versiunile ffmpeg semnate ale Scryer, iar fiecare este verificată înainte de a fi folosită.",

@@ -15626,6 +15626,24 @@ const it: LocaleDictionary = {
     "La transcodifica è stata disattivata su questo server dal suo host.",
   "transcoding.tab.settings": "Impostazioni",
   "transcoding.tab.profiles": "Profili",
+  "transcoding.localWorker.heading": "Worker di questa macchina",
+  "transcoding.localWorker.notStarted": "Non ancora avviato",
+  "transcoding.localWorker.restartingAt": "Si riavvia alle {{time}}.",
+  "transcoding.localWorker.exit.ended": "Si è fermato.",
+  "transcoding.localWorker.exit.usage":
+    "Si è fermato: ha rifiutato gli argomenti con cui Scryer lo ha avviato.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Si è fermato: la sua cartella di stato non è utilizzabile.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Si è fermato: la sua cartella di lavoro non è utilizzabile.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Si è fermato: un altro processo worker sta usando la sua cartella di lavoro.",
+  "transcoding.localWorker.exit.failed":
+    "Si è fermato dopo un errore. Il log di Scryer contiene i dettagli.",
+  "transcoding.localWorker.exit.killed":
+    "È stato fermato bruscamente. Il log di Scryer contiene i dettagli.",
+  "transcoding.localWorker.exit.startFailed":
+    "Non è stato possibile avviarlo. Il log di Scryer contiene i dettagli.",
   "transcoding.managedFfmpeg.title": "ffmpeg di Scryer",
   "transcoding.managedFfmpeg.help":
     "Scryer può scaricare una propria build di ffmpeg per eseguire le transcodifiche su questa macchina. Vengono installate solo le release firmate del ffmpeg di Scryer, e ognuna viene verificata prima dell'uso.",

@@ -15548,6 +15548,24 @@ const pl: LocaleDictionary = {
     "Transkodowanie zostało wyłączone na tym serwerze przez jego hosta.",
   "transcoding.tab.settings": "Ustawienia",
   "transcoding.tab.profiles": "Profile",
+  "transcoding.localWorker.heading": "Proces roboczy tego komputera",
+  "transcoding.localWorker.notStarted": "Jeszcze nieuruchomiony",
+  "transcoding.localWorker.restartingAt": "Uruchomi się ponownie o {{time}}.",
+  "transcoding.localWorker.exit.ended": "Zatrzymał się.",
+  "transcoding.localWorker.exit.usage":
+    "Zatrzymał się: odrzucił argumenty, z którymi Scryer go uruchomił.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Zatrzymał się: nie można użyć jego folderu stanu.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Zatrzymał się: nie można użyć jego folderu roboczego.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Zatrzymał się: inny proces roboczy używa jego folderu roboczego.",
+  "transcoding.localWorker.exit.failed":
+    "Zatrzymał się po błędzie. Szczegóły są w dzienniku Scryera.",
+  "transcoding.localWorker.exit.killed":
+    "Został nagle zatrzymany. Szczegóły są w dzienniku Scryera.",
+  "transcoding.localWorker.exit.startFailed":
+    "Nie można go uruchomić. Szczegóły są w dzienniku Scryera.",
   "transcoding.managedFfmpeg.title": "ffmpeg Scryera",
   "transcoding.managedFfmpeg.help":
     "Scryer może pobrać własną kompilację ffmpeg, aby transkodować na tym komputerze. Instalowane są tylko podpisane wydania ffmpeg Scryera, a każde jest weryfikowane przed użyciem.",

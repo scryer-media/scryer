@@ -2190,6 +2190,7 @@ async fn local_worker(
         .transcode_local_worker(admin)
         .await
         .expect("the local worker reads")
+        .worker
 }
 
 #[cfg(unix)]
@@ -2248,6 +2249,8 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
     // Installed, then switched on: the worker starts and checks in under
     // the local id.
     ctx.managed_ffmpeg.set_active_ffmpeg(Some(ffmpeg.clone()));
+    let mut changed = ctx.app.subscribe_local_transcode_worker();
+    changed.borrow_and_update();
     ctx.app
         .set_transcode_local_ffmpeg_enabled(&admin, true)
         .await
@@ -2262,6 +2265,17 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         !scratch_free(&worker_scratch),
         "the running worker holds its scratch"
     );
+    assert!(
+        changed.has_changed().expect("the signal is open"),
+        "its start and check-in are signalled"
+    );
+    let status = ctx
+        .app
+        .transcode_local_worker(&admin)
+        .await
+        .expect("the local worker reads");
+    assert_eq!(status.last_exit_reason, None, "no process ended yet");
+    assert_eq!(status.restarting_at, None, "it is not waiting to start");
     let listed: Vec<String> = ctx
         .app
         .list_transcode_workers(&admin)
@@ -2326,6 +2340,13 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
                 .is_some_and(|view| !view.connected)
     })
     .await;
+    // A stop is not a wait to start again.
+    let status = ctx
+        .app
+        .transcode_local_worker(&admin)
+        .await
+        .expect("the local worker reads");
+    assert_eq!(status.restarting_at, None);
 
     stop.cancel();
     dispatcher.await.expect("the dispatcher stops");

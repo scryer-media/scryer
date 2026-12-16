@@ -15748,6 +15748,24 @@ const fr: LocaleDictionary = {
     "Le transcodage a été désactivé sur ce serveur par son hébergeur.",
   "transcoding.tab.settings": "Paramètres",
   "transcoding.tab.profiles": "Profils",
+  "transcoding.localWorker.heading": "Worker de cette machine",
+  "transcoding.localWorker.notStarted": "Pas encore démarré",
+  "transcoding.localWorker.restartingAt": "Redémarre à {{time}}.",
+  "transcoding.localWorker.exit.ended": "Il s'est arrêté.",
+  "transcoding.localWorker.exit.usage":
+    "Il s'est arrêté : il a refusé les arguments avec lesquels Scryer l'a démarré.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Il s'est arrêté : son dossier d'état n'a pas pu être utilisé.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Il s'est arrêté : son dossier de travail n'a pas pu être utilisé.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Il s'est arrêté : un autre processus worker utilise son dossier de travail.",
+  "transcoding.localWorker.exit.failed":
+    "Il s'est arrêté après une erreur. Le journal de Scryer contient les détails.",
+  "transcoding.localWorker.exit.killed":
+    "Il a été arrêté brutalement. Le journal de Scryer contient les détails.",
+  "transcoding.localWorker.exit.startFailed":
+    "Il n'a pas pu être démarré. Le journal de Scryer contient les détails.",
   "transcoding.managedFfmpeg.title": "ffmpeg de Scryer",
   "transcoding.managedFfmpeg.help":
     "Scryer peut télécharger son propre build de ffmpeg pour exécuter les transcodages sur cette machine. Seules les versions signées du ffmpeg de Scryer sont installées, et chacune est vérifiée avant d’être utilisée.",

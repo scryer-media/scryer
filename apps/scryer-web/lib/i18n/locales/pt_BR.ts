@@ -15590,6 +15590,24 @@ const pt_BR: LocaleDictionary = {
     "O provedor deste servidor desativou a transcodificação.",
   "transcoding.tab.settings": "Configurações",
   "transcoding.tab.profiles": "Perfis",
+  "transcoding.localWorker.heading": "Worker desta máquina",
+  "transcoding.localWorker.notStarted": "Ainda não iniciado",
+  "transcoding.localWorker.restartingAt": "Inicia novamente às {{time}}.",
+  "transcoding.localWorker.exit.ended": "Ele parou.",
+  "transcoding.localWorker.exit.usage":
+    "Ele parou: recusou os argumentos com que o Scryer o iniciou.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Ele parou: a pasta de estado dele não pôde ser usada.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Ele parou: a pasta de trabalho dele não pôde ser usada.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Ele parou: outro processo de worker está usando a pasta de trabalho dele.",
+  "transcoding.localWorker.exit.failed":
+    "Ele parou após um erro. O log do Scryer tem os detalhes.",
+  "transcoding.localWorker.exit.killed":
+    "Ele foi interrompido abruptamente. O log do Scryer tem os detalhes.",
+  "transcoding.localWorker.exit.startFailed":
+    "Não foi possível iniciá-lo. O log do Scryer tem os detalhes.",
   "transcoding.managedFfmpeg.title": "ffmpeg do Scryer",
   "transcoding.managedFfmpeg.help":
     "O Scryer pode baixar o próprio build do ffmpeg para executar transcodificações nesta máquina. Só são instaladas versões assinadas do ffmpeg do Scryer, e cada uma é verificada antes de ser usada.",

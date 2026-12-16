@@ -677,6 +677,29 @@ export const setTranscodeLocalFfmpegEnabledMutation = `mutation SetTranscodeLoca
   }
 }`;
 
+/** Scryer's own worker, which runs while transcoding on this machine is on. */
+export type TranscodeLocalWorker = {
+  /** Its worker record; null before it first started. */
+  worker: TranscodeWorker | null;
+  /** How its last process ended (`TRANSCODE_LOCAL_WORKER_EXIT_*`). */
+  lastExitReason: string | null;
+  /** When it starts again, while it waits after ending. */
+  restartingAt: string | null;
+};
+
+export const transcodeLocalWorkerQuery = `query TranscodeLocalWorker {
+  transcodeLocalWorker {
+    worker {${WORKER_FIELDS}
+    }
+    lastExitReason
+    restartingAt
+  }
+}`;
+
+export const localTranscodeWorkerChangedSubscription = `subscription LocalTranscodeWorkerChanged {
+  localTranscodeWorkerChanged
+}`;
+
 export const transcodeWorkersQuery = `query TranscodeWorkers {
   transcodeWorkers {
     latestVersion

@@ -15582,6 +15582,24 @@ const ru: LocaleDictionary = {
     "Перекодирование на этом сервере отключено его хостингом.",
   "transcoding.tab.settings": "Настройки",
   "transcoding.tab.profiles": "Профили",
+  "transcoding.localWorker.heading": "Обработчик этого компьютера",
+  "transcoding.localWorker.notStarted": "Ещё не запущен",
+  "transcoding.localWorker.restartingAt": "Перезапуск в {{time}}.",
+  "transcoding.localWorker.exit.ended": "Он остановился.",
+  "transcoding.localWorker.exit.usage":
+    "Он остановился: он отклонил аргументы, с которыми его запустил Scryer.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Он остановился: не удалось использовать его папку состояния.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Он остановился: не удалось использовать его рабочую папку.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Он остановился: его рабочую папку использует другой процесс обработчика.",
+  "transcoding.localWorker.exit.failed":
+    "Он остановился после ошибки. Подробности в журнале Scryer.",
+  "transcoding.localWorker.exit.killed":
+    "Он был внезапно остановлен. Подробности в журнале Scryer.",
+  "transcoding.localWorker.exit.startFailed":
+    "Его не удалось запустить. Подробности в журнале Scryer.",
   "transcoding.managedFfmpeg.title": "ffmpeg от Scryer",
   "transcoding.managedFfmpeg.help":
     "Scryer может скачать собственную сборку ffmpeg, чтобы выполнять перекодирование на этом компьютере. Устанавливаются только подписанные выпуски ffmpeg от Scryer, и каждый проверяется перед использованием.",

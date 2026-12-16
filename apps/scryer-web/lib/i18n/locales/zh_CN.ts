@@ -13863,6 +13863,21 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.disabledByEnvironment": "此服务器的托管方已关闭转码。",
   "transcoding.tab.settings": "设置",
   "transcoding.tab.profiles": "配置",
+  "transcoding.localWorker.heading": "本机的工作节点",
+  "transcoding.localWorker.notStarted": "尚未启动",
+  "transcoding.localWorker.restartingAt": "将于 {{time}} 重新启动。",
+  "transcoding.localWorker.exit.ended": "已停止。",
+  "transcoding.localWorker.exit.usage":
+    "已停止：它拒绝了 Scryer 启动它时使用的参数。",
+  "transcoding.localWorker.exit.stateUnusable":
+    "已停止：无法使用其状态文件夹。",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "已停止：无法使用其临时文件夹。",
+  "transcoding.localWorker.exit.scratchLocked":
+    "已停止：另一个工作节点进程正在使用其临时文件夹。",
+  "transcoding.localWorker.exit.failed": "出错后已停止。详情见 Scryer 日志。",
+  "transcoding.localWorker.exit.killed": "被强行停止。详情见 Scryer 日志。",
+  "transcoding.localWorker.exit.startFailed": "无法启动。详情见 Scryer 日志。",
   "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer 可以下载自己的 ffmpeg 构建，在这台机器上执行转码。只会安装 Scryer 已签名的 ffmpeg 版本，且每个版本在使用前都会经过验证。",

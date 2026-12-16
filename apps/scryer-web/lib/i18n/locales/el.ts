@@ -15764,6 +15764,24 @@ const el: LocaleDictionary = {
     "Η διακωδικοποίηση έχει απενεργοποιηθεί σε αυτόν τον διακομιστή από τον πάροχο φιλοξενίας του.",
   "transcoding.tab.settings": "Ρυθμίσεις",
   "transcoding.tab.profiles": "Προφίλ",
+  "transcoding.localWorker.heading": "Εργάτης αυτού του υπολογιστή",
+  "transcoding.localWorker.notStarted": "Δεν έχει ξεκινήσει ακόμη",
+  "transcoding.localWorker.restartingAt": "Θα ξεκινήσει ξανά στις {{time}}.",
+  "transcoding.localWorker.exit.ended": "Σταμάτησε.",
+  "transcoding.localWorker.exit.usage":
+    "Σταμάτησε: απέρριψε τα ορίσματα με τα οποία τον ξεκίνησε το Scryer.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Σταμάτησε: ο φάκελος κατάστασής του δεν μπορούσε να χρησιμοποιηθεί.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Σταμάτησε: ο φάκελος εργασίας του δεν μπορούσε να χρησιμοποιηθεί.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Σταμάτησε: άλλη διεργασία εργάτη χρησιμοποιεί τον φάκελο εργασίας του.",
+  "transcoding.localWorker.exit.failed":
+    "Σταμάτησε μετά από σφάλμα. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
+  "transcoding.localWorker.exit.killed":
+    "Τερματίστηκε απότομα. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
+  "transcoding.localWorker.exit.startFailed":
+    "Δεν ήταν δυνατό να ξεκινήσει. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
   "transcoding.managedFfmpeg.title": "Το ffmpeg του Scryer",
   "transcoding.managedFfmpeg.help":
     "Το Scryer μπορεί να κατεβάσει τη δική του έκδοση ffmpeg για να εκτελεί διακωδικοποιήσεις σε αυτό το μηχάνημα. Εγκαθίστανται μόνο υπογεγραμμένες εκδόσεις ffmpeg του Scryer, και η καθεμία επαληθεύεται πριν χρησιμοποιηθεί.",

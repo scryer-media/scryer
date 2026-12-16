@@ -15031,6 +15031,24 @@ const ko: LocaleDictionary = {
     "이 서버의 호스트가 트랜스코딩을 껐습니다.",
   "transcoding.tab.settings": "설정",
   "transcoding.tab.profiles": "프로필",
+  "transcoding.localWorker.heading": "이 컴퓨터의 워커",
+  "transcoding.localWorker.notStarted": "아직 시작되지 않음",
+  "transcoding.localWorker.restartingAt": "{{time}}에 다시 시작합니다.",
+  "transcoding.localWorker.exit.ended": "중지되었습니다.",
+  "transcoding.localWorker.exit.usage":
+    "중지되었습니다: Scryer가 시작할 때 준 인수를 거부했습니다.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "중지되었습니다: 상태 폴더를 사용할 수 없습니다.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "중지되었습니다: 작업 폴더를 사용할 수 없습니다.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "중지되었습니다: 다른 워커 프로세스가 작업 폴더를 사용 중입니다.",
+  "transcoding.localWorker.exit.failed":
+    "오류 후 중지되었습니다. 자세한 내용은 Scryer 로그에 있습니다.",
+  "transcoding.localWorker.exit.killed":
+    "갑자기 종료되었습니다. 자세한 내용은 Scryer 로그에 있습니다.",
+  "transcoding.localWorker.exit.startFailed":
+    "시작할 수 없습니다. 자세한 내용은 Scryer 로그에 있습니다.",
   "transcoding.managedFfmpeg.title": "Scryer ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer는 자체 ffmpeg 빌드를 내려받아 이 컴퓨터에서 트랜스코딩을 실행할 수 있습니다. 서명된 Scryer ffmpeg 릴리스만 설치되며, 각 릴리스는 사용 전에 검증됩니다.",

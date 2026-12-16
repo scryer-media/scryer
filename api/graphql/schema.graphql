@@ -31085,6 +31085,12 @@ type QueryRoot {
 		sshHostId: ID!
 	): TranscodeSshHostProbe
 	"""
+	Scryer's own transcode worker: its record, how it last ended and when
+	it starts again. `localTranscodeWorkerChanged` says when to read it
+	again.
+	"""
+	transcodeLocalWorker: TranscodeLocalWorker!
+	"""
 	Scryer's managed ffmpeg. Reads the settings and memory only; it never
 	looks a release up.
 	"""
@@ -37495,6 +37501,12 @@ type SubscriptionRoot {
 	"""
 	waitingTranscodeJobsChanged: Long!
 	"""
+	A count that goes up whenever `transcodeLocalWorker` may answer
+	differently: Scryer's own worker started, ended, checked in, or began
+	waiting to start again. Carries nothing else.
+	"""
+	localTranscodeWorkerChanged: Long!
+	"""
 	Each background service's status as it changes, starting with every
 	service's current status. Carries nothing for callers without the
 	system-settings permission.
@@ -41618,6 +41630,28 @@ enum TranscodeLevelValue {
 	The operator's own ffmpeg arguments for video and audio.
 	"""
 	EXPERT
+}
+
+"""
+Scryer's own transcode worker, which runs while transcoding on this
+machine is on and a managed ffmpeg is installed. Its encoders, hardware
+and problems come from its check-in, as any worker's do.
+"""
+type TranscodeLocalWorker {
+	"""
+	Its worker record; null before it first started.
+	"""
+	worker: TranscodeWorker
+	"""
+	How its last process ended, as a stable code
+	(`TRANSCODE_LOCAL_WORKER_EXIT_*`); null before one ended. Kept in
+	memory and forgotten on restart.
+	"""
+	lastExitReason: String
+	"""
+	When it is started again, while it waits after ending.
+	"""
+	restartingAt: DateTime
 }
 
 """

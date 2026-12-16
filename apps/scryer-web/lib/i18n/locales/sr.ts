@@ -15443,6 +15443,24 @@ const sr: LocaleDictionary = {
     "Транскодирање је на овом серверу искључио његов домаћин.",
   "transcoding.tab.settings": "Подешавања",
   "transcoding.tab.profiles": "Профили",
+  "transcoding.localWorker.heading": "Радник овог рачунара",
+  "transcoding.localWorker.notStarted": "Још није покренут",
+  "transcoding.localWorker.restartingAt": "Поново се покреће у {{time}}.",
+  "transcoding.localWorker.exit.ended": "Зауставио се.",
+  "transcoding.localWorker.exit.usage":
+    "Зауставио се: одбио је аргументе с којима га је Scryer покренуо.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Зауставио се: његова фасцикла стања није могла да се користи.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Зауставио се: његов радни простор није могао да се користи.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Зауставио се: други процес радника користи његов радни простор.",
+  "transcoding.localWorker.exit.failed":
+    "Зауставио се после грешке. Детаљи су у Scryer дневнику.",
+  "transcoding.localWorker.exit.killed":
+    "Нагло је заустављен. Детаљи су у Scryer дневнику.",
+  "transcoding.localWorker.exit.startFailed":
+    "Није могао да се покрене. Детаљи су у Scryer дневнику.",
   "transcoding.managedFfmpeg.title": "Scryer-ов ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer може да преузме сопствену верзију ffmpeg-а за транскодирање на овом рачунару. Инсталирају се само потписана Scryer-ова издања ffmpeg-а, и свако се проверава пре употребе.",

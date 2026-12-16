@@ -15473,6 +15473,24 @@ const sv: LocaleDictionary = {
     "Omkodning är avstängd på den här servern av dess värd.",
   "transcoding.tab.settings": "Inställningar",
   "transcoding.tab.profiles": "Profiler",
+  "transcoding.localWorker.heading": "Den här datorns arbetare",
+  "transcoding.localWorker.notStarted": "Inte startad än",
+  "transcoding.localWorker.restartingAt": "Startar igen kl. {{time}}.",
+  "transcoding.localWorker.exit.ended": "Den stoppades.",
+  "transcoding.localWorker.exit.usage":
+    "Den stoppades: den avvisade argumenten som Scryer startade den med.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Den stoppades: dess tillståndsmapp kunde inte användas.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Den stoppades: dess arbetsmapp kunde inte användas.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Den stoppades: en annan arbetarprocess använder dess arbetsmapp.",
+  "transcoding.localWorker.exit.failed":
+    "Den stoppades efter ett fel. Scryers logg har detaljerna.",
+  "transcoding.localWorker.exit.killed":
+    "Den stoppades abrupt. Scryers logg har detaljerna.",
+  "transcoding.localWorker.exit.startFailed":
+    "Den kunde inte startas. Scryers logg har detaljerna.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer kan ladda ner en egen ffmpeg-version för att köra omkodningar på den här datorn. Bara Scryers signerade ffmpeg-utgåvor installeras, och var och en verifieras innan den används.",

@@ -15378,6 +15378,24 @@ const fi: LocaleDictionary = {
     "Palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä tällä palvelimella.",
   "transcoding.tab.settings": "Asetukset",
   "transcoding.tab.profiles": "Profiilit",
+  "transcoding.localWorker.heading": "Tämän koneen työntekijä",
+  "transcoding.localWorker.notStarted": "Ei vielä käynnistetty",
+  "transcoding.localWorker.restartingAt": "Käynnistyy uudelleen klo {{time}}.",
+  "transcoding.localWorker.exit.ended": "Se pysähtyi.",
+  "transcoding.localWorker.exit.usage":
+    "Se pysähtyi: se hylkäsi argumentit, joilla Scryer sen käynnisti.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Se pysähtyi: sen tilakansiota ei voitu käyttää.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Se pysähtyi: sen työkansiota ei voitu käyttää.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Se pysähtyi: toinen työntekijäprosessi käyttää sen työkansiota.",
+  "transcoding.localWorker.exit.failed":
+    "Se pysähtyi virheen jälkeen. Tiedot löytyvät Scryerin lokista.",
+  "transcoding.localWorker.exit.killed":
+    "Se pysäytettiin äkillisesti. Tiedot löytyvät Scryerin lokista.",
+  "transcoding.localWorker.exit.startFailed":
+    "Sitä ei voitu käynnistää. Tiedot löytyvät Scryerin lokista.",
   "transcoding.managedFfmpeg.title": "Scryerin ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer voi ladata oman ffmpeg-koontiversionsa transkoodausten ajamiseen tällä koneella. Vain Scryerin allekirjoitetut ffmpeg-julkaisut asennetaan, ja jokainen tarkistetaan ennen käyttöä.",

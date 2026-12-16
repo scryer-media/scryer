@@ -15420,6 +15420,24 @@ const da: LocaleDictionary = {
     "Transkodning er slået fra på denne server af dens vært.",
   "transcoding.tab.settings": "Indstillinger",
   "transcoding.tab.profiles": "Profiler",
+  "transcoding.localWorker.heading": "Denne maskines worker",
+  "transcoding.localWorker.notStarted": "Ikke startet endnu",
+  "transcoding.localWorker.restartingAt": "Starter igen kl. {{time}}.",
+  "transcoding.localWorker.exit.ended": "Den stoppede.",
+  "transcoding.localWorker.exit.usage":
+    "Den stoppede: den afviste de argumenter, Scryer startede den med.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Den stoppede: dens tilstandsmappe kunne ikke bruges.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Den stoppede: dens arbejdsmappe kunne ikke bruges.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Den stoppede: en anden worker-proces bruger dens arbejdsmappe.",
+  "transcoding.localWorker.exit.failed":
+    "Den stoppede efter en fejl. Scryers log har detaljerne.",
+  "transcoding.localWorker.exit.killed":
+    "Den blev stoppet brat. Scryers log har detaljerne.",
+  "transcoding.localWorker.exit.startFailed":
+    "Den kunne ikke startes. Scryers log har detaljerne.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer kan downloade sin egen ffmpeg-build til at køre transkodninger på denne maskine. Kun Scryers signerede ffmpeg-udgivelser installeres, og hver enkelt verificeres, før den bruges.",

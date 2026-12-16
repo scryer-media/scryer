@@ -56,6 +56,7 @@ pub use release::{
 };
 
 use crate::transcoding::local_ffmpeg;
+use crate::transcoding::local_worker::LocalWorkerExit;
 use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
 
 /// The longest a worker's name may be, in characters.
@@ -433,6 +434,17 @@ impl TranscodeWorkerConnections for NoTranscodeWorkerConnections {
     async fn end_connections(&self, _worker_id: &str) {}
 }
 
+/// Scryer's own worker, for its settings page.
+#[derive(Clone, Debug)]
+pub struct LocalWorkerStatus {
+    /// Its record; `None` before it first started.
+    pub worker: Option<TranscodeWorkerView>,
+    /// How its last process ended ([`crate::transcoding::local_worker::exit_reason`]).
+    pub last_exit_reason: Option<&'static str>,
+    /// When it starts again, while it waits to.
+    pub restarting_at: Option<DateTime<Utc>>,
+}
+
 pub fn not_found(id: &str) -> AppError {
     AppError::not_found_reason(refusal::NOT_FOUND, format!("transcode worker {id}"))
 }
@@ -621,26 +633,36 @@ impl AppUseCase {
         Ok(view)
     }
 
-    /// Scryer's own worker, as the dispatcher sees it, once it has a record:
-    /// whether it is connected, its check-in and its problems. `None` before
-    /// it first started.
-    pub async fn transcode_local_worker(
-        &self,
-        actor: &User,
-    ) -> AppResult<Option<TranscodeWorkerView>> {
+    /// Scryer's own worker: its record as the dispatcher sees it, once it
+    /// has one (whether it is connected, its check-in and its problems), how
+    /// its last process ended, and when it starts again after a wait.
+    pub async fn transcode_local_worker(&self, actor: &User) -> AppResult<LocalWorkerStatus> {
         self.require_transcode_worker_admin(actor).await?;
+        let state = self.transcode_queue().local.worker.state();
         let id = local_ffmpeg::LOCAL_EXECUTOR_ID;
-        if self
+        let worker = if self
             .services
             .config
             .transcode_workers
             .get(id)
             .await?
-            .is_none()
+            .is_some()
         {
-            return Ok(None);
-        }
-        self.transcode_worker_view(id).await.map(Some)
+            Some(self.transcode_worker_view(id).await?)
+        } else {
+            None
+        };
+        Ok(LocalWorkerStatus {
+            worker,
+            last_exit_reason: state.last_exit.map(LocalWorkerExit::reason),
+            restarting_at: state.restarting_at,
+        })
+    }
+
+    /// Rung whenever what [`Self::transcode_local_worker`] answers may have
+    /// changed.
+    pub fn subscribe_local_transcode_worker(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.transcode_queue().local.worker.subscribe()
     }
 
     /// Every registered worker, with the newest release as last looked up.
@@ -980,7 +1002,11 @@ impl AppUseCase {
                     check_in_json,
                 },
             )
-            .await
+            .await?;
+        if local_ffmpeg::is_local(worker_id) {
+            self.transcode_queue().local.worker.ring();
+        }
+        Ok(())
     }
 
     /// A worker checked in: it probed its ffmpeg and hardware again, so the

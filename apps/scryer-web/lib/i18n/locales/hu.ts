@@ -15443,6 +15443,24 @@ const hu: LocaleDictionary = {
     "Az átkódolást ezen a kiszolgálón az üzemeltetője kikapcsolta.",
   "transcoding.tab.settings": "Beállítások",
   "transcoding.tab.profiles": "Profilok",
+  "transcoding.localWorker.heading": "A gép feldolgozója",
+  "transcoding.localWorker.notStarted": "Még nem indult el",
+  "transcoding.localWorker.restartingAt": "Újraindul ekkor: {{time}}.",
+  "transcoding.localWorker.exit.ended": "Leállt.",
+  "transcoding.localWorker.exit.usage":
+    "Leállt: elutasította az argumentumokat, amelyekkel a Scryer elindította.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Leállt: az állapotmappája nem használható.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Leállt: a munkamappája nem használható.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Leállt: egy másik feldolgozófolyamat használja a munkamappáját.",
+  "transcoding.localWorker.exit.failed":
+    "Hiba után leállt. A részletek a Scryer naplójában vannak.",
+  "transcoding.localWorker.exit.killed":
+    "Hirtelen leállították. A részletek a Scryer naplójában vannak.",
+  "transcoding.localWorker.exit.startFailed":
+    "Nem sikerült elindítani. A részletek a Scryer naplójában vannak.",
   "transcoding.managedFfmpeg.title": "A Scryer ffmpeg-je",
   "transcoding.managedFfmpeg.help":
     "A Scryer letöltheti saját ffmpeg-buildjét, hogy ezen a gépen futtasson átkódolásokat. Csak a Scryer aláírt ffmpeg-kiadásait telepíti, és mindegyiket ellenőrzi használat előtt.",

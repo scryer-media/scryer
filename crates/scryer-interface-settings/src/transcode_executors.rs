@@ -637,6 +637,34 @@ impl From<ManagedFfmpegStatus> for TranscodeManagedFfmpegPayload {
     }
 }
 
+/// Scryer's own transcode worker, which runs while transcoding on this
+/// machine is on and a managed ffmpeg is installed. Its encoders, hardware
+/// and problems come from its check-in, as any worker's do.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeLocalWorker")]
+pub struct TranscodeLocalWorkerPayload {
+    /// Its worker record; null before it first started.
+    worker: Option<crate::transcode_workers::TranscodeWorkerPayload>,
+    /// How its last process ended, as a stable code
+    /// (`TRANSCODE_LOCAL_WORKER_EXIT_*`); null before one ended. Kept in
+    /// memory and forgotten on restart.
+    last_exit_reason: Option<String>,
+    /// When it is started again, while it waits after ending.
+    restarting_at: Option<DateTime<Utc>>,
+}
+
+impl From<scryer_application::transcoding::workers::LocalWorkerStatus>
+    for TranscodeLocalWorkerPayload
+{
+    fn from(status: scryer_application::transcoding::workers::LocalWorkerStatus) -> Self {
+        Self {
+            worker: status.worker.map(Into::into),
+            last_exit_reason: status.last_exit_reason.map(str::to_string),
+            restarting_at: status.restarting_at,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct TranscodeExecutorQueries;
 
@@ -700,6 +728,21 @@ impl TranscodeExecutorQueries {
         Ok(found
             .remove(&id)
             .map(|probe| TranscodeSshHostProbePayload::stored(id, probe)))
+    }
+
+    /// Scryer's own transcode worker: its record, how it last ended and when
+    /// it starts again. `localTranscodeWorkerChanged` says when to read it
+    /// again.
+    async fn transcode_local_worker(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<TranscodeLocalWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.transcode_local_worker(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
     }
 
     /// Scryer's managed ffmpeg. Reads the settings and memory only; it never

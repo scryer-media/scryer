@@ -1364,10 +1364,10 @@ impl TestContext {
         ))
         .with_transcode_worker_connections(transcode_link.clone())
         // The local transcode worker is this package's own binary, in its
-        // hidden worker mode.
-        .with_transcode_worker_executable(Some(std::path::PathBuf::from(env!(
-            "CARGO_BIN_EXE_scryer"
-        ))))
+        // hidden worker mode. Cargo names it to integration tests only.
+        .with_transcode_worker_executable(
+            option_env!("CARGO_BIN_EXE_scryer").map(std::path::PathBuf::from),
+        )
         .with_managed_ffmpeg(managed_ffmpeg.clone())
         .with_proxy_config_store(proxy_config_store)
         .with_transcode_assembler(Arc::new(KeepJoinedCopy {

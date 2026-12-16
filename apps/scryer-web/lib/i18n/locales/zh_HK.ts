@@ -13880,6 +13880,21 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.disabledByEnvironment": "此伺服器的託管方已關閉轉碼。",
   "transcoding.tab.settings": "設定",
   "transcoding.tab.profiles": "配置",
+  "transcoding.localWorker.heading": "本機的工作節點",
+  "transcoding.localWorker.notStarted": "尚未啟動",
+  "transcoding.localWorker.restartingAt": "將於 {{time}} 重新啟動。",
+  "transcoding.localWorker.exit.ended": "已停止。",
+  "transcoding.localWorker.exit.usage":
+    "已停止：它拒絕了 Scryer 啟動它時使用的參數。",
+  "transcoding.localWorker.exit.stateUnusable":
+    "已停止：無法使用其狀態資料夾。",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "已停止：無法使用其暫存資料夾。",
+  "transcoding.localWorker.exit.scratchLocked":
+    "已停止：另一個工作節點程序正在使用其暫存資料夾。",
+  "transcoding.localWorker.exit.failed": "出錯後已停止。詳情見 Scryer 記錄。",
+  "transcoding.localWorker.exit.killed": "被強行停止。詳情見 Scryer 記錄。",
+  "transcoding.localWorker.exit.startFailed": "無法啟動。詳情見 Scryer 記錄。",
   "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer 可以下載自己的 ffmpeg 組建，在這部機器上執行轉碼。只會安裝 Scryer 已簽署的 ffmpeg 版本，而每個版本在使用前都會經過驗證。",

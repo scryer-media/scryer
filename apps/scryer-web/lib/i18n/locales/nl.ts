@@ -15484,6 +15484,24 @@ const nl: LocaleDictionary = {
     "Transcoderen is op deze server uitgeschakeld door de host.",
   "transcoding.tab.settings": "Instellingen",
   "transcoding.tab.profiles": "Profielen",
+  "transcoding.localWorker.heading": "Worker van deze machine",
+  "transcoding.localWorker.notStarted": "Nog niet gestart",
+  "transcoding.localWorker.restartingAt": "Start opnieuw om {{time}}.",
+  "transcoding.localWorker.exit.ended": "Hij is gestopt.",
+  "transcoding.localWorker.exit.usage":
+    "Hij is gestopt: hij weigerde de argumenten waarmee Scryer hem startte.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Hij is gestopt: zijn statusmap kon niet worden gebruikt.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Hij is gestopt: zijn werkmap kon niet worden gebruikt.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Hij is gestopt: een ander workerproces gebruikt zijn werkmap.",
+  "transcoding.localWorker.exit.failed":
+    "Hij is gestopt na een fout. Het logboek van Scryer bevat de details.",
+  "transcoding.localWorker.exit.killed":
+    "Hij werd abrupt gestopt. Het logboek van Scryer bevat de details.",
+  "transcoding.localWorker.exit.startFailed":
+    "Hij kon niet worden gestart. Het logboek van Scryer bevat de details.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer kan een eigen ffmpeg-build downloaden om transcodes op deze machine uit te voeren. Alleen ondertekende ffmpeg-releases van Scryer worden geïnstalleerd, en elke release wordt gecontroleerd voordat hij wordt gebruikt.",

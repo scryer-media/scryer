@@ -16,9 +16,12 @@ use std::process::{ExitStatus, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use chrono::{DateTime, Utc};
+
 use scryer_transcode_link::exit;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
+use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
@@ -150,6 +153,37 @@ pub(crate) struct LocalWorkerWanted {
     pub scratch: PathBuf,
 }
 
+/// Reason codes for how the local worker last ended.
+pub mod exit_reason {
+    /// It ended cleanly: its link closed.
+    pub const ENDED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_ENDED";
+    /// Its command line was refused.
+    pub const USAGE: &str = "TRANSCODE_LOCAL_WORKER_EXIT_USAGE";
+    /// Its state folder could not be used.
+    pub const STATE_UNUSABLE: &str = "TRANSCODE_LOCAL_WORKER_EXIT_STATE_UNUSABLE";
+    /// Its scratch folder could not be used.
+    pub const SCRATCH_UNUSABLE: &str = "TRANSCODE_LOCAL_WORKER_EXIT_SCRATCH_UNUSABLE";
+    /// Another worker process holds its scratch folder.
+    pub const SCRATCH_LOCKED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_SCRATCH_LOCKED";
+    /// It failed after starting.
+    pub const FAILED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_FAILED";
+    /// It was ended by a signal.
+    pub const KILLED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_KILLED";
+    /// It could not be started.
+    pub const START_FAILED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_START_FAILED";
+
+    pub const ALL: &[&str] = &[
+        ENDED,
+        USAGE,
+        STATE_UNUSABLE,
+        SCRATCH_UNUSABLE,
+        SCRATCH_LOCKED,
+        FAILED,
+        KILLED,
+        START_FAILED,
+    ];
+}
+
 /// How a local worker process ended, from its exit code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LocalWorkerExit {
@@ -167,6 +201,9 @@ pub enum LocalWorkerExit {
     Failed,
     /// It was ended by a signal (a panic aborts it).
     Killed,
+    /// It could not be started: its scratch folder could not be made, or
+    /// the process could not be spawned or waited for.
+    StartFailed,
 }
 
 impl LocalWorkerExit {
@@ -183,21 +220,78 @@ impl LocalWorkerExit {
             None => Self::Killed,
         }
     }
+
+    /// The reason code ([`exit_reason`]) for this end.
+    pub fn reason(self) -> &'static str {
+        match self {
+            Self::Ended => exit_reason::ENDED,
+            Self::Usage => exit_reason::USAGE,
+            Self::StateUnusable => exit_reason::STATE_UNUSABLE,
+            Self::ScratchUnusable => exit_reason::SCRATCH_UNUSABLE,
+            Self::ScratchLocked => exit_reason::SCRATCH_LOCKED,
+            Self::Failed => exit_reason::FAILED,
+            Self::Killed => exit_reason::KILLED,
+            Self::StartFailed => exit_reason::START_FAILED,
+        }
+    }
+}
+
+/// What the local worker's supervisor knows besides its record: how the
+/// last process ended and when the next start is due. In memory only.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LocalWorkerState {
+    pub last_exit: Option<LocalWorkerExit>,
+    /// Set while the supervisor waits before starting the worker again.
+    pub restarting_at: Option<DateTime<Utc>>,
 }
 
 /// The local worker's supervisor: running while it is wanted, started again
 /// after it ends, and stopped when it is no longer wanted.
-#[derive(Default)]
 pub struct LocalWorker {
     running: Mutex<Option<(LocalWorkerWanted, CancellationToken)>>,
-    /// How the last process ended, while one has.
-    last_exit: Mutex<Option<LocalWorkerExit>>,
+    state: Mutex<LocalWorkerState>,
+    /// Counts up whenever what the settings page shows of the local worker
+    /// may have changed: a start, an end, a wait, a check-in.
+    changed: watch::Sender<u64>,
+}
+
+impl Default for LocalWorker {
+    fn default() -> Self {
+        Self {
+            running: Mutex::new(None),
+            state: Mutex::new(LocalWorkerState::default()),
+            changed: watch::channel(0).0,
+        }
+    }
 }
 
 impl LocalWorker {
-    /// How the last local worker process ended.
-    pub fn last_exit(&self) -> Option<LocalWorkerExit> {
-        *self.last_exit.lock().unwrap_or_else(|p| p.into_inner())
+    /// How the last process ended and when the next start is due.
+    pub fn state(&self) -> LocalWorkerState {
+        *self.state.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Rung whenever the local worker's state or record may have changed.
+    pub fn subscribe(&self) -> watch::Receiver<u64> {
+        self.changed.subscribe()
+    }
+
+    /// Ring the subscribers.
+    pub(crate) fn ring(&self) {
+        self.changed
+            .send_modify(|version| *version = version.wrapping_add(1));
+    }
+
+    fn update(&self, change: impl FnOnce(&mut LocalWorkerState)) {
+        let changed = {
+            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            let before = *state;
+            change(&mut state);
+            *state != before
+        };
+        if changed {
+            self.ring();
+        }
     }
 
     /// Whether the local worker is wanted, as the last dispatch pass found.
@@ -210,7 +304,13 @@ impl LocalWorker {
     }
 
     fn note_exit(&self, exit: LocalWorkerExit) {
-        *self.last_exit.lock().unwrap_or_else(|p| p.into_inner()) = Some(exit);
+        self.update(|state| state.last_exit = Some(exit));
+        // The worker's link ended with it: its record is no longer live.
+        self.ring();
+    }
+
+    fn note_wait(&self, until: Option<DateTime<Utc>>) {
+        self.update(|state| state.restarting_at = until);
     }
 }
 
@@ -252,7 +352,9 @@ impl AppUseCase {
             stop.cancel();
             info!("stopping the local transcode worker");
         }
+        supervisor.note_wait(None);
         let Some(wanted) = wanted else {
+            supervisor.ring();
             return;
         };
         let stop = CancellationToken::new();
@@ -287,25 +389,44 @@ impl AppUseCase {
             let Some(seat) = seat.as_ref() else {
                 return;
             };
+            let supervisor = self.transcode_queue().local.worker.clone();
+            supervisor.note_wait(None);
             let started = tokio::time::Instant::now();
-            match self.run_local_worker_once(&wanted, seat, &stop).await {
+            let exit = match self.run_local_worker_once(&wanted, seat, &stop).await {
                 Ok(exit) => {
-                    self.transcode_queue().local.worker.note_exit(exit);
                     match exit {
                         LocalWorkerExit::Ended => info!("the local transcode worker ended"),
                         exit => warn!(exit = ?exit, "the local transcode worker stopped"),
                     }
+                    exit
                 }
-                Err(error) => warn!(error = %error, "the local transcode worker could not run"),
-            }
+                Err(error) => {
+                    warn!(error = %error, "the local transcode worker could not run");
+                    LocalWorkerExit::StartFailed
+                }
+            };
+            supervisor.note_exit(exit);
             if stop.is_cancelled() {
                 return;
             }
             if started.elapsed() >= STEADY_RUN {
                 backoff = FIRST_BACKOFF;
             }
+            let until = chrono::Duration::from_std(backoff)
+                .ok()
+                .map(|wait| Utc::now() + wait);
+            supervisor.note_wait(until);
+            // A stop that came in meanwhile has cleared the wait already, or
+            // clears it here.
+            if stop.is_cancelled() {
+                supervisor.note_wait(None);
+                return;
+            }
             tokio::select! {
-                () = stop.cancelled() => return,
+                () = stop.cancelled() => {
+                    supervisor.note_wait(None);
+                    return;
+                }
                 () = tokio::time::sleep(backoff) => {}
             }
             backoff = (backoff * 2).min(MAX_BACKOFF);
@@ -396,5 +517,119 @@ async fn log_stderr(stderr: impl AsyncRead + Unpin) {
         }
         let text = String::from_utf8_lossy(&line);
         info!(target: "scryer::transcode_worker", executor_id = LOCAL_EXECUTOR_ID, "{}", text.trim_end());
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::process::ExitStatusExt;
+
+    use super::*;
+
+    #[test]
+    fn the_workers_start_up_exit_codes_are_told_apart() {
+        let exit_of = |code: i32| LocalWorkerExit::of(ExitStatus::from_raw(code << 8));
+        assert_eq!(exit_of(0), LocalWorkerExit::Ended);
+        assert_eq!(exit_of(i32::from(exit::FAILURE)), LocalWorkerExit::Failed);
+        assert_eq!(exit_of(i32::from(exit::USAGE)), LocalWorkerExit::Usage);
+        assert_eq!(
+            exit_of(i32::from(exit::STATE_UNUSABLE)),
+            LocalWorkerExit::StateUnusable
+        );
+        assert_eq!(
+            exit_of(i32::from(exit::SCRATCH_UNUSABLE)),
+            LocalWorkerExit::ScratchUnusable
+        );
+        assert_eq!(
+            exit_of(i32::from(exit::SCRATCH_LOCKED)),
+            LocalWorkerExit::ScratchLocked
+        );
+        // A panic aborts the worker; an unknown code is a failure.
+        assert_eq!(exit_of(101), LocalWorkerExit::Failed);
+        assert_eq!(exit_of(134), LocalWorkerExit::Failed);
+        // Ended by a signal (SIGKILL): no code.
+        assert_eq!(
+            LocalWorkerExit::of(ExitStatus::from_raw(9)),
+            LocalWorkerExit::Killed
+        );
+    }
+
+    #[test]
+    fn the_worker_is_given_scryers_key_its_scratch_its_ffmpeg_and_a_whole_gib_floor() {
+        let args = worker_args(
+            "core-fp",
+            Path::new("/scratch/local-worker"),
+            Path::new("/ffmpeg/bin/ffmpeg"),
+            (1 << 30) + 1,
+        );
+        let args: Vec<&str> = args.iter().map(|arg| arg.to_str().unwrap()).collect();
+        assert_eq!(
+            args,
+            [
+                "--link-stdio",
+                "--core-fingerprint",
+                "core-fp",
+                "--scratch",
+                "/scratch/local-worker",
+                "--ffmpeg",
+                "/ffmpeg/bin/ffmpeg",
+                "--scratch-floor-gib",
+                "2",
+            ]
+        );
+        assert_eq!(
+            worker_args("k", Path::new("s"), Path::new("f"), 0)
+                .last()
+                .unwrap(),
+            "0"
+        );
+    }
+
+    #[test]
+    fn every_end_has_its_own_reason_code() {
+        let ends = [
+            LocalWorkerExit::Ended,
+            LocalWorkerExit::Usage,
+            LocalWorkerExit::StateUnusable,
+            LocalWorkerExit::ScratchUnusable,
+            LocalWorkerExit::ScratchLocked,
+            LocalWorkerExit::Failed,
+            LocalWorkerExit::Killed,
+            LocalWorkerExit::StartFailed,
+        ];
+        let reasons: Vec<&str> = ends.iter().map(|end| end.reason()).collect();
+        assert_eq!(reasons, exit_reason::ALL);
+    }
+
+    #[test]
+    fn the_status_signal_rings_on_a_change_and_not_on_a_repeat() {
+        let worker = LocalWorker::default();
+        let mut changed = worker.subscribe();
+        changed.borrow_and_update();
+
+        worker.note_wait(None);
+        assert!(!changed.has_changed().unwrap(), "nothing changed");
+
+        let until = Utc::now();
+        worker.note_wait(Some(until));
+        assert!(changed.has_changed().unwrap(), "a wait is signalled");
+        changed.borrow_and_update();
+        assert_eq!(worker.state().restarting_at, Some(until));
+
+        worker.note_exit(LocalWorkerExit::Failed);
+        assert!(changed.has_changed().unwrap(), "an end is signalled");
+        changed.borrow_and_update();
+        worker.note_exit(LocalWorkerExit::Failed);
+        assert!(
+            changed.has_changed().unwrap(),
+            "a repeated end is signalled too: the record's link ended again"
+        );
+        assert_eq!(
+            worker.state(),
+            LocalWorkerState {
+                last_exit: Some(LocalWorkerExit::Failed),
+                restarting_at: Some(until),
+            }
+        );
     }
 }

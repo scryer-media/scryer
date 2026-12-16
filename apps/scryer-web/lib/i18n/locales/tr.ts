@@ -15174,6 +15174,25 @@ const tr: LocaleDictionary = {
     "Dönüştürme, bu sunucuda barındırıcısı tarafından kapatıldı.",
   "transcoding.tab.settings": "Ayarlar",
   "transcoding.tab.profiles": "Profiller",
+  "transcoding.localWorker.heading": "Bu makinenin çalışanı",
+  "transcoding.localWorker.notStarted": "Henüz başlatılmadı",
+  "transcoding.localWorker.restartingAt":
+    "{{time}} itibarıyla yeniden başlayacak.",
+  "transcoding.localWorker.exit.ended": "Durdu.",
+  "transcoding.localWorker.exit.usage":
+    "Durdu: Scryer'ın onu başlattığı bağımsız değişkenleri reddetti.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Durdu: durum klasörü kullanılamadı.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Durdu: çalışma klasörü kullanılamadı.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Durdu: başka bir çalışan işlemi çalışma klasörünü kullanıyor.",
+  "transcoding.localWorker.exit.failed":
+    "Bir hatadan sonra durdu. Ayrıntılar Scryer günlüğünde.",
+  "transcoding.localWorker.exit.killed":
+    "Aniden durduruldu. Ayrıntılar Scryer günlüğünde.",
+  "transcoding.localWorker.exit.startFailed":
+    "Başlatılamadı. Ayrıntılar Scryer günlüğünde.",
   "transcoding.managedFfmpeg.title": "Scryer'ın ffmpeg'i",
   "transcoding.managedFfmpeg.help":
     "Scryer, bu makinede dönüştürme çalıştırmak için kendi ffmpeg derlemesini indirebilir. Yalnızca Scryer'ın imzalı ffmpeg sürümleri kurulur ve her biri kullanılmadan önce doğrulanır.",

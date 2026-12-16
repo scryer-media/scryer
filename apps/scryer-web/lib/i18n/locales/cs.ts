@@ -15227,6 +15227,24 @@ const cs: LocaleDictionary = {
     "Překódování na tomto serveru vypnul jeho hostitel.",
   "transcoding.tab.settings": "Nastavení",
   "transcoding.tab.profiles": "Profily",
+  "transcoding.localWorker.heading": "Worker tohoto počítače",
+  "transcoding.localWorker.notStarted": "Zatím nespuštěn",
+  "transcoding.localWorker.restartingAt": "Znovu se spustí v {{time}}.",
+  "transcoding.localWorker.exit.ended": "Zastavil se.",
+  "transcoding.localWorker.exit.usage":
+    "Zastavil se: odmítl argumenty, se kterými ho Scryer spustil.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Zastavil se: jeho složku stavu nelze použít.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Zastavil se: jeho pracovní složku nelze použít.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Zastavil se: jeho pracovní složku používá jiný proces workeru.",
+  "transcoding.localWorker.exit.failed":
+    "Zastavil se po chybě. Podrobnosti jsou v protokolu Scryeru.",
+  "transcoding.localWorker.exit.killed":
+    "Byl náhle ukončen. Podrobnosti jsou v protokolu Scryeru.",
+  "transcoding.localWorker.exit.startFailed":
+    "Nepodařilo se ho spustit. Podrobnosti jsou v protokolu Scryeru.",
   "transcoding.managedFfmpeg.title": "ffmpeg Scryeru",
   "transcoding.managedFfmpeg.help":
     "Scryer si může stáhnout vlastní build ffmpeg a spouštět překódování na tomto počítači. Instalují se jen podepsaná vydání ffmpeg od Scryeru a každé se před použitím ověří.",

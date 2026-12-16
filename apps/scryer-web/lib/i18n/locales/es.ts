@@ -15684,6 +15684,25 @@ const es: LocaleDictionary = {
     "El proveedor de este servidor desactivó la transcodificación.",
   "transcoding.tab.settings": "Ajustes",
   "transcoding.tab.profiles": "Perfiles",
+  "transcoding.localWorker.heading": "Worker de este equipo",
+  "transcoding.localWorker.notStarted": "Aún no iniciado",
+  "transcoding.localWorker.restartingAt":
+    "Se iniciará de nuevo a las {{time}}.",
+  "transcoding.localWorker.exit.ended": "Se detuvo.",
+  "transcoding.localWorker.exit.usage":
+    "Se detuvo: rechazó los argumentos con los que Scryer lo inició.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Se detuvo: no se pudo usar su carpeta de estado.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Se detuvo: no se pudo usar su carpeta temporal.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Se detuvo: otro proceso de worker está usando su carpeta temporal.",
+  "transcoding.localWorker.exit.failed":
+    "Se detuvo tras un error. El registro de Scryer tiene los detalles.",
+  "transcoding.localWorker.exit.killed":
+    "Se detuvo de forma abrupta. El registro de Scryer tiene los detalles.",
+  "transcoding.localWorker.exit.startFailed":
+    "No se pudo iniciar. El registro de Scryer tiene los detalles.",
   "transcoding.managedFfmpeg.title": "ffmpeg de Scryer",
   "transcoding.managedFfmpeg.help":
     "Scryer puede descargar su propia compilación de ffmpeg para ejecutar transcodificaciones en esta máquina. Solo se instalan versiones firmadas del ffmpeg de Scryer, y cada una se verifica antes de usarse.",

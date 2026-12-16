@@ -15418,6 +15418,24 @@ const ja: LocaleDictionary = {
     "このサーバーのホストがトランスコードを無効にしています。",
   "transcoding.tab.settings": "設定",
   "transcoding.tab.profiles": "プロファイル",
+  "transcoding.localWorker.heading": "このマシンのワーカー",
+  "transcoding.localWorker.notStarted": "まだ起動していません",
+  "transcoding.localWorker.restartingAt": "{{time}} に再起動します。",
+  "transcoding.localWorker.exit.ended": "停止しました。",
+  "transcoding.localWorker.exit.usage":
+    "停止しました: Scryer が起動時に渡した引数を拒否しました。",
+  "transcoding.localWorker.exit.stateUnusable":
+    "停止しました: 状態フォルダーを使用できませんでした。",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "停止しました: 作業フォルダーを使用できませんでした。",
+  "transcoding.localWorker.exit.scratchLocked":
+    "停止しました: 別のワーカープロセスが作業フォルダーを使用しています。",
+  "transcoding.localWorker.exit.failed":
+    "エラーの後に停止しました。詳細は Scryer のログにあります。",
+  "transcoding.localWorker.exit.killed":
+    "強制終了されました。詳細は Scryer のログにあります。",
+  "transcoding.localWorker.exit.startFailed":
+    "起動できませんでした。詳細は Scryer のログにあります。",
   "transcoding.managedFfmpeg.title": "Scryer の ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer は独自の ffmpeg ビルドをダウンロードして、このマシンでトランスコードを実行できます。インストールされるのは Scryer の署名付き ffmpeg リリースだけで、それぞれ使用前に検証されます。",

@@ -7229,6 +7229,10 @@ mod tests {
                 crate::transcoding::local_ffmpeg::refusal::ALL,
             ),
             (
+                "TRANSCODE_LOCAL_WORKER_EXIT_",
+                crate::transcoding::local_worker::exit_reason::ALL,
+            ),
+            (
                 "TRANSCODE_TEST_",
                 crate::transcode_profiles::arguments_test::refusal::ALL,
             ),

@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
+import { TranscodeLocalWorkerStatus } from "@/components/views/settings/transcoding/transcode-local-worker-status";
 import {
   STATUS_TONE_CLASS,
   SwitchRow,
@@ -378,6 +379,9 @@ export function TranscodeManagedFfmpegPanel() {
             )
           }
         />
+      ) : null}
+      {localSwitch.shown && localSwitch.checked ? (
+        <TranscodeLocalWorkerStatus />
       ) : null}
       <SwitchRow
         id="settings-transcoding-managed-ffmpeg-auto-update"

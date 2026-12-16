@@ -15462,6 +15462,24 @@ const uk: LocaleDictionary = {
     "Перекодування на цьому сервері вимкнув його хостинг.",
   "transcoding.tab.settings": "Налаштування",
   "transcoding.tab.profiles": "Профілі",
+  "transcoding.localWorker.heading": "Обробник цього комп'ютера",
+  "transcoding.localWorker.notStarted": "Ще не запущено",
+  "transcoding.localWorker.restartingAt": "Перезапуск о {{time}}.",
+  "transcoding.localWorker.exit.ended": "Він зупинився.",
+  "transcoding.localWorker.exit.usage":
+    "Він зупинився: він відхилив аргументи, з якими його запустив Scryer.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Він зупинився: не вдалося використати його теку стану.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Він зупинився: не вдалося використати його робочу теку.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Він зупинився: його робочу теку використовує інший процес обробника.",
+  "transcoding.localWorker.exit.failed":
+    "Він зупинився після помилки. Подробиці в журналі Scryer.",
+  "transcoding.localWorker.exit.killed":
+    "Його було раптово зупинено. Подробиці в журналі Scryer.",
+  "transcoding.localWorker.exit.startFailed":
+    "Його не вдалося запустити. Подробиці в журналі Scryer.",
   "transcoding.managedFfmpeg.title": "ffmpeg від Scryer",
   "transcoding.managedFfmpeg.help":
     "Scryer може завантажити власну збірку ffmpeg для перекодування на цій машині. Установлюються лише підписані випуски ffmpeg від Scryer, і кожен перевіряється перед використанням.",
