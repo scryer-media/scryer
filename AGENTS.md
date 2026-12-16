@@ -87,11 +87,11 @@ An administrator can also turn a facet off for the whole instance in Settings â†
 
 ## Translations
 
-The web app ships 14 locales in `apps/scryer-web/lib/i18n/locales/`: `en`, `cs`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pt_BR`, `ru`, `zh_CN`, `zh_HK` and `zh_TW`. English is the source, and every other locale stays at full parity with it. `lib/i18n/locale-coverage.test.ts` enforces this in CI.
+The web app ships 25 locales in `apps/scryer-web/lib/i18n/locales/`: `en`, `cs`, `da`, `de`, `el`, `es`, `fi`, `fr`, `hu`, `it`, `ja`, `ko`, `nb`, `nl`, `pl`, `pt_BR`, `ro`, `ru`, `sr`, `sv`, `tr`, `uk`, `zh_CN`, `zh_HK` and `zh_TW`. English is the source, and every other locale stays at full parity with it. `lib/i18n/locale-coverage.test.ts` enforces this in CI.
 
-- **A new string lands in all 14 locales in the same change.** Add the key to `en.ts` and a real translation to each of the other 13 files. Do not copy the English value as a placeholder. A value stays identical to English only when that is the correct translation: a product name, a code, a unit, or a string that is only placeholders.
-- **A reworded English string is retranslated.** When the meaning of an `en.ts` value changes, update all 13 translations in the same change. The coverage test cannot see a stale translation.
-- **A removed string leaves every locale.** Delete the key from all 14 files. No locale keeps a key that `en.ts` does not have.
+- **A new string lands in all 25 locales in the same change.** Add the key to `en.ts` and a real translation to each of the other 24 files. Do not copy the English value as a placeholder. A value stays identical to English only when that is the correct translation: a product name, a code, a unit, or a string that is only placeholders.
+- **A reworded English string is retranslated.** When the meaning of an `en.ts` value changes, update all 24 translations in the same change. The coverage test cannot see a stale translation.
+- **A removed string leaves every locale.** Delete the key from all 25 files. No locale keeps a key that `en.ts` does not have.
 - **Placeholders match exactly.** Every `{{name}}` in the English value appears in each translation, and no translation adds one.
 - **Keep each locale's own terms.** Reuse the words a locale already uses for recurring concepts (library, title, release, indexer, download client, monitored, wanted), and use the plural forms that language needs. `zh_CN` is Simplified; `zh_TW` and `zh_HK` are Traditional with their own regional vocabulary; `pt_BR` is Brazilian Portuguese.
 - **Run the translation checks** from `apps/scryer-web`: `npm run check:i18n` and `node --test "lib/i18n/*.test.ts"`.
