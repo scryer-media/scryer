@@ -28,6 +28,7 @@ pub mod plan;
 mod queue;
 pub mod read_progress;
 pub mod refusal;
+pub mod resume;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -285,6 +286,9 @@ pub struct TranscodeLedger {
     /// pass ran without it; newest last.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub threads_not_sent: Vec<TranscodeThreadsNotSent>,
+    /// What the next run goes on from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume: Option<resume::TranscodeResume>,
 }
 
 /// A run whose pass ran without its executor's thread count, because the
@@ -326,6 +330,19 @@ impl TranscodeLedger {
             .filter(|piece| piece.run == run && piece.segment.is_some())
             .collect();
         segments.sort_by_key(|piece| piece.segment);
+        segments
+    }
+
+    /// The held video segments, in order: each number once, from the run
+    /// that made it.
+    pub fn held_segments(&self) -> Vec<&TranscodePiece> {
+        let mut segments: Vec<&TranscodePiece> = self
+            .pieces
+            .iter()
+            .filter(|piece| piece.segment.is_some())
+            .collect();
+        segments.sort_by_key(|piece| (piece.segment, std::cmp::Reverse(piece.run)));
+        segments.dedup_by_key(|piece| piece.segment);
         segments
     }
 
@@ -732,8 +749,9 @@ pub struct AssemblyRequest {
     pub job_id: String,
     /// The video segments in order; empty when the video was copied.
     pub video_segments: Vec<PathBuf>,
-    /// The run's side stream.
-    pub side: Option<PathBuf>,
+    /// The side streams in order: the kept part of each stopped run's,
+    /// then the finished run's.
+    pub side: Vec<AssemblySide>,
     /// How many tracks the side stream holds, numbered from 1 in the
     /// plan's order.
     pub side_tracks: u32,
@@ -742,6 +760,49 @@ pub struct AssemblyRequest {
     /// The source whose header gives the chapters and attachments, when no
     /// side stream carries them.
     pub metadata: Option<AssemblyMetadata>,
+}
+
+/// One side stream of a join, and what it gives of each track.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssemblySide {
+    pub path: PathBuf,
+    /// Per side track, in the plan's order.
+    pub tracks: Vec<AssemblySideTrack>,
+}
+
+/// What one side stream gives of one track.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AssemblySideTrack {
+    /// The track starts at this place; `None` at the stream's start.
+    pub start: Option<resume::TrackMark>,
+    /// The stream gives the track's packets before this place.
+    pub end: AssemblySideEnd,
+}
+
+/// Where a side stream's part of a track ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AssemblySideEnd {
+    /// At the stream's end.
+    All,
+    /// Before this place.
+    Before(resume::TrackMark),
+    /// The stream gives nothing of the track.
+    Nothing,
+}
+
+impl AssemblySide {
+    /// Every track of a side stream, whole.
+    pub fn whole(path: PathBuf, tracks: u32) -> Self {
+        Self {
+            path,
+            tracks: (0..tracks)
+                .map(|_| AssemblySideTrack {
+                    start: None,
+                    end: AssemblySideEnd::All,
+                })
+                .collect(),
+        }
+    }
 }
 
 /// A source the join reads only the header of: a Matroska file whose pass
@@ -828,6 +889,30 @@ pub trait TranscodeAssembler: Send + Sync {
     /// waits in [`TranscodeJobState::Assembling`] while it cannot.
     fn available(&self) -> bool;
     async fn assemble(&self, request: AssemblyRequest) -> Result<AssembledFile, AssemblyFailure>;
+
+    /// Where each track of a stopped run's side stream ends. `starts` is,
+    /// per side track, where the run started it.
+    async fn cut_side_ends(
+        &self,
+        _path: PathBuf,
+        _starts: Vec<Option<resume::TrackMark>>,
+    ) -> Result<resume::CutSideEnds, resume::PieceReadFailure> {
+        Err(resume::PieceReadFailure {
+            code: None,
+            detail: "this build cannot read transcode pieces".to_string(),
+        })
+    }
+
+    /// The first and latest frame time of a held video segment.
+    async fn segment_times(
+        &self,
+        _path: PathBuf,
+    ) -> Result<resume::SegmentTimes, resume::PieceReadFailure> {
+        Err(resume::PieceReadFailure {
+            code: None,
+            detail: "this build cannot read transcode pieces".to_string(),
+        })
+    }
 
     /// Add a disc job's play-item piece to its title's file, and finish the
     /// file once it holds every item. Never writes the piece or the disc.

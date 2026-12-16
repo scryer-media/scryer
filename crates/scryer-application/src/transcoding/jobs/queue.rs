@@ -30,6 +30,7 @@ use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
+mod resume;
 mod source_watch;
 
 use super::disc::DiscStage;
@@ -1342,8 +1343,8 @@ pub(crate) async fn scratch_free_bytes(
 
 /// Whether `name` is one a run of a job builds in the job's own scratch
 /// folder: a piece, `r<run>-side` or `r<run>-v<segment>`, as its part file
-/// (`.part`) or as committed (`.mkv`), and a run's joined output,
-/// `r<run>-joined.mkv`.
+/// (`.part`) or as committed (`.mkv`), a stopped run's kept side stream,
+/// `r<run>-cut.mkv`, and a run's joined output, `r<run>-joined.mkv`.
 fn is_run_piece_name(name: &str) -> bool {
     let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
     let Some((run, tail)) = name.strip_prefix('r').and_then(|rest| rest.split_once('-')) else {
@@ -1356,7 +1357,10 @@ fn is_run_piece_name(name: &str) -> bool {
         return false;
     };
     digits(run)
-        && (stem == "side" || stem.strip_prefix('v').is_some_and(digits) || (tail == "joined.mkv"))
+        && (stem == "side"
+            || stem.strip_prefix('v').is_some_and(digits)
+            || tail == "joined.mkv"
+            || tail == "cut.mkv")
 }
 
 /// Remove what the runs of an ended job left in its own scratch folder,
@@ -2762,7 +2766,6 @@ impl AppUseCase {
         if tell_worker && let Some(worker) = &worker {
             self.stop_transcode_job_on(worker, &job.id);
         }
-        discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.state = TranscodeJobState::Queued;
         match why {
             Some(why) => {
@@ -3080,7 +3083,6 @@ impl AppUseCase {
         if let Some(worker) = &worker {
             self.stop_transcode_job_on(worker, &job.id);
         }
-        discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.state = TranscodeJobState::Paused;
         job.reason = Some(reason.to_string());
         job.reason_facts.clear();
@@ -3724,7 +3726,6 @@ impl AppUseCase {
         view: &TranscodeWorkerView,
         encoder: Option<PlannedEncoder>,
     ) -> AppResult<()> {
-        discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.state = TranscodeJobState::Running;
         job.worker_id = Some(view.worker.id.clone());
         job.executor = TranscodeExecutorKind::of(&view.worker.id);
@@ -3746,6 +3747,17 @@ impl AppUseCase {
             view.worker.cpu_threads,
             view.worker.check_in.as_ref(),
         );
+        resume::resume_run(
+            self.services.config.transcode_assembler.as_ref(),
+            self.transcode_scratch(),
+            &mut job,
+            &mut pass,
+            view.worker
+                .check_in
+                .as_ref()
+                .map(|check_in| &check_in.ffmpeg),
+        )
+        .await;
         let start = TranscodeStart {
             job_id: job.id.clone(),
             run: job.run,
@@ -3984,7 +3996,6 @@ impl AppUseCase {
                 job_id: job_id.to_string(),
             });
         };
-        discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.run += 1;
         let run = job.run;
         // The run's choices follow the executor's check-in as it is now.
@@ -3994,6 +4005,14 @@ impl AppUseCase {
             Some(&check_in),
         );
         give_threads(&mut pass, &mut job, threads, Some(&check_in));
+        resume::resume_run(
+            self.services.config.transcode_assembler.as_ref(),
+            self.transcode_scratch(),
+            &mut job,
+            &mut pass,
+            Some(&check_in.ffmpeg),
+        )
+        .await;
         let mapped = self.transcode_mapped_source(&mut job, worker_id);
         let source = transcode_source(&job);
         let record = transcode_run_record(&job, worker_id, &pass, Some(&check_in));
@@ -4155,7 +4174,7 @@ impl AppUseCase {
         } else {
             job.ledger.pieces.push(piece);
         }
-        job.confirmed_segments = job.ledger.video_segments(job.run).len() as u32;
+        job.confirmed_segments = job.ledger.held_segments().len() as u32;
         job.updated_at = Utc::now();
         self.services
             .config
@@ -4659,8 +4678,11 @@ impl AppUseCase {
         let worker = job.worker_id.take();
         let run = job.run;
         let appends = in_remux_stage(&job);
-        // Pieces of earlier runs are not part of the join.
-        discard_pieces(self.transcode_scratch(), &mut job, Some(run)).await;
+        // A disc job's copy pieces of earlier runs are not part of the
+        // append; a transcode's held pieces are part of its join.
+        if appends {
+            discard_pieces(self.transcode_scratch(), &mut job, Some(run)).await;
+        }
         job.state = TranscodeJobState::Assembling;
         job.reason = None;
         job.reason_facts.clear();
@@ -4958,9 +4980,14 @@ impl AppUseCase {
                     return Ok(());
                 };
                 job.ledger
-                    .video_segments(job.run)
+                    .held_segments()
                     .into_iter()
-                    .chain(job.ledger.side(job.run))
+                    .chain(
+                        job.ledger
+                            .pieces
+                            .iter()
+                            .filter(|piece| piece.segment.is_none()),
+                    )
                     .fold(0u64, |sum, piece| sum.saturating_add(piece.size))
             };
             let (short, freed) = {
@@ -5007,17 +5034,14 @@ impl AppUseCase {
             }
             let segments: Vec<PathBuf> = job
                 .ledger
-                .video_segments(job.run)
+                .held_segments()
                 .iter()
                 .map(|piece| PathBuf::from(&piece.path))
                 .collect();
-            let side = job
-                .ledger
-                .side(job.run)
-                .map(|piece| PathBuf::from(&piece.path));
+            let side = resume::assembly_sides(&job);
             let output = segments
                 .first()
-                .or(side.as_ref())
+                .or(side.first().map(|side| &side.path))
                 .and_then(|path| path.parent())
                 .map(|dir| dir.join(format!("r{}-joined.mkv", job.run)));
             let Some(output) = output else {
@@ -5049,7 +5073,7 @@ impl AppUseCase {
             let request = AssemblyRequest {
                 job_id: job.id.clone(),
                 video_segments: segments,
-                metadata: (side.is_none() && job.plan.join_reads_source_metadata()).then(|| {
+                metadata: (side.is_empty() && job.plan.join_reads_source_metadata()).then(|| {
                     AssemblyMetadata {
                         source: PathBuf::from(&job.source_path),
                         attachments: job.plan.attachments > 0,

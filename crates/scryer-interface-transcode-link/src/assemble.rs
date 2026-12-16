@@ -15,9 +15,12 @@ use async_trait::async_trait;
 use scryer_application::disk::{Disk, Open};
 use scryer_application::transcoding::jobs::disc::{DiscRemux, DiscTrackKind};
 use scryer_application::transcoding::jobs::pass_spec::remux_track_outputs;
+use scryer_application::transcoding::jobs::resume::{
+    CutSideEnds, PieceReadFailure, SegmentTimes, TrackMark,
+};
 use scryer_application::transcoding::jobs::{
-    AssembledFile, AssemblyFailure, AssemblyRequest, DiscAppendFailure, DiscAppendFault,
-    DiscAppendRequest, DiscAppended, TranscodeAssembler,
+    AssembledFile, AssemblyFailure, AssemblyRequest, AssemblySideEnd, DiscAppendFailure,
+    DiscAppendFault, DiscAppendRequest, DiscAppended, TranscodeAssembler,
 };
 use scryer_matroska_join::reasons::{
     TRANSCODE_JOIN_APPEND_DURATION_MISMATCH, TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED,
@@ -27,15 +30,25 @@ use scryer_matroska_join::reasons::{
     TRANSCODE_JOIN_INPUT_UNREADABLE, TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
 };
 use scryer_matroska_join::{
-    AppendPlan, Appender, ChapterMark, Connection, DolbyVisionLayers, InputSource, JoinError,
-    JoinJob, JoinLimits, MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k,
-    TrackContinuation, join_without_digests, piece_tracks,
+    AppendPlan, Appender, Boundary, ChapterMark, Connection, DolbyVisionLayers, InputSource,
+    JoinError, JoinJob, JoinLimits, MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece,
+    Ticks45k, TrackContinuation, join_without_digests, piece_tracks, segment_span, side_piece_ends,
 };
 
 /// The codec of the AC-3 core a TrueHD track's copy writes after it.
 const TRUEHD_CORE_CODEC_ID: &str = "A_AC3";
 /// The codec of a Dolby Vision enhancement layer's copy.
 const DOLBY_VISION_LAYER_CODEC_ID: &str = "V_MPEGH/ISO/HEVC";
+
+/// The timestamp scale the pieces are read in: ffmpeg's Matroska muxer
+/// writes ticks of 1 ms.
+const PIECE_TIMESTAMP_SCALE: u64 = 1_000_000;
+
+/// How long a side track may go without a packet before the end of a cut
+/// side stream and still count as idle there: three times as long as the
+/// side stream's muxer is told to hold a stream's packets back to
+/// interleave them.
+const SIDE_IDLE_NS: u64 = scryer_transcode_command::translate::SIDE_INTERLEAVE_DELTA_US * 1_000 * 3;
 
 /// Bytes read or written at a time: by the join from an input, and into the
 /// output.
@@ -69,6 +82,26 @@ impl TranscodeAssembler for MatroskaJoinAssembler {
                     code: None,
                     detail: format!("the join task ended early: {error}"),
                 })
+            })
+    }
+
+    async fn cut_side_ends(
+        &self,
+        path: PathBuf,
+        starts: Vec<Option<TrackMark>>,
+    ) -> Result<CutSideEnds, PieceReadFailure> {
+        tokio::task::spawn_blocking(move || cut_side_ends_blocking(&path, &starts))
+            .await
+            .unwrap_or_else(|error| {
+                Err(read_failure(None, format!("the read ended early: {error}")))
+            })
+    }
+
+    async fn segment_times(&self, path: PathBuf) -> Result<SegmentTimes, PieceReadFailure> {
+        tokio::task::spawn_blocking(move || segment_times_blocking(&path))
+            .await
+            .unwrap_or_else(|error| {
+                Err(read_failure(None, format!("the read ended early: {error}")))
             })
     }
 
@@ -359,6 +392,88 @@ fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, Dis
     })
 }
 
+fn read_failure(code: Option<&str>, detail: String) -> PieceReadFailure {
+    PieceReadFailure {
+        code: code.map(str::to_string),
+        detail,
+    }
+}
+
+fn boundary(mark: TrackMark) -> Boundary {
+    match mark {
+        TrackMark::KeyAt { ts } => Boundary::KeyAt(ts),
+        TrackMark::From { ts } => Boundary::From(ts),
+    }
+}
+
+fn mark(boundary: Boundary) -> TrackMark {
+    match boundary {
+        Boundary::KeyAt(ts) => TrackMark::KeyAt { ts },
+        Boundary::From(ts) => TrackMark::From { ts },
+    }
+}
+
+fn open_piece(path: &std::path::Path) -> Result<File, PieceReadFailure> {
+    Disk::process()
+        .open_blocking(path, Open::read())
+        .map_err(|error| {
+            read_failure(
+                Some(TRANSCODE_JOIN_INPUT_UNREADABLE),
+                format!("opening a held piece: {error}"),
+            )
+        })
+}
+
+fn scale_failure(scale: u64) -> PieceReadFailure {
+    read_failure(
+        None,
+        format!("a held piece counts time in ticks of {scale} ns, not 1 ms"),
+    )
+}
+
+/// Where each track of a stopped run's side stream ends; its tracks are
+/// numbered from 1 in the plan's order.
+fn cut_side_ends_blocking(
+    path: &std::path::Path,
+    starts: &[Option<TrackMark>],
+) -> Result<CutSideEnds, PieceReadFailure> {
+    let file = open_piece(path)?;
+    let starts: Vec<(u64, Option<Boundary>)> = (1u64..)
+        .zip(starts)
+        .map(|(track, start)| (track, start.map(boundary)))
+        .collect();
+    let ends = side_piece_ends(file, &starts, SIDE_IDLE_NS, &JoinLimits::default())
+        .map_err(|error| read_failure(Some(error.reason()), error.to_string()))?;
+    if ends.timestamp_scale != PIECE_TIMESTAMP_SCALE {
+        return Err(scale_failure(ends.timestamp_scale));
+    }
+    let by_track: std::collections::HashMap<u64, Option<Boundary>> = ends
+        .tracks
+        .iter()
+        .map(|track| (track.track, track.end))
+        .collect();
+    Ok(CutSideEnds {
+        ends: starts
+            .iter()
+            .map(|(track, _)| by_track.get(track).copied().flatten().map(mark))
+            .collect(),
+        first_ts: ends.first_ts,
+    })
+}
+
+fn segment_times_blocking(path: &std::path::Path) -> Result<SegmentTimes, PieceReadFailure> {
+    let file = open_piece(path)?;
+    let span = segment_span(file, &JoinLimits::default())
+        .map_err(|error| read_failure(Some(error.reason()), error.to_string()))?;
+    if span.timestamp_scale != PIECE_TIMESTAMP_SCALE {
+        return Err(scale_failure(span.timestamp_scale));
+    }
+    Ok(SegmentTimes {
+        first_ts: span.first_ts,
+        last_ts: span.last_ts,
+    })
+}
+
 fn io_failure(code: &str, what: &str, error: &io::Error) -> AssemblyFailure {
     AssemblyFailure {
         code: Some(code.to_string()),
@@ -379,14 +494,18 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             )
         })?;
     let mut sink = BufWriter::with_capacity(IO_BUFFER, file);
-    if request.video_segments.is_empty() {
+    let whole = |side: &scryer_application::transcoding::jobs::AssemblySide| {
+        side.tracks
+            .iter()
+            .all(|track| track.start.is_none() && track.end == AssemblySideEnd::All)
+    };
+    if let [side] = request.side.as_slice()
+        && request.video_segments.is_empty()
+        && whole(side)
+    {
         // The video was copied: the side stream is the whole file.
-        let side = request.side.as_ref().ok_or_else(|| AssemblyFailure {
-            code: None,
-            detail: "the transcode has no pieces to join".to_string(),
-        })?;
         let mut input = Disk::process()
-            .open_blocking(side, Open::read().sequentially())
+            .open_blocking(&side.path, Open::read().sequentially())
             .map_err(|error| {
                 io_failure(
                     TRANSCODE_JOIN_INPUT_UNREADABLE,
@@ -402,17 +521,32 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             )
         })?;
     } else {
+        if request.video_segments.is_empty() && request.side.is_empty() {
+            return Err(AssemblyFailure {
+                code: None,
+                detail: "the transcode has no pieces to join".to_string(),
+            });
+        }
         let side = request
             .side
             .iter()
-            .map(|path| SidePiece {
-                source: DiskInput(path.clone()),
-                tracks: (1..=u64::from(request.side_tracks))
-                    .map(|track| TrackContinuation {
+            .map(|side| SidePiece {
+                source: DiskInput(side.path.clone()),
+                tracks: (1u64..)
+                    .zip(&side.tracks)
+                    .map(|(track, given)| TrackContinuation {
                         track,
                         skip_packets: 0,
-                        keep_packets: None,
-                        resume_timestamp: None,
+                        keep_packets: (given.end == AssemblySideEnd::Nothing).then_some(0),
+                        resume_timestamp: match given.start {
+                            Some(TrackMark::KeyAt { ts }) => Some(ts),
+                            _ => None,
+                        },
+                        start: given.start.map(boundary),
+                        end: match given.end {
+                            AssemblySideEnd::Before(at) => Some(boundary(at)),
+                            AssemblySideEnd::All | AssemblySideEnd::Nothing => None,
+                        },
                     })
                     .collect(),
             })
@@ -491,6 +625,7 @@ fn digest(file: File) -> io::Result<AssembledFile> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use scryer_application::transcoding::jobs::AssemblySide;
     use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
 
     fn scratch(name: &str) -> PathBuf {
@@ -541,7 +676,7 @@ mod tests {
             .assemble(AssemblyRequest {
                 job_id: "synthetic-job".into(),
                 video_segments: vec![a, b],
-                side: Some(side),
+                side: vec![AssemblySide::whole(side, 1)],
                 side_tracks: 1,
                 output: output.clone(),
                 metadata: None,
@@ -576,7 +711,7 @@ mod tests {
             .assemble(AssemblyRequest {
                 job_id: "synthetic-job".into(),
                 video_segments: vec![],
-                side: Some(side.clone()),
+                side: vec![AssemblySide::whole(side.clone(), 1)],
                 side_tracks: 1,
                 output: output.clone(),
                 metadata: None,
@@ -618,7 +753,7 @@ mod tests {
             .assemble(AssemblyRequest {
                 job_id: "synthetic-job".into(),
                 video_segments: vec![a],
-                side: None,
+                side: Vec::new(),
                 side_tracks: 0,
                 output: output.clone(),
                 metadata: Some(scryer_application::transcoding::jobs::AssemblyMetadata {
@@ -652,7 +787,7 @@ mod tests {
             .assemble(AssemblyRequest {
                 job_id: "synthetic-job".into(),
                 video_segments: vec![a.clone()],
-                side: None,
+                side: Vec::new(),
                 side_tracks: 0,
                 output: output.clone(),
                 metadata: None,
@@ -668,7 +803,7 @@ mod tests {
             .assemble(AssemblyRequest {
                 job_id: "synthetic-job".into(),
                 video_segments: vec![a],
-                side: None,
+                side: Vec::new(),
                 side_tracks: 0,
                 output: output.clone(),
                 metadata: None,

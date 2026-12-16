@@ -13,13 +13,19 @@ use super::plan::{
 };
 use crate::transcoding::tuning::{TunedSetting, X265TuneValue};
 
+/// How often the encoded video is cut into a new segment, and so how much
+/// of it a stopped run can lose. The odd microsecond keeps the cuts off the
+/// round times frames often fall on.
+pub const CUT_EVERY_US: u64 = 150_000_337;
+
 /// How far ffmpeg reads into an MPEG-TS source to find its streams.
 const MPEGTS_PROBE_US: u64 = 600_000_000;
 const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
 
 /// A pass as the worker runs it: always Matroska out, the video encoded
-/// with an AV1 or HEVC encoder or copied as a side track, decoded in
-/// software, read from the start of the source. A disc job's copy pass is
+/// with an AV1 or HEVC encoder into segments cut every [`CUT_EVERY_US`] or
+/// copied as a side track, decoded in software, read from the start of the
+/// source or from where the run resumes. A disc job's copy pass is
 /// a remux of one play item's streams.
 pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
     if let Some(side) = &pass.remux {
@@ -30,7 +36,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
         threads: pass.threads,
         source: command::Source {
             format: source_format(pass.source_format),
-            seek_cs: 0,
+            seek_cs: pass.resume.map_or(0, |resume| resume.seek_cs),
             // An MPEG-TS source can bury a stream's first packet deep in
             // the file; ffmpeg reads further than its default before it
             // gives up on finding the stream.
@@ -106,12 +112,14 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
             stream_id: video
                 .stream
                 .and_then(|stream| pass.stream_ids.get(&stream).copied()),
-            pad_even: video.pad_even,
+            crop_even: video.pad_even,
+            dolby_vision_dual_layer: false,
             dolby_vision: video.dolby_vision,
-            trim_us: None,
+            trim_us: pass.resume.and_then(|resume| resume.trim_us),
             key_frames_us: Vec::new(),
             cuts_us: Vec::new(),
-            first_segment: 0,
+            first_segment: pass.resume.map_or(0, |resume| resume.first_segment),
+            cut_every_us: Some(CUT_EVERY_US),
         }),
         tracks: pass
             .tracks
@@ -125,6 +133,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     stream: *stream,
                     stream_id: pass.stream_ids.get(stream).copied(),
                     drop_before: None,
+                    drop_before_ms: None,
                     subtitle: subtitle.as_ref().map(|subtitle| command::Subtitle {
                         codec: subtitle.command_codec(),
                         action: match subtitle.action {
@@ -204,6 +213,7 @@ fn remux_track(track: RemuxTrack) -> command::SideTrack {
             stream: stream_id,
             stream_id: Some(stream_id),
             drop_before: None,
+            drop_before_ms: None,
             subtitle: None,
             title: command::Title::Keep,
             default: command::DefaultFlag::Keep,
@@ -307,13 +317,14 @@ fn x265_speed(value: X265Preset) -> command::X265Speed {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::plan::{PassVideo, PlannedColour, PlannedHdr, PlannedRateCap};
 
     use super::*;
 
-    fn pass(encoder: PlannedEncoder) -> TranscodePass {
+    pub(in crate::transcoding::jobs) fn pass(encoder: PlannedEncoder) -> TranscodePass {
         TranscodePass {
+            resume: None,
             remux: None,
             source_format: PlannedSourceFormat::Mov,
             video: Some(PassVideo {
@@ -393,6 +404,7 @@ mod tests {
                     stream: 2,
                     stream_id: None,
                     drop_before: None,
+                    drop_before_ms: None,
                     subtitle: None,
                     title: command::Title::Keep,
                     default: command::DefaultFlag::Keep,

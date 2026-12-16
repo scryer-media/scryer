@@ -231,6 +231,7 @@ mod scripts {
 
     fn pass() -> TranscodePass {
         TranscodePass {
+            resume: None,
             remux: None,
             source_format: PlannedSourceFormat::Matroska,
             video: Some(PassVideo {
@@ -391,10 +392,10 @@ mod scripts {
     }
 
     #[tokio::test]
-    async fn a_cancel_ends_ffmpeg_and_leaves_only_the_kept_pieces() {
+    async fn a_cancel_ends_ffmpeg_and_keeps_its_pieces_and_side_stream() {
         let bench = Bench::new();
         bench.neighbours();
-        let ffmpeg = bench.ffmpeg(WAITING);
+        let ffmpeg = bench.ffmpeg(&format!("printf 'side stream'\n{WAITING}"));
         let sink = Sink::default();
         let (cancel, cancelled) = watch::channel(false);
 
@@ -412,10 +413,15 @@ mod scripts {
         );
         assert_eq!(result.hold, None);
         assert_eq!(sink.pieces.lock().expect("pieces").len(), 1);
-        // The side stream's part file went; the kept segment stays.
+        // The kept segment stays, and so does the side stream written so
+        // far, for the job's next run to go on from.
         assert_eq!(
             names(&bench.job_dir()),
-            vec!["operator-notes.txt", "r1-v0.mkv"]
+            vec!["operator-notes.txt", "r1-side.part", "r1-v0.mkv"]
+        );
+        assert_eq!(
+            std::fs::read(bench.job_dir().join("r1-side.part")).expect("side part"),
+            b"side stream"
         );
         bench.neighbours_stay();
     }
