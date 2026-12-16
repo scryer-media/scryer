@@ -1045,6 +1045,7 @@ pub fn compose_from(
         keep_languages,
         &added_before,
         &mut tracks,
+        &mut notices,
     )?;
     order_tracks(&mut tracks, source, profile.audio.as_ref(), keep_languages);
     if video.is_none() && tracks.is_empty() {
@@ -1848,6 +1849,22 @@ fn is_lossless(stream: &StreamDetail) -> bool {
                 .is_some_and(|profile| profile.contains("MA")))
 }
 
+/// The object-based audio a lossy codec carries that an Opus encode would
+/// drop, by its `objectAudio` fact name: Dolby Atmos in E-AC-3, and DTS:X
+/// in a lossy DTS stream. Only the probe's typed fact counts, never a
+/// profile name.
+fn lossy_object_audio(
+    codec: &str,
+    object: Option<scryer_media_types::ObjectAudio>,
+) -> Option<&'static str> {
+    use scryer_media_types::ObjectAudio;
+    match (codec, object?) {
+        ("eac3", ObjectAudio::DolbyAtmos) => Some("dolby_atmos"),
+        ("dts", ObjectAudio::DtsX) => Some("dts_x"),
+        _ => None,
+    }
+}
+
 fn is_opus(stream: &StreamDetail) -> bool {
     stream
         .codec
@@ -1907,6 +1924,7 @@ fn plan_audio(
     keep_languages: &[String],
     added_before: &BTreeSet<Option<String>>,
     tracks: &mut Vec<PlannedTrack>,
+    notices: &mut Vec<PlanNotice>,
 ) -> AppResult<()> {
     let mut audio: Vec<(u32, &StreamDetail)> = source
         .streams
@@ -2000,7 +2018,25 @@ fn plan_audio(
     match settings.action {
         TranscodeAudioAction::ConvertEveryTrack => {
             for (stream, detail) in &audio {
+                // Lossy object audio is copied: converting it keeps the
+                // bed and loses the objects, for no gain in size.
+                let objects = (!is_lossless(detail))
+                    .then(|| {
+                        lossy_object_audio(
+                            detail.codec.as_ref()?.as_str(),
+                            detail.metadata.object_audio,
+                        )
+                    })
+                    .flatten();
+                if let Some(objects) = objects {
+                    notices.push(
+                        PlanNotice::new(notice::OBJECT_AUDIO_COPIED)
+                            .with(notice::STREAM_FACT, stream.to_string())
+                            .with(notice::OBJECT_AUDIO_FACT, objects),
+                    );
+                }
                 let keep = (is_opus(detail) && opus_fits_channels(detail, settings.channels))
+                    || objects.is_some()
                     || (settings.lossless == TranscodeLosslessAudio::Keep && is_lossless(detail));
                 tracks.push(if keep {
                     PlannedTrack::copy(*stream)
@@ -3816,6 +3852,50 @@ mod tests {
             stereo_added(&stereo_plan(vec![audio_track("eng", 6), stereo_commentary])),
             vec![(1, 2)]
         );
+    }
+
+    #[test]
+    fn lossy_object_audio_is_copied_with_a_notice_when_every_track_is_converted() {
+        let planned = |object: Option<scryer_media_types::ObjectAudio>, profile_text: Option<&str>| {
+            let mut settings = crate::transcode_profiles::tests::simple_audio();
+            settings.action = TranscodeAudioAction::ConvertEveryTrack;
+            let mut track = audio_stream(Some("eng"));
+            track.codec = Some("eac3".into());
+            track.channels = Some(6);
+            track.metadata.object_audio = object;
+            track.metadata.profile = profile_text.map(String::from);
+            let plan = compose(
+                &profile(intermediate_video(), settings),
+                &source(vec![video_stream(Some(10)), track]),
+                &[],
+            )
+            .unwrap();
+            // The audio track; the video is not one of the plan's tracks.
+            let copied = matches!(plan.tracks[..], [PlannedTrack::Copy { .. }]);
+            let notices = plan
+                .notices
+                .into_iter()
+                .filter(|n| n.code == notice::OBJECT_AUDIO_COPIED)
+                .collect::<Vec<_>>();
+            (copied, notices)
+        };
+        let (copied, notices) = planned(Some(scryer_media_types::ObjectAudio::DolbyAtmos), None);
+        assert!(copied);
+        assert_eq!(
+            notices,
+            vec![
+                PlanNotice::new(notice::OBJECT_AUDIO_COPIED)
+                    .with(notice::STREAM_FACT, "1")
+                    .with(notice::OBJECT_AUDIO_FACT, "dolby_atmos")
+            ]
+        );
+        // Plain E-AC-3 is converted; a profile's words alone decide nothing.
+        for text in [None, Some("Dolby Digital Plus + Dolby Atmos")] {
+            assert_eq!(planned(None, text), (false, vec![]), "{text:?}");
+        }
+        // The typed value only counts for the codec that carries it lossily.
+        assert_eq!(lossy_object_audio("truehd", Some(scryer_media_types::ObjectAudio::DolbyAtmos)), None);
+        assert_eq!(lossy_object_audio("dts", Some(scryer_media_types::ObjectAudio::DtsX)), Some("dts_x"));
     }
 
     fn opus_rates(tracks: &[PlannedTrack]) -> Vec<u32> {

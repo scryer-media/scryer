@@ -38,6 +38,12 @@ pub const HDR_MASTERING_NOT_WRITTEN: &str = "TRANSCODE_PLAN_HDR_MASTERING_NOT_WR
 /// colour detail. `chromaSubsampling` gives the source's, as `4:2:2`.
 pub const CHROMA_SUBSAMPLED_TO_420: &str = "TRANSCODE_PLAN_CHROMA_SUBSAMPLED_TO_420";
 
+/// A lossy track with object-based audio (E-AC-3 with Dolby Atmos, for
+/// example) is copied, not converted to Opus with the other tracks: Opus
+/// would keep the channel bed and drop the objects. `stream` names the
+/// source stream and `objectAudio` the format, as `dolby_atmos`.
+pub const OBJECT_AUDIO_COPIED: &str = "TRANSCODE_PLAN_OBJECT_AUDIO_COPIED";
+
 /// Every notice a plan may carry.
 pub const ALL: &[&str] = &[
     LOSES_HDR10_PLUS,
@@ -47,6 +53,7 @@ pub const ALL: &[&str] = &[
     HDR_COLOUR_INCOMPLETE,
     HDR_MASTERING_NOT_WRITTEN,
     CHROMA_SUBSAMPLED_TO_420,
+    OBJECT_AUDIO_COPIED,
 ];
 
 /// The most values a list fact holds.
@@ -73,6 +80,10 @@ pub const ENCODER_FACT: &str = "encoder";
 /// The source's chroma subsampling, as `4:2:2`.
 pub const CHROMA_SUBSAMPLING_FACT: &str = "chromaSubsampling";
 
+/// The object-based audio format a track carries: `dolby_atmos` or
+/// `dts_x`.
+pub const OBJECT_AUDIO_FACT: &str = "objectAudio";
+
 /// Every fact key a notice publishes.
 pub const ALL_FACTS: &[&str] = &[
     CAPTION_STANDARDS_FACT,
@@ -81,6 +92,7 @@ pub const ALL_FACTS: &[&str] = &[
     MISSING_COLOUR_FACT,
     ENCODER_FACT,
     CHROMA_SUBSAMPLING_FACT,
+    OBJECT_AUDIO_FACT,
 ];
 
 /// One fact behind a notice: a single value or a list.
