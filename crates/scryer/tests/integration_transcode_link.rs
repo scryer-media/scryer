@@ -255,6 +255,7 @@ fn check_in() -> CheckIn {
         },
         status: status(1, Vec::new()),
         pass_fields: every_pass_field(),
+        trials: false,
     }
 }
 
