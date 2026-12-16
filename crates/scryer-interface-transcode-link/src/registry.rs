@@ -7,12 +7,14 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
+use scryer_application::transcoding::trials::TrialUnavailable;
 use scryer_application::transcoding::workers::{
     HEARTBEAT_PERSIST_INTERVAL, LiveTranscodeWorker, WorkerLiveStatus,
 };
+use scryer_transcode_command::{TrialEnd, TrialSpec};
 use scryer_transcode_link::accept::Closer;
 use scryer_transcode_link::messages::Push;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 
 /// Pushes waiting to go down one control stream. Far more than a release
 /// burst needs; a full queue drops the push, and the next heartbeat's
@@ -38,6 +40,18 @@ struct Connection {
     status: Option<WorkerLiveStatus>,
     /// The connection's open control stream.
     control: Option<mpsc::Sender<Push>>,
+    /// Whether its last check-in said it runs trials; `None` before its
+    /// first check-in.
+    trials: Option<bool>,
+}
+
+/// A trial pushed down a connection, waiting for its end.
+struct TrialWaiter {
+    worker_id: String,
+    /// The connection the trial went down: its end comes back on it, and
+    /// its closing ends the wait.
+    connection: ConnectionId,
+    answer: oneshot::Sender<TrialEnd>,
 }
 
 /// What was last written for a worker, so the same facts are not written
@@ -60,6 +74,8 @@ struct Inner {
     ended: HashSet<String>,
     connections: HashMap<ConnectionId, Connection>,
     written: HashMap<String, Written>,
+    /// Trials waiting for their end, by trial id.
+    trials: HashMap<String, TrialWaiter>,
 }
 
 #[derive(Default)]
@@ -112,6 +128,7 @@ impl Registry {
                 last_seen: now,
                 status: None,
                 control: None,
+                trials: None,
             },
         );
         Some(known)
@@ -122,6 +139,8 @@ impl Registry {
     /// the worker stays open.
     pub fn close(&self, id: ConnectionId) -> Option<(String, DateTime<Utc>)> {
         let mut inner = self.lock();
+        // A trial waiting on this connection has lost its way back.
+        inner.trials.retain(|_, waiter| waiter.connection != id);
         let connection = inner.connections.remove(&id)?;
         if inner.ended.contains(&connection.worker_id)
             || inner
@@ -182,20 +201,23 @@ impl Registry {
         Some(worker_id)
     }
 
-    /// A check-in arrived with facts hashing to `digest`. Returns the
-    /// worker when they are to be written: they differ from the last ones
-    /// written, or those are older than [`HEARTBEAT_PERSIST_INTERVAL`].
+    /// A check-in arrived with facts hashing to `digest`, saying whether
+    /// the worker runs trials. Returns the worker when the facts are to be
+    /// written: they differ from the last ones written, or those are older
+    /// than [`HEARTBEAT_PERSIST_INTERVAL`].
     pub fn check_in(
         &self,
         id: ConnectionId,
         digest: blake3::Hash,
         status: WorkerLiveStatus,
+        trials: bool,
         now: DateTime<Utc>,
     ) -> Option<String> {
         let mut inner = self.lock();
         let connection = inner.connections.get_mut(&id)?;
         connection.last_seen = now;
         connection.status = Some(status);
+        connection.trials = Some(trials);
         let worker_id = connection.worker_id.clone();
         let written = inner.written.entry(worker_id.clone()).or_default();
         if written
@@ -281,6 +303,9 @@ impl Registry {
         let mut inner = self.lock();
         inner.ended.insert(worker_id.to_string());
         inner.written.remove(worker_id);
+        inner
+            .trials
+            .retain(|_, waiter| waiter.worker_id != worker_id);
         let mut fingerprints = Vec::new();
         inner.known.retain(|fingerprint, known| {
             let keep = known.worker_id != worker_id;
@@ -311,7 +336,9 @@ impl Registry {
                     .or_insert_with(|| LiveTranscodeWorker {
                         last_seen_at: connection.last_seen,
                         status: connection.status.clone(),
+                        trials: false,
                     });
+            entry.trials |= connection.trials == Some(true);
             if connection.last_seen > entry.last_seen_at {
                 entry.last_seen_at = connection.last_seen;
                 if connection.status.is_some() {
@@ -322,6 +349,101 @@ impl Registry {
             }
         }
         live
+    }
+
+    /// Push a trial down the newest connection of the worker whose check-in
+    /// said it runs trials and whose control stream is open, and keep a
+    /// waiter for its end. The waiter goes when the end arrives, when that
+    /// connection closes, when the worker ends, or by [`Self::forget_trial`].
+    pub fn begin_trial(
+        &self,
+        worker_id: &str,
+        trial_id: &str,
+        spec: &TrialSpec,
+    ) -> Result<oneshot::Receiver<TrialEnd>, TrialUnavailable> {
+        let mut inner = self.lock();
+        if inner.ended.contains(worker_id) {
+            return Err(TrialUnavailable::NotConnected);
+        }
+        let (mut checked_in, mut runs_trials) = (false, false);
+        let mut chosen: Option<(ConnectionId, DateTime<Utc>)> = None;
+        for (id, connection) in &inner.connections {
+            if connection.worker_id != worker_id {
+                continue;
+            }
+            match connection.trials {
+                None => continue,
+                Some(false) => {
+                    checked_in = true;
+                    continue;
+                }
+                Some(true) => (checked_in, runs_trials) = (true, true),
+            }
+            let open = connection
+                .control
+                .as_ref()
+                .is_some_and(|control| !control.is_closed());
+            if open && chosen.is_none_or(|(_, seen)| connection.last_seen > seen) {
+                chosen = Some((*id, connection.last_seen));
+            }
+        }
+        let Some((connection, _)) = chosen else {
+            return Err(if checked_in && !runs_trials {
+                TrialUnavailable::TooOld
+            } else {
+                TrialUnavailable::NotConnected
+            });
+        };
+        let push = Push::Trial {
+            trial: trial_id.to_string(),
+            spec: spec.clone(),
+        };
+        let sent = inner
+            .connections
+            .get(&connection)
+            .and_then(|connection| connection.control.as_ref())
+            .is_some_and(|control| control.try_send(push).is_ok());
+        if !sent {
+            return Err(TrialUnavailable::NotConnected);
+        }
+        let (answer, waiting) = oneshot::channel();
+        inner.trials.insert(
+            trial_id.to_string(),
+            TrialWaiter {
+                worker_id: worker_id.to_string(),
+                connection,
+                answer,
+            },
+        );
+        Ok(waiting)
+    }
+
+    /// A trial's end arrived on connection `id`. Returns whether a waiter
+    /// took it: one for that trial, waiting on that connection.
+    pub fn trial_ended(&self, id: ConnectionId, trial_id: &str, end: TrialEnd) -> bool {
+        let mut inner = self.lock();
+        if inner
+            .trials
+            .get(trial_id)
+            .is_none_or(|waiter| waiter.connection != id)
+        {
+            return false;
+        }
+        inner
+            .trials
+            .remove(trial_id)
+            .is_some_and(|waiter| waiter.answer.send(end).is_ok())
+    }
+
+    /// Stop waiting for a trial's end.
+    pub fn forget_trial(&self, trial_id: &str) {
+        self.lock().trials.remove(trial_id);
+    }
+
+    /// How many trials wait for their end.
+    #[cfg(test)]
+    fn waiting_trials(&self) -> usize {
+        self.lock().trials.len()
     }
 }
 
@@ -397,12 +519,12 @@ mod tests {
         let facts = blake3::hash(b"facts");
         assert!(
             registry
-                .check_in(1, facts, WorkerLiveStatus::default(), start)
+                .check_in(1, facts, WorkerLiveStatus::default(), false, start)
                 .is_some()
         );
         assert!(
             registry
-                .check_in(1, facts, WorkerLiveStatus::default(), start)
+                .check_in(1, facts, WorkerLiveStatus::default(), false, start)
                 .is_none()
         );
         assert!(
@@ -411,6 +533,7 @@ mod tests {
                     1,
                     blake3::hash(b"other"),
                     WorkerLiveStatus::default(),
+                    false,
                     start
                 )
                 .is_some()
@@ -422,6 +545,7 @@ mod tests {
                     1,
                     blake3::hash(b"other"),
                     WorkerLiveStatus::default(),
+                    false,
                     start
                 )
                 .is_some()
@@ -481,5 +605,142 @@ mod tests {
         registry.heartbeat(1, WorkerLiveStatus::default(), later);
         assert_eq!(registry.close(2), None);
         assert_eq!(registry.close(1), Some(("worker-a".to_string(), later)));
+    }
+
+    /// A registry holding worker-a on connection 1, checked in with
+    /// `trials`, with an open control stream.
+    fn trialable(trials: bool) -> (Registry, mpsc::Receiver<Push>) {
+        let registry = Registry::default();
+        let now = Utc::now();
+        registry.remember("fp-a", known("worker-a"));
+        registry.open(1, "fp-a", Closer::default(), now).unwrap();
+        registry.check_in(
+            1,
+            blake3::hash(b"facts"),
+            WorkerLiveStatus::default(),
+            trials,
+            now,
+        );
+        let (control, pushed) = mpsc::channel(4);
+        registry.set_control(1, control);
+        (registry, pushed)
+    }
+
+    fn passed() -> TrialEnd {
+        TrialEnd::Passed {
+            frames: Some(48),
+            out_time_us: Some(2_000_000),
+        }
+    }
+
+    #[test]
+    fn a_trial_goes_down_the_control_stream_and_its_end_answers_it() {
+        let (registry, mut pushed) = trialable(true);
+        assert!(registry.live()["worker-a"].trials);
+        let mut answer = registry
+            .begin_trial("worker-a", "trial-1", &TrialSpec::default())
+            .unwrap();
+        match pushed.try_recv().unwrap() {
+            Push::Trial { trial, spec } => {
+                assert_eq!(trial, "trial-1");
+                assert_eq!(spec, TrialSpec::default());
+            }
+            other => panic!("pushed {other:?}"),
+        }
+        // An end for another trial, or on another connection, is not this
+        // trial's.
+        assert!(!registry.trial_ended(1, "trial-2", passed()));
+        assert!(!registry.trial_ended(2, "trial-1", passed()));
+        assert!(answer.try_recv().is_err());
+        assert!(registry.trial_ended(1, "trial-1", passed()));
+        assert_eq!(answer.try_recv().unwrap(), passed());
+        assert_eq!(registry.waiting_trials(), 0);
+    }
+
+    #[test]
+    fn a_worker_that_does_not_run_trials_is_too_old() {
+        let (registry, mut pushed) = trialable(false);
+        assert!(!registry.live()["worker-a"].trials);
+        assert_eq!(
+            registry
+                .begin_trial("worker-a", "trial-1", &TrialSpec::default())
+                .unwrap_err(),
+            TrialUnavailable::TooOld
+        );
+        assert!(pushed.try_recv().is_err());
+        assert_eq!(registry.waiting_trials(), 0);
+    }
+
+    #[test]
+    fn a_worker_not_checked_in_or_without_control_is_not_connected() {
+        let registry = Registry::default();
+        let now = Utc::now();
+        let unavailable = |registry: &Registry| {
+            registry
+                .begin_trial("worker-a", "trial-1", &TrialSpec::default())
+                .unwrap_err()
+        };
+        assert_eq!(unavailable(&registry), TrialUnavailable::NotConnected);
+        registry.remember("fp-a", known("worker-a"));
+        registry.open(1, "fp-a", Closer::default(), now).unwrap();
+        // Connected, not checked in yet.
+        assert_eq!(unavailable(&registry), TrialUnavailable::NotConnected);
+        registry.check_in(
+            1,
+            blake3::hash(b"facts"),
+            WorkerLiveStatus::default(),
+            true,
+            now,
+        );
+        // Checked in, no control stream.
+        assert_eq!(unavailable(&registry), TrialUnavailable::NotConnected);
+        // A control stream whose other end has gone.
+        let (control, pushed) = mpsc::channel(4);
+        registry.set_control(1, control);
+        drop(pushed);
+        assert_eq!(unavailable(&registry), TrialUnavailable::NotConnected);
+        assert_eq!(registry.waiting_trials(), 0);
+    }
+
+    #[test]
+    fn closing_the_connection_or_ending_the_worker_drops_the_wait() {
+        let (registry, _pushed) = trialable(true);
+        let mut answer = registry
+            .begin_trial("worker-a", "trial-1", &TrialSpec::default())
+            .unwrap();
+        registry.close(1);
+        assert_eq!(registry.waiting_trials(), 0);
+        assert!(matches!(
+            answer.try_recv(),
+            Err(oneshot::error::TryRecvError::Closed)
+        ));
+
+        let (registry, _pushed) = trialable(true);
+        let mut answer = registry
+            .begin_trial("worker-a", "trial-1", &TrialSpec::default())
+            .unwrap();
+        registry.end("worker-a");
+        assert_eq!(registry.waiting_trials(), 0);
+        assert!(matches!(
+            answer.try_recv(),
+            Err(oneshot::error::TryRecvError::Closed)
+        ));
+        assert_eq!(
+            registry
+                .begin_trial("worker-a", "trial-2", &TrialSpec::default())
+                .unwrap_err(),
+            TrialUnavailable::NotConnected
+        );
+    }
+
+    #[test]
+    fn a_forgotten_trial_takes_no_end() {
+        let (registry, _pushed) = trialable(true);
+        let _answer = registry
+            .begin_trial("worker-a", "trial-1", &TrialSpec::default())
+            .unwrap();
+        registry.forget_trial("trial-1");
+        assert_eq!(registry.waiting_trials(), 0);
+        assert!(!registry.trial_ended(1, "trial-1", passed()));
     }
 }

@@ -38,7 +38,15 @@ struct RecordingLink {
     live: StdMutex<HashMap<String, LiveTranscodeWorker>>,
     started: StdMutex<Vec<(String, TranscodeStart)>>,
     stopped: StdMutex<Vec<(String, String)>>,
+    /// The answer the next trial waits for; a trial with none set passes.
+    trial_answer: StdMutex<Option<TrialAnswer>>,
+    /// Rung when a trial reaches the link.
+    trial_reached: tokio::sync::Notify,
 }
+
+type TrialAnswer = tokio::sync::oneshot::Receiver<
+    Result<scryer_transcode_command::TrialEnd, crate::transcoding::trials::TrialUnavailable>,
+>;
 
 #[async_trait::async_trait]
 impl TranscodeWorkerConnections for RecordingLink {
@@ -64,6 +72,31 @@ impl TranscodeWorkerConnections for RecordingLink {
             .unwrap()
             .push((worker_id.to_string(), job_id.to_string()));
     }
+
+    async fn run_trial(
+        &self,
+        _worker_id: &str,
+        _trial_id: &str,
+        _spec: &scryer_transcode_command::TrialSpec,
+        _deadline: Duration,
+    ) -> Result<scryer_transcode_command::TrialEnd, crate::transcoding::trials::TrialUnavailable>
+    {
+        let answer = self.trial_answer.lock().unwrap().take();
+        self.trial_reached.notify_one();
+        match answer {
+            Some(answer) => answer.await.unwrap_or(Err(
+                crate::transcoding::trials::TrialUnavailable::LinkDropped,
+            )),
+            None => Ok(trial_passed()),
+        }
+    }
+}
+
+fn trial_passed() -> scryer_transcode_command::TrialEnd {
+    scryer_transcode_command::TrialEnd::Passed {
+        frames: Some(48),
+        out_time_us: Some(2_000_000),
+    }
 }
 
 impl RecordingLink {
@@ -73,6 +106,7 @@ impl RecordingLink {
             LiveTranscodeWorker {
                 last_seen_at: Utc::now(),
                 status: None,
+                trials: true,
             },
         );
     }
@@ -8787,4 +8821,167 @@ async fn pieces_made_with_other_settings_are_dropped_and_the_run_starts_over() {
         .cloned()
         .expect("started");
     assert_eq!(started.1.pass.resume, None);
+}
+
+// Trials of Expert arguments on a worker.
+
+use crate::transcoding::trials::{TRIAL_DEADLINE, TrialUnavailable};
+use scryer_transcode_command::{TrialEnd, TrialSpec};
+
+impl Fixture {
+    async fn trial(&self, worker_id: &str) -> Result<TrialEnd, TrialUnavailable> {
+        self.app
+            .run_trial_on_worker(worker_id, TrialSpec::default(), TRIAL_DEADLINE)
+            .await
+            .expect("worker store read")
+    }
+
+    /// Start a trial on `worker_id` whose end is held until the returned
+    /// sender answers it; returns once the trial reached the link.
+    async fn held_trial(
+        &self,
+        worker_id: &str,
+    ) -> (
+        tokio::sync::oneshot::Sender<Result<TrialEnd, TrialUnavailable>>,
+        tokio::task::JoinHandle<Result<TrialEnd, TrialUnavailable>>,
+    ) {
+        let (answer, waiting) = tokio::sync::oneshot::channel();
+        *self.link.trial_answer.lock().unwrap() = Some(waiting);
+        let app = self.app.clone();
+        let worker_id = worker_id.to_string();
+        let trial = tokio::spawn(async move {
+            app.run_trial_on_worker(&worker_id, TrialSpec::default(), TRIAL_DEADLINE)
+                .await
+                .expect("worker store read")
+        });
+        self.link.trial_reached.notified().await;
+        (answer, trial)
+    }
+}
+
+#[test]
+fn a_trial_waits_longer_than_the_worker_lets_it_run() {
+    assert!(
+        TRIAL_DEADLINE > Duration::from_secs(scryer_transcode_command::trial::TRIAL_WALL_SECONDS)
+    );
+}
+
+#[tokio::test]
+async fn a_trial_on_an_unknown_or_unconnected_worker_does_not_run() {
+    let f = fixture();
+    assert_eq!(
+        f.trial("no-such-worker").await,
+        Err(TrialUnavailable::UnknownWorker)
+    );
+    let worker = f.worker("Worker", software_worker()).await;
+    f.link.disconnect(&worker);
+    assert_eq!(f.trial(&worker).await, Err(TrialUnavailable::NotConnected));
+    f.link.connect(&worker);
+    assert_eq!(f.trial(&worker).await, Ok(trial_passed()));
+    f.app
+        .revoke_transcode_worker(&f.admin, &worker)
+        .await
+        .expect("revoked");
+    f.link.connect(&worker);
+    assert_eq!(f.trial(&worker).await, Err(TrialUnavailable::UnknownWorker));
+}
+
+#[tokio::test]
+async fn a_worker_whose_check_in_does_not_offer_trials_is_too_old() {
+    let f = fixture();
+    let worker = f.worker("Worker", software_worker()).await;
+    f.link.live.lock().unwrap().get_mut(&worker).unwrap().trials = false;
+    assert_eq!(f.trial(&worker).await, Err(TrialUnavailable::TooOld));
+    assert!(f.app.transcode_queue().trialing().is_empty());
+}
+
+#[tokio::test]
+async fn a_worker_running_a_job_takes_no_trial() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Worker", software_worker()).await;
+    let file = f.media_file("file-a").await;
+    let job = f.queue(&file, &profile).await;
+    f.pass().await;
+    assert_eq!(
+        f.job(&job.id).await.worker_id.as_deref(),
+        Some(worker.as_str())
+    );
+    assert_eq!(f.trial(&worker).await, Err(TrialUnavailable::BusyWithJob));
+    assert!(f.app.transcode_queue().trialing().is_empty());
+}
+
+#[tokio::test]
+async fn a_trial_holds_its_worker_from_jobs_and_other_trials_until_it_ends() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Worker", software_worker()).await;
+    let (answer, trial) = f.held_trial(&worker).await;
+    assert_eq!(f.app.transcode_queue().trialing(), vec![worker.clone()]);
+
+    assert_eq!(f.trial(&worker).await, Err(TrialUnavailable::BusyWithTrial));
+    let file = f.media_file("file-a").await;
+    let job = f.queue(&file, &profile).await;
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
+    assert!(f.link.started_on(&job.id).is_empty());
+
+    answer.send(Ok(trial_passed())).unwrap();
+    assert_eq!(trial.await.unwrap(), Ok(trial_passed()));
+    assert!(f.app.transcode_queue().trialing().is_empty());
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+    assert_eq!(f.link.started_on(&job.id).len(), 1);
+}
+
+#[tokio::test]
+async fn a_worker_that_turns_a_trial_away_for_a_job_reports_it_busy() {
+    let f = fixture();
+    let worker = f.worker("Worker", software_worker()).await;
+    let (answer, trial) = f.held_trial(&worker).await;
+    answer
+        .send(Ok(TrialEnd::Refused {
+            code: scryer_transcode_link::messages::TRIAL_WORKER_BUSY.to_string(),
+            detail: "busy".to_string(),
+            argument: None,
+            accepted: None,
+        }))
+        .unwrap();
+    assert_eq!(trial.await.unwrap(), Err(TrialUnavailable::BusyWithJob));
+    assert!(f.app.transcode_queue().trialing().is_empty());
+}
+
+#[tokio::test]
+async fn a_dropped_link_ends_the_trial_and_lets_the_worker_go() {
+    let f = fixture();
+    let worker = f.worker("Worker", software_worker()).await;
+    let (answer, trial) = f.held_trial(&worker).await;
+    answer.send(Err(TrialUnavailable::LinkDropped)).unwrap();
+    assert_eq!(trial.await.unwrap(), Err(TrialUnavailable::LinkDropped));
+    assert!(f.app.transcode_queue().trialing().is_empty());
+}
+
+#[tokio::test]
+async fn a_caller_that_goes_away_keeps_the_worker_held_until_the_trial_ends() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Worker", software_worker()).await;
+    let (answer, trial) = f.held_trial(&worker).await;
+    trial.abort();
+    assert!(trial.await.unwrap_err().is_cancelled());
+    // The trial may still run on the worker.
+    assert_eq!(f.app.transcode_queue().trialing(), vec![worker.clone()]);
+    let file = f.media_file("file-a").await;
+    let job = f.queue(&file, &profile).await;
+    f.pass().await;
+    assert!(f.link.started_on(&job.id).is_empty());
+
+    // Its end lets the worker go; the release asks for a pass.
+    answer.send(Ok(trial_passed())).unwrap();
+    let queue = f.app.transcode_queue();
+    while !queue.trialing().is_empty() {
+        queue.rung().await;
+    }
+    f.pass().await;
+    assert_eq!(f.link.started_on(&job.id).len(), 1);
 }

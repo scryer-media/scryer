@@ -1,7 +1,6 @@
 //! Who may finish a handshake, decided through the worker use cases.
 
 use std::future::Future;
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -49,7 +48,7 @@ fn wait<T>(call: impl Future<Output = T>) -> Option<T> {
 }
 
 impl ServerPolicy for LinkPolicy {
-    fn admit(&self, _peer: SocketAddr, enrol: bool) -> bool {
+    fn admit(&self, _peer: &str, enrol: bool) -> bool {
         // Workers are Scryer's own: the gates bound handshakes overall, not
         // per address.
         self.gates.admit(enrol, Instant::now())

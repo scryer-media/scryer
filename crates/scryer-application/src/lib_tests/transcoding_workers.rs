@@ -637,6 +637,7 @@ async fn the_list_shows_what_the_link_holds_for_a_connected_worker() {
                 health_problems: vec![health::SCRATCH_BELOW_FLOOR.to_string()],
                 ..WorkerLiveStatus::default()
             }),
+            trials: false,
         },
     );
     let view = f
