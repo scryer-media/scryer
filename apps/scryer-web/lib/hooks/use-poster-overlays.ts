@@ -21,6 +21,7 @@ import {
   overlayProgressQuery,
   overlaysQuery,
   overlayTemplateQuery,
+  overlayTemplateThumbnailsQuery,
   posterPushTargetsQuery,
   previewOverlayTemplateQuery,
   validateOverlayTemplateQuery,
@@ -851,4 +852,67 @@ export function usePosterOverlayPreview(
   }, [client, facet, sample, shape, shuffles, svg, t]);
 
   return { preview: state, shuffle };
+}
+
+/**
+ * Every saved template drawn small with `sample`, by template id, for the
+ * template lists. Read once per change to a template or the sample; a
+ * template that could not be drawn has no entry.
+ */
+export function useOverlayTemplateThumbnails(
+  templates: readonly OverlayTemplate[] | undefined,
+  sample: OverlaySample | null,
+): ReadonlyMap<string, string> {
+  const client = useClient();
+  const [thumbnails, setThumbnails] = React.useState<
+    ReadonlyMap<string, string>
+  >(() => new Map());
+  const templatesKey = (templates ?? [])
+    .map((template) => `${template.id}:${template.contentHash}`)
+    .join("|");
+  const input = React.useMemo(
+    () =>
+      sample && {
+        resolution: sample.resolution,
+        hdr: sample.hdr,
+        audio: sample.audio,
+        audioChannels: sample.audioChannels,
+        edition: sample.edition,
+        seriesStatus: sample.seriesStatus,
+        videoCodec: sample.videoCodec,
+        source: sample.source,
+      },
+    [sample],
+  );
+  React.useEffect(() => {
+    if (!templatesKey || !input) {
+      setThumbnails(new Map());
+      return;
+    }
+    let current = true;
+    void client
+      .query(
+        overlayTemplateThumbnailsQuery,
+        { input },
+        { requestPolicy: "network-only" },
+      )
+      .toPromise()
+      .then((result) => {
+        if (!current) {
+          return;
+        }
+        const drawn = new Map<string, string>();
+        for (const thumbnail of (result.data?.overlayTemplateThumbnails ??
+          []) as { templateId: string; image: string | null }[]) {
+          if (thumbnail.image) {
+            drawn.set(thumbnail.templateId, thumbnail.image);
+          }
+        }
+        setThumbnails(drawn);
+      });
+    return () => {
+      current = false;
+    };
+  }, [client, input, templatesKey]);
+  return thumbnails;
 }

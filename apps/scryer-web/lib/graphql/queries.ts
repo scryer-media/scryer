@@ -6932,7 +6932,7 @@ export const overlaysQuery = `query Overlays {
   overlays {
     settings { reconcileIntervalSeconds showDeletionDates countdownTemplateId countdownStyle }
     libraries { libraryId libraryName facet enabled episodesEnabled episodesOffered templateId episodeTemplateId }
-    templates { id name shape }
+    templates { id name shape contentHash }
     counts {${OVERLAY_COUNTS_FIELDS}}
     pass {${OVERLAY_PASS_FIELDS}}
     builtinTemplate
@@ -6962,6 +6962,10 @@ export const previewOverlayTemplateQuery = `query PreviewOverlayTemplate($input:
     error
     errorReason
   }
+}`;
+
+export const overlayTemplateThumbnailsQuery = `query OverlayTemplateThumbnails($input: OverlayTemplateThumbnailsInput!) {
+  overlayTemplateThumbnails(input: $input) { templateId image }
 }`;
 
 export const validateOverlayTemplateQuery = `query ValidateOverlayTemplate($svg: String!) {

@@ -111,6 +111,74 @@ fn a_visit_where_links_hide_reads_a_listed_file_only_when_its_kind_is_asked() {
 }
 
 #[test]
+fn a_visit_by_name_first_reads_only_a_listed_file_whose_name_could_be_a_folder() {
+    let (disk, backend) = owner(&ManualClock::at(at(0)));
+    *backend.hides_links.lock().unwrap() = true;
+    backend.lists(
+        SHOW,
+        &[
+            ("Fixture.Show.S01E01.mkv", Some(EntryKind::File)),
+            ("linked.mkv", Some(EntryKind::File)),
+            ("poster.jpg", Some(EntryKind::File)),
+            ("Season 02", Some(EntryKind::File)),
+            ("Season 01", Some(EntryKind::Directory)),
+        ],
+    );
+    backend.stat_is(&format!("{SHOW}/linked.mkv"), Ok(link_stat()));
+    backend.stat_is(&format!("{SHOW}/Season 02"), Ok(link_stat()));
+    let named_a_file = |path: &Path| path.extension().is_some();
+    let mut kinds = Vec::new();
+    disk.visit_blocking(&p(SHOW), |entry| {
+        kinds.push(entry.unwrap().kind_by_name_first(named_a_file).unwrap());
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+    assert_eq!(
+        kinds,
+        vec![
+            EntryKind::File,
+            EntryKind::File,
+            EntryKind::File,
+            EntryKind::Symlink,
+            EntryKind::Directory
+        ]
+    );
+    // Only the name that says nothing is read.
+    assert_eq!(
+        backend.paths_of("lstat"),
+        vec![p(&format!("{SHOW}/Season 02"))]
+    );
+    assert_eq!(backend.calls_of("statfs"), 1);
+
+    // A folder of files named as files does not ask the root at all.
+    let (disk, backend) = owner(&ManualClock::at(at(0)));
+    *backend.hides_links.lock().unwrap() = true;
+    backend.lists(SHOW, &[("Fixture.Show.S01E01.mkv", Some(EntryKind::File))]);
+    disk.visit_blocking(&p(SHOW), |entry| {
+        assert_eq!(
+            entry.unwrap().kind_by_name_first(named_a_file).unwrap(),
+            EntryKind::File
+        );
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+    assert_eq!(backend.calls_of("lstat"), 0);
+    assert_eq!(backend.calls_of("statfs"), 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_volume_token_from_a_callers_own_stat_is_the_one_the_disk_reads() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("Fixture.Show.S01E01.mkv");
+    std::fs::write(&file, b"video").unwrap();
+    let (_, read) = Disk::process().follow_with_volume_blocking(&file);
+    let own = VolumeToken::of_metadata(&std::fs::metadata(&file).unwrap());
+    assert!(own.is_some());
+    assert_eq!(own, read);
+}
+
+#[test]
 fn a_listing_that_shows_links_costs_no_read_per_file() {
     let (disk, backend) = owner(&ManualClock::at(at(0)));
     backend.lists(

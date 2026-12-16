@@ -14985,8 +14985,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Fanion",
   "settings.overlays.countdownStyle.bookmark": "Marque-page",
   "settings.overlays.countdownStyle.badge": "Pastille",
-  "settings.overlays.newCountdownTemplate":
-    "Nouveau modèle de compte à rebours",
+  "settings.overlays.customizeCountdown": "Personnaliser",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Ce modèle de compte à rebours n’existe plus. Choisissez-en un autre.",
   "settings.overlays.renderingTitle": "Rendu",

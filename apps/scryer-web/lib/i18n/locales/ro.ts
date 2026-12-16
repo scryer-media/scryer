@@ -8710,7 +8710,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Steag",
   "settings.overlays.countdownStyle.bookmark": "Semn de carte",
   "settings.overlays.countdownStyle.badge": "Insignă",
-  "settings.overlays.newCountdownTemplate": "Șablon nou de numărătoare inversă",
+  "settings.overlays.customizeCountdown": "Personalizează",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Acel șablon de numărătoare inversă nu mai există. Alegeți altul.",
   "settings.overlays.renderingTitle": "Randare",

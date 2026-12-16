@@ -14867,8 +14867,7 @@ const it: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Bandierina",
   "settings.overlays.countdownStyle.bookmark": "Segnalibro",
   "settings.overlays.countdownStyle.badge": "Etichetta",
-  "settings.overlays.newCountdownTemplate":
-    "Nuovo modello di conto alla rovescia",
+  "settings.overlays.customizeCountdown": "Personalizza",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Quel modello di conto alla rovescia non esiste più. Scegline un altro.",
   "settings.overlays.renderingTitle": "Disegno",

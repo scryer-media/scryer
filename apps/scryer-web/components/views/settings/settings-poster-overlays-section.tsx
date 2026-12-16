@@ -113,7 +113,8 @@ type SettingsPosterOverlaysSectionProps = {
     React.SetStateAction<OverlayTemplateDraft | null>
   >;
   onStartTemplate: (shape: OverlayTemplateShape) => void;
-  onStartCountdownTemplate: () => void;
+  /** Edit the countdown in use: its saved template, or a copy of its style. */
+  onCustomizeCountdown: () => void;
   onSetCountdown: (choice: PosterCountdownChoice) => void;
   onEditTemplate: (templateId: string) => void;
   /** Opens a new template with the SVG of `templateId`. */
@@ -128,6 +129,8 @@ type SettingsPosterOverlaysSectionProps = {
   onShufflePreview: () => void;
   sample: OverlaySample;
   setSample: React.Dispatch<React.SetStateAction<OverlaySample>>;
+  /** Each saved template drawn small, by id. */
+  thumbnails: ReadonlyMap<string, string>;
 };
 
 export function SettingsPosterOverlaysSection({
@@ -152,7 +155,7 @@ export function SettingsPosterOverlaysSection({
   templateDraft,
   setTemplateDraft,
   onStartTemplate,
-  onStartCountdownTemplate,
+  onCustomizeCountdown,
   onSetCountdown,
   onEditTemplate,
   onDuplicateTemplate,
@@ -165,6 +168,7 @@ export function SettingsPosterOverlaysSection({
   onPreviewFacetChange,
   onShufflePreview,
   sample,
+  thumbnails,
   setSample,
 }: SettingsPosterOverlaysSectionProps) {
   const t = useTranslate();
@@ -609,59 +613,65 @@ export function SettingsPosterOverlaysSection({
               <h3 className={PANEL_TITLE_CLASS}>
                 {t("settings.overlays.countdownTitle")}
               </h3>
-              {canManage && !templateDraft ? (
-                <AddNewButton
-                  id="settings-poster-overlays-countdown-template-new"
-                  icon={Plus}
-                  label={t("settings.overlays.newCountdownTemplate")}
-                  onClick={onStartCountdownTemplate}
-                />
-              ) : null}
             </div>
             <div className={`${PANEL_BODY_CLASS} space-y-1.5`}>
               <Label htmlFor="settings-poster-overlays-countdown-template">
                 {t("settings.overlays.countdownTemplate")}
               </Label>
-              <Select
-                value={
-                  overview.settings.countdownTemplateId ??
-                  `${COUNTDOWN_STYLE_PREFIX}${overview.settings.countdownStyle}`
-                }
-                disabled={disabled}
-                onValueChange={(value) =>
-                  onSetCountdown(
-                    value.startsWith(COUNTDOWN_STYLE_PREFIX)
-                      ? {
-                          style: value.slice(
-                            COUNTDOWN_STYLE_PREFIX.length,
-                          ) as PosterCountdownStyle,
-                        }
-                      : { templateId: value },
-                  )
-                }
-              >
-                <SelectTrigger
-                  id="settings-poster-overlays-countdown-template"
-                  className="w-full max-w-[260px]"
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  value={
+                    overview.settings.countdownTemplateId ??
+                    `${COUNTDOWN_STYLE_PREFIX}${overview.settings.countdownStyle}`
+                  }
+                  disabled={disabled}
+                  onValueChange={(value) =>
+                    onSetCountdown(
+                      value.startsWith(COUNTDOWN_STYLE_PREFIX)
+                        ? {
+                            style: value.slice(
+                              COUNTDOWN_STYLE_PREFIX.length,
+                            ) as PosterCountdownStyle,
+                          }
+                        : { templateId: value },
+                    )
+                  }
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {overview.countdownStyles.map(({ style }) => (
-                    <SelectItem
-                      key={style}
-                      value={`${COUNTDOWN_STYLE_PREFIX}${style}`}
-                    >
-                      {t(COUNTDOWN_STYLE_KEYS[style])}
-                    </SelectItem>
-                  ))}
-                  {posterTemplates.map((template) => (
-                    <SelectItem key={template.id} value={template.id}>
-                      {template.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                  <SelectTrigger
+                    id="settings-poster-overlays-countdown-template"
+                    className="w-full max-w-[260px]"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {overview.countdownStyles.map(({ style }) => (
+                      <SelectItem
+                        key={style}
+                        value={`${COUNTDOWN_STYLE_PREFIX}${style}`}
+                      >
+                        {t(COUNTDOWN_STYLE_KEYS[style])}
+                      </SelectItem>
+                    ))}
+                    {posterTemplates.map((template) => (
+                      <SelectItem key={template.id} value={template.id}>
+                        {template.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {canManage ? (
+                  <Button
+                    id="settings-poster-overlays-countdown-customize"
+                    variant="secondary"
+                    size="sm"
+                    disabled={disabled || templateDraft !== null}
+                    onClick={onCustomizeCountdown}
+                  >
+                    <Edit className="h-4 w-4" />
+                    {t("settings.overlays.customizeCountdown")}
+                  </Button>
+                ) : null}
+              </div>
               <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
                 {t("settings.overlays.countdownTemplateHelp")}
               </p>
@@ -671,6 +681,7 @@ export function SettingsPosterOverlaysSection({
           <TemplateListPanel
             shape="POSTER"
             templates={posterTemplates}
+            thumbnails={thumbnails}
             canManage={canManage}
             disabled={disabled}
             drafting={templateDraft !== null}
@@ -684,6 +695,7 @@ export function SettingsPosterOverlaysSection({
             <TemplateListPanel
               shape="EPISODE"
               templates={episodeTemplates}
+              thumbnails={thumbnails}
               canManage={canManage}
               disabled={disabled}
               drafting={templateDraft !== null}
@@ -703,6 +715,7 @@ export function SettingsPosterOverlaysSection({
 type TemplateListPanelProps = {
   shape: OverlayTemplateShape;
   templates: readonly OverlayTemplate[];
+  thumbnails: ReadonlyMap<string, string>;
   canManage: boolean;
   disabled: boolean;
   /** A template of either shape is open in the editor. */
@@ -719,6 +732,7 @@ type TemplateListPanelProps = {
 function TemplateListPanel({
   shape,
   templates,
+  thumbnails,
   canManage,
   disabled,
   drafting,
@@ -771,7 +785,15 @@ function TemplateListPanel({
                 key={template.id}
                 id={selectorId(`${prefix}-row`, template.id)}
               >
-                <TableCell>{template.name}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <TemplateThumbnail
+                      image={thumbnails.get(template.id)}
+                      episode={episode}
+                    />
+                    <span>{template.name}</span>
+                  </div>
+                </TableCell>
                 <TableActionsCell>
                   <div className="flex items-center justify-center gap-1">
                     <IconButton
@@ -818,6 +840,24 @@ function TemplateListPanel({
       )}
       {editor}
     </section>
+  );
+}
+
+/** A saved template drawn small, or an empty frame of its shape until it is. */
+function TemplateThumbnail({
+  image,
+  episode,
+}: {
+  image: string | undefined;
+  episode: boolean;
+}) {
+  const frame = `shrink-0 overflow-hidden rounded-[4px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] ${
+    episode ? "h-[54px] w-24" : "h-[60px] w-10"
+  }`;
+  return image ? (
+    <img src={image} alt="" aria-hidden className={`${frame} object-cover`} />
+  ) : (
+    <span aria-hidden className={`block ${frame}`} />
   );
 }
 

@@ -14486,7 +14486,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Vlajka",
   "settings.overlays.countdownStyle.bookmark": "Záložka",
   "settings.overlays.countdownStyle.badge": "Štítek",
-  "settings.overlays.newCountdownTemplate": "Nová šablona odpočtu",
+  "settings.overlays.customizeCountdown": "Přizpůsobit",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Tato šablona odpočtu už neexistuje. Vyberte jinou.",
   "settings.overlays.renderingTitle": "Vykreslování",

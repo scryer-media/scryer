@@ -13196,7 +13196,7 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "旗幟",
   "settings.overlays.countdownStyle.bookmark": "書籤",
   "settings.overlays.countdownStyle.badge": "徽章",
-  "settings.overlays.newCountdownTemplate": "新增倒數範本",
+  "settings.overlays.customizeCountdown": "自訂",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "該倒數範本已不存在。請選擇其他範本。",
   "settings.overlays.renderingTitle": "繪製",

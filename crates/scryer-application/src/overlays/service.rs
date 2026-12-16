@@ -21,8 +21,8 @@ use super::ports::{
     PosterOverlayJellyfinClient, PosterOverlayLibraryConfig, PosterOverlayLibraryUpdate,
     PosterOverlayPlexClient, PosterOverlayPreviewPoster, PosterOverlayPreviewRequest,
     PosterOverlayRenderRequest, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterOverlayVariant,
-    PosterPushConnectionCounts, PushPixels,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterOverlayThumbnailRequest,
+    PosterOverlayVariant, PosterPushConnectionCounts, PushPixels,
 };
 use super::push::{JellyfinPush, PosterPushCounts, PushTitle};
 use super::reasons;
@@ -1855,6 +1855,16 @@ pub struct PosterPushTarget {
     pub items: Vec<ItemBadgeCounts>,
 }
 
+/// A saved template drawn small for the template lists.
+#[derive(Debug)]
+pub struct PosterOverlayTemplateThumbnail {
+    pub template_id: String,
+    /// The template's content hash when it was drawn.
+    pub content_hash: String,
+    /// A lossy WebP, or why this template could not be drawn.
+    pub image: AppResult<Vec<u8>>,
+}
+
 /// A template rendered for the editor.
 #[derive(Clone, Debug)]
 pub struct PosterOverlayPreview {
@@ -2551,6 +2561,63 @@ impl AppUseCase {
             poster,
             still: None,
         })
+    }
+
+    /// Every saved template drawn small on the neutral placeholder with
+    /// `sample`, for the template lists. One read of the templates and one
+    /// blocking render task for all of them; nothing is written.
+    pub async fn poster_overlay_template_thumbnails(
+        &self,
+        actor: &User,
+        sample: &OverlaySampleValues,
+    ) -> AppResult<Vec<PosterOverlayTemplateThumbnail>> {
+        self.require_library_settings_read_permission(actor).await?;
+        let overlays = self.require_poster_overlays()?;
+        let templates = overlays.repository.list_templates().await?;
+        if templates.is_empty() {
+            return Ok(Vec::new());
+        }
+        let fields = OverlayFields::from_sample(sample).map_err(|message| {
+            AppError::validation_refused(
+                reasons::PREVIEW_SAMPLE_INVALID,
+                format!("preview sample: {message}"),
+            )
+        })?;
+        // As the editor draws them on the placeholder: sample ratings on a
+        // poster, none on an episode.
+        let episode_values = fields.template_values();
+        let poster_values = fields.with_ratings(&sample_ratings()).template_values();
+        let poster_countdown = match templates
+            .iter()
+            .any(|template| template.shape == OverlayTemplateShape::Poster)
+        {
+            true => overlays.current_countdown_template().await?,
+            false => Arc::from(""),
+        };
+        let requests = templates
+            .iter()
+            .map(|template| PosterOverlayThumbnailRequest {
+                template_svg: template.svg.clone(),
+                shape: template.shape,
+                values: match template.shape {
+                    OverlayTemplateShape::Poster => poster_values.clone(),
+                    OverlayTemplateShape::Episode => episode_values.clone(),
+                },
+            })
+            .collect();
+        let images = overlays
+            .engine
+            .render_thumbnails(requests, poster_countdown)
+            .await?;
+        Ok(templates
+            .into_iter()
+            .zip(images)
+            .map(|(template, image)| PosterOverlayTemplateThumbnail {
+                template_id: template.id,
+                content_hash: template.content_hash,
+                image,
+            })
+            .collect())
     }
 
     /// Queue a library-wide pass. Unchanged posters are skipped by hash.

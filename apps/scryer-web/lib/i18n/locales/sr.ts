@@ -8542,7 +8542,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Заставица",
   "settings.overlays.countdownStyle.bookmark": "Обележивач",
   "settings.overlays.countdownStyle.badge": "Значка",
-  "settings.overlays.newCountdownTemplate": "Нови шаблон одбројавања",
+  "settings.overlays.customizeCountdown": "Прилагоди",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Тај шаблон одбројавања више не постоји. Изаберите други.",
   "settings.overlays.renderingTitle": "Исцртавање",

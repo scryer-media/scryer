@@ -7,13 +7,16 @@ use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::AppResult;
 use scryer_application::overlays::{
     MAX_COLLECTION_LOGO_BYTES, MAX_PUSH_BYTES, OverlayFields, OverlayMediaFacts,
-    PosterCountdownStyle, PosterOverlayEngine, PosterOverlayRenderRequest, PosterOverlayVariant,
-    PushComposeRequest, PushComposeSource, PushImageFormat, PushShape, reasons,
+    OverlayTemplateShape, PosterCountdownStyle, PosterOverlayEngine, PosterOverlayRenderRequest,
+    PosterOverlayVariant, PushComposeRequest, PushComposeSource, PushImageFormat, PushShape,
+    reasons,
 };
 
 use super::render::{
-    COUNTDOWN_LANDSCAPE_TEMPLATE, COUNTDOWN_TEMPLATE, PushImage, description_exif, encode_image,
-    encode_master, encode_push, normalize_collection_logo, pixel_identity,
+    COUNTDOWN_LANDSCAPE_TEMPLATE, COUNTDOWN_TEMPLATE, EPISODE_THUMBNAIL_HEIGHT,
+    EPISODE_THUMBNAIL_WIDTH, POSTER_THUMBNAIL_HEIGHT, POSTER_THUMBNAIL_WIDTH, PushImage,
+    description_exif, encode_image, encode_master, encode_push, normalize_collection_logo,
+    pixel_identity,
 };
 use super::*;
 use scryer_image_processing::{Rgba8, artwork};
@@ -2197,6 +2200,44 @@ fn measure_a_full_poster_render() {
 fn is_lossy_webp(bytes: &[u8]) -> bool {
     assert_eq!(image::guess_format(bytes).unwrap(), ImageFormat::WebP);
     bytes.windows(4).any(|chunk| chunk == b"VP8 ") && !bytes.windows(4).any(|c| c == b"VP8L")
+}
+
+#[test]
+fn thumbnails_are_small_lossy_webp_of_each_shape_with_the_badges_drawn() {
+    let renderer = OverlayRenderer::new();
+    let sample = values(&[("resolution", "2160p")]);
+    for (template, countdown, shape, size) in [
+        (
+            BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
+            OverlayTemplateShape::Poster,
+            (POSTER_THUMBNAIL_WIDTH, POSTER_THUMBNAIL_HEIGHT),
+        ),
+        (
+            EPISODE_BUILTIN_TEMPLATE,
+            COUNTDOWN_LANDSCAPE_TEMPLATE,
+            OverlayTemplateShape::Episode,
+            (EPISODE_THUMBNAIL_WIDTH, EPISODE_THUMBNAIL_HEIGHT),
+        ),
+    ] {
+        let drawn = renderer
+            .render_thumbnail(template, countdown, &sample, shape)
+            .expect("thumbnail");
+        assert!(is_lossy_webp(&drawn));
+        assert!(!has_marker(&drawn), "thumbnails are never stored");
+        let image = image::load_from_memory(&drawn).unwrap();
+        assert_eq!((image.width(), image.height()), size, "{shape:?}");
+
+        let bare = renderer
+            .render_thumbnail(template, countdown, &empty_values(), shape)
+            .expect("bare thumbnail");
+        let bare = image::load_from_memory(&bare).unwrap();
+        assert_ne!(
+            image.to_rgb8().into_raw(),
+            bare.to_rgb8().into_raw(),
+            "{shape:?}: the sample's badge is drawn"
+        );
+    }
 }
 
 #[test]

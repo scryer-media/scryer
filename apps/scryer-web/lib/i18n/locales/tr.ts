@@ -8399,7 +8399,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Bayrak",
   "settings.overlays.countdownStyle.bookmark": "Yer imi",
   "settings.overlays.countdownStyle.badge": "Rozet",
-  "settings.overlays.newCountdownTemplate": "Yeni geri sayım şablonu",
+  "settings.overlays.customizeCountdown": "Özelleştir",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Bu geri sayım şablonu artık yok. Başka birini seçin.",
   "settings.overlays.renderingTitle": "Oluşturma",

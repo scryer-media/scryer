@@ -14930,7 +14930,7 @@ const es: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Banderín",
   "settings.overlays.countdownStyle.bookmark": "Marcapáginas",
   "settings.overlays.countdownStyle.badge": "Insignia",
-  "settings.overlays.newCountdownTemplate": "Nueva plantilla de cuenta atrás",
+  "settings.overlays.customizeCountdown": "Personalizar",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Esa plantilla de cuenta atrás ya no existe. Elige otra.",
   "settings.overlays.renderingTitle": "Dibujo",

@@ -14869,7 +14869,7 @@ const de: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Fahne",
   "settings.overlays.countdownStyle.bookmark": "Lesezeichen",
   "settings.overlays.countdownStyle.badge": "Plakette",
-  "settings.overlays.newCountdownTemplate": "Neue Countdown-Vorlage",
+  "settings.overlays.customizeCountdown": "Anpassen",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Diese Countdown-Vorlage gibt es nicht mehr. Wähle eine andere.",
   "settings.overlays.renderingTitle": "Darstellung",

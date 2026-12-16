@@ -8548,7 +8548,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Прапорець",
   "settings.overlays.countdownStyle.bookmark": "Закладка",
   "settings.overlays.countdownStyle.badge": "Значок",
-  "settings.overlays.newCountdownTemplate": "Новий шаблон зворотного відліку",
+  "settings.overlays.customizeCountdown": "Налаштувати",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Цього шаблону зворотного відліку більше не існує. Виберіть інший.",
   "settings.overlays.renderingTitle": "Рендеринг",
