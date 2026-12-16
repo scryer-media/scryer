@@ -232,6 +232,10 @@ pub struct TranscodeQueue {
     pub(crate) ssh: crate::transcoding::ssh_hosts::dispatch::SshRuns,
     /// The local ffmpeg's run, hold and probe.
     pub(crate) local: crate::transcoding::local_ffmpeg::LocalRuns,
+    /// The executors a trial of Expert arguments holds, by executor id: the
+    /// dispatcher gives them no job until the trial lets go. Taken with the
+    /// queue lock held, so a trial and a start never both take one executor.
+    trials: std::sync::Mutex<HashSet<String>>,
     /// Set by a clean shutdown: from then on no job starts and no join
     /// begins, so nothing Scryer runs itself starts after the shutdown
     /// marked what was under way.
@@ -369,6 +373,33 @@ impl TranscodeQueue {
     /// none is lost.
     pub fn ring(&self) {
         self.wake.notify_one();
+    }
+
+    fn trials(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.trials
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+    }
+
+    /// The executors a trial holds, sorted.
+    pub(crate) fn trialing(&self) -> Vec<String> {
+        let mut trialing: Vec<String> = self.trials().iter().cloned().collect();
+        trialing.sort_unstable();
+        trialing
+    }
+
+    /// Let go of the executor a trial held, and ask for a pass: it may take
+    /// a job again.
+    pub(crate) fn release_trial(&self, executor_id: &str) {
+        if self.trials().remove(executor_id) {
+            self.ring();
+        }
+    }
+
+    /// Wait for the queue to be rung, taking a ring that came first.
+    #[cfg(test)]
+    pub(crate) async fn rung(&self) {
+        self.wake.notified().await;
     }
 
     /// The jobs no run shows changed.
@@ -723,6 +754,8 @@ struct PassInputs {
     blocked_by: Option<TranscodeBlock>,
     workers: Vec<WorkerInputs>,
     holding_elsewhere: Vec<String>,
+    /// The executors a trial holds, sorted.
+    trialing: Vec<String>,
 }
 
 /// The part of a worker's view a dispatch pass decides from.
@@ -1608,6 +1641,37 @@ impl AppUseCase {
     /// for it.
     pub fn ring_transcode_queue(&self) {
         self.services.config.transcode_queue.ring();
+    }
+
+    /// Hold `executor_id` for a trial of Expert arguments, as the dispatcher
+    /// sees it: refused while a job runs there or the worker holds one
+    /// Scryer did not give it, and while another trial holds it. Decided
+    /// with the queue lock held, so no job starts there in between; the
+    /// slot lets go when it is dropped.
+    pub(crate) async fn hold_transcode_trial_slot(
+        &self,
+        executor_id: &str,
+    ) -> Result<crate::transcoding::trials::TrialSlot, crate::transcoding::trials::TrialUnavailable>
+    {
+        use crate::transcoding::trials::{TrialSlot, TrialUnavailable};
+        let queue = self.transcode_queue();
+        let state = queue.state.lock().await;
+        let running = state
+            .active
+            .iter()
+            .filter_map(|id| state.jobs.get(id))
+            .any(|job| {
+                job.state == TranscodeJobState::Running
+                    && job.worker_id.as_deref() == Some(executor_id)
+            });
+        if running || state.holding_elsewhere.contains(executor_id) {
+            return Err(TrialUnavailable::BusyWithJob);
+        }
+        if !queue.trials().insert(executor_id.to_string()) {
+            return Err(TrialUnavailable::BusyWithTrial);
+        }
+        drop(state);
+        Ok(TrialSlot::new(queue, executor_id))
     }
 
     async fn require_transcode_job_admin(&self, actor: &User) -> AppResult<()> {
@@ -3539,6 +3603,7 @@ impl AppUseCase {
         let views = self.transcode_worker_views_for_dispatch().await?;
         let mut holding_elsewhere: Vec<String> = state.holding_elsewhere.iter().cloned().collect();
         holding_elsewhere.sort_unstable();
+        let trialing = queue.trialing();
         let mut inputs = PassInputs {
             version: state.version,
             allowed: allowance.allowed,
@@ -3555,6 +3620,7 @@ impl AppUseCase {
                 })
                 .collect(),
             holding_elsewhere,
+            trialing,
         };
         if state.last_pass.as_ref() == Some(&inputs) {
             return Ok((allowance.changes_at, Vec::new(), false));
@@ -3659,7 +3725,9 @@ impl AppUseCase {
         let eligible: Vec<&TranscodeWorkerView> = views
             .iter()
             .filter(|view| {
-                worker_eligible(view) && !state.holding_elsewhere.contains(&view.worker.id)
+                worker_eligible(view)
+                    && !state.holding_elsewhere.contains(&view.worker.id)
+                    && !inputs.trialing.contains(&view.worker.id)
             })
             .collect();
         let depths_by_id: HashMap<String, Arc<plan::EncoderDepths>> = inputs
@@ -4914,6 +4982,7 @@ impl AppUseCase {
             .filter_map(|job| job.worker_id.as_deref())
             .collect();
         let queue = self.transcode_queue();
+        let trialing = queue.trialing();
         Ok(self
             .transcode_worker_views_for_dispatch()
             .await?
@@ -4923,6 +4992,7 @@ impl AppUseCase {
                 worker_eligible(view)
                     && (!free_now || !state.holding_elsewhere.contains(id))
                     && (!free_now || !busy.contains(id))
+                    && (!free_now || !trialing.iter().any(|trial| trial == id))
                     && failed_on.is_none_or(|on| !on.contains(id))
                     && cannot_on.is_none_or(|on| !on.contains(id))
             })
