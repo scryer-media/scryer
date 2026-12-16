@@ -137,6 +137,9 @@ struct Codec {
     inflater: Option<flate2::Decompress>,
 }
 
+/// A frame's timestamp in ns and its payload hash.
+type TimedHash = (Option<i64>, [u8; 32]);
+
 impl Codec {
     fn of(t: &TrackEntry) -> Codec {
         Codec {
@@ -152,7 +155,7 @@ impl Codec {
         b: &Block,
         scale: u64,
         limit: u64,
-    ) -> Result<Vec<(Option<i64>, [u8; 32])>, Option<DecodeFailure>> {
+    ) -> Result<Vec<TimedHash>, Option<DecodeFailure>> {
         let mut stored = Vec::new();
         frames(b, self.default_duration_ns, scale, |ts, _, data| {
             stored.push((ts, data.to_vec()));

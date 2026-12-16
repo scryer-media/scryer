@@ -603,14 +603,12 @@ impl MediaFileRepository for MockMediaFileRepo {
             return Err(AppError::Repository(message));
         }
         let produced_from = |existing: Option<&TitleMediaFile>| {
-            existing
-                .and_then(|file| file.source.clone())
-                .or_else(|| {
-                    input
-                        .produced_from
-                        .as_ref()
-                        .map(|source| Box::new(source.facts.clone()))
-                })
+            existing.and_then(|file| file.source.clone()).or_else(|| {
+                input
+                    .produced_from
+                    .as_ref()
+                    .map(|source| Box::new(source.facts.clone()))
+            })
         };
         let mut files = self.store.lock().await;
         if let Some(existing) = files

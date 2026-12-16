@@ -150,10 +150,7 @@ pub fn audio_phase<R: Read + Seek>(
     // The first packet at or after the latest cue the demuxer may land on.
     let mut landed: Option<usize> = None;
     let mut first_ts: Option<i64> = None;
-    loop {
-        let Some(block) = reader.next_block().map_err(unreadable)? else {
-            break;
-        };
+    while let Some(block) = reader.next_block().map_err(unreadable)? {
         if block.track != number || block.ts < from_ts {
             continue;
         }

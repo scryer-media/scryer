@@ -201,7 +201,7 @@ pub fn mp4_edges<R: Read + io::Seek>(
         timestamp_scale: 1,
         ..TrackEdges::default()
     };
-    let Ok(mut packets) = mediaprobe::packets(source, "mp4", &crate::tap::packet_options(limits))
+    let Ok(packets) = mediaprobe::packets(source, "mp4", &crate::tap::packet_options(limits))
     else {
         return Ok(edges);
     };
@@ -219,7 +219,7 @@ pub fn mp4_edges<R: Read + io::Seek>(
             ))
         })
         .collect();
-    while let Some(packet) = packets.next() {
+    for packet in packets {
         let Ok(packet) = packet else {
             return Ok(TrackEdges {
                 timestamp_scale: 1,

@@ -1095,7 +1095,7 @@ fn timed_frames(times: &[i64], seed: u64) -> Vec<SynthPacket> {
 fn a_seam_inside_the_slow_part_of_a_mixed_rate_source_joins() {
     // 24 fps declared, then a stretch at 12 fps: segment 1 is cut inside
     // the slow stretch, so the seam's step is one slow frame.
-    let fast: Vec<i64> = (0..24).map(|i| frame_ts(i)).collect();
+    let fast: Vec<i64> = (0..24).map(frame_ts).collect();
     let slow_start = fast[23] + 83;
     let slow: Vec<i64> = (0..24).map(|i| slow_start + i * 83).collect();
     let (first_half, second_half) = slow.split_at(12);
@@ -1112,7 +1112,7 @@ fn a_seam_inside_the_slow_part_of_a_mixed_rate_source_joins() {
 
 #[test]
 fn a_lost_frame_in_the_slow_part_of_a_mixed_rate_source_is_refused() {
-    let fast: Vec<i64> = (0..24).map(|i| frame_ts(i)).collect();
+    let fast: Vec<i64> = (0..24).map(frame_ts).collect();
     let slow_start = fast[23] + 83;
     let slow: Vec<i64> = (0..24).map(|i| slow_start + i * 83).collect();
     let segment0: Vec<i64> = fast.iter().chain(&slow[..12]).copied().collect();
