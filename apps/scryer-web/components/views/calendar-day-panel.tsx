@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -49,7 +50,7 @@ export function CalendarDayPanel({
     maxHeight: number;
   } | null>(null);
 
-  useLayoutEffect(() => {
+  const placePanel = useCallback(() => {
     const panel = panelRef.current;
     const { body, cell } = panelElements(calendar, dateKey);
     if (!panel || !body || !cell) {
@@ -78,7 +79,11 @@ export function CalendarDayPanel({
       bounds.height - PANEL_INSET * 2,
       window.innerHeight * 0.7,
     );
-    const height = Math.min(panel.scrollHeight, maxHeight);
+    const list = panel.lastElementChild;
+    const natural = list
+      ? panel.offsetHeight - list.clientHeight + list.scrollHeight
+      : panel.offsetHeight;
+    const height = Math.min(natural, maxHeight);
     const top = Math.max(ceiling, Math.min(day.top, floor - height));
     setPlace({
       left: left - origin.left,
@@ -87,6 +92,8 @@ export function CalendarDayPanel({
       maxHeight,
     });
   }, [calendar, dateKey, onClose]);
+
+  useLayoutEffect(() => placePanel(), [placePanel]);
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -110,14 +117,20 @@ export function CalendarDayPanel({
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     window.addEventListener("resize", onClose);
-    body?.addEventListener("scroll", onClose);
+    // Scrolling away closes the panel. The calendar also moves its own scroll
+    // position as it settles, and then the panel only follows its day.
+    body?.addEventListener("wheel", onClose, { passive: true });
+    body?.addEventListener("touchmove", onClose, { passive: true });
+    body?.addEventListener("scroll", placePanel);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", onClose);
-      body?.removeEventListener("scroll", onClose);
+      body?.removeEventListener("wheel", onClose);
+      body?.removeEventListener("touchmove", onClose);
+      body?.removeEventListener("scroll", placePanel);
     };
-  }, [calendar, dateKey, onClose]);
+  }, [calendar, dateKey, onClose, placePanel]);
 
   const [year, month, day] = dateKey.split("-").map(Number);
   const label = new Intl.DateTimeFormat(t("calendar.locale"), {
@@ -132,7 +145,7 @@ export function CalendarDayPanel({
       role="dialog"
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="fc-scryer-day-panel"
+      className="fc-scryer-day-panel is-condensed"
       style={place ?? { visibility: "hidden", width: PANEL_WIDTH }}
     >
       <div className="fc-scryer-day-panel-header">

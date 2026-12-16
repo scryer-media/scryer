@@ -1680,15 +1680,15 @@ body {
   overscroll-behavior: contain;
   padding: 0.15rem 0.5rem 0.5rem;
 }
-/* The calendar's own tiles, one line each, at the same size on a phone. */
-.fc-scryer .fc-scryer-day-panel .fc-scryer-event {
+/* One line per tile: the month view's days and a day's full list. */
+.fc-scryer .is-condensed .fc-scryer-event {
   display: block;
   flex: none;
   margin-top: 0;
 }
 /* Fading a whole stack of tiles makes it hard to read, so an unmonitored one
    is a quiet tint here with full-strength text. */
-.fc-scryer .fc-scryer-day-panel .fc-scryer-event.is-unmonitored {
+.fc-scryer .is-condensed .fc-scryer-event.is-unmonitored {
   background: color-mix(
     in srgb,
     var(--scryer-event-color, #3b82f6) 18%,
@@ -1696,7 +1696,7 @@ body {
   );
   opacity: 1;
 }
-.fc-scryer .fc-scryer-day-panel .fc-scryer-event.is-unmonitored:hover {
+.fc-scryer .is-condensed .fc-scryer-event.is-unmonitored:hover {
   background: color-mix(
     in srgb,
     var(--scryer-event-color, #3b82f6) 30%,
@@ -1705,53 +1705,78 @@ body {
   filter: none;
 }
 .fc-scryer
-  .fc-scryer-day-panel
+  .is-condensed
   .is-unmonitored
   :is(.fc-scryer-event-title, .fc-scryer-event-badge, .fc-scryer-event-time) {
   color: var(--popover-foreground);
   text-shadow: none;
 }
-.fc-scryer .fc-scryer-day-panel .is-unmonitored .fc-scryer-event-badge {
+.fc-scryer .is-condensed .is-unmonitored .fc-scryer-event-badge {
   background: color-mix(in srgb, var(--popover-foreground) 12%, transparent);
 }
-.fc-scryer
-  .fc-scryer-day-panel
-  .fc-scryer-event-monitoring-icon.is-unmonitored {
+.fc-scryer .is-condensed .fc-scryer-event-monitoring-icon.is-unmonitored {
   color: var(--muted-foreground);
 }
-.fc-scryer .fc-scryer-day-panel .fc-scryer-event:focus-visible {
+.fc-scryer .is-condensed .fc-scryer-event:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-.fc-scryer .fc-scryer-day-panel .fc-scryer-event-card {
+.fc-scryer .is-condensed .fc-scryer-event-card {
   align-items: center;
   display: flex;
+  flex: 1 1 auto;
   gap: 8px;
   padding: 7px 8px 7px 12px;
 }
-.fc-scryer .fc-scryer-day-panel .fc-scryer-event-title-row {
+.fc-scryer .is-condensed .fc-scryer-event-title-row {
   align-items: center;
   flex: 1 1 auto;
   gap: 6px;
   margin-bottom: 0;
 }
-.fc-scryer .fc-scryer-day-panel .fc-scryer-event-monitoring-icon {
+.fc-scryer .is-condensed .fc-scryer-event-monitoring-icon {
   margin-top: 0;
 }
-.fc-scryer .fc-scryer-day-panel .fc-scryer-event-monitoring-icon svg {
+.fc-scryer .is-condensed .fc-scryer-event-monitoring-icon svg {
   height: 12px;
   width: 12px;
 }
-.fc-scryer .fc-scryer-day-panel .fc-scryer-event-title {
+.fc-scryer .is-condensed .fc-scryer-event-title {
   display: block;
   font-size: 12.5px;
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.fc-scryer .fc-scryer-day-panel .fc-scryer-event-meta {
+.fc-scryer .is-condensed .fc-scryer-event-meta {
   display: flex;
   flex: none;
+}
+/* In a narrow day the title keeps the room; the preview has the rest. */
+.fc-scryer .is-condensed .fc-scryer-event {
+  container-type: inline-size;
+}
+@container (max-width: 190px) {
+  .fc-scryer .is-condensed .fc-scryer-event-card {
+    gap: 5px;
+    padding: 6px 6px 6px 10px;
+  }
+  .fc-scryer .is-condensed .fc-scryer-event-monitoring-icon,
+  .fc-scryer .is-condensed .fc-scryer-event-badge:not(:first-child),
+  .fc-scryer .is-condensed .fc-scryer-event-time {
+    display: none;
+  }
+  .fc-scryer .is-condensed .fc-scryer-event-title {
+    font-size: 12px;
+  }
+  .fc-scryer .is-condensed .fc-scryer-event-badge {
+    padding: 1px 4px;
+  }
+}
+@container (max-width: 125px) {
+  .fc-scryer .is-condensed .fc-scryer-event-meta {
+    display: none;
+  }
 }
 .fc-scryer-hover-card {
   animation: fc-scryer-hover-card-in 120ms ease-out;

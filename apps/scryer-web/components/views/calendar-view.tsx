@@ -885,10 +885,13 @@ export function CalendarView({
       if ((dayEventCounts.get(formatDateKey(arg.date)) ?? 0) > 0) {
         classes.push("has-events");
       }
-      if (arg.view.type === "dayGridMonth") classes.push("is-month");
+      if (arg.view.type === "dayGridMonth") {
+        classes.push("is-month");
+        if (!isMobile) classes.push("is-condensed");
+      }
       return classes.join(" ");
     },
-    [dayEventCounts],
+    [dayEventCounts, isMobile],
   );
 
   const calendarButtons = useMemo(
@@ -955,7 +958,7 @@ export function CalendarView({
       dayGridMonth: {
         fixedWeekCount: !isMobile,
         showNonCurrentDates: true,
-        dayMaxEvents: isMobile ? 1 : 3,
+        dayMaxEvents: isMobile ? 1 : 6,
       },
       dayGridWeek: {
         dayMaxEvents: false,
