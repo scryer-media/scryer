@@ -9,17 +9,11 @@ const RELEASE_0_23_4: &str = include_str!("../../scryer/src/db/migrations/0377_r
 pub(crate) const TRANSCODE_DISC_JOBS: &str =
     include_str!("../../scryer/src/db/migrations/0380_transcode_disc_jobs.sql");
 
-/// The SQLite migration that gives a transcode profile its kind and Expert
-/// arguments, applied after the `transcode_profiles` section above.
-pub(crate) const TRANSCODE_PROFILE_KIND: &str =
-    include_str!("../../scryer/src/db/migrations/0382_transcode_profile_kind.sql");
-
-/// The statements that build the transcode profile tables as they stand:
-/// the `transcode_profiles` section, then [`TRANSCODE_PROFILE_KIND`].
+/// The statements of the `transcode_profiles` section, which build the
+/// transcode profile tables.
 pub(crate) fn transcode_profile_statements() -> impl Iterator<Item = &'static str> {
     section("transcode_profiles")
         .split(';')
-        .chain(TRANSCODE_PROFILE_KIND.split(';'))
         .map(str::trim)
         .filter(|statement| !statement.is_empty())
 }

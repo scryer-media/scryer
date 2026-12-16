@@ -851,17 +851,22 @@ CREATE TABLE media_file_sources (
 
 -- section: transcode_profiles
 
--- Saved transcode profiles: how a file is converted, at one of three levels
--- of detail. The video and audio settings are JSON, and NULL means that part of
--- the file is copied unchanged. `revision` rises when what the profile
--- produces changes, so a produced file records the revision it was made with.
+-- Saved transcode profiles: how a file is converted. `kind` is encode, or
+-- remux (a Blu-ray disc's title copied into one Matroska file). Only an Encode
+-- profile has a level, one of three levels of detail, and an Expert one keeps
+-- its own ffmpeg arguments in expert_json. The video and audio settings are
+-- JSON, and NULL means that part of the file is copied unchanged. `revision`
+-- rises when what the profile produces changes, so a produced file records the
+-- revision it was made with.
 CREATE TABLE transcode_profiles (
     id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL,
+    kind TEXT NOT NULL,
     encoder TEXT NOT NULL,
-    level TEXT NOT NULL,
+    level TEXT,
     video_json TEXT,
     audio_json TEXT,
+    expert_json TEXT,
     revision INTEGER NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
