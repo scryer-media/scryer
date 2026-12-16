@@ -15944,7 +15944,6 @@ const de: LocaleDictionary = {
     "Scryer unterscheidet Anime und Animation von Realfilm und ergänzt die Abstimmung, die der Encoder für diese Art von Bild selbst anbietet. Qualität, Rate und Geschwindigkeit bleiben wie eingestellt.",
   "transcoding.help.qualityScale":
     "10 ist die höchste Qualität und die größte Datei.",
-  "transcoding.help.audioOpus": "Audio wird als Opus kodiert.",
   "transcoding.help.resolution":
     "„Wie Quelle“ behält die ursprüngliche Bildgröße bei.",
   "transcoding.help.simpleVideo":
@@ -15987,6 +15986,18 @@ const de: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "GPU bevorzugen",
   "transcoding.hardware.GPU_ONLY": "GPU erforderlich",
   "transcoding.hardware.CPU_ONLY": "Nur CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Audiospuren werden als {{format}} kodiert.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Die ursprünglichen Audiospuren bleiben erhalten, und eine Stereospur in {{format}} wird hinzugefügt.",
+  "transcoding.expert.argumentsBlank":
+    "Dies ist ohne Argumente eingeschaltet. Geben Sie die ffmpeg-Argumente ein, oder schalten Sie es aus.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Änderungen an diesem Profil verwerfen?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Ihre nicht gespeicherten Änderungen an diesem Profil gehen verloren.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU-Encoder können kein Dolby Vision schreiben, daher wird mit „GPU erforderlich“ eine Mediendatei mit Dolby Vision abgelehnt.",
   "transcoding.gpu.byContentOnCpu":
     "Gilt nur, wenn die Kodierung auf der CPU läuft, mit SVT-AV1 oder x265.",
   "transcoding.gpu.eightBitOnCpu":

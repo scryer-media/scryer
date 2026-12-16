@@ -15754,7 +15754,6 @@ const sr: LocaleDictionary = {
   "transcoding.help.byContent":
     "Scryer разликује аниме и анимацију од играног садржаја и додаје сопствено подешавање кодера за ту врсту слике. Квалитет, проток и брзина остају како су подешени.",
   "transcoding.help.qualityScale": "10 је највиши квалитет и највећа датотека.",
-  "transcoding.help.audioOpus": "Звук се кодира у Opus.",
   "transcoding.help.resolution":
     "Опција „Исто као извор“ задржава оригиналну величину кадра.",
   "transcoding.help.simpleVideo":
@@ -15796,6 +15795,17 @@ const sr: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Предност GPU-у",
   "transcoding.hardware.GPU_ONLY": "Захтевај GPU",
   "transcoding.hardware.CPU_ONLY": "Само CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Звучни записи се кодирају у {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Оригинални звучни записи се задржавају и додаје се стерео запис у {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Укључено је без аргумената. Унесите ffmpeg аргументе или га искључите.",
+  "transcoding.profile.confirmDiscardTitle": "Одбацити измене овог профила?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Несачуване измене овог профила биће изгубљене.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU кодери не могу да упишу Dolby Vision, па се уз Захтевај GPU медијска датотека са Dolby Vision одбија.",
   "transcoding.gpu.byContentOnCpu":
     "Важи само када се кодирање ради на CPU-у, са SVT-AV1 или x265.",
   "transcoding.gpu.eightBitOnCpu":

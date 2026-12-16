@@ -15729,7 +15729,6 @@ const ja: LocaleDictionary = {
     "Scryer はアニメやアニメーションを実写と見分け、その種類の映像向けにエンコーダーが用意しているチューニングを加えます。品質、レート、速度は設定どおりのままです。",
   "transcoding.help.qualityScale":
     "10 が最高品質で、ファイルも最大になります。",
-  "transcoding.help.audioOpus": "音声は Opus でエンコードされます。",
   "transcoding.help.resolution":
     "「元と同じ」を選ぶと元のフレームサイズを保ちます。",
   "transcoding.help.simpleVideo":
@@ -15771,6 +15770,18 @@ const ja: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "GPU を優先",
   "transcoding.hardware.GPU_ONLY": "GPU 必須",
   "transcoding.hardware.CPU_ONLY": "CPU のみ",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "音声トラックは {{format}} でエンコードされます。",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "元の音声トラックはそのまま残り、{{format}} のステレオトラックが追加されます。",
+  "transcoding.expert.argumentsBlank":
+    "オンになっていますが引数がありません。ffmpeg の引数を入力するか、オフにしてください。",
+  "transcoding.profile.confirmDiscardTitle":
+    "このプロファイルの変更を破棄しますか？",
+  "transcoding.profile.confirmDiscardDescription":
+    "このプロファイルの保存されていない変更は失われます。",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU エンコーダーは Dolby Vision を書き込めないため、GPU 必須では Dolby Vision を含むメディアファイルは拒否されます。",
   "transcoding.gpu.byContentOnCpu":
     "SVT-AV1 または x265 による CPU でのエンコードにのみ適用されます。",
   "transcoding.gpu.eightBitOnCpu":

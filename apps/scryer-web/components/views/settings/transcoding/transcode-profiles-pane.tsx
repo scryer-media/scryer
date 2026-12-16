@@ -35,16 +35,20 @@ import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
 import {
   TRANSCODE_ENCODERS,
   draftFromTranscodeProfile,
+  effectiveTranscodeProfileDraft,
   emptyTranscodeProfileDraft,
-  normalizeTranscodeProfileDraft,
   transcodeAudioSummary,
+  transcodeDraftChanged,
   transcodeProfileInput,
   transcodeVideoSummary,
   type AudioDraft,
   type TranscodeProfileDraft,
   type VideoDraft,
 } from "@/lib/utils/transcode-profile-form";
-import { TranscodeProfileEditor } from "./transcode-profile-editor";
+import {
+  TranscodeProfileEditor,
+  type BlankArguments,
+} from "./transcode-profile-editor";
 
 const SECTION_CLASS =
   "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
@@ -117,6 +121,14 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
     useState<readonly TranscodeEncoder[]>(TRANSCODE_ENCODERS);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<TranscodeProfileDraft | null>(null);
+  // The draft as the editor opened it, to tell whether it was changed.
+  const [draftStart, setDraftStart] = useState<TranscodeProfileDraft | null>(
+    null,
+  );
+  // A draft waiting for the open one's changes to be discarded.
+  const [pendingDraft, setPendingDraft] =
+    useState<TranscodeProfileDraft | null>(null);
+  const [blankArguments, setBlankArguments] = useState<BlankArguments>(null);
   const [saving, setSaving] = useState(false);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<TranscodeProfile | null>(null);
@@ -147,41 +159,52 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
     void load();
   }, [load]);
 
-  const change = (patch: Partial<TranscodeProfileDraft>) =>
-    setDraft((current) =>
-      current
-        ? normalizeTranscodeProfileDraft({ ...current, ...patch })
-        : current,
-    );
+  // The stored draft keeps every level's values; the editor and the input
+  // read it through `effectiveTranscodeProfileDraft`.
+  const change = (patch: Partial<TranscodeProfileDraft>) => {
+    setBlankArguments(null);
+    setDraft((current) => (current ? { ...current, ...patch } : current));
+  };
   const changeVideo = (patch: Partial<VideoDraft>) =>
     setDraft((current) =>
-      current
-        ? normalizeTranscodeProfileDraft({
-            ...current,
-            video: { ...current.video, ...patch },
-          })
-        : current,
+      current ? { ...current, video: { ...current.video, ...patch } } : current,
     );
   const changeAudio = (patch: Partial<AudioDraft>) =>
     setDraft((current) =>
-      current
-        ? normalizeTranscodeProfileDraft({
-            ...current,
-            audio: { ...current.audio, ...patch },
-          })
-        : current,
+      current ? { ...current, audio: { ...current.audio, ...patch } } : current,
     );
 
-  const openEditor = (next: TranscodeProfileDraft) => {
+  const showEditor = (next: TranscodeProfileDraft | null) => {
     setEditorError(null);
+    setBlankArguments(null);
     setDraft(next);
+    setDraftStart(next);
+  };
+  const openEditor = (next: TranscodeProfileDraft) => {
+    if (draft && draftStart && transcodeDraftChanged(draftStart, draft)) {
+      setPendingDraft(next);
+      return;
+    }
+    showEditor(next);
   };
 
   const save = async () => {
     if (!draft) return;
     const built = transcodeProfileInput(draft);
     if (!built.ok) {
-      setEditorError(t("transcoding.profile.nothingEncoded"));
+      setBlankArguments(
+        built.problem === "VIDEO_ARGUMENTS_BLANK"
+          ? "video"
+          : built.problem === "AUDIO_ARGUMENTS_BLANK"
+            ? "audio"
+            : null,
+      );
+      // A blank Expert side is named at its field.
+      setEditorError(
+        built.problem === "NOTHING_ENCODED"
+          ? t("transcoding.profile.nothingEncoded")
+          : null,
+      );
       return;
     }
     setSaving(true);
@@ -198,7 +221,7 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
             .mutation(createTranscodeProfileMutation, { input: built.input })
             .toPromise();
       if (error) throw error;
-      setDraft(null);
+      showEditor(null);
       setGlobalStatus(t("transcoding.profile.saved"), { level: "SUCCESS" });
       // What uses each profile is only in the table's query.
       await load();
@@ -224,6 +247,9 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
         (current ?? []).filter((profile) => profile.id !== removedId),
       );
       setDeleting(null);
+      // The profile being edited is gone; so is its editor.
+      if (draft?.id === removedId) showEditor(null);
+      if (pendingDraft?.id === removedId) setPendingDraft(null);
     } catch (error) {
       setDeleting(null);
       setGlobalStatus(
@@ -358,7 +384,8 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
 
       {draft ? (
         <TranscodeProfileEditor
-          draft={draft}
+          draft={effectiveTranscodeProfileDraft(draft)}
+          blankArguments={blankArguments}
           encoders={TRANSCODE_ENCODERS.filter(
             (encoder) =>
               encodersOffered.includes(encoder) ||
@@ -373,10 +400,7 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
           onChangeVideo={changeVideo}
           onChangeAudio={changeAudio}
           onSave={() => void save()}
-          onCancel={() => {
-            setDraft(null);
-            setEditorError(null);
-          }}
+          onCancel={() => showEditor(null)}
         />
       ) : (
         <div className="flex justify-center">
@@ -390,6 +414,21 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
         </div>
       )}
 
+      <ConfirmDialog
+        open={pendingDraft !== null}
+        title={t("transcoding.profile.confirmDiscardTitle")}
+        description={t("transcoding.profile.confirmDiscardDescription")}
+        confirmLabel={t("label.discard")}
+        cancelLabel={t("label.cancel")}
+        contentId="settings-transcoding-profile-discard"
+        confirmButtonId="settings-transcoding-profile-discard-confirm"
+        cancelButtonId="settings-transcoding-profile-discard-cancel"
+        onConfirm={() => {
+          showEditor(pendingDraft);
+          setPendingDraft(null);
+        }}
+        onCancel={() => setPendingDraft(null)}
+      />
       <ConfirmDialog
         open={deleting !== null}
         title={t("transcoding.profile.deleteTitle", {

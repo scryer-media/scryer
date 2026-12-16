@@ -16084,7 +16084,6 @@ const el: LocaleDictionary = {
     "Το Scryer ξεχωρίζει τα anime και τα κινούμενα σχέδια από τη ζωντανή δράση και προσθέτει τις ρυθμίσεις του κωδικοποιητή για αυτό το είδος εικόνας. Η ποιότητα, ο ρυθμός και η ταχύτητα μένουν όπως έχουν οριστεί.",
   "transcoding.help.qualityScale":
     "Το 10 είναι η υψηλότερη ποιότητα και το μεγαλύτερο αρχείο.",
-  "transcoding.help.audioOpus": "Ο ήχος κωδικοποιείται σε Opus.",
   "transcoding.help.resolution":
     "Η επιλογή «Ίδιο με την πηγή» διατηρεί το αρχικό μέγεθος καρέ.",
   "transcoding.help.simpleVideo":
@@ -16126,6 +16125,18 @@ const el: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Προτίμηση GPU",
   "transcoding.hardware.GPU_ONLY": "Απαίτηση GPU",
   "transcoding.hardware.CPU_ONLY": "Μόνο CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Τα κομμάτια ήχου κωδικοποιούνται σε {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Τα αρχικά κομμάτια ήχου διατηρούνται και προστίθεται ένα στερεοφωνικό κομμάτι σε {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Είναι ενεργοποιημένο χωρίς ορίσματα. Εισαγάγετε τα ορίσματα ffmpeg ή απενεργοποιήστε το.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Απόρριψη των αλλαγών σε αυτό το προφίλ;",
+  "transcoding.profile.confirmDiscardDescription":
+    "Οι μη αποθηκευμένες αλλαγές σας σε αυτό το προφίλ θα χαθούν.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Οι κωδικοποιητές GPU δεν μπορούν να γράψουν Dolby Vision, οπότε με την Απαίτηση GPU ένα αρχείο πολυμέσων με Dolby Vision απορρίπτεται.",
   "transcoding.gpu.byContentOnCpu":
     "Ισχύει μόνο όταν η κωδικοποίηση γίνεται στη CPU, με SVT-AV1 ή x265.",
   "transcoding.gpu.eightBitOnCpu":

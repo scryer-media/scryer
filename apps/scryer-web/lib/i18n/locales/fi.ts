@@ -15691,7 +15691,6 @@ const fi: LocaleDictionary = {
   "transcoding.help.byContent":
     "Scryer erottaa animen ja animaation näytellystä kuvasta ja lisää kooderin oman virityksen sellaiselle kuvalle. Laatu, bittinopeus ja nopeus pysyvät asetettuina.",
   "transcoding.help.qualityScale": "10 on korkein laatu ja suurin tiedosto.",
-  "transcoding.help.audioOpus": "Ääni koodataan Opus-muotoon.",
   "transcoding.help.resolution":
     "Sama kuin lähde säilyttää alkuperäisen kuvakoon.",
   "transcoding.help.simpleVideo":
@@ -15733,6 +15732,18 @@ const fi: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Suosi GPU:ta",
   "transcoding.hardware.GPU_ONLY": "Vaadi GPU",
   "transcoding.hardware.CPU_ONLY": "Vain CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Ääniraidat koodataan {{format}}-muotoon.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Alkuperäiset ääniraidat säilytetään, ja lisätään {{format}}-muotoinen stereoraita.",
+  "transcoding.expert.argumentsBlank":
+    "Tämä on päällä ilman argumentteja. Anna sen ffmpeg-argumentit tai kytke se pois päältä.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Hylätäänkö tämän profiilin muutokset?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Tämän profiilin tallentamattomat muutokset menetetään.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU-kooderit eivät osaa kirjoittaa Dolby Visionia, joten Vaadi GPU -asetuksella Dolby Vision -mediatiedosto hylätään.",
   "transcoding.gpu.byContentOnCpu":
     "Pätee vain, kun koodaus tehdään suorittimella SVT-AV1:llä tai x265:llä.",
   "transcoding.gpu.eightBitOnCpu":

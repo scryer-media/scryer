@@ -15894,7 +15894,6 @@ const ru: LocaleDictionary = {
     "Scryer отличает аниме и анимацию от игрового видео и добавляет настройку, которую кодировщик предусматривает для такого изображения. Качество, битрейт и скорость остаются заданными.",
   "transcoding.help.qualityScale":
     "10 — наивысшее качество и самый большой файл.",
-  "transcoding.help.audioOpus": "Звук кодируется в Opus.",
   "transcoding.help.resolution":
     "«Как в источнике» сохраняет исходный размер кадра.",
   "transcoding.help.simpleVideo":
@@ -15937,6 +15936,18 @@ const ru: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Предпочитать GPU",
   "transcoding.hardware.GPU_ONLY": "Требовать GPU",
   "transcoding.hardware.CPU_ONLY": "Только CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Звуковые дорожки кодируются в {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Исходные звуковые дорожки сохраняются, и добавляется стереодорожка в {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Включено без аргументов. Введите аргументы ffmpeg или выключите.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Отменить изменения этого профиля?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Несохранённые изменения этого профиля будут потеряны.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Кодировщики GPU не умеют записывать Dolby Vision, поэтому с параметром «Требовать GPU» медиафайл с Dolby Vision отклоняется.",
   "transcoding.gpu.byContentOnCpu":
     "Действует, только когда кодирование идёт на CPU, с SVT-AV1 или x265.",
   "transcoding.gpu.eightBitOnCpu":

@@ -39,6 +39,7 @@ import {
   hdrChoicesFor,
   offeredOnHardware,
   resolutionsFor,
+  simpleGpuNoteKeys,
   transcodeExpertInput,
   videoFormatsFor,
   type AudioDraft,
@@ -49,6 +50,9 @@ import {
 import { TranscodeExpertCommand } from "./transcode-expert-command";
 
 export const EDITOR_ID = "settings-transcoding-profile-editor";
+
+/** The Expert side refused at Save for being on with no arguments. */
+export type BlankArguments = "video" | "audio" | null;
 
 const SECTION_CLASS =
   "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
@@ -272,6 +276,7 @@ function FactsBlock({
 
 export function TranscodeProfileEditor({
   draft,
+  blankArguments,
   encoders,
   disabled,
   saving,
@@ -283,6 +288,7 @@ export function TranscodeProfileEditor({
   onCancel,
 }: {
   draft: TranscodeProfileDraft;
+  blankArguments: BlankArguments;
   encoders: readonly TranscodeEncoder[];
   disabled: boolean;
   saving: boolean;
@@ -363,8 +369,16 @@ export function TranscodeProfileEditor({
                   label={t("transcoding.field.hardware")}
                   help={t("transcoding.help.hardware")}
                   value={video.hardware}
-                  options={hardwareChoicesFor(draft.encoder, level)}
+                  options={hardwareChoicesFor(draft.encoder)}
                   optionLabel={(value) => t(`transcoding.hardware.${value}`)}
+                  optionNote={
+                    simple
+                      ? (value) =>
+                          simpleGpuNoteKeys(value)
+                            .map((key) => t(key))
+                            .join(" ") || null
+                      : undefined
+                  }
                   disabled={disabled}
                   onChange={(hardware) => onChangeVideo({ hardware })}
                 />
@@ -415,6 +429,12 @@ export function TranscodeProfileEditor({
                   >
                     <Textarea
                       id={id("video-arguments")}
+                      aria-invalid={blankArguments === "video" || undefined}
+                      aria-describedby={
+                        blankArguments === "video"
+                          ? id("video-arguments-blank")
+                          : undefined
+                      }
                       className={ARGUMENTS_CLASS}
                       rows={3}
                       spellCheck={false}
@@ -424,6 +444,15 @@ export function TranscodeProfileEditor({
                         onChange({ videoArguments: event.target.value })
                       }
                     />
+                    {blankArguments === "video" ? (
+                      <p
+                        id={id("video-arguments-blank")}
+                        role="alert"
+                        className="mt-2 text-sm text-destructive"
+                      >
+                        {t("transcoding.expert.argumentsBlank")}
+                      </p>
+                    ) : null}
                   </Field>
                 ) : (
                   <VideoFields
@@ -448,6 +477,12 @@ export function TranscodeProfileEditor({
                   >
                     <Textarea
                       id={id("audio-arguments")}
+                      aria-invalid={blankArguments === "audio" || undefined}
+                      aria-describedby={
+                        blankArguments === "audio"
+                          ? id("audio-arguments-blank")
+                          : undefined
+                      }
                       className={ARGUMENTS_CLASS}
                       rows={1}
                       spellCheck={false}
@@ -457,6 +492,15 @@ export function TranscodeProfileEditor({
                         onChange({ audioArguments: event.target.value })
                       }
                     />
+                    {blankArguments === "audio" ? (
+                      <p
+                        id={id("audio-arguments-blank")}
+                        role="alert"
+                        className="mt-2 text-sm text-destructive"
+                      >
+                        {t("transcoding.expert.argumentsBlank")}
+                      </p>
+                    ) : null}
                   </Field>
                 ) : (
                   <AudioFields
@@ -469,6 +513,7 @@ export function TranscodeProfileEditor({
               </SwitchPanel>
               {expert ? (
                 <TranscodeExpertCommand
+                  key={draft.id ?? "new"}
                   idPrefix={id("expert")}
                   expert={transcodeExpertInput(draft)}
                   disabled={disabled}
@@ -723,7 +768,9 @@ function AudioFields({
       <ChoiceField
         id={id("audio-action")}
         label={t("transcoding.field.audioAction")}
-        help={t("transcoding.help.audioOpus")}
+        help={t(`transcoding.help.audioAction.${audio.action}`, {
+          format: t(`transcoding.audioFormat.${audio.format}`),
+        })}
         value={audio.action}
         options={TRANSCODE_AUDIO_ACTIONS}
         optionLabel={(value) => t(`transcoding.audioAction.${value}`)}
@@ -758,7 +805,7 @@ function AudioFields({
             label={t("transcoding.field.bitratePerChannel")}
             value={audio.bitratePerChannelKbps}
             options={TRANSCODE_AUDIO_BITRATES_PER_CHANNEL_KBPS}
-            optionLabel={(value) => `${value} kbps`}
+            optionLabel={(value) => `${value} ${t("uiText.kbps")}`}
             disabled={disabled}
             onChange={(bitratePerChannelKbps) =>
               onChangeAudio({ bitratePerChannelKbps })

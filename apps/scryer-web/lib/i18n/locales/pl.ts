@@ -15866,7 +15866,6 @@ const pl: LocaleDictionary = {
   "transcoding.help.byContent":
     "Scryer odróżnia anime i animację od filmów aktorskich i dodaje własne dostrojenie kodera dla takiego obrazu. Jakość, przepływność i szybkość pozostają bez zmian.",
   "transcoding.help.qualityScale": "10 to najwyższa jakość i największy plik.",
-  "transcoding.help.audioOpus": "Dźwięk jest kodowany do formatu Opus.",
   "transcoding.help.resolution":
     "Opcja „Jak w źródle” zachowuje oryginalny rozmiar klatki.",
   "transcoding.help.simpleVideo":
@@ -15908,6 +15907,17 @@ const pl: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Preferuj GPU",
   "transcoding.hardware.GPU_ONLY": "Wymagaj GPU",
   "transcoding.hardware.CPU_ONLY": "Tylko CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Ścieżki dźwiękowe są kodowane do formatu {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Oryginalne ścieżki dźwiękowe zostają zachowane i dodawana jest ścieżka stereo w formacie {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Ta część jest włączona bez argumentów. Wpisz jej argumenty ffmpeg albo ją wyłącz.",
+  "transcoding.profile.confirmDiscardTitle": "Odrzucić zmiany w tym profilu?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Niezapisane zmiany w tym profilu zostaną utracone.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Kodery GPU nie potrafią zapisać Dolby Vision, więc przy opcji Wymagaj GPU plik multimedialny z Dolby Vision jest odrzucany.",
   "transcoding.gpu.byContentOnCpu":
     "Dotyczy tylko kodowania na CPU, za pomocą SVT-AV1 lub x265.",
   "transcoding.gpu.eightBitOnCpu":

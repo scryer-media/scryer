@@ -15731,7 +15731,6 @@ const da: LocaleDictionary = {
     "Scryer skelner anime og animation fra live action og tilføjer encoderens egen tuning for den slags billeder. Kvalitet, bitrate og hastighed forbliver som angivet.",
   "transcoding.help.qualityScale":
     "10 er den højeste kvalitet og den største fil.",
-  "transcoding.help.audioOpus": "Lyden kodes som Opus.",
   "transcoding.help.resolution":
     "Samme som kilden beholder den oprindelige billedstørrelse.",
   "transcoding.help.simpleVideo":
@@ -15773,6 +15772,18 @@ const da: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Foretræk GPU",
   "transcoding.hardware.GPU_ONLY": "Kræv GPU",
   "transcoding.hardware.CPU_ONLY": "Kun CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Lydspor kodes som {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "De oprindelige lydspor beholdes, og der tilføjes et stereospor i {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Denne er slået til uden argumenter. Angiv dens ffmpeg-argumenter, eller slå den fra.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Kassér ændringerne i denne profil?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Dine ikke-gemte ændringer i denne profil går tabt.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU-encodere kan ikke skrive Dolby Vision, så med Kræv GPU afvises en mediefil med Dolby Vision.",
   "transcoding.gpu.byContentOnCpu":
     "Gælder kun, når encodningen kører på CPU'en med SVT-AV1 eller x265.",
   "transcoding.gpu.eightBitOnCpu":

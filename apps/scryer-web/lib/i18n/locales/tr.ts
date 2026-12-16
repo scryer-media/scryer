@@ -15487,7 +15487,6 @@ const tr: LocaleDictionary = {
   "transcoding.help.byContent":
     "Scryer anime ve animasyonu canlı çekimden ayırır ve o tür görüntü için kodlayıcının kendi ince ayarını ekler. Kalite, hız denetimi ve kodlama hızı ayarlandığı gibi kalır.",
   "transcoding.help.qualityScale": "10 en yüksek kalite ve en büyük dosyadır.",
-  "transcoding.help.audioOpus": "Ses Opus olarak kodlanır.",
   "transcoding.help.resolution":
     "Kaynakla aynı seçeneği özgün kare boyutunu korur.",
   "transcoding.help.simpleVideo":
@@ -15529,6 +15528,18 @@ const tr: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "GPU'yu tercih et",
   "transcoding.hardware.GPU_ONLY": "GPU gerektir",
   "transcoding.hardware.CPU_ONLY": "Yalnızca CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Ses parçaları {{format}} olarak kodlanır.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Özgün ses parçaları korunur ve {{format}} biçiminde bir stereo parça eklenir.",
+  "transcoding.expert.argumentsBlank":
+    "Bu, bağımsız değişken olmadan açık. ffmpeg bağımsız değişkenlerini girin veya kapatın.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Bu profildeki değişiklikler atılsın mı?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Bu profilde kaydedilmemiş değişiklikleriniz kaybolacak.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU kodlayıcıları Dolby Vision yazamaz, bu yüzden GPU gerektir seçiliyken Dolby Vision içeren bir medya dosyası reddedilir.",
   "transcoding.gpu.byContentOnCpu":
     "Yalnızca kodlama CPU'da, SVT-AV1 ya da x265 ile yapıldığında geçerlidir.",
   "transcoding.gpu.eightBitOnCpu":

@@ -8,11 +8,15 @@ import {
   choicesOnHardware,
   draftFromTranscodeProfile,
   emptyTranscodeProfileDraft,
+  formatTestNumbers,
   gpuNoteKey,
   hardwareChoicesFor,
   hdrChoicesFor,
   offeredOnHardware,
-  normalizeTranscodeProfileDraft,
+  sameExpertArguments,
+  simpleGpuNoteKeys,
+  transcodeDraftChanged,
+  effectiveTranscodeProfileDraft,
   resolutionsFor,
   transcodeAudioSummary,
   transcodeExpertInput,
@@ -49,7 +53,7 @@ test("a new Simple profile sends a preset, never a scale", () => {
 });
 
 test("Intermediate sends a scale and a bitrate, and never Automatic HDR", () => {
-  const draft = normalizeTranscodeProfileDraft({
+  const draft = effectiveTranscodeProfileDraft({
     ...emptyTranscodeProfileDraft(),
     name: "Mid",
     level: "INTERMEDIATE",
@@ -101,10 +105,31 @@ test("an Encode profile with video and audio both off is refused, not saved as a
       ...base,
       name: "Nothing",
       level: "EXPERT",
-      videoArguments: "   ",
-      audioOn: true,
+      videoOn: false,
+      videoArguments: "-c:v libx265",
     }),
     { ok: false, problem: "NOTHING_ENCODED" },
+  );
+});
+
+test("an Expert side switched on with blank arguments is refused, not copied", () => {
+  const base = {
+    ...emptyTranscodeProfileDraft(),
+    name: "X",
+    level: "EXPERT" as const,
+  };
+  assert.deepEqual(transcodeProfileInput({ ...base, videoArguments: "   " }), {
+    ok: false,
+    problem: "VIDEO_ARGUMENTS_BLANK",
+  });
+  assert.deepEqual(
+    transcodeProfileInput({
+      ...base,
+      videoArguments: "-c:v libx265",
+      audioOn: true,
+      audioArguments: "",
+    }),
+    { ok: false, problem: "AUDIO_ARGUMENTS_BLANK" },
   );
 });
 
@@ -149,7 +174,7 @@ test("Expert sends its trimmed arguments and no modelled settings", () => {
 
 test("encoding in Scryer forces AV1 and drops the hardware choice", () => {
   const base = emptyTranscodeProfileDraft();
-  const draft = normalizeTranscodeProfileDraft({
+  const draft = effectiveTranscodeProfileDraft({
     ...base,
     encoder: "IN_SCRYER",
     level: "INTERMEDIATE",
@@ -159,27 +184,101 @@ test("encoding in Scryer forces AV1 and drops the hardware choice", () => {
   assert.equal(draft.video.hardware, "PREFER_GPU");
 });
 
-test("a remote worker offers every hardware choice at Intermediate, and Simple is Prefer GPU", () => {
-  assert.deepEqual(hardwareChoicesFor("REMOTE_WORKER", "INTERMEDIATE"), [
+test("a remote worker offers every hardware choice at Simple and Intermediate", () => {
+  assert.deepEqual(hardwareChoicesFor("REMOTE_WORKER"), [
     "CPU_ONLY",
     "PREFER_GPU",
     "GPU_ONLY",
   ]);
-  assert.deepEqual(hardwareChoicesFor("REMOTE_WORKER", "SIMPLE"), [
-    "PREFER_GPU",
-  ]);
   const base = emptyTranscodeProfileDraft();
-  const intermediate = normalizeTranscodeProfileDraft({
+  const simple = effectiveTranscodeProfileDraft({
     ...base,
-    level: "INTERMEDIATE",
     video: { ...base.video, hardware: "GPU_ONLY" },
   });
-  assert.equal(intermediate.video.hardware, "GPU_ONLY");
+  assert.equal(simple.video.hardware, "GPU_ONLY");
+});
+
+test("Simple's hidden settings carry their GPU notes on the hardware choice", () => {
+  assert.deepEqual(simpleGpuNoteKeys("CPU_ONLY"), []);
+  assert.deepEqual(simpleGpuNoteKeys("PREFER_GPU"), [
+    "transcoding.gpu.dolbyVisionOnCpu",
+    "transcoding.gpu.byContentOnCpu",
+    "transcoding.gpu.effortNvencOnly",
+  ]);
+  assert.deepEqual(simpleGpuNoteKeys("GPU_ONLY"), [
+    "transcoding.gpu.dolbyVisionRefusedAutomatic",
+    "transcoding.gpu.effortNvencOnly",
+  ]);
+});
+
+test("switching to Simple and back keeps the Intermediate settings", () => {
+  const base = emptyTranscodeProfileDraft();
+  const draft = {
+    ...base,
+    level: "INTERMEDIATE" as const,
+    video: {
+      ...base.video,
+      hdr: "KEEP_DROP_DOLBY_VISION" as const,
+      bitDepth: "EIGHT" as const,
+      effort: "FAST" as const,
+      byContent: false,
+      resolution: "P2160" as const,
+    },
+    audio: { ...base.audio, channels: "STEREO" as const },
+  };
+  // What Simple shows and sends is its own fixed set.
+  const simple = effectiveTranscodeProfileDraft({ ...draft, level: "SIMPLE" });
+  assert.equal(simple.video.bitDepth, "TEN");
+  assert.equal(simple.video.resolution, "SAME_AS_SOURCE");
+  const sentVideo = sent(
+    transcodeProfileInput({ ...draft, name: "S", level: "SIMPLE" }),
+  ).video as Record<string, unknown>;
+  assert.equal(sentVideo.effort, "SLOW");
+  assert.equal(sentVideo.byContent, true);
+  // The stored draft is untouched, so Intermediate reads as before.
+  const back = effectiveTranscodeProfileDraft({
+    ...draft,
+    level: "INTERMEDIATE",
+  });
+  assert.deepEqual(back.video, draft.video);
+  assert.equal(back.audio.channels, "STEREO");
+});
+
+test("a draft is changed only when it differs from where it started", () => {
+  const start = emptyTranscodeProfileDraft();
+  assert.equal(transcodeDraftChanged(start, { ...start }), false);
   assert.equal(
-    normalizeTranscodeProfileDraft({ ...intermediate, level: "SIMPLE" }).video
-      .hardware,
-    "PREFER_GPU",
+    transcodeDraftChanged(start, { ...start, name: "Lantern" }),
+    true,
   );
+  // Key order does not count as a change.
+  const { name, ...rest } = start;
+  assert.equal(transcodeDraftChanged(start, { ...rest, name }), false);
+});
+
+test("a test result belongs to the arguments it was sent with", () => {
+  const sentWith = { videoArguments: "-c:v libx265", audioArguments: null };
+  assert.equal(sameExpertArguments(sentWith, { ...sentWith }), true);
+  assert.equal(
+    sameExpertArguments(sentWith, {
+      videoArguments: "-c:v libx265 -crf 20",
+      audioArguments: null,
+    }),
+    false,
+  );
+});
+
+test("test numbers follow the locale", () => {
+  assert.deepEqual(formatTestNumbers(2400, 3.14, "en"), {
+    frames: "2,400",
+    seconds: "3.1",
+  });
+  assert.deepEqual(formatTestNumbers(2400, 3.14, "de"), {
+    frames: "2.400",
+    seconds: "3,1",
+  });
+  // App codes use an underscore; Intl wants a hyphen.
+  assert.equal(formatTestNumbers(2400, 3.14, "pt_BR").seconds, "3,1");
 });
 
 test("Require GPU does not offer what only a CPU encode does", () => {
@@ -275,7 +374,7 @@ test("resolution is a real choice: Simple up to 1080p, Intermediate 2160p", () =
     "P480",
   ]);
   const base = emptyTranscodeProfileDraft();
-  const draft = normalizeTranscodeProfileDraft({
+  const draft = effectiveTranscodeProfileDraft({
     ...base,
     level: "INTERMEDIATE",
     video: { ...base.video, resolution: "P2160" },
@@ -283,12 +382,12 @@ test("resolution is a real choice: Simple up to 1080p, Intermediate 2160p", () =
   assert.equal(draft.video.resolution, "P2160");
   // Back at Simple, 2160p is not offered.
   assert.equal(
-    normalizeTranscodeProfileDraft({ ...draft, level: "SIMPLE" }).video
+    effectiveTranscodeProfileDraft({ ...draft, level: "SIMPLE" }).video
       .resolution,
     "SAME_AS_SOURCE",
   );
   assert.equal(
-    normalizeTranscodeProfileDraft({
+    effectiveTranscodeProfileDraft({
       ...draft,
       level: "SIMPLE",
       video: { ...draft.video, resolution: "P720" },
@@ -297,9 +396,9 @@ test("resolution is a real choice: Simple up to 1080p, Intermediate 2160p", () =
   );
 });
 
-test("going back to Simple restores its fixed settings", () => {
+test("Simple reads as its fixed settings", () => {
   const base = emptyTranscodeProfileDraft();
-  const draft = normalizeTranscodeProfileDraft({
+  const draft = effectiveTranscodeProfileDraft({
     ...base,
     level: "SIMPLE",
     video: {

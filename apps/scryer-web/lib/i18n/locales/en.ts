@@ -15430,7 +15430,6 @@ const en: LocaleDictionary = {
     "Scryer tells anime and animation from live action and adds the encoder's own tuning for that kind of picture. Quality, rate and speed stay as set.",
   "transcoding.help.qualityScale":
     "10 is the highest quality and the largest file.",
-  "transcoding.help.audioOpus": "Audio is encoded as Opus.",
   "transcoding.help.resolution":
     "Same as source keeps the original frame size.",
   "transcoding.help.simpleVideo":
@@ -15472,6 +15471,17 @@ const en: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Prefer GPU",
   "transcoding.hardware.GPU_ONLY": "Require GPU",
   "transcoding.hardware.CPU_ONLY": "CPU only",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Audio tracks are encoded as {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "The original audio tracks are kept, and a stereo {{format}} track is added.",
+  "transcoding.expert.argumentsBlank":
+    "This is switched on with no arguments. Enter its ffmpeg arguments, or switch it off.",
+  "transcoding.profile.confirmDiscardTitle": "Discard changes to this profile?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Your unsaved changes to this profile will be lost.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU encoders cannot write Dolby Vision, so with Require GPU a media file with Dolby Vision is refused.",
   "transcoding.gpu.byContentOnCpu":
     "Applies only when the encode runs on the CPU, with SVT-AV1 or x265.",
   "transcoding.gpu.eightBitOnCpu":

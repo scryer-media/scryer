@@ -14151,7 +14151,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.help.byContent":
     "Scryer 会区分动漫、动画与真人内容，并加入编码器为该类画面提供的调校。质量、码率和速度保持你的设置不变。",
   "transcoding.help.qualityScale": "10 为最高质量，文件也最大。",
-  "transcoding.help.audioOpus": "音频编码为 Opus。",
   "transcoding.help.resolution": "“与来源相同”会保留原始画面尺寸。",
   "transcoding.help.simpleVideo":
     "在简单级别，HDR 会自动处理，位深和编码强度由 Scryer 选择。",
@@ -14190,6 +14189,16 @@ const zh_CN: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "优先使用 GPU",
   "transcoding.hardware.GPU_ONLY": "必须使用 GPU",
   "transcoding.hardware.CPU_ONLY": "仅 CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK": "音轨编码为 {{format}}。",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "保留原始音轨，并添加一条 {{format}} 立体声音轨。",
+  "transcoding.expert.argumentsBlank":
+    "已开启但没有参数。请输入 ffmpeg 参数，或将其关闭。",
+  "transcoding.profile.confirmDiscardTitle": "放弃对此配置的更改？",
+  "transcoding.profile.confirmDiscardDescription":
+    "您对此配置未保存的更改将会遗失。",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU 编码器无法写入 Dolby Vision，因此选择“必须使用 GPU”时，带 Dolby Vision 的媒体文件会被拒绝。",
   "transcoding.gpu.byContentOnCpu":
     "仅在使用 SVT-AV1 或 x265 于 CPU 上编码时生效。",
   "transcoding.gpu.eightBitOnCpu":
