@@ -156,6 +156,8 @@ pub struct TestContext {
     /// The worker link the app's worker use cases hold; not listening until
     /// a test starts it.
     pub transcode_link: Arc<scryer_interface_transcode_link::TranscodeLink>,
+    /// The managed ffmpeg the app sees: none until a test sets one.
+    pub managed_ffmpeg: Arc<scryer_application::transcoding::local_ffmpeg::InMemoryManagedFfmpeg>,
 }
 
 #[derive(Clone)]
@@ -1218,7 +1220,7 @@ impl TestContext {
         let indexer_artifact_resolver: Arc<dyn IndexerArtifactResolver> = Arc::new(
             AcquisitionIndexerArtifactResolver::new(
                 indexer_config_store.clone(),
-                proxy_config_store,
+                proxy_config_store.clone(),
                 staged_nzb_store.clone(),
                 staged_nzb_pipeline_limit.clone(),
             )
@@ -1310,6 +1312,9 @@ impl TestContext {
             scryer_interface_transcode_link::TranscodeLink::new()
                 .with_scratch(app_data_dir.path().join("transcode-scratch")),
         );
+        let managed_ffmpeg = Arc::new(
+            scryer_application::transcoding::local_ffmpeg::InMemoryManagedFfmpeg::new(None),
+        );
         let services = AppServices::builder(
             titles,
             shows,
@@ -1358,6 +1363,13 @@ impl TestContext {
             .with_encryption_key(db.encryption_key_state()),
         ))
         .with_transcode_worker_connections(transcode_link.clone())
+        // The local transcode worker is this package's own binary, in its
+        // hidden worker mode. Cargo names it to integration tests only.
+        .with_transcode_worker_executable(
+            option_env!("CARGO_BIN_EXE_scryer").map(std::path::PathBuf::from),
+        )
+        .with_managed_ffmpeg(managed_ffmpeg.clone())
+        .with_proxy_config_store(proxy_config_store)
         .with_transcode_assembler(Arc::new(KeepJoinedCopy {
             copies: app_data_dir.path().join(JOINED_COPIES_DIR),
         }))
@@ -1491,6 +1503,7 @@ impl TestContext {
             staged_nzb_store,
             staged_nzb_dir,
             transcode_link,
+            managed_ffmpeg,
         }
     }
 

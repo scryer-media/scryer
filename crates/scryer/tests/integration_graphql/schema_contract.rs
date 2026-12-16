@@ -884,7 +884,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "transcodeJobs",
         "transcodeJob",
         "transcodeSshHosts",
-        "transcodeSshHostProbe",
         "transcodeStorageMappings",
     ] {
         assert!(query_field_names.contains(&name), "missing query {name}");
@@ -918,8 +917,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The Expert profile editor previews the ffmpeg command its arguments
     // run in through `transcodeCommandPreview`: 250.
     assert!(query_field_names.contains(&"transcodeCommandPreview"));
+    // An SSH host runs Scryer's worker, which reports like any worker, so
+    // `transcodeSshHostProbe` goes. Scryer's own worker reads through
+    // `transcodeLocalWorker`, and profiles are offered what the machines
+    // can encode through `transcodeProfileVideoChoices`: 251.
+    assert!(!query_field_names.contains(&"transcodeSshHostProbe"));
+    assert!(query_field_names.contains(&"transcodeLocalWorker"));
+    assert!(query_field_names.contains(&"transcodeProfileVideoChoices"));
     assert_eq!(
-        query_field_count, 250,
+        query_field_count, 251,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1155,9 +1161,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "createTranscodeSshHost",
         "updateTranscodeSshHost",
         "setTranscodeSshHostEnabled",
-        "probeTranscodeSshHost",
         "removeTranscodeSshHost",
         "setTranscodeExecutorThreads",
+        "resetTranscodeSshHostWorkerKey",
     ] {
         assert!(
             mutation_field_names.contains(&name),
@@ -1244,7 +1250,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Background service status adds `serviceEvents`: subscription 18->19.
     // Activity follows the transcodes no run shows yet through
     // `waitingTranscodeJobsChanged`: 19->20.
-    assert_eq!(subscription_field_count, 20);
+    // The transcoding settings follow Scryer's own worker through
+    // `localTranscodeWorkerChanged`: 20->21.
+    assert_eq!(subscription_field_count, 21);
     // Indexer search: the query subject on the interactive-search
     // job and the unlinked grab add the types below on top of the proxies
     // census. Combined with the location-surface fold above, the totals are
@@ -2038,6 +2046,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeCommandSegment, and testing Expert arguments adds
     // TranscodeArgumentsTestPayload, TranscodeTestMachineInput and
     // TranscodeTestMachineKind: 1322.
+    // An SSH host runs Scryer's worker, so its probe goes:
+    // TranscodeSshHostProbe, TranscodeSshHostCondition and
+    // TranscodeSshScratchCheckValue (listed with the OBJECT and ENUM counts
+    // below): 1319. Scryer's own worker, the machines a profile is offered
+    // and the profiles a quality profile uses arrived without a census
+    // update: 1322.
     assert_eq!(
         public_types.len(),
         1322,
@@ -2104,7 +2118,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "JobRunQueuePayload",
         "JobRunSourceReadPayload",
         "TranscodeSshHost",
-        "TranscodeSshHostProbe",
         "TranscodeStorageMapping",
         "TranscodeWorkerParkedJob",
         "TranscodeWorkerCapabilities",
@@ -2117,7 +2130,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "TranscodeWorkerGpuDevice",
         "TranscodeWorkerHardwareProbe",
         "MediaDeclaredExtentPayload",
-        "TranscodeSshHostCondition",
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
@@ -2160,9 +2172,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"JobSubject"));
     // Saved overlay template pictures add OverlayTemplateThumbnail: 689->690.
     assert!(public_type_names.contains(&"OverlayTemplateThumbnail"));
-    // An ffmpeg a transcode run stopped that has not ended adds
-    // TranscodeLingeringFfmpeg: 690->691.
-    assert!(public_type_names.contains(&"TranscodeLingeringFfmpeg"));
+    // An ffmpeg a transcode run stopped that has not ended added
+    // TranscodeLingeringFfmpeg: 690->691. It went with the runs Scryer drove
+    // in its own process: 691->690.
+    assert!(!public_type_names.contains(&"TranscodeLingeringFfmpeg"));
     // TranscodeExpert, TranscodeProfileUsage and TranscodeProfileUser in, the
     // ffmpeg video and audio settings out: 691->692.
     for name in [
@@ -2181,7 +2194,23 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("OBJECT"), 695);
+    // An SSH host runs Scryer's worker, which reports like any worker:
+    // TranscodeSshHostProbe and TranscodeSshHostCondition go, 695->693.
+    assert!(!public_type_names.contains(&"TranscodeSshHostProbe"));
+    assert!(!public_type_names.contains(&"TranscodeSshHostCondition"));
+    // Less TranscodeLingeringFfmpeg above: 692. Scryer's own worker
+    // (TranscodeLocalWorker) and the machines a profile is offered
+    // (TranscodeVideoChoices, TranscodeVideoFormatChoice and
+    // TranscodeEncodingMachine) arrived without a census update: 696.
+    for name in [
+        "TranscodeLocalWorker",
+        "TranscodeVideoChoices",
+        "TranscodeVideoFormatChoice",
+        "TranscodeEncodingMachine",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    assert_eq!(kind_count("OBJECT"), 696);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2247,7 +2276,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "TranscodeExecutor",
         "TranscodeExecutorKindValue",
         "JobRunSourceModeValue",
-        "TranscodeSshScratchCheckValue",
         "TranscodeWorkerMediaKind",
         "TranscodeWorkerHardwareFamily",
         "TranscodeWorkerVideoEncoder",
@@ -2286,7 +2314,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"TranscodeProfileKindValue"));
     // TranscodeTestMachineKind: 308->309.
     assert!(public_type_names.contains(&"TranscodeTestMachineKind"));
-    assert_eq!(kind_count("ENUM"), 309);
+    // The SSH host probe's scratch check goes with the probe: 309->308.
+    assert!(!public_type_names.contains(&"TranscodeSshScratchCheckValue"));
+    assert_eq!(kind_count("ENUM"), 308);
     assert!(!public_type_names.contains(&"TranscodeSshForwardCheckValue"));
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);

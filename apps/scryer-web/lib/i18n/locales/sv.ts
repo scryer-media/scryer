@@ -15477,6 +15477,25 @@ const sv: LocaleDictionary = {
     "Omkodning är avstängd på den här servern av dess värd.",
   "transcoding.tab.settings": "Inställningar",
   "transcoding.tab.profiles": "Profiler",
+  "transcoding.localWorker.machineName": "Den här datorn",
+  "transcoding.localWorker.heading": "Den här datorns arbetare",
+  "transcoding.localWorker.notStarted": "Inte startad än",
+  "transcoding.localWorker.restartingAt": "Startar igen kl. {{time}}.",
+  "transcoding.localWorker.exit.ended": "Den stoppades.",
+  "transcoding.localWorker.exit.usage":
+    "Den stoppades: den avvisade argumenten som Scryer startade den med.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Den stoppades: dess tillståndsmapp kunde inte användas.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Den stoppades: dess arbetsmapp kunde inte användas.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Den stoppades: en annan arbetarprocess använder dess arbetsmapp.",
+  "transcoding.localWorker.exit.failed":
+    "Den stoppades efter ett fel. Scryers logg har detaljerna.",
+  "transcoding.localWorker.exit.killed":
+    "Den stoppades abrupt. Scryers logg har detaljerna.",
+  "transcoding.localWorker.exit.startFailed":
+    "Den kunde inte startas. Scryers logg har detaljerna.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer kan ladda ner en egen ffmpeg-version för att köra omkodningar på den här datorn. Bara Scryers signerade ffmpeg-utgåvor installeras, och var och en verifieras innan den används.",
@@ -15499,10 +15518,6 @@ const sv: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Laddar ner {{version}}: {{downloaded}} av {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Packar upp {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "En ffmpeg som Scryer stoppade ({{time}}) har inte avslutats. Inga andra jobb körs på Scryers ffmpeg förrän den har avslutats.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "En ffmpeg som Scryer stoppade ({{time}}, process {{pid}}) har inte avslutats. Inga andra jobb körs på Scryers ffmpeg förrän den har avslutats.",
   "transcoding.managedFfmpeg.lastFailure":
     "Det senaste försöket misslyckades ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Uppdatera automatiskt",
@@ -15554,8 +15569,6 @@ const sv: LocaleDictionary = {
     "Scryers ffmpeg {{version}} laddades ned men anger en äldre version än Scryer behöver, så den installerades inte.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryers ffmpeg {{version}} laddades ned men anger en äldre version än Scryer behöver, så den används inte. {{kept}} används fortfarande.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryers ffmpeg ombads att stoppa och har inte avslutats, så den här körningen avslutades utan den. Inga andra jobb körs på Scryers ffmpeg förrän den har avslutats.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunde inte installeras. Serverloggen innehåller detaljerna.",
   "transcoding.settings.addWindow": "Lägg till fönster",
@@ -15590,6 +15603,7 @@ const sv: LocaleDictionary = {
     "Omkodningsprofilen tas bort. Det går inte att ångra.",
   "transcoding.profile.deleteTitle": "Ta bort {{name}}?",
   "transcoding.profile.empty": "Inga omkodningsprofiler än.",
+  "transcoding.profile.reportedBy": "Rapporterat av {{machines}}.",
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.saved": "Omkodningsprofilen har sparats.",
   "transcoding.profile.video": "Video",
@@ -15981,7 +15995,7 @@ const sv: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Spara kvalitetsprofilen innan du väljer en omkodningsprofil för den.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Den här datorn är för liten för att koda om på. Välj en kodare som körs på en annan dator.",
+    "Kodning inuti Scryer är inte tillgänglig än. Välj en kodare som körs på en arbetare.",
   "transcoding.refusal.originalNotChosen":
     "Välj om originalfilen ska behållas eller raderas.",
   "transcoding.refusal.settingNotAtLevel":

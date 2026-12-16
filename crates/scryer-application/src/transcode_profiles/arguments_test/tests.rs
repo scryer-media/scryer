@@ -227,12 +227,28 @@ async fn a_worker_that_did_not_run_the_test_is_refused_with_its_own_code() {
 }
 
 #[tokio::test]
+async fn scryer_ffmpeg_is_tested_on_scryers_own_worker() {
+    let stand = Stand::answering(Ok(TrialEnd::Passed {
+        frames: Some(48),
+        out_time_us: Some(2_000_000),
+    }));
+    let result = test_arguments_on(
+        &stand,
+        &expert(Some("-c:v libsvtav1 -crf 28"), None),
+        TestMachine::ScryerFfmpeg,
+    )
+    .await
+    .unwrap();
+    assert!(result.passed);
+    let asked = stand.asked.lock().unwrap();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].0, "local");
+}
+
+#[tokio::test]
 async fn other_machine_kinds_and_empty_arguments_are_refused_before_any_push() {
     let stand = Stand::answering(Ok(TrialEnd::Unknown));
-    for (machine, kind) in [
-        (TestMachine::ScryerFfmpeg, "SCRYER_FFMPEG"),
-        (TestMachine::SshHost("host-1".into()), "SSH_HOST"),
-    ] {
+    for (machine, kind) in [(TestMachine::SshHost("host-1".into()), "SSH_HOST")] {
         let error = test_arguments_on(
             &stand,
             &expert(Some("-c:v libsvtav1 -crf 28"), None),

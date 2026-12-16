@@ -15424,6 +15424,25 @@ const da: LocaleDictionary = {
     "Transkodning er slået fra på denne server af dens vært.",
   "transcoding.tab.settings": "Indstillinger",
   "transcoding.tab.profiles": "Profiler",
+  "transcoding.localWorker.machineName": "Denne maskine",
+  "transcoding.localWorker.heading": "Denne maskines worker",
+  "transcoding.localWorker.notStarted": "Ikke startet endnu",
+  "transcoding.localWorker.restartingAt": "Starter igen kl. {{time}}.",
+  "transcoding.localWorker.exit.ended": "Den stoppede.",
+  "transcoding.localWorker.exit.usage":
+    "Den stoppede: den afviste de argumenter, Scryer startede den med.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Den stoppede: dens tilstandsmappe kunne ikke bruges.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Den stoppede: dens arbejdsmappe kunne ikke bruges.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Den stoppede: en anden worker-proces bruger dens arbejdsmappe.",
+  "transcoding.localWorker.exit.failed":
+    "Den stoppede efter en fejl. Scryers log har detaljerne.",
+  "transcoding.localWorker.exit.killed":
+    "Den blev stoppet brat. Scryers log har detaljerne.",
+  "transcoding.localWorker.exit.startFailed":
+    "Den kunne ikke startes. Scryers log har detaljerne.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer kan downloade sin egen ffmpeg-build til at køre transkodninger på denne maskine. Kun Scryers signerede ffmpeg-udgivelser installeres, og hver enkelt verificeres, før den bruges.",
@@ -15447,10 +15466,6 @@ const da: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Downloader {{version}}: {{downloaded}} af {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Pakker {{version}} ud…",
-  "transcoding.managedFfmpeg.lingering":
-    "En ffmpeg, som Scryer stoppede ({{time}}), er ikke afsluttet. Ingen andre job kører på Scryers ffmpeg, før den er.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "En ffmpeg, som Scryer stoppede ({{time}}, proces {{pid}}), er ikke afsluttet. Ingen andre job kører på Scryers ffmpeg, før den er.",
   "transcoding.managedFfmpeg.lastFailure":
     "Det seneste forsøg mislykkedes ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Opdater automatisk",
@@ -15502,8 +15517,6 @@ const da: LocaleDictionary = {
     "Scryers ffmpeg {{version}} blev hentet, men angiver en ældre version, end Scryer kræver, så den blev ikke installeret.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryers ffmpeg {{version}} blev hentet, men angiver en ældre version, end Scryer kræver, så den blev ikke brugt. {{kept}} bruges fortsat.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryers ffmpeg blev bedt om at stoppe og er ikke afsluttet, så denne kørsel sluttede uden den. Ingen andre job kører på Scryers ffmpeg, før den er.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunne ikke installeres. Serverloggen indeholder detaljerne.",
   "transcoding.settings.addWindow": "Tilføj tidsrum",
@@ -15538,6 +15551,7 @@ const da: LocaleDictionary = {
     "Transkodningsprofilen slettes. Dette kan ikke fortrydes.",
   "transcoding.profile.deleteTitle": "Slet {{name}}?",
   "transcoding.profile.empty": "Ingen transkodningsprofiler endnu.",
+  "transcoding.profile.reportedBy": "Rapporteret af {{machines}}.",
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.saved": "Transkodningsprofil gemt.",
   "transcoding.profile.video": "Video",
@@ -15930,7 +15944,7 @@ const da: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Gem denne kvalitetsprofil, før du vælger en transkodningsprofil til den.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Denne maskine er for lille til at transkode på. Vælg en encoder, der kører på en anden maskine.",
+    "Kodning inde i Scryer er ikke tilgængelig endnu. Vælg en encoder, der kører på en worker.",
   "transcoding.refusal.originalNotChosen":
     "Vælg, om originalfilen skal beholdes eller slettes.",
   "transcoding.refusal.settingNotAtLevel":

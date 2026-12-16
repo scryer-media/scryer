@@ -17,7 +17,6 @@
 
 use super::PHASE_PLACING;
 use crate::transcoding::local_ffmpeg;
-use crate::transcoding::ssh_hosts::dispatch as ssh_dispatch;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -228,9 +227,9 @@ pub struct TranscodeQueue {
     /// Bumped whenever the jobs no run shows change: one is queued, starts,
     /// ends, is paused or resumed, or waits for something else.
     waiting_changed: tokio::sync::watch::Sender<u64>,
-    /// The SSH hosts' runs, holds and probes.
-    pub(crate) ssh: crate::transcoding::ssh_hosts::dispatch::SshRuns,
-    /// The local ffmpeg's run, hold and probe.
+    /// The workers Scryer starts itself and keeps running.
+    pub(crate) started: crate::transcoding::started_workers::StartedWorkers,
+    /// Scryer's own worker: its supervisor, and the managed ffmpeg's install.
     pub(crate) local: crate::transcoding::local_ffmpeg::LocalRuns,
     /// The executors a trial of Expert arguments holds, by executor id: the
     /// dispatcher gives them no job until the trial lets go. Taken with the
@@ -239,7 +238,7 @@ pub struct TranscodeQueue {
     /// Set by a clean shutdown: from then on no job starts and no join
     /// begins, so nothing Scryer runs itself starts after the shutdown
     /// marked what was under way.
-    stopping: std::sync::atomic::AtomicBool,
+    pub(crate) stopping: std::sync::atomic::AtomicBool,
     /// The clean shutdown's marking of the jobs Scryer runs part of itself:
     /// done once, and awaited by every caller.
     clean_stop: tokio::sync::OnceCell<()>,
@@ -587,19 +586,6 @@ impl TranscodeQueue {
             .lock()
             .unwrap_or_else(|poison| poison.into_inner());
         proofs.get(key).is_some_and(|cell| cell.initialized())
-    }
-
-    /// Whether a choice taken for this pair found no mapped source, so a
-    /// start there reads over the link.
-    fn proof_reads_over_link(&self, key: &ProofKey) -> bool {
-        let proofs = self
-            .proofs
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        proofs
-            .get(key)
-            .and_then(|cell| cell.get())
-            .is_some_and(|choice| choice.source.is_none())
     }
 
     /// Forget choices for jobs no longer open.
@@ -1108,20 +1094,11 @@ fn state_conflict(job: &TranscodeJob) -> AppError {
 
 /// The part of the job Scryer runs in its own process that the job's
 /// stored state shows under way, as [`refusal::PHASE_FACT`] names it. The
-/// write that starts each part records it: a pass Scryer drives itself runs
-/// on [`local_ffmpeg::LOCAL_EXECUTOR_ID`] or on an SSH host, whose side
-/// stream Scryer reads in this process; a join has its output path stored
-/// and no digest yet; and a placement follows the digest's write. Passes on
-/// standalone workers run and are read there, and are not counted.
+/// write that starts each part records it: a join has its output path
+/// stored and no digest yet, and a placement follows the digest's write.
+/// Passes run on workers, Scryer's own included, and are not counted.
 pub(crate) fn in_process_phase(job: &TranscodeJob) -> Option<&'static str> {
     match job.state {
-        TranscodeJobState::Running
-            if job.worker_id.as_deref().is_some_and(|executor| {
-                local_ffmpeg::is_local(executor) || ssh_dispatch::host_of(executor).is_some()
-            }) =>
-        {
-            Some(refusal::PHASE_PASS)
-        }
         // Adding a disc's piece goes on from its progress record; a copied
         // title is placed through its import.
         TranscodeJobState::Assembling if in_remux_stage(job) && job.output_blake3.is_none() => None,
@@ -1153,7 +1130,7 @@ fn run_status_of(state: TranscodeJobState) -> JobRunStatus {
 /// The executor a dispatcher id names: an SSH host, the local ffmpeg or a
 /// worker.
 fn executor_ref(executor: &str) -> ExecutorRef {
-    match ssh_dispatch::host_of(executor) {
+    match crate::transcoding::ssh_workers::host_of(executor) {
         Some(host_id) => ExecutorRef::SshHost(host_id.to_string()),
         None if local_ffmpeg::is_local(executor) => ExecutorRef::LocalFfmpeg,
         None => ExecutorRef::Worker(executor.to_string()),
@@ -1181,30 +1158,6 @@ struct RequeueReason {
     code: String,
     facts: Vec<RefusalFact>,
     detail: Option<String>,
-}
-
-impl RequeueReason {
-    /// The reason a not-held end carries, when its code is one Scryer's SSH
-    /// route or local ffmpeg gives. A worker's own not-held end carries none.
-    fn of(end: &TranscodePassEnd, detail: Option<String>) -> Option<Self> {
-        let code = ssh_requeue_reason(Some(end.code.as_str()))?;
-        Some(Self {
-            code: code.to_string(),
-            facts: end.facts.clone(),
-            detail,
-        })
-    }
-}
-
-/// The SSH host or local ffmpeg code a queued job carries from its last
-/// run, if any.
-fn ssh_requeue_reason(reason: Option<&str>) -> Option<&'static str> {
-    let reason = reason?;
-    crate::transcoding::ssh_hosts::refusal::ALL
-        .iter()
-        .chain(local_ffmpeg::refusal::NOT_HELD)
-        .copied()
-        .find(|code| *code == reason)
 }
 
 fn held_by_allowance(reason: Option<&str>) -> bool {
@@ -1236,7 +1189,7 @@ const NAMED_GUARDS: &[&str] = &[
 ];
 
 /// Pass end codes that Activity names on their own for a job that kept
-/// failing: the worker's, and an SSH host run's.
+/// failing: the worker's.
 const NAMED_PASS_ENDS: &[&str] = &[
     "PASS_FFMPEG_FAILED",
     "PASS_STALLED",
@@ -1246,8 +1199,6 @@ const NAMED_PASS_ENDS: &[&str] = &[
     "PASS_SCRATCH_LOW",
     "PASS_WORKER_PANICKED",
     "PASS_STOP_TIMED_OUT",
-    crate::transcoding::ssh_hosts::refusal::RUN_STALLED,
-    crate::transcoding::ssh_hosts::refusal::RUN_SCRATCH_FULL,
 ];
 
 /// The outcome code a run shows: a refused pass shows the builder's guard
@@ -1454,15 +1405,14 @@ fn is_run_piece_name(name: &str) -> bool {
 
 /// Remove what the runs of an ended job left in its own scratch folder,
 /// `<scratch>/<job id>`, when no run of it can still write there: pieces and
-/// their part files by the names runs build, and run folders (`run-<n>`)
-/// by the pass files in them. A run's ledger does not know these when its
-/// executor died with Scryer. Nothing else in the folder is touched, no
+/// their part files by the names runs build. A run's ledger does not know
+/// these when its executor died with Scryer. Nothing else in the folder is touched, no
 /// unknown name is entered, and a link is never followed.
 async fn clear_ended_job_runs(scratch: Option<&Path>, job_id: &str) {
     let Some(root) = scratch else {
         return;
     };
-    if !crate::transcoding::ssh_hosts::host_ops::plain_job_id(job_id) {
+    if !crate::transcoding::driven::plain_job_id(job_id) {
         return;
     }
     let dir = root.join(job_id);
@@ -1476,15 +1426,12 @@ fn clear_ended_job_runs_blocking(dir: &Path) {
     use crate::disk::{FileInFolderRemoval, FolderFilesRemoval};
     let disk = Disk::process();
     let mut pieces: Vec<std::ffi::OsString> = Vec::new();
-    let mut runs = Vec::new();
     let listed = disk.visit_blocking(dir, |entry| {
         if let Ok(entry) = entry
             && let Some(name) = entry.path().file_name().and_then(|name| name.to_str())
         {
             if is_run_piece_name(name) {
                 pieces.push(name.into());
-            } else if local_ffmpeg::run::run_of(name).is_some() {
-                runs.push(entry.into_path());
             }
         }
         std::ops::ControlFlow::Continue(())
@@ -1492,9 +1439,6 @@ fn clear_ended_job_runs_blocking(dir: &Path) {
     if let Err(error) = listed {
         debug!(dir = %dir.display(), reason = error.reason(), error = %error, "could not list an ended transcode job's scratch folder");
         return;
-    }
-    for run in runs {
-        local_ffmpeg::run::clear_run_dir(&run);
     }
     if pieces.is_empty() {
         return;
@@ -2994,20 +2938,12 @@ impl AppUseCase {
         }
     }
 
-    /// Tell the executor running a job to stop it: a worker over its link, an
-    /// SSH host's or the local ffmpeg's run here.
+    /// Tell the worker running a job to stop it, over its link.
     fn stop_transcode_job_on(&self, executor: &str, job_id: &str) {
-        match ssh_dispatch::host_of(executor) {
-            Some(host_id) => self.transcode_queue().ssh.stop(host_id, job_id),
-            None if local_ffmpeg::is_local(executor) => {
-                self.transcode_queue().local.stop(job_id);
-            }
-            None => self
-                .services
-                .config
-                .transcode_worker_connections
-                .stop_transcode_job(executor, job_id),
-        }
+        self.services
+            .config
+            .transcode_worker_connections
+            .stop_transcode_job(executor, job_id);
     }
 
     /// Take a job off its worker and put it back in the queue, keeping its
@@ -3468,8 +3404,12 @@ impl AppUseCase {
             let stop = stop.child_token();
             tokio::spawn(async move { app.run_transcode_source_watch(stop).await })
         };
+        if let Err(error) = self.reconcile_ssh_workers().await {
+            warn!(error = %error, "could not start the SSH hosts' transcode workers");
+        }
         self.run_transcode_dispatch_loop(stop).await;
         watch.abort();
+        self.stop_started_workers().await;
     }
 
     async fn run_transcode_dispatch_loop(&self, stop: CancellationToken) {
@@ -3502,6 +3442,9 @@ impl AppUseCase {
         if self.transcoding_disabled_by_environment() {
             return Ok(None);
         }
+        // The local worker runs while it is wanted, jobs queued or not.
+        let local = self.local_worker_wanted().await?;
+        let _ = self.sync_local_worker(local);
         // Read once, with the lock released, by the first round that would
         // start a job.
         let queue = self.transcode_queue();
@@ -3653,6 +3596,9 @@ impl AppUseCase {
         // Running and paused jobs first: they decide which workers are busy.
         let mut active: Vec<String> = state.active.iter().cloned().collect();
         active.sort_unstable();
+        // Workers Scryer started again with new settings: their runs ended
+        // by Scryer's hand.
+        let restarted = queue.started.take_restarted();
         for job_id in active {
             let Some(job) = state.jobs.get(&job_id).cloned() else {
                 continue;
@@ -3660,21 +3606,17 @@ impl AppUseCase {
             match job.state {
                 TranscodeJobState::Running => {
                     let worker = job.worker_id.as_deref().and_then(|id| views_by_id.get(id));
+                    // A worker Scryer stopped or started again is not in
+                    // the views or was restarted: its run goes back with no
+                    // loss counted.
                     let gone = worker.is_none_or(|view| {
-                        view.worker.revoked_at.is_some() || view.status == WorkerStatus::Revoked
-                    });
-                    let ssh_run_lost = job.worker_id.as_deref().is_some_and(|executor| {
-                        ssh_dispatch::host_of(executor)
-                            .is_some_and(|host_id| !queue.ssh.runs(host_id, &job.id))
-                            || (local_ffmpeg::is_local(executor) && !queue.local.runs(&job.id))
+                        view.worker.revoked_at.is_some()
+                            || view.status == WorkerStatus::Revoked
+                            || restarted.contains(&view.worker.id)
                     });
                     if gone {
-                        info!(job_id = %job.id, "a transcode job's worker was removed or revoked; it goes back to the queue");
+                        info!(job_id = %job.id, "a transcode job's worker was removed, revoked, stopped or started again; it goes back to the queue");
                         self.requeue_transcode_job(&mut state, &job.id, true)
-                            .await?;
-                    } else if ssh_run_lost {
-                        info!(job_id = %job.id, "a transcode job's run on an SSH host or Scryer's own ffmpeg is no longer held by this Scryer; it goes back to the queue");
-                        self.requeue_transcode_job(&mut state, &job.id, false)
                             .await?;
                     } else if !allowance.allowed {
                         let reason = match allowance.blocked_by {
@@ -3858,20 +3800,12 @@ impl AppUseCase {
                 });
             let failed_on = state.failed_on.get(&job_id);
             let cannot_on = state.cannot_on.get(&job_id);
-            // An SSH host that cannot open a forward runs only jobs whose
-            // source is mapped there.
-            let forward_blocked = |worker: &str| {
-                ssh_dispatch::host_of(worker).is_some_and(|host_id| {
-                    queue.ssh.link_blocked(host_id) && reads_over_link(&queue, job, worker)
-                })
-            };
             let free = || {
                 capable
                     .workers
                     .iter()
                     .filter(|(worker, _)| !busy.contains(worker))
                     .filter(|(worker, _)| cannot_on.is_none_or(|on| !on.contains(worker)))
-                    .filter(|(worker, _)| !forward_blocked(worker))
                     .map(|(worker, encoder)| (worker.as_str(), *encoder))
             };
             // A job whose pass failed on a worker goes to another one when
@@ -3958,23 +3892,7 @@ impl AppUseCase {
                 busy.insert(worker_id);
                 continue;
             }
-            // A job whose last run an SSH host lost or could not start
-            // shows why until a run starts again.
-            #[allow(clippy::blocks_in_conditions)]
-            let waiting_for = if let Some(reason) = ssh_requeue_reason(job.reason.as_deref()) {
-                reason
-            } else if {
-                let mut able = capable
-                    .workers
-                    .iter()
-                    .filter(|(worker, _)| cannot_on.is_none_or(|on| !on.contains(worker)))
-                    .peekable();
-                able.peek().is_some() && able.all(|(worker, _)| forward_blocked(worker))
-            } {
-                // Only hosts that cannot open a forward could run it, and it
-                // reads its source over the link.
-                crate::transcoding::ssh_hosts::refusal::FORWARD_UNAVAILABLE
-            } else if eligible.is_empty() {
+            let waiting_for = if eligible.is_empty() {
                 refusal::WAITING_FOR_WORKER
             } else if capable.lacks_only_fix_level {
                 refusal::WAITING_FOR_FFMPEG_FIX
@@ -4143,10 +4061,6 @@ impl AppUseCase {
             job_id: job.id.clone(),
             run: job.run,
         });
-        if ssh_requeue_reason(job.reason.as_deref()).is_some() {
-            // The words went with the run that did not hold.
-            job.detail = None;
-        }
         job.reason = None;
         job.reason_facts.clear();
         job.started_at.get_or_insert_with(Utc::now);
@@ -4248,11 +4162,7 @@ impl AppUseCase {
             .await;
         }
         info!(job_id = %job_id, worker_id = %view.worker.id, run = start.run, "gave a transcode job to a worker");
-        if let Some(host_id) = ssh_dispatch::host_of(&view.worker.id) {
-            self.start_ssh_transcode_job(host_id, start);
-        } else if local_ffmpeg::is_local(&view.worker.id) {
-            self.start_local_transcode_job(start);
-        } else if !self
+        if !self
             .services
             .config
             .transcode_worker_connections
@@ -4263,35 +4173,6 @@ impl AppUseCase {
             debug!(job_id = %job_id, worker_id = %view.worker.id, "no control stream took a transcode job");
         }
         Ok(())
-    }
-
-    /// Keep the arguments a run Scryer drives built, in the record of that
-    /// run: one write, kept only while the job is still on that run.
-    pub(crate) async fn record_transcode_arguments(
-        &self,
-        job_id: &str,
-        run: u32,
-        arguments: Vec<String>,
-    ) {
-        let kept = crate::transcoding::record::RunArguments::bounded(run, arguments);
-        match self
-            .services
-            .config
-            .transcode_jobs
-            .set_record_arguments(job_id, &kept)
-            .await
-        {
-            Ok(true) => {}
-            Ok(false) => {
-                debug!(
-                    job_id,
-                    run, "a later transcode run superseded this run's arguments"
-                );
-            }
-            Err(error) => {
-                warn!(job_id, run, error = %error, "could not write a transcode run's arguments");
-            }
-        }
     }
 
     /// Keep what a worker reported running for `run` beside the record of
@@ -4331,41 +4212,6 @@ impl AppUseCase {
         worker_id: &str,
         job: &TranscodeJob,
     ) -> AppResult<Option<(TranscodePass, ExecutorThreads, WorkerCheckIn)>> {
-        if let Some(host_id) = ssh_dispatch::host_of(worker_id) {
-            let queue = self.transcode_queue();
-            let depths = queue.encoder_depths(worker_id).unwrap_or_default();
-            let Some((pass, check_in)) = queue.ssh.check_in(host_id).and_then(|check_in| {
-                plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
-                    .map(|encoder| worker_pass_on(job, encoder, &check_in))
-                    .filter(|pass| pass.read_by(&check_in))
-                    .map(|pass| (pass, check_in))
-            }) else {
-                return Ok(None);
-            };
-            let threads = self
-                .services
-                .config
-                .transcode_executors
-                .get_ssh_host(host_id)
-                .await?
-                .map(|host| host.cpu_threads)
-                .unwrap_or_default();
-            return Ok(Some((pass, threads, check_in)));
-        }
-        if local_ffmpeg::is_local(worker_id) {
-            let queue = self.transcode_queue();
-            let depths = queue.encoder_depths(worker_id).unwrap_or_default();
-            let Some((pass, check_in)) = queue.local.check_in().and_then(|check_in| {
-                plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
-                    .map(|encoder| worker_pass_on(job, encoder, &check_in))
-                    .filter(|pass| pass.read_by(&check_in))
-                    .map(|pass| (pass, check_in))
-            }) else {
-                return Ok(None);
-            };
-            let threads = self.local_ffmpeg_threads().await?;
-            return Ok(Some((pass, threads, check_in)));
-        }
         let Some(worker) = self
             .services
             .config
@@ -4473,8 +4319,8 @@ impl AppUseCase {
         job: &mut TranscodeJob,
         worker_id: &str,
     ) -> Option<MappedSource> {
-        // The local ffmpeg reads the source where Scryer stores it, and a
-        // disc's clips are read only through Scryer.
+        // Scryer's own worker reads the source over its link, as it has no
+        // storage mappings, and a disc's clips are read only through Scryer.
         if local_ffmpeg::is_local(worker_id) || job.disc.is_some() {
             return None;
         }
@@ -4869,22 +4715,8 @@ impl AppUseCase {
                 })
             }
             TranscodePassOutcome::NotHeld => {
-                // A run its SSH host or Scryer's own ffmpeg lost counts
-                // toward the losses in a row a job is let have.
-                match RequeueReason::of(&end, detail) {
-                    Some(why) if run_losses::counts_as_lost(&why) => {
-                        self.requeue_lost_run(&mut state, job_id, false, why)
-                            .await?
-                    }
-                    Some(why) => {
-                        self.requeue_transcode_job_for(&mut state, job_id, false, Some(why))
-                            .await?
-                    }
-                    None => {
-                        self.requeue_transcode_job_for(&mut state, job_id, false, None)
-                            .await?
-                    }
-                }
+                self.requeue_transcode_job_for(&mut state, job_id, false, None)
+                    .await?;
                 Ok(TranscodeRunAnswer::Drop {
                     job_id: job_id.to_string(),
                 })
@@ -5320,39 +5152,6 @@ impl AppUseCase {
         }
     }
 
-    /// A pass Scryer drives itself on `executor` (its own ffmpeg or an SSH
-    /// host) panicked in this process: the job fails, once, if it still runs
-    /// there.
-    pub(crate) async fn driven_transcode_run_panicked(
-        &self,
-        executor: &str,
-        job_id: &str,
-        detail: String,
-    ) {
-        warn!(job_id, executor, panic = %detail, "a transcode pass Scryer drives itself panicked; the job fails");
-        let queue = self.transcode_queue();
-        let mut state = queue.state.lock().await;
-        let runs_here = state.jobs.get(job_id).is_some_and(|job| {
-            job.worker_id.as_deref() == Some(executor)
-                && in_process_phase(job) == Some(refusal::PHASE_PASS)
-        });
-        if runs_here
-            && let Err(error) = self
-                .end_transcode_job(
-                    &mut state,
-                    job_id,
-                    TranscodeJobState::Failed,
-                    Some(refusal::RUN_PANICKED),
-                    vec![RefusalFact::new(refusal::PHASE_FACT, refusal::PHASE_PASS)],
-                    bounded_detail(&detail),
-                    "the transcode pass stopped unexpectedly",
-                )
-                .await
-        {
-            warn!(job_id, error = %error, "could not fail a transcode job whose pass panicked");
-        }
-    }
-
     /// A clean shutdown. From here on no job starts and no join begins, and
     /// each job Scryer is running part of itself is marked, so the next start
     /// takes it up again instead of failing it as one Scryer died under.
@@ -5406,6 +5205,9 @@ impl AppUseCase {
                 }
             })
             .await;
+        // Scryer's own worker is asked to stop and given the time it needs
+        // to end its passes, so none is counted against its job as a crash.
+        self.stop_local_worker().await;
         // What the last changes queued to remove from scratch is done before
         // Scryer exits, unless the volume stalls.
         if tokio::time::timeout(scratch_tidy::SHUTDOWN_TIDY_WAIT, queue.scratch_tidied())
@@ -6153,40 +5955,6 @@ impl AppUseCase {
         }
     }
 
-    /// Of `job_ids`, those this Scryer stores as jobs that have ended: no run
-    /// of them can start or resume. An id this Scryer does not store is left
-    /// out, so nothing is decided about another Scryer's job. One read of
-    /// the open jobs in memory and one batched read of the store.
-    pub(crate) async fn ended_transcode_jobs(
-        &self,
-        job_ids: &[String],
-    ) -> AppResult<std::collections::HashSet<String>> {
-        if job_ids.is_empty() {
-            return Ok(std::collections::HashSet::new());
-        }
-        let queue = self.transcode_queue();
-        let open: std::collections::HashSet<String> = {
-            let mut state = queue.state.lock().await;
-            self.load_transcode_queue(&mut state).await?;
-            job_ids
-                .iter()
-                .filter(|id| state.jobs.contains_key(id.as_str()))
-                .cloned()
-                .collect()
-        };
-        let stored = self
-            .services
-            .config
-            .transcode_jobs
-            .subjects(job_ids)
-            .await?;
-        Ok(stored
-            .into_iter()
-            .map(|subject| subject.job_id)
-            .filter(|id| !open.contains(id))
-            .collect())
-    }
-
     /// Verify a joined job's file and place it in the library. The job stays
     /// open while it is placed; it ends placed, or failed with the original
     /// left as it was. A job that ended meanwhile is left as it ended.
@@ -6412,20 +6180,6 @@ fn source_read_of(used: &TranscodeSourceUse) -> Option<JobRunSourceRead> {
     })
 }
 
-/// Whether a start of `job` on `worker_id` is known to read its source over
-/// the link: its choice there, kept or taken, found no mapped source.
-fn reads_over_link(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> bool {
-    match job
-        .ledger
-        .mapped
-        .as_ref()
-        .filter(|choice| choice.worker_id == worker_id)
-    {
-        Some(choice) => choice.source.is_none(),
-        None => queue.proof_reads_over_link(&(job.id.clone(), worker_id.to_string())),
-    }
-}
-
 /// Whether a start of `job` on `worker_id` still needs its mapped-source
 /// choice taken.
 fn needs_proof(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> bool {
@@ -6441,9 +6195,9 @@ fn needs_proof(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> b
 }
 
 /// The record of the run `job` starts with `pass` on `executor_id`. A run
-/// Scryer drives adds its arguments once it has built them; a worker's run
-/// takes its arguments and its ffmpeg from the worker's report, and until
-/// then says it is awaiting it.
+/// Scryer drives on an SSH host adds its arguments once it has built them; a
+/// worker's run, Scryer's own included, takes its arguments and its ffmpeg
+/// from the worker's report, and until then says it is awaiting it.
 fn transcode_run_record(
     job: &TranscodeJob,
     executor_id: &str,
@@ -6452,15 +6206,15 @@ fn transcode_run_record(
 ) -> TranscodeRecord {
     let executor = RecordExecutor::of(executor_id);
     let encoder = pass.video.as_ref().map(|video| video.encoder);
-    let (input, tool) = if executor == RecordExecutor::RemoteWorker {
-        (
-            EncoderInput::awaiting_report(pass),
-            ToolIdentity::of(executor, encoder, None),
-        )
-    } else {
+    let (input, tool) = if executor == RecordExecutor::SshHost {
         (
             EncoderInput::run_by_scryer(pass),
             ToolIdentity::of(executor, encoder, check_in),
+        )
+    } else {
+        (
+            EncoderInput::awaiting_report(pass),
+            ToolIdentity::of(executor, encoder, None),
         )
     };
     TranscodeRecord::of_run(&job.plan, job.run, pass, input, tool)
@@ -6673,11 +6427,7 @@ mod tests {
         use scryer_transcode_link::messages::PassEnd;
         let worker_ends: Vec<&str> = PassEnd::ALL.iter().map(|end| end.code()).collect();
         for code in NAMED_PASS_ENDS {
-            assert!(
-                worker_ends.contains(code)
-                    || crate::transcoding::ssh_hosts::refusal::ALL.contains(code),
-                "{code}"
-            );
+            assert!(worker_ends.contains(code), "{code}");
             assert!(
                 ![
                     "PASS_DONE",
@@ -6702,14 +6452,6 @@ mod tests {
         assert_eq!(
             run_outcome_reason(Some(refusal::PASS_FAILED), &facts("PASS_STALLED")).as_deref(),
             Some("PASS_STALLED")
-        );
-        assert_eq!(
-            run_outcome_reason(
-                Some(refusal::PASS_FAILED),
-                &facts(crate::transcoding::ssh_hosts::refusal::RUN_SCRATCH_FULL)
-            )
-            .as_deref(),
-            Some(crate::transcoding::ssh_hosts::refusal::RUN_SCRATCH_FULL)
         );
         // An end Activity does not name, a newer worker's, shows the reason.
         assert_eq!(

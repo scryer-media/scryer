@@ -1,18 +1,16 @@
 //! A real Blu-ray folder imported end to end, by hand: the completed
 //! download's import reads the disc and queues its disc job, the dispatcher
-//! gives the job to Scryer's own ffmpeg, each play item's copy is joined into
-//! the title's file, and the import places it. Ignored, and skipped unless
-//! these are set:
+//! gives the job to Scryer's own worker (this package's binary, started as
+//! "transcode on this machine" starts it, with Scryer's own ffmpeg), each
+//! play item's copy is joined into the title's file with the shipped join,
+//! and the import places it. Ignored, and skipped unless these are set:
 //!
 //! - `SCRYER_DISC_E2E_ROOT`: the completed download's folder, which holds the
 //!   disc folder (the directory with `BDMV`). Only read; the test makes no
 //!   file under it and refuses any import from it.
 //! - `SCRYER_DISC_E2E_FFMPEG`: the ffmpeg Scryer manages.
-//! - `SCRYER_DISC_E2E_JOIN`: the `disc_join_shim` example of
-//!   `scryer-interface-transcode-link`, which runs the shipped join (this
-//!   crate cannot link it).
 //! - `SCRYER_DISC_E2E_OUT`: an empty folder for the library, Scryer's
-//!   scratch and the report.
+//!   scratch and the report. It must not be under `/Volumes/Media`.
 //!
 //! Optional: `SCRYER_DISC_E2E_PROFILE` (`remux`, the default, or `av1`),
 //! `SCRYER_DISC_E2E_RUNTIME_MINUTES` (the movie's runtime, default 135),
@@ -30,17 +28,53 @@
 //! its frame count, every seam's video step and audio gap, Dolby Vision on
 //! every frame, and its chapter times. That report is `inspect.json`.
 
-use super::*;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+use async_trait::async_trait;
+use scryer_application::testing::AppUseCaseTestExt;
+use scryer_application::transcode_profiles::{
+    TranscodeEffort, TranscodeEncoder, TranscodeHdr, TranscodeLevel, TranscodeOriginal,
+    TranscodeProfileDraft, TranscodeProfileKind, TranscodeVideo,
+};
+use scryer_application::transcoding::jobs::disc::{DiscRemux, DiscStage, DiscTrackKind};
+use scryer_application::transcoding::jobs::resume::{
+    CutSideEnds, OpusGrid, PhaseAsk, PhaseMiss, PieceReadFailure, SegmentTimes, TrackMark,
+};
+use scryer_application::transcoding::jobs::{
+    AssembledFile, AssemblyFailure, AssemblyRequest, DiscAppendFailure, DiscAppendRequest,
+    DiscAppended, TranscodeAssembler, TranscodeJob, TranscodeJobQuery, TranscodeJobState,
+};
+use scryer_application::transcoding::local_ffmpeg::{LOCAL_FFMPEG_ENABLED_KEY, ManagedFfmpeg};
+use scryer_application::{
+    AcquisitionScopeState, AcquisitionScopeStateRepository, AcquisitionScopeStatus, AppError,
+    AppResult, ClientJobLocator, DownloadClient, DownloadClientAddRequest, DownloadGrabResult,
+    DownloadRegistryRepository, DownloadSourceKind, DownloadSubmission, DownloadSubmissionPurpose,
+    DownloadSubmissionRepository, FileImporter, ImportRepository, LibraryRepository,
+    LibraryRootDraft, ManualImportCandidateMapping, ManualImportExecutionResult,
+    ManualImportRequestPayload, MediaFileRepository, ObservationResolution, ObservedClientJob,
+    SaveQualityProfileSettings, SubmissionScope, TitleRepository,
+};
+use scryer_domain::{CompletedDownload, Id, MediaFacet, NewDownloadClientConfig, NewTitle};
+use scryer_infrastructure_sql::types::SettingDefinitionSeed;
+use scryer_infrastructure_workflow::workflow::file_importer::FsFileImporter;
+use scryer_infrastructure_workflow::workflow::stores::{
+    DownloadRegistryStore, DownloadSubmissionStore, ImportStore,
+};
+use scryer_interface_transcode_link::MatroskaJoinAssembler;
+use scryer_interface_transcode_link::link::accept::ServeLimits;
+use serde_json::Value;
+use tokio::net::TcpListener;
+use tokio_util::sync::CancellationToken;
+
+use crate::common::TestContext;
 
 #[path = "disc_e2e_inspect.rs"]
 mod inspect;
 
-use crate::transcoding::jobs::{
-    AssembledFile, AssemblyFailure, AssemblyRequest, DiscAppendFailure, DiscAppendFault,
-    DiscAppendRequest, DiscAppended, TranscodeAssembler, TranscodeJob, TranscodeJobState,
-};
+/// The tree this test may never write under.
+const MEDIA_VOLUME: &str = "/Volumes/Media";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
@@ -51,7 +85,6 @@ enum Mode {
 struct Env {
     root: PathBuf,
     ffmpeg: PathBuf,
-    join: PathBuf,
     out: PathBuf,
     mode: Mode,
     runtime_minutes: i32,
@@ -73,7 +106,6 @@ fn env() -> Option<Env> {
     Some(Env {
         root: var("SCRYER_DISC_E2E_ROOT")?,
         ffmpeg: var("SCRYER_DISC_E2E_FFMPEG")?,
-        join: var("SCRYER_DISC_E2E_JOIN")?,
         out: var("SCRYER_DISC_E2E_OUT")?,
         mode: match std::env::var("SCRYER_DISC_E2E_PROFILE").as_deref() {
             Ok("av1") => Mode::Av1,
@@ -88,6 +120,15 @@ fn env() -> Option<Env> {
         reference: var("SCRYER_DISC_E2E_REFERENCE"),
         bound: Duration::from_secs(number("SCRYER_DISC_E2E_HOURS", 8) * 3600),
     })
+}
+
+/// Refuses an output folder under the media volume, by its spelling alone.
+fn refuse_media_volume(out: &Path) {
+    assert!(
+        out.is_absolute() && !out.starts_with(MEDIA_VOLUME),
+        "SCRYER_DISC_E2E_OUT must be an absolute path outside {MEDIA_VOLUME}: {}",
+        out.display()
+    );
 }
 
 /// Every file under `root`, by path relative to it: its size and its
@@ -122,12 +163,47 @@ fn manifest(root: &Path) -> std::collections::BTreeMap<String, (u64, u128)> {
     found
 }
 
+/// The completed download, as the client reports it; it submits nothing.
+struct DiscDownload {
+    completed: CompletedDownload,
+}
+
+#[async_trait]
+impl DownloadClient for DiscDownload {
+    async fn submit_download(
+        &self,
+        _request: &DownloadClientAddRequest,
+    ) -> AppResult<DownloadGrabResult> {
+        Err(AppError::Repository(
+            "the end-to-end download client submits nothing".to_string(),
+        ))
+    }
+
+    async fn list_completed_downloads(&self) -> AppResult<Vec<CompletedDownload>> {
+        Ok(vec![self.completed.clone()])
+    }
+
+    async fn get_completed_download_for_source(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> AppResult<Option<CompletedDownload>> {
+        Ok((self.completed.client_id == client_id
+            && self.completed.client_type == client_type
+            && self.completed.download_client_item_id == download_client_item_id)
+            .then(|| self.completed.clone()))
+    }
+}
+
 /// Moves and hard-links on one volume and never copies, so a title of tens
 /// of gigabytes is not read whole. Refuses every file under the disc's
 /// download, which an import of a disc must never place, move or remove.
+/// Snapshots are the shipped importer's.
 struct NoCopyImporter {
     download: PathBuf,
     scratch: PathBuf,
+    snapshots: FsFileImporter,
 }
 
 impl NoCopyImporter {
@@ -142,41 +218,13 @@ impl NoCopyImporter {
     }
 }
 
-/// The size, identity and a BLAKE3 of the first mebibyte.
-fn sampled_snapshot(path: &Path) -> AppResult<scryer_domain::ImportSourceSnapshot> {
-    use std::io::Read as _;
-    use std::os::unix::fs::MetadataExt as _;
-    let metadata =
-        std::fs::metadata(path).map_err(|error| AppError::Repository(error.to_string()))?;
-    let mut sample = Vec::new();
-    std::fs::File::open(path)
-        .and_then(|file| file.take(1 << 20).read_to_end(&mut sample))
-        .map_err(|error| AppError::Repository(error.to_string()))?;
-    Ok(scryer_domain::ImportSourceSnapshot {
-        identity: scryer_domain::ImportSourceIdentity {
-            file: scryer_domain::ImportFileIdentity {
-                len: metadata.len(),
-                modified: metadata.modified().ok(),
-                dev: metadata.dev(),
-                ino: metadata.ino(),
-            },
-            kind: scryer_domain::ImportSourceIdentityKind::Regular,
-        },
-        proof: scryer_domain::ImportContentProof {
-            size_bytes: metadata.len(),
-            sample_bytes: sample.len() as u64,
-            sample_blake3: blake3::hash(&sample).to_hex().to_string(),
-        },
-    })
-}
-
-#[async_trait::async_trait]
+#[async_trait]
 impl FileImporter for NoCopyImporter {
     async fn snapshot_import_source(
         &self,
         source: &Path,
     ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
-        sampled_snapshot(source)
+        self.snapshots.snapshot_import_source(source).await
     }
 
     async fn import_file(
@@ -187,9 +235,8 @@ impl FileImporter for NoCopyImporter {
         expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
     ) -> AppResult<scryer_domain::ImportFileResult> {
         self.refuse_download(source)?;
-        if let Some(expected) = expected_source
-            && &sampled_snapshot(source)? != expected
-        {
+        let snapshot = self.snapshots.snapshot_import_source(source).await?;
+        if expected_source.is_some_and(|expected| *expected != snapshot) {
             return Err(AppError::Repository(format!(
                 "import source changed after validation: {}",
                 source.display()
@@ -202,7 +249,6 @@ impl FileImporter for NoCopyImporter {
         // As the shipped importer places a file on the same volume: a hard
         // link, and for a move a guard the import later removes the source
         // with.
-        let snapshot = sampled_snapshot(source)?;
         std::fs::hard_link(source, dest)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         let size_bytes = std::fs::metadata(dest).map_or(0, |metadata| metadata.len());
@@ -253,175 +299,75 @@ impl FileImporter for NoCopyImporter {
     }
 }
 
-/// The shipped join, run as the `disc_join_shim` command; each call's wall
-/// time is kept.
-struct ShimAssembler {
-    join: PathBuf,
-    work: PathBuf,
+/// The shipped join; each join's wall time is kept.
+#[derive(Default)]
+struct TimedJoin {
     calls: std::sync::Mutex<Vec<(String, Duration)>>,
 }
 
-impl ShimAssembler {
-    async fn run(&self, what: String, args: Vec<std::ffi::OsString>) -> Result<String, String> {
-        let started = Instant::now();
-        let output = tokio::process::Command::new(&self.join)
-            .args(&args)
-            .kill_on_drop(true)
-            .output()
-            .await
-            .map_err(|error| format!("the join command did not run: {error}"))?;
-        self.calls
-            .lock()
-            .unwrap()
-            .push((what.clone(), started.elapsed()));
-        let line = String::from_utf8_lossy(&output.stdout).trim().to_string();
+impl TimedJoin {
+    fn record<T, E: std::fmt::Debug>(&self, what: String, started: Instant, result: &Result<T, E>) {
+        let took = started.elapsed();
         eprintln!(
-            "[e2e] join {what}: {line} ({:.1}s){}",
-            started.elapsed().as_secs_f64(),
-            if output.status.success() {
-                String::new()
-            } else {
-                format!(" stderr: {}", String::from_utf8_lossy(&output.stderr))
+            "[e2e] join {what} ({:.1}s){}",
+            took.as_secs_f64(),
+            match result {
+                Ok(_) => String::new(),
+                Err(error) => format!(": {error:?}"),
             }
         );
-        if output.status.success() {
-            Ok(line)
-        } else {
-            Err(format!(
-                "the join command failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            ))
-        }
+        self.calls.lock().unwrap().push((what, took));
     }
 }
 
-fn finished_file(words: &[&str]) -> Option<AssembledFile> {
-    Some(AssembledFile {
-        size: words.first()?.parse().ok()?,
-        blake3: (*words.get(1)?).to_string(),
-        tracks: None,
-        source_edges: None,
-        copy_mismatch: None,
-    })
-}
-
-#[async_trait::async_trait]
-impl TranscodeAssembler for ShimAssembler {
+#[async_trait]
+impl TranscodeAssembler for TimedJoin {
     fn available(&self) -> bool {
-        true
+        MatroskaJoinAssembler.available()
     }
 
     async fn assemble(&self, request: AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
-        let path = |path: &Option<PathBuf>| {
-            path.as_ref()
-                .map_or_else(|| "-".into(), |path| path.clone().into_os_string())
-        };
-        let mut args: Vec<std::ffi::OsString> = vec![
-            "assemble".into(),
-            request.job_id.clone().into(),
-            request.output.clone().into_os_string(),
-            path(&request.side.first().map(|side| side.path.clone())),
-            request.side_tracks.to_string().into(),
-            path(
-                &request
-                    .metadata
-                    .as_ref()
-                    .map(|metadata| metadata.source.clone()),
-            ),
-            if request
-                .metadata
-                .as_ref()
-                .is_some_and(|metadata| metadata.attachments)
-            {
-                "1".into()
-            } else {
-                "0".into()
-            },
-        ];
-        args.extend(
-            request
-                .video_segments
-                .iter()
-                .map(|segment| segment.clone().into_os_string()),
-        );
-        let line = self
-            .run(format!("assemble {}", request.job_id), args)
-            .await
-            .map_err(|detail| AssemblyFailure { code: None, detail })?;
-        let words: Vec<&str> = line.split(' ').collect();
-        match words.first() {
-            Some(&"assembled") => finished_file(&words[1..]).ok_or_else(|| AssemblyFailure {
-                code: None,
-                detail: line.clone(),
-            }),
-            _ => Err(AssemblyFailure {
-                code: words
-                    .get(2)
-                    .filter(|code| **code != "-")
-                    .map(|code| code.to_string()),
-                detail: line.clone(),
-            }),
-        }
+        let what = format!("assemble {}", request.job_id);
+        let started = Instant::now();
+        let result = MatroskaJoinAssembler.assemble(request).await;
+        self.record(what, started, &result);
+        result
+    }
+
+    async fn cut_side_ends(
+        &self,
+        path: PathBuf,
+        starts: Vec<Option<TrackMark>>,
+    ) -> Result<CutSideEnds, PieceReadFailure> {
+        MatroskaJoinAssembler.cut_side_ends(path, starts).await
+    }
+
+    async fn segment_times(&self, path: PathBuf) -> Result<SegmentTimes, PieceReadFailure> {
+        MatroskaJoinAssembler.segment_times(path).await
+    }
+
+    async fn audio_grid(&self, source: PathBuf, stream: u32) -> Result<OpusGrid, PieceReadFailure> {
+        MatroskaJoinAssembler.audio_grid(source, stream).await
+    }
+
+    async fn audio_phase(
+        &self,
+        source: PathBuf,
+        stream: u32,
+        ask: PhaseAsk,
+    ) -> Result<i64, PhaseMiss> {
+        MatroskaJoinAssembler.audio_phase(source, stream, ask).await
     }
 
     async fn append_disc(
         &self,
         request: DiscAppendRequest,
     ) -> Result<DiscAppended, DiscAppendFailure> {
-        let other = |detail: String| DiscAppendFailure {
-            fault: DiscAppendFault::Other,
-            code: None,
-            track: None,
-            detail,
-        };
-        let description = self.work.join(format!(
-            "disc-{}-item-{}.json",
-            request.job_id, request.item
-        ));
-        let bytes = crate::transcoding::jobs::encode_link_json(&request.disc)
-            .ok_or_else(|| other("the disc description did not encode".into()))?;
-        std::fs::write(&description, bytes).map_err(|error| other(error.to_string()))?;
-        let args: Vec<std::ffi::OsString> = vec![
-            "append".into(),
-            request.job_id.clone().into(),
-            description.clone().into_os_string(),
-            request.item.to_string().into(),
-            request
-                .piece
-                .clone()
-                .map_or_else(|| "-".into(), PathBuf::into_os_string),
-            request.output.clone().into_os_string(),
-            request.record.clone().into_os_string(),
-        ];
-        let line = self
-            .run(format!("append item {}", request.item), args)
-            .await
-            .map_err(other)?;
-        let words: Vec<&str> = line.split(' ').collect();
-        match words.first() {
-            Some(&"appended") => words
-                .get(1)
-                .and_then(|next| next.parse().ok())
-                .map(|next| DiscAppended::Appended { next })
-                .ok_or_else(|| other(line.clone())),
-            Some(&"finished") => finished_file(&words[1..])
-                .map(DiscAppended::Finished)
-                .ok_or_else(|| other(line.clone())),
-            _ => Err(DiscAppendFailure {
-                fault: match words.get(1) {
-                    Some(&"seam_check") => DiscAppendFault::SeamCheck,
-                    Some(&"tracks") => DiscAppendFault::Tracks,
-                    Some(&"dolby_vision") => DiscAppendFault::DolbyVision,
-                    _ => DiscAppendFault::Other,
-                },
-                code: words
-                    .get(2)
-                    .filter(|code| **code != "-")
-                    .map(|code| code.to_string()),
-                track: words.get(3).and_then(|track| track.parse().ok()),
-                detail: line.clone(),
-            }),
-        }
+        let what = format!("append item {}", request.item);
+        let started = Instant::now();
+        let result = MatroskaJoinAssembler.append_disc(request).await;
+        self.record(what, started, &result);
+        result
     }
 }
 
@@ -446,27 +392,37 @@ fn check(checks: &mut Vec<Check>, name: &'static str, passed: bool, detail: impl
     });
 }
 
-fn codec(stream: &scryer_media_types::StreamDetail) -> String {
-    stream
-        .codec
-        .as_ref()
-        .map_or_else(|| "?".to_string(), |codec| codec.as_str().to_string())
+/// A file's analysis, as the probe Scryer analyses files with writes it.
+async fn probe(path: &Path) -> Value {
+    let path = path.to_path_buf();
+    let details = tokio::task::spawn_blocking(move || scryer_application::probe_media_file(&path))
+        .await
+        .expect("probe")
+        .expect("the file probes");
+    serde_json::to_value(details).expect("the analysis serializes")
+}
+
+fn codec(stream: &Value) -> String {
+    stream["codec"].as_str().unwrap_or("?").to_string()
+}
+
+/// The streams of one kind (`video`, `audio`, `subtitle`).
+fn streams<'a>(details: &'a Value, kind: &'a str) -> impl Iterator<Item = &'a Value> {
+    details["streams"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(move |stream| stream["kind"] == kind)
 }
 
 /// The audio or subtitle streams of `details`, as `codec:language`.
-fn streams_of(
-    details: &scryer_media_types::AnalysisDetails,
-    kind: scryer_media_types::StreamKind,
-) -> Vec<String> {
-    details
-        .streams
-        .iter()
-        .filter(|stream| stream.kind == kind)
+fn streams_of(details: &Value, kind: &str) -> Vec<String> {
+    streams(details, kind)
         .map(|stream| {
             format!(
                 "{}:{}",
                 codec(stream),
-                stream.language.as_deref().unwrap_or("-")
+                stream["language"].as_str().unwrap_or("-")
             )
         })
         .collect()
@@ -486,6 +442,87 @@ fn terminal(state: TranscodeJobState) -> bool {
     )
 }
 
+/// The jobs not yet ended.
+async fn open_jobs(
+    app: &scryer_application::AppUseCase,
+    user: &scryer_domain::User,
+) -> Vec<TranscodeJob> {
+    app.list_transcode_jobs(
+        user,
+        TranscodeJobQuery {
+            states: Vec::new(),
+            media_file_id: None,
+            limit: None,
+            offset: None,
+        },
+    )
+    .await
+    .expect("jobs listed")
+    .jobs
+    .into_iter()
+    .filter(|job| !terminal(job.state))
+    .collect()
+}
+
+/// The disc's AV1 profile: its video encoded, Dolby Vision kept.
+fn av1_draft() -> TranscodeProfileDraft {
+    TranscodeProfileDraft {
+        name: "AV1".to_string(),
+        kind: TranscodeProfileKind::Encode,
+        encoder: TranscodeEncoder::RemoteWorker,
+        level: Some(TranscodeLevel::Intermediate),
+        video: Some(TranscodeVideo {
+            format: scryer_application::transcode_profiles::TranscodeVideoFormat::Av1,
+            resolution: scryer_application::transcode_profiles::TranscodeResolution::SameAsSource,
+            quality_preset: None,
+            quality_scale: Some(5),
+            hdr: TranscodeHdr::Keep,
+            bit_depth: scryer_application::transcode_profiles::TranscodeBitDepth::Ten,
+            effort: TranscodeEffort::Fast,
+            hardware: scryer_application::transcode_profiles::TranscodeHardware::PreferGpu,
+            by_content: false,
+            rav1e: None,
+        }),
+        audio: None,
+        expert: None,
+    }
+}
+
+/// The disc's remux profile: every track copied.
+fn remux_draft() -> TranscodeProfileDraft {
+    TranscodeProfileDraft {
+        name: "Remux".to_string(),
+        kind: TranscodeProfileKind::Remux,
+        encoder: TranscodeEncoder::RemoteWorker,
+        level: None,
+        video: None,
+        audio: None,
+        expert: None,
+    }
+}
+
+/// The definitions the settings this test writes need.
+async fn define_settings(ctx: &TestContext) {
+    let seed = |category: &str, key: &str, data_type: &str, default: &str| SettingDefinitionSeed {
+        category: category.into(),
+        scope: "system".into(),
+        key_name: key.into(),
+        data_type: data_type.into(),
+        default_value_json: default.into(),
+        is_sensitive: false,
+        validation_json: None,
+    };
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![
+            seed("media", "quality.profiles", "json", "[]"),
+            seed("media", "quality.profile_id", "string", "\"1080p\""),
+            seed("transcoding", LOCAL_FFMPEG_ENABLED_KEY, "boolean", "false"),
+        ])
+        .await
+        .expect("the settings are defined");
+}
+
+#[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "runs on a real disc; see the module's header"]
 async fn a_real_disc_is_imported_through_its_disc_job() {
@@ -493,65 +530,64 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         eprintln!("[e2e] skipped: SCRYER_DISC_E2E_* is not set");
         return;
     };
+    refuse_media_volume(&env.out);
     let started = Instant::now();
     let library_root = env.out.join("library");
     let scratch = env.out.join("scratch");
-    let work = env.out.join("work");
-    for dir in [&library_root, &scratch, &work] {
+    for dir in [&library_root, &scratch] {
         std::fs::create_dir_all(dir).expect("output folders");
     }
     let disc_before = manifest(&env.root);
     eprintln!("[e2e] the download holds {} files", disc_before.len());
 
-    // The application, as `disposition_fixture` builds it, with the real
-    // disc reader, analyzer and disk service, Scryer's own ffmpeg and the
-    // shipped join.
-    let download_client = Arc::new(StubDownloadClient::default());
-    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
-    let (base_app, user) = bootstrap_with_cleanup_tracking(
-        download_client.clone(),
-        download_submissions.clone(),
-        Arc::new(TrackingPendingReleaseRepo::default()),
-    );
-    let media_files = Arc::new(MockMediaFileRepo::default());
-    let import_repo = Arc::new(TrackingImportRepo::default());
-    let mut app = base_app.with_test_overrides(|services| {
-        services
-            .with_imports(import_repo.clone())
-            .with_file_importer(Arc::new(NoCopyImporter {
-                download: env.root.clone(),
-                scratch: scratch.clone(),
-            }))
-            .with_media_files(media_files.clone())
-    });
-    let assembler = Arc::new(ShimAssembler {
-        join: env.join.clone(),
-        work: work.clone(),
-        calls: Default::default(),
-    });
-    app.services.config.transcode_assembler = assembler.clone();
-    app.services.config.transcode_scratch = Some(scratch.clone());
-    app.services.config.managed_ffmpeg = Arc::new(
-        crate::transcoding::local_ffmpeg::InMemoryManagedFfmpeg::new(Some(env.ffmpeg.clone())),
-    );
-    // Never reached: nothing here looks the newest worker release up.
-    app.services.config.transcode_worker_releases = Arc::new(
-        crate::transcoding::workers::WorkerReleaseLookup::new("http://127.0.0.1:9/unused"),
-    );
+    // The application over the harness's real stores, with the real disc
+    // reader and analyzer, Scryer's own worker and ffmpeg, the shipped join,
+    // and the link and scratch in the output folder so the placed file is a
+    // hard link of the joined one.
+    let ctx = TestContext::new().await;
+    define_settings(&ctx).await;
+    let user = ctx.app.find_or_create_default_user().await.expect("admin");
+    ctx.app
+        .save_quality_profile_settings(
+            &user,
+            SaveQualityProfileSettings {
+                profiles: vec![
+                    scryer_application::builtin_default_quality_profile(),
+                    scryer_application::builtin_4k_profile(),
+                ],
+                replace_existing: true,
+                global_profile_id: Some(scryer_application::builtin_4k_profile().id),
+                category_selections: Vec::new(),
+                global_scoring_persona: None,
+                category_persona_selections: Vec::new(),
+            },
+        )
+        .await
+        .expect("the quality profiles");
+    let config = ctx
+        .app
+        .create_download_client_config(
+            &user,
+            NewDownloadClientConfig {
+                name: "Primary NZBGet".to_string(),
+                client_type: "nzbget".to_string(),
+                config_json: "{}".to_string(),
+                client_priority: 1,
+                is_enabled: true,
+                proxy_config_id: None,
+            },
+        )
+        .await
+        .expect("the download client");
 
-    let config =
-        create_enabled_download_client_config(&app, &user, "Primary NZBGet", "nzbget").await;
-    let movie_library = app
-        .services
-        .catalog
+    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let movie_library = ctx
         .libraries
-        .default_for_facet(MediaFacet::Movie)
+        .get_by_id(&movie_library_id)
         .await
         .expect("library lookup")
         .expect("movie library exists");
-    app.services
-        .catalog
-        .libraries
+    ctx.libraries
         .update(
             &movie_library.id,
             movie_library.name.clone(),
@@ -566,7 +602,8 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         .expect("the movie library's root");
     let name = "Synthetic Disc Film";
     let release_title = "Synthetic.Disc.Film.2026.2160p.UHD.BluRay.DoVi.HDR10.HEVC.TrueHD-SYNTH";
-    let title = app
+    let title = ctx
+        .app
         .add_title(
             &user,
             NewTitle {
@@ -581,15 +618,11 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         .await
         .expect("the movie");
     let title_folder = library_root.join(name);
-    app.services
-        .catalog
-        .titles
+    ctx.titles
         .set_folder_path(&title.id, &title_folder.to_string_lossy())
         .await
         .expect("the title's folder");
-    app.services
-        .workflow
-        .acquisition_scope_states
+    ctx.library_state
         .upsert_acquisition_scope_state(&AcquisitionScopeState {
             id: Id::new().0,
             title_id: title.id.clone(),
@@ -598,8 +631,8 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
             library_id: Some(title.library_id.clone()),
             media_type: "movie".to_string(),
             status: AcquisitionScopeStatus::Grabbed,
-            created_at: Utc::now().to_rfc3339(),
-            updated_at: Utc::now().to_rfc3339(),
+            created_at: chrono::Utc::now().to_rfc3339(),
+            updated_at: chrono::Utc::now().to_rfc3339(),
             title_slug: None,
             library_name: None,
             library_slug: None,
@@ -618,11 +651,11 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         .await
         .expect("the grabbed scope");
     let item_id = "synthetic-disc-film-1".to_string();
-    download_submissions
+    DownloadSubmissionStore::new(ctx.db.datastore())
         .record_submission(DownloadSubmission {
             download_id: scryer_domain::download_identity::DownloadId::new(),
             title_id: title.id.clone(),
-            purpose: crate::DownloadSubmissionPurpose::Standard,
+            purpose: DownloadSubmissionPurpose::Standard,
             facet: "movie".to_string(),
             download_client_id: Some(config.id.clone()),
             download_client_type: "nzbget".to_string(),
@@ -641,65 +674,105 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         })
         .await
         .expect("the submission");
-    let mut completed = completed_download_fixture_item(
-        &item_id,
-        &title.id,
-        release_title,
-        env.root.to_string_lossy().as_ref(),
+    let completed = CompletedDownload {
+        client_job_protocol: None,
+        subtitle_paths: Vec::new(),
+        client_type: "nzbget".to_string(),
+        client_id: config.id.clone(),
+        download_client_item_id: item_id.clone(),
+        download_id: None,
+        name: release_title.to_string(),
+        release_name: None,
+        dest_dir: env.root.to_string_lossy().into_owned(),
+        category: Some("movie".to_string()),
+        size_bytes: None,
+        completed_at: Some(chrono::Utc::now()),
+        parameters: Vec::new(),
+        posted_file_names: Vec::new(),
+    };
+    // Observed as the download poller observes it, which binds it to its
+    // download before its import starts.
+    let observed = DownloadRegistryStore::new(ctx.db.datastore())
+        .resolve_observation(&ObservedClientJob {
+            locator: ClientJobLocator::new(
+                Some(completed.client_id.as_str()),
+                completed.client_type.as_str(),
+                completed.download_client_item_id.as_str(),
+            ),
+            wire_token: None,
+            observed_name: Some(completed.name.clone()),
+            observed_at: chrono::Utc::now(),
+        })
+        .await
+        .expect("observe the client job");
+    assert!(
+        matches!(observed, ObservationResolution::Resolved { .. }),
+        "the client job binds: {observed:?}"
     );
-    completed.client_id = config.id.clone();
-    completed.parameters.clear();
-    *download_client.completed_downloads.lock().await = vec![completed.clone()];
+
+    let link = Arc::new(
+        scryer_interface_transcode_link::TranscodeLink::new().with_scratch(scratch.clone()),
+    );
+    let assembler = Arc::new(TimedJoin::default());
+    let app = ctx.app.with_test_overrides(|services| {
+        services
+            .with_download_client(Arc::new(DiscDownload {
+                completed: completed.clone(),
+            }))
+            .with_file_importer(Arc::new(NoCopyImporter {
+                download: env.root.clone(),
+                scratch: scratch.clone(),
+                snapshots: FsFileImporter::new(),
+            }))
+            .with_transcode_worker_connections(link.clone())
+            .with_transcode_assembler(assembler.clone())
+            .with_transcode_scratch(Some(scratch.clone()))
+            // Never reached: nothing here looks the newest worker release up.
+            .with_transcode_worker_releases(Arc::new(
+                scryer_application::transcoding::workers::WorkerReleaseLookup::new(
+                    "http://127.0.0.1:9/unused",
+                ),
+            ))
+    });
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let address = listener.local_addr().expect("address");
+    tokio::spawn(
+        link.start_on(
+            app.clone(),
+            listener,
+            address.to_string(),
+            ServeLimits::default(),
+        )
+        .await
+        .expect("the link listens"),
+    );
 
     // The quality profile hands discs to a transcode profile that copies the
     // title, or encodes its video to AV1 and keeps Dolby Vision.
-    let draft = match env.mode {
-        Mode::Remux => crate::transcode_profiles::tests::remux_draft("Remux"),
-        Mode::Av1 => {
-            let mut video = crate::transcode_profiles::tests::simple_video();
-            video.quality_preset = None;
-            video.quality_scale = Some(5);
-            video.hdr = crate::transcode_profiles::TranscodeHdr::Keep;
-            video.effort = crate::transcode_profiles::TranscodeEffort::Fast;
-            video.by_content = false;
-            crate::transcode_profiles::TranscodeProfileDraft {
-                name: "AV1".to_string(),
-                kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
-                encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
-                level: Some(crate::transcode_profiles::TranscodeLevel::Intermediate),
-                video: Some(video),
-                audio: None,
-                expert: None,
-            }
-        }
-    };
     let profile = app
-        .create_transcode_profile(&user, draft)
+        .create_transcode_profile(
+            &user,
+            match env.mode {
+                Mode::Remux => remux_draft(),
+                Mode::Av1 => av1_draft(),
+            },
+        )
         .await
         .expect("the transcode profile");
-    let quality_profile = app
-        .resolve_quality_profile_for_title(&title)
-        .await
-        .expect("the quality profile");
-    app.services
-        .config
-        .transcode_profiles
-        .set_quality_profile_transcoding(crate::transcode_profiles::QualityProfileTranscoding {
-            quality_profile_id: quality_profile.id.clone(),
-            transcode_profile_id: profile.id.clone(),
-            original: crate::transcode_profiles::TranscodeOriginal::Keep,
-        })
-        .await
-        .expect("the policy");
+    app.set_quality_profile_transcoding(
+        &user,
+        &scryer_application::builtin_4k_profile().id,
+        Some((profile.id.clone(), Some(TranscodeOriginal::Keep))),
+    )
+    .await
+    .expect("the policy");
+    ctx.managed_ffmpeg
+        .set_active_ffmpeg(Some(env.ffmpeg.clone()));
     app.set_transcode_local_ffmpeg_enabled(&user, true)
         .await
-        .expect("Scryer's own ffmpeg turned on");
+        .expect("Scryer's own worker turned on");
 
-    eprintln!(
-        "[e2e] host tier {:?}",
-        app.transcode_queue().local.host_tier()
-    );
-    let stop = tokio_util::sync::CancellationToken::new();
+    let stop = CancellationToken::new();
     let dispatcher = {
         let app = app.clone();
         let stop = stop.clone();
@@ -707,7 +780,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
     };
 
     let import_started = Instant::now();
-    let result = crate::import_workflow::import_completed_download(&app, &user, &completed)
+    let result = scryer_application::import_completed_download(&app, &user, &completed)
         .await
         .expect("the import runs to a decision");
     eprintln!(
@@ -718,18 +791,11 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         result.error_message
     );
     write_json(&env.out.join("import-result.json"), &result);
+    let disc_remux_queued = scryer_application::error_reasons::import::DISC_REMUX_QUEUED;
     let mut checks = Vec::new();
     if let Some(pick) = env.pick.as_deref() {
-        let open = app
-            .services
-            .config
-            .transcode_jobs
-            .list_open(100)
-            .await
-            .expect("open jobs");
-        let held = open.is_empty()
-            && result.reason_code.as_deref()
-                != Some(crate::error_reasons::import::DISC_REMUX_QUEUED);
+        let open = open_jobs(&app, &user).await;
+        let held = open.is_empty() && result.reason_code.as_deref() != Some(disc_remux_queued);
         check(
             &mut checks,
             "the automatic import holds the disc and queues no job",
@@ -750,13 +816,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         // selection whose largest clip lists the disc's titles, the pick
         // names one of them, and the queued record runs as the manual-import
         // poller runs it, as the user who asked for it.
-        app.services
-            .identity
-            .users
-            .create(user.clone())
-            .await
-            .expect("seed the manual import's actor");
-        let preview = crate::begin_manual_import_selection(
+        let preview = scryer_application::begin_manual_import_selection(
             &app,
             &user,
             &completed.client_id,
@@ -801,39 +861,32 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
                 picked.map(|title| (title.duration_seconds, title.clip_count, title.dolby_vision))
             ),
         );
-        let candidate_id = disc_file
-            .expect("the dialog lists a disc clip")
-            .candidate_id
-            .clone();
+        let mut mapping = ManualImportCandidateMapping {
+            candidate_id: disc_file
+                .expect("the dialog lists a disc clip")
+                .candidate_id
+                .clone(),
+            episode_ids: Vec::new(),
+            series_movie_link_id: None,
+            disc_selection: Some(Default::default()),
+            profile_slot: None,
+        };
+        if let Some(selection) = mapping.disc_selection.as_mut() {
+            selection.title_id = Some(pick.to_string());
+        }
         let queued = app
-            .queue_manual_import_selection(
-                &user,
-                preview.selection_id.clone(),
-                vec![crate::ManualImportCandidateMapping {
-                    candidate_id,
-                    episode_ids: Vec::new(),
-                    series_movie_link_id: None,
-                    disc_selection: Some(scryer_media_types::DiscSelection {
-                        title_id: Some(pick.to_string()),
-                        episode_mappings: Vec::new(),
-                    }),
-                    profile_slot: None,
-                }],
-            )
+            .queue_manual_import_selection(&user, preview.selection_id.clone(), vec![mapping])
             .await
             .expect("the pick is queued");
-        let record = app
-            .services
-            .workflow
-            .imports
+        let record = ImportStore::new(ctx.db.datastore())
             .get_import_by_id(&queued.import_id)
             .await
             .expect("the manual import's record")
             .expect("the manual import's record exists");
-        let payload: crate::ManualImportRequestPayload =
+        let payload: ManualImportRequestPayload =
             serde_json::from_str(&record.payload_json).expect("the queued payload");
         let (status, result_json) =
-            crate::execute_queued_manual_import(&app, &queued.import_id, &payload)
+            scryer_application::execute_queued_manual_import(&app, &queued.import_id, &payload)
                 .await
                 .expect("the manual import runs");
         app.update_import_status_and_notify(&queued.import_id, status, result_json.clone())
@@ -841,7 +894,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
             .expect("the manual import's result is stored");
         let executed = result_json
             .as_deref()
-            .and_then(|json| serde_json::from_str::<crate::ManualImportExecutionResult>(json).ok());
+            .and_then(|json| serde_json::from_str::<ManualImportExecutionResult>(json).ok());
         let results = executed
             .as_ref()
             .map(|executed| executed.file_results.clone())
@@ -858,8 +911,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
             &mut checks,
             "the pick queues the disc job",
             results.len() == 1
-                && results[0].reason_code.as_deref()
-                    == Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+                && results[0].reason_code.as_deref() == Some(disc_remux_queued)
                 && results[0].error_code.is_none(),
             format!("{status:?} {results:?}"),
         );
@@ -867,18 +919,11 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         check(
             &mut checks,
             "import queues the disc job",
-            result.reason_code.as_deref() == Some(crate::error_reasons::import::DISC_REMUX_QUEUED),
+            result.reason_code.as_deref() == Some(disc_remux_queued),
             format!("{:?} {:?}", result.decision, result.reason_code),
         );
     }
-    let jobs = app
-        .services
-        .config
-        .transcode_jobs
-        .list_open(100)
-        .await
-        .expect("open jobs");
-    let Some(job) = jobs.into_iter().next() else {
+    let Some(job) = open_jobs(&app, &user).await.into_iter().next() else {
         stop.cancel();
         panic!("no disc job was queued: {result:?}");
     };
@@ -896,21 +941,15 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
     );
 
     // The job runs until it ends; an AV1 encode is cancelled once it has run
-    // for the limit.
+    // for the limit. Progress is read every ten seconds, bounded by the
+    // whole run's bound.
     let mut last = String::new();
     let mut encode_started: Option<Instant> = None;
     let mut copy_ended: Option<Duration> = None;
     let mut ticker = tokio::time::interval(Duration::from_secs(10));
     let ended: TranscodeJob = loop {
         ticker.tick().await;
-        let now: TranscodeJob = app
-            .services
-            .config
-            .transcode_jobs
-            .get(&job.id)
-            .await
-            .expect("job read")
-            .expect("job kept");
+        let now = app.transcode_job(&user, &job.id).await.expect("job read");
         let stage = now.disc.as_ref().map(|disc| (disc.stage, disc.appended));
         let line = format!(
             "{:?} {:?} run {} segments {} reason {:?}",
@@ -927,8 +966,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         if terminal(now.state) {
             break now;
         }
-        let encoding = stage
-            .is_some_and(|(stage, _)| stage == crate::transcoding::jobs::disc::DiscStage::Encode);
+        let encoding = stage.is_some_and(|(stage, _)| stage == DiscStage::Encode);
         if encoding && copy_ended.is_none() {
             copy_ended = Some(started.elapsed());
         }
@@ -960,6 +998,9 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
             panic!("the job did not end within the bound: {line}", line = last);
         }
     };
+    app.set_transcode_local_ffmpeg_enabled(&user, false)
+        .await
+        .expect("Scryer's own worker turned off");
     stop.cancel();
     dispatcher.await.ok();
     let total = started.elapsed();
@@ -983,7 +1024,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         .iter()
         .map(|item| f64::from(item.out_45k.saturating_sub(item.in_45k)) / 45_000.0)
         .sum();
-    let disc_tracks = |kind: crate::transcoding::jobs::disc::DiscTrackKind| {
+    let disc_tracks = |kind: DiscTrackKind| {
         disc.tracks
             .iter()
             .filter(|track| track.kind == kind)
@@ -1022,23 +1063,16 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         segments.sort();
         let mut probed = Vec::new();
         for segment in &segments {
-            let path = segment.clone();
-            let details = tokio::task::spawn_blocking(move || mediaprobe::probe(&path))
-                .await
-                .expect("probe")
-                .expect("the segment probes");
-            let video = details
-                .streams
-                .iter()
-                .find(|stream| stream.kind == scryer_media_types::StreamKind::Video);
+            let details = probe(segment).await;
+            let video = streams(&details, "video").next();
             probed.push(serde_json::json!({
                 "segment": segment.file_name().map(|name| name.to_string_lossy().into_owned()),
                 "bytes": std::fs::metadata(segment).map(|metadata| metadata.len()).unwrap_or(0),
-                "seconds": details.duration_seconds,
+                "seconds": details["duration_seconds"],
                 "codec": video.map(codec),
-                "height": video.and_then(|video| video.height),
-                "dovi": video.and_then(|video| video.metadata.hdr.dovi.clone()),
-                "hdr10": video.and_then(|video| video.metadata.hdr.hdr10),
+                "height": video.map(|video| video["height"].clone()),
+                "dovi": video.map(|video| video["metadata"]["hdr"]["dovi"].clone()),
+                "hdr10": video.map(|video| video["metadata"]["hdr"]["hdr10"].clone()),
             }));
         }
         write_json(&env.out.join("segments.json"), &probed);
@@ -1065,7 +1099,8 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
                 ended.state, ended.reason, ended.reason_facts, ended.detail
             ),
         );
-        let placed: Vec<_> = media_files
+        let placed: Vec<_> = ctx
+            .media_files
             .list_media_files_for_title(&title.id)
             .await
             .expect("media files")
@@ -1092,20 +1127,11 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
             let size = std::fs::metadata(&path)
                 .map(|metadata| metadata.len())
                 .unwrap_or(0);
-            let details = {
-                let path = path.clone();
-                tokio::task::spawn_blocking(move || mediaprobe::probe(&path))
-                    .await
-                    .expect("probe")
-                    .expect("the placed file probes")
-            };
+            let details = probe(&path).await;
             write_json(&env.out.join("placed-probe.json"), &details);
             eprintln!("[e2e] placed {} ({size} bytes)", path.display());
-            let video = details
-                .streams
-                .iter()
-                .find(|stream| stream.kind == scryer_media_types::StreamKind::Video);
-            let duration = details.duration_seconds.unwrap_or(0.0);
+            let video = streams(&details, "video").next();
+            let duration = details["duration_seconds"].as_f64().unwrap_or(0.0);
             check(
                 &mut checks,
                 "the file's duration is the disc title's within a second",
@@ -1119,70 +1145,61 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
             check(
                 &mut checks,
                 codec_name,
-                video.is_some_and(|video| {
-                    codec(video) == expected_codec && video.height == Some(2160)
-                }),
+                video
+                    .is_some_and(|video| codec(video) == expected_codec && video["height"] == 2160),
                 format!(
                     "{:?}",
-                    video.map(|video| (codec(video), video.width, video.height))
+                    video.map(|video| (codec(video), &video["width"], &video["height"]))
                 ),
             );
-            let dovi = video.and_then(|video| video.metadata.hdr.dovi.clone());
+            let dovi = video.map_or(Value::Null, |video| {
+                video["metadata"]["hdr"]["dovi"].clone()
+            });
             match env.mode {
                 Mode::Remux if disc.has_dolby_vision() => check(
                     &mut checks,
                     "the video carries a Dolby Vision profile 7 record with its enhancement layer",
-                    dovi.as_ref().is_some_and(|dovi| {
-                        dovi.profile == Some(7) && dovi.enhancement_layer_present == Some(true)
-                    }),
-                    format!("{dovi:?}"),
+                    dovi["profile"] == 7 && dovi["enhancement_layer_present"] == true,
+                    format!("{dovi}"),
                 ),
                 Mode::Remux => check(
                     &mut checks,
                     "the disc title has no Dolby Vision layer and the video no Dolby Vision record",
-                    dovi.is_none(),
-                    format!("{dovi:?}"),
+                    dovi.is_null(),
+                    format!("{dovi}"),
                 ),
                 Mode::Av1 => check(
                     &mut checks,
                     "the video carries a Dolby Vision profile 10 record",
-                    dovi.as_ref().is_some_and(|dovi| dovi.profile == Some(10)),
-                    format!("{dovi:?}"),
+                    dovi["profile"] == 10,
+                    format!("{dovi}"),
                 ),
             }
             if env.mode == Mode::Av1 {
+                let pixel_format =
+                    video.and_then(|video| video["metadata"]["pixel_format"].as_str());
                 check(
                     &mut checks,
                     "the AV1 video is 10-bit (probe)",
-                    video.is_some_and(|video| {
-                        video
-                            .metadata
-                            .pixel_format
-                            .as_deref()
-                            .is_some_and(|format| format.contains("10"))
-                    }),
-                    format!("{:?}", video.map(|video| &video.metadata.pixel_format)),
+                    pixel_format.is_some_and(|format| format.contains("10")),
+                    format!("{pixel_format:?}"),
                 );
             }
+            let hdr10 = video.map(|video| &video["metadata"]["hdr"]["hdr10"]);
             check(
                 &mut checks,
                 "the video is HDR10",
-                video.is_some_and(|video| video.metadata.hdr.hdr10 == Some(true)),
-                format!("{:?}", video.map(|video| video.metadata.hdr.hdr10)),
+                hdr10.is_some_and(|hdr10| *hdr10 == true),
+                format!("{hdr10:?}"),
             );
             check(
                 &mut checks,
                 "exactly one video track",
-                details
-                    .streams
-                    .iter()
-                    .filter(|stream| stream.kind == scryer_media_types::StreamKind::Video)
-                    .count()
-                    == 1,
+                streams(&details, "video").count() == 1,
                 String::new(),
             );
-            let audio = streams_of(&details, scryer_media_types::StreamKind::Audio);
-            let disc_audio = disc_tracks(crate::transcoding::jobs::disc::DiscTrackKind::Audio);
+            let audio = streams_of(&details, "audio");
+            let disc_audio = disc_tracks(DiscTrackKind::Audio);
             check(
                 &mut checks,
                 "the audio tracks are the disc title's, in order, with languages",
@@ -1205,9 +1222,8 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
                             .count(),
                 format!("{audio:?}"),
             );
-            let subtitles = streams_of(&details, scryer_media_types::StreamKind::Subtitle);
-            let disc_subtitles =
-                disc_tracks(crate::transcoding::jobs::disc::DiscTrackKind::Subtitle);
+            let subtitles = streams_of(&details, "subtitle");
+            let disc_subtitles = disc_tracks(DiscTrackKind::Subtitle);
             check(
                 &mut checks,
                 "the PGS subtitles are the disc title's, in order",
@@ -1215,11 +1231,12 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
                     && subtitles.iter().all(|track| track.starts_with("hdmv_pgs")),
                 format!("file {subtitles:?}, disc {disc_subtitles:?}"),
             );
-            // mediaprobe counts Matroska chapters without listing them; their
-            // times are compared outside this test.
-            let file_chapters = details
-                .chapter_count
-                .map_or(details.chapters.len(), |count| count as usize);
+            // The probe counts Matroska chapters without listing them; their
+            // times are compared by the inspection below.
+            let file_chapters = details["chapter_count"].as_u64().map_or_else(
+                || details["chapters"].as_array().map_or(0, Vec::len),
+                |count| count as usize,
+            );
             check(
                 &mut checks,
                 "the file has as many chapters as the disc title",
@@ -1275,12 +1292,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
 /// The placed file read once more with the test's own walk: its frames,
 /// seams, Dolby Vision on every frame and chapter times, against the disc
 /// title, and against a reference copy of the title when one is given.
-async fn inspect_placed(
-    env: &Env,
-    disc: &crate::transcoding::jobs::disc::DiscRemux,
-    path: &Path,
-    checks: &mut Vec<Check>,
-) {
+async fn inspect_placed(env: &Env, disc: &DiscRemux, path: &Path, checks: &mut Vec<Check>) {
     let read = |path: PathBuf| async move {
         let started = Instant::now();
         let file = tokio::task::spawn_blocking(move || inspect::inspect(&path))
@@ -1501,17 +1513,29 @@ async fn inspect_placed(
             "track": number, "mean_step_ms": mean, "count": count,
             "first": listed.iter().take(64).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
-        "video_timeline": inspect::video_timeline_digest(&file),
+        "video_frames": inspect::video_timeline(&file).map(|times| times.len()),
     });
     if let Some(reference) = &env.reference {
         let other = read(reference.clone()).await;
-        let ours = inspect::video_timeline_digest(&file);
-        let theirs = inspect::video_timeline_digest(&other);
+        let ours = inspect::video_timeline(&file);
+        let theirs = inspect::video_timeline(&other);
+        let frames = |times: &Option<Vec<i64>>| times.as_ref().map(Vec::len);
+        let first_difference = match (&ours, &theirs) {
+            (Some(ours), Some(theirs)) => ours
+                .iter()
+                .zip(theirs)
+                .position(|(ours, theirs)| ours != theirs),
+            _ => None,
+        };
         check(
             checks,
             "the video timeline (every frame's time) is the reference copy's",
             ours.is_some() && ours == theirs && other.timestamp_scale == scale,
-            format!("{ours:?} against {theirs:?}"),
+            format!(
+                "{:?} frames against {:?}, first difference at frame {first_difference:?}",
+                frames(&ours),
+                frames(&theirs)
+            ),
         );
         let counts = |file: &inspect::Inspected| {
             file.tracks
@@ -1526,7 +1550,8 @@ async fn inspect_placed(
             counts(&file) == counts(&other),
             format!("{:?} against {:?}", counts(&file), counts(&other)),
         );
-        report["reference_video_timeline"] = serde_json::json!(theirs);
+        report["reference_video_frames"] = serde_json::json!(frames(&theirs));
+        report["first_timeline_difference"] = serde_json::json!(first_difference);
     }
     write_json(&env.out.join("inspect.json"), &report);
 }
@@ -1549,12 +1574,12 @@ async fn a_placed_disc_title_is_inspected() {
         eprintln!("[e2e] skipped: SCRYER_DISC_E2E_INSPECT is not set");
         return;
     };
-    let disc: crate::transcoding::jobs::disc::DiscRemux =
+    refuse_media_volume(&out);
+    let disc: DiscRemux =
         serde_json::from_slice(&std::fs::read(job).expect("the disc job")).expect("parses");
     let env = Env {
         root: PathBuf::new(),
         ffmpeg: PathBuf::new(),
-        join: PathBuf::new(),
         out,
         mode: match std::env::var("SCRYER_DISC_E2E_PROFILE").as_deref() {
             Ok("av1") => Mode::Av1,

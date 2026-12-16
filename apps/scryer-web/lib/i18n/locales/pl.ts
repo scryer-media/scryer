@@ -15552,6 +15552,25 @@ const pl: LocaleDictionary = {
     "Transkodowanie zostało wyłączone na tym serwerze przez jego hosta.",
   "transcoding.tab.settings": "Ustawienia",
   "transcoding.tab.profiles": "Profile",
+  "transcoding.localWorker.machineName": "Ten komputer",
+  "transcoding.localWorker.heading": "Proces roboczy tego komputera",
+  "transcoding.localWorker.notStarted": "Jeszcze nieuruchomiony",
+  "transcoding.localWorker.restartingAt": "Uruchomi się ponownie o {{time}}.",
+  "transcoding.localWorker.exit.ended": "Zatrzymał się.",
+  "transcoding.localWorker.exit.usage":
+    "Zatrzymał się: odrzucił argumenty, z którymi Scryer go uruchomił.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Zatrzymał się: nie można użyć jego folderu stanu.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Zatrzymał się: nie można użyć jego folderu roboczego.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Zatrzymał się: inny proces roboczy używa jego folderu roboczego.",
+  "transcoding.localWorker.exit.failed":
+    "Zatrzymał się po błędzie. Szczegóły są w dzienniku Scryera.",
+  "transcoding.localWorker.exit.killed":
+    "Został nagle zatrzymany. Szczegóły są w dzienniku Scryera.",
+  "transcoding.localWorker.exit.startFailed":
+    "Nie można go uruchomić. Szczegóły są w dzienniku Scryera.",
   "transcoding.managedFfmpeg.title": "ffmpeg Scryera",
   "transcoding.managedFfmpeg.help":
     "Scryer może pobrać własną kompilację ffmpeg, aby transkodować na tym komputerze. Instalowane są tylko podpisane wydania ffmpeg Scryera, a każde jest weryfikowane przed użyciem.",
@@ -15575,10 +15594,6 @@ const pl: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Pobieranie {{version}}: {{downloaded}} z {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Rozpakowywanie {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "ffmpeg zatrzymany przez Scryera ({{time}}) się nie zakończył. Dopóki się nie zakończy, żadne inne zadanie nie działa na ffmpeg Scryera.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "ffmpeg zatrzymany przez Scryera ({{time}}, proces {{pid}}) się nie zakończył. Dopóki się nie zakończy, żadne inne zadanie nie działa na ffmpeg Scryera.",
   "transcoding.managedFfmpeg.lastFailure":
     "Ostatnia próba nie powiodła się ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Aktualizuj automatycznie",
@@ -15630,8 +15645,6 @@ const pl: LocaleDictionary = {
     "ffmpeg Scryera {{version}} został pobrany, ale zgłasza wersję starszą, niż wymaga Scryer, więc nie został zainstalowany.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "ffmpeg Scryera {{version}} został pobrany, ale zgłasza wersję starszą, niż wymaga Scryer, więc nie jest używany. Nadal używany jest {{kept}}.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "ffmpeg Scryera otrzymał polecenie zatrzymania i się nie zakończył, więc ten przebieg zakończył się bez niego. Dopóki się nie zakończy, żadne inne zadanie nie działa na ffmpeg Scryera.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Nie udało się zainstalować ffmpeg Scryera. Szczegóły są w dzienniku serwera.",
   "transcoding.settings.addWindow": "Dodaj okno",
@@ -15666,6 +15679,7 @@ const pl: LocaleDictionary = {
     "Profil transkodowania zostanie usunięty. Tego nie można cofnąć.",
   "transcoding.profile.deleteTitle": "Usunąć {{name}}?",
   "transcoding.profile.empty": "Brak profili transkodowania.",
+  "transcoding.profile.reportedBy": "Zgłoszone przez: {{machines}}.",
   "transcoding.profile.new": "Nowy profil",
   "transcoding.profile.saved": "Zapisano profil transkodowania.",
   "transcoding.profile.video": "Wideo",
@@ -16067,7 +16081,7 @@ const pl: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Zapisz ten profil jakości, zanim wybierzesz dla niego profil transkodowania.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Ten komputer jest za mały, aby na nim transkodować. Wybierz koder działający na innym komputerze.",
+    "Kodowanie wewnątrz Scryera nie jest jeszcze dostępne. Wybierz koder działający w procesie roboczym.",
   "transcoding.refusal.originalNotChosen":
     "Wybierz, czy oryginalny plik ma zostać zachowany, czy usunięty.",
   "transcoding.refusal.settingNotAtLevel":

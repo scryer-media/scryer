@@ -181,6 +181,9 @@ pub struct AppConfigServices {
     /// Free bytes the transcode scratch keeps beyond what a job writes
     /// next; below it the job waits.
     pub(crate) transcode_scratch_floor: u64,
+    /// Scryer's own executable, started in the transcode worker mode for
+    /// "Transcode on this machine"; `None` where there is none to start.
+    pub(crate) transcode_worker_executable: Option<PathBuf>,
     /// The managed ffmpeg the local executor runs.
     pub(crate) managed_ffmpeg: Arc<dyn crate::transcoding::local_ffmpeg::ManagedFfmpeg>,
     pub(crate) system_info: Arc<dyn SystemInfoProvider>,
@@ -532,6 +535,7 @@ impl AppServices {
                 ),
                 transcode_scratch: None,
                 transcode_scratch_floor: crate::transcoding::jobs::SCRATCH_FREE_FLOOR,
+                transcode_worker_executable: None,
                 managed_ffmpeg: Arc::new(
                     crate::transcoding::local_ffmpeg::InMemoryManagedFfmpeg::default(),
                 ),

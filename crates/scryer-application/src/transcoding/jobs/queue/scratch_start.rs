@@ -182,7 +182,7 @@ pub(super) async fn clear_earlier_run_parts(scratch: Option<&Path>, job_id: &str
     let Some(root) = scratch else {
         return;
     };
-    if run <= 1 || !crate::transcoding::ssh_hosts::host_ops::plain_job_id(job_id) {
+    if run <= 1 || !crate::transcoding::driven::plain_job_id(job_id) {
         return;
     }
     let dir: PathBuf = root.join(job_id);

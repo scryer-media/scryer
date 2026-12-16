@@ -1,0 +1,218 @@
+import { Ban, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
+import type { Translate } from "@/components/root/types";
+import { STATUS_TONE_CLASS } from "@/components/views/settings/transcoding/transcode-section-card";
+import type {
+  TranscodeWorker,
+  TranscodeWorkerFfmpegSource,
+} from "@/lib/graphql/transcoding";
+import { cn } from "@/lib/utils";
+import { formatBytes } from "@/lib/utils/activity-utils";
+import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  transcodeWorkerDispatchRefusalMessage,
+  transcodeWorkerHealthMessage,
+  transcodeWorkerProblemMessage,
+} from "@/lib/utils/transcode-error-message";
+
+const FFMPEG_SOURCE_KEYS: Record<TranscodeWorkerFfmpegSource, string> = {
+  BUNDLED: "transcoding.workers.ffmpegSource.BUNDLED",
+  OPERATOR: "transcoding.workers.ffmpegSource.OPERATOR",
+  PATH: "transcoding.workers.ffmpegSource.PATH",
+  JELLYFIN: "transcoding.workers.ffmpegSource.JELLYFIN",
+  UNKNOWN: "transcoding.workers.ffmpegSource.UNKNOWN",
+};
+
+function Fact({ label, value }: { label: string; value: string | null }) {
+  if (!value) return null;
+  return (
+    <div className="min-w-0 space-y-1">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="break-words text-sm text-[var(--scry-ink2)]">{value}</dd>
+    </div>
+  );
+}
+
+/** Whether the worker has anything wrong to show in its detail. */
+export function workerHasProblems(worker: TranscodeWorker): boolean {
+  return (
+    !worker.acceptsDispatch ||
+    worker.problems.length > 0 ||
+    (worker.checkIn?.healthProblems.length ?? 0) > 0
+  );
+}
+
+/** A worker's state in a few words, with the tone to show it in. */
+export function transcodeWorkerStatus(
+  worker: TranscodeWorker,
+  t: Translate,
+): { text: string; tone: keyof typeof STATUS_TONE_CLASS | null } {
+  switch (worker.status) {
+    case "SEEN":
+      if (!worker.connected)
+        return {
+          text: t("transcoding.workers.disconnected"),
+          tone: "muted",
+        };
+      if (!worker.takesJobs || !worker.acceptsDispatch)
+        return { text: t("transcoding.workers.takesNoJobs"), tone: "warn" };
+      return worker.busy
+        ? { text: t("transcoding.workers.busy"), tone: "ok" }
+        : { text: t("transcoding.workers.idle"), tone: null };
+    case "REVOKED":
+      return {
+        text: t("transcoding.workers.status.REVOKED"),
+        tone: "bad",
+      };
+    case "ENROLMENT_EXPIRED":
+      return {
+        text: t("transcoding.workers.status.ENROLMENT_EXPIRED"),
+        tone: "warn",
+      };
+    default:
+      return {
+        text: t(`transcoding.workers.status.${worker.status}`),
+        tone: "muted",
+      };
+  }
+}
+
+/**
+ * What a worker last reported: the problems Scryer and the worker found,
+ * then its machine, ffmpeg and encoders, then the actions given.
+ */
+export function TranscodeWorkerDetail({
+  worker,
+  idPrefix,
+  t,
+  actions,
+}: {
+  worker: TranscodeWorker;
+  idPrefix: string;
+  t: Translate;
+  actions: ReactNode;
+}) {
+  const checkIn = worker.checkIn;
+  const scratch =
+    checkIn?.scratchFreeBytes != null && checkIn.scratchTotalBytes != null
+      ? t("transcoding.workers.scratchFreeOfTotal", {
+          free: formatBytes(checkIn.scratchFreeBytes),
+          total: formatBytes(checkIn.scratchTotalBytes),
+        })
+      : null;
+  const os = [checkIn?.osName, checkIn?.osVersion].filter(Boolean).join(" ");
+  const cpu = checkIn?.cpuModel
+    ? checkIn.cpuThreads
+      ? t("transcoding.workers.cpuWithThreads", {
+          model: checkIn.cpuModel,
+          threads: checkIn.cpuThreads,
+        })
+      : checkIn.cpuModel
+    : null;
+  return (
+    <div className="space-y-4">
+      {workerHasProblems(worker) ? (
+        <ul id={selectorId(idPrefix, "health")} className="space-y-1">
+          {!worker.acceptsDispatch ? (
+            <li
+              id={selectorId(idPrefix, "dispatch-refused")}
+              data-code={worker.dispatchRefusalReason ?? undefined}
+              className={cn(
+                "flex items-start gap-2 text-sm font-medium",
+                STATUS_TONE_CLASS.warn,
+              )}
+            >
+              <Ban className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              {worker.dispatchRefusalReason
+                ? transcodeWorkerDispatchRefusalMessage(
+                    worker.dispatchRefusalReason,
+                    t,
+                  )
+                : t("transcoding.workers.takesNoJobs")}
+            </li>
+          ) : null}
+          {worker.problems.map((problem) => (
+            <li
+              key={`scryer-${problem.code}`}
+              data-code={problem.code}
+              className={cn(
+                "flex items-start gap-2 text-sm",
+                STATUS_TONE_CLASS.warn,
+              )}
+            >
+              <Ban className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              {transcodeWorkerProblemMessage(problem, t)}
+            </li>
+          ))}
+          {(checkIn?.healthProblems ?? []).map((code) => (
+            <li
+              key={code}
+              data-code={code}
+              className={cn(
+                "flex items-start gap-2 text-sm",
+                STATUS_TONE_CLASS.warn,
+              )}
+            >
+              <TriangleAlert
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+              {transcodeWorkerHealthMessage(code, t)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {checkIn ? (
+        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Fact
+            label={t("transcoding.workers.runtime")}
+            value={t(`transcoding.workers.runtime.${checkIn.runtime}`)}
+          />
+          <Fact
+            label={t("transcoding.workers.system")}
+            value={[os, checkIn.architecture].filter(Boolean).join(" ") || null}
+          />
+          <Fact label={t("transcoding.workers.cpu")} value={cpu} />
+          <Fact
+            label={t("transcoding.workers.memory")}
+            value={
+              checkIn.memoryTotalBytes != null
+                ? formatBytes(checkIn.memoryTotalBytes)
+                : null
+            }
+          />
+          <Fact label={t("transcoding.workers.scratch")} value={scratch} />
+          <Fact
+            label={t("transcoding.workers.ffmpeg")}
+            value={
+              checkIn.ffmpegFound
+                ? [
+                    worker.ffmpegRelease ??
+                      t("transcoding.workers.ffmpegNoRelease"),
+                    t(FFMPEG_SOURCE_KEYS[worker.ffmpegSource]),
+                  ].join(" · ")
+                : t("transcoding.workers.ffmpegNotFound")
+            }
+          />
+          <Fact
+            label={t("transcoding.workers.encoders")}
+            value={
+              checkIn.encodersOffered.length > 0
+                ? checkIn.encodersOffered.join(", ")
+                : null
+            }
+          />
+          <Fact
+            label={t("transcoding.workers.hardwareEncoders")}
+            value={
+              checkIn.hardwareEncodersPassed.length > 0
+                ? checkIn.hardwareEncodersPassed.join(", ")
+                : t("label.none")
+            }
+          />
+        </dl>
+      ) : null}
+      <div className="flex flex-wrap gap-2">{actions}</div>
+    </div>
+  );
+}

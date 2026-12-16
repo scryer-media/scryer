@@ -179,9 +179,6 @@ pub struct ManagedFfmpegStatus {
     /// `false` on a small host: Scryer's own ffmpeg cannot be turned on
     /// there.
     pub available: bool,
-    /// An ffmpeg a run stopped that has not ended: no other local run
-    /// starts until it has.
-    pub lingering: Option<super::LingeringFfmpeg>,
 }
 
 /// What Scryer holds in memory about the managed ffmpeg's installs. A
@@ -297,7 +294,7 @@ impl InstallState {
     }
 
     /// Read releases from `source`, for tests.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "runtime-plugin-trust"))]
     pub(crate) fn set_source(&self, source: ReleaseSource) {
         *self
             .source
@@ -306,7 +303,7 @@ impl InstallState {
     }
 
     /// Install as if the host's glibc were `host`, for tests.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "runtime-plugin-trust"))]
     pub(crate) fn set_host_glibc(&self, host: Option<&str>) {
         *self
             .host_glibc
@@ -317,7 +314,7 @@ impl InstallState {
 
     /// Check manifests with `verify` in place of the signature check, for
     /// tests.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "runtime-plugin-trust"))]
     pub(crate) fn set_verifier(&self, verify: VerifyManifest) {
         *self
             .verify
@@ -383,9 +380,9 @@ impl AppUseCase {
         }))
     }
 
-    /// Make the stored managed ffmpeg the one the local executor runs. Called
-    /// once at startup; it reads the settings only and touches no file, so a
-    /// missing binary shows as a failed probe.
+    /// Make the stored managed ffmpeg the one Scryer's own worker runs.
+    /// Called once at startup; it reads the settings only and touches no
+    /// file, so a missing binary shows in the worker's check-in.
     pub async fn load_managed_ffmpeg(&self) -> AppResult<()> {
         let installed = self.installed_managed_ffmpeg().await?;
         let path = installed
@@ -444,7 +441,6 @@ impl AppUseCase {
                 .local
                 .host_tier()
                 .transcodes_locally(),
-            lingering: self.transcode_queue().local.lingering(),
         })
     }
 
@@ -783,14 +779,14 @@ impl AppUseCase {
             .config
             .managed_ffmpeg
             .set_active_ffmpeg(Some(binary.clone()));
-        // The check stands for the dispatcher's probe of the new binary.
-        self.transcode_queue().local.passed_probe(probe);
+        // The local worker starts again on the new binary, and the replaced
+        // binary and any leftover go only once the worker before it, and
+        // its ffmpeg, have ended. On Windows a binary still running cannot
+        // be removed and stays until the next sweep.
+        if let Err(error) = self.restart_local_worker().await {
+            warn!(error = %error, "could not start the local transcode worker on the new ffmpeg");
+        }
         self.ring_transcode_queue();
-        // The replaced binary and any leftover go once the new one is
-        // recorded and active. A pass already running keeps its ffmpeg: on
-        // Unix the running process keeps the removed file, and on Windows a
-        // binary still running cannot be removed and stays until the next
-        // sweep. The next run of that job starts the new binary.
         pipeline::sweep_leftovers(&dir, Some(binary_file_name(version))).await;
         Ok(())
     }
@@ -818,8 +814,7 @@ impl AppUseCase {
     }
 }
 
-/// Run the new binary's own check: the probe the dispatcher runs on the
-/// active ffmpeg, its version line and then its listings.
+/// Run the new binary's own check: its version line.
 #[cfg(not(all(test, not(unix))))]
 async fn check_new_binary(binary: &std::path::Path) -> super::probe::LocalProbe {
     super::probe::probe_local_ffmpeg(binary, super::probe::PROBE_COMMAND_TIMEOUT).await
@@ -833,7 +828,6 @@ async fn check_new_binary(binary: &std::path::Path) -> super::probe::LocalProbe 
         path: binary.to_path_buf(),
         refused: None,
         version: Some("ffmpeg version 9.1-synthetic".to_string()),
-        capabilities: None,
     }
 }
 

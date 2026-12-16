@@ -15178,6 +15178,26 @@ const tr: LocaleDictionary = {
     "Dönüştürme, bu sunucuda barındırıcısı tarafından kapatıldı.",
   "transcoding.tab.settings": "Ayarlar",
   "transcoding.tab.profiles": "Profiller",
+  "transcoding.localWorker.machineName": "Bu makine",
+  "transcoding.localWorker.heading": "Bu makinenin çalışanı",
+  "transcoding.localWorker.notStarted": "Henüz başlatılmadı",
+  "transcoding.localWorker.restartingAt":
+    "{{time}} itibarıyla yeniden başlayacak.",
+  "transcoding.localWorker.exit.ended": "Durdu.",
+  "transcoding.localWorker.exit.usage":
+    "Durdu: Scryer'ın onu başlattığı bağımsız değişkenleri reddetti.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Durdu: durum klasörü kullanılamadı.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Durdu: çalışma klasörü kullanılamadı.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Durdu: başka bir çalışan işlemi çalışma klasörünü kullanıyor.",
+  "transcoding.localWorker.exit.failed":
+    "Bir hatadan sonra durdu. Ayrıntılar Scryer günlüğünde.",
+  "transcoding.localWorker.exit.killed":
+    "Aniden durduruldu. Ayrıntılar Scryer günlüğünde.",
+  "transcoding.localWorker.exit.startFailed":
+    "Başlatılamadı. Ayrıntılar Scryer günlüğünde.",
   "transcoding.managedFfmpeg.title": "Scryer'ın ffmpeg'i",
   "transcoding.managedFfmpeg.help":
     "Scryer, bu makinede dönüştürme çalıştırmak için kendi ffmpeg derlemesini indirebilir. Yalnızca Scryer'ın imzalı ffmpeg sürümleri kurulur ve her biri kullanılmadan önce doğrulanır.",
@@ -15201,10 +15221,6 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} indiriliyor: {{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} açılıyor…",
-  "transcoding.managedFfmpeg.lingering":
-    "Scryer'ın durdurduğu bir ffmpeg ({{time}}) sonlanmadı. Sonlanana kadar Scryer'ın ffmpeg'inde başka iş çalışmaz.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Scryer'ın durdurduğu bir ffmpeg ({{time}}, işlem {{pid}}) sonlanmadı. Sonlanana kadar Scryer'ın ffmpeg'inde başka iş çalışmaz.",
   "transcoding.managedFfmpeg.lastFailure":
     "Son deneme başarısız oldu ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Otomatik güncelle",
@@ -15256,8 +15272,6 @@ const tr: LocaleDictionary = {
     "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak Scryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kurulmadı.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak Scryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kullanılmıyor. {{kept}} kullanılmaya devam ediyor.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryer'ın ffmpeg'ine durması söylendi ancak sonlanmadı, bu yüzden bu çalıştırma onsuz bitti. Sonlanana kadar Scryer'ın ffmpeg'inde başka iş çalışmaz.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer'ın ffmpeg'i kurulamadı. Ayrıntılar sunucu günlüğünde.",
   "transcoding.settings.addWindow": "Pencere ekle",
@@ -15292,6 +15306,7 @@ const tr: LocaleDictionary = {
     "Dönüştürme profili silinir. Bu geri alınamaz.",
   "transcoding.profile.deleteTitle": "Silinsin mi: {{name}}?",
   "transcoding.profile.empty": "Henüz dönüştürme profili yok.",
+  "transcoding.profile.reportedBy": "Bildiren: {{machines}}.",
   "transcoding.profile.new": "Yeni profil",
   "transcoding.profile.saved": "Dönüştürme profili kaydedildi.",
   "transcoding.profile.video": "Video",
@@ -15684,7 +15699,7 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Bu kalite profili için bir dönüştürme profili seçmeden önce onu kaydedin.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Bu makine dönüştürme yapmak için çok küçük. Başka bir makinede çalışan bir kodlayıcı seçin.",
+    "Scryer içinde kodlama henüz kullanılamıyor. Bir çalışanda çalışan bir kodlayıcı seçin.",
   "transcoding.refusal.originalNotChosen":
     "Özgün dosyanın korunacağını mı yoksa silineceğini mi seçin.",
   "transcoding.refusal.settingNotAtLevel": "{{field}} bu düzeyde kullanılamaz.",

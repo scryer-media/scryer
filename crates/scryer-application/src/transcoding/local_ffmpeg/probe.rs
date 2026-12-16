@@ -1,38 +1,30 @@
-//! What the managed ffmpeg can do: its version line, then its listings,
-//! read with the worker link's own reader as an SSH host's are.
+//! The check a newly installed managed ffmpeg runs before it is made
+//! active: that it starts, prints its version line, and is a release passes
+//! run with. What it can do is read by the local transcode worker, as any
+//! worker reads its ffmpeg.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::Arc;
 use std::time::Duration;
 
-use scryer_transcode_command::Os;
-use scryer_transcode_link::checkin::FfmpegSource as LinkFfmpegSource;
-use scryer_transcode_link::listings::{self, LISTINGS, MAX_LISTING, Query};
+use scryer_transcode_link::listings::{self, MAX_LISTING, Query};
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 use super::refusal;
-use crate::transcoding::ssh_hosts::executor::{
-    LISTING_CONCURRENCY, ListingRun, capabilities_of, read_encoder_help, read_listings,
-    version_line, version_only_capabilities,
-};
-use crate::transcoding::workers::capabilities::WorkerCapabilities;
+use crate::transcoding::driven::listings::{ListingRun, version_line};
 
-/// How long one probe command may run. One that runs past it is ended and
-/// its listing named as unavailable.
+/// How long the check may run. One that runs past it is ended and fails.
 pub const PROBE_COMMAND_TIMEOUT: Duration = Duration::from_secs(20);
 
-/// What a probe of the managed ffmpeg found.
+/// What the check of a managed ffmpeg found.
 #[derive(Clone, Debug)]
 pub struct LocalProbe {
-    /// The ffmpeg probed.
+    /// The ffmpeg checked.
     pub path: PathBuf,
     /// Why it cannot run passes; `None` when it can.
     pub refused: Option<&'static str>,
     /// The first line `-version` printed.
     pub version: Option<String>,
-    /// What its listings said; `None` when `-version` did not run.
-    pub capabilities: Option<Arc<WorkerCapabilities>>,
 }
 
 impl LocalProbe {
@@ -41,67 +33,34 @@ impl LocalProbe {
     }
 }
 
-/// Probe the ffmpeg at `path`: `-version`, then the nine listings and the
-/// encoder help for each encoder a pass may name, [`LISTING_CONCURRENCY`]
-/// at a time, each within `limit`.
+/// Check the ffmpeg at `path`: run `-version` within `limit`, and refuse it
+/// when it did not run, printed no version line, or is older than the
+/// oldest release passes run with.
 pub async fn probe_local_ffmpeg(path: &Path, limit: Duration) -> LocalProbe {
-    let ran = run_listing(path, Query::Version.args(), limit).await;
-    let Some(ran) = ran else {
-        return LocalProbe {
-            path: path.to_path_buf(),
-            refused: Some(refusal::PROBE_FAILED),
-            version: None,
-            capabilities: None,
-        };
+    let refused = |refused, version| LocalProbe {
+        path: path.to_path_buf(),
+        refused: Some(refused),
+        version,
+    };
+    let Some(ran) = run_listing(path, Query::Version.args(), limit).await else {
+        return refused(refusal::PROBE_FAILED, None);
     };
     let line = version_line(&ran.stdout);
     let version = listings::read_version(Some(ran.output()));
     let (Some(line), Ok(version), true) = (line, version, ran.success) else {
-        return LocalProbe {
-            path: path.to_path_buf(),
-            refused: Some(refusal::PROBE_FAILED),
-            version: None,
-            capabilities: Some(Arc::new(version_only_capabilities())),
-        };
+        return refused(refusal::PROBE_FAILED, None);
     };
-    let too_old = version
+    if version
         .release()
-        .is_none_or(|release| !release.meets_floor());
-    let dialect = version.dialect(Os::this_build());
-    let runs = run_listings(path, &LISTINGS, limit).await;
-    let mut read = read_listings(&runs);
-    let help = listings::encoder_help_queries(
-        dialect.as_ref(),
-        read.encoders.as_deref().unwrap_or_default(),
-    );
-    let help_runs = run_listings(path, &help, limit).await;
-    read.encoder_help = read_encoder_help(&help, &help_runs);
-    let capabilities = capabilities_of(LinkFfmpegSource::Bundled, &version, read);
+        .is_none_or(|release| !release.meets_floor())
+    {
+        return refused(refusal::FFMPEG_TOO_OLD, Some(line));
+    }
     LocalProbe {
         path: path.to_path_buf(),
-        refused: too_old.then_some(refusal::FFMPEG_TOO_OLD),
+        refused: None,
         version: Some(line),
-        capabilities: Some(Arc::new(capabilities)),
     }
-}
-
-/// Run each query, [`LISTING_CONCURRENCY`] at a time, and give what each
-/// printed in the queries' order.
-async fn run_listings(path: &Path, queries: &[Query], limit: Duration) -> Vec<Option<ListingRun>> {
-    use futures_util::stream::{self, StreamExt};
-    // Each run owns what it is given, so the probe stays `Send` in a task.
-    let runs: Vec<_> = queries
-        .iter()
-        .map(|query| {
-            let path = path.to_path_buf();
-            let args = query.args();
-            async move { run_listing(&path, args, limit).await }
-        })
-        .collect();
-    stream::iter(runs)
-        .buffered(LISTING_CONCURRENCY)
-        .collect()
-        .await
 }
 
 /// Run ffmpeg with `args`: standard output kept up to [`MAX_LISTING`]` + 1`

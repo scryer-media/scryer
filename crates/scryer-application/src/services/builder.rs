@@ -723,6 +723,11 @@ impl AppServicesBuilder {
         u64
     );
     app_services_builder_setter!(
+        with_transcode_worker_executable,
+        config.transcode_worker_executable,
+        Option<PathBuf>
+    );
+    app_services_builder_setter!(
         with_managed_ffmpeg,
         config.managed_ffmpeg,
         Arc<dyn crate::transcoding::local_ffmpeg::ManagedFfmpeg>

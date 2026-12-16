@@ -15466,6 +15466,25 @@ const uk: LocaleDictionary = {
     "Перекодування на цьому сервері вимкнув його хостинг.",
   "transcoding.tab.settings": "Налаштування",
   "transcoding.tab.profiles": "Профілі",
+  "transcoding.localWorker.machineName": "Цей комп'ютер",
+  "transcoding.localWorker.heading": "Обробник цього комп'ютера",
+  "transcoding.localWorker.notStarted": "Ще не запущено",
+  "transcoding.localWorker.restartingAt": "Перезапуск о {{time}}.",
+  "transcoding.localWorker.exit.ended": "Він зупинився.",
+  "transcoding.localWorker.exit.usage":
+    "Він зупинився: він відхилив аргументи, з якими його запустив Scryer.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Він зупинився: не вдалося використати його теку стану.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Він зупинився: не вдалося використати його робочу теку.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Він зупинився: його робочу теку використовує інший процес обробника.",
+  "transcoding.localWorker.exit.failed":
+    "Він зупинився після помилки. Подробиці в журналі Scryer.",
+  "transcoding.localWorker.exit.killed":
+    "Його було раптово зупинено. Подробиці в журналі Scryer.",
+  "transcoding.localWorker.exit.startFailed":
+    "Його не вдалося запустити. Подробиці в журналі Scryer.",
   "transcoding.managedFfmpeg.title": "ffmpeg від Scryer",
   "transcoding.managedFfmpeg.help":
     "Scryer може завантажити власну збірку ffmpeg для перекодування на цій машині. Установлюються лише підписані випуски ffmpeg від Scryer, і кожен перевіряється перед використанням.",
@@ -15487,10 +15506,6 @@ const uk: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Завантаження {{version}}: {{downloaded}} з {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Розпакування {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "ffmpeg, зупинений Scryer ({{time}}), не завершився. Доки він не завершиться, інші завдання на ffmpeg від Scryer не запускаються.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "ffmpeg, зупинений Scryer ({{time}}, процес {{pid}}), не завершився. Доки він не завершиться, інші завдання на ffmpeg від Scryer не запускаються.",
   "transcoding.managedFfmpeg.lastFailure":
     "Остання спроба не вдалася ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Оновлювати автоматично",
@@ -15542,8 +15557,6 @@ const uk: LocaleDictionary = {
     "ffmpeg {{version}} від Scryer завантажено, але він повідомляє версію, старішу за потрібну Scryer, тому його не встановлено.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "ffmpeg {{version}} від Scryer завантажено, але він повідомляє версію, старішу за потрібну Scryer, тому він не використовується. Далі використовується {{kept}}.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "ffmpeg від Scryer отримав команду зупинитися, але не завершився, тому цей запуск закінчився без нього. Доки він не завершиться, інші завдання на ffmpeg від Scryer не запускаються.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не вдалося встановити ffmpeg від Scryer. Подробиці — в журналі сервера.",
   "transcoding.settings.addWindow": "Додати вікно",
@@ -15578,6 +15591,7 @@ const uk: LocaleDictionary = {
     "Профіль перекодування буде видалено. Це неможливо скасувати.",
   "transcoding.profile.deleteTitle": "Видалити {{name}}?",
   "transcoding.profile.empty": "Профілів перекодування ще немає.",
+  "transcoding.profile.reportedBy": "Повідомили: {{machines}}.",
   "transcoding.profile.new": "Новий профіль",
   "transcoding.profile.saved": "Профіль перекодування збережено.",
   "transcoding.profile.video": "Відео",
@@ -15976,7 +15990,7 @@ const uk: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Збережіть цей профіль якості, перш ніж вибирати для нього профіль перекодування.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Ця машина замала для перекодування. Виберіть кодувальник, що працює на іншій машині.",
+    "Кодування всередині Scryer поки недоступне. Виберіть кодувальник, що працює на обробнику.",
   "transcoding.refusal.originalNotChosen":
     "Виберіть, зберегти чи видалити оригінальний файл.",
   "transcoding.refusal.settingNotAtLevel":

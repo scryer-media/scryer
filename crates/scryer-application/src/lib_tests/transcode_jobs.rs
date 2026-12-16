@@ -489,6 +489,14 @@ impl Fixture {
             .worker
             .worker
             .id;
+        self.report_as(&id, check_in, capabilities).await;
+        id
+    }
+
+    /// Enrol the worker record `id`, check it in with `check_in` and
+    /// `capabilities`, and connect it.
+    async fn report_as(&self, id: &str, check_in: WorkerCheckIn, capabilities: WorkerCapabilities) {
+        let id = id.to_string();
         self.workers.mark_enrolled(&id).await;
         self.app
             .record_transcode_worker_check_in(
@@ -508,7 +516,6 @@ impl Fixture {
             .await
             .expect("capabilities recorded");
         self.link.connect(&id);
-        id
     }
 
     /// Every transcode run stored, ended or not: the runs' history.
@@ -1573,69 +1580,149 @@ async fn pause_and_resume_go_through_the_runs_controls() {
     assert_eq!(running.run, 2);
 }
 
+/// A started worker's run that lasts until it is stopped.
+struct RunsUntilStopped;
+
+struct NoExit;
+
+impl std::fmt::Display for NoExit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("none")
+    }
+}
+
+impl crate::transcoding::started_workers::StartedWorkerExit for NoExit {
+    fn reason(&self) -> Option<&str> {
+        None
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::transcoding::started_workers::StartedWorkerRunner for RunsUntilStopped {
+    type Exit = NoExit;
+
+    async fn run_once(
+        &self,
+        _seat: &crate::transcoding::started_workers::StartedWorkerSeat,
+        stop: &tokio_util::sync::CancellationToken,
+    ) -> crate::transcoding::started_workers::RunOnce<NoExit> {
+        stop.cancelled().await;
+        crate::transcoding::started_workers::RunOnce::Stopped
+    }
+}
+
+/// A started worker Scryer stops (its host turned off, removed or no longer
+/// starting) gives its running job back at the next pass, and the run does
+/// not count as lost.
 #[tokio::test]
-async fn a_run_that_did_not_hold_leaves_its_reason_on_the_waiting_job_until_the_next_run() {
-    use crate::transcoding::ssh_hosts::refusal as ssh;
+async fn a_job_on_a_started_worker_scryer_stops_goes_back_at_once_without_a_loss() {
+    use crate::transcoding::started_workers::StartedWorkerSeat;
     let f = fixture();
     let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
-    let worker = f.worker("Only", software_worker()).await;
-    let job = f.queue(&f.media_file("file-a").await, &profile).await;
-    f.app
-        .transcode_queue()
-        .set_lost_run_backoff_first(Duration::ZERO);
-    f.pass().await;
-    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
-
-    let end = TranscodePassEnd {
-        ran: None,
-        facts: vec![
-            RefusalFact::new(ssh::FREE_BYTES_FACT, "1024"),
-            RefusalFact::new(ssh::FLOOR_BYTES_FACT, "4096"),
-        ],
-        detail: "synthetic host words".to_string(),
-        ..pass_end(TranscodePassOutcome::NotHeld, ssh::SCRATCH_LOW)
-    };
-    f.app
-        .transcode_pass_ended(&worker, &job.id, 1, end)
+    let seat = StartedWorkerSeat::new("ssh:synthetic-host".to_string(), Default::default());
+    let id = f
+        .app
+        .started_worker_seat(&seat)
         .await
-        .expect("answered");
-    let waiting = f.job(&job.id).await;
-    assert_eq!(waiting.state, TranscodeJobState::Queued);
-    assert_eq!(waiting.reason.as_deref(), Some(ssh::SCRATCH_LOW));
-    assert_eq!(
-        waiting.reason_facts[..3],
-        [
-            RefusalFact::new(ssh::FREE_BYTES_FACT, "1024"),
-            RefusalFact::new(ssh::FLOOR_BYTES_FACT, "4096"),
-            RefusalFact::new(refusal::LOST_RUNS_FACT, "1"),
-        ]
-    );
-    assert!(fact(&waiting, refusal::RETRY_AT_FACT).is_some());
-    assert_eq!(waiting.detail.as_deref(), Some("synthetic host words"));
-    let stored = crate::transcoding::jobs::facts_to_stored(&waiting.reason_facts);
-    assert_eq!(
-        crate::transcoding::jobs::facts_from_stored(stored.as_deref()),
-        waiting.reason_facts,
-        "an SSH host's facts survive a stored row"
-    );
+        .expect("its record")
+        .worker_id;
+    let check_in = software_worker();
+    let capabilities = listed_capabilities(&check_in, &[8, 10]);
+    f.report_as(&id, check_in, capabilities).await;
 
-    // While no worker can take it, the run shows the reason, not a generic
-    // wait.
-    f.link.disconnect(&worker);
+    // Not kept running: never given a job.
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
     f.pass().await;
-    assert_eq!(
-        f.waiting_for(&job).await,
-        Some(ssh::SCRATCH_LOW.to_string())
-    );
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
 
-    f.link.connect(&worker);
+    f.app
+        .keep_started_worker(seat, "launch".to_string(), Arc::new(RunsUntilStopped))
+        .await;
     f.pass().await;
     let running = f.job(&job.id).await;
     assert_eq!(running.state, TranscodeJobState::Running);
-    assert_eq!(running.run, 2);
-    assert_eq!(running.reason, None);
-    assert!(running.reason_facts.is_empty());
-    assert_eq!(running.detail, None);
+    assert_eq!(running.worker_id.as_deref(), Some(id.as_str()));
+
+    f.app.stop_started_worker(&id).await;
+    f.pass().await;
+    let back = f.job(&job.id).await;
+    assert_eq!(back.state, TranscodeJobState::Queued);
+    assert_eq!(back.worker_id, None);
+    assert!(back.ledger.lost.is_none(), "the run is not counted as lost");
+}
+
+/// A started worker's run that, told to stop, takes `ends_after` to end,
+/// as a worker whose passes are ending does; it notes that it ended.
+struct EndsSlowly {
+    ends_after: std::time::Duration,
+    ended: Arc<std::sync::atomic::AtomicBool>,
+}
+
+#[async_trait::async_trait]
+impl crate::transcoding::started_workers::StartedWorkerRunner for EndsSlowly {
+    type Exit = NoExit;
+
+    async fn run_once(
+        &self,
+        _seat: &crate::transcoding::started_workers::StartedWorkerSeat,
+        stop: &tokio_util::sync::CancellationToken,
+    ) -> crate::transcoding::started_workers::RunOnce<NoExit> {
+        stop.cancelled().await;
+        tokio::time::sleep(self.ends_after).await;
+        self.ended.store(true, std::sync::atomic::Ordering::SeqCst);
+        crate::transcoding::started_workers::RunOnce::Stopped
+    }
+}
+
+/// A started worker told to stop is given its whole stop grace to end on
+/// its own, past the worker's own bound; all are told at once and waited
+/// for together, and one that never ends is dropped after the grace.
+#[tokio::test(start_paused = true)]
+async fn a_stopped_started_worker_is_given_its_whole_stop_grace() {
+    use crate::transcoding::started_workers::{STOP_GRACE, StartedWorkerSeat};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let f = fixture();
+    let slow = |id: &str, ends_after| {
+        let ended = Arc::new(AtomicBool::new(false));
+        let seat = StartedWorkerSeat::new(id.to_string(), Default::default());
+        let runner = Arc::new(EndsSlowly {
+            ends_after,
+            ended: ended.clone(),
+        });
+        (seat, runner, ended)
+    };
+    let near_grace = STOP_GRACE - std::time::Duration::from_secs(1);
+    let (seat_a, runner_a, ended_a) = slow("ssh:synthetic-a", near_grace);
+    let (seat_b, runner_b, ended_b) = slow("ssh:synthetic-b", near_grace);
+    f.app
+        .keep_started_worker(seat_a, "launch".to_string(), runner_a)
+        .await;
+    f.app
+        .keep_started_worker(seat_b, "launch".to_string(), runner_b)
+        .await;
+    tokio::task::yield_now().await;
+
+    let at = tokio::time::Instant::now();
+    f.app.stop_started_workers().await;
+    assert!(ended_a.load(Ordering::SeqCst) && ended_b.load(Ordering::SeqCst));
+    assert!(
+        at.elapsed() < STOP_GRACE + std::time::Duration::from_secs(1),
+        "both were waited for together: {:?}",
+        at.elapsed()
+    );
+
+    // One that would take far longer is dropped once the grace and the
+    // time to end it by force have passed.
+    let (seat, runner, ended) = slow("ssh:synthetic-c", STOP_GRACE * 10);
+    f.app
+        .keep_started_worker(seat, "launch".to_string(), runner)
+        .await;
+    tokio::task::yield_now().await;
+    let at = tokio::time::Instant::now();
+    f.app.stop_started_worker("ssh:synthetic-c").await;
+    assert!(!ended.load(Ordering::SeqCst));
+    assert!(at.elapsed() > STOP_GRACE && at.elapsed() < STOP_GRACE * 2);
+    assert!(f.app.transcode_queue().started.ids().is_empty());
 }
 
 #[tokio::test]
@@ -1659,15 +1746,17 @@ async fn a_worker_s_own_not_held_end_leaves_no_reason() {
     assert_eq!(waiting.reason, None);
 }
 
-/// The end of a run its SSH host lost, as the host reports it.
-fn lost_on_host() -> TranscodePassEnd {
-    pass_end(
-        TranscodePassOutcome::NotHeld,
-        crate::transcoding::ssh_hosts::refusal::SCRATCH_LOW,
-    )
+/// The job's worker stays away past the limit, so its run is lost, and
+/// then comes back.
+async fn lose_run_to_absence(f: &Fixture, worker: &str) {
+    let queue = f.app.transcode_queue();
+    queue.set_worker_away_limit(Duration::ZERO);
+    f.link.disconnect(worker);
+    f.pass().await;
+    f.link.connect(worker);
 }
 
-/// Runs lost to their host without new finished segments wait longer each
+/// Runs lost to their worker's absence without new finished segments wait longer each
 /// time, and past the limit the job fails with a code and the count; the
 /// run's outcome carries the same facts.
 #[tokio::test]
@@ -1680,10 +1769,7 @@ async fn runs_lost_again_and_again_wait_longer_and_then_fail_the_job() {
     let queue = f.app.transcode_queue();
     queue.set_lost_run_backoff_first(Duration::from_secs(60 * 60));
     f.pass().await;
-    f.app
-        .transcode_pass_ended(&worker, &job.id, 1, lost_on_host())
-        .await
-        .expect("answered");
+    lose_run_to_absence(&f, &worker).await;
 
     // The next run waits its time; the run shows why, with the facts.
     f.pass().await;
@@ -1708,10 +1794,7 @@ async fn runs_lost_again_and_again_wait_longer_and_then_fail_the_job() {
         let running = f.job(&job.id).await;
         assert_eq!(running.state, TranscodeJobState::Running);
         assert_eq!(running.run, lost);
-        f.app
-            .transcode_pass_ended(&worker, &job.id, lost, lost_on_host())
-            .await
-            .expect("answered");
+        lose_run_to_absence(&f, &worker).await;
     }
     let failed = f.job(&job.id).await;
     assert_eq!(failed.state, TranscodeJobState::Failed);
@@ -1723,7 +1806,7 @@ async fn runs_lost_again_and_again_wait_longer_and_then_fail_the_job() {
     assert_eq!(fact(&failed, refusal::LOST_RUNS_FACT), Some(limit.as_str()));
     assert_eq!(
         fact(&failed, refusal::PASS_END_FACT),
-        Some(crate::transcoding::ssh_hosts::refusal::SCRATCH_LOW)
+        Some(refusal::WORKER_AWAY_TOO_LONG)
     );
     let ended = f
         .transcode_runs()
@@ -1749,10 +1832,7 @@ async fn a_lost_run_that_kept_new_segments_starts_the_count_over() {
         .transcode_queue()
         .set_lost_run_backoff_first(Duration::ZERO);
     f.pass().await;
-    f.app
-        .transcode_pass_ended(&worker, &job.id, 1, lost_on_host())
-        .await
-        .expect("answered");
+    lose_run_to_absence(&f, &worker).await;
     assert_eq!(
         f.job(&job.id).await.ledger.lost.map(|lost| lost.count),
         Some(1)
@@ -1776,10 +1856,7 @@ async fn a_lost_run_that_kept_new_segments_starts_the_count_over() {
             .await
             .expect("recorded")
     );
-    f.app
-        .transcode_pass_ended(&worker, &job.id, 2, lost_on_host())
-        .await
-        .expect("answered");
+    lose_run_to_absence(&f, &worker).await;
     let waiting = f.job(&job.id).await;
     assert_eq!(waiting.state, TranscodeJobState::Queued);
     assert_eq!(waiting.ledger.lost, None);
@@ -3747,1482 +3824,32 @@ async fn ended_jobs_go_with_history_retention_and_open_ones_stay() {
     assert_eq!(f.job(&open.id).await.state, TranscodeJobState::Queued);
 }
 
-#[cfg(unix)]
-mod ssh_hosts {
-    use std::os::unix::fs::PermissionsExt;
-    use std::path::Path;
-
-    use scryer_tunnel::test_support::{SshServerDouble, SshServerOptions};
-
-    use super::*;
-    use crate::transcoding::ssh_hosts::TranscodeSshHost;
-    use crate::transcoding::ssh_hosts::dispatch::executor_id;
-    use crate::transcoding::ssh_hosts::executor::tests::{LedgerEntry, OneProxy, proxy_for};
-    use crate::transcoding::ssh_hosts::executor::{SshFfmpegProbe, SshProbeFacts};
-    use crate::transcoding::ssh_hosts::host_ops::PID_FILE_NAME;
-    use crate::transcoding::workers::capabilities::WorkerCodec;
-
-    /// Two segments, progress and a side stream, then a clean exit.
-    const FINISHING: &str = "printf 'frame=1\\nout_time_us=1000000\\nprogress=continue\\n' >&2\n\
-         printf 'segment zero' > v0000.mkv\n\
-         printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
-         printf 'segment one!' > v0001.mkv\n\
-         printf 'v0001.mkv,6.0,12.0\\n' >> v.csv\n\
-         printf 'side stream bytes'\n\
-         exit 0";
-
-    /// One segment, then a wait to be ended.
-    const WAITING: &str = "printf 'frame=1\\nout_time_us=1000000\\nprogress=continue\\n' >&2\n\
-         printf 'segment zero' > v0000.mkv\n\
-         printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
-         trap 'kill \"$s\" 2>/dev/null; exit 0' TERM\n\
-         sleep 600 </dev/null >/dev/null 2>&1 &\n\
-         s=$!\n\
-         wait \"$s\"";
-
-    struct Lab {
-        f: Fixture,
-        _server: SshServerDouble,
-        _ledger: LedgerEntry,
-        dir: tempfile::TempDir,
-        host: TranscodeSshHost,
-        assembler: Arc<CountingAssembler>,
-    }
-
-    impl Lab {
-        async fn new(name: &str, ffmpeg_body: &str) -> Self {
-            let lab = Self::build(name, ffmpeg_body, true).await;
-            lab.f.app.transcode_queue().ssh.mark_ready(&lab.host.id);
-            lab
-        }
-
-        /// A host whose SSH server refuses remote forwards, not yet probed.
-        async fn without_forwarding(name: &str, ffmpeg_body: &str) -> Self {
-            Self::build(name, ffmpeg_body, false).await
-        }
-
-        async fn build(name: &str, ffmpeg_body: &str, forwarding: bool) -> Self {
-            let mut f = fixture();
-            let server = SshServerDouble::start(SshServerOptions {
-                allow_exec: true,
-                allow_remote_forwarding: forwarding,
-                ..SshServerOptions::default()
-            })
-            .await;
-            let ledger = LedgerEntry::new(name);
-            let dir = tempfile::tempdir().expect("dir");
-            let scryer_scratch = dir.path().join("scryer-scratch");
-            let host_scratch = dir.path().join("host-scratch");
-            std::fs::create_dir_all(&scryer_scratch).expect("scratch");
-            std::fs::create_dir_all(&host_scratch).expect("host scratch");
-            let ffmpeg = dir.path().join("fake-ffmpeg");
-            std::fs::write(&ffmpeg, format!("#!/bin/sh\n{ffmpeg_body}\n")).expect("ffmpeg");
-            std::fs::set_permissions(&ffmpeg, std::fs::Permissions::from_mode(0o755))
-                .expect("chmod");
-            f.app.services.integrations.proxy_configs =
-                Arc::new(OneProxy(Some(proxy_for(&ledger.0, server.addr()))));
-            f.app.services.config.transcode_scratch = Some(scryer_scratch);
-            let assembler = Arc::new(CountingAssembler::default());
-            f.app.services.config.transcode_assembler = assembler.clone();
-            let now = Utc::now();
-            let host = TranscodeSshHost {
-                id: format!("synthetic-host-{name}"),
-                name: format!("Synthetic {name}"),
-                proxy_config_id: ledger.0.clone(),
-                ffmpeg_path: ffmpeg.to_string_lossy().into_owned(),
-                scratch_dir: host_scratch.to_string_lossy().into_owned(),
-                is_enabled: true,
-                created_at: now,
-                updated_at: now,
-                cpu_threads: Default::default(),
-            };
-            let executors = &f.app.services.config.transcode_executors;
-            executors.create_ssh_host(host.clone()).await.expect("host");
-            let svt = PlannedEncoder::SvtAv1.ffmpeg_name().to_string();
-            let probe = SshFfmpegProbe {
-                probed_at: now,
-                reason: None,
-                message: None,
-                facts: SshProbeFacts {
-                    ffmpeg_version: Some(
-                        "ffmpeg version 8.1-synthetic Copyright (c) 2000-2026".to_string(),
-                    ),
-                    capabilities: Some(WorkerCapabilities {
-                        ffmpeg: WorkerFfmpegCapabilities {
-                            encoders: [svt.as_str(), "libopus"]
-                                .into_iter()
-                                .map(|name| WorkerCodec {
-                                    name: name.to_string(),
-                                    ..WorkerCodec::default()
-                                })
-                                .collect(),
-                            // The fake ffmpeg lists no filters or decoders:
-                            // nothing is claimed about them.
-                            unavailable: vec![
-                                crate::transcoding::workers::capabilities::WorkerFfmpegListing::Filters,
-                                crate::transcoding::workers::capabilities::WorkerFfmpegListing::Decoders,
-                            ],
-                            video_encoders: vec![WorkerVideoEncoderDetail {
-                                name: svt,
-                                bit_depths: vec![8, 10],
-                                ..WorkerVideoEncoderDetail::default()
-                            }],
-                            ..WorkerFfmpegCapabilities::default()
-                        },
-                        ..WorkerCapabilities::default()
-                    }),
-                    ..SshProbeFacts::default()
-                },
-            };
-            executors
-                .record_ssh_host_probe(&host.id, &probe)
-                .await
-                .expect("probe kept");
-            Self {
-                f,
-                _server: server,
-                _ledger: ledger,
-                dir,
-                host,
-                assembler,
-            }
-        }
-
-        /// A job on a synthetic source file.
-        async fn job(&self) -> TranscodeJob {
-            let source = self.dir.path().join("source.mkv");
-            let bytes: Vec<u8> = (0..300_000u32).map(|index| (index % 241) as u8).collect();
-            std::fs::write(&source, bytes).expect("source");
-            let profile = self
-                .f
-                .profile("Archive", TranscodeHardware::PreferGpu)
-                .await;
-            let file = self.f.media_file_at("file-ssh", &source).await;
-            self.f.queue(&file, &profile).await
-        }
-
-        /// Only the pid file is left in the host's scratch folder.
-        fn host_scratch_left(&self) -> Vec<String> {
-            let mut left: Vec<String> = std::fs::read_dir(&self.host.scratch_dir)
-                .expect("host scratch")
-                .map(|entry| {
-                    entry
-                        .expect("entry")
-                        .file_name()
-                        .to_string_lossy()
-                        .into_owned()
-                })
-                .filter(|name| name != PID_FILE_NAME)
-                .collect();
-            left.sort();
-            left
-        }
-    }
-
-    #[tokio::test]
-    async fn an_ssh_host_runs_a_queued_job_and_its_pieces_reach_the_join() {
-        let lab = Lab::new("done", FINISHING).await;
-        let job = lab.job().await;
-
-        lab.f.pass().await;
-
-        assert_eq!(
-            lab.f.job(&job.id).await.worker_id.as_deref(),
-            Some(executor_id(&lab.host.id).as_str())
-        );
-        wait_until(
-            "the join to be asked for, or the job to leave the host",
-            || async {
-                // A job that is assembling has already left its worker, so
-                // only a job back in the queue or ended has left the host
-                // without a join.
-                lab.assembler.calls.load(AtomicOrdering::SeqCst) == 1
-                    || matches!(
-                        lab.f.job(&job.id).await.state,
-                        TranscodeJobState::Queued
-                            | TranscodeJobState::Failed
-                            | TranscodeJobState::Refused
-                            | TranscodeJobState::Cancelled
-                    )
-            },
-        )
-        .await;
-        let after = lab.f.job(&job.id).await;
-        assert_eq!(
-            lab.assembler.calls.load(AtomicOrdering::SeqCst),
-            1,
-            "{:?} {:?} {:?}",
-            after.state,
-            after.reason,
-            after.detail
-        );
-        wait_until("the host's run folder to go", || async {
-            lab.host_scratch_left().is_empty()
-        })
-        .await;
-        assert!(
-            Path::new(&lab.host.scratch_dir)
-                .join(PID_FILE_NAME)
-                .exists()
-        );
-    }
-
-    #[tokio::test]
-    async fn a_cancelled_job_ends_its_ssh_run_and_leaves_nothing_on_the_host() {
-        let lab = Lab::new("cancel", WAITING).await;
-        let job = lab.job().await;
-        lab.f.pass().await;
-        wait_until("the first segment to be kept", || async {
-            lab.f.job(&job.id).await.ledger.pieces.len() == 1
-        })
-        .await;
-
-        lab.f
-            .app
-            .cancel_transcode_job(&lab.f.admin, &job.id)
-            .await
-            .expect("cancelled");
-
-        assert_eq!(lab.f.job(&job.id).await.state, TranscodeJobState::Cancelled);
-        wait_until("the host's run to end and be cleaned up", || async {
-            lab.host_scratch_left().is_empty()
-                && !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
-        })
-        .await;
-        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
-    }
-
-    #[tokio::test]
-    async fn a_host_disabled_mid_job_gives_the_job_back_to_the_queue() {
-        let lab = Lab::new("disable", WAITING).await;
-        let job = lab.job().await;
-        lab.f.pass().await;
-        wait_until("the first segment to be kept", || async {
-            lab.f.job(&job.id).await.ledger.pieces.len() == 1
-        })
-        .await;
-
-        lab.f
-            .app
-            .services
-            .config
-            .transcode_executors
-            .set_ssh_host_enabled(&lab.host.id, false, Utc::now())
-            .await
-            .expect("disabled");
-        lab.f.pass().await;
-
-        let requeued = lab.f.job(&job.id).await;
-        assert_eq!(requeued.state, TranscodeJobState::Queued);
-        assert_eq!(requeued.worker_id, None);
-        assert_eq!(
-            requeued.ledger.pieces.len(),
-            1,
-            "the finished segment stays for the next run to go on from"
-        );
-        wait_until("the host's run to end and be cleaned up", || async {
-            lab.host_scratch_left().is_empty()
-                && !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
-        })
-        .await;
-    }
-
-    #[tokio::test]
-    async fn a_host_that_fails_its_probe_is_not_probed_again_at_once() {
-        use crate::transcoding::ssh_hosts::refusal;
-
-        // The probe runs this ffmpeg outside any run folder: it writes nothing.
-        let lab = Lab::without_forwarding("probe-retry", "exit 0").await;
-        let job = lab.job().await;
-        let ssh = &lab.f.app.transcode_queue().ssh;
-
-        lab.f.pass().await;
-        wait_until("the probe to fail", || async {
-            matches!(ssh.probe_state(&lab.host.id), (false, Some(_)))
-        })
-        .await;
-        let failed = ssh.probe_state(&lab.host.id);
-        assert!(
-            refusal::ALL.contains(&failed.1.expect("held")),
-            "{failed:?}"
-        );
-
-        // A pass starts a probe synchronously when it wants one; none is
-        // started before the retry interval has gone by.
-        for _ in 0..3 {
-            lab.f.pass().await;
-            assert_eq!(ssh.probe_state(&lab.host.id), failed);
-        }
-        let held = lab.f.job(&job.id).await;
-        assert_eq!(held.state, TranscodeJobState::Queued);
-        assert_eq!(held.worker_id, None);
-    }
-
-    #[tokio::test]
-    async fn a_host_that_refuses_forwards_gives_a_link_job_back_with_why_and_stays_usable() {
-        use crate::transcoding::ssh_hosts::refusal;
-
-        let lab = Lab::build("no-forward", FINISHING, false).await;
-        let ssh = &lab.f.app.transcode_queue().ssh;
-        ssh.mark_ready(&lab.host.id);
-        let job = lab.job().await;
-
-        lab.f.pass().await;
-        wait_until("the run to give the job back", || async {
-            let job = lab.f.job(&job.id).await;
-            job.state == TranscodeJobState::Queued && job.reason.is_some()
-        })
-        .await;
-
-        let back = lab.f.job(&job.id).await;
-        assert_eq!(back.reason.as_deref(), Some(refusal::FORWARD_UNAVAILABLE));
-        let cause = back
-            .reason_facts
-            .iter()
-            .find(|fact| fact.key == refusal::FORWARD_CAUSE_FACT)
-            .expect("the cause is kept");
-        assert_eq!(
-            cause.value,
-            RefusalFactValue::Text(refusal::FORWARD_REFUSED.to_string())
-        );
-        // The host is not held: it still takes jobs whose source is mapped.
-        assert_eq!(ssh.probe_state(&lab.host.id), (false, None));
-        assert!(ssh.link_blocked(&lab.host.id));
-        let shown = lab
-            .f
-            .app
-            .transcode_ssh_host_forwards(&lab.f.admin, std::slice::from_ref(&lab.host.id))
-            .await
-            .expect("forwards");
-        let (reason, facts) = shown.get(&lab.host.id).expect("shown on the host");
-        assert_eq!(*reason, refusal::FORWARD_UNAVAILABLE);
-        assert!(
-            facts
-                .iter()
-                .any(|fact| fact.key == refusal::FORWARD_ADDRESS_FACT)
-        );
-
-        // The job reads over the link, so it is not given to the host again
-        // while the forward stays unavailable.
-        for _ in 0..2 {
-            lab.f.pass().await;
-            let waiting = lab.f.job(&job.id).await;
-            assert_eq!(waiting.state, TranscodeJobState::Queued);
-            assert_eq!(waiting.worker_id, None);
-        }
-        assert_eq!(
-            lab.f.waiting_for(&job).await,
-            Some(refusal::FORWARD_UNAVAILABLE.to_string())
-        );
-        assert!(!ssh.runs(&lab.host.id, &job.id));
-        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
-    }
-
-    #[tokio::test]
-    async fn a_host_without_a_forward_still_runs_a_job_whose_source_is_mapped() {
-        let lab = Lab::build("mapped-no-forward", FINISHING, false).await;
-        let ssh = &lab.f.app.transcode_queue().ssh;
-        ssh.mark_ready(&lab.host.id);
-        let prefix = lab.dir.path().to_string_lossy().into_owned();
-        lab.f
-            .app
-            .set_transcode_storage_mappings(
-                &lab.f.admin,
-                &crate::transcoding::executors::ExecutorRef::SshHost(lab.host.id.clone()),
-                vec![crate::transcoding::storage_mappings::StorageMappingInput {
-                    scryer_prefix: prefix.clone(),
-                    host_prefix: prefix,
-                }],
-            )
-            .await
-            .expect("mapped");
-        let job = lab.job().await;
-
-        // The first pass takes the mapped-source choice; a later one starts
-        // the job with it.
-        wait_until("the job to start on the host", || async {
-            lab.f.pass().await;
-            lab.f.job(&job.id).await.worker_id.is_some()
-        })
-        .await;
-        wait_until("the join to be asked for", || async {
-            lab.assembler.calls.load(AtomicOrdering::SeqCst) == 1
-        })
-        .await;
-        let done = lab.f.job(&job.id).await;
-        assert_eq!(
-            done.ledger
-                .mapped
-                .as_ref()
-                .map(|choice| choice.source.is_some()),
-            Some(true),
-            "{:?}",
-            done.ledger.mapped
-        );
-    }
-
-    mod run_dir_sweep {
-        use super::*;
-        use crate::transcoding::ssh_hosts::host_ops::{RUN_DIR_PREFIX, RUN_MARKER_NAME};
-
-        /// A run folder in the host's scratch folder, as a run of `marked_for`
-        /// would have left it, holding `names`.
-        fn run_folder(lab: &Lab, job_id: &str, marked_for: Option<&str>, names: &[&str]) {
-            let dir = Path::new(&lab.host.scratch_dir).join(format!("{RUN_DIR_PREFIX}{job_id}"));
-            std::fs::create_dir_all(&dir).expect("run folder");
-            if let Some(marked_for) = marked_for {
-                std::fs::write(
-                    dir.join(RUN_MARKER_NAME),
-                    format!("scryer-transcode-run\n{marked_for}\n"),
-                )
-                .expect("marker");
-            }
-            for name in names {
-                std::fs::write(dir.join(name), b"synthetic bytes").expect("file");
-            }
-        }
-
-        fn left_in(lab: &Lab) -> Vec<String> {
-            let mut left = Vec::new();
-            for entry in std::fs::read_dir(&lab.host.scratch_dir).expect("scratch") {
-                let entry = entry.expect("entry");
-                let name = entry.file_name().to_string_lossy().into_owned();
-                if entry.path().is_dir() {
-                    let mut inner: Vec<String> = std::fs::read_dir(entry.path())
-                        .expect("folder")
-                        .map(|inner| {
-                            inner
-                                .expect("entry")
-                                .file_name()
-                                .to_string_lossy()
-                                .into_owned()
-                        })
-                        .collect();
-                    inner.sort();
-                    left.push(format!("{name}/[{}]", inner.join(",")));
-                } else {
-                    left.push(name);
-                }
-            }
-            left.sort();
-            left
-        }
-
-        /// A job on its own synthetic source; cancelled when `ended`.
-        async fn job_named(lab: &Lab, name: &str, ended: bool) -> TranscodeJob {
-            let source = lab.dir.path().join(format!("{name}.mkv"));
-            std::fs::write(&source, vec![7u8; 4096]).expect("source");
-            let profile = lab
-                .f
-                .profile(&format!("Profile {name}"), TranscodeHardware::PreferGpu)
-                .await;
-            let file = lab.f.media_file_at(&format!("file-{name}"), &source).await;
-            let job = lab.f.queue(&file, &profile).await;
-            if ended {
-                lab.f
-                    .app
-                    .cancel_transcode_job(&lab.f.admin, &job.id)
-                    .await
-                    .expect("cancelled");
-            }
-            job
-        }
-
-        async fn sweep(lab: &Lab) -> (usize, usize) {
-            let session = lab
-                .f
-                .app
-                .ssh_executor()
-                .session(&lab.host)
-                .await
-                .expect("session");
-            lab.f.app.sweep_ssh_run_dirs(&lab.host, &session).await
-        }
-
-        #[tokio::test]
-        async fn only_folders_scryer_made_for_ended_jobs_are_removed() {
-            let lab = Lab::build("sweep", "exit 0", true).await;
-            let ended = job_named(&lab, "ended", true).await;
-            let ended_foreign = job_named(&lab, "ended-foreign", true).await;
-            let ended_unmarked = job_named(&lab, "ended-unmarked", true).await;
-            let ended_other_marker = job_named(&lab, "ended-other-marker", true).await;
-            let open = job_named(&lab, "open", false).await;
-            assert_eq!(lab.f.job(&open.id).await.state, TranscodeJobState::Queued);
-
-            // Removed: made by Scryer for an ended job, holding only its
-            // pass files.
-            run_folder(
-                &lab,
-                &ended.id,
-                Some(&ended.id),
-                &["v.csv", "v0000.mkv", "v0001.mkv"],
-            );
-            // Kept: an operator's file sits in it.
-            run_folder(
-                &lab,
-                &ended_foreign.id,
-                Some(&ended_foreign.id),
-                &["v0000.mkv", "notes.txt"],
-            );
-            // Kept: no marker, so not proven Scryer's.
-            run_folder(&lab, &ended_unmarked.id, None, &["v0000.mkv"]);
-            // Kept: the marker names another job.
-            run_folder(
-                &lab,
-                &ended_other_marker.id,
-                Some(&ended.id),
-                &["v0000.mkv"],
-            );
-            // Kept: its job may still run.
-            run_folder(&lab, &open.id, Some(&open.id), &["v0000.mkv"]);
-            // Kept: a job this Scryer does not store (another Scryer's, say).
-            let unknown = "0f0e0d0c-0000-4000-8000-000000000000";
-            run_folder(&lab, unknown, Some(unknown), &["v0000.mkv"]);
-            // Kept: the operator's own things beside the run folders.
-            let scratch = Path::new(&lab.host.scratch_dir);
-            std::fs::write(scratch.join("operator-notes.txt"), b"keep").expect("notes");
-            std::fs::create_dir_all(scratch.join("operator-folder")).expect("folder");
-            std::fs::write(scratch.join(format!("{RUN_DIR_PREFIX}a-file")), b"keep").expect("file");
-            std::fs::write(scratch.join(PID_FILE_NAME), b"").expect("pid file");
-
-            let before = left_in(&lab);
-            let (removed, kept) = sweep(&lab).await;
-
-            assert_eq!((removed, kept), (1, 5));
-            let ended_dir = format!("{RUN_DIR_PREFIX}{}", ended.id);
-            let mut expected: Vec<String> = before
-                .into_iter()
-                .filter(|entry| !entry.starts_with(&format!("{ended_dir}/")))
-                .collect();
-            expected.sort();
-            assert_eq!(left_in(&lab), expected);
-
-            // A second look removes nothing more.
-            assert_eq!(sweep(&lab).await, (0, 5));
-            assert_eq!(left_in(&lab), expected);
-        }
-
-        #[tokio::test]
-        async fn a_removal_that_fails_keeps_the_folder_and_its_marker() {
-            let lab = Lab::build("sweep-fail", "exit 0", true).await;
-            let ended = job_named(&lab, "ended", true).await;
-            run_folder(&lab, &ended.id, Some(&ended.id), &["v.csv"]);
-            // A segment name that is a folder: `rm` without recursion
-            // refuses it, and the sweep stops there.
-            let dir =
-                Path::new(&lab.host.scratch_dir).join(format!("{RUN_DIR_PREFIX}{}", ended.id));
-            std::fs::create_dir_all(dir.join("v0000.mkv")).expect("folder named like a segment");
-            std::fs::write(dir.join("v0000.mkv").join("inside.bin"), b"keep").expect("inside");
-
-            assert_eq!(sweep(&lab).await, (0, 1));
-            assert!(dir.join(RUN_MARKER_NAME).is_file());
-            assert!(dir.join("v0000.mkv").join("inside.bin").is_file());
-        }
-
-        #[tokio::test]
-        async fn a_scratch_folder_that_cannot_be_listed_removes_nothing() {
-            let lab = Lab::build("sweep-missing", "exit 0", true).await;
-            let ended = job_named(&lab, "ended", true).await;
-            run_folder(&lab, &ended.id, Some(&ended.id), &["v.csv"]);
-            let mut host = lab.host.clone();
-            host.scratch_dir = lab
-                .dir
-                .path()
-                .join("missing-scratch")
-                .to_string_lossy()
-                .into_owned();
-            let session = lab
-                .f
-                .app
-                .ssh_executor()
-                .session(&host)
-                .await
-                .expect("session");
-            assert_eq!(lab.f.app.sweep_ssh_run_dirs(&host, &session).await, (0, 0));
-            assert!(
-                Path::new(&lab.host.scratch_dir)
-                    .join(format!("{RUN_DIR_PREFIX}{}", ended.id))
-                    .join("v.csv")
-                    .is_file()
-            );
-        }
-
-        #[tokio::test]
-        async fn a_finished_run_leaves_no_folder_and_no_marker() {
-            let lab = Lab::new("sweep-finish", FINISHING).await;
-            let job = lab.job().await;
-            lab.f.pass().await;
-            wait_until("the run's folder to go", || async {
-                lab.assembler.calls.load(AtomicOrdering::SeqCst) == 1
-                    && lab.host_scratch_left().is_empty()
-            })
-            .await;
-            assert!(!lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id));
-        }
-    }
-
-    #[tokio::test]
-    async fn a_panicking_ssh_run_fails_its_job_and_frees_the_host() {
-        let lab = Lab::new("panic", FINISHING).await;
-        let job = lab.job().await;
-        lab.f.app.transcode_queue().ssh.panic_next_run();
-
-        lab.f.pass().await;
-        wait_until("the panicking run to fail its job", || async {
-            lab.f.job(&job.id).await.state != TranscodeJobState::Running
-                && !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
-        })
-        .await;
-        let failed = lab.f.job(&job.id).await;
-        assert_eq!(
-            failed.state,
-            TranscodeJobState::Failed,
-            "{:?}",
-            failed.detail
-        );
-        assert_eq!(failed.reason.as_deref(), Some(refusal::RUN_PANICKED));
-        assert_eq!(
-            fact(&failed, refusal::PHASE_FACT),
-            Some(refusal::PHASE_PASS)
-        );
-        assert!(
-            failed
-                .detail
-                .as_deref()
-                .is_some_and(|detail| detail.contains("synthetic panic")),
-            "{:?}",
-            failed.detail
-        );
-        assert_eq!(failed.run, 1, "no second run of a panicked job");
-        assert!(lab.f.run(&failed).await.is_none(), "its run ended");
-    }
-
-    #[tokio::test]
-    async fn an_ssh_ffmpeg_killed_by_a_signal_fails_its_job_at_once() {
-        let body = "printf 'frame=1\\nout_time_us=1000000\\nprogress=continue\\n' >&2\n\
-             printf 'segment zero' > v0000.mkv\n\
-             printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
-             kill -ABRT $$";
-        // ABRT: the test SSH server names only some signals on the channel
-        // (OpenSSH names every one); ABRT is among them.
-        let lab = Lab::new("crash", body).await;
-        let job = lab.job().await;
-
-        lab.f.pass().await;
-        wait_until("the crashed run to fail its job", || async {
-            lab.f.job(&job.id).await.state != TranscodeJobState::Running
-                && !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
-        })
-        .await;
-        let failed = lab.f.job(&job.id).await;
-        assert_eq!(
-            failed.state,
-            TranscodeJobState::Failed,
-            "{:?}",
-            failed.detail
-        );
-        assert_eq!(
-            failed.reason.as_deref(),
-            Some(refusal::FFMPEG_CRASHED),
-            "{:?} {:?}",
-            failed.failure,
-            failed.detail
-        );
-        assert_eq!(fact(&failed, refusal::SIGNAL_FACT), Some("ABRT"));
-        assert_eq!(failed.run, 1, "no second run of a crashed job");
-        assert!(lab.f.run(&failed).await.is_none(), "its run ended");
-        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
-    }
-
-    /// x265 refuses to open for Dolby Vision 8.1 without a mastering
-    /// display: the job fails at once with a code, no second run is
-    /// started and nothing of it is joined, so the original stays.
-    #[tokio::test]
-    async fn an_ssh_x265_refusing_dolby_vision_without_a_mastering_display_fails_its_job_at_once() {
-        let body = "printf 'x265 [error]: Dolby Vision profile - 8.1 requires Mastering display color volume information\\n' >&2\n\
-             printf '[libx265 @ 0x1] [error] Cannot open libx265 encoder.\\n' >&2\n\
-             exit 183";
-        let lab = Lab::new("dv-mastering", body).await;
-        let job = lab.job().await;
-
-        lab.f.pass().await;
-        wait_until("the refused run to fail its job", || async {
-            lab.f.job(&job.id).await.state != TranscodeJobState::Running
-                && !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
-        })
-        .await;
-        let failed = lab.f.job(&job.id).await;
-        assert_eq!(
-            failed.state,
-            TranscodeJobState::Failed,
-            "{:?}",
-            failed.detail
-        );
-        assert_eq!(
-            failed.reason.as_deref(),
-            Some(refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY),
-            "{:?} {:?}",
-            failed.failure,
-            failed.detail
-        );
-        assert_eq!(fact(&failed, refusal::EXIT_CODE_FACT), Some("183"));
-        assert_eq!(failed.run, 1, "no second run");
-        assert!(lab.f.run(&failed).await.is_none(), "its run ended");
-        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
-    }
-
-    /// Scryer died while it drove a pass on an SSH host: the next start
-    /// fails the job and starts nothing of it. After a clean shutdown the
-    /// same job is taken up again instead.
-    #[tokio::test]
-    async fn a_restart_fails_an_ssh_run_scryer_died_under_and_resumes_a_cleanly_stopped_one() {
-        for clean in [false, true] {
-            let lab = Lab::new(if clean { "stop-clean" } else { "stop-dead" }, WAITING).await;
-            let job = lab.job().await;
-            lab.f.pass().await;
-            wait_until("the first segment to be kept", || async {
-                lab.f.job(&job.id).await.ledger.pieces.len() == 1
-            })
-            .await;
-            if clean {
-                lab.f.app.stop_transcoding_for_shutdown().await;
-            } else {
-                let mut died = lab.f.job(&job.id).await;
-                deaths_spent(&mut died, refusal::PHASE_PASS);
-                lab.f.jobs.inner.update(&died, None).await.expect("stored");
-            }
-            // The new process probes the host before its next job; that probe
-            // runs outside any run folder, so its ffmpeg writes nothing.
-            std::fs::write(&lab.host.ffmpeg_path, "#!/bin/sh\nexit 0\n").expect("ffmpeg");
-
-            let app = restarted(&lab.f);
-            app.transcode_dispatch_pass().await.expect("dispatch pass");
-            let after = read_job(&app, &lab.f, &job.id).await;
-            if clean {
-                assert_ne!(after.state, TranscodeJobState::Failed, "{:?}", after.reason);
-                assert_ne!(after.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
-            } else {
-                assert_eq!(after.state, TranscodeJobState::Failed);
-                assert_eq!(after.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
-                assert_eq!(fact(&after, refusal::PHASE_FACT), Some(refusal::PHASE_PASS));
-                assert_eq!(after.run, 1, "nothing of it starts again");
-            }
-
-            // The run the first process left is ended by hand here.
-            lab.f
-                .app
-                .cancel_transcode_job(&lab.f.admin, &job.id)
-                .await
-                .expect("cancelled");
-            wait_until("the first process's SSH run to end", || async {
-                !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
-            })
-            .await;
-        }
-    }
-}
-
-#[cfg(unix)]
-mod local_ffmpeg {
-    use std::os::unix::fs::PermissionsExt;
-    use std::path::PathBuf;
-
-    use super::*;
-    use crate::host_tier::HostTier;
-    use crate::transcoding::local_ffmpeg::probe::LocalProbe;
-    use crate::transcoding::local_ffmpeg::{
-        InMemoryManagedFfmpeg, LOCAL_EXECUTOR_ID, refusal as local_refusal,
-    };
-    use crate::transcoding::workers::capabilities::WorkerCodec;
-
-    const VERSION: &str = "ffmpeg version 8.1-synthetic Copyright (c) 2000-2026";
-
-    /// Two segments, progress and a side stream, then a clean exit.
-    const FINISHING: &str = "printf 'frame=1\\nout_time_us=1000000\\nprogress=continue\\n' >&2\n\
-         printf 'segment zero' > v0000.mkv\n\
-         printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
-         printf 'segment one!' > v0001.mkv\n\
-         printf 'v0001.mkv,6.0,12.0\\n' >> v.csv\n\
-         printf 'side stream bytes'\n\
-         exit 0";
-
-    /// One segment, then a wait to be ended.
-    const WAITING: &str = "printf 'frame=1\\nout_time_us=1000000\\nprogress=continue\\n' >&2\n\
-         printf 'segment zero' > v0000.mkv\n\
-         printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
-         exec sleep 600 </dev/null >/dev/null 2>&1";
-
-    struct Lab {
-        f: Fixture,
-        dir: tempfile::TempDir,
-        ffmpeg: PathBuf,
-        managed: Arc<InMemoryManagedFfmpeg>,
-        assembler: Arc<CountingAssembler>,
-    }
-
-    impl Lab {
-        /// A standard host whose local ffmpeg is installed, probed and
-        /// turned on.
-        async fn new(ffmpeg_body: &str) -> Self {
-            let mut f = fixture();
-            let dir = tempfile::tempdir().expect("dir");
-            let scratch = dir.path().join("scryer-scratch");
-            std::fs::create_dir_all(&scratch).expect("scratch");
-            let ffmpeg = dir.path().join("fake-ffmpeg");
-            std::fs::write(&ffmpeg, format!("#!/bin/sh\n{ffmpeg_body}\n")).expect("ffmpeg");
-            std::fs::set_permissions(&ffmpeg, std::fs::Permissions::from_mode(0o755))
-                .expect("chmod");
-            f.app.services.config.transcode_scratch = Some(scratch);
-            let managed = Arc::new(InMemoryManagedFfmpeg::new(Some(ffmpeg.clone())));
-            f.app.services.config.managed_ffmpeg = managed.clone();
-            let assembler = Arc::new(CountingAssembler::default());
-            f.app.services.config.transcode_assembler = assembler.clone();
-            let local = &f.app.transcode_queue().local;
-            local.set_host_tier(HostTier::Standard);
-            let svt = PlannedEncoder::SvtAv1.ffmpeg_name().to_string();
-            local.set_probe(LocalProbe {
-                path: ffmpeg.clone(),
-                refused: None,
-                version: Some(VERSION.to_string()),
-                capabilities: Some(Arc::new(WorkerCapabilities {
-                    ffmpeg: WorkerFfmpegCapabilities {
-                        encoders: [svt.as_str(), "libopus"]
-                            .into_iter()
-                            .map(|name| WorkerCodec {
-                                name: name.to_string(),
-                                ..WorkerCodec::default()
-                            })
-                            .collect(),
-                        unavailable: vec![
-                            crate::transcoding::workers::capabilities::WorkerFfmpegListing::Filters,
-                            crate::transcoding::workers::capabilities::WorkerFfmpegListing::Decoders,
-                        ],
-                        video_encoders: vec![WorkerVideoEncoderDetail {
-                            name: svt,
-                            bit_depths: vec![8, 10],
-                            ..WorkerVideoEncoderDetail::default()
-                        }],
-                        ..WorkerFfmpegCapabilities::default()
-                    },
-                    ..WorkerCapabilities::default()
-                })),
-            });
-            f.app
-                .set_transcode_local_ffmpeg_enabled(&f.admin, true)
-                .await
-                .expect("enabled");
-            Self {
-                f,
-                dir,
-                ffmpeg,
-                managed,
-                assembler,
-            }
-        }
-
-        async fn job(&self) -> TranscodeJob {
-            self.job_named("file-local").await
-        }
-
-        /// A queued job for a source of its own, named `name`.
-        async fn job_named(&self, name: &str) -> TranscodeJob {
-            let source = self.dir.path().join(format!("{name}.mkv"));
-            let bytes: Vec<u8> = (0..300_000u32).map(|index| (index % 241) as u8).collect();
-            std::fs::write(&source, bytes).expect("source");
-            let profile = match self
-                .f
-                .app
-                .list_transcode_profiles(&self.f.admin)
-                .await
-                .ok()
-                .and_then(|profiles| profiles.into_iter().find(|p| p.name == "Archive"))
-            {
-                Some(profile) => profile.id,
-                None => {
-                    self.f
-                        .profile("Archive", TranscodeHardware::PreferGpu)
-                        .await
-                }
-            };
-            let file = self.f.media_file_at(name, &source).await;
-            self.f.queue(&file, &profile).await
-        }
-
-        /// What is left in the job's folder in Scryer's scratch.
-        fn job_dir_left(&self, job_id: &str) -> Vec<String> {
-            let dir = self.dir.path().join("scryer-scratch").join(job_id);
-            let Ok(entries) = std::fs::read_dir(dir) else {
-                return Vec::new();
-            };
-            let mut left: Vec<String> = entries
-                .map(|entry| {
-                    entry
-                        .expect("entry")
-                        .file_name()
-                        .to_string_lossy()
-                        .into_owned()
-                })
-                .collect();
-            left.sort();
-            left
-        }
-    }
-
-    #[tokio::test]
-    async fn the_local_ffmpeg_runs_a_queued_job_and_its_pieces_reach_the_join() {
-        let lab = Lab::new(FINISHING).await;
-        let job = lab.job().await;
-
-        lab.f.pass().await;
-
-        let started = lab.f.job(&job.id).await;
-        assert_eq!(started.worker_id.as_deref(), Some(LOCAL_EXECUTOR_ID));
-        // The job says what kind of executor it was given to.
-        assert_eq!(
-            started.executor,
-            crate::transcoding::jobs::TranscodeExecutorKind::ScryerFfmpeg
-        );
-        wait_until(
-            "the join to be asked for, or the job to leave the local ffmpeg",
-            || async {
-                lab.assembler.calls.load(AtomicOrdering::SeqCst) == 1
-                    || matches!(
-                        lab.f.job(&job.id).await.state,
-                        TranscodeJobState::Queued
-                            | TranscodeJobState::Failed
-                            | TranscodeJobState::Refused
-                            | TranscodeJobState::Cancelled
-                    )
-            },
-        )
-        .await;
-        let after = lab.f.job(&job.id).await;
-        assert_eq!(
-            lab.assembler.calls.load(AtomicOrdering::SeqCst),
-            1,
-            "{:?} {:?} {:?}",
-            after.state,
-            after.reason,
-            after.detail
-        );
-        wait_until("the local run to end", || async {
-            !lab.f.app.transcode_queue().local.runs(&job.id)
-        })
-        .await;
-        assert!(
-            lab.job_dir_left(&job.id)
-                .iter()
-                .all(|name| !name.starts_with("run-")),
-            "{:?}",
-            lab.job_dir_left(&job.id)
-        );
-    }
-
-    #[tokio::test]
-    async fn a_cancelled_job_ends_its_local_run() {
-        let lab = Lab::new(WAITING).await;
-        let job = lab.job().await;
-        lab.f.pass().await;
-        wait_until("the first segment to be kept", || async {
-            lab.f.job(&job.id).await.ledger.pieces.len() == 1
-        })
-        .await;
-
-        lab.f
-            .app
-            .cancel_transcode_job(&lab.f.admin, &job.id)
-            .await
-            .expect("cancelled");
-
-        assert_eq!(lab.f.job(&job.id).await.state, TranscodeJobState::Cancelled);
-        let job_dir = lab.dir.path().join("scryer-scratch").join(&job.id);
-        wait_until(
-            "the local run to end and the job's folder to go",
-            || async { !lab.f.app.transcode_queue().local.runs(&job.id) && !job_dir.exists() },
-        )
-        .await;
-        assert!(lab.dir.path().join("scryer-scratch").exists());
-        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
-    }
-
-    #[tokio::test]
-    async fn an_uninstalled_ffmpeg_mid_job_gives_the_job_back_to_the_queue() {
-        let lab = Lab::new(WAITING).await;
-        let job = lab.job().await;
-        lab.f.pass().await;
-        wait_until("the first segment to be kept", || async {
-            lab.f.job(&job.id).await.ledger.pieces.len() == 1
-        })
-        .await;
-
-        lab.managed.set(None);
-        lab.f.pass().await;
-
-        let requeued = lab.f.job(&job.id).await;
-        assert_eq!(requeued.state, TranscodeJobState::Queued);
-        assert_eq!(requeued.worker_id, None);
-        wait_until("the local run to end", || async {
-            !lab.f.app.transcode_queue().local.runs(&job.id)
-        })
-        .await;
-        let _ = &lab.ffmpeg;
-    }
-
-    #[tokio::test]
-    async fn an_ffmpeg_that_fails_before_any_work_ends_the_run_and_is_held() {
-        let lab = Lab::new("exit 1").await;
-        let job = lab.job().await;
-
-        lab.f.pass().await;
-
-        wait_until("the local run to end with the executor held", || async {
-            let local = &lab.f.app.transcode_queue().local;
-            local.hold_reason().is_some() && !local.runs(&job.id)
-        })
-        .await;
-        let after = lab.f.job(&job.id).await;
-        assert!(
-            matches!(
-                after.state,
-                TranscodeJobState::Queued | TranscodeJobState::Failed
-            ),
-            "{:?}",
-            after.state
-        );
-        // Held until a probe: no view offers it to the dispatcher meanwhile.
-        assert!(
-            lab.f
-                .app
-                .transcode_worker_views_for_dispatch()
-                .await
-                .expect("views")
-                .iter()
-                .all(|view| view.worker.id != LOCAL_EXECUTOR_ID || !view.takes_jobs)
-        );
-        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
-        assert!(
-            lab.job_dir_left(&job.id)
-                .iter()
-                .all(|name| !name.starts_with("run-"))
-        );
-    }
-
-    #[tokio::test]
-    async fn the_local_ffmpeg_exists_only_when_installed_turned_on_and_not_small() {
-        let lab = Lab::new(FINISHING).await;
-        let views = || async {
-            lab.f
-                .app
-                .transcode_worker_views_for_dispatch()
-                .await
-                .expect("views")
-                .into_iter()
-                .filter(|view| view.worker.id == LOCAL_EXECUTOR_ID)
-                .collect::<Vec<_>>()
-        };
-        let shown = views().await;
-        assert_eq!(shown.len(), 1);
-        assert!(shown[0].takes_jobs);
-
-        lab.managed.set(None);
-        assert!(views().await.is_empty());
-        lab.managed.set(Some(lab.ffmpeg.clone()));
-
-        lab.f
-            .app
-            .set_transcode_local_ffmpeg_enabled(&lab.f.admin, false)
-            .await
-            .expect("turned off");
-        assert!(views().await.is_empty());
-
-        let local = &lab.f.app.transcode_queue().local;
-        local.set_host_tier(HostTier::Small);
-        let refused = lab
-            .f
-            .app
-            .set_transcode_local_ffmpeg_enabled(&lab.f.admin, true)
-            .await
-            .expect_err("refused on a small host");
-        assert_eq!(
-            refused.validation_reason(),
-            Some(local_refusal::HOST_TOO_SMALL)
-        );
-        let settings = lab
-            .f
-            .app
-            .transcode_local_ffmpeg_settings(&lab.f.admin)
-            .await
-            .expect("settings");
-        assert!(!settings.available);
-        assert!(!settings.enabled);
-        assert!(views().await.is_empty());
-
-        // A setting stored before the host was found small offers nothing.
-        local.set_host_tier(HostTier::Standard);
-        lab.f
-            .app
-            .set_transcode_local_ffmpeg_enabled(&lab.f.admin, true)
-            .await
-            .expect("turned on");
-        local.set_host_tier(HostTier::Small);
-        assert!(views().await.is_empty());
-        let job = lab.job().await;
-        lab.f.pass().await;
-        assert_eq!(lab.f.job(&job.id).await.state, TranscodeJobState::Queued);
-    }
-
-    #[tokio::test]
-    async fn the_local_ffmpeg_switch_reaches_the_dispatcher_without_a_restart() {
-        let lab = Lab::new(FINISHING).await;
-        let local = || async {
-            lab.f
-                .app
-                .transcode_worker_views_for_dispatch()
-                .await
-                .expect("views")
-                .into_iter()
-                .filter(|view| view.worker.id == LOCAL_EXECUTOR_ID)
-                .count()
-        };
-        let enabled = || async {
-            lab.f
-                .app
-                .transcode_managed_ffmpeg_status(&lab.f.admin)
-                .await
-                .expect("status")
-                .enabled
-        };
-
-        let off = lab
-            .f
-            .app
-            .set_transcode_local_ffmpeg_enabled(&lab.f.admin, false)
-            .await
-            .expect("turned off");
-        assert!(!off.enabled);
-        assert!(!enabled().await);
-        assert_eq!(local().await, 0);
-        let job = lab.job().await;
-        lab.f.pass().await;
-        assert_eq!(lab.f.job(&job.id).await.state, TranscodeJobState::Queued);
-
-        lab.f
-            .app
-            .set_transcode_local_ffmpeg_enabled(&lab.f.admin, true)
-            .await
-            .expect("turned on");
-        assert!(enabled().await);
-        assert_eq!(local().await, 1);
-        lab.f.pass().await;
-        assert_eq!(
-            lab.f.job(&job.id).await.worker_id.as_deref(),
-            Some(LOCAL_EXECUTOR_ID)
-        );
-        wait_until("the local run to end", || async {
-            !lab.f.app.transcode_queue().local.runs(&job.id)
-        })
-        .await;
-    }
-
-    #[tokio::test]
-    async fn the_local_ffmpeg_takes_no_storage_mappings() {
-        let lab = Lab::new(FINISHING).await;
-        let refused = lab
-            .f
-            .app
-            .services
-            .config
-            .transcode_executors
-            .replace_storage_mappings(
-                &crate::transcoding::executors::ExecutorRef::LocalFfmpeg,
-                Vec::new(),
-            )
-            .await
-            .expect_err("refused");
-        assert_eq!(
-            refused.validation_reason(),
-            Some(local_refusal::NO_STORAGE_MAPPINGS)
-        );
-    }
-
-    /// Whether a job is in a state that ends or hands on its local run.
-    fn left_the_local_run(job: &TranscodeJob) -> bool {
-        !matches!(job.state, TranscodeJobState::Running)
-    }
-
-    #[tokio::test]
-    async fn a_panicking_local_run_fails_its_job_and_frees_the_executor() {
-        let lab = Lab::new(FINISHING).await;
-        let first = lab.job_named("file-a").await;
-        let second = lab.job_named("file-b").await;
-        lab.f.app.transcode_queue().local.panic_next_run();
-
-        lab.f.pass().await;
-        assert_eq!(
-            lab.f.job(&first.id).await.worker_id.as_deref(),
-            Some(LOCAL_EXECUTOR_ID)
-        );
-        wait_until("the panicking run to fail its job", || async {
-            left_the_local_run(&lab.f.job(&first.id).await)
-                && !lab.f.app.transcode_queue().local.runs(&first.id)
-        })
-        .await;
-        let failed = lab.f.job(&first.id).await;
-        assert_eq!(failed.state, TranscodeJobState::Failed);
-        assert_eq!(failed.reason.as_deref(), Some(refusal::RUN_PANICKED));
-        assert_eq!(
-            fact(&failed, refusal::PHASE_FACT),
-            Some(refusal::PHASE_PASS)
-        );
-        assert!(
-            failed
-                .detail
-                .as_deref()
-                .is_some_and(|detail| detail.contains("synthetic panic")),
-            "{:?}",
-            failed.detail
-        );
-        assert!(lab.f.run(&failed).await.is_none(), "its run ended");
-        let run_id = failed.job_run_id.clone().expect("it had a run");
-        let stored = lab
-            .f
-            .transcode_runs()
-            .await
-            .into_iter()
-            .find(|run| run.id == run_id)
-            .expect("its run is stored");
-        assert_eq!(stored.status, JobRunStatus::Failed);
-
-        // The executor is free: the next job runs to its join.
-        lab.f.pass().await;
-        assert_eq!(
-            lab.f.job(&second.id).await.worker_id.as_deref(),
-            Some(LOCAL_EXECUTOR_ID)
-        );
-        wait_until("the second job to reach its join", || async {
-            lab.assembler.calls.load(AtomicOrdering::SeqCst) == 1
-                || left_the_local_run(&lab.f.job(&second.id).await)
-                    && lab.f.job(&second.id).await.state != TranscodeJobState::Assembling
-        })
-        .await;
-        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 1);
-        wait_until("the second local run to end", || async {
-            !lab.f.app.transcode_queue().local.runs(&second.id)
-        })
-        .await;
-        assert_eq!(lab.f.job(&first.id).await.state, TranscodeJobState::Failed);
-    }
-
-    /// x265 refuses to open for Dolby Vision 8.1 without a mastering
-    /// display: the job fails at once with a code and no second run, and
-    /// the local executor is not held for a probe; the next job runs.
-    #[tokio::test]
-    async fn x265_refusing_dolby_vision_without_a_mastering_display_fails_its_job_at_once() {
-        let body = format!(
-            "refused=\"$(dirname \"$0\")/refused\"\n\
-             if [ ! -e \"$refused\" ]; then\n\
-             : > \"$refused\"\n\
-             printf 'x265 [error]: Dolby Vision profile - 8.1 requires Mastering display color volume information\\n' >&2\n\
-             printf '[libx265 @ 0x1] [error] Cannot open libx265 encoder.\\n' >&2\n\
-             exit 183\n\
-             fi\n\
-             {FINISHING}"
-        );
-        let lab = Lab::new(&body).await;
-        let first = lab.job_named("file-a").await;
-        let second = lab.job_named("file-b").await;
-
-        lab.f.pass().await;
-        wait_until("the refused run to fail its job", || async {
-            left_the_local_run(&lab.f.job(&first.id).await)
-                && !lab.f.app.transcode_queue().local.runs(&first.id)
-        })
-        .await;
-        let failed = lab.f.job(&first.id).await;
-        assert_eq!(
-            failed.state,
-            TranscodeJobState::Failed,
-            "{:?}",
-            failed.detail
-        );
-        assert_eq!(
-            failed.reason.as_deref(),
-            Some(refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY)
-        );
-        assert_eq!(fact(&failed, refusal::EXIT_CODE_FACT), Some("183"));
-        assert_eq!(failed.run, 1, "no second run");
-        assert!(lab.f.run(&failed).await.is_none(), "its run ended");
-
-        // The executor is not held: the queue goes on with the next job.
-        lab.f.pass().await;
-        wait_until("the second job to reach its join", || async {
-            lab.assembler.calls.load(AtomicOrdering::SeqCst) == 1
-                || left_the_local_run(&lab.f.job(&second.id).await)
-                    && lab.f.job(&second.id).await.state != TranscodeJobState::Assembling
-        })
-        .await;
-        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 1);
-    }
-
-    #[tokio::test]
-    async fn an_ffmpeg_killed_by_a_signal_fails_its_job_at_once() {
-        // The first run of this ffmpeg kills itself with SIGSEGV after it
-        // has started work; later runs finish.
-        let body = format!(
-            "crashed=\"$(dirname \"$0\")/crashed\"\n\
-             if [ ! -e \"$crashed\" ]; then\n\
-             : > \"$crashed\"\n\
-             printf 'frame=1\\nout_time_us=1000000\\nprogress=continue\\n' >&2\n\
-             printf 'segment zero' > v0000.mkv\n\
-             printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
-             kill -SEGV $$\n\
-             fi\n\
-             {FINISHING}"
-        );
-        let lab = Lab::new(&body).await;
-        let first = lab.job_named("file-a").await;
-        let second = lab.job_named("file-b").await;
-
-        lab.f.pass().await;
-        wait_until("the crashed run to fail its job", || async {
-            left_the_local_run(&lab.f.job(&first.id).await)
-                && !lab.f.app.transcode_queue().local.runs(&first.id)
-        })
-        .await;
-        let failed = lab.f.job(&first.id).await;
-        assert_eq!(
-            failed.state,
-            TranscodeJobState::Failed,
-            "{:?}",
-            failed.detail
-        );
-        assert_eq!(failed.reason.as_deref(), Some(refusal::FFMPEG_CRASHED));
-        assert_eq!(fact(&failed, refusal::SIGNAL_FACT), Some("SEGV"));
-        assert_eq!(failed.run, 1, "no second run of a crashed job");
-        assert!(lab.f.run(&failed).await.is_none(), "its run ended");
-        assert!(
-            lab.job_dir_left(&first.id)
-                .iter()
-                .all(|name| !name.starts_with("run-")),
-            "{:?}",
-            lab.job_dir_left(&first.id)
-        );
-
-        // The queue goes on with the next job.
-        lab.f.pass().await;
-        wait_until("the second job to reach its join", || async {
-            lab.assembler.calls.load(AtomicOrdering::SeqCst) == 1
-                || matches!(
-                    lab.f.job(&second.id).await.state,
-                    TranscodeJobState::Failed | TranscodeJobState::Refused
-                )
-        })
-        .await;
-        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 1);
-        wait_until("the second local run to end", || async {
-            !lab.f.app.transcode_queue().local.runs(&second.id)
-        })
-        .await;
-    }
-
-    #[tokio::test]
-    async fn a_local_job_stopped_cleanly_is_resumed_after_a_restart() {
-        let lab = Lab::new(WAITING).await;
-        let job = lab.job().await;
-        lab.f.pass().await;
-        wait_until("the first segment to be kept", || async {
-            lab.f.job(&job.id).await.ledger.pieces.len() == 1
-        })
-        .await;
-
-        // A process started with transcoding turned off ran none of it, so
-        // its own clean stop marks nothing.
-        let disabled = disabled_instance(&lab.f);
-        disabled
-            .run_transcode_dispatcher(tokio_util::sync::CancellationToken::new())
-            .await;
-        disabled.stop_transcoding_for_shutdown().await;
-        assert!(
-            lab.f
-                .jobs
-                .take_clean_stops()
-                .await
-                .expect("read")
-                .is_empty()
-        );
-
-        lab.f.app.stop_transcoding_for_shutdown().await;
-        // Once stopping, no dispatch round starts anything.
-        let other = lab.job_named("file-other").await;
-        lab.f.pass().await;
-        assert_eq!(lab.f.job(&other.id).await.state, TranscodeJobState::Queued);
-
-        // The new process has no ffmpeg of its own yet, so the job waits.
-        let mut app = restarted(&lab.f);
-        app.services.config.managed_ffmpeg = Arc::new(InMemoryManagedFfmpeg::new(None));
-        app.transcode_dispatch_pass().await.expect("dispatch pass");
-        let resumed = app
-            .transcode_job(&lab.f.admin, &job.id)
-            .await
-            .expect("read");
-        assert_eq!(resumed.state, TranscodeJobState::Queued);
-        assert_ne!(resumed.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
-        // The mark is taken: a crash from here on counts as a death.
-        assert!(
-            lab.f
-                .jobs
-                .take_clean_stops()
-                .await
-                .expect("read")
-                .is_empty()
-        );
-
-        // The run the first process left is ended by hand here.
-        lab.f
-            .app
-            .cancel_transcode_job(&lab.f.admin, &job.id)
-            .await
-            .expect("cancelled");
-        wait_until("the first process's local run to end", || async {
-            !lab.f.app.transcode_queue().local.runs(&job.id)
-        })
-        .await;
-    }
-}
-
 /// Scryer died while it ran part of a transcode itself: the next start
 /// fails that job, starts nothing of it, keeps a worker's job running, and
 /// gives the freed worker the next job in line. A second start changes
 /// nothing more.
 #[tokio::test]
 async fn a_restart_fails_work_scryer_ran_itself_and_the_queue_goes_on() {
-    use crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
-
     let f = fixture();
     let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
     f.worker("One", software_worker()).await;
     f.worker("Two", software_worker()).await;
     let local = f.queue(&f.media_file("file-a").await, &profile).await;
     let remote = f.queue(&f.media_file("file-b").await, &profile).await;
-    let joining = f.queue(&f.media_file("file-c").await, &profile).await;
-    let behind = f.queue(&f.media_file("file-d").await, &profile).await;
+    let behind = f.queue(&f.media_file("file-c").await, &profile).await;
     f.pass().await;
 
-    // The first job ran on Scryer's own ffmpeg, and the third was being
-    // joined, when the process died.
+    // The first job's worker had finished it and Scryer was joining its
+    // pieces when the process died.
     let mut died = f.job(&local.id).await;
     assert_eq!(died.state, TranscodeJobState::Running);
     let freed_worker = died.worker_id.clone().expect("on a worker");
     let died_run = died.job_run_id.clone().expect("started");
-    died.worker_id = Some(LOCAL_EXECUTOR_ID.to_string());
-    deaths_spent(&mut died, refusal::PHASE_PASS);
+    died.state = TranscodeJobState::Assembling;
+    died.worker_id = None;
+    died.output_path = Some("/synthetic-scratch/joined.mkv".to_string());
+    deaths_spent(&mut died, refusal::PHASE_JOIN);
     f.jobs.inner.update(&died, None).await.expect("stored");
-    let mut join = f.job(&joining.id).await;
-    assert_eq!(join.state, TranscodeJobState::Queued);
-    join.state = TranscodeJobState::Assembling;
-    join.output_path = Some("/synthetic-scratch/joined.mkv".to_string());
-    deaths_spent(&mut join, refusal::PHASE_JOIN);
-    f.jobs.inner.update(&join, None).await.expect("stored");
     let kept = f.job(&remote.id).await;
     assert_eq!(kept.state, TranscodeJobState::Running);
     let kept_run = kept.job_run_id.clone().expect("started");
@@ -5235,7 +3862,7 @@ async fn a_restart_fails_work_scryer_ran_itself_and_the_queue_goes_on() {
     assert_eq!(failed.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
     assert_eq!(
         fact(&failed, refusal::PHASE_FACT),
-        Some(refusal::PHASE_PASS)
+        Some(refusal::PHASE_JOIN)
     );
     assert_eq!(
         f.link.started_on(&local.id).len(),
@@ -5256,17 +3883,6 @@ async fn a_restart_fails_work_scryer_ran_itself_and_the_queue_goes_on() {
             .active_run(&died_run)
             .await
             .is_none()
-    );
-
-    let join_failed = read_job(&app, &f, &joining.id).await;
-    assert_eq!(join_failed.state, TranscodeJobState::Failed);
-    assert_eq!(
-        join_failed.reason.as_deref(),
-        Some(refusal::DIED_WITH_SCRYER)
-    );
-    assert_eq!(
-        fact(&join_failed, refusal::PHASE_FACT),
-        Some(refusal::PHASE_JOIN)
     );
 
     // The worker's job is untouched and keeps its run.
@@ -5378,7 +3994,6 @@ async fn a_restart_fails_a_placement_whose_check_died_and_the_queue_goes_on() {
 #[tokio::test]
 async fn a_few_deaths_of_scryer_under_a_job_are_let_pass_and_counted() {
     use crate::transcoding::jobs::SCRYER_DEATHS_ALLOWED;
-    use crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
 
     let f = fixture();
     let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
@@ -5386,10 +4001,12 @@ async fn a_few_deaths_of_scryer_under_a_job_are_let_pass_and_counted() {
     let job = f.queue(&f.media_file("file-a").await, &profile).await;
     f.pass().await;
     for death in 1..=SCRYER_DEATHS_ALLOWED + 1 {
-        // Running on Scryer's own ffmpeg when the process died.
+        // Joining its pieces when the process died.
         let mut died = f.job(&job.id).await;
-        died.state = TranscodeJobState::Running;
-        died.worker_id = Some(LOCAL_EXECUTOR_ID.to_string());
+        died.state = TranscodeJobState::Assembling;
+        died.worker_id = None;
+        died.output_path = Some("/synthetic-scratch/joined.mkv".to_string());
+        died.output_blake3 = None;
         f.jobs.inner.update(&died, None).await.expect("stored");
 
         let app = restarted(&f);
@@ -5401,11 +4018,23 @@ async fn a_few_deaths_of_scryer_under_a_job_are_let_pass_and_counted() {
         } else {
             assert_eq!(after.state, TranscodeJobState::Failed);
             assert_eq!(after.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
-            assert_eq!(fact(&after, refusal::PHASE_FACT), Some(refusal::PHASE_PASS));
+            assert_eq!(fact(&after, refusal::PHASE_FACT), Some(refusal::PHASE_JOIN));
             let deaths = death.to_string();
             assert_eq!(fact(&after, refusal::DEATHS_FACT), Some(deaths.as_str()));
         }
     }
+}
+
+/// The job was checking whether its cut-off placement landed, with its
+/// allowance of Scryer deaths there spent: the next start fails it.
+fn checking_placement(job: &mut TranscodeJob) {
+    job.state = TranscodeJobState::Assembling;
+    job.worker_id = None;
+    job.output_path = Some("/synthetic-scratch/joined.mkv".to_string());
+    job.output_size = Some(1024);
+    job.output_blake3 = Some(blake3::hash(b"synthetic joined").to_hex().to_string());
+    job.placement_settle = true;
+    deaths_spent(job, refusal::PHASE_PLACEMENT);
 }
 
 /// Spend the job's allowance of Scryer deaths under `phase`: the next one
@@ -7912,8 +6541,8 @@ async fn a_refused_disc_copy_settles_its_import_with_the_refusal() {
         .await;
 }
 
-/// A disc copy Scryer stopped in the middle of is failed at the restart,
-/// and its import is settled in the same pass that ends it.
+/// A disc copy Scryer stopped in the middle of placing is failed at the
+/// restart, and its import is settled in the same pass that ends it.
 #[tokio::test]
 async fn a_disc_copy_that_died_with_scryer_settles_its_import_at_the_restart() {
     let d = disc_fixture(2).await;
@@ -7925,8 +6554,7 @@ async fn a_disc_copy_that_died_with_scryer_settles_its_import_at_the_restart() {
     d.f.pass().await;
     let mut died = d.f.job(&d.job.id).await;
     assert_eq!(died.state, TranscodeJobState::Running);
-    died.worker_id = Some(crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID.to_string());
-    deaths_spent(&mut died, refusal::PHASE_PASS);
+    checking_placement(&mut died);
     d.f.jobs.inner.update(&died, None).await.expect("stored");
 
     let app = restarted(&d.f);
@@ -8009,12 +6637,12 @@ async fn a_disc_copys_end_leaves_an_import_that_no_longer_waits_for_it() {
     }
 }
 
-/// A job whose local run died with Scryer leaves its pieces and run folder
-/// in the job's own scratch folder; the restart that fails the job clears
-/// them by the names runs build. An unknown name in the job's folder or in a
-/// run folder, and another job's folder, stay.
+/// A job Scryer died under leaves its runs' pieces in the job's own scratch
+/// folder; the restart that fails the job clears them by the names runs
+/// build. An unknown name in the job's folder, a folder in
+/// it, and another job's folder, stay.
 #[tokio::test]
-async fn a_restart_clears_what_a_dead_local_run_left_and_keeps_the_rest() {
+async fn a_restart_clears_what_a_dead_jobs_runs_left_and_keeps_the_rest() {
     let d = disc_fixture(2).await;
     d.imports
         .records
@@ -8024,22 +6652,14 @@ async fn a_restart_clears_what_a_dead_local_run_left_and_keeps_the_rest() {
     d.f.pass().await;
     let mut died = d.f.job(&d.job.id).await;
     assert_eq!(died.state, TranscodeJobState::Running);
-    died.worker_id = Some(crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID.to_string());
-    deaths_spent(&mut died, refusal::PHASE_PASS);
+    checking_placement(&mut died);
     d.f.jobs.inner.update(&died, None).await.expect("stored");
 
     let job_dir = d.scratch.path().join(&d.job.id);
-    let run_dir = job_dir.join("run-1");
-    std::fs::create_dir_all(&run_dir).expect("run folder");
+    std::fs::create_dir_all(&job_dir).expect("job folder");
     std::fs::write(job_dir.join("r1-side.part"), b"side").expect("side part");
     std::fs::write(job_dir.join("r1-v0.part"), b"segment part").expect("segment part");
     std::fs::write(job_dir.join("r1-v1.mkv"), b"unrecorded piece").expect("piece");
-    std::fs::write(run_dir.join("v0000.mkv"), b"segment").expect("segment");
-    std::fs::write(
-        run_dir.join(scryer_transcode_command::translate::SEGMENT_LIST),
-        b"csv",
-    )
-    .expect("list");
     // Names no run builds.
     std::fs::write(job_dir.join("operator-notes.txt"), b"keep").expect("neighbour");
     std::fs::write(job_dir.join("r1-side.part.bak"), b"keep").expect("lookalike");
@@ -8298,6 +6918,7 @@ async fn a_disabled_instance_refuses_what_starts_or_sets_up_transcoding() {
         name: "Synthetic host".to_string(),
         proxy_config_id: "synthetic-proxy".to_string(),
         ffmpeg_path: None,
+        worker_path: "/synthetic/scryer-transcode-worker".to_string(),
         scratch_dir: "/synthetic-scratch".to_string(),
         is_enabled: true,
     };
@@ -8314,10 +6935,6 @@ async fn a_disabled_instance_refuses_what_starts_or_sets_up_transcoding() {
         app.set_transcode_ssh_host_enabled(admin, "synthetic-host", true)
             .await,
         "turn an SSH host on",
-    );
-    assert_disabled(
-        app.probe_transcode_ssh_host(admin, "synthetic-host").await,
-        "probe an SSH host",
     );
 
     // Permission is checked first: a caller without it gets that refusal.

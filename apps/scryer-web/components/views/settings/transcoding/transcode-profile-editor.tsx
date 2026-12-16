@@ -16,7 +16,12 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { TranscodeEncoder } from "@/lib/graphql/transcoding";
+import type { Translate } from "@/components/root/types";
+import {
+  LOCAL_TRANSCODE_WORKER_ID,
+  type TranscodeEncoder,
+  type TranscodeVideoChoices,
+} from "@/lib/graphql/transcoding";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
@@ -36,14 +41,15 @@ import {
   audioFormatsFor,
   choicesOnHardware,
   gpuNoteKey,
-  hardwareChoicesFor,
   hdrChoicesFor,
+  machinesFor,
   offeredOnHardware,
+  reportedHardware,
+  reportedVideoFormats,
   resolutionsFor,
   simpleGpuNoteKeys,
   transcodeExpertAccess,
   transcodeExpertInput,
-  videoFormatsFor,
   type AudioDraft,
   type TranscodeGpuSetting,
   type TranscodeProfileDraft,
@@ -56,6 +62,25 @@ import {
 } from "./transcode-section-card";
 
 export const EDITOR_ID = "settings-transcoding-profile-editor";
+
+/**
+ * "Reported by …" for the machines that can encode a choice, or `null`
+ * while no machine has reported.
+ */
+function reportedByNote(
+  choices: TranscodeVideoChoices | null,
+  ids: readonly string[],
+  t: Translate,
+): string | null {
+  if (!choices?.machines.length || ids.length === 0) return null;
+  const names = ids.map((machineId) =>
+    machineId === LOCAL_TRANSCODE_WORKER_ID
+      ? t("transcoding.localWorker.machineName")
+      : (choices.machines.find((machine) => machine.id === machineId)?.name ??
+        machineId),
+  );
+  return t("transcoding.profile.reportedBy", { machines: names.join(", ") });
+}
 
 /** The Expert side refused at Save for being on with no arguments. */
 export type BlankArguments = "video" | "audio" | null;
@@ -293,6 +318,7 @@ export function TranscodeProfileEditor({
   canManageSystem,
   blankArguments,
   encoders,
+  videoChoices,
   disabled: editorDisabled,
   saving,
   error,
@@ -307,6 +333,8 @@ export function TranscodeProfileEditor({
   canManageSystem: boolean;
   blankArguments: BlankArguments;
   encoders: readonly TranscodeEncoder[];
+  /** What this instance's machines reported they can encode. */
+  videoChoices: TranscodeVideoChoices | null;
   disabled: boolean;
   saving: boolean;
   error: string | null;
@@ -389,15 +417,28 @@ export function TranscodeProfileEditor({
                   label={t("transcoding.field.hardware")}
                   help={t("transcoding.help.hardware")}
                   value={video.hardware}
-                  options={hardwareChoicesFor(draft.encoder)}
+                  options={reportedHardware(
+                    draft.encoder,
+                    videoChoices,
+                    video.format,
+                    video.hardware,
+                  )}
                   optionLabel={(value) => t(`transcoding.hardware.${value}`)}
-                  optionNote={
-                    simple
-                      ? (value) =>
-                          simpleGpuNoteKeys(value)
-                            .map((key) => t(key))
-                            .join(" ") || null
-                      : undefined
+                  optionNote={(value) =>
+                    [
+                      reportedByNote(
+                        videoChoices,
+                        videoChoices
+                          ? machinesFor(videoChoices, video.format, value)
+                          : [],
+                        t,
+                      ),
+                      ...(simple
+                        ? simpleGpuNoteKeys(value).map((key) => t(key))
+                        : []),
+                    ]
+                      .filter(Boolean)
+                      .join(" ") || null
                   }
                   disabled={disabled}
                   onChange={(hardware) => onChangeVideo({ hardware })}
@@ -485,6 +526,7 @@ export function TranscodeProfileEditor({
                 ) : (
                   <VideoFields
                     draft={draft}
+                    videoChoices={videoChoices}
                     disabled={disabled}
                     onChangeVideo={onChangeVideo}
                   />
@@ -623,10 +665,12 @@ export function TranscodeProfileEditor({
 
 function VideoFields({
   draft,
+  videoChoices,
   disabled,
   onChangeVideo,
 }: {
   draft: TranscodeProfileDraft;
+  videoChoices: TranscodeVideoChoices | null;
   disabled: boolean;
   onChangeVideo: (patch: Partial<VideoDraft>) => void;
 }) {
@@ -647,8 +691,17 @@ function VideoFields({
           id={id("format")}
           label={t("transcoding.field.format")}
           value={video.format}
-          options={videoFormatsFor(encoder)}
+          options={reportedVideoFormats(encoder, videoChoices, video.format)}
           optionLabel={(value) => t(`transcoding.videoFormat.${value}`)}
+          optionNote={(value) =>
+            reportedByNote(
+              videoChoices,
+              videoChoices
+                ? machinesFor(videoChoices, value, "PREFER_GPU")
+                : [],
+              t,
+            )
+          }
           disabled={disabled}
           onChange={(format) => onChangeVideo({ format })}
         />

@@ -15735,6 +15735,25 @@ const ro: LocaleDictionary = {
     "Transcodarea a fost dezactivată pe acest server de gazda sa.",
   "transcoding.tab.settings": "Setări",
   "transcoding.tab.profiles": "Profiluri",
+  "transcoding.localWorker.machineName": "Acest calculator",
+  "transcoding.localWorker.heading": "Lucrătorul acestui calculator",
+  "transcoding.localWorker.notStarted": "Încă nepornit",
+  "transcoding.localWorker.restartingAt": "Pornește din nou la {{time}}.",
+  "transcoding.localWorker.exit.ended": "S-a oprit.",
+  "transcoding.localWorker.exit.usage":
+    "S-a oprit: a refuzat argumentele cu care l-a pornit Scryer.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "S-a oprit: folderul său de stare nu a putut fi folosit.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "S-a oprit: folderul său de lucru nu a putut fi folosit.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "S-a oprit: alt proces de lucrător folosește folderul său de lucru.",
+  "transcoding.localWorker.exit.failed":
+    "S-a oprit după o eroare. Jurnalul Scryer conține detaliile.",
+  "transcoding.localWorker.exit.killed":
+    "A fost oprit brusc. Jurnalul Scryer conține detaliile.",
+  "transcoding.localWorker.exit.startFailed":
+    "Nu a putut fi pornit. Jurnalul Scryer conține detaliile.",
   "transcoding.managedFfmpeg.title": "ffmpeg-ul Scryer",
   "transcoding.managedFfmpeg.help":
     "Scryer își poate descărca propria versiune de ffmpeg pentru a rula transcodări pe această mașină. Se instalează doar versiunile ffmpeg semnate ale Scryer, iar fiecare este verificată înainte de a fi folosită.",
@@ -15758,10 +15777,6 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Se descarcă {{version}}: {{downloaded}} din {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Se despachetează {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "Un ffmpeg oprit de Scryer ({{time}}) nu s-a încheiat. Nicio altă sarcină nu rulează pe ffmpeg-ul Scryer până nu se încheie.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Un ffmpeg oprit de Scryer ({{time}}, procesul {{pid}}) nu s-a încheiat. Nicio altă sarcină nu rulează pe ffmpeg-ul Scryer până nu se încheie.",
   "transcoding.managedFfmpeg.lastFailure":
     "Ultima încercare a eșuat ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Actualizare automată",
@@ -15813,8 +15828,6 @@ const ro: LocaleDictionary = {
     "ffmpeg-ul Scryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie Scryer, așa că nu a fost instalat.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "ffmpeg-ul Scryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie Scryer, așa că nu este folosit. {{kept}} rămâne în uz.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "ffmpeg-ului Scryer i s-a cerut să se oprească și nu s-a încheiat, așa că această rulare s-a încheiat fără el. Nicio altă sarcină nu rulează pe ffmpeg-ul Scryer până nu se încheie.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg-ul Scryer nu a putut fi instalat. Jurnalul serverului conține detaliile.",
   "transcoding.settings.addWindow": "Adaugă un interval",
@@ -15849,6 +15862,7 @@ const ro: LocaleDictionary = {
     "Profilul de transcodare este șters. Acțiunea nu poate fi anulată.",
   "transcoding.profile.deleteTitle": "Ștergeți {{name}}?",
   "transcoding.profile.empty": "Încă niciun profil de transcodare.",
+  "transcoding.profile.reportedBy": "Raportat de {{machines}}.",
   "transcoding.profile.new": "Profil nou",
   "transcoding.profile.saved": "Profilul de transcodare a fost salvat.",
   "transcoding.profile.video": "Video",
@@ -16249,7 +16263,7 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Salvați acest profil de calitate înainte de a-i alege un profil de transcodare.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Această mașină este prea mică pentru a transcoda pe ea. Alegeți un codificator care rulează pe altă mașină.",
+    "Codarea în Scryer nu este încă disponibilă. Alegeți un encoder care rulează pe un lucrător.",
   "transcoding.refusal.originalNotChosen":
     "Alegeți dacă fișierul original este păstrat sau șters.",
   "transcoding.refusal.settingNotAtLevel":

@@ -782,6 +782,8 @@ pub struct TranscodeCommandSegment {
 /// The ffmpeg command an Expert profile's arguments run in.
 #[derive(SimpleObject)]
 pub struct TranscodeCommandPreview {
+    /// The command, in order: what Scryer sets and the profile's own
+    /// arguments, each marked as which.
     segments: Vec<TranscodeCommandSegment>,
 }
 
@@ -805,8 +807,25 @@ impl TranscodeProfileQueries {
         profile_payloads(ctx, profiles, selected).await
     }
 
-    /// The encoders a new profile may name on this host. A host too small to
-    /// transcode on offers only those that run remotely.
+    /// The video formats and hardware a profile is offered: those Scryer
+    /// supports that at least one of this instance's machines reported in
+    /// its last check-in, connected or not, each with the machines that have
+    /// it. While no machine has checked in, `machines` is empty and every
+    /// choice is offered. A job still refuses a choice no connected machine
+    /// can run.
+    async fn transcode_profile_video_choices(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<TranscodeVideoChoicesPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.transcode_profile_video_choices(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// The encoders a new profile may name: those Scryer can run.
     async fn transcode_profile_encoders(
         &self,
         ctx: &Context<'_>,
@@ -883,8 +902,7 @@ impl TranscodeProfileQueries {
 /// The kind of machine a test of Expert arguments runs on.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 pub enum TranscodeTestMachineKind {
-    /// Scryer's own ffmpeg. Refused with
-    /// `TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED` for now.
+    /// Scryer's own ffmpeg, through Scryer's own worker.
     ScryerFfmpeg,
     /// An SSH host. Refused with `TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED`
     /// for now.
@@ -896,6 +914,7 @@ pub enum TranscodeTestMachineKind {
 /// The machine a test of Expert arguments runs on.
 #[derive(InputObject)]
 pub struct TranscodeTestMachineInput {
+    /// Which kind of machine it is.
     kind: TranscodeTestMachineKind,
     /// The SSH host's or the worker's id; not used for Scryer's own ffmpeg.
     id: Option<ID>,
@@ -1063,5 +1082,69 @@ impl TranscodeProfileMutations {
             .await
             .map(|stored| stored.map(Into::into))
             .map_err(to_gql_error)
+    }
+}
+
+/// A machine this instance encodes on.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeEncodingMachine")]
+pub struct TranscodeEncodingMachinePayload {
+    /// Its worker id.
+    id: ID,
+    /// Its worker name.
+    name: String,
+}
+
+/// What this instance's machines can encode in one video format.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeVideoFormatChoice")]
+pub struct TranscodeVideoFormatChoicePayload {
+    /// The video format.
+    format: TranscodeVideoFormatValue,
+    /// Ids of the machines with a software encoder for it.
+    software_machine_ids: Vec<ID>,
+    /// Ids of the machines with a hardware encoder for it that passed its
+    /// probe.
+    hardware_machine_ids: Vec<ID>,
+    /// Those hardware encoders, by ffmpeg name.
+    hardware_encoders: Vec<String>,
+}
+
+/// The video formats and hardware a profile is offered.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeVideoChoices")]
+pub struct TranscodeVideoChoicesPayload {
+    /// The machines that reported; empty while none has.
+    machines: Vec<TranscodeEncodingMachinePayload>,
+    /// Every video format Scryer encodes, with the machines that can.
+    formats: Vec<TranscodeVideoFormatChoicePayload>,
+}
+
+impl From<domain::TranscodeVideoChoices> for TranscodeVideoChoicesPayload {
+    fn from(value: domain::TranscodeVideoChoices) -> Self {
+        Self {
+            machines: value
+                .machines
+                .into_iter()
+                .map(|machine| TranscodeEncodingMachinePayload {
+                    id: ID(machine.id),
+                    name: machine.name,
+                })
+                .collect(),
+            formats: value
+                .formats
+                .into_iter()
+                .map(|choice| TranscodeVideoFormatChoicePayload {
+                    format: choice.format.into(),
+                    software_machine_ids: choice.software.into_iter().map(ID).collect(),
+                    hardware_machine_ids: choice.hardware.into_iter().map(ID).collect(),
+                    hardware_encoders: choice
+                        .hardware_encoders
+                        .into_iter()
+                        .map(str::to_string)
+                        .collect(),
+                })
+                .collect(),
+        }
     }
 }

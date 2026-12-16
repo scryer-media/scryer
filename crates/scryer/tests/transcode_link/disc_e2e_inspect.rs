@@ -655,20 +655,16 @@ pub(super) fn audio_irregularities(
         .collect()
 }
 
-/// A BLAKE3 over the sorted video presentation times, to compare two files'
-/// frame timelines.
-pub(super) fn video_timeline_digest(file: &Inspected) -> Option<(usize, String)> {
+/// The sorted video presentation times, to compare two files' frame
+/// timelines.
+pub(super) fn video_timeline(file: &Inspected) -> Option<Vec<i64>> {
     let video = file
         .tracks
         .values()
         .find(|track| track.kind == TYPE_VIDEO)?;
     let mut times = video.times.clone();
     times.sort_unstable();
-    let mut hasher = blake3::Hasher::new();
-    for ts in &times {
-        hasher.update(&ts.to_le_bytes());
-    }
-    Some((times.len(), hasher.finalize().to_hex().to_string()))
+    Some(times)
 }
 
 #[cfg(test)]

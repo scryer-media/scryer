@@ -15447,6 +15447,25 @@ const hu: LocaleDictionary = {
     "Az átkódolást ezen a kiszolgálón az üzemeltetője kikapcsolta.",
   "transcoding.tab.settings": "Beállítások",
   "transcoding.tab.profiles": "Profilok",
+  "transcoding.localWorker.machineName": "Ez a gép",
+  "transcoding.localWorker.heading": "A gép feldolgozója",
+  "transcoding.localWorker.notStarted": "Még nem indult el",
+  "transcoding.localWorker.restartingAt": "Újraindul ekkor: {{time}}.",
+  "transcoding.localWorker.exit.ended": "Leállt.",
+  "transcoding.localWorker.exit.usage":
+    "Leállt: elutasította az argumentumokat, amelyekkel a Scryer elindította.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Leállt: az állapotmappája nem használható.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Leállt: a munkamappája nem használható.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Leállt: egy másik feldolgozófolyamat használja a munkamappáját.",
+  "transcoding.localWorker.exit.failed":
+    "Hiba után leállt. A részletek a Scryer naplójában vannak.",
+  "transcoding.localWorker.exit.killed":
+    "Hirtelen leállították. A részletek a Scryer naplójában vannak.",
+  "transcoding.localWorker.exit.startFailed":
+    "Nem sikerült elindítani. A részletek a Scryer naplójában vannak.",
   "transcoding.managedFfmpeg.title": "A Scryer ffmpeg-je",
   "transcoding.managedFfmpeg.help":
     "A Scryer letöltheti saját ffmpeg-buildjét, hogy ezen a gépen futtasson átkódolásokat. Csak a Scryer aláírt ffmpeg-kiadásait telepíti, és mindegyiket ellenőrzi használat előtt.",
@@ -15470,10 +15489,6 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} letöltése: {{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} kibontása…",
-  "transcoding.managedFfmpeg.lingering":
-    "Egy ffmpeg, amelyet a Scryer leállított ({{time}}), nem állt le. Amíg le nem áll, más feladat nem fut a Scryer ffmpeg-jén.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Egy ffmpeg, amelyet a Scryer leállított ({{time}}, {{pid}}. folyamat), nem állt le. Amíg le nem áll, más feladat nem fut a Scryer ffmpeg-jén.",
   "transcoding.managedFfmpeg.lastFailure":
     "Az utolsó kísérlet sikertelen volt ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatikus frissítés",
@@ -15525,8 +15540,6 @@ const hu: LocaleDictionary = {
     "A Scryer ffmpeg {{version}} letöltődött, de a Scryer által igényeltnél régebbi verziót jelez, ezért nem lett telepítve.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "A Scryer ffmpeg {{version}} letöltődött, de a Scryer által igényeltnél régebbi verziót jelez, ezért nincs használatban. Továbbra is a(z) {{kept}} van használatban.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "A Scryer ffmpeg-je leállítási utasítást kapott, de nem állt le, ezért ez a futás nélküle ért véget. Amíg le nem áll, más feladat nem fut a Scryer ffmpeg-jén.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "A Scryer ffmpeg-jét nem sikerült telepíteni. A részletek a szervernaplóban találhatók.",
   "transcoding.settings.addWindow": "Időablak hozzáadása",
@@ -15561,6 +15574,7 @@ const hu: LocaleDictionary = {
     "A Scryer törli az átkódolási profilt. Ez nem vonható vissza.",
   "transcoding.profile.deleteTitle": "Törli: {{name}}?",
   "transcoding.profile.empty": "Még nincsenek átkódolási profilok.",
+  "transcoding.profile.reportedBy": "Jelentette: {{machines}}.",
   "transcoding.profile.new": "Új profil",
   "transcoding.profile.saved": "Átkódolási profil mentve.",
   "transcoding.profile.video": "Videó",
@@ -15960,7 +15974,7 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Mentse a minőségi profilt, mielőtt átkódolási profilt választ hozzá.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Ez a gép túl kis teljesítményű az átkódoláshoz. Válasszon olyan kódolót, amely másik gépen fut.",
+    "A Scryeren belüli kódolás még nem érhető el. Válasszon feldolgozón futó kódolót.",
   "transcoding.refusal.originalNotChosen":
     "Válassza ki, hogy az eredeti fájl megmaradjon vagy törlődjön.",
   "transcoding.refusal.settingNotAtLevel":

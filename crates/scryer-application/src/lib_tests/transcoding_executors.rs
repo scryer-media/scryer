@@ -22,7 +22,9 @@ impl Proxies {
             name: name.to_string(),
             provider_type: kind,
             protocol: None,
-            base_url: "ssh://tunnel.example.test:22".to_string(),
+            // A started worker's session is refused on this machine at
+            // once: these tests reach no host.
+            base_url: "ssh://127.0.0.1:1".to_string(),
             request_timeout_seconds: 60,
             is_enabled: on,
             username_encrypted: Some("synthetic-user".to_string()),
@@ -173,6 +175,7 @@ fn host_input(name: &str, proxy: &str) -> TranscodeSshHostInput {
         name: name.to_string(),
         proxy_config_id: proxy.to_string(),
         ffmpeg_path: None,
+        worker_path: "/opt/synthetic/scryer-transcode-worker".to_string(),
         scratch_dir: "/var/tmp/scryer-scratch/".to_string(),
         is_enabled: true,
     }
@@ -464,12 +467,6 @@ async fn storage_mappings_are_replaced_and_go_with_their_ssh_host() {
             .expect("read"),
         saved
     );
-    let target = f
-        .app
-        .transcode_ssh_executor_target(&host.id)
-        .await
-        .expect("target");
-    assert_eq!(target.mappings, saved);
 
     let refused = f
         .app
@@ -532,117 +529,6 @@ async fn mappings_for_an_unknown_worker_are_refused() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn probing_an_ssh_host_keeps_the_result_for_the_list() {
-    use std::os::unix::fs::PermissionsExt;
-
-    use scryer_tunnel::test_support::{SshServerDouble, SshServerOptions};
-
-    let f = fixture().await;
-    let server = SshServerDouble::start(SshServerOptions {
-        allow_exec: true,
-        ..SshServerOptions::default()
-    })
-    .await;
-    let proxy_id = format!("transcode-probe-{}", uuid::Uuid::new_v4().simple());
-    f.proxies
-        .add(
-            &proxy_id,
-            "Probe tunnel",
-            scryer_domain::ProxyProviderType::SshTunnel,
-            true,
-        )
-        .await;
-    {
-        let mut proxies = f.proxies.0.lock().await;
-        let proxy = proxies.iter_mut().find(|p| p.id == proxy_id).unwrap();
-        proxy.base_url = format!("ssh://{}", server.addr());
-        proxy.username_encrypted = Some("operator".to_string());
-    }
-    let bench = tempfile::tempdir().expect("temp dir");
-    let ffmpeg = bench.path().join("fake-ffmpeg");
-    std::fs::write(&ffmpeg, "#!/bin/sh\necho 'ffmpeg version 8.1-synthetic'\n").unwrap();
-    std::fs::set_permissions(&ffmpeg, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let scratch = bench.path().join("scratch");
-    std::fs::create_dir(&scratch).unwrap();
-    let mut input = host_input("Probe box", &proxy_id);
-    input.ffmpeg_path = Some(ffmpeg.to_string_lossy().into_owned());
-    input.scratch_dir = scratch.to_string_lossy().into_owned();
-    let view = f
-        .app
-        .create_transcode_ssh_host(&f.admin, input)
-        .await
-        .expect("created");
-
-    let probe = tokio::time::timeout(
-        std::time::Duration::from_secs(60),
-        f.app.probe_transcode_ssh_host(&f.admin, &view.host.id),
-    )
-    .await
-    .expect("the probe finished")
-    .expect("probed");
-
-    assert!(probe.ok(), "{probe:?}");
-    assert_eq!(
-        probe.facts.ffmpeg_version.as_deref(),
-        Some("ffmpeg version 8.1-synthetic")
-    );
-    let stored = f
-        .app
-        .transcode_ssh_host_probes(&f.admin, std::slice::from_ref(&view.host.id))
-        .await
-        .expect("read");
-    // The probe reads back without its capabilities, which are read apart.
-    let mut without = probe.clone();
-    let capabilities = without.facts.capabilities.take().expect("capabilities");
-    assert_eq!(stored.get(&view.host.id), Some(&without));
-    let kept = f
-        .app
-        .transcode_ssh_host_probe_capabilities(&f.admin, std::slice::from_ref(&view.host.id))
-        .await
-        .expect("read");
-    assert_eq!(kept.get(&view.host.id), Some(&capabilities));
-    assert!(std::fs::read_dir(&scratch).unwrap().next().is_none());
-    crate::tunnel_proxy::TunnelHostKeyLedger::shared().forget(&proxy_id);
-}
-
-#[tokio::test]
-async fn probing_through_a_proxy_that_is_off_is_refused_and_keeps_nothing() {
-    let f = fixture().await;
-    let mut input = host_input("Dormant box", "transcode-test-tunnel-off");
-    input.is_enabled = false;
-    let view = f
-        .app
-        .create_transcode_ssh_host(&f.admin, input)
-        .await
-        .expect("created");
-
-    let error = f
-        .app
-        .probe_transcode_ssh_host(&f.admin, &view.host.id)
-        .await
-        .expect_err("refused");
-
-    assert_eq!(reason(&error), ssh_refusal::PROXY_DISABLED);
-    let stored = f
-        .app
-        .transcode_ssh_host_probes(&f.admin, std::slice::from_ref(&view.host.id))
-        .await
-        .expect("read");
-    assert!(stored.is_empty());
-}
-
-#[tokio::test]
-async fn probing_an_unknown_ssh_host_is_refused() {
-    let f = fixture().await;
-    let error = f
-        .app
-        .probe_transcode_ssh_host(&f.admin, "no-such-ssh-host")
-        .await
-        .expect_err("refused");
-    assert_eq!(error.reason(), Some(ssh_refusal::NOT_FOUND));
-}
-
-#[tokio::test]
 async fn changing_an_ssh_host_wakes_the_dispatcher() {
     let f = fixture().await;
     let queue = f.app.transcode_queue();
@@ -653,6 +539,11 @@ async fn changing_an_ssh_host_wakes_the_dispatcher() {
         .expect("created")
         .host;
     assert!(queue.take_ring().await, "a new host wakes the dispatcher");
+    // Its worker, once kept running, wakes it too (it can take a job); the
+    // two rings may have been taken as one.
+    let worker = crate::transcoding::ssh_workers::executor_id(&host.id);
+    settled_ssh_workers(&f.app, vec![worker]).await;
+    let _ = queue.take_ring().await;
     assert!(!queue.take_ring().await);
 
     f.app
@@ -685,4 +576,95 @@ async fn changing_an_ssh_host_wakes_the_dispatcher() {
         queue.take_ring().await,
         "a removed host wakes the dispatcher"
     );
+}
+
+#[tokio::test]
+async fn a_disabled_ssh_host_s_worker_is_not_started_and_a_host_turned_off_stops_it() {
+    let f = fixture().await;
+    let mut input = host_input("Box", "transcode-test-tunnel-a");
+    input.is_enabled = false;
+    let host = f
+        .app
+        .create_transcode_ssh_host(&f.admin, input)
+        .await
+        .expect("created")
+        .host;
+    let started = &f.app.transcode_queue().started;
+    f.app.reconcile_ssh_workers().await.expect("reconciled");
+    assert!(started.ids().is_empty(), "a disabled host runs nothing");
+
+    // Turning the host on starts its worker, on a task of its own.
+    f.app
+        .set_transcode_ssh_host_enabled(&f.admin, &host.id, true)
+        .await
+        .expect("enabled");
+    let worker = crate::transcoding::ssh_workers::executor_id(&host.id);
+    crate::test_wait::wait_until("the host's worker to be kept running", || async {
+        started.ids() == vec![worker.clone()]
+    })
+    .await;
+
+    f.app
+        .set_transcode_ssh_host_enabled(&f.admin, &host.id, false)
+        .await
+        .expect("disabled");
+    crate::test_wait::wait_until("the host's worker to stop", || async {
+        started.ids().is_empty()
+    })
+    .await;
+}
+
+/// Wait until the SSH hosts' workers kept running are `expected`, then
+/// until every reconcile already asked for has run, and check they still
+/// are: the order lock is fair, so taking it waits for those before it.
+async fn settled_ssh_workers(app: &AppUseCase, expected: Vec<String>) {
+    let started = &app.transcode_queue().started;
+    crate::test_wait::wait_until("the hosts' workers to settle", || async {
+        started.ids() == expected
+    })
+    .await;
+    drop(started.ssh_reconcile.lock().await);
+    assert_eq!(started.ids(), expected, "a late reconcile changed them");
+}
+
+#[tokio::test(start_paused = true)]
+async fn concurrent_ssh_host_changes_end_as_the_last_one_left_them() {
+    let f = fixture().await;
+    let host = f
+        .app
+        .create_transcode_ssh_host(&f.admin, host_input("Box", "transcode-test-tunnel-a"))
+        .await
+        .expect("created")
+        .host;
+    let worker = crate::transcoding::ssh_workers::executor_id(&host.id);
+    settled_ssh_workers(&f.app, vec![worker.clone()]).await;
+
+    // Off and on in quick turns, each change reconciling on its own task:
+    // the host ends off, so nothing runs.
+    for enabled in [false, true, false, true, false] {
+        f.app
+            .set_transcode_ssh_host_enabled(&f.admin, &host.id, enabled)
+            .await
+            .expect("saved");
+    }
+    let extra = f.app.clone();
+    let reconciling = tokio::spawn(async move { extra.reconcile_ssh_workers().await });
+    settled_ssh_workers(&f.app, Vec::new()).await;
+    reconciling.await.expect("joined").expect("reconciled");
+
+    // On again, then removed while reconciles for the turn-on are still
+    // waiting: none of them starts the removed host's worker again.
+    f.app
+        .set_transcode_ssh_host_enabled(&f.admin, &host.id, true)
+        .await
+        .expect("enabled");
+    let extra = f.app.clone();
+    let reconciling = tokio::spawn(async move { extra.reconcile_ssh_workers().await });
+    f.app
+        .remove_transcode_ssh_host(&f.admin, &host.id)
+        .await
+        .expect("removed");
+    settled_ssh_workers(&f.app, Vec::new()).await;
+    reconciling.await.expect("joined").expect("reconciled");
+    assert!(f.app.transcode_queue().started.ids().is_empty());
 }

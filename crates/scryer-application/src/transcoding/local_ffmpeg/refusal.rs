@@ -1,39 +1,26 @@
-//! Stable names for the conditions the local ffmpeg executor refuses a
-//! request on, or ends a run with before ffmpeg did its work.
+//! Stable names for the conditions Scryer refuses a request about its own
+//! machine as a transcode executor, or its managed ffmpeg, on.
 //!
 //! Each one travels beside the English sentence as `extensions.reason`, or as
 //! the code of a run's end, so a client can say the same thing in its own
 //! language instead of showing or matching the sentence. A name states the
 //! condition, never the wording, and is API once released.
 
-/// The local ffmpeg reads each source where Scryer reads it, so it takes no
+/// Scryer's own worker reads each source over its link, so it takes no
 /// storage mappings.
 pub const NO_STORAGE_MAPPINGS: &str = "TRANSCODE_LOCAL_FFMPEG_NO_STORAGE_MAPPINGS";
 /// Scryer's machine is a small host: it transcodes on remote workers and
 /// SSH hosts only, so the local ffmpeg cannot be turned on and is never
 /// offered.
 pub const HOST_TOO_SMALL: &str = "TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL";
-/// No managed ffmpeg is installed: the local executor is not offered, and a
-/// run given to it before the ffmpeg went goes back to the queue.
+/// No managed ffmpeg is installed.
 pub const NOT_INSTALLED: &str = "TRANSCODE_LOCAL_FFMPEG_NOT_INSTALLED";
 /// The managed ffmpeg did not run, exited with a status other than 0, or
-/// printed no version line when probed.
+/// printed no version line when checked.
 pub const PROBE_FAILED: &str = "TRANSCODE_LOCAL_FFMPEG_PROBE_FAILED";
 /// The managed ffmpeg is older than the oldest release passes run with, or
 /// its release cannot be read from its version line.
 pub const FFMPEG_TOO_OLD: &str = "TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD";
-/// The managed ffmpeg changed after it was last probed: a run given to the
-/// earlier one goes back to the queue, and the new one is probed first.
-pub const FFMPEG_CHANGED: &str = "TRANSCODE_LOCAL_FFMPEG_FFMPEG_CHANGED";
-/// Scryer has no transcode scratch folder, so nothing can be written.
-pub const NO_SCRATCH: &str = "TRANSCODE_LOCAL_FFMPEG_NO_SCRATCH";
-/// The run's folder in Scryer's scratch could not be made or cleared.
-pub const RUN_DIR_UNUSABLE: &str = "TRANSCODE_LOCAL_FFMPEG_RUN_DIR_UNUSABLE";
-/// The source's path cannot be given to ffmpeg as text.
-pub const SOURCE_PATH_UNUSABLE: &str = "TRANSCODE_LOCAL_FFMPEG_SOURCE_PATH_UNUSABLE";
-/// ffmpeg could not be started, or could not be tied to Scryer so that it
-/// ends with it (it was ended at once).
-pub const START_FAILED: &str = "TRANSCODE_LOCAL_FFMPEG_START_FAILED";
 /// No build of the managed ffmpeg is made for Scryer's platform, or the
 /// release has no artifact for it.
 pub const PLATFORM_UNSUPPORTED: &str = "TRANSCODE_LOCAL_FFMPEG_PLATFORM_UNSUPPORTED";
@@ -83,12 +70,6 @@ pub const NEW_BINARY_CHECK_FAILED: &str = "TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHE
 pub const HOST_GLIBC_FACT: &str = "hostGlibc";
 /// The glibc version the release's build needs, beside [`GLIBC_TOO_OLD`].
 pub const REQUIRED_GLIBC_FACT: &str = "requiredGlibc";
-/// ffmpeg was told to stop (the job was cancelled, stalled or failed
-/// around it) and had not ended [`DEFAULT_STOP_WAIT`](super::run::DEFAULT_STOP_WAIT)
-/// later, as when it is stuck reading a share that went away. The run ends
-/// without it, and Scryer starts no other local run until that ffmpeg has
-/// ended: a run given to it meanwhile goes back to the queue with this code.
-pub const STOP_TIMED_OUT: &str = "TRANSCODE_LOCAL_FFMPEG_STOP_TIMED_OUT";
 /// The release an install or update was for, beside
 /// [`NEW_BINARY_CHECK_FAILED`].
 pub const VERSION_FACT: &str = "version";
@@ -98,18 +79,13 @@ pub const KEPT_VERSION_FACT: &str = "keptVersion";
 /// Why the new binary's check failed, beside [`NEW_BINARY_CHECK_FAILED`].
 pub const CHECK_REASON_FACT: &str = "checkReason";
 
-/// Every reason owned by the local ffmpeg executor.
+/// Every reason owned by Scryer's own machine as an executor.
 pub const ALL: &[&str] = &[
     NO_STORAGE_MAPPINGS,
     HOST_TOO_SMALL,
     NOT_INSTALLED,
     PROBE_FAILED,
     FFMPEG_TOO_OLD,
-    FFMPEG_CHANGED,
-    NO_SCRATCH,
-    RUN_DIR_UNUSABLE,
-    SOURCE_PATH_UNUSABLE,
-    START_FAILED,
     PLATFORM_UNSUPPORTED,
     INSTALL_IN_PROGRESS,
     ALREADY_INSTALLED,
@@ -125,20 +101,6 @@ pub const ALL: &[&str] = &[
     GLIBC_TOO_OLD,
     INSTALL_FAILED,
     NEW_BINARY_CHECK_FAILED,
-    STOP_TIMED_OUT,
-];
-
-/// The reasons a run ends with when it could not start: the job goes back
-/// to the queue without the run counting against it.
-pub const NOT_HELD: &[&str] = &[
-    NOT_INSTALLED,
-    PROBE_FAILED,
-    FFMPEG_TOO_OLD,
-    FFMPEG_CHANGED,
-    NO_SCRATCH,
-    RUN_DIR_UNUSABLE,
-    START_FAILED,
-    STOP_TIMED_OUT,
 ];
 
 #[cfg(test)]
@@ -158,9 +120,6 @@ mod tests {
                 "{reason}"
             );
             assert!(unique.insert(reason), "{reason} is listed twice");
-        }
-        for reason in NOT_HELD {
-            assert!(ALL.contains(reason), "{reason}");
         }
     }
 }

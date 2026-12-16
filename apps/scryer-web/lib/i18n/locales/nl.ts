@@ -15488,6 +15488,25 @@ const nl: LocaleDictionary = {
     "Transcoderen is op deze server uitgeschakeld door de host.",
   "transcoding.tab.settings": "Instellingen",
   "transcoding.tab.profiles": "Profielen",
+  "transcoding.localWorker.machineName": "Deze machine",
+  "transcoding.localWorker.heading": "Worker van deze machine",
+  "transcoding.localWorker.notStarted": "Nog niet gestart",
+  "transcoding.localWorker.restartingAt": "Start opnieuw om {{time}}.",
+  "transcoding.localWorker.exit.ended": "Hij is gestopt.",
+  "transcoding.localWorker.exit.usage":
+    "Hij is gestopt: hij weigerde de argumenten waarmee Scryer hem startte.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Hij is gestopt: zijn statusmap kon niet worden gebruikt.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Hij is gestopt: zijn werkmap kon niet worden gebruikt.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Hij is gestopt: een ander workerproces gebruikt zijn werkmap.",
+  "transcoding.localWorker.exit.failed":
+    "Hij is gestopt na een fout. Het logboek van Scryer bevat de details.",
+  "transcoding.localWorker.exit.killed":
+    "Hij werd abrupt gestopt. Het logboek van Scryer bevat de details.",
+  "transcoding.localWorker.exit.startFailed":
+    "Hij kon niet worden gestart. Het logboek van Scryer bevat de details.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer kan een eigen ffmpeg-build downloaden om transcodes op deze machine uit te voeren. Alleen ondertekende ffmpeg-releases van Scryer worden geïnstalleerd, en elke release wordt gecontroleerd voordat hij wordt gebruikt.",
@@ -15511,10 +15530,6 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} downloaden: {{downloaded}} van {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} uitpakken…",
-  "transcoding.managedFfmpeg.lingering":
-    "Een ffmpeg die Scryer stopte ({{time}}) is niet beëindigd. Er draait geen andere taak op Scryers ffmpeg tot hij beëindigd is.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Een ffmpeg die Scryer stopte ({{time}}, proces {{pid}}) is niet beëindigd. Er draait geen andere taak op Scryers ffmpeg tot hij beëindigd is.",
   "transcoding.managedFfmpeg.lastFailure":
     "De laatste poging is mislukt ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatisch bijwerken",
@@ -15566,8 +15581,6 @@ const nl: LocaleDictionary = {
     "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan Scryer nodig heeft, dus is niet geïnstalleerd.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan Scryer nodig heeft, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryers ffmpeg moest stoppen maar is niet beëindigd, dus deze run is zonder hem geëindigd. Er draait geen andere taak op Scryers ffmpeg tot hij beëindigd is.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kon niet worden geïnstalleerd. Het serverlogboek bevat de details.",
   "transcoding.settings.addWindow": "Tijdvak toevoegen",
@@ -15602,6 +15615,7 @@ const nl: LocaleDictionary = {
     "Het transcodeerprofiel wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
   "transcoding.profile.deleteTitle": "{{name}} verwijderen?",
   "transcoding.profile.empty": "Nog geen transcodeerprofielen.",
+  "transcoding.profile.reportedBy": "Gemeld door {{machines}}.",
   "transcoding.profile.new": "Nieuw profiel",
   "transcoding.profile.saved": "Transcodeerprofiel opgeslagen.",
   "transcoding.profile.video": "Video",
@@ -16003,7 +16017,7 @@ const nl: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Sla dit kwaliteitsprofiel op voordat je er een transcodeerprofiel voor kiest.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Deze machine is te klein om op te transcoderen. Kies een encoder die op een andere machine draait.",
+    "Coderen binnen Scryer is nog niet beschikbaar. Kies een encoder die op een worker draait.",
   "transcoding.refusal.originalNotChosen":
     "Kies of het originele bestand behouden of verwijderd wordt.",
   "transcoding.refusal.settingNotAtLevel":

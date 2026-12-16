@@ -35,12 +35,13 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use scryer_application::AppUseCase;
+use scryer_application::transcoding::started_workers::{self, StartedWorker, WorkerStream};
 use scryer_application::transcoding::trials::TrialUnavailable;
 use scryer_application::transcoding::workers::{
     self, LiveTranscodeWorker, TranscodeWorkerConnections,
 };
 use scryer_transcode_link::Identity;
-use scryer_transcode_link::accept::{ServeLimits, serve};
+use scryer_transcode_link::accept::{ServeLimits, serve, serve_one};
 use scryer_transcode_link::enrol::Enrolment;
 use scryer_transcode_link::log::LogIntake;
 use scryer_transcode_link::messages::Push;
@@ -58,13 +59,21 @@ pub use {bytes, h2};
 
 use handler::LinkHandler;
 use jobs::LinkJobs;
-use policy::LinkPolicy;
+use policy::{LinkPolicy, StartedPolicy};
 use registry::Registry;
 
 /// Where workers reach Scryer, known once the link listens.
 struct Endpoint {
     address: String,
     fingerprint: String,
+}
+
+/// What serving one more connection needs, kept once the link starts.
+struct Serving {
+    app: AppUseCase,
+    identity: Arc<Identity>,
+    handler: Arc<LinkHandler>,
+    limits: ServeLimits,
 }
 
 /// The worker link: its live connections, and the listener once started.
@@ -75,6 +84,7 @@ pub struct TranscodeLink {
     logs: Arc<LogIntake>,
     jobs: Arc<LinkJobs>,
     endpoint: OnceLock<Endpoint>,
+    serving: OnceLock<Serving>,
 }
 
 impl Default for TranscodeLink {
@@ -91,6 +101,7 @@ impl TranscodeLink {
             registry,
             logs: Arc::new(LogIntake::default()),
             endpoint: OnceLock::new(),
+            serving: OnceLock::new(),
         }
     }
 
@@ -155,11 +166,17 @@ impl TranscodeLink {
         );
         let policy = Arc::new(LinkPolicy::new(app.clone(), self.registry.clone()));
         let handler = Arc::new(LinkHandler::new(
-            app,
+            app.clone(),
             self.registry.clone(),
             self.logs.clone(),
             self.jobs.clone(),
         ));
+        let _ = self.serving.set(Serving {
+            app,
+            identity: identity.clone(),
+            handler: handler.clone(),
+            limits,
+        });
         Ok(async move {
             serve(listener, identity, policy, limits, handler).await;
             warn!("the transcode worker link stopped accepting connections");
@@ -224,6 +241,32 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.jobs.stop(worker_id, job_id);
     }
 
+    fn core_fingerprint(&self) -> Option<String> {
+        self.serving
+            .get()
+            .map(|serving| serving.identity.fingerprint())
+    }
+
+    async fn serve_started(
+        &self,
+        seat: StartedWorker,
+        peer: String,
+        io: Box<dyn WorkerStream>,
+    ) -> scryer_application::AppResult<()> {
+        let serving = self.serving.get().ok_or_else(started_workers::link_down)?;
+        let policy = StartedPolicy::new(serving.app.clone(), self.registry.clone(), seat);
+        serve_one(
+            io,
+            &peer,
+            &serving.identity,
+            &policy,
+            serving.limits,
+            serving.handler.clone(),
+        )
+        .await
+        .map_err(started_link_error)
+    }
+
     async fn run_trial(
         &self,
         worker_id: &str,
@@ -257,6 +300,26 @@ async fn await_trial(
         Ok(Err(_)) => Err(TrialUnavailable::LinkDropped),
         Err(_) => Err(TrialUnavailable::DeadlinePassed),
     }
+}
+
+/// A started worker's failed link, as a reason code.
+fn started_link_error(error: scryer_transcode_link::LinkError) -> scryer_application::AppError {
+    use scryer_transcode_link::ErrorKind;
+    use started_workers::refusal;
+    let reason = if error.protocol().is_some() {
+        refusal::PROTOCOL_MISMATCH
+    } else {
+        match error.kind() {
+            ErrorKind::WorkerUnknown => refusal::KEY_MISMATCH,
+            ErrorKind::WorkerRevoked => refusal::REVOKED,
+            ErrorKind::ProtocolTooOld | ErrorKind::ProtocolTooNew => refusal::PROTOCOL_MISMATCH,
+            _ => refusal::HANDSHAKE_FAILED,
+        }
+    };
+    scryer_application::AppError::validation_refused(
+        reason,
+        format!("The started worker did not link: {error}"),
+    )
 }
 
 #[cfg(test)]

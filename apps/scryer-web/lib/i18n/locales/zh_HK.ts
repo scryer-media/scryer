@@ -13884,6 +13884,22 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.disabledByEnvironment": "此伺服器的託管方已關閉轉碼。",
   "transcoding.tab.settings": "設定",
   "transcoding.tab.profiles": "配置",
+  "transcoding.localWorker.machineName": "本機",
+  "transcoding.localWorker.heading": "本機的工作節點",
+  "transcoding.localWorker.notStarted": "尚未啟動",
+  "transcoding.localWorker.restartingAt": "將於 {{time}} 重新啟動。",
+  "transcoding.localWorker.exit.ended": "已停止。",
+  "transcoding.localWorker.exit.usage":
+    "已停止：它拒絕了 Scryer 啟動它時使用的參數。",
+  "transcoding.localWorker.exit.stateUnusable":
+    "已停止：無法使用其狀態資料夾。",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "已停止：無法使用其暫存資料夾。",
+  "transcoding.localWorker.exit.scratchLocked":
+    "已停止：另一個工作節點程序正在使用其暫存資料夾。",
+  "transcoding.localWorker.exit.failed": "出錯後已停止。詳情見 Scryer 記錄。",
+  "transcoding.localWorker.exit.killed": "被強行停止。詳情見 Scryer 記錄。",
+  "transcoding.localWorker.exit.startFailed": "無法啟動。詳情見 Scryer 記錄。",
   "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer 可以下載自己的 ffmpeg 組建，在這部機器上執行轉碼。只會安裝 Scryer 已簽署的 ffmpeg 版本，而每個版本在使用前都會經過驗證。",
@@ -13902,10 +13918,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "正在下載 {{version}}：{{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "正在解壓 {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "Scryer 停止的一個 ffmpeg（{{time}}）仲未結束。喺佢結束之前，Scryer 的 ffmpeg 唔會運行其他工作。",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Scryer 停止的一個 ffmpeg（{{time}}，程序 {{pid}}）仲未結束。喺佢結束之前，Scryer 的 ffmpeg 唔會運行其他工作。",
   "transcoding.managedFfmpeg.lastFailure":
     "上次嘗試失敗（{{time}}）：{{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自動更新",
@@ -13957,8 +13969,6 @@ const zh_HK: LocaleDictionary = {
     "Scryer 的 ffmpeg {{version}} 已下載，但報告的版本低於 Scryer 所需，因此未有安裝。",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryer 的 ffmpeg {{version}} 已下載，但報告的版本低於 Scryer 所需，因此未有啟用。繼續使用 {{kept}}。",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "已要求 Scryer 的 ffmpeg 停止，但它仲未結束，因此今次運行喺冇佢嘅情況下結束。喺佢結束之前，Scryer 的 ffmpeg 唔會運行其他工作。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "無法安裝 Scryer 的 ffmpeg。詳情請查看伺服器記錄。",
   "transcoding.settings.addWindow": "新增時段",
@@ -13988,6 +13998,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.profile.deleteHelp": "將刪除此轉碼配置。此操作無法復原。",
   "transcoding.profile.deleteTitle": "刪除 {{name}}？",
   "transcoding.profile.empty": "還沒有轉碼配置。",
+  "transcoding.profile.reportedBy": "報告者：{{machines}}。",
   "transcoding.profile.new": "新增配置",
   "transcoding.profile.saved": "轉碼配置已儲存。",
   "transcoding.profile.video": "視像",
@@ -14346,7 +14357,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "請先儲存此質素配置，再為它選擇轉碼配置。",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "此機器太小，無法在其上轉碼。請選擇在其他機器上執行的編碼器。",
+    "尚未支援在 Scryer 內編碼。請選擇在工作節點上執行的編碼器。",
   "transcoding.refusal.originalNotChosen": "請選擇保留還是刪除原始檔案。",
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此級別不可用。",
   "transcoding.refusal.settingNotCarriedOut":

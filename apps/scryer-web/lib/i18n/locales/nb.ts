@@ -15450,6 +15450,25 @@ const nb: LocaleDictionary = {
     "Omkoding er slått av på denne serveren av verten.",
   "transcoding.tab.settings": "Innstillinger",
   "transcoding.tab.profiles": "Profiler",
+  "transcoding.localWorker.machineName": "Denne maskinen",
+  "transcoding.localWorker.heading": "Denne maskinens arbeider",
+  "transcoding.localWorker.notStarted": "Ikke startet ennå",
+  "transcoding.localWorker.restartingAt": "Starter igjen kl. {{time}}.",
+  "transcoding.localWorker.exit.ended": "Den stoppet.",
+  "transcoding.localWorker.exit.usage":
+    "Den stoppet: den avviste argumentene Scryer startet den med.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Den stoppet: tilstandsmappen kunne ikke brukes.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Den stoppet: arbeidsmappen kunne ikke brukes.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Den stoppet: en annen arbeiderprosess bruker arbeidsmappen.",
+  "transcoding.localWorker.exit.failed":
+    "Den stoppet etter en feil. Scryers logg har detaljene.",
+  "transcoding.localWorker.exit.killed":
+    "Den ble stoppet brått. Scryers logg har detaljene.",
+  "transcoding.localWorker.exit.startFailed":
+    "Den kunne ikke startes. Scryers logg har detaljene.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer kan laste ned sitt eget ffmpeg-bygg for å kjøre omkodinger på denne maskinen. Bare Scryers signerte ffmpeg-utgivelser installeres, og hver av dem verifiseres før den brukes.",
@@ -15473,10 +15492,6 @@ const nb: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Laster ned {{version}}: {{downloaded}} av {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Pakker ut {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "En ffmpeg som Scryer stoppet ({{time}}), har ikke avsluttet. Ingen andre jobber kjører på Scryers ffmpeg før den har avsluttet.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "En ffmpeg som Scryer stoppet ({{time}}, prosess {{pid}}), har ikke avsluttet. Ingen andre jobber kjører på Scryers ffmpeg før den har avsluttet.",
   "transcoding.managedFfmpeg.lastFailure":
     "Siste forsøk mislyktes ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Oppdater automatisk",
@@ -15528,8 +15543,6 @@ const nb: LocaleDictionary = {
     "Scryers ffmpeg {{version}} ble lastet ned, men oppgir en eldre versjon enn Scryer trenger, så den ble ikke installert.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryers ffmpeg {{version}} ble lastet ned, men oppgir en eldre versjon enn Scryer trenger, så den blir ikke brukt. {{kept}} brukes fortsatt.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryers ffmpeg ble bedt om å stoppe og har ikke avsluttet, så denne kjøringen endte uten den. Ingen andre jobber kjører på Scryers ffmpeg før den har avsluttet.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunne ikke installeres. Serverloggen har detaljene.",
   "transcoding.settings.addWindow": "Legg til tidsvindu",
@@ -15564,6 +15577,7 @@ const nb: LocaleDictionary = {
     "Omkodingsprofilen slettes. Dette kan ikke angres.",
   "transcoding.profile.deleteTitle": "Slette {{name}}?",
   "transcoding.profile.empty": "Ingen omkodingsprofiler ennå.",
+  "transcoding.profile.reportedBy": "Rapportert av {{machines}}.",
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.saved": "Omkodingsprofilen er lagret.",
   "transcoding.profile.video": "Video",
@@ -15955,7 +15969,7 @@ const nb: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Lagre denne kvalitetsprofilen før du velger en omkodingsprofil for den.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Denne maskinen er for liten til å omkode på. Velg en koder som kjører på en annen maskin.",
+    "Koding inne i Scryer er ikke tilgjengelig ennå. Velg en koder som kjører på en arbeider.",
   "transcoding.refusal.originalNotChosen":
     "Velg om originalfilen skal beholdes eller slettes.",
   "transcoding.refusal.settingNotAtLevel":

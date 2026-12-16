@@ -15382,6 +15382,25 @@ const fi: LocaleDictionary = {
     "Palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä tällä palvelimella.",
   "transcoding.tab.settings": "Asetukset",
   "transcoding.tab.profiles": "Profiilit",
+  "transcoding.localWorker.machineName": "Tämä kone",
+  "transcoding.localWorker.heading": "Tämän koneen työntekijä",
+  "transcoding.localWorker.notStarted": "Ei vielä käynnistetty",
+  "transcoding.localWorker.restartingAt": "Käynnistyy uudelleen klo {{time}}.",
+  "transcoding.localWorker.exit.ended": "Se pysähtyi.",
+  "transcoding.localWorker.exit.usage":
+    "Se pysähtyi: se hylkäsi argumentit, joilla Scryer sen käynnisti.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Se pysähtyi: sen tilakansiota ei voitu käyttää.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Se pysähtyi: sen työkansiota ei voitu käyttää.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Se pysähtyi: toinen työntekijäprosessi käyttää sen työkansiota.",
+  "transcoding.localWorker.exit.failed":
+    "Se pysähtyi virheen jälkeen. Tiedot löytyvät Scryerin lokista.",
+  "transcoding.localWorker.exit.killed":
+    "Se pysäytettiin äkillisesti. Tiedot löytyvät Scryerin lokista.",
+  "transcoding.localWorker.exit.startFailed":
+    "Sitä ei voitu käynnistää. Tiedot löytyvät Scryerin lokista.",
   "transcoding.managedFfmpeg.title": "Scryerin ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer voi ladata oman ffmpeg-koontiversionsa transkoodausten ajamiseen tällä koneella. Vain Scryerin allekirjoitetut ffmpeg-julkaisut asennetaan, ja jokainen tarkistetaan ennen käyttöä.",
@@ -15405,10 +15424,6 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Ladataan {{version}}: {{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Puretaan {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "Scryerin pysäyttämä ffmpeg ({{time}}) ei ole päättynyt. Mikään muu työ ei käy Scryerin ffmpegillä ennen kuin se päättyy.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Scryerin pysäyttämä ffmpeg ({{time}}, prosessi {{pid}}) ei ole päättynyt. Mikään muu työ ei käy Scryerin ffmpegillä ennen kuin se päättyy.",
   "transcoding.managedFfmpeg.lastFailure":
     "Viimeisin yritys epäonnistui ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Päivitä automaattisesti",
@@ -15460,8 +15475,6 @@ const fi: LocaleDictionary = {
     "Scryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin Scryer tarvitsee, joten sitä ei asennettu.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin Scryer tarvitsee, joten sitä ei otettu käyttöön. {{kept}} pysyy käytössä.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryerin ffmpeg käskettiin pysähtymään, mutta se ei ole päättynyt, joten tämä ajo päättyi ilman sitä. Mikään muu työ ei käy Scryerin ffmpegillä ennen kuin se päättyy.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryerin ffmpegiä ei voitu asentaa. Palvelimen lokissa on lisätiedot.",
   "transcoding.settings.addWindow": "Lisää aikaikkuna",
@@ -15496,6 +15509,7 @@ const fi: LocaleDictionary = {
     "Transkoodausprofiili poistetaan. Tätä ei voi kumota.",
   "transcoding.profile.deleteTitle": "Poistetaanko {{name}}?",
   "transcoding.profile.empty": "Transkoodausprofiileja ei vielä ole.",
+  "transcoding.profile.reportedBy": "Ilmoittanut: {{machines}}.",
   "transcoding.profile.new": "Uusi profiili",
   "transcoding.profile.saved": "Transkoodausprofiili tallennettu.",
   "transcoding.profile.video": "Video",
@@ -15892,7 +15906,7 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Tallenna tämä laatuprofiili ennen kuin valitset sille transkoodausprofiilin.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Tämä kone on liian pieni transkoodaukseen. Valitse kooderi, joka toimii toisella koneella.",
+    "Koodaus Scryerin sisällä ei ole vielä käytettävissä. Valitse kooderi, joka toimii työntekijällä.",
   "transcoding.refusal.originalNotChosen":
     "Valitse, säilytetäänkö vai poistetaanko alkuperäinen tiedosto.",
   "transcoding.refusal.settingNotAtLevel":

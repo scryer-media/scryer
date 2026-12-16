@@ -308,9 +308,8 @@ impl LinkHandler {
         let heartbeat = Heartbeat::decode(&bytes)?;
         let now = Utc::now();
         let status = convert::live_status(&heartbeat.status);
-        if let Some(worker_id) = self.registry.heartbeat(id, status, now) {
-            write_seen(&self.app, &self.registry, &worker_id, now).await;
-        } else if self.registry.worker(id).is_none() {
+        self.registry.heartbeat(id, status, now);
+        if self.registry.worker(id).is_none() {
             return Err(ended());
         }
         self.reconcile_parked(id, &heartbeat.status).await;

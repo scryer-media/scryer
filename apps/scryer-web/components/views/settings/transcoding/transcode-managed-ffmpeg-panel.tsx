@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
+import { TranscodeLocalWorkerStatus } from "@/components/views/settings/transcoding/transcode-local-worker-status";
 import {
   STATUS_TONE_CLASS,
   SwitchRow,
@@ -191,7 +192,7 @@ export function TranscodeManagedFfmpegPanel() {
 
   const disabled = busy || installing;
   const localSwitch = localFfmpegSwitch(state);
-  const { progress, lastFailure, lingering } = state;
+  const { progress, lastFailure } = state;
   const progressText = progress
     ? progress.phase === "DOWNLOADING"
       ? t("transcoding.managedFfmpeg.phase.downloading", {
@@ -363,23 +364,6 @@ export function TranscodeManagedFfmpegPanel() {
         </p>
       ) : null}
 
-      {lingering ? (
-        <p
-          id="settings-transcoding-managed-ffmpeg-lingering"
-          className={cn("pb-4 text-sm", STATUS_TONE_CLASS.bad)}
-          role="alert"
-        >
-          {lingering.pid === null
-            ? t("transcoding.managedFfmpeg.lingering", {
-                time: formatUiDateTime(lingering.since, dateTimeFormat),
-              })
-            : t("transcoding.managedFfmpeg.lingeringPid", {
-                time: formatUiDateTime(lingering.since, dateTimeFormat),
-                pid: lingering.pid,
-              })}
-        </p>
-      ) : null}
-
       {localSwitch.shown ? (
         <SwitchRow
           id="settings-transcoding-managed-ffmpeg-enabled"
@@ -395,6 +379,9 @@ export function TranscodeManagedFfmpegPanel() {
             )
           }
         />
+      ) : null}
+      {localSwitch.shown && localSwitch.checked ? (
+        <TranscodeLocalWorkerStatus />
       ) : null}
       <SwitchRow
         id="settings-transcoding-managed-ffmpeg-auto-update"

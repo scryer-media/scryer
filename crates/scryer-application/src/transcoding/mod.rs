@@ -3,6 +3,7 @@
 
 pub mod availability;
 pub mod content;
+pub mod driven;
 pub mod jobs;
 pub mod record;
 pub mod refusal;
@@ -15,7 +16,10 @@ pub mod workers;
 // Executors other than workers, and storage mappings for all of them.
 pub mod executors;
 pub mod local_ffmpeg;
+pub mod local_worker;
 pub mod ssh_hosts;
+pub mod ssh_workers;
+pub mod started_workers;
 pub mod storage_mappings;
 pub mod threads;
 pub mod trials;

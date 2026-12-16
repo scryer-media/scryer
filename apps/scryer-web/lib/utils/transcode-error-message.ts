@@ -288,8 +288,6 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.managedFfmpegInstallFailed",
   TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED:
     "transcoding.refusal.managedFfmpegNewBinaryDidNotRun",
-  TRANSCODE_LOCAL_FFMPEG_STOP_TIMED_OUT:
-    "transcoding.refusal.localFfmpegStopTimedOut",
   TRANSCODE_LOCAL_FFMPEG_VERIFICATION_NOT_COMPILED:
     "transcoding.refusal.managedFfmpegVerificationNotCompiled",
   TRANSCODE_TEST_NOTHING_TO_TEST: "transcoding.refusal.testNothingToTest",
@@ -729,6 +727,34 @@ export function transcodeWorkerProblemMessage(
         minimum: problem.minimumFfmpegRelease,
       })
     : t(keys.withoutRelease, { minimum: problem.minimumFfmpegRelease });
+}
+
+/** How Scryer's own worker last ended, by `TRANSCODE_LOCAL_WORKER_EXIT_*` code. */
+export const TRANSCODE_LOCAL_WORKER_EXIT_KEYS: Readonly<
+  Record<string, string>
+> = {
+  TRANSCODE_LOCAL_WORKER_EXIT_ENDED: "transcoding.localWorker.exit.ended",
+  TRANSCODE_LOCAL_WORKER_EXIT_USAGE: "transcoding.localWorker.exit.usage",
+  TRANSCODE_LOCAL_WORKER_EXIT_STATE_UNUSABLE:
+    "transcoding.localWorker.exit.stateUnusable",
+  TRANSCODE_LOCAL_WORKER_EXIT_SCRATCH_UNUSABLE:
+    "transcoding.localWorker.exit.scratchUnusable",
+  TRANSCODE_LOCAL_WORKER_EXIT_SCRATCH_LOCKED:
+    "transcoding.localWorker.exit.scratchLocked",
+  TRANSCODE_LOCAL_WORKER_EXIT_FAILED: "transcoding.localWorker.exit.failed",
+  TRANSCODE_LOCAL_WORKER_EXIT_KILLED: "transcoding.localWorker.exit.killed",
+  TRANSCODE_LOCAL_WORKER_EXIT_START_FAILED:
+    "transcoding.localWorker.exit.startFailed",
+};
+
+/** How Scryer's own worker last ended, in words; an unknown code as itself. */
+export function transcodeLocalWorkerExitMessage(
+  code: string,
+  t: Translate,
+): string {
+  return Object.hasOwn(TRANSCODE_LOCAL_WORKER_EXIT_KEYS, code)
+    ? t(TRANSCODE_LOCAL_WORKER_EXIT_KEYS[code])
+    : code;
 }
 
 export function transcodeWorkerHealthMessage(

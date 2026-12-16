@@ -443,7 +443,7 @@ pub const ORIGINAL_REMOVED: &str = "REMOVED";
 pub const ORIGINAL_LEFT_TO_CLEANUP: &str = "LEFT_TO_CLEANUP";
 
 /// The part of a job Scryer runs itself that panicked or was running when
-/// Scryer stopped: [`PHASE_PASS`], [`PHASE_JOIN`] or [`PHASE_PLACEMENT`].
+/// Scryer stopped: [`PHASE_JOIN`] or [`PHASE_PLACEMENT`].
 pub const PHASE_FACT: &str = "phase";
 /// The times Scryer stopped without shutting down while it ran the part of
 /// the job the `phase` fact names.
@@ -453,9 +453,6 @@ pub const DEATHS_FACT: &str = "scryerDeaths";
 pub const LOST_RUNS_FACT: &str = "lostRuns";
 /// How long, in seconds, Scryer waited for a job's worker to come back.
 pub const AWAY_SECONDS_FACT: &str = "awaySeconds";
-/// [`PHASE_FACT`]: a pass Scryer drives itself, with its own ffmpeg or on
-/// an SSH host.
-pub const PHASE_PASS: &str = "PASS";
 /// [`PHASE_FACT`]: the join of the job's pieces.
 pub const PHASE_JOIN: &str = "JOIN";
 /// [`PHASE_FACT`]: the verification and placement of the joined file.

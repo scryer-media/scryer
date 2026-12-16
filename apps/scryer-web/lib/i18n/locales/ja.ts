@@ -15422,6 +15422,25 @@ const ja: LocaleDictionary = {
     "このサーバーのホストがトランスコードを無効にしています。",
   "transcoding.tab.settings": "設定",
   "transcoding.tab.profiles": "プロファイル",
+  "transcoding.localWorker.machineName": "このマシン",
+  "transcoding.localWorker.heading": "このマシンのワーカー",
+  "transcoding.localWorker.notStarted": "まだ起動していません",
+  "transcoding.localWorker.restartingAt": "{{time}} に再起動します。",
+  "transcoding.localWorker.exit.ended": "停止しました。",
+  "transcoding.localWorker.exit.usage":
+    "停止しました: Scryer が起動時に渡した引数を拒否しました。",
+  "transcoding.localWorker.exit.stateUnusable":
+    "停止しました: 状態フォルダーを使用できませんでした。",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "停止しました: 作業フォルダーを使用できませんでした。",
+  "transcoding.localWorker.exit.scratchLocked":
+    "停止しました: 別のワーカープロセスが作業フォルダーを使用しています。",
+  "transcoding.localWorker.exit.failed":
+    "エラーの後に停止しました。詳細は Scryer のログにあります。",
+  "transcoding.localWorker.exit.killed":
+    "強制終了されました。詳細は Scryer のログにあります。",
+  "transcoding.localWorker.exit.startFailed":
+    "起動できませんでした。詳細は Scryer のログにあります。",
   "transcoding.managedFfmpeg.title": "Scryer の ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer は独自の ffmpeg ビルドをダウンロードして、このマシンでトランスコードを実行できます。インストールされるのは Scryer の署名付き ffmpeg リリースだけで、それぞれ使用前に検証されます。",
@@ -15444,10 +15463,6 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} をダウンロード中: {{total}} 中 {{downloaded}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} を展開中…",
-  "transcoding.managedFfmpeg.lingering":
-    "Scryer が停止した ffmpeg（{{time}}）がまだ終了していません。終了するまで Scryer の ffmpeg で他のジョブは実行されません。",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Scryer が停止した ffmpeg（{{time}}、プロセス {{pid}}）がまだ終了していません。終了するまで Scryer の ffmpeg で他のジョブは実行されません。",
   "transcoding.managedFfmpeg.lastFailure":
     "前回の試行は失敗しました ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自動でアップデート",
@@ -15499,8 +15514,6 @@ const ja: LocaleDictionary = {
     "Scryer の ffmpeg {{version}} はダウンロードされましたが、Scryer が必要とするより古いバージョンを報告したため、インストールされませんでした。",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryer の ffmpeg {{version}} はダウンロードされましたが、Scryer が必要とするより古いバージョンを報告したため、使用されていません。引き続き {{kept}} を使用します。",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryer の ffmpeg に停止を指示しましたが終了していないため、この実行は ffmpeg を待たずに終了しました。終了するまで Scryer の ffmpeg で他のジョブは実行されません。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer の ffmpeg をインストールできませんでした。詳細はサーバーログを確認してください。",
   "transcoding.settings.addWindow": "時間帯を追加",
@@ -15535,6 +15548,7 @@ const ja: LocaleDictionary = {
     "トランスコードプロファイルを削除します。元に戻すことはできません。",
   "transcoding.profile.deleteTitle": "{{name}} を削除しますか？",
   "transcoding.profile.empty": "トランスコードプロファイルはまだありません。",
+  "transcoding.profile.reportedBy": "報告元: {{machines}}。",
   "transcoding.profile.new": "新しいプロファイル",
   "transcoding.profile.saved": "トランスコードプロファイルを保存しました。",
   "transcoding.profile.video": "映像",
@@ -15929,7 +15943,7 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "トランスコードプロファイルを選ぶ前に、この品質プロファイルを保存してください。",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "このマシンはトランスコードするには小さすぎます。別のマシンで動作するエンコーダーを選択してください。",
+    "Scryer 内でのエンコードはまだ利用できません。ワーカーで動作するエンコーダーを選択してください。",
   "transcoding.refusal.originalNotChosen":
     "元のファイルを残すか削除するかを選択してください。",
   "transcoding.refusal.settingNotAtLevel":

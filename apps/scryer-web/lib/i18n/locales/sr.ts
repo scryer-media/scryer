@@ -15447,6 +15447,25 @@ const sr: LocaleDictionary = {
     "Транскодирање је на овом серверу искључио његов домаћин.",
   "transcoding.tab.settings": "Подешавања",
   "transcoding.tab.profiles": "Профили",
+  "transcoding.localWorker.machineName": "Овај рачунар",
+  "transcoding.localWorker.heading": "Радник овог рачунара",
+  "transcoding.localWorker.notStarted": "Још није покренут",
+  "transcoding.localWorker.restartingAt": "Поново се покреће у {{time}}.",
+  "transcoding.localWorker.exit.ended": "Зауставио се.",
+  "transcoding.localWorker.exit.usage":
+    "Зауставио се: одбио је аргументе с којима га је Scryer покренуо.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Зауставио се: његова фасцикла стања није могла да се користи.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Зауставио се: његов радни простор није могао да се користи.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Зауставио се: други процес радника користи његов радни простор.",
+  "transcoding.localWorker.exit.failed":
+    "Зауставио се после грешке. Детаљи су у Scryer дневнику.",
+  "transcoding.localWorker.exit.killed":
+    "Нагло је заустављен. Детаљи су у Scryer дневнику.",
+  "transcoding.localWorker.exit.startFailed":
+    "Није могао да се покрене. Детаљи су у Scryer дневнику.",
   "transcoding.managedFfmpeg.title": "Scryer-ов ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer може да преузме сопствену верзију ffmpeg-а за транскодирање на овом рачунару. Инсталирају се само потписана Scryer-ова издања ffmpeg-а, и свако се проверава пре употребе.",
@@ -15469,10 +15488,6 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Преузимање {{version}}: {{downloaded}} од {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Распакивање {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "ffmpeg који је Scryer зауставио ({{time}}) није се завршио. Док се не заврши, ниједан други посао не ради на Scryer-овом ffmpeg-у.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "ffmpeg који је Scryer зауставио ({{time}}, процес {{pid}}) није се завршио. Док се не заврши, ниједан други посао не ради на Scryer-овом ffmpeg-у.",
   "transcoding.managedFfmpeg.lastFailure":
     "Последњи покушај није успео ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Ажурирај аутоматски",
@@ -15524,8 +15539,6 @@ const sr: LocaleDictionary = {
     "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што Scryer захтева, па није инсталиран.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што Scryer захтева, па се не користи. И даље се користи {{kept}}.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryer-ов ffmpeg је добио налог да стане и није се завршио, па се ово покретање завршило без њега. Док се не заврши, ниједан други посао не ради на Scryer-овом ffmpeg-у.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer-ов ffmpeg није могао да се инсталира. Детаљи су у дневнику сервера.",
   "transcoding.settings.addWindow": "Додај прозор",
@@ -15560,6 +15573,7 @@ const sr: LocaleDictionary = {
     "Профил транскодирања се брише. Ово не може да се поништи.",
   "transcoding.profile.deleteTitle": "Обрисати {{name}}?",
   "transcoding.profile.empty": "Још нема профила транскодирања.",
+  "transcoding.profile.reportedBy": "Пријавили: {{machines}}.",
   "transcoding.profile.new": "Нови профил",
   "transcoding.profile.saved": "Профил транскодирања је сачуван.",
   "transcoding.profile.video": "Видео",
@@ -15950,7 +15964,7 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Сачувајте овај профил квалитета пре него што за њега изаберете профил транскодирања.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Овај рачунар је премали за транскодирање. Изаберите кодер који ради на другом рачунару.",
+    "Кодирање унутар Scryer-а још није доступно. Изаберите кодер који ради на раднику.",
   "transcoding.refusal.originalNotChosen":
     "Изаберите да ли се оригинална датотека задржава или брише.",
   "transcoding.refusal.settingNotAtLevel":

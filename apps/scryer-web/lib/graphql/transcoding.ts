@@ -160,11 +160,6 @@ export type TranscodeManagedFfmpeg = {
   enabled: boolean;
   /** False on a host too small to transcode itself. */
   available: boolean;
-  /**
-   * An ffmpeg a run stopped that has not ended; no other job runs on
-   * Scryer's own ffmpeg until it has.
-   */
-  lingering: { since: string; pid: number | null } | null;
 };
 
 /** The last install, update or check of Scryer's ffmpeg that failed. */
@@ -427,6 +422,23 @@ const WORKER_FIELDS = `
     cpuThreads { mode count }`;
 
 /** The profiles table: every profile, what uses it, and the encoders offered. */
+/** The id of Scryer's own worker. */
+export const LOCAL_TRANSCODE_WORKER_ID = "local";
+
+/**
+ * The video formats and hardware a profile is offered, from what this
+ * instance's machines last reported. `machines` is empty while none has.
+ */
+export type TranscodeVideoChoices = {
+  machines: Array<{ id: string; name: string }>;
+  formats: Array<{
+    format: TranscodeVideoFormat;
+    softwareMachineIds: string[];
+    hardwareMachineIds: string[];
+    hardwareEncoders: string[];
+  }>;
+};
+
 export const transcodeProfilesQuery = `query TranscodeProfiles {
   transcodeProfiles {${PROFILE_FIELDS}
     usedBy {
@@ -435,6 +447,10 @@ export const transcodeProfilesQuery = `query TranscodeProfiles {
     }
   }
   transcodeProfileEncoders
+  transcodeProfileVideoChoices {
+    machines { id name }
+    formats { format softwareMachineIds hardwareMachineIds hardwareEncoders }
+  }
 }`;
 
 /** The command line Scryer would run for an Expert profile's arguments. */
@@ -650,11 +666,7 @@ const MANAGED_FFMPEG_FIELDS = `
       checkReason
     }
     enabled
-    available
-    lingering {
-      since
-      pid
-    }`;
+    available`;
 
 export const transcodeManagedFfmpegQuery = `query TranscodeManagedFfmpeg {
   transcodeManagedFfmpeg {${MANAGED_FFMPEG_FIELDS}
@@ -684,6 +696,29 @@ export const setTranscodeManagedFfmpegAutoUpdateMutation = `mutation SetTranscod
 export const setTranscodeLocalFfmpegEnabledMutation = `mutation SetTranscodeLocalFfmpegEnabled($enabled: Boolean!) {
   setTranscodeLocalFfmpegEnabled(enabled: $enabled) {${MANAGED_FFMPEG_FIELDS}
   }
+}`;
+
+/** Scryer's own worker, which runs while transcoding on this machine is on. */
+export type TranscodeLocalWorker = {
+  /** Its worker record; null before it first started. */
+  worker: TranscodeWorker | null;
+  /** How its last process ended (`TRANSCODE_LOCAL_WORKER_EXIT_*`). */
+  lastExitReason: string | null;
+  /** When it starts again, while it waits after ending. */
+  restartingAt: string | null;
+};
+
+export const transcodeLocalWorkerQuery = `query TranscodeLocalWorker {
+  transcodeLocalWorker {
+    worker {${WORKER_FIELDS}
+    }
+    lastExitReason
+    restartingAt
+  }
+}`;
+
+export const localTranscodeWorkerChangedSubscription = `subscription LocalTranscodeWorkerChanged {
+  localTranscodeWorkerChanged
 }`;
 
 export const transcodeWorkersQuery = `query TranscodeWorkers {

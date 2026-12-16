@@ -15127,6 +15127,25 @@ const en: LocaleDictionary = {
     "Transcoding is turned off on this server by its host.",
   "transcoding.tab.settings": "Settings",
   "transcoding.tab.profiles": "Profiles",
+  "transcoding.localWorker.machineName": "This machine",
+  "transcoding.localWorker.heading": "This machine's worker",
+  "transcoding.localWorker.notStarted": "Not started yet",
+  "transcoding.localWorker.restartingAt": "Starting again at {{time}}.",
+  "transcoding.localWorker.exit.ended": "It stopped.",
+  "transcoding.localWorker.exit.usage":
+    "It stopped: it refused the arguments Scryer started it with.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "It stopped: its state folder could not be used.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "It stopped: its scratch folder could not be used.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "It stopped: another worker process is using its scratch folder.",
+  "transcoding.localWorker.exit.failed":
+    "It stopped after an error. Scryer's log has the details.",
+  "transcoding.localWorker.exit.killed":
+    "It was stopped abruptly. Scryer's log has the details.",
+  "transcoding.localWorker.exit.startFailed":
+    "It could not be started. Scryer's log has the details.",
   "transcoding.managedFfmpeg.title": "Scryer's ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer can download its own ffmpeg build to run transcodes on this machine. Only Scryer's signed ffmpeg releases are installed, and each one is verified before it is used.",
@@ -15149,10 +15168,6 @@ const en: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Downloading {{version}}: {{downloaded}} of {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Unpacking {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "An ffmpeg that Scryer stopped ({{time}}) has not ended. No other job runs on Scryer's ffmpeg until it does.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "An ffmpeg that Scryer stopped ({{time}}, process {{pid}}) has not ended. No other job runs on Scryer's ffmpeg until it does.",
   "transcoding.managedFfmpeg.lastFailure":
     "The last attempt failed ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Update automatically",
@@ -15204,8 +15219,6 @@ const en: LocaleDictionary = {
     "Scryer's ffmpeg {{version}} was downloaded but reports a version older than Scryer needs, so it was not installed.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryer's ffmpeg {{version}} was downloaded but reports a version older than Scryer needs, so it was not used. {{kept}} stays in use.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryer's ffmpeg was told to stop and has not ended, so this run ended without it. No other job runs on Scryer's ffmpeg until it does.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer's ffmpeg could not be installed. The server log has the details.",
   "transcoding.settings.addWindow": "Add window",
@@ -15240,6 +15253,7 @@ const en: LocaleDictionary = {
     "The transcode profile is deleted. This cannot be undone.",
   "transcoding.profile.deleteTitle": "Delete {{name}}?",
   "transcoding.profile.empty": "No transcode profiles yet.",
+  "transcoding.profile.reportedBy": "Reported by {{machines}}.",
   "transcoding.profile.new": "New profile",
   "transcoding.profile.saved": "Transcode profile saved.",
   "transcoding.profile.video": "Video",
@@ -15630,7 +15644,7 @@ const en: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Save this quality profile before choosing a transcode profile for it.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "This machine is too small to transcode on. Choose an encoder that runs on another machine.",
+    "Encoding inside Scryer is not available yet. Choose an encoder that runs on a worker.",
   "transcoding.refusal.originalNotChosen":
     "Choose whether the original file is kept or deleted.",
   "transcoding.refusal.settingNotAtLevel":

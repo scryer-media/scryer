@@ -15594,6 +15594,25 @@ const pt_BR: LocaleDictionary = {
     "O provedor deste servidor desativou a transcodificação.",
   "transcoding.tab.settings": "Configurações",
   "transcoding.tab.profiles": "Perfis",
+  "transcoding.localWorker.machineName": "Esta máquina",
+  "transcoding.localWorker.heading": "Worker desta máquina",
+  "transcoding.localWorker.notStarted": "Ainda não iniciado",
+  "transcoding.localWorker.restartingAt": "Inicia novamente às {{time}}.",
+  "transcoding.localWorker.exit.ended": "Ele parou.",
+  "transcoding.localWorker.exit.usage":
+    "Ele parou: recusou os argumentos com que o Scryer o iniciou.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Ele parou: a pasta de estado dele não pôde ser usada.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Ele parou: a pasta de trabalho dele não pôde ser usada.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Ele parou: outro processo de worker está usando a pasta de trabalho dele.",
+  "transcoding.localWorker.exit.failed":
+    "Ele parou após um erro. O log do Scryer tem os detalhes.",
+  "transcoding.localWorker.exit.killed":
+    "Ele foi interrompido abruptamente. O log do Scryer tem os detalhes.",
+  "transcoding.localWorker.exit.startFailed":
+    "Não foi possível iniciá-lo. O log do Scryer tem os detalhes.",
   "transcoding.managedFfmpeg.title": "ffmpeg do Scryer",
   "transcoding.managedFfmpeg.help":
     "O Scryer pode baixar o próprio build do ffmpeg para executar transcodificações nesta máquina. Só são instaladas versões assinadas do ffmpeg do Scryer, e cada uma é verificada antes de ser usada.",
@@ -15617,10 +15636,6 @@ const pt_BR: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Baixando {{version}}: {{downloaded}} de {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Descompactando {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "Um ffmpeg que o Scryer parou ({{time}}) não terminou. Nenhuma outra tarefa roda no ffmpeg do Scryer até que ele termine.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Um ffmpeg que o Scryer parou ({{time}}, processo {{pid}}) não terminou. Nenhuma outra tarefa roda no ffmpeg do Scryer até que ele termine.",
   "transcoding.managedFfmpeg.lastFailure":
     "A última tentativa falhou ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Atualizar automaticamente",
@@ -15672,8 +15687,6 @@ const pt_BR: LocaleDictionary = {
     "O ffmpeg {{version}} do Scryer foi baixado, mas informa uma versão mais antiga do que o Scryer precisa, então não foi instalado.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "O ffmpeg {{version}} do Scryer foi baixado, mas informa uma versão mais antiga do que o Scryer precisa, então não está em uso. {{kept}} continua em uso.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "O ffmpeg do Scryer recebeu a ordem de parar e não terminou, então esta execução terminou sem ele. Nenhuma outra tarefa roda no ffmpeg do Scryer até que ele termine.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Não foi possível instalar o ffmpeg do Scryer. O log do servidor tem os detalhes.",
   "transcoding.settings.addWindow": "Adicionar janela",
@@ -15709,6 +15722,7 @@ const pt_BR: LocaleDictionary = {
     "O perfil de transcodificação será excluído. Isso não pode ser desfeito.",
   "transcoding.profile.deleteTitle": "Excluir {{name}}?",
   "transcoding.profile.empty": "Ainda não há perfis de transcodificação.",
+  "transcoding.profile.reportedBy": "Informado por {{machines}}.",
   "transcoding.profile.new": "Novo perfil",
   "transcoding.profile.saved": "Perfil de transcodificação salvo.",
   "transcoding.profile.video": "Vídeo",
@@ -16108,7 +16122,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Salve este perfil de qualidade antes de escolher um perfil de transcodificação para ele.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Esta máquina é pequena demais para transcodificar. Escolha um codificador que rode em outra máquina.",
+    "A codificação dentro do Scryer ainda não está disponível. Escolha um codificador que rode em um worker.",
   "transcoding.refusal.originalNotChosen":
     "Escolha se o arquivo original é mantido ou excluído.",
   "transcoding.refusal.settingNotAtLevel":

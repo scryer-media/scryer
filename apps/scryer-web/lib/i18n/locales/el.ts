@@ -15768,6 +15768,25 @@ const el: LocaleDictionary = {
     "Η διακωδικοποίηση έχει απενεργοποιηθεί σε αυτόν τον διακομιστή από τον πάροχο φιλοξενίας του.",
   "transcoding.tab.settings": "Ρυθμίσεις",
   "transcoding.tab.profiles": "Προφίλ",
+  "transcoding.localWorker.machineName": "Αυτός ο υπολογιστής",
+  "transcoding.localWorker.heading": "Εργάτης αυτού του υπολογιστή",
+  "transcoding.localWorker.notStarted": "Δεν έχει ξεκινήσει ακόμη",
+  "transcoding.localWorker.restartingAt": "Θα ξεκινήσει ξανά στις {{time}}.",
+  "transcoding.localWorker.exit.ended": "Σταμάτησε.",
+  "transcoding.localWorker.exit.usage":
+    "Σταμάτησε: απέρριψε τα ορίσματα με τα οποία τον ξεκίνησε το Scryer.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Σταμάτησε: ο φάκελος κατάστασής του δεν μπορούσε να χρησιμοποιηθεί.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Σταμάτησε: ο φάκελος εργασίας του δεν μπορούσε να χρησιμοποιηθεί.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Σταμάτησε: άλλη διεργασία εργάτη χρησιμοποιεί τον φάκελο εργασίας του.",
+  "transcoding.localWorker.exit.failed":
+    "Σταμάτησε μετά από σφάλμα. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
+  "transcoding.localWorker.exit.killed":
+    "Τερματίστηκε απότομα. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
+  "transcoding.localWorker.exit.startFailed":
+    "Δεν ήταν δυνατό να ξεκινήσει. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
   "transcoding.managedFfmpeg.title": "Το ffmpeg του Scryer",
   "transcoding.managedFfmpeg.help":
     "Το Scryer μπορεί να κατεβάσει τη δική του έκδοση ffmpeg για να εκτελεί διακωδικοποιήσεις σε αυτό το μηχάνημα. Εγκαθίστανται μόνο υπογεγραμμένες εκδόσεις ffmpeg του Scryer, και η καθεμία επαληθεύεται πριν χρησιμοποιηθεί.",
@@ -15791,10 +15810,6 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Λήψη {{version}}: {{downloaded}} από {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Αποσυμπίεση {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "Ένα ffmpeg που σταμάτησε το Scryer ({{time}}) δεν έχει τερματιστεί. Καμία άλλη εργασία δεν εκτελείται στο ffmpeg του Scryer μέχρι να τερματιστεί.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Ένα ffmpeg που σταμάτησε το Scryer ({{time}}, διεργασία {{pid}}) δεν έχει τερματιστεί. Καμία άλλη εργασία δεν εκτελείται στο ffmpeg του Scryer μέχρι να τερματιστεί.",
   "transcoding.managedFfmpeg.lastFailure":
     "Η τελευταία προσπάθεια απέτυχε ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Αυτόματη ενημέρωση",
@@ -15846,8 +15861,6 @@ const el: LocaleDictionary = {
     "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν εγκαταστάθηκε.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Το ffmpeg του Scryer κλήθηκε να σταματήσει και δεν έχει τερματιστεί, οπότε αυτή η εκτέλεση τελείωσε χωρίς αυτό. Καμία άλλη εργασία δεν εκτελείται στο ffmpeg του Scryer μέχρι να τερματιστεί.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Δεν ήταν δυνατή η εγκατάσταση του ffmpeg του Scryer. Οι λεπτομέρειες υπάρχουν στο αρχείο καταγραφής του διακομιστή.",
   "transcoding.settings.addWindow": "Προσθήκη παραθύρου",
@@ -15883,6 +15896,7 @@ const el: LocaleDictionary = {
     "Το προφίλ διακωδικοποίησης διαγράφεται. Δεν μπορεί να αναιρεθεί.",
   "transcoding.profile.deleteTitle": "Διαγραφή {{name}};",
   "transcoding.profile.empty": "Δεν υπάρχουν ακόμα προφίλ διακωδικοποίησης.",
+  "transcoding.profile.reportedBy": "Αναφέρθηκε από: {{machines}}.",
   "transcoding.profile.new": "Νέο προφίλ",
   "transcoding.profile.saved": "Το προφίλ διακωδικοποίησης αποθηκεύτηκε.",
   "transcoding.profile.video": "Βίντεο",
@@ -16289,7 +16303,7 @@ const el: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Αποθηκεύστε αυτό το προφίλ ποιότητας πριν επιλέξετε προφίλ διακωδικοποίησης για αυτό.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Αυτό το μηχάνημα είναι πολύ μικρό για διακωδικοποίηση. Επιλέξτε κωδικοποιητή που εκτελείται σε άλλο μηχάνημα.",
+    "Η κωδικοποίηση μέσα στο Scryer δεν είναι ακόμη διαθέσιμη. Επιλέξτε έναν κωδικοποιητή που εκτελείται σε εργάτη.",
   "transcoding.refusal.originalNotChosen":
     "Επιλέξτε αν το πρωτότυπο αρχείο θα διατηρηθεί ή θα διαγραφεί.",
   "transcoding.refusal.settingNotAtLevel":

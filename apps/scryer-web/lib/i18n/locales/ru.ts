@@ -15586,6 +15586,25 @@ const ru: LocaleDictionary = {
     "Перекодирование на этом сервере отключено его хостингом.",
   "transcoding.tab.settings": "Настройки",
   "transcoding.tab.profiles": "Профили",
+  "transcoding.localWorker.machineName": "Этот компьютер",
+  "transcoding.localWorker.heading": "Обработчик этого компьютера",
+  "transcoding.localWorker.notStarted": "Ещё не запущен",
+  "transcoding.localWorker.restartingAt": "Перезапуск в {{time}}.",
+  "transcoding.localWorker.exit.ended": "Он остановился.",
+  "transcoding.localWorker.exit.usage":
+    "Он остановился: он отклонил аргументы, с которыми его запустил Scryer.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Он остановился: не удалось использовать его папку состояния.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Он остановился: не удалось использовать его рабочую папку.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Он остановился: его рабочую папку использует другой процесс обработчика.",
+  "transcoding.localWorker.exit.failed":
+    "Он остановился после ошибки. Подробности в журнале Scryer.",
+  "transcoding.localWorker.exit.killed":
+    "Он был внезапно остановлен. Подробности в журнале Scryer.",
+  "transcoding.localWorker.exit.startFailed":
+    "Его не удалось запустить. Подробности в журнале Scryer.",
   "transcoding.managedFfmpeg.title": "ffmpeg от Scryer",
   "transcoding.managedFfmpeg.help":
     "Scryer может скачать собственную сборку ffmpeg, чтобы выполнять перекодирование на этом компьютере. Устанавливаются только подписанные выпуски ffmpeg от Scryer, и каждый проверяется перед использованием.",
@@ -15607,10 +15626,6 @@ const ru: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Загрузка {{version}}: {{downloaded}} из {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Распаковка {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "ffmpeg, остановленный Scryer ({{time}}), не завершился. Пока он не завершится, другие задания на ffmpeg от Scryer не запускаются.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "ffmpeg, остановленный Scryer ({{time}}, процесс {{pid}}), не завершился. Пока он не завершится, другие задания на ffmpeg от Scryer не запускаются.",
   "transcoding.managedFfmpeg.lastFailure":
     "Последняя попытка не удалась ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Обновлять автоматически",
@@ -15662,8 +15677,6 @@ const ru: LocaleDictionary = {
     "ffmpeg {{version}} от Scryer загружен, но сообщает версию старше, чем нужна Scryer, поэтому не установлен.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "ffmpeg {{version}} от Scryer загружен, но сообщает версию старше, чем нужна Scryer, поэтому не используется. По-прежнему используется {{kept}}.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "ffmpeg от Scryer получил команду остановиться, но не завершился, поэтому этот запуск закончился без него. Пока он не завершится, другие задания на ffmpeg от Scryer не запускаются.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не удалось установить ffmpeg от Scryer. Подробности — в журнале сервера.",
   "transcoding.settings.addWindow": "Добавить окно",
@@ -15698,6 +15711,7 @@ const ru: LocaleDictionary = {
     "Профиль перекодирования будет удалён. Это действие нельзя отменить.",
   "transcoding.profile.deleteTitle": "Удалить {{name}}?",
   "transcoding.profile.empty": "Профилей перекодирования пока нет.",
+  "transcoding.profile.reportedBy": "Сообщили: {{machines}}.",
   "transcoding.profile.new": "Новый профиль",
   "transcoding.profile.saved": "Профиль перекодирования сохранён.",
   "transcoding.profile.video": "Видео",
@@ -16097,7 +16111,7 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Сохраните этот профиль качества, прежде чем выбирать для него профиль перекодирования.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Этот компьютер слишком мал для перекодирования. Выберите кодировщик, работающий на другом компьютере.",
+    "Кодирование внутри Scryer пока недоступно. Выберите кодировщик, который работает на обработчике.",
   "transcoding.refusal.originalNotChosen":
     "Выберите, сохранять исходный файл или удалять.",
   "transcoding.refusal.settingNotAtLevel":

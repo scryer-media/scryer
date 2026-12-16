@@ -195,7 +195,7 @@ fn bounded_pass(pass: &TranscodePass) -> Option<TranscodePass> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RecordExecutor {
-    /// Scryer's own managed ffmpeg.
+    /// Scryer's own machine: its local worker and managed ffmpeg.
     ScryerFfmpeg,
     SshHost,
     RemoteWorker,
@@ -206,7 +206,7 @@ impl RecordExecutor {
     pub fn of(executor_id: &str) -> Self {
         if crate::transcoding::local_ffmpeg::is_local(executor_id) {
             Self::ScryerFfmpeg
-        } else if crate::transcoding::ssh_hosts::dispatch::host_of(executor_id).is_some() {
+        } else if crate::transcoding::ssh_workers::host_of(executor_id).is_some() {
             Self::SshHost
         } else {
             Self::RemoteWorker
@@ -364,7 +364,9 @@ impl ToolIdentity {
         encoder_library: Option<String>,
         ffmpeg: &ReportedFfmpeg,
     ) -> Self {
-        let distribution = if ffmpeg.fork_level.is_some() {
+        let distribution = if executor == RecordExecutor::ScryerFfmpeg {
+            FfmpegDistribution::ScryerManaged
+        } else if ffmpeg.fork_level.is_some() {
             FfmpegDistribution::ScryerFork
         } else {
             match ffmpeg.source {

@@ -15633,6 +15633,25 @@ const de: LocaleDictionary = {
     "Die Transkodierung wurde auf diesem Server von seinem Host ausgeschaltet.",
   "transcoding.tab.settings": "Einstellungen",
   "transcoding.tab.profiles": "Profile",
+  "transcoding.localWorker.machineName": "Dieser Rechner",
+  "transcoding.localWorker.heading": "Worker dieses Rechners",
+  "transcoding.localWorker.notStarted": "Noch nicht gestartet",
+  "transcoding.localWorker.restartingAt": "Startet erneut um {{time}}.",
+  "transcoding.localWorker.exit.ended": "Er wurde beendet.",
+  "transcoding.localWorker.exit.usage":
+    "Er wurde beendet: Er hat die Argumente abgelehnt, mit denen Scryer ihn gestartet hat.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Er wurde beendet: Sein Statusordner konnte nicht verwendet werden.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Er wurde beendet: Sein Arbeitsordner konnte nicht verwendet werden.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Er wurde beendet: Ein anderer Worker-Prozess verwendet seinen Arbeitsordner.",
+  "transcoding.localWorker.exit.failed":
+    "Er wurde nach einem Fehler beendet. Details stehen im Scryer-Protokoll.",
+  "transcoding.localWorker.exit.killed":
+    "Er wurde abrupt beendet. Details stehen im Scryer-Protokoll.",
+  "transcoding.localWorker.exit.startFailed":
+    "Er konnte nicht gestartet werden. Details stehen im Scryer-Protokoll.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer kann einen eigenen ffmpeg-Build herunterladen, um Transkodierungen auf diesem Rechner auszuführen. Installiert werden nur signierte ffmpeg-Releases von Scryer, und jedes wird vor der Verwendung geprüft.",
@@ -15656,10 +15675,6 @@ const de: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} wird heruntergeladen: {{downloaded}} von {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} wird entpackt …",
-  "transcoding.managedFfmpeg.lingering":
-    "Ein ffmpeg, den Scryer angehalten hat ({{time}}), hat sich nicht beendet. Bis er sich beendet, läuft kein anderer Auftrag auf Scryers ffmpeg.",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Ein ffmpeg, den Scryer angehalten hat ({{time}}, Prozess {{pid}}), hat sich nicht beendet. Bis er sich beendet, läuft kein anderer Auftrag auf Scryers ffmpeg.",
   "transcoding.managedFfmpeg.lastFailure":
     "Der letzte Versuch ist fehlgeschlagen ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatisch aktualisieren",
@@ -15711,8 +15726,6 @@ const de: LocaleDictionary = {
     "Scryers ffmpeg {{version}} wurde heruntergeladen, meldet aber eine ältere Version, als Scryer braucht, und wurde daher nicht installiert.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryers ffmpeg {{version}} wurde heruntergeladen, meldet aber eine ältere Version, als Scryer braucht, und wird daher nicht verwendet. {{kept}} bleibt in Gebrauch.",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "Scryers ffmpeg sollte anhalten und hat sich nicht beendet, daher endete dieser Lauf ohne ihn. Bis er sich beendet, läuft kein anderer Auftrag auf Scryers ffmpeg.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg konnte nicht installiert werden. Details stehen im Serverprotokoll.",
   "transcoding.settings.addWindow": "Zeitfenster hinzufügen",
@@ -15747,6 +15760,7 @@ const de: LocaleDictionary = {
     "Das Transkodierungsprofil wird gelöscht. Dies kann nicht rückgängig gemacht werden.",
   "transcoding.profile.deleteTitle": "{{name}} löschen?",
   "transcoding.profile.empty": "Noch keine Transkodierungsprofile.",
+  "transcoding.profile.reportedBy": "Gemeldet von {{machines}}.",
   "transcoding.profile.new": "Neues Profil",
   "transcoding.profile.saved": "Transkodierungsprofil gespeichert.",
   "transcoding.profile.video": "Video",
@@ -16148,7 +16162,7 @@ const de: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Speichern Sie dieses Qualitätsprofil, bevor Sie ein Transkodierungsprofil dafür wählen.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Dieser Rechner ist zu klein zum Transkodieren. Wähle einen Encoder, der auf einem anderen Rechner läuft.",
+    "Kodieren direkt in Scryer ist noch nicht verfügbar. Wähle einen Encoder, der auf einem Worker läuft.",
   "transcoding.refusal.originalNotChosen":
     "Wähle, ob die Originaldatei behalten oder gelöscht wird.",
   "transcoding.refusal.settingNotAtLevel":

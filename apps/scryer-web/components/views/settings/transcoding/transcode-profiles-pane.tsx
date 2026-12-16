@@ -21,6 +21,7 @@ import {
   transcodeProfilesQuery,
   updateTranscodeProfileMutation,
   type TranscodeEncoder,
+  type TranscodeVideoChoices,
   type TranscodeProfile,
   type TranscodeProfileRow,
   type TranscodeProfileUser,
@@ -58,6 +59,7 @@ const USER_LINK_CLASS =
 type ProfilesResult = {
   transcodeProfiles?: TranscodeProfileRow[] | null;
   transcodeProfileEncoders?: TranscodeEncoder[] | null;
+  transcodeProfileVideoChoices?: TranscodeVideoChoices | null;
 };
 
 function UserLinks({
@@ -119,6 +121,10 @@ export function TranscodeProfilesPane({
   // The encoders this host offers a new profile; all of them until loaded.
   const [encodersOffered, setEncodersOffered] =
     useState<readonly TranscodeEncoder[]>(TRANSCODE_ENCODERS);
+  // What this instance's machines reported they can encode, read with the
+  // profiles.
+  const [videoChoices, setVideoChoices] =
+    useState<TranscodeVideoChoices | null>(null);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<TranscodeProfileDraft | null>(null);
   // The draft as the editor opened it, to tell whether it was changed.
@@ -145,6 +151,7 @@ export function TranscodeProfilesPane({
       if (error) throw error;
       setProfiles(data?.transcodeProfiles ?? []);
       setEncodersOffered(data?.transcodeProfileEncoders ?? TRANSCODE_ENCODERS);
+      setVideoChoices(data?.transcodeProfileVideoChoices ?? null);
     } catch (error) {
       setGlobalStatus(
         transcodeErrorMessage(error, t, t("status.failedToLoad")),
@@ -396,6 +403,7 @@ export function TranscodeProfilesPane({
               profiles.find((profile) => profile.id === draft.id)?.encoder ===
                 encoder,
           )}
+          videoChoices={videoChoices}
           disabled={disabled}
           saving={saving}
           error={editorError}

@@ -13867,6 +13867,22 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.disabledByEnvironment": "此服务器的托管方已关闭转码。",
   "transcoding.tab.settings": "设置",
   "transcoding.tab.profiles": "配置",
+  "transcoding.localWorker.machineName": "本机",
+  "transcoding.localWorker.heading": "本机的工作节点",
+  "transcoding.localWorker.notStarted": "尚未启动",
+  "transcoding.localWorker.restartingAt": "将于 {{time}} 重新启动。",
+  "transcoding.localWorker.exit.ended": "已停止。",
+  "transcoding.localWorker.exit.usage":
+    "已停止：它拒绝了 Scryer 启动它时使用的参数。",
+  "transcoding.localWorker.exit.stateUnusable":
+    "已停止：无法使用其状态文件夹。",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "已停止：无法使用其临时文件夹。",
+  "transcoding.localWorker.exit.scratchLocked":
+    "已停止：另一个工作节点进程正在使用其临时文件夹。",
+  "transcoding.localWorker.exit.failed": "出错后已停止。详情见 Scryer 日志。",
+  "transcoding.localWorker.exit.killed": "被强行停止。详情见 Scryer 日志。",
+  "transcoding.localWorker.exit.startFailed": "无法启动。详情见 Scryer 日志。",
   "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer 可以下载自己的 ffmpeg 构建，在这台机器上执行转码。只会安装 Scryer 已签名的 ffmpeg 版本，且每个版本在使用前都会经过验证。",
@@ -13885,10 +13901,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "正在下载 {{version}}：{{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "正在解压 {{version}}…",
-  "transcoding.managedFfmpeg.lingering":
-    "Scryer 停止的一个 ffmpeg（{{time}}）尚未结束。在它结束之前，Scryer 的 ffmpeg 不会运行其他任务。",
-  "transcoding.managedFfmpeg.lingeringPid":
-    "Scryer 停止的一个 ffmpeg（{{time}}，进程 {{pid}}）尚未结束。在它结束之前，Scryer 的 ffmpeg 不会运行其他任务。",
   "transcoding.managedFfmpeg.lastFailure":
     "上次尝试失败（{{time}}）：{{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自动更新",
@@ -13939,8 +13951,6 @@ const zh_CN: LocaleDictionary = {
     "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未安装。",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
     "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未启用。继续使用 {{kept}}。",
-  "transcoding.refusal.localFfmpegStopTimedOut":
-    "已要求 Scryer 的 ffmpeg 停止，但它尚未结束，因此本次运行在没有它的情况下结束。在它结束之前，Scryer 的 ffmpeg 不会运行其他任务。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "无法安装 Scryer 的 ffmpeg。详细信息请查看服务器日志。",
   "transcoding.settings.addWindow": "添加时段",
@@ -13970,6 +13980,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.profile.deleteHelp": "将删除此转码配置。此操作无法撤销。",
   "transcoding.profile.deleteTitle": "删除 {{name}}？",
   "transcoding.profile.empty": "还没有转码配置。",
+  "transcoding.profile.reportedBy": "报告者：{{machines}}。",
   "transcoding.profile.new": "新建配置",
   "transcoding.profile.saved": "转码配置已保存。",
   "transcoding.profile.video": "视频",
@@ -14329,7 +14340,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "请先保存此质量配置，再为它选择转码配置。",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "此机器太小，无法在其上转码。请选择在其他机器上运行的编码器。",
+    "尚不支持在 Scryer 内编码。请选择在工作节点上运行的编码器。",
   "transcoding.refusal.originalNotChosen": "请选择保留还是删除原始文件。",
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此级别不可用。",
   "transcoding.refusal.settingNotCarriedOut":

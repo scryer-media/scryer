@@ -24,6 +24,7 @@ pub mod parked;
 pub mod refusal;
 pub mod release;
 
+use crate::transcoding::started_workers::is_started_worker_id;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -54,6 +55,8 @@ pub use release::{
     WorkerVersionStanding, version_standing,
 };
 
+use crate::transcoding::local_ffmpeg;
+use crate::transcoding::local_worker::LocalWorkerExit;
 use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
 
 /// The longest a worker's name may be, in characters.
@@ -216,10 +219,6 @@ pub enum WorkerEnrolOutcome {
     TokenUsed,
     TokenExpired,
 }
-
-/// How often a connected worker's last heartbeat is written to its record.
-/// Between writes it is kept in memory and shown from there.
-pub const HEARTBEAT_PERSIST_INTERVAL: Duration = Duration::minutes(5);
 
 /// What a connected worker last said in its heartbeat that changes between
 /// check-ins.
@@ -388,6 +387,24 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         let _ = (worker_id, job_id);
     }
 
+    /// The fingerprint of Scryer's link key, while the link is up. A worker
+    /// Scryer starts itself is given it to pin.
+    fn core_fingerprint(&self) -> Option<String> {
+        None
+    }
+
+    /// Serve a worker Scryer started itself, with its link on `io`, until
+    /// the connection ends. `peer` says where it runs, for the log.
+    async fn serve_started(
+        &self,
+        seat: crate::transcoding::started_workers::StartedWorker,
+        peer: String,
+        io: Box<dyn crate::transcoding::started_workers::WorkerStream>,
+    ) -> AppResult<()> {
+        let _ = (seat, peer, io);
+        Err(crate::transcoding::started_workers::link_down())
+    }
+
     /// Push a trial of Expert arguments to a connection of the worker whose
     /// check-in said it runs them, and wait up to `deadline` for its end.
     /// The connection closing first ends the wait; a caller that goes away
@@ -411,6 +428,17 @@ pub struct NoTranscodeWorkerConnections;
 #[async_trait]
 impl TranscodeWorkerConnections for NoTranscodeWorkerConnections {
     async fn end_connections(&self, _worker_id: &str) {}
+}
+
+/// Scryer's own worker, for its settings page.
+#[derive(Clone, Debug)]
+pub struct LocalWorkerStatus {
+    /// Its record; `None` before it first started.
+    pub worker: Option<TranscodeWorkerView>,
+    /// How its last process ended ([`crate::transcoding::local_worker::exit_reason`]).
+    pub last_exit_reason: Option<&'static str>,
+    /// When it starts again, while it waits to.
+    pub restarting_at: Option<DateTime<Utc>>,
 }
 
 pub fn not_found(id: &str) -> AppError {
@@ -451,7 +479,26 @@ fn checked_name(name: &str) -> AppResult<String> {
             format!("A transcode worker's name is at most {MAX_NAME_CHARS} characters."),
         ));
     }
+    // A worker Scryer starts is named after its executor id; names are
+    // unique ignoring case, so none of those may be taken.
+    if is_started_worker_id(&name.to_lowercase()) {
+        return Err(AppError::validation_refused(
+            refusal::NAME_RESERVED,
+            "A transcode worker's name may not hold a colon or be \"local\".",
+        ));
+    }
     Ok(name)
+}
+
+/// Refuse to manage a worker Scryer starts as if it were enrolled.
+fn refuse_started_worker(id: &str) -> AppResult<()> {
+    if is_started_worker_id(id) {
+        return Err(AppError::validation_refused(
+            refusal::STARTED_BY_SCRYER,
+            "Scryer starts this worker itself; change it through its SSH host or the local worker setting.",
+        ));
+    }
+    Ok(())
 }
 
 /// The BLAKE3 hash under which an enrolment token is stored.
@@ -459,7 +506,7 @@ pub fn enrolment_token_hash(token: &str) -> String {
     blake3::hash(token.as_bytes()).to_hex().to_string()
 }
 
-fn new_enrolment_token() -> AppResult<String> {
+pub(crate) fn new_enrolment_token() -> AppResult<String> {
     let mut bytes = [0u8; ENROLMENT_TOKEN_BYTES];
     SystemRandom::new()
         .fill(&mut bytes)
@@ -585,7 +632,7 @@ impl AppUseCase {
             .ok_or_else(|| not_found(id))
     }
 
-    async fn transcode_worker_view(&self, id: &str) -> AppResult<TranscodeWorkerView> {
+    pub(crate) async fn transcode_worker_view(&self, id: &str) -> AppResult<TranscodeWorkerView> {
         let worker = self.transcode_worker(id).await?;
         let latest = self.services.config.transcode_worker_releases.latest();
         let live = self.services.config.transcode_worker_connections.live();
@@ -601,7 +648,40 @@ impl AppUseCase {
         Ok(view)
     }
 
+    /// Scryer's own worker: its record as the dispatcher sees it, once it
+    /// has one (whether it is connected, its check-in and its problems), how
+    /// its last process ended, and when it starts again after a wait.
+    pub async fn transcode_local_worker(&self, actor: &User) -> AppResult<LocalWorkerStatus> {
+        self.require_transcode_worker_admin(actor).await?;
+        let state = self.transcode_queue().local.worker.state();
+        let id = local_ffmpeg::LOCAL_EXECUTOR_ID;
+        let worker = if self
+            .services
+            .config
+            .transcode_workers
+            .get(id)
+            .await?
+            .is_some()
+        {
+            Some(self.transcode_worker_view(id).await?)
+        } else {
+            None
+        };
+        Ok(LocalWorkerStatus {
+            worker,
+            last_exit_reason: state.last_exit.map(LocalWorkerExit::code),
+            restarting_at: state.restarting_at,
+        })
+    }
+
+    /// Rung whenever what [`Self::transcode_local_worker`] answers may have
+    /// changed.
+    pub fn subscribe_local_transcode_worker(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.transcode_queue().local.worker.subscribe()
+    }
+
     /// Every registered worker, with the newest release as last looked up.
+    /// A worker Scryer starts itself is shown with what starts it, not here.
     pub async fn list_transcode_workers(&self, actor: &User) -> AppResult<TranscodeWorkers> {
         self.list_transcode_workers_with(actor, false).await
     }
@@ -614,6 +694,24 @@ impl AppUseCase {
         count_parked: bool,
     ) -> AppResult<TranscodeWorkers> {
         self.require_transcode_worker_admin(actor).await?;
+        let workers = self
+            .transcode_worker_views_where(count_parked, |id| !is_started_worker_id(id))
+            .await?;
+        Ok(TranscodeWorkers {
+            workers,
+            latest_release: self.services.config.transcode_worker_releases.latest(),
+        })
+    }
+
+    /// The workers whose id `keep` accepts, with the link's live state laid
+    /// over them and, when `count_parked`, their parked jobs counted: one
+    /// read of the workers and one of the counts, however many there are.
+    /// The caller checks the actor's permission.
+    pub(crate) async fn transcode_worker_views_where(
+        &self,
+        count_parked: bool,
+        keep: impl Fn(&str) -> bool,
+    ) -> AppResult<Vec<TranscodeWorkerView>> {
         let parked = if count_parked {
             Some(
                 self.services
@@ -636,6 +734,7 @@ impl AppUseCase {
             .list()
             .await?
             .into_iter()
+            .filter(|worker| keep(&worker.id))
             .map(|worker| {
                 let live = live.get(&worker.id);
                 let parked_jobs = parked
@@ -648,10 +747,7 @@ impl AppUseCase {
                 view
             })
             .collect();
-        Ok(TranscodeWorkers {
-            workers,
-            latest_release: latest,
-        })
+        Ok(workers)
     }
 
     /// Every worker with its parked jobs counted, for the transcode
@@ -668,6 +764,10 @@ impl AppUseCase {
         let latest = self.services.config.transcode_worker_releases.latest();
         let live = self.services.config.transcode_worker_connections.live();
         let queue = self.transcode_queue();
+        // A worker Scryer starts is offered only while Scryer keeps it
+        // running: once stopped (its host turned off, removed or changed),
+        // its running job goes back at the next pass without a loss.
+        let kept: std::collections::HashSet<String> = queue.started.ids().into_iter().collect();
         let now = Utc::now();
         let mut views: Vec<TranscodeWorkerView> = self
             .services
@@ -676,6 +776,7 @@ impl AppUseCase {
             .list()
             .await?
             .into_iter()
+            .filter(|worker| !is_started_worker_id(&worker.id) || kept.contains(&worker.id))
             .map(|worker| {
                 let parked_jobs = parked.get(&worker.id).copied().unwrap_or(0);
                 let parked_for_failures = queue.worker_parked_for_failures(&worker.id);
@@ -686,8 +787,11 @@ impl AppUseCase {
                 view
             })
             .collect();
-        views.extend(self.transcode_ssh_views_for_dispatch().await?);
-        views.extend(self.transcode_local_view_for_dispatch().await?);
+        // The local worker's record is an executor only while the worker is
+        // wanted; while it is not, a job it ran goes back to the queue.
+        if !self.transcode_queue().local.worker.is_wanted() {
+            views.retain(|view| !local_ffmpeg::is_local(&view.worker.id));
+        }
         Ok(views)
     }
 
@@ -748,6 +852,7 @@ impl AppUseCase {
         name: &str,
     ) -> AppResult<TranscodeWorkerView> {
         self.require_transcode_worker_admin(actor).await?;
+        refuse_started_worker(id)?;
         self.ensure_transcoding_allowed()?;
         let name = checked_name(name)?;
         self.services
@@ -765,6 +870,7 @@ impl AppUseCase {
         id: &str,
     ) -> AppResult<TranscodeWorkerView> {
         self.require_transcode_worker_admin(actor).await?;
+        refuse_started_worker(id)?;
         let worker = self.transcode_worker(id).await?;
         if worker.revoked_at.is_some() {
             return Err(AppError::validation_refused(
@@ -790,6 +896,7 @@ impl AppUseCase {
     /// Remove a worker's record. Its live connections end first.
     pub async fn remove_transcode_worker(&self, actor: &User, id: &str) -> AppResult<()> {
         self.require_transcode_worker_admin(actor).await?;
+        refuse_started_worker(id)?;
         self.transcode_worker(id).await?;
         self.services
             .config
@@ -867,9 +974,9 @@ impl AppUseCase {
         Ok(outcome)
     }
 
-    /// Write when a connected worker was last seen. The link calls this at
-    /// most once per [`HEARTBEAT_PERSIST_INTERVAL`] per worker, and when its
-    /// last connection closes.
+    /// Write when a worker was last seen. The link calls this when its last
+    /// connection closes; while it is connected, the time is kept in memory
+    /// and every view reads it from there.
     pub async fn record_transcode_worker_heartbeat(
         &self,
         worker_id: &str,
@@ -930,7 +1037,11 @@ impl AppUseCase {
                     check_in_json,
                 },
             )
-            .await
+            .await?;
+        if local_ffmpeg::is_local(worker_id) {
+            self.transcode_queue().local.worker.ring();
+        }
+        Ok(())
     }
 
     /// A worker checked in: it probed its ffmpeg and hardware again, so the

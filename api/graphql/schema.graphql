@@ -25478,25 +25478,19 @@ type MutationRoot {
 		enabled: Boolean!
 	): TranscodeSshHost!
 	"""
-	Probe an SSH transcode host now: connect through its proxy, run
-	`ffmpeg -version` and its listings, check that the scratch folder
-	takes a file (an empty file the probe creates and removes), then make
-	the check the dispatcher makes before it gives the host a job: the
-	scratch free space against the floor. `ready` and `readyReason` give
-	the verdict. It also tries a port forward on the host's loopback and
-	keeps what it found as the host's `sourceForward`; a host that cannot
-	open one is still ready, for jobs whose source is mapped there. The
-	result is kept as the host's `lastProbe` whatever it found; only an
-	unknown host or an unusable proxy configuration is refused.
+	Forget the key the SSH host's worker presented, so its next start
+	keeps the key that worker presents then: after its state folder was
+	lost or the host was rebuilt. Its live connection ends and its
+	running job goes back to the queue.
 	"""
-	probeTranscodeSshHost(
+	resetTranscodeSshHostWorkerKey(
 		"""
-		The SSH host to probe.
+		The SSH host whose worker's key to forget.
 		"""
 		id: ID!
-	): TranscodeSshHostProbe!
+	): Boolean!
 	"""
-	Remove an SSH transcode host, its storage mappings and its last probe.
+	Remove an SSH transcode host, its storage mappings and its worker.
 	"""
 	removeTranscodeSshHost(
 		"""
@@ -30950,8 +30944,16 @@ type QueryRoot {
 	"""
 	transcodeProfiles: [TranscodeProfilePayload!]!
 	"""
-	The encoders a new profile may name on this host. A host too small to
-	transcode on offers only those that run remotely.
+	The video formats and hardware a profile is offered: those Scryer
+	supports that at least one of this instance's machines reported in
+	its last check-in, connected or not, each with the machines that have
+	it. While no machine has checked in, `machines` is empty and every
+	choice is offered. A job still refuses a choice no connected machine
+	can run.
+	"""
+	transcodeProfileVideoChoices: TranscodeVideoChoices!
+	"""
+	The encoders a new profile may name: those Scryer can run.
 	"""
 	transcodeProfileEncoders: [TranscodeEncoderValue!]!
 	"""
@@ -31077,14 +31079,11 @@ type QueryRoot {
 	"""
 	transcodeSshHosts: [TranscodeSshHost!]!
 	"""
-	One SSH transcode host's last probe; null before its first.
+	Scryer's own transcode worker: its record, how it last ended and when
+	it starts again. `localTranscodeWorkerChanged` says when to read it
+	again.
 	"""
-	transcodeSshHostProbe(
-		"""
-		The SSH host.
-		"""
-		sshHostId: ID!
-	): TranscodeSshHostProbe
+	transcodeLocalWorker: TranscodeLocalWorker!
 	"""
 	Scryer's managed ffmpeg. Reads the settings and memory only; it never
 	looks a release up.
@@ -37496,6 +37495,12 @@ type SubscriptionRoot {
 	"""
 	waitingTranscodeJobsChanged: Long!
 	"""
+	A count that goes up whenever `transcodeLocalWorker` may answer
+	differently: Scryer's own worker started, ended, checked in, or began
+	waiting to start again. Carries nothing else.
+	"""
+	localTranscodeWorkerChanged: Long!
+	"""
 	Each background service's status as it changes, starting with every
 	service's current status. Carries nothing for callers without the
 	system-settings permission.
@@ -41224,6 +41229,20 @@ enum TranscodeEncoderValue {
 }
 
 """
+A machine this instance encodes on.
+"""
+type TranscodeEncodingMachine {
+	"""
+	Its worker id.
+	"""
+	id: ID!
+	"""
+	Its worker name.
+	"""
+	name: String!
+}
+
+"""
 What runs a transcode job's ffmpeg.
 """
 enum TranscodeExecutor {
@@ -41622,17 +41641,25 @@ enum TranscodeLevelValue {
 }
 
 """
-An ffmpeg a run stopped that has not ended.
+Scryer's own transcode worker, which runs while transcoding on this
+machine is on and a managed ffmpeg is installed. Its encoders, hardware
+and problems come from its check-in, as any worker's do.
 """
-type TranscodeLingeringFfmpeg {
+type TranscodeLocalWorker {
 	"""
-	When the run ended without it.
+	Its worker record; null before it first started.
 	"""
-	since: DateTime!
+	worker: TranscodeWorker
 	"""
-	Its process id; null when the system gave none.
+	How its last process ended, as a stable code
+	(`TRANSCODE_LOCAL_WORKER_EXIT_*`); null before one ended. Kept in
+	memory and forgotten on restart.
 	"""
-	pid: Int
+	lastExitReason: String
+	"""
+	When it is started again, while it waits after ending.
+	"""
+	restartingAt: DateTime
 }
 
 """
@@ -41712,12 +41739,6 @@ type TranscodeManagedFfmpeg {
 	turned on.
 	"""
 	available: Boolean!
-	"""
-	An ffmpeg a run stopped that has not ended (code
-	`TRANSCODE_LOCAL_FFMPEG_STOP_TIMED_OUT`): no other job runs on
-	Scryer's own ffmpeg until it has. Null when there is none.
-	"""
-	lingering: TranscodeLingeringFfmpeg
 }
 
 """
@@ -42524,6 +42545,11 @@ type TranscodeSshHost {
 	"""
 	ffmpegPath: String!
 	"""
+	The absolute path of `scryer-transcode-worker` on the host; empty for
+	a host saved before it was asked for, which runs nothing.
+	"""
+	workerPath: String!
+	"""
 	The folder on the host a pass writes its output to.
 	"""
 	scratchDir: String!
@@ -42544,135 +42570,27 @@ type TranscodeSshHost {
 	"""
 	cpuThreads: TranscodeExecutorThreads!
 	"""
-	The host's last probe; null before its first. Read only when asked
-	for.
+	The worker Scryer starts on the host, once it has started there:
+	whether it is connected, its status and its check-in. Read only when
+	asked for.
 	"""
-	lastProbe: TranscodeSshHostProbe
+	worker: TranscodeWorker
 	"""
-	Why the host cannot open a forward on its loopback, from its last
-	probe or run that tried one; null when it opened one, or has not
-	tried since Scryer started. While this stands the host runs only jobs
-	whose source is mapped on it.
+	Why the host's worker last ended with a failure: a stable
+	`TRANSCODE_SSH_WORKER_`, `TRANSCODE_STARTED_WORKER_` or
+	`TRANSCODE_SSH_HOST_` code. Null after a clean end, or before its
+	first run since Scryer started.
 	"""
-	sourceForward: TranscodeSshHostCondition
-}
-
-"""
-A condition on an SSH transcode host, as a stable code and its facts.
-"""
-type TranscodeSshHostCondition {
+	workerExitReason: String
 	"""
-	Stable `TRANSCODE_SSH_HOST_` reason code.
+	That failure's sentence, for people; shown only when the code is not
+	known.
 	"""
-	reason: String!
+	workerExitMessage: String
 	"""
-	The facts behind it, such as `forwardCause` and `forwardAddress`.
+	When Scryer starts the host's worker again, while it waits to.
 	"""
-	facts: [TranscodeJobFact!]!
-}
-
-"""
-What a probe of an SSH host found: whether it connected, its ffmpeg,
-its scratch folder and whether it is ready for jobs. Whether the host
-could open a forward is the host's `sourceForward`.
-"""
-type TranscodeSshHostProbe {
-	"""
-	When the probe ran.
-	"""
-	probedAt: DateTime!
-	"""
-	Whether every check passed.
-	"""
-	ok: Boolean!
-	"""
-	The stable code of the first check that failed (a
-	`TRANSCODE_SSH_HOST_*` reason); null when every check passed.
-	"""
-	reason: String
-	"""
-	The sentence for that failure.
-	"""
-	message: String
-	"""
-	The first line `ffmpeg -version` printed.
-	"""
-	ffmpegVersion: String
-	"""
-	The status ffmpeg exited with, when that was the failure.
-	"""
-	exitStatus: Int
-	"""
-	The signal that ended ffmpeg, without the `SIG` prefix, when that was
-	the failure.
-	"""
-	signal: String
-	"""
-	The output bound a probe command went past, in bytes.
-	"""
-	maxOutputBytes: Int
-	"""
-	The time bound the probe went past, in seconds.
-	"""
-	timeoutSeconds: Int
-	"""
-	Whether the probe created a file in the scratch folder and removed it
-	again.
-	"""
-	scratchCheck: TranscodeSshScratchCheckValue!
-	"""
-	Whether a command ran on the host: the SSH session came up and the
-	host answered.
-	"""
-	connected: Boolean!
-	"""
-	Whether ffmpeg ran at the ffmpeg path and printed a version line.
-	"""
-	ffmpegFound: Boolean!
-	"""
-	The video encoders the host's ffmpeg lists that a pass may name.
-	"""
-	listedVideoEncoders: [String!]!
-	"""
-	The ffmpeg listings the probe could not read.
-	"""
-	unavailableListings: [TranscodeWorkerFfmpegListing!]!
-	"""
-	The free bytes in the scratch folder's file system; null when not
-	read.
-	"""
-	scratchFreeBytes: Int
-	"""
-	The free bytes the scratch folder must keep for a run to start; null
-	when the readiness checks did not run.
-	"""
-	scratchFloorBytes: Int
-	"""
-	Whether the readiness checks after the probe ran. They run only when
-	the probe passed.
-	"""
-	readinessChecked: Boolean!
-	"""
-	Whether every check the dispatcher makes before it gives the host a
-	job passed.
-	"""
-	ready: Boolean!
-	"""
-	The stable code of the first check that keeps the host from jobs (a
-	`TRANSCODE_SSH_HOST_*` reason); null when the host is ready.
-	"""
-	readyReason: String
-	"""
-	The sentence for that check.
-	"""
-	readyMessage: String
-	"""
-	What the host's ffmpeg can do, from a probe that ran it: its
-	version, listings and encoder options. A listing that could not be
-	read is named in `ffmpeg.unavailable`. No hardware is probed on an
-	SSH host, so no hardware path is offered. Read only when asked for.
-	"""
-	capabilities: TranscodeWorkerCapabilities
+	workerStartingAgainAt: DateTime
 }
 
 """
@@ -42693,6 +42611,10 @@ input TranscodeSshHostSettingsInput {
 	"""
 	ffmpegPath: String
 	"""
+	The absolute path of `scryer-transcode-worker` on the host.
+	"""
+	workerPath: String!
+	"""
 	An absolute folder on the host.
 	"""
 	scratchDir: String!
@@ -42700,29 +42622,6 @@ input TranscodeSshHostSettingsInput {
 	Whether jobs may run on the host.
 	"""
 	isEnabled: Boolean!
-}
-
-"""
-What a probe learned about an SSH host's scratch folder.
-"""
-enum TranscodeSshScratchCheckValue {
-	"""
-	The probe created an empty file in it and removed that file again.
-	"""
-	WRITABLE
-	"""
-	It is not a folder on the host.
-	"""
-	MISSING
-	"""
-	It is a folder, and no file could be created in it.
-	"""
-	NOT_WRITABLE
-	"""
-	Not checked: the probe stopped earlier, or the folder is a Windows
-	path.
-	"""
-	NOT_CHECKED
 }
 
 """
@@ -42771,8 +42670,7 @@ The kind of machine a test of Expert arguments runs on.
 """
 enum TranscodeTestMachineKind {
 	"""
-	Scryer's own ffmpeg. Refused with
-	`TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED` for now.
+	Scryer's own ffmpeg, through Scryer's own worker.
 	"""
 	SCRYER_FFMPEG
 	"""
@@ -42798,6 +42696,40 @@ enum TranscodeThreadsModeValue {
 	At most `count` threads.
 	"""
 	COUNT
+}
+
+"""
+The video formats and hardware a profile is offered.
+"""
+type TranscodeVideoChoices {
+	"""
+	The machines that reported; empty while none has.
+	"""
+	machines: [TranscodeEncodingMachine!]!
+	"""
+	Every video format Scryer encodes, with the machines that can.
+	"""
+	formats: [TranscodeVideoFormatChoice!]!
+}
+
+"""
+What this instance's machines can encode in one video format.
+"""
+type TranscodeVideoFormatChoice {
+	format: TranscodeVideoFormatValue!
+	"""
+	Ids of the machines with a software encoder for it.
+	"""
+	softwareMachineIds: [ID!]!
+	"""
+	Ids of the machines with a hardware encoder for it that passed its
+	probe.
+	"""
+	hardwareMachineIds: [ID!]!
+	"""
+	Those hardware encoders, by ffmpeg name.
+	"""
+	hardwareEncoders: [String!]!
 }
 
 """

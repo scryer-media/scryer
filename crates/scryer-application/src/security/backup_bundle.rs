@@ -1589,10 +1589,6 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
-        table: "transcode_ssh_host_probes",
-        classification: BackupTableClassification::Export,
-    },
-    BackupTableCatalogEntry {
         table: "transcode_ssh_hosts",
         classification: BackupTableClassification::Export,
     },
@@ -1732,7 +1728,6 @@ pub fn validate_restore_manifest_table_set(
                     | "transcode_jobs"
                     | "transcode_link_identity"
                     | "transcode_profiles"
-                    | "transcode_ssh_host_probes"
                     | "transcode_ssh_hosts"
                     | "transcode_storage_mappings"
                     | "transcode_worker_capabilities"
