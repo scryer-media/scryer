@@ -1,4 +1,6 @@
 import * as React from "react";
+import { useSearchParams } from "react-router";
+import { QUALITY_PROFILE_LINK_PARAM } from "@/lib/utils/routing";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
   ArrowDown,
@@ -726,6 +728,29 @@ export function SettingsQualityProfilesSection({
     },
     [isEditorOpen, isProfileDraftDirty, loadQualityProfileById],
   );
+
+  // A link to one profile (from the transcode profiles table) opens it once
+  // the profiles are loaded, then drops the parameter so a reload is the
+  // page's own again.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedProfileId =
+    searchParams.get(QUALITY_PROFILE_LINK_PARAM)?.trim() || null;
+  React.useEffect(() => {
+    if (!linkedProfileId || !initialLoadComplete) return;
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete(QUALITY_PROFILE_LINK_PARAM);
+    setSearchParams(next, { replace: true });
+    if (qualityProfiles.some((profile) => profile.id === linkedProfileId)) {
+      handleEditProfile(linkedProfileId);
+    }
+  }, [
+    handleEditProfile,
+    initialLoadComplete,
+    linkedProfileId,
+    qualityProfiles,
+    searchParams,
+    setSearchParams,
+  ]);
 
   const handleSaveQualityProfile = React.useCallback(async () => {
     if (!qualityProfileDraft.name.trim()) {

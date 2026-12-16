@@ -12,7 +12,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { useSearchParams } from "react-router";
 import { useClient } from "urql";
+import { LIFECYCLE_RULE_LINK_PARAM } from "@/lib/utils/routing";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import {
   LIFECYCLE_CANDIDATE_LIMIT,
@@ -355,6 +357,29 @@ export function SettingsLifecycleRulesContainer({
     },
     [startEditorSession, fetchRuleSetDetail, whenSchemaReady],
   );
+
+  // A link to one rule (from the transcode profiles table) opens it once the
+  // rules are listed, then drops the parameter so a reload is the page's own.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedRuleSetId =
+    searchParams.get(LIFECYCLE_RULE_LINK_PARAM)?.trim() || null;
+  useEffect(() => {
+    if (!linkedRuleSetId) return;
+    const record = ruleSetRecords.find(
+      (candidate) => candidate.id === linkedRuleSetId,
+    );
+    if (!record) return;
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete(LIFECYCLE_RULE_LINK_PARAM);
+    setSearchParams(next, { replace: true });
+    void openEditEditor(record);
+  }, [
+    linkedRuleSetId,
+    openEditEditor,
+    ruleSetRecords,
+    searchParams,
+    setSearchParams,
+  ]);
 
   const openCopyEditor = useCallback(
     async (record: LifecycleRuleSetRecord) => {

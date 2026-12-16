@@ -10,6 +10,8 @@ import {
   buildRulesPath,
   buildTranscodingPath,
   indexerSettingsTabFromPath,
+  lifecycleRuleEditPath,
+  qualityProfileEditPath,
   transcodingSectionFromPath,
   INDEXER_SETTINGS_TABS,
   listsSectionFromPath,
@@ -566,4 +568,24 @@ test("discovery section grids round-trip their section id", () => {
   ]) {
     assert.deepEqual(resolveAppRoute(path), { kind: "not-found" }, path);
   }
+});
+
+test("item links open one quality profile or one lifecycle rule", () => {
+  assert.equal(
+    qualityProfileEditPath("qp-1"),
+    "/settings/quality-profiles?profile=qp-1",
+  );
+  assert.equal(
+    lifecycleRuleEditPath("rule 7"),
+    "/automation/rules/lifecycle?rule=rule+7",
+  );
+  // The page each link opens is the one the path alone resolves to.
+  assert.equal(
+    canonical("/settings/quality-profiles").settingsSection,
+    "qualityProfiles",
+  );
+  assert.equal(
+    canonical("/automation/rules/lifecycle").settingsSection,
+    "lifecycleRules",
+  );
 });

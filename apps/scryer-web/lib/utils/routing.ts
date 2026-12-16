@@ -477,6 +477,27 @@ export function activityHistoryRowPath(titleId: string, eventId: string) {
   return `/activity/${ACTIVITY_SECTION_PATH.history}?${params.toString()}`;
 }
 
+/** The query parameter that opens one quality profile in its editor. */
+export const QUALITY_PROFILE_LINK_PARAM = "profile";
+/** The query parameter that opens one lifecycle rule in its editor. */
+export const LIFECYCLE_RULE_LINK_PARAM = "rule";
+
+/** The quality profiles page with one profile open in the editor. */
+export function qualityProfileEditPath(qualityProfileId: string): string {
+  const params = new URLSearchParams({
+    [QUALITY_PROFILE_LINK_PARAM]: qualityProfileId,
+  });
+  return `${buildViewPath("settings", "qualityProfiles")}?${params.toString()}`;
+}
+
+/** The lifecycle rules page with one rule open in the editor. */
+export function lifecycleRuleEditPath(ruleSetId: string): string {
+  const params = new URLSearchParams({
+    [LIFECYCLE_RULE_LINK_PARAM]: ruleSetId,
+  });
+  return `${buildRulesPath("lifecycle")}?${params.toString()}`;
+}
+
 export const LOGS_SECTION_PATH: Record<LogsSection, string> = {
   logs: "logs",
   audit: "audit",
