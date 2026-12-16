@@ -4050,6 +4050,17 @@ async fn read_job(app: &AppUseCase, f: &Fixture, id: &str) -> TranscodeJob {
     app.transcode_job(&f.admin, id).await.expect("job read")
 }
 
+/// Wait until the scratch removals already queued have run. A change queues
+/// its removals under the queue lock and stores the job; they run after, with
+/// the lock released, so a stored state does not mean its files are gone yet.
+async fn scratch_tidied(app: &AppUseCase) {
+    within_deadline(
+        "the queued scratch removals",
+        app.transcode_queue().scratch_tidied(),
+    )
+    .await;
+}
+
 /// The same process again, as a restart gives it: the queue and the runs
 /// are read from the stores.
 fn restarted(f: &Fixture) -> AppUseCase {
@@ -4587,7 +4598,7 @@ async fn a_join_cut_off_by_a_restart_runs_again_over_its_leftover() {
         "{:?}",
         joined.ledger.pieces
     );
-    app.transcode_queue().scratch_tidied().await;
+    scratch_tidied(&app).await;
     for piece in &pieces {
         assert!(!piece.exists(), "the joined pieces are discarded");
     }
@@ -5307,6 +5318,7 @@ async fn a_disc_title_is_copied_item_by_item_into_one_file() {
             TranscodeJobState::Queued,
             "queued for the next item"
         );
+        scratch_tidied(&d.f.app).await;
         assert!(!piece.exists(), "an added piece is removed from scratch");
         assert!(job.ledger.pieces.is_empty());
     }
@@ -5320,6 +5332,7 @@ async fn a_disc_title_is_copied_item_by_item_into_one_file() {
             .then_some(job)
     })
     .await;
+    scratch_tidied(&d.f.app).await;
     assert!(!piece.exists());
     let title = d.scratch.path().join(&d.job.id).join("title.mkv");
     assert_eq!(copied.source_path, title.to_string_lossy());
@@ -5754,6 +5767,7 @@ async fn a_copy_only_disc_job_fails_when_its_import_is_gone_and_keeps_the_disc()
         job.reason.as_deref(),
         Some(crate::transcoding::jobs::refusal::PLACEMENT_FAILED)
     );
+    scratch_tidied(&d.f.app).await;
     assert!(
         !d.scratch.path().join(&d.job.id).join("title.mkv").exists(),
         "the title is Scryer's scratch and goes with the job"
@@ -5795,6 +5809,7 @@ async fn a_copy_only_disc_job_ends_placed_when_its_import_already_placed_it() {
         }),
         "{recorded:?}"
     );
+    scratch_tidied(&d.f.app).await;
     assert!(!d.scratch.path().join(&d.job.id).join("title.mkv").exists());
     assert!(
         !d.scratch.path().join(&d.job.id).exists(),
@@ -5851,6 +5866,7 @@ async fn a_seam_failure_ends_the_job_and_leaves_the_disc_as_it_was() {
         fact(&ended, refusal::JOIN_REASON_FACT),
         Some("TRANSCODE_JOIN_SYNTHETIC")
     );
+    scratch_tidied(&d.f.app).await;
     let dir = d.scratch.path().join(&d.job.id);
     assert!(
         !dir.join("title.mkv").exists(),
@@ -6022,6 +6038,7 @@ async fn a_dolby_vision_title_queued_with_a_profile_converting_only_audio_ends_w
         job.reason.as_deref(),
         Some(refusal::DISC_DOLBY_VISION_NOT_CARRIED)
     );
+    scratch_tidied(&d.f.app).await;
     assert!(
         !d.scratch.path().join(&d.job.id).join("title.mkv").exists(),
         "the copied title is Scryer's scratch and goes with the job"
@@ -6049,6 +6066,7 @@ async fn a_dolby_vision_layer_the_join_cannot_merge_ends_the_job() {
         fact(&ended, refusal::JOIN_REASON_FACT),
         Some("TRANSCODE_JOIN_SYNTHETIC")
     );
+    scratch_tidied(&d.f.app).await;
     assert!(!d.scratch.path().join(&d.job.id).join("title.mkv").exists());
     assert!(
         !d.scratch.path().join(&d.job.id).exists(),
@@ -6674,7 +6692,7 @@ async fn a_restart_clears_what_a_dead_jobs_runs_left_and_keeps_the_rest() {
     app.transcode_dispatch_pass().await.expect("dispatch pass");
     let failed = read_job(&app, &d.f, &d.job.id).await;
     assert_eq!(failed.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
-    app.transcode_queue().scratch_tidied().await;
+    scratch_tidied(&app).await;
 
     let mut left: Vec<String> = std::fs::read_dir(&job_dir)
         .expect("the folder stays for what it still holds")
@@ -7430,6 +7448,7 @@ async fn a_paused_job_keeps_its_pieces_and_its_next_run_goes_on_from_them() {
         std::fs::read(&cut).expect("the stopped run's side stream is kept"),
         b"synthetic side stream"
     );
+    scratch_tidied(&f.app).await;
     assert!(!scratch.path().join(&job.id).join("r1-side.part").exists());
     let mut held: Vec<(u32, Option<u32>)> = running
         .ledger
@@ -7514,6 +7533,7 @@ async fn pieces_made_with_other_settings_are_dropped_and_the_run_starts_over() {
     assert_eq!(running.run, 2);
     assert!(running.ledger.pieces.is_empty());
     assert_eq!(running.confirmed_segments, 0);
+    scratch_tidied(&f.app).await;
     assert!(segments.iter().all(|path| !path.exists()));
     assert!(!scratch.path().join(&job.id).join("r1-side.part").exists());
     assert!(neighbour.exists(), "a file no run made stays");
