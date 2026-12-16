@@ -8464,7 +8464,12 @@ fn migration_0382_gives_transcode_profiles_a_kind_on_both_engines() {
     for (file, expected) in [
         (
             "migrations/0382_transcode_profile_kind.sql",
-            ["kind TEXT NOT NULL", "level TEXT,", "expert_json TEXT"],
+            [
+                "kind TEXT NOT NULL",
+                "level TEXT,",
+                "expert_json TEXT",
+                "WHEN video_json IS NULL AND audio_json IS NULL",
+            ],
         ),
         (
             "postgres/migrations/0382_transcode_profile_kind.sql",
@@ -8472,6 +8477,7 @@ fn migration_0382_gives_transcode_profiles_a_kind_on_both_engines() {
                 "ADD COLUMN kind text NOT NULL",
                 "ALTER COLUMN level DROP NOT NULL",
                 "ADD COLUMN expert_json text",
+                "WHERE video_json IS NULL AND audio_json IS NULL",
             ],
         ),
     ] {
@@ -8484,7 +8490,7 @@ fn migration_0382_gives_transcode_profiles_a_kind_on_both_engines() {
 }
 
 #[tokio::test]
-async fn migration_0382_keeps_profiles_as_encode_and_the_quality_profiles_choices() {
+async fn migration_0382_maps_profiles_to_a_kind_and_keeps_the_quality_profiles_choices() {
     let directory = tempfile::tempdir().expect("temp dir");
     let pool = pool_at_release_0_23_3(&directory, "transcode-profile-kind-0382.db").await;
     sqlx::raw_sql(RELEASE_0_23_4_MIGRATION)
@@ -8495,6 +8501,10 @@ async fn migration_0382_keeps_profiles_as_encode_and_the_quality_profiles_choice
         "INSERT INTO transcode_profiles
              (id, name, encoder, level, video_json, audio_json, revision, created_at, updated_at)
          VALUES ('synthetic-profile', 'Synthetic', 'remote_worker', 'simple', '{}', NULL, 3,
+                 '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z')",
+        "INSERT INTO transcode_profiles
+             (id, name, encoder, level, video_json, audio_json, revision, created_at, updated_at)
+         VALUES ('synthetic-copy', 'Copy', 'remote_worker', 'simple', NULL, NULL, 2,
                  '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z')",
         "INSERT INTO quality_profile_transcoding
              (quality_profile_id, transcode_profile_id, original, updated_at)
@@ -8529,6 +8539,14 @@ async fn migration_0382_keeps_profiles_as_encode_and_the_quality_profiles_choice
             3
         )
     );
+    // A profile that copied both the video and the audio is a Remux one.
+    let copy: (String, Option<String>, i64) = sqlx::query_as(
+        "SELECT kind, level, revision FROM transcode_profiles WHERE id = 'synthetic-copy'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("the copy profile is kept");
+    assert_eq!(copy, ("remux".to_string(), None, 2));
     let choice: (String, String) = sqlx::query_as(
         "SELECT transcode_profile_id, original FROM quality_profile_transcoding
           WHERE quality_profile_id = 'synthetic-quality'",

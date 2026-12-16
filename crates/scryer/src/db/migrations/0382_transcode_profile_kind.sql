@@ -1,6 +1,8 @@
 -- A transcode profile's kind: encode, or remux (a Blu-ray disc's title
 -- copied into one Matroska file). Only an Encode profile has a level, and an
--- Expert one keeps its own ffmpeg arguments in expert_json.
+-- Expert one keeps its own ffmpeg arguments in expert_json. A profile that
+-- copied both the video and the audio becomes a Remux profile; every other
+-- one is an Encode profile.
 --
 -- SQLite cannot drop NOT NULL from a column, so the table is rebuilt. The
 -- quality profiles' choices reference it, so they are copied aside, dropped
@@ -39,9 +41,14 @@ INSERT INTO transcode_profiles_0382 (
     id, name, kind, encoder, level, video_json, audio_json, expert_json, revision,
     created_at, updated_at
 )
-SELECT id, name, 'encode', encoder, level, video_json, audio_json, NULL, revision,
-       created_at, updated_at
-  FROM transcode_profiles;
+SELECT id, name, kind, encoder, CASE WHEN kind = 'remux' THEN NULL ELSE level END,
+       video_json, audio_json, NULL, revision, created_at, updated_at
+  FROM (
+    SELECT transcode_profiles.*,
+           CASE WHEN video_json IS NULL AND audio_json IS NULL
+                THEN 'remux' ELSE 'encode' END AS kind
+      FROM transcode_profiles
+  );
 
 DROP TABLE transcode_profiles;
 
