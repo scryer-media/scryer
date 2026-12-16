@@ -1324,7 +1324,8 @@ html[data-style="GLASS"]
     [data-slot="card"]:not(.bg-transparent),
     [data-slot="settings-subnav-scroll"],
     [data-slot="facet-settings-subnav"],
-    [data-slot="facet-secondary-nav"]
+    [data-slot="facet-secondary-nav"],
+    [data-slot="provider-rail"]
   ) {
   background: var(--glass-tint) !important;
   -webkit-backdrop-filter: var(--glass-blur);
@@ -1337,6 +1338,13 @@ html[data-style="GLASS"]
 
 html[data-style="GLASS"] [data-slot="card"]:not(.bg-transparent) {
   border-color: transparent;
+}
+
+/* The lists provider column stands on its pane like a sidebar. */
+html[data-style="GLASS"] [data-slot="provider-rail"] {
+  align-self: start;
+  border-radius: 16px;
+  padding: 6px;
 }
 
 /* Floating layers carry more tint so their text stays readable. */
@@ -1682,15 +1690,22 @@ html[data-style="GLASS"] [data-slot="gutter-panel"] {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
-  --scry-bg: var(--glass-tint-strong);
+  --scry-bg: transparent;
 }
 
 html[data-style="GLASS"] [data-slot="gutter-panel-scroll"] {
   border-radius: 24px;
-  background: var(--glass-tint-strong);
+  background: var(--glass-tint);
   -webkit-backdrop-filter: blur(40px) saturate(200%);
   backdrop-filter: blur(40px) saturate(200%);
   box-shadow: var(--scry-float-shadow);
+}
+
+/* A header pinned in the pane frosts what scrolls beneath it. */
+html[data-style="GLASS"] [data-slot="gutter-panel-scroll"] .sticky {
+  background-color: var(--glass-tint) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
 }
 
 html[data-style="GLASS"] [data-slot="gutter-panel-fade"] {
@@ -1701,6 +1716,7 @@ html[data-style="GLASS"] [data-slot="gutter-panel-fade"] {
 /* Sheets are the same pane, inset from the edge they slide in from. */
 html[data-style="GLASS"] [data-slot="sheet-content"] {
   border-radius: 24px;
+  background: var(--glass-tint) !important;
 }
 
 html[data-style="GLASS"] [data-slot="sheet-content"]:is(.right-0, .left-0) {
