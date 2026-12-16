@@ -7515,10 +7515,6 @@ const ro: LocaleDictionary = {
     "Codificarea a eșuat în mod repetat: spațiul din folderul de lucru al lucrătorului a scăzut prea mult.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "Codificarea a eșuat în mod repetat: lucrătorul însuși a eșuat în timp ce o rula.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "Codificarea a eșuat în mod repetat: ffmpeg de pe gazdă nu a mai progresat de prea mult timp.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "Codificarea a eșuat în mod repetat: folderul de lucru pentru transcodare al Scryer a rămas fără spațiu.",
   "transcoding.job.reason.passRefused":
     "Lucrătorul a refuzat să ruleze codificarea.",
   "transcoding.job.reason.workerRefused": "Lucrătorul nu a acceptat sarcina.",
@@ -7718,12 +7714,6 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Se așteaptă sarcinile anterioare.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Se așteaptă reconectarea lucrătorului său.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Se așteaptă o nouă rulare. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Se așteaptă o nouă rulare: ultima rulare pe o gazdă SSH nu a putut porni sau a pierdut gazda.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Se așteaptă o gazdă care îi poate citi sursa. Gazdele SSH care nu pot deschide o redirecționare rulează doar sarcini a căror sursă este mapată pe ele.",
   "transcoding.job.reason.notWorthEncoding":
     "Transcodarea nu este mai mică decât originalul, așa că nu a fost adăugată în bibliotecă.",
   "transcoding.job.reason.outputRejected":
@@ -16555,7 +16545,7 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "Gazda nu a găsit niciun lucrător la acea cale.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "Lucrătorul de la acea cale nu poate rula pe gazdă: nu este executabil sau este compilat pentru altă arhitectură.",
+    "Lucrătorul de la acea cale nu poate rula pe gazdă: nu a fost găsit sau nu este executabil, ori este compilat pentru altă arhitectură.",
   "transcoding.refusal.sshWorkerUsage":
     "Lucrătorul nu a acceptat linia de comandă a Scryer. Poate este prea vechi pentru a rula prin SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16581,70 +16571,12 @@ const ro: LocaleDictionary = {
     "Gazda nu a acceptat utilizatorul și cheia proxy-ului.",
   "transcoding.refusal.sshHostExecRefused":
     "Gazda a refuzat să ruleze comanda.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "Gazda a refuzat să redirecționeze un port.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "Redirecționarea portului nu s-a deschis la timp.",
   "transcoding.refusal.sshHostChannelClosed":
     "Gazda a închis comanda înainte de terminare.",
   "transcoding.refusal.sshHostConnectionLost":
     "Conexiunea cu gazda s-a pierdut.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "ffmpeg nu a fost găsit la calea configurată.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "Calea ffmpeg există, dar nu poate fi rulată.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg s-a încheiat cu starea de ieșire {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg a fost oprit de semnalul {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion":
-    "ffmpeg nu a raportat o versiune.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "O comandă de test a afișat mai mult de {{max}} B.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "Testul nu s-a terminat în {{seconds}} s.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "Folderul de lucru nu există pe gazdă.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer nu poate scrie în folderul de lucru de pe gazdă.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "Folderul de lucru nu trebuie să conțină % sau caractere de control.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer nu a putut confirma că poate crea fișiere în folderul de lucru de pe gazdă.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "ffmpeg-ul gazdei este prea vechi pentru transcodare sau versiunea sa nu poate fi citită.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "Shell-ul de autentificare al gazdei nu a rulat curat o comandă de test. Trebuie să fie un shell POSIX ale cărui fișiere de pornire nu afișează nimic.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "Transcodarea prin SSH acceptă doar gazde Linux și alte gazde POSIX. Gazdele Windows nu sunt încă acceptate.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer nu a putut scrie rezultatul trimis înapoi de ffmpeg-ul gazdei, așa că rularea a fost oprită.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "Folderul de rulare al sarcinii de pe gazdă nu a putut fi deschis.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer nu a putut înregistra ffmpeg-ul rulării în folderul de lucru al gazdei, așa că rularea a fost oprită înainte să înceapă.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "O comandă de pe gazdă nu s-a terminat la timp.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "O comandă de pe gazdă a dat un răspuns pe care Scryer nu l-a putut citi.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "Un proces încă rulează sub ID-ul înregistrat de o rulare anterioară, iar Scryer nu poate confirma că este ffmpeg-ul acelei rulări. A fost lăsat în pace și nicio rulare nu pornește pe gazdă până când se încheie.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "ffmpeg-ul unei rulări anterioare încă rulează pe gazdă și nu s-a oprit când i s-a cerut.",
-  "transcoding.refusal.sshHostScratchLow":
-    "Folderul de lucru al gazdei are mai puțin spațiu liber decât necesită o rulare. Sarcina așteaptă până se eliberează spațiu.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "Folderul de lucru al gazdei a rămas fără spațiu în timpul rulării, așa că rularea a fost oprită.",
-  "transcoding.refusal.sshHostRunStalled":
-    "ffmpeg-ul gazdei nu a progresat prea mult timp, așa că rularea a fost oprită.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "Gazda nu a putut citi sursa prin conexiunea SSH.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "Sursa mapată de pe gazdă nu este același fișier pe care îl are Scryer, așa că sursa a fost citită în schimb prin conexiunea SSH.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "Sursa mapată nu a putut fi citită pe gazdă, așa că sursa a fost citită în schimb prin conexiunea SSH.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Acest rezultat a fost păstrat înainte să existe verificările de pregătire. Testați din nou gazda.",
   "transcoding.mappings.open": "Mapări de stocare",
   "transcoding.mappings.title": "Mapări de stocare pentru {{name}}",
   "transcoding.mappings.help":
@@ -16708,9 +16640,6 @@ const ro: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Folder de lucru",
   "transcoding.sshHosts.scratchDirHelp":
     "Un folder de pe gazdă în care codificările își scriu rezultatul.",
-  "transcoding.sshHosts.workerPathMissing": "Nicio cale a lucrătorului",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Introduceți calea lucrătorului, ca Scryer să-l poată porni pe această gazdă.",
   "transcoding.sshHosts.workerNotStarted": "Încă nepornit",
   "transcoding.sshHosts.workerStartingAgainAt": "Pornește din nou la {{time}}.",
   "transcoding.sshHosts.resetWorkerKey": "Resetați cheia lucrătorului",
@@ -16723,39 +16652,6 @@ const ro: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Eliminați {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Gazda și mapările sale de stocare ies din această listă. Nimic nu se modifică pe gazdă.",
-  "transcoding.sshHosts.test": "Testează",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Ce a raportat ffmpeg-ul acestei gazde la ultimul test: compilarea, listele și opțiunile codificatoarelor. Hardware-ul nu este testat pe gazdele SSH.",
-  "transcoding.sshHosts.neverTested": "Încă netestată.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Nu se poate deschide o redirecționare pe adresa sa loopback ({{address}}), așa că rulează doar sarcini a căror sursă este mapată pe ea. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "Serverul său SSH a refuzat redirecționarea: verificați că AllowTcpForwarding permite redirecționarea la distanță pentru acest utilizator.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Ultimul test a trecut {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Ultimul test a eșuat {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "Folderul de lucru nu a putut fi verificat.",
-  "transcoding.sshHosts.readiness.title": "Verificări de pregătire",
-  "transcoding.sshHosts.readiness.notChecked": "Neverificat",
-  "transcoding.sshHosts.readiness.connection": "Conexiune",
-  "transcoding.sshHosts.readiness.connected": "Conectat",
-  "transcoding.sshHosts.readiness.notConnected": "Neconectat",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Negăsit",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Codificatoare video listate: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Niciun codificator video listat.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Liste necitite: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "Spațiu liber de lucru",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} liber, prag {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} liber, sub pragul de {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Nu a putut fi citit",
 };
 
 export default ro;

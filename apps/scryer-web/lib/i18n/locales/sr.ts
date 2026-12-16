@@ -7376,10 +7376,6 @@ const sr: LocaleDictionary = {
     "Кодирање стално не успева: раднику је понестало радног простора.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "Кодирање стално не успева: сам радник је отказао током извршавања.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "Кодирање стално не успева: ffmpeg на хосту предуго није напредовао.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "Кодирање стално не успева: радној фасцикли за транскодирање у Scryer-у је понестало простора.",
   "transcoding.job.reason.passRefused": "Радник је одбио да покрене кодирање.",
   "transcoding.job.reason.workerRefused": "Радник није хтео да преузме посао.",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -7577,12 +7573,6 @@ const sr: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Чекање на раније послове.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Чекање да се његов радник поново повеже.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Чекање на поновно покретање. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Чекање на поновно покретање: последње покретање на SSH хосту није могло да почне или је изгубило хост.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Чекање на хост који може да чита његов извор. SSH хостови који не могу да отворе прослеђивање извршавају само послове чији је извор на њима мапиран.",
   "transcoding.job.reason.notWorthEncoding":
     "Транскодирана датотека није мања од оригинала, па није додата у библиотеку.",
   "transcoding.job.reason.outputRejected":
@@ -16248,7 +16238,7 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "Хост није пронашао радника на тој путањи.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "Радник на тој путањи не може да се покрене на хосту: није извршан или је направљен за другу архитектуру.",
+    "Радник на тој путањи не може да се покрене на хосту: није пронађен или није извршан, или је направљен за другу архитектуру.",
   "transcoding.refusal.sshWorkerUsage":
     "Радник није прихватио командну линију Scryer-а. Можда је превише стар да би радио преко SSH-а.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16273,68 +16263,11 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed":
     "Хост није прихватио корисника и кључ проксија.",
   "transcoding.refusal.sshHostExecRefused": "Хост је одбио да покрене команду.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "Хост је одбио да проследи порт.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "Прослеђивање порта се није отворило на време.",
   "transcoding.refusal.sshHostChannelClosed":
     "Хост је затворио команду пре него што је завршена.",
   "transcoding.refusal.sshHostConnectionLost": "Веза са хостом је изгубљена.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "ffmpeg није пронађен на подешеној путањи.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "Путања до ffmpeg-а постоји, али не може да се покрене.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg је завршио са излазним статусом {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg је заустављен сигналом {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg није пријавио верзију.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "Тест команда је исписала више од {{max}} B.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "Тест се није завршио у року од {{seconds}} с.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "Радна фасцикла не постоји на хосту.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer не може да пише у радну фасциклу на хосту.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "Радна фасцикла не сме да садржи % нити контролне знакове.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer није могао да потврди да може да прави датотеке у радној фасцикли на хосту.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "ffmpeg на хосту је превише стар за транскодирање или његово издање не може да се прочита.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "Шел за пријаву на хосту није чисто покренуо тест команду. Мора бити POSIX шел чије датотеке за покретање ништа не исписују.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "SSH транскодирање подржава само Linux и друге POSIX хостове. Windows хостови још нису подржани.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer није могао да упише излаз који је ffmpeg на хосту вратио, па је покретање заустављено.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "Фасцикла покретања посла на хосту није могла да се отвори.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer није могао да забележи ffmpeg покретања у радној фасцикли хоста, па је покретање заустављено пре почетка.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "Команда на хосту се није завршила на време.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "Команда на хосту је дала одговор који Scryer није могао да прочита.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "Процес још ради под ID-јем који је забележило раније покретање, а Scryer не може да потврди да је то ffmpeg тог покретања. Остављен је на миру и ниједно покретање не почиње на хосту док се не заврши.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "ffmpeg ранијег покретања још ради на хосту и није се зауставио када му је то наложено.",
-  "transcoding.refusal.sshHostScratchLow":
-    "Радна фасцикла хоста има мање слободног простора него што је покретању потребно. Посао чека док се простор не ослободи.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "Радној фасцикли хоста понестало је простора током покретања, па је покретање заустављено.",
-  "transcoding.refusal.sshHostRunStalled":
-    "ffmpeg на хосту предуго није напредовао, па је покретање заустављено.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "Хост није могао да прочита извор преко SSH везе.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "Мапирани извор на хосту није иста датотека коју Scryer има, па је извор уместо тога прочитан преко SSH везе.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "Мапирани извор није могао да се прочита на хосту, па је извор уместо тога прочитан преко SSH везе.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Овај резултат је сачуван пре него што су постојале провере спремности. Поново тестирајте хост.",
   "transcoding.mappings.open": "Мапирања складишта",
   "transcoding.mappings.title": "Мапирања складишта за {{name}}",
   "transcoding.mappings.help":
@@ -16396,9 +16329,6 @@ const sr: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Радна фасцикла",
   "transcoding.sshHosts.scratchDirHelp":
     "Фасцикла на хосту у коју кодирања уписују свој излаз.",
-  "transcoding.sshHosts.workerPathMissing": "Нема путање до радника",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Унесите путању до радника да би га Scryer могао покренути на овом хосту.",
   "transcoding.sshHosts.workerNotStarted": "Још није покренут",
   "transcoding.sshHosts.workerStartingAgainAt": "Поново се покреће у {{time}}.",
   "transcoding.sshHosts.resetWorkerKey": "Ресетуј кључ радника",
@@ -16410,40 +16340,6 @@ const sr: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Уклонити {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Хост и његова мапирања складишта напуштају ову листу. Ништа се на хосту не мења.",
-  "transcoding.sshHosts.test": "Тестирај",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Шта је ffmpeg овог хоста пријавио при последњем тестирању: верзију, листе и опције кодера. Хардвер се на SSH хостовима не испитује.",
-  "transcoding.sshHosts.neverTested": "Још није тестирано.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Не може да отвори прослеђивање на својој локалној адреси ({{address}}), па покреће само послове чији је извор мапиран на њему. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "Његов SSH сервер је одбио прослеђивање: проверите да ли AllowTcpForwarding дозвољава удаљено прослеђивање за овог корисника.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Последњи тест је прошао {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Последњи тест није прошао {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "Радна фасцикла није могла да се провери.",
-  "transcoding.sshHosts.readiness.title": "Провере спремности",
-  "transcoding.sshHosts.readiness.notChecked": "Није проверено",
-  "transcoding.sshHosts.readiness.connection": "Веза",
-  "transcoding.sshHosts.readiness.connected": "Повезано",
-  "transcoding.sshHosts.readiness.notConnected": "Није повезано",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Није пронађен",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Наведени видео кодери: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Нема наведених видео кодера.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Непрочитане листе: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "Слободан радни простор",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} слободно, доња граница {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} слободно, испод доње границе од {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread":
-    "Није могло да се прочита",
 };
 
 export default sr;

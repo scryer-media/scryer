@@ -8,7 +8,7 @@ import {
 } from "@/components/views/settings/rule-pane-tabs";
 import { TranscodeManagedFfmpegPanel } from "@/components/views/settings/transcoding/transcode-managed-ffmpeg-panel";
 import { TranscodeProfilesPane } from "@/components/views/settings/transcoding/transcode-profiles-pane";
-import { TranscodeSshHostsPanel } from "@/components/views/settings/transcoding/transcode-ssh-hosts-panel";
+import { TranscodeSshHostsPane } from "@/components/views/settings/transcoding/transcode-ssh-hosts-pane";
 import { TranscodeWorkersPanel } from "@/components/views/settings/transcoding/transcode-workers-panel";
 import { TranscodingSettingsPane } from "@/components/views/settings/transcoding/transcoding-settings-pane";
 import { useInstanceFeaturesLoaded } from "@/lib/context/instance-features-context";
@@ -108,7 +108,9 @@ export function SettingsTranscodingContainer() {
           <TranscodingSettingsPane canManage={canManage} />
           <TranscodeWorkersPanel canManage={canManage} />
           {canManageSystem ? <TranscodeManagedFfmpegPanel /> : null}
-          {canManageSystem ? <TranscodeSshHostsPanel /> : null}
+          {canManageSystem ? (
+            <TranscodeSshHostsPane canManageSystem={canManageSystem} />
+          ) : null}
         </div>
       )}
     </div>

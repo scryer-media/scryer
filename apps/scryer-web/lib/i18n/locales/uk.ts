@@ -7379,10 +7379,6 @@ const uk: LocaleDictionary = {
     "Кодування постійно не вдавалося: в обробника закінчувався тимчасовий простір.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "Кодування постійно не вдавалося: сам обробник дав збій під час виконання.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "Кодування постійно не вдавалося: ffmpeg на хості надто довго не просувався.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "Кодування постійно не вдавалося: у тимчасовій папці транскодування Scryer закінчилося місце.",
   "transcoding.job.reason.passRefused":
     "Обробник відмовився виконувати кодування.",
   "transcoding.job.reason.workerRefused": "Обробник не прийняв завдання.",
@@ -7582,12 +7578,6 @@ const uk: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Очікування попередніх завдань.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Очікування повторного підключення свого обробника.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Очікування повторного запуску. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Очікування повторного запуску: останній запуск на хості SSH не зміг стартувати або втратив хост.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Очікування хоста, що може прочитати джерело. Хости SSH, які не можуть відкрити переадресацію, виконують лише завдання, джерело яких зіставлено на них.",
   "transcoding.job.reason.notWorthEncoding":
     "Транскодований файл не менший за оригінал, тож його не додано до бібліотеки.",
   "transcoding.job.reason.outputRejected":
@@ -16274,7 +16264,7 @@ const uk: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "Хост не знайшов обробника за цим шляхом.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "Обробника за цим шляхом неможливо запустити на хості: він не виконуваний або зібраний для іншої архітектури.",
+    "Обробника за цим шляхом неможливо запустити на хості: його не знайдено або він не виконуваний, або зібраний для іншої архітектури.",
   "transcoding.refusal.sshWorkerUsage":
     "Обробник не прийняв командний рядок Scryer. Можливо, він застарий для роботи через SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16299,68 +16289,11 @@ const uk: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed":
     "Хост не прийняв користувача й ключ проксі.",
   "transcoding.refusal.sshHostExecRefused": "Хост відмовився виконати команду.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "Хост відмовився переадресувати порт.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "Переадресація порту не відкрилася вчасно.",
   "transcoding.refusal.sshHostChannelClosed":
     "Хост закрив команду до її завершення.",
   "transcoding.refusal.sshHostConnectionLost": "З'єднання з хостом утрачено.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "ffmpeg не знайдено за налаштованим шляхом.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "Шлях до ffmpeg існує, але його неможливо запустити.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg завершився з кодом виходу {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg зупинено сигналом {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg не повідомив версії.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "Тестова команда вивела понад {{max}} байтів.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "Перевірка не завершилася за {{seconds}} с.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "Тимчасової папки на хості не існує.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer не може записувати до тимчасової папки на хості.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "Тимчасова папка не може містити % чи керувальних символів.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer не зміг підтвердити, що може створювати файли в тимчасовій папці на хості.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "ffmpeg хоста застарий для перекодування, або його випуск неможливо прочитати.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "Оболонка входу хоста не виконала тестову команду чисто. Це має бути POSIX-оболонка, чиї файли запуску нічого не виводять.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "SSH-перекодування підтримує лише Linux та інші POSIX-хости. Хости Windows поки не підтримуються.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer не зміг записати результат, який надіслав назад ffmpeg хоста, тож запуск зупинено.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "Не вдалося відкрити папку запуску завдання на хості.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer не зміг записати ffmpeg запуску в тимчасову папку хоста, тож запуск зупинено до його початку.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "Команда на хості не завершилася вчасно.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "Команда на хості дала відповідь, яку Scryer не зміг прочитати.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "Під ID, записаним попереднім запуском, досі працює процес, і Scryer не може підтвердити, що це ffmpeg того запуску. Його залишено в спокої, і жоден запуск на хості не почнеться, доки він не завершиться.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "ffmpeg попереднього запуску досі працює на хості й не зупинився на вимогу.",
-  "transcoding.refusal.sshHostScratchLow":
-    "У тимчасовій папці хоста менше вільного місця, ніж потрібно для запуску. Завдання чекає, доки місце звільниться.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "Під час запуску в тимчасовій папці хоста закінчувалося місце, тож запуск зупинено.",
-  "transcoding.refusal.sshHostRunStalled":
-    "ffmpeg хоста надто довго не просувався, тож запуск зупинено.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "Хост не зміг прочитати джерело через SSH-з'єднання.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "Зіставлене джерело на хості — не той файл, що має Scryer, тож джерело натомість прочитано через SSH-з'єднання.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "Не вдалося прочитати зіставлене джерело на хості, тож джерело натомість прочитано через SSH-з'єднання.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Цей результат збережено до появи перевірок готовності. Перевірте хост знову.",
   "transcoding.mappings.open": "Зіставлення сховища",
   "transcoding.mappings.title": "Зіставлення сховища для {{name}}",
   "transcoding.mappings.help":
@@ -16423,9 +16356,6 @@ const uk: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Тимчасова папка",
   "transcoding.sshHosts.scratchDirHelp":
     "Папка на хості, куди кодування записують свої результати.",
-  "transcoding.sshHosts.workerPathMissing": "Немає шляху до обробника",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Укажіть шлях до обробника, щоб Scryer міг запустити його на цьому хості.",
   "transcoding.sshHosts.workerNotStarted": "Ще не запущено",
   "transcoding.sshHosts.workerStartingAgainAt": "Знову запуститься о {{time}}.",
   "transcoding.sshHosts.resetWorkerKey": "Скинути ключ обробника",
@@ -16437,39 +16367,6 @@ const uk: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Вилучити {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Хост і його зіставлення сховища зникнуть із цього списку. На хості нічого не змінюється.",
-  "transcoding.sshHosts.test": "Перевірити",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Що повідомив ffmpeg цього хоста під час останньої перевірки: збірку, переліки й параметри кодувальників. На SSH-хостах апаратне забезпечення не перевіряється.",
-  "transcoding.sshHosts.neverTested": "Ще не перевірено.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Неможливо відкрити переадресацію на його loopback-адресі ({{address}}), тож він виконує лише завдання, джерело яких на ньому зіставлено. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "Його SSH-сервер відмовив у переадресації: перевірте, що AllowTcpForwarding дозволяє віддалену переадресацію для цього користувача.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Остання перевірка пройшла {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Остання перевірка не вдалася {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "Не вдалося перевірити тимчасову папку.",
-  "transcoding.sshHosts.readiness.title": "Перевірки готовності",
-  "transcoding.sshHosts.readiness.notChecked": "Не перевірено",
-  "transcoding.sshHosts.readiness.connection": "З'єднання",
-  "transcoding.sshHosts.readiness.connected": "Підключено",
-  "transcoding.sshHosts.readiness.notConnected": "Не підключено",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Не знайдено",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Перелічені відеокодувальники: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Відеокодувальників не перелічено.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Не прочитані переліки: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "Вільне тимчасове місце",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} вільно, нижня межа {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} вільно, нижче межі {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Не вдалося прочитати",
 };
 
 export default uk;

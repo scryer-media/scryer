@@ -7343,10 +7343,6 @@ const fi: LocaleDictionary = {
     "Koodaus epäonnistui toistuvasti: työntekijän työtila kävi vähiin.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "Koodaus epäonnistui toistuvasti: työntekijä itse kaatui sitä ajaessaan.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "Koodaus epäonnistui toistuvasti: isännän ffmpeg ei edistynyt liian pitkään aikaan.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "Koodaus epäonnistui toistuvasti: Scryerin transkoodauksen työkansiosta loppui tila.",
   "transcoding.job.reason.passRefused":
     "Työntekijä kieltäytyi ajamasta koodausta.",
   "transcoding.job.reason.workerRefused":
@@ -7546,12 +7542,6 @@ const fi: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Odotetaan aiempia tehtäviä.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Odotetaan työntekijän yhdistämistä uudelleen.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Odottaa uutta ajoa. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Odottaa uutta ajoa: edellinen ajo SSH-isännällä ei käynnistynyt tai yhteys isäntään katkesi.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Odotetaan isäntää, joka pystyy lukemaan lähteen. SSH-isännät, jotka eivät voi avata uudelleenohjausta, ajavat vain tehtäviä, joiden lähde on kohdistettu niille.",
   "transcoding.job.reason.notWorthEncoding":
     "Transkoodattu tiedosto ei ole alkuperäistä pienempi, joten sitä ei lisätty kirjastoon.",
   "transcoding.job.reason.outputRejected":
@@ -16197,7 +16187,7 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "Isäntä ei löytänyt työntekijää tästä polusta.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "Tämän polun työntekijää ei voi ajaa isännällä: se ei ole suoritettava tai se on käännetty toiselle arkkitehtuurille.",
+    "Tämän polun työntekijää ei voi ajaa isännällä: sitä ei löytynyt tai se ei ole suoritettava, tai se on käännetty toiselle arkkitehtuurille.",
   "transcoding.refusal.sshWorkerUsage":
     "Työntekijä ei hyväksynyt Scryerin komentoriviä. Se voi olla liian vanha ajettavaksi SSH:n yli.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16223,69 +16213,11 @@ const fi: LocaleDictionary = {
     "Isäntä ei hyväksynyt välityspalvelimen käyttäjää ja avainta.",
   "transcoding.refusal.sshHostExecRefused":
     "Isäntä kieltäytyi ajamasta komentoa.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "Isäntä kieltäytyi välittämästä porttia.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "Portin välitys ei avautunut ajoissa.",
   "transcoding.refusal.sshHostChannelClosed":
     "Isäntä sulki komennon ennen kuin se valmistui.",
   "transcoding.refusal.sshHostConnectionLost": "Yhteys isäntään katkesi.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "ffmpegiä ei löytynyt määritetystä polusta.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "ffmpeg-polku on olemassa, mutta sitä ei voi suorittaa.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg päättyi tilakoodiin {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg pysäytettiin signaalilla {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion":
-    "ffmpeg ei ilmoittanut versiota.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "Testikomento tulosti yli {{max}} tavua.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "Testi ei valmistunut {{seconds}} sekunnin kuluessa.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "Työkansiota ei ole isännällä.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer ei voi kirjoittaa isännän työkansioon.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "Työkansio ei saa sisältää %-merkkiä tai ohjausmerkkejä.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer ei voinut varmistaa, että se voi luoda tiedostoja isännän työkansioon.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "Isännän ffmpeg on liian vanha transkoodaukseen, tai sen julkaisua ei voi lukea.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "Isännän kirjautumiskuori ei ajanut testikomentoa puhtaasti. Sen on oltava POSIX-kuori, jonka käynnistystiedostot eivät tulosta mitään.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "SSH-transkoodaus tukee vain Linuxia ja muita POSIX-isäntiä. Windows-isäntiä ei vielä tueta.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer ei voinut kirjoittaa isännän ffmpegin palauttamaa tulostetta, joten ajo pysäytettiin.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "Tehtävän ajokansiota isännällä ei voitu avata.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer ei voinut kirjata ajon ffmpegiä isännän työkansioon, joten ajo pysäytettiin ennen kuin se alkoi.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "Isännän komento ei valmistunut ajoissa.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "Isännän komento antoi vastauksen, jota Scryer ei voinut lukea.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "Aiemman ajon kirjaamalla tunnuksella on yhä käynnissä prosessi, eikä Scryer voi varmistaa, että se on kyseisen ajon ffmpeg. Se jätettiin rauhaan, eikä isännällä aloiteta ajoa ennen kuin se päättyy.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "Aiemman ajon ffmpeg on yhä käynnissä isännällä eikä pysähtynyt käskettäessä.",
-  "transcoding.refusal.sshHostScratchLow":
-    "Isännän työkansiossa on vähemmän vapaata tilaa kuin ajo tarvitsee. Tehtävä odottaa, kunnes tilaa vapautuu.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "Isännän työkansion tila loppui ajon aikana, joten ajo pysäytettiin.",
-  "transcoding.refusal.sshHostRunStalled":
-    "Isännän ffmpeg ei edistynyt liian pitkään aikaan, joten ajo pysäytettiin.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "Isäntä ei voinut lukea lähdettä SSH-yhteyden kautta.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "Isännän kohdistettu lähde ei ole sama tiedosto kuin Scryerillä, joten lähde luettiin sen sijaan SSH-yhteyden kautta.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "Kohdistettua lähdettä ei voitu lukea isännällä, joten lähde luettiin sen sijaan SSH-yhteyden kautta.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Tämä tulos tallennettiin ennen valmiustarkistusten olemassaoloa. Testaa isäntä uudelleen.",
   "transcoding.mappings.open": "Tallennustilan kohdistukset",
   "transcoding.mappings.title": "Tallennustilan kohdistukset: {{name}}",
   "transcoding.mappings.help":
@@ -16349,9 +16281,6 @@ const fi: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Työkansio",
   "transcoding.sshHosts.scratchDirHelp":
     "Isännän kansio, johon koodaukset kirjoittavat tulosteensa.",
-  "transcoding.sshHosts.workerPathMissing": "Ei työntekijän polkua",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Anna työntekijän polku, jotta Scryer voi käynnistää työntekijän tällä isännällä.",
   "transcoding.sshHosts.workerNotStarted": "Ei vielä käynnistetty",
   "transcoding.sshHosts.workerStartingAgainAt":
     "Käynnistyy uudelleen klo {{time}}.",
@@ -16364,38 +16293,6 @@ const fi: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Poistetaanko {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Isäntä ja sen tallennustilan kohdistukset poistuvat tästä luettelosta. Isännällä ei muuteta mitään.",
-  "transcoding.sshHosts.test": "Testaa",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Mitä tämän isännän ffmpeg ilmoitti viimeksi testattaessa: koontiversionsa, luettelonsa ja kooderiasetuksensa. Laitteistoa ei kokeilla SSH-isännillä.",
-  "transcoding.sshHosts.neverTested": "Ei vielä testattu.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Välitystä ei voi avata sen loopback-osoitteeseen ({{address}}), joten se ajaa vain tehtäviä, joiden lähde on kohdistettu siihen. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "Sen SSH-palvelin kieltäytyi välityksestä: tarkista, että AllowTcpForwarding sallii etävälityksen tälle käyttäjälle.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Viimeisin testi läpäistiin {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Viimeisin testi epäonnistui {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked": "Työkansiota ei voitu tarkistaa.",
-  "transcoding.sshHosts.readiness.title": "Valmiustarkistukset",
-  "transcoding.sshHosts.readiness.notChecked": "Ei tarkistettu",
-  "transcoding.sshHosts.readiness.connection": "Yhteys",
-  "transcoding.sshHosts.readiness.connected": "Yhdistetty",
-  "transcoding.sshHosts.readiness.notConnected": "Ei yhdistetty",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Ei löytynyt",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Luetellut videokooderit: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Videokoodereita ei lueteltu.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Lukemattomat luettelot: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "Työkansion vapaa tila",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} vapaana, alaraja {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} vapaana, alle alarajan {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Ei voitu lukea",
 };
 
 export default fi;

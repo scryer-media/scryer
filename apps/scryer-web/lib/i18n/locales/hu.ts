@@ -7393,10 +7393,6 @@ const hu: LocaleDictionary = {
     "A kódolás ismételten sikertelen volt: a feldolgozó ideiglenes tárhelye elfogyóban volt.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "A kódolás ismételten sikertelen volt: maga a feldolgozó hibázott futtatás közben.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "A kódolás ismételten sikertelen volt: a gazdagép ffmpegje túl sokáig nem haladt.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "A kódolás ismételten sikertelen volt: a Scryer átkódolási ideiglenes mappájában elfogyott a hely.",
   "transcoding.job.reason.passRefused":
     "A feldolgozó megtagadta a kódolás futtatását.",
   "transcoding.job.reason.workerRefused":
@@ -7599,12 +7595,6 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Várakozás a korábbi feladatokra.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Várakozás a feldolgozója újracsatlakozására.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Várakozás az újbóli futtatásra. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Várakozás az újbóli futtatásra: legutóbbi futása egy SSH-gazdagépen nem tudott elindulni, vagy elvesztette a gazdagépet.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Várakozás egy olyan gazdagépre, amely olvasni tudja a forrását. A továbbítást megnyitni nem tudó SSH-gazdagépek csak olyan feladatokat futtatnak, amelyek forrása rajtuk le van képezve.",
   "transcoding.job.reason.notWorthEncoding":
     "Az átkódolt fájl nem kisebb az eredetinél, ezért a Scryer nem helyezte a könyvtárba.",
   "transcoding.job.reason.outputRejected":
@@ -16263,7 +16253,7 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "A gazdagép nem talált feldolgozót ezen az útvonalon.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "Az ezen az útvonalon lévő feldolgozó nem futtatható a gazdagépen: nem végrehajtható, vagy más architektúrára készült.",
+    "Az ezen az útvonalon lévő feldolgozó nem futtatható a gazdagépen: nem található vagy nem végrehajtható, vagy más architektúrára készült.",
   "transcoding.refusal.sshWorkerUsage":
     "A feldolgozó nem fogadta el a Scryer parancssorát. Lehet, hogy túl régi ahhoz, hogy SSH-n keresztül fusson.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16289,70 +16279,12 @@ const hu: LocaleDictionary = {
     "A gazdagép nem fogadta el a proxy felhasználóját és kulcsát.",
   "transcoding.refusal.sshHostExecRefused":
     "A gazdagép megtagadta a parancs futtatását.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "A gazdagép megtagadta a porttovábbítást.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "A porttovábbítás nem nyílt meg időben.",
   "transcoding.refusal.sshHostChannelClosed":
     "A gazdagép a befejezés előtt lezárta a parancsot.",
   "transcoding.refusal.sshHostConnectionLost":
     "Megszakadt a kapcsolat a gazdagéppel.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "Az ffmpeg nem található a beállított útvonalon.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "Az ffmpeg útvonala létezik, de nem futtatható.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "Az ffmpeg {{status}} kilépési állapottal fejeződött be.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "Az ffmpeg-et a(z) {{signal}} jelzés állította le.",
-  "transcoding.refusal.sshHostFfmpegNoVersion":
-    "Az ffmpeg nem jelentett verziót.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "Egy tesztparancs több mint {{max}} bájtot írt ki.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "A teszt nem fejeződött be {{seconds}} másodpercen belül.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "A munkamappa nem létezik a gazdagépen.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "A Scryer nem tud írni a gazdagépen lévő munkamappába.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "A munkamappa nem tartalmazhat % jelet vagy vezérlőkaraktert.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "A Scryer nem tudta megerősíteni, hogy létre tud hozni fájlokat a gazdagépen lévő munkamappában.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "A gazdagép ffmpeg-je túl régi az átkódoláshoz, vagy a kiadása nem olvasható ki.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "A gazdagép bejelentkezési shellje nem futtatott le hibátlanul egy tesztparancsot. POSIX shellnek kell lennie, amelynek indítófájljai nem írnak ki semmit.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "Az SSH-átkódolás csak Linux és más POSIX gazdagépeket támogat. A Windows gazdagépek még nem támogatottak.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "A Scryer nem tudta kiírni a gazdagép ffmpeg-je által visszaküldött kimenetet, ezért a futás leállt.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "A feladat futtatási mappáját nem sikerült megnyitni a gazdagépen.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "A Scryer nem tudta rögzíteni a futás ffmpeg-jét a gazdagép munkamappájában, ezért a futás még a kezdete előtt leállt.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "Egy parancs a gazdagépen nem fejeződött be időben.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "Egy parancs a gazdagépen olyan választ adott, amelyet a Scryer nem tudott értelmezni.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "Még fut egy folyamat azzal az azonosítóval, amelyet egy korábbi futás rögzített, és a Scryer nem tudja megerősíteni, hogy az annak a futásnak az ffmpeg-je. A Scryer nem nyúlt hozzá, és amíg véget nem ér, nem indít futást a gazdagépen.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "Egy korábbi futás ffmpeg-je még fut a gazdagépen, és a leállítási utasításra sem állt le.",
-  "transcoding.refusal.sshHostScratchLow":
-    "A gazdagép munkamappájában kevesebb a szabad hely, mint amennyi egy futáshoz kell. A feladat vár, amíg hely szabadul fel.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "A gazdagép munkamappájában a futás közben elfogyott a hely, ezért a futás leállt.",
-  "transcoding.refusal.sshHostRunStalled":
-    "A gazdagép ffmpeg-je túl sokáig nem haladt, ezért a futás leállt.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "A gazdagép nem tudta beolvasni a forrást az SSH-kapcsolaton keresztül.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "A gazdagépen leképezett forrás nem ugyanaz a fájl, mint ami a Scryernél van, ezért a forrás olvasása helyette az SSH-kapcsolaton keresztül történt.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "A leképezett forrást nem sikerült beolvasni a gazdagépen, ezért a forrás olvasása helyette az SSH-kapcsolaton keresztül történt.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Ez az eredmény még a készenléti ellenőrzések bevezetése előtt készült. Tesztelje újra a gazdagépet.",
   "transcoding.mappings.open": "Tárolóleképezések",
   "transcoding.mappings.title": "Tárolóleképezések ehhez: {{name}}",
   "transcoding.mappings.help":
@@ -16416,9 +16348,6 @@ const hu: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Munkamappa",
   "transcoding.sshHosts.scratchDirHelp":
     "Mappa a gazdagépen, ahová a kódolások a kimenetüket írják.",
-  "transcoding.sshHosts.workerPathMissing": "Nincs feldolgozó útvonal",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Adja meg a feldolgozó útvonalát, hogy a Scryer elindíthassa ezen a gazdagépen.",
   "transcoding.sshHosts.workerNotStarted": "Még nem indult el",
   "transcoding.sshHosts.workerStartingAgainAt": "Újraindul ekkor: {{time}}.",
   "transcoding.sshHosts.resetWorkerKey": "Feldolgozó kulcsának visszaállítása",
@@ -16431,39 +16360,6 @@ const hu: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Eltávolítja: {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "A gazdagép és tárolóleképezései kikerülnek a listából. A gazdagépen semmi sem változik.",
-  "transcoding.sshHosts.test": "Teszt",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Amit a gazdagép ffmpeg-je a legutóbbi teszteléskor jelentett: buildje, listái és kódolóbeállításai. SSH-gazdagépeken a Scryer nem teszteli a hardvert.",
-  "transcoding.sshHosts.neverTested": "Még nincs tesztelve.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Nem nyitható továbbítás a loopback címén ({{address}}), így csak olyan feladatokat futtat, amelyek forrása le van rajta képezve. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "Az SSH-szervere megtagadta a továbbítást: ellenőrizze, hogy az AllowTcpForwarding engedélyezi-e a távoli továbbítást ennek a felhasználónak.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Az utolsó teszt sikeres volt ({{time}}): {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Az utolsó teszt sikertelen volt ({{time}}): {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "A munkamappát nem sikerült ellenőrizni.",
-  "transcoding.sshHosts.readiness.title": "Készenléti ellenőrzések",
-  "transcoding.sshHosts.readiness.notChecked": "Nincs ellenőrizve",
-  "transcoding.sshHosts.readiness.connection": "Kapcsolat",
-  "transcoding.sshHosts.readiness.connected": "Csatlakozva",
-  "transcoding.sshHosts.readiness.notConnected": "Nincs csatlakozva",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Nem található",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Listázott videokódolók: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Nincsenek listázott videokódolók.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Be nem olvasott listák: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "Szabad hely a munkamappában",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} szabad, alsó határ: {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} szabad, az alsó határ ({{floor}}) alatt",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Nem sikerült beolvasni",
 };
 
 export default hu;

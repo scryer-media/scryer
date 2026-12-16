@@ -4210,10 +4210,6 @@ const zh_HK: LocaleDictionary = {
     "編碼多次失敗：工作節點的暫存空間不足。",
   "transcoding.job.reason.passEnd.workerPanicked":
     "編碼多次失敗：工作節點本身在執行時出錯。",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "編碼多次失敗：主機的 ffmpeg 長時間沒有進展。",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "編碼多次失敗：Scryer 的轉碼暫存資料夾空間已用完。",
   "transcoding.job.reason.passRefused": "工作節點拒絕執行編碼。",
   "transcoding.job.reason.workerRefused": "工作節點沒有接受這項任務。",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -4390,12 +4386,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "正在等待較早的任務。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作節點重新連線。",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "正在等待重新執行。{{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "正在等待重新執行：上次在 SSH 主機上的執行無法開始，或與主機的連線已中斷。",
-  "transcoding.job.reason.waitingForSourceForward":
-    "正在等待能夠讀取其來源的主機。無法開啟轉發的 SSH 主機只執行來源已在其上對應的工作。",
   "transcoding.job.reason.notWorthEncoding":
     "轉碼結果不小於原檔案，因此未加入媒體庫。",
   "transcoding.job.reason.outputRejected":
@@ -14619,7 +14609,7 @@ const zh_HK: LocaleDictionary = {
     "主機啟動了工作節點，但沒有連接其輸入和輸出。",
   "transcoding.refusal.sshWorkerNotFound": "主機在該路徑上找不到工作節點。",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "該路徑上的工作節點無法在主機上執行：它不可執行，或是為其他架構建置的。",
+    "該路徑上的工作節點無法在主機上執行：找不到它或它不可執行，或是為其他架構建置的。",
   "transcoding.refusal.sshWorkerUsage":
     "工作節點不接受 Scryer 的命令列。它可能太舊，無法透過 SSH 執行。",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -14642,61 +14632,10 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.sshHostConnectFailed": "Scryer 無法連線到主機。",
   "transcoding.refusal.sshHostAuthFailed": "主機未接受代理的用戶和密鑰。",
   "transcoding.refusal.sshHostExecRefused": "主機拒絕執行該指令。",
-  "transcoding.refusal.sshHostForwardRefused": "主機拒絕轉發連接埠。",
-  "transcoding.refusal.sshHostForwardTimedOut": "連接埠轉發未能及時開啟。",
   "transcoding.refusal.sshHostChannelClosed": "指令尚未完成，主機就關閉了它。",
   "transcoding.refusal.sshHostConnectionLost": "與主機的連線已中斷。",
-  "transcoding.refusal.sshHostFfmpegNotFound": "在設定的路徑上找不到 ffmpeg。",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "ffmpeg 路徑存在，但無法執行。",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg 以結束狀態 {{status}} 結束。",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg 被訊號 {{signal}} 終止。",
-  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg 沒有回報版本。",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "測試指令輸出超過了 {{max}} 位元組。",
-  "transcoding.refusal.sshHostProbeTimedOut": "測試未在 {{seconds}} 秒內完成。",
-  "transcoding.refusal.sshHostScratchDirMissing": "主機上不存在臨時資料夾。",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer 無法寫入主機上的臨時資料夾。",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "臨時資料夾不能包含 % 或控制字元。",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer 無法確認能在主機上的臨時資料夾中建立檔案。",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "主機上的 ffmpeg 版本過舊，無法用於轉碼，或無法讀取其版本。",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "主機的登入 shell 未能乾淨地執行測試指令。它必須是 POSIX shell，且啟動檔案不輸出任何內容。",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "SSH 轉碼只支援 Linux 及其他 POSIX 主機，暫不支援 Windows 主機。",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer 無法寫入主機 ffmpeg 傳回的輸出，因此已停止執行。",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "無法開啟主機上該工作的執行資料夾。",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer 無法在主機的暫存資料夾中記錄這次執行的 ffmpeg，因此執行在開始前已停止。",
-  "transcoding.refusal.sshHostRunTimedOut": "主機上的指令未能準時完成。",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "主機上的指令傳回了 Scryer 無法讀取的回應。",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "先前執行記錄的 ID 下仍有程序在執行，Scryer 無法確認它就是該次執行的 ffmpeg。該程序未被處理，在它結束前此主機不會開始任何執行。",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "先前執行的 ffmpeg 仍在主機上執行，收到停止指示後並未停止。",
-  "transcoding.refusal.sshHostScratchLow":
-    "主機暫存資料夾的可用空間少於執行所需。工作會等待空間騰出。",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "執行期間主機暫存資料夾空間不足，因此已停止執行。",
-  "transcoding.refusal.sshHostRunStalled":
-    "主機的 ffmpeg 長時間沒有進展，因此已停止執行。",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "主機無法透過 SSH 連線讀取來源檔案。",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "主機上對應的來源檔案與 Scryer 持有的檔案不同，因此改為透過 SSH 連線讀取來源檔案。",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "無法在主機上讀取對應的來源檔案，因此改為透過 SSH 連線讀取來源檔案。",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "此結果儲存於就緒檢查推出之前。請重新測試主機。",
   "transcoding.mappings.open": "儲存對應",
   "transcoding.mappings.title": "{{name}} 的儲存對應",
   "transcoding.mappings.help":
@@ -14754,9 +14693,6 @@ const zh_HK: LocaleDictionary = {
     "主機上 scryer-transcode-worker 執行檔的完整路徑，例如 /usr/local/bin/scryer-transcode-worker。",
   "transcoding.sshHosts.scratchDir": "臨時資料夾",
   "transcoding.sshHosts.scratchDirHelp": "主機上供編碼寫入輸出的資料夾。",
-  "transcoding.sshHosts.workerPathMissing": "沒有工作節點路徑",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "請輸入工作節點路徑，讓 Scryer 可在此主機上啟動工作節點。",
   "transcoding.sshHosts.workerNotStarted": "尚未啟動",
   "transcoding.sshHosts.workerStartingAgainAt": "將於 {{time}} 再次啟動。",
   "transcoding.sshHosts.resetWorkerKey": "重設工作節點金鑰",
@@ -14768,34 +14704,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "移除 {{name}}？",
   "transcoding.sshHosts.removeHelp":
     "該主機及其儲存對應會從此清單中移除。主機上的內容不會改變。",
-  "transcoding.sshHosts.test": "測試",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "此主機的 ffmpeg 在上次測試時回報的內容：建置、清單和編碼器選項。不會探測 SSH 主機的硬件。",
-  "transcoding.sshHosts.neverTested": "尚未測試。",
-  "transcoding.sshHosts.forwardUnavailable":
-    "無法在其迴環位址（{{address}}）上開啟轉發，因此只執行來源已在其上對應的工作。{{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "其 SSH 伺服器拒絕了轉發：請檢查 AllowTcpForwarding 是否允許此用戶進行遠端轉發。",
-  "transcoding.sshHosts.lastTestPassed": "上次測試通過 {{time}}：{{version}}",
-  "transcoding.sshHosts.lastTestFailed": "上次測試失敗 {{time}}：{{problem}}",
-  "transcoding.sshHosts.scratchNotChecked": "無法檢查臨時資料夾。",
-  "transcoding.sshHosts.readiness.title": "就緒檢查",
-  "transcoding.sshHosts.readiness.notChecked": "未檢查",
-  "transcoding.sshHosts.readiness.connection": "連線",
-  "transcoding.sshHosts.readiness.connected": "已連線",
-  "transcoding.sshHosts.readiness.notConnected": "未連線",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "找不到",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "列出的影片編碼器：{{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed": "未有列出影片編碼器。",
-  "transcoding.sshHosts.readiness.listingsUnread": "未讀取的清單：{{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "暫存資料夾可用空間",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "可用 {{free}}，下限 {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "可用 {{free}}，低於下限 {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "無法讀取",
 };
 
 export default zh_HK;

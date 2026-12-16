@@ -7655,10 +7655,6 @@ const ja: LocaleDictionary = {
     "エンコードが繰り返し失敗しました: ワーカーの一時領域の空きが不足しました。",
   "transcoding.job.reason.passEnd.workerPanicked":
     "エンコードが繰り返し失敗しました: 実行中にワーカー自体が異常終了しました。",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "エンコードが繰り返し失敗しました: ホストの ffmpeg が長時間進みませんでした。",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "エンコードが繰り返し失敗しました: Scryer のトランスコード用一時フォルダーの空き容量がなくなりました。",
   "transcoding.job.reason.passRefused":
     "ワーカーがエンコードの実行を拒否しました。",
   "transcoding.job.reason.workerRefused":
@@ -7860,12 +7856,6 @@ const ja: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "先のジョブを待っています。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "担当ワーカーの再接続を待っています。",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "再実行を待っています。{{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "再実行を待っています: SSH ホストでの前回の実行を開始できなかったか、ホストとの接続が失われました。",
-  "transcoding.job.reason.waitingForSourceForward":
-    "ソースを読み取れるホストを待っています。転送を開けない SSH ホストは、ソースがそのホストにマッピングされているジョブだけを実行します。",
   "transcoding.job.reason.notWorthEncoding":
     "トランスコード結果が元のファイルより小さくないため、ライブラリに追加しませんでした。",
   "transcoding.job.reason.outputRejected":
@@ -16229,7 +16219,7 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "ホストはそのパスにワーカーを見つけられませんでした。",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "そのパスのワーカーはホストで実行できません。実行可能ではないか、別のアーキテクチャ向けにビルドされています。",
+    "そのパスのワーカーはホストで実行できません。見つからないか実行可能ではないか、別のアーキテクチャ向けにビルドされています。",
   "transcoding.refusal.sshWorkerUsage":
     "ワーカーは Scryer のコマンドラインを受け付けませんでした。SSH 経由で動かすには古すぎる可能性があります。",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16255,69 +16245,11 @@ const ja: LocaleDictionary = {
     "ホストはプロキシのユーザーと鍵を受け付けませんでした。",
   "transcoding.refusal.sshHostExecRefused":
     "ホストがコマンドの実行を拒否しました。",
-  "transcoding.refusal.sshHostForwardRefused":
-    "ホストがポートの転送を拒否しました。",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "ポートの転送が時間内に開きませんでした。",
   "transcoding.refusal.sshHostChannelClosed":
     "コマンドが終わる前にホストが閉じました。",
   "transcoding.refusal.sshHostConnectionLost": "ホストとの接続が切れました。",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "設定されたパスに ffmpeg が見つかりません。",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "ffmpeg のパスは存在しますが、実行できません。",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg は終了ステータス {{status}} で終了しました。",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg はシグナル {{signal}} で停止しました。",
-  "transcoding.refusal.sshHostFfmpegNoVersion":
-    "ffmpeg がバージョンを報告しませんでした。",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "テストコマンドの出力が {{max}} バイトを超えました。",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "テストが {{seconds}} 秒以内に終わりませんでした。",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "ホストに作業フォルダーがありません。",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer はホストの作業フォルダーに書き込めません。",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "作業フォルダーに % や制御文字を含めることはできません。",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer はホストの作業フォルダーにファイルを作成できることを確認できませんでした。",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "ホストの ffmpeg はトランスコードには古すぎるか、リリースを読み取れません。",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "ホストのログインシェルがテストコマンドを正しく実行できませんでした。起動ファイルが何も出力しない POSIX シェルである必要があります。",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "SSH トランスコードは Linux などの POSIX ホストのみに対応しています。Windows ホストにはまだ対応していません。",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "ホストの ffmpeg が返した出力を Scryer が書き込めなかったため、実行を停止しました。",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "ホスト上のジョブの実行フォルダーを開けませんでした。",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "実行の ffmpeg をホストの作業フォルダーに記録できなかったため、実行は開始前に停止しました。",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "ホスト上のコマンドが時間内に終わりませんでした。",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "ホスト上のコマンドが Scryer の読めない応答を返しました。",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "以前の実行が記録した ID でまだプロセスが動いていますが、その実行の ffmpeg であることを Scryer は確認できません。そのままにしてあり、終了するまでこのホストで実行は始まりません。",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "以前の実行の ffmpeg がホスト上でまだ動いており、停止の指示に従いませんでした。",
-  "transcoding.refusal.sshHostScratchLow":
-    "ホストの作業フォルダーの空き容量が実行に必要な量より少なくなっています。空きができるまでジョブは待機します。",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "実行中にホストの作業フォルダーの空き容量が不足したため、実行を停止しました。",
-  "transcoding.refusal.sshHostRunStalled":
-    "ホストの ffmpeg が長時間進まなかったため、実行を停止しました。",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "ホストが SSH 接続経由でソースを読み取れませんでした。",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "ホスト上のマッピングされたソースが Scryer の持つファイルと異なるため、ソースを SSH 接続経由で読み取りました。",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "ホスト上のマッピングされたソースを読み取れなかったため、ソースを SSH 接続経由で読み取りました。",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "この結果は準備状況の確認が導入される前に保存されたものです。ホストを再度テストしてください。",
   "transcoding.mappings.open": "ストレージマッピング",
   "transcoding.mappings.title": "{{name}} のストレージマッピング",
   "transcoding.mappings.help":
@@ -16380,9 +16312,6 @@ const ja: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "作業フォルダー",
   "transcoding.sshHosts.scratchDirHelp":
     "エンコードが出力を書き込むホスト上のフォルダー。",
-  "transcoding.sshHosts.workerPathMissing": "ワーカーのパスがありません",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Scryer がこのホストでワーカーを起動できるよう、ワーカーのパスを入力してください。",
   "transcoding.sshHosts.workerNotStarted": "まだ起動していません",
   "transcoding.sshHosts.workerStartingAgainAt": "{{time}} に再び起動します。",
   "transcoding.sshHosts.resetWorkerKey": "ワーカーの鍵をリセット",
@@ -16394,39 +16323,6 @@ const ja: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "{{name}} を削除しますか？",
   "transcoding.sshHosts.removeHelp":
     "ホストとそのストレージマッピングがこの一覧から外れます。ホスト上では何も変更されません。",
-  "transcoding.sshHosts.test": "テスト",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "このホストの ffmpeg が前回のテストで報告した内容です（ビルド、一覧、エンコーダーのオプション）。SSH ホストではハードウェアを調べません。",
-  "transcoding.sshHosts.neverTested": "まだテストしていません。",
-  "transcoding.sshHosts.forwardUnavailable":
-    "ループバックアドレス ({{address}}) で転送を開けないため、ソースがこのホストにマッピングされているジョブだけを実行します。{{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "SSH サーバーが転送を拒否しました。AllowTcpForwarding がこのユーザーのリモート転送を許可しているか確認してください。",
-  "transcoding.sshHosts.lastTestPassed":
-    "前回のテストは合格 {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "前回のテストは失敗 {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "作業フォルダーを確認できませんでした。",
-  "transcoding.sshHosts.readiness.title": "準備状況の確認",
-  "transcoding.sshHosts.readiness.notChecked": "未確認",
-  "transcoding.sshHosts.readiness.connection": "接続",
-  "transcoding.sshHosts.readiness.connected": "接続済み",
-  "transcoding.sshHosts.readiness.notConnected": "未接続",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "見つかりません",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "一覧にある動画エンコーダー: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "一覧に動画エンコーダーがありません。",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "読み取れなかった一覧: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "作業フォルダーの空き容量",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "空き {{free}}、下限 {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "空き {{free}}、下限 {{floor}} を下回っています",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "読み取れませんでした",
 };
 
 export default ja;

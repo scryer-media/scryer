@@ -28,9 +28,7 @@ import {
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
-  transcodeSshHostCapabilitiesQuery,
   transcodeWorkerCapabilitiesQuery,
-  type TranscodeSshHost,
   type TranscodeWorker,
   type TranscodeWorkerCapabilities,
   type TranscodeWorkerCodec,
@@ -46,17 +44,8 @@ type WorkerCapabilitiesResult = {
   transcodeWorkerCapabilities?: TranscodeWorkerCapabilities | null;
 };
 
-type SshHostCapabilitiesResult = {
-  transcodeSshHostProbe?: {
-    capabilities: TranscodeWorkerCapabilities | null;
-  } | null;
-};
-
 const pickWorkerCapabilities = (data: WorkerCapabilitiesResult | undefined) =>
   data?.transcodeWorkerCapabilities ?? null;
-
-const pickSshHostCapabilities = (data: SshHostCapabilitiesResult | undefined) =>
-  data?.transcodeSshHostProbe?.capabilities ?? null;
 
 /** Product names, shown as they are in every language. */
 const VENDOR_NAMES: Partial<Record<TranscodeWorkerGpuVendor, string>> = {
@@ -219,31 +208,6 @@ export function TranscodeWorkerCapabilitiesDialog({
       variableName="workerId"
       id={worker.id}
       pick={pickWorkerCapabilities}
-      onClose={onClose}
-    />
-  );
-}
-
-/**
- * What an SSH host's ffmpeg reported when it was last tested, read only when
- * the dialog opens.
- */
-export function TranscodeSshHostCapabilitiesDialog({
-  host,
-  onClose,
-}: {
-  host: TranscodeSshHost;
-  onClose: () => void;
-}) {
-  const t = useTranslate();
-  return (
-    <TranscodeCapabilitiesDialog
-      name={host.name}
-      help={t("transcoding.sshHosts.capabilitiesHelp")}
-      query={transcodeSshHostCapabilitiesQuery}
-      variableName="sshHostId"
-      id={host.id}
-      pick={pickSshHostCapabilities}
       onClose={onClose}
     />
   );

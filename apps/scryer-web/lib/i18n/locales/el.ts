@@ -7529,10 +7529,6 @@ const el: LocaleDictionary = {
     "Η κωδικοποίηση αποτύγχανε επανειλημμένα: ο προσωρινός χώρος του εργάτη δεν επαρκούσε.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "Η κωδικοποίηση αποτύγχανε επανειλημμένα: ο ίδιος ο εργάτης απέτυχε κατά την εκτέλεση.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "Η κωδικοποίηση αποτύγχανε επανειλημμένα: το ffmpeg του κεντρικού υπολογιστή δεν σημείωσε πρόοδο για πολύ ώρα.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "Η κωδικοποίηση αποτύγχανε επανειλημμένα: ο προσωρινός φάκελος διακωδικοποίησης του Scryer γέμισε.",
   "transcoding.job.reason.passRefused":
     "Ο εργάτης αρνήθηκε να εκτελέσει την κωδικοποίηση.",
   "transcoding.job.reason.workerRefused": "Ο εργάτης δεν δέχτηκε την εργασία.",
@@ -7734,12 +7730,6 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Αναμονή για προηγούμενες εργασίες.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Αναμονή για επανασύνδεση του εργάτη της.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Αναμονή για νέα εκτέλεση. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Αναμονή για νέα εκτέλεση: η τελευταία εκτέλεσή της σε κεντρικό υπολογιστή SSH δεν μπόρεσε να ξεκινήσει ή έχασε τη σύνδεση με τον υπολογιστή.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Αναμονή για κεντρικό υπολογιστή που μπορεί να διαβάσει την πηγή της. Οι κεντρικοί υπολογιστές SSH που δεν μπορούν να ανοίξουν προώθηση εκτελούν μόνο εργασίες των οποίων η πηγή είναι αντιστοιχισμένη σε αυτούς.",
   "transcoding.job.reason.notWorthEncoding":
     "Η διακωδικοποίηση δεν είναι μικρότερη από το πρωτότυπο, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
   "transcoding.job.reason.outputRejected":
@@ -16597,7 +16587,7 @@ const el: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "Ο κεντρικός υπολογιστής δεν βρήκε εργάτη σε αυτή τη διαδρομή.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "Ο εργάτης σε αυτή τη διαδρομή δεν μπορεί να εκτελεστεί στον κεντρικό υπολογιστή: δεν είναι εκτελέσιμος ή είναι φτιαγμένος για άλλη αρχιτεκτονική.",
+    "Ο εργάτης σε αυτή τη διαδρομή δεν μπορεί να εκτελεστεί στον κεντρικό υπολογιστή: δεν βρέθηκε ή δεν είναι εκτελέσιμος, ή είναι φτιαγμένος για άλλη αρχιτεκτονική.",
   "transcoding.refusal.sshWorkerUsage":
     "Ο εργάτης δεν δέχτηκε τη γραμμή εντολών του Scryer. Ίσως είναι πολύ παλιός για να τρέξει μέσω SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16623,69 +16613,12 @@ const el: LocaleDictionary = {
     "Ο κεντρικός υπολογιστής δεν αποδέχτηκε τον χρήστη και το κλειδί του proxy.",
   "transcoding.refusal.sshHostExecRefused":
     "Ο κεντρικός υπολογιστής αρνήθηκε να εκτελέσει την εντολή.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "Ο κεντρικός υπολογιστής αρνήθηκε την προώθηση θύρας.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "Η προώθηση θύρας δεν άνοιξε εγκαίρως.",
   "transcoding.refusal.sshHostChannelClosed":
     "Ο κεντρικός υπολογιστής έκλεισε την εντολή πριν ολοκληρωθεί.",
   "transcoding.refusal.sshHostConnectionLost":
     "Η σύνδεση με τον κεντρικό υπολογιστή χάθηκε.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "Δεν βρέθηκε το ffmpeg στη ρυθμισμένη διαδρομή.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "Η διαδρομή του ffmpeg υπάρχει αλλά δεν μπορεί να εκτελεστεί.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "Το ffmpeg τερματίστηκε με κατάσταση εξόδου {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "Το ffmpeg τερματίστηκε από το σήμα {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion": "Το ffmpeg δεν ανέφερε έκδοση.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "Μια δοκιμαστική εντολή εκτύπωσε περισσότερα από {{max}} byte.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "Η δοκιμή δεν ολοκληρώθηκε μέσα σε {{seconds}} δευτερόλεπτα.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "Ο προσωρινός φάκελος δεν υπάρχει στον κεντρικό υπολογιστή.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Το Scryer δεν μπορεί να γράψει στον προσωρινό φάκελο του κεντρικού υπολογιστή.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "Ο προσωρινός φάκελος δεν πρέπει να περιέχει % ή χαρακτήρες ελέγχου.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Το Scryer δεν μπόρεσε να επιβεβαιώσει ότι μπορεί να δημιουργεί αρχεία στον προσωρινό φάκελο του κεντρικού υπολογιστή.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "Το ffmpeg του κεντρικού υπολογιστή είναι πολύ παλιό για διακωδικοποίηση ή η έκδοσή του δεν μπορεί να διαβαστεί.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "Το κέλυφος σύνδεσης του κεντρικού υπολογιστή δεν εκτέλεσε καθαρά μια δοκιμαστική εντολή. Πρέπει να είναι κέλυφος POSIX του οποίου τα αρχεία εκκίνησης δεν εκτυπώνουν τίποτα.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "Η διακωδικοποίηση SSH υποστηρίζει μόνο Linux και άλλους κεντρικούς υπολογιστές POSIX. Οι κεντρικοί υπολογιστές Windows δεν υποστηρίζονται ακόμα.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Το Scryer δεν μπόρεσε να γράψει την έξοδο που επέστρεψε το ffmpeg του κεντρικού υπολογιστή, οπότε η εκτέλεση διακόπηκε.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "Δεν ήταν δυνατό το άνοιγμα του φακέλου εκτέλεσης της εργασίας στον κεντρικό υπολογιστή.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Το Scryer δεν μπόρεσε να καταγράψει το ffmpeg της εκτέλεσης στον προσωρινό φάκελο του κεντρικού υπολογιστή, οπότε η εκτέλεση διακόπηκε πριν ξεκινήσει.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "Μια εντολή στον κεντρικό υπολογιστή δεν ολοκληρώθηκε εγκαίρως.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "Μια εντολή στον κεντρικό υπολογιστή έδωσε απάντηση που το Scryer δεν μπόρεσε να διαβάσει.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "Μια διεργασία εκτελείται ακόμα με το αναγνωριστικό που κατέγραψε μια προηγούμενη εκτέλεση, και το Scryer δεν μπορεί να επιβεβαιώσει ότι είναι το ffmpeg εκείνης της εκτέλεσης. Αφέθηκε ανέγγιχτη, και καμία εκτέλεση δεν ξεκινά στον κεντρικό υπολογιστή μέχρι να τερματιστεί.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "Το ffmpeg μιας προηγούμενης εκτέλεσης εκτελείται ακόμα στον κεντρικό υπολογιστή και δεν σταμάτησε όταν του ζητήθηκε.",
-  "transcoding.refusal.sshHostScratchLow":
-    "Ο προσωρινός φάκελος του κεντρικού υπολογιστή έχει λιγότερο ελεύθερο χώρο από όσο χρειάζεται μια εκτέλεση. Η εργασία περιμένει μέχρι να ελευθερωθεί χώρος.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "Ο προσωρινός φάκελος του κεντρικού υπολογιστή έμεινε με λίγο χώρο κατά την εκτέλεση, οπότε η εκτέλεση διακόπηκε.",
-  "transcoding.refusal.sshHostRunStalled":
-    "Το ffmpeg του κεντρικού υπολογιστή δεν σημείωσε πρόοδο για πολύ ώρα, οπότε η εκτέλεση διακόπηκε.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "Ο κεντρικός υπολογιστής δεν μπόρεσε να διαβάσει την πηγή μέσω της σύνδεσης SSH.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "Η αντιστοιχισμένη πηγή στον κεντρικό υπολογιστή δεν είναι το ίδιο αρχείο που έχει το Scryer, οπότε η πηγή διαβάστηκε μέσω της σύνδεσης SSH.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "Η αντιστοιχισμένη πηγή δεν μπόρεσε να διαβαστεί στον κεντρικό υπολογιστή, οπότε η πηγή διαβάστηκε μέσω της σύνδεσης SSH.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Αυτό το αποτέλεσμα αποθηκεύτηκε πριν υπάρξουν οι έλεγχοι ετοιμότητας. Δοκιμάστε ξανά τον κεντρικό υπολογιστή.",
   "transcoding.mappings.open": "Αντιστοιχίσεις αποθήκευσης",
   "transcoding.mappings.title": "Αντιστοιχίσεις αποθήκευσης για {{name}}",
   "transcoding.mappings.help":
@@ -16749,9 +16682,6 @@ const el: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Προσωρινός φάκελος",
   "transcoding.sshHosts.scratchDirHelp":
     "Φάκελος στον κεντρικό υπολογιστή όπου οι κωδικοποιήσεις γράφουν την έξοδό τους.",
-  "transcoding.sshHosts.workerPathMissing": "Δεν υπάρχει διαδρομή εργάτη",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Εισαγάγετε τη διαδρομή του εργάτη, ώστε το Scryer να μπορεί να τον ξεκινήσει σε αυτόν τον κεντρικό υπολογιστή.",
   "transcoding.sshHosts.workerNotStarted": "Δεν ξεκίνησε ακόμη",
   "transcoding.sshHosts.workerStartingAgainAt": "Ξεκινά ξανά στις {{time}}.",
   "transcoding.sshHosts.resetWorkerKey": "Επαναφορά κλειδιού εργάτη",
@@ -16764,40 +16694,6 @@ const el: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Αφαίρεση {{name}};",
   "transcoding.sshHosts.removeHelp":
     "Ο κεντρικός υπολογιστής και οι αντιστοιχίσεις αποθήκευσής του φεύγουν από αυτή τη λίστα. Τίποτα δεν αλλάζει στον κεντρικό υπολογιστή.",
-  "transcoding.sshHosts.test": "Δοκιμή",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Τι ανέφερε το ffmpeg αυτού του κεντρικού υπολογιστή στην τελευταία δοκιμή: το build του, τις λίστες και τις επιλογές κωδικοποιητή. Το υλικό δεν ελέγχεται σε κεντρικούς υπολογιστές SSH.",
-  "transcoding.sshHosts.neverTested": "Δεν έχει δοκιμαστεί ακόμα.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Δεν μπορεί να ανοίξει προώθηση στη διεύθυνση loopback του ({{address}}), οπότε εκτελεί μόνο εργασίες των οποίων η πηγή είναι αντιστοιχισμένη σε αυτόν. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "Ο διακομιστής SSH του αρνήθηκε την προώθηση: ελέγξτε ότι το AllowTcpForwarding επιτρέπει απομακρυσμένη προώθηση για αυτόν τον χρήστη.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Η τελευταία δοκιμή πέτυχε {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Η τελευταία δοκιμή απέτυχε {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "Δεν ήταν δυνατός ο έλεγχος του προσωρινού φακέλου.",
-  "transcoding.sshHosts.readiness.title": "Έλεγχοι ετοιμότητας",
-  "transcoding.sshHosts.readiness.notChecked": "Δεν ελέγχθηκε",
-  "transcoding.sshHosts.readiness.connection": "Σύνδεση",
-  "transcoding.sshHosts.readiness.connected": "Συνδέθηκε",
-  "transcoding.sshHosts.readiness.notConnected": "Δεν συνδέθηκε",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Δεν βρέθηκε",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Κωδικοποιητές βίντεο στη λίστα: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Κανένας κωδικοποιητής βίντεο στη λίστα.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Λίστες που δεν διαβάστηκαν: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "Ελεύθερος προσωρινός χώρος",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} ελεύθερα, κατώτατο όριο {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} ελεύθερα, κάτω από το κατώτατο όριο των {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread":
-    "Δεν ήταν δυνατή η ανάγνωση",
 };
 
 export default el;

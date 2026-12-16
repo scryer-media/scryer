@@ -7371,10 +7371,6 @@ const nb: LocaleDictionary = {
     "Kodingen mislyktes gjentatte ganger: arbeideren fikk lite midlertidig plass.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "Kodingen mislyktes gjentatte ganger: selve arbeideren feilet mens den kjørte den.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "Kodingen mislyktes gjentatte ganger: ffmpeg på verten gjorde ingen fremdrift på for lenge.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "Kodingen mislyktes gjentatte ganger: den midlertidige omkodingsmappen til Scryer gikk tom for plass.",
   "transcoding.job.reason.passRefused": "Arbeideren nektet å kjøre kodingen.",
   "transcoding.job.reason.workerRefused": "Arbeideren ville ikke ta jobben.",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -7572,12 +7568,6 @@ const nb: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Venter på tidligere jobber.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Venter på at arbeideren skal koble til igjen.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Venter på å kjøre igjen. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Venter på å kjøre igjen: den siste kjøringen på en SSH-vert kunne ikke starte eller mistet verten.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Venter på en vert som kan lese kilden. SSH-verter som ikke kan åpne en videresending, kjører bare jobber der kilden er tilordnet hos dem.",
   "transcoding.job.reason.notWorthEncoding":
     "Omkodingen er ikke mindre enn originalen, så den ble ikke lagt til i biblioteket.",
   "transcoding.job.reason.outputRejected":
@@ -16257,7 +16247,7 @@ const nb: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "Verten fant ingen arbeider på den stien.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "Arbeideren på den stien kan ikke kjøres på verten: den er ikke kjørbar, eller den er bygget for en annen arkitektur.",
+    "Arbeideren på den stien kan ikke kjøres på verten: den ble ikke funnet eller er ikke kjørbar, eller den er bygget for en annen arkitektur.",
   "transcoding.refusal.sshWorkerUsage":
     "Arbeideren godtok ikke Scryers kommandolinje. Den kan være for gammel til å kjøre over SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16282,69 +16272,12 @@ const nb: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed":
     "Verten godtok ikke brukeren og nøkkelen til proxyen.",
   "transcoding.refusal.sshHostExecRefused": "Verten nektet å kjøre kommandoen.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "Verten nektet å videresende en port.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "Portvideresendingen åpnet seg ikke i tide.",
   "transcoding.refusal.sshHostChannelClosed":
     "Verten lukket kommandoen før den var ferdig.",
   "transcoding.refusal.sshHostConnectionLost":
     "Tilkoblingen til verten ble brutt.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "Fant ikke ffmpeg på den konfigurerte stien.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "ffmpeg-stien finnes, men kan ikke kjøres.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg avsluttet med avslutningsstatus {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg ble stoppet av signal {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg oppga ingen versjon.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "En testkommando skrev ut mer enn {{max}} byte.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "Testen ble ikke ferdig innen {{seconds}} sekunder.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "Den midlertidige mappen finnes ikke på verten.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer kan ikke skrive til den midlertidige mappen på verten.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "Den midlertidige mappen kan ikke inneholde % eller kontrolltegn.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer kunne ikke bekrefte at det kan opprette filer i den midlertidige mappen på verten.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "ffmpeg på verten er for gammel for omkoding, eller utgivelsen kan ikke leses.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "Påloggingsskallet på verten kjørte ikke en testkommando rent. Det må være et POSIX-skall der oppstartsfilene ikke skriver ut noe.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "SSH-omkoding støtter bare Linux og andre POSIX-verter. Windows-verter støttes ikke ennå.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer kunne ikke skrive resultatet ffmpeg på verten sendte tilbake, så kjøringen ble stoppet.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "Kjøringsmappen til jobben på verten kunne ikke åpnes.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer kunne ikke registrere kjøringens ffmpeg i den midlertidige mappen på verten, så kjøringen ble stoppet før den begynte.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "En kommando på verten ble ikke ferdig i tide.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "En kommando på verten ga et svar Scryer ikke kunne lese.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "En prosess kjører fortsatt under ID-en en tidligere kjøring registrerte, og Scryer kan ikke bekrefte at det er ffmpeg fra den kjøringen. Den ble latt i fred, og ingen kjøring starter på verten før den avsluttes.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "ffmpeg fra en tidligere kjøring kjører fortsatt på verten og stoppet ikke da den ble bedt om det.",
-  "transcoding.refusal.sshHostScratchLow":
-    "Den midlertidige mappen på verten har mindre ledig plass enn en kjøring trenger. Jobben venter til det frigjøres plass.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "Den midlertidige mappen på verten gikk tom for plass under kjøringen, så kjøringen ble stoppet.",
-  "transcoding.refusal.sshHostRunStalled":
-    "ffmpeg på verten gjorde ingen fremdrift på for lenge, så kjøringen ble stoppet.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "Verten kunne ikke lese kilden gjennom SSH-tilkoblingen.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "Den tilordnede kilden på verten er ikke den samme filen som Scryer har, så kilden ble lest gjennom SSH-tilkoblingen i stedet.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "Den tilordnede kilden kunne ikke leses på verten, så kilden ble lest gjennom SSH-tilkoblingen i stedet.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Dette resultatet ble lagret før beredskapssjekkene fantes. Test verten igjen.",
   "transcoding.mappings.open": "Lagringstilordninger",
   "transcoding.mappings.title": "Lagringstilordninger for {{name}}",
   "transcoding.mappings.help":
@@ -16407,9 +16340,6 @@ const nb: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Midlertidig mappe",
   "transcoding.sshHosts.scratchDirHelp":
     "En mappe på verten der kodinger skriver resultatet sitt.",
-  "transcoding.sshHosts.workerPathMissing": "Ingen sti til arbeideren",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Angi stien til arbeideren slik at Scryer kan starte den på denne verten.",
   "transcoding.sshHosts.workerNotStarted": "Ikke startet ennå",
   "transcoding.sshHosts.workerStartingAgainAt": "Starter igjen kl. {{time}}.",
   "transcoding.sshHosts.resetWorkerKey": "Tilbakestill arbeiderens nøkkel",
@@ -16422,40 +16352,6 @@ const nb: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Fjerne {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Verten og lagringstilordningene dens forsvinner fra denne listen. Ingenting på verten endres.",
-  "transcoding.sshHosts.test": "Test",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Hva ffmpeg på denne verten rapporterte da den sist ble testet: bygget, listene og koderalternativene. Maskinvare testes ikke på SSH-verter.",
-  "transcoding.sshHosts.neverTested": "Ikke testet ennå.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Kan ikke åpne en videresending på loopback-adressen ({{address}}), så den kjører bare jobber der kilden er tilordnet på den. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "SSH-serveren nektet videresendingen: sjekk at AllowTcpForwarding tillater ekstern videresending for denne brukeren.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Siste test besto {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Siste test mislyktes {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "Den midlertidige mappen kunne ikke sjekkes.",
-  "transcoding.sshHosts.readiness.title": "Beredskapssjekker",
-  "transcoding.sshHosts.readiness.notChecked": "Ikke sjekket",
-  "transcoding.sshHosts.readiness.connection": "Tilkobling",
-  "transcoding.sshHosts.readiness.connected": "Tilkoblet",
-  "transcoding.sshHosts.readiness.notConnected": "Ikke tilkoblet",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Ikke funnet",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Videokodere oppført: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Ingen videokodere oppført.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Lister som ikke ble lest: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace":
-    "Ledig plass i midlertidig mappe",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} ledig, minimum {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} ledig, under minimumet på {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Kunne ikke leses",
 };
 
 export default nb;

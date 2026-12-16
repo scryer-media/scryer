@@ -7715,10 +7715,6 @@ const it: LocaleDictionary = {
     "La codifica ha continuato a fallire: lo spazio temporaneo del worker stava finendo.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "La codifica ha continuato a fallire: il worker stesso si è guastato durante l'esecuzione.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "La codifica ha continuato a fallire: il ffmpeg dell'host non ha fatto progressi troppo a lungo.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "La codifica ha continuato a fallire: la cartella temporanea di transcodifica di Scryer ha esaurito lo spazio.",
   "transcoding.job.reason.passRefused":
     "Il worker si è rifiutato di eseguire la codifica.",
   "transcoding.job.reason.workerRefused":
@@ -7922,12 +7918,6 @@ const it: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "In attesa dei lavori precedenti.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "In attesa che il suo worker si riconnetta.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "In attesa di essere eseguito di nuovo. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "In attesa di essere eseguito di nuovo: l'ultima esecuzione su un host SSH non è potuta partire o ha perso l'host.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "In attesa di un host in grado di leggerne la sorgente. Gli host SSH che non possono aprire un inoltro eseguono solo i lavori la cui sorgente è mappata su di essi.",
   "transcoding.job.reason.notWorthEncoding":
     "La transcodifica non è più piccola dell'originale, quindi non è stata aggiunta alla libreria.",
   "transcoding.job.reason.outputRejected":
@@ -16454,7 +16444,7 @@ const it: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "L'host non ha trovato alcun worker in quel percorso.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "Il worker in quel percorso non può essere eseguito sull'host: non è eseguibile o è compilato per un'altra architettura.",
+    "Il worker in quel percorso non può essere eseguito sull'host: non è stato trovato o non è eseguibile, oppure è compilato per un'altra architettura.",
   "transcoding.refusal.sshWorkerUsage":
     "Il worker non ha accettato la riga di comando di Scryer. Potrebbe essere troppo vecchio per funzionare tramite SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16480,70 +16470,12 @@ const it: LocaleDictionary = {
     "L'host non ha accettato l'utente e la chiave del proxy.",
   "transcoding.refusal.sshHostExecRefused":
     "L'host ha rifiutato di eseguire il comando.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "L'host ha rifiutato di inoltrare una porta.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "L'inoltro della porta non si è aperto in tempo.",
   "transcoding.refusal.sshHostChannelClosed":
     "L'host ha chiuso il comando prima che terminasse.",
   "transcoding.refusal.sshHostConnectionLost":
     "La connessione all'host è stata persa.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "ffmpeg non è stato trovato nel percorso configurato.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "Il percorso di ffmpeg esiste, ma non può essere eseguito.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg è terminato con il codice di uscita {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg è stato fermato dal segnale {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion":
-    "ffmpeg non ha riportato alcuna versione.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "Un comando di test ha stampato più di {{max}} byte.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "Il test non è terminato entro {{seconds}} secondi.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "La cartella di lavoro non esiste sull'host.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer non può scrivere nella cartella di lavoro sull'host.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "La cartella di lavoro non deve contenere % né caratteri di controllo.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer non ha potuto confermare di poter creare file nella cartella di lavoro sull'host.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "Il ffmpeg dell'host è troppo vecchio per la transcodifica, oppure non se ne riesce a leggere la versione.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "La shell di login dell'host non ha eseguito correttamente un comando di prova. Deve essere una shell POSIX i cui file di avvio non stampano nulla.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "La transcodifica via SSH supporta solo Linux e altri host POSIX. Gli host Windows non sono ancora supportati.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer non è riuscito a scrivere l'output restituito dal ffmpeg dell'host, quindi l'esecuzione è stata interrotta.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "Non è stato possibile aprire la cartella di esecuzione del lavoro sull'host.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer non è riuscito a registrare il ffmpeg dell'esecuzione nella cartella temporanea dell'host, quindi l'esecuzione è stata interrotta prima di iniziare.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "Un comando sull'host non è terminato in tempo.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "Un comando sull'host ha dato una risposta che Scryer non è riuscito a leggere.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "Un processo è ancora in esecuzione con l'ID registrato da un'esecuzione precedente e Scryer non può confermare che sia il ffmpeg di quell'esecuzione. È stato lasciato com'è e nessuna esecuzione parte sull'host finché non termina.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "Il ffmpeg di un'esecuzione precedente è ancora in esecuzione sull'host e non si è fermato quando richiesto.",
-  "transcoding.refusal.sshHostScratchLow":
-    "La cartella temporanea dell'host ha meno spazio libero di quanto serva a un'esecuzione. Il lavoro attende che si liberi spazio.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "La cartella temporanea dell'host ha esaurito lo spazio durante l'esecuzione, quindi l'esecuzione è stata interrotta.",
-  "transcoding.refusal.sshHostRunStalled":
-    "Il ffmpeg dell'host non ha fatto progressi troppo a lungo, quindi l'esecuzione è stata interrotta.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "L'host non è riuscito a leggere la sorgente tramite la connessione SSH.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "La sorgente mappata sull'host non è lo stesso file di Scryer, quindi la sorgente è stata letta tramite la connessione SSH.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "Non è stato possibile leggere la sorgente mappata sull'host, quindi la sorgente è stata letta tramite la connessione SSH.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Questo risultato è stato salvato prima che esistessero i controlli di disponibilità. Prova di nuovo l'host.",
   "transcoding.mappings.open": "Mappature di archiviazione",
   "transcoding.mappings.title": "Mappature di archiviazione di {{name}}",
   "transcoding.mappings.help":
@@ -16606,9 +16538,6 @@ const it: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Cartella di lavoro",
   "transcoding.sshHosts.scratchDirHelp":
     "Una cartella sull'host in cui le codifiche scrivono il loro output.",
-  "transcoding.sshHosts.workerPathMissing": "Nessun percorso del worker",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Inserisci il percorso del worker perché Scryer possa avviarlo su questo host.",
   "transcoding.sshHosts.workerNotStarted": "Non ancora avviato",
   "transcoding.sshHosts.workerStartingAgainAt": "Si riavvia alle {{time}}.",
   "transcoding.sshHosts.resetWorkerKey": "Reimposta la chiave del worker",
@@ -16621,40 +16550,6 @@ const it: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Rimuovere {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "L'host e le sue mappature di archiviazione escono da questo elenco. Sull'host non cambia nulla.",
-  "transcoding.sshHosts.test": "Prova",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Ciò che ffmpeg su questo host ha riportato all'ultimo test: build, elenchi e opzioni degli encoder. Sugli host SSH l'hardware non viene sondato.",
-  "transcoding.sshHosts.neverTested": "Non ancora provato.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Non può aprire un inoltro sul suo indirizzo di loopback ({{address}}), quindi esegue solo i lavori la cui sorgente è mappata su di esso. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "Il suo server SSH ha rifiutato l'inoltro: verifica che AllowTcpForwarding consenta l'inoltro remoto a questo utente.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Ultimo test superato {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Ultimo test non riuscito {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "Non è stato possibile controllare la cartella di lavoro.",
-  "transcoding.sshHosts.readiness.title": "Controlli di disponibilità",
-  "transcoding.sshHosts.readiness.notChecked": "Non controllato",
-  "transcoding.sshHosts.readiness.connection": "Connessione",
-  "transcoding.sshHosts.readiness.connected": "Connesso",
-  "transcoding.sshHosts.readiness.notConnected": "Non connesso",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Non trovato",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Encoder video elencati: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Nessun encoder video elencato.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Elenchi non letti: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace":
-    "Spazio libero nella cartella temporanea",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} liberi, soglia {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} liberi, sotto la soglia di {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Impossibile leggerlo",
 };
 
 export default it;

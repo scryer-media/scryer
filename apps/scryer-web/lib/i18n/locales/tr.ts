@@ -7238,10 +7238,6 @@ const tr: LocaleDictionary = {
     "Kodlama sürekli başarısız oldu: çalışanın geçici alanı azaldı.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "Kodlama sürekli başarısız oldu: çalışanın kendisi çalıştırırken başarısız oldu.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "Kodlama sürekli başarısız oldu: ana makinedeki ffmpeg çok uzun süre ilerleme kaydetmedi.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "Kodlama sürekli başarısız oldu: Scryer'ın dönüştürme geçici klasöründe yer kalmadı.",
   "transcoding.job.reason.passRefused":
     "Çalışan kodlamayı çalıştırmayı reddetti.",
   "transcoding.job.reason.workerRefused": "Çalışan işi almadı.",
@@ -7439,12 +7435,6 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Önceki işler bekleniyor.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Çalışanının yeniden bağlanması bekleniyor.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Yeniden çalışmak için bekliyor. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Yeniden çalışmak için bekliyor: bir SSH ana makinesindeki son çalıştırması başlayamadı veya ana makineyle bağlantıyı kaybetti.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Kaynağını okuyabilen bir ana makine bekleniyor. Yönlendirme açamayan SSH ana makineleri yalnızca kaynağı kendilerinde eşlenmiş işleri çalıştırır.",
   "transcoding.job.reason.notWorthEncoding":
     "Dönüştürülen dosya özgün dosyadan küçük değil, bu yüzden kitaplığa eklenmedi.",
   "transcoding.job.reason.outputRejected":
@@ -15980,7 +15970,7 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "Ana makine o yolda bir çalışan bulamadı.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "O yoldaki çalışan ana makinede çalışamıyor: yürütülebilir değil ya da başka bir mimari için derlenmiş.",
+    "O yoldaki çalışan ana makinede çalışamıyor: bulunamadı ya da yürütülebilir değil veya başka bir mimari için derlenmiş.",
   "transcoding.refusal.sshWorkerUsage":
     "Çalışan, Scryer'ın komut satırını kabul etmedi. SSH üzerinden çalışmak için fazla eski olabilir.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16006,68 +15996,11 @@ const tr: LocaleDictionary = {
     "Ana makine proksinin kullanıcısını ve anahtarını kabul etmedi.",
   "transcoding.refusal.sshHostExecRefused":
     "Ana makine komutu çalıştırmayı reddetti.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "Ana makine bir bağlantı noktasını yönlendirmeyi reddetti.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "Bağlantı noktası yönlendirmesi zamanında açılmadı.",
   "transcoding.refusal.sshHostChannelClosed":
     "Ana makine komutu bitmeden kapattı.",
   "transcoding.refusal.sshHostConnectionLost": "Ana makineyle bağlantı koptu.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "Yapılandırılan yolda ffmpeg bulunamadı.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "ffmpeg yolu var ancak çalıştırılamıyor.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg şu çıkış durumuyla sona erdi: {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg şu sinyalle durduruldu: {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg sürüm bildirmedi.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "Bir test komutu {{max}} bayttan fazla çıktı yazdı.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "Test {{seconds}} saniye içinde bitmedi.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "Geçici klasör ana makinede yok.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer ana makinedeki geçici klasöre yazamıyor.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "Geçici klasör % veya denetim karakterleri içermemelidir.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer ana makinedeki geçici klasörde dosya oluşturabildiğini doğrulayamadı.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "Ana makinenin ffmpeg'i dönüştürme için çok eski veya sürümü okunamıyor.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "Ana makinenin oturum kabuğu bir test komutunu temiz biçimde çalıştırmadı. Başlangıç dosyaları hiçbir şey yazdırmayan bir POSIX kabuğu olmalıdır.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "SSH ile dönüştürme yalnızca Linux ve diğer POSIX ana makinelerini destekler. Windows ana makineleri henüz desteklenmiyor.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer ana makinenin ffmpeg'inin geri gönderdiği çıktıyı yazamadı, bu yüzden çalıştırma durduruldu.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "İşin ana makinedeki çalıştırma klasörü açılamadı.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer çalıştırmanın ffmpeg'ini ana makinenin geçici klasörüne kaydedemedi, bu yüzden çalıştırma başlamadan durduruldu.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "Ana makinedeki bir komut zamanında bitmedi.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "Ana makinedeki bir komut Scryer'ın okuyamadığı bir yanıt verdi.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "Önceki bir çalıştırmanın kaydettiği kimlikle hâlâ bir süreç çalışıyor ve Scryer onun o çalıştırmanın ffmpeg'i olduğunu doğrulayamıyor. Süreç olduğu gibi bırakıldı ve o bitene kadar ana makinede hiçbir çalıştırma başlamaz.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "Önceki bir çalıştırmanın ffmpeg'i ana makinede hâlâ çalışıyor ve durması söylendiğinde durmadı.",
-  "transcoding.refusal.sshHostScratchLow":
-    "Ana makinenin geçici klasöründe bir çalıştırmanın ihtiyacından daha az boş alan var. İş, alan açılana kadar bekler.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "Çalıştırma sırasında ana makinenin geçici klasöründe alan azaldı, bu yüzden çalıştırma durduruldu.",
-  "transcoding.refusal.sshHostRunStalled":
-    "Ana makinenin ffmpeg'i çok uzun süre ilerleme kaydetmedi, bu yüzden çalıştırma durduruldu.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "Ana makine kaynağı SSH bağlantısı üzerinden okuyamadı.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "Ana makinedeki eşlenmiş kaynak Scryer'ın tuttuğu dosyayla aynı değil, bu yüzden kaynak bunun yerine SSH bağlantısı üzerinden okundu.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "Eşlenmiş kaynak ana makinede okunamadı, bu yüzden kaynak bunun yerine SSH bağlantısı üzerinden okundu.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Bu sonuç, hazırlık denetimleri var olmadan önce kaydedildi. Ana makineyi yeniden test edin.",
   "transcoding.mappings.open": "Depolama eşlemeleri",
   "transcoding.mappings.title": "Depolama eşlemeleri: {{name}}",
   "transcoding.mappings.help":
@@ -16131,9 +16064,6 @@ const tr: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Geçici klasör",
   "transcoding.sshHosts.scratchDirHelp":
     "Ana makinede kodlamaların çıktılarını yazdığı klasör.",
-  "transcoding.sshHosts.workerPathMissing": "Çalışan yolu yok",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Scryer'ın çalışanı bu ana bilgisayarda başlatabilmesi için çalışan yolunu girin.",
   "transcoding.sshHosts.workerNotStarted": "Henüz başlatılmadı",
   "transcoding.sshHosts.workerStartingAgainAt":
     "{{time}} saatinde yeniden başlar.",
@@ -16146,38 +16076,6 @@ const tr: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Kaldırılsın mı: {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Ana makine ve depolama eşlemeleri bu listeden çıkar. Ana makinede hiçbir şey değişmez.",
-  "transcoding.sshHosts.test": "Test et",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Bu ana makinenin ffmpeg'inin son testte bildirdikleri: derlemesi, listeleri ve kodlayıcı seçenekleri. SSH ana makinelerinde donanım yoklanmaz.",
-  "transcoding.sshHosts.neverTested": "Henüz test edilmedi.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Geri döngü adresinde ({{address}}) yönlendirme açılamıyor, bu yüzden yalnızca kaynağı bu ana makinede eşlenmiş işleri çalıştırır. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "SSH sunucusu yönlendirmeyi reddetti: AllowTcpForwarding ayarının bu kullanıcı için uzak yönlendirmeye izin verdiğini denetleyin.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Son test başarılı ({{time}}): {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Son test başarısız ({{time}}): {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked": "Geçici klasör denetlenemedi.",
-  "transcoding.sshHosts.readiness.title": "Hazırlık denetimleri",
-  "transcoding.sshHosts.readiness.notChecked": "Denetlenmedi",
-  "transcoding.sshHosts.readiness.connection": "Bağlantı",
-  "transcoding.sshHosts.readiness.connected": "Bağlı",
-  "transcoding.sshHosts.readiness.notConnected": "Bağlı değil",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Bulunamadı",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Listelenen video kodlayıcıları: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Listelenen video kodlayıcısı yok.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Okunmayan listeler: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "Geçici alandaki boş yer",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} boş, alt sınır {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} boş, alt sınırın ({{floor}}) altında",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Okunamadı",
 };
 
 export default tr;

@@ -7710,10 +7710,6 @@ const de: LocaleDictionary = {
     "Die Kodierung ist wiederholt fehlgeschlagen: Im Arbeitsordner des Workers wurde der Platz knapp.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "Die Kodierung ist wiederholt fehlgeschlagen: Der Worker selbst ist dabei ausgefallen.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "Die Kodierung ist wiederholt fehlgeschlagen: Das ffmpeg des Hosts kam zu lange nicht voran.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "Die Kodierung ist wiederholt fehlgeschlagen: Im Scryer-Arbeitsordner für Transkodierungen ist kein Platz mehr.",
   "transcoding.job.reason.passRefused":
     "Der Worker hat die Kodierung abgelehnt.",
   "transcoding.job.reason.workerRefused":
@@ -7918,12 +7914,6 @@ const de: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Wartet auf frühere Aufträge.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Wartet, bis sich sein Worker wieder verbindet.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Wartet auf einen neuen Lauf. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Wartet auf einen neuen Lauf: Der letzte Lauf auf einem SSH-Host konnte nicht starten oder hat den Host verloren.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Wartet auf einen Host, der die Quelle lesen kann. SSH-Hosts, die keine Weiterleitung öffnen können, führen nur Aufträge aus, deren Quelle auf ihnen zugeordnet ist.",
   "transcoding.job.reason.notWorthEncoding":
     "Die transkodierte Datei ist nicht kleiner als das Original und wurde daher nicht in die Bibliothek aufgenommen.",
   "transcoding.job.reason.outputRejected":
@@ -16451,7 +16441,7 @@ const de: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "Der Host hat unter diesem Pfad keinen Worker gefunden.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "Der Worker unter diesem Pfad kann auf dem Host nicht laufen: Er ist nicht ausführbar oder für eine andere Architektur gebaut.",
+    "Der Worker unter diesem Pfad kann auf dem Host nicht laufen: Er wurde nicht gefunden oder ist nicht ausführbar, oder er ist für eine andere Architektur gebaut.",
   "transcoding.refusal.sshWorkerUsage":
     "Der Worker hat die Befehlszeile von Scryer nicht angenommen. Er ist vielleicht zu alt, um über SSH zu laufen.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16478,70 +16468,12 @@ const de: LocaleDictionary = {
     "Der Host hat Benutzer und Schlüssel des Proxys nicht akzeptiert.",
   "transcoding.refusal.sshHostExecRefused":
     "Der Host hat das Ausführen des Befehls abgelehnt.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "Der Host hat das Weiterleiten eines Ports abgelehnt.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "Die Port-Weiterleitung wurde nicht rechtzeitig geöffnet.",
   "transcoding.refusal.sshHostChannelClosed":
     "Der Host hat den Befehl beendet, bevor er fertig war.",
   "transcoding.refusal.sshHostConnectionLost":
     "Die Verbindung zum Host ist abgebrochen.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "ffmpeg wurde unter dem eingestellten Pfad nicht gefunden.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "Der ffmpeg-Pfad existiert, lässt sich aber nicht ausführen.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg wurde mit Exit-Status {{status}} beendet.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg wurde durch das Signal {{signal}} beendet.",
-  "transcoding.refusal.sshHostFfmpegNoVersion":
-    "ffmpeg hat keine Version gemeldet.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "Ein Testbefehl hat mehr als {{max}} Bytes ausgegeben.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "Der Test wurde nicht innerhalb von {{seconds}} Sekunden fertig.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "Der Arbeitsordner existiert auf dem Host nicht.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer kann nicht in den Arbeitsordner auf dem Host schreiben.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "Der Arbeitsordner darf weder % noch Steuerzeichen enthalten.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer konnte nicht bestätigen, dass im Arbeitsordner auf dem Host Dateien angelegt werden können.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "Das ffmpeg auf dem Host ist für die Transkodierung zu alt, oder seine Version lässt sich nicht lesen.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "Die Login-Shell des Hosts hat einen Testbefehl nicht sauber ausgeführt. Sie muss eine POSIX-Shell sein, deren Startdateien nichts ausgeben.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "Transkodierung über SSH unterstützt nur Linux und andere POSIX-Hosts. Windows-Hosts werden noch nicht unterstützt.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer konnte die Ausgabe, die das ffmpeg des Hosts zurückgeschickt hat, nicht schreiben, daher wurde der Lauf beendet.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "Der Laufordner des Auftrags auf dem Host konnte nicht geöffnet werden.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer konnte das ffmpeg des Laufs nicht im Arbeitsordner des Hosts vermerken, daher wurde der Lauf vor dem Start beendet.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "Ein Befehl auf dem Host wurde nicht rechtzeitig fertig.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "Ein Befehl auf dem Host lieferte eine Antwort, die Scryer nicht lesen konnte.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "Unter der ID, die ein früherer Lauf vermerkt hat, läuft noch ein Prozess, und Scryer kann nicht bestätigen, dass es das ffmpeg dieses Laufs ist. Er wurde nicht angetastet, und auf dem Host startet kein Lauf, bis er endet.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "Das ffmpeg eines früheren Laufs läuft noch auf dem Host und hat auf die Aufforderung hin nicht angehalten.",
-  "transcoding.refusal.sshHostScratchLow":
-    "Der Arbeitsordner des Hosts hat weniger freien Speicher, als ein Lauf braucht. Der Auftrag wartet, bis Speicher frei wird.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "Im Arbeitsordner des Hosts wurde der Speicher während des Laufs knapp, daher wurde der Lauf beendet.",
-  "transcoding.refusal.sshHostRunStalled":
-    "Das ffmpeg des Hosts kam zu lange nicht voran, daher wurde der Lauf beendet.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "Der Host konnte die Quelle nicht über die SSH-Verbindung lesen.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "Die zugeordnete Quelle auf dem Host ist nicht dieselbe Datei wie bei Scryer, daher wurde die Quelle stattdessen über die SSH-Verbindung gelesen.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "Die zugeordnete Quelle konnte auf dem Host nicht gelesen werden, daher wurde die Quelle stattdessen über die SSH-Verbindung gelesen.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Dieses Ergebnis wurde gespeichert, bevor es die Bereitschaftsprüfungen gab. Teste den Host erneut.",
   "transcoding.mappings.open": "Speicherzuordnungen",
   "transcoding.mappings.title": "Speicherzuordnungen für {{name}}",
   "transcoding.mappings.help":
@@ -16605,9 +16537,6 @@ const de: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Arbeitsordner",
   "transcoding.sshHosts.scratchDirHelp":
     "Ein Ordner auf dem Host, in den Kodierungen ihre Ausgabe schreiben.",
-  "transcoding.sshHosts.workerPathMissing": "Kein Worker-Pfad",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Gib den Worker-Pfad an, damit Scryer den Worker auf diesem Host starten kann.",
   "transcoding.sshHosts.workerNotStarted": "Noch nicht gestartet",
   "transcoding.sshHosts.workerStartingAgainAt": "Startet erneut um {{time}}.",
   "transcoding.sshHosts.resetWorkerKey": "Worker-Schlüssel zurücksetzen",
@@ -16620,41 +16549,6 @@ const de: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "{{name}} entfernen?",
   "transcoding.sshHosts.removeHelp":
     "Der Host und seine Speicherzuordnungen verschwinden aus dieser Liste. Auf dem Host wird nichts geändert.",
-  "transcoding.sshHosts.test": "Testen",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Was ffmpeg auf diesem Host beim letzten Test gemeldet hat: Build, Listen und Encoder-Optionen. Hardware wird auf SSH-Hosts nicht geprüft.",
-  "transcoding.sshHosts.neverTested": "Noch nicht getestet.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Kann keine Weiterleitung auf seiner Loopback-Adresse ({{address}}) öffnen und führt daher nur Aufträge aus, deren Quelle auf ihm zugeordnet ist. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "Sein SSH-Server hat die Weiterleitung abgelehnt: Prüfen Sie, ob AllowTcpForwarding diesem Benutzer Remote-Weiterleitungen erlaubt.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Letzter Test bestanden {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Letzter Test fehlgeschlagen {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "Der Arbeitsordner konnte nicht geprüft werden.",
-  "transcoding.sshHosts.readiness.title": "Bereitschaftsprüfungen",
-  "transcoding.sshHosts.readiness.notChecked": "Nicht geprüft",
-  "transcoding.sshHosts.readiness.connection": "Verbindung",
-  "transcoding.sshHosts.readiness.connected": "Verbunden",
-  "transcoding.sshHosts.readiness.notConnected": "Nicht verbunden",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Nicht gefunden",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Aufgeführte Video-Encoder: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Keine Video-Encoder aufgeführt.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Nicht gelesene Listen: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace":
-    "Freier Speicher im Arbeitsordner",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} frei, Untergrenze {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} frei, unter der Untergrenze von {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread":
-    "Konnte nicht gelesen werden",
 };
 
 export default de;

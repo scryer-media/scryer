@@ -7584,10 +7584,6 @@ const nl: LocaleDictionary = {
     "De codering bleef mislukken: de tijdelijke ruimte van de worker raakte op.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "De codering bleef mislukken: de worker zelf faalde tijdens het uitvoeren.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "De codering bleef mislukken: de ffmpeg van de host maakte te lang geen voortgang.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "De codering bleef mislukken: de tijdelijke transcodeermap van Scryer raakte vol.",
   "transcoding.job.reason.passRefused":
     "De worker weigerde de codering uit te voeren.",
   "transcoding.job.reason.workerRefused": "De worker nam de taak niet aan.",
@@ -7788,12 +7784,6 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Wacht op eerdere taken.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Wacht tot de eigen worker opnieuw verbinding maakt.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Wacht om opnieuw te draaien. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Wacht om opnieuw te draaien: de laatste run op een SSH-host kon niet starten of verloor de host.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Wacht op een host die de bron kan lezen. SSH-hosts die geen doorsturing kunnen openen, voeren alleen taken uit waarvan de bron op die host is gekoppeld.",
   "transcoding.job.reason.notWorthEncoding":
     "De transcode is niet kleiner dan het origineel en is daarom niet aan de bibliotheek toegevoegd.",
   "transcoding.job.reason.outputRejected":
@@ -16302,7 +16292,7 @@ const nl: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "De host heeft op dat pad geen worker gevonden.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "De worker op dat pad kan niet op de host draaien: hij is niet uitvoerbaar of gebouwd voor een andere architectuur.",
+    "De worker op dat pad kan niet op de host draaien: hij is niet gevonden of niet uitvoerbaar, of gebouwd voor een andere architectuur.",
   "transcoding.refusal.sshWorkerUsage":
     "De worker accepteerde de opdrachtregel van Scryer niet. Hij is misschien te oud om via SSH te draaien.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16328,69 +16318,12 @@ const nl: LocaleDictionary = {
     "De host accepteerde de gebruiker en sleutel van de proxy niet.",
   "transcoding.refusal.sshHostExecRefused":
     "De host weigerde de opdracht uit te voeren.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "De host weigerde een poort door te sturen.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "Het doorsturen van de poort ging niet op tijd open.",
   "transcoding.refusal.sshHostChannelClosed":
     "De host sloot de opdracht voordat die klaar was.",
   "transcoding.refusal.sshHostConnectionLost":
     "De verbinding met de host is verbroken.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "ffmpeg is niet gevonden op het ingestelde pad.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "Het ffmpeg-pad bestaat, maar kan niet worden uitgevoerd.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg stopte met exitstatus {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg is gestopt door signaal {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg meldde geen versie.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "Een testopdracht gaf meer dan {{max}} bytes uitvoer.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "De test was niet binnen {{seconds}} seconden klaar.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "De werkmap bestaat niet op de host.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer kan niet schrijven in de werkmap op de host.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "De werkmap mag geen % of besturingstekens bevatten.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer kon niet bevestigen dat het bestanden kan maken in de werkmap op de host.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "De ffmpeg op de host is te oud voor transcoderen, of de versie is niet te lezen.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "De loginshell van de host voerde een testopdracht niet zuiver uit. Het moet een POSIX-shell zijn waarvan de opstartbestanden niets uitvoeren.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "Transcoderen via SSH ondersteunt alleen Linux en andere POSIX-hosts. Windows-hosts worden nog niet ondersteund.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer kon de uitvoer die de ffmpeg van de host terugstuurde niet wegschrijven, dus de run is gestopt.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "De runmap van de taak op de host kon niet worden geopend.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer kon de ffmpeg van de run niet vastleggen in de werkmap van de host, dus de run is gestopt voordat hij begon.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "Een opdracht op de host was niet op tijd klaar.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "Een opdracht op de host gaf een antwoord dat Scryer niet kon lezen.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "Onder de ID die een eerdere run heeft vastgelegd draait nog een proces, en Scryer kan niet bevestigen dat het de ffmpeg van die run is. Het is met rust gelaten, en er start geen run op de host tot het stopt.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "De ffmpeg van een eerdere run draait nog op de host en stopte niet toen dat werd gevraagd.",
-  "transcoding.refusal.sshHostScratchLow":
-    "De werkmap van de host heeft minder vrije ruimte dan een run nodig heeft. De taak wacht tot er ruimte vrijkomt.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "De werkmap van de host raakte tijdens de run bijna vol, dus de run is gestopt.",
-  "transcoding.refusal.sshHostRunStalled":
-    "De ffmpeg van de host maakte te lang geen voortgang, dus de run is gestopt.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "De host kon de bron niet lezen via de SSH-verbinding.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "De gekoppelde bron op de host is niet hetzelfde bestand als dat van Scryer, dus de bron is via de SSH-verbinding gelezen.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "De gekoppelde bron kon op de host niet worden gelezen, dus de bron is via de SSH-verbinding gelezen.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Dit resultaat is bewaard voordat de gereedheidscontroles bestonden. Test de host opnieuw.",
   "transcoding.mappings.open": "Opslagkoppelingen",
   "transcoding.mappings.title": "Opslagkoppelingen voor {{name}}",
   "transcoding.mappings.help":
@@ -16453,9 +16386,6 @@ const nl: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Werkmap",
   "transcoding.sshHosts.scratchDirHelp":
     "Een map op de host waarin coderingen hun uitvoer schrijven.",
-  "transcoding.sshHosts.workerPathMissing": "Geen workerpad",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Vul het workerpad in zodat Scryer de worker op deze host kan starten.",
   "transcoding.sshHosts.workerNotStarted": "Nog niet gestart",
   "transcoding.sshHosts.workerStartingAgainAt": "Start opnieuw om {{time}}.",
   "transcoding.sshHosts.resetWorkerKey": "Workersleutel herstellen",
@@ -16467,40 +16397,6 @@ const nl: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "{{name}} verwijderen?",
   "transcoding.sshHosts.removeHelp":
     "De host en zijn opslagkoppelingen verdwijnen uit deze lijst. Op de host verandert niets.",
-  "transcoding.sshHosts.test": "Testen",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Wat de ffmpeg van deze host bij de laatste test meldde: de build, de lijsten en de encoderopties. Hardware wordt op SSH-hosts niet onderzocht.",
-  "transcoding.sshHosts.neverTested": "Nog niet getest.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Kan geen doorsturing openen op het loopbackadres ({{address}}), dus voert alleen taken uit waarvan de bron op deze host is gekoppeld. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "De SSH-server weigerde de doorsturing: controleer of AllowTcpForwarding externe doorsturing voor deze gebruiker toestaat.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Laatste test geslaagd {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Laatste test mislukt {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "De werkmap kon niet worden gecontroleerd.",
-  "transcoding.sshHosts.readiness.title": "Gereedheidscontroles",
-  "transcoding.sshHosts.readiness.notChecked": "Niet gecontroleerd",
-  "transcoding.sshHosts.readiness.connection": "Verbinding",
-  "transcoding.sshHosts.readiness.connected": "Verbonden",
-  "transcoding.sshHosts.readiness.notConnected": "Niet verbonden",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Niet gevonden",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Vermelde video-encoders: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Geen video-encoders vermeld.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Niet gelezen lijsten: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "Vrije ruimte in de werkmap",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} vrij, ondergrens {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} vrij, onder de ondergrens van {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread":
-    "Kon niet worden gelezen",
 };
 
 export default nl;

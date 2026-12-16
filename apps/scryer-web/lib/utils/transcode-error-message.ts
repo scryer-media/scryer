@@ -162,46 +162,18 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.sshHostScratchDirRequired",
   TRANSCODE_SSH_HOST_SCRATCH_DIR_INVALID:
     "transcoding.refusal.sshHostScratchDirInvalid",
-  // Connecting to an SSH host and testing its ffmpeg (`ssh_hosts/refusal.rs`).
+  // Connecting to an SSH host (`ssh_hosts/refusal.rs`).
   TRANSCODE_SSH_HOST_PROXY_UNUSABLE: "transcoding.refusal.sshHostProxyUnusable",
   TRANSCODE_SSH_HOST_HOST_KEY_MISMATCH:
     "transcoding.refusal.sshHostKeyMismatch",
   TRANSCODE_SSH_HOST_CONNECT_FAILED: "transcoding.refusal.sshHostConnectFailed",
   TRANSCODE_SSH_HOST_AUTH_FAILED: "transcoding.refusal.sshHostAuthFailed",
   TRANSCODE_SSH_HOST_EXEC_REFUSED: "transcoding.refusal.sshHostExecRefused",
-  TRANSCODE_SSH_HOST_FORWARD_REFUSED:
-    "transcoding.refusal.sshHostForwardRefused",
-  TRANSCODE_SSH_HOST_FORWARD_TIMED_OUT:
-    "transcoding.refusal.sshHostForwardTimedOut",
   TRANSCODE_SSH_HOST_CHANNEL_CLOSED: "transcoding.refusal.sshHostChannelClosed",
   TRANSCODE_SSH_HOST_CONNECTION_LOST:
     "transcoding.refusal.sshHostConnectionLost",
-  TRANSCODE_SSH_HOST_FFMPEG_NOT_FOUND:
-    "transcoding.refusal.sshHostFfmpegNotFound",
-  TRANSCODE_SSH_HOST_FFMPEG_NOT_EXECUTABLE:
-    "transcoding.refusal.sshHostFfmpegNotExecutable",
-  TRANSCODE_SSH_HOST_FFMPEG_EXITED_NON_ZERO:
-    "transcoding.refusal.sshHostFfmpegExited",
-  TRANSCODE_SSH_HOST_FFMPEG_SIGNALLED:
-    "transcoding.refusal.sshHostFfmpegSignalled",
-  TRANSCODE_SSH_HOST_FFMPEG_NO_VERSION:
-    "transcoding.refusal.sshHostFfmpegNoVersion",
-  TRANSCODE_SSH_HOST_PROBE_OUTPUT_TOO_LARGE:
-    "transcoding.refusal.sshHostProbeOutputTooLarge",
-  TRANSCODE_SSH_HOST_PROBE_TIMED_OUT:
-    "transcoding.refusal.sshHostProbeTimedOut",
-  TRANSCODE_SSH_HOST_SCRATCH_DIR_MISSING:
-    "transcoding.refusal.sshHostScratchDirMissing",
-  TRANSCODE_SSH_HOST_SCRATCH_DIR_NOT_WRITABLE:
-    "transcoding.refusal.sshHostScratchDirNotWritable",
   TRANSCODE_SSH_HOST_SCRATCH_DIR_UNSAFE:
     "transcoding.refusal.sshHostScratchDirUnsafe",
-  TRANSCODE_SSH_HOST_SCRATCH_DIR_UNVERIFIED:
-    "transcoding.refusal.sshHostScratchDirUnverified",
-  TRANSCODE_SSH_HOST_FFMPEG_TOO_OLD: "transcoding.refusal.sshHostFfmpegTooOld",
-  TRANSCODE_SSH_HOST_SHELL_UNSUPPORTED:
-    "transcoding.refusal.sshHostShellUnsupported",
-  TRANSCODE_SSH_HOST_OS_UNSUPPORTED: "transcoding.refusal.sshHostOsUnsupported",
   // Serving a worker Scryer started (`transcoding/started_workers.rs`).
   TRANSCODE_STARTED_WORKER_LINK_DOWN:
     "transcoding.refusal.startedWorkerLinkDown",
@@ -230,32 +202,6 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_SSH_WORKER_STREAM_NOT_CLEAN:
     "transcoding.refusal.sshWorkerStreamNotClean",
   TRANSCODE_SSH_WORKER_FAILED: "transcoding.refusal.sshWorkerFailed",
-  // Running a pass on an SSH host.
-  TRANSCODE_SSH_HOST_RUN_SIDE_WRITE_FAILED:
-    "transcoding.refusal.sshHostRunSideWriteFailed",
-  TRANSCODE_SSH_HOST_RUN_DIR_UNUSABLE:
-    "transcoding.refusal.sshHostRunDirUnusable",
-  TRANSCODE_SSH_HOST_RUN_PID_FILE_UNWRITABLE:
-    "transcoding.refusal.sshHostRunPidFileUnwritable",
-  TRANSCODE_SSH_HOST_RUN_TIMED_OUT: "transcoding.refusal.sshHostRunTimedOut",
-  TRANSCODE_SSH_HOST_HOST_ANSWER_UNREADABLE:
-    "transcoding.refusal.sshHostAnswerUnreadable",
-  TRANSCODE_SSH_HOST_PRIOR_RUN_UNVERIFIED:
-    "transcoding.refusal.sshHostPriorRunUnverified",
-  TRANSCODE_SSH_HOST_PRIOR_RUN_STUCK:
-    "transcoding.refusal.sshHostPriorRunStuck",
-  TRANSCODE_SSH_HOST_SCRATCH_LOW: "transcoding.refusal.sshHostScratchLow",
-  TRANSCODE_SSH_HOST_RUN_SCRATCH_FULL:
-    "transcoding.refusal.sshHostRunScratchFull",
-  TRANSCODE_SSH_HOST_RUN_STALLED: "transcoding.refusal.sshHostRunStalled",
-  TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE:
-    "transcoding.refusal.sshHostForwardUnavailable",
-  TRANSCODE_SSH_HOST_MAPPED_SOURCE_DIFFERS:
-    "transcoding.refusal.sshHostMappedSourceDiffers",
-  TRANSCODE_SSH_HOST_MAPPED_SOURCE_UNREADABLE:
-    "transcoding.refusal.sshHostMappedSourceUnreadable",
-  TRANSCODE_SSH_HOST_READINESS_NOT_CHECKED:
-    "transcoding.refusal.sshHostReadinessNotChecked",
   // Scryer's own ffmpeg (`transcoding/local_ffmpeg/refusal.rs`).
   TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL:
     "transcoding.refusal.managedFfmpegHostTooSmall",
@@ -506,10 +452,6 @@ function transcodeExecutorRefusalMessage(
     maxMappings,
     maxPathChars,
     maxSshHosts,
-    exitStatus,
-    signal,
-    maxOutputBytes,
-    timeoutSeconds,
     maxThreads,
     hostGlibc,
     requiredGlibc,
@@ -549,21 +491,6 @@ function transcodeExecutorRefusalMessage(
       ),
     });
   }
-  if (reason === "TRANSCODE_SSH_HOST_FFMPEG_EXITED_NON_ZERO") {
-    const status = numberFact(exitStatus, -1);
-    return t(key, { status: status < 0 ? "?" : status });
-  }
-  if (reason === "TRANSCODE_SSH_HOST_FFMPEG_SIGNALLED") {
-    return t(key, {
-      signal: typeof signal === "string" && signal !== "" ? signal : "?",
-    });
-  }
-  if (reason === "TRANSCODE_SSH_HOST_PROBE_OUTPUT_TOO_LARGE") {
-    return t(key, { max: numberFact(maxOutputBytes, 16 * 1024 * 1024) });
-  }
-  if (reason === "TRANSCODE_SSH_HOST_PROBE_TIMED_OUT") {
-    return t(key, { seconds: numberFact(timeoutSeconds, 60) });
-  }
   if (reason === "TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD") {
     const version = (value: unknown) =>
       typeof value === "string" && value !== "" ? value : "?";
@@ -573,109 +500,6 @@ function transcodeExecutorRefusalMessage(
     });
   }
   return t(key);
-}
-
-/**
- * Why an SSH host's last test failed, from the stored reason and the facts
- * kept beside it, or `null` when it passed. A reason this client does not
- * know shows the server's sentence.
- */
-export function transcodeSshProbeProblem(
-  probe: {
-    reason: string | null;
-    message: string | null;
-    exitStatus: number | null;
-    signal: string | null;
-    maxOutputBytes: number | null;
-    timeoutSeconds: number | null;
-  },
-  t: Translate,
-): string | null {
-  const { reason } = probe;
-  if (reason === null) return null;
-  if (!Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)) {
-    return probe.message ?? reason;
-  }
-  return transcodeExecutorRefusalMessage(
-    reason,
-    TRANSCODE_REFUSAL_KEYS[reason],
-    {
-      exitStatus: probe.exitStatus,
-      signal: probe.signal,
-      maxOutputBytes: probe.maxOutputBytes,
-      timeoutSeconds: probe.timeoutSeconds,
-    },
-    t,
-  );
-}
-
-/**
- * Why an SSH host is not ready for jobs, from its last test, or `null` when
- * it is: the probe's own failure first, then the readiness checks after it.
- * Scratch space below the floor names both numbers from their fields. A
- * reason this client does not know shows the server's sentence.
- */
-export function transcodeSshReadinessProblem(
-  probe: {
-    reason: string | null;
-    message: string | null;
-    exitStatus: number | null;
-    signal: string | null;
-    maxOutputBytes: number | null;
-    timeoutSeconds: number | null;
-    readyReason: string | null;
-    readyMessage: string | null;
-    scratchFreeBytes: number | null;
-    scratchFloorBytes: number | null;
-  },
-  t: Translate,
-  formatSize: (bytes: number) => string,
-): string | null {
-  if (probe.reason !== null) return transcodeSshProbeProblem(probe, t);
-  const reason = probe.readyReason;
-  if (reason === null) return null;
-  if (
-    reason === "TRANSCODE_SSH_HOST_SCRATCH_LOW" &&
-    probe.scratchFreeBytes !== null &&
-    probe.scratchFloorBytes !== null
-  ) {
-    return t("transcoding.sshHosts.readiness.scratchSpaceLow", {
-      free: formatSize(probe.scratchFreeBytes),
-      floor: formatSize(probe.scratchFloorBytes),
-    });
-  }
-  if (!Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)) {
-    return probe.readyMessage ?? reason;
-  }
-  return t(TRANSCODE_REFUSAL_KEYS[reason]);
-}
-
-/**
- * Why an SSH host cannot open a forward on its loopback, from the facts kept
- * beside the code: the address it tried and the typed cause. A refused
- * forward names the sshd setting to check; another known cause says its own
- * sentence, and an unknown one adds nothing.
- */
-export function transcodeSshForwardProblem(
-  condition: {
-    reason: string;
-    facts: { key: string; value: string | null }[];
-  },
-  t: Translate,
-): string {
-  const fact = (key: string) =>
-    condition.facts.find((candidate) => candidate.key === key)?.value ?? null;
-  const cause = fact("forwardCause");
-  let causeText = "";
-  if (cause === "TRANSCODE_SSH_HOST_FORWARD_REFUSED") {
-    causeText = t("transcoding.sshHosts.forwardRefusedCause");
-  } else if (cause !== null && Object.hasOwn(TRANSCODE_REFUSAL_KEYS, cause)) {
-    causeText = t(TRANSCODE_REFUSAL_KEYS[cause]);
-  }
-  return t("transcoding.sshHosts.forwardUnavailable", {
-    address: fact("forwardAddress") ?? "127.0.0.1",
-    cause: causeText,
-  }).trim();
 }
 
 /**

@@ -620,10 +620,6 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   PASS_SCRATCH_LOW: "transcoding.job.reason.passEnd.scratchLow",
   PASS_WORKER_PANICKED: "transcoding.job.reason.passEnd.workerPanicked",
   PASS_STOP_TIMED_OUT: "transcoding.job.reason.passEnd.stopTimedOut",
-  TRANSCODE_SSH_HOST_RUN_STALLED:
-    "transcoding.job.reason.passEnd.sshRunStalled",
-  TRANSCODE_SSH_HOST_RUN_SCRATCH_FULL:
-    "transcoding.job.reason.passEnd.sshRunScratchFull",
   TRANSCODE_JOB_PASS_REFUSED: "transcoding.job.reason.passRefused",
   TRANSCODE_JOB_WORKER_REFUSED: "transcoding.job.reason.workerRefused",
   TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE:
@@ -912,65 +908,6 @@ export function jobRunPhaseKey(phase: string | null): string | null {
 }
 
 /**
- * Why a queued transcode job's last run on an SSH host did not hold, by the
- * SSH host code the job carries until its next run starts
- * (`crates/scryer-application/src/transcoding/ssh_hosts/refusal.rs`). Each
- * sentence takes no values: the queue slot carries the code alone.
- */
-export const SSH_HOST_RUN_WAIT_KEYS: Readonly<Record<string, string>> = {
-  TRANSCODE_SSH_HOST_NOT_FOUND: "transcoding.refusal.sshHostNotFound",
-  TRANSCODE_SSH_HOST_PROXY_UNUSABLE: "transcoding.refusal.sshHostProxyUnusable",
-  TRANSCODE_SSH_HOST_HOST_KEY_MISMATCH:
-    "transcoding.refusal.sshHostKeyMismatch",
-  TRANSCODE_SSH_HOST_CONNECT_FAILED: "transcoding.refusal.sshHostConnectFailed",
-  TRANSCODE_SSH_HOST_AUTH_FAILED: "transcoding.refusal.sshHostAuthFailed",
-  TRANSCODE_SSH_HOST_EXEC_REFUSED: "transcoding.refusal.sshHostExecRefused",
-  TRANSCODE_SSH_HOST_FORWARD_REFUSED:
-    "transcoding.refusal.sshHostForwardRefused",
-  TRANSCODE_SSH_HOST_CHANNEL_CLOSED: "transcoding.refusal.sshHostChannelClosed",
-  TRANSCODE_SSH_HOST_CONNECTION_LOST:
-    "transcoding.refusal.sshHostConnectionLost",
-  TRANSCODE_SSH_HOST_SCRATCH_DIR_UNSAFE:
-    "transcoding.refusal.sshHostScratchDirUnsafe",
-  TRANSCODE_SSH_HOST_OS_UNSUPPORTED: "transcoding.refusal.sshHostOsUnsupported",
-  TRANSCODE_SSH_HOST_RUN_DIR_UNUSABLE:
-    "transcoding.refusal.sshHostRunDirUnusable",
-  TRANSCODE_SSH_HOST_RUN_TIMED_OUT: "transcoding.refusal.sshHostRunTimedOut",
-  TRANSCODE_SSH_HOST_HOST_ANSWER_UNREADABLE:
-    "transcoding.refusal.sshHostAnswerUnreadable",
-  TRANSCODE_SSH_HOST_PRIOR_RUN_UNVERIFIED:
-    "transcoding.refusal.sshHostPriorRunUnverified",
-  TRANSCODE_SSH_HOST_PRIOR_RUN_STUCK:
-    "transcoding.refusal.sshHostPriorRunStuck",
-  TRANSCODE_SSH_HOST_SCRATCH_LOW: "transcoding.refusal.sshHostScratchLow",
-};
-
-/** SSH host codes whose sentence needs values the queue slot lacks. */
-const SSH_HOST_RUN_WAIT_GENERIC = new Set([
-  "TRANSCODE_SSH_HOST_FFMPEG_EXITED_NON_ZERO",
-  "TRANSCODE_SSH_HOST_FFMPEG_SIGNALLED",
-  "TRANSCODE_SSH_HOST_PROBE_OUTPUT_TOO_LARGE",
-  "TRANSCODE_SSH_HOST_PROBE_TIMED_OUT",
-]);
-
-function sshHostRunWaitText(code: string, t: Translate): string | null {
-  if (code === "TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE") {
-    // Said the same whether a run found it or the queue kept the job off a
-    // host that cannot open one.
-    return t("transcoding.job.reason.waitingForSourceForward");
-  }
-  const key = keyFor(SSH_HOST_RUN_WAIT_KEYS, code);
-  if (key !== null) {
-    return t("transcoding.job.reason.waitingAfterSshHostRun", {
-      reason: t(key),
-    });
-  }
-  return SSH_HOST_RUN_WAIT_GENERIC.has(code)
-    ? t("transcoding.job.reason.sshHostRunNotHeld")
-    : null;
-}
-
-/**
  * What a waiting or held run waits for, in the viewer's language, with its
  * place in line when it has one. A code this client does not know shows the
  * run's own summary sentence, and nothing when it has none.
@@ -989,7 +926,7 @@ export function jobRunWaitingText(
         t,
         formatTime,
       ) ?? t(key))
-    : (sshHostRunWaitText(run.queue.waitingFor, t) ?? run.summaryText);
+    : run.summaryText;
   if (reason === null) return null;
   return run.queue.position === null
     ? reason

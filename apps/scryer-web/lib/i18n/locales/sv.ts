@@ -7371,10 +7371,6 @@ const sv: LocaleDictionary = {
     "Kodningen misslyckades upprepade gånger: arbetarens mellanlagringsutrymme tog nästan slut.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "Kodningen misslyckades upprepade gånger: arbetaren själv fick ett fel medan den körde den.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "Kodningen misslyckades upprepade gånger: värdens ffmpeg gjorde inga framsteg på för lång tid.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "Kodningen misslyckades upprepade gånger: Scryers mellanlagringsmapp för omkodning blev full.",
   "transcoding.job.reason.passRefused": "Arbetaren vägrade köra kodningen.",
   "transcoding.job.reason.workerRefused": "Arbetaren ville inte ta jobbet.",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -7570,12 +7566,6 @@ const sv: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Väntar på tidigare jobb.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Väntar på att dess arbetare ska ansluta igen.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Väntar på att köras igen. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Väntar på att köras igen: dess senaste körning på en SSH-värd kunde inte starta eller tappade värden.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Väntar på en värd som kan läsa dess källa. SSH-värdar som inte kan öppna en vidarebefordran kör bara jobb vars källa är mappad på dem.",
   "transcoding.job.reason.notWorthEncoding":
     "Omkodningen är inte mindre än originalet, så den lades inte till i biblioteket.",
   "transcoding.job.reason.outputRejected":
@@ -16279,7 +16269,7 @@ const sv: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "Värden hittade ingen arbetare på den sökvägen.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "Arbetaren på den sökvägen kan inte köras på värden: den är inte körbar eller byggd för en annan arkitektur.",
+    "Arbetaren på den sökvägen kan inte köras på värden: den hittades inte eller är inte körbar, eller är byggd för en annan arkitektur.",
   "transcoding.refusal.sshWorkerUsage":
     "Arbetaren godtog inte Scryers kommandorad. Den kan vara för gammal för att köras över SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16304,70 +16294,12 @@ const sv: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed":
     "Värden godtog inte proxyns användare och nyckel.",
   "transcoding.refusal.sshHostExecRefused": "Värden vägrade köra kommandot.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "Värden vägrade vidarebefordra en port.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "Portvidarebefordringen öppnades inte i tid.",
   "transcoding.refusal.sshHostChannelClosed":
     "Värden stängde kommandot innan det var klart.",
   "transcoding.refusal.sshHostConnectionLost":
     "Anslutningen till värden förlorades.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "ffmpeg hittades inte på den konfigurerade sökvägen.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "ffmpeg-sökvägen finns men kan inte köras.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg avslutades med slutstatus {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg stoppades av signal {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion":
-    "ffmpeg rapporterade ingen version.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "Ett testkommando skrev ut mer än {{max}} byte.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "Testet blev inte klart inom {{seconds}} s.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "Arbetsmappen finns inte på värden.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer kan inte skriva till arbetsmappen på värden.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "Arbetsmappen får inte innehålla % eller kontrolltecken.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer kunde inte bekräfta att den kan skapa filer i arbetsmappen på värden.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "Värdens ffmpeg är för gammal för omkodning, eller så kan dess utgåva inte läsas.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "Värdens inloggningsskal körde inte ett testkommando felfritt. Det måste vara ett POSIX-skal vars startfiler inte skriver ut något.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "SSH-omkodning stöder bara Linux och andra POSIX-värdar. Windows-värdar stöds inte än.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer kunde inte skriva utdata som värdens ffmpeg skickade tillbaka, så körningen stoppades.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "Jobbets körmapp på värden kunde inte öppnas.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer kunde inte registrera körningens ffmpeg i värdens arbetsmapp, så körningen stoppades innan den började.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "Ett kommando på värden blev inte klart i tid.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "Ett kommando på värden gav ett svar som Scryer inte kunde läsa.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "En process körs fortfarande under det ID som en tidigare körning registrerade, och Scryer kan inte bekräfta att det är den körningens ffmpeg. Den lämnades orörd, och ingen körning startar på värden förrän den avslutas.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "En tidigare körnings ffmpeg körs fortfarande på värden och stoppade inte när den ombads.",
-  "transcoding.refusal.sshHostScratchLow":
-    "Värdens arbetsmapp har mindre ledigt utrymme än en körning behöver. Jobbet väntar tills utrymme frigörs.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "Värdens arbetsmapp fick ont om utrymme under körningen, så körningen stoppades.",
-  "transcoding.refusal.sshHostRunStalled":
-    "Värdens ffmpeg gjorde inga framsteg på för lång tid, så körningen stoppades.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "Värden kunde inte läsa källan via SSH-anslutningen.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "Den mappade källan på värden är inte samma fil som Scryer har, så källan lästes via SSH-anslutningen i stället.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "Den mappade källan kunde inte läsas på värden, så källan lästes via SSH-anslutningen i stället.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Det här resultatet sparades innan beredskapskontrollerna fanns. Testa värden igen.",
   "transcoding.mappings.open": "Lagringsmappningar",
   "transcoding.mappings.title": "Lagringsmappningar för {{name}}",
   "transcoding.mappings.help":
@@ -16430,9 +16362,6 @@ const sv: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Arbetsmapp",
   "transcoding.sshHosts.scratchDirHelp":
     "En mapp på värden där kodningar skriver sina utdata.",
-  "transcoding.sshHosts.workerPathMissing": "Ingen sökväg till arbetaren",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Ange sökvägen till arbetaren så att Scryer kan starta den på den här värden.",
   "transcoding.sshHosts.workerNotStarted": "Inte startad än",
   "transcoding.sshHosts.workerStartingAgainAt": "Startar igen kl. {{time}}.",
   "transcoding.sshHosts.resetWorkerKey": "Återställ arbetarens nyckel",
@@ -16445,39 +16374,6 @@ const sv: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Ta bort {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Värden och dess lagringsmappningar tas bort från listan. Inget på värden ändras.",
-  "transcoding.sshHosts.test": "Testa",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Vad värdens ffmpeg rapporterade när den senast testades: dess bygge, listningar och kodaralternativ. Hårdvara testas inte på SSH-värdar.",
-  "transcoding.sshHosts.neverTested": "Inte testad än.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Kan inte öppna en vidarebefordran på sin loopback-adress ({{address}}), så den kör bara jobb vars källa är mappad på den. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "Dess SSH-server vägrade vidarebefordran: kontrollera att AllowTcpForwarding tillåter fjärrvidarebefordran för den här användaren.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Senaste testet godkänt {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Senaste testet misslyckades {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "Arbetsmappen kunde inte kontrolleras.",
-  "transcoding.sshHosts.readiness.title": "Beredskapskontroller",
-  "transcoding.sshHosts.readiness.notChecked": "Inte kontrollerad",
-  "transcoding.sshHosts.readiness.connection": "Anslutning",
-  "transcoding.sshHosts.readiness.connected": "Ansluten",
-  "transcoding.sshHosts.readiness.notConnected": "Inte ansluten",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Hittades inte",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Listade videokodare: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Inga videokodare listade.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Listningar som inte lästes: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "Ledigt arbetsutrymme",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} ledigt, golv {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} ledigt, under golvet på {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Kunde inte läsas",
 };
 
 export default sv;

@@ -397,7 +397,7 @@ const SETTINGS_FIELDS = `
     blockedBy
     changesAt`;
 
-const WORKER_FIELDS = `
+export const TRANSCODE_WORKER_FIELDS = `
     id
     name
     status
@@ -710,7 +710,7 @@ export type TranscodeLocalWorker = {
 
 export const transcodeLocalWorkerQuery = `query TranscodeLocalWorker {
   transcodeLocalWorker {
-    worker {${WORKER_FIELDS}
+    worker {${TRANSCODE_WORKER_FIELDS}
     }
     lastExitReason
     restartingAt
@@ -724,7 +724,7 @@ export const localTranscodeWorkerChangedSubscription = `subscription LocalTransc
 export const transcodeWorkersQuery = `query TranscodeWorkers {
   transcodeWorkers {
     latestVersion
-    workers {${WORKER_FIELDS}
+    workers {${TRANSCODE_WORKER_FIELDS}
     }
   }
 }`;
@@ -818,23 +818,23 @@ export const registerTranscodeWorkerMutation = `mutation RegisterTranscodeWorker
   registerTranscodeWorker(name: $name) {
     enrolmentToken
     enrolmentString
-    worker {${WORKER_FIELDS}
+    worker {${TRANSCODE_WORKER_FIELDS}
     }
   }
 }`;
 
 export const renameTranscodeWorkerMutation = `mutation RenameTranscodeWorker($id: ID!, $name: String!) {
-  renameTranscodeWorker(id: $id, name: $name) {${WORKER_FIELDS}
+  renameTranscodeWorker(id: $id, name: $name) {${TRANSCODE_WORKER_FIELDS}
   }
 }`;
 
 export const revokeTranscodeWorkerMutation = `mutation RevokeTranscodeWorker($id: ID!) {
-  revokeTranscodeWorker(id: $id) {${WORKER_FIELDS}
+  revokeTranscodeWorker(id: $id) {${TRANSCODE_WORKER_FIELDS}
   }
 }`;
 
 export const releaseTranscodeWorkerParkedJobMutation = `mutation ReleaseTranscodeWorkerParkedJob($workerId: ID!, $jobId: String!) {
-  releaseTranscodeWorkerParkedJob(workerId: $workerId, jobId: $jobId) {${WORKER_FIELDS}
+  releaseTranscodeWorkerParkedJob(workerId: $workerId, jobId: $jobId) {${TRANSCODE_WORKER_FIELDS}
   }
 }`;
 
@@ -842,8 +842,8 @@ export const removeTranscodeWorkerMutation = `mutation RemoveTranscodeWorker($id
   removeTranscodeWorker(id: $id)
 }`;
 
-// Transcode executors: storage mappings for workers and SSH hosts, and the
-// SSH hosts themselves.
+// Transcode executors: the storage mappings and threads of workers and SSH
+// hosts, and the proxies an SSH host can use.
 
 export type TranscodeExecutorKind = "WORKER" | "SSH_HOST";
 
@@ -862,65 +862,6 @@ export type TranscodeStorageMapping = {
   hostPrefix: string;
 };
 
-export type TranscodeSshHost = {
-  id: string;
-  name: string;
-  proxyConfigId: string;
-  proxyName: string | null;
-  proxyEnabled: boolean;
-  ffmpegPath: string;
-  scratchDir: string;
-  isEnabled: boolean;
-  cpuThreads: TranscodeExecutorThreads;
-  lastProbe: TranscodeSshHostProbe | null;
-  /** Why the host cannot open a forward; it then runs mapped jobs only. */
-  sourceForward: TranscodeSshHostCondition | null;
-};
-
-/** A condition on an SSH host: a stable code and the facts behind it. */
-export type TranscodeSshHostCondition = {
-  reason: string;
-  facts: { key: string; value: string | null; values: string[] }[];
-};
-
-export type TranscodeSshScratchCheck =
-  "WRITABLE" | "MISSING" | "NOT_WRITABLE" | "NOT_CHECKED";
-
-/**
- * The last test of an SSH host: its ffmpeg and scratch folder, then the
- * readiness checks the dispatcher makes before it gives the host a job.
- */
-export type TranscodeSshHostProbe = {
-  probedAt: string;
-  ok: boolean;
-  reason: string | null;
-  message: string | null;
-  ffmpegVersion: string | null;
-  exitStatus: number | null;
-  signal: string | null;
-  maxOutputBytes: number | null;
-  timeoutSeconds: number | null;
-  scratchCheck: TranscodeSshScratchCheck;
-  connected: boolean;
-  ffmpegFound: boolean;
-  listedVideoEncoders: string[];
-  unavailableListings: TranscodeWorkerFfmpegListing[];
-  scratchFreeBytes: number | null;
-  scratchFloorBytes: number | null;
-  readinessChecked: boolean;
-  ready: boolean;
-  readyReason: string | null;
-  readyMessage: string | null;
-};
-
-export type TranscodeSshHostSettingsInput = {
-  name: string;
-  proxyConfigId: string;
-  ffmpegPath: string | null;
-  scratchDir: string;
-  isEnabled: boolean;
-};
-
 /** An SSH tunnel proxy, as the SSH host picker lists it. */
 export type TranscodeSshProxyOption = {
   id: string;
@@ -928,49 +869,6 @@ export type TranscodeSshProxyOption = {
   providerType: string;
   isEnabled: boolean;
 };
-
-const SSH_HOST_PROBE_FIELDS = `
-      probedAt
-      ok
-      reason
-      message
-      ffmpegVersion
-      exitStatus
-      signal
-      maxOutputBytes
-      timeoutSeconds
-      scratchCheck
-      connected
-      ffmpegFound
-      listedVideoEncoders
-      unavailableListings
-      scratchFreeBytes
-      scratchFloorBytes
-      readinessChecked
-      ready
-      readyReason
-      readyMessage`;
-
-const SSH_HOST_FIELDS = `
-    id
-    name
-    proxyConfigId
-    proxyName
-    proxyEnabled
-    ffmpegPath
-    scratchDir
-    isEnabled
-    cpuThreads { mode count }
-    lastProbe {${SSH_HOST_PROBE_FIELDS}
-    }
-    sourceForward {
-      reason
-      facts {
-        key
-        value
-        values
-      }
-    }`;
 
 export const transcodeStorageMappingsQuery = `query TranscodeStorageMappings($executorKind: TranscodeExecutorKindValue!, $executorId: ID!) {
   transcodeStorageMappings(executorKind: $executorKind, executorId: $executorId) {
@@ -993,29 +891,6 @@ export const setTranscodeExecutorThreadsMutation = `mutation SetTranscodeExecuto
   }
 }`;
 
-export const transcodeSshHostsQuery = `query TranscodeSshHosts {
-  transcodeSshHosts {${SSH_HOST_FIELDS}
-  }
-}`;
-
-/**
- * Each SSH host's source forward alone, read after a test: the test keeps
- * what it found about the forward there, not in the probe.
- */
-export const transcodeSshHostSourceForwardsQuery = `query TranscodeSshHostSourceForwards {
-  transcodeSshHosts {
-    id
-    sourceForward {
-      reason
-      facts {
-        key
-        value
-        values
-      }
-    }
-  }
-}`;
-
 /** The proxies the SSH host picker offers; it keeps only SSH tunnels. */
 export const transcodeSshProxyOptionsQuery = `query TranscodeSshProxyOptions {
   proxyConfigs {
@@ -1023,38 +898,5 @@ export const transcodeSshProxyOptionsQuery = `query TranscodeSshProxyOptions {
     name
     providerType
     isEnabled
-  }
-}`;
-
-export const createTranscodeSshHostMutation = `mutation CreateTranscodeSshHost($input: TranscodeSshHostSettingsInput!) {
-  createTranscodeSshHost(input: $input) {${SSH_HOST_FIELDS}
-  }
-}`;
-
-export const updateTranscodeSshHostMutation = `mutation UpdateTranscodeSshHost($id: ID!, $input: TranscodeSshHostSettingsInput!) {
-  updateTranscodeSshHost(id: $id, input: $input) {${SSH_HOST_FIELDS}
-  }
-}`;
-
-export const setTranscodeSshHostEnabledMutation = `mutation SetTranscodeSshHostEnabled($id: ID!, $enabled: Boolean!) {
-  setTranscodeSshHostEnabled(id: $id, enabled: $enabled) {${SSH_HOST_FIELDS}
-  }
-}`;
-
-export const removeTranscodeSshHostMutation = `mutation RemoveTranscodeSshHost($id: ID!) {
-  removeTranscodeSshHost(id: $id)
-}`;
-
-/** Test an SSH host's ffmpeg and scratch folder now, and keep the result. */
-export const probeTranscodeSshHostMutation = `mutation ProbeTranscodeSshHost($id: ID!) {
-  probeTranscodeSshHost(id: $id) {${SSH_HOST_PROBE_FIELDS}
-  }
-}`;
-
-/** What an SSH host's ffmpeg reported when it was last tested. */
-export const transcodeSshHostCapabilitiesQuery = `query TranscodeSshHostCapabilities($sshHostId: ID!) {
-  transcodeSshHostProbe(sshHostId: $sshHostId) {
-    capabilities {${CAPABILITIES_FIELDS}
-    }
   }
 }`;

@@ -7500,10 +7500,6 @@ const ko: LocaleDictionary = {
     "인코딩이 계속 실패했습니다: 워커의 임시 공간이 부족했습니다.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "인코딩이 계속 실패했습니다: 실행 중 워커 자체가 실패했습니다.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "인코딩이 계속 실패했습니다: 호스트의 ffmpeg가 너무 오랫동안 진행되지 않았습니다.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "인코딩이 계속 실패했습니다: Scryer의 트랜스코딩 임시 폴더 공간이 부족해졌습니다.",
   "transcoding.job.reason.passRefused": "워커가 인코딩 실행을 거부했습니다.",
   "transcoding.job.reason.workerRefused": "워커가 작업을 받지 않았습니다.",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -7700,12 +7696,6 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "앞선 작업을 기다리는 중입니다.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "담당 워커가 다시 연결되기를 기다리는 중입니다.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "다시 실행되기를 기다리는 중입니다. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "다시 실행되기를 기다리는 중입니다: SSH 호스트에서의 마지막 실행을 시작하지 못했거나 호스트와의 연결이 끊겼습니다.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "소스를 읽을 수 있는 호스트를 기다리는 중입니다. 포워딩을 열 수 없는 SSH 호스트는 소스가 해당 호스트에 매핑된 작업만 실행합니다.",
   "transcoding.job.reason.notWorthEncoding":
     "트랜스코딩 결과가 원본보다 작지 않아 라이브러리에 추가하지 않았습니다.",
   "transcoding.job.reason.outputRejected":
@@ -15835,7 +15825,7 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "호스트가 해당 경로에서 워커를 찾지 못했습니다.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "해당 경로의 워커를 호스트에서 실행할 수 없습니다. 실행 파일이 아니거나 다른 아키텍처용으로 빌드되었습니다.",
+    "해당 경로의 워커를 호스트에서 실행할 수 없습니다. 찾을 수 없거나 실행 파일이 아니거나, 다른 아키텍처용으로 빌드되었습니다.",
   "transcoding.refusal.sshWorkerUsage":
     "워커가 Scryer의 명령줄을 받아들이지 않았습니다. SSH로 실행하기에는 너무 오래된 버전일 수 있습니다.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -15861,70 +15851,12 @@ const ko: LocaleDictionary = {
     "호스트가 프록시의 사용자와 키를 받아들이지 않았습니다.",
   "transcoding.refusal.sshHostExecRefused":
     "호스트가 명령 실행을 거부했습니다.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "호스트가 포트 전달을 거부했습니다.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "포트 전달이 제시간에 열리지 않았습니다.",
   "transcoding.refusal.sshHostChannelClosed":
     "명령이 끝나기 전에 호스트가 닫았습니다.",
   "transcoding.refusal.sshHostConnectionLost":
     "호스트와의 연결이 끊어졌습니다.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "설정된 경로에서 ffmpeg를 찾을 수 없습니다.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "ffmpeg 경로는 있지만 실행할 수 없습니다.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg가 종료 상태 {{status}}(으)로 끝났습니다.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg가 신호 {{signal}}(으)로 중지되었습니다.",
-  "transcoding.refusal.sshHostFfmpegNoVersion":
-    "ffmpeg가 버전을 알리지 않았습니다.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "테스트 명령이 {{max}}바이트를 넘게 출력했습니다.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "테스트가 {{seconds}}초 안에 끝나지 않았습니다.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "호스트에 작업 폴더가 없습니다.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer가 호스트의 작업 폴더에 쓸 수 없습니다.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "작업 폴더에는 %나 제어 문자를 넣을 수 없습니다.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer가 호스트의 작업 폴더에 파일을 만들 수 있는지 확인하지 못했습니다.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "호스트의 ffmpeg가 트랜스코딩에 쓰기에는 너무 오래되었거나 릴리스를 읽을 수 없습니다.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "호스트의 로그인 셸이 테스트 명령을 깔끔하게 실행하지 못했습니다. 시작 파일이 아무것도 출력하지 않는 POSIX 셸이어야 합니다.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "SSH 트랜스코딩은 Linux 및 기타 POSIX 호스트만 지원합니다. Windows 호스트는 아직 지원하지 않습니다.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "호스트의 ffmpeg가 돌려보낸 출력을 Scryer가 쓰지 못해 실행을 중지했습니다.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "호스트에서 작업의 실행 폴더를 열 수 없습니다.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "실행의 ffmpeg를 호스트 작업 폴더에 기록하지 못해 실행이 시작되기 전에 중지했습니다.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "호스트의 명령이 제시간에 끝나지 않았습니다.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "호스트의 명령이 Scryer가 읽을 수 없는 응답을 돌려주었습니다.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "이전 실행이 기록한 ID로 아직 프로세스가 실행 중이며, Scryer는 그것이 그 실행의 ffmpeg인지 확인할 수 없습니다. 그대로 두었으며, 끝날 때까지 이 호스트에서 실행을 시작하지 않습니다.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "이전 실행의 ffmpeg가 호스트에서 아직 실행 중이며 중지 요청에 따르지 않았습니다.",
-  "transcoding.refusal.sshHostScratchLow":
-    "호스트 작업 폴더의 여유 공간이 실행에 필요한 양보다 적습니다. 공간이 확보될 때까지 작업이 대기합니다.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "실행 중 호스트 작업 폴더의 공간이 부족해져 실행을 중지했습니다.",
-  "transcoding.refusal.sshHostRunStalled":
-    "호스트의 ffmpeg가 너무 오랫동안 진행되지 않아 실행을 중지했습니다.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "호스트가 SSH 연결을 통해 소스를 읽지 못했습니다.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "호스트의 매핑된 소스가 Scryer가 가진 파일과 달라 SSH 연결을 통해 소스를 읽었습니다.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "호스트에서 매핑된 소스를 읽을 수 없어 SSH 연결을 통해 소스를 읽었습니다.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "이 결과는 준비 상태 확인이 생기기 전에 저장되었습니다. 호스트를 다시 테스트하세요.",
   "transcoding.mappings.open": "저장소 매핑",
   "transcoding.mappings.title": "{{name}}의 저장소 매핑",
   "transcoding.mappings.help":
@@ -15987,9 +15919,6 @@ const ko: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "작업 폴더",
   "transcoding.sshHosts.scratchDirHelp":
     "인코딩이 출력을 쓰는 호스트의 폴더입니다.",
-  "transcoding.sshHosts.workerPathMissing": "워커 경로 없음",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Scryer가 이 호스트에서 워커를 시작할 수 있도록 워커 경로를 입력하세요.",
   "transcoding.sshHosts.workerNotStarted": "아직 시작되지 않음",
   "transcoding.sshHosts.workerStartingAgainAt": "{{time}}에 다시 시작합니다.",
   "transcoding.sshHosts.resetWorkerKey": "워커 키 재설정",
@@ -16001,38 +15930,6 @@ const ko: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "{{name}}을(를) 제거할까요?",
   "transcoding.sshHosts.removeHelp":
     "호스트와 저장소 매핑이 이 목록에서 사라집니다. 호스트에서는 아무것도 바뀌지 않습니다.",
-  "transcoding.sshHosts.test": "테스트",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "이 호스트의 ffmpeg가 마지막 테스트에서 보고한 내용입니다: 빌드, 목록, 인코더 옵션. SSH 호스트에서는 하드웨어를 검사하지 않습니다.",
-  "transcoding.sshHosts.neverTested": "아직 테스트하지 않았습니다.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "루프백 주소({{address}})에서 포워딩을 열 수 없으므로 소스가 이 호스트에 매핑된 작업만 실행합니다. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "SSH 서버가 포워딩을 거부했습니다. AllowTcpForwarding이 이 사용자에게 원격 포워딩을 허용하는지 확인하세요.",
-  "transcoding.sshHosts.lastTestPassed":
-    "마지막 테스트 통과 {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "마지막 테스트 실패 {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked": "작업 폴더를 확인할 수 없었습니다.",
-  "transcoding.sshHosts.readiness.title": "준비 상태 확인",
-  "transcoding.sshHosts.readiness.notChecked": "확인 안 됨",
-  "transcoding.sshHosts.readiness.connection": "연결",
-  "transcoding.sshHosts.readiness.connected": "연결됨",
-  "transcoding.sshHosts.readiness.notConnected": "연결 안 됨",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "찾을 수 없음",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "목록에 있는 비디오 인코더: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "목록에 비디오 인코더가 없습니다.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "읽지 못한 목록: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "작업 폴더 여유 공간",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "여유 {{free}}, 하한 {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "여유 {{free}}, 하한 {{floor}} 미만",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "읽을 수 없음",
 };
 
 export default ko;

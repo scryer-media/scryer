@@ -7239,10 +7239,6 @@ const en: LocaleDictionary = {
     "The encode kept failing: the worker's scratch space ran low.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "The encode kept failing: the worker itself failed while running it.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "The encode kept failing: the host's ffmpeg made no progress for too long.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "The encode kept failing: Scryer's transcode scratch folder ran out of room.",
   "transcoding.job.reason.passRefused": "The worker refused to run the encode.",
   "transcoding.job.reason.workerRefused": "The worker would not take the job.",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -7439,12 +7435,6 @@ const en: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Waiting for earlier jobs.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Waiting for its worker to reconnect.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Waiting to run again. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Waiting to run again: its last run on an SSH host could not start or lost the host.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Waiting for a host that can read its source. SSH hosts that cannot open a forward run only jobs whose source is mapped on them.",
   "transcoding.job.reason.notWorthEncoding":
     "The transcode is not smaller than the original, so it was not added to the library.",
   "transcoding.job.reason.outputRejected":
@@ -15926,7 +15916,7 @@ const en: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "The host found no worker at that path.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "The worker at that path cannot run on the host: it is not executable, or it is built for another architecture.",
+    "The worker at that path cannot run on the host: it was not found or is not executable, or it is built for another architecture.",
   "transcoding.refusal.sshWorkerUsage":
     "The worker did not accept Scryer's command line. It may be too old to run over SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -15952,70 +15942,12 @@ const en: LocaleDictionary = {
     "The host did not accept the proxy's user and key.",
   "transcoding.refusal.sshHostExecRefused":
     "The host refused to run the command.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "The host refused to forward a port.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "The port forward did not open in time.",
   "transcoding.refusal.sshHostChannelClosed":
     "The host closed the command before it finished.",
   "transcoding.refusal.sshHostConnectionLost":
     "The connection to the host was lost.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "ffmpeg was not found at the configured path.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "The ffmpeg path exists but cannot be run.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg ended with exit status {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg was stopped by signal {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion":
-    "ffmpeg did not report a version.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "A test command printed more than {{max}} bytes.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "The test did not finish within {{seconds}} seconds.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "The scratch folder does not exist on the host.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer cannot write to the scratch folder on the host.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "The scratch folder must not contain % or control characters.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer could not confirm it can create files in the scratch folder on the host.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "The host's ffmpeg is too old for transcoding, or its release cannot be read.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "The host's login shell did not run a test command cleanly. It must be a POSIX shell whose startup files print nothing.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "SSH transcoding supports Linux and other POSIX hosts only. Windows hosts are not supported yet.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer could not write the output the host's ffmpeg sent back, so the run was stopped.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "The job's run folder on the host could not be opened.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer could not record the run's ffmpeg in the host's scratch folder, so the run was stopped before it began.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "A command on the host did not finish in time.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "A command on the host gave an answer Scryer could not read.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "A process is still running under the ID an earlier run recorded, and Scryer cannot confirm it is that run's ffmpeg. It was left alone, and no run starts on the host until it ends.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "An earlier run's ffmpeg is still running on the host and did not stop when told to.",
-  "transcoding.refusal.sshHostScratchLow":
-    "The host's scratch folder has less free space than a run needs. The job waits until space is freed.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "The host's scratch folder ran low on space during the run, so the run was stopped.",
-  "transcoding.refusal.sshHostRunStalled":
-    "The host's ffmpeg made no progress for too long, so the run was stopped.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "The host could not read the source through the SSH connection.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "The mapped source on the host is not the same file Scryer holds, so the source was read through the SSH connection instead.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "The mapped source could not be read on the host, so the source was read through the SSH connection instead.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "This result was kept before the readiness checks existed. Test the host again.",
   "transcoding.mappings.open": "Storage mappings",
   "transcoding.mappings.title": "Storage mappings for {{name}}",
   "transcoding.mappings.help":
@@ -16078,9 +16010,6 @@ const en: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Scratch folder",
   "transcoding.sshHosts.scratchDirHelp":
     "A folder on the host where encodes write their output.",
-  "transcoding.sshHosts.workerPathMissing": "No worker path",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Enter the worker path so Scryer can start the worker on this host.",
   "transcoding.sshHosts.workerNotStarted": "Not started yet",
   "transcoding.sshHosts.workerStartingAgainAt": "Starting again at {{time}}.",
   "transcoding.sshHosts.resetWorkerKey": "Reset worker key",
@@ -16092,39 +16021,6 @@ const en: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Remove {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "The host and its storage mappings leave this list. Nothing on the host is changed.",
-  "transcoding.sshHosts.test": "Test",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "What this host's ffmpeg reported when it was last tested: its build, listings and encoder options. Hardware is not probed on SSH hosts.",
-  "transcoding.sshHosts.neverTested": "Not tested yet.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Cannot open a forward on its loopback address ({{address}}), so it runs only jobs whose source is mapped on it. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "Its SSH server refused the forward: check that AllowTcpForwarding permits remote forwarding for this user.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Last test passed {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Last test failed {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "The scratch folder could not be checked.",
-  "transcoding.sshHosts.readiness.title": "Readiness checks",
-  "transcoding.sshHosts.readiness.notChecked": "Not checked",
-  "transcoding.sshHosts.readiness.connection": "Connection",
-  "transcoding.sshHosts.readiness.connected": "Connected",
-  "transcoding.sshHosts.readiness.notConnected": "Not connected",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Not found",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Video encoders listed: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "No video encoders listed.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Listings not read: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "Scratch free space",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "{{free}} free, floor {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "{{free}} free, below the floor of {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Could not be read",
 };
 
 export default en;

@@ -4494,10 +4494,6 @@ const cs: LocaleDictionary = {
     "Kódování opakovaně selhávalo: workeru docházelo místo v pracovní složce.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "Kódování opakovaně selhávalo: během něj selhal samotný worker.",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "Kódování opakovaně selhávalo: ffmpeg hostitele příliš dlouho nepostoupil.",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "Kódování opakovaně selhávalo: v pracovní složce Scryeru pro překódování došlo místo.",
   "transcoding.job.reason.passRefused": "Worker odmítl kódování spustit.",
   "transcoding.job.reason.workerRefused": "Worker úlohu nepřijal.",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -4691,12 +4687,6 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Čeká na dřívější úlohy.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Čeká na opětovné připojení svého workeru.",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "Čeká na nové spuštění. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "Čeká na nové spuštění: poslední běh na SSH hostiteli se nepodařilo spustit nebo ztratil spojení s hostitelem.",
-  "transcoding.job.reason.waitingForSourceForward":
-    "Čeká na hostitele, který dokáže číst jeho zdroj. SSH hostitelé, kteří nemohou otevřít přesměrování, spouštějí jen úlohy, jejichž zdroj je na nich namapován.",
   "transcoding.job.reason.notWorthEncoding":
     "Překódovaný soubor není menší než originál, proto nebyl přidán do knihovny.",
   "transcoding.job.reason.outputRejected":
@@ -16033,7 +16023,7 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotFound":
     "Hostitel na této cestě nenašel žádného workera.",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "Worker na této cestě nelze na hostiteli spustit: není spustitelný, nebo je sestaven pro jinou architekturu.",
+    "Worker na této cestě nelze na hostiteli spustit: nebyl nalezen nebo není spustitelný, nebo je sestaven pro jinou architekturu.",
   "transcoding.refusal.sshWorkerUsage":
     "Worker nepřijal příkazový řádek Scryeru. Možná je příliš starý na běh přes SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -16058,69 +16048,12 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed":
     "Hostitel nepřijal uživatele a klíč proxy.",
   "transcoding.refusal.sshHostExecRefused": "Hostitel odmítl spustit příkaz.",
-  "transcoding.refusal.sshHostForwardRefused":
-    "Hostitel odmítl přesměrovat port.",
-  "transcoding.refusal.sshHostForwardTimedOut":
-    "Přesměrování portu se neotevřelo včas.",
   "transcoding.refusal.sshHostChannelClosed":
     "Hostitel ukončil příkaz dříve, než doběhl.",
   "transcoding.refusal.sshHostConnectionLost":
     "Spojení s hostitelem bylo ztraceno.",
-  "transcoding.refusal.sshHostFfmpegNotFound":
-    "ffmpeg nebyl na nastavené cestě nalezen.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "Cesta k ffmpeg existuje, ale nelze ji spustit.",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg skončil s návratovým kódem {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg byl ukončen signálem {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg nenahlásil verzi.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "Testovací příkaz vypsal více než {{max}} bajtů.",
-  "transcoding.refusal.sshHostProbeTimedOut":
-    "Test neskončil do {{seconds}} sekund.",
-  "transcoding.refusal.sshHostScratchDirMissing":
-    "Pracovní složka na hostiteli neexistuje.",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer nemůže zapisovat do pracovní složky na hostiteli.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "Pracovní složka nesmí obsahovat % ani řídicí znaky.",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer nemohl ověřit, že může v pracovní složce na hostiteli vytvářet soubory.",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "FFmpeg na hostiteli je pro překódování příliš starý nebo nelze zjistit jeho verzi.",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "Přihlašovací shell hostitele nespustil testovací příkaz čistě. Musí jít o shell POSIX, jehož spouštěcí soubory nic nevypisují.",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "Překódování přes SSH podporuje jen Linux a jiné hostitele POSIX. Hostitelé s Windows zatím podporováni nejsou.",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer nemohl zapsat výstup, který ffmpeg hostitele poslal zpět, proto byl běh zastaven.",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "Složku běhu úlohy na hostiteli nelze otevřít.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer nemohl zaznamenat ffmpeg běhu do pracovní složky hostitele, proto byl běh zastaven dřív, než začal.",
-  "transcoding.refusal.sshHostRunTimedOut":
-    "Příkaz na hostiteli nedoběhl včas.",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "Příkaz na hostiteli vrátil odpověď, kterou Scryer nedokázal přečíst.",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "Pod ID, které zaznamenal dřívější běh, stále běží proces a Scryer nemůže potvrdit, že jde o ffmpeg tohoto běhu. Byl ponechán beze změny a na hostiteli se nespustí žádný běh, dokud neskončí.",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "ffmpeg dřívějšího běhu na hostiteli stále běží a po pokynu se nezastavil.",
-  "transcoding.refusal.sshHostScratchLow":
-    "Pracovní složka hostitele má méně volného místa, než běh potřebuje. Úloha čeká, dokud se místo neuvolní.",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "Během běhu docházelo místo v pracovní složce hostitele, proto byl běh zastaven.",
-  "transcoding.refusal.sshHostRunStalled":
-    "ffmpeg hostitele příliš dlouho nepostoupil, proto byl běh zastaven.",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "Hostitel nemohl číst zdroj přes spojení SSH.",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "Namapovaný zdroj na hostiteli není stejný soubor, jaký má Scryer, proto byl zdroj čten přes spojení SSH.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "Namapovaný zdroj nelze na hostiteli přečíst, proto byl zdroj čten přes spojení SSH.",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "Tento výsledek byl uložen dříve, než kontroly připravenosti existovaly. Otestujte hostitele znovu.",
   "transcoding.mappings.open": "Mapování úložiště",
   "transcoding.mappings.title": "Mapování úložiště pro {{name}}",
   "transcoding.mappings.help":
@@ -16183,9 +16116,6 @@ const cs: LocaleDictionary = {
   "transcoding.sshHosts.scratchDir": "Pracovní složka",
   "transcoding.sshHosts.scratchDirHelp":
     "Složka na hostiteli, do které kódování zapisuje výstup.",
-  "transcoding.sshHosts.workerPathMissing": "Chybí cesta k workeru",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "Zadejte cestu k workeru, aby ho Scryer mohl na tomto hostiteli spustit.",
   "transcoding.sshHosts.workerNotStarted": "Zatím nespuštěno",
   "transcoding.sshHosts.workerStartingAgainAt": "Znovu se spustí v {{time}}.",
   "transcoding.sshHosts.resetWorkerKey": "Obnovit klíč workeru",
@@ -16197,40 +16127,6 @@ const cs: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Odebrat {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Hostitel a jeho mapování úložiště zmizí z tohoto seznamu. Na hostiteli se nic nezmění.",
-  "transcoding.sshHosts.test": "Otestovat",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "Co ffmpeg tohoto hostitele nahlásil při posledním testu: sestavení, výpisy a volby enkodérů. Hardware se na SSH hostitelích nezkoumá.",
-  "transcoding.sshHosts.neverTested": "Zatím netestováno.",
-  "transcoding.sshHosts.forwardUnavailable":
-    "Nelze otevřít přesměrování na jeho adrese loopback ({{address}}), proto spouští jen úlohy, jejichž zdroj je na něm namapován. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "Jeho SSH server přesměrování odmítl: ověřte, že AllowTcpForwarding tomuto uživateli povoluje vzdálené přesměrování.",
-  "transcoding.sshHosts.lastTestPassed":
-    "Poslední test prošel {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed":
-    "Poslední test selhal {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked":
-    "Pracovní složku nebylo možné zkontrolovat.",
-  "transcoding.sshHosts.readiness.title": "Kontroly připravenosti",
-  "transcoding.sshHosts.readiness.notChecked": "Nezkontrolováno",
-  "transcoding.sshHosts.readiness.connection": "Připojení",
-  "transcoding.sshHosts.readiness.connected": "Připojeno",
-  "transcoding.sshHosts.readiness.notConnected": "Nepřipojeno",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "Nenalezeno",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "Uvedené video enkodéry: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed":
-    "Nejsou uvedeny žádné video enkodéry.",
-  "transcoding.sshHosts.readiness.listingsUnread":
-    "Nepřečtené výpisy: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace":
-    "Volné místo v pracovní složce",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "Volno {{free}}, minimum {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "Volno {{free}}, pod minimem {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Nelze přečíst",
 };
 
 export default cs;

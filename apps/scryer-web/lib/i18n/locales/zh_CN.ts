@@ -7165,10 +7165,6 @@ const zh_CN: LocaleDictionary = {
     "编码多次失败：工作节点的临时空间不足。",
   "transcoding.job.reason.passEnd.workerPanicked":
     "编码多次失败：工作节点本身在运行时出错。",
-  "transcoding.job.reason.passEnd.sshRunStalled":
-    "编码多次失败：主机的 ffmpeg 长时间没有进展。",
-  "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "编码多次失败：Scryer 的转码临时文件夹空间已用完。",
   "transcoding.job.reason.passRefused": "工作节点拒绝运行编码。",
   "transcoding.job.reason.workerRefused": "工作节点未接受该任务。",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -7345,12 +7341,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "正在等待之前的任务。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作节点重新连接。",
-  "transcoding.job.reason.waitingAfterSshHostRun":
-    "正在等待重新运行。{{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld":
-    "正在等待重新运行：上次在 SSH 主机上的运行无法启动，或与主机的连接已丢失。",
-  "transcoding.job.reason.waitingForSourceForward":
-    "正在等待能够读取其来源的主机。无法打开转发的 SSH 主机只运行来源已在其上映射的任务。",
   "transcoding.job.reason.notWorthEncoding":
     "转码结果不小于原文件，因此未加入媒体库。",
   "transcoding.job.reason.outputRejected":
@@ -14601,7 +14591,7 @@ const zh_CN: LocaleDictionary = {
     "主机启动了工作节点，但没有连接其输入和输出。",
   "transcoding.refusal.sshWorkerNotFound": "主机在该路径上找不到工作节点。",
   "transcoding.refusal.sshWorkerNotExecutable":
-    "该路径上的工作节点无法在主机上运行：它不可执行，或是为其他架构构建的。",
+    "该路径上的工作节点无法在主机上运行：找不到它或它不可执行，或是为其他架构构建的。",
   "transcoding.refusal.sshWorkerUsage":
     "工作节点不接受 Scryer 的命令行。它可能太旧，无法通过 SSH 运行。",
   "transcoding.refusal.sshWorkerStateUnusable":
@@ -14624,61 +14614,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.sshHostConnectFailed": "Scryer 无法连接到主机。",
   "transcoding.refusal.sshHostAuthFailed": "主机未接受代理的用户和密钥。",
   "transcoding.refusal.sshHostExecRefused": "主机拒绝运行该命令。",
-  "transcoding.refusal.sshHostForwardRefused": "主机拒绝转发端口。",
-  "transcoding.refusal.sshHostForwardTimedOut": "端口转发未能及时打开。",
   "transcoding.refusal.sshHostChannelClosed": "命令尚未结束，主机就关闭了它。",
   "transcoding.refusal.sshHostConnectionLost": "与主机的连接已断开。",
-  "transcoding.refusal.sshHostFfmpegNotFound": "在设置的路径上找不到 ffmpeg。",
-  "transcoding.refusal.sshHostFfmpegNotExecutable":
-    "ffmpeg 路径存在，但无法运行。",
-  "transcoding.refusal.sshHostFfmpegExited":
-    "ffmpeg 以退出状态 {{status}} 结束。",
-  "transcoding.refusal.sshHostFfmpegSignalled":
-    "ffmpeg 被信号 {{signal}} 终止。",
-  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg 没有报告版本。",
-  "transcoding.refusal.sshHostProbeOutputTooLarge":
-    "测试命令输出超过了 {{max}} 字节。",
-  "transcoding.refusal.sshHostProbeTimedOut": "测试未在 {{seconds}} 秒内完成。",
-  "transcoding.refusal.sshHostScratchDirMissing": "主机上不存在临时文件夹。",
-  "transcoding.refusal.sshHostScratchDirNotWritable":
-    "Scryer 无法写入主机上的临时文件夹。",
   "transcoding.refusal.sshHostScratchDirUnsafe":
     "临时文件夹不能包含 % 或控制字符。",
-  "transcoding.refusal.sshHostScratchDirUnverified":
-    "Scryer 无法确认能在主机上的临时文件夹中创建文件。",
-  "transcoding.refusal.sshHostFfmpegTooOld":
-    "主机上的 ffmpeg 版本过旧，无法用于转码，或无法读取其版本。",
-  "transcoding.refusal.sshHostShellUnsupported":
-    "主机的登录 shell 未能干净地运行测试命令。它必须是 POSIX shell，且启动文件不输出任何内容。",
-  "transcoding.refusal.sshHostOsUnsupported":
-    "SSH 转码仅支持 Linux 及其他 POSIX 主机，暂不支持 Windows 主机。",
-  "transcoding.refusal.sshHostRunSideWriteFailed":
-    "Scryer 无法写入主机 ffmpeg 返回的输出，因此已停止运行。",
-  "transcoding.refusal.sshHostRunDirUnusable":
-    "无法打开主机上该任务的运行文件夹。",
-  "transcoding.refusal.sshHostRunPidFileUnwritable":
-    "Scryer 无法在主机的临时文件夹中记录本次运行的 ffmpeg，因此运行在开始前已停止。",
-  "transcoding.refusal.sshHostRunTimedOut": "主机上的命令未能按时完成。",
-  "transcoding.refusal.sshHostAnswerUnreadable":
-    "主机上的命令返回了 Scryer 无法读取的应答。",
-  "transcoding.refusal.sshHostPriorRunUnverified":
-    "先前运行记录的 ID 下仍有进程在运行，Scryer 无法确认它就是该运行的 ffmpeg。该进程未被处理，在它结束前此主机不会开始任何运行。",
-  "transcoding.refusal.sshHostPriorRunStuck":
-    "先前运行的 ffmpeg 仍在主机上运行，且收到停止指令后未停止。",
-  "transcoding.refusal.sshHostScratchLow":
-    "主机临时文件夹的可用空间少于运行所需。任务将等待空间释放。",
-  "transcoding.refusal.sshHostRunScratchFull":
-    "运行期间主机临时文件夹空间不足，因此已停止运行。",
-  "transcoding.refusal.sshHostRunStalled":
-    "主机的 ffmpeg 长时间没有进展，因此已停止运行。",
-  "transcoding.refusal.sshHostForwardUnavailable":
-    "主机无法通过 SSH 连接读取源文件。",
-  "transcoding.refusal.sshHostMappedSourceDiffers":
-    "主机上映射的源文件与 Scryer 持有的文件不同，因此改为通过 SSH 连接读取源文件。",
-  "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "无法在主机上读取映射的源文件，因此改为通过 SSH 连接读取源文件。",
-  "transcoding.refusal.sshHostReadinessNotChecked":
-    "此结果保存于就绪检查出现之前。请重新测试主机。",
   "transcoding.mappings.open": "存储映射",
   "transcoding.mappings.title": "{{name}} 的存储映射",
   "transcoding.mappings.help":
@@ -14736,9 +14675,6 @@ const zh_CN: LocaleDictionary = {
     "主机上 scryer-transcode-worker 可执行文件的完整路径，例如 /usr/local/bin/scryer-transcode-worker。",
   "transcoding.sshHosts.scratchDir": "临时文件夹",
   "transcoding.sshHosts.scratchDirHelp": "主机上供编码写入输出的文件夹。",
-  "transcoding.sshHosts.workerPathMissing": "没有工作节点路径",
-  "transcoding.sshHosts.workerPathMissingHelp":
-    "请输入工作节点路径，以便 Scryer 在此主机上启动工作节点。",
   "transcoding.sshHosts.workerNotStarted": "尚未启动",
   "transcoding.sshHosts.workerStartingAgainAt": "将于 {{time}} 再次启动。",
   "transcoding.sshHosts.resetWorkerKey": "重置工作节点密钥",
@@ -14750,34 +14686,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "移除 {{name}}？",
   "transcoding.sshHosts.removeHelp":
     "该主机及其存储映射会从此列表中移除。主机上的内容不会改变。",
-  "transcoding.sshHosts.test": "测试",
-  "transcoding.sshHosts.capabilitiesHelp":
-    "此主机的 ffmpeg 在上次测试时报告的内容：构建、列表和编码器选项。不会探测 SSH 主机的硬件。",
-  "transcoding.sshHosts.neverTested": "尚未测试。",
-  "transcoding.sshHosts.forwardUnavailable":
-    "无法在其回环地址（{{address}}）上打开转发，因此只运行来源已在其上映射的任务。{{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause":
-    "其 SSH 服务器拒绝了转发：请检查 AllowTcpForwarding 是否允许此用户进行远程转发。",
-  "transcoding.sshHosts.lastTestPassed": "上次测试通过 {{time}}：{{version}}",
-  "transcoding.sshHosts.lastTestFailed": "上次测试失败 {{time}}：{{problem}}",
-  "transcoding.sshHosts.scratchNotChecked": "无法检查临时文件夹。",
-  "transcoding.sshHosts.readiness.title": "就绪检查",
-  "transcoding.sshHosts.readiness.notChecked": "未检查",
-  "transcoding.sshHosts.readiness.connection": "连接",
-  "transcoding.sshHosts.readiness.connected": "已连接",
-  "transcoding.sshHosts.readiness.notConnected": "未连接",
-  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
-  "transcoding.sshHosts.readiness.ffmpegNotFound": "未找到",
-  "transcoding.sshHosts.readiness.encodersListed":
-    "列出的视频编码器：{{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed": "未列出视频编码器。",
-  "transcoding.sshHosts.readiness.listingsUnread": "未读取的列表：{{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "临时文件夹可用空间",
-  "transcoding.sshHosts.readiness.scratchSpaceOk":
-    "可用 {{free}}，下限 {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow":
-    "可用 {{free}}，低于下限 {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceUnread": "无法读取",
 };
 
 export default zh_CN;

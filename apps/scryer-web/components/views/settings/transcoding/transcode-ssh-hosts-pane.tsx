@@ -1,13 +1,4 @@
-import {
-  Check,
-  ChevronRight,
-  CircleMinus,
-  Edit,
-  Plus,
-  Trash2,
-  TriangleAlert,
-  X,
-} from "lucide-react";
+import { ChevronRight, Edit, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useClient } from "urql";
@@ -15,6 +6,7 @@ import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { InfoHelp } from "@/components/common/info-help";
 import { LoadingMark } from "@/components/common/loading-mark";
+import type { Translate } from "@/components/root/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
@@ -45,42 +37,47 @@ import {
 } from "@/components/views/settings/transcoding/transcode-section-card";
 import { TranscodeStorageMappingsDialog } from "@/components/views/settings/transcoding/transcode-storage-mappings-dialog";
 import { TranscodeThreadsDialog } from "@/components/views/settings/transcoding/transcode-threads-dialog";
-import { TranscodeSshHostCapabilitiesDialog } from "@/components/views/settings/transcoding/transcode-worker-capabilities-dialog";
+import { TranscodeWorkerCapabilitiesDialog } from "@/components/views/settings/transcoding/transcode-worker-capabilities-dialog";
+import {
+  TranscodeWorkerDetail,
+  transcodeWorkerStatus,
+  workerHasProblems,
+} from "@/components/views/settings/transcoding/transcode-worker-detail";
+import { TranscodeWorkerParkedJobsDialog } from "@/components/views/settings/transcoding/transcode-worker-parked-jobs-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
   createTranscodeSshHostMutation,
-  probeTranscodeSshHostMutation,
   removeTranscodeSshHostMutation,
+  resetTranscodeSshHostWorkerKeyMutation,
   setTranscodeSshHostEnabledMutation,
-  transcodeSshHostSourceForwardsQuery,
   transcodeSshHostsQuery,
-  transcodeSshProxyOptionsQuery,
   updateTranscodeSshHostMutation,
   type TranscodeSshHost,
-  type TranscodeSshHostProbe,
   type TranscodeSshHostSettingsInput,
+} from "@/lib/graphql/transcode-ssh-hosts";
+import {
+  transcodeSshProxyOptionsQuery,
   type TranscodeSshProxyOption,
 } from "@/lib/graphql/transcoding";
 import { cn } from "@/lib/utils";
-import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { buildViewPath } from "@/lib/utils/routing";
 import {
+  TRANSCODE_REFUSAL_KEYS,
   transcodeErrorMessage,
-  transcodeSshForwardProblem,
-  transcodeSshReadinessProblem,
 } from "@/lib/utils/transcode-error-message";
 
 /** The longest SSH host name the server keeps. */
 const SSH_HOST_NAME_MAX_CHARS = 64;
-const FFMPEG_PATH_MAX_CHARS = 1024;
+/** The longest ffmpeg or worker path the server keeps. */
+const HOST_PATH_MAX_CHARS = 1024;
 const SCRATCH_DIR_MAX_CHARS = 4096;
 /** The proxy provider an SSH host is reached through. */
 const SSH_TUNNEL_PROVIDER = "ssh_tunnel";
-const SSH_COLUMNS = 8;
+const SSH_COLUMNS = 7;
 
 /** The host being added (`id` null) or edited. */
 type Draft = TranscodeSshHostSettingsInput & { id: string | null };
@@ -91,6 +88,7 @@ function draftChanged(start: Draft, current: Draft): boolean {
     start.name !== current.name ||
     start.proxyConfigId !== current.proxyConfigId ||
     (start.ffmpegPath ?? "") !== (current.ffmpegPath ?? "") ||
+    start.workerPath !== current.workerPath ||
     start.scratchDir !== current.scratchDir ||
     start.isEnabled !== current.isEnabled
   );
@@ -103,13 +101,54 @@ function sortHosts(hosts: TranscodeSshHost[]): TranscodeSshHost[] {
 }
 
 /**
- * Machines Scryer reaches over an SSH tunnel proxy to run ffmpeg there. Each
- * counts as one worker: it runs one encode at a time.
+ * Why a host's worker last ended, by its code. A code this client does not
+ * know shows the server's sentence.
  */
-export function TranscodeSshHostsPanel() {
+function workerExitMessage(host: TranscodeSshHost, t: Translate): string {
+  const code = host.workerExitReason ?? "";
+  return Object.hasOwn(TRANSCODE_REFUSAL_KEYS, code)
+    ? t(TRANSCODE_REFUSAL_KEYS[code])
+    : (host.workerExitMessage ?? code);
+}
+
+/** Whether a host has anything wrong to show in its detail. */
+function hostHasProblems(host: TranscodeSshHost): boolean {
+  return (
+    host.proxyName === null ||
+    !host.proxyEnabled ||
+    (host.worker !== null
+      ? !host.worker.connected || workerHasProblems(host.worker)
+      : host.workerExitReason !== null)
+  );
+}
+
+/** A host's state in a few words, with the tone to show it in. */
+function hostStatus(
+  host: TranscodeSshHost,
+  t: Translate,
+): { text: string; tone: keyof typeof STATUS_TONE_CLASS | null } {
+  if (host.worker?.connected) return transcodeWorkerStatus(host.worker, t);
+  if (host.workerExitReason) {
+    return { text: workerExitMessage(host, t), tone: "bad" };
+  }
+  return host.worker
+    ? transcodeWorkerStatus(host.worker, t)
+    : { text: t("transcoding.sshHosts.workerNotStarted"), tone: "muted" };
+}
+
+/**
+ * Machines Scryer reaches over an SSH tunnel proxy and starts its worker on.
+ * Each host's worker is shown with the detail every worker has.
+ */
+export function TranscodeSshHostsPane({
+  canManageSystem,
+}: {
+  canManageSystem: boolean;
+}) {
   const t = useTranslate();
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
+  const dateTimeFormat = useUiDateTimeFormat();
   const [hosts, setHosts] = useState<TranscodeSshHost[] | null>(null);
   const [proxies, setProxies] = useState<TranscodeSshProxyOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -121,18 +160,12 @@ export function TranscodeSshHostsPanel() {
   const [pendingDraft, setPendingDraft] = useState<Draft | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<TranscodeSshHost | null>(null);
-  const [mappingsHostId, setMappingsHostId] = useState<string | null>(null);
-  const mappingsHost =
-    hosts?.find((host) => host.id === mappingsHostId) ?? null;
-  const [threadsHostId, setThreadsHostId] = useState<string | null>(null);
-  const threadsHost = hosts?.find((host) => host.id === threadsHostId) ?? null;
-  const [testingHostId, setTestingHostId] = useState<string | null>(null);
-  const [capabilitiesHostId, setCapabilitiesHostId] = useState<string | null>(
-    null,
-  );
-  const capabilitiesHost =
-    hosts?.find((host) => host.id === capabilitiesHostId) ?? null;
-  const dateTimeFormat = useUiDateTimeFormat();
+  const [resetting, setResetting] = useState<TranscodeSshHost | null>(null);
+  const [dialog, setDialog] = useState<{
+    kind: "mappings" | "threads" | "capabilities" | "parked";
+    hostId: string;
+  } | null>(null);
+  const dialogHost = hosts?.find((host) => host.id === dialog?.hostId) ?? null;
   /**
    * Rows the operator opened or closed. A row with a problem starts open;
    * the rest start closed.
@@ -218,6 +251,7 @@ export function TranscodeSshHostsPanel() {
       name: "",
       proxyConfigId: firstOn?.id ?? "",
       ffmpegPath: "",
+      workerPath: "",
       scratchDir: "",
       isEnabled: firstOn?.isEnabled ?? false,
     });
@@ -231,6 +265,7 @@ export function TranscodeSshHostsPanel() {
       name: host.name,
       proxyConfigId: host.proxyConfigId,
       ffmpegPath: host.ffmpegPath,
+      workerPath: host.workerPath,
       scratchDir: host.scratchDir,
       isEnabled: host.isEnabled,
     });
@@ -244,6 +279,7 @@ export function TranscodeSshHostsPanel() {
       name: draft.name.trim(),
       proxyConfigId: draft.proxyConfigId,
       ffmpegPath: draft.ffmpegPath?.trim() ? draft.ffmpegPath.trim() : null,
+      workerPath: draft.workerPath.trim(),
       scratchDir: draft.scratchDir.trim(),
       isEnabled: draft.isEnabled,
     };
@@ -301,70 +337,25 @@ export function TranscodeSshHostsPanel() {
     }
   };
 
-  const test = async (host: TranscodeSshHost) => {
-    setTestingHostId(host.id);
+  const resetKey = async () => {
+    if (!resetting) return;
+    setBusy(true);
     try {
-      const { data, error } = await client
-        .mutation<{ probeTranscodeSshHost?: TranscodeSshHostProbe | null }>(
-          probeTranscodeSshHostMutation,
-          { id: host.id },
-        )
+      const { error } = await client
+        .mutation(resetTranscodeSshHostWorkerKeyMutation, { id: resetting.id })
         .toPromise();
       if (error) throw error;
-      const lastProbe = data?.probeTranscodeSshHost ?? null;
-      if (lastProbe) {
-        setHosts((current) =>
-          current
-            ? current.map((existing) =>
-                existing.id === host.id ? { ...existing, lastProbe } : existing,
-              )
-            : current,
-        );
-        // The test keeps what it found about the forward as the host's
-        // source forward; read that alone.
-        const forwards = await client
-          .query<{
-            transcodeSshHosts?: Pick<
-              TranscodeSshHost,
-              "id" | "sourceForward"
-            >[];
-          }>(
-            transcodeSshHostSourceForwardsQuery,
-            {},
-            { requestPolicy: "network-only" },
-          )
-          .toPromise();
-        if (forwards.error) throw forwards.error;
-        const sourceForward =
-          forwards.data?.transcodeSshHosts?.find(
-            (candidate) => candidate.id === host.id,
-          )?.sourceForward ?? null;
-        setHosts((current) =>
-          current
-            ? current.map((existing) =>
-                existing.id === host.id
-                  ? { ...existing, sourceForward }
-                  : existing,
-              )
-            : current,
-        );
-      }
+      setResetting(null);
+      setGlobalStatus(t("transcoding.sshHosts.resetWorkerKeyDone"), {
+        level: "SUCCESS",
+      });
+      // The worker's connection ended; read the hosts as they are now.
+      void load();
     } catch (error) {
       fail(error);
     } finally {
-      setTestingHostId(null);
+      setBusy(false);
     }
-  };
-
-  const probeSummary = (probe: TranscodeSshHostProbe) => {
-    const time = formatUiDateTime(probe.probedAt, dateTimeFormat);
-    const problem = transcodeSshReadinessProblem(probe, t, formatByteCount);
-    return problem === null
-      ? t("transcoding.sshHosts.lastTestPassed", {
-          time,
-          version: probe.ffmpegVersion ?? t("label.unknown"),
-        })
-      : t("transcoding.sshHosts.lastTestFailed", { time, problem });
   };
 
   const remove = async () => {
@@ -400,12 +391,6 @@ export function TranscodeSshHostsPanel() {
     </Link>
   );
 
-  const hostHasProblems = (host: TranscodeSshHost) =>
-    Boolean(host.lastProbe && !host.lastProbe.ready) ||
-    host.sourceForward !== null ||
-    host.proxyName === null ||
-    !host.proxyEnabled;
-
   const toggleOpen = (host: TranscodeSshHost, open: boolean) =>
     setOpenOverrides((current) => {
       const next = new Map(current);
@@ -413,60 +398,42 @@ export function TranscodeSshHostsPanel() {
       return next;
     });
 
-  const renderDetail = (host: TranscodeSshHost, idPrefix: string) => (
-    <div className="space-y-4">
-      {host.sourceForward || host.proxyName === null || !host.proxyEnabled ? (
-        <div className="space-y-1">
-          {host.sourceForward ? (
-            <p
-              id={selectorId(idPrefix, "source-forward")}
-              data-forward-reason={host.sourceForward.reason}
-              className={cn(
-                "flex items-start gap-2 text-sm",
-                STATUS_TONE_CLASS.warn,
-              )}
-            >
-              <TriangleAlert
-                className="mt-0.5 h-4 w-4 shrink-0"
-                aria-hidden="true"
-              />
-              <span className="min-w-0 break-words">
-                {transcodeSshForwardProblem(host.sourceForward, t)}
-              </span>
-            </p>
-          ) : null}
-          {host.proxyName === null || !host.proxyEnabled ? (
-            <p
-              id={selectorId(idPrefix, "proxy-problem")}
-              className={cn(
-                "flex items-start gap-2 text-sm",
-                STATUS_TONE_CLASS.warn,
-              )}
-            >
-              <TriangleAlert
-                className="mt-0.5 h-4 w-4 shrink-0"
-                aria-hidden="true"
-              />
-              {host.proxyName === null
-                ? t("transcoding.sshHosts.proxyMissingHelp")
-                : t("transcoding.sshHosts.proxyOffHelp")}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-      {host.lastProbe ? (
-        <SshHostReadiness idPrefix={idPrefix} probe={host.lastProbe} />
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        {host.lastProbe?.ffmpegVersion ? (
+  const renderDetail = (host: TranscodeSshHost, idPrefix: string) => {
+    const worker = host.worker;
+    const hostProblems = [
+      host.proxyName === null
+        ? {
+            key: "proxy-missing",
+            text: t("transcoding.sshHosts.proxyMissingHelp"),
+          }
+        : null,
+      host.proxyName !== null && !host.proxyEnabled
+        ? { key: "proxy-off", text: t("transcoding.sshHosts.proxyOffHelp") }
+        : null,
+    ].filter((problem) => problem !== null);
+    const showExit = !worker?.connected && host.workerExitReason !== null;
+    const actions = (
+      <>
+        {worker?.status === "SEEN" ? (
           <Button
             id={selectorId(idPrefix, "capabilities")}
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setCapabilitiesHostId(host.id)}
+            onClick={() => setDialog({ kind: "capabilities", hostId: host.id })}
           >
             {t("transcoding.workers.capabilities")}
+          </Button>
+        ) : null}
+        {worker && worker.parkedJobCount > 0 ? (
+          <Button
+            id={selectorId(idPrefix, "parked")}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setDialog({ kind: "parked", hostId: host.id })}
+          >
+            {t("transcoding.workers.parkedJobs")}
           </Button>
         ) : null}
         <Button
@@ -474,7 +441,7 @@ export function TranscodeSshHostsPanel() {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setMappingsHostId(host.id)}
+          onClick={() => setDialog({ kind: "mappings", hostId: host.id })}
         >
           {t("transcoding.mappings.open")}
         </Button>
@@ -483,7 +450,7 @@ export function TranscodeSshHostsPanel() {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setThreadsHostId(host.id)}
+          onClick={() => setDialog({ kind: "threads", hostId: host.id })}
         >
           {host.cpuThreads.mode === "COUNT"
             ? t("transcoding.threads.openCount", {
@@ -491,9 +458,86 @@ export function TranscodeSshHostsPanel() {
               })
             : t("transcoding.threads.open")}
         </Button>
+        {canManageSystem ? (
+          <Button
+            id={selectorId(idPrefix, "reset-key")}
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => setResetting(host)}
+          >
+            {t("transcoding.sshHosts.resetWorkerKey")}
+          </Button>
+        ) : null}
+      </>
+    );
+    return (
+      <div className="space-y-4">
+        {hostProblems.length > 0 || showExit || host.workerStartingAgainAt ? (
+          <div className="space-y-1">
+            {hostProblems.map((problem) => (
+              <p
+                key={problem.key}
+                id={selectorId(idPrefix, problem.key)}
+                className={cn(
+                  "flex items-start gap-2 text-sm",
+                  STATUS_TONE_CLASS.warn,
+                )}
+              >
+                <TriangleAlert
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
+                {problem.text}
+              </p>
+            ))}
+            {showExit ? (
+              <p
+                id={selectorId(idPrefix, "worker-exit")}
+                data-code={host.workerExitReason ?? undefined}
+                className={cn(
+                  "flex items-start gap-2 text-sm",
+                  STATUS_TONE_CLASS.warn,
+                )}
+              >
+                <TriangleAlert
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 break-words">
+                  {workerExitMessage(host, t)}
+                </span>
+              </p>
+            ) : null}
+            {!worker?.connected && host.workerStartingAgainAt ? (
+              <p
+                id={selectorId(idPrefix, "worker-starting-again")}
+                className="text-xs text-muted-foreground"
+              >
+                {t("transcoding.sshHosts.workerStartingAgainAt", {
+                  time: formatUiDateTime(
+                    host.workerStartingAgainAt,
+                    dateTimeFormat,
+                  ),
+                })}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        {worker ? (
+          <TranscodeWorkerDetail
+            worker={worker}
+            idPrefix={idPrefix}
+            t={t}
+            actions={actions}
+          />
+        ) : (
+          <div className="flex flex-wrap gap-2">{actions}</div>
+        )}
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -514,13 +558,10 @@ export function TranscodeSshHostsPanel() {
                 {t("transcoding.sshHosts.proxy")}
               </SectionTableHead>
               <SectionTableHead>
-                {t("transcoding.sshHosts.ffmpegPath")}
-              </SectionTableHead>
-              <SectionTableHead>
-                {t("transcoding.sshHosts.scratchDir")}
+                {t("transcoding.sshHosts.workerPath")}
               </SectionTableHead>
               <SectionTableHead>{t("label.status")}</SectionTableHead>
-              <SectionTableHead className="w-44 text-right">
+              <SectionTableHead className="w-28 text-right">
                 {t("label.actions")}
               </SectionTableHead>
             </SectionTableHeadRow>
@@ -563,7 +604,7 @@ export function TranscodeSshHostsPanel() {
                 );
                 const open =
                   openOverrides.get(host.id) ?? hostHasProblems(host);
-                const failed = Boolean(host.lastProbe && !host.lastProbe.ready);
+                const status = hostStatus(host, t);
                 return (
                   <Fragment key={host.id}>
                     <TableRow
@@ -621,56 +662,22 @@ export function TranscodeSshHostsPanel() {
                           t("transcoding.sshHosts.proxyRemoved")}
                       </TableCell>
                       <TableCell className="break-all font-mono text-xs text-[var(--scry-ink2)]">
-                        {host.ffmpegPath}
-                      </TableCell>
-                      <TableCell className="break-all font-mono text-xs text-[var(--scry-ink2)]">
-                        {host.scratchDir}
+                        {host.workerPath}
                       </TableCell>
                       <TableCell>
                         <p
-                          id={selectorId(idPrefix, "last-test")}
-                          data-probe-reason={
-                            host.lastProbe?.readyReason ?? undefined
-                          }
-                          data-ready={
-                            host.lastProbe
-                              ? String(host.lastProbe.ready)
-                              : undefined
-                          }
+                          id={selectorId(idPrefix, "status")}
+                          data-code={host.workerExitReason ?? undefined}
                           className={cn(
                             "min-w-0 break-words",
-                            failed
-                              ? STATUS_TONE_CLASS.bad
-                              : host.lastProbe
-                                ? null
-                                : STATUS_TONE_CLASS.muted,
+                            status.tone && STATUS_TONE_CLASS[status.tone],
                           )}
                         >
-                          {host.lastProbe
-                            ? probeSummary(host.lastProbe)
-                            : t("transcoding.sshHosts.neverTested")}
-                          {host.lastProbe?.ok &&
-                          host.lastProbe.scratchCheck === "NOT_CHECKED"
-                            ? ` · ${t("transcoding.sshHosts.scratchNotChecked")}`
-                            : null}
+                          {status.text}
                         </p>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
-                          <Button
-                            id={selectorId(idPrefix, "test")}
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-9"
-                            disabled={busy || testingHostId !== null}
-                            onClick={() => void test(host)}
-                          >
-                            {testingHostId === host.id ? (
-                              <LoadingMark className="h-4 w-4" />
-                            ) : null}
-                            {t("transcoding.sshHosts.test")}
-                          </Button>
                           <IconButton
                             id={selectorId(idPrefix, "edit")}
                             tone="edit"
@@ -794,62 +801,33 @@ export function TranscodeSshHostsPanel() {
                   </Select>
                 )}
               </div>
-              <div className="min-w-0 space-y-2">
-                <div className="flex items-center gap-1">
-                  <Label htmlFor="settings-transcoding-ssh-host-ffmpeg">
-                    {t("transcoding.sshHosts.ffmpegPath")}
-                  </Label>
-                  <InfoHelp
-                    text={t("transcoding.sshHosts.ffmpegPathHelp")}
-                    ariaLabel={t("transcoding.sshHosts.ffmpegPath")}
-                  />
-                </div>
-                <span
-                  id="settings-transcoding-ssh-host-ffmpeg-help"
-                  className="sr-only"
-                >
-                  {t("transcoding.sshHosts.ffmpegPathHelp")}
-                </span>
-                <Input
-                  id="settings-transcoding-ssh-host-ffmpeg"
-                  aria-describedby="settings-transcoding-ssh-host-ffmpeg-help"
-                  value={draft.ffmpegPath ?? ""}
-                  maxLength={FFMPEG_PATH_MAX_CHARS}
-                  placeholder="ffmpeg"
-                  className="font-mono text-xs"
-                  onChange={(event) =>
-                    setDraft({ ...draft, ffmpegPath: event.target.value })
-                  }
-                />
-              </div>
-              <div className="min-w-0 space-y-2">
-                <div className="flex items-center gap-1">
-                  <Label htmlFor="settings-transcoding-ssh-host-scratch">
-                    {t("transcoding.sshHosts.scratchDir")}
-                  </Label>
-                  <InfoHelp
-                    text={t("transcoding.sshHosts.scratchDirHelp")}
-                    ariaLabel={t("transcoding.sshHosts.scratchDir")}
-                  />
-                </div>
-                <span
-                  id="settings-transcoding-ssh-host-scratch-help"
-                  className="sr-only"
-                >
-                  {t("transcoding.sshHosts.scratchDirHelp")}
-                </span>
-                <Input
-                  id="settings-transcoding-ssh-host-scratch"
-                  aria-describedby="settings-transcoding-ssh-host-scratch-help"
-                  value={draft.scratchDir}
-                  maxLength={SCRATCH_DIR_MAX_CHARS}
-                  placeholder="/var/tmp/scryer-transcode"
-                  className="font-mono text-xs"
-                  onChange={(event) =>
-                    setDraft({ ...draft, scratchDir: event.target.value })
-                  }
-                />
-              </div>
+              <PathField
+                id="settings-transcoding-ssh-host-worker"
+                label={t("transcoding.sshHosts.workerPath")}
+                help={t("transcoding.sshHosts.workerPathHelp")}
+                value={draft.workerPath}
+                maxLength={HOST_PATH_MAX_CHARS}
+                placeholder="/usr/local/bin/scryer-transcode-worker"
+                onChange={(workerPath) => setDraft({ ...draft, workerPath })}
+              />
+              <PathField
+                id="settings-transcoding-ssh-host-ffmpeg"
+                label={t("transcoding.sshHosts.ffmpegPath")}
+                help={t("transcoding.sshHosts.ffmpegPathHelp")}
+                value={draft.ffmpegPath ?? ""}
+                maxLength={HOST_PATH_MAX_CHARS}
+                placeholder="ffmpeg"
+                onChange={(ffmpegPath) => setDraft({ ...draft, ffmpegPath })}
+              />
+              <PathField
+                id="settings-transcoding-ssh-host-scratch"
+                label={t("transcoding.sshHosts.scratchDir")}
+                help={t("transcoding.sshHosts.scratchDirHelp")}
+                value={draft.scratchDir}
+                maxLength={SCRATCH_DIR_MAX_CHARS}
+                placeholder="/var/tmp/scryer-transcode"
+                onChange={(scratchDir) => setDraft({ ...draft, scratchDir })}
+              />
               {draft.id === null ? (
                 <label className="flex items-center gap-3 text-sm font-medium sm:col-span-2">
                   <Checkbox
@@ -897,6 +875,7 @@ export function TranscodeSshHostsPanel() {
                   busy ||
                   draft.name.trim() === "" ||
                   draft.proxyConfigId === "" ||
+                  draft.workerPath.trim() === "" ||
                   draft.scratchDir.trim() === ""
                 }
               >
@@ -946,192 +925,99 @@ export function TranscodeSshHostsPanel() {
         onConfirm={remove}
         onCancel={() => setRemoving(null)}
       />
+      <ConfirmDialog
+        open={resetting !== null}
+        title={t("transcoding.sshHosts.resetWorkerKeyTitle", {
+          name: resetting?.name ?? "",
+        })}
+        description={t("transcoding.sshHosts.resetWorkerKeyHelp")}
+        confirmLabel={t("transcoding.sshHosts.resetWorkerKey")}
+        cancelLabel={t("label.cancel")}
+        contentId="settings-transcoding-ssh-host-reset-key"
+        confirmButtonId="settings-transcoding-ssh-host-reset-key-confirm"
+        isBusy={busy}
+        onConfirm={resetKey}
+        onCancel={() => setResetting(null)}
+      />
 
-      {mappingsHost ? (
+      {dialogHost && dialog?.kind === "mappings" ? (
         <TranscodeStorageMappingsDialog
-          key={mappingsHost.id}
+          key={dialogHost.id}
           executorKind="SSH_HOST"
-          executorId={mappingsHost.id}
-          executorName={mappingsHost.name}
+          executorId={dialogHost.id}
+          executorName={dialogHost.name}
           canManage
-          onClose={() => setMappingsHostId(null)}
+          onClose={() => setDialog(null)}
         />
       ) : null}
-
-      {threadsHost ? (
+      {dialogHost && dialog?.kind === "threads" ? (
         <TranscodeThreadsDialog
-          key={threadsHost.id}
+          key={dialogHost.id}
           executorKind="SSH_HOST"
-          executorId={threadsHost.id}
-          executorName={threadsHost.name}
-          threads={threadsHost.cpuThreads}
+          executorId={dialogHost.id}
+          executorName={dialogHost.name}
+          threads={dialogHost.cpuThreads}
           canManage
-          onSaved={(cpuThreads) => replaceHost({ ...threadsHost, cpuThreads })}
-          onClose={() => setThreadsHostId(null)}
+          onSaved={(cpuThreads) => replaceHost({ ...dialogHost, cpuThreads })}
+          onClose={() => setDialog(null)}
         />
       ) : null}
-
-      {capabilitiesHost ? (
-        <TranscodeSshHostCapabilitiesDialog
-          key={capabilitiesHost.id}
-          host={capabilitiesHost}
-          onClose={() => setCapabilitiesHostId(null)}
+      {dialogHost?.worker && dialog?.kind === "capabilities" ? (
+        <TranscodeWorkerCapabilitiesDialog
+          key={dialogHost.id}
+          worker={dialogHost.worker}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialogHost?.worker && dialog?.kind === "parked" ? (
+        <TranscodeWorkerParkedJobsDialog
+          key={dialogHost.id}
+          worker={dialogHost.worker}
+          canManage
+          onWorkerChange={(worker) => replaceHost({ ...dialogHost, worker })}
+          onClose={() => setDialog(null)}
         />
       ) : null}
     </div>
   );
 }
 
-/** Readiness check states, as one row shows them. */
-type CheckState = "passed" | "failed" | "notChecked";
-
-/**
- * Each check the dispatcher makes before it gives an SSH host a job, as the
- * host's last test found it.
- */
-function SshHostReadiness({
-  idPrefix,
-  probe,
+/** A path on the host, with its help. */
+function PathField({
+  id,
+  label,
+  help,
+  value,
+  maxLength,
+  placeholder,
+  onChange,
 }: {
-  idPrefix: string;
-  probe: TranscodeSshHostProbe;
+  id: string;
+  label: string;
+  help: string;
+  value: string;
+  maxLength: number;
+  placeholder: string;
+  onChange: (value: string) => void;
 }) {
-  const t = useTranslate();
-  const notChecked = t("transcoding.sshHosts.readiness.notChecked");
-  const rows: Array<{
-    key: string;
-    label: string;
-    state: CheckState;
-    value: string;
-    detail?: string;
-  }> = [
-    {
-      key: "connection",
-      label: t("transcoding.sshHosts.readiness.connection"),
-      state: probe.connected ? "passed" : "failed",
-      value: probe.connected
-        ? t("transcoding.sshHosts.readiness.connected")
-        : t("transcoding.sshHosts.readiness.notConnected"),
-    },
-    {
-      key: "ffmpeg",
-      label: t("transcoding.sshHosts.readiness.ffmpeg"),
-      state: !probe.connected
-        ? "notChecked"
-        : probe.ffmpegFound
-          ? "passed"
-          : "failed",
-      value: !probe.connected
-        ? notChecked
-        : probe.ffmpegFound
-          ? (probe.ffmpegVersion ?? t("label.unknown"))
-          : t("transcoding.sshHosts.readiness.ffmpegNotFound"),
-      detail: probe.ffmpegFound
-        ? [
-            probe.listedVideoEncoders.length > 0
-              ? t("transcoding.sshHosts.readiness.encodersListed", {
-                  encoders: probe.listedVideoEncoders.join(", "),
-                })
-              : t("transcoding.sshHosts.readiness.noEncodersListed"),
-            probe.unavailableListings.length > 0
-              ? t("transcoding.sshHosts.readiness.listingsUnread", {
-                  listings: probe.unavailableListings
-                    .map((listing) =>
-                      t(`transcoding.capabilities.listing.${listing}`),
-                    )
-                    .join(", "),
-                })
-              : null,
-          ]
-            .filter((line) => line !== null)
-            .join(" ")
-        : undefined,
-    },
-    scratchSpaceRow(probe, t, notChecked),
-  ];
   return (
-    <dl
-      id={selectorId(idPrefix, "readiness")}
-      aria-label={t("transcoding.sshHosts.readiness.title")}
-      className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4"
-    >
-      {rows.map((row) => (
-        <div key={row.key} className="min-w-0 space-y-1">
-          <dt className="text-xs text-muted-foreground">{row.label}</dt>
-          <dd
-            id={selectorId(idPrefix, `readiness-${row.key}`)}
-            data-check-state={row.state}
-            className="flex min-w-0 items-start gap-2 break-words text-sm text-[var(--scry-ink2)]"
-          >
-            {row.state === "passed" ? (
-              <Check
-                className={cn("mt-0.5 h-4 w-4 shrink-0", STATUS_TONE_CLASS.ok)}
-                aria-hidden="true"
-              />
-            ) : row.state === "failed" ? (
-              <X
-                className={cn("mt-0.5 h-4 w-4 shrink-0", STATUS_TONE_CLASS.bad)}
-                aria-hidden="true"
-              />
-            ) : (
-              <CircleMinus
-                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-            )}
-            <span className="min-w-0">
-              {row.value}
-              {row.detail ? (
-                <span className="block text-xs text-muted-foreground">
-                  {row.detail}
-                </span>
-              ) : null}
-            </span>
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="min-w-0 space-y-2">
+      <div className="flex items-center gap-1">
+        <Label htmlFor={id}>{label}</Label>
+        <InfoHelp text={help} ariaLabel={label} />
+      </div>
+      <span id={`${id}-help`} className="sr-only">
+        {help}
+      </span>
+      <Input
+        id={id}
+        aria-describedby={`${id}-help`}
+        value={value}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        className="font-mono text-xs"
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
   );
-}
-
-/** The scratch free space row: the bytes free against the floor. */
-function scratchSpaceRow(
-  probe: TranscodeSshHostProbe,
-  t: ReturnType<typeof useTranslate>,
-  notChecked: string,
-): { key: string; label: string; state: CheckState; value: string } {
-  const label = t("transcoding.sshHosts.readiness.scratchSpace");
-  if (!probe.readinessChecked) {
-    return {
-      key: "scratch-space",
-      label,
-      state: "notChecked",
-      value: notChecked,
-    };
-  }
-  if (probe.scratchFreeBytes === null || probe.scratchFloorBytes === null) {
-    return {
-      key: "scratch-space",
-      label,
-      state: "failed",
-      value: t("transcoding.sshHosts.readiness.scratchSpaceUnread"),
-    };
-  }
-  const values = {
-    free: formatByteCount(probe.scratchFreeBytes),
-    floor: formatByteCount(probe.scratchFloorBytes),
-  };
-  return probe.scratchFreeBytes < probe.scratchFloorBytes
-    ? {
-        key: "scratch-space",
-        label,
-        state: "failed",
-        value: t("transcoding.sshHosts.readiness.scratchSpaceLow", values),
-      }
-    : {
-        key: "scratch-space",
-        label,
-        state: "passed",
-        value: t("transcoding.sshHosts.readiness.scratchSpaceOk", values),
-      };
 }
