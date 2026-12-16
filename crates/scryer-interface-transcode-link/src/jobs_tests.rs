@@ -237,6 +237,7 @@ fn report(end: PassEnd) -> PassReport {
         source: None,
         attachments: None,
         ran: None,
+        fault: None,
     }
 }
 
@@ -778,6 +779,27 @@ async fn a_job_given_while_a_control_stream_opens_is_kept_and_sent() {
         pushes.try_recv().unwrap(),
         Push::Cancel { job } if job == kept
     ));
+}
+
+/// ffmpeg failing after naming a fault the job knows ends the pass with
+/// the job's reason; an unknown fault, or one on another end, leaves the
+/// worker's end code.
+#[test]
+fn a_named_ffmpeg_fault_becomes_the_jobs_reason() {
+    let with_fault = |end, fault: &str| {
+        let mut report = report(end);
+        report.fault = Some(fault.to_string());
+        pass_end(report)
+    };
+    let known = scryer_transcode_command::faults::DOLBY_VISION_NEEDS_MASTERING_DISPLAY;
+    let end = with_fault(PassEnd::PassFfmpegFailed, known);
+    assert_eq!(end.outcome, TranscodePassOutcome::Failed);
+    assert_eq!(end.code, refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY);
+    assert_eq!(
+        with_fault(PassEnd::PassFfmpegFailed, "FFMPEG_NEWER_FAULT").code,
+        "PASS_FFMPEG_FAILED"
+    );
+    assert_eq!(with_fault(PassEnd::PassStalled, known).code, "PASS_STALLED");
 }
 
 #[test]

@@ -595,6 +595,7 @@ pub async fn run_ssh_pass(
         Arc::clone(&watch),
         RemoteFfmpegOptions {
             heartbeat: limits.heartbeat,
+            dialect: Some(dialect),
             ..RemoteFfmpegOptions::default()
         },
     )
@@ -787,6 +788,19 @@ pub async fn run_ssh_pass(
         // channel names it: a crash fails the job at once.
         code = jobs_refusal::FFMPEG_CRASHED.to_string();
         crash_facts = vec![RefusalFact::new(jobs_refusal::SIGNAL_FACT, signal.clone())];
+    } else if let RemoteFfmpegEnd::Failed(failure) = &report.end
+        && matches!(failure.kind, SshFailureKind::ExitStatus { .. })
+        && own_failure
+        && pass_end == PassEnd::PassFfmpegFailed
+        && let Some(reason) = watch
+            .fault
+            .get()
+            .copied()
+            .and_then(jobs_refusal::for_ffmpeg_fault)
+    {
+        // ffmpeg exited after naming a fault every run of the source would
+        // hit; the host itself is fine, so it is not probed again.
+        code = reason.to_string();
     } else if let RemoteFfmpegEnd::Failed(failure) = &report.end
         && matches!(failure.kind, SshFailureKind::ExitStatus { .. })
         && stopped_by.is_none()

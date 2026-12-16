@@ -381,9 +381,18 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         _ if mapped_read_failed => TranscodePassOutcome::MappedReadFailed,
         _ => TranscodePassOutcome::Failed,
     };
+    // ffmpeg stopped for a fault every run of the source would hit: the
+    // job's own reason stands in for the pass end.
+    let code = report
+        .fault
+        .as_deref()
+        .filter(|_| report.end == PassEnd::PassFfmpegFailed)
+        .and_then(refusal::for_ffmpeg_fault)
+        .unwrap_or(report.end.code())
+        .to_string();
     TranscodePassEnd {
         outcome,
-        code: report.end.code().to_string(),
+        code,
         facts: Vec::new(),
         guard: report.guard,
         guard_filter: report.guard_filter,

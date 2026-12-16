@@ -402,6 +402,9 @@ pub async fn run_local_pass<S: ScratchSpace>(
             return String::new();
         };
         let (_, tail) = read_log(stderr, LineCut::Truncate(LOG_LINE), &watch, |line| {
+            if let Some(fault) = dialect.fault(line) {
+                let _ = watch.fault.set(fault);
+            }
             let (level, text) = dialect.classify_log(line);
             if dialect.read_failed(level, &text) {
                 watch.input_read_failed.store(true, Ordering::SeqCst);
@@ -478,13 +481,21 @@ pub async fn run_local_pass<S: ScratchSpace>(
         code = jobs_refusal::FFMPEG_CRASHED.to_string();
         facts = crash;
     }
+    // ffmpeg exited after naming a fault every run of the source would hit;
+    // the executor itself is fine, so it is not held for a probe.
+    let fault = (code == PassEnd::PassFfmpegFailed.code())
+        .then(|| watch.fault.get().copied().and_then(jobs_refusal::for_ffmpeg_fault))
+        .flatten();
+    if let Some(reason) = fault {
+        code = reason.to_string();
+    }
     let hold = if pass_end == PassEnd::PassScratchLow {
         Some(HostHold {
             reason: PassEnd::PassScratchLow.code(),
             facts: Vec::new(),
             until_probe: false,
         })
-    } else if failed_at_once {
+    } else if failed_at_once && fault.is_none() {
         // ffmpeg stopped before it did any work: an option or an encoder it
         // no longer has. It is probed again before its next job.
         Some(HostHold {

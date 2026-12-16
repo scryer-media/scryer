@@ -30,6 +30,7 @@ use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
+mod ends_at_once;
 mod fix_level;
 mod source_watch;
 
@@ -4335,9 +4336,12 @@ impl AppUseCase {
                 job_id: job_id.to_string(),
             });
         }
-        if end.outcome == TranscodePassOutcome::Failed && end.code == refusal::FFMPEG_CRASHED {
-            // ffmpeg crashed on this job: another run of the same source with
-            // the same build would crash the same way, so none is started.
+        if end.outcome == TranscodePassOutcome::Failed
+            && let Some((reason, message)) = ends_at_once::ending(&end.code)
+        {
+            // ffmpeg crashed on this job, or named a fault of its source:
+            // another run of the same source with the same build would end
+            // the same way, so none is started.
             let mut facts = end.facts.clone();
             if let Some(exit_code) = end.exit_code {
                 facts.push(RefusalFact::new(
@@ -4350,10 +4354,10 @@ impl AppUseCase {
                 &mut state,
                 job_id,
                 TranscodeJobState::Failed,
-                Some(refusal::FFMPEG_CRASHED),
+                Some(reason),
                 facts,
                 detail,
-                "ffmpeg crashed during the transcode pass",
+                message,
             )
             .await?;
             return Ok(TranscodeRunAnswer::Drop {

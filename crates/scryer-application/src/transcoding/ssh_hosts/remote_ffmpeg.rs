@@ -44,6 +44,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use scryer_transcode_command::Dialect;
 use scryer_transcode_command::progress::{Line, ProgressReader};
 use scryer_transcode_link::attachments::AttachmentScan;
 use scryer_transcode_link::pass::PassWatch;
@@ -214,8 +215,8 @@ fn grace_seconds(grace: Duration) -> u64 {
     grace.as_secs().max(1)
 }
 
-/// Bounds on the log line channel.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Bounds on the log line channel, and how its lines are read.
+#[derive(Clone, Copy, Debug)]
 pub struct RemoteFfmpegOptions {
     /// Log lines held for the caller.
     pub line_capacity: usize,
@@ -223,6 +224,9 @@ pub struct RemoteFfmpegOptions {
     pub max_line_bytes: usize,
     /// How often a heartbeat line is written to the supervisor.
     pub heartbeat: Duration,
+    /// The host's ffmpeg dialect, which names the faults in its log lines;
+    /// without one no line is read for a fault.
+    pub dialect: Option<Dialect>,
 }
 
 impl Default for RemoteFfmpegOptions {
@@ -231,6 +235,7 @@ impl Default for RemoteFfmpegOptions {
             line_capacity: DEFAULT_LINE_CAPACITY,
             max_line_bytes: DEFAULT_MAX_LINE_BYTES,
             heartbeat: DEFAULT_HEARTBEAT,
+            dialect: None,
         }
     }
 }
@@ -373,6 +378,7 @@ impl RemoteFfmpeg {
         let stdout = command.stdout.take();
         let stderr = command.stderr.take();
         let max_line_bytes = options.max_line_bytes.max(1);
+        let dialect = options.dialect;
         let cancel_wait = run.cancel_wait();
         let (cancel, mut cancelled) = watch::channel(false);
         let supervisor = AbortOnDrop::spawn(async move {
@@ -386,6 +392,7 @@ impl RemoteFfmpeg {
                 lines_tx,
                 max_line_bytes,
                 Arc::clone(&watch),
+                dialect,
             ));
             // A side drain that ends without a write failure drops its
             // sender; that is not a stop.
@@ -598,6 +605,7 @@ async fn read_stderr(
     lines: mpsc::Sender<String>,
     max_line_bytes: usize,
     watch: Arc<PassWatch>,
+    dialect: Option<Dialect>,
 ) -> (StreamStats, String) {
     let mut stats = StreamStats::default();
     let Some(mut stream) = stream else {
@@ -608,6 +616,7 @@ async fn read_stderr(
         lines,
         max_line_bytes,
         watch,
+        dialect,
         progress: ProgressReader::default(),
         tail: Vec::new(),
         line: Vec::new(),
@@ -643,6 +652,7 @@ struct LineReader {
     lines: mpsc::Sender<String>,
     max_line_bytes: usize,
     watch: Arc<PassWatch>,
+    dialect: Option<Dialect>,
     progress: ProgressReader,
     tail: Vec<u8>,
     line: Vec<u8>,
@@ -661,6 +671,9 @@ impl LineReader {
             Line::Field => {}
             Line::Block(progress) => self.watch.progress(&progress),
             Line::Log => {
+                if let Some(fault) = self.dialect.and_then(|dialect| dialect.fault(&text)) {
+                    let _ = self.watch.fault.set(fault);
+                }
                 stats.lines += 1;
                 if truncated {
                     stats.truncated_lines += 1;
