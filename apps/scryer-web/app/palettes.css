@@ -1152,6 +1152,7 @@ html[data-style="GLASS"] {
   --card: var(--glass-tint) !important;
   --popover: var(--glass-tint-strong) !important;
   --sidebar: transparent !important;
+  --scry-sidebar-fade: var(--glass-tint-strong);
   --scry-surf: var(--glass-tint) !important;
   --scry-surfA: var(--glass-tint) !important;
   --scry-surfB: var(--glass-tint) !important;

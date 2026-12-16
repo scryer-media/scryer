@@ -710,20 +710,27 @@ export function useScrollOverflow(ref: React.RefObject<HTMLElement | null>) {
 export function ScrollEdgeFade({
   edge,
   visible,
+  ground = "var(--scry-surfD)",
+  className,
 }: {
   edge: "top" | "bottom";
   visible: boolean;
+  /** The colour the fade blends into: the panel's own background. */
+  ground?: string;
+  className?: string;
 }) {
   return (
     <div
       aria-hidden="true"
       data-slot="scroll-edge-fade"
+      style={{ "--scroll-fade-ground": ground } as React.CSSProperties}
       className={cn(
         "pointer-events-none absolute inset-x-0 z-10 flex justify-center transition-opacity duration-200",
         edge === "top"
-          ? "top-0 h-16 items-start bg-gradient-to-b from-[var(--scry-surfD)] via-[var(--scry-surfD)]/85 to-transparent pt-2"
-          : "bottom-0 h-16 items-end bg-gradient-to-t from-[var(--scry-surfD)] via-[var(--scry-surfD)]/85 to-transparent pb-2",
+          ? "top-0 h-16 items-start bg-gradient-to-b from-[var(--scroll-fade-ground)] via-[var(--scroll-fade-ground)]/85 to-transparent pt-2"
+          : "bottom-0 h-16 items-end bg-gradient-to-t from-[var(--scroll-fade-ground)] via-[var(--scroll-fade-ground)]/85 to-transparent pb-2",
         visible ? "opacity-100" : "opacity-0",
+        className,
       )}
     >
       <span
