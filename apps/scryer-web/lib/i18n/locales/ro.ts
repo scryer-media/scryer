@@ -16177,7 +16177,6 @@ const ro: LocaleDictionary = {
     "Dați acest șir de înrolare lucrătorului pentru a-l conecta. Conține adresa de legătură a Scryer, amprenta cheii sale și un token. Este afișat doar acum, funcționează o singură dată și expiră dacă nu este folosit.",
   "transcoding.workers.linkNotListening":
     "Legătura pentru lucrători nu ascultă, așa că este afișat doar tokenul. Setați SCRYER_TRANSCODE_LINK_BIND și SCRYER_TRANSCODE_LINK_ADDRESS și reporniți Scryer pentru a emite șiruri de înrolare.",
-  "transcoding.workers.connected": "Conectat",
   "transcoding.workers.disconnected": "Neconectat",
   "transcoding.workers.tokenExpires": "Tokenul expiră {{time}}",
   "transcoding.workers.lastSeen": "Văzut ultima dată {{time}}",
@@ -16208,7 +16207,6 @@ const ro: LocaleDictionary = {
   "transcoding.workers.scratch": "Spațiu de lucru",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} liber din {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Găsit",
   "transcoding.workers.ffmpegNotFound": "Negăsit",
   "transcoding.workers.ffmpegNoRelease": "Fără număr de versiune",
   "transcoding.workers.ffmpegSource.BUNDLED": "Inclus cu lucrătorul",
@@ -16218,7 +16216,6 @@ const ro: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Sursă necunoscută",
   "transcoding.workers.encoders": "Codificatoare",
   "transcoding.workers.hardwareEncoders": "Codificatoare hardware",
-  "transcoding.workers.standing.current": "La zi",
   "transcoding.workers.standing.behind": "Actualizare disponibilă: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Actualizare disponibilă",
   "transcoding.workers.standing.refused":
@@ -16505,8 +16502,7 @@ const ro: LocaleDictionary = {
     "O gazdă SSH este accesată printr-un proxy de tunel SSH și încă nu este configurat niciunul.",
   "transcoding.sshHosts.openProxies": "Configurează proxy-uri",
   "transcoding.sshHosts.enabledFor": "{{name}} activat",
-  "transcoding.sshHosts.through": "Prin {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "un proxy care nu mai există",
+  "transcoding.sshHosts.proxyRemoved": "Proxy eliminat",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxy-ul folosit de această gazdă nu mai există. Editați gazda și alegeți altul.",
   "transcoding.sshHosts.proxyOffHelp":

@@ -3,6 +3,7 @@ import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import { revealFirstRuleBuilderProblem } from "@/components/views/settings/rule-builder";
 import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
 import { useRegoValidation } from "@/lib/hooks/use-rego-validation";
+import { useOpenItemParam } from "@/lib/hooks/use-open-item-param";
 import {
   type FormEvent,
   useCallback,
@@ -143,6 +144,9 @@ export function SettingsLifecycleRulesContainer({
   const [ruleSetRecords, setRuleSetRecords] = useState<
     LifecycleRuleSetRecord[]
   >([]);
+  /// True once the first list load has settled, so a link to one rule can
+  /// tell a rule that is missing from a list that has not arrived yet.
+  const [ruleSetsLoaded, setRuleSetsLoaded] = useState(false);
   const [libraries, setLibraries] = useState<LifecycleLibraryOption[]>([]);
   /// Configured root paths, offered by the builder's root picker.
   const [rootPaths, setRootPaths] = useState<string[]>([]);
@@ -470,8 +474,46 @@ export function SettingsLifecycleRulesContainer({
         userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
         { level: "ERROR" },
       );
+    } finally {
+      setRuleSetsLoaded(true);
     }
   }, [client, setGlobalStatus, t]);
+
+  // A link to one rule opens its editor once, after the first load of the
+  // list, and brings it into view. An id the list does not hold leaves the
+  // list as it is. The editor opens after its detail loads, so the scroll
+  // waits for it.
+  const [openRuleSetId, clearOpenRuleSetId] = useOpenItemParam();
+  const openedFromAddressRef = useRef(false);
+  const scrollToEditorRef = useRef(false);
+  useEffect(() => {
+    if (!openRuleSetId || !ruleSetsLoaded || openedFromAddressRef.current) {
+      return;
+    }
+    openedFromAddressRef.current = true;
+    const record = ruleSetRecords.find(
+      (candidate) => candidate.id === openRuleSetId,
+    );
+    if (record && section === "rules") {
+      scrollToEditorRef.current = true;
+      void openEditEditor(record);
+    }
+    clearOpenRuleSetId();
+  }, [
+    clearOpenRuleSetId,
+    openEditEditor,
+    openRuleSetId,
+    ruleSetRecords,
+    ruleSetsLoaded,
+    section,
+  ]);
+  useEffect(() => {
+    if (!isEditorOpen || !scrollToEditorRef.current) return;
+    scrollToEditorRef.current = false;
+    document
+      .getElementById("settings-lifecycle-rule-editor")
+      ?.scrollIntoView({ block: "start" });
+  }, [isEditorOpen]);
 
   // The import run belongs to the page rather than to its dialog, so closing
   // the dialog mid-run still refreshes the list when the run ends, and

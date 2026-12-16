@@ -15910,7 +15910,6 @@ const sv: LocaleDictionary = {
     "Ge den här registreringssträngen till arbetaren för att ansluta den. Den innehåller Scryers länkadress, fingeravtrycket för dess nyckel och en token. Den visas bara nu, fungerar en gång och går ut om den inte används.",
   "transcoding.workers.linkNotListening":
     "Arbetarlänken lyssnar inte, så bara token visas. Ange SCRYER_TRANSCODE_LINK_BIND och SCRYER_TRANSCODE_LINK_ADDRESS och starta om Scryer för att utfärda registreringssträngar.",
-  "transcoding.workers.connected": "Ansluten",
   "transcoding.workers.disconnected": "Inte ansluten",
   "transcoding.workers.tokenExpires": "Token går ut {{time}}",
   "transcoding.workers.lastSeen": "Senast sedd {{time}}",
@@ -15941,7 +15940,6 @@ const sv: LocaleDictionary = {
   "transcoding.workers.scratch": "Arbetsutrymme",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ledigt av {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Hittad",
   "transcoding.workers.ffmpegNotFound": "Hittades inte",
   "transcoding.workers.ffmpegNoRelease": "Inget utgåvenummer",
   "transcoding.workers.ffmpegSource.BUNDLED": "Medföljer arbetaren",
@@ -15952,7 +15950,6 @@ const sv: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Okänd källa",
   "transcoding.workers.encoders": "Kodare",
   "transcoding.workers.hardwareEncoders": "Hårdvarukodare",
-  "transcoding.workers.standing.current": "Aktuell",
   "transcoding.workers.standing.behind": "Uppdatering tillgänglig: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Uppdatering tillgänglig",
   "transcoding.workers.standing.refused":
@@ -16230,8 +16227,7 @@ const sv: LocaleDictionary = {
     "En SSH-värd nås via en SSH-tunnelproxy, och ingen är konfigurerad än.",
   "transcoding.sshHosts.openProxies": "Konfigurera proxyer",
   "transcoding.sshHosts.enabledFor": "{{name}} aktiverad",
-  "transcoding.sshHosts.through": "Via {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "en proxy som inte längre finns",
+  "transcoding.sshHosts.proxyRemoved": "Proxy borttagen",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxyn som värden använde finns inte längre. Redigera värden och välj en annan.",
   "transcoding.sshHosts.proxyOffHelp":

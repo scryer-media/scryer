@@ -2,6 +2,7 @@ import * as React from "react";
 import { ListPlus, Puzzle, RefreshCw } from "lucide-react";
 
 import { LoadingMark } from "@/components/common/loading-mark";
+import { PageTabStrip } from "@/components/common/page-tab-strip";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
 import type { ListsSection } from "@/components/root/types";
 import { Badge } from "@/components/ui/badge";
@@ -256,58 +257,52 @@ export function ListsView(props: ListsViewProps) {
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-end gap-3 border-b border-[var(--scry-border3)]">
-            <div
-              role="tablist"
-              aria-label={t("nav.lists")}
-              className="relative top-px flex min-h-12 flex-wrap gap-x-2"
-            >
+          <PageTabStrip ariaLabel={t("nav.lists")}>
+            <UnderlineFilterButton
+              id="lists-tab-public"
+              role="tab"
+              size="lg"
+              aria-selected={section === "public"}
+              selected={section === "public"}
+              label={t("lists.tab.public")}
+              count={tabCounts.public}
+              onClick={() => onSectionChange("public")}
+            />
+            <UnderlineFilterButton
+              id="lists-tab-personal"
+              role="tab"
+              size="lg"
+              aria-selected={section === "personal"}
+              selected={section === "personal"}
+              label={t("lists.tab.personal")}
+              count={tabCounts.personal}
+              onClick={() => onSectionChange("personal")}
+            />
+            {canManageLists ? (
               <UnderlineFilterButton
-                id="lists-tab-public"
+                id="lists-tab-exclusions"
                 role="tab"
                 size="lg"
-                aria-selected={section === "public"}
-                selected={section === "public"}
-                label={t("lists.tab.public")}
-                count={tabCounts.public}
-                onClick={() => onSectionChange("public")}
+                aria-selected={section === "exclusions"}
+                selected={section === "exclusions"}
+                label={t("lists.tab.exclusions")}
+                count={tabCounts.exclusions}
+                onClick={() => onSectionChange("exclusions")}
               />
+            ) : null}
+            {props.canManageProviderApps ? (
               <UnderlineFilterButton
-                id="lists-tab-personal"
+                id="lists-tab-provider-apps"
                 role="tab"
                 size="lg"
-                aria-selected={section === "personal"}
-                selected={section === "personal"}
-                label={t("lists.tab.personal")}
-                count={tabCounts.personal}
-                onClick={() => onSectionChange("personal")}
+                aria-selected={section === "providerApps"}
+                selected={section === "providerApps"}
+                label={t("lists.providerApps.heading")}
+                badge={t("label.advanced")}
+                onClick={() => onSectionChange("providerApps")}
               />
-              {canManageLists ? (
-                <UnderlineFilterButton
-                  id="lists-tab-exclusions"
-                  role="tab"
-                  size="lg"
-                  aria-selected={section === "exclusions"}
-                  selected={section === "exclusions"}
-                  label={t("lists.tab.exclusions")}
-                  count={tabCounts.exclusions}
-                  onClick={() => onSectionChange("exclusions")}
-                />
-              ) : null}
-              {props.canManageProviderApps ? (
-                <UnderlineFilterButton
-                  id="lists-tab-provider-apps"
-                  role="tab"
-                  size="lg"
-                  aria-selected={section === "providerApps"}
-                  selected={section === "providerApps"}
-                  label={t("lists.providerApps.heading")}
-                  badge={t("label.advanced")}
-                  onClick={() => onSectionChange("providerApps")}
-                />
-              ) : null}
-            </div>
-          </div>
+            ) : null}
+          </PageTabStrip>
 
           {section === "providerApps" && props.canManageProviderApps ? (
             <ProviderAppsPanel />

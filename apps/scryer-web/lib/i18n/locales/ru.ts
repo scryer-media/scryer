@@ -16023,7 +16023,6 @@ const ru: LocaleDictionary = {
     "Передайте эту строку регистрации обработчику для подключения. В ней адрес связи Scryer, отпечаток его ключа и токен. Она показана только сейчас, действует один раз и истекает, если не использована.",
   "transcoding.workers.linkNotListening":
     "Связь с обработчиками не принимает подключения, поэтому показан только токен. Задайте SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и перезапустите Scryer, чтобы выдавать строки регистрации.",
-  "transcoding.workers.connected": "Подключён",
   "transcoding.workers.disconnected": "Не подключён",
   "transcoding.workers.tokenExpires": "Токен истекает {{time}}",
   "transcoding.workers.lastSeen": "Последний раз на связи {{time}}",
@@ -16055,7 +16054,6 @@ const ru: LocaleDictionary = {
   "transcoding.workers.scratch": "Рабочее пространство",
   "transcoding.workers.scratchFreeOfTotal": "Свободно {{free}} из {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Найден",
   "transcoding.workers.ffmpegNotFound": "Не найден",
   "transcoding.workers.ffmpegNoRelease": "Без номера версии",
   "transcoding.workers.ffmpegSource.BUNDLED": "Поставляется с обработчиком",
@@ -16065,7 +16063,6 @@ const ru: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Источник неизвестен",
   "transcoding.workers.encoders": "Кодировщики",
   "transcoding.workers.hardwareEncoders": "Аппаратные кодировщики",
-  "transcoding.workers.standing.current": "Актуальная версия",
   "transcoding.workers.standing.behind": "Доступно обновление: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Доступно обновление",
   "transcoding.workers.standing.refused":
@@ -16344,8 +16341,7 @@ const ru: LocaleDictionary = {
     "К SSH-хосту подключаются через прокси SSH-туннеля, а он ещё не настроен.",
   "transcoding.sshHosts.openProxies": "Настроить прокси",
   "transcoding.sshHosts.enabledFor": "{{name}} включён",
-  "transcoding.sshHosts.through": "Через {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "прокси, которого больше нет",
+  "transcoding.sshHosts.proxyRemoved": "Прокси удалён",
   "transcoding.sshHosts.proxyMissingHelp":
     "Прокси, который использовал этот хост, больше не существует. Измени хост и выбери другой.",
   "transcoding.sshHosts.proxyOffHelp":

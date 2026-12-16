@@ -15855,7 +15855,6 @@ const ja: LocaleDictionary = {
     "この登録文字列をワーカーに渡して接続してください。Scryer のリンクアドレス、その鍵のフィンガープリント、トークンが含まれます。表示されるのは今だけで、1 回だけ使え、使われないと期限切れになります。",
   "transcoding.workers.linkNotListening":
     "ワーカーリンクが待ち受けていないため、トークンのみを表示しています。SCRYER_TRANSCODE_LINK_BIND と SCRYER_TRANSCODE_LINK_ADDRESS を設定して Scryer を再起動すると、登録文字列を発行できます。",
-  "transcoding.workers.connected": "接続中",
   "transcoding.workers.disconnected": "未接続",
   "transcoding.workers.tokenExpires": "トークンの期限: {{time}}",
   "transcoding.workers.lastSeen": "最終確認: {{time}}",
@@ -15886,7 +15885,6 @@ const ja: LocaleDictionary = {
   "transcoding.workers.scratch": "作業領域",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中 {{free}} 空き",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "検出済み",
   "transcoding.workers.ffmpegNotFound": "見つかりません",
   "transcoding.workers.ffmpegNoRelease": "バージョン番号なし",
   "transcoding.workers.ffmpegSource.BUNDLED": "ワーカーに同梱",
@@ -15896,7 +15894,6 @@ const ja: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "入手元不明",
   "transcoding.workers.encoders": "エンコーダー",
   "transcoding.workers.hardwareEncoders": "ハードウェアエンコーダー",
-  "transcoding.workers.standing.current": "最新",
   "transcoding.workers.standing.behind": "アップデートあり: {{version}}",
   "transcoding.workers.standing.behindUnknown": "アップデートあり",
   "transcoding.workers.standing.refused":
@@ -16177,8 +16174,7 @@ const ja: LocaleDictionary = {
     "SSH ホストには SSH トンネルプロキシ経由で接続しますが、まだ設定されていません。",
   "transcoding.sshHosts.openProxies": "プロキシを設定",
   "transcoding.sshHosts.enabledFor": "{{name}} を有効化",
-  "transcoding.sshHosts.through": "{{proxy}} 経由",
-  "transcoding.sshHosts.proxyMissing": "存在しなくなったプロキシ",
+  "transcoding.sshHosts.proxyRemoved": "プロキシは削除済み",
   "transcoding.sshHosts.proxyMissingHelp":
     "このホストが使っていたプロキシはもう存在しません。ホストを編集して別のプロキシを選んでください。",
   "transcoding.sshHosts.proxyOffHelp":

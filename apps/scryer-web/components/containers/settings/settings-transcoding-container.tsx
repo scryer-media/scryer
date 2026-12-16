@@ -100,7 +100,7 @@ export function SettingsTranscodingContainer() {
       {section === "profiles" ? (
         <TranscodeProfilesPane canManage={canManage} />
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-4 text-sm">
           <TranscodingSettingsPane canManage={canManage} />
           <TranscodeWorkersPanel canManage={canManage} />
           {canManageSystem ? <TranscodeManagedFfmpegPanel /> : null}

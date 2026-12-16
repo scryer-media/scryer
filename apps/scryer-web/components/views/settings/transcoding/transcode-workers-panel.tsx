@@ -1,20 +1,17 @@
 import {
   Ban,
+  ChevronRight,
   Copy,
-  Cpu,
-  FolderTree,
-  Gauge,
-  Inbox,
-  Pencil,
+  Edit,
   Plus,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
+import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { LoadingMark } from "@/components/common/loading-mark";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,8 +21,24 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  SECTION_TABLE_DETAIL_ROW_CLASS,
+  SECTION_TABLE_ROW_CLASS,
+  STATUS_TONE_CLASS,
+  SectionTableHead,
+  SectionTableHeadRow,
+  TranscodeSectionCard,
+} from "@/components/views/settings/transcoding/transcode-section-card";
 import { TranscodeWorkerCapabilitiesDialog } from "@/components/views/settings/transcoding/transcode-worker-capabilities-dialog";
 import { TranscodeStorageMappingsDialog } from "@/components/views/settings/transcoding/transcode-storage-mappings-dialog";
 import { TranscodeThreadsDialog } from "@/components/views/settings/transcoding/transcode-threads-dialog";
@@ -43,6 +56,7 @@ import {
   type TranscodeWorkerFfmpegSource,
   type TranscodeWorkers,
 } from "@/lib/graphql/transcoding";
+import { cn } from "@/lib/utils";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import { copyText, selectFieldById } from "@/lib/utils/clipboard";
 import { formatUiDateTime } from "@/lib/utils/date-format";
@@ -71,6 +85,7 @@ type PendingAction =
 /** The longest worker name the server keeps. */
 const WORKER_NAME_MAX_CHARS = 64;
 const TOKEN_FIELD_ID = "settings-transcoding-worker-token";
+const WORKER_COLUMNS = 6;
 
 const FFMPEG_SOURCE_KEYS: Record<TranscodeWorkerFfmpegSource, string> = {
   BUNDLED: "transcoding.workers.ffmpegSource.BUNDLED",
@@ -83,12 +98,19 @@ const FFMPEG_SOURCE_KEYS: Record<TranscodeWorkerFfmpegSource, string> = {
 function Fact({ label, value }: { label: string; value: string | null }) {
   if (!value) return null;
   return (
-    <div className="min-w-0">
-      <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">
-        {label}
-      </dt>
-      <dd className="break-words text-sm text-foreground">{value}</dd>
+    <div className="min-w-0 space-y-1">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="break-words text-sm text-[var(--scry-ink2)]">{value}</dd>
     </div>
+  );
+}
+
+/** Whether the worker has anything wrong to show in its detail row. */
+function workerHasProblems(worker: TranscodeWorker): boolean {
+  return (
+    !worker.acceptsDispatch ||
+    worker.problems.length > 0 ||
+    (worker.checkIn?.healthProblems.length ?? 0) > 0
   );
 }
 
@@ -130,6 +152,13 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
     workers?.workers.find((worker) => worker.id === mappingsWorkerId) ?? null;
   /** The worker whose CPU thread setting is open, by id. */
   const [threadsWorkerId, setThreadsWorkerId] = useState<string | null>(null);
+  /**
+   * Rows the operator opened or closed. A row with problems starts open;
+   * the rest start closed.
+   */
+  const [openOverrides, setOpenOverrides] = useState<Map<string, boolean>>(
+    () => new Map(),
+  );
   const threadsWorker =
     workers?.workers.find((worker) => worker.id === threadsWorkerId) ?? null;
 
@@ -269,8 +298,6 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
 
   const standingLabel = (worker: TranscodeWorker): string | null => {
     switch (worker.standing) {
-      case "CURRENT":
-        return t("transcoding.workers.standing.current");
       case "BEHIND":
         return workers?.latestVersion
           ? t("transcoding.workers.standing.behind", {
@@ -288,362 +315,484 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
     }
   };
 
-  return (
-    <section
-      id="settings-transcoding-workers"
-      className="max-w-[960px] space-y-4"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-foreground">
-            {t("transcoding.workers.title")}
-          </h2>
-          <p className="max-w-[640px] text-xs text-muted-foreground">
-            {t("transcoding.workers.help")}
-          </p>
+  const statusOf = (
+    worker: TranscodeWorker,
+  ): { text: string; tone: keyof typeof STATUS_TONE_CLASS | null } => {
+    switch (worker.status) {
+      case "SEEN":
+        if (!worker.connected)
+          return {
+            text: t("transcoding.workers.disconnected"),
+            tone: "muted",
+          };
+        if (!worker.takesJobs || !worker.acceptsDispatch)
+          return { text: t("transcoding.workers.takesNoJobs"), tone: "warn" };
+        return worker.busy
+          ? { text: t("transcoding.workers.busy"), tone: "ok" }
+          : { text: t("transcoding.workers.idle"), tone: null };
+      case "REVOKED":
+        return {
+          text: t("transcoding.workers.status.REVOKED"),
+          tone: "bad",
+        };
+      case "ENROLMENT_EXPIRED":
+        return {
+          text: t("transcoding.workers.status.ENROLMENT_EXPIRED"),
+          tone: "warn",
+        };
+      default:
+        return {
+          text: t(`transcoding.workers.status.${worker.status}`),
+          tone: "muted",
+        };
+    }
+  };
+
+  const standingTone = (
+    worker: TranscodeWorker,
+  ): keyof typeof STATUS_TONE_CLASS | null => {
+    switch (worker.standing) {
+      case "BEHIND":
+        return "warn";
+      case "REFUSED":
+      case "TOO_NEW":
+        return "bad";
+      case "LATEST_UNKNOWN":
+        return "muted";
+      default:
+        return null;
+    }
+  };
+
+  const toggleOpen = (worker: TranscodeWorker, open: boolean) =>
+    setOpenOverrides((current) => {
+      const next = new Map(current);
+      next.set(worker.id, !open);
+      return next;
+    });
+
+  const renderDetail = (worker: TranscodeWorker, idPrefix: string) => {
+    const checkIn = worker.checkIn;
+    const scratch =
+      checkIn?.scratchFreeBytes != null && checkIn.scratchTotalBytes != null
+        ? t("transcoding.workers.scratchFreeOfTotal", {
+            free: formatBytes(checkIn.scratchFreeBytes),
+            total: formatBytes(checkIn.scratchTotalBytes),
+          })
+        : null;
+    const os = [checkIn?.osName, checkIn?.osVersion].filter(Boolean).join(" ");
+    const cpu = checkIn?.cpuModel
+      ? checkIn.cpuThreads
+        ? t("transcoding.workers.cpuWithThreads", {
+            model: checkIn.cpuModel,
+            threads: checkIn.cpuThreads,
+          })
+        : checkIn.cpuModel
+      : null;
+    const hasProblems = workerHasProblems(worker);
+    return (
+      <div className="space-y-4">
+        {hasProblems ? (
+          <ul id={selectorId(idPrefix, "health")} className="space-y-1">
+            {!worker.acceptsDispatch ? (
+              <li
+                id={selectorId(idPrefix, "dispatch-refused")}
+                data-code={worker.dispatchRefusalReason ?? undefined}
+                className={cn(
+                  "flex items-start gap-2 text-sm font-medium",
+                  STATUS_TONE_CLASS.warn,
+                )}
+              >
+                <Ban className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                {worker.dispatchRefusalReason
+                  ? transcodeWorkerDispatchRefusalMessage(
+                      worker.dispatchRefusalReason,
+                      t,
+                    )
+                  : t("transcoding.workers.takesNoJobs")}
+              </li>
+            ) : null}
+            {worker.problems.map((problem) => (
+              <li
+                key={`scryer-${problem.code}`}
+                data-code={problem.code}
+                className={cn(
+                  "flex items-start gap-2 text-sm",
+                  STATUS_TONE_CLASS.warn,
+                )}
+              >
+                <Ban className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                {transcodeWorkerProblemMessage(problem, t)}
+              </li>
+            ))}
+            {(checkIn?.healthProblems ?? []).map((code) => (
+              <li
+                key={code}
+                data-code={code}
+                className={cn(
+                  "flex items-start gap-2 text-sm",
+                  STATUS_TONE_CLASS.warn,
+                )}
+              >
+                <TriangleAlert
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
+                {transcodeWorkerHealthMessage(code, t)}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {checkIn ? (
+          <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Fact
+              label={t("transcoding.workers.runtime")}
+              value={t(`transcoding.workers.runtime.${checkIn.runtime}`)}
+            />
+            <Fact
+              label={t("transcoding.workers.system")}
+              value={
+                [os, checkIn.architecture].filter(Boolean).join(" ") || null
+              }
+            />
+            <Fact label={t("transcoding.workers.cpu")} value={cpu} />
+            <Fact
+              label={t("transcoding.workers.memory")}
+              value={
+                checkIn.memoryTotalBytes != null
+                  ? formatBytes(checkIn.memoryTotalBytes)
+                  : null
+              }
+            />
+            <Fact label={t("transcoding.workers.scratch")} value={scratch} />
+            <Fact
+              label={t("transcoding.workers.ffmpeg")}
+              value={
+                checkIn.ffmpegFound
+                  ? [
+                      worker.ffmpegRelease ??
+                        t("transcoding.workers.ffmpegNoRelease"),
+                      t(FFMPEG_SOURCE_KEYS[worker.ffmpegSource]),
+                    ].join(" · ")
+                  : t("transcoding.workers.ffmpegNotFound")
+              }
+            />
+            <Fact
+              label={t("transcoding.workers.encoders")}
+              value={
+                checkIn.encodersOffered.length > 0
+                  ? checkIn.encodersOffered.join(", ")
+                  : null
+              }
+            />
+            <Fact
+              label={t("transcoding.workers.hardwareEncoders")}
+              value={
+                checkIn.hardwareEncodersPassed.length > 0
+                  ? checkIn.hardwareEncodersPassed.join(", ")
+                  : t("label.none")
+              }
+            />
+          </dl>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {worker.status === "SEEN" ? (
+            <Button
+              id={selectorId(idPrefix, "capabilities")}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setCapabilitiesWorkerId(worker.id)}
+            >
+              {t("transcoding.workers.capabilities")}
+            </Button>
+          ) : null}
+          <Button
+            id={selectorId(idPrefix, "mappings")}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setMappingsWorkerId(worker.id)}
+          >
+            {t("transcoding.mappings.open")}
+          </Button>
+          <Button
+            id={selectorId(idPrefix, "threads")}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setThreadsWorkerId(worker.id)}
+          >
+            {worker.cpuThreads.mode === "COUNT"
+              ? t("transcoding.threads.openCount", {
+                  count: worker.cpuThreads.count ?? "?",
+                })
+              : t("transcoding.threads.open")}
+          </Button>
+          {worker.parkedJobCount > 0 ? (
+            <Button
+              id={selectorId(idPrefix, "parked")}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setParkedWorkerId(worker.id)}
+            >
+              {t("transcoding.workers.parkedJobs")}
+            </Button>
+          ) : null}
         </div>
-        <Button
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <TranscodeSectionCard
+        id="settings-transcoding-workers"
+        title={t("transcoding.workers.title")}
+        help={t("transcoding.workers.help")}
+      >
+        <Table id="settings-transcoding-workers-table">
+          <TableHeader>
+            <SectionTableHeadRow>
+              <SectionTableHead className="w-10" />
+              <SectionTableHead>{t("label.name")}</SectionTableHead>
+              <SectionTableHead>{t("label.status")}</SectionTableHead>
+              <SectionTableHead>{t("label.version")}</SectionTableHead>
+              <SectionTableHead>
+                {t("transcoding.workers.ffmpeg")}
+              </SectionTableHead>
+              <SectionTableHead className="w-36 text-right">
+                {t("label.actions")}
+              </SectionTableHead>
+            </SectionTableHeadRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow className={SECTION_TABLE_ROW_CLASS}>
+                <TableCell colSpan={WORKER_COLUMNS}>
+                  <span className="flex items-center gap-2 text-muted-foreground">
+                    <LoadingMark className="h-4 w-4" />
+                    {t("label.loading")}
+                  </span>
+                </TableCell>
+              </TableRow>
+            ) : !workers || workers.workers.length === 0 ? (
+              <TableRow className={SECTION_TABLE_ROW_CLASS}>
+                <TableCell
+                  id="settings-transcoding-no-workers"
+                  colSpan={WORKER_COLUMNS}
+                  className="text-muted-foreground"
+                >
+                  {t("transcoding.workers.empty")}
+                </TableCell>
+              </TableRow>
+            ) : (
+              workers.workers.map((worker) => {
+                const idPrefix = selectorId(
+                  "settings-transcoding-worker",
+                  worker.id,
+                );
+                const open =
+                  openOverrides.get(worker.id) ?? workerHasProblems(worker);
+                const status = statusOf(worker);
+                const standing = standingLabel(worker);
+                const standingClass = standingTone(worker);
+                const subLine =
+                  worker.status === "AWAITING_ENROLMENT" &&
+                  worker.enrolmentExpiresAt
+                    ? t("transcoding.workers.tokenExpires", {
+                        time: formatUiDateTime(
+                          worker.enrolmentExpiresAt,
+                          dateTimeFormat,
+                        ),
+                      })
+                    : worker.lastSeenAt
+                      ? t("transcoding.workers.lastSeen", {
+                          time: formatUiDateTime(
+                            worker.lastSeenAt,
+                            dateTimeFormat,
+                          ),
+                        })
+                      : null;
+                return (
+                  <Fragment key={worker.id}>
+                    <TableRow
+                      id={idPrefix}
+                      data-worker-name={worker.name}
+                      className={SECTION_TABLE_ROW_CLASS}
+                    >
+                      <TableCell>
+                        <button
+                          type="button"
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          aria-label={worker.name}
+                          aria-controls={selectorId(idPrefix, "detail")}
+                          aria-expanded={open}
+                          onClick={() => toggleOpen(worker, open)}
+                        >
+                          <ChevronRight
+                            className={cn(
+                              "h-4 w-4 transition-transform",
+                              open && "rotate-90",
+                            )}
+                          />
+                        </button>
+                      </TableCell>
+                      <TableCell className="font-medium text-[var(--scry-ink2)]">
+                        {worker.name}
+                      </TableCell>
+                      <TableCell>
+                        <div
+                          id={selectorId(idPrefix, "status")}
+                          className="space-y-1"
+                        >
+                          <div
+                            className={cn(
+                              "flex items-center gap-1.5",
+                              status.tone
+                                ? STATUS_TONE_CLASS[status.tone]
+                                : null,
+                            )}
+                          >
+                            {status.text}
+                            {workerHasProblems(worker) ? (
+                              <TriangleAlert
+                                className={cn(
+                                  "h-3.5 w-3.5 shrink-0",
+                                  STATUS_TONE_CLASS.warn,
+                                )}
+                                aria-hidden="true"
+                              />
+                            ) : null}
+                          </div>
+                          {subLine ? (
+                            <div className="text-xs text-muted-foreground">
+                              {subLine}
+                            </div>
+                          ) : null}
+                          {worker.parkedJobCount > 0 ? (
+                            <button
+                              id={selectorId(idPrefix, "parked-count")}
+                              type="button"
+                              className="text-xs text-[var(--scry-accent-text)] underline-offset-4 hover:underline"
+                              onClick={() => setParkedWorkerId(worker.id)}
+                            >
+                              {t("transcoding.workers.parkedBadge", {
+                                count: worker.parkedJobCount,
+                              })}
+                            </button>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {worker.workerVersion ? (
+                          <div className="space-y-1">
+                            <div>{worker.workerVersion}</div>
+                            {standing && standingClass ? (
+                              <div
+                                id={selectorId(idPrefix, "standing")}
+                                className={cn(
+                                  "text-xs",
+                                  STATUS_TONE_CLASS[standingClass],
+                                )}
+                              >
+                                {standing}
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {worker.ffmpegRelease ? (
+                          worker.ffmpegRelease
+                        ) : worker.checkIn && !worker.checkIn.ffmpegFound ? (
+                          <span className={STATUS_TONE_CLASS.bad}>
+                            {t("transcoding.workers.ffmpegNotFound")}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <IconButton
+                            id={selectorId(idPrefix, "rename")}
+                            tone="edit"
+                            label={t("transcoding.workers.rename")}
+                            disabled={!canManage || busy}
+                            onClick={() =>
+                              setPending({
+                                kind: "rename",
+                                worker,
+                                name: worker.name,
+                              })
+                            }
+                          >
+                            <Edit className="h-4 w-4" />
+                          </IconButton>
+                          {worker.status !== "REVOKED" ? (
+                            <IconButton
+                              id={selectorId(idPrefix, "revoke")}
+                              tone="upgrade"
+                              label={t("transcoding.workers.revoke")}
+                              disabled={!canManage || busy}
+                              onClick={() =>
+                                setPending({ kind: "revoke", worker })
+                              }
+                            >
+                              <Ban className="h-4 w-4" />
+                            </IconButton>
+                          ) : null}
+                          <IconButton
+                            id={selectorId(idPrefix, "remove")}
+                            tone="delete"
+                            label={t("label.remove")}
+                            disabled={!canManage || busy}
+                            onClick={() =>
+                              setPending({ kind: "remove", worker })
+                            }
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </IconButton>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                    {open ? (
+                      <TableRow
+                        id={selectorId(idPrefix, "detail")}
+                        className={SECTION_TABLE_DETAIL_ROW_CLASS}
+                      >
+                        <TableCell
+                          colSpan={WORKER_COLUMNS}
+                          className="bg-muted/20 p-4"
+                        >
+                          {renderDetail(worker, idPrefix)}
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </TranscodeSectionCard>
+
+      <div className="flex justify-center">
+        <AddNewButton
           id="settings-transcoding-register-worker"
-          type="button"
-          size="sm"
+          icon={Plus}
+          label={t("transcoding.workers.register")}
           disabled={!canManage || busy}
           onClick={() => {
             setRegisterName("");
             setRegisterOpen(true);
           }}
-        >
-          <Plus className="h-4 w-4" />
-          {t("transcoding.workers.register")}
-        </Button>
+        />
       </div>
-
-      {loading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LoadingMark className="h-4 w-4" />
-          {t("label.loading")}
-        </div>
-      ) : !workers || workers.workers.length === 0 ? (
-        <p
-          id="settings-transcoding-no-workers"
-          className="text-sm text-muted-foreground"
-        >
-          {t("transcoding.workers.empty")}
-        </p>
-      ) : (
-        <ul className="space-y-3">
-          {workers.workers.map((worker) => {
-            const idPrefix = selectorId(
-              "settings-transcoding-worker",
-              worker.id,
-            );
-            const checkIn = worker.checkIn;
-            const standing = standingLabel(worker);
-            const scratch =
-              checkIn?.scratchFreeBytes != null &&
-              checkIn.scratchTotalBytes != null
-                ? t("transcoding.workers.scratchFreeOfTotal", {
-                    free: formatBytes(checkIn.scratchFreeBytes),
-                    total: formatBytes(checkIn.scratchTotalBytes),
-                  })
-                : null;
-            const os = [checkIn?.osName, checkIn?.osVersion]
-              .filter(Boolean)
-              .join(" ");
-            const cpu = checkIn?.cpuModel
-              ? checkIn.cpuThreads
-                ? t("transcoding.workers.cpuWithThreads", {
-                    model: checkIn.cpuModel,
-                    threads: checkIn.cpuThreads,
-                  })
-                : checkIn.cpuModel
-              : null;
-            return (
-              <li
-                key={worker.id}
-                id={idPrefix}
-                data-worker-name={worker.name}
-                className="space-y-3 rounded-md border border-border p-4"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium text-foreground">
-                        {worker.name}
-                      </p>
-                      {worker.parkedJobCount > 0 ? (
-                        <Badge
-                          id={selectorId(idPrefix, "parked-count")}
-                          tone="warning"
-                        >
-                          {t("transcoding.workers.parkedBadge", {
-                            count: worker.parkedJobCount,
-                          })}
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <p
-                      id={selectorId(idPrefix, "status")}
-                      className="text-xs text-muted-foreground"
-                    >
-                      {t(`transcoding.workers.status.${worker.status}`)}
-                      {worker.status === "AWAITING_ENROLMENT" &&
-                      worker.enrolmentExpiresAt
-                        ? ` · ${t("transcoding.workers.tokenExpires", {
-                            time: formatUiDateTime(
-                              worker.enrolmentExpiresAt,
-                              dateTimeFormat,
-                            ),
-                          })}`
-                        : null}
-                      {worker.lastSeenAt
-                        ? ` · ${t("transcoding.workers.lastSeen", {
-                            time: formatUiDateTime(
-                              worker.lastSeenAt,
-                              dateTimeFormat,
-                            ),
-                          })}`
-                        : null}
-                      {worker.status === "SEEN"
-                        ? ` · ${
-                            !worker.takesJobs
-                              ? t("transcoding.workers.takesNoJobs")
-                              : worker.busy
-                                ? t("transcoding.workers.busy")
-                                : t("transcoding.workers.idle")
-                          } · ${
-                            worker.connected
-                              ? t("transcoding.workers.connected")
-                              : t("transcoding.workers.disconnected")
-                          }`
-                        : null}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {worker.parkedJobCount > 0 ? (
-                      <Button
-                        id={selectorId(idPrefix, "parked")}
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setParkedWorkerId(worker.id)}
-                      >
-                        <Inbox className="h-4 w-4" />
-                        {t("transcoding.workers.parkedJobs")}
-                      </Button>
-                    ) : null}
-                    {worker.status === "SEEN" ? (
-                      <Button
-                        id={selectorId(idPrefix, "capabilities")}
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setCapabilitiesWorkerId(worker.id)}
-                      >
-                        <Cpu className="h-4 w-4" />
-                        {t("transcoding.workers.capabilities")}
-                      </Button>
-                    ) : null}
-                    <Button
-                      id={selectorId(idPrefix, "mappings")}
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setMappingsWorkerId(worker.id)}
-                    >
-                      <FolderTree className="h-4 w-4" />
-                      {t("transcoding.mappings.open")}
-                    </Button>
-                    <Button
-                      id={selectorId(idPrefix, "threads")}
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setThreadsWorkerId(worker.id)}
-                    >
-                      <Gauge className="h-4 w-4" />
-                      {worker.cpuThreads.mode === "COUNT"
-                        ? t("transcoding.threads.openCount", {
-                            count: worker.cpuThreads.count ?? "?",
-                          })
-                        : t("transcoding.threads.open")}
-                    </Button>
-                    <Button
-                      id={selectorId(idPrefix, "rename")}
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={!canManage || busy}
-                      onClick={() =>
-                        setPending({
-                          kind: "rename",
-                          worker,
-                          name: worker.name,
-                        })
-                      }
-                    >
-                      <Pencil className="h-4 w-4" />
-                      {t("transcoding.workers.rename")}
-                    </Button>
-                    {worker.status !== "REVOKED" ? (
-                      <Button
-                        id={selectorId(idPrefix, "revoke")}
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={!canManage || busy}
-                        onClick={() => setPending({ kind: "revoke", worker })}
-                      >
-                        <Ban className="h-4 w-4" />
-                        {t("transcoding.workers.revoke")}
-                      </Button>
-                    ) : null}
-                    <Button
-                      id={selectorId(idPrefix, "remove")}
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={!canManage || busy}
-                      onClick={() => setPending({ kind: "remove", worker })}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      {t("label.remove")}
-                    </Button>
-                  </div>
-                </div>
-
-                {worker.workerVersion || checkIn ? (
-                  <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <Fact
-                      label={t("label.version")}
-                      value={
-                        worker.workerVersion
-                          ? standing
-                            ? `${worker.workerVersion} · ${standing}`
-                            : worker.workerVersion
-                          : null
-                      }
-                    />
-                    <Fact
-                      label={t("transcoding.workers.runtime")}
-                      value={
-                        checkIn
-                          ? t(`transcoding.workers.runtime.${checkIn.runtime}`)
-                          : null
-                      }
-                    />
-                    <Fact
-                      label={t("transcoding.workers.system")}
-                      value={
-                        [os, checkIn?.architecture]
-                          .filter(Boolean)
-                          .join(" · ") || null
-                      }
-                    />
-                    <Fact label={t("transcoding.workers.cpu")} value={cpu} />
-                    <Fact
-                      label={t("transcoding.workers.memory")}
-                      value={
-                        checkIn?.memoryTotalBytes != null
-                          ? formatBytes(checkIn.memoryTotalBytes)
-                          : null
-                      }
-                    />
-                    <Fact
-                      label={t("transcoding.workers.scratch")}
-                      value={scratch}
-                    />
-                    <Fact
-                      label={t("transcoding.workers.ffmpeg")}
-                      value={
-                        checkIn
-                          ? checkIn.ffmpegFound
-                            ? [
-                                worker.ffmpegRelease ??
-                                  t("transcoding.workers.ffmpegNoRelease"),
-                                t(FFMPEG_SOURCE_KEYS[worker.ffmpegSource]),
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")
-                            : t("transcoding.workers.ffmpegNotFound")
-                          : null
-                      }
-                    />
-                    <Fact
-                      label={t("transcoding.workers.encoders")}
-                      value={
-                        checkIn && checkIn.encodersOffered.length > 0
-                          ? checkIn.encodersOffered.join(", ")
-                          : null
-                      }
-                    />
-                    <Fact
-                      label={t("transcoding.workers.hardwareEncoders")}
-                      value={
-                        checkIn
-                          ? checkIn.hardwareEncodersPassed.length > 0
-                            ? checkIn.hardwareEncodersPassed.join(", ")
-                            : t("label.none")
-                          : null
-                      }
-                    />
-                  </dl>
-                ) : null}
-
-                {!worker.acceptsDispatch ||
-                worker.problems.length > 0 ||
-                (checkIn && checkIn.healthProblems.length > 0) ? (
-                  <ul id={selectorId(idPrefix, "health")} className="space-y-1">
-                    {!worker.acceptsDispatch ? (
-                      <li
-                        id={selectorId(idPrefix, "dispatch-refused")}
-                        data-code={worker.dispatchRefusalReason ?? undefined}
-                        className="flex items-start gap-2 text-sm font-medium text-[var(--scry-warning-text,inherit)]"
-                      >
-                        <Ban
-                          className="mt-0.5 h-4 w-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                        {worker.dispatchRefusalReason
-                          ? transcodeWorkerDispatchRefusalMessage(
-                              worker.dispatchRefusalReason,
-                              t,
-                            )
-                          : t("transcoding.workers.takesNoJobs")}
-                      </li>
-                    ) : null}
-                    {worker.problems.map((problem) => (
-                      <li
-                        key={`scryer-${problem.code}`}
-                        data-code={problem.code}
-                        className="flex items-start gap-2 text-sm text-[var(--scry-warning-text,inherit)]"
-                      >
-                        <Ban
-                          className="mt-0.5 h-4 w-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                        {transcodeWorkerProblemMessage(problem, t)}
-                      </li>
-                    ))}
-                    {(checkIn?.healthProblems ?? []).map((code) => (
-                      <li
-                        key={code}
-                        data-code={code}
-                        className="flex items-start gap-2 text-sm text-[var(--scry-warning-text,inherit)]"
-                      >
-                        <TriangleAlert
-                          className="mt-0.5 h-4 w-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                        {transcodeWorkerHealthMessage(code, t)}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      )}
 
       <Dialog
         open={registerOpen}
@@ -892,6 +1041,6 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
           onClose={() => setThreadsWorkerId(null)}
         />
       ) : null}
-    </section>
+    </div>
   );
 }

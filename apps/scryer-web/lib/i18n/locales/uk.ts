@@ -15904,7 +15904,6 @@ const uk: LocaleDictionary = {
     "Передайте цей рядок реєстрації обробнику, щоб підключити його. Він містить адресу з'єднання Scryer, відбиток його ключа й токен. Він показується лише зараз, спрацьовує один раз і спливає, якщо його не використано.",
   "transcoding.workers.linkNotListening":
     "З'єднання обробників не прослуховується, тож показано лише токен. Задайте SCRYER_TRANSCODE_LINK_BIND і SCRYER_TRANSCODE_LINK_ADDRESS і перезапустіть Scryer, щоб видавати рядки реєстрації.",
-  "transcoding.workers.connected": "Підключено",
   "transcoding.workers.disconnected": "Не підключено",
   "transcoding.workers.tokenExpires": "Токен спливає {{time}}",
   "transcoding.workers.lastSeen": "Востаннє в мережі {{time}}",
@@ -15935,7 +15934,6 @@ const uk: LocaleDictionary = {
   "transcoding.workers.scratch": "Тимчасове місце",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} вільно з {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Знайдено",
   "transcoding.workers.ffmpegNotFound": "Не знайдено",
   "transcoding.workers.ffmpegNoRelease": "Без номера випуску",
   "transcoding.workers.ffmpegSource.BUNDLED": "Постачається з обробником",
@@ -15946,7 +15944,6 @@ const uk: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Джерело невідоме",
   "transcoding.workers.encoders": "Кодувальники",
   "transcoding.workers.hardwareEncoders": "Апаратні кодувальники",
-  "transcoding.workers.standing.current": "Актуальна версія",
   "transcoding.workers.standing.behind": "Доступне оновлення: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Доступне оновлення",
   "transcoding.workers.standing.refused":
@@ -16223,8 +16220,7 @@ const uk: LocaleDictionary = {
     "До SSH-хоста підключаються через проксі SSH-тунелю, а жодного такого проксі ще не налаштовано.",
   "transcoding.sshHosts.openProxies": "Налаштувати проксі",
   "transcoding.sshHosts.enabledFor": "{{name}} увімкнено",
-  "transcoding.sshHosts.through": "Через {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "проксі, якого більше не існує",
+  "transcoding.sshHosts.proxyRemoved": "Проксі видалено",
   "transcoding.sshHosts.proxyMissingHelp":
     "Проксі, який використовував цей хост, більше не існує. Відредагуйте хост і виберіть інший.",
   "transcoding.sshHosts.proxyOffHelp":

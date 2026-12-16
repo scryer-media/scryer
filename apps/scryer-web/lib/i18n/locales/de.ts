@@ -16074,7 +16074,6 @@ const de: LocaleDictionary = {
     "Geben Sie diese Registrierungszeichenfolge dem Worker, um ihn zu verbinden. Sie enthält die Link-Adresse von Scryer, den Fingerabdruck seines Schlüssels und ein Token. Sie wird nur jetzt angezeigt, funktioniert einmal und läuft ab, wenn sie nicht verwendet wird.",
   "transcoding.workers.linkNotListening":
     "Der Worker-Link lauscht nicht, daher wird nur das Token angezeigt. Setzen Sie SCRYER_TRANSCODE_LINK_BIND und SCRYER_TRANSCODE_LINK_ADDRESS und starten Sie Scryer neu, um Registrierungszeichenfolgen auszugeben.",
-  "transcoding.workers.connected": "Verbunden",
   "transcoding.workers.disconnected": "Nicht verbunden",
   "transcoding.workers.tokenExpires": "Token läuft ab: {{time}}",
   "transcoding.workers.lastSeen": "Zuletzt gesehen: {{time}}",
@@ -16106,7 +16105,6 @@ const de: LocaleDictionary = {
   "transcoding.workers.scratch": "Arbeitsbereich",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} frei von {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Gefunden",
   "transcoding.workers.ffmpegNotFound": "Nicht gefunden",
   "transcoding.workers.ffmpegNoRelease": "Keine Versionsnummer",
   "transcoding.workers.ffmpegSource.BUNDLED": "Mit dem Worker geliefert",
@@ -16117,7 +16115,6 @@ const de: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Herkunft unbekannt",
   "transcoding.workers.encoders": "Encoder",
   "transcoding.workers.hardwareEncoders": "Hardware-Encoder",
-  "transcoding.workers.standing.current": "Aktuell",
   "transcoding.workers.standing.behind": "Update verfügbar: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Update verfügbar",
   "transcoding.workers.standing.refused":
@@ -16399,8 +16396,7 @@ const de: LocaleDictionary = {
     "Ein SSH-Host wird über einen SSH-Tunnel-Proxy erreicht, und es ist noch keiner eingerichtet.",
   "transcoding.sshHosts.openProxies": "Proxys einrichten",
   "transcoding.sshHosts.enabledFor": "{{name}} aktiviert",
-  "transcoding.sshHosts.through": "Über {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "einen Proxy, der nicht mehr existiert",
+  "transcoding.sshHosts.proxyRemoved": "Proxy entfernt",
   "transcoding.sshHosts.proxyMissingHelp":
     "Der Proxy dieses Hosts existiert nicht mehr. Bearbeiten Sie den Host und wählen Sie einen anderen aus.",
   "transcoding.sshHosts.proxyOffHelp":

@@ -15465,7 +15465,6 @@ const ko: LocaleDictionary = {
     "이 등록 문자열을 워커에 전달해 연결하세요. Scryer의 링크 주소, 키 지문, 토큰이 담겨 있습니다. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
   "transcoding.workers.linkNotListening":
     "워커 링크가 수신 대기 중이 아니어서 토큰만 표시됩니다. SCRYER_TRANSCODE_LINK_BIND와 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
-  "transcoding.workers.connected": "연결됨",
   "transcoding.workers.disconnected": "연결 안 됨",
   "transcoding.workers.tokenExpires": "토큰 만료: {{time}}",
   "transcoding.workers.lastSeen": "마지막 확인: {{time}}",
@@ -15496,7 +15495,6 @@ const ko: LocaleDictionary = {
   "transcoding.workers.scratch": "작업 공간",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 중 {{free}} 여유",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "찾음",
   "transcoding.workers.ffmpegNotFound": "찾을 수 없음",
   "transcoding.workers.ffmpegNoRelease": "버전 번호 없음",
   "transcoding.workers.ffmpegSource.BUNDLED": "워커에 포함됨",
@@ -15506,7 +15504,6 @@ const ko: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "출처 알 수 없음",
   "transcoding.workers.encoders": "인코더",
   "transcoding.workers.hardwareEncoders": "하드웨어 인코더",
-  "transcoding.workers.standing.current": "최신",
   "transcoding.workers.standing.behind": "업데이트 가능: {{version}}",
   "transcoding.workers.standing.behindUnknown": "업데이트 가능",
   "transcoding.workers.standing.refused":
@@ -15785,8 +15782,7 @@ const ko: LocaleDictionary = {
     "SSH 호스트는 SSH 터널 프록시를 통해 연결하는데, 아직 설정된 프록시가 없습니다.",
   "transcoding.sshHosts.openProxies": "프록시 설정",
   "transcoding.sshHosts.enabledFor": "{{name}} 사용",
-  "transcoding.sshHosts.through": "{{proxy}} 경유",
-  "transcoding.sshHosts.proxyMissing": "더 이상 존재하지 않는 프록시",
+  "transcoding.sshHosts.proxyRemoved": "프록시 삭제됨",
   "transcoding.sshHosts.proxyMissingHelp":
     "이 호스트가 사용하던 프록시가 더 이상 존재하지 않습니다. 호스트를 편집해 다른 프록시를 선택하세요.",
   "transcoding.sshHosts.proxyOffHelp":

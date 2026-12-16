@@ -15885,7 +15885,6 @@ const hu: LocaleDictionary = {
     "A csatlakoztatáshoz adja meg ezt a regisztrációs karakterláncot a feldolgozónak. Tartalmazza a Scryer kapcsolati címét, a kulcsa ujjlenyomatát és egy tokent. Csak most látható, egyszer használható, és lejár, ha nem használják.",
   "transcoding.workers.linkNotListening":
     "A feldolgozói kapcsolat nem figyel, ezért csak a token látható. Regisztrációs karakterláncok kiadásához állítsa be a SCRYER_TRANSCODE_LINK_BIND és a SCRYER_TRANSCODE_LINK_ADDRESS változót, majd indítsa újra a Scryert.",
-  "transcoding.workers.connected": "Csatlakozva",
   "transcoding.workers.disconnected": "Nincs csatlakozva",
   "transcoding.workers.tokenExpires": "A token lejár: {{time}}",
   "transcoding.workers.lastSeen": "Utoljára látva: {{time}}",
@@ -15917,7 +15916,6 @@ const hu: LocaleDictionary = {
   "transcoding.workers.scratch": "Munkaterület",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} szabad / {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Megtalálva",
   "transcoding.workers.ffmpegNotFound": "Nem található",
   "transcoding.workers.ffmpegNoRelease": "Nincs kiadási szám",
   "transcoding.workers.ffmpegSource.BUNDLED":
@@ -15929,7 +15927,6 @@ const hu: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Ismeretlen forrás",
   "transcoding.workers.encoders": "Kódolók",
   "transcoding.workers.hardwareEncoders": "Hardveres kódolók",
-  "transcoding.workers.standing.current": "Naprakész",
   "transcoding.workers.standing.behind": "Frissítés érhető el: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Frissítés érhető el",
   "transcoding.workers.standing.refused":
@@ -16211,8 +16208,7 @@ const hu: LocaleDictionary = {
     "Az SSH-gazdagép SSH-alagútproxyn keresztül érhető el, és még nincs ilyen beállítva.",
   "transcoding.sshHosts.openProxies": "Proxyk beállítása",
   "transcoding.sshHosts.enabledFor": "{{name}} engedélyezve",
-  "transcoding.sshHosts.through": "Ezen keresztül: {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "egy már nem létező proxy",
+  "transcoding.sshHosts.proxyRemoved": "Proxy eltávolítva",
   "transcoding.sshHosts.proxyMissingHelp":
     "A gazdagép által használt proxy már nem létezik. Szerkessze a gazdagépet, és válasszon másikat.",
   "transcoding.sshHosts.proxyOffHelp":

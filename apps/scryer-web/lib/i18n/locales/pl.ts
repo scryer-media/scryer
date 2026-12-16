@@ -15995,7 +15995,6 @@ const pl: LocaleDictionary = {
     "Przekaż ten ciąg rejestracji procesowi roboczemu, aby go połączyć. Zawiera adres łącza Scryera, odcisk jego klucza i token. Jest pokazywany tylko teraz, działa raz i wygasa, jeśli nie zostanie użyty.",
   "transcoding.workers.linkNotListening":
     "Łącze procesów roboczych nie nasłuchuje, więc pokazano tylko token. Ustaw SCRYER_TRANSCODE_LINK_BIND i SCRYER_TRANSCODE_LINK_ADDRESS i uruchom ponownie Scryera, aby wydawać ciągi rejestracji.",
-  "transcoding.workers.connected": "Połączony",
   "transcoding.workers.disconnected": "Niepołączony",
   "transcoding.workers.tokenExpires": "Token wygasa {{time}}",
   "transcoding.workers.lastSeen": "Ostatnio widziany {{time}}",
@@ -16027,7 +16026,6 @@ const pl: LocaleDictionary = {
   "transcoding.workers.scratch": "Miejsce robocze",
   "transcoding.workers.scratchFreeOfTotal": "wolne: {{free}} z {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Znaleziono",
   "transcoding.workers.ffmpegNotFound": "Nie znaleziono",
   "transcoding.workers.ffmpegNoRelease": "Brak numeru wydania",
   "transcoding.workers.ffmpegSource.BUNDLED": "Dołączony do procesu roboczego",
@@ -16038,7 +16036,6 @@ const pl: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Nieznane źródło",
   "transcoding.workers.encoders": "Kodery",
   "transcoding.workers.hardwareEncoders": "Kodery sprzętowe",
-  "transcoding.workers.standing.current": "Aktualny",
   "transcoding.workers.standing.behind": "Dostępna aktualizacja: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Dostępna aktualizacja",
   "transcoding.workers.standing.refused":
@@ -16316,8 +16313,7 @@ const pl: LocaleDictionary = {
     "Host SSH jest osiągany przez proxy tunelu SSH, a żadne nie jest jeszcze skonfigurowane.",
   "transcoding.sshHosts.openProxies": "Skonfiguruj proxy",
   "transcoding.sshHosts.enabledFor": "{{name}} włączony",
-  "transcoding.sshHosts.through": "Przez {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "proxy, które już nie istnieje",
+  "transcoding.sshHosts.proxyRemoved": "Proxy usunięte",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxy używane przez ten host już nie istnieje. Edytuj host i wybierz inne.",
   "transcoding.sshHosts.proxyOffHelp":

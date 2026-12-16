@@ -1,12 +1,28 @@
 import { Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useClient } from "urql";
+import { InfoHelp } from "@/components/common/info-help";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { WeekdayToggles } from "@/components/common/script-schedule-editor";
-import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  SECTION_FOOTER_CLASS,
+  SECTION_TABLE_ROW_CLASS,
+  STATUS_TONE_CLASS,
+  SectionTableHead,
+  SectionTableHeadRow,
+  SwitchRow,
+  TranscodeSectionCard,
+} from "@/components/views/settings/transcoding/transcode-section-card";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
@@ -16,19 +32,95 @@ import {
   type TranscodeSettings,
   type TranscodeWindow,
 } from "@/lib/graphql/transcoding";
+import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { SCHEDULE_WEEKDAYS } from "@/lib/types/scripts";
+import { cn } from "@/lib/utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
+import {
+  segmentPercent,
+  transcodeWeekSegments,
+} from "@/lib/utils/transcode-schedule-week";
 
 /** The most windows a schedule holds; the server refuses more. */
 const MAX_WINDOWS = 28;
+/** The hours the week chart's axis marks. */
+const AXIS_HOURS = [0, 6, 12, 18, 24] as const;
 
 type SettingsResult = { transcodeSettings?: TranscodeSettings | null };
 type UpdateResult = { updateTranscodeSettings?: TranscodeSettings | null };
 
 function sameWindows(a: TranscodeWindow[], b: TranscodeWindow[]): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function axisLabel(hour: number, format: UiDateTimeFormat): string {
+  const atHour = hour % 24;
+  if (format === "ISO24H") return `${String(atHour).padStart(2, "0")}:00`;
+  return new Intl.DateTimeFormat(
+    typeof document === "undefined"
+      ? undefined
+      : document.documentElement.lang || undefined,
+    { hour: "numeric" },
+  ).format(new Date(2000, 0, 1, atHour));
+}
+
+/**
+ * The week as seven short day rows over a 24-hour axis, with the hours the
+ * windows cover filled. With no windows, every day is lightly filled:
+ * transcoding may run at any time. It only shows the schedule; the windows
+ * table below edits it.
+ */
+function WeekChart({
+  windows,
+  format,
+}: {
+  windows: TranscodeWindow[];
+  format: UiDateTimeFormat;
+}) {
+  const t = useTranslate();
+  const week = useMemo(() => transcodeWeekSegments(windows), [windows]);
+  const anyTime = windows.length === 0;
+  return (
+    <div
+      id="settings-transcoding-week"
+      aria-hidden="true"
+      className="space-y-1 border-b border-[var(--scry-border3)] px-4 py-2.5"
+    >
+      {SCHEDULE_WEEKDAYS.map((day) => (
+        <div key={day} className="flex items-center gap-2">
+          <span className="w-8 shrink-0 text-[10px] leading-none text-muted-foreground">
+            {t(`script.schedule.day.${day.toLowerCase()}`)}
+          </span>
+          <div className="relative h-[10px] min-w-0 flex-1 rounded-[3px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] bg-[linear-gradient(to_right,rgba(123,140,255,0.10)_1px,transparent_1px)] bg-[length:calc(100%/24)_100%]">
+            {(anyTime ? [{ start: 0, end: 24 * 60 }] : week[day]).map(
+              (segment) => {
+                const { left, width } = segmentPercent(segment);
+                return (
+                  <span
+                    key={segment.start}
+                    className={cn(
+                      "absolute inset-y-px rounded-[2px]",
+                      anyTime
+                        ? "bg-[rgba(var(--scry-accent-rgb),0.14)]"
+                        : "bg-primary",
+                    )}
+                    style={{ left: `${left}%`, width: `${width}%` }}
+                  />
+                );
+              },
+            )}
+          </div>
+        </div>
+      ))}
+      <div className="flex justify-between pl-10 text-[10px] leading-none text-muted-foreground">
+        {AXIS_HOURS.map((hour) => (
+          <span key={hour}>{axisLabel(hour, format)}</span>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -142,74 +234,94 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
     );
 
   return (
-    <section
+    <TranscodeSectionCard
       id="settings-transcoding-settings"
-      className="max-w-[760px] space-y-6"
+      title={t("transcoding.settings.schedule")}
+      help={t("transcoding.settings.scheduleHelp")}
+      aside={
+        <p
+          id="settings-transcoding-status"
+          role="status"
+          className={cn(
+            "text-sm",
+            settings.allowedNow ? STATUS_TONE_CLASS.ok : STATUS_TONE_CLASS.warn,
+          )}
+        >
+          {status}
+        </p>
+      }
     >
-      <p
-        id="settings-transcoding-status"
-        className="text-sm text-foreground"
-        role="status"
-      >
-        {status}
-      </p>
+      <SwitchRow
+        id="settings-transcoding-paused-toggle"
+        label={t("transcoding.settings.paused")}
+        help={t("transcoding.settings.pausedHelp")}
+        checked={settings.paused}
+        disabled={disabled}
+        onChange={(paused) => void save(paused, settings.windows)}
+        first
+        className="border-b border-[var(--scry-border3)] px-4 py-2.5"
+      />
 
-      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <Label htmlFor="settings-transcoding-paused-toggle">
-            {t("transcoding.settings.paused")}
-          </Label>
-          <p className="max-w-[560px] text-xs text-muted-foreground">
-            {t("transcoding.settings.pausedHelp")}
-          </p>
-        </div>
-        <SettingsToggleSwitch
-          id="settings-transcoding-paused-toggle"
-          checked={settings.paused}
-          disabled={disabled}
-          onChange={(paused) => void save(paused, settings.windows)}
-        />
-      </div>
+      <WeekChart windows={windows} format={dateTimeFormat} />
 
-      <div className="space-y-3">
-        <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-foreground">
-            {t("transcoding.settings.schedule")}
-          </h2>
-          <p className="max-w-[560px] text-xs text-muted-foreground">
-            {t("transcoding.settings.scheduleHelp")}
-          </p>
-        </div>
-        {windows.length === 0 ? (
-          <p
-            id="settings-transcoding-no-windows"
-            className="text-sm text-muted-foreground"
-          >
-            {t("transcoding.settings.noWindows")}
-          </p>
-        ) : (
-          <ol className="space-y-3">
-            {windows.map((window, index) => {
+      <Table id="settings-transcoding-windows">
+        <TableHeader>
+          <SectionTableHeadRow>
+            <SectionTableHead className="h-9">
+              {t("script.schedule.days")}
+            </SectionTableHead>
+            <SectionTableHead className="h-9 w-40">
+              {t("transcoding.settings.windowStart")}
+            </SectionTableHead>
+            <SectionTableHead className="h-9 w-40">
+              <span className="inline-flex items-center gap-1">
+                {t("transcoding.settings.windowEnd")}
+                <InfoHelp
+                  text={t("transcoding.settings.windowHelp")}
+                  ariaLabel={t("transcoding.settings.windowEnd")}
+                />
+              </span>
+            </SectionTableHead>
+            <SectionTableHead className="h-9 w-20 text-right">
+              {t("label.actions")}
+            </SectionTableHead>
+          </SectionTableHeadRow>
+        </TableHeader>
+        <TableBody>
+          {windows.length === 0 ? (
+            <TableRow className={SECTION_TABLE_ROW_CLASS}>
+              <TableCell
+                id="settings-transcoding-no-windows"
+                colSpan={4}
+                className="text-muted-foreground"
+              >
+                {t("transcoding.settings.noWindows")}
+              </TableCell>
+            </TableRow>
+          ) : (
+            windows.map((window, index) => {
               const idPrefix = selectorId("settings-transcoding-window", index);
               return (
-                <li
+                <TableRow
                   key={index}
                   id={idPrefix}
-                  className="flex flex-wrap items-end gap-3 rounded-md border border-border p-3"
+                  className={SECTION_TABLE_ROW_CLASS}
                 >
-                  <WeekdayToggles
-                    idPrefix={idPrefix}
-                    days={window.days}
-                    disabled={disabled}
-                    onChange={(days) => updateWindow(index, { days })}
-                  />
-                  <div className="w-32 space-y-1.5">
-                    <Label htmlFor={selectorId(idPrefix, "start")}>
-                      {t("transcoding.settings.windowStart")}
-                    </Label>
+                  <TableCell className="py-1.5">
+                    <WeekdayToggles
+                      idPrefix={idPrefix}
+                      days={window.days}
+                      disabled={disabled}
+                      hideLabel
+                      onChange={(days) => updateWindow(index, { days })}
+                    />
+                  </TableCell>
+                  <TableCell className="py-1.5">
                     <Input
                       id={selectorId(idPrefix, "start")}
                       type="time"
+                      className="h-8 w-32"
+                      aria-label={t("transcoding.settings.windowStart")}
                       value={window.startLocal}
                       disabled={disabled}
                       onChange={(event) => {
@@ -219,14 +331,13 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
                           });
                       }}
                     />
-                  </div>
-                  <div className="w-32 space-y-1.5">
-                    <Label htmlFor={selectorId(idPrefix, "end")}>
-                      {t("transcoding.settings.windowEnd")}
-                    </Label>
+                  </TableCell>
+                  <TableCell className="py-1.5">
                     <Input
                       id={selectorId(idPrefix, "end")}
                       type="time"
+                      className="h-8 w-32"
+                      aria-label={t("transcoding.settings.windowEnd")}
                       value={window.endLocal}
                       disabled={disabled}
                       onChange={(event) => {
@@ -234,60 +345,58 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
                           updateWindow(index, { endLocal: event.target.value });
                       }}
                     />
-                  </div>
-                  <Button
-                    id={selectorId(idPrefix, "remove")}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={disabled}
-                    aria-label={t("transcoding.settings.removeWindow")}
-                    onClick={() =>
-                      setWindows((current) =>
-                        current.filter((_, at) => at !== index),
-                      )
-                    }
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </li>
+                  </TableCell>
+                  <TableCell className="py-1.5 text-right">
+                    <div className="flex justify-end">
+                      <IconButton
+                        id={selectorId(idPrefix, "remove")}
+                        tone="delete"
+                        label={t("transcoding.settings.removeWindow")}
+                        disabled={disabled}
+                        onClick={() =>
+                          setWindows((current) =>
+                            current.filter((_, at) => at !== index),
+                          )
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </IconButton>
+                    </div>
+                  </TableCell>
+                </TableRow>
               );
-            })}
-          </ol>
+            })
+          )}
+        </TableBody>
+      </Table>
+
+      <div
+        className={cn(
+          SECTION_FOOTER_CLASS,
+          "flex flex-wrap items-center justify-between gap-2 py-2.5",
         )}
-        <p className="max-w-[560px] text-xs text-muted-foreground">
-          {t("transcoding.settings.windowHelp")}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            id="settings-transcoding-add-window"
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled || windows.length >= MAX_WINDOWS}
-            onClick={() =>
-              setWindows((current) => [
-                ...current,
-                {
-                  days: [...SCHEDULE_WEEKDAYS],
-                  startLocal: "01:00",
-                  endLocal: "07:00",
-                },
-              ])
-            }
-          >
-            <Plus className="h-4 w-4" />
-            {t("transcoding.settings.addWindow")}
-          </Button>
-          <Button
-            id="settings-transcoding-save-schedule"
-            type="button"
-            size="sm"
-            disabled={disabled || !dirty}
-            onClick={() => void save(settings.paused, windows)}
-          >
-            {saving ? t("label.saving") : t("label.save")}
-          </Button>
+      >
+        <Button
+          id="settings-transcoding-add-window"
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabled || windows.length >= MAX_WINDOWS}
+          onClick={() =>
+            setWindows((current) => [
+              ...current,
+              {
+                days: [...SCHEDULE_WEEKDAYS],
+                startLocal: "01:00",
+                endLocal: "07:00",
+              },
+            ])
+          }
+        >
+          <Plus className="h-4 w-4" />
+          {t("transcoding.settings.addWindow")}
+        </Button>
+        <div className="flex gap-2">
           {dirty ? (
             <Button
               id="settings-transcoding-reset-schedule"
@@ -300,8 +409,17 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
               {t("label.cancel")}
             </Button>
           ) : null}
+          <Button
+            id="settings-transcoding-save-schedule"
+            type="button"
+            size="sm"
+            disabled={disabled || !dirty}
+            onClick={() => void save(settings.paused, windows)}
+          >
+            {saving ? t("label.saving") : t("label.save")}
+          </Button>
         </div>
       </div>
-    </section>
+    </TranscodeSectionCard>
   );
 }
