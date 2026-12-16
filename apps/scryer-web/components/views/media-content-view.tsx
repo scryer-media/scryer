@@ -138,7 +138,11 @@ import { RenameSettingsPanel } from "./media-content/rename-settings-panel";
 import { FacetSettingsSection } from "./media-content/facet-settings-section";
 import { AddTitleForm } from "./media-content/add-title-form";
 import { PosterGrid } from "./media-content/poster-grid";
-import { CatalogFiltersPanel } from "./media-content/catalog-filters-panel";
+import {
+  CatalogFiltersPanel,
+  ScrollEdgeFade,
+  useScrollOverflow,
+} from "./media-content/catalog-filters-panel";
 import type { CatalogSavedFiltersBinding } from "./media-content/catalog-saved-filters-bar";
 import { TitleTable } from "./media-content/title-table";
 import { CompactTitleTable } from "./media-content/compact-title-table";
@@ -733,6 +737,8 @@ function TitleContextForYouPanel({
     () => titleContextRecommendationGroupsFromPayload(discoveryGroups, view, t),
     [discoveryGroups, t, view],
   );
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const overflow = useScrollOverflow(scrollRef);
 
   const heading = (
     <>
@@ -748,82 +754,94 @@ function TitleContextForYouPanel({
   return (
     <div
       className={cn(
-        "relative flex min-h-0 flex-col bg-[var(--scry-surf)] p-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.035),inset_0_0_0_1px_rgba(var(--scry-accent-rgb),0.035)]",
-        collapsed ? "shrink-0" : "flex-1 overflow-y-auto",
+        "relative flex min-h-0 flex-col overflow-hidden bg-[var(--scry-surf)] shadow-[inset_0_1px_0_rgba(255,255,255,0.035),inset_0_0_0_1px_rgba(var(--scry-accent-rgb),0.035)]",
+        collapsed ? "shrink-0" : "flex-1",
       )}
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(var(--scry-accent-rgb),0.34),transparent)]"
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-px bg-[linear-gradient(90deg,transparent,rgba(var(--scry-accent-rgb),0.34),transparent)]"
       />
-      {onToggleCollapsed ? (
-        <button
-          type="button"
-          aria-expanded={!collapsed}
-          onClick={onToggleCollapsed}
-          className="-m-1 flex items-center gap-3 rounded-[12px] p-1 text-left transition-colors hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
-        >
-          {heading}
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              "mr-1 h-4 w-4 shrink-0 text-[var(--scry-muted3)] transition-transform",
-              collapsed && "-rotate-90",
-            )}
-          />
-        </button>
-      ) : (
-        <div className="flex items-center gap-3">{heading}</div>
-      )}
+      <div
+        ref={scrollRef}
+        data-slot="catalog-discover-scroll"
+        className={cn(
+          "flex min-h-0 flex-1 flex-col p-[18px]",
+          !collapsed &&
+            "overflow-y-auto [scrollbar-color:var(--scry-muted3)_transparent] [scrollbar-width:thin]",
+        )}
+      >
+        {onToggleCollapsed ? (
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            onClick={onToggleCollapsed}
+            className="-m-1 flex items-center gap-3 rounded-[12px] p-1 text-left transition-colors hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+          >
+            {heading}
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                "mr-1 h-4 w-4 shrink-0 text-[var(--scry-muted3)] transition-transform",
+                collapsed && "-rotate-90",
+              )}
+            />
+          </button>
+        ) : (
+          <div className="flex items-center gap-3">{heading}</div>
+        )}
 
-      {collapsed ? null : recommendationGroups.length === 0 ? (
-        <div className="flex min-h-[12rem] flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
-          <div className="flex size-12 items-center justify-center rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[var(--scry-muted2)]">
-            <LayoutList className="h-5 w-5" />
+        {collapsed ? null : recommendationGroups.length === 0 ? (
+          <div className="flex min-h-[12rem] flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+            <div className="flex size-12 items-center justify-center rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[var(--scry-muted2)]">
+              <LayoutList className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[var(--scry-ink2)]">
+                {t("title.contextForYouEmptyTitle")}
+              </p>
+              <p className="mt-1 text-[12px] leading-5 text-[var(--scry-muted3)]">
+                {t("title.contextForYouEmptyBody")}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-sm font-semibold text-[var(--scry-ink2)]">
-              {t("title.contextForYouEmptyTitle")}
-            </p>
-            <p className="mt-1 text-[12px] leading-5 text-[var(--scry-muted3)]">
-              {t("title.contextForYouEmptyBody")}
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-5 space-y-5">
-          {recommendationGroups.map((group) => (
-            <section
-              key={group.id}
-              className="rounded-[15px] border border-[var(--scry-border)] bg-[var(--scry-card2)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.025)]"
-            >
-              <h3 className="mx-0.5 mb-3.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-muted3)]">
-                {group.label}
-              </h3>
-              <HorizontalRail
-                className="flex gap-3.5 overflow-x-auto pb-1.5 pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                fadeClassName="to-[var(--scry-card2)]"
+        ) : (
+          <div className="mt-5 space-y-5">
+            {recommendationGroups.map((group) => (
+              <section
+                key={group.id}
+                className="rounded-[15px] border border-[var(--scry-border)] bg-[var(--scry-card2)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.025)]"
               >
-                {group.recommendations.map((recommendation) => (
-                  <div
-                    key={`${group.id}-${recommendation.item.id}`}
-                    className="w-24 shrink-0"
-                  >
-                    <TitleContextRecommendationButton
-                      recommendation={recommendation}
-                      view={view}
-                      t={t}
-                      canManageTitle={canManageTitle}
-                      canRequestMedia={canRequestMedia}
-                      onAction={onDiscoveryAction}
-                    />
-                  </div>
-                ))}
-              </HorizontalRail>
-            </section>
-          ))}
-        </div>
-      )}
+                <h3 className="mx-0.5 mb-3.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-muted3)]">
+                  {group.label}
+                </h3>
+                <HorizontalRail
+                  className="flex gap-3.5 overflow-x-auto pb-1.5 pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  fadeClassName="to-[var(--scry-card2)]"
+                >
+                  {group.recommendations.map((recommendation) => (
+                    <div
+                      key={`${group.id}-${recommendation.item.id}`}
+                      className="w-24 shrink-0"
+                    >
+                      <TitleContextRecommendationButton
+                        recommendation={recommendation}
+                        view={view}
+                        t={t}
+                        canManageTitle={canManageTitle}
+                        canRequestMedia={canRequestMedia}
+                        onAction={onDiscoveryAction}
+                      />
+                    </div>
+                  ))}
+                </HorizontalRail>
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
+      <ScrollEdgeFade edge="top" visible={!collapsed && overflow.above} />
+      <ScrollEdgeFade edge="bottom" visible={!collapsed && overflow.below} />
     </div>
   );
 }

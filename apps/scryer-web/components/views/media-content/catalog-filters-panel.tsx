@@ -671,7 +671,7 @@ export function CatalogFiltersPanel({
 }
 
 /** Which edges of a scroll container have content hidden past them. */
-function useScrollOverflow(ref: React.RefObject<HTMLElement | null>) {
+export function useScrollOverflow(ref: React.RefObject<HTMLElement | null>) {
   const [overflow, setOverflow] = React.useState({
     above: false,
     below: false,
@@ -706,7 +706,7 @@ function useScrollOverflow(ref: React.RefObject<HTMLElement | null>) {
 }
 
 /** Fades the panel's edge while more content lies past it. */
-function ScrollEdgeFade({
+export function ScrollEdgeFade({
   edge,
   visible,
 }: {
