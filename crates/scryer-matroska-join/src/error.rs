@@ -352,8 +352,9 @@ pub enum JoinError {
     },
     /// The piece resumes `track` on a packet that is not a key packet.
     SideResumeNotKey { piece: usize, track: u64 },
-    /// The piece's first kept packet of `track` is not after the previous
-    /// piece's last kept packet.
+    /// The piece's first kept packet of `track` is before the previous
+    /// piece's last kept packet, or is at the time of a key packet the
+    /// previous pieces already hold.
     SideOverlap {
         piece: usize,
         track: u64,
