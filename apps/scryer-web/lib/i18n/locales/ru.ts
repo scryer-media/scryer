@@ -15582,6 +15582,7 @@ const ru: LocaleDictionary = {
     "Перекодирование на этом сервере отключено его хостингом.",
   "transcoding.tab.settings": "Настройки",
   "transcoding.tab.profiles": "Профили",
+  "transcoding.localWorker.machineName": "Этот компьютер",
   "transcoding.localWorker.heading": "Обработчик этого компьютера",
   "transcoding.localWorker.notStarted": "Ещё не запущен",
   "transcoding.localWorker.restartingAt": "Перезапуск в {{time}}.",
@@ -15706,6 +15707,7 @@ const ru: LocaleDictionary = {
     "Профиль перекодирования будет удалён. Это действие нельзя отменить.",
   "transcoding.profile.deleteTitle": "Удалить {{name}}?",
   "transcoding.profile.empty": "Профилей перекодирования пока нет.",
+  "transcoding.profile.reportedBy": "Сообщили: {{machines}}.",
   "transcoding.profile.new": "Новый профиль",
   "transcoding.profile.saved": "Профиль перекодирования сохранён.",
   "transcoding.profile.video": "Видео",
@@ -16103,7 +16105,7 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Сохраните этот профиль качества, прежде чем выбирать для него профиль перекодирования.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Этот компьютер слишком мал для перекодирования. Выберите кодировщик, работающий на другом компьютере.",
+    "Кодирование внутри Scryer пока недоступно. Выберите кодировщик, который работает на обработчике.",
   "transcoding.refusal.originalNotChosen":
     "Выберите, сохранять исходный файл или удалять.",
   "transcoding.refusal.settingNotAtLevel":

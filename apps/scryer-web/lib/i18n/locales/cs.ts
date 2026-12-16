@@ -15227,6 +15227,7 @@ const cs: LocaleDictionary = {
     "Překódování na tomto serveru vypnul jeho hostitel.",
   "transcoding.tab.settings": "Nastavení",
   "transcoding.tab.profiles": "Profily",
+  "transcoding.localWorker.machineName": "Tento počítač",
   "transcoding.localWorker.heading": "Worker tohoto počítače",
   "transcoding.localWorker.notStarted": "Zatím nespuštěn",
   "transcoding.localWorker.restartingAt": "Znovu se spustí v {{time}}.",
@@ -15352,6 +15353,7 @@ const cs: LocaleDictionary = {
     "Profil překódování bude smazán. Tuto akci nelze vrátit.",
   "transcoding.profile.deleteTitle": "Smazat {{name}}?",
   "transcoding.profile.empty": "Zatím žádné profily překódování.",
+  "transcoding.profile.reportedBy": "Hlásí: {{machines}}.",
   "transcoding.profile.new": "Nový profil",
   "transcoding.profile.saved": "Profil překódování byl uložen.",
   "transcoding.profile.video": "Video",
@@ -15744,7 +15746,7 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Před výběrem profilu překódování tento profil kvality uložte.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Tento počítač je na překódování příliš malý. Zvolte kodér, který běží na jiném počítači.",
+    "Kódování přímo ve Scryeru zatím není k dispozici. Zvolte kodér, který běží na workeru.",
   "transcoding.refusal.originalNotChosen":
     "Zvolte, zda se původní soubor ponechá, nebo smaže.",
   "transcoding.refusal.settingNotAtLevel":

@@ -2838,7 +2838,7 @@ fn added_stereo_languages(
 }
 
 /// Encoders a worker can run, as its check-in reports them.
-fn worker_offers(check_in: &WorkerCheckIn, encoder: PlannedEncoder) -> bool {
+pub(crate) fn worker_offers(check_in: &WorkerCheckIn, encoder: PlannedEncoder) -> bool {
     let name = encoder.ffmpeg_name();
     if encoder.is_software() {
         !check_in.hardware_only

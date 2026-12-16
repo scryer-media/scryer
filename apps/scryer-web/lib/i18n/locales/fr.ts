@@ -15748,6 +15748,7 @@ const fr: LocaleDictionary = {
     "Le transcodage a été désactivé sur ce serveur par son hébergeur.",
   "transcoding.tab.settings": "Paramètres",
   "transcoding.tab.profiles": "Profils",
+  "transcoding.localWorker.machineName": "Cette machine",
   "transcoding.localWorker.heading": "Worker de cette machine",
   "transcoding.localWorker.notStarted": "Pas encore démarré",
   "transcoding.localWorker.restartingAt": "Redémarre à {{time}}.",
@@ -15875,6 +15876,7 @@ const fr: LocaleDictionary = {
     "Le profil de transcodage est supprimé. Cette action est irréversible.",
   "transcoding.profile.deleteTitle": "Supprimer {{name}} ?",
   "transcoding.profile.empty": "Aucun profil de transcodage pour l’instant.",
+  "transcoding.profile.reportedBy": "Signalé par {{machines}}.",
   "transcoding.profile.new": "Nouveau profil",
   "transcoding.profile.saved": "Profil de transcodage enregistré.",
   "transcoding.profile.video": "Vidéo",
@@ -16277,7 +16279,7 @@ const fr: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Enregistrez ce profil de qualité avant de lui choisir un profil de transcodage.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Cette machine est trop petite pour transcoder. Choisissez un encodeur qui s’exécute sur une autre machine.",
+    "L'encodage dans Scryer n'est pas encore disponible. Choisissez un encodeur qui s'exécute sur un worker.",
   "transcoding.refusal.originalNotChosen":
     "Choisissez si le fichier d’origine est conservé ou supprimé.",
   "transcoding.refusal.settingNotAtLevel":

@@ -15420,6 +15420,7 @@ const da: LocaleDictionary = {
     "Transkodning er slået fra på denne server af dens vært.",
   "transcoding.tab.settings": "Indstillinger",
   "transcoding.tab.profiles": "Profiler",
+  "transcoding.localWorker.machineName": "Denne maskine",
   "transcoding.localWorker.heading": "Denne maskines worker",
   "transcoding.localWorker.notStarted": "Ikke startet endnu",
   "transcoding.localWorker.restartingAt": "Starter igen kl. {{time}}.",
@@ -15546,6 +15547,7 @@ const da: LocaleDictionary = {
     "Transkodningsprofilen slettes. Dette kan ikke fortrydes.",
   "transcoding.profile.deleteTitle": "Slet {{name}}?",
   "transcoding.profile.empty": "Ingen transkodningsprofiler endnu.",
+  "transcoding.profile.reportedBy": "Rapporteret af {{machines}}.",
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.saved": "Transkodningsprofil gemt.",
   "transcoding.profile.video": "Video",
@@ -15936,7 +15938,7 @@ const da: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Gem denne kvalitetsprofil, før du vælger en transkodningsprofil til den.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Denne maskine er for lille til at transkode på. Vælg en encoder, der kører på en anden maskine.",
+    "Kodning inde i Scryer er ikke tilgængelig endnu. Vælg en encoder, der kører på en worker.",
   "transcoding.refusal.originalNotChosen":
     "Vælg, om originalfilen skal beholdes eller slettes.",
   "transcoding.refusal.settingNotAtLevel":

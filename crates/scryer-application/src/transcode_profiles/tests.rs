@@ -607,35 +607,122 @@ fn video_and_audio_settings_round_trip_through_json() {
 }
 
 #[test]
-fn encoding_in_scryer_is_offered_on_no_host() {
-    use crate::host_tier::HostTier;
-    for tier in [HostTier::Standard, HostTier::Small] {
-        assert_eq!(encoders_offered(tier), vec![TranscodeEncoder::RemoteWorker]);
-    }
+fn encoding_in_scryer_is_not_offered() {
+    assert_eq!(encoders_offered(), vec![TranscodeEncoder::RemoteWorker]);
 }
 
 #[test]
 fn a_profile_that_newly_encodes_in_scryer_is_refused() {
-    use crate::host_tier::HostTier;
-    let reason = |encoder, saved, tier| {
-        ensure_encoder_offered(encoder, saved, tier)
+    let reason = |encoder, saved| {
+        ensure_encoder_offered(encoder, saved)
             .err()
             .and_then(|error| error.validation_reason().map(str::to_string))
     };
     let (in_scryer, remote) = (TranscodeEncoder::InScryer, TranscodeEncoder::RemoteWorker);
-    for tier in [HostTier::Standard, HostTier::Small] {
-        assert_eq!(
-            reason(in_scryer, None, tier).as_deref(),
-            Some(refusal::ENCODER_NOT_AVAILABLE_ON_HOST)
-        );
-        assert_eq!(
-            reason(in_scryer, Some(remote), tier).as_deref(),
-            Some(refusal::ENCODER_NOT_AVAILABLE_ON_HOST)
-        );
-        // A profile saved before keeps its encoder; a remote one is always offered.
-        assert_eq!(reason(in_scryer, Some(in_scryer), tier), None);
-        assert_eq!(reason(remote, None, tier), None);
+    assert_eq!(
+        reason(in_scryer, None).as_deref(),
+        Some(refusal::ENCODER_NOT_AVAILABLE_ON_HOST)
+    );
+    assert_eq!(
+        reason(in_scryer, Some(remote)).as_deref(),
+        Some(refusal::ENCODER_NOT_AVAILABLE_ON_HOST)
+    );
+    // A profile saved before keeps its encoder; a remote one is always offered.
+    assert_eq!(reason(in_scryer, Some(in_scryer)), None);
+    assert_eq!(reason(remote, None), None);
+}
+
+fn machine(
+    id: &str,
+    software: &[&str],
+    hardware: &[&str],
+    hardware_only: bool,
+) -> crate::transcoding::workers::TranscodeWorker {
+    use crate::transcoding::workers::{TranscodeWorker, WorkerCheckIn, WorkerEnrolment};
+    let mut check_in = WorkerCheckIn::default();
+    check_in.ffmpeg.found = true;
+    check_in.ffmpeg.encoders = software.iter().map(|name| name.to_string()).collect();
+    check_in.hardware_encoders_passed = hardware.iter().map(|name| name.to_string()).collect();
+    check_in.hardware_only = hardware_only;
+    TranscodeWorker {
+        id: id.to_string(),
+        name: format!("{id} name"),
+        enrolment: WorkerEnrolment::Enrolled,
+        enrolment_expires_at: None,
+        public_key: None,
+        created_at: chrono::Utc::now(),
+        revoked_at: None,
+        last_heartbeat_at: None,
+        worker_version: None,
+        protocol_version: None,
+        protocol_min_version: None,
+        current_run_id: None,
+        ffmpeg_release: None,
+        ffmpeg_source: crate::transcoding::workers::FfmpegSource::Unknown,
+        check_in: Some(check_in),
+        cpu_threads: Default::default(),
     }
+}
+
+#[test]
+fn the_video_choices_are_what_the_machines_last_reported() {
+    let mut never = machine("never", &[], &[], false);
+    never.check_in = None;
+    let mut revoked = machine("revoked", &["libx265"], &["hevc_nvenc"], false);
+    revoked.revoked_at = Some(chrono::Utc::now());
+    let workers = vec![
+        machine(
+            "local",
+            &["libsvtav1", "libaom-av1", "libx265"],
+            &["hevc_videotoolbox"],
+            false,
+        ),
+        machine("gpu", &["libx265"], &["av1_nvenc", "hevc_nvenc"], true),
+        // Not an encoder Scryer runs: ignored.
+        machine("odd", &["libx264"], &["h264_nvenc"], false),
+        never,
+        revoked,
+    ];
+    let choices = video_choices(&workers);
+    let ids: Vec<&str> = choices.machines.iter().map(|m| m.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        ["local", "gpu", "odd"],
+        "only machines that checked in and stand"
+    );
+    assert_eq!(choices.machines[0].name, "local name");
+    let owned = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+    assert_eq!(
+        choices.formats,
+        vec![
+            VideoFormatChoice {
+                format: TranscodeVideoFormat::Av1,
+                software: owned(&["local"]),
+                hardware: owned(&["gpu"]),
+                hardware_encoders: vec!["av1_nvenc"],
+            },
+            VideoFormatChoice {
+                format: TranscodeVideoFormat::Hevc,
+                // A hardware-only machine offers no software encoder.
+                software: owned(&["local"]),
+                hardware: owned(&["local", "gpu"]),
+                hardware_encoders: vec!["hevc_nvenc", "hevc_videotoolbox"],
+            },
+        ]
+    );
+}
+
+#[test]
+fn with_no_machine_reported_the_choices_name_no_machine() {
+    let choices = video_choices(&[]);
+    assert!(choices.machines.is_empty());
+    assert_eq!(choices.formats.len(), 2);
+    assert!(
+        choices
+            .formats
+            .iter()
+            .all(|choice| choice.software.is_empty() && choice.hardware.is_empty())
+    );
 }
 
 #[test]

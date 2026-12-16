@@ -15443,6 +15443,7 @@ const hu: LocaleDictionary = {
     "Az átkódolást ezen a kiszolgálón az üzemeltetője kikapcsolta.",
   "transcoding.tab.settings": "Beállítások",
   "transcoding.tab.profiles": "Profilok",
+  "transcoding.localWorker.machineName": "Ez a gép",
   "transcoding.localWorker.heading": "A gép feldolgozója",
   "transcoding.localWorker.notStarted": "Még nem indult el",
   "transcoding.localWorker.restartingAt": "Újraindul ekkor: {{time}}.",
@@ -15569,6 +15570,7 @@ const hu: LocaleDictionary = {
     "A Scryer törli az átkódolási profilt. Ez nem vonható vissza.",
   "transcoding.profile.deleteTitle": "Törli: {{name}}?",
   "transcoding.profile.empty": "Még nincsenek átkódolási profilok.",
+  "transcoding.profile.reportedBy": "Jelentette: {{machines}}.",
   "transcoding.profile.new": "Új profil",
   "transcoding.profile.saved": "Átkódolási profil mentve.",
   "transcoding.profile.video": "Videó",
@@ -15966,7 +15968,7 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Mentse a minőségi profilt, mielőtt átkódolási profilt választ hozzá.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Ez a gép túl kis teljesítményű az átkódoláshoz. Válasszon olyan kódolót, amely másik gépen fut.",
+    "A Scryeren belüli kódolás még nem érhető el. Válasszon feldolgozón futó kódolót.",
   "transcoding.refusal.originalNotChosen":
     "Válassza ki, hogy az eredeti fájl megmaradjon vagy törlődjön.",
   "transcoding.refusal.settingNotAtLevel":

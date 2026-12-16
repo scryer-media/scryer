@@ -15031,6 +15031,7 @@ const ko: LocaleDictionary = {
     "이 서버의 호스트가 트랜스코딩을 껐습니다.",
   "transcoding.tab.settings": "설정",
   "transcoding.tab.profiles": "프로필",
+  "transcoding.localWorker.machineName": "이 컴퓨터",
   "transcoding.localWorker.heading": "이 컴퓨터의 워커",
   "transcoding.localWorker.notStarted": "아직 시작되지 않음",
   "transcoding.localWorker.restartingAt": "{{time}}에 다시 시작합니다.",
@@ -15156,6 +15157,7 @@ const ko: LocaleDictionary = {
     "트랜스코딩 프로필이 삭제됩니다. 되돌릴 수 없습니다.",
   "transcoding.profile.deleteTitle": "{{name}}을(를) 삭제할까요?",
   "transcoding.profile.empty": "아직 트랜스코딩 프로필이 없습니다.",
+  "transcoding.profile.reportedBy": "보고한 곳: {{machines}}.",
   "transcoding.profile.new": "새 프로필",
   "transcoding.profile.saved": "트랜스코딩 프로필을 저장했습니다.",
   "transcoding.profile.video": "비디오",
@@ -15545,7 +15547,7 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "트랜스코딩 프로필을 고르기 전에 이 품질 프로필을 저장하세요.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "이 컴퓨터는 트랜스코딩하기에 너무 작습니다. 다른 컴퓨터에서 실행되는 인코더를 선택하세요.",
+    "Scryer 내부 인코딩은 아직 사용할 수 없습니다. 워커에서 실행되는 인코더를 선택하세요.",
   "transcoding.refusal.originalNotChosen":
     "원본 파일을 유지할지 삭제할지 선택하세요.",
   "transcoding.refusal.settingNotAtLevel":

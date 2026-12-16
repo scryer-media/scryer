@@ -15626,6 +15626,7 @@ const it: LocaleDictionary = {
     "La transcodifica è stata disattivata su questo server dal suo host.",
   "transcoding.tab.settings": "Impostazioni",
   "transcoding.tab.profiles": "Profili",
+  "transcoding.localWorker.machineName": "Questa macchina",
   "transcoding.localWorker.heading": "Worker di questa macchina",
   "transcoding.localWorker.notStarted": "Non ancora avviato",
   "transcoding.localWorker.restartingAt": "Si riavvia alle {{time}}.",
@@ -15753,6 +15754,7 @@ const it: LocaleDictionary = {
     "Il profilo di transcodifica viene eliminato. L’operazione non può essere annullata.",
   "transcoding.profile.deleteTitle": "Eliminare {{name}}?",
   "transcoding.profile.empty": "Nessun profilo di transcodifica per ora.",
+  "transcoding.profile.reportedBy": "Segnalato da {{machines}}.",
   "transcoding.profile.new": "Nuovo profilo",
   "transcoding.profile.saved": "Profilo di transcodifica salvato.",
   "transcoding.profile.video": "Video",
@@ -16155,7 +16157,7 @@ const it: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Salva questo profilo qualità prima di sceglierne un profilo di transcodifica.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Questa macchina è troppo piccola per la transcodifica. Scegli un encoder che gira su un’altra macchina.",
+    "La codifica all'interno di Scryer non è ancora disponibile. Scegli un encoder che giri su un worker.",
   "transcoding.refusal.originalNotChosen":
     "Scegli se il file originale viene conservato o eliminato.",
   "transcoding.refusal.settingNotAtLevel":

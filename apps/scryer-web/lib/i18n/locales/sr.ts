@@ -15443,6 +15443,7 @@ const sr: LocaleDictionary = {
     "Транскодирање је на овом серверу искључио његов домаћин.",
   "transcoding.tab.settings": "Подешавања",
   "transcoding.tab.profiles": "Профили",
+  "transcoding.localWorker.machineName": "Овај рачунар",
   "transcoding.localWorker.heading": "Радник овог рачунара",
   "transcoding.localWorker.notStarted": "Још није покренут",
   "transcoding.localWorker.restartingAt": "Поново се покреће у {{time}}.",
@@ -15568,6 +15569,7 @@ const sr: LocaleDictionary = {
     "Профил транскодирања се брише. Ово не може да се поништи.",
   "transcoding.profile.deleteTitle": "Обрисати {{name}}?",
   "transcoding.profile.empty": "Још нема профила транскодирања.",
+  "transcoding.profile.reportedBy": "Пријавили: {{machines}}.",
   "transcoding.profile.new": "Нови профил",
   "transcoding.profile.saved": "Профил транскодирања је сачуван.",
   "transcoding.profile.video": "Видео",
@@ -15956,7 +15958,7 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Сачувајте овај профил квалитета пре него што за њега изаберете профил транскодирања.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Овај рачунар је премали за транскодирање. Изаберите кодер који ради на другом рачунару.",
+    "Кодирање унутар Scryer-а још није доступно. Изаберите кодер који ради на раднику.",
   "transcoding.refusal.originalNotChosen":
     "Изаберите да ли се оригинална датотека задржава или брише.",
   "transcoding.refusal.settingNotAtLevel":

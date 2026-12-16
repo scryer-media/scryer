@@ -15462,6 +15462,7 @@ const uk: LocaleDictionary = {
     "Перекодування на цьому сервері вимкнув його хостинг.",
   "transcoding.tab.settings": "Налаштування",
   "transcoding.tab.profiles": "Профілі",
+  "transcoding.localWorker.machineName": "Цей комп'ютер",
   "transcoding.localWorker.heading": "Обробник цього комп'ютера",
   "transcoding.localWorker.notStarted": "Ще не запущено",
   "transcoding.localWorker.restartingAt": "Перезапуск о {{time}}.",
@@ -15586,6 +15587,7 @@ const uk: LocaleDictionary = {
     "Профіль перекодування буде видалено. Це неможливо скасувати.",
   "transcoding.profile.deleteTitle": "Видалити {{name}}?",
   "transcoding.profile.empty": "Профілів перекодування ще немає.",
+  "transcoding.profile.reportedBy": "Повідомили: {{machines}}.",
   "transcoding.profile.new": "Новий профіль",
   "transcoding.profile.saved": "Профіль перекодування збережено.",
   "transcoding.profile.video": "Відео",
@@ -15982,7 +15984,7 @@ const uk: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Збережіть цей профіль якості, перш ніж вибирати для нього профіль перекодування.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Ця машина замала для перекодування. Виберіть кодувальник, що працює на іншій машині.",
+    "Кодування всередині Scryer поки недоступне. Виберіть кодувальник, що працює на обробнику.",
   "transcoding.refusal.originalNotChosen":
     "Виберіть, зберегти чи видалити оригінальний файл.",
   "transcoding.refusal.settingNotAtLevel":

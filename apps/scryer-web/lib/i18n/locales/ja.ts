@@ -15418,6 +15418,7 @@ const ja: LocaleDictionary = {
     "このサーバーのホストがトランスコードを無効にしています。",
   "transcoding.tab.settings": "設定",
   "transcoding.tab.profiles": "プロファイル",
+  "transcoding.localWorker.machineName": "このマシン",
   "transcoding.localWorker.heading": "このマシンのワーカー",
   "transcoding.localWorker.notStarted": "まだ起動していません",
   "transcoding.localWorker.restartingAt": "{{time}} に再起動します。",
@@ -15543,6 +15544,7 @@ const ja: LocaleDictionary = {
     "トランスコードプロファイルを削除します。元に戻すことはできません。",
   "transcoding.profile.deleteTitle": "{{name}} を削除しますか？",
   "transcoding.profile.empty": "トランスコードプロファイルはまだありません。",
+  "transcoding.profile.reportedBy": "報告元: {{machines}}。",
   "transcoding.profile.new": "新しいプロファイル",
   "transcoding.profile.saved": "トランスコードプロファイルを保存しました。",
   "transcoding.profile.video": "映像",
@@ -15935,7 +15937,7 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "トランスコードプロファイルを選ぶ前に、この品質プロファイルを保存してください。",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "このマシンはトランスコードするには小さすぎます。別のマシンで動作するエンコーダーを選択してください。",
+    "Scryer 内でのエンコードはまだ利用できません。ワーカーで動作するエンコーダーを選択してください。",
   "transcoding.refusal.originalNotChosen":
     "元のファイルを残すか削除するかを選択してください。",
   "transcoding.refusal.settingNotAtLevel":

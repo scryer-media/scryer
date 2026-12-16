@@ -30949,8 +30949,16 @@ type QueryRoot {
 	"""
 	transcodeProfiles: [TranscodeProfilePayload!]!
 	"""
-	The encoders a new profile may name on this host. A host too small to
-	transcode on offers only those that run remotely.
+	The video formats and hardware a profile is offered: those Scryer
+	supports that at least one of this instance's machines reported in
+	its last check-in, connected or not, each with the machines that have
+	it. While no machine has checked in, `machines` is empty and every
+	choice is offered. A job still refuses a choice no connected machine
+	can run.
+	"""
+	transcodeProfileVideoChoices: TranscodeVideoChoices!
+	"""
+	The encoders a new profile may name: those Scryer can run.
 	"""
 	transcodeProfileEncoders: [TranscodeEncoderValue!]!
 	"""
@@ -41235,6 +41243,20 @@ enum TranscodeEncoderValue {
 }
 
 """
+A machine this instance encodes on.
+"""
+type TranscodeEncodingMachine {
+	"""
+	Its worker id.
+	"""
+	id: ID!
+	"""
+	Its worker name.
+	"""
+	name: String!
+}
+
+"""
 What runs a transcode job's ffmpeg.
 """
 enum TranscodeExecutor {
@@ -42810,6 +42832,40 @@ enum TranscodeThreadsModeValue {
 	At most `count` threads.
 	"""
 	COUNT
+}
+
+"""
+The video formats and hardware a profile is offered.
+"""
+type TranscodeVideoChoices {
+	"""
+	The machines that reported; empty while none has.
+	"""
+	machines: [TranscodeEncodingMachine!]!
+	"""
+	Every video format Scryer encodes, with the machines that can.
+	"""
+	formats: [TranscodeVideoFormatChoice!]!
+}
+
+"""
+What this instance's machines can encode in one video format.
+"""
+type TranscodeVideoFormatChoice {
+	format: TranscodeVideoFormatValue!
+	"""
+	Ids of the machines with a software encoder for it.
+	"""
+	softwareMachineIds: [ID!]!
+	"""
+	Ids of the machines with a hardware encoder for it that passed its
+	probe.
+	"""
+	hardwareMachineIds: [ID!]!
+	"""
+	Those hardware encoders, by ffmpeg name.
+	"""
+	hardwareEncoders: [String!]!
 }
 
 """

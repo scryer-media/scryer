@@ -15484,6 +15484,7 @@ const nl: LocaleDictionary = {
     "Transcoderen is op deze server uitgeschakeld door de host.",
   "transcoding.tab.settings": "Instellingen",
   "transcoding.tab.profiles": "Profielen",
+  "transcoding.localWorker.machineName": "Deze machine",
   "transcoding.localWorker.heading": "Worker van deze machine",
   "transcoding.localWorker.notStarted": "Nog niet gestart",
   "transcoding.localWorker.restartingAt": "Start opnieuw om {{time}}.",
@@ -15610,6 +15611,7 @@ const nl: LocaleDictionary = {
     "Het transcodeerprofiel wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
   "transcoding.profile.deleteTitle": "{{name}} verwijderen?",
   "transcoding.profile.empty": "Nog geen transcodeerprofielen.",
+  "transcoding.profile.reportedBy": "Gemeld door {{machines}}.",
   "transcoding.profile.new": "Nieuw profiel",
   "transcoding.profile.saved": "Transcodeerprofiel opgeslagen.",
   "transcoding.profile.video": "Video",
@@ -16009,7 +16011,7 @@ const nl: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Sla dit kwaliteitsprofiel op voordat je er een transcodeerprofiel voor kiest.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Deze machine is te klein om op te transcoderen. Kies een encoder die op een andere machine draait.",
+    "Coderen binnen Scryer is nog niet beschikbaar. Kies een encoder die op een worker draait.",
   "transcoding.refusal.originalNotChosen":
     "Kies of het originele bestand behouden of verwijderd wordt.",
   "transcoding.refusal.settingNotAtLevel":

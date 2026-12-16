@@ -1,5 +1,6 @@
 import type {
   TranscodeAudio,
+  TranscodeVideoChoices,
   TranscodeAudioAction,
   TranscodeAudioChannels,
   TranscodeAudioFormat,
@@ -100,6 +101,58 @@ export function videoFormatsFor(
   encoder: TranscodeEncoder,
 ): readonly TranscodeVideoFormat[] {
   return encoder === "IN_SCRYER" ? ["AV_1"] : ["AV_1", "HEVC"];
+}
+
+/**
+ * The video formats a profile is offered: those some machine of this
+ * instance reported it can encode, and `current`, which a picker keeps.
+ * While no machine has reported, every format the encoder writes.
+ */
+export function reportedVideoFormats(
+  encoder: TranscodeEncoder,
+  choices: TranscodeVideoChoices | null,
+  current: TranscodeVideoFormat,
+): readonly TranscodeVideoFormat[] {
+  const all = videoFormatsFor(encoder);
+  if (encoder !== "REMOTE_WORKER" || !choices?.machines.length) return all;
+  return all.filter(
+    (format) =>
+      format === current ||
+      machinesFor(choices, format, "PREFER_GPU").length > 0,
+  );
+}
+
+/**
+ * The hardware a profile is offered for `format`: CPU when a machine has a
+ * software encoder for it, GPU when one has a hardware encoder that passed
+ * its probe, either for Prefer GPU, and `current`, which a picker keeps.
+ * While no machine has reported, every choice the encoder offers.
+ */
+export function reportedHardware(
+  encoder: TranscodeEncoder,
+  choices: TranscodeVideoChoices | null,
+  format: TranscodeVideoFormat,
+  current: TranscodeHardware,
+): readonly TranscodeHardware[] {
+  const all = hardwareChoicesFor(encoder);
+  if (encoder !== "REMOTE_WORKER" || !choices?.machines.length) return all;
+  return all.filter(
+    (hardware) =>
+      hardware === current || machinesFor(choices, format, hardware).length > 0,
+  );
+}
+
+/** The ids of the machines that reported they can encode `format` on `hardware`. */
+export function machinesFor(
+  choices: TranscodeVideoChoices,
+  format: TranscodeVideoFormat,
+  hardware: TranscodeHardware,
+): string[] {
+  const choice = choices.formats.find((entry) => entry.format === format);
+  if (!choice) return [];
+  const software = hardware === "GPU_ONLY" ? [] : choice.softwareMachineIds;
+  const gpu = hardware === "CPU_ONLY" ? [] : choice.hardwareMachineIds;
+  return [...new Set([...gpu, ...software])];
 }
 
 /**

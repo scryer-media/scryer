@@ -15123,6 +15123,7 @@ const en: LocaleDictionary = {
     "Transcoding is turned off on this server by its host.",
   "transcoding.tab.settings": "Settings",
   "transcoding.tab.profiles": "Profiles",
+  "transcoding.localWorker.machineName": "This machine",
   "transcoding.localWorker.heading": "This machine's worker",
   "transcoding.localWorker.notStarted": "Not started yet",
   "transcoding.localWorker.restartingAt": "Starting again at {{time}}.",
@@ -15248,6 +15249,7 @@ const en: LocaleDictionary = {
     "The transcode profile is deleted. This cannot be undone.",
   "transcoding.profile.deleteTitle": "Delete {{name}}?",
   "transcoding.profile.empty": "No transcode profiles yet.",
+  "transcoding.profile.reportedBy": "Reported by {{machines}}.",
   "transcoding.profile.new": "New profile",
   "transcoding.profile.saved": "Transcode profile saved.",
   "transcoding.profile.video": "Video",
@@ -15636,7 +15638,7 @@ const en: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Save this quality profile before choosing a transcode profile for it.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "This machine is too small to transcode on. Choose an encoder that runs on another machine.",
+    "Encoding inside Scryer is not available yet. Choose an encoder that runs on a worker.",
   "transcoding.refusal.originalNotChosen":
     "Choose whether the original file is kept or deleted.",
   "transcoding.refusal.settingNotAtLevel":

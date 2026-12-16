@@ -15174,6 +15174,7 @@ const tr: LocaleDictionary = {
     "Dönüştürme, bu sunucuda barındırıcısı tarafından kapatıldı.",
   "transcoding.tab.settings": "Ayarlar",
   "transcoding.tab.profiles": "Profiller",
+  "transcoding.localWorker.machineName": "Bu makine",
   "transcoding.localWorker.heading": "Bu makinenin çalışanı",
   "transcoding.localWorker.notStarted": "Henüz başlatılmadı",
   "transcoding.localWorker.restartingAt":
@@ -15301,6 +15302,7 @@ const tr: LocaleDictionary = {
     "Dönüştürme profili silinir. Bu geri alınamaz.",
   "transcoding.profile.deleteTitle": "Silinsin mi: {{name}}?",
   "transcoding.profile.empty": "Henüz dönüştürme profili yok.",
+  "transcoding.profile.reportedBy": "Bildiren: {{machines}}.",
   "transcoding.profile.new": "Yeni profil",
   "transcoding.profile.saved": "Dönüştürme profili kaydedildi.",
   "transcoding.profile.video": "Video",
@@ -15691,7 +15693,7 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Bu kalite profili için bir dönüştürme profili seçmeden önce onu kaydedin.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Bu makine dönüştürme yapmak için çok küçük. Başka bir makinede çalışan bir kodlayıcı seçin.",
+    "Scryer içinde kodlama henüz kullanılamıyor. Bir çalışanda çalışan bir kodlayıcı seçin.",
   "transcoding.refusal.originalNotChosen":
     "Özgün dosyanın korunacağını mı yoksa silineceğini mi seçin.",
   "transcoding.refusal.settingNotAtLevel": "{{field}} bu düzeyde kullanılamaz.",

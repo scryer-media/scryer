@@ -13863,6 +13863,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.disabledByEnvironment": "此服务器的托管方已关闭转码。",
   "transcoding.tab.settings": "设置",
   "transcoding.tab.profiles": "配置",
+  "transcoding.localWorker.machineName": "本机",
   "transcoding.localWorker.heading": "本机的工作节点",
   "transcoding.localWorker.notStarted": "尚未启动",
   "transcoding.localWorker.restartingAt": "将于 {{time}} 重新启动。",
@@ -13975,6 +13976,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.profile.deleteHelp": "将删除此转码配置。此操作无法撤销。",
   "transcoding.profile.deleteTitle": "删除 {{name}}？",
   "transcoding.profile.empty": "还没有转码配置。",
+  "transcoding.profile.reportedBy": "报告者：{{machines}}。",
   "transcoding.profile.new": "新建配置",
   "transcoding.profile.saved": "转码配置已保存。",
   "transcoding.profile.video": "视频",
@@ -14333,7 +14335,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "请先保存此质量配置，再为它选择转码配置。",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "此机器太小，无法在其上转码。请选择在其他机器上运行的编码器。",
+    "尚不支持在 Scryer 内编码。请选择在工作节点上运行的编码器。",
   "transcoding.refusal.originalNotChosen": "请选择保留还是删除原始文件。",
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此级别不可用。",
   "transcoding.refusal.settingNotCarriedOut":

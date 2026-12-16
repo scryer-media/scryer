@@ -21,7 +21,6 @@ use scryer_transcode_command::codes::Refusal as GuardRefusal;
 use scryer_transcode_command::expert;
 use serde::{Deserialize, Serialize};
 
-use crate::host_tier::HostTier;
 use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
 
 /// The longest name a transcode profile may have, in characters.
@@ -116,38 +115,118 @@ impl TranscodeEncoder {
     }
 }
 
-/// The encoders a new profile may name on a host of `tier`: only those
-/// Scryer can run, and a small host offers none that runs on its own
-/// hardware.
-pub fn encoders_offered(tier: HostTier) -> Vec<TranscodeEncoder> {
+/// The encoders a new profile may name: those Scryer can run.
+pub fn encoders_offered() -> Vec<TranscodeEncoder> {
     TranscodeEncoder::ALL
         .iter()
         .copied()
         .filter(|encoder| encoder.is_built())
-        .filter(|encoder| tier.transcodes_locally() || !encoder.runs_on_this_host())
         .collect()
 }
 
-/// Refuse a profile that newly names an encoder this host does not offer.
-/// `saved` is the encoder the profile already has, which it may keep.
+/// Refuse a profile that newly names an encoder Scryer cannot run. `saved`
+/// is the encoder the profile already has, which it may keep.
 fn ensure_encoder_offered(
     encoder: TranscodeEncoder,
     saved: Option<TranscodeEncoder>,
-    tier: HostTier,
 ) -> AppResult<()> {
-    if saved == Some(encoder) || encoders_offered(tier).contains(&encoder) {
+    if saved == Some(encoder) || encoders_offered().contains(&encoder) {
         return Ok(());
     }
-    let message = if encoder.is_built() {
-        "This host is too small to transcode on; choose an encoder that runs remotely."
-    } else {
-        "Encoding in Scryer is not available yet; choose an encoder that runs remotely."
-    };
     Err(refused(
         refusal::ENCODER_NOT_AVAILABLE_ON_HOST,
         "encoder",
-        message,
+        "Encoding in Scryer is not available yet; choose an encoder that runs remotely.",
     ))
+}
+
+/// A machine this instance encodes on, as the video choices name it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EncodingMachine {
+    /// Its worker id.
+    pub id: String,
+    /// Its worker name.
+    pub name: String,
+}
+
+/// What this instance's machines can encode in one video format, by the
+/// ids of the machines whose last check-in reports it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VideoFormatChoice {
+    pub format: TranscodeVideoFormat,
+    /// Machines with a software encoder for it.
+    pub software: Vec<String>,
+    /// Machines with a hardware encoder for it that passed its probe.
+    pub hardware: Vec<String>,
+    /// The hardware encoders, by ffmpeg name, that some machine has for it.
+    pub hardware_encoders: Vec<&'static str>,
+}
+
+/// The video formats and hardware a profile is offered, from the last
+/// check-in of every machine this instance encodes on, connected or not.
+/// `machines` is empty while none has checked in; every choice is then
+/// offered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeVideoChoices {
+    pub machines: Vec<EncodingMachine>,
+    pub formats: Vec<VideoFormatChoice>,
+}
+
+/// Build the video choices from the workers' records.
+pub fn video_choices(
+    workers: &[crate::transcoding::workers::TranscodeWorker],
+) -> TranscodeVideoChoices {
+    use crate::transcoding::jobs::plan::{PlannedEncoder, worker_offers};
+    let reporting: Vec<_> = workers
+        .iter()
+        .filter(|worker| worker.revoked_at.is_none())
+        .filter_map(|worker| worker.check_in.as_ref().map(|check_in| (worker, check_in)))
+        .collect();
+    let formats = [TranscodeVideoFormat::Av1, TranscodeVideoFormat::Hevc]
+        .into_iter()
+        .map(|format| {
+            let encoders = || {
+                PlannedEncoder::ALL
+                    .into_iter()
+                    .filter(move |encoder| encoder.format() == format)
+            };
+            let machines_with = |software: bool| -> Vec<String> {
+                reporting
+                    .iter()
+                    .filter(|(_, check_in)| {
+                        encoders()
+                            .filter(|encoder| encoder.is_software() == software)
+                            .any(|encoder| worker_offers(check_in, encoder))
+                    })
+                    .map(|(worker, _)| worker.id.clone())
+                    .collect()
+            };
+            VideoFormatChoice {
+                format,
+                software: machines_with(true),
+                hardware: machines_with(false),
+                hardware_encoders: encoders()
+                    .filter(|encoder| !encoder.is_software())
+                    .filter(|encoder| {
+                        reporting
+                            .iter()
+                            .any(|(_, check_in)| worker_offers(check_in, *encoder))
+                    })
+                    .map(PlannedEncoder::ffmpeg_name)
+                    .collect(),
+            }
+        })
+        .collect();
+    TranscodeVideoChoices {
+        machines: reporting
+            .iter()
+            .map(|(worker, _)| EncodingMachine {
+                id: worker.id.clone(),
+                name: worker.name.clone(),
+            })
+            .collect(),
+        formats,
+    }
 }
 stored_tokens!(TranscodeLevel {
     Simple => "simple",
@@ -967,14 +1046,26 @@ impl AppUseCase {
         self.services.config.transcode_profiles.list().await
     }
 
-    /// The encoders a new profile may name on this host.
+    /// The encoders a new profile may name.
     pub async fn transcode_profile_encoders(
         &self,
         actor: &User,
     ) -> AppResult<Vec<TranscodeEncoder>> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
-        Ok(encoders_offered(crate::host_tier::host_tier()))
+        Ok(encoders_offered())
+    }
+
+    /// The video formats and hardware a profile is offered, from what this
+    /// instance's machines last reported. One read of the worker records.
+    pub async fn transcode_profile_video_choices(
+        &self,
+        actor: &User,
+    ) -> AppResult<TranscodeVideoChoices> {
+        self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
+            .await?;
+        let workers = self.services.config.transcode_workers.list().await?;
+        Ok(video_choices(&workers))
     }
 
     /// Refuse an actor who may not write Expert ffmpeg arguments: they run
@@ -1008,7 +1099,7 @@ impl AppUseCase {
         if draft.level == Some(TranscodeLevel::Expert) {
             self.ensure_may_write_expert_arguments(actor).await?;
         }
-        ensure_encoder_offered(draft.encoder, None, crate::host_tier::host_tier())?;
+        ensure_encoder_offered(draft.encoder, None)?;
         let now = Utc::now();
         let profile = self
             .services
@@ -1054,11 +1145,7 @@ impl AppUseCase {
         }
         let repository = &self.services.config.transcode_profiles;
         let current = repository.get(id).await?.ok_or_else(|| not_found(id))?;
-        ensure_encoder_offered(
-            draft.encoder,
-            Some(current.encoder),
-            crate::host_tier::host_tier(),
-        )?;
+        ensure_encoder_offered(draft.encoder, Some(current.encoder))?;
         let revision = if current.produces_the_same_as(&draft) {
             current.revision
         } else {

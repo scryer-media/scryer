@@ -15764,6 +15764,7 @@ const el: LocaleDictionary = {
     "Η διακωδικοποίηση έχει απενεργοποιηθεί σε αυτόν τον διακομιστή από τον πάροχο φιλοξενίας του.",
   "transcoding.tab.settings": "Ρυθμίσεις",
   "transcoding.tab.profiles": "Προφίλ",
+  "transcoding.localWorker.machineName": "Αυτός ο υπολογιστής",
   "transcoding.localWorker.heading": "Εργάτης αυτού του υπολογιστή",
   "transcoding.localWorker.notStarted": "Δεν έχει ξεκινήσει ακόμη",
   "transcoding.localWorker.restartingAt": "Θα ξεκινήσει ξανά στις {{time}}.",
@@ -15891,6 +15892,7 @@ const el: LocaleDictionary = {
     "Το προφίλ διακωδικοποίησης διαγράφεται. Δεν μπορεί να αναιρεθεί.",
   "transcoding.profile.deleteTitle": "Διαγραφή {{name}};",
   "transcoding.profile.empty": "Δεν υπάρχουν ακόμα προφίλ διακωδικοποίησης.",
+  "transcoding.profile.reportedBy": "Αναφέρθηκε από: {{machines}}.",
   "transcoding.profile.new": "Νέο προφίλ",
   "transcoding.profile.saved": "Το προφίλ διακωδικοποίησης αποθηκεύτηκε.",
   "transcoding.profile.video": "Βίντεο",
@@ -16295,7 +16297,7 @@ const el: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Αποθηκεύστε αυτό το προφίλ ποιότητας πριν επιλέξετε προφίλ διακωδικοποίησης για αυτό.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Αυτό το μηχάνημα είναι πολύ μικρό για διακωδικοποίηση. Επιλέξτε κωδικοποιητή που εκτελείται σε άλλο μηχάνημα.",
+    "Η κωδικοποίηση μέσα στο Scryer δεν είναι ακόμη διαθέσιμη. Επιλέξτε έναν κωδικοποιητή που εκτελείται σε εργάτη.",
   "transcoding.refusal.originalNotChosen":
     "Επιλέξτε αν το πρωτότυπο αρχείο θα διατηρηθεί ή θα διαγραφεί.",
   "transcoding.refusal.settingNotAtLevel":

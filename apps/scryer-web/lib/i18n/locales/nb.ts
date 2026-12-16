@@ -15446,6 +15446,7 @@ const nb: LocaleDictionary = {
     "Omkoding er slått av på denne serveren av verten.",
   "transcoding.tab.settings": "Innstillinger",
   "transcoding.tab.profiles": "Profiler",
+  "transcoding.localWorker.machineName": "Denne maskinen",
   "transcoding.localWorker.heading": "Denne maskinens arbeider",
   "transcoding.localWorker.notStarted": "Ikke startet ennå",
   "transcoding.localWorker.restartingAt": "Starter igjen kl. {{time}}.",
@@ -15572,6 +15573,7 @@ const nb: LocaleDictionary = {
     "Omkodingsprofilen slettes. Dette kan ikke angres.",
   "transcoding.profile.deleteTitle": "Slette {{name}}?",
   "transcoding.profile.empty": "Ingen omkodingsprofiler ennå.",
+  "transcoding.profile.reportedBy": "Rapportert av {{machines}}.",
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.saved": "Omkodingsprofilen er lagret.",
   "transcoding.profile.video": "Video",
@@ -15961,7 +15963,7 @@ const nb: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Lagre denne kvalitetsprofilen før du velger en omkodingsprofil for den.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Denne maskinen er for liten til å omkode på. Velg en koder som kjører på en annen maskin.",
+    "Koding inne i Scryer er ikke tilgjengelig ennå. Velg en koder som kjører på en arbeider.",
   "transcoding.refusal.originalNotChosen":
     "Velg om originalfilen skal beholdes eller slettes.",
   "transcoding.refusal.settingNotAtLevel":

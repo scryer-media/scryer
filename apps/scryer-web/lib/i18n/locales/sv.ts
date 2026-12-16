@@ -15473,6 +15473,7 @@ const sv: LocaleDictionary = {
     "Omkodning är avstängd på den här servern av dess värd.",
   "transcoding.tab.settings": "Inställningar",
   "transcoding.tab.profiles": "Profiler",
+  "transcoding.localWorker.machineName": "Den här datorn",
   "transcoding.localWorker.heading": "Den här datorns arbetare",
   "transcoding.localWorker.notStarted": "Inte startad än",
   "transcoding.localWorker.restartingAt": "Startar igen kl. {{time}}.",
@@ -15598,6 +15599,7 @@ const sv: LocaleDictionary = {
     "Omkodningsprofilen tas bort. Det går inte att ångra.",
   "transcoding.profile.deleteTitle": "Ta bort {{name}}?",
   "transcoding.profile.empty": "Inga omkodningsprofiler än.",
+  "transcoding.profile.reportedBy": "Rapporterat av {{machines}}.",
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.saved": "Omkodningsprofilen har sparats.",
   "transcoding.profile.video": "Video",
@@ -15987,7 +15989,7 @@ const sv: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Spara kvalitetsprofilen innan du väljer en omkodningsprofil för den.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Den här datorn är för liten för att koda om på. Välj en kodare som körs på en annan dator.",
+    "Kodning inuti Scryer är inte tillgänglig än. Välj en kodare som körs på en arbetare.",
   "transcoding.refusal.originalNotChosen":
     "Välj om originalfilen ska behållas eller raderas.",
   "transcoding.refusal.settingNotAtLevel":

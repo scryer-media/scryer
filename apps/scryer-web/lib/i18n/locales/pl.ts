@@ -15548,6 +15548,7 @@ const pl: LocaleDictionary = {
     "Transkodowanie zostało wyłączone na tym serwerze przez jego hosta.",
   "transcoding.tab.settings": "Ustawienia",
   "transcoding.tab.profiles": "Profile",
+  "transcoding.localWorker.machineName": "Ten komputer",
   "transcoding.localWorker.heading": "Proces roboczy tego komputera",
   "transcoding.localWorker.notStarted": "Jeszcze nieuruchomiony",
   "transcoding.localWorker.restartingAt": "Uruchomi się ponownie o {{time}}.",
@@ -15674,6 +15675,7 @@ const pl: LocaleDictionary = {
     "Profil transkodowania zostanie usunięty. Tego nie można cofnąć.",
   "transcoding.profile.deleteTitle": "Usunąć {{name}}?",
   "transcoding.profile.empty": "Brak profili transkodowania.",
+  "transcoding.profile.reportedBy": "Zgłoszone przez: {{machines}}.",
   "transcoding.profile.new": "Nowy profil",
   "transcoding.profile.saved": "Zapisano profil transkodowania.",
   "transcoding.profile.video": "Wideo",
@@ -16073,7 +16075,7 @@ const pl: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Zapisz ten profil jakości, zanim wybierzesz dla niego profil transkodowania.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Ten komputer jest za mały, aby na nim transkodować. Wybierz koder działający na innym komputerze.",
+    "Kodowanie wewnątrz Scryera nie jest jeszcze dostępne. Wybierz koder działający w procesie roboczym.",
   "transcoding.refusal.originalNotChosen":
     "Wybierz, czy oryginalny plik ma zostać zachowany, czy usunięty.",
   "transcoding.refusal.settingNotAtLevel":

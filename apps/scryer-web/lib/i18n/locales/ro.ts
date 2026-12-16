@@ -15731,6 +15731,7 @@ const ro: LocaleDictionary = {
     "Transcodarea a fost dezactivată pe acest server de gazda sa.",
   "transcoding.tab.settings": "Setări",
   "transcoding.tab.profiles": "Profiluri",
+  "transcoding.localWorker.machineName": "Acest calculator",
   "transcoding.localWorker.heading": "Lucrătorul acestui calculator",
   "transcoding.localWorker.notStarted": "Încă nepornit",
   "transcoding.localWorker.restartingAt": "Pornește din nou la {{time}}.",
@@ -15857,6 +15858,7 @@ const ro: LocaleDictionary = {
     "Profilul de transcodare este șters. Acțiunea nu poate fi anulată.",
   "transcoding.profile.deleteTitle": "Ștergeți {{name}}?",
   "transcoding.profile.empty": "Încă niciun profil de transcodare.",
+  "transcoding.profile.reportedBy": "Raportat de {{machines}}.",
   "transcoding.profile.new": "Profil nou",
   "transcoding.profile.saved": "Profilul de transcodare a fost salvat.",
   "transcoding.profile.video": "Video",
@@ -16255,7 +16257,7 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Salvați acest profil de calitate înainte de a-i alege un profil de transcodare.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Această mașină este prea mică pentru a transcoda pe ea. Alegeți un codificator care rulează pe altă mașină.",
+    "Codarea în Scryer nu este încă disponibilă. Alegeți un encoder care rulează pe un lucrător.",
   "transcoding.refusal.originalNotChosen":
     "Alegeți dacă fișierul original este păstrat sau șters.",
   "transcoding.refusal.settingNotAtLevel":

@@ -15378,6 +15378,7 @@ const fi: LocaleDictionary = {
     "Palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä tällä palvelimella.",
   "transcoding.tab.settings": "Asetukset",
   "transcoding.tab.profiles": "Profiilit",
+  "transcoding.localWorker.machineName": "Tämä kone",
   "transcoding.localWorker.heading": "Tämän koneen työntekijä",
   "transcoding.localWorker.notStarted": "Ei vielä käynnistetty",
   "transcoding.localWorker.restartingAt": "Käynnistyy uudelleen klo {{time}}.",
@@ -15504,6 +15505,7 @@ const fi: LocaleDictionary = {
     "Transkoodausprofiili poistetaan. Tätä ei voi kumota.",
   "transcoding.profile.deleteTitle": "Poistetaanko {{name}}?",
   "transcoding.profile.empty": "Transkoodausprofiileja ei vielä ole.",
+  "transcoding.profile.reportedBy": "Ilmoittanut: {{machines}}.",
   "transcoding.profile.new": "Uusi profiili",
   "transcoding.profile.saved": "Transkoodausprofiili tallennettu.",
   "transcoding.profile.video": "Video",
@@ -15898,7 +15900,7 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Tallenna tämä laatuprofiili ennen kuin valitset sille transkoodausprofiilin.",
   "transcoding.refusal.encoderNotAvailableOnHost":
-    "Tämä kone on liian pieni transkoodaukseen. Valitse kooderi, joka toimii toisella koneella.",
+    "Koodaus Scryerin sisällä ei ole vielä käytettävissä. Valitse kooderi, joka toimii työntekijällä.",
   "transcoding.refusal.originalNotChosen":
     "Valitse, säilytetäänkö vai poistetaanko alkuperäinen tiedosto.",
   "transcoding.refusal.settingNotAtLevel":

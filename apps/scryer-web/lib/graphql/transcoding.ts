@@ -422,6 +422,23 @@ const WORKER_FIELDS = `
     cpuThreads { mode count }`;
 
 /** The profiles table: every profile, what uses it, and the encoders offered. */
+/** The id of Scryer's own worker. */
+export const LOCAL_TRANSCODE_WORKER_ID = "local";
+
+/**
+ * The video formats and hardware a profile is offered, from what this
+ * instance's machines last reported. `machines` is empty while none has.
+ */
+export type TranscodeVideoChoices = {
+  machines: Array<{ id: string; name: string }>;
+  formats: Array<{
+    format: TranscodeVideoFormat;
+    softwareMachineIds: string[];
+    hardwareMachineIds: string[];
+    hardwareEncoders: string[];
+  }>;
+};
+
 export const transcodeProfilesQuery = `query TranscodeProfiles {
   transcodeProfiles {${PROFILE_FIELDS}
     usedBy {
@@ -430,6 +447,10 @@ export const transcodeProfilesQuery = `query TranscodeProfiles {
     }
   }
   transcodeProfileEncoders
+  transcodeProfileVideoChoices {
+    machines { id name }
+    formats { format softwareMachineIds hardwareMachineIds hardwareEncoders }
+  }
 }`;
 
 /** The command line Scryer would run for an Expert profile's arguments. */

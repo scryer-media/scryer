@@ -45,8 +45,8 @@ pub const QUALITY_PROFILE_NOT_SAVED: &str = "TRANSCODE_PROFILE_QUALITY_PROFILE_N
 /// A transcode profile was named for a quality profile without choosing
 /// whether the original is kept or deleted. There is no default.
 pub const ORIGINAL_NOT_CHOSEN: &str = "TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN";
-/// The profile names an encoder that runs on Scryer's own hardware, and
-/// this host is too small to transcode on: its transcodes run remotely.
+/// The profile newly names an encoder Scryer cannot run yet (encoding in
+/// the Scryer process).
 pub const ENCODER_NOT_AVAILABLE_ON_HOST: &str = "TRANSCODE_PROFILE_ENCODER_NOT_AVAILABLE_ON_HOST";
 /// A setting holds a value no transcode carries out yet
 /// ([`super::not_carried_out`]); the setting travels as the `field` fact.
