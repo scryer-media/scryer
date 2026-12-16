@@ -1157,13 +1157,6 @@ export function transcodeJobReasonMessage(
           })
         : null;
     }
-    case "TRANSCODE_JOB_EXPERT_ARGUMENTS_REFUSED":
-      // The pass builder's own code says which argument and why.
-      return transcodeExpertRefusalMessage(
-        fact("guard"),
-        { argument: fact("argument"), accepted: fact("accepted") },
-        t,
-      );
     default:
       return transcodeExpertRefusalMessage(
         code,

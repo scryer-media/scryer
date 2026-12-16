@@ -7474,8 +7474,6 @@ const fi: LocaleDictionary = {
     "Asiantuntijan videoargumentit eivät nimeä enkooderia, jota transkoodaus ajaa. Nimeä AV1- tai HEVC-enkooderi valinnalla -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Asiantuntijan videoargumentit nimeävät enkooderin {{encoder}}, jota transkoodaus ei aja. Nimeä AV1- tai HEVC-enkooderi valinnalla -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Profiilin asiantuntija-argumentit ulottuvat koodauksen ulkopuolelle tai niitä ei voi lukea. Korjaa ne transkoodausprofiilissa.",
   "transcoding.job.reason.expertDurationUnknown":
     "Asiantuntijan videokoodaus tarvitsee tiedoston keston, eikä analyysi antanut sitä. Analysoi tiedosto uudelleen.",
   "transcoding.job.reason.expertOutputFormat":

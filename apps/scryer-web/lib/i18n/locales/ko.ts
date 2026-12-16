@@ -7628,8 +7628,6 @@ const ko: LocaleDictionary = {
     "전문가 비디오 인수에 트랜스코딩이 실행하는 인코더가 지정되어 있지 않습니다. -c:v로 AV1 또는 HEVC 인코더를 지정하세요.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "전문가 비디오 인수에 지정된 {{encoder}}은(는) 트랜스코딩이 실행하지 않습니다. -c:v로 AV1 또는 HEVC 인코더를 지정하세요.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "프로필의 전문가 인수가 인코딩 범위를 벗어나거나 읽을 수 없습니다. 트랜스코딩 프로필에서 수정하세요.",
   "transcoding.job.reason.expertDurationUnknown":
     "전문가 비디오 인코딩에는 파일 길이가 필요하지만 분석에서 얻지 못했습니다. 파일을 다시 분석하세요.",
   "transcoding.job.reason.expertOutputFormat":

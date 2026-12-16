@@ -7283,8 +7283,6 @@ const zh_CN: LocaleDictionary = {
     "专家视频参数未指定转码可运行的编码器。请用 -c:v 指定 AV1 或 HEVC 编码器。",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "专家视频参数指定的 {{encoder}} 不是转码可运行的编码器。请用 -c:v 指定 AV1 或 HEVC 编码器。",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "配置的专家参数超出了编码范围，或无法读取。请在转码配置中更正。",
   "transcoding.job.reason.expertDurationUnknown":
     "专家视频编码需要文件时长，但分析未给出。请重新分析该文件。",
   "transcoding.job.reason.expertOutputFormat":

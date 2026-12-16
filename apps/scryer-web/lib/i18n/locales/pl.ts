@@ -7576,8 +7576,6 @@ const pl: LocaleDictionary = {
     "Eksperckie argumenty wideo nie wskazują kodera, który uruchamia transkodowanie. Wskaż koder AV1 lub HEVC za pomocą -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Eksperckie argumenty wideo wskazują {{encoder}}, którego transkodowanie nie uruchamia. Wskaż koder AV1 lub HEVC za pomocą -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Eksperckie argumenty profilu wykraczają poza kodowanie lub nie da się ich odczytać. Popraw je w profilu transkodowania.",
   "transcoding.job.reason.expertDurationUnknown":
     "Eksperckie kodowanie wideo wymaga długości pliku, a analiza jej nie podała. Przeanalizuj plik ponownie.",
   "transcoding.job.reason.expertOutputFormat":

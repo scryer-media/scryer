@@ -2253,8 +2253,6 @@ const ru: LocaleDictionary = {
     "Экспертные аргументы видео не указывают кодировщик, который запускает перекодирование. Укажите кодировщик AV1 или HEVC через -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Экспертные аргументы видео указывают {{encoder}}, который перекодирование не запускает. Укажите кодировщик AV1 или HEVC через -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Экспертные аргументы профиля выходят за пределы кодирования или не читаются. Исправьте их в профиле перекодирования.",
   "transcoding.job.reason.expertDurationUnknown":
     "Экспертному кодированию видео нужна длительность файла, а анализ её не дал. Проанализируйте файл повторно.",
   "transcoding.job.reason.expertOutputFormat":

@@ -7507,8 +7507,6 @@ const sr: LocaleDictionary = {
     "Стручни видео аргументи не наводе кодер који транскодирање покреће. Наведите AV1 или HEVC кодер помоћу -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Стручни видео аргументи наводе {{encoder}}, који транскодирање не покреће. Наведите AV1 или HEVC кодер помоћу -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Стручни аргументи профила излазе ван кодирања или не могу да се прочитају. Исправите их у профилу транскодирања.",
   "transcoding.job.reason.expertDurationUnknown":
     "Стручном кодирању видеа потребна је дужина датотеке, а анализа је није дала. Поново анализирајте датотеку.",
   "transcoding.job.reason.expertOutputFormat":

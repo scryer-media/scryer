@@ -7366,8 +7366,6 @@ const tr: LocaleDictionary = {
     "Uzman video argümanları, dönüştürmenin çalıştırdığı bir kodlayıcı belirtmiyor. -c:v ile bir AV1 veya HEVC kodlayıcısı belirtin.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Uzman video argümanları {{encoder}} kodlayıcısını belirtiyor; dönüştürme bunu çalıştırmaz. -c:v ile bir AV1 veya HEVC kodlayıcısı belirtin.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Profilin uzman argümanları kodlamanın dışına taşıyor ya da okunamıyor. Bunları dönüştürme profilinde düzeltin.",
   "transcoding.job.reason.expertDurationUnknown":
     "Uzman video kodlaması dosyanın süresine ihtiyaç duyar ve analiz bunu vermedi. Dosyayı yeniden analiz edin.",
   "transcoding.job.reason.expertOutputFormat":

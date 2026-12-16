@@ -7494,8 +7494,6 @@ const da: LocaleDictionary = {
     "Ekspert-videoargumenterne angiver ingen encoder, som en transkodning kører. Angiv en AV1- eller HEVC-encoder med -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Ekspert-videoargumenterne angiver {{encoder}}, som en transkodning ikke kører. Angiv en AV1- eller HEVC-encoder med -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Profilens ekspertargumenter rækker uden for kodningen eller kan ikke læses. Ret dem i transkodningsprofilen.",
   "transcoding.job.reason.expertDurationUnknown":
     "En ekspert-videokodning kræver filens længde, og analysen angav den ikke. Analysér filen igen.",
   "transcoding.job.reason.expertOutputFormat":

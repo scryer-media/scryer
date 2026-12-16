@@ -7500,8 +7500,6 @@ const nb: LocaleDictionary = {
     "Ekspert-videoargumentene angir ingen koder som en omkoding kjører. Angi en AV1- eller HEVC-koder med -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Ekspert-videoargumentene angir {{encoder}}, som en omkoding ikke kjører. Angi en AV1- eller HEVC-koder med -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Profilens ekspertargumenter går utenfor kodingen eller kan ikke leses. Rett dem i omkodingsprofilen.",
   "transcoding.job.reason.expertDurationUnknown":
     "En ekspert-videokoding trenger lengden på filen, og analysen ga den ikke. Analyser filen på nytt.",
   "transcoding.job.reason.expertOutputFormat":

@@ -7370,8 +7370,6 @@ const en: LocaleDictionary = {
     "The Expert video arguments name no encoder a transcode runs. Name an AV1 or HEVC encoder with -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "The Expert video arguments name {{encoder}}, which a transcode does not run. Name an AV1 or HEVC encoder with -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "The profile's Expert arguments reach outside the encode or cannot be read. Correct them in the transcode profile.",
   "transcoding.job.reason.expertDurationUnknown":
     "An Expert video encode needs the file's length, and the analysis did not give it. Analyze the file again.",
   "transcoding.job.reason.expertOutputFormat":

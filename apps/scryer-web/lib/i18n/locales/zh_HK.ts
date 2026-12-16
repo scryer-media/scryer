@@ -4327,8 +4327,6 @@ const zh_HK: LocaleDictionary = {
     "專家影片參數未有指定轉碼可執行的編碼器。請用 -c:v 指定 AV1 或 HEVC 編碼器。",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "專家影片參數指定的 {{encoder}} 並非轉碼可執行的編碼器。請用 -c:v 指定 AV1 或 HEVC 編碼器。",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "配置的專家參數超出了編碼範圍，或無法讀取。請在轉碼配置中更正。",
   "transcoding.job.reason.expertDurationUnknown":
     "專家影片編碼需要檔案長度，但分析未有提供。請重新分析該檔案。",
   "transcoding.job.reason.expertOutputFormat":

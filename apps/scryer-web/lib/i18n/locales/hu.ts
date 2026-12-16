@@ -7526,8 +7526,6 @@ const hu: LocaleDictionary = {
     "A szakértői videóargumentumok nem neveznek meg olyan kódolót, amelyet az átkódolás futtat. Nevezzen meg egy AV1- vagy HEVC-kódolót a -c:v opcióval.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "A szakértői videóargumentumok a(z) {{encoder}} kódolót nevezik meg, amelyet az átkódolás nem futtat. Nevezzen meg egy AV1- vagy HEVC-kódolót a -c:v opcióval.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "A profil szakértői argumentumai túlnyúlnak a kódoláson, vagy nem olvashatók. Javítsa őket az átkódolási profilban.",
   "transcoding.job.reason.expertDurationUnknown":
     "A szakértői videókódoláshoz kell a fájl hossza, és az elemzés nem adta meg. Elemezze újra a fájlt.",
   "transcoding.job.reason.expertOutputFormat":

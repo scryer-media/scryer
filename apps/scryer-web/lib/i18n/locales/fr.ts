@@ -7903,8 +7903,6 @@ const fr: LocaleDictionary = {
     "Les arguments vidéo Expert ne nomment aucun encodeur qu’un transcodage exécute. Nommez un encodeur AV1 ou HEVC avec -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Les arguments vidéo Expert nomment {{encoder}}, qu’un transcodage n’exécute pas. Nommez un encodeur AV1 ou HEVC avec -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Les arguments Expert du profil sortent du cadre de l’encodage ou ne peuvent pas être lus. Corrigez-les dans le profil de transcodage.",
   "transcoding.job.reason.expertDurationUnknown":
     "Un encodage vidéo Expert a besoin de la durée du fichier, et l’analyse ne l’a pas donnée. Analysez de nouveau le fichier.",
   "transcoding.job.reason.expertOutputFormat":

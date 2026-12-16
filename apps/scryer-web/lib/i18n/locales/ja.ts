@@ -7789,8 +7789,6 @@ const ja: LocaleDictionary = {
     "エキスパートの映像引数に、トランスコードで実行するエンコーダーが指定されていません。AV1 または HEVC のエンコーダーを -c:v で指定してください。",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "エキスパートの映像引数に指定された {{encoder}} は、トランスコードでは実行しません。AV1 または HEVC のエンコーダーを -c:v で指定してください。",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "プロファイルのエキスパート引数がエンコードの範囲を超えているか、読み取れません。トランスコードプロファイルで修正してください。",
   "transcoding.job.reason.expertDurationUnknown":
     "エキスパートの映像エンコードにはファイルの長さが必要ですが、解析で取得できませんでした。ファイルを再解析してください。",
   "transcoding.job.reason.expertOutputFormat":

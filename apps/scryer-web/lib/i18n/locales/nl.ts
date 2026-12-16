@@ -7717,8 +7717,6 @@ const nl: LocaleDictionary = {
     "De Expert-videoargumenten noemen geen encoder die een transcode uitvoert. Noem een AV1- of HEVC-encoder met -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "De Expert-videoargumenten noemen {{encoder}}, die een transcode niet uitvoert. Noem een AV1- of HEVC-encoder met -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "De Expert-argumenten van het profiel reiken buiten de codering of zijn niet te lezen. Corrigeer ze in het transcodeerprofiel.",
   "transcoding.job.reason.expertDurationUnknown":
     "Een Expert-videocodering heeft de lengte van het bestand nodig, en de analyse gaf die niet. Analyseer het bestand opnieuw.",
   "transcoding.job.reason.expertOutputFormat":

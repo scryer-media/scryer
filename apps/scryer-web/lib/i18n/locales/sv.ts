@@ -7500,8 +7500,6 @@ const sv: LocaleDictionary = {
     "Expert-videoargumenten anger ingen kodare som en omkodning kör. Ange en AV1- eller HEVC-kodare med -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Expert-videoargumenten anger {{encoder}}, som en omkodning inte kör. Ange en AV1- eller HEVC-kodare med -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Profilens expertargument sträcker sig utanför kodningen eller kan inte läsas. Rätta dem i omkodningsprofilen.",
   "transcoding.job.reason.expertDurationUnknown":
     "En expert-videokodning behöver filens längd, och analysen gav den inte. Analysera filen igen.",
   "transcoding.job.reason.expertOutputFormat":

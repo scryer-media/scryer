@@ -7845,8 +7845,6 @@ const de: LocaleDictionary = {
     "Die Experten-Videoargumente nennen keinen Encoder, den eine Transkodierung ausführt. Nenne einen AV1- oder HEVC-Encoder mit -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Die Experten-Videoargumente nennen {{encoder}}, den eine Transkodierung nicht ausführt. Nenne einen AV1- oder HEVC-Encoder mit -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Die Expertenargumente des Profils reichen über die Kodierung hinaus oder sind nicht lesbar. Korrigiere sie im Transkodierungsprofil.",
   "transcoding.job.reason.expertDurationUnknown":
     "Eine Experten-Videokodierung braucht die Länge der Datei, und die Analyse hat sie nicht geliefert. Analysiere die Datei erneut.",
   "transcoding.job.reason.expertOutputFormat":

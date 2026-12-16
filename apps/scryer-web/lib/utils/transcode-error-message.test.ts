@@ -1197,17 +1197,10 @@ test("Expert job refusals are said from their codes and facts", () => {
     job("TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT"),
     "The Expert encode did not make AV1 or HEVC video in Matroska, so it was not added to the library. The original was kept.",
   );
+  // A job refused by the pass builder carries the guard's own code.
   assert.equal(
-    job("TRANSCODE_JOB_EXPERT_ARGUMENTS_REFUSED", {
-      guard: "GUARD_EXPERT_SPELLING",
-      argument: "-vcodec",
-      accepted: "-c:v",
-    }),
+    job("GUARD_EXPERT_SPELLING", { argument: "-vcodec", accepted: "-c:v" }),
     "Write -vcodec as -c:v.",
-  );
-  assert.equal(
-    job("TRANSCODE_JOB_EXPERT_ARGUMENTS_REFUSED"),
-    "The profile's Expert arguments reach outside the encode or cannot be read. Correct them in the transcode profile.",
   );
   assert.equal(
     job("TRANSCODE_JOB_NOTHING_TO_CHANGE"),

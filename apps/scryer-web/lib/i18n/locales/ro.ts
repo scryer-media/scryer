@@ -7646,8 +7646,6 @@ const ro: LocaleDictionary = {
     "Argumentele video Expert nu numesc niciun encoder pe care îl rulează o transcodare. Numiți un encoder AV1 sau HEVC cu -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Argumentele video Expert numesc {{encoder}}, pe care o transcodare nu îl rulează. Numiți un encoder AV1 sau HEVC cu -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Argumentele Expert ale profilului depășesc codarea sau nu pot fi citite. Corectați-le în profilul de transcodare.",
   "transcoding.job.reason.expertDurationUnknown":
     "O codare video Expert are nevoie de durata fișierului, iar analiza nu a dat-o. Analizați din nou fișierul.",
   "transcoding.job.reason.expertOutputFormat":

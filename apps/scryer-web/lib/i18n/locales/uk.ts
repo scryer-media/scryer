@@ -7510,8 +7510,6 @@ const uk: LocaleDictionary = {
     "Експертні аргументи відео не вказують кодувальник, який запускає перекодування. Вкажіть кодувальник AV1 або HEVC через -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Експертні аргументи відео вказують {{encoder}}, який перекодування не запускає. Вкажіть кодувальник AV1 або HEVC через -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Експертні аргументи профілю виходять за межі кодування або їх неможливо прочитати. Виправте їх у профілі перекодування.",
   "transcoding.job.reason.expertDurationUnknown":
     "Експертному кодуванню відео потрібна тривалість файлу, а аналіз її не дав. Проаналізуйте файл повторно.",
   "transcoding.job.reason.expertOutputFormat":

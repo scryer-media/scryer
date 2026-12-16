@@ -7874,8 +7874,6 @@ const es: LocaleDictionary = {
     "Los argumentos de vídeo de Experto no indican ningún codificador que ejecute una transcodificación. Indica un codificador AV1 o HEVC con -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Los argumentos de vídeo de Experto indican {{encoder}}, que una transcodificación no ejecuta. Indica un codificador AV1 o HEVC con -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Los argumentos de Experto del perfil van más allá de la codificación o no se pueden leer. Corrígelos en el perfil de transcodificación.",
   "transcoding.job.reason.expertDurationUnknown":
     "Una codificación de vídeo de Experto necesita la duración del archivo, y el análisis no la dio. Analiza el archivo de nuevo.",
   "transcoding.job.reason.expertOutputFormat":

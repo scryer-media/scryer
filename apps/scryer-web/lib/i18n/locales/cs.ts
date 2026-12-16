@@ -4622,8 +4622,6 @@ const cs: LocaleDictionary = {
     "Expertní argumenty videa neuvádějí žádný kodér, který překódování spouští. Uveďte kodér AV1 nebo HEVC pomocí -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Expertní argumenty videa uvádějí {{encoder}}, který překódování nespouští. Uveďte kodér AV1 nebo HEVC pomocí -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Expertní argumenty profilu zasahují mimo kódování nebo je nelze přečíst. Opravte je v profilu překódování.",
   "transcoding.job.reason.expertDurationUnknown":
     "Expertní kódování videa potřebuje délku souboru a analýza ji neuvedla. Analyzujte soubor znovu.",
   "transcoding.job.reason.expertOutputFormat":

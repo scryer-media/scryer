@@ -7664,8 +7664,6 @@ const el: LocaleDictionary = {
     "Τα ορίσματα βίντεο για ειδικούς δεν ορίζουν κωδικοποιητή που εκτελεί η διακωδικοποίηση. Ορίστε κωδικοποιητή AV1 ή HEVC με -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
     "Τα ορίσματα βίντεο για ειδικούς ορίζουν {{encoder}}, τον οποίο η διακωδικοποίηση δεν εκτελεί. Ορίστε κωδικοποιητή AV1 ή HEVC με -c:v.",
-  "transcoding.job.reason.expertArgumentsRefused":
-    "Τα ορίσματα για ειδικούς του προφίλ ξεφεύγουν από την κωδικοποίηση ή δεν διαβάζονται. Διορθώστε τα στο προφίλ διακωδικοποίησης.",
   "transcoding.job.reason.expertDurationUnknown":
     "Μια κωδικοποίηση βίντεο για ειδικούς χρειάζεται τη διάρκεια του αρχείου, και η ανάλυση δεν την έδωσε. Αναλύστε ξανά το αρχείο.",
   "transcoding.job.reason.expertOutputFormat":
