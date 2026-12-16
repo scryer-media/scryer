@@ -1023,6 +1023,7 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         source,
         attachments,
         ran: None,
+        fault: None,
     }
     .encode()
     .expect("report")

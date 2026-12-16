@@ -4398,6 +4398,43 @@ mod ssh_hosts {
         assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
     }
 
+    /// x265 refuses to open for Dolby Vision 8.1 without a mastering
+    /// display: the job fails at once with a code, no second run is
+    /// started and nothing of it is joined, so the original stays.
+    #[tokio::test]
+    async fn an_ssh_x265_refusing_dolby_vision_without_a_mastering_display_fails_its_job_at_once() {
+        let body = "printf 'x265 [error]: Dolby Vision profile - 8.1 requires Mastering display color volume information\\n' >&2\n\
+             printf '[libx265 @ 0x1] [error] Cannot open libx265 encoder.\\n' >&2\n\
+             exit 183";
+        let lab = Lab::new("dv-mastering", body).await;
+        let job = lab.job().await;
+
+        lab.f.pass().await;
+        wait_until("the refused run to fail its job", || async {
+            lab.f.job(&job.id).await.state != TranscodeJobState::Running
+                && !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
+        })
+        .await;
+        let failed = lab.f.job(&job.id).await;
+        assert_eq!(
+            failed.state,
+            TranscodeJobState::Failed,
+            "{:?}",
+            failed.detail
+        );
+        assert_eq!(
+            failed.reason.as_deref(),
+            Some(refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY),
+            "{:?} {:?}",
+            failed.failure,
+            failed.detail
+        );
+        assert_eq!(fact(&failed, refusal::EXIT_CODE_FACT), Some("183"));
+        assert_eq!(failed.run, 1, "no second run");
+        assert!(lab.f.run(&failed).await.is_none(), "its run ended");
+        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
+    }
+
     /// Scryer died while it drove a pass on an SSH host: the next start
     /// fails the job and starts nothing of it. After a clean shutdown the
     /// same job is taken up again instead.
@@ -4938,6 +4975,57 @@ mod local_ffmpeg {
         })
         .await;
         assert_eq!(lab.f.job(&first.id).await.state, TranscodeJobState::Failed);
+    }
+
+    /// x265 refuses to open for Dolby Vision 8.1 without a mastering
+    /// display: the job fails at once with a code and no second run, and
+    /// the local executor is not held for a probe; the next job runs.
+    #[tokio::test]
+    async fn x265_refusing_dolby_vision_without_a_mastering_display_fails_its_job_at_once() {
+        let body = format!(
+            "refused=\"$(dirname \"$0\")/refused\"\n\
+             if [ ! -e \"$refused\" ]; then\n\
+             : > \"$refused\"\n\
+             printf 'x265 [error]: Dolby Vision profile - 8.1 requires Mastering display color volume information\\n' >&2\n\
+             printf '[libx265 @ 0x1] [error] Cannot open libx265 encoder.\\n' >&2\n\
+             exit 183\n\
+             fi\n\
+             {FINISHING}"
+        );
+        let lab = Lab::new(&body).await;
+        let first = lab.job_named("file-a").await;
+        let second = lab.job_named("file-b").await;
+
+        lab.f.pass().await;
+        wait_until("the refused run to fail its job", || async {
+            left_the_local_run(&lab.f.job(&first.id).await)
+                && !lab.f.app.transcode_queue().local.runs(&first.id)
+        })
+        .await;
+        let failed = lab.f.job(&first.id).await;
+        assert_eq!(
+            failed.state,
+            TranscodeJobState::Failed,
+            "{:?}",
+            failed.detail
+        );
+        assert_eq!(
+            failed.reason.as_deref(),
+            Some(refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY)
+        );
+        assert_eq!(fact(&failed, refusal::EXIT_CODE_FACT), Some("183"));
+        assert_eq!(failed.run, 1, "no second run");
+        assert!(lab.f.run(&failed).await.is_none(), "its run ended");
+
+        // The executor is not held: the queue goes on with the next job.
+        lab.f.pass().await;
+        wait_until("the second job to reach its join", || async {
+            lab.assembler.calls.load(AtomicOrdering::SeqCst) == 1
+                || left_the_local_run(&lab.f.job(&second.id).await)
+                    && lab.f.job(&second.id).await.state != TranscodeJobState::Assembling
+        })
+        .await;
+        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 1);
     }
 
     #[tokio::test]

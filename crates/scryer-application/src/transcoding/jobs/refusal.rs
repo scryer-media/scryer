@@ -242,6 +242,14 @@ pub const SOURCE_INTERLACED: &str = "TRANSCODE_JOB_SOURCE_INTERLACED";
 /// interlaced, and an encode is not started. `stream` names the video and
 /// `codec` its codec; analyzing the file again settles it.
 pub const SOURCE_SCAN_UNKNOWN: &str = "TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN";
+/// x265 would not start the encode: the source's Dolby Vision becomes
+/// profile 8.1, which x265 writes only with the HDR10 mastering display,
+/// and the source's first frame carries none. `exitCode` holds ffmpeg's
+/// exit status. Every run of the same source stops the same way, so the
+/// job is not run again. The profile can drop Dolby Vision on purpose with
+/// "Keep HDR, drop Dolby Vision", or encode AV1.
+pub const DOLBY_VISION_NEEDS_MASTERING_DISPLAY: &str =
+    "TRANSCODE_JOB_DOLBY_VISION_NEEDS_MASTERING_DISPLAY";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -312,7 +320,15 @@ pub const ALL: &[&str] = &[
     RESUME_SETTINGS_CHANGED,
     SOURCE_INTERLACED,
     SOURCE_SCAN_UNKNOWN,
+    DOLBY_VISION_NEEDS_MASTERING_DISPLAY,
 ];
+
+/// The job's reason for a fault an executor's ffmpeg log named (one of
+/// [`scryer_transcode_command::faults`]), when Scryer knows it.
+pub fn for_ffmpeg_fault(fault: &str) -> Option<&'static str> {
+    (fault == scryer_transcode_command::faults::DOLBY_VISION_NEEDS_MASTERING_DISPLAY)
+        .then_some(DOLBY_VISION_NEEDS_MASTERING_DISPLAY)
+}
 
 /// The profile setting a transcode cannot carry out yet.
 pub const SETTING_FACT: &str = "setting";

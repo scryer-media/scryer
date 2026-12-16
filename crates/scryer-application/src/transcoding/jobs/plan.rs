@@ -645,10 +645,11 @@ pub struct TranscodePlan {
     /// [`note_encoder`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub x265_sao: bool,
-    /// Whether the current run's hevc_videotoolbox takes a constant
-    /// quality: chosen for the run's executor by [`note_encoder`].
+    /// Whether the current run's hardware encoder takes its constant
+    /// quality: chosen for the run's encoder and executor by
+    /// [`note_encoder`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub videotoolbox_quality: bool,
+    pub hardware_quality: bool,
     /// Whether the current run's ffmpeg is Scryer's build, the only one
     /// whose SVT-AV1 the tuning table's SVT-AV1 cells are written for:
     /// chosen for the run's executor by [`note_encoder`].
@@ -1346,7 +1347,7 @@ fn compose_scanned(
         videotoolbox_hdr: false,
         variance_boost: false,
         x265_sao: false,
-        videotoolbox_quality: false,
+        hardware_quality: false,
         scryer_ffmpeg: false,
         content: None,
         stream_ids,
@@ -1564,12 +1565,12 @@ pub fn note_encoder(
     encoder: Option<PlannedEncoder>,
     check_in: Option<&WorkerCheckIn>,
 ) {
-    let choices = RunChoices::on(plan, check_in);
+    let choices = RunChoices::on(plan, encoder, check_in);
     plan.carry_covers = choices.carry_covers;
     plan.videotoolbox_hdr = choices.videotoolbox_hdr;
     plan.variance_boost = choices.variance_boost;
     plan.x265_sao = choices.x265_sao;
-    plan.videotoolbox_quality = choices.videotoolbox_quality;
+    plan.hardware_quality = choices.hardware_quality;
     plan.scryer_ffmpeg = choices.scryer_ffmpeg;
     // The note a cover known only as a stream left at planning names it,
     // and stays.
@@ -2709,9 +2710,10 @@ pub struct RunChoices {
     pub variance_boost: bool,
     /// The executor reads the x265 SAO switch the tuning table may set.
     pub x265_sao: bool,
-    /// hevc_videotoolbox takes a constant quality: the executor reads the
-    /// field and runs on Apple silicon, where ffmpeg's wrapper offers it.
-    pub videotoolbox_quality: bool,
+    /// The hardware encoder takes its constant quality: the executor's
+    /// probe encoded in that mode, and it reads the field (NVENC's `-cq`
+    /// needs none).
+    pub hardware_quality: bool,
     /// The executor's ffmpeg is Scryer's build, as its check-in reports
     /// it.
     pub scryer_ffmpeg: bool,
@@ -2725,7 +2727,7 @@ impl RunChoices {
             videotoolbox_hdr: plan.videotoolbox_hdr,
             variance_boost: plan.variance_boost,
             x265_sao: plan.x265_sao,
-            videotoolbox_quality: plan.videotoolbox_quality,
+            hardware_quality: plan.hardware_quality,
             scryer_ffmpeg: plan.scryer_ffmpeg,
         }
     }
@@ -2735,7 +2737,11 @@ impl RunChoices {
     /// executor that reads the pass field, so an executor that does not is
     /// given the pass without it. Covers are carried when they travel in
     /// the side stream and every one is a picture that build converts.
-    pub fn on(plan: &TranscodePlan, check_in: Option<&WorkerCheckIn>) -> Self {
+    pub fn on(
+        plan: &TranscodePlan,
+        encoder: Option<PlannedEncoder>,
+        check_in: Option<&WorkerCheckIn>,
+    ) -> Self {
         use scryer_transcode_command::{ForkLevel, fields};
         let Some(check_in) = check_in else {
             return Self::default();
@@ -2753,11 +2759,16 @@ impl RunChoices {
             // executor that reads the field passes it to SVT-AV1.
             variance_boost: reads_field(check_in, fields::VARIANCE_BOOST),
             x265_sao: reads_field(check_in, fields::SAO),
-            // ffmpeg's wrapper takes `-q:v` only where it is built for
-            // Apple silicon (`vtenc_qscale_enabled`); the worker's own
-            // architecture stands for its ffmpeg's.
-            videotoolbox_quality: reads_field(check_in, fields::RATE_QUALITY)
-                && check_in.arch == crate::transcoding::workers::check_in::WorkerArch::Aarch64,
+            // A mode the driver or the platform may not offer
+            // (VideoToolbox's `-q:v` is Apple silicon only); the worker's
+            // probe encodes in it.
+            hardware_quality: encoder.is_some_and(|encoder| {
+                check_in
+                    .proven_quality
+                    .iter()
+                    .any(|name| name == encoder.ffmpeg_name())
+                    && (encoder.is_nvenc() || reads_field(check_in, fields::RATE_QUALITY))
+            }),
             scryer_ffmpeg: check_in.ffmpeg.fork_level.is_some(),
         }
     }
@@ -2776,7 +2787,7 @@ pub fn resolve_on(
     encoder: Option<PlannedEncoder>,
     check_in: &WorkerCheckIn,
 ) -> TranscodePass {
-    resolve_with(plan, encoder, RunChoices::on(plan, Some(check_in)))
+    resolve_with(plan, encoder, RunChoices::on(plan, encoder, Some(check_in)))
 }
 
 fn resolve_with(
@@ -2912,7 +2923,7 @@ pub fn compose_disc(
         videotoolbox_hdr: false,
         variance_boost: false,
         x265_sao: false,
-        videotoolbox_quality: false,
+        hardware_quality: false,
         scryer_ffmpeg: false,
         content: None,
         stream_ids: BTreeMap::new(),
@@ -2991,22 +3002,40 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) 
         PlannedEncoder::X265 => PassRate::Crf {
             value: factor(scale, 16, 30),
         },
-        PlannedEncoder::Av1Nvenc => PassRate::Cq {
+        // A hardware encoder's constant quality, where the run's worker
+        // proved the mode, on the encoder's own scale. Only VideoToolbox's
+        // is higher-better, and steep: on synthetic 720p grain, quality 60
+        // is about x265's size at CRF 22 and 70 six times it. The others are
+        // quantiser-like: QSV's and VAAPI's ICQ, AMF's and Vulkan's QP on
+        // HEVC's 0 to 51 and AV1's 0 to 255 index. A constant quality
+        // spends little on easy pictures, where a bit rate overspends.
+        PlannedEncoder::Av1Nvenc if choices.hardware_quality => PassRate::Cq {
             value: factor(scale, 18, 40),
         },
-        PlannedEncoder::HevcNvenc => PassRate::Cq {
+        PlannedEncoder::HevcNvenc if choices.hardware_quality => PassRate::Cq {
             value: factor(scale, 16, 34),
         },
-        // Higher is better, and steep: on synthetic 720p grain, quality
-        // 60 is about x265's size at CRF 22 and 70 six times it. A constant
-        // quality spends little on easy pictures, where a bit rate
-        // overspends.
-        PlannedEncoder::HevcVideotoolbox if choices.videotoolbox_quality => PassRate::Quality {
+        PlannedEncoder::HevcVideotoolbox if choices.hardware_quality => PassRate::Quality {
             value: 70 - factor(scale, 0, 25),
         },
-        // The other hardware encoders' constant quality modes depend on
-        // the driver; until the worker's probe proves one, they get a bit
-        // rate.
+        PlannedEncoder::HevcQsv
+        | PlannedEncoder::Av1Qsv
+        | PlannedEncoder::HevcVaapi
+        | PlannedEncoder::HevcAmf
+        | PlannedEncoder::HevcVulkan
+            if choices.hardware_quality =>
+        {
+            PassRate::Quality {
+                value: factor(scale, 18, 34),
+            }
+        }
+        PlannedEncoder::Av1Amf | PlannedEncoder::Av1Vulkan if choices.hardware_quality => {
+            PassRate::Quality {
+                value: factor(scale, 72, 160),
+            }
+        }
+        // Without a proven mode, and on AV1 over VAAPI, whose value has two
+        // scales by the driver's mode: a bit rate.
         _ => PassRate::Bitrate {
             bits_per_second: bitrate_for(video, encoder, scale),
         },
@@ -3262,7 +3291,7 @@ mod tests {
                 videotoolbox_hdr: false,
                 variance_boost: false,
                 x265_sao: false,
-                videotoolbox_quality: false,
+                hardware_quality: false,
                 scryer_ffmpeg: false,
                 content: None,
                 stream_ids: BTreeMap::new(),
@@ -3408,7 +3437,7 @@ mod tests {
             videotoolbox_hdr: false,
             variance_boost: false,
             x265_sao: false,
-            videotoolbox_quality: false,
+            hardware_quality: false,
             scryer_ffmpeg: false,
             content: None,
             stream_ids: Default::default(),
@@ -3839,7 +3868,7 @@ mod tests {
             videotoolbox_hdr: false,
             variance_boost: false,
             x265_sao: false,
-            videotoolbox_quality: false,
+            hardware_quality: false,
             scryer_ffmpeg: false,
             content: None,
             stream_ids: BTreeMap::new(),
@@ -5300,7 +5329,7 @@ mod tests {
             videotoolbox_hdr: false,
             variance_boost: false,
             x265_sao: false,
-            videotoolbox_quality: false,
+            hardware_quality: false,
             scryer_ffmpeg: false,
             content: None,
             stream_ids: BTreeMap::new(),
@@ -5977,21 +6006,20 @@ mod tests {
         assert_eq!(checked, 4 * 14 * 3 * 2 * 2 * 2);
     }
 
-    /// hevc_videotoolbox gets its constant quality only from a worker on
-    /// Apple silicon that reads the field; every other run, and every other
-    /// hardware encoder, keeps a bit rate.
+    /// A hardware encoder gets its constant quality only from a worker whose
+    /// probe encoded in that mode and that reads the field; every other run,
+    /// and AV1 over VAAPI, keeps a bit rate. NVENC's `-cq` goes the same way.
     #[test]
-    fn videotoolbox_takes_a_constant_quality_only_where_its_worker_offers_it() {
-        use crate::transcoding::workers::check_in::WorkerArch;
+    fn a_hardware_encoder_takes_a_constant_quality_only_where_its_worker_proved_it() {
         let mut video = intermediate_video();
         video.format = TranscodeVideoFormat::Hevc;
         let plan = planned_with(video, video_stream(Some(10))).unwrap();
-        let rate = |encoder, videotoolbox_quality| {
+        let rate = |encoder, hardware_quality| {
             resolve_with(
                 &plan,
                 Some(encoder),
                 RunChoices {
-                    videotoolbox_quality,
+                    hardware_quality,
                     ..RunChoices::default()
                 },
             )
@@ -5999,46 +6027,87 @@ mod tests {
             .unwrap()
             .rate
         };
-        // Quality scale 7 of 10.
-        assert_eq!(
-            rate(PlannedEncoder::HevcVideotoolbox, true),
-            PassRate::Quality {
-                value: 70 - factor(7, 0, 25)
-            }
-        );
-        assert!(matches!(
-            rate(PlannedEncoder::HevcVideotoolbox, false),
-            PassRate::Bitrate { .. }
-        ));
-        for encoder in [
-            PlannedEncoder::HevcQsv,
-            PlannedEncoder::HevcVaapi,
-            PlannedEncoder::HevcAmf,
+        // Quality scale 7 of 10, on each encoder's own scale.
+        let quality = |value| PassRate::Quality { value };
+        for (encoder, proven) in [
+            (
+                PlannedEncoder::HevcVideotoolbox,
+                quality(70 - factor(7, 0, 25)),
+            ),
+            (PlannedEncoder::HevcQsv, quality(factor(7, 18, 34))),
+            (PlannedEncoder::Av1Qsv, quality(factor(7, 18, 34))),
+            (PlannedEncoder::HevcVaapi, quality(factor(7, 18, 34))),
+            (PlannedEncoder::HevcAmf, quality(factor(7, 18, 34))),
+            (PlannedEncoder::HevcVulkan, quality(factor(7, 18, 34))),
+            (PlannedEncoder::Av1Amf, quality(factor(7, 72, 160))),
+            (PlannedEncoder::Av1Vulkan, quality(factor(7, 72, 160))),
+            (
+                PlannedEncoder::HevcNvenc,
+                PassRate::Cq {
+                    value: factor(7, 16, 34),
+                },
+            ),
+            (
+                PlannedEncoder::Av1Nvenc,
+                PassRate::Cq {
+                    value: factor(7, 18, 40),
+                },
+            ),
         ] {
+            assert_eq!(rate(encoder, true), proven, "{encoder:?}");
             assert!(
-                matches!(rate(encoder, true), PassRate::Bitrate { .. }),
+                matches!(rate(encoder, false), PassRate::Bitrate { .. }),
                 "{encoder:?}"
             );
+            if let PassRate::Quality { value } = proven {
+                let range = crate::transcoding::jobs::pass_spec::pass_encoder(encoder)
+                    .quality_range()
+                    .unwrap();
+                assert!(range.contains(&value), "{encoder:?} {value}");
+            }
         }
-        let offered = |arch: WorkerArch, reads: bool| {
+        assert!(matches!(
+            rate(PlannedEncoder::Av1Vaapi, true),
+            PassRate::Bitrate { .. }
+        ));
+        let offered = |encoder: PlannedEncoder, proven: &[&str], reads: bool| {
             let mut check_in = executor(None, true);
-            check_in.arch = arch;
+            check_in.proven_quality = proven.iter().map(|name| name.to_string()).collect();
             if !reads {
                 check_in
                     .pass_fields
                     .retain(|field| field != scryer_transcode_command::fields::RATE_QUALITY);
             }
-            RunChoices::on(&plan, Some(&check_in)).videotoolbox_quality
+            RunChoices::on(&plan, Some(encoder), Some(&check_in)).hardware_quality
         };
-        assert!(offered(WorkerArch::Aarch64, true));
-        assert!(!offered(WorkerArch::X86_64, true));
-        assert!(!offered(WorkerArch::Aarch64, false));
+        assert!(offered(
+            PlannedEncoder::HevcVideotoolbox,
+            &["hevc_videotoolbox"],
+            true
+        ));
+        assert!(!offered(PlannedEncoder::HevcVideotoolbox, &[], true));
+        assert!(!offered(
+            PlannedEncoder::HevcVideotoolbox,
+            &["hevc_videotoolbox"],
+            false
+        ));
+        assert!(!offered(
+            PlannedEncoder::HevcQsv,
+            &["hevc_videotoolbox"],
+            true
+        ));
+        assert!(offered(PlannedEncoder::HevcQsv, &["hevc_qsv"], true));
+        // `-cq` is not a new field: a worker that proved it may run it.
+        assert!(offered(PlannedEncoder::HevcNvenc, &["hevc_nvenc"], false));
+        assert!(!offered(PlannedEncoder::HevcNvenc, &[], true));
         // The choice is the run's: it is settled from the plan it was noted on.
         let mut noted = plan.clone();
         let mut check_in = executor(None, true);
-        check_in.arch = WorkerArch::Aarch64;
-        note_encoder(&mut noted, None, Some(&check_in));
-        assert!(RunChoices::settled(&noted).videotoolbox_quality);
+        check_in.proven_quality = vec!["hevc_qsv".into()];
+        note_encoder(&mut noted, Some(PlannedEncoder::HevcQsv), Some(&check_in));
+        assert!(RunChoices::settled(&noted).hardware_quality);
+        note_encoder(&mut noted, Some(PlannedEncoder::HevcAmf), Some(&check_in));
+        assert!(!RunChoices::settled(&noted).hardware_quality);
     }
 
     /// An executor that does not read the variance boost, or whose ffmpeg
@@ -6115,7 +6184,7 @@ mod tests {
         // without it.
         let unread = RunChoices {
             x265_sao: false,
-            videotoolbox_quality: false,
+            hardware_quality: false,
             ..read
         };
         let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::X265, unread);
