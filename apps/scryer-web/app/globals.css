@@ -1392,6 +1392,8 @@ body {
     var(--primary) 6%
   );
   --fc-scryer-cell-bg-other: color-mix(in srgb, var(--muted) 50%, transparent);
+  --fc-scryer-panel-bg:
+    linear-gradient(var(--popover), var(--popover)), var(--background);
 }
 .fc-scryer .fc-scryer-header-toolbar {
   align-items: center;
@@ -1641,190 +1643,113 @@ body {
   margin-top: 0.35rem;
   padding: 0.28rem 0.5rem;
 }
-.fc-scryer-popover[role="dialog"] {
-  /* The popover is attached to the page body, outside .fc-scryer, so it
-     carries its own copy of everything the calendar's rules would set. */
-  --fc-popover-z: 60;
-  --fc-classic-background: var(--background);
-  --fc-classic-foreground: var(--popover-foreground);
-  background-color: var(--background);
-  background-image: linear-gradient(var(--popover), var(--popover));
-  border: 1px solid
-    color-mix(in srgb, var(--border-color) 88%, var(--primary) 12%);
+.fc-scryer .fc-scryer-day-panel {
+  background: var(--fc-scryer-panel-bg);
+  border: 1px solid var(--fc-scryer-grid-line);
   border-radius: 0.875rem;
   box-shadow: var(--scry-hover-card-shadow);
   color: var(--popover-foreground);
-  max-width: calc(100vw - 1rem);
-  outline: none;
-  overflow: hidden;
-  width: 20rem;
-}
-/* The calendar library forces the header into a top-aligned column. */
-.fc-scryer-popover .fc-scryer-day-header {
-  align-items: center !important;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid
-    color-mix(in srgb, var(--border-color) 72%, transparent);
-  display: flex;
-  flex-direction: row !important;
-  gap: 0.5rem;
-  justify-content: space-between;
-  padding: 0.6rem 0.6rem 0.6rem 0.9rem;
-}
-.fc-scryer-popover .fc-scryer-day-header-inner {
-  color: var(--popover-foreground);
-  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
-  font-size: 0.9rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-  padding: 0;
-}
-.fc-scryer-popover .fc-scryer-popover-close {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: 0.5rem;
-  color: var(--muted-foreground);
-  cursor: pointer;
-  display: inline-flex;
-  flex: none;
-  height: 1.75rem;
-  justify-content: center;
-  opacity: 1;
-  padding: 0;
-  position: static;
-  width: 1.75rem;
-}
-.fc-scryer-popover .fc-scryer-popover-close:hover {
-  background: var(--accent);
-  color: var(--accent-foreground);
-}
-.fc-scryer-popover .fc-scryer-popover-close:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-}
-.fc-scryer-popover .fc-scryer-day-cell {
-  background: transparent;
-  border: 0;
-  max-height: min(24rem, 60vh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0.5rem;
-}
-.fc-scryer-popover .fc-scryer-day-cell-inner {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  min-height: 0;
-  padding: 0;
-}
-.fc-scryer-popover .fc-scryer-event {
-  background: color-mix(
-    in srgb,
-    var(--scryer-event-color, #3b82f6) 12%,
-    transparent
-  );
-  border: 0;
-  border-radius: 0.5rem;
-  box-shadow: none;
-  color: var(--popover-foreground);
-  cursor: pointer;
-  display: block;
-  margin: 0;
+  outline: none;
   overflow: hidden;
-  padding: 0;
-  position: relative;
-  transition: background-color 0.12s ease;
-}
-.fc-scryer-popover .fc-scryer-event::before {
-  background: var(--scryer-event-accent, #3b82f6);
-  content: "";
-  inset: 0 auto 0 0;
   position: absolute;
-  width: 3px;
+  z-index: 10;
 }
-.fc-scryer-popover .fc-scryer-event:hover,
-.fc-scryer-popover .fc-scryer-event:focus-visible {
+.fc-scryer .fc-scryer-day-panel-header {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+  justify-content: space-between;
+  padding: 0.5rem 0.5rem 0.35rem 0.85rem;
+}
+.fc-scryer .fc-scryer-day-panel-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.fc-scryer .fc-scryer-day-panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.26rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.15rem 0.5rem 0.5rem;
+}
+/* The calendar's own tiles, one line each, at the same size on a phone. */
+.fc-scryer .fc-scryer-day-panel .fc-scryer-event {
+  display: block;
+  flex: none;
+  margin-top: 0;
+}
+/* Fading a whole stack of tiles makes it hard to read, so an unmonitored one
+   is a quiet tint here with full-strength text. */
+.fc-scryer .fc-scryer-day-panel .fc-scryer-event.is-unmonitored {
   background: color-mix(
     in srgb,
-    var(--scryer-event-color, #3b82f6) 24%,
+    var(--scryer-event-color, #3b82f6) 18%,
     transparent
   );
+  opacity: 1;
 }
-.fc-scryer-popover .fc-scryer-event:focus-visible {
+.fc-scryer .fc-scryer-day-panel .fc-scryer-event.is-unmonitored:hover {
+  background: color-mix(
+    in srgb,
+    var(--scryer-event-color, #3b82f6) 30%,
+    transparent
+  );
+  filter: none;
+}
+.fc-scryer
+  .fc-scryer-day-panel
+  .is-unmonitored
+  :is(.fc-scryer-event-title, .fc-scryer-event-badge, .fc-scryer-event-time) {
+  color: var(--popover-foreground);
+  text-shadow: none;
+}
+.fc-scryer .fc-scryer-day-panel .is-unmonitored .fc-scryer-event-badge {
+  background: color-mix(in srgb, var(--popover-foreground) 12%, transparent);
+}
+.fc-scryer
+  .fc-scryer-day-panel
+  .fc-scryer-event-monitoring-icon.is-unmonitored {
+  color: var(--muted-foreground);
+}
+.fc-scryer .fc-scryer-day-panel .fc-scryer-event:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-.fc-scryer-popover .fc-scryer-event-card {
+.fc-scryer .fc-scryer-day-panel .fc-scryer-event-card {
   align-items: center;
   display: flex;
-  gap: 0.6rem;
-  justify-content: space-between;
-  min-width: 0;
-  padding: 0.5rem 0.6rem 0.5rem 0.8rem;
-  width: 100%;
+  gap: 8px;
+  padding: 7px 8px 7px 12px;
 }
-.fc-scryer-popover .fc-scryer-event-title-row {
+.fc-scryer .fc-scryer-day-panel .fc-scryer-event-title-row {
   align-items: center;
-  display: flex;
   flex: 1 1 auto;
-  gap: 0.5rem;
-  min-width: 0;
+  gap: 6px;
+  margin-bottom: 0;
 }
-.fc-scryer-popover .fc-scryer-event-monitoring-icon {
-  display: inline-flex;
-  flex: none;
+.fc-scryer .fc-scryer-day-panel .fc-scryer-event-monitoring-icon {
+  margin-top: 0;
 }
-.fc-scryer-popover .fc-scryer-event-monitoring-icon svg {
-  height: 14px;
-  width: 14px;
+.fc-scryer .fc-scryer-day-panel .fc-scryer-event-monitoring-icon svg {
+  height: 12px;
+  width: 12px;
 }
-.fc-scryer-popover .fc-scryer-event-monitoring-icon.is-monitored {
-  color: var(--scry-success-text);
-}
-.fc-scryer-popover .fc-scryer-event-monitoring-icon.is-unmonitored {
-  color: var(--muted-foreground);
-}
-.fc-scryer-popover .fc-scryer-event-title {
-  color: var(--popover-foreground);
-  font-size: 0.8rem;
-  font-weight: 600;
-  line-height: 1.3;
-  min-width: 0;
-  overflow: hidden;
+.fc-scryer .fc-scryer-day-panel .fc-scryer-event-title {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.fc-scryer-popover .fc-scryer-event.is-unmonitored .fc-scryer-event-title {
-  color: color-mix(
-    in srgb,
-    var(--popover-foreground) 78%,
-    var(--muted-foreground)
-  );
-}
-.fc-scryer-popover .fc-scryer-event-meta {
-  align-items: center;
+.fc-scryer .fc-scryer-day-panel .fc-scryer-event-meta {
   display: flex;
   flex: none;
-  gap: 0.3rem;
-}
-.fc-scryer-popover .fc-scryer-event-badge {
-  color: var(--popover-foreground);
-  background: color-mix(in srgb, var(--popover-foreground) 9%, transparent);
-  border-radius: 5px;
-  font-size: 0.68rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1.4;
-  padding: 1px 6px;
-}
-.fc-scryer-popover .fc-scryer-event-time {
-  color: var(--muted-foreground);
-  font-size: 0.68rem;
-  white-space: nowrap;
 }
 .fc-scryer-hover-card {
   animation: fc-scryer-hover-card-in 120ms ease-out;

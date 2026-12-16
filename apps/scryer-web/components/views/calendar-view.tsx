@@ -1,9 +1,12 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useCallback,
   useRef,
   useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -22,9 +25,11 @@ import type {
   EventClickInfo,
   EventDisplayInfo,
   EventHoveringInfo,
+  MoreLinkAction,
   MoreLinkInfo,
   MountInfo,
 } from "@fullcalendar/react";
+import { CalendarDayPanel } from "@/components/views/calendar-day-panel";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import {
   WatchInMediaServerMenu,
@@ -184,23 +189,31 @@ const FACET_RGB: Record<string, string> = {
 // either hoisted here or memoized in CalendarView.
 const CALENDAR_PLUGINS = [dayGridPlugin, classicThemePlugin];
 const CALENDAR_LOCALES = [ruCalendarLocale];
-const POPOVER_DATE_FORMAT = {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-} as const;
 
 function calendarButtonClass(arg: { isSelected: boolean }): string {
   return `fc-scryer-button${arg.isSelected ? " is-selected" : ""}`;
 }
 
-function calendarEventClass(arg: EventDisplayInfo): string {
-  const ep = arg.event.extendedProps as CalendarEpisodeItem;
+function episodeTileClass(ep: CalendarEpisodeItem): string {
   return [
     "fc-scryer-event",
     `fc-scryer-facet-${ep.titleFacet}`,
     ep.monitored ? "is-monitored" : "is-unmonitored",
   ].join(" ");
+}
+
+function calendarEventClass(arg: EventDisplayInfo): string {
+  return episodeTileClass(arg.event.extendedProps as CalendarEpisodeItem);
+}
+
+function episodeTileVars(ep: CalendarEpisodeItem): Record<string, string> {
+  const color = FACET_COLORS[ep.titleFacet] ?? "#6b7280";
+  return {
+    "--scryer-event-color": color,
+    "--scryer-event-accent": color,
+    "--scryer-event-gradient": FACET_GRADIENTS[ep.titleFacet] ?? color,
+    "--scryer-event-rgb": FACET_RGB[ep.titleFacet] ?? "107, 114, 128",
+  };
 }
 
 // Handoff orders the filter pills Anime · Movie · Series.
@@ -368,6 +381,56 @@ function formatTooltip(
   return lines.join("\n");
 }
 
+function EpisodeTile({ ep }: { ep: CalendarEpisodeItem }) {
+  const t = useTranslate();
+  const badge = formatEpisodeBadge(ep, t);
+  const availabilityPill = episodeAvailabilityPill(ep.mediaAvailability, t);
+  const time = formatAirTime(ep.airDate);
+
+  return (
+    <div className="fc-scryer-event-card">
+      <div className="fc-scryer-event-title-row">
+        <span
+          role="img"
+          aria-label={ep.monitored ? "Monitored" : "Unmonitored"}
+          className={`fc-scryer-event-monitoring-icon${
+            ep.monitored ? " is-monitored" : " is-unmonitored"
+          }`}
+        >
+          {ep.monitored ? (
+            <Eye aria-hidden="true" />
+          ) : (
+            <EyeOff aria-hidden="true" />
+          )}
+        </span>
+        <div className="fc-scryer-event-title">{ep.titleName}</div>
+      </div>
+      {badge || availabilityPill || time ? (
+        <div className="fc-scryer-event-meta">
+          {badge ? (
+            <span className="fc-scryer-event-badge">{badge}</span>
+          ) : null}
+          {ep.airDateEstimated ? (
+            <span className="fc-scryer-event-badge">
+              {t("settings.movieAvailability.estimated")}
+            </span>
+          ) : null}
+          {availabilityPill ? (
+            <span className="fc-scryer-event-badge">
+              {availabilityPill.label}
+            </span>
+          ) : null}
+          {time ? <span className="fc-scryer-event-time">{time}</span> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function renderEventContent(arg: EventDisplayInfo) {
+  return <EpisodeTile ep={arg.event.extendedProps as CalendarEpisodeItem} />;
+}
+
 export type CalendarHoverPreview = {
   episode: CalendarEpisodeItem;
   anchor: {
@@ -408,6 +471,11 @@ export function CalendarEventHoverCard({
   const t = useTranslate();
   const { episode, anchor } = preview;
   const [failedImages, setFailedImages] = useState<string[]>([]);
+  const cardRef = useRef<HTMLElement | null>(null);
+  const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    setMeasuredHeight(cardRef.current?.offsetHeight ?? null);
+  }, [episode]);
   // The episode's own still first, then its title's background, then a poster.
   const imageUrl =
     [episode.imageUrl, episode.titleBackgroundUrl, posterFallbackUrl].find(
@@ -430,7 +498,7 @@ export function CalendarEventHoverCard({
     isMovie ? 360 : 380,
     window.innerWidth - viewportPadding * 2,
   );
-  const estimatedHeight = isMovie ? 220 : 370;
+  const height = measuredHeight ?? (isMovie ? 220 : 370);
   const fitsOnRight =
     anchor.right + gap + width <= window.innerWidth - viewportPadding;
   const unclampedLeft = fitsOnRight
@@ -443,8 +511,8 @@ export function CalendarEventHoverCard({
   const top = Math.max(
     viewportPadding,
     Math.min(
-      anchor.top + (anchor.bottom - anchor.top - estimatedHeight) / 2,
-      window.innerHeight - estimatedHeight - viewportPadding,
+      anchor.top + (anchor.bottom - anchor.top - height) / 2,
+      window.innerHeight - height - viewportPadding,
     ),
   );
   const badge = formatEpisodeBadge(episode, t);
@@ -456,6 +524,7 @@ export function CalendarEventHoverCard({
 
   return createPortal(
     <aside
+      ref={cardRef}
       role="dialog"
       aria-label={`Watch options for ${episode.titleName}`}
       className={`fc-scryer-hover-card${isMovie ? " is-movie" : " is-episode"}`}
@@ -566,6 +635,9 @@ export function CalendarView({
   const [hoverPreview, setHoverPreview] = useState<CalendarHoverPreview | null>(
     null,
   );
+  const [calendarEl, setCalendarEl] = useState<HTMLDivElement | null>(null);
+  const [openDay, setOpenDay] = useState<string | null>(null);
+  const panelHoverRef = useRef<string | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
 
   const clearHoverTimer = useCallback(() => {
@@ -662,36 +734,41 @@ export function CalendarView({
       const rangeKey = `${start}/${end}`;
       if (lastDateRangeRef.current === rangeKey) return;
       lastDateRangeRef.current = rangeKey;
+      setOpenDay(null);
       onDateRangeChange(start, end);
     },
     [onDateRangeChange],
   );
 
-  const handleEventClick = useCallback(
-    (arg: EventClickInfo) => {
+  const openEpisode = useCallback(
+    (ep: CalendarEpisodeItem, event: MouseEvent) => {
       if (
         !onEpisodeClick ||
-        arg.jsEvent.button !== 0 ||
-        arg.jsEvent.metaKey ||
-        arg.jsEvent.ctrlKey ||
-        arg.jsEvent.shiftKey ||
-        arg.jsEvent.altKey
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
       ) {
         return;
       }
-      arg.jsEvent.preventDefault();
-      const ep = arg.event.extendedProps as CalendarEpisodeItem;
+      event.preventDefault();
       onEpisodeClick(ep);
     },
     [onEpisodeClick],
   );
 
-  const handleEventMouseEnter = useCallback(
-    (arg: EventHoveringInfo) => {
+  const handleEventClick = useCallback(
+    (arg: EventClickInfo) =>
+      openEpisode(arg.event.extendedProps as CalendarEpisodeItem, arg.jsEvent),
+    [openEpisode],
+  );
+
+  const scheduleHoverPreview = useCallback(
+    (episode: CalendarEpisodeItem, el: HTMLElement) => {
       if (isMobile) return;
       clearHoverTimer();
-      const episode = arg.event.extendedProps as CalendarEpisodeItem;
-      const rect = arg.el.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
       hoverTimerRef.current = window.setTimeout(() => {
         setHoverPreview({
           episode,
@@ -708,6 +785,15 @@ export function CalendarView({
     [clearHoverTimer, isMobile],
   );
 
+  const handleEventMouseEnter = useCallback(
+    (arg: EventHoveringInfo) =>
+      scheduleHoverPreview(
+        arg.event.extendedProps as CalendarEpisodeItem,
+        arg.el,
+      ),
+    [scheduleHoverPreview],
+  );
+
   const handleEventMouseLeave = useCallback(() => {
     scheduleHoverPreviewClose();
   }, [scheduleHoverPreviewClose]);
@@ -715,65 +801,10 @@ export function CalendarView({
   const handleEventDidMount = useCallback(
     (arg: MountInfo<EventDisplayInfo>) => {
       const ep = arg.event.extendedProps as CalendarEpisodeItem;
-      const facetColor = FACET_COLORS[ep.titleFacet] ?? "#6b7280";
-      const facetGradient = FACET_GRADIENTS[ep.titleFacet] ?? facetColor;
-      const facetRgb = FACET_RGB[ep.titleFacet] ?? "107, 114, 128";
       arg.el.setAttribute("aria-label", formatTooltip(ep, t));
-      arg.el.style.setProperty("--scryer-event-color", facetColor);
-      arg.el.style.setProperty("--scryer-event-accent", facetColor);
-      arg.el.style.setProperty("--scryer-event-gradient", facetGradient);
-      arg.el.style.setProperty("--scryer-event-rgb", facetRgb);
-    },
-    [t],
-  );
-
-  const renderEventContent = useCallback(
-    (arg: EventDisplayInfo) => {
-      const ep = arg.event.extendedProps as CalendarEpisodeItem;
-      const badge = formatEpisodeBadge(ep, t);
-      const availabilityPill = episodeAvailabilityPill(ep.mediaAvailability, t);
-      const time = formatAirTime(ep.airDate);
-
-      return (
-        <div className="fc-scryer-event-card">
-          <div className="fc-scryer-event-title-row">
-            <span
-              role="img"
-              aria-label={ep.monitored ? "Monitored" : "Unmonitored"}
-              className={`fc-scryer-event-monitoring-icon${
-                ep.monitored ? " is-monitored" : " is-unmonitored"
-              }`}
-            >
-              {ep.monitored ? (
-                <Eye aria-hidden="true" />
-              ) : (
-                <EyeOff aria-hidden="true" />
-              )}
-            </span>
-            <div className="fc-scryer-event-title">{ep.titleName}</div>
-          </div>
-          {badge || availabilityPill || time ? (
-            <div className="fc-scryer-event-meta">
-              {badge ? (
-                <span className="fc-scryer-event-badge">{badge}</span>
-              ) : null}
-              {ep.airDateEstimated ? (
-                <span className="fc-scryer-event-badge">
-                  {t("settings.movieAvailability.estimated")}
-                </span>
-              ) : null}
-              {availabilityPill ? (
-                <span className="fc-scryer-event-badge">
-                  {availabilityPill.label}
-                </span>
-              ) : null}
-              {time ? (
-                <span className="fc-scryer-event-time">{time}</span>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      );
+      for (const [name, value] of Object.entries(episodeTileVars(ep))) {
+        arg.el.style.setProperty(name, value);
+      }
     },
     [t],
   );
@@ -800,6 +831,38 @@ export function CalendarView({
       </div>
     );
   }, []);
+
+  // The library's own popover is attached to the page and drifts out of the
+  // calendar, so the day opens in our panel. The library opens its popover for
+  // any falsy answer and changes view for a string; `true` does neither.
+  const handleMoreLinkClick = useMemo(
+    () =>
+      ((arg: { date: Date }) => {
+        setOpenDay(formatDateKey(arg.date));
+        return true;
+      }) as unknown as MoreLinkAction,
+    [],
+  );
+  const closeDay = useCallback(() => {
+    clearHoverTimer();
+    panelHoverRef.current = null;
+    setHoverPreview(null);
+    setOpenDay(null);
+  }, [clearHoverTimer]);
+
+  const openDayEpisodes = useMemo(
+    () =>
+      openDay
+        ? filteredEpisodes
+            .filter((ep) => ep.airDate?.slice(0, 10) === openDay)
+            .map((ep) => ({ ep, label: formatEpisodeLabel(ep, t) }))
+            .sort((a, b) =>
+              a.label.localeCompare(b.label, undefined, { numeric: true }),
+            )
+            .map(({ ep }) => ep)
+        : [],
+    [filteredEpisodes, openDay, t],
+  );
 
   const renderMoreLinkContent = useCallback(
     (arg: MoreLinkInfo) => (
@@ -924,7 +987,10 @@ export function CalendarView({
               />
             </div>
           ) : null}
-          <div className="fc-scryer min-h-0 flex-1">
+          <div
+            ref={setCalendarEl}
+            className="fc-scryer relative min-h-0 flex-1"
+          >
             <FullCalendar
               key={isMobile ? "calendar-mobile" : "calendar-desktop"}
               plugins={CALENDAR_PLUGINS}
@@ -952,9 +1018,7 @@ export function CalendarView({
               dayCellInnerClass="fc-scryer-day-cell-inner"
               dayCellBottomClass="fc-scryer-day-cell-bottom"
               dayCellClass={dayCellClass}
-              popoverClass="fc-scryer-popover"
-              popoverCloseClass="fc-scryer-popover-close"
-              popoverFormat={POPOVER_DATE_FORMAT}
+              moreLinkClick={handleMoreLinkClick}
               moreLinkClass="fc-scryer-more-link"
               moreLinkContent={renderMoreLinkContent}
               buttonGroupClass="fc-scryer-button-group"
@@ -968,6 +1032,45 @@ export function CalendarView({
               eventDisplay="block"
               displayEventTime={false}
             />
+            {calendarEl && openDay && openDayEpisodes.length > 0 ? (
+              <CalendarDayPanel
+                key={openDay}
+                calendar={calendarEl}
+                dateKey={openDay}
+                onClose={closeDay}
+              >
+                {openDayEpisodes.map((ep) => (
+                  <a
+                    key={ep.id}
+                    href={buildCalendarEventHref(ep) ?? undefined}
+                    aria-label={formatTooltip(ep, t)}
+                    className={episodeTileClass(ep)}
+                    style={episodeTileVars(ep) as CSSProperties}
+                    onClick={(event: ReactMouseEvent) =>
+                      openEpisode(ep, event.nativeEvent)
+                    }
+                    onMouseMove={(event) => {
+                      // The panel opens under the pointer, so only a pointer
+                      // that moves onto a tile asks for its preview.
+                      if (
+                        panelHoverRef.current === ep.id ||
+                        (event.movementX === 0 && event.movementY === 0)
+                      ) {
+                        return;
+                      }
+                      panelHoverRef.current = ep.id;
+                      scheduleHoverPreview(ep, event.currentTarget);
+                    }}
+                    onMouseLeave={() => {
+                      panelHoverRef.current = null;
+                      scheduleHoverPreviewClose();
+                    }}
+                  >
+                    <EpisodeTile ep={ep} />
+                  </a>
+                ))}
+              </CalendarDayPanel>
+            ) : null}
           </div>
           {loading ? (
             <p
