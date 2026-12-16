@@ -4459,12 +4459,20 @@ pub enum EpisodeMediaAvailabilityState {
 pub struct EpisodeMediaAvailability {
     pub title_id: String,
     pub episode_id: String,
+    /// The state of the file that ranks first (a file held for review last).
     pub state: EpisodeMediaAvailabilityState,
+    /// Quality label of the file that ranks first when it is usable.
     pub primary_quality_label: Option<String>,
+    /// Whether the file that ranks first is a usable primary file. A file is
+    /// usable once it has been scanned without a problem.
     pub has_primary_file: bool,
+    /// Number of usable additional files.
     pub additional_file_count: i32,
-    /// Quality label of the additional file with the largest picture.
+    /// Quality label of the usable additional file with the largest picture.
     pub additional_quality_label: Option<String>,
+    /// The most serious problem among all the files (a failed scan, then a file
+    /// held for review, then a scan still to run), when there is one.
+    pub problem_state: Option<EpisodeMediaAvailabilityState>,
 }
 
 pub fn derive_primary_quality_label(

@@ -373,6 +373,7 @@ const SERIES_SIDE_PANEL_EPISODE_ROW_FIELDS = `
         hasPrimaryFile
         additionalFileCount
         additionalQualityLabel
+        problemState
       }
       createdAt`;
 
@@ -5228,6 +5229,7 @@ export const calendarEpisodesQuery = `query CalendarEpisodes($startDate: Date!, 
       hasPrimaryFile
       additionalFileCount
       additionalQualityLabel
+      problemState
     }
   }
 }`;

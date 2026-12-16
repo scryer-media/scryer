@@ -248,16 +248,20 @@ pub struct MetadataEpisodePayload {
 pub struct EpisodeMediaAvailabilityPayload {
     /// Current availability or scan state.
     pub state: EpisodeMediaAvailabilityStateValue,
-    /// Quality label of the file that decides the state when it is available;
-    /// null otherwise.
+    /// Quality label of the file that ranks first when it is usable; null
+    /// otherwise.
     pub primary_quality_label: Option<String>,
-    /// Whether the file behind the state is a primary one. A primary held for
-    /// review beside a usable additional file does not count.
+    /// Whether the file that ranks first is a usable primary file. A file is
+    /// usable once it has been scanned without a problem.
     pub has_primary_file: bool,
-    /// Number of additional files kept beside the primary one, or without one.
+    /// Number of usable additional files.
     pub additional_file_count: i32,
-    /// Quality label of the additional file with the largest scanned picture.
+    /// Quality label of the usable additional file with the largest scanned
+    /// picture.
     pub additional_quality_label: Option<String>,
+    /// The most serious problem among all the files (a failed scan, then a file
+    /// held for review, then a scan still to run); null when there is none.
+    pub problem_state: Option<EpisodeMediaAvailabilityStateValue>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

@@ -280,7 +280,7 @@ async fn graphql_calendar_movie_availability_follows_its_file() {
     let query = r#"query($start: Date!, $end: Date!) {
         calendarEpisodes(startDate: $start, endDate: $end) {
             id titleId monitored
-            mediaAvailability { state primaryQualityLabel hasPrimaryFile }
+            mediaAvailability { state primaryQualityLabel hasPrimaryFile problemState }
         }
     }"#;
     let range = json!({ "start": "2020-01-01", "end": "2020-12-31" });
@@ -319,7 +319,11 @@ async fn graphql_calendar_movie_availability_follows_its_file() {
     let event = &body["data"]["calendarEpisodes"][0];
     assert_eq!(event["id"], format!("movie:{title_id}"));
     assert_eq!(event["mediaAvailability"]["state"], "PENDING_SCAN");
-    assert_eq!(event["mediaAvailability"]["hasPrimaryFile"], true);
+    assert_eq!(
+        event["mediaAvailability"]["hasPrimaryFile"], false,
+        "a file waiting for its scan is not usable yet"
+    );
+    assert_eq!(event["mediaAvailability"]["problemState"], "PENDING_SCAN");
 
     scryer_application::MediaFileRepository::update_media_file_analysis(
         &ctx.media_files,
@@ -338,6 +342,10 @@ async fn graphql_calendar_movie_availability_follows_its_file() {
     assert_eq!(event["mediaAvailability"]["state"], "AVAILABLE");
     assert_eq!(event["mediaAvailability"]["primaryQualityLabel"], "1080p");
     assert_eq!(event["mediaAvailability"]["hasPrimaryFile"], true);
+    assert_eq!(
+        event["mediaAvailability"]["problemState"],
+        serde_json::Value::Null
+    );
 }
 
 // ---------------------------------------------------------------------------

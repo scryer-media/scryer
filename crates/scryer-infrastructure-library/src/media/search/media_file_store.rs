@@ -3694,15 +3694,25 @@ async fn read_media_availability(
                                 created_at DESC,
                                 file_id DESC
                    ) AS row_number,
-                   COUNT(CASE WHEN role = 'additional' THEN 1 END)
+                   -- A file is usable once it has been scanned without a problem.
+                   COUNT(CASE WHEN role = 'additional'
+                               AND scan_status NOT IN ('imported', 'scan_failed', 'review_required')
+                              THEN 1 END)
                        OVER (PARTITION BY episode_id) AS additional_count,
-                   -- The additional file to name: the largest picture, by width
-                   -- too so a wide one cut in height still ranks, and a file held
-                   -- for review only when there is no other.
+                   -- The most serious problem among all the files.
+                   MAX(CASE scan_status
+                           WHEN 'scan_failed' THEN 3
+                           WHEN 'review_required' THEN 2
+                           WHEN 'imported' THEN 1
+                           ELSE 0 END)
+                       OVER (PARTITION BY episode_id) AS problem_rank,
+                   -- The usable additional file to name: the largest picture, by
+                   -- width too so a wide one cut in height still ranks.
                    ROW_NUMBER() OVER (
                        PARTITION BY episode_id
-                       ORDER BY CASE WHEN role = 'additional' THEN 0 ELSE 1 END,
-                                CASE WHEN scan_status = 'review_required' THEN 1 ELSE 0 END,
+                       ORDER BY CASE WHEN role = 'additional'
+                                      AND scan_status NOT IN ('imported', 'scan_failed', 'review_required')
+                                     THEN 0 ELSE 1 END,
                                 CASE WHEN COALESCE(video_height, 0) >= COALESCE(video_width, 0) * 9 / 16
                                      THEN COALESCE(video_height, 0)
                                      ELSE COALESCE(video_width, 0) * 9 / 16 END DESC,
@@ -3723,6 +3733,8 @@ async fn read_media_availability(
                 availability_file.resolution,
                 CAST(COALESCE(availability_file.additional_count, 0) AS INTEGER)
                     AS additional_count,
+                CAST(COALESCE(availability_file.problem_rank, 0) AS INTEGER)
+                    AS problem_rank,
                 additional_file.video_width AS additional_video_width,
                 additional_file.video_height AS additional_video_height,
                 additional_file.quality_id AS additional_quality_id,
@@ -3732,7 +3744,8 @@ async fn read_media_availability(
            ON availability_file.episode_id = e.id AND availability_file.row_number = 1
          LEFT JOIN ranked_availability_files additional_file
            ON additional_file.episode_id = e.id AND additional_file.additional_rank = 1
-              AND additional_file.role = 'additional'",
+              AND additional_file.role = 'additional'
+              AND additional_file.scan_status NOT IN ('imported', 'scan_failed', 'review_required')",
     );
     let args = ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
     let rows = SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await?;
@@ -3753,20 +3766,28 @@ async fn read_media_availability(
                 None
             };
             let additional_file_count = row.opt_i32("additional_count")?.unwrap_or(0);
+            let problem_state = match row.opt_i32("problem_rank")?.unwrap_or(0) {
+                3 => Some(EpisodeMediaAvailabilityState::ScanFailed),
+                2 => Some(EpisodeMediaAvailabilityState::ReviewRequired),
+                1 => Some(EpisodeMediaAvailabilityState::PendingScan),
+                _ => None,
+            };
             Ok(EpisodeMediaAvailability {
                 title_id: row.text("title_id")?,
                 episode_id: row.text("episode_id")?,
                 state,
                 primary_quality_label,
-                // The file that decides the state, so a primary held for review
-                // beside a usable additional file does not count as one.
-                has_primary_file: row.opt_text("role")?.as_deref() == Some("primary"),
+                // The file that ranks first is a primary one, and a usable one:
+                // a primary that failed or is held for review does not count.
+                has_primary_file: state == EpisodeMediaAvailabilityState::Available
+                    && row.opt_text("role")?.as_deref() == Some("primary"),
                 additional_file_count,
                 additional_quality_label: if additional_file_count > 0 {
                     episode_file_quality_label(row, "additional_")?
                 } else {
                     None
                 },
+                problem_state,
             })
         })
         .collect()
@@ -9989,6 +10010,15 @@ mod tests {
         assert!(!counted.has_primary_file);
         assert_eq!(counted.additional_file_count, 2);
         assert_eq!(counted.additional_quality_label.as_deref(), Some("4K"));
+        assert_eq!(counted.problem_state, None);
+        assert_eq!(
+            summary(&failed.id).problem_state,
+            Some(EpisodeMediaAvailabilityState::ScanFailed)
+        );
+        assert_eq!(
+            summary(&pending.id).problem_state,
+            Some(EpisodeMediaAvailabilityState::PendingScan)
+        );
         let with_primary = summary(&available.id);
         assert!(with_primary.has_primary_file);
         assert_eq!(with_primary.additional_file_count, 1);
@@ -10110,8 +10140,19 @@ mod tests {
             held_primary.additional_quality_label.as_deref(),
             Some("720p")
         );
+        assert_eq!(
+            held_primary.problem_state,
+            Some(EpisodeMediaAvailabilityState::ReviewRequired)
+        );
         let held_extra = held(&additional_only.id);
-        assert_eq!(held_extra.additional_file_count, 3);
+        assert_eq!(
+            held_extra.additional_file_count, 2,
+            "a file held for review is not a usable additional file"
+        );
+        assert_eq!(
+            held_extra.problem_state,
+            Some(EpisodeMediaAvailabilityState::ReviewRequired)
+        );
         assert_eq!(held_extra.additional_quality_label.as_deref(), Some("4K"));
 
         let _ = std::fs::remove_file(db);
@@ -10144,6 +10185,11 @@ mod tests {
             "movie-held",
             "movie-additional-only",
             "movie-both",
+            "movie-failed-primary-usable-extra",
+            "movie-usable-primary-failed-extra",
+            "movie-extras-one-usable-one-failed",
+            "movie-several-problems-and-a-usable-file",
+            "movie-held-and-pending",
             "movie-missing",
             "movie-unmonitored",
         ];
@@ -10231,6 +10277,92 @@ mod tests {
                 Some(1920),
                 None,
             ),
+            (
+                "movie-failed-primary-usable-extra",
+                "i",
+                MediaFileRole::Primary,
+                Some(1920),
+                Some("scan_failed"),
+            ),
+            (
+                "movie-failed-primary-usable-extra",
+                "j",
+                MediaFileRole::Additional,
+                Some(1280),
+                None,
+            ),
+            (
+                "movie-usable-primary-failed-extra",
+                "k",
+                MediaFileRole::Primary,
+                Some(1920),
+                None,
+            ),
+            (
+                "movie-usable-primary-failed-extra",
+                "l",
+                MediaFileRole::Additional,
+                Some(1280),
+                Some("scan_failed"),
+            ),
+            (
+                "movie-extras-one-usable-one-failed",
+                "m",
+                MediaFileRole::Additional,
+                Some(1280),
+                None,
+            ),
+            (
+                "movie-extras-one-usable-one-failed",
+                "n",
+                MediaFileRole::Additional,
+                Some(1920),
+                Some("scan_failed"),
+            ),
+            // Several kinds of problem beside one usable file.
+            (
+                "movie-several-problems-and-a-usable-file",
+                "o",
+                MediaFileRole::Primary,
+                Some(1920),
+                None,
+            ),
+            (
+                "movie-several-problems-and-a-usable-file",
+                "p",
+                MediaFileRole::Additional,
+                Some(1280),
+                Some("review_required"),
+            ),
+            (
+                "movie-several-problems-and-a-usable-file",
+                "q",
+                MediaFileRole::Additional,
+                Some(1280),
+                Some("scan_failed"),
+            ),
+            (
+                "movie-several-problems-and-a-usable-file",
+                "r",
+                MediaFileRole::Additional,
+                Some(1280),
+                Some("imported"),
+            ),
+            // Held for review and still to scan, and no usable file.
+            (
+                "movie-held-and-pending",
+                "s",
+                MediaFileRole::Additional,
+                Some(1280),
+                Some("imported"),
+            ),
+            (
+                "movie-held-and-pending",
+                "t",
+                MediaFileRole::Additional,
+                Some(1280),
+                Some("review_required"),
+            ),
         ];
         for (title_id, name, role, width, status) in files {
             let file = media_files
@@ -10291,7 +10423,14 @@ mod tests {
             entry("movie-pending").state,
             EpisodeMediaAvailabilityState::PendingScan
         );
-        assert!(entry("movie-pending").has_primary_file);
+        assert!(
+            !entry("movie-pending").has_primary_file,
+            "a file waiting for its scan is not usable yet"
+        );
+        assert_eq!(
+            entry("movie-pending").problem_state,
+            Some(EpisodeMediaAvailabilityState::PendingScan)
+        );
         assert_eq!(
             entry("movie-failed").state,
             EpisodeMediaAvailabilityState::ScanFailed
@@ -10317,6 +10456,63 @@ mod tests {
         assert!(both.has_primary_file);
         assert_eq!(both.primary_quality_label.as_deref(), Some("1080p"));
         assert_eq!(both.additional_file_count, 1);
+        assert_eq!(both.problem_state, None);
+
+        // A problem file never hides a usable one, and a usable file never
+        // hides the problem: the usable files and the problem are read apart.
+        let failed_primary = entry("movie-failed-primary-usable-extra");
+        assert!(!failed_primary.has_primary_file);
+        assert_eq!(failed_primary.additional_file_count, 1);
+        assert_eq!(
+            failed_primary.additional_quality_label.as_deref(),
+            Some("720p")
+        );
+        assert_eq!(
+            failed_primary.problem_state,
+            Some(EpisodeMediaAvailabilityState::ScanFailed)
+        );
+        let failed_extra = entry("movie-usable-primary-failed-extra");
+        assert!(failed_extra.has_primary_file);
+        assert_eq!(failed_extra.primary_quality_label.as_deref(), Some("1080p"));
+        assert_eq!(
+            failed_extra.additional_file_count, 0,
+            "a failed additional file is not counted in +N"
+        );
+        assert_eq!(
+            failed_extra.problem_state,
+            Some(EpisodeMediaAvailabilityState::ScanFailed)
+        );
+        let mixed_extras = entry("movie-extras-one-usable-one-failed");
+        assert!(!mixed_extras.has_primary_file);
+        assert_eq!(mixed_extras.additional_file_count, 1);
+        assert_eq!(
+            mixed_extras.additional_quality_label.as_deref(),
+            Some("720p"),
+            "the larger failed file does not supply the usable label"
+        );
+        assert_eq!(
+            mixed_extras.problem_state,
+            Some(EpisodeMediaAvailabilityState::ScanFailed)
+        );
+
+        // With several kinds of problem the most serious one is named, and
+        // none of them is counted among the usable files.
+        let several = entry("movie-several-problems-and-a-usable-file");
+        assert!(several.has_primary_file);
+        assert_eq!(several.additional_file_count, 0);
+        assert_eq!(
+            several.problem_state,
+            Some(EpisodeMediaAvailabilityState::ScanFailed),
+            "a failed scan outranks a file held for review and one still to scan"
+        );
+        let held_and_pending = entry("movie-held-and-pending");
+        assert!(!held_and_pending.has_primary_file);
+        assert_eq!(held_and_pending.additional_file_count, 0);
+        assert_eq!(
+            held_and_pending.problem_state,
+            Some(EpisodeMediaAvailabilityState::ReviewRequired),
+            "a file held for review outranks one still to scan"
+        );
 
         assert_eq!(
             entry("movie-missing").state,

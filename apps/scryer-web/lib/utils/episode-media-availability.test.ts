@@ -6,6 +6,7 @@ import {
   localDateKey,
   msUntilNextLocalDay,
   episodeAvailabilityPill,
+  episodeProblemPill,
   episodeRowAvailabilityPill,
   type EpisodeMediaAvailability,
 } from "./episode-media-availability.ts";
@@ -81,7 +82,7 @@ test("a row without a file says whether the episode has aired", () => {
   assert.deepEqual(row("UNMONITORED", {}, null), unaired);
 });
 
-test("a row counts additional files and marks the ones with no primary", () => {
+test("a row counts the usable additional files and marks the ones with no primary", () => {
   assert.deepEqual(row("AVAILABLE", { hasPrimaryFile: true }), {
     tone: "positive",
     label: "1080p",
@@ -105,21 +106,139 @@ test("a row counts additional files and marks the ones with no primary", () => {
     }),
     { tone: "additional", label: "4K", muted: true },
   );
-  // A scan state is read the same way: with no primary file its own file is
-  // one of the additional ones, so "+N" counts the others.
-  assert.deepEqual(row("PENDING_SCAN", { additionalFileCount: 1 }), {
-    tone: "warning",
-    label: "Pending scan",
-    muted: false,
+});
+
+// The agreed rule: the first badge names the usable files, the second the
+// problem among the files. [state of the best file, files, badge 1, badge 2]
+const problemRule: [
+  string,
+  Partial<EpisodeMediaAvailability>,
+  string | null,
+  string | null,
+][] = [
+  [
+    "primary fine, one additional failed",
+    {
+      state: "AVAILABLE",
+      hasPrimaryFile: true,
+      problemState: "SCAN_FAILED",
+    },
+    "1080p",
+    "Scan failed",
+  ],
+  [
+    "primary failed, one usable additional",
+    {
+      state: "SCAN_FAILED",
+      primaryQualityLabel: null,
+      hasPrimaryFile: false,
+      additionalFileCount: 1,
+      additionalQualityLabel: "1080p",
+      problemState: "SCAN_FAILED",
+    },
+    "1080p",
+    "Scan failed",
+  ],
+  [
+    "primary held for review, one usable additional",
+    {
+      state: "AVAILABLE",
+      primaryQualityLabel: null,
+      hasPrimaryFile: false,
+      additionalFileCount: 1,
+      additionalQualityLabel: "1080p",
+      problemState: "REVIEW_REQUIRED",
+    },
+    "1080p",
+    "Review required",
+  ],
+  [
+    "primary failed, two additionals, one usable and one failed",
+    {
+      state: "SCAN_FAILED",
+      primaryQualityLabel: null,
+      hasPrimaryFile: false,
+      additionalFileCount: 1,
+      additionalQualityLabel: "1080p",
+      problemState: "SCAN_FAILED",
+    },
+    "1080p",
+    "Scan failed",
+  ],
+  [
+    "only additionals, one usable and one failed",
+    {
+      state: "AVAILABLE",
+      primaryQualityLabel: null,
+      hasPrimaryFile: false,
+      additionalFileCount: 1,
+      additionalQualityLabel: "1080p",
+      problemState: "SCAN_FAILED",
+    },
+    "1080p",
+    "Scan failed",
+  ],
+  [
+    "a primary and two usable additionals, one more still to scan",
+    {
+      state: "AVAILABLE",
+      hasPrimaryFile: true,
+      additionalFileCount: 2,
+      problemState: "PENDING_SCAN",
+    },
+    "1080p +2",
+    "Pending scan",
+  ],
+  [
+    "only a problem file",
+    {
+      state: "REVIEW_REQUIRED",
+      primaryQualityLabel: null,
+      hasPrimaryFile: false,
+      problemState: "REVIEW_REQUIRED",
+    },
+    "Review required",
+    null,
+  ],
+  [
+    "no problem",
+    { state: "AVAILABLE", hasPrimaryFile: true, additionalFileCount: 1 },
+    "1080p +1",
+    null,
+  ],
+];
+
+for (const [name, files, first, second] of problemRule) {
+  test(`two badges: ${name}`, () => {
+    const full = { ...availability("AVAILABLE", "1080p"), ...files };
+    const ctx = { airDate: "2026-01-01", today: "2026-06-01" };
+    assert.equal(episodeRowAvailabilityPill(full, translate, ctx).label, first);
+    assert.equal(episodeProblemPill(full, translate)?.label ?? null, second);
   });
+}
+
+test("the problem badge is red for a failed scan and amber for the rest", () => {
+  const base = { hasPrimaryFile: true };
+  const tone = (state: EpisodeMediaAvailability["state"]) =>
+    episodeProblemPill(
+      { ...availability("AVAILABLE", "1080p"), ...base, problemState: state },
+      translate,
+    )?.tone;
+  assert.equal(tone("SCAN_FAILED"), "negative");
+  assert.equal(tone("REVIEW_REQUIRED"), "warning");
+  assert.equal(tone("PENDING_SCAN"), "warning");
+});
+
+test("a problem file alone is the one badge, and with no usable file there is no second", () => {
+  const alone = availability("SCAN_FAILED");
   assert.equal(
-    row("REVIEW_REQUIRED", { additionalFileCount: 2 }).label,
-    "Review required +1",
+    episodeRowAvailabilityPill(alone, translate, {
+      airDate: null,
+      today: "2026-06-01",
+    }).label,
+    "Scan failed",
   );
-  assert.equal(
-    row("SCAN_FAILED", { hasPrimaryFile: true, additionalFileCount: 1 }).label,
-    "Scan failed +1",
-  );
+  assert.equal(episodeProblemPill(alone, translate), null);
 });
 
 test("a calendar entry follows the rows, and a movie says not released", () => {
@@ -182,7 +301,7 @@ test("on the air date an episode without a file is airing today", () => {
   );
 });
 
-test("a title's badges are listed once each, with whether they carry an icon", () => {
+test("a title's badges are listed once each", () => {
   const episode = (state: EpisodeMediaAvailability["state"]) => ({
     airDate: "2026-01-01",
     mediaAvailability: availability(state, "1080p"),
@@ -195,10 +314,6 @@ test("a title's badges are listed once each, with whether they carry an icon", (
       translate,
       "2026-06-01",
     ),
-    [
-      { label: "1080p", icon: false },
-      { label: "Missing", icon: false },
-      { label: "Scan failed", icon: true },
-    ],
+    [{ label: "1080p" }, { label: "Missing" }, { label: "Scan failed" }],
   );
 });

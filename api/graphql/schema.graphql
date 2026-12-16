@@ -6796,23 +6796,29 @@ type EpisodeMediaAvailabilityPayload {
 	"""
 	state: EpisodeMediaAvailabilityStateValue!
 	"""
-	Quality label of the file that decides the state when it is available;
-	null otherwise.
+	Quality label of the file that ranks first when it is usable; null
+	otherwise.
 	"""
 	primaryQualityLabel: String
 	"""
-	Whether the file behind the state is a primary one. A primary held for
-	review beside a usable additional file does not count.
+	Whether the file that ranks first is a usable primary file. A file is
+	usable once it has been scanned without a problem.
 	"""
 	hasPrimaryFile: Boolean!
 	"""
-	Number of additional files kept beside the primary one, or without one.
+	Number of usable additional files.
 	"""
 	additionalFileCount: Int!
 	"""
-	Quality label of the additional file with the largest scanned picture.
+	Quality label of the usable additional file with the largest scanned
+	picture.
 	"""
 	additionalQualityLabel: String
+	"""
+	The most serious problem among all the files (a failed scan, then a file
+	held for review, then a scan still to run); null when there is none.
+	"""
+	problemState: EpisodeMediaAvailabilityStateValue
 }
 
 """

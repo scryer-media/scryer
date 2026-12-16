@@ -38,6 +38,7 @@ import {
 } from "@/lib/utils/calendar-view-mode";
 import {
   calendarAvailabilityPill,
+  episodeProblemPill,
   type EpisodeMediaAvailability,
 } from "@/lib/utils/episode-media-availability";
 import { episodeTitleOrTba } from "@/lib/utils/episode-title";
@@ -362,8 +363,10 @@ function formatTooltip(
   if (!ep.monitored) {
     lines.push(t("calendar.notMonitored"));
   }
-  // The label replaces the card's text for screen readers, badge included.
+  // The label replaces the card's text for screen readers, badges included.
   lines.push(availabilityPillFor(ep, t, today).label);
+  const problem = episodeProblemPill(ep.mediaAvailability, t);
+  if (problem) lines.push(problem.label);
   return lines.join("\n");
 }
 
@@ -453,6 +456,7 @@ export function CalendarEventHoverCard({
     t,
     { airDate: episode.airDate, today, isMovie },
   );
+  const problemPill = episodeProblemPill(episode.mediaAvailability, t);
   const airDate = formatAirDateLabel(episode.airDate, t);
 
   return createPortal(
@@ -496,10 +500,19 @@ export function CalendarEventHoverCard({
             <span className="fc-scryer-hover-card-meta-badge">{badge}</span>
           ) : null}
           <span
-            className={`fc-scryer-hover-card-meta-badge is-${availabilityPill.tone}`}
+            className={`fc-scryer-hover-card-meta-badge is-${availabilityPill.tone}${
+              availabilityPill.muted ? " is-muted" : ""
+            }`}
           >
             {availabilityPill.label}
           </span>
+          {problemPill ? (
+            <span
+              className={`fc-scryer-hover-card-meta-badge is-${problemPill.tone}`}
+            >
+              {problemPill.label}
+            </span>
+          ) : null}
           {!episode.monitored ? (
             <span className="fc-scryer-hover-card-meta-badge">
               {t("search.unmonitored")}
@@ -734,6 +747,7 @@ export function CalendarView({
       const ep = arg.event.extendedProps as CalendarEpisodeItem;
       const badge = formatEpisodeBadge(ep, t);
       const availabilityPill = availabilityPillFor(ep, t, today);
+      const problemPill = episodeProblemPill(ep.mediaAvailability, t);
       const time = formatAirTime(ep.airDate);
 
       return (
@@ -764,10 +778,17 @@ export function CalendarView({
               </span>
             ) : null}
             <span
-              className={`fc-scryer-event-badge is-${availabilityPill.tone}`}
+              className={`fc-scryer-event-badge is-${availabilityPill.tone}${
+                availabilityPill.muted ? " is-muted" : ""
+              }`}
             >
               {availabilityPill.label}
             </span>
+            {problemPill ? (
+              <span className={`fc-scryer-event-badge is-${problemPill.tone}`}>
+                {problemPill.label}
+              </span>
+            ) : null}
             {time ? <span className="fc-scryer-event-time">{time}</span> : null}
           </div>
         </div>

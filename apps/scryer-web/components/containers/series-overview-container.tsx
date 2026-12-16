@@ -305,6 +305,11 @@ export type CollectionEpisode = {
     hasPrimaryFile?: boolean;
     additionalFileCount?: number;
     additionalQualityLabel?: string | null;
+    problemState?:
+      | "PENDING_SCAN"
+      | "SCAN_FAILED"
+      | "REVIEW_REQUIRED"
+      | null;
   };
   createdAt: string;
 };

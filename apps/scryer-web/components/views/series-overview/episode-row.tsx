@@ -1,14 +1,5 @@
 import * as React from "react";
-import {
-  CalendarDays,
-  CircleX,
-  Clock3,
-  Eye,
-  EyeOff,
-  Search,
-  TriangleAlert,
-  Zap,
-} from "lucide-react";
+import { CalendarDays, Clock3, Eye, EyeOff, Search, Zap } from "lucide-react";
 import { TextActionButton } from "@/components/ui/text-action-button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -33,6 +24,7 @@ import {
   seriesOverviewEpisodeSelectId,
 } from "@/lib/utils/dom-ids";
 import {
+  episodeProblemPill,
   episodeRowAvailabilityPill,
   localDateKey,
 } from "@/lib/utils/episode-media-availability";
@@ -111,7 +103,6 @@ function EpisodeQualityBadge({
     airDate: episode.airDate,
     today: day ?? localDateKey(new Date()),
   });
-  const Icon = pill.tone === "negative" ? CircleX : TriangleAlert;
   return (
     <Badge
       id={selectorId("series-overview-episode-availability", episode.id)}
@@ -131,22 +122,37 @@ function EpisodeQualityBadge({
     >
       {/* The title's other badges, unseen in the same cell, set one width. */}
       <span className="inline-grid justify-items-center">
-        <span className="col-start-1 row-start-1 inline-flex items-center gap-1">
-          {pill.muted ? null : <Icon aria-hidden="true" className="size-3.5" />}
-          {pill.label}
-        </span>
+        <span className="col-start-1 row-start-1">{pill.label}</span>
         {shapes.map((shape) => (
           <span
-            key={`${shape.icon} ${shape.label}`}
+            key={shape.label}
             aria-hidden="true"
             data-label={shape.label}
-            className={cn(
-              "invisible col-start-1 row-start-1 after:content-[attr(data-label)]",
-              shape.icon && "pl-4.5",
-            )}
+            className="invisible col-start-1 row-start-1 after:content-[attr(data-label)]"
           />
         ))}
       </span>
+    </Badge>
+  );
+}
+
+/** The second badge: the problem among the files, beside the usable ones. */
+function EpisodeProblemBadge({
+  episode,
+  t,
+}: {
+  episode: CollectionEpisode;
+  t: TranslateFn;
+}) {
+  const pill = episodeProblemPill(episode.mediaAvailability, t);
+  if (!pill) return null;
+  return (
+    <Badge
+      id={selectorId("series-overview-episode-problem", episode.id)}
+      tone={pill.tone}
+      className="rounded-full px-2.5"
+    >
+      {pill.label}
     </Badge>
   );
 }
@@ -155,10 +161,28 @@ function renderEpisodeQualityCell(
   episode: CollectionEpisode,
   queueItem: DownloadQueueItem | undefined,
   t: TranslateFn,
+  stacked: boolean,
 ) {
   return (
     <div className="flex flex-col items-center gap-1">
-      <EpisodeQualityBadge episode={episode} t={t} />
+      {stacked ? (
+        <>
+          <EpisodeQualityBadge episode={episode} t={t} />
+          {/* The table cell is narrower than the two badges. The problem badge hangs from the middle of the cell
+              with no width of its own, so it never moves the files badge. */}
+          {episodeProblemPill(episode.mediaAvailability, t) ? (
+            <div className="flex w-0 justify-center whitespace-nowrap">
+              <EpisodeProblemBadge episode={episode} t={t} />
+            </div>
+          ) : null}
+        </>
+      ) : (
+        // Reversed, so the files badge keeps the right edge of every row and the problem sits to its left.
+        <div className="flex flex-row-reverse flex-wrap items-center justify-center gap-1.5">
+          <EpisodeQualityBadge episode={episode} t={t} />
+          <EpisodeProblemBadge episode={episode} t={t} />
+        </div>
+      )}
       {queueItem ? <EpisodeQueueIndicator item={queueItem} /> : null}
     </div>
   );
@@ -414,7 +438,12 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   ) : null;
 
   const episodeTypeBadges = renderEpisodeTypeBadges(episode, t);
-  const qualityCell = renderEpisodeQualityCell(episode, queueItem, t);
+  const qualityCell = renderEpisodeQualityCell(
+    episode,
+    queueItem,
+    t,
+    !isMobile,
+  );
   // Dims a row's parts rather than the whole row, so the availability pill looks
   // the same on an unmonitored episode.
   const cardDimClass =
