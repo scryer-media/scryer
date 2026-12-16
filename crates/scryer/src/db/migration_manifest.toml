@@ -4715,18 +4715,18 @@ engine = "postgres"
 scope = "all"
 
 [[migration]]
-version = 380
+version = 381
 description = "job run outcome facts and transcode job"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0380_job_run_outcome_facts_and_transcode_job.sql"
+file = "migrations/0381_job_run_outcome_facts_and_transcode_job.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0380_job_run_outcome_facts_and_transcode_job.sql"
+file = "postgres/migrations/0381_job_run_outcome_facts_and_transcode_job.sql"
 engine = "postgres"
 scope = "all"
