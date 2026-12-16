@@ -7674,8 +7674,6 @@ const nl: LocaleDictionary = {
     "In een deel van de film vormen de basis- en verbeteringslaag van Dolby Vision geen paren.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Een Dolby Vision-laag kon niet worden samengevoegd zoals hij is gelezen.",
-  "transcoding.job.reason.scratchUnavailable":
-    "De tijdelijke transcodeermap van Scryer kon niet worden gebruikt.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Wacht op vrije ruimte in de tijdelijke transcodeermap van Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":

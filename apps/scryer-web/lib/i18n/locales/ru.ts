@@ -2210,8 +2210,6 @@ const ru: LocaleDictionary = {
     "В части фильма базовый слой и слой улучшения Dolby Vision не образуют пары.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Не удалось объединить слой Dolby Vision в прочитанном виде.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Не удалось использовать временную папку Scryer для перекодирования.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Ожидание свободного места во временной папке Scryer для перекодирования.",
   "transcoding.job.reason.passEnd.stopTimedOut":

@@ -7604,8 +7604,6 @@ const ro: LocaleDictionary = {
     "Într-o parte a filmului, straturile de bază și de îmbunătățire Dolby Vision nu formează perechi.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Un strat Dolby Vision nu a putut fi îmbinat așa cum a fost citit.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Folderul de lucru pentru transcodare al Scryer nu a putut fi folosit.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":

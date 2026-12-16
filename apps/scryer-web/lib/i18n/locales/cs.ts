@@ -4581,8 +4581,6 @@ const cs: LocaleDictionary = {
     "V části filmu se základní a rozšiřující vrstva Dolby Vision nepárují.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Vrstvu Dolby Vision nebylo možné sloučit tak, jak byla přečtena.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Pracovní složku Scryeru pro překódování nelze použít.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Čeká se na volné místo v pracovní složce Scryeru pro překódování.",
   "transcoding.job.reason.passEnd.stopTimedOut":

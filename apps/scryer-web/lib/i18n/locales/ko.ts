@@ -7586,8 +7586,6 @@ const ko: LocaleDictionary = {
     "본편의 한 부분에서 Dolby Vision 기본 레이어와 향상 레이어가 짝을 이루지 않습니다.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Dolby Vision 레이어를 읽은 그대로 병합할 수 없었습니다.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Scryer의 트랜스코딩 임시 폴더를 사용할 수 없습니다.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다.",
   "transcoding.job.reason.passEnd.stopTimedOut":

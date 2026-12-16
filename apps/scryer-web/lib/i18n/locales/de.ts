@@ -7801,8 +7801,6 @@ const de: LocaleDictionary = {
     "In einem Teil des Films passen Basis- und Erweiterungsschicht von Dolby Vision nicht zusammen.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Eine Dolby-Vision-Schicht konnte so, wie sie gelesen wurde, nicht zusammengeführt werden.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Der Scryer-Arbeitsordner für Transkodierungen konnte nicht verwendet werden.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Wartet auf freien Speicherplatz im Scryer-Arbeitsordner für Transkodierungen.",
   "transcoding.job.reason.passEnd.stopTimedOut":

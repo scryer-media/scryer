@@ -7533,8 +7533,6 @@ const pl: LocaleDictionary = {
     "W części filmu warstwy bazowa i rozszerzająca Dolby Vision nie tworzą par.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Nie udało się scalić warstwy Dolby Vision w odczytanej postaci.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Nie można użyć folderu roboczego transkodowania Scryera.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Oczekiwanie na wolne miejsce w folderze roboczym transkodowania Scryera.",
   "transcoding.job.reason.passEnd.stopTimedOut":

@@ -7327,8 +7327,6 @@ const en: LocaleDictionary = {
     "In a part of the film, the Dolby Vision base and enhancement layers do not pair up.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "A Dolby Vision layer could not be merged as read.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Scryer's transcode scratch folder could not be used.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Waiting for free space in Scryer's transcode scratch folder.",
   "transcoding.job.reason.passEnd.stopTimedOut":

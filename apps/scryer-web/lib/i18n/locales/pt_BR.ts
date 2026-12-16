@@ -7808,8 +7808,6 @@ const pt_BR: LocaleDictionary = {
     "Em uma parte do filme, as camadas base e de aprimoramento do Dolby Vision não formam pares.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Não foi possível mesclar uma camada Dolby Vision como foi lida.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Não foi possível usar a pasta temporária de transcodificação do Scryer.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Aguardando espaço livre na pasta temporária de transcodificação do Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":

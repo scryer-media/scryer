@@ -7325,8 +7325,6 @@ const tr: LocaleDictionary = {
     "Filmin bir kısmında Dolby Vision temel ve geliştirme katmanları eşleşmiyor.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Bir Dolby Vision katmanı okunduğu hâliyle birleştirilemedi.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Scryer'ın dönüştürme geçici klasörü kullanılamadı.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Scryer'ın dönüştürme geçici klasöründe boş alan bekleniyor.",
   "transcoding.job.reason.passEnd.stopTimedOut":

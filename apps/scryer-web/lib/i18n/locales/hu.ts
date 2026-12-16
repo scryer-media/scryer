@@ -7484,8 +7484,6 @@ const hu: LocaleDictionary = {
     "A film egyik részében a Dolby Vision alap- és bővítőrétege nem alkot párt.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Egy Dolby Vision réteget nem sikerült a beolvasott formájában egyesíteni.",
-  "transcoding.job.reason.scratchUnavailable":
-    "A Scryer átkódolási ideiglenes mappája nem használható.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Várakozás szabad helyre a Scryer átkódolási ideiglenes mappájában.",
   "transcoding.job.reason.passEnd.stopTimedOut":

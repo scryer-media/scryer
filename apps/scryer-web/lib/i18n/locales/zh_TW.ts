@@ -4289,8 +4289,6 @@ const zh_TW: LocaleDictionary = {
     "在正片的某個部分中，Dolby Vision 基礎層與增強層無法配對。",
   "transcoding.join.reason.appendDvLayerMalformed":
     "無法依讀取的原樣合併某個 Dolby Vision 層。",
-  "transcoding.job.reason.scratchUnavailable":
-    "無法使用 Scryer 的轉碼暫存資料夾。",
   "transcoding.job.reason.waitingForScratchSpace":
     "正在等待 Scryer 的轉碼暫存資料夾騰出可用空間。",
   "transcoding.job.reason.passEnd.stopTimedOut":

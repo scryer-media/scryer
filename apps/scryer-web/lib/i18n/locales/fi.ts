@@ -7432,8 +7432,6 @@ const fi: LocaleDictionary = {
     "Elokuvan osassa Dolby Visionin perus- ja parannuskerros eivät muodosta pareja.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Dolby Vision -kerrosta ei voitu yhdistää sellaisena kuin se luettiin.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Scryerin transkoodauksen työkansiota ei voitu käyttää.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Odotetaan vapaata tilaa Scryerin transkoodauksen työkansiossa.",
   "transcoding.job.reason.passEnd.stopTimedOut":

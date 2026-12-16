@@ -7806,8 +7806,6 @@ const it: LocaleDictionary = {
     "In una parte del film, i livelli base e di miglioramento del Dolby Vision non formano coppie.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Non è stato possibile unire un livello Dolby Vision così come è stato letto.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Impossibile usare la cartella temporanea di transcodifica di Scryer.",
   "transcoding.job.reason.waitingForScratchSpace":
     "In attesa di spazio libero nella cartella temporanea di transcodifica di Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":

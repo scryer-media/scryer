@@ -7464,8 +7464,6 @@ const sr: LocaleDictionary = {
     "У делу филма основни и побољшавајући слој Dolby Vision не чине парове.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Слој Dolby Vision није могао да се споји онако како је прочитан.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Радна фасцикла за транскодирање у Scryer-у није могла да се користи.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Чекање на слободан простор у радној фасцикли за транскодирање у Scryer-у.",
   "transcoding.job.reason.passEnd.stopTimedOut":

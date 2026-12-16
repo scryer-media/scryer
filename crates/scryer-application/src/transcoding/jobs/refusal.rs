@@ -69,8 +69,6 @@ pub const ASSEMBLY_FAILED: &str = "TRANSCODE_JOB_ASSEMBLY_FAILED";
 /// of the source's packets that differ and of the output packet found in
 /// their place.
 pub const OUTPUT_TRACK_MISMATCH: &str = "TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH";
-/// Scryer's scratch folder for transcodes could not be used.
-pub const SCRATCH_UNAVAILABLE: &str = "TRANSCODE_JOB_SCRATCH_UNAVAILABLE";
 /// Scryer's transcode scratch has less free space than the job writes
 /// next; the job waits for room instead of failing. The `availableBytes`
 /// and `requiredBytes` facts hold the figures.
@@ -300,7 +298,6 @@ pub const ALL: &[&str] = &[
     ASSEMBLY_UNAVAILABLE,
     ASSEMBLY_FAILED,
     OUTPUT_TRACK_MISMATCH,
-    SCRATCH_UNAVAILABLE,
     WAITING_FOR_SCRATCH_SPACE,
     PAUSED_BY_OPERATOR,
     PAUSED_BY_SCHEDULE,

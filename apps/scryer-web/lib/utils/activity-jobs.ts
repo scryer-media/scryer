@@ -636,8 +636,6 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE:
     "transcoding.job.reason.assemblyUnavailable",
   TRANSCODE_JOB_ASSEMBLY_FAILED: "transcoding.job.reason.assemblyFailed",
-  TRANSCODE_JOB_SCRATCH_UNAVAILABLE:
-    "transcoding.job.reason.scratchUnavailable",
   TRANSCODE_JOB_WAITING_FOR_FFMPEG_FIX:
     "transcoding.job.reason.waitingForFfmpegFix",
   TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE:

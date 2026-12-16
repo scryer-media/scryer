@@ -7452,8 +7452,6 @@ const da: LocaleDictionary = {
     "I en del af filmen passer Dolby Visions basislag og forbedringslag ikke sammen.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Et Dolby Vision-lag kunne ikke flettes, som det blev læst.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Scryers midlertidige mappe til transkodning kunne ikke bruges.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Venter på ledig plads i Scryers midlertidige mappe til transkodning.",
   "transcoding.job.reason.passEnd.stopTimedOut":

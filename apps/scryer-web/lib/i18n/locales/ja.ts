@@ -7746,8 +7746,6 @@ const ja: LocaleDictionary = {
     "本編の部分で、Dolby Vision のベースレイヤーとエンハンスメントレイヤーが対になっていません。",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Dolby Vision のレイヤーを読み取ったとおりに結合できませんでした。",
-  "transcoding.job.reason.scratchUnavailable":
-    "Scryer のトランスコード用一時フォルダーを使用できませんでした。",
   "transcoding.job.reason.waitingForScratchSpace":
     "Scryer のトランスコード用一時フォルダーの空き容量を待っています。",
   "transcoding.job.reason.passEnd.stopTimedOut":

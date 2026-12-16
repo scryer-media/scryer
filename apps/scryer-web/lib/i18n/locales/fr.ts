@@ -7860,8 +7860,6 @@ const fr: LocaleDictionary = {
     "Dans une partie du film, les couches de base et d'amélioration Dolby Vision ne s'apparient pas.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Une couche Dolby Vision n'a pas pu être fusionnée telle qu'elle a été lue.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Le dossier temporaire de transcodage de Scryer n'a pas pu être utilisé.",
   "transcoding.job.reason.waitingForScratchSpace":
     "En attente d'espace libre dans le dossier temporaire de transcodage de Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":

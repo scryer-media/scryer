@@ -7830,8 +7830,6 @@ const es: LocaleDictionary = {
     "En una parte de la película, las capas base y de mejora de Dolby Vision no se emparejan.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "No se pudo fusionar una capa de Dolby Vision tal como se leyó.",
-  "transcoding.job.reason.scratchUnavailable":
-    "No se pudo usar la carpeta temporal de transcodificación de Scryer.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Esperando espacio libre en la carpeta temporal de transcodificación de Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":

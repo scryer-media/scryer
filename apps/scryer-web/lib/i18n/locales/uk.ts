@@ -7468,8 +7468,6 @@ const uk: LocaleDictionary = {
     "У частині фільму базовий шар і шар покращення Dolby Vision не утворюють пар.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Не вдалося об'єднати шар Dolby Vision у прочитаному вигляді.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Не вдалося використати тимчасову папку транскодування Scryer.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Очікування вільного місця в тимчасовій папці транскодування Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":

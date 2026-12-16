@@ -7620,8 +7620,6 @@ const el: LocaleDictionary = {
     "Σε ένα μέρος της ταινίας, τα επίπεδα βάσης και βελτίωσης του Dolby Vision δεν ταιριάζουν μεταξύ τους.",
   "transcoding.join.reason.appendDvLayerMalformed":
     "Ένα επίπεδο Dolby Vision δεν μπόρεσε να συγχωνευθεί όπως διαβάστηκε.",
-  "transcoding.job.reason.scratchUnavailable":
-    "Ο προσωρινός φάκελος διακωδικοποίησης του Scryer δεν ήταν δυνατό να χρησιμοποιηθεί.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Αναμονή για ελεύθερο χώρο στον προσωρινό φάκελο διακωδικοποίησης του Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
