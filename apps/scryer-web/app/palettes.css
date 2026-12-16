@@ -824,7 +824,7 @@ html[data-palette="LIQUID_GLASS"] {
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
   --scry-muted: rgba(60, 60, 67, 0.62);
-  --glass-tint: rgba(255, 255, 255, 0.68);
+  --glass-tint: rgba(255, 255, 255, 0.6);
   --glass-tint-strong: rgba(255, 255, 255, 0.86);
   --glass-field: rgba(118, 118, 128, 0.12);
   --glass-edge: rgba(255, 255, 255, 0.85);
@@ -834,7 +834,25 @@ html[data-palette="LIQUID_GLASS"] {
   --glass-select: rgba(0, 0, 0, 0.08);
   --glass-blur: blur(28px) saturate(180%);
   --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 20px rgba(0, 0, 0, 0.05);
-  --glass-wallpaper: linear-gradient(180deg, #f3f3f6, #e8e8ed);
+  /* A soft colour field from the highlight colour and a warm counter-tone,
+     so the glass has something to blur. */
+  --glass-wallpaper:
+    radial-gradient(
+      70% 60% at 8% 0%,
+      rgba(var(--scry-accent-rgb), 0.3),
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 55% at 100% 100%,
+      rgba(255, 166, 102, 0.24),
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 40% at 70% 20%,
+      rgba(var(--scry-accent-rgb), 0.16),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #f3f3f6, #e8e8ed);
 }
 
 html.dark[data-palette="LIQUID_GLASS"] {
@@ -846,7 +864,7 @@ html.dark[data-palette="LIQUID_GLASS"] {
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
   --scry-muted: rgba(235, 235, 245, 0.6);
-  --glass-tint: rgba(40, 40, 44, 0.72);
+  --glass-tint: rgba(40, 40, 44, 0.6);
   --glass-tint-strong: rgba(30, 30, 34, 0.9);
   --glass-field: rgba(118, 118, 128, 0.24);
   --glass-edge: rgba(255, 255, 255, 0.08);
@@ -855,7 +873,23 @@ html.dark[data-palette="LIQUID_GLASS"] {
   --glass-hover: rgba(255, 255, 255, 0.07);
   --glass-select: rgba(255, 255, 255, 0.12);
   --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.22);
-  --glass-wallpaper: linear-gradient(180deg, #17171b, #0e0e11);
+  --glass-wallpaper:
+    radial-gradient(
+      70% 60% at 8% 0%,
+      rgba(var(--scry-accent-rgb), 0.55),
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 55% at 100% 100%,
+      rgba(255, 150, 90, 0.24),
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 40% at 70% 20%,
+      rgba(var(--scry-accent-rgb), 0.3),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #17171b, #0e0e11);
 }
 
 html[data-palette="LIQUID_GLASS"] {
@@ -1255,5 +1289,46 @@ html[data-palette="LIQUID_GLASS"] [data-slot="gutter-panel-more"] {
 html[data-palette="LIQUID_GLASS"] [data-slot="gutter-panel-more"] svg {
   width: 18px;
   height: 18px;
+  stroke-width: 2.5;
+}
+
+/* Dialogs are large glass sheets: round, with a light dimming behind them
+   and a round close button, the way macOS alerts and sheets look. */
+html[data-palette="LIQUID_GLASS"] [data-slot="dialog-overlay"] {
+  background: rgba(0, 0, 0, 0.22);
+  -webkit-backdrop-filter: blur(6px) saturate(120%);
+  backdrop-filter: blur(6px) saturate(120%);
+}
+
+html.dark[data-palette="LIQUID_GLASS"] [data-slot="dialog-overlay"] {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="dialog-content"] {
+  border-radius: 28px !important;
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="dialog-close"] {
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--glass-field);
+  opacity: 1;
+  color: var(--scry-muted);
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="dialog-close"]:hover {
+  background: var(--glass-select);
+  color: var(--scry-ink);
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="dialog-close"] svg {
+  width: 14px;
+  height: 14px;
   stroke-width: 2.5;
 }
