@@ -7307,8 +7307,7 @@ const hu: LocaleDictionary = {
   "activity.jobs.resume": "Folytatás",
   "activity.jobs.cancel": "Megszakítás",
   "activity.jobs.controlFailed": "Nem sikerült módosítani a feladatot.",
-  "activity.jobs.retryFailed":
-    "A feladatot nem sikerült újrapróbálni.",
+  "activity.jobs.retryFailed": "A feladatot nem sikerült újrapróbálni.",
   "activity.jobs.services.title": "Háttérszolgáltatások",
   "activity.jobs.services.wantedWalk": "Keresettek bejárása",
   "activity.jobs.services.titleHydration": "Címmetaadatok",
@@ -7433,10 +7432,8 @@ const hu: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "alsó félkép először",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Várakozás szabad helyre a Scryer átkódolási ideiglenes mappájában: {{available}} szabad, {{required}} szükséges.",
-  "transcoding.job.reason.notFound":
-    "Az átkódolási feladat már nem létezik.",
-  "transcoding.job.reason.mediaFileNotFound":
-    "A médiafájl már nem létezik.",
+  "transcoding.job.reason.notFound": "Az átkódolási feladat már nem létezik.",
+  "transcoding.job.reason.mediaFileNotFound": "A médiafájl már nem létezik.",
   "transcoding.job.reason.profileNotFound":
     "Az átkódolási profil már nem létezik.",
   "transcoding.job.reason.alreadyQueued":
@@ -7563,13 +7560,13 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "A lemez filmje Dolby Visiont tartalmaz, amelyet nem lehetett átvinni a filmfájlba: a rétegeit nem lehetett egyesíteni, vagy az átkódolási profil csak a hangot alakítja át. Nem készült filmfájl. A lemez változatlan maradt.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Ennek a fájlnak a Dolby Visionje nem vihető át AV1 kódolásba. Csak a HEVC-ben lévő 7-es és 8-as Dolby Vision profil vihető át. Válasszon olyan átkódolási profilt, amely megtartja a HDR-t, és elhagyja a Dolby Visiont.",
+    "Ennek a fájlnak a Dolby Visionje nem vihető át ebbe a kódolásba. A HEVC-ben lévő 7-es és 8-as Dolby Vision profil AV1-be vagy HEVC-be vihető át, az 5-ös profil csak HEVC-be. Válasszon olyan átkódolási profilt, amely megtartja a HDR-t, és elhagyja a Dolby Visiont.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Ez a fájl Dolby Visiont tartalmaz, amelyet csak SVT-AV1-gyel vagy libaommal készült 10 bites AV1 kódolás képes megőrizni, az átkódolási profil beállításai pedig ezt kizárják.",
+    "Ez a fájl Dolby Visiont tartalmaz, amelyet csak 10 bites szoftveres kódolás képes megőrizni (AV1-hez SVT-AV1 vagy libaom, HEVC-hez x265), az átkódolási profil beállításai pedig ezt kizárják.",
   "transcoding.job.reason.dolbyVisionLost":
     "Az átkódolás elvesztette a forrás Dolby Visionjét, ezért nem került be a könyvtárba.",
   "transcoding.job.reason.guardDolbyVision":
-    "A kódoló nem tud Dolby Visiont írni: csak az SVT-AV1 és a libaom írja, 10 biten.",
+    "A kódoló nem tud Dolby Visiont írni: csak az SVT-AV1, a libaom és az x265 írja, 10 biten.",
   "transcoding.job.phase.encoding": "Kódolás",
   "transcoding.job.phase.assembling": "Darabok összefűzése",
   "transcoding.job.phase.placing": "Ellenőrzés és elhelyezés",
@@ -15189,7 +15186,7 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "A lemez filmje Dolby Visiont tartalmaz, de a Scryer nem tudja megállapítani, melyik stream hordozza, ezért a lemez nem lett átmásolva. Ellenőrizze a Kézi importálásban.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "A lemez filmje Dolby Visiont tartalmaz, és a cím átkódolási profilja elveszítené: csak a hangot alakítja át, vagy olyan beállításokkal kódolja a videót, amelyek nem tudják megőrizni a Dolby Visiont. Válasszon olyan átkódolási profilt, amely 10 bites AV1-et kódol SVT-AV1-gyel vagy libaommal, vagy olyat, amely csak másol, vagy ellenőrizze a Kézi importálásban.",
+    "A lemez filmje Dolby Visiont tartalmaz, és a cím átkódolási profilja elveszítené: csak a hangot alakítja át, vagy olyan beállításokkal kódolja a videót, amelyek nem tudják megőrizni a Dolby Visiont. Válasszon olyan átkódolási profilt, amely 10 bites AV1-et kódol SVT-AV1-gyel vagy libaommal, vagy 10 bites HEVC-t x265-tel, vagy olyat, amely csak másol, vagy ellenőrizze a kézi importálásban.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Ennek a címnek nincs ilyen minőségi profilja, vagy ki van kapcsolva ennél a címnél.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15486,24 +15483,17 @@ const hu: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-átkódolás",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "A Scryeren kívül készült kódolás",
-  "transcoding.queue.action":
-    "Átkódolás",
-  "transcoding.queue.title":
-    "Fájl átkódolása",
+  "transcoding.queue.action": "Átkódolás",
+  "transcoding.queue.title": "Fájl átkódolása",
   "transcoding.queue.description":
     "A Scryer a választott profillal kódolja ezt a fájlt, és megtartja mellette az eredetit, hacsak nem választja a cseréjét.",
-  "transcoding.queue.pickProfile":
-    "Válasszon profilt",
-  "transcoding.queue.replace":
-    "Az eredeti cseréje",
+  "transcoding.queue.pickProfile": "Válasszon profilt",
+  "transcoding.queue.replace": "Az eredeti cseréje",
   "transcoding.queue.replaceHelp":
     "Az eredeti eltávolításra kerül, amint a kódolt fájl a könyvtárban van, a lomtár beállítása szerint.",
-  "transcoding.queue.queued":
-    "Átkódolásra sorba állítva.",
-  "transcoding.queue.failed":
-    "Az átkódolást nem sikerült sorba állítani.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Eredeti lecserélve",
+  "transcoding.queue.queued": "Átkódolásra sorba állítva.",
+  "transcoding.queue.failed": "Az átkódolást nem sikerült sorba állítani.",
+  "transcoding.mediaInfo.originalReplaced": "Eredeti lecserélve",
   "transcoding.mediaInfo.originalReplacedHelp":
     "A fájlt, amelyből ez a kódolás készült, azóta frissítették, lecserélték vagy törölték.",
   "transcoding.mediaInfo.sourceFile": "Forrásfájl",

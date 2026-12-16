@@ -7259,8 +7259,7 @@ const fi: LocaleDictionary = {
   "activity.jobs.resume": "Jatka",
   "activity.jobs.cancel": "Peruuta",
   "activity.jobs.controlFailed": "Tehtävää ei voitu muuttaa.",
-  "activity.jobs.retryFailed":
-    "Työtä ei voitu yrittää uudelleen.",
+  "activity.jobs.retryFailed": "Työtä ei voitu yrittää uudelleen.",
   "activity.jobs.services.title": "Taustapalvelut",
   "activity.jobs.services.wantedWalk": "Haluttujen hakukierros",
   "activity.jobs.services.titleHydration": "Nimikkeiden metatiedot",
@@ -7382,10 +7381,8 @@ const fi: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "alakenttä ensin",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Odotetaan vapaata tilaa Scryerin transkoodauksen työkansiossa: vapaana {{available}}, tarvitaan {{required}}.",
-  "transcoding.job.reason.notFound":
-    "Transkoodaustyötä ei enää ole.",
-  "transcoding.job.reason.mediaFileNotFound":
-    "Mediatiedostoa ei enää ole.",
+  "transcoding.job.reason.notFound": "Transkoodaustyötä ei enää ole.",
+  "transcoding.job.reason.mediaFileNotFound": "Mediatiedostoa ei enää ole.",
   "transcoding.job.reason.profileNotFound":
     "Transkoodausprofiilia ei enää ole.",
   "transcoding.job.reason.alreadyQueued":
@@ -7511,13 +7508,13 @@ const fi: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Levyn elokuvassa on Dolby Vision, jota ei voitu siirtää elokuvatiedostoon: sen kerroksia ei voitu yhdistää, tai transkoodausprofiili muuntaa vain äänen. Elokuvatiedostoa ei tehty. Levy jätettiin ennalleen.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Tämän tiedoston Dolby Visionia ei voi siirtää AV1-koodaukseen. Vain HEVC:n Dolby Vision -profiilit 7 ja 8 voi siirtää. Valitse transkoodausprofiili, joka säilyttää HDR:n ja jättää Dolby Visionin pois.",
+    "Tämän tiedoston Dolby Visionia ei voi siirtää tähän koodaukseen. HEVC:n Dolby Vision -profiilit 7 ja 8 voi siirtää AV1- tai HEVC-koodaukseen, profiilin 5 vain HEVC-koodaukseen. Valitse transkoodausprofiili, joka säilyttää HDR:n ja jättää Dolby Visionin pois.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Tässä tiedostossa on Dolby Vision, jonka vain SVT-AV1:llä tai libaomilla tehty 10-bittinen AV1-koodaus voi säilyttää, ja transkoodausprofiilin asetukset estävät sen.",
+    "Tässä tiedostossa on Dolby Vision, jonka vain 10-bittinen ohjelmistokoodaus voi säilyttää (SVT-AV1 tai libaom AV1:lle, x265 HEVC:lle), ja transkoodausprofiilin asetukset estävät sen.",
   "transcoding.job.reason.dolbyVisionLost":
     "Transkoodaus menetti lähteen Dolby Visionin, joten sitä ei lisätty kirjastoon.",
   "transcoding.job.reason.guardDolbyVision":
-    "Kooderi ei voi kirjoittaa Dolby Visionia: vain SVT-AV1 ja libaom kirjoittavat sitä, 10-bittisenä.",
+    "Kooderi ei voi kirjoittaa Dolby Visionia: vain SVT-AV1, libaom ja x265 kirjoittavat sitä, 10-bittisenä.",
   "transcoding.job.phase.encoding": "Koodataan",
   "transcoding.job.phase.assembling": "Yhdistetään osia",
   "transcoding.job.phase.placing": "Varmistetaan ja sijoitetaan",
@@ -15129,7 +15126,7 @@ const fi: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Tämän levyn elokuvassa on Dolby Vision, mutta Scryer ei pysty päättelemään, mikä virta sitä kantaa, joten levyä ei kopioitu. Tarkista se Manuaalisessa tuonnissa.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Tämän levyn elokuvassa on Dolby Vision, ja nimikkeen transkoodausprofiili menettäisi sen: se muuntaa vain äänen tai koodaa videon asetuksilla, jotka eivät voi säilyttää Dolby Visionia. Valitse transkoodausprofiili, joka koodaa 10-bittistä AV1:tä SVT-AV1:llä tai libaomilla, tai sellainen, joka vain kopioi, tai tarkista levy Manuaalisessa tuonnissa.",
+    "Tämän levyn elokuvassa on Dolby Vision, ja nimikkeen transkoodausprofiili menettäisi sen: se muuntaa vain äänen tai koodaa videon asetuksilla, jotka eivät voi säilyttää Dolby Visionia. Valitse transkoodausprofiili, joka koodaa 10-bittistä AV1:tä SVT-AV1:llä tai libaomilla tai 10-bittistä HEVC:tä x265:llä, tai sellainen, joka vain kopioi, tai tarkista se manuaalisessa tuonnissa.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tällä nimikkeellä ei ole kyseistä laatuprofiilia, tai se on kytketty pois tältä nimikkeeltä.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15425,24 +15422,17 @@ const fi: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryerin transkoodaus",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Scryerin ulkopuolella tehty koodaus",
-  "transcoding.queue.action":
-    "Transkoodaa",
-  "transcoding.queue.title":
-    "Transkoodaa tämä tiedosto",
+  "transcoding.queue.action": "Transkoodaa",
+  "transcoding.queue.title": "Transkoodaa tämä tiedosto",
   "transcoding.queue.description":
     "Scryer koodaa tämän tiedoston valitsemallasi profiililla ja säilyttää alkuperäisen sen vieressä, ellet valitse sen korvaamista.",
-  "transcoding.queue.pickProfile":
-    "Valitse profiili",
-  "transcoding.queue.replace":
-    "Korvaa alkuperäinen",
+  "transcoding.queue.pickProfile": "Valitse profiili",
+  "transcoding.queue.replace": "Korvaa alkuperäinen",
   "transcoding.queue.replaceHelp":
     "Alkuperäinen poistetaan, kun koodattu tiedosto on kirjastossa, roskakoriasetuksen mukaisesti.",
-  "transcoding.queue.queued":
-    "Jonossa transkoodattavaksi.",
-  "transcoding.queue.failed":
-    "Transkoodausta ei voitu lisätä jonoon.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Alkuperäinen korvattu",
+  "transcoding.queue.queued": "Jonossa transkoodattavaksi.",
+  "transcoding.queue.failed": "Transkoodausta ei voitu lisätä jonoon.",
+  "transcoding.mediaInfo.originalReplaced": "Alkuperäinen korvattu",
   "transcoding.mediaInfo.originalReplacedHelp":
     "Tiedosto, josta tämä koodaus tehtiin, on sittemmin päivitetty, korvattu tai poistettu.",
   "transcoding.mediaInfo.sourceFile": "Lähdetiedosto",

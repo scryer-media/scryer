@@ -7293,8 +7293,7 @@ const sr: LocaleDictionary = {
   "activity.jobs.resume": "Настави",
   "activity.jobs.cancel": "Откажи",
   "activity.jobs.controlFailed": "Посао није могао да се промени.",
-  "activity.jobs.retryFailed":
-    "Задатак није могао поново да се покуша.",
+  "activity.jobs.retryFailed": "Задатак није могао поново да се покуша.",
   "activity.jobs.services.title": "Позадински сервиси",
   "activity.jobs.services.wantedWalk": "Обилазак тражених",
   "activity.jobs.services.titleHydration": "Метаподаци наслова",
@@ -7414,8 +7413,7 @@ const sr: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "прво доње поље",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Чекање на слободан простор у радној фасцикли за транскодирање у Scryer-у: слободно {{available}}, потребно {{required}}.",
-  "transcoding.job.reason.notFound":
-    "Задатак транскодирања више не постоји.",
+  "transcoding.job.reason.notFound": "Задатак транскодирања више не постоји.",
   "transcoding.job.reason.mediaFileNotFound":
     "Медијска датотека више не постоји.",
   "transcoding.job.reason.profileNotFound":
@@ -7541,13 +7539,13 @@ const sr: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Филм са диска има Dolby Vision који није могао да се пренесе у датотеку филма: његови слојеви нису могли да се споје или профил транскодирања претвара само звук. Датотека филма није направљена. Диск је остао какав је био.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Dolby Vision ове датотеке не може да се пренесе у AV1 кодирање. То могу само Dolby Vision профили 7 и 8 у HEVC-у. Изаберите профил транскодирања који задржава HDR и одбацује Dolby Vision.",
+    "Dolby Vision ове датотеке не може да се пренесе у ово кодирање. Dolby Vision профили 7 и 8 у HEVC-у могу да се пренесу у AV1 или HEVC, а профил 5 само у HEVC. Изаберите профил транскодирања који задржава HDR и одбацује Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Ова датотека има Dolby Vision, који може да пренесе само 10-битно AV1 кодирање помоћу SVT-AV1 или libaom, а подешавања профила транскодирања то искључују.",
+    "Ова датотека има Dolby Vision, који може да пренесе само 10-битно софтверско кодирање (SVT-AV1 или libaom за AV1, x265 за HEVC), а подешавања профила транскодирања то искључују.",
   "transcoding.job.reason.dolbyVisionLost":
     "Транскодирање је изгубило Dolby Vision из извора, па није додато у библиотеку.",
   "transcoding.job.reason.guardDolbyVision":
-    "Кодер не може да пише Dolby Vision: пишу га само SVT-AV1 и libaom, у 10 бита.",
+    "Кодер не може да упише Dolby Vision: уписују га само SVT-AV1, libaom и x265, у 10 бита.",
   "transcoding.job.phase.encoding": "Кодирање",
   "transcoding.job.phase.assembling": "Спајање делова",
   "transcoding.job.phase.placing": "Провера и смештање",
@@ -15193,7 +15191,7 @@ const sr: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Филм са овог диска има Dolby Vision, али Scryer не може да утврди који ток га носи, па диск није копиран. Прегледајте га у Ручном увозу.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Филм са овог диска има Dolby Vision, а профил транскодирања наслова би га изгубио: претвара само звук или кодира видео подешавањима која не могу да пренесу Dolby Vision. Изаберите профил транскодирања који кодира 10-битни AV1 помоћу SVT-AV1 или libaom, или профил који само копира, или прегледајте диск у Ручном увозу.",
+    "Филм на овом диску има Dolby Vision, а профил транскодирања наслова би га изгубио: претвара само звук или кодира видео подешавањима која не могу да пренесу Dolby Vision. Изаберите профил транскодирања који кодира 10-битни AV1 помоћу SVT-AV1 или libaom или 10-битни HEVC помоћу x265, или профил који само копира, или прегледајте га у ручном увозу.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Овај наслов нема тај профил квалитета или је он искључен за овај наслов.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15486,24 +15484,17 @@ const sr: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer транскодирање",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Кодирање направљено ван Scryer-а",
-  "transcoding.queue.action":
-    "Транскодирај",
-  "transcoding.queue.title":
-    "Транскодирај ову датотеку",
+  "transcoding.queue.action": "Транскодирај",
+  "transcoding.queue.title": "Транскодирај ову датотеку",
   "transcoding.queue.description":
     "Scryer кодира ову датотеку изабраним профилом и задржава оригинал поред ње, осим ако не изаберете да га замените.",
-  "transcoding.queue.pickProfile":
-    "Изаберите профил",
-  "transcoding.queue.replace":
-    "Замени оригинал",
+  "transcoding.queue.pickProfile": "Изаберите профил",
+  "transcoding.queue.replace": "Замени оригинал",
   "transcoding.queue.replaceHelp":
     "Оригинал се уклања када кодирана датотека буде у библиотеци, према подешавању корпе за отпатке.",
-  "transcoding.queue.queued":
-    "Стављено у ред за транскодирање.",
-  "transcoding.queue.failed":
-    "Транскодирање није могло да се стави у ред.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Оригинал замењен",
+  "transcoding.queue.queued": "Стављено у ред за транскодирање.",
+  "transcoding.queue.failed": "Транскодирање није могло да се стави у ред.",
+  "transcoding.mediaInfo.originalReplaced": "Оригинал замењен",
   "transcoding.mediaInfo.originalReplacedHelp":
     "Датотека од које је направљено ово кодирање од тада је побољшана, замењена или обрисана.",
   "transcoding.mediaInfo.sourceFile": "Изворна датотека",

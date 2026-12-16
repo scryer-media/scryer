@@ -7296,8 +7296,7 @@ const uk: LocaleDictionary = {
   "activity.jobs.resume": "Продовжити",
   "activity.jobs.cancel": "Скасувати",
   "activity.jobs.controlFailed": "Не вдалося змінити завдання.",
-  "activity.jobs.retryFailed":
-    "Не вдалося повторити завдання.",
+  "activity.jobs.retryFailed": "Не вдалося повторити завдання.",
   "activity.jobs.services.title": "Фонові служби",
   "activity.jobs.services.wantedWalk": "Прохід бажаного",
   "activity.jobs.services.titleHydration": "Метадані тайтлів",
@@ -7418,10 +7417,8 @@ const uk: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "спочатку нижнє поле",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Очікування вільного місця в тимчасовій папці транскодування Scryer: вільно {{available}}, потрібно {{required}}.",
-  "transcoding.job.reason.notFound":
-    "Завдання транскодування більше не існує.",
-  "transcoding.job.reason.mediaFileNotFound":
-    "Медіафайл більше не існує.",
+  "transcoding.job.reason.notFound": "Завдання транскодування більше не існує.",
+  "transcoding.job.reason.mediaFileNotFound": "Медіафайл більше не існує.",
   "transcoding.job.reason.profileNotFound":
     "Профіль транскодування більше не існує.",
   "transcoding.job.reason.alreadyQueued":
@@ -7547,13 +7544,13 @@ const uk: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Фільм із диска має Dolby Vision, який не вдалося перенести у файл фільму: його шари не вдалося об'єднати або профіль перекодування перетворює лише аудіо. Файл фільму не створено. Диск залишено без змін.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Dolby Vision цього файлу не можна перенести в кодування AV1. Це можливо лише для профілів Dolby Vision 7 і 8 у HEVC. Виберіть профіль перекодування, який зберігає HDR і відкидає Dolby Vision.",
+    "Dolby Vision цього файлу не можна перенести в це кодування. Профілі Dolby Vision 7 і 8 у HEVC можна перенести в AV1 або HEVC, а профіль 5 — лише в HEVC. Виберіть профіль перекодування, який зберігає HDR і відкидає Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Цей файл має Dolby Vision, який може перенести лише 10-бітне кодування AV1 через SVT-AV1 або libaom, а налаштування профілю перекодування це виключають.",
+    "Цей файл має Dolby Vision, який може перенести лише 10-бітне програмне кодування (SVT-AV1 або libaom для AV1, x265 для HEVC), а налаштування профілю перекодування це виключають.",
   "transcoding.job.reason.dolbyVisionLost":
     "Перекодування втратило Dolby Vision джерела, тому його не додано до бібліотеки.",
   "transcoding.job.reason.guardDolbyVision":
-    "Кодувальник не може записувати Dolby Vision: його записують лише SVT-AV1 і libaom, у 10 бітах.",
+    "Кодувальник не може записати Dolby Vision: його записують лише SVT-AV1, libaom і x265, у 10 бітах.",
   "transcoding.job.phase.encoding": "Кодування",
   "transcoding.job.phase.assembling": "Об'єднання частин",
   "transcoding.job.phase.placing": "Перевірка й розміщення",
@@ -15211,7 +15208,7 @@ const uk: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Фільм цього диска має Dolby Vision, але Scryer не може визначити, який потік його несе, тому диск не скопійовано. Перегляньте його в Ручному імпорті.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Фільм цього диска має Dolby Vision, і профіль перекодування тайтлу втратив би його: він перетворює лише аудіо або кодує відео з налаштуваннями, які не можуть перенести Dolby Vision. Виберіть профіль перекодування, що кодує 10-бітний AV1 через SVT-AV1 або libaom, або такий, що лише копіює, або перегляньте диск у Ручному імпорті.",
+    "Фільм на цьому диску має Dolby Vision, і профіль перекодування тайтла його втратить: він перетворює лише звук або кодує відео з налаштуваннями, які не переносять Dolby Vision. Виберіть профіль перекодування, який кодує 10-бітний AV1 через SVT-AV1 або libaom чи 10-бітний HEVC через x265, або такий, що лише копіює, або перегляньте його в ручному імпорті.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Цей тайтл не має такого профілю якості, або його для цього тайтлу вимкнено.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15505,24 +15502,17 @@ const uk: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Перекодування Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Кодування, зроблене поза Scryer",
-  "transcoding.queue.action":
-    "Транскодувати",
-  "transcoding.queue.title":
-    "Транскодувати цей файл",
+  "transcoding.queue.action": "Транскодувати",
+  "transcoding.queue.title": "Транскодувати цей файл",
   "transcoding.queue.description":
     "Scryer кодує цей файл вибраним профілем і залишає оригінал поруч, якщо ви не виберете його заміну.",
-  "transcoding.queue.pickProfile":
-    "Виберіть профіль",
-  "transcoding.queue.replace":
-    "Замінити оригінал",
+  "transcoding.queue.pickProfile": "Виберіть профіль",
+  "transcoding.queue.replace": "Замінити оригінал",
   "transcoding.queue.replaceHelp":
     "Оригінал вилучається, щойно закодований файл опиниться в бібліотеці, згідно з налаштуванням кошика.",
-  "transcoding.queue.queued":
-    "Поставлено в чергу на транскодування.",
-  "transcoding.queue.failed":
-    "Не вдалося поставити транскодування в чергу.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Оригінал замінено",
+  "transcoding.queue.queued": "Поставлено в чергу на транскодування.",
+  "transcoding.queue.failed": "Не вдалося поставити транскодування в чергу.",
+  "transcoding.mediaInfo.originalReplaced": "Оригінал замінено",
   "transcoding.mediaInfo.originalReplacedHelp":
     "Файл, з якого зроблено це кодування, відтоді покращено, замінено або видалено.",
   "transcoding.mediaInfo.sourceFile": "Вихідний файл",

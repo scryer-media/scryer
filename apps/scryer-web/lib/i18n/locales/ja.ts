@@ -7572,8 +7572,7 @@ const ja: LocaleDictionary = {
   "activity.jobs.resume": "再開",
   "activity.jobs.cancel": "キャンセル",
   "activity.jobs.controlFailed": "ジョブを変更できませんでした。",
-  "activity.jobs.retryFailed":
-    "ジョブを再試行できませんでした。",
+  "activity.jobs.retryFailed": "ジョブを再試行できませんでした。",
   "activity.jobs.services.title": "バックグラウンドサービス",
   "activity.jobs.services.wantedWalk": "ウォンテッドの巡回",
   "activity.jobs.services.titleHydration": "タイトルのメタデータ",
@@ -7695,8 +7694,7 @@ const ja: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "ボトムフィールドファースト",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Scryer のトランスコード用一時フォルダーの空き容量を待っています: 空き {{available}}、必要 {{required}}。",
-  "transcoding.job.reason.notFound":
-    "トランスコードジョブはもう存在しません。",
+  "transcoding.job.reason.notFound": "トランスコードジョブはもう存在しません。",
   "transcoding.job.reason.mediaFileNotFound":
     "メディアファイルはもう存在しません。",
   "transcoding.job.reason.profileNotFound":
@@ -7823,13 +7821,13 @@ const ja: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "ディスクの本編の Dolby Vision を動画ファイルに引き継げませんでした。レイヤーを結合できなかったか、トランスコードプロファイルが音声のみを変換します。動画ファイルは作成されませんでした。ディスクはそのままです。",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "このファイルの Dolby Vision は AV1 エンコードに引き継げません。引き継げるのは HEVC の Dolby Vision プロファイル 7 と 8 だけです。HDR を保持して Dolby Vision を破棄するトランスコードプロファイルを選んでください。",
+    "このファイルの Dolby Vision はこのエンコードに引き継げません。HEVC の Dolby Vision プロファイル 7 と 8 は AV1 にも HEVC にも引き継げますが、プロファイル 5 は HEVC にのみ引き継げます。HDR を保持して Dolby Vision を破棄するトランスコードプロファイルを選んでください。",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "このファイルには Dolby Vision があり、引き継げるのは SVT-AV1 または libaom による 10 ビット AV1 エンコードだけですが、トランスコードプロファイルの設定ではそれができません。",
+    "このファイルには Dolby Vision があり、引き継げるのは 10 ビットのソフトウェアエンコード (AV1 は SVT-AV1 または libaom、HEVC は x265) だけですが、トランスコードプロファイルの設定がそれを除外しています。",
   "transcoding.job.reason.dolbyVisionLost":
     "トランスコード結果でソースの Dolby Vision が失われたため、ライブラリに追加しませんでした。",
   "transcoding.job.reason.guardDolbyVision":
-    "エンコーダーは Dolby Vision を書き出せません。書き出せるのは SVT-AV1 と libaom のみで、10 ビットに限ります。",
+    "エンコーダーは Dolby Vision を書き出せません。書き出せるのは SVT-AV1、libaom、x265 のみで、10 ビットに限ります。",
   "transcoding.job.phase.encoding": "エンコード中",
   "transcoding.job.phase.assembling": "部分を結合中",
   "transcoding.job.phase.placing": "検証して配置中",
@@ -15163,7 +15161,7 @@ const ja: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "このディスクの本編は Dolby Vision ですが、どのストリームがそれを運んでいるか Scryer が判断できないため、ディスクはコピーされませんでした。手動インポートで確認してください。",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "このディスクの本編は Dolby Vision ですが、タイトルのトランスコードプロファイルでは失われます。音声のみを変換するか、Dolby Vision を引き継げない設定で映像をエンコードするためです。SVT-AV1 または libaom で 10 ビット AV1 にエンコードするトランスコードプロファイルか、コピーのみのものを選ぶか、手動インポートで確認してください。",
+    "このディスクの本編は Dolby Vision ですが、タイトルのトランスコードプロファイルでは失われます。音声のみを変換するか、Dolby Vision を引き継げない設定で映像をエンコードするためです。SVT-AV1 または libaom で 10 ビット AV1 に、または x265 で 10 ビット HEVC にエンコードするトランスコードプロファイルか、コピーのみのものを選ぶか、手動インポートで確認してください。",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "このダウンロードの別のタイトルが、このインポート用にすでに動画ファイルへ変換されています。この選択は使用されませんでした。その変換が終わるのを待つか取り消してから、もう一度選択してください。",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -15460,24 +15458,17 @@ const ja: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "作成元",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer のトランスコード",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Scryer 外で作成したエンコード",
-  "transcoding.queue.action":
-    "トランスコード",
-  "transcoding.queue.title":
-    "このファイルをトランスコード",
+  "transcoding.queue.action": "トランスコード",
+  "transcoding.queue.title": "このファイルをトランスコード",
   "transcoding.queue.description":
     "Scryer は選んだプロファイルでこのファイルをエンコードし、置き換えを選ばない限り元のファイルを横に残します。",
-  "transcoding.queue.pickProfile":
-    "プロファイルを選択",
-  "transcoding.queue.replace":
-    "元のファイルを置き換える",
+  "transcoding.queue.pickProfile": "プロファイルを選択",
+  "transcoding.queue.replace": "元のファイルを置き換える",
   "transcoding.queue.replaceHelp":
     "エンコード結果がライブラリに入った時点で、ごみ箱の設定に従って元のファイルを削除します。",
-  "transcoding.queue.queued":
-    "トランスコードのキューに入れました。",
-  "transcoding.queue.failed":
-    "トランスコードをキューに入れられませんでした。",
-  "transcoding.mediaInfo.originalReplaced":
-    "元のファイルは置き換え済み",
+  "transcoding.queue.queued": "トランスコードのキューに入れました。",
+  "transcoding.queue.failed": "トランスコードをキューに入れられませんでした。",
+  "transcoding.mediaInfo.originalReplaced": "元のファイルは置き換え済み",
   "transcoding.mediaInfo.originalReplacedHelp":
     "このエンコードの元になったファイルは、その後アップグレード、置き換え、または削除されました。",
   "transcoding.mediaInfo.sourceFile": "元のファイル",

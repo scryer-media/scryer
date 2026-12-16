@@ -7157,8 +7157,7 @@ const en: LocaleDictionary = {
   "activity.jobs.resume": "Resume",
   "activity.jobs.cancel": "Cancel",
   "activity.jobs.controlFailed": "Could not change the job.",
-  "activity.jobs.retryFailed":
-    "Could not retry the job.",
+  "activity.jobs.retryFailed": "Could not retry the job.",
   "activity.jobs.services.title": "Background services",
   "activity.jobs.services.wantedWalk": "Wanted walk",
   "activity.jobs.services.titleHydration": "Title metadata",
@@ -7277,8 +7276,7 @@ const en: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "bottom field first",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Waiting for free space in Scryer's transcode scratch folder: {{available}} free, {{required}} needed.",
-  "transcoding.job.reason.notFound":
-    "The transcode job no longer exists.",
+  "transcoding.job.reason.notFound": "The transcode job no longer exists.",
   "transcoding.job.reason.mediaFileNotFound":
     "The media file no longer exists.",
   "transcoding.job.reason.profileNotFound":
@@ -7403,13 +7401,13 @@ const en: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "The disc's film has Dolby Vision that could not be carried into the movie file: its layers could not be joined, or the transcode profile converts only the audio. No movie file was made. The disc was left as it was.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "This file's Dolby Vision cannot be carried into an AV1 encode. Only Dolby Vision profiles 7 and 8 in HEVC can. Choose a transcode profile that keeps HDR and drops Dolby Vision.",
+    "This file's Dolby Vision cannot be carried into this encode. Dolby Vision profiles 7 and 8 in HEVC can be carried into AV1 or HEVC, and profile 5 only into HEVC. Choose a transcode profile that keeps HDR and drops Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "This file has Dolby Vision, which only a 10-bit AV1 encode by SVT-AV1 or libaom carries, and the transcode profile's settings rule that out.",
+    "This file has Dolby Vision, which only a 10-bit software encode carries (SVT-AV1 or libaom for AV1, x265 for HEVC), and the transcode profile's settings rule that out.",
   "transcoding.job.reason.dolbyVisionLost":
     "The transcode lost the source's Dolby Vision, so it was not added to the library.",
   "transcoding.job.reason.guardDolbyVision":
-    "The encoder cannot write Dolby Vision: only SVT-AV1 and libaom write it, at 10 bits.",
+    "The encoder cannot write Dolby Vision: only SVT-AV1, libaom and x265 write it, at 10 bits.",
   "transcoding.job.phase.encoding": "Encoding",
   "transcoding.job.phase.assembling": "Joining pieces",
   "transcoding.job.phase.placing": "Verifying and placing",
@@ -14872,7 +14870,7 @@ const en: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "This disc's film has Dolby Vision, but Scryer cannot tell which stream carries it, so the disc was not copied. Review it in Manual Import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "This disc's film has Dolby Vision, and the title's transcode profile would lose it: it converts only the audio, or it encodes the video with settings that cannot carry Dolby Vision. Choose a transcode profile that encodes 10-bit AV1 with SVT-AV1 or libaom, or one that only copies, or review it in Manual Import.",
+    "This disc's film has Dolby Vision, and the title's transcode profile would lose it: it converts only the audio, or it encodes the video with settings that cannot carry Dolby Vision. Choose a transcode profile that encodes 10-bit AV1 with SVT-AV1 or libaom or 10-bit HEVC with x265, or one that only copies, or review it in Manual Import.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Another title of this download is already being turned into a movie file for this import. This pick was not used: wait for that copy to finish, or cancel it, then pick again.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -15165,24 +15163,17 @@ const en: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Made by",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer transcode",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Encode made outside Scryer",
-  "transcoding.queue.action":
-    "Transcode",
-  "transcoding.queue.title":
-    "Transcode this file",
+  "transcoding.queue.action": "Transcode",
+  "transcoding.queue.title": "Transcode this file",
   "transcoding.queue.description":
     "Scryer encodes this file with the profile you pick and keeps the original beside the encode, unless you choose to replace it.",
-  "transcoding.queue.pickProfile":
-    "Choose a profile",
-  "transcoding.queue.replace":
-    "Replace the original",
+  "transcoding.queue.pickProfile": "Choose a profile",
+  "transcoding.queue.replace": "Replace the original",
   "transcoding.queue.replaceHelp":
     "The original is removed once the encode is in the library, following the recycle bin setting.",
-  "transcoding.queue.queued":
-    "Queued for transcoding.",
-  "transcoding.queue.failed":
-    "Could not queue the transcode.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Original replaced",
+  "transcoding.queue.queued": "Queued for transcoding.",
+  "transcoding.queue.failed": "Could not queue the transcode.",
+  "transcoding.mediaInfo.originalReplaced": "Original replaced",
   "transcoding.mediaInfo.originalReplacedHelp":
     "The file this encode was made from has since been upgraded, replaced or deleted.",
   "transcoding.mediaInfo.sourceFile": "Source file",

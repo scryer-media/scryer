@@ -7084,8 +7084,7 @@ const zh_CN: LocaleDictionary = {
   "activity.jobs.resume": "继续",
   "activity.jobs.cancel": "取消",
   "activity.jobs.controlFailed": "无法更改该任务。",
-  "activity.jobs.retryFailed":
-    "无法重试该任务。",
+  "activity.jobs.retryFailed": "无法重试该任务。",
   "activity.jobs.services.title": "后台服务",
   "activity.jobs.services.wantedWalk": "待寻巡检",
   "activity.jobs.services.titleHydration": "标题元数据",
@@ -7201,16 +7200,11 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "底场优先",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "正在等待 Scryer 的转码临时文件夹腾出可用空间：可用 {{available}}，需要 {{required}}。",
-  "transcoding.job.reason.notFound":
-    "该转码任务已不存在。",
-  "transcoding.job.reason.mediaFileNotFound":
-    "该媒体文件已不存在。",
-  "transcoding.job.reason.profileNotFound":
-    "该转码配置已不存在。",
-  "transcoding.job.reason.alreadyQueued":
-    "此文件已有一个尚未结束的转码。",
-  "transcoding.job.reason.queueFull":
-    "转码队列已满。请等待队列中的任务完成。",
+  "transcoding.job.reason.notFound": "该转码任务已不存在。",
+  "transcoding.job.reason.mediaFileNotFound": "该媒体文件已不存在。",
+  "transcoding.job.reason.profileNotFound": "该转码配置已不存在。",
+  "transcoding.job.reason.alreadyQueued": "此文件已有一个尚未结束的转码。",
+  "transcoding.job.reason.queueFull": "转码队列已满。请等待队列中的任务完成。",
   "transcoding.job.reason.queueFullMax":
     "转码队列已满：最多容纳 {{max}} 个未结束的任务。",
   "transcoding.job.reason.executorUnavailable":
@@ -7227,8 +7221,7 @@ const zh_CN: LocaleDictionary = {
     "该配置要求的设置转码暂时无法执行。",
   "transcoding.job.reason.settingUnsupportedNamed":
     "该配置要求的设置转码暂时无法执行：{{setting}}。",
-  "transcoding.job.reason.stateConflict":
-    "该转码任务所处的状态不允许此操作。",
+  "transcoding.job.reason.stateConflict": "该转码任务所处的状态不允许此操作。",
   "transcoding.job.reason.scratchPathOutside":
     "记录的临时路径位于 Scryer 的转码临时文件夹之外，因此未删除。",
   "transcoding.job.reason.retryUnsupportedSubject":
@@ -7320,13 +7313,13 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "光盘正片的杜比视界无法带入影片文件：其图层无法合并，或转码配置只转换音频。未生成影片文件。光盘保持不变。",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "此文件的杜比视界无法带入 AV1 编码。只有 HEVC 中的杜比视界 Profile 7 和 8 可以。请选择保留 HDR 并舍弃杜比视界的转码配置。",
+    "此文件的杜比视界无法带入此编码。HEVC 中的杜比视界 Profile 7 和 8 可以带入 AV1 或 HEVC，Profile 5 只能带入 HEVC。请选择保留 HDR 并舍弃杜比视界的转码配置。",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "此文件带有杜比视界，只有使用 SVT-AV1 或 libaom 的 10 位 AV1 编码才能保留，而转码配置的设置排除了这一点。",
+    "此文件带有杜比视界，只有 10 位软件编码才能保留（AV1 用 SVT-AV1 或 libaom，HEVC 用 x265），而转码配置的设置排除了这一点。",
   "transcoding.job.reason.dolbyVisionLost":
     "转码结果丢失了源文件的杜比视界，因此未加入媒体库。",
   "transcoding.job.reason.guardDolbyVision":
-    "编码器无法写入杜比视界：只有 SVT-AV1 和 libaom 能写入，且须为 10 位。",
+    "编码器无法写入杜比视界：只有 SVT-AV1、libaom 和 x265 能写入，且须为 10 位。",
   "transcoding.job.phase.encoding": "编码中",
   "transcoding.job.phase.assembling": "合并分段中",
   "transcoding.job.phase.placing": "正在验证并放置",
@@ -13633,7 +13626,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "此光盘的正片带有杜比视界，但 Scryer 无法判断它由哪个流承载，因此未复制光盘。请在手动导入中检查。",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "此光盘的正片带有杜比视界，而该标题的转码配置会使其丢失：它只转换音频，或以无法保留杜比视界的设置编码视频。请选择使用 SVT-AV1 或 libaom 编码 10 位 AV1 的转码配置，或只复制的转码配置，或在手动导入中检查。",
+    "此光盘的正片带有杜比视界，而此标题的转码配置会导致其丢失：它只转换音频，或以无法保留杜比视界的设置编码视频。请选择使用 SVT-AV1 或 libaom 编码 10 位 AV1、或使用 x265 编码 10 位 HEVC 的转码配置，或只复制的转码配置，或在手动导入中检查。",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "此下载的另一个标题已在为本次导入转换为影片文件。此选择未被使用：请等待该转换完成或将其取消，然后重新选择。",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -13905,24 +13898,17 @@ const zh_CN: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "生成方式",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 转码",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "在 Scryer 之外完成的编码",
-  "transcoding.queue.action":
-    "转码",
-  "transcoding.queue.title":
-    "转码此文件",
+  "transcoding.queue.action": "转码",
+  "transcoding.queue.title": "转码此文件",
   "transcoding.queue.description":
     "Scryer 会用你选择的配置编码此文件，并在其旁保留原文件，除非你选择替换。",
-  "transcoding.queue.pickProfile":
-    "选择配置",
-  "transcoding.queue.replace":
-    "替换原文件",
+  "transcoding.queue.pickProfile": "选择配置",
+  "transcoding.queue.replace": "替换原文件",
   "transcoding.queue.replaceHelp":
     "编码结果进入媒体库后，将按回收站设置删除原文件。",
-  "transcoding.queue.queued":
-    "已加入转码队列。",
-  "transcoding.queue.failed":
-    "无法将转码加入队列。",
-  "transcoding.mediaInfo.originalReplaced":
-    "原文件已被替换",
+  "transcoding.queue.queued": "已加入转码队列。",
+  "transcoding.queue.failed": "无法将转码加入队列。",
+  "transcoding.mediaInfo.originalReplaced": "原文件已被替换",
   "transcoding.mediaInfo.originalReplacedHelp":
     "此编码所依据的文件此后已被升级、替换或删除。",
   "transcoding.mediaInfo.sourceFile": "源文件",

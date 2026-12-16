@@ -7500,8 +7500,7 @@ const nl: LocaleDictionary = {
   "activity.jobs.resume": "Hervatten",
   "activity.jobs.cancel": "Annuleren",
   "activity.jobs.controlFailed": "De taak kon niet worden gewijzigd.",
-  "activity.jobs.retryFailed":
-    "De taak kon niet opnieuw worden geprobeerd.",
+  "activity.jobs.retryFailed": "De taak kon niet opnieuw worden geprobeerd.",
   "activity.jobs.services.title": "Achtergronddiensten",
   "activity.jobs.services.wantedWalk": "Ronde langs gezochte items",
   "activity.jobs.services.titleHydration": "Titelmetadata",
@@ -7623,8 +7622,7 @@ const nl: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "onderste veld eerst",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Wacht op vrije ruimte in de tijdelijke transcodeermap van Scryer: {{available}} vrij, {{required}} nodig.",
-  "transcoding.job.reason.notFound":
-    "De transcodeertaak bestaat niet meer.",
+  "transcoding.job.reason.notFound": "De transcodeertaak bestaat niet meer.",
   "transcoding.job.reason.mediaFileNotFound":
     "Het mediabestand bestaat niet meer.",
   "transcoding.job.reason.profileNotFound":
@@ -7751,13 +7749,13 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "De film op de schijf heeft Dolby Vision dat niet in het filmbestand kon worden meegenomen: de lagen konden niet worden samengevoegd, of het transcodeerprofiel zet alleen de audio om. Er is geen filmbestand gemaakt. De schijf is gebleven zoals hij was.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "De Dolby Vision van dit bestand kan niet in een AV1-codering worden meegenomen. Dat kan alleen bij Dolby Vision-profielen 7 en 8 in HEVC. Kies een transcodeerprofiel dat HDR behoudt en Dolby Vision weglaat.",
+    "De Dolby Vision van dit bestand kan niet in deze codering worden meegenomen. Dolby Vision-profielen 7 en 8 in HEVC kunnen in AV1 of HEVC worden meegenomen, profiel 5 alleen in HEVC. Kies een transcodeerprofiel dat HDR behoudt en Dolby Vision weglaat.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Dit bestand heeft Dolby Vision, dat alleen een 10-bits AV1-codering met SVT-AV1 of libaom meeneemt, en de instellingen van het transcodeerprofiel sluiten dat uit.",
+    "Dit bestand heeft Dolby Vision, dat alleen een 10-bits softwarecodering meeneemt (SVT-AV1 of libaom voor AV1, x265 voor HEVC), en de instellingen van het transcodeerprofiel sluiten dat uit.",
   "transcoding.job.reason.dolbyVisionLost":
     "De transcode is de Dolby Vision van de bron kwijtgeraakt en is daarom niet aan de bibliotheek toegevoegd.",
   "transcoding.job.reason.guardDolbyVision":
-    "De encoder kan geen Dolby Vision schrijven: alleen SVT-AV1 en libaom schrijven het, op 10 bits.",
+    "De encoder kan geen Dolby Vision schrijven: alleen SVT-AV1, libaom en x265 schrijven het, op 10 bits.",
   "transcoding.job.phase.encoding": "Coderen",
   "transcoding.job.phase.assembling": "Delen samenvoegen",
   "transcoding.job.phase.placing": "Controleren en plaatsen",
@@ -15229,7 +15227,7 @@ const nl: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "De film op deze schijf heeft Dolby Vision, maar Scryer kan niet bepalen welke stream het bevat, dus de schijf is niet gekopieerd. Controleer hem in Handmatige import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "De film op deze schijf heeft Dolby Vision, en het transcodeerprofiel van de titel zou het verliezen: het zet alleen de audio om, of het codeert de video met instellingen die Dolby Vision niet kunnen meenemen. Kies een transcodeerprofiel dat 10-bits AV1 codeert met SVT-AV1 of libaom, of een dat alleen kopieert, of controleer hem in Handmatige import.",
+    "De film op deze schijf heeft Dolby Vision, en het transcodeerprofiel van de titel zou het verliezen: het zet alleen de audio om, of het codeert de video met instellingen die Dolby Vision niet kunnen meenemen. Kies een transcodeerprofiel dat 10-bits AV1 codeert met SVT-AV1 of libaom of 10-bits HEVC met x265, of een dat alleen kopieert, of controleer het bij handmatig importeren.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Een andere titel van deze download wordt voor deze import al omgezet in een filmbestand. Deze keuze is niet gebruikt: wacht tot die omzetting klaar is of annuleer haar, en kies daarna opnieuw.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -15526,24 +15524,18 @@ const nl: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Gemaakt door",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-transcodering",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Encode gemaakt buiten Scryer",
-  "transcoding.queue.action":
-    "Transcoderen",
-  "transcoding.queue.title":
-    "Dit bestand transcoderen",
+  "transcoding.queue.action": "Transcoderen",
+  "transcoding.queue.title": "Dit bestand transcoderen",
   "transcoding.queue.description":
     "Scryer codeert dit bestand met het gekozen profiel en houdt het origineel ernaast, tenzij je kiest om het te vervangen.",
-  "transcoding.queue.pickProfile":
-    "Kies een profiel",
-  "transcoding.queue.replace":
-    "Origineel vervangen",
+  "transcoding.queue.pickProfile": "Kies een profiel",
+  "transcoding.queue.replace": "Origineel vervangen",
   "transcoding.queue.replaceHelp":
     "Het origineel wordt verwijderd zodra de codering in de bibliotheek staat, volgens de instelling van de prullenbak.",
-  "transcoding.queue.queued":
-    "In de wachtrij gezet voor transcoderen.",
+  "transcoding.queue.queued": "In de wachtrij gezet voor transcoderen.",
   "transcoding.queue.failed":
     "De transcode kon niet in de wachtrij worden gezet.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Origineel vervangen",
+  "transcoding.mediaInfo.originalReplaced": "Origineel vervangen",
   "transcoding.mediaInfo.originalReplacedHelp":
     "Het bestand waaruit deze codering is gemaakt, is sindsdien verbeterd, vervangen of verwijderd.",
   "transcoding.mediaInfo.sourceFile": "Bronbestand",

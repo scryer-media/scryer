@@ -7419,8 +7419,7 @@ const ko: LocaleDictionary = {
   "activity.jobs.resume": "재개",
   "activity.jobs.cancel": "취소",
   "activity.jobs.controlFailed": "작업을 변경하지 못했습니다.",
-  "activity.jobs.retryFailed":
-    "작업을 다시 시도할 수 없습니다.",
+  "activity.jobs.retryFailed": "작업을 다시 시도할 수 없습니다.",
   "activity.jobs.services.title": "백그라운드 서비스",
   "activity.jobs.services.wantedWalk": "찾는 항목 순회",
   "activity.jobs.services.titleHydration": "타이틀 메타데이터",
@@ -7537,10 +7536,8 @@ const ko: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "하위 필드 우선",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다: 여유 {{available}}, 필요 {{required}}.",
-  "transcoding.job.reason.notFound":
-    "트랜스코딩 작업이 더 이상 없습니다.",
-  "transcoding.job.reason.mediaFileNotFound":
-    "미디어 파일이 더 이상 없습니다.",
+  "transcoding.job.reason.notFound": "트랜스코딩 작업이 더 이상 없습니다.",
+  "transcoding.job.reason.mediaFileNotFound": "미디어 파일이 더 이상 없습니다.",
   "transcoding.job.reason.profileNotFound":
     "트랜스코딩 프로필이 더 이상 없습니다.",
   "transcoding.job.reason.alreadyQueued":
@@ -7666,13 +7663,13 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "디스크 본편의 Dolby Vision을 영화 파일로 옮기지 못했습니다. 레이어를 합치지 못했거나 트랜스코딩 프로필이 오디오만 변환합니다. 영화 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "이 파일의 Dolby Vision은 AV1 인코딩으로 옮길 수 없습니다. HEVC의 Dolby Vision 프로필 7과 8만 옮길 수 있습니다. HDR은 유지하고 Dolby Vision은 버리는 트랜스코딩 프로필을 선택하세요.",
+    "이 파일의 Dolby Vision은 이 인코딩으로 옮길 수 없습니다. HEVC의 Dolby Vision 프로필 7과 8은 AV1이나 HEVC로 옮길 수 있고, 프로필 5는 HEVC로만 옮길 수 있습니다. HDR은 유지하고 Dolby Vision은 버리는 트랜스코딩 프로필을 선택하세요.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "이 파일에는 Dolby Vision이 있으며, SVT-AV1 또는 libaom을 사용한 10비트 AV1 인코딩만 이를 옮길 수 있는데 트랜스코딩 프로필 설정이 이를 허용하지 않습니다.",
+    "이 파일에는 Dolby Vision이 있으며, 10비트 소프트웨어 인코딩(AV1은 SVT-AV1 또는 libaom, HEVC는 x265)만 이를 옮길 수 있는데 트랜스코딩 프로필 설정이 이를 허용하지 않습니다.",
   "transcoding.job.reason.dolbyVisionLost":
     "트랜스코딩 결과에서 소스의 Dolby Vision이 사라져 라이브러리에 추가하지 않았습니다.",
   "transcoding.job.reason.guardDolbyVision":
-    "인코더가 Dolby Vision을 쓸 수 없습니다. SVT-AV1과 libaom만 10비트로 쓸 수 있습니다.",
+    "인코더가 Dolby Vision을 쓸 수 없습니다: SVT-AV1, libaom, x265만 10비트로 쓸 수 있습니다.",
   "transcoding.job.phase.encoding": "인코딩 중",
   "transcoding.job.phase.assembling": "부분 합치는 중",
   "transcoding.job.phase.placing": "검증 및 배치 중",
@@ -14785,7 +14782,7 @@ const ko: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "이 디스크의 본편은 Dolby Vision이지만 어느 스트림에 담겨 있는지 Scryer가 알 수 없어 디스크를 복사하지 않았습니다. 수동 가져오기에서 확인하세요.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "이 디스크의 본편은 Dolby Vision이며, 타이틀의 트랜스코딩 프로필로는 Dolby Vision이 사라집니다. 오디오만 변환하거나 Dolby Vision을 옮길 수 없는 설정으로 비디오를 인코딩하기 때문입니다. SVT-AV1 또는 libaom으로 10비트 AV1을 인코딩하는 트랜스코딩 프로필이나 복사만 하는 프로필을 선택하거나 수동 가져오기에서 확인하세요.",
+    "이 디스크의 본편에는 Dolby Vision이 있으며, 타이틀의 트랜스코딩 프로필로는 이를 잃게 됩니다. 오디오만 변환하거나 Dolby Vision을 옮길 수 없는 설정으로 영상을 인코딩하기 때문입니다. SVT-AV1 또는 libaom으로 10비트 AV1을, 또는 x265로 10비트 HEVC를 인코딩하는 트랜스코딩 프로필이나 복사만 하는 프로필을 선택하거나, 수동 가져오기에서 검토하세요.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "이 다운로드의 다른 타이틀을 이 가져오기용 영화 파일로 이미 만드는 중입니다. 이 선택은 사용되지 않았습니다. 그 작업이 끝날 때까지 기다리거나 취소한 뒤 다시 선택하세요.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -15076,24 +15073,17 @@ const ko: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "생성 방식",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 트랜스코딩",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Scryer 밖에서 만든 인코딩",
-  "transcoding.queue.action":
-    "트랜스코딩",
-  "transcoding.queue.title":
-    "이 파일 트랜스코딩",
+  "transcoding.queue.action": "트랜스코딩",
+  "transcoding.queue.title": "이 파일 트랜스코딩",
   "transcoding.queue.description":
     "Scryer가 선택한 프로필로 이 파일을 인코딩하며, 바꾸기를 선택하지 않으면 원본을 옆에 그대로 둡니다.",
-  "transcoding.queue.pickProfile":
-    "프로필 선택",
-  "transcoding.queue.replace":
-    "원본 바꾸기",
+  "transcoding.queue.pickProfile": "프로필 선택",
+  "transcoding.queue.replace": "원본 바꾸기",
   "transcoding.queue.replaceHelp":
     "인코딩 결과가 라이브러리에 들어가면 휴지통 설정에 따라 원본을 제거합니다.",
-  "transcoding.queue.queued":
-    "트랜스코딩 대기열에 추가했습니다.",
-  "transcoding.queue.failed":
-    "트랜스코딩을 대기열에 추가할 수 없습니다.",
-  "transcoding.mediaInfo.originalReplaced":
-    "원본이 바뀜",
+  "transcoding.queue.queued": "트랜스코딩 대기열에 추가했습니다.",
+  "transcoding.queue.failed": "트랜스코딩을 대기열에 추가할 수 없습니다.",
+  "transcoding.mediaInfo.originalReplaced": "원본이 바뀜",
   "transcoding.mediaInfo.originalReplacedHelp":
     "이 인코딩의 원본 파일이 그 후 업그레이드, 교체 또는 삭제되었습니다.",
   "transcoding.mediaInfo.sourceFile": "원본 파일",

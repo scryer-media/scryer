@@ -7428,8 +7428,7 @@ const ro: LocaleDictionary = {
   "activity.jobs.resume": "Reia",
   "activity.jobs.cancel": "Anulează",
   "activity.jobs.controlFailed": "Sarcina nu a putut fi modificată.",
-  "activity.jobs.retryFailed":
-    "Lucrarea nu a putut fi reîncercată.",
+  "activity.jobs.retryFailed": "Lucrarea nu a putut fi reîncercată.",
   "activity.jobs.services.title": "Servicii de fundal",
   "activity.jobs.services.wantedWalk": "Parcurgerea elementelor dorite",
   "activity.jobs.services.titleHydration": "Metadatele titlurilor",
@@ -7554,10 +7553,8 @@ const ro: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "câmpul inferior primul",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al Scryer: {{available}} liberi, {{required}} necesari.",
-  "transcoding.job.reason.notFound":
-    "Lucrarea de transcodare nu mai există.",
-  "transcoding.job.reason.mediaFileNotFound":
-    "Fișierul media nu mai există.",
+  "transcoding.job.reason.notFound": "Lucrarea de transcodare nu mai există.",
+  "transcoding.job.reason.mediaFileNotFound": "Fișierul media nu mai există.",
   "transcoding.job.reason.profileNotFound":
     "Profilul de transcodare nu mai există.",
   "transcoding.job.reason.alreadyQueued":
@@ -7683,13 +7680,13 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Filmul de pe disc are Dolby Vision care nu a putut fi transferat în fișierul film: straturile lui nu au putut fi unite sau profilul de transcodare convertește doar audio. Nu s-a creat niciun fișier film. Discul a rămas neschimbat.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Dolby Vision din acest fișier nu poate fi transferat într-o codificare AV1. Doar profilurile Dolby Vision 7 și 8 din HEVC pot fi transferate. Alege un profil de transcodare care păstrează HDR și renunță la Dolby Vision.",
+    "Dolby Vision din acest fișier nu poate fi transferat în această codificare. Profilurile Dolby Vision 7 și 8 din HEVC pot fi transferate în AV1 sau HEVC, iar profilul 5 doar în HEVC. Alege un profil de transcodare care păstrează HDR și renunță la Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Acest fișier are Dolby Vision, pe care îl poate păstra doar o codificare AV1 pe 10 biți cu SVT-AV1 sau libaom, iar setările profilului de transcodare exclud acest lucru.",
+    "Acest fișier are Dolby Vision, pe care îl poate păstra doar o codificare software pe 10 biți (SVT-AV1 sau libaom pentru AV1, x265 pentru HEVC), iar setările profilului de transcodare exclud acest lucru.",
   "transcoding.job.reason.dolbyVisionLost":
     "Transcodarea a pierdut Dolby Vision din sursă, așa că nu a fost adăugată în bibliotecă.",
   "transcoding.job.reason.guardDolbyVision":
-    "Codificatorul nu poate scrie Dolby Vision: doar SVT-AV1 și libaom îl scriu, pe 10 biți.",
+    "Codificatorul nu poate scrie Dolby Vision: doar SVT-AV1, libaom și x265 îl scriu, pe 10 biți.",
   "transcoding.job.phase.encoding": "Codificare",
   "transcoding.job.phase.assembling": "Unirea bucăților",
   "transcoding.job.phase.placing": "Verificare și plasare",
@@ -15477,7 +15474,7 @@ const ro: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Filmul acestui disc are Dolby Vision, dar Scryer nu poate stabili ce flux îl conține, așa că discul nu a fost copiat. Revizuiește-l în Import manual.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Filmul acestui disc are Dolby Vision, iar profilul de transcodare al titlului l-ar pierde: convertește doar audio sau codifică video cu setări care nu pot păstra Dolby Vision. Alege un profil de transcodare care codifică AV1 pe 10 biți cu SVT-AV1 sau libaom, ori unul care doar copiază, sau revizuiește-l în Import manual.",
+    "Filmul de pe acest disc are Dolby Vision, iar profilul de transcodare al titlului l-ar pierde: convertește doar sunetul sau codifică video-ul cu setări care nu pot păstra Dolby Vision. Alege un profil de transcodare care codifică AV1 pe 10 biți cu SVT-AV1 sau libaom ori HEVC pe 10 biți cu x265, ori unul care doar copiază, sau revizuiește-l în importul manual.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Acest titlu nu are acel profil de calitate sau acesta este dezactivat pentru acest titlu.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15775,24 +15772,17 @@ const ro: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodare Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Codificare realizată în afara Scryer",
-  "transcoding.queue.action":
-    "Transcodează",
-  "transcoding.queue.title":
-    "Transcodează acest fișier",
+  "transcoding.queue.action": "Transcodează",
+  "transcoding.queue.title": "Transcodează acest fișier",
   "transcoding.queue.description":
     "Scryer codifică acest fișier cu profilul ales și păstrează originalul alături, dacă nu alegeți să îl înlocuiți.",
-  "transcoding.queue.pickProfile":
-    "Alegeți un profil",
-  "transcoding.queue.replace":
-    "Înlocuiește originalul",
+  "transcoding.queue.pickProfile": "Alegeți un profil",
+  "transcoding.queue.replace": "Înlocuiește originalul",
   "transcoding.queue.replaceHelp":
     "Originalul este eliminat după ce codificarea ajunge în bibliotecă, conform setării coșului de reciclare.",
-  "transcoding.queue.queued":
-    "Pus în coadă pentru transcodare.",
-  "transcoding.queue.failed":
-    "Transcodarea nu a putut fi pusă în coadă.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Original înlocuit",
+  "transcoding.queue.queued": "Pus în coadă pentru transcodare.",
+  "transcoding.queue.failed": "Transcodarea nu a putut fi pusă în coadă.",
+  "transcoding.mediaInfo.originalReplaced": "Original înlocuit",
   "transcoding.mediaInfo.originalReplacedHelp":
     "Fișierul din care a fost făcută această codificare a fost între timp îmbunătățit, înlocuit sau șters.",
   "transcoding.mediaInfo.sourceFile": "Fișier sursă",

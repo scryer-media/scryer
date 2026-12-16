@@ -7678,8 +7678,7 @@ const fr: LocaleDictionary = {
   "activity.jobs.resume": "Reprendre",
   "activity.jobs.cancel": "Annuler",
   "activity.jobs.controlFailed": "Impossible de modifier la tâche.",
-  "activity.jobs.retryFailed":
-    "Impossible de relancer la tâche.",
+  "activity.jobs.retryFailed": "Impossible de relancer la tâche.",
   "activity.jobs.services.title": "Services d’arrière-plan",
   "activity.jobs.services.wantedWalk": "Parcours des éléments recherchés",
   "activity.jobs.services.titleHydration": "Métadonnées des titres",
@@ -7808,8 +7807,7 @@ const fr: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "trame inférieure en premier",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "En attente d'espace libre dans le dossier temporaire de transcodage de Scryer : {{available}} libres, {{required}} nécessaires.",
-  "transcoding.job.reason.notFound":
-    "La tâche de transcodage n'existe plus.",
+  "transcoding.job.reason.notFound": "La tâche de transcodage n'existe plus.",
   "transcoding.job.reason.mediaFileNotFound":
     "Le fichier multimédia n'existe plus.",
   "transcoding.job.reason.profileNotFound":
@@ -7938,13 +7936,13 @@ const fr: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Le film du disque est en Dolby Vision, qui n'a pas pu être repris dans le fichier de film : ses couches n'ont pas pu être assemblées, ou le profil de transcodage ne convertit que l'audio. Aucun fichier de film n'a été créé. Le disque est resté tel quel.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Le Dolby Vision de ce fichier ne peut pas être repris dans un encodage AV1. Seuls les profils Dolby Vision 7 et 8 en HEVC le permettent. Choisissez un profil de transcodage qui garde le HDR et abandonne le Dolby Vision.",
+    "Le Dolby Vision de ce fichier ne peut pas être repris dans cet encodage. Les profils Dolby Vision 7 et 8 en HEVC peuvent être repris en AV1 ou en HEVC, et le profil 5 seulement en HEVC. Choisissez un profil de transcodage qui garde le HDR et abandonne le Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Ce fichier est en Dolby Vision, que seul un encodage AV1 10 bits par SVT-AV1 ou libaom conserve, et les réglages du profil de transcodage l'excluent.",
+    "Ce fichier est en Dolby Vision, que seul un encodage logiciel 10 bits conserve (SVT-AV1 ou libaom pour l'AV1, x265 pour le HEVC), et les réglages du profil de transcodage l'excluent.",
   "transcoding.job.reason.dolbyVisionLost":
     "Le transcodage a perdu le Dolby Vision de la source ; il n'a donc pas été ajouté à la bibliothèque.",
   "transcoding.job.reason.guardDolbyVision":
-    "L'encodeur ne peut pas écrire le Dolby Vision : seuls SVT-AV1 et libaom l'écrivent, en 10 bits.",
+    "L'encodeur ne peut pas écrire le Dolby Vision : seuls SVT-AV1, libaom et x265 l'écrivent, en 10 bits.",
   "transcoding.job.phase.encoding": "Encodage",
   "transcoding.job.phase.assembling": "Réunion des parties",
   "transcoding.job.phase.placing": "Vérification et mise en place",
@@ -15493,7 +15491,7 @@ const fr: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Le film de ce disque est en Dolby Vision, mais Scryer ne peut pas savoir quel flux le porte ; le disque n'a donc pas été copié. Vérifiez-le dans Importation manuelle.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Le film de ce disque est en Dolby Vision, et le profil de transcodage du titre le ferait perdre : il ne convertit que l'audio, ou il encode la vidéo avec des réglages qui ne peuvent pas conserver le Dolby Vision. Choisissez un profil de transcodage qui encode en AV1 10 bits avec SVT-AV1 ou libaom, ou qui copie seulement, ou vérifiez-le dans Importation manuelle.",
+    "Le film de ce disque est en Dolby Vision, et le profil de transcodage du titre le perdrait : il ne convertit que l'audio, ou il encode la vidéo avec des réglages qui ne peuvent pas conserver le Dolby Vision. Choisissez un profil de transcodage qui encode en AV1 10 bits avec SVT-AV1 ou libaom ou en HEVC 10 bits avec x265, ou qui copie seulement, ou vérifiez-le dans l'importation manuelle.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Un autre titre de ce téléchargement est déjà en cours de conversion en fichier de film pour cette importation. Ce choix n'a pas été utilisé : attendez la fin de cette conversion ou annulez-la, puis choisissez à nouveau.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -15791,24 +15789,17 @@ const fr: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodage Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Encodage réalisé hors de Scryer",
-  "transcoding.queue.action":
-    "Transcoder",
-  "transcoding.queue.title":
-    "Transcoder ce fichier",
+  "transcoding.queue.action": "Transcoder",
+  "transcoding.queue.title": "Transcoder ce fichier",
   "transcoding.queue.description":
     "Scryer encode ce fichier avec le profil choisi et conserve l'original à côté, sauf si vous choisissez de le remplacer.",
-  "transcoding.queue.pickProfile":
-    "Choisir un profil",
-  "transcoding.queue.replace":
-    "Remplacer l'original",
+  "transcoding.queue.pickProfile": "Choisir un profil",
+  "transcoding.queue.replace": "Remplacer l'original",
   "transcoding.queue.replaceHelp":
     "L'original est retiré une fois l'encodage dans la bibliothèque, selon le réglage de la corbeille.",
-  "transcoding.queue.queued":
-    "Mis en file pour transcodage.",
-  "transcoding.queue.failed":
-    "Impossible de mettre le transcodage en file.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Original remplacé",
+  "transcoding.queue.queued": "Mis en file pour transcodage.",
+  "transcoding.queue.failed": "Impossible de mettre le transcodage en file.",
+  "transcoding.mediaInfo.originalReplaced": "Original remplacé",
   "transcoding.mediaInfo.originalReplacedHelp":
     "Le fichier à partir duquel cet encodage a été fait a depuis été amélioré, remplacé ou supprimé.",
   "transcoding.mediaInfo.sourceFile": "Fichier source",

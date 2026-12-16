@@ -7625,8 +7625,7 @@ const it: LocaleDictionary = {
   "activity.jobs.resume": "Riprendi",
   "activity.jobs.cancel": "Annulla",
   "activity.jobs.controlFailed": "Impossibile modificare il job.",
-  "activity.jobs.retryFailed":
-    "Impossibile riprovare il lavoro.",
+  "activity.jobs.retryFailed": "Impossibile riprovare il lavoro.",
   "activity.jobs.services.title": "Servizi in background",
   "activity.jobs.services.wantedWalk": "Scansione dei ricercati",
   "activity.jobs.services.titleHydration": "Metadati dei titoli",
@@ -7884,13 +7883,13 @@ const it: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Il film del disco ha il Dolby Vision, che non è stato possibile portare nel file del film: i suoi livelli non si sono potuti unire, oppure il profilo di transcodifica converte solo l'audio. Nessun file del film è stato creato. Il disco è rimasto com'era.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Il Dolby Vision di questo file non può essere portato in una codifica AV1. È possibile solo con i profili Dolby Vision 7 e 8 in HEVC. Scegli un profilo di transcodifica che mantenga l'HDR e scarti il Dolby Vision.",
+    "Il Dolby Vision di questo file non può essere portato in questa codifica. I profili Dolby Vision 7 e 8 in HEVC si possono portare in AV1 o HEVC, il profilo 5 solo in HEVC. Scegli un profilo di transcodifica che mantenga l'HDR e scarti il Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Questo file ha il Dolby Vision, che solo una codifica AV1 a 10 bit con SVT-AV1 o libaom conserva, e le impostazioni del profilo di transcodifica lo escludono.",
+    "Questo file ha il Dolby Vision, che solo una codifica software a 10 bit conserva (SVT-AV1 o libaom per AV1, x265 per HEVC), e le impostazioni del profilo di transcodifica lo escludono.",
   "transcoding.job.reason.dolbyVisionLost":
     "La transcodifica ha perso il Dolby Vision della sorgente, quindi non è stata aggiunta alla libreria.",
   "transcoding.job.reason.guardDolbyVision":
-    "Il codificatore non può scrivere il Dolby Vision: lo scrivono solo SVT-AV1 e libaom, a 10 bit.",
+    "L'encoder non può scrivere il Dolby Vision: lo scrivono solo SVT-AV1, libaom e x265, a 10 bit.",
   "transcoding.job.phase.encoding": "Codifica",
   "transcoding.job.phase.assembling": "Unione delle parti",
   "transcoding.job.phase.placing": "Verifica e collocazione",
@@ -15370,7 +15369,7 @@ const it: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Il film su questo disco ha il Dolby Vision, ma Scryer non riesce a capire quale flusso lo contiene, quindi il disco non è stato copiato. Controllalo in Importazione manuale.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Il film su questo disco ha il Dolby Vision e il profilo di transcodifica del titolo lo perderebbe: converte solo l'audio, oppure codifica il video con impostazioni che non possono conservare il Dolby Vision. Scegli un profilo di transcodifica che codifichi AV1 a 10 bit con SVT-AV1 o libaom, oppure uno che si limiti a copiare, oppure controllalo in Importazione manuale.",
+    "Il film di questo disco ha il Dolby Vision e il profilo di transcodifica del titolo lo perderebbe: converte solo l'audio o codifica il video con impostazioni che non possono portare il Dolby Vision. Scegli un profilo di transcodifica che codifichi AV1 a 10 bit con SVT-AV1 o libaom o HEVC a 10 bit con x265, oppure uno che si limiti a copiare, oppure controllalo nell'importazione manuale.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Un altro titolo di questo download viene già trasformato in un file del film per questa importazione. Questa scelta non è stata usata: attendi la fine di quella copia oppure annullala, poi scegli di nuovo.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -15669,24 +15668,17 @@ const it: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodifica di Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Codifica fatta fuori da Scryer",
-  "transcoding.queue.action":
-    "Transcodifica",
-  "transcoding.queue.title":
-    "Transcodifica questo file",
+  "transcoding.queue.action": "Transcodifica",
+  "transcoding.queue.title": "Transcodifica questo file",
   "transcoding.queue.description":
     "Scryer codifica questo file con il profilo scelto e conserva l'originale accanto, a meno che tu non scelga di sostituirlo.",
-  "transcoding.queue.pickProfile":
-    "Scegli un profilo",
-  "transcoding.queue.replace":
-    "Sostituisci l'originale",
+  "transcoding.queue.pickProfile": "Scegli un profilo",
+  "transcoding.queue.replace": "Sostituisci l'originale",
   "transcoding.queue.replaceHelp":
     "L'originale viene rimosso quando la codifica è nella libreria, secondo l'impostazione del cestino.",
-  "transcoding.queue.queued":
-    "In coda per la transcodifica.",
-  "transcoding.queue.failed":
-    "Impossibile mettere in coda la transcodifica.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Originale sostituito",
+  "transcoding.queue.queued": "In coda per la transcodifica.",
+  "transcoding.queue.failed": "Impossibile mettere in coda la transcodifica.",
+  "transcoding.mediaInfo.originalReplaced": "Originale sostituito",
   "transcoding.mediaInfo.originalReplacedHelp":
     "Il file da cui è stata creata questa codifica è stato nel frattempo migliorato, sostituito o eliminato.",
   "transcoding.mediaInfo.sourceFile": "File di origine",

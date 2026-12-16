@@ -7441,8 +7441,7 @@ const el: LocaleDictionary = {
   "activity.jobs.resume": "Συνέχιση",
   "activity.jobs.cancel": "Ακύρωση",
   "activity.jobs.controlFailed": "Δεν ήταν δυνατή η αλλαγή της εργασίας.",
-  "activity.jobs.retryFailed":
-    "Δεν ήταν δυνατή η επανάληψη της εργασίας.",
+  "activity.jobs.retryFailed": "Δεν ήταν δυνατή η επανάληψη της εργασίας.",
   "activity.jobs.services.title": "Υπηρεσίες παρασκηνίου",
   "activity.jobs.services.wantedWalk": "Κύκλος ζητούμενων",
   "activity.jobs.services.titleHydration": "Μεταδεδομένα τίτλων",
@@ -7695,13 +7694,13 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Η ταινία του δίσκου έχει Dolby Vision που δεν ήταν δυνατό να μεταφερθεί στο αρχείο ταινίας: τα επίπεδά του δεν ενώθηκαν ή το προφίλ διακωδικοποίησης μετατρέπει μόνο τον ήχο. Δεν δημιουργήθηκε αρχείο ταινίας. Ο δίσκος έμεινε όπως ήταν.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Το Dolby Vision αυτού του αρχείου δεν μπορεί να μεταφερθεί σε κωδικοποίηση AV1. Μόνο τα προφίλ Dolby Vision 7 και 8 σε HEVC μπορούν. Επιλέξτε προφίλ διακωδικοποίησης που διατηρεί το HDR και αφαιρεί το Dolby Vision.",
+    "Το Dolby Vision αυτού του αρχείου δεν μπορεί να μεταφερθεί σε αυτή την κωδικοποίηση. Τα προφίλ Dolby Vision 7 και 8 σε HEVC μεταφέρονται σε AV1 ή HEVC, και το προφίλ 5 μόνο σε HEVC. Επιλέξτε προφίλ διακωδικοποίησης που διατηρεί το HDR και αφαιρεί το Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Αυτό το αρχείο έχει Dolby Vision, που μόνο μια κωδικοποίηση AV1 10 bit με SVT-AV1 ή libaom μπορεί να μεταφέρει, και οι ρυθμίσεις του προφίλ διακωδικοποίησης το αποκλείουν.",
+    "Αυτό το αρχείο έχει Dolby Vision, που μόνο μια κωδικοποίηση λογισμικού 10 bit μπορεί να μεταφέρει (SVT-AV1 ή libaom για AV1, x265 για HEVC), και οι ρυθμίσεις του προφίλ διακωδικοποίησης το αποκλείουν.",
   "transcoding.job.reason.dolbyVisionLost":
     "Η διακωδικοποίηση έχασε το Dolby Vision της πηγής, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
   "transcoding.job.reason.guardDolbyVision":
-    "Ο κωδικοποιητής δεν μπορεί να γράψει Dolby Vision: μόνο το SVT-AV1 και το libaom το γράφουν, στα 10 bit.",
+    "Ο κωδικοποιητής δεν μπορεί να γράψει Dolby Vision: μόνο το SVT-AV1, το libaom και το x265 το γράφουν, στα 10 bit.",
   "transcoding.job.phase.encoding": "Κωδικοποίηση",
   "transcoding.job.phase.assembling": "Ένωση τμημάτων",
   "transcoding.job.phase.placing": "Επαλήθευση και τοποθέτηση",
@@ -15507,7 +15506,7 @@ const el: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Η ταινία αυτού του δίσκου έχει Dolby Vision, αλλά το Scryer δεν μπορεί να καταλάβει ποια ροή το μεταφέρει, οπότε ο δίσκος δεν αντιγράφηκε. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Η ταινία αυτού του δίσκου έχει Dolby Vision και το προφίλ διακωδικοποίησης του τίτλου θα το έχανε: μετατρέπει μόνο τον ήχο ή κωδικοποιεί το βίντεο με ρυθμίσεις που δεν μπορούν να μεταφέρουν Dolby Vision. Επιλέξτε προφίλ διακωδικοποίησης που κωδικοποιεί AV1 10 bit με SVT-AV1 ή libaom, ή ένα που μόνο αντιγράφει, ή ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
+    "Η ταινία αυτού του δίσκου έχει Dolby Vision, και το προφίλ διακωδικοποίησης του τίτλου θα το έχανε: μετατρέπει μόνο τον ήχο ή κωδικοποιεί το βίντεο με ρυθμίσεις που δεν μπορούν να μεταφέρουν Dolby Vision. Επιλέξτε προφίλ διακωδικοποίησης που κωδικοποιεί AV1 10 bit με SVT-AV1 ή libaom ή HEVC 10 bit με x265, ή ένα που μόνο αντιγράφει, ή ελέγξτε τον στη χειροκίνητη εισαγωγή.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Αυτός ο τίτλος δεν έχει αυτό το προφίλ ποιότητας ή είναι απενεργοποιημένο για αυτόν τον τίτλο.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15805,24 +15804,18 @@ const el: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Δημιουργήθηκε από",
   "transcoding.mediaInfo.kind.TRANSCODE": "Διακωδικοποίηση Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Κωδικοποίηση εκτός Scryer",
-  "transcoding.queue.action":
-    "Διακωδικοποίηση",
-  "transcoding.queue.title":
-    "Διακωδικοποίηση αυτού του αρχείου",
+  "transcoding.queue.action": "Διακωδικοποίηση",
+  "transcoding.queue.title": "Διακωδικοποίηση αυτού του αρχείου",
   "transcoding.queue.description":
     "Το Scryer κωδικοποιεί αυτό το αρχείο με το προφίλ που επιλέγετε και κρατά το πρωτότυπο δίπλα, εκτός αν επιλέξετε να το αντικαταστήσετε.",
-  "transcoding.queue.pickProfile":
-    "Επιλέξτε προφίλ",
-  "transcoding.queue.replace":
-    "Αντικατάσταση του πρωτοτύπου",
+  "transcoding.queue.pickProfile": "Επιλέξτε προφίλ",
+  "transcoding.queue.replace": "Αντικατάσταση του πρωτοτύπου",
   "transcoding.queue.replaceHelp":
     "Το πρωτότυπο αφαιρείται μόλις η κωδικοποίηση μπει στη βιβλιοθήκη, σύμφωνα με τη ρύθμιση του κάδου ανακύκλωσης.",
-  "transcoding.queue.queued":
-    "Μπήκε στην ουρά για διακωδικοποίηση.",
+  "transcoding.queue.queued": "Μπήκε στην ουρά για διακωδικοποίηση.",
   "transcoding.queue.failed":
     "Δεν ήταν δυνατή η προσθήκη της διακωδικοποίησης στην ουρά.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Το πρωτότυπο αντικαταστάθηκε",
+  "transcoding.mediaInfo.originalReplaced": "Το πρωτότυπο αντικαταστάθηκε",
   "transcoding.mediaInfo.originalReplacedHelp":
     "Το αρχείο από το οποίο φτιάχτηκε αυτή η κωδικοποίηση έχει στο μεταξύ αναβαθμιστεί, αντικατασταθεί ή διαγραφεί.",
   "transcoding.mediaInfo.sourceFile": "Αρχείο πηγής",

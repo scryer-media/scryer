@@ -7287,8 +7287,7 @@ const nb: LocaleDictionary = {
   "activity.jobs.resume": "Fortsett",
   "activity.jobs.cancel": "Avbryt",
   "activity.jobs.controlFailed": "Kunne ikke endre jobben.",
-  "activity.jobs.retryFailed":
-    "Kunne ikke prøve jobben på nytt.",
+  "activity.jobs.retryFailed": "Kunne ikke prøve jobben på nytt.",
   "activity.jobs.services.title": "Bakgrunnstjenester",
   "activity.jobs.services.wantedWalk": "Gjennomgang av ønskede",
   "activity.jobs.services.titleHydration": "Tittelmetadata",
@@ -7408,10 +7407,8 @@ const nb: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "nedre felt først",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Venter på ledig plass i den midlertidige omkodingsmappen til Scryer: {{available}} ledig, {{required}} trengs.",
-  "transcoding.job.reason.notFound":
-    "Omkodingsjobben finnes ikke lenger.",
-  "transcoding.job.reason.mediaFileNotFound":
-    "Mediefilen finnes ikke lenger.",
+  "transcoding.job.reason.notFound": "Omkodingsjobben finnes ikke lenger.",
+  "transcoding.job.reason.mediaFileNotFound": "Mediefilen finnes ikke lenger.",
   "transcoding.job.reason.profileNotFound":
     "Omkodingsprofilen finnes ikke lenger.",
   "transcoding.job.reason.alreadyQueued":
@@ -7537,13 +7534,13 @@ const nb: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Diskens film har Dolby Vision som ikke kunne overføres til filmfilen: lagene kunne ikke slås sammen, eller omkodingsprofilen konverterer bare lyden. Ingen filmfil ble laget. Disken ble latt være som den var.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Dolby Vision i denne filen kan ikke overføres til en AV1-koding. Bare Dolby Vision-profil 7 og 8 i HEVC kan det. Velg en omkodingsprofil som beholder HDR og dropper Dolby Vision.",
+    "Dolby Vision i denne filen kan ikke overføres til denne kodingen. Dolby Vision-profil 7 og 8 i HEVC kan overføres til AV1 eller HEVC, og profil 5 bare til HEVC. Velg en omkodingsprofil som beholder HDR og dropper Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Denne filen har Dolby Vision, som bare en 10-biters AV1-koding med SVT-AV1 eller libaom kan bære, og innstillingene i omkodingsprofilen utelukker det.",
+    "Denne filen har Dolby Vision, som bare en 10-biters programvarekoding kan bære (SVT-AV1 eller libaom for AV1, x265 for HEVC), og innstillingene i omkodingsprofilen utelukker det.",
   "transcoding.job.reason.dolbyVisionLost":
     "Omkodingen mistet kildens Dolby Vision, så den ble ikke lagt til i biblioteket.",
   "transcoding.job.reason.guardDolbyVision":
-    "Koderen kan ikke skrive Dolby Vision: bare SVT-AV1 og libaom skriver det, med 10 biter.",
+    "Koderen kan ikke skrive Dolby Vision: bare SVT-AV1, libaom og x265 skriver det, med 10 biter.",
   "transcoding.job.phase.encoding": "Koder",
   "transcoding.job.phase.assembling": "Slår sammen deler",
   "transcoding.job.phase.placing": "Bekrefter og plasserer",
@@ -15197,7 +15194,7 @@ const nb: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Filmen på denne disken har Dolby Vision, men Scryer kan ikke se hvilken strøm som bærer det, så disken ble ikke kopiert. Gå gjennom den i Manuell import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Filmen på denne disken har Dolby Vision, og tittelens omkodingsprofil ville miste det: den konverterer bare lyden, eller den koder videoen med innstillinger som ikke kan bære Dolby Vision. Velg en omkodingsprofil som koder 10-biters AV1 med SVT-AV1 eller libaom, eller en som bare kopierer, eller gå gjennom den i Manuell import.",
+    "Filmen på denne platen har Dolby Vision, og omkodingsprofilen til tittelen ville mistet det: den konverterer bare lyden, eller den koder videoen med innstillinger som ikke kan bære Dolby Vision. Velg en omkodingsprofil som koder 10-biters AV1 med SVT-AV1 eller libaom eller 10-biters HEVC med x265, eller en som bare kopierer, eller gå gjennom den i manuell import.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Denne tittelen har ikke den kvalitetsprofilen, eller den er slått av for denne tittelen.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15491,24 +15488,17 @@ const nb: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Laget av",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-omkoding",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Koding laget utenfor Scryer",
-  "transcoding.queue.action":
-    "Omkod",
-  "transcoding.queue.title":
-    "Omkod denne filen",
+  "transcoding.queue.action": "Omkod",
+  "transcoding.queue.title": "Omkod denne filen",
   "transcoding.queue.description":
     "Scryer koder denne filen med profilen du velger, og beholder originalen ved siden av, med mindre du velger å erstatte den.",
-  "transcoding.queue.pickProfile":
-    "Velg en profil",
-  "transcoding.queue.replace":
-    "Erstatt originalen",
+  "transcoding.queue.pickProfile": "Velg en profil",
+  "transcoding.queue.replace": "Erstatt originalen",
   "transcoding.queue.replaceHelp":
     "Originalen fjernes når kodingen er i biblioteket, etter innstillingen for papirkurven.",
-  "transcoding.queue.queued":
-    "Satt i kø for omkoding.",
-  "transcoding.queue.failed":
-    "Kunne ikke sette omkodingen i kø.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Original erstattet",
+  "transcoding.queue.queued": "Satt i kø for omkoding.",
+  "transcoding.queue.failed": "Kunne ikke sette omkodingen i kø.",
+  "transcoding.mediaInfo.originalReplaced": "Original erstattet",
   "transcoding.mediaInfo.originalReplacedHelp":
     "Filen denne kodingen ble laget fra, er siden blitt oppgradert, erstattet eller slettet.",
   "transcoding.mediaInfo.sourceFile": "Kildefil",

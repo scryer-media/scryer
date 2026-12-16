@@ -4131,8 +4131,7 @@ const zh_TW: LocaleDictionary = {
   "activity.jobs.resume": "繼續",
   "activity.jobs.cancel": "取消",
   "activity.jobs.controlFailed": "無法變更此工作。",
-  "activity.jobs.retryFailed":
-    "無法重試該工作。",
+  "activity.jobs.retryFailed": "無法重試該工作。",
   "activity.jobs.services.title": "背景服務",
   "activity.jobs.services.wantedWalk": "待尋巡檢",
   "activity.jobs.services.titleHydration": "標題中繼資料",
@@ -4247,16 +4246,11 @@ const zh_TW: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "下圖場優先",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "正在等待 Scryer 的轉碼暫存資料夾騰出可用空間：可用 {{available}}，需要 {{required}}。",
-  "transcoding.job.reason.notFound":
-    "該轉碼工作已不存在。",
-  "transcoding.job.reason.mediaFileNotFound":
-    "該媒體檔案已不存在。",
-  "transcoding.job.reason.profileNotFound":
-    "該轉碼設定檔已不存在。",
-  "transcoding.job.reason.alreadyQueued":
-    "此檔案已有一個尚未結束的轉碼。",
-  "transcoding.job.reason.queueFull":
-    "轉碼佇列已滿。請等待佇列中的工作完成。",
+  "transcoding.job.reason.notFound": "該轉碼工作已不存在。",
+  "transcoding.job.reason.mediaFileNotFound": "該媒體檔案已不存在。",
+  "transcoding.job.reason.profileNotFound": "該轉碼設定檔已不存在。",
+  "transcoding.job.reason.alreadyQueued": "此檔案已有一個尚未結束的轉碼。",
+  "transcoding.job.reason.queueFull": "轉碼佇列已滿。請等待佇列中的工作完成。",
   "transcoding.job.reason.queueFullMax":
     "轉碼佇列已滿：最多容納 {{max}} 個未結束的工作。",
   "transcoding.job.reason.executorUnavailable":
@@ -4273,8 +4267,7 @@ const zh_TW: LocaleDictionary = {
     "該設定檔要求的設定轉碼暫時無法執行。",
   "transcoding.job.reason.settingUnsupportedNamed":
     "該設定檔要求的設定轉碼暫時無法執行：{{setting}}。",
-  "transcoding.job.reason.stateConflict":
-    "該轉碼工作所處的狀態不允許此操作。",
+  "transcoding.job.reason.stateConflict": "該轉碼工作所處的狀態不允許此操作。",
   "transcoding.job.reason.scratchPathOutside":
     "記錄的暫存路徑位於 Scryer 的轉碼暫存資料夾之外，因此未刪除。",
   "transcoding.job.reason.retryUnsupportedSubject":
@@ -4367,13 +4360,13 @@ const zh_TW: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "光碟正片的杜比視界無法帶入影片檔案：其圖層無法合併，或轉碼配置只轉換音訊。未產生影片檔案。光碟維持不變。",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "此檔案的杜比視界無法帶入 AV1 編碼。只有 HEVC 中的杜比視界 Profile 7 和 8 可以。請選擇保留 HDR 並捨棄杜比視界的轉碼配置。",
+    "此檔案的杜比視界無法帶入此編碼。HEVC 中的杜比視界 Profile 7 和 8 可以帶入 AV1 或 HEVC，Profile 5 只能帶入 HEVC。請選擇保留 HDR 並捨棄杜比視界的轉碼配置。",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "此檔案帶有杜比視界，只有使用 SVT-AV1 或 libaom 的 10 位元 AV1 編碼才能保留，而轉碼配置的設定排除了這一點。",
+    "此檔案帶有杜比視界，只有 10 位元軟體編碼才能保留（AV1 用 SVT-AV1 或 libaom，HEVC 用 x265），而轉碼配置的設定排除了這一點。",
   "transcoding.job.reason.dolbyVisionLost":
     "轉碼結果遺失了來源的杜比視界，因此未加入媒體庫。",
   "transcoding.job.reason.guardDolbyVision":
-    "編碼器無法寫入杜比視界：只有 SVT-AV1 和 libaom 能寫入，且須為 10 位元。",
+    "編碼器無法寫入杜比視界：只有 SVT-AV1、libaom 和 x265 能寫入，且須為 10 位元。",
   "transcoding.job.phase.encoding": "編碼中",
   "transcoding.job.phase.assembling": "合併分段中",
   "transcoding.job.phase.placing": "正在驗證並放置",
@@ -13666,7 +13659,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "此光碟的正片帶有杜比視界，但 Scryer 無法判斷由哪個串流承載，因此未複製光碟。請在手動匯入中檢查。",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "此光碟的正片帶有杜比視界，而此標題的轉碼配置會導致其遺失：它只轉換音訊，或以無法保留杜比視界的設定編碼視訊。請選擇使用 SVT-AV1 或 libaom 編碼 10 位元 AV1 的轉碼配置，或只複製的轉碼配置，或在手動匯入中檢查。",
+    "此光碟的正片帶有杜比視界，而此標題的轉碼配置會導致其遺失：它只轉換音訊，或以無法保留杜比視界的設定編碼視訊。請選擇使用 SVT-AV1 或 libaom 編碼 10 位元 AV1、或使用 x265 編碼 10 位元 HEVC 的轉碼配置，或只複製的轉碼配置，或在手動匯入中檢查。",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "此下載的另一個標題已在為本次匯入轉換成影片檔案。此選擇未被使用：請等待該轉換完成或將其取消，然後重新選擇。",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -13938,24 +13931,17 @@ const zh_TW: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "生成方式",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 轉碼",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "在 Scryer 之外完成的編碼",
-  "transcoding.queue.action":
-    "轉碼",
-  "transcoding.queue.title":
-    "轉碼此檔案",
+  "transcoding.queue.action": "轉碼",
+  "transcoding.queue.title": "轉碼此檔案",
   "transcoding.queue.description":
     "Scryer 會以你選擇的設定檔編碼此檔案，並在旁保留原始檔案，除非你選擇取代。",
-  "transcoding.queue.pickProfile":
-    "選擇設定檔",
-  "transcoding.queue.replace":
-    "取代原始檔案",
+  "transcoding.queue.pickProfile": "選擇設定檔",
+  "transcoding.queue.replace": "取代原始檔案",
   "transcoding.queue.replaceHelp":
     "編碼結果放入媒體庫後，將依資源回收筒設定移除原始檔案。",
-  "transcoding.queue.queued":
-    "已加入轉碼佇列。",
-  "transcoding.queue.failed":
-    "無法將轉碼加入佇列。",
-  "transcoding.mediaInfo.originalReplaced":
-    "原始檔案已被取代",
+  "transcoding.queue.queued": "已加入轉碼佇列。",
+  "transcoding.queue.failed": "無法將轉碼加入佇列。",
+  "transcoding.mediaInfo.originalReplaced": "原始檔案已被取代",
   "transcoding.mediaInfo.originalReplacedHelp":
     "此編碼所依據的檔案之後已被升級、取代或刪除。",
   "transcoding.mediaInfo.sourceFile": "來源檔案",

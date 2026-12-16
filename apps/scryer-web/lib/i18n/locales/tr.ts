@@ -7156,8 +7156,7 @@ const tr: LocaleDictionary = {
   "activity.jobs.resume": "Sürdür",
   "activity.jobs.cancel": "İptal et",
   "activity.jobs.controlFailed": "İş değiştirilemedi.",
-  "activity.jobs.retryFailed":
-    "İş yeniden denenemedi.",
+  "activity.jobs.retryFailed": "İş yeniden denenemedi.",
   "activity.jobs.services.title": "Arka plan hizmetleri",
   "activity.jobs.services.wantedWalk": "Arananlar turu",
   "activity.jobs.services.titleHydration": "Yapım üst verisi",
@@ -7276,12 +7275,9 @@ const tr: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "önce alt alan",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Scryer'ın dönüştürme geçici klasöründe boş alan bekleniyor: {{available}} boş, {{required}} gerekli.",
-  "transcoding.job.reason.notFound":
-    "Dönüştürme işi artık yok.",
-  "transcoding.job.reason.mediaFileNotFound":
-    "Medya dosyası artık yok.",
-  "transcoding.job.reason.profileNotFound":
-    "Dönüştürme profili artık yok.",
+  "transcoding.job.reason.notFound": "Dönüştürme işi artık yok.",
+  "transcoding.job.reason.mediaFileNotFound": "Medya dosyası artık yok.",
+  "transcoding.job.reason.profileNotFound": "Dönüştürme profili artık yok.",
   "transcoding.job.reason.alreadyQueued":
     "Bu dosyanın henüz bitmemiş bir dönüştürmesi var.",
   "transcoding.job.reason.queueFull":
@@ -7406,13 +7402,13 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Diskteki filmde film dosyasına aktarılamayan Dolby Vision var: katmanları birleştirilemedi ya da dönüştürme profili yalnızca sesi dönüştürüyor. Film dosyası oluşturulmadı. Disk olduğu gibi bırakıldı.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Bu dosyanın Dolby Vision'ı bir AV1 kodlamasına aktarılamaz. Yalnızca HEVC'deki Dolby Vision profil 7 ve 8 aktarılabilir. HDR'yi koruyup Dolby Vision'ı bırakan bir dönüştürme profili seçin.",
+    "Bu dosyanın Dolby Vision'ı bu kodlamaya aktarılamaz. HEVC'deki Dolby Vision profil 7 ve 8, AV1'e veya HEVC'ye aktarılabilir; profil 5 yalnızca HEVC'ye aktarılabilir. HDR'yi koruyup Dolby Vision'ı bırakan bir dönüştürme profili seçin.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Bu dosyada yalnızca SVT-AV1 veya libaom ile yapılan 10 bit AV1 kodlamasının taşıyabildiği Dolby Vision var ve dönüştürme profilinin ayarları bunu dışarıda bırakıyor.",
+    "Bu dosyada yalnızca 10 bit yazılım kodlamasının (AV1 için SVT-AV1 veya libaom, HEVC için x265) taşıyabildiği Dolby Vision var ve dönüştürme profilinin ayarları bunu dışarıda bırakıyor.",
   "transcoding.job.reason.dolbyVisionLost":
     "Dönüştürme kaynağın Dolby Vision'ını kaybetti, bu yüzden kitaplığa eklenmedi.",
   "transcoding.job.reason.guardDolbyVision":
-    "Kodlayıcı Dolby Vision yazamaz: yalnızca SVT-AV1 ve libaom bunu 10 bitte yazar.",
+    "Kodlayıcı Dolby Vision yazamaz: bunu yalnızca SVT-AV1, libaom ve x265 10 bitte yazar.",
   "transcoding.job.phase.encoding": "Kodlanıyor",
   "transcoding.job.phase.assembling": "Parçalar birleştiriliyor",
   "transcoding.job.phase.placing": "Doğrulanıyor ve yerleştiriliyor",
@@ -14929,7 +14925,7 @@ const tr: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Bu diskin filminde Dolby Vision var, ancak Scryer hangi akışın onu taşıdığını belirleyemiyor, bu yüzden disk kopyalanmadı. Elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Bu diskin filminde Dolby Vision var ve yapımın dönüştürme profili onu kaybeder: yalnızca sesi dönüştürür ya da videoyu Dolby Vision taşıyamayan ayarlarla kodlar. SVT-AV1 veya libaom ile 10 bit AV1 kodlayan bir dönüştürme profili ya da yalnızca kopyalayan bir profil seçin veya Elle içe aktarmada inceleyin.",
+    "Bu diskteki filmde Dolby Vision var ve başlığın dönüştürme profili onu kaybeder: yalnızca sesi dönüştürür ya da videoyu Dolby Vision'ı taşıyamayan ayarlarla kodlar. SVT-AV1 veya libaom ile 10 bit AV1 ya da x265 ile 10 bit HEVC kodlayan bir dönüştürme profili, yalnızca kopyalayan bir profil seçin veya Elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Bu yapımda o kalite profili yok veya bu yapım için kapalı.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15222,24 +15218,17 @@ const tr: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer dönüştürmesi",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Scryer dışında yapılan kodlama",
-  "transcoding.queue.action":
-    "Dönüştür",
-  "transcoding.queue.title":
-    "Bu dosyayı dönüştür",
+  "transcoding.queue.action": "Dönüştür",
+  "transcoding.queue.title": "Bu dosyayı dönüştür",
   "transcoding.queue.description":
     "Scryer bu dosyayı seçtiğiniz profille kodlar ve değiştirmeyi seçmediğiniz sürece özgün dosyayı yanında tutar.",
-  "transcoding.queue.pickProfile":
-    "Bir profil seçin",
-  "transcoding.queue.replace":
-    "Özgün dosyayı değiştir",
+  "transcoding.queue.pickProfile": "Bir profil seçin",
+  "transcoding.queue.replace": "Özgün dosyayı değiştir",
   "transcoding.queue.replaceHelp":
     "Kodlanan dosya kitaplığa girdiğinde, geri dönüşüm kutusu ayarına göre özgün dosya kaldırılır.",
-  "transcoding.queue.queued":
-    "Dönüştürme kuyruğuna alındı.",
-  "transcoding.queue.failed":
-    "Dönüştürme kuyruğa alınamadı.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Özgün dosya değiştirildi",
+  "transcoding.queue.queued": "Dönüştürme kuyruğuna alındı.",
+  "transcoding.queue.failed": "Dönüştürme kuyruğa alınamadı.",
+  "transcoding.mediaInfo.originalReplaced": "Özgün dosya değiştirildi",
   "transcoding.mediaInfo.originalReplacedHelp":
     "Bu kodlamanın yapıldığı dosya o zamandan beri yükseltildi, değiştirildi veya silindi.",
   "transcoding.mediaInfo.sourceFile": "Kaynak dosya",

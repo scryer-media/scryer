@@ -4412,8 +4412,7 @@ const cs: LocaleDictionary = {
   "activity.jobs.resume": "Pokračovat",
   "activity.jobs.cancel": "Zrušit",
   "activity.jobs.controlFailed": "Úlohu se nepodařilo změnit.",
-  "activity.jobs.retryFailed":
-    "Úlohu se nepodařilo zopakovat.",
+  "activity.jobs.retryFailed": "Úlohu se nepodařilo zopakovat.",
   "activity.jobs.services.title": "Služby na pozadí",
   "activity.jobs.services.wantedWalk": "Procházení požadovaných",
   "activity.jobs.services.titleHydration": "Metadata titulů",
@@ -4531,12 +4530,9 @@ const cs: LocaleDictionary = {
   "transcoding.job.fieldOrder.bottomFirst": "dolní půlsnímek první",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
     "Čeká se na volné místo v pracovní složce Scryeru pro překódování: volno {{available}}, potřeba {{required}}.",
-  "transcoding.job.reason.notFound":
-    "Úloha překódování už neexistuje.",
-  "transcoding.job.reason.mediaFileNotFound":
-    "Mediální soubor už neexistuje.",
-  "transcoding.job.reason.profileNotFound":
-    "Profil překódování už neexistuje.",
+  "transcoding.job.reason.notFound": "Úloha překódování už neexistuje.",
+  "transcoding.job.reason.mediaFileNotFound": "Mediální soubor už neexistuje.",
+  "transcoding.job.reason.profileNotFound": "Profil překódování už neexistuje.",
   "transcoding.job.reason.alreadyQueued":
     "Tento soubor už má překódování, které ještě neskončilo.",
   "transcoding.job.reason.queueFull":
@@ -4657,13 +4653,13 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Film z disku má Dolby Vision, které nebylo možné přenést do souboru filmu: jeho vrstvy nešlo spojit, nebo profil překódování převádí jen zvuk. Soubor filmu nevznikl. Disk zůstal beze změny.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Dolby Vision tohoto souboru nelze přenést do kódování AV1. Lze to jen u profilů Dolby Vision 7 a 8 v HEVC. Vyberte profil překódování, který zachová HDR a Dolby Vision vynechá.",
+    "Dolby Vision tohoto souboru nelze přenést do tohoto kódování. Profily Dolby Vision 7 a 8 v HEVC lze přenést do AV1 i HEVC, profil 5 jen do HEVC. Vyberte profil překódování, který zachová HDR a Dolby Vision vynechá.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Tento soubor má Dolby Vision, které přenese jen 10bitové kódování AV1 pomocí SVT-AV1 nebo libaom, a nastavení profilu překódování to vylučuje.",
+    "Tento soubor má Dolby Vision, které přenese jen 10bitové softwarové kódování (SVT-AV1 nebo libaom pro AV1, x265 pro HEVC), a nastavení profilu překódování to vylučuje.",
   "transcoding.job.reason.dolbyVisionLost":
     "Překódovaný soubor přišel o Dolby Vision zdroje, proto nebyl přidán do knihovny.",
   "transcoding.job.reason.guardDolbyVision":
-    "Kodér nedokáže zapsat Dolby Vision: zapisují ho jen SVT-AV1 a libaom, a to v 10 bitech.",
+    "Kodér neumí zapsat Dolby Vision: zapisují ho jen SVT-AV1, libaom a x265, a to v 10 bitech.",
   "transcoding.job.phase.encoding": "Kódování",
   "transcoding.job.phase.assembling": "Spojování částí",
   "transcoding.job.phase.placing": "Ověřování a umísťování",
@@ -14980,7 +14976,7 @@ const cs: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Film na tomto disku má Dolby Vision, ale Scryer nedokáže určit, který stream ho nese, proto disk nebyl zkopírován. Zkontrolujte jej v Ručním importu.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Film na tomto disku má Dolby Vision a profil překódování titulu by o něj přišel: převádí jen zvuk, nebo kóduje video s nastavením, které Dolby Vision nepřenese. Vyberte profil překódování, který kóduje 10bitové AV1 pomocí SVT-AV1 nebo libaom, nebo takový, který pouze kopíruje, případně disk zkontrolujte v Ručním importu.",
+    "Film na tomto disku má Dolby Vision a profil překódování titulu by ho ztratil: převádí jen zvuk, nebo kóduje video s nastavením, které Dolby Vision nepřenese. Vyberte profil překódování, který kóduje 10bitové AV1 pomocí SVT-AV1 nebo libaom nebo 10bitové HEVC pomocí x265, nebo takový, který pouze kopíruje, případně ho zkontrolujte v ručním importu.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Jiný titul z tohoto stahování se pro tento import už převádí na soubor filmu. Tento výběr nebyl použit: počkejte, až převod skončí, nebo jej zrušte, a pak vyberte znovu.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -15272,24 +15268,17 @@ const cs: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Vytvořeno",
   "transcoding.mediaInfo.kind.TRANSCODE": "Překódování ve Scryeru",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Kódování mimo Scryer",
-  "transcoding.queue.action":
-    "Překódovat",
-  "transcoding.queue.title":
-    "Překódovat tento soubor",
+  "transcoding.queue.action": "Překódovat",
+  "transcoding.queue.title": "Překódovat tento soubor",
   "transcoding.queue.description":
     "Scryer zakóduje tento soubor zvoleným profilem a originál ponechá vedle něj, pokud nezvolíte jeho nahrazení.",
-  "transcoding.queue.pickProfile":
-    "Vyberte profil",
-  "transcoding.queue.replace":
-    "Nahradit originál",
+  "transcoding.queue.pickProfile": "Vyberte profil",
+  "transcoding.queue.replace": "Nahradit originál",
   "transcoding.queue.replaceHelp":
     "Originál bude odstraněn, jakmile bude zakódovaný soubor v knihovně, podle nastavení koše.",
-  "transcoding.queue.queued":
-    "Zařazeno k překódování.",
-  "transcoding.queue.failed":
-    "Překódování se nepodařilo zařadit.",
-  "transcoding.mediaInfo.originalReplaced":
-    "Originál nahrazen",
+  "transcoding.queue.queued": "Zařazeno k překódování.",
+  "transcoding.queue.failed": "Překódování se nepodařilo zařadit.",
+  "transcoding.mediaInfo.originalReplaced": "Originál nahrazen",
   "transcoding.mediaInfo.originalReplacedHelp":
     "Soubor, ze kterého bylo toto kódování vytvořeno, byl mezitím vylepšen, nahrazen nebo smazán.",
   "transcoding.mediaInfo.sourceFile": "Zdrojový soubor",
