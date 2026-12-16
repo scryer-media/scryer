@@ -2293,6 +2293,8 @@ const ru: LocaleDictionary = {
     "В этом файле есть Dolby Vision, который переносит только 10-битное программное кодирование (SVT-AV1 или libaom для AV1, x265 для HEVC), а настройки профиля перекодирования это исключают.",
   "transcoding.job.reason.dolbyVisionLost":
     "Перекодированный файл потерял Dolby Vision источника, поэтому он не добавлен в библиотеку.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 записывает Dolby Vision этого файла только с данными мастеринг-дисплея HDR10, а в источнике их нет. Оригинал сохранён. Выберите для этого тайтла профиль перекодирования, который сохраняет HDR и отбрасывает Dolby Vision, или профиль, который кодирует AV1.",
   "transcoding.job.reason.guardDolbyVision":
     "Кодировщик не может записать Dolby Vision: его записывают только SVT-AV1, libaom и x265, в 10 битах.",
   "transcoding.job.phase.encoding": "Кодирование",
@@ -15653,6 +15655,7 @@ const ru: LocaleDictionary = {
   "transcoding.record.rate": "Управление битрейтом",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Качество {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} кбит/с",
   "transcoding.record.preset": "Пресет скорости",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, задан профилем",

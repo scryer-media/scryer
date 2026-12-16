@@ -7913,6 +7913,8 @@ const es: LocaleDictionary = {
     "Este archivo tiene Dolby Vision, que solo conserva una codificación por software de 10 bits (SVT-AV1 o libaom para AV1, x265 para HEVC), y los ajustes del perfil de transcodificación lo impiden.",
   "transcoding.job.reason.dolbyVisionLost":
     "La transcodificación perdió el Dolby Vision del origen, así que no se añadió a la biblioteca.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 solo escribe el Dolby Vision de este archivo con una pantalla de masterización HDR10, y el origen no tiene ninguna. Se conservó el original. Elige para este título un perfil de transcodificación que mantenga el HDR y descarte el Dolby Vision, o uno que codifique AV1.",
   "transcoding.job.reason.guardDolbyVision":
     "El codificador no puede escribir Dolby Vision: solo lo escriben SVT-AV1, libaom y x265, a 10 bits.",
   "transcoding.job.phase.encoding": "Codificando",
@@ -15758,6 +15760,7 @@ const es: LocaleDictionary = {
   "transcoding.record.rate": "Control de tasa",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Calidad {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Preajuste de velocidad",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, fijado por el perfil",

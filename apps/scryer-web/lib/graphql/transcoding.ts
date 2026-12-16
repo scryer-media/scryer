@@ -429,7 +429,8 @@ export const transcodeProfilesQuery = `query TranscodeProfiles {
 }`;
 
 export type TranscodeRecordQualityKind = "PRESET" | "SCALE" | "FACTOR";
-export type TranscodeRecordRateKind = "CRF" | "CQ" | "BITRATE";
+/** `QUALITY` is a hardware encoder's own constant-quality setting. */
+export type TranscodeRecordRateKind = "CRF" | "CQ" | "QUALITY" | "BITRATE";
 export type TranscodeRecordPresetSource = "PROFILE" | "EFFORT_DEFAULT";
 export type TranscodeRecordHdr = "SDR" | "KEPT" | "KEPT_WITHOUT_METADATA";
 export type TranscodeRecordBitDepth = "SOURCE" | "EIGHT" | "TEN";

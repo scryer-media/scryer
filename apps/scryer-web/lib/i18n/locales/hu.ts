@@ -7565,6 +7565,8 @@ const hu: LocaleDictionary = {
     "Ez a fájl Dolby Visiont tartalmaz, amelyet csak 10 bites szoftveres kódolás képes megőrizni (AV1-hez SVT-AV1 vagy libaom, HEVC-hez x265), az átkódolási profil beállításai pedig ezt kizárják.",
   "transcoding.job.reason.dolbyVisionLost":
     "Az átkódolás elvesztette a forrás Dolby Visionjét, ezért nem került be a könyvtárba.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "Az x265 csak HDR10 mastering kijelző adataival írja ennek a fájlnak a Dolby Visionjét, a forrásban pedig nincs ilyen. Az eredeti megmaradt. Válasszon ehhez a címhez olyan átkódolási profilt, amely megtartja a HDR-t és elhagyja a Dolby Visiont, vagy olyat, amely AV1-et kódol.",
   "transcoding.job.reason.guardDolbyVision":
     "A kódoló nem tud Dolby Visiont írni: csak az SVT-AV1, a libaom és az x265 írja, 10 biten.",
   "transcoding.job.phase.encoding": "Kódolás",
@@ -15515,6 +15517,7 @@ const hu: LocaleDictionary = {
   "transcoding.record.rate": "Bitrátaszabályozás",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Minőség {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Sebességi preset",
   "transcoding.record.presetSource.PROFILE":

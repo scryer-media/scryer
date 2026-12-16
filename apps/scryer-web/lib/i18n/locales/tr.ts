@@ -7407,6 +7407,8 @@ const tr: LocaleDictionary = {
     "Bu dosyada yalnızca 10 bit yazılım kodlamasının (AV1 için SVT-AV1 veya libaom, HEVC için x265) taşıyabildiği Dolby Vision var ve dönüştürme profilinin ayarları bunu dışarıda bırakıyor.",
   "transcoding.job.reason.dolbyVisionLost":
     "Dönüştürme kaynağın Dolby Vision'ını kaybetti, bu yüzden kitaplığa eklenmedi.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 bu dosyanın Dolby Vision'ını yalnızca HDR10 mastering ekranı bilgisiyle yazar ve kaynakta bu bilgi yok. Özgün dosya korundu. Bu başlık için HDR'yi koruyup Dolby Vision'ı bırakan ya da AV1 kodlayan bir dönüştürme profili seçin.",
   "transcoding.job.reason.guardDolbyVision":
     "Kodlayıcı Dolby Vision yazamaz: bunu yalnızca SVT-AV1, libaom ve x265 10 bitte yazar.",
   "transcoding.job.phase.encoding": "Kodlanıyor",
@@ -15248,6 +15250,7 @@ const tr: LocaleDictionary = {
   "transcoding.record.rate": "Hız denetimi",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Kalite {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Hız ön ayarı",
   "transcoding.record.presetSource.PROFILE":

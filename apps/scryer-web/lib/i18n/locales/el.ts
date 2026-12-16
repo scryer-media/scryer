@@ -7699,6 +7699,8 @@ const el: LocaleDictionary = {
     "Αυτό το αρχείο έχει Dolby Vision, που μόνο μια κωδικοποίηση λογισμικού 10 bit μπορεί να μεταφέρει (SVT-AV1 ή libaom για AV1, x265 για HEVC), και οι ρυθμίσεις του προφίλ διακωδικοποίησης το αποκλείουν.",
   "transcoding.job.reason.dolbyVisionLost":
     "Η διακωδικοποίηση έχασε το Dolby Vision της πηγής, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "Το x265 γράφει το Dolby Vision αυτού του αρχείου μόνο με οθόνη mastering HDR10, και η πηγή δεν έχει. Το πρωτότυπο διατηρήθηκε. Επιλέξτε για αυτόν τον τίτλο προφίλ διακωδικοποίησης που διατηρεί το HDR και αφαιρεί το Dolby Vision, ή ένα που κωδικοποιεί AV1.",
   "transcoding.job.reason.guardDolbyVision":
     "Ο κωδικοποιητής δεν μπορεί να γράψει Dolby Vision: μόνο το SVT-AV1, το libaom και το x265 το γράφουν, στα 10 bit.",
   "transcoding.job.phase.encoding": "Κωδικοποίηση",
@@ -15838,6 +15840,7 @@ const el: LocaleDictionary = {
   "transcoding.record.rate": "Έλεγχος ρυθμού",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Ποιότητα {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Προεπιλογή ταχύτητας",
   "transcoding.record.presetSource.PROFILE":

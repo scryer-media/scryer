@@ -7533,6 +7533,8 @@ const da: LocaleDictionary = {
     "Denne fil har Dolby Vision, som kun en 10-bit softwarekodning kan bære (SVT-AV1 eller libaom til AV1, x265 til HEVC), og transkodningsprofilens indstillinger udelukker det.",
   "transcoding.job.reason.dolbyVisionLost":
     "Transkodningen mistede kildens Dolby Vision, så den blev ikke føjet til biblioteket.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 skriver kun denne fils Dolby Vision med en HDR10-masteringskærm, og kilden har ingen. Originalen blev beholdt. Vælg en transkodningsprofil, der bevarer HDR og dropper Dolby Vision for denne titel, eller en, der koder AV1.",
   "transcoding.job.reason.guardDolbyVision":
     "Koderen kan ikke skrive Dolby Vision: kun SVT-AV1, libaom og x265 skriver det, med 10 bit.",
   "transcoding.job.phase.encoding": "Koder",
@@ -15492,6 +15494,7 @@ const da: LocaleDictionary = {
   "transcoding.record.rate": "Bitratestyring",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Kvalitet {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Hastighedsforvalg",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, angivet af profilen",

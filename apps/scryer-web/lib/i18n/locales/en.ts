@@ -7406,6 +7406,8 @@ const en: LocaleDictionary = {
     "This file has Dolby Vision, which only a 10-bit software encode carries (SVT-AV1 or libaom for AV1, x265 for HEVC), and the transcode profile's settings rule that out.",
   "transcoding.job.reason.dolbyVisionLost":
     "The transcode lost the source's Dolby Vision, so it was not added to the library.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 writes this file's Dolby Vision only with an HDR10 mastering display, and the source has none. The original was kept. Choose a transcode profile that keeps HDR and drops Dolby Vision for this title, or one that encodes AV1.",
   "transcoding.job.reason.guardDolbyVision":
     "The encoder cannot write Dolby Vision: only SVT-AV1, libaom and x265 write it, at 10 bits.",
   "transcoding.job.phase.encoding": "Encoding",
@@ -15194,6 +15196,7 @@ const en: LocaleDictionary = {
   "transcoding.record.rate": "Rate control",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Quality {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Speed preset",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, set by the profile",

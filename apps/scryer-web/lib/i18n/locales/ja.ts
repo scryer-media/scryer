@@ -7826,6 +7826,8 @@ const ja: LocaleDictionary = {
     "このファイルには Dolby Vision があり、引き継げるのは 10 ビットのソフトウェアエンコード (AV1 は SVT-AV1 または libaom、HEVC は x265) だけですが、トランスコードプロファイルの設定がそれを除外しています。",
   "transcoding.job.reason.dolbyVisionLost":
     "トランスコード結果でソースの Dolby Vision が失われたため、ライブラリに追加しませんでした。",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 はこのファイルの Dolby Vision を HDR10 のマスタリングディスプレイ情報がある場合にのみ書き出せますが、ソースにはありません。元のファイルは残しました。このタイトルには、HDR を保持して Dolby Vision を破棄するトランスコードプロファイルか、AV1 にエンコードするものを選んでください。",
   "transcoding.job.reason.guardDolbyVision":
     "エンコーダーは Dolby Vision を書き出せません。書き出せるのは SVT-AV1、libaom、x265 のみで、10 ビットに限ります。",
   "transcoding.job.phase.encoding": "エンコード中",
@@ -15490,6 +15492,7 @@ const ja: LocaleDictionary = {
   "transcoding.record.rate": "レート制御",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "品質 {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "速度プリセット",
   "transcoding.record.presetSource.PROFILE": "{{preset}}（プロファイルで指定）",
