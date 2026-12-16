@@ -31148,6 +31148,19 @@ type QueryRoot {
 	"""
 	transcodeProfileEncoders: [TranscodeEncoderValue!]!
 	"""
+	The ffmpeg command Expert arguments run in, built as a job's command
+	is built, for an hour-long HEVC source with one audio and one
+	subtitle track. Arguments a job would refuse are refused the same
+	way: the reason is the refusal's code, with `field`, `argument` and
+	`accepted` extensions where they apply.
+	"""
+	transcodeCommandPreview(
+		"""
+		The arguments to preview.
+		"""
+		expert: TranscodeExpertInput!
+	): TranscodeCommandPreview!
+	"""
 	The transcoding settings and whether transcoding is allowed now.
 	"""
 	transcodeSettings: TranscodeSettingsPayload!
@@ -41320,6 +41333,29 @@ enum TranscodeBlockValue {
 }
 
 """
+The ffmpeg command an Expert profile's arguments run in.
+"""
+type TranscodeCommandPreview {
+	segments: [TranscodeCommandSegment!]!
+}
+
+"""
+One piece of a previewed ffmpeg command. The pieces, joined as they
+are, make the command line.
+"""
+type TranscodeCommandSegment {
+	"""
+	The text, quoted as a POSIX shell reads it. The source is shown as
+	`{input}` and the video's output as `{output}`.
+	"""
+	text: String!
+	"""
+	The command's own text, which the profile's arguments cannot change.
+	"""
+	fixed: Boolean!
+}
+
+"""
 How much time an encode spends for a smaller file.
 """
 enum TranscodeEffortValue {
@@ -41411,6 +41447,23 @@ input TranscodeExecutorThreadsInput {
 	With `COUNT`, the count, 1 to 1024; omitted with `AUTOMATIC`.
 	"""
 	count: Int
+}
+
+"""
+An Expert profile's own ffmpeg arguments, passed to ffmpeg after
+Scryer's input and before its output. Scryer refuses a second input
+(`-i`), an output and a container (`-f`) in either text.
+"""
+input TranscodeExpertInput {
+	"""
+	ffmpeg video arguments, e.g. `-c:v libsvtav1 -crf 28`. Null or blank
+	copies the video.
+	"""
+	videoArguments: String
+	"""
+	ffmpeg audio arguments. Null or blank copies every audio track.
+	"""
+	audioArguments: String
 }
 
 """

@@ -775,6 +775,36 @@ pub struct UpdateTranscodeSettingsInput {
     windows: Vec<TranscodeWindow>,
 }
 
+/// An Expert profile's own ffmpeg arguments, passed to ffmpeg after
+/// Scryer's input and before its output. Scryer refuses a second input
+/// (`-i`), an output and a container (`-f`) in either text.
+#[derive(InputObject, SimpleObject, Clone, Default)]
+#[graphql(name = "TranscodeExpert", input_name = "TranscodeExpertInput")]
+pub struct TranscodeExpert {
+    /// ffmpeg video arguments, e.g. `-c:v libsvtav1 -crf 28`. Null or blank
+    /// copies the video.
+    pub video_arguments: Option<String>,
+    /// ffmpeg audio arguments. Null or blank copies every audio track.
+    pub audio_arguments: Option<String>,
+}
+
+/// One piece of a previewed ffmpeg command. The pieces, joined as they
+/// are, make the command line.
+#[derive(SimpleObject)]
+pub struct TranscodeCommandSegment {
+    /// The text, quoted as a POSIX shell reads it. The source is shown as
+    /// `{input}` and the video's output as `{output}`.
+    text: String,
+    /// The command's own text, which the profile's arguments cannot change.
+    fixed: bool,
+}
+
+/// The ffmpeg command an Expert profile's arguments run in.
+#[derive(SimpleObject)]
+pub struct TranscodeCommandPreview {
+    segments: Vec<TranscodeCommandSegment>,
+}
+
 #[derive(Default)]
 pub struct TranscodeProfileQueries;
 
@@ -811,6 +841,37 @@ impl TranscodeProfileQueries {
             .into_iter()
             .map(Into::into)
             .collect())
+    }
+
+    /// The ffmpeg command Expert arguments run in, built as a job's command
+    /// is built, for an hour-long HEVC source with one audio and one
+    /// subtitle track. Arguments a job would refuse are refused the same
+    /// way: the reason is the refusal's code, with `field`, `argument` and
+    /// `accepted` extensions where they apply.
+    async fn transcode_command_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The arguments to preview.")] expert: TranscodeExpert,
+    ) -> GqlResult<TranscodeCommandPreview> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let segments = app
+            .transcode_command_preview(
+                &actor,
+                expert.video_arguments.as_deref(),
+                expert.audio_arguments.as_deref(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(TranscodeCommandPreview {
+            segments: segments
+                .into_iter()
+                .map(|segment| TranscodeCommandSegment {
+                    text: segment.text,
+                    fixed: segment.fixed,
+                })
+                .collect(),
+        })
     }
 
     /// The transcoding settings and whether transcoding is allowed now.
