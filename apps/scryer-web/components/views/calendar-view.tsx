@@ -184,6 +184,11 @@ const FACET_RGB: Record<string, string> = {
 // either hoisted here or memoized in CalendarView.
 const CALENDAR_PLUGINS = [dayGridPlugin, classicThemePlugin];
 const CALENDAR_LOCALES = [ruCalendarLocale];
+const POPOVER_DATE_FORMAT = {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+} as const;
 
 function calendarButtonClass(arg: { isSelected: boolean }): string {
   return `fc-scryer-button${arg.isSelected ? " is-selected" : ""}`;
@@ -799,10 +804,10 @@ export function CalendarView({
   const renderMoreLinkContent = useCallback(
     (arg: MoreLinkInfo) => (
       <span className="fc-scryer-more-link-text">
-        +{arg.num} {t("uiText.more")}
+        {isMobile ? `+${arg.num}` : `+${arg.num} ${t("uiText.more")}`}
       </span>
     ),
-    [t],
+    [isMobile, t],
   );
 
   const handleFacetChange = useCallback((values: string[]) => {
@@ -948,6 +953,8 @@ export function CalendarView({
               dayCellBottomClass="fc-scryer-day-cell-bottom"
               dayCellClass={dayCellClass}
               popoverClass="fc-scryer-popover"
+              popoverCloseClass="fc-scryer-popover-close"
+              popoverFormat={POPOVER_DATE_FORMAT}
               moreLinkClass="fc-scryer-more-link"
               moreLinkContent={renderMoreLinkContent}
               buttonGroupClass="fc-scryer-button-group"
