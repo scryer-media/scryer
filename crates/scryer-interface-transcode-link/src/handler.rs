@@ -361,7 +361,8 @@ impl LinkHandler {
                     .transcode_job_encoded_progress(worker_id, &job, run, encoded_us)
                     .await;
             }
-            Notice::Unknown => {}
+            // Scryer pushes no trial yet, so no trial's end is awaited.
+            Notice::TrialEnded { .. } | Notice::Unknown => {}
         }
     }
 
