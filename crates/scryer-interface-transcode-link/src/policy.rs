@@ -1,11 +1,11 @@
 //! Who may finish a handshake, decided through the worker use cases.
 
 use std::future::Future;
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use scryer_application::AppUseCase;
+use scryer_application::transcoding::ssh_workers::StartedWorker;
 use scryer_application::transcoding::workers::{WorkerEnrolOutcome, WorkerEnrolment};
 use scryer_transcode_link::ErrorKind;
 use scryer_transcode_link::handshake::{ServerPolicy, WorkerRecord};
@@ -49,7 +49,7 @@ fn wait<T>(call: impl Future<Output = T>) -> Option<T> {
 }
 
 impl ServerPolicy for LinkPolicy {
-    fn admit(&self, _peer: SocketAddr, enrol: bool) -> bool {
+    fn admit(&self, _peer: &str, enrol: bool) -> bool {
         // Workers are Scryer's own: the gates bound handshakes overall, not
         // per address.
         self.gates.admit(enrol, Instant::now())
@@ -129,5 +129,74 @@ impl ServerPolicy for LinkPolicy {
         self.registry
             .remember(&fingerprint, Known { worker_id, name });
         Ok(())
+    }
+}
+
+/// Who may finish the handshake of a worker Scryer started itself over SSH:
+/// only the worker record it was started as. On its first start the
+/// record takes the key the worker presents, through the record's own
+/// token; afterwards only that key is taken. The worker's offered token is
+/// not used: SSH already proved where it runs.
+pub struct StartedPolicy {
+    inner: LinkPolicy,
+    seat: StartedWorker,
+}
+
+impl StartedPolicy {
+    pub fn new(app: AppUseCase, registry: Arc<Registry>, seat: StartedWorker) -> Self {
+        Self {
+            inner: LinkPolicy::new(app, registry),
+            seat,
+        }
+    }
+
+    /// The record this fingerprint's key belongs to, if it is the seat's.
+    fn is_seat(&self, fingerprint: &str) -> Result<bool, ErrorKind> {
+        match wait(self.inner.app.transcode_worker_by_key(fingerprint)) {
+            Some(Ok(worker)) => Ok(worker.is_some_and(|worker| worker.id == self.seat.worker_id)),
+            Some(Err(error)) => {
+                warn!(error = %error, "could not look up a started transcode worker's key");
+                Err(ErrorKind::Busy)
+            }
+            None => Err(ErrorKind::Busy),
+        }
+    }
+}
+
+impl ServerPolicy for StartedPolicy {
+    fn admit(&self, _peer: &str, _enrol: bool) -> bool {
+        true
+    }
+
+    fn lookup(&self, fingerprint: &str) -> WorkerRecord {
+        match self.is_seat(fingerprint) {
+            Ok(true) => self.inner.lookup(fingerprint),
+            Ok(false) => WorkerRecord::Unknown,
+            Err(_) => WorkerRecord::Unavailable,
+        }
+    }
+
+    fn enrol(&self, _token: &str, public: &[u8], name: &str) -> Result<(), ErrorKind> {
+        let fingerprint = worker_id(public);
+        if let Some(token) = &self.seat.token {
+            self.inner.enrol(token, public, name)?;
+            return if self.is_seat(&fingerprint)? {
+                Ok(())
+            } else {
+                Err(ErrorKind::WorkerUnknown)
+            };
+        }
+        if !self.is_seat(&fingerprint)? {
+            warn!(
+                worker_id = %self.seat.worker_id,
+                "a started transcode worker presented a key other than its record's"
+            );
+            return Err(ErrorKind::WorkerUnknown);
+        }
+        match self.inner.lookup(&fingerprint) {
+            WorkerRecord::Enrolled { .. } => Ok(()),
+            WorkerRecord::Unavailable => Err(ErrorKind::Busy),
+            _ => Err(ErrorKind::WorkerRevoked),
+        }
     }
 }

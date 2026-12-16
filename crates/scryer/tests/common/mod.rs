@@ -1218,7 +1218,7 @@ impl TestContext {
         let indexer_artifact_resolver: Arc<dyn IndexerArtifactResolver> = Arc::new(
             AcquisitionIndexerArtifactResolver::new(
                 indexer_config_store.clone(),
-                proxy_config_store,
+                proxy_config_store.clone(),
                 staged_nzb_store.clone(),
                 staged_nzb_pipeline_limit.clone(),
             )
@@ -1358,6 +1358,7 @@ impl TestContext {
             .with_encryption_key(db.encryption_key_state()),
         ))
         .with_transcode_worker_connections(transcode_link.clone())
+        .with_proxy_config_store(proxy_config_store)
         .with_transcode_assembler(Arc::new(KeepJoinedCopy {
             copies: app_data_dir.path().join(JOINED_COPIES_DIR),
         }))

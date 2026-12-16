@@ -1,6 +1,5 @@
 //! The requests a connected worker makes.
 
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -118,7 +117,7 @@ fn busy() -> LinkError {
 }
 
 impl Handler for LinkHandler {
-    fn opened(&self, accepted: &Accepted, peer: SocketAddr, closer: Closer) {
+    fn opened(&self, accepted: &Accepted, peer: &str, closer: Closer) {
         let opened = self.registry.open(
             connection_id(accepted),
             &accepted.worker_id,

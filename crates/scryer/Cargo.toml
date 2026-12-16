@@ -102,6 +102,11 @@ tikv-jemalloc-ctl = { version = "0.7", features = ["use_std"] }
 async-trait = { workspace = true }
 # Synthetic Matroska pieces a test worker uploads for the join.
 scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
+# The transcode worker, started over the SSH test server as a host would
+# start it.
+scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4" }
+# The in-process SSH server the worker is started through.
+scryer-tunnel = { workspace = true, features = ["test-support"] }
 # `test-util` gives tests a paused clock: a test observes a timer by the
 # virtual time it advances rather than by wall-clock elapsed time.
 tokio = { workspace = true, features = ["test-util"] }

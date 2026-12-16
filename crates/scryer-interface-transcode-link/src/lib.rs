@@ -35,11 +35,12 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use scryer_application::AppUseCase;
+use scryer_application::transcoding::ssh_workers::{self, StartedWorker, WorkerStream};
 use scryer_application::transcoding::workers::{
     self, LiveTranscodeWorker, TranscodeWorkerConnections,
 };
 use scryer_transcode_link::Identity;
-use scryer_transcode_link::accept::{ServeLimits, serve};
+use scryer_transcode_link::accept::{ServeLimits, serve, serve_one};
 use scryer_transcode_link::enrol::Enrolment;
 use scryer_transcode_link::log::LogIntake;
 use scryer_transcode_link::messages::Push;
@@ -57,13 +58,21 @@ pub use {bytes, h2};
 
 use handler::LinkHandler;
 use jobs::LinkJobs;
-use policy::LinkPolicy;
+use policy::{LinkPolicy, StartedPolicy};
 use registry::Registry;
 
 /// Where workers reach Scryer, known once the link listens.
 struct Endpoint {
     address: String,
     fingerprint: String,
+}
+
+/// What serving one more connection needs, kept once the link starts.
+struct Serving {
+    app: AppUseCase,
+    identity: Arc<Identity>,
+    handler: Arc<LinkHandler>,
+    limits: ServeLimits,
 }
 
 /// The worker link: its live connections, and the listener once started.
@@ -74,6 +83,7 @@ pub struct TranscodeLink {
     logs: Arc<LogIntake>,
     jobs: Arc<LinkJobs>,
     endpoint: OnceLock<Endpoint>,
+    serving: OnceLock<Serving>,
 }
 
 impl Default for TranscodeLink {
@@ -90,6 +100,7 @@ impl TranscodeLink {
             registry,
             logs: Arc::new(LogIntake::default()),
             endpoint: OnceLock::new(),
+            serving: OnceLock::new(),
         }
     }
 
@@ -154,11 +165,17 @@ impl TranscodeLink {
         );
         let policy = Arc::new(LinkPolicy::new(app.clone(), self.registry.clone()));
         let handler = Arc::new(LinkHandler::new(
-            app,
+            app.clone(),
             self.registry.clone(),
             self.logs.clone(),
             self.jobs.clone(),
         ));
+        let _ = self.serving.set(Serving {
+            app,
+            identity: identity.clone(),
+            handler: handler.clone(),
+            limits,
+        });
         Ok(async move {
             serve(listener, identity, policy, limits, handler).await;
             warn!("the transcode worker link stopped accepting connections");
@@ -221,6 +238,37 @@ impl TranscodeWorkerConnections for TranscodeLink {
 
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
         self.jobs.stop(worker_id, job_id);
+    }
+
+    fn core_fingerprint(&self) -> Option<String> {
+        self.serving
+            .get()
+            .map(|serving| serving.identity.fingerprint())
+    }
+
+    async fn serve_started(
+        &self,
+        seat: StartedWorker,
+        peer: String,
+        io: Box<dyn WorkerStream>,
+    ) -> scryer_application::AppResult<()> {
+        let serving = self.serving.get().ok_or_else(ssh_workers::link_down)?;
+        let policy = StartedPolicy::new(serving.app.clone(), self.registry.clone(), seat);
+        serve_one(
+            io,
+            &peer,
+            &serving.identity,
+            &policy,
+            serving.limits,
+            serving.handler.clone(),
+        )
+        .await
+        .map_err(|error| {
+            scryer_application::AppError::validation_refused(
+                ssh_workers::refusal::HANDSHAKE_FAILED,
+                format!("The worker started over SSH did not link: {error}"),
+            )
+        })
     }
 }
 

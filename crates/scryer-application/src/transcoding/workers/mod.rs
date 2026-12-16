@@ -384,6 +384,24 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
         let _ = (worker_id, job_id);
     }
+
+    /// The fingerprint of Scryer's link key, while the link is up. A worker
+    /// Scryer starts itself is given it to pin.
+    fn core_fingerprint(&self) -> Option<String> {
+        None
+    }
+
+    /// Serve a worker Scryer started itself, with its link on `io`, until
+    /// the connection ends. `peer` says where it runs, for the log.
+    async fn serve_started(
+        &self,
+        seat: crate::transcoding::ssh_workers::StartedWorker,
+        peer: String,
+        io: Box<dyn crate::transcoding::ssh_workers::WorkerStream>,
+    ) -> AppResult<()> {
+        let _ = (seat, peer, io);
+        Err(crate::transcoding::ssh_workers::link_down())
+    }
 }
 
 /// No link: nothing to end and nothing connected.
@@ -440,7 +458,7 @@ pub fn enrolment_token_hash(token: &str) -> String {
     blake3::hash(token.as_bytes()).to_hex().to_string()
 }
 
-fn new_enrolment_token() -> AppResult<String> {
+pub(crate) fn new_enrolment_token() -> AppResult<String> {
     let mut bytes = [0u8; ENROLMENT_TOKEN_BYTES];
     SystemRandom::new()
         .fill(&mut bytes)

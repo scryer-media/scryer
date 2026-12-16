@@ -1813,3 +1813,357 @@ async fn a_source_with_an_attachment_is_joined_with_it() {
 
     wire.stop().await;
 }
+
+// A worker Scryer starts over an SSH host's session: the real worker,
+// started through the in-process SSH server, with its link on the command's
+// standard input and output.
+
+/// Set by an SSH host's worker script: the worker's own arguments.
+const SSH_WORKER_ARGS_ENV: &str = "SCRYER_TEST_SSH_WORKER_ARGS";
+
+/// Not a test of its own. When this binary is started as an SSH host's
+/// worker (by the script [`ssh_host_files`] writes), it runs the real worker
+/// on standard input and descriptor 3, as `--link-stdio` does; otherwise it
+/// does nothing.
+#[test]
+fn ssh_worker_entry() {
+    use scryer_transcode_worker::config::WorkerConfig;
+    use scryer_transcode_worker::logging::Logger;
+    use scryer_transcode_worker::worker::Worker;
+
+    let Ok(args) = std::env::var(SSH_WORKER_ARGS_ENV) else {
+        return;
+    };
+    let args: Vec<&str> = args.split(' ').collect();
+    assert!(args.contains(&"--link-stdio"), "{args:?}");
+    let value = |flag: &str| {
+        args.iter()
+            .position(|arg| *arg == flag)
+            .and_then(|at| args.get(at + 1))
+            .map(|value| value.to_string())
+            .unwrap_or_else(|| panic!("{flag} in {args:?}"))
+    };
+    let core = value("--core-fingerprint");
+    let scratch = PathBuf::from(value("--scratch"));
+    let ffmpeg = PathBuf::from(value("--ffmpeg"));
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("runtime");
+    runtime.block_on(async move {
+        let mut cfg = WorkerConfig::new(scratch.join("scryer-transcode-state"), scratch, ffmpeg);
+        cfg.scratch_floor_bytes = 0;
+        cfg.nice = false;
+        let log = Logger::stderr(scryer_transcode_link::log::Level::Info);
+        let worker = Worker::new(cfg, log, CancellationToken::new())
+            .await
+            .expect("the worker starts");
+        // The worker script moved the command's standard output to
+        // descriptor 3; this process's standard output is its log.
+        let out = std::fs::OpenOptions::new()
+            .write(true)
+            .open("/dev/fd/3")
+            .expect("descriptor 3");
+        let io = tokio::io::join(tokio::io::stdin(), tokio::fs::File::from_std(out));
+        worker.run_on(io, &core).await.expect("the worker ran");
+    });
+    runtime.shutdown_timeout(Duration::from_secs(1));
+    std::process::exit(0);
+}
+
+/// A stand-in ffmpeg for the real worker: it answers the worker's probes
+/// as an ffmpeg 8.1 with libsvtav1 and libopus, and a pass (the one call
+/// naming a segment list) writes one synthetic video segment, its list and
+/// a synthetic audio side stream on standard output.
+fn ssh_host_ffmpeg(segment: &Path, side: &Path) -> String {
+    format!(
+        r#"#!/bin/sh
+case "$*" in
+*-segment_list*)
+  cat '{segment}' > v0000.mkv
+  printf 'v0000.mkv,0.0,1.6\n' >> v.csv
+  cat '{side}'
+  exit 0 ;;
+"-hide_banner -version") cat <<'END'
+ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers
+built with gcc 14.2.0
+configuration: --enable-gpl --enable-libsvtav1 --enable-libopus
+libavutil      60. 26.101 / 60. 26.101
+libavcodec     62. 28.101 / 62. 28.101
+END
+;;
+"-hide_banner -encoders") cat <<'END'
+Encoders:
+ ------
+ V....D libsvtav1            SVT-AV1(Scalable Video Technology for AV1) encoder (codec av1)
+ A....D libopus              libopus Opus (codec opus)
+END
+;;
+"-hide_banner -decoders") cat <<'END'
+Decoders:
+ ------
+ VFS..D hevc                 HEVC (High Efficiency Video Coding)
+ A....D aac                  AAC (Advanced Audio Coding)
+END
+;;
+"-hide_banner -hwaccels") printf 'Hardware acceleration methods:\n\n' ;;
+"-hide_banner -demuxers") printf 'Formats:\n ---\n D  matroska,webm   Matroska / WebM\n' ;;
+"-hide_banner -muxers") printf 'Formats:\n ---\n  E  matroska        Matroska\n' ;;
+"-hide_banner -filters") printf 'Filters:\n  ------\n'
+  for f in aformat aresample crop format fps pad scale setparams setsar zscale; do
+  printf ' .. %-16s V->V       A filter.\n' "$f"
+done ;;
+"-hide_banner -bsfs") printf 'Bitstream filters:\nhevc_mp4toannexb\n' ;;
+"-hide_banner -protocols") printf 'Supported file protocols:\nInput:\n  file\n  pipe\nOutput:\n  file\n  pipe\n' ;;
+"-hide_banner -buildconf") printf '\n  configuration:\n    --enable-gpl\n    --enable-libsvtav1\n    --enable-libopus\n' ;;
+"-hide_banner -h encoder=libsvtav1") cat <<'END'
+Encoder libsvtav1 [SVT-AV1(Scalable Video Technology for AV1) encoder]:
+    General capabilities: delay threads
+    Threading capabilities: other
+    Supported pixel formats: yuv420p yuv420p10le
+END
+;;
+*) exit 1 ;;
+esac
+"#,
+        segment = segment.display(),
+        side = side.display(),
+    )
+}
+
+/// The host's side of an SSH host, in `dir`: its scratch folder, the
+/// stand-in ffmpeg, and the worker script that starts this test binary as
+/// the worker. Returns (scratch, ffmpeg, worker script).
+fn ssh_host_files(dir: &Path) -> (PathBuf, PathBuf, PathBuf) {
+    use std::os::unix::fs::PermissionsExt;
+    let executable = |path: &Path, body: &str| {
+        std::fs::write(path, body).expect("script written");
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    };
+    let scratch = dir.join("scratch");
+    std::fs::create_dir_all(&scratch).expect("scratch");
+    let segment = dir.join("segment.mkv");
+    std::fs::write(&segment, synthetic_video_segment()).expect("segment");
+    let side = dir.join("side.mka");
+    std::fs::write(&side, synthetic_side_stream()).expect("side stream");
+    let ffmpeg = dir.join("ffmpeg");
+    executable(&ffmpeg, &ssh_host_ffmpeg(&segment, &side));
+    let me = std::env::current_exe().expect("this test binary");
+    let worker = dir.join("scryer-transcode-worker");
+    executable(
+        &worker,
+        &format!(
+            "#!/bin/sh\nexec 3>&1 1>&2\n{SSH_WORKER_ARGS_ENV}=\"$*\" exec '{}' --exact ssh_worker_entry --nocapture --test-threads 1\n",
+            me.display()
+        ),
+    );
+    (scratch, ffmpeg, worker)
+}
+
+/// The worker with this id as listed, once it is.
+async fn listed_if_any(
+    ctx: &TestContext,
+    admin: &scryer_domain::User,
+    id: &str,
+) -> Option<TranscodeWorkerView> {
+    ctx.app
+        .list_transcode_workers(admin)
+        .await
+        .expect("listed")
+        .workers
+        .into_iter()
+        .find(|view| view.worker.id == id)
+}
+
+/// Whether the worker's scratch folder is free: no worker process holds
+/// its lock.
+fn scratch_free(scratch: &Path) -> bool {
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(scratch.join("scryer-transcode").join(".lock"))
+        .is_ok_and(|lock| lock.try_lock().is_ok())
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_session_ends() {
+    use scryer_application::NewProxyConfig;
+    use scryer_application::transcoding::ssh_hosts::TranscodeSshHostInput;
+    use scryer_tunnel::test_support::{CLIENT_ED25519_PEM, SshServerDouble, SshServerOptions};
+
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.expect("admin");
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let address = listener.local_addr().expect("address");
+    tokio::spawn(
+        ctx.transcode_link
+            .start_on(
+                ctx.app.clone(),
+                listener,
+                address.to_string(),
+                ServeLimits::default(),
+            )
+            .await
+            .expect("the link listens"),
+    );
+    let stop = CancellationToken::new();
+    let dispatcher = {
+        let app = ctx.app.clone();
+        let stop = stop.clone();
+        tokio::spawn(async move { app.run_transcode_dispatcher(stop).await })
+    };
+    let host_dir = tempfile::tempdir().expect("host folder");
+    let (scratch, ffmpeg, worker_script) = ssh_host_files(host_dir.path());
+    let server = SshServerDouble::start(SshServerOptions {
+        allow_exec: true,
+        ..SshServerOptions::default()
+    })
+    .await;
+    let proxy = ctx
+        .app
+        .create_proxy_config(
+            &admin,
+            NewProxyConfig {
+                name: "Synthetic SSH host".to_string(),
+                provider_type: scryer_domain::ProxyProviderType::SshTunnel,
+                protocol: None,
+                base_url: format!("ssh://{}", server.addr()),
+                request_timeout_seconds: None,
+                is_enabled: true,
+                username: Some("operator".to_string()),
+                password: None,
+                remote_dns: None,
+                private_key: Some(CLIENT_ED25519_PEM.to_string()),
+                private_key_passphrase: None,
+                peer_public_key: None,
+                preshared_key: None,
+                tunnel_addresses: None,
+                tunnel_dns_servers: None,
+                tunnel_mtu: None,
+                tunnel_keepalive_seconds: None,
+                reach_through_proxy_config_id: None,
+            },
+        )
+        .await
+        .expect("proxy config");
+    // Off, so the SSH host route that runs ffmpeg itself leaves it alone:
+    // only the started worker runs its jobs.
+    let host = ctx
+        .app
+        .create_transcode_ssh_host(
+            &admin,
+            TranscodeSshHostInput {
+                name: "Synthetic SSH host".to_string(),
+                proxy_config_id: proxy.id.clone(),
+                ffmpeg_path: Some(ffmpeg.to_string_lossy().into_owned()),
+                scratch_dir: scratch.to_string_lossy().into_owned(),
+                is_enabled: false,
+            },
+        )
+        .await
+        .expect("ssh host")
+        .host;
+    let runner_stop = CancellationToken::new();
+    let runner = {
+        let app = ctx.app.clone();
+        let stop = runner_stop.clone();
+        let host_id = host.id.clone();
+        let script = worker_script.to_string_lossy().into_owned();
+        tokio::spawn(async move { app.run_ssh_worker(&host_id, &script, stop).await })
+    };
+
+    // The started worker checks in as the host's own worker record.
+    wait_until("the started worker to check in", || async {
+        listed_if_any(&ctx, &admin, &host.id)
+            .await
+            .is_some_and(|view| view.connected && view.status == WorkerStatus::Seen)
+    })
+    .await;
+    assert!(
+        !scratch_free(&scratch),
+        "the running worker holds its scratch"
+    );
+
+    // A job runs on it to the end: read over the link, pieces uploaded,
+    // joined and placed.
+    let library = tempfile::tempdir().expect("library folder");
+    let profile = seed_profile(&ctx, &admin).await;
+    let source = source_bytes(2 * UNIT as usize + 1000, 7);
+    let file = seed_source(&ctx, library.path(), "SSH", &source).await;
+    let job_id = ctx
+        .app
+        .queue_transcode_job(&admin, &file, &profile)
+        .await
+        .expect("queued")
+        .id;
+    let ended = joined_and_ended(&ctx, &admin, &job_id, "the SSH host's job to end").await;
+    let (copy, _) = ctx.transcode_joined_copy(&ended.id);
+    let joined = std::fs::read(&copy).expect("joined file");
+    assert_eq!(ended.output_size, Some(joined.len() as u64));
+    // A remote-worker profile runs only on a worker, and the host's is the
+    // only one.
+    let workers: Vec<String> = ctx
+        .app
+        .list_transcode_workers(&admin)
+        .await
+        .expect("listed")
+        .workers
+        .into_iter()
+        .map(|view| view.worker.id)
+        .collect();
+    assert_eq!(workers, [host.id.clone()]);
+
+    // A session that ends is opened again, and the host's worker started
+    // again presents the same key.
+    let first_key = listed(&ctx, &admin, &host.id).await.worker.public_key;
+    assert!(first_key.is_some());
+    server.drop_connections();
+    let started = |count: usize| {
+        let server = &server;
+        let ctx = &ctx;
+        let admin = &admin;
+        let host_id = host.id.clone();
+        async move {
+            server
+                .remote_records()
+                .exec_commands
+                .iter()
+                .filter(|command| command.contains("--link-stdio"))
+                .count()
+                == count
+                && listed(ctx, admin, &host_id).await.connected
+        }
+    };
+    wait_until("the worker to be started again", || started(2)).await;
+    assert_eq!(
+        listed(&ctx, &admin, &host.id).await.worker.public_key,
+        first_key
+    );
+
+    // Stopping closes the channel, which ends the worker and frees its
+    // scratch folder.
+    runner_stop.cancel();
+    runner.await.expect("the runner stops");
+    server
+        .wait_for_remote(|records| {
+            (records
+                .finished
+                .iter()
+                .filter(|finished| finished.command.contains("--link-stdio"))
+                .count()
+                == 2)
+                .then_some(())
+        })
+        .await;
+    wait_until("the scratch folder to be free", || async {
+        scratch_free(&scratch)
+    })
+    .await;
+    wait_until("the worker to be disconnected", || async {
+        !listed(&ctx, &admin, &host.id).await.connected
+    })
+    .await;
+
+    stop.cancel();
+    dispatcher.await.expect("the dispatcher stops");
+}
