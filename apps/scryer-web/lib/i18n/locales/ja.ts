@@ -15510,6 +15510,9 @@ const ja: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "終了が開始より後でない時間帯は深夜 0 時をまたぎます。開始と終了が同じ場合は、開始から丸 24 時間です。",
   "transcoding.settings.windowStart": "開始",
+  "transcoding.settings.windowStartFor": "時間帯 {{number}} の開始",
+  "transcoding.settings.windowEndFor": "時間帯 {{number}} の終了",
+  "transcoding.detailsFor": "{{name}} の詳細",
   "transcoding.profile.audio": "音声",
   "transcoding.profile.audioCopied": "音声はそのままコピーされます。",
   "transcoding.profile.deleteHelp":

@@ -15720,6 +15720,9 @@ const it: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Una fascia la cui fine non è dopo l’inizio supera la mezzanotte; lo stesso inizio e fine significano 24 ore piene dall’inizio.",
   "transcoding.settings.windowStart": "Inizio",
+  "transcoding.settings.windowStartFor": "Inizio della fascia {{number}}",
+  "transcoding.settings.windowEndFor": "Fine della fascia {{number}}",
+  "transcoding.detailsFor": "Dettagli di {{name}}",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "L’audio viene copiato senza modifiche.",
   "transcoding.profile.deleteHelp":

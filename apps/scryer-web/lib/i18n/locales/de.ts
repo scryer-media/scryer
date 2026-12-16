@@ -15722,6 +15722,9 @@ const de: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Ein Zeitfenster, dessen Ende nicht nach dem Beginn liegt, läuft über Mitternacht; gleicher Beginn und gleiches Ende bedeutet volle 24 Stunden ab dem Beginn.",
   "transcoding.settings.windowStart": "Beginn",
+  "transcoding.settings.windowStartFor": "Beginn von Zeitfenster {{number}}",
+  "transcoding.settings.windowEndFor": "Ende von Zeitfenster {{number}}",
+  "transcoding.detailsFor": "Details zu {{name}}",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "Audio wird unverändert kopiert.",
   "transcoding.profile.deleteHelp":

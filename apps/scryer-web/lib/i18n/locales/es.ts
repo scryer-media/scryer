@@ -15778,6 +15778,9 @@ const es: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Una franja cuyo fin no es posterior a su inicio pasa de la medianoche; el mismo inicio y fin significa 24 horas completas desde el inicio.",
   "transcoding.settings.windowStart": "Inicio",
+  "transcoding.settings.windowStartFor": "Inicio de la franja {{number}}",
+  "transcoding.settings.windowEndFor": "Fin de la franja {{number}}",
+  "transcoding.detailsFor": "Detalles de {{name}}",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "El audio se copia sin cambios.",
   "transcoding.profile.deleteHelp":

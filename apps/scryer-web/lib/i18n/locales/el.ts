@@ -15858,6 +15858,9 @@ const el: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Ένα παράθυρο του οποίου το τέλος δεν είναι μετά την αρχή του συνεχίζεται μετά τα μεσάνυχτα· ίδια αρχή και τέλος σημαίνει πλήρεις 24 ώρες από την αρχή.",
   "transcoding.settings.windowStart": "Αρχή",
+  "transcoding.settings.windowStartFor": "Αρχή του παραθύρου {{number}}",
+  "transcoding.settings.windowEndFor": "Τέλος του παραθύρου {{number}}",
+  "transcoding.detailsFor": "Λεπτομέρειες για {{name}}",
   "transcoding.profile.audio": "Ήχος",
   "transcoding.profile.audioCopied": "Ο ήχος αντιγράφεται χωρίς αλλαγές.",
   "transcoding.profile.deleteHelp":

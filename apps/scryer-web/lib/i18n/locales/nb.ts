@@ -15539,6 +15539,9 @@ const nb: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Et tidsvindu der slutten ikke er etter starten, går over midnatt; samme start og slutt betyr hele 24 timer fra starten.",
   "transcoding.settings.windowStart": "Start",
+  "transcoding.settings.windowStartFor": "Start på tidsvindu {{number}}",
+  "transcoding.settings.windowEndFor": "Slutt på tidsvindu {{number}}",
+  "transcoding.detailsFor": "Detaljer for {{name}}",
   "transcoding.profile.audio": "Lyd",
   "transcoding.profile.audioCopied": "Lyden kopieres uendret.",
   "transcoding.profile.deleteHelp":

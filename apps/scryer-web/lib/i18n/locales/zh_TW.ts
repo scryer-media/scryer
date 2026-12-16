@@ -13978,6 +13978,9 @@ const zh_TW: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "結束時間不晚於開始時間的時段會跨過午夜；開始和結束相同表示從開始起整整 24 小時。",
   "transcoding.settings.windowStart": "開始",
+  "transcoding.settings.windowStartFor": "時段 {{number}} 的開始",
+  "transcoding.settings.windowEndFor": "時段 {{number}} 的結束",
+  "transcoding.detailsFor": "{{name}} 的詳細資料",
   "transcoding.profile.audio": "音訊",
   "transcoding.profile.audioCopied": "音訊按原樣複製。",
   "transcoding.profile.deleteHelp": "將刪除此轉碼配置。此操作無法復原。",

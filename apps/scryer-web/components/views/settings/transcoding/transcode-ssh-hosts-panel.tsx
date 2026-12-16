@@ -13,7 +13,7 @@ import { Link } from "react-router";
 import { useClient } from "urql";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
-import { HelpLabel } from "@/components/common/info-help";
+import { InfoHelp } from "@/components/common/info-help";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -575,7 +575,9 @@ export function TranscodeSshHostsPanel() {
                         <button
                           type="button"
                           className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                          aria-label={host.name}
+                          aria-label={t("transcoding.detailsFor", {
+                            name: host.name,
+                          })}
                           aria-controls={selectorId(idPrefix, "detail")}
                           aria-expanded={open}
                           onClick={() => toggleOpen(host, open)}
@@ -744,12 +746,21 @@ export function TranscodeSshHostsPanel() {
                 />
               </div>
               <div className="min-w-0 space-y-2">
-                <Label htmlFor="settings-transcoding-ssh-host-proxy">
-                  <HelpLabel
-                    label={t("transcoding.sshHosts.proxy")}
-                    help={t("transcoding.sshHosts.proxyHelp")}
+                <div className="flex items-center gap-1">
+                  <Label htmlFor="settings-transcoding-ssh-host-proxy">
+                    {t("transcoding.sshHosts.proxy")}
+                  </Label>
+                  <InfoHelp
+                    text={t("transcoding.sshHosts.proxyHelp")}
+                    ariaLabel={t("transcoding.sshHosts.proxy")}
                   />
-                </Label>
+                </div>
+                <span
+                  id="settings-transcoding-ssh-host-proxy-help"
+                  className="sr-only"
+                >
+                  {t("transcoding.sshHosts.proxyHelp")}
+                </span>
                 {proxies.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     {t("transcoding.sshHosts.noProxies")} {proxyLink}
@@ -761,7 +772,10 @@ export function TranscodeSshHostsPanel() {
                       setDraft({ ...draft, proxyConfigId })
                     }
                   >
-                    <SelectTrigger id="settings-transcoding-ssh-host-proxy">
+                    <SelectTrigger
+                      id="settings-transcoding-ssh-host-proxy"
+                      aria-describedby="settings-transcoding-ssh-host-proxy-help"
+                    >
                       <SelectValue
                         placeholder={t("transcoding.sshHosts.proxyPlaceholder")}
                       />
@@ -781,14 +795,24 @@ export function TranscodeSshHostsPanel() {
                 )}
               </div>
               <div className="min-w-0 space-y-2">
-                <Label htmlFor="settings-transcoding-ssh-host-ffmpeg">
-                  <HelpLabel
-                    label={t("transcoding.sshHosts.ffmpegPath")}
-                    help={t("transcoding.sshHosts.ffmpegPathHelp")}
+                <div className="flex items-center gap-1">
+                  <Label htmlFor="settings-transcoding-ssh-host-ffmpeg">
+                    {t("transcoding.sshHosts.ffmpegPath")}
+                  </Label>
+                  <InfoHelp
+                    text={t("transcoding.sshHosts.ffmpegPathHelp")}
+                    ariaLabel={t("transcoding.sshHosts.ffmpegPath")}
                   />
-                </Label>
+                </div>
+                <span
+                  id="settings-transcoding-ssh-host-ffmpeg-help"
+                  className="sr-only"
+                >
+                  {t("transcoding.sshHosts.ffmpegPathHelp")}
+                </span>
                 <Input
                   id="settings-transcoding-ssh-host-ffmpeg"
+                  aria-describedby="settings-transcoding-ssh-host-ffmpeg-help"
                   value={draft.ffmpegPath ?? ""}
                   maxLength={FFMPEG_PATH_MAX_CHARS}
                   placeholder="ffmpeg"
@@ -799,14 +823,24 @@ export function TranscodeSshHostsPanel() {
                 />
               </div>
               <div className="min-w-0 space-y-2">
-                <Label htmlFor="settings-transcoding-ssh-host-scratch">
-                  <HelpLabel
-                    label={t("transcoding.sshHosts.scratchDir")}
-                    help={t("transcoding.sshHosts.scratchDirHelp")}
+                <div className="flex items-center gap-1">
+                  <Label htmlFor="settings-transcoding-ssh-host-scratch">
+                    {t("transcoding.sshHosts.scratchDir")}
+                  </Label>
+                  <InfoHelp
+                    text={t("transcoding.sshHosts.scratchDirHelp")}
+                    ariaLabel={t("transcoding.sshHosts.scratchDir")}
                   />
-                </Label>
+                </div>
+                <span
+                  id="settings-transcoding-ssh-host-scratch-help"
+                  className="sr-only"
+                >
+                  {t("transcoding.sshHosts.scratchDirHelp")}
+                </span>
                 <Input
                   id="settings-transcoding-ssh-host-scratch"
+                  aria-describedby="settings-transcoding-ssh-host-scratch-help"
                   value={draft.scratchDir}
                   maxLength={SCRATCH_DIR_MAX_CHARS}
                   placeholder="/var/tmp/scryer-transcode"

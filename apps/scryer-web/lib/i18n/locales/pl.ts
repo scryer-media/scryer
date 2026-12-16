@@ -15641,6 +15641,9 @@ const pl: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Okno, którego koniec nie jest po początku, trwa przez północ; ten sam początek i koniec oznacza pełne 24 godziny od początku.",
   "transcoding.settings.windowStart": "Początek",
+  "transcoding.settings.windowStartFor": "Początek okna {{number}}",
+  "transcoding.settings.windowEndFor": "Koniec okna {{number}}",
+  "transcoding.detailsFor": "Szczegóły: {{name}}",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "Audio jest kopiowane bez zmian.",
   "transcoding.profile.deleteHelp":

@@ -15535,6 +15535,9 @@ const sr: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Прозор чији крај није после почетка траје преко поноћи; исти почетак и крај значе пуна 24 сата од почетка.",
   "transcoding.settings.windowStart": "Почетак",
+  "transcoding.settings.windowStartFor": "Почетак прозора {{number}}",
+  "transcoding.settings.windowEndFor": "Крај прозора {{number}}",
+  "transcoding.detailsFor": "Детаљи: {{name}}",
   "transcoding.profile.audio": "Звук",
   "transcoding.profile.audioCopied": "Звук се копира непромењен.",
   "transcoding.profile.deleteHelp":

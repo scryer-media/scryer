@@ -15577,6 +15577,9 @@ const nl: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Een tijdvak waarvan het einde niet na het begin ligt, loopt over middernacht; hetzelfde begin en einde betekent volle 24 uur vanaf het begin.",
   "transcoding.settings.windowStart": "Begin",
+  "transcoding.settings.windowStartFor": "Begin van tijdvak {{number}}",
+  "transcoding.settings.windowEndFor": "Einde van tijdvak {{number}}",
+  "transcoding.detailsFor": "Details van {{name}}",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "Audio wordt ongewijzigd gekopieerd.",
   "transcoding.profile.deleteHelp":

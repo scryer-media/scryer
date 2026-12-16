@@ -15684,6 +15684,9 @@ const pt_BR: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Uma janela cujo fim não é depois do início passa da meia-noite; o mesmo início e fim significa 24 horas completas a partir do início.",
   "transcoding.settings.windowStart": "Início",
+  "transcoding.settings.windowStartFor": "Início da janela {{number}}",
+  "transcoding.settings.windowEndFor": "Fim da janela {{number}}",
+  "transcoding.detailsFor": "Detalhes de {{name}}",
   "transcoding.profile.audio": "Áudio",
   "transcoding.profile.audioCopied": "O áudio é copiado sem alterações.",
   "transcoding.profile.deleteHelp":

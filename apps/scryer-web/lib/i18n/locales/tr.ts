@@ -15267,6 +15267,9 @@ const tr: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Bitişi başlangıcından sonra olmayan bir pencere gece yarısını geçer; aynı başlangıç ve bitiş, başlangıçtan itibaren tam 24 saat anlamına gelir.",
   "transcoding.settings.windowStart": "Başlangıç",
+  "transcoding.settings.windowStartFor": "{{number}}. pencerenin başlangıcı",
+  "transcoding.settings.windowEndFor": "{{number}}. pencerenin bitişi",
+  "transcoding.detailsFor": "{{name}} ayrıntıları",
   "transcoding.profile.audio": "Ses",
   "transcoding.profile.audioCopied": "Ses değiştirilmeden kopyalanır.",
   "transcoding.profile.deleteHelp":

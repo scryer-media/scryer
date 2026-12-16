@@ -15842,6 +15842,9 @@ const fr: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Une plage dont la fin n’est pas après le début dépasse minuit ; le même début et la même fin signifient 24 heures pleines à partir du début.",
   "transcoding.settings.windowStart": "Début",
+  "transcoding.settings.windowStartFor": "Début de la plage {{number}}",
+  "transcoding.settings.windowEndFor": "Fin de la plage {{number}}",
+  "transcoding.detailsFor": "Détails de {{name}}",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "L’audio est copié sans modification.",
   "transcoding.profile.deleteHelp":

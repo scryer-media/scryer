@@ -15553,6 +15553,9 @@ const uk: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Вікно, кінець якого не пізніше за початок, триває після опівночі; однакові початок і кінець означають повні 24 години від початку.",
   "transcoding.settings.windowStart": "Початок",
+  "transcoding.settings.windowStartFor": "Початок вікна {{number}}",
+  "transcoding.settings.windowEndFor": "Кінець вікна {{number}}",
+  "transcoding.detailsFor": "Відомості: {{name}}",
   "transcoding.profile.audio": "Аудіо",
   "transcoding.profile.audioCopied": "Аудіо копіюється без змін.",
   "transcoding.profile.deleteHelp":

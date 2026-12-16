@@ -377,7 +377,9 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
                       id={selectorId(idPrefix, "start")}
                       type="time"
                       className="h-8 w-32"
-                      aria-label={t("transcoding.settings.windowStart")}
+                      aria-label={t("transcoding.settings.windowStartFor", {
+                        number: index + 1,
+                      })}
                       value={window.startLocal}
                       disabled={disabled}
                       onChange={(event) => {
@@ -393,7 +395,9 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
                       id={selectorId(idPrefix, "end")}
                       type="time"
                       className="h-8 w-32"
-                      aria-label={t("transcoding.settings.windowEnd")}
+                      aria-label={t("transcoding.settings.windowEndFor", {
+                        number: index + 1,
+                      })}
                       value={window.endLocal}
                       disabled={disabled}
                       onChange={(event) => {

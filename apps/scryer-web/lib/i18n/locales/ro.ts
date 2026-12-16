@@ -15824,6 +15824,9 @@ const ro: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Un interval al cărui sfârșit nu este după început trece de miezul nopții; același început și sfârșit înseamnă 24 de ore întregi de la început.",
   "transcoding.settings.windowStart": "Început",
+  "transcoding.settings.windowStartFor": "Începutul intervalului {{number}}",
+  "transcoding.settings.windowEndFor": "Sfârșitul intervalului {{number}}",
+  "transcoding.detailsFor": "Detalii pentru {{name}}",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "Audio este copiat neschimbat.",
   "transcoding.profile.deleteHelp":

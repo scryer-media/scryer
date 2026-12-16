@@ -15123,6 +15123,9 @@ const ko: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "종료가 시작보다 늦지 않은 시간대는 자정을 넘어 이어집니다. 시작과 종료가 같으면 시작부터 꼬박 24시간입니다.",
   "transcoding.settings.windowStart": "시작",
+  "transcoding.settings.windowStartFor": "시간대 {{number}} 시작",
+  "transcoding.settings.windowEndFor": "시간대 {{number}} 종료",
+  "transcoding.detailsFor": "{{name}} 세부 정보",
   "transcoding.profile.audio": "오디오",
   "transcoding.profile.audioCopied": "오디오는 변경 없이 복사됩니다.",
   "transcoding.profile.deleteHelp":

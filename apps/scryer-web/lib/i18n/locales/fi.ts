@@ -15471,6 +15471,9 @@ const fi: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Aikaikkuna, jonka loppu ei ole alun jälkeen, jatkuu keskiyön yli; sama alku ja loppu tarkoittaa täyttä 24 tuntia alusta.",
   "transcoding.settings.windowStart": "Alku",
+  "transcoding.settings.windowStartFor": "Aikaikkunan {{number}} alku",
+  "transcoding.settings.windowEndFor": "Aikaikkunan {{number}} loppu",
+  "transcoding.detailsFor": "Tiedot: {{name}}",
   "transcoding.profile.audio": "Ääni",
   "transcoding.profile.audioCopied": "Ääni kopioidaan muuttamattomana.",
   "transcoding.profile.deleteHelp":

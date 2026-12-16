@@ -15673,6 +15673,9 @@ const ru: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Окно, конец которого не позже начала, переходит через полночь; одинаковые начало и конец означают полные 24 часа от начала.",
   "transcoding.settings.windowStart": "Начало",
+  "transcoding.settings.windowStartFor": "Начало окна {{number}}",
+  "transcoding.settings.windowEndFor": "Конец окна {{number}}",
+  "transcoding.detailsFor": "Сведения: {{name}}",
   "transcoding.profile.audio": "Аудио",
   "transcoding.profile.audioCopied": "Аудио копируется без изменений.",
   "transcoding.profile.deleteHelp":

@@ -15565,6 +15565,9 @@ const sv: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "Ett fönster vars slut inte ligger efter dess start går över midnatt; samma start och slut betyder hela 24 timmar från starten.",
   "transcoding.settings.windowStart": "Start",
+  "transcoding.settings.windowStartFor": "Start för fönster {{number}}",
+  "transcoding.settings.windowEndFor": "Slut för fönster {{number}}",
+  "transcoding.detailsFor": "Detaljer för {{name}}",
   "transcoding.profile.audio": "Ljud",
   "transcoding.profile.audioCopied": "Ljudet kopieras oförändrat.",
   "transcoding.profile.deleteHelp":

@@ -637,7 +637,9 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                         <button
                           type="button"
                           className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                          aria-label={worker.name}
+                          aria-label={t("transcoding.detailsFor", {
+                            name: worker.name,
+                          })}
                           aria-controls={selectorId(idPrefix, "detail")}
                           aria-expanded={open}
                           onClick={() => toggleOpen(worker, open)}

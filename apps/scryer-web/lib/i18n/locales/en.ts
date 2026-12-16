@@ -15215,6 +15215,9 @@ const en: LocaleDictionary = {
   "transcoding.settings.windowHelp":
     "A window whose end is not after its start runs past midnight; the same start and end runs a full 24 hours from the start.",
   "transcoding.settings.windowStart": "Start",
+  "transcoding.settings.windowStartFor": "Start of window {{number}}",
+  "transcoding.settings.windowEndFor": "End of window {{number}}",
+  "transcoding.detailsFor": "Details for {{name}}",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "Audio is copied unchanged.",
   "transcoding.profile.deleteHelp":
