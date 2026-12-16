@@ -15641,16 +15641,14 @@ const sv: LocaleDictionary = {
     "Lägg till video- eller ljudargument att testa.",
   "transcoding.refusal.testMachineKindNotSupported":
     "Tester körs tills vidare bara på fjärranslutna arbetare.",
-  "transcoding.refusal.testMachineNotFound":
-    "Den arbetaren finns inte längre.",
+  "transcoding.refusal.testMachineNotFound": "Den arbetaren finns inte längre.",
   "transcoding.refusal.testMachineNotConnected":
     "Den arbetaren är inte ansluten.",
   "transcoding.refusal.testMachineTooOld":
     "Den arbetarens version kan inte köra tester. Uppdatera den för att testa argument.",
   "transcoding.refusal.testMachineBusy":
     "Maskinen kör ett omkodningsjobb. Försök igen när det är klart.",
-  "transcoding.refusal.testMachineTesting":
-    "Maskinen kör redan ett test.",
+  "transcoding.refusal.testMachineTesting": "Maskinen kör redan ett test.",
   "transcoding.refusal.testConnectionLost":
     "Arbetaren kopplade från innan testet var klart.",
   "transcoding.refusal.testNoAnswer":

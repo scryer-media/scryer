@@ -15632,16 +15632,13 @@ const uk: LocaleDictionary = {
     "Додайте аргументи відео або аудіо для перевірки.",
   "transcoding.refusal.testMachineKindNotSupported":
     "Поки що перевірки виконуються лише на віддалених обробниках.",
-  "transcoding.refusal.testMachineNotFound":
-    "Цього обробника більше немає.",
-  "transcoding.refusal.testMachineNotConnected":
-    "Цей обробник не підключено.",
+  "transcoding.refusal.testMachineNotFound": "Цього обробника більше немає.",
+  "transcoding.refusal.testMachineNotConnected": "Цей обробник не підключено.",
   "transcoding.refusal.testMachineTooOld":
     "Версія цього обробника не підтримує перевірки. Оновіть його, щоб перевіряти аргументи.",
   "transcoding.refusal.testMachineBusy":
     "Ця машина виконує завдання перекодування. Спробуйте знову, коли воно завершиться.",
-  "transcoding.refusal.testMachineTesting":
-    "Ця машина вже виконує перевірку.",
+  "transcoding.refusal.testMachineTesting": "Ця машина вже виконує перевірку.",
   "transcoding.refusal.testConnectionLost":
     "Обробник від'єднався до завершення перевірки.",
   "transcoding.refusal.testNoAnswer":

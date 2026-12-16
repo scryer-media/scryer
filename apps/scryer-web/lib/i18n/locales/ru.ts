@@ -15752,8 +15752,7 @@ const ru: LocaleDictionary = {
     "Добавьте аргументы видео или аудио для проверки.",
   "transcoding.refusal.testMachineKindNotSupported":
     "Пока проверки выполняются только на удалённых обработчиках.",
-  "transcoding.refusal.testMachineNotFound":
-    "Этого обработчика больше нет.",
+  "transcoding.refusal.testMachineNotFound": "Этого обработчика больше нет.",
   "transcoding.refusal.testMachineNotConnected":
     "Этот обработчик не подключён.",
   "transcoding.refusal.testMachineTooOld":

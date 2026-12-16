@@ -15591,16 +15591,14 @@ const da: LocaleDictionary = {
     "Tilføj video- eller lydargumenter for at teste.",
   "transcoding.refusal.testMachineKindNotSupported":
     "Test kører indtil videre kun på eksterne workers.",
-  "transcoding.refusal.testMachineNotFound":
-    "Den worker findes ikke længere.",
+  "transcoding.refusal.testMachineNotFound": "Den worker findes ikke længere.",
   "transcoding.refusal.testMachineNotConnected":
     "Den worker er ikke forbundet.",
   "transcoding.refusal.testMachineTooOld":
     "Den workers version kan ikke køre test. Opdater den for at teste argumenter.",
   "transcoding.refusal.testMachineBusy":
     "Maskinen kører et transkodningsjob. Prøv igen, når det er færdigt.",
-  "transcoding.refusal.testMachineTesting":
-    "Maskinen kører allerede en test.",
+  "transcoding.refusal.testMachineTesting": "Maskinen kører allerede en test.",
   "transcoding.refusal.testConnectionLost":
     "Workeren afbrød forbindelsen, før testen var færdig.",
   "transcoding.refusal.testNoAnswer":

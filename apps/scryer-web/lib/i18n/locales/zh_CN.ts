@@ -14016,28 +14016,21 @@ const zh_CN: LocaleDictionary = {
   "transcoding.expert.testPassed":
     "在 {{machine}} 上通过：{{seconds}} 秒处理 {{frames}} 帧",
   "transcoding.expert.testFailed": "在 {{machine}} 上失败",
-  "transcoding.refusal.testNothingToTest":
-    "请添加要测试的视频或音频参数。",
+  "transcoding.refusal.testNothingToTest": "请添加要测试的视频或音频参数。",
   "transcoding.refusal.testMachineKindNotSupported":
     "目前只能在远程工作节点上运行测试。",
-  "transcoding.refusal.testMachineNotFound":
-    "该工作节点已不存在。",
-  "transcoding.refusal.testMachineNotConnected":
-    "该工作节点未连接。",
+  "transcoding.refusal.testMachineNotFound": "该工作节点已不存在。",
+  "transcoding.refusal.testMachineNotConnected": "该工作节点未连接。",
   "transcoding.refusal.testMachineTooOld":
     "该工作节点的版本无法运行测试。请更新后再测试参数。",
   "transcoding.refusal.testMachineBusy":
     "该机器正在运行转码任务。请在任务完成后重试。",
-  "transcoding.refusal.testMachineTesting":
-    "该机器已在运行另一项测试。",
-  "transcoding.refusal.testConnectionLost":
-    "测试完成前工作节点已断开连接。",
-  "transcoding.refusal.testNoAnswer":
-    "工作节点未报告测试的结束情况。",
+  "transcoding.refusal.testMachineTesting": "该机器已在运行另一项测试。",
+  "transcoding.refusal.testConnectionLost": "测试完成前工作节点已断开连接。",
+  "transcoding.refusal.testNoAnswer": "工作节点未报告测试的结束情况。",
   "transcoding.refusal.testMachineUnable":
     "工作节点无法运行测试：其 ffmpeg 或临时文件夹不可用。",
-  "transcoding.refusal.testTimedOut":
-    "测试未在时间限制内完成。",
+  "transcoding.refusal.testTimedOut": "测试未在时间限制内完成。",
   "transcoding.qualityProfile.help": "用转码配置转换此质量配置获取的文件。",
   "transcoding.qualityProfile.noProfiles":
     "还没有转码配置。请在“自动化”的“转码”中创建。",

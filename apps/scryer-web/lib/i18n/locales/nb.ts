@@ -15624,8 +15624,7 @@ const nb: LocaleDictionary = {
     "Versjonen til den arbeideren kan ikke kjøre tester. Oppdater den for å teste argumenter.",
   "transcoding.refusal.testMachineBusy":
     "Maskinen kjører en transkodingsjobb. Prøv igjen når den er ferdig.",
-  "transcoding.refusal.testMachineTesting":
-    "Maskinen kjører allerede en test.",
+  "transcoding.refusal.testMachineTesting": "Maskinen kjører allerede en test.",
   "transcoding.refusal.testConnectionLost":
     "Arbeideren koblet fra før testen var ferdig.",
   "transcoding.refusal.testNoAnswer":

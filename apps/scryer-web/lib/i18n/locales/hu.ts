@@ -15615,16 +15615,14 @@ const hu: LocaleDictionary = {
     "Adjon meg tesztelendő video- vagy hangargumentumokat.",
   "transcoding.refusal.testMachineKindNotSupported":
     "A tesztek egyelőre csak távoli feldolgozókon futnak.",
-  "transcoding.refusal.testMachineNotFound":
-    "Ez a feldolgozó már nem létezik.",
+  "transcoding.refusal.testMachineNotFound": "Ez a feldolgozó már nem létezik.",
   "transcoding.refusal.testMachineNotConnected":
     "Ez a feldolgozó nincs csatlakozva.",
   "transcoding.refusal.testMachineTooOld":
     "Ennek a feldolgozónak a verziója nem tud teszteket futtatni. Frissítse az argumentumok teszteléséhez.",
   "transcoding.refusal.testMachineBusy":
     "Ez a gép átkódolási feladatot futtat. Próbálja újra, ha végzett.",
-  "transcoding.refusal.testMachineTesting":
-    "Ez a gép már futtat egy tesztet.",
+  "transcoding.refusal.testMachineTesting": "Ez a gép már futtat egy tesztet.",
   "transcoding.refusal.testConnectionLost":
     "A feldolgozó kapcsolata megszakadt, mielőtt a teszt befejeződött.",
   "transcoding.refusal.testNoAnswer":

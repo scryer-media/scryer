@@ -15558,8 +15558,7 @@ const fi: LocaleDictionary = {
     "Tämän työntekijän versio ei pysty ajamaan testejä. Päivitä se testataksesi argumentteja.",
   "transcoding.refusal.testMachineBusy":
     "Tämä kone ajaa transkoodaustyötä. Yritä uudelleen, kun se valmistuu.",
-  "transcoding.refusal.testMachineTesting":
-    "Tämä kone ajaa jo testiä.",
+  "transcoding.refusal.testMachineTesting": "Tämä kone ajaa jo testiä.",
   "transcoding.refusal.testConnectionLost":
     "Työntekijän yhteys katkesi ennen kuin testi valmistui.",
   "transcoding.refusal.testNoAnswer":

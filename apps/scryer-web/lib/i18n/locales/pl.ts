@@ -15728,16 +15728,14 @@ const pl: LocaleDictionary = {
     "Wersja tego procesu roboczego nie obsługuje testów. Zaktualizuj go, aby testować argumenty.",
   "transcoding.refusal.testMachineBusy":
     "Ta maszyna wykonuje zadanie transkodowania. Spróbuj ponownie, gdy się zakończy.",
-  "transcoding.refusal.testMachineTesting":
-    "Ta maszyna wykonuje już test.",
+  "transcoding.refusal.testMachineTesting": "Ta maszyna wykonuje już test.",
   "transcoding.refusal.testConnectionLost":
     "Proces roboczy rozłączył się przed zakończeniem testu.",
   "transcoding.refusal.testNoAnswer":
     "Proces roboczy nie zgłosił, jak zakończył się test.",
   "transcoding.refusal.testMachineUnable":
     "Proces roboczy nie mógł uruchomić testu: jego ffmpeg lub folder roboczy nie nadaje się do użycia.",
-  "transcoding.refusal.testTimedOut":
-    "Test nie zakończył się w limicie czasu.",
+  "transcoding.refusal.testTimedOut": "Test nie zakończył się w limicie czasu.",
   "transcoding.qualityProfile.help":
     "Konwertuj pliki pozyskane przez ten profil jakości za pomocą profilu transkodowania.",
   "transcoding.qualityProfile.noProfiles":

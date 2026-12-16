@@ -15903,16 +15903,14 @@ const ro: LocaleDictionary = {
     "Adăugați argumente video sau audio de testat.",
   "transcoding.refusal.testMachineKindNotSupported":
     "Deocamdată testele rulează doar pe lucrători la distanță.",
-  "transcoding.refusal.testMachineNotFound":
-    "Acel lucrător nu mai există.",
+  "transcoding.refusal.testMachineNotFound": "Acel lucrător nu mai există.",
   "transcoding.refusal.testMachineNotConnected":
     "Acel lucrător nu este conectat.",
   "transcoding.refusal.testMachineTooOld":
     "Versiunea acelui lucrător nu poate rula teste. Actualizați-l pentru a testa argumente.",
   "transcoding.refusal.testMachineBusy":
     "Acea mașină rulează o sarcină de transcodare. Încercați din nou după ce se termină.",
-  "transcoding.refusal.testMachineTesting":
-    "Acea mașină rulează deja un test.",
+  "transcoding.refusal.testMachineTesting": "Acea mașină rulează deja un test.",
   "transcoding.refusal.testConnectionLost":
     "Lucrătorul s-a deconectat înainte de terminarea testului.",
   "transcoding.refusal.testNoAnswer":
