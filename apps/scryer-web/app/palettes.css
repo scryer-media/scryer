@@ -947,31 +947,11 @@ html[data-palette="LIQUID_GLASS"]
   background: transparent !important;
 }
 
-/* The toolbar is a glass pane inset like the sidebar, drawn behind the
-   header's controls so the layout is unchanged. */
+/* The toolbar is clear: its controls float on the page. */
 html[data-palette="LIQUID_GLASS"] [data-slot="root-header"] {
-  isolation: isolate;
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-
-html[data-palette="LIQUID_GLASS"] [data-slot="root-header"]::before {
-  content: "";
-  position: absolute;
-  inset: 8px 8px 0 8px;
-  z-index: -1;
-  border-radius: 22px;
-  background: var(--glass-tint);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow:
-    inset 0 1px 0 var(--glass-edge),
-    inset 0 0 0 1px var(--glass-rim),
-    var(--glass-lift);
-  pointer-events: none;
 }
 
 /* The sidebar is a pane inset from the window edge. The glass is drawn
