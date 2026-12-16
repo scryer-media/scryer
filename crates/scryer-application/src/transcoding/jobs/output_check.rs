@@ -726,7 +726,7 @@ mod tests {
         sound.metadata.duration_seconds = Some(59.5);
         sound.metadata.id = Some("2".into());
         sound.metadata.id_source = Some(StreamIdSource::Container);
-        let source = AnalysisDetails {
+        let mut source = AnalysisDetails {
             container_format: Some("matroska".into()),
             duration_seconds: Some(60.0),
             streams: vec![picture, sound],
