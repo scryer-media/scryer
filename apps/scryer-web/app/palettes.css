@@ -810,6 +810,12 @@ html:root
    inline on the root element. */
 html[data-palette="LIQUID_GLASS"] {
   --radius: 1rem;
+  --font-inter:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    system-ui, sans-serif;
+  --font-space-grotesk:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue",
+    system-ui, sans-serif;
   --palette-page: #eef0f7;
   --palette-surface: #ffffff;
   --palette-ink: #1d1d1f;
@@ -817,63 +823,39 @@ html[data-palette="LIQUID_GLASS"] {
   --scry-accent-rgb: 0, 113, 227;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
-  --scry-muted: #5f5f66;
-  --glass-tint: rgba(255, 255, 255, 0.5);
-  --glass-tint-strong: rgba(255, 255, 255, 0.72);
-  --glass-field: rgba(255, 255, 255, 0.55);
+  --scry-muted: rgba(60, 60, 67, 0.62);
+  --glass-tint: rgba(255, 255, 255, 0.68);
+  --glass-tint-strong: rgba(255, 255, 255, 0.86);
+  --glass-field: rgba(118, 118, 128, 0.12);
   --glass-edge: rgba(255, 255, 255, 0.85);
   --glass-rim: rgba(255, 255, 255, 0.6);
   --glass-line: rgba(29, 29, 31, 0.1);
   --glass-hover: rgba(29, 29, 31, 0.06);
+  --glass-select: rgba(0, 0, 0, 0.08);
   --glass-blur: blur(28px) saturate(180%);
-  --glass-lift: 0 8px 28px rgba(31, 38, 80, 0.1);
-  --glass-wallpaper:
-    radial-gradient(60vw 60vh at 0% 0%, rgba(94, 92, 230, 0.38), transparent),
-    radial-gradient(55vw 55vh at 100% 0%, rgba(255, 55, 95, 0.24), transparent),
-    radial-gradient(
-      60vw 60vh at 0% 100%,
-      rgba(100, 210, 255, 0.4),
-      transparent
-    ),
-    radial-gradient(
-      55vw 55vh at 100% 100%,
-      rgba(48, 209, 88, 0.22),
-      transparent
-    ),
-    linear-gradient(160deg, #f4f5fb, #e6e9f4);
+  --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 20px rgba(0, 0, 0, 0.05);
+  --glass-wallpaper: linear-gradient(180deg, #f3f3f6, #e8e8ed);
 }
 
 html.dark[data-palette="LIQUID_GLASS"] {
-  --palette-page: #101018;
-  --palette-surface: #1e1e2a;
+  --palette-page: #121215;
+  --palette-surface: #1f1f23;
   --palette-ink: #f5f5f7;
   --scry-accent: #0a84ff;
   --scry-accent-rgb: 10, 132, 255;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
-  --scry-muted: #a8a8b3;
-  --glass-tint: rgba(44, 44, 62, 0.42);
-  --glass-tint-strong: rgba(32, 32, 46, 0.74);
-  --glass-field: rgba(255, 255, 255, 0.07);
-  --glass-edge: rgba(255, 255, 255, 0.2);
-  --glass-rim: rgba(255, 255, 255, 0.1);
+  --scry-muted: rgba(235, 235, 245, 0.6);
+  --glass-tint: rgba(40, 40, 44, 0.72);
+  --glass-tint-strong: rgba(30, 30, 34, 0.9);
+  --glass-field: rgba(118, 118, 128, 0.24);
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --glass-rim: rgba(255, 255, 255, 0.07);
   --glass-line: rgba(255, 255, 255, 0.1);
   --glass-hover: rgba(255, 255, 255, 0.07);
-  --glass-lift: 0 10px 32px rgba(0, 0, 0, 0.35);
-  --glass-wallpaper:
-    radial-gradient(70vw 70vh at 5% 0%, rgba(94, 92, 230, 0.75), transparent),
-    radial-gradient(60vw 60vh at 100% 5%, rgba(191, 90, 242, 0.5), transparent),
-    radial-gradient(
-      70vw 70vh at 0% 100%,
-      rgba(10, 132, 255, 0.55),
-      transparent
-    ),
-    radial-gradient(
-      60vw 60vh at 100% 100%,
-      rgba(255, 55, 95, 0.38),
-      transparent
-    ),
-    linear-gradient(160deg, #0e0c1c, #1a1030);
+  --glass-select: rgba(255, 255, 255, 0.12);
+  --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.22);
+  --glass-wallpaper: linear-gradient(180deg, #17171b, #0e0e11);
 }
 
 html[data-palette="LIQUID_GLASS"] {
@@ -886,8 +868,7 @@ html[data-palette="LIQUID_GLASS"] {
   --scry-mobile-search-bg: var(--glass-wallpaper) !important;
   --scry-search-sticky-bg: var(--glass-tint-strong) !important;
   --scry-accent-grad: linear-gradient(
-    180deg,
-    var(--scry-accent2),
+    var(--scry-accent),
     var(--scry-accent)
   ) !important;
   --scry-card2: var(--glass-tint) !important;
@@ -966,7 +947,7 @@ html[data-palette="LIQUID_GLASS"]
   background: transparent !important;
 }
 
-/* The toolbar is clear: its controls float on the colour field. */
+/* The toolbar is clear: its controls float on the page. */
 html[data-palette="LIQUID_GLASS"] [data-slot="root-header"] {
   background: transparent !important;
   border-color: transparent !important;
@@ -998,6 +979,20 @@ html[data-palette="LIQUID_GLASS"]
     inset 0 0 0 1px var(--glass-rim),
     var(--glass-lift);
   pointer-events: none;
+}
+
+/* The title panel beside the catalog (filters or title details) is the
+   same kind of pane. */
+html[data-palette="LIQUID_GLASS"] [id^="title-context-panel"] {
+  border-color: transparent !important;
+  border-radius: 24px !important;
+  background: var(--glass-tint) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift) !important;
 }
 
 html[data-palette="LIQUID_GLASS"]
@@ -1049,4 +1044,126 @@ html[data-palette="LIQUID_GLASS"]
     [class*="bg-card"]
   ) {
   background-color: transparent;
+}
+
+/* Header controls are neutral glass, without the accent halo other palettes
+   give them. */
+html[data-palette="LIQUID_GLASS"] [aria-controls="account-menu-content"] {
+  border-color: var(--glass-rim) !important;
+  background: var(--glass-field) !important;
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    var(--glass-lift) !important;
+}
+
+html[data-palette="LIQUID_GLASS"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"]
+  kbd {
+  border-color: var(--glass-line);
+  background: var(--glass-hover);
+  color: var(--scry-muted);
+}
+
+/* Headings use the display cut with the tight tracking of Apple's titles. */
+html[data-palette="LIQUID_GLASS"] :is(h1, h2, h3) {
+  letter-spacing: -0.015em;
+}
+
+/* Sidebar: coloured icons, a neutral rounded selection with no edge bar,
+   Title Case section labels and plain counts. */
+html[data-palette="LIQUID_GLASS"]
+  :is(
+    [data-slot="sidebar-menu-button"],
+    [data-slot="sidebar-menu-sub-button"]
+  ) {
+  border-radius: 10px;
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="sidebar-menu-button"] svg {
+  color: var(--scry-accent);
+}
+
+html[data-palette="LIQUID_GLASS"]
+  :is(
+    [data-slot="sidebar-menu-button"],
+    [data-slot="sidebar-menu-sub-button"]
+  )[data-active="true"] {
+  background: var(--glass-select) !important;
+  box-shadow: none !important;
+  font-weight: 600;
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="sidebar-group-label"] {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--scry-muted) !important;
+}
+
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="sidebar-menu-button"]
+  .bg-primary.tabular-nums {
+  background: transparent !important;
+  color: var(--scry-muted) !important;
+}
+
+/* Secondary buttons and fields are borderless fills. The variant colours are
+   redefined, not overridden, so a button with its own fill keeps it. */
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="button"]:is(
+    [data-variant="outline"],
+    [data-variant="secondary"],
+    [data-variant="ghost"]
+  ) {
+  --scry-border2: transparent;
+  --scry-soft: var(--glass-field);
+  --scry-inset: var(--glass-field);
+  --scry-hover: var(--glass-select);
+}
+
+html[data-palette="LIQUID_GLASS"]
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"]
+  ) {
+  border-color: transparent !important;
+  background: var(--glass-field) !important;
+}
+
+/* Switches turn system green when on. */
+html[data-palette="LIQUID_GLASS"] [data-slot="switch"][data-state="checked"] {
+  background: #34c759 !important;
+  border-color: transparent !important;
+}
+
+html.dark[data-palette="LIQUID_GLASS"]
+  [data-slot="switch"][data-state="checked"] {
+  background: #30d158 !important;
+}
+
+/* Groups framed in the accent (segmented filters, view toggles) become
+   grey segmented controls, as on macOS. */
+html[data-palette="LIQUID_GLASS"]
+  [class*="border-[rgba(var(--scry-accent-rgb),0.55)]"] {
+  border-color: transparent !important;
+}
+
+html[data-palette="LIQUID_GLASS"]
+  div[class*="border-[rgba(var(--scry-accent-rgb),0.55)]"] {
+  background: var(--glass-field) !important;
+}
+
+/* Scroll hints sit on glass, so they need the solid glass tint to hide the
+   content beneath them. */
+html[data-palette="LIQUID_GLASS"] [data-slot="scroll-edge-fade"] {
+  --scry-surfD: var(--glass-tint-strong);
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="scroll-more-hint"] {
+  background: var(--glass-tint-strong) !important;
+  border-color: var(--glass-line) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }

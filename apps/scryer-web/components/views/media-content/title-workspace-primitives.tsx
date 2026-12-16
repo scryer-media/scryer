@@ -38,7 +38,7 @@ export function TitleWorkspaceHero({
           src={displayedBackgroundUrl}
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover opacity-45 saturate-90"
+          className="absolute inset-0 h-full w-full object-cover opacity-25 saturate-90 dark:opacity-45"
           loading="lazy"
           decoding="async"
           onError={() => setFailedBackgroundUrl(displayedBackgroundUrl)}
