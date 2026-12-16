@@ -207,24 +207,6 @@ pub enum X265Preset {
     Placebo,
 }
 
-impl X265Preset {
-    fn parse(value: &str) -> Option<Self> {
-        Some(match value {
-            "ultrafast" => Self::Ultrafast,
-            "superfast" => Self::Superfast,
-            "veryfast" => Self::Veryfast,
-            "faster" => Self::Faster,
-            "fast" => Self::Fast,
-            "medium" => Self::Medium,
-            "slow" => Self::Slow,
-            "slower" => Self::Slower,
-            "veryslow" => Self::Veryslow,
-            "placebo" => Self::Placebo,
-            _ => return None,
-        })
-    }
-}
-
 /// A speed preset in the chosen encoder's own scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -1291,6 +1273,12 @@ fn compose_scanned(
             "Transcodes run on remote workers only for now.",
         ));
     }
+    if profile.expert.is_some() {
+        return Err(AppError::validation_refused(
+            refusal::EXPERT_NOT_CARRIED_OUT,
+            "Expert ffmpeg arguments are not carried out by transcodes yet.",
+        ));
+    }
     if source.streams.is_empty() {
         return Err(AppError::validation_refused(
             refusal::SOURCE_NOT_ANALYZED,
@@ -1433,18 +1421,13 @@ fn compose_scanned(
     })
 }
 
-/// Whether `profile` would leave `source` as it is: it copies the video and
-/// every audio track, and the file is already Matroska, the container a
-/// transcode writes. Such a file gets no job, so its original-file setting
-/// never acts on it. A file in another container is still remuxed.
-pub fn changes_nothing(profile: &TranscodeProfile, source: &AnalysisDetails) -> bool {
-    profile.video.is_none()
-        && profile.audio.is_none()
-        && source
-            .container_format
-            .as_deref()
-            .and_then(PlannedSourceFormat::from_container)
-            == Some(PlannedSourceFormat::Matroska)
+/// Whether `profile` leaves the media file as it is, so the file gets no
+/// job and its original-file setting never acts on it. A Remux profile
+/// applies to Blu-ray discs only, which an import queues as disc jobs: it
+/// leaves every media file as it is, whatever its container. An Encode
+/// profile always converts something.
+pub fn changes_nothing(profile: &TranscodeProfile) -> bool {
+    profile.is_remux()
 }
 
 /// The cover pictures among a source's attachments, as ffmpeg reads them.
@@ -1851,10 +1834,6 @@ fn plan_video(
     let is_hdr = hdr_format.is_some();
     for field in not_carried_out::in_video(settings) {
         let needed = match field {
-            // A source already at or below the target size is encoded at
-            // its own size.
-            not_carried_out::RESOLUTION => resolution_height(settings.resolution)
-                .is_some_and(|target| height.is_none_or(|height| height > target)),
             // An SDR source has nothing to convert.
             not_carried_out::HDR => is_hdr,
             _ => true,
@@ -1926,7 +1905,7 @@ fn plan_video(
     {
         return Err(bit_depth_refused());
     }
-    let mut planned = PlannedVideo {
+    let planned = PlannedVideo {
         stream: index,
         format: settings.format,
         hardware: settings.hardware,
@@ -1988,66 +1967,6 @@ fn plan_video(
     };
     if settings.rav1e.is_some() {
         return Err(unsupported("video.rav1e"));
-    }
-    if let Some(ffmpeg) = &settings.ffmpeg {
-        let pinned = match ffmpeg.encoder.as_deref() {
-            Some(name) => Some(
-                PlannedEncoder::from_ffmpeg_name(name)
-                    .filter(|encoder| encoder.format() == settings.format)
-                    .ok_or_else(|| unsupported("video.ffmpeg.encoder"))?,
-            ),
-            None => None,
-        };
-        if let Some(pinned) = pinned {
-            match settings.hardware {
-                TranscodeHardware::CpuOnly if !pinned.is_software() => {
-                    return Err(unsupported("video.ffmpeg.encoder"));
-                }
-                TranscodeHardware::GpuOnly if pinned.is_software() => {
-                    return Err(unsupported("video.ffmpeg.encoder"));
-                }
-                _ => {}
-            }
-        }
-        planned.pinned_encoder = pinned;
-        if let Some(crf) = ffmpeg.crf {
-            let encoder = pinned.ok_or_else(|| unsupported("video.ffmpeg.crf"))?;
-            let max = match encoder {
-                PlannedEncoder::X265 => 51,
-                PlannedEncoder::SvtAv1 | PlannedEncoder::Aom => 63,
-                encoder if encoder.is_nvenc() => 63,
-                _ => return Err(unsupported("video.ffmpeg.crf")),
-            };
-            if crf > max {
-                return Err(unsupported("video.ffmpeg.crf"));
-            }
-            planned.quality = PlannedQuality::Factor { value: crf };
-        }
-        if let Some(preset) = ffmpeg.preset.as_deref() {
-            let encoder = pinned.ok_or_else(|| unsupported("video.ffmpeg.preset"))?;
-            planned.preset = Some(
-                parse_preset(encoder, preset).ok_or_else(|| unsupported("video.ffmpeg.preset"))?,
-            );
-        }
-        if let Some(grain) = ffmpeg.film_grain.filter(|grain| *grain > 0) {
-            if pinned.is_some_and(|encoder| encoder != PlannedEncoder::SvtAv1)
-                || settings.format != TranscodeVideoFormat::Av1
-                || settings.hardware == TranscodeHardware::GpuOnly
-            {
-                return Err(unsupported("video.ffmpeg.filmGrain"));
-            }
-            planned.film_grain = Some(grain);
-        }
-        planned.key_interval = ffmpeg.keyframe_interval;
-        planned.rate_cap = ffmpeg.max_bitrate_kbps.map(|max_kbps| PlannedRateCap {
-            max_kbps,
-            buffer_kbits: ffmpeg.buffer_kbits,
-        });
-        if let Some(cap) = planned.rate_cap
-            && pinned.is_some_and(|encoder| !encoder.keeps_rate_cap(cap.buffer_kbits.is_some()))
-        {
-            return Err(unsupported("video.ffmpeg.maxBitrateKbps"));
-        }
     }
     // 8-bit output is made by software encoders only.
     if planned.bit_depth == PlannedBitDepth::Eight
@@ -2193,15 +2112,6 @@ pub fn dolby_vision_ruled_out_by(settings: &TranscodeVideo) -> Option<&'static s
     if settings.hardware == TranscodeHardware::GpuOnly {
         return Some("video.hardware");
     }
-    let pinned = settings
-        .ffmpeg
-        .as_ref()
-        .and_then(|ffmpeg| ffmpeg.encoder.as_deref());
-    if pinned.is_some_and(|name| {
-        !PlannedEncoder::from_ffmpeg_name(name).is_some_and(PlannedEncoder::writes_dolby_vision)
-    }) {
-        return Some("video.ffmpeg.encoder");
-    }
     if settings.bit_depth == TranscodeBitDepth::Eight {
         return Some("video.bitDepth");
     }
@@ -2216,6 +2126,9 @@ fn dolby_vision_setting_refused(setting: &'static str) -> AppError {
     )
 }
 
+/// The picture height a resolution setting asks for; `None` keeps the
+/// source's. Its caller is the planner's scale, which lands separately.
+#[allow(dead_code)]
 fn resolution_height(resolution: TranscodeResolution) -> Option<i32> {
     match resolution {
         TranscodeResolution::SameAsSource => None,
@@ -2223,23 +2136,6 @@ fn resolution_height(resolution: TranscodeResolution) -> Option<i32> {
         TranscodeResolution::P1080 => Some(1080),
         TranscodeResolution::P720 => Some(720),
         TranscodeResolution::P480 => Some(480),
-    }
-}
-
-fn parse_preset(encoder: PlannedEncoder, value: &str) -> Option<PassPreset> {
-    let number = || value.trim_start_matches('p').parse::<u8>().ok();
-    match encoder {
-        PlannedEncoder::SvtAv1 => number()
-            .filter(|level| *level <= 13)
-            .map(|level| PassPreset::SvtAv1 { level }),
-        PlannedEncoder::Aom => number()
-            .filter(|level| *level <= 8)
-            .map(|cpu_used| PassPreset::Aom { cpu_used }),
-        PlannedEncoder::X265 => X265Preset::parse(value).map(|speed| PassPreset::X265 { speed }),
-        encoder if encoder.is_nvenc() => number()
-            .filter(|level| (1..=7).contains(level))
-            .map(|level| PassPreset::Nvenc { level }),
-        _ => None,
     }
 }
 
@@ -2420,17 +2316,6 @@ fn plan_audio(
     if settings.languages == TranscodeAudioLanguages::OriginalAndUser {
         keep_audio_languages(&mut audio, keep_languages);
     }
-    let mut total_bitrate_kbps = None;
-    if let Some(ffmpeg) = &settings.ffmpeg {
-        if ffmpeg
-            .encoder
-            .as_deref()
-            .is_some_and(|name| name != "libopus")
-        {
-            return Err(unsupported("audio.ffmpeg.encoder"));
-        }
-        total_bitrate_kbps = ffmpeg.bitrate_kbps;
-    }
     let per_channel_kbps = u32::from(settings.bitrate_per_channel_kbps.unwrap_or(
         match settings.quality_preset {
             Some(TranscodeQualityPreset::Balanced) => 64,
@@ -2450,9 +2335,7 @@ fn plan_audio(
             TranscodeAudioChannels::Surround51 => source_channels.min(6),
         }
         .min(OPUS_MAX_CHANNELS);
-        let target = total_bitrate_kbps
-            .map(|kbps| u32::from(kbps) * 1000)
-            .unwrap_or(per_channel_kbps * 1000 * u32::from(channels));
+        let target = per_channel_kbps * 1000 * u32::from(channels);
         // Re-encoding a lossy track at a higher rate than it has only
         // spends bits on its artifacts.
         let source_cap = (!is_lossless(detail))
@@ -3232,10 +3115,12 @@ pub(crate) fn tests_snapshot() -> crate::transcoding::record::ProfileSnapshot {
     crate::transcoding::record::ProfileSnapshot {
         profile_id: "profile-synthetic".to_string(),
         name: "Synthetic".to_string(),
-        level: crate::transcode_profiles::TranscodeLevel::Simple,
+        kind: crate::transcode_profiles::TranscodeProfileKind::Remux,
+        level: None,
         encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
         video: None,
         audio: None,
+        expert: None,
         revision: 1,
     }
 }
@@ -3268,10 +3153,12 @@ mod tests {
         TranscodeProfile {
             id: "synthetic-profile".into(),
             name: "Synthetic".into(),
+            kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
             encoder: TranscodeEncoder::RemoteWorker,
-            level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+            level: Some(crate::transcode_profiles::TranscodeLevel::Intermediate),
             video: Some(video),
             audio: Some(audio),
+            expert: None,
             revision: 1,
             created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
@@ -3384,6 +3271,38 @@ mod tests {
         )
         .unwrap();
         assert_eq!(audio_streams_planned(&plan), vec![1, 2]);
+    }
+
+    #[test]
+    fn an_expert_profile_with_its_own_arguments_is_not_planned_yet_and_holds_dolby_vision() {
+        use crate::transcode_profiles::{TranscodeExpert, TranscodeLevel};
+        let mut expert = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        expert.level = Some(TranscodeLevel::Expert);
+        expert.video = None;
+        expert.audio = None;
+        expert.expert = Some(TranscodeExpert {
+            video_arguments: Some("-c:v libsvtav1 -crf 28".into()),
+            audio_arguments: None,
+        });
+        let error = compose(&expert, &source_with_languages(&[Some("eng")]), &[])
+            .expect_err("Expert arguments are not carried out yet");
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::EXPERT_NOT_CARRIED_OUT)
+        );
+        // Its video arguments name an encoder nothing shows writes Dolby
+        // Vision; its copied video with converted audio needs the copy.
+        assert!(super::super::disc::dolby_vision_lost_by(&expert));
+        assert!(!super::super::disc::dolby_vision_needs_copy(&expert));
+        expert.expert = Some(TranscodeExpert {
+            video_arguments: None,
+            audio_arguments: Some("-c:a libopus -b:a 128k".into()),
+        });
+        assert!(super::super::disc::dolby_vision_needs_copy(&expert));
+        assert!(super::super::disc::dolby_vision_lost_by(&expert));
     }
 
     fn source_with_languages(languages: &[Option<&str>]) -> AnalysisDetails {
@@ -4060,7 +3979,6 @@ mod tests {
         );
     }
 
-    use crate::transcode_profiles::FfmpegVideoSettings;
     use scryer_transcode_command::fields;
 
     /// A 10-bit HEVC stream tagged BT.2020 with `transfer`, carrying a
@@ -4239,40 +4157,13 @@ mod tests {
             )
         };
         assert_eq!(
-            setting(&|v| {
-                v.format = TranscodeVideoFormat::Hevc;
-                v.ffmpeg = Some(FfmpegVideoSettings {
-                    encoder: Some("hevc_nvenc".into()),
-                    ..Default::default()
-                })
-            }),
-            expect("video.ffmpeg.encoder")
-        );
-        assert_eq!(
             setting(&|v| v.hardware = TranscodeHardware::GpuOnly),
             expect("video.hardware")
-        );
-        assert_eq!(
-            setting(&|v| {
-                v.ffmpeg = Some(FfmpegVideoSettings {
-                    encoder: Some("av1_nvenc".into()),
-                    ..Default::default()
-                })
-            }),
-            expect("video.ffmpeg.encoder")
         );
         assert_eq!(
             setting(&|v| v.bit_depth = TranscodeBitDepth::Eight),
             expect("video.bitDepth")
         );
-        // A pinned libaom carries it.
-        let mut aom = av1_video();
-        aom.ffmpeg = Some(FfmpegVideoSettings {
-            encoder: Some("libaom-av1".into()),
-            ..Default::default()
-        });
-        let plan = planned_with(aom, dolby_vision_stream(16, Some((8, 1)))).unwrap();
-        assert!(plan.video.as_ref().unwrap().dolby_vision);
     }
 
     #[test]
@@ -5255,45 +5146,11 @@ mod tests {
         );
     }
 
-    #[test]
-    fn scaling_tone_mapping_and_tune_are_refused_by_setting() {
-        let audio = crate::transcode_profiles::tests::simple_audio();
-        let mut scaled = intermediate_video();
-        scaled.resolution = TranscodeResolution::P720;
-        let mut tuned = intermediate_video();
-        tuned.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
-            tune: Some("grain".into()),
-            ..Default::default()
-        });
-        let mut tone_mapped = intermediate_video();
-        tone_mapped.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
-            tone_map: Some("hable".into()),
-            ..Default::default()
-        });
-        for (video, setting) in [
-            (scaled, "video.resolution"),
-            (tuned, "video.ffmpeg.tune"),
-            (tone_mapped, "video.ffmpeg.toneMap"),
-        ] {
-            let error = compose(
-                &profile(video, audio.clone()),
-                &source(vec![video_stream(Some(10)), audio_stream(None)]),
-                &[],
-            )
-            .unwrap_err();
-            let (reason, facts) = refused_setting(error);
-            assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
-            assert!(facts.iter().any(|fact| fact.contains(setting)), "{facts:?}");
-        }
-    }
-
     /// Every setting on the shared list is refused, by its own name, for a
-    /// source that needs it: a 2160p HDR10 picture with stereo audio. Each
-    /// one that is not needed (a source no larger than the target, an SDR
-    /// source) is planned.
+    /// source that needs it: a 2160p HDR10 picture with stereo audio. One
+    /// that is not needed (HDR to SDR for an SDR source) is planned.
     #[test]
     fn every_setting_not_carried_out_is_refused_for_a_source_that_needs_it() {
-        use crate::transcode_profiles::{FfmpegAudioSettings, FfmpegVideoSettings};
         let mut needs = dolby_vision_stream(16, None);
         needs.width = Some(3840);
         needs.height = Some(2160);
@@ -5301,57 +5158,10 @@ mod tests {
         for field in not_carried_out::all() {
             let mut video = intermediate_video();
             let mut audio = crate::transcode_profiles::tests::simple_audio();
-            let ffmpeg = |set: fn(&mut FfmpegVideoSettings)| {
-                let mut settings = FfmpegVideoSettings::default();
-                set(&mut settings);
-                Some(settings)
-            };
-            let ffmpeg_audio = |set: fn(&mut FfmpegAudioSettings)| {
-                let mut settings = FfmpegAudioSettings::default();
-                set(&mut settings);
-                Some(settings)
-            };
             match field {
-                "video.resolution" => video.resolution = TranscodeResolution::P1080,
                 "video.hdr" => video.hdr = TranscodeHdr::ToSdr,
-                "video.ffmpeg.tune" => video.ffmpeg = ffmpeg(|s| s.tune = Some("grain".into())),
-                "video.ffmpeg.pixelFormat" => {
-                    video.ffmpeg = ffmpeg(|s| s.pixel_format = Some("yuv420p10le".into()))
-                }
-                "video.ffmpeg.toneMap" => {
-                    video.ffmpeg = ffmpeg(|s| s.tone_map = Some("hable".into()))
-                }
-                "video.ffmpeg.scaler" => {
-                    video.ffmpeg = ffmpeg(|s| s.scaler = Some("lanczos".into()))
-                }
-                "video.ffmpeg.deinterlace" => video.ffmpeg = ffmpeg(|s| s.deinterlace = true),
-                "video.ffmpeg.encoderParams" => {
-                    video.ffmpeg = ffmpeg(|s| s.encoder_params = Some("tune=0".into()))
-                }
-                "video.ffmpeg.extraArgs" => {
-                    video.ffmpeg = ffmpeg(|s| s.extra_args = Some("-an".into()))
-                }
                 "audio.format" => {
                     audio.format = crate::transcode_profiles::TranscodeAudioFormat::Aac
-                }
-                "audio.ffmpeg.vbr" => audio.ffmpeg = ffmpeg_audio(|s| s.vbr = Some("on".into())),
-                "audio.ffmpeg.frameDuration" => {
-                    audio.ffmpeg = ffmpeg_audio(|s| s.frame_duration = Some("20".into()))
-                }
-                "audio.ffmpeg.application" => {
-                    audio.ffmpeg = ffmpeg_audio(|s| s.application = Some("audio".into()))
-                }
-                "audio.ffmpeg.downmix" => {
-                    audio.ffmpeg = ffmpeg_audio(|s| s.downmix = Some("dpl2".into()))
-                }
-                "audio.ffmpeg.loudness" => {
-                    audio.ffmpeg = ffmpeg_audio(|s| s.loudness = Some("I=-23".into()))
-                }
-                "audio.ffmpeg.trackRule" => {
-                    audio.ffmpeg = ffmpeg_audio(|s| s.track_rule = Some("first".into()))
-                }
-                "audio.ffmpeg.extraArgs" => {
-                    audio.ffmpeg = ffmpeg_audio(|s| s.extra_args = Some("-vn".into()))
                 }
                 other => panic!("{other} needs a case here"),
             }
@@ -5365,8 +5175,8 @@ mod tests {
                 ),
                 "{field}"
             );
-            if matches!(field, "video.resolution" | "video.hdr") {
-                // A 1080p SDR source needs neither.
+            if field == "video.hdr" {
+                // A 1080p SDR source has no HDR to convert.
                 compose(
                     &profile(video, audio),
                     &source(vec![video_stream(Some(10)), audio_stream(None)]),
@@ -5534,24 +5344,6 @@ mod tests {
         spec.validate().expect("the spec is valid");
         assert!(spec.video.as_ref().unwrap().crop_even);
 
-        // Pinned, it is planned, and chosen only where the crop is read.
-        let mut pinned = hevc;
-        pinned.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
-            encoder: Some("libx265".into()),
-            ..Default::default()
-        });
-        let plan = compose(
-            &profile(pinned, audio.clone()),
-            &source(vec![odd, audio_stream(None)]),
-            &[],
-        )
-        .unwrap();
-        assert_eq!(choose_encoder(&plan, &older, None), None);
-        assert_eq!(
-            choose_encoder(&plan, &newer, None),
-            Some(Some(PlannedEncoder::X265))
-        );
-
         // An even picture is never cropped.
         let plan = compose(
             &profile(intermediate_video(), audio),
@@ -5572,17 +5364,17 @@ mod tests {
             let mut video = intermediate_video();
             video.format = format;
             video.hardware = TranscodeHardware::PreferGpu;
-            video.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
-                max_bitrate_kbps: Some(8_000),
-                buffer_kbits,
-                ..Default::default()
-            });
-            compose(
+            let mut plan = compose(
                 &profile(video, audio.clone()),
                 &source(vec![video_stream(Some(10)), audio_stream(None)]),
                 &[],
             )
-            .unwrap()
+            .unwrap();
+            plan.video.as_mut().unwrap().rate_cap = Some(PlannedRateCap {
+                max_kbps: 8_000,
+                buffer_kbits,
+            });
+            plan
         };
         // VAAPI cannot keep a cap: the software encoder runs it.
         let hevc = plan_for(TranscodeVideoFormat::Hevc, None);

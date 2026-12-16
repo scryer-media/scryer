@@ -21,9 +21,12 @@ pub const EXECUTOR_UNAVAILABLE: &str = "TRANSCODE_JOB_EXECUTOR_UNAVAILABLE";
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
 /// The media file's container is not one a transcode reads.
 pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
-/// The profile copies the video and every audio track and the media file
-/// is already Matroska, so a transcode would change nothing.
+/// The profile is a Remux profile, which applies to Blu-ray discs only, so
+/// a transcode of a media file would change nothing.
 pub const NOTHING_TO_CHANGE: &str = "TRANSCODE_JOB_NOTHING_TO_CHANGE";
+/// The profile is an Expert profile with its own ffmpeg arguments, which no
+/// transcode carries out yet.
+pub const EXPERT_NOT_CARRIED_OUT: &str = "TRANSCODE_JOB_EXPERT_NOT_CARRIED_OUT";
 /// The media file has attachments, no track beside the video to carry them
 /// in the side stream, and a container whose header the join cannot read
 /// them from (only Matroska's); `guard` holds the pass builder's code.
@@ -269,6 +272,7 @@ pub const RESUME_OPUS_PHASE_BREAK: &str = "TRANSCODE_JOB_RESUME_OPUS_PHASE_BREAK
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
     NOT_FOUND,
+    EXPERT_NOT_CARRIED_OUT,
     MEDIA_FILE_NOT_FOUND,
     PROFILE_NOT_FOUND,
     ALREADY_QUEUED,

@@ -1,14 +1,14 @@
 use async_trait::async_trait;
 use scryer_application::transcode_profiles::{
     QualityProfileTranscoding, TranscodeEncoder, TranscodeLevel, TranscodeOriginal,
-    TranscodeProfile, TranscodeProfileRepository, in_use, name_taken, not_found,
+    TranscodeProfile, TranscodeProfileKind, TranscodeProfileRepository, in_use, name_taken,
+    not_found,
 };
 use scryer_application::{AppError, AppResult};
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
 
-const TRANSCODE_PROFILE_COLUMNS: &str =
-    "id, name, encoder, level, video_json, audio_json, revision, created_at, updated_at";
+const TRANSCODE_PROFILE_COLUMNS: &str = "id, name, kind, encoder, level, video_json, audio_json, expert_json, revision, created_at, updated_at";
 
 const NAME_CONFLICT_SQL: &str =
     "SELECT id FROM transcode_profiles WHERE LOWER(name) = LOWER({}) AND id <> {}";
@@ -64,9 +64,9 @@ impl TranscodeProfileRepository for TranscodeProfileStore {
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "INSERT INTO transcode_profiles (
-                         id, name, encoder, level, video_json, audio_json, revision,
-                         created_at, updated_at
-                     ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {})",
+                         id, name, kind, encoder, level, video_json, audio_json,
+                         expert_json, revision, created_at, updated_at
+                     ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
                     &args,
                 )
                 .await?;
@@ -90,8 +90,8 @@ impl TranscodeProfileRepository for TranscodeProfileStore {
                 let rows = SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "UPDATE transcode_profiles SET
-                         name = {}, encoder = {}, level = {}, video_json = {}, audio_json = {},
-                         revision = {}, updated_at = {}
+                         name = {}, kind = {}, encoder = {}, level = {}, video_json = {},
+                         audio_json = {}, expert_json = {}, revision = {}, updated_at = {}
                      WHERE id = {}",
                     &args,
                 )
@@ -247,31 +247,26 @@ async fn ensure_unique_name(exec: SqlExec<'_, '_>, name: &str, id: &str) -> AppR
     Ok(())
 }
 
-/// Every column in table order: id, name, encoder, level, video, audio,
-/// revision, created_at, updated_at.
+/// Every column in table order: id, name, kind, encoder, level, video,
+/// audio, expert, revision, created_at, updated_at.
 fn profile_args(profile: &TranscodeProfile) -> AppResult<Vec<SqlArg>> {
-    let json = |value: Option<String>| SqlArg::OptText(value);
+    fn json<T: serde::Serialize>(value: Option<&T>) -> AppResult<SqlArg> {
+        Ok(SqlArg::OptText(
+            value
+                .map(serde_json::to_string)
+                .transpose()
+                .map_err(encode_err)?,
+        ))
+    }
     Ok(vec![
         SqlArg::Text(profile.id.clone()),
         SqlArg::Text(profile.name.clone()),
+        SqlArg::Text(profile.kind.as_str().to_string()),
         SqlArg::Text(profile.encoder.as_str().to_string()),
-        SqlArg::Text(profile.level.as_str().to_string()),
-        json(
-            profile
-                .video
-                .as_ref()
-                .map(serde_json::to_string)
-                .transpose()
-                .map_err(encode_err)?,
-        ),
-        json(
-            profile
-                .audio
-                .as_ref()
-                .map(serde_json::to_string)
-                .transpose()
-                .map_err(encode_err)?,
-        ),
+        SqlArg::OptText(profile.level.map(|level| level.as_str().to_string())),
+        json(profile.video.as_ref())?,
+        json(profile.audio.as_ref())?,
+        json(profile.expert.as_ref())?,
         SqlArg::I64(profile.revision),
         SqlArg::Timestamp(profile.created_at),
         SqlArg::Timestamp(profile.updated_at),
@@ -285,24 +280,35 @@ fn encode_err(error: serde_json::Error) -> AppError {
 }
 
 fn row_to_profile(row: &SqlRow) -> AppResult<TranscodeProfile> {
+    let kind = row.text("kind")?;
     let encoder = row.text("encoder")?;
-    let level = row.text("level")?;
-    let decode = |column: &str| -> AppResult<Option<String>> { row.opt_text(column) };
+    let level = row.opt_text("level")?;
+    fn decode<T: serde::de::DeserializeOwned>(
+        row: &SqlRow,
+        column: &str,
+        what: &str,
+    ) -> AppResult<Option<T>> {
+        row.opt_text(column)?
+            .map(|json| serde_json::from_str(&json))
+            .transpose()
+            .map_err(|error| repo_err(format!("invalid stored transcode {what}: {error}")))
+    }
     Ok(TranscodeProfile {
         id: row.text("id")?,
         name: row.text("name")?,
+        kind: TranscodeProfileKind::from_stored(&kind)
+            .ok_or_else(|| repo_err(format!("unknown stored transcode profile kind {kind:?}")))?,
         encoder: TranscodeEncoder::from_stored(&encoder)
             .ok_or_else(|| repo_err(format!("unknown stored transcode encoder {encoder:?}")))?,
-        level: TranscodeLevel::from_stored(&level)
-            .ok_or_else(|| repo_err(format!("unknown stored transcode level {level:?}")))?,
-        video: decode("video_json")?
-            .map(|json| serde_json::from_str(&json))
-            .transpose()
-            .map_err(|error| repo_err(format!("invalid stored transcode video: {error}")))?,
-        audio: decode("audio_json")?
-            .map(|json| serde_json::from_str(&json))
-            .transpose()
-            .map_err(|error| repo_err(format!("invalid stored transcode audio: {error}")))?,
+        level: level
+            .map(|level| {
+                TranscodeLevel::from_stored(&level)
+                    .ok_or_else(|| repo_err(format!("unknown stored transcode level {level:?}")))
+            })
+            .transpose()?,
+        video: decode(row, "video_json", "video")?,
+        audio: decode(row, "audio_json", "audio")?,
+        expert: decode(row, "expert_json", "expert arguments")?,
         revision: row.i64("revision")?,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,

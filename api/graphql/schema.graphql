@@ -8725,218 +8725,6 @@ type FacetScoringPersonaSelectionPayload {
 }
 
 """
-ffmpeg's audio settings for an Expert remote-worker profile.
-"""
-type FfmpegAudioSettings {
-	"""
-	The ffmpeg audio encoder.
-	"""
-	encoder: String
-	"""
-	Bitrate in kbit/s.
-	"""
-	bitrateKbps: Int
-	"""
-	The variable bitrate mode.
-	"""
-	vbr: String
-	"""
-	Opus frame duration.
-	"""
-	frameDuration: String
-	"""
-	Opus application.
-	"""
-	application: String
-	"""
-	How channels are downmixed.
-	"""
-	downmix: String
-	"""
-	Loudness normalisation.
-	"""
-	loudness: String
-	"""
-	Which tracks the settings apply to.
-	"""
-	trackRule: String
-	"""
-	Further ffmpeg arguments, on one line.
-	"""
-	extraArgs: String
-}
-
-"""
-ffmpeg's audio settings for an Expert remote-worker profile.
-"""
-input FfmpegAudioSettingsInput {
-	"""
-	The ffmpeg audio encoder.
-	"""
-	encoder: String
-	"""
-	Bitrate in kbit/s.
-	"""
-	bitrateKbps: Int
-	"""
-	The variable bitrate mode.
-	"""
-	vbr: String
-	"""
-	Opus frame duration.
-	"""
-	frameDuration: String
-	"""
-	Opus application.
-	"""
-	application: String
-	"""
-	How channels are downmixed.
-	"""
-	downmix: String
-	"""
-	Loudness normalisation.
-	"""
-	loudness: String
-	"""
-	Which tracks the settings apply to.
-	"""
-	trackRule: String
-	"""
-	Further ffmpeg arguments, on one line.
-	"""
-	extraArgs: String
-}
-
-"""
-ffmpeg's video settings for an Expert remote-worker profile.
-"""
-type FfmpegVideoSettings {
-	"""
-	The ffmpeg video encoder, such as libsvtav1 or hevc_nvenc.
-	"""
-	encoder: String
-	"""
-	Constant rate factor.
-	"""
-	crf: Int
-	"""
-	The encoder preset.
-	"""
-	preset: String
-	"""
-	Film grain synthesis strength.
-	"""
-	filmGrain: Int
-	"""
-	The encoder tune.
-	"""
-	tune: String
-	"""
-	Frames between keyframes.
-	"""
-	keyframeInterval: Int
-	"""
-	The output pixel format.
-	"""
-	pixelFormat: String
-	"""
-	The tone mapping used to convert HDR to SDR.
-	"""
-	toneMap: String
-	"""
-	The scaler used to resize.
-	"""
-	scaler: String
-	"""
-	Whether to deinterlace.
-	"""
-	deinterlace: Boolean!
-	"""
-	Parameters passed to the encoder itself.
-	"""
-	encoderParams: String
-	"""
-	Further ffmpeg arguments, on one line.
-	"""
-	extraArgs: String
-	"""
-	The most the video may average over the buffer, in kbit/s. Only an
-	encoder that can keep it runs the profile.
-	"""
-	maxBitrateKbps: Int
-	"""
-	The rate-control buffer the maximum is kept over, in kbit. Needs
-	`maxBitrateKbps`.
-	"""
-	bufferKbits: Int
-}
-
-"""
-ffmpeg's video settings for an Expert remote-worker profile.
-"""
-input FfmpegVideoSettingsInput {
-	"""
-	The ffmpeg video encoder, such as libsvtav1 or hevc_nvenc.
-	"""
-	encoder: String
-	"""
-	Constant rate factor.
-	"""
-	crf: Int
-	"""
-	The encoder preset.
-	"""
-	preset: String
-	"""
-	Film grain synthesis strength.
-	"""
-	filmGrain: Int
-	"""
-	The encoder tune.
-	"""
-	tune: String
-	"""
-	Frames between keyframes.
-	"""
-	keyframeInterval: Int
-	"""
-	The output pixel format.
-	"""
-	pixelFormat: String
-	"""
-	The tone mapping used to convert HDR to SDR.
-	"""
-	toneMap: String
-	"""
-	The scaler used to resize.
-	"""
-	scaler: String
-	"""
-	Whether to deinterlace.
-	"""
-	deinterlace: Boolean! = false
-	"""
-	Parameters passed to the encoder itself.
-	"""
-	encoderParams: String
-	"""
-	Further ffmpeg arguments, on one line.
-	"""
-	extraArgs: String
-	"""
-	The most the video may average over the buffer, in kbit/s. Only an
-	encoder that can keep it runs the profile.
-	"""
-	maxBitrateKbps: Int
-	"""
-	The rate-control buffer the maximum is kept over, in kbit. Needs
-	`maxBitrateKbps`.
-	"""
-	bufferKbits: Int
-}
-
-"""
 Current-rule evaluation, separate from the score recorded on acquisition.
 """
 type FileScoreEvaluationPayload {
@@ -41229,10 +41017,6 @@ input TranscodeAudioInput {
 	Defaults to every language.
 	"""
 	languages: TranscodeAudioLanguagesValue
-	"""
-	Expert, remote worker only.
-	"""
-	ffmpeg: FfmpegAudioSettingsInput
 }
 
 """
@@ -41281,10 +41065,6 @@ type TranscodeAudioPayload {
 	Which languages are kept.
 	"""
 	languages: TranscodeAudioLanguagesValue!
-	"""
-	Expert ffmpeg settings.
-	"""
-	ffmpeg: FfmpegAudioSettings
 }
 
 """
@@ -41411,6 +41191,40 @@ input TranscodeExecutorThreadsInput {
 	With `COUNT`, the count, 1 to 1024; omitted with `AUTOMATIC`.
 	"""
 	count: Int
+}
+
+"""
+An Expert profile's own ffmpeg arguments, passed to ffmpeg after
+Scryer's input and before its output. Scryer refuses a second input
+(`-i`), an output and a container (`-f`) in either text.
+"""
+type TranscodeExpert {
+	"""
+	ffmpeg video arguments, e.g. `-c:v libsvtav1 -crf 28`. Null or blank
+	copies the video.
+	"""
+	videoArguments: String
+	"""
+	ffmpeg audio arguments. Null or blank copies every audio track.
+	"""
+	audioArguments: String
+}
+
+"""
+An Expert profile's own ffmpeg arguments, passed to ffmpeg after
+Scryer's input and before its output. Scryer refuses a second input
+(`-i`), an output and a container (`-f`) in either text.
+"""
+input TranscodeExpertInput {
+	"""
+	ffmpeg video arguments, e.g. `-c:v libsvtav1 -crf 28`. Null or blank
+	copies the video.
+	"""
+	videoArguments: String
+	"""
+	ffmpeg audio arguments. Null or blank copies every audio track.
+	"""
+	audioArguments: String
 }
 
 """
@@ -41698,7 +41512,7 @@ type TranscodeJobSubject {
 }
 
 """
-How much of the encoder a profile exposes.
+How much of the encoder an Encode profile exposes.
 """
 enum TranscodeLevelValue {
 	"""
@@ -41710,7 +41524,7 @@ enum TranscodeLevelValue {
 	"""
 	INTERMEDIATE
 	"""
-	Every setting, including the encoder's own.
+	The operator's own ffmpeg arguments for video and audio.
 	"""
 	EXPERT
 }
@@ -41922,21 +41736,47 @@ input TranscodeProfileInput {
 	"""
 	name: String!
 	"""
+	Encode, or Remux for Blu-ray discs only.
+	"""
+	kind: TranscodeProfileKindValue!
+	"""
 	Where the encode runs; decides which settings apply.
 	"""
 	encoder: TranscodeEncoderValue!
 	"""
-	How many settings the profile exposes.
+	How many settings the profile exposes. Required for ENCODE; refused
+	for REMUX.
 	"""
-	level: TranscodeLevelValue!
+	level: TranscodeLevelValue
 	"""
-	Omit to copy the video unchanged.
+	Simple and Intermediate. Omit to copy the video unchanged. Refused at
+	EXPERT and for REMUX.
 	"""
 	video: TranscodeVideoInput
 	"""
-	Omit to copy every audio track unchanged.
+	Simple and Intermediate. Omit to copy every audio track unchanged.
+	Refused at EXPERT and for REMUX.
 	"""
 	audio: TranscodeAudioInput
+	"""
+	EXPERT only: at least one of the two texts must be set.
+	"""
+	expert: TranscodeExpertInput
+}
+
+"""
+What a transcode profile does with the files it is given.
+"""
+enum TranscodeProfileKindValue {
+	"""
+	Re-encodes the video, the audio, or both, at the profile's level.
+	"""
+	ENCODE
+	"""
+	Copies a Blu-ray disc's title into one Matroska file in its
+	original codecs. Any other file gets no job.
+	"""
+	REMUX
 }
 
 """
@@ -41952,21 +41792,35 @@ type TranscodeProfilePayload {
 	"""
 	name: String!
 	"""
+	Encode, or Remux for Blu-ray discs only.
+	"""
+	kind: TranscodeProfileKindValue!
+	"""
 	Where the encode runs.
 	"""
 	encoder: TranscodeEncoderValue!
 	"""
-	How many settings the profile exposes.
+	How many settings an Encode profile exposes; null for Remux.
 	"""
-	level: TranscodeLevelValue!
+	level: TranscodeLevelValue
 	"""
-	Null when the video is copied unchanged.
+	Null when the video is copied unchanged, at Expert and for Remux.
 	"""
 	video: TranscodeVideoPayload
 	"""
-	Null when every audio track is copied unchanged.
+	Null when every audio track is copied unchanged, at Expert and for
+	Remux.
 	"""
 	audio: TranscodeAudioPayload
+	"""
+	An Expert profile's own ffmpeg arguments; null otherwise.
+	"""
+	expert: TranscodeExpert
+	"""
+	The quality profiles and lifecycle rules that name the profile.
+	Computed only when selected.
+	"""
+	usedBy: TranscodeProfileUsage!
 	"""
 	Rises when what the profile produces changes; a rename leaves it.
 	"""
@@ -41979,6 +41833,35 @@ type TranscodeProfilePayload {
 	When it was last saved.
 	"""
 	updatedAt: DateTime!
+}
+
+"""
+What names a transcode profile.
+"""
+type TranscodeProfileUsage {
+	"""
+	The quality profiles that choose it, by name.
+	"""
+	qualityProfiles: [TranscodeProfileUser!]!
+	"""
+	The lifecycle rules whose transcode step names it in the revision in
+	force, by name. Empty for a viewer who may not see rules.
+	"""
+	rules: [TranscodeProfileUser!]!
+}
+
+"""
+A quality profile or lifecycle rule that names a transcode profile.
+"""
+type TranscodeProfileUser {
+	"""
+	The quality profile's or rule's id.
+	"""
+	id: ID!
+	"""
+	Its name.
+	"""
+	name: String!
 }
 
 """
@@ -42294,13 +42177,17 @@ type TranscodeRecordProfile {
 	"""
 	name: String!
 	"""
+	Encode, or Remux.
+	"""
+	kind: TranscodeProfileKindValue!
+	"""
 	Where its encode runs.
 	"""
 	encoder: TranscodeEncoderValue!
 	"""
-	How many settings it exposed.
+	How many settings it exposed; null for Remux.
 	"""
-	level: TranscodeLevelValue!
+	level: TranscodeLevelValue
 	"""
 	Null when the video is copied unchanged.
 	"""
@@ -42309,6 +42196,10 @@ type TranscodeRecordProfile {
 	Null when every audio track is copied unchanged.
 	"""
 	audio: TranscodeAudioPayload
+	"""
+	Its Expert ffmpeg arguments then.
+	"""
+	expert: TranscodeExpert
 	"""
 	Its revision then.
 	"""
@@ -42844,10 +42735,6 @@ input TranscodeVideoInput {
 	"""
 	byContent: Boolean
 	"""
-	Expert, remote worker only.
-	"""
-	ffmpeg: FfmpegVideoSettingsInput
-	"""
 	Expert, in Scryer only.
 	"""
 	rav1E: Rav1eSettingsInput
@@ -42893,10 +42780,6 @@ type TranscodeVideoPayload {
 	Whether encoder settings are chosen by the title's content type.
 	"""
 	byContent: Boolean!
-	"""
-	Expert ffmpeg settings.
-	"""
-	ffmpeg: FfmpegVideoSettings
 	"""
 	Expert rav1e settings.
 	"""

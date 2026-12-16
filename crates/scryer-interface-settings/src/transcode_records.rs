@@ -14,8 +14,8 @@ use scryer_interface_media::types::Long;
 
 use crate::transcode_jobs::TranscodeJobNoticePayload;
 use crate::transcode_profiles::{
-    TranscodeAudioPayload, TranscodeEncoderValue, TranscodeLevelValue, TranscodeQualityPresetValue,
-    TranscodeVideoPayload,
+    TranscodeAudioPayload, TranscodeEncoderValue, TranscodeExpert, TranscodeLevelValue,
+    TranscodeProfileKindValue, TranscodeQualityPresetValue, TranscodeVideoPayload,
 };
 
 /// The profile a transcode was planned from, as it stood when it was queued.
@@ -26,14 +26,18 @@ pub struct TranscodeRecordProfilePayload {
     profile_id: ID,
     /// Its name then.
     name: String,
+    /// Encode, or Remux.
+    kind: TranscodeProfileKindValue,
     /// Where its encode runs.
     encoder: TranscodeEncoderValue,
-    /// How many settings it exposed.
-    level: TranscodeLevelValue,
+    /// How many settings it exposed; null for Remux.
+    level: Option<TranscodeLevelValue>,
     /// Null when the video is copied unchanged.
     video: Option<TranscodeVideoPayload>,
     /// Null when every audio track is copied unchanged.
     audio: Option<TranscodeAudioPayload>,
+    /// Its Expert ffmpeg arguments then.
+    expert: Option<TranscodeExpert>,
     /// Its revision then.
     revision: Long,
 }
@@ -43,10 +47,12 @@ impl From<ProfileSnapshot> for TranscodeRecordProfilePayload {
         Self {
             profile_id: ID(value.profile_id),
             name: value.name,
+            kind: value.kind.into(),
             encoder: value.encoder.into(),
-            level: value.level.into(),
+            level: value.level.map(Into::into),
             video: value.video.map(Into::into),
             audio: value.audio.map(Into::into),
+            expert: value.expert.map(Into::into),
             revision: Long(value.revision),
         }
     }

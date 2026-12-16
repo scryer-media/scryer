@@ -11,7 +11,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::transcode_profiles::{
-    TranscodeAudio, TranscodeEncoder, TranscodeLevel, TranscodeProfile, TranscodeVideo,
+    TranscodeAudio, TranscodeEncoder, TranscodeExpert, TranscodeLevel, TranscodeProfile,
+    TranscodeProfileKind, TranscodeVideo,
 };
 use crate::transcoding::content::ContentClassification;
 use crate::transcoding::jobs::notice::PlanNotice;
@@ -28,10 +29,13 @@ use crate::transcoding::workers::{FfmpegRelease, FfmpegSource, WorkerCheckIn};
 pub struct ProfileSnapshot {
     pub profile_id: String,
     pub name: String,
-    pub level: TranscodeLevel,
+    pub kind: TranscodeProfileKind,
+    pub level: Option<TranscodeLevel>,
     pub encoder: TranscodeEncoder,
     pub video: Option<TranscodeVideo>,
     pub audio: Option<TranscodeAudio>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expert: Option<TranscodeExpert>,
     pub revision: i64,
 }
 
@@ -40,10 +44,12 @@ impl ProfileSnapshot {
         Self {
             profile_id: profile.id.clone(),
             name: profile.name.clone(),
+            kind: profile.kind,
             level: profile.level,
             encoder: profile.encoder,
             video: profile.video.clone(),
             audio: profile.audio.clone(),
+            expert: profile.expert.clone(),
             revision: profile.revision,
         }
     }
