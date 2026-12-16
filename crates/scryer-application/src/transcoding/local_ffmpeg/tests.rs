@@ -264,6 +264,7 @@ mod scripts {
                 stream: Some(0),
                 rate_cap: None,
                 crop_even: false,
+                scale: None,
                 dolby_vision: false,
                 dolby_vision_dual_layer: false,
                 tuning: Vec::new(),
