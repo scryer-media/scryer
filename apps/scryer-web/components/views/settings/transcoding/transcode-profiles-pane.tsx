@@ -283,6 +283,9 @@ export function TranscodeProfilesPane({
             <SectionTableHeadRow>
               <SectionTableHead>{t("label.name")}</SectionTableHead>
               <SectionTableHead>
+                {t("transcoding.field.output")}
+              </SectionTableHead>
+              <SectionTableHead>
                 {t("transcoding.field.encoder")}
               </SectionTableHead>
               <SectionTableHead>
@@ -307,7 +310,7 @@ export function TranscodeProfilesPane({
               <TableRow className={SECTION_TABLE_ROW_CLASS}>
                 <TableCell
                   id="settings-transcoding-no-profiles"
-                  colSpan={7}
+                  colSpan={8}
                   className="py-6 text-center text-muted-foreground"
                 >
                   {t("transcoding.profile.empty")}
@@ -328,6 +331,9 @@ export function TranscodeProfilesPane({
                   >
                     <TableCell className="font-medium text-[var(--scry-ink2)]">
                       {profile.name}
+                    </TableCell>
+                    <TableCell id={selectorId(idPrefix, "kind")}>
+                      {t(`transcoding.profile.kind.${profile.kind}`)}
                     </TableCell>
                     <TableCell>
                       {t(`transcoding.encoder.${profile.encoder}`)}
