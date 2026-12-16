@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { Copy, Edit, Plus, RefreshCw, Trash2, Undo2 } from "lucide-react";
 
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -20,6 +21,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import {
+  Tooltip,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   Table,
   TableActionsCell,
@@ -784,12 +790,26 @@ function TemplateListPanel({
                 data-ui="settings-table-row"
                 key={template.id}
                 id={selectorId(`${prefix}-row`, template.id)}
+                className={disabled ? undefined : "cursor-pointer"}
+                onClick={(event) => {
+                  if (
+                    disabled ||
+                    (event.target instanceof Element &&
+                      event.target.closest(
+                        "button, a, input, select, textarea, [role='button']",
+                      ))
+                  ) {
+                    return;
+                  }
+                  onEdit(template.id);
+                }}
               >
                 <TableCell>
                   <div className="flex items-center gap-3">
                     <TemplateThumbnail
                       image={thumbnails.get(template.id)}
                       episode={episode}
+                      name={template.name}
                     />
                     <span>{template.name}</span>
                   </div>
@@ -843,21 +863,55 @@ function TemplateListPanel({
   );
 }
 
-/** A saved template drawn small, or an empty frame of its shape until it is. */
+/**
+ * A saved template drawn small, enlarged while hovered or focused, or an
+ * empty frame of its shape until it is drawn.
+ */
 function TemplateThumbnail({
   image,
   episode,
+  name,
 }: {
   image: string | undefined;
   episode: boolean;
+  name: string;
 }) {
   const frame = `shrink-0 overflow-hidden rounded-[4px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] ${
     episode ? "h-[54px] w-24" : "h-[60px] w-10"
   }`;
-  return image ? (
-    <img src={image} alt="" aria-hidden className={`${frame} object-cover`} />
-  ) : (
-    <span aria-hidden className={`block ${frame}`} />
+  if (!image) {
+    return <span aria-hidden className={`block ${frame}`} />;
+  }
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <img
+            src={image}
+            alt={name}
+            tabIndex={0}
+            className={`${frame} cursor-zoom-in object-cover`}
+          />
+        </TooltipTrigger>
+        <TooltipPrimitive.Portal>
+          <TooltipPrimitive.Content
+            side="right"
+            align="center"
+            sideOffset={12}
+            collisionPadding={16}
+            className="z-[90] overflow-hidden rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] shadow-2xl animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
+          >
+            <img
+              src={image}
+              alt=""
+              className={
+                episode ? "block h-[216px] w-[384px]" : "block h-[360px] w-60"
+              }
+            />
+          </TooltipPrimitive.Content>
+        </TooltipPrimitive.Portal>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
