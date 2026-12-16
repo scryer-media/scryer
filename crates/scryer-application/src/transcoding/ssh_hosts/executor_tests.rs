@@ -2277,7 +2277,8 @@ libx265 AVOptions:\n\
                 "{result:?}"
             );
             assert!(sink.pieces.lock().expect("pieces").is_empty());
-            case.pieces_are_the_recorded_ones(&sink);
+            // The stopped run's side stream stays for the job's next run.
+            assert_eq!(entries(&case.pieces_dir()), vec!["r1-side.part"]);
             case.host_scratch_is_clean();
         }
 

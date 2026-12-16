@@ -5475,7 +5475,7 @@ mod tests {
                 notice::CHROMA_SUBSAMPLED_TO_420,
             ]
         );
-        assert_eq!(plan.notices[4].facts[0].value.as_deref(), Some("4:2:2"));
+        assert_eq!(plan.notices[3].facts[0].value.as_deref(), Some("4:2:2"));
         // Held to 4:2:0 on every encoder: a stated 10 bits, not the source's.
         assert_eq!(plan.video.as_ref().unwrap().bit_depth, PlannedBitDepth::Ten);
         assert_eq!(plan.notices[1].facts[0].values, vec!["CEA-608".to_string()]);
