@@ -257,7 +257,10 @@ impl LinkHandler {
         let digest =
             blake3::hash(format!("{version}|{protocol:?}|{record:?}|{capabilities:?}").as_bytes());
         let status = convert::live_status(&check_in.status);
-        let Some(worker_id) = self.registry.check_in(id, digest, status, Utc::now()) else {
+        let Some(worker_id) =
+            self.registry
+                .check_in(id, digest, status, check_in.trials, Utc::now())
+        else {
             return if self.registry.worker(id).is_some() {
                 self.reconcile_parked(id, &check_in.status).await;
                 self.settle(&worker.worker_id, &check_in.status).await;
@@ -339,7 +342,7 @@ impl LinkHandler {
     }
 
     /// A notice from the worker's control stream.
-    async fn notice(&self, worker_id: &str, notice: Notice) {
+    async fn notice(&self, id: ConnectionId, worker_id: &str, notice: Notice) {
         match notice {
             Notice::JobRefused { job, reason, .. } => {
                 if let Err(error) = self
@@ -359,6 +362,11 @@ impl LinkHandler {
                 self.app
                     .transcode_job_encoded_progress(worker_id, &job, run, encoded_us)
                     .await;
+            }
+            Notice::TrialEnded { trial, end } => {
+                if !self.registry.trial_ended(id, &trial, end) {
+                    debug!(worker_id, trial_id = %trial, "a transcode worker ended a trial nothing waits for");
+                }
             }
             Notice::Unknown => {}
         }
@@ -669,7 +677,7 @@ impl LinkHandler {
                         match notices.next_notice() {
                             Ok(Some(notice)) => {
                                 debug!(worker_id = %worker.worker_id, notice = ?notice, "a transcode worker sent a notice");
-                                self.notice(&worker.worker_id, notice).await;
+                                self.notice(id, &worker.worker_id, notice).await;
                             }
                             Ok(None) => break,
                             Err(error) => {

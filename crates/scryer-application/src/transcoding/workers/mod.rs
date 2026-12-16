@@ -242,6 +242,9 @@ pub struct LiveTranscodeWorker {
     pub last_seen_at: DateTime<Utc>,
     /// Its last heartbeat's status; `None` before the first one.
     pub status: Option<WorkerLiveStatus>,
+    /// Whether a connection's check-in said it runs trials of Expert
+    /// arguments.
+    pub trials: bool,
 }
 
 /// Storage for workers and their enrolment tokens.
@@ -401,6 +404,22 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     ) -> AppResult<()> {
         let _ = (seat, peer, io);
         Err(crate::transcoding::ssh_workers::link_down())
+    }
+
+    /// Push a trial of Expert arguments to a connection of the worker whose
+    /// check-in said it runs them, and wait up to `deadline` for its end.
+    /// The connection closing first ends the wait; a caller that goes away
+    /// leaves nothing waiting.
+    async fn run_trial(
+        &self,
+        worker_id: &str,
+        trial_id: &str,
+        spec: &scryer_transcode_command::TrialSpec,
+        deadline: std::time::Duration,
+    ) -> Result<scryer_transcode_command::TrialEnd, crate::transcoding::trials::TrialUnavailable>
+    {
+        let _ = (worker_id, trial_id, spec, deadline);
+        Err(crate::transcoding::trials::TrialUnavailable::NotConnected)
     }
 }
 

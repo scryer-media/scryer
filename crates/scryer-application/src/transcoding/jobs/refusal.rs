@@ -265,6 +265,16 @@ pub const RESUME_OPUS_NO_CUES: &str = "TRANSCODE_JOB_RESUME_OPUS_NO_CUES";
 /// Opus track is made from lie on no one phase within reach, so that
 /// track alone is made again from the source's start in that run.
 pub const RESUME_OPUS_PHASE_BREAK: &str = "TRANSCODE_JOB_RESUME_OPUS_PHASE_BREAK";
+/// An Expert profile's video arguments name no encoder, or one a transcode
+/// does not run: only the AV1 and HEVC encoders Scryer routes. `field`
+/// names the arguments and `encoder` the name they give, when they give one.
+pub const EXPERT_ENCODER_UNKNOWN: &str = "TRANSCODE_JOB_EXPERT_ENCODER_UNKNOWN";
+/// An Expert profile's video encode of a source whose length the analysis
+/// did not give: the output's bound is taken from it.
+pub const EXPERT_DURATION_UNKNOWN: &str = "TRANSCODE_JOB_EXPERT_DURATION_UNKNOWN";
+/// An Expert profile's encode whose output mediaprobe does not read as AV1
+/// or HEVC video in Matroska; the original is left as it was.
+pub const EXPERT_OUTPUT_FORMAT: &str = "TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -339,6 +349,9 @@ pub const ALL: &[&str] = &[
     RESUME_OPUS_NO_GRID,
     RESUME_OPUS_NO_CUES,
     RESUME_OPUS_PHASE_BREAK,
+    EXPERT_ENCODER_UNKNOWN,
+    EXPERT_DURATION_UNKNOWN,
+    EXPERT_OUTPUT_FORMAT,
 ];
 
 /// The job's reason for a fault an executor's ffmpeg log named (one of
@@ -389,6 +402,8 @@ pub const GUARD_STREAM_FACT: &str = "guardStream";
 pub const STREAM_FACT: &str = "stream";
 /// The codec of the stream a refusal is about, by mediaprobe's name.
 pub const CODEC_FACT: &str = "codec";
+/// A file's container, by mediaprobe's name.
+pub const CONTAINER_FACT: &str = "container";
 /// The source video's field order, as the analysis gives it:
 /// `interlaced`, `top_first` or `bottom_first`.
 pub const FIELD_ORDER_FACT: &str = "fieldOrder";
@@ -472,6 +487,16 @@ pub const EXPECTED_DOVI_PROFILE_FACT: &str = "expectedDoviProfile";
 /// A Dolby Vision record's base-layer signal compatibility id.
 pub const DOVI_COMPATIBILITY_FACT: &str = "doviCompatibilityId";
 
+/// The profile field a refusal is about, by its path in the profile input.
+pub const FIELD_FACT: &str = "field";
+/// An ffmpeg encoder name.
+pub const ENCODER_FACT: &str = "encoder";
+/// One argument of an Expert profile's arguments, as written.
+pub const ARGUMENT_FACT: &str = "argument";
+/// The spelling an Expert option must be written in, beside the
+/// [`ARGUMENT_FACT`] that used another.
+pub const ACCEPTED_FACT: &str = "accepted";
+
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
     SETTING_FACT,
@@ -493,6 +518,7 @@ pub const ALL_FACTS: &[&str] = &[
     STREAM_FACT,
     GUARD_STREAM_FACT,
     CODEC_FACT,
+    CONTAINER_FACT,
     WIDTH_FACT,
     HEIGHT_FACT,
     AVAILABLE_BYTES_FACT,
@@ -518,6 +544,10 @@ pub const ALL_FACTS: &[&str] = &[
     FIELD_ORDER_FACT,
     PICTURES_FACT,
     INTERLACED_PICTURES_FACT,
+    FIELD_FACT,
+    ENCODER_FACT,
+    ARGUMENT_FACT,
+    ACCEPTED_FACT,
 ];
 
 #[cfg(test)]

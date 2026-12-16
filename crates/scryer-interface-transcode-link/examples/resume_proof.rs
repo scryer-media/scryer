@@ -150,6 +150,8 @@ fn pass(encoder: PlannedEncoder, grid: Option<OpusGrid>) -> TranscodePass {
             .collect(),
         resume: None,
         remux: None,
+        audio_arguments: Vec::new(),
+        length_us: None,
         source_format: PlannedSourceFormat::Matroska,
         video: Some(PassVideo {
             encoder,
@@ -171,6 +173,7 @@ fn pass(encoder: PlannedEncoder, grid: Option<OpusGrid>) -> TranscodePass {
             dolby_vision: false,
             dolby_vision_dual_layer: false,
             tuning: Vec::new(),
+            expert: None,
         }),
         tracks: vec![
             PlannedTrack::copy(1),

@@ -98,6 +98,7 @@ async fn scenario_with(
         started_at: None,
         original: None,
         quality_profile_id: None,
+        expert_video: false,
     };
     let original_digest = digest(&original_path);
     Placement {
@@ -144,6 +145,8 @@ async fn hold_job_with_record(placement: &Placement, run: u32) {
         covers: false,
         stream_ids: Default::default(),
         threads: None,
+        audio_arguments: Vec::new(),
+        length_us: None,
     };
     let mut record = crate::transcoding::record::TranscodeRecord::planned(&job.plan);
     record.run = run;

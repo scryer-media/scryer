@@ -36,6 +36,7 @@ use std::sync::{Arc, OnceLock};
 use async_trait::async_trait;
 use scryer_application::AppUseCase;
 use scryer_application::transcoding::ssh_workers::{self, StartedWorker, WorkerStream};
+use scryer_application::transcoding::trials::TrialUnavailable;
 use scryer_application::transcoding::workers::{
     self, LiveTranscodeWorker, TranscodeWorkerConnections,
 };
@@ -270,6 +271,40 @@ impl TranscodeWorkerConnections for TranscodeLink {
             )
         })
     }
+
+    async fn run_trial(
+        &self,
+        worker_id: &str,
+        trial_id: &str,
+        spec: &command::TrialSpec,
+        deadline: std::time::Duration,
+    ) -> Result<command::TrialEnd, TrialUnavailable> {
+        await_trial(&self.registry, worker_id, trial_id, spec, deadline).await
+    }
+}
+
+/// Push a trial and wait up to `deadline` for its end. The waiter is
+/// forgotten however this ends, a caller that goes away included.
+async fn await_trial(
+    registry: &registry::Registry,
+    worker_id: &str,
+    trial_id: &str,
+    spec: &command::TrialSpec,
+    deadline: std::time::Duration,
+) -> Result<command::TrialEnd, TrialUnavailable> {
+    struct Forget<'a>(&'a registry::Registry, &'a str);
+    impl Drop for Forget<'_> {
+        fn drop(&mut self) {
+            self.0.forget_trial(self.1);
+        }
+    }
+    let answer = registry.begin_trial(worker_id, trial_id, spec)?;
+    let _forget = Forget(registry, trial_id);
+    match tokio::time::timeout(deadline, answer).await {
+        Ok(Ok(end)) => Ok(end),
+        Ok(Err(_)) => Err(TrialUnavailable::LinkDropped),
+        Err(_) => Err(TrialUnavailable::DeadlinePassed),
+    }
 }
 
 #[cfg(test)]
@@ -310,5 +345,143 @@ mod tests {
                     <= workers::parked::MAX_PARKED_ROWS_READ
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod trial_tests {
+    use std::time::Duration;
+
+    use chrono::Utc;
+    use scryer_application::transcoding::workers::WorkerLiveStatus;
+    use scryer_transcode_link::accept::Closer;
+    use tokio::sync::mpsc;
+
+    use super::*;
+    use crate::registry::Known;
+
+    fn registry_with_trials() -> (Arc<Registry>, mpsc::Receiver<Push>) {
+        let registry = Arc::new(Registry::default());
+        let now = Utc::now();
+        registry.remember(
+            "fp-a",
+            Known {
+                worker_id: "worker-a".to_string(),
+                name: "worker-a-name".to_string(),
+            },
+        );
+        registry.open(1, "fp-a", Closer::default(), now).unwrap();
+        registry.check_in(
+            1,
+            blake3::hash(b"facts"),
+            WorkerLiveStatus::default(),
+            true,
+            now,
+        );
+        let (control, pushed) = mpsc::channel(4);
+        registry.set_control(1, control);
+        (registry, pushed)
+    }
+
+    #[tokio::test]
+    async fn a_trial_whose_end_never_comes_passes_its_deadline_and_is_forgotten() {
+        let (registry, _pushed) = registry_with_trials();
+        let spec = command::TrialSpec::default();
+        let answer = await_trial(&registry, "worker-a", "trial-1", &spec, Duration::ZERO).await;
+        assert_eq!(answer, Err(TrialUnavailable::DeadlinePassed));
+        assert!(!registry.trial_ended(
+            1,
+            "trial-1",
+            command::TrialEnd::Passed {
+                frames: None,
+                out_time_us: None
+            }
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_trial_whose_connection_closes_reports_the_link_dropped() {
+        let (registry, mut pushed) = registry_with_trials();
+        let spec = command::TrialSpec::default();
+        let closing = registry.clone();
+        let close = tokio::spawn(async move {
+            // The push is the sign the waiter is in place.
+            pushed.recv().await.unwrap();
+            closing.close(1);
+        });
+        let answer = await_trial(
+            &registry,
+            "worker-a",
+            "trial-1",
+            &spec,
+            Duration::from_secs(150),
+        )
+        .await;
+        close.await.unwrap();
+        assert_eq!(answer, Err(TrialUnavailable::LinkDropped));
+    }
+
+    #[tokio::test]
+    async fn a_caller_that_goes_away_leaves_no_waiter() {
+        let (registry, mut pushed) = registry_with_trials();
+        let spec = command::TrialSpec::default();
+        {
+            let waiting = await_trial(
+                &registry,
+                "worker-a",
+                "trial-1",
+                &spec,
+                Duration::from_secs(150),
+            );
+            tokio::pin!(waiting);
+            tokio::select! {
+                _ = &mut waiting => panic!("the trial ended without an end"),
+                pushed = pushed.recv() => assert!(matches!(pushed, Some(Push::Trial { .. }))),
+            }
+        }
+        assert!(!registry.trial_ended(
+            1,
+            "trial-1",
+            command::TrialEnd::Passed {
+                frames: None,
+                out_time_us: None
+            }
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_trial_end_on_its_connection_answers_the_caller() {
+        let (registry, mut pushed) = registry_with_trials();
+        let spec = command::TrialSpec::default();
+        let ending = registry.clone();
+        let end = tokio::spawn(async move {
+            let Some(Push::Trial { trial, .. }) = pushed.recv().await else {
+                panic!("no trial pushed");
+            };
+            assert!(ending.trial_ended(
+                1,
+                &trial,
+                command::TrialEnd::Failed {
+                    exit_code: Some(1),
+                    log_tail: "bad option".to_string()
+                }
+            ));
+        });
+        let answer = await_trial(
+            &registry,
+            "worker-a",
+            "trial-1",
+            &spec,
+            Duration::from_secs(150),
+        )
+        .await;
+        end.await.unwrap();
+        assert_eq!(
+            answer,
+            Ok(command::TrialEnd::Failed {
+                exit_code: Some(1),
+                log_tail: "bad option".to_string()
+            })
+        );
     }
 }

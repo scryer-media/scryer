@@ -413,6 +413,11 @@ pub struct PlannedVideo {
     /// not a plain turn (a mirror).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turn: Option<PlannedTurn>,
+    /// An Expert profile's video arguments, which stand in for every
+    /// modelled setting of the encode and name its encoder
+    /// ([`Self::pinned_encoder`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expert: Option<Vec<String>>,
 }
 
 /// A display turn, counter-clockwise as a display matrix states it, in
@@ -595,6 +600,14 @@ pub enum PlannedTrack {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         default: Option<bool>,
     },
+    /// An audio track encoded as an Expert profile's audio arguments say
+    /// ([`TranscodePlan::audio_arguments`]).
+    Audio {
+        stream: u32,
+        /// As for [`Self::Copy`].
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        default: Option<bool>,
+    },
 }
 
 impl PlannedTrack {
@@ -610,19 +623,25 @@ impl PlannedTrack {
     /// The source stream the track is made from.
     pub fn stream(&self) -> u32 {
         match self {
-            Self::Copy { stream, .. } | Self::Opus { stream, .. } => *stream,
+            Self::Copy { stream, .. } | Self::Opus { stream, .. } | Self::Audio { stream, .. } => {
+                *stream
+            }
         }
     }
 
     fn default_flag(&self) -> Option<bool> {
         match self {
-            Self::Copy { default, .. } | Self::Opus { default, .. } => *default,
+            Self::Copy { default, .. }
+            | Self::Opus { default, .. }
+            | Self::Audio { default, .. } => *default,
         }
     }
 
     fn set_default(&mut self, flag: bool) {
         match self {
-            Self::Copy { default, .. } | Self::Opus { default, .. } => *default = Some(flag),
+            Self::Copy { default, .. }
+            | Self::Opus { default, .. }
+            | Self::Audio { default, .. } => *default = Some(flag),
         }
     }
 
@@ -738,6 +757,11 @@ pub struct TranscodePlan {
     /// for every plan composed whole.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scan_pending: Option<u32>,
+    /// An Expert profile's audio arguments, which encode every
+    /// [`PlannedTrack::Audio`] track; empty when the profile's audio is
+    /// modelled or copied.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub audio_arguments: Vec<String>,
 }
 
 /// What every copy pass of a disc job asks of the executor.
@@ -763,6 +787,14 @@ fn is_zero(value: &u32) -> bool {
 }
 
 impl TranscodePlan {
+    /// Whether an Expert profile's arguments encode a side of the plan.
+    pub fn is_expert(&self) -> bool {
+        self.video
+            .as_ref()
+            .is_some_and(|video| video.expert.is_some())
+            || !self.audio_arguments.is_empty()
+    }
+
     /// The attachments a pass's side stream carries: the source's, when
     /// the pass writes a side stream, with its cover pictures only when the
     /// run carries them. With no track beside the video there is none, and
@@ -836,6 +868,10 @@ pub struct PassVideo {
     /// The settings the tuning table chose for the title's content type.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tuning: Vec<crate::transcoding::tuning::TunedSetting>,
+    /// [`PlannedVideo::expert`]: the pass's modelled settings are not
+    /// given to the encoder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expert: Option<Vec<String>>,
 }
 
 /// One pass of a job, as the link sends it to a worker: one ffmpeg reading
@@ -876,6 +912,22 @@ pub struct TranscodePass {
     /// the run goes on from a held piece.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub opus: BTreeMap<usize, PassOpus>,
+    /// [`TranscodePlan::audio_arguments`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub audio_arguments: Vec<String>,
+    /// The longest an Expert video's output may run, in microseconds from
+    /// its first frame ([`expert_length_us`]); `None` for a modelled video.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length_us: Option<u64>,
+}
+
+/// How long an Expert video's output may run: the source's duration and a
+/// margin of a hundredth of it and ten seconds, so the bound never cuts a
+/// whole encode and still stops a filter that pads without end.
+pub fn expert_length_us(duration_us: u64) -> u64 {
+    duration_us
+        .saturating_add(duration_us / 100)
+        .saturating_add(10_000_000)
 }
 
 /// An Opus track of a pass that is placed on its source stream's grid.
@@ -1006,6 +1058,19 @@ impl TranscodePass {
         {
             used.push(fields::DOLBY_VISION_DUAL_LAYER);
         }
+        if self
+            .video
+            .as_ref()
+            .is_some_and(|video| video.expert.is_some())
+        {
+            used.push(fields::EXPERT_VIDEO);
+        }
+        if streams.expert_audio {
+            used.push(fields::EXPERT_AUDIO);
+        }
+        if self.length_us.is_some() {
+            used.push(fields::EXPERT_LENGTH);
+        }
         let tuned = self.video.iter().flat_map(|video| &video.tuning);
         for field in tuned.filter_map(|setting| setting.pass_field()) {
             if !used.contains(&field) {
@@ -1069,6 +1134,8 @@ pub struct StreamDemands {
     /// check-in does not carry its decoder listing, so the executor checks
     /// both when it builds the pass and refuses it without them.
     pub lpcm: bool,
+    /// Audio tracks are encoded as an Expert profile's audio arguments say.
+    pub expert_audio: bool,
 }
 
 impl StreamDemands {
@@ -1100,6 +1167,9 @@ impl StreamDemands {
             }),
             remux: remux.is_some(),
             lpcm: remux.is_some_and(|remux| remux.lpcm),
+            expert_audio: tracks
+                .iter()
+                .any(|track| matches!(track, PlannedTrack::Audio { .. })),
         }
     }
 
@@ -1136,6 +1206,8 @@ pub struct EncoderNeeds {
     /// [`tries_aom_first`]: a software AV1 encode tries libaom before
     /// SVT-AV1.
     pub aom_first: bool,
+    /// [`PlannedVideo::expert`]: only the pinned encoder runs it.
+    pub expert: bool,
 }
 
 impl EncoderNeeds {
@@ -1146,11 +1218,13 @@ impl EncoderNeeds {
             hardware: video.hardware,
             film_grain: video.film_grain.is_some(),
             bit_depth: video.bit_depth,
-            deep_depth: deep_depth_needed(video),
+            // The arguments choose the encode's depth.
+            deep_depth: deep_depth_needed(video).filter(|_| video.expert.is_none()),
             odd_size: video.odd_size,
             rate_cap_buffer: video.rate_cap.map(|cap| cap.buffer_kbits.is_some()),
             dolby_vision: video.dolby_vision,
             aom_first: tries_aom_first(video),
+            expert: video.expert.is_some(),
         }
     }
 }
@@ -1240,7 +1314,17 @@ pub fn compose_from(
     produced_from: Option<&AnalysisDetails>,
     keep_languages: &[String],
 ) -> AppResult<TranscodePlan> {
-    compose_scanned(profile, source, produced_from, keep_languages, false)
+    compose_scanned(profile, source, produced_from, keep_languages, false, None)
+}
+
+/// [`compose`] with Expert arguments given in place of the profile's own:
+/// what a job of an Expert profile plans.
+pub fn compose_expert(
+    profile: &TranscodeProfile,
+    expert: super::expert::ExpertArguments,
+    source: &AnalysisDetails,
+) -> AppResult<TranscodePlan> {
+    compose_scanned(profile, source, None, &[], false, Some(expert))
 }
 
 /// [`compose_from`] for a job queued with others, whose source a re-read
@@ -1254,7 +1338,7 @@ pub fn compose_scan_later(
     produced_from: Option<&AnalysisDetails>,
     keep_languages: &[String],
 ) -> AppResult<TranscodePlan> {
-    compose_scanned(profile, source, produced_from, keep_languages, true)
+    compose_scanned(profile, source, produced_from, keep_languages, true, None)
 }
 
 /// What a re-read of a [`TranscodePlan::scan_pending`] source settles: the
@@ -1284,6 +1368,7 @@ fn compose_scanned(
     produced_from: Option<&AnalysisDetails>,
     keep_languages: &[String],
     scan_later: bool,
+    expert: Option<super::expert::ExpertArguments>,
 ) -> AppResult<TranscodePlan> {
     if profile.encoder != TranscodeEncoder::RemoteWorker {
         return Err(AppError::validation_refused(
@@ -1315,6 +1400,30 @@ fn compose_scanned(
     })?;
     let covers = source_covers(source_format, &source.attachments);
     let main_video = main_video_index(source);
+    let expert = match expert {
+        Some(expert) => Some(expert),
+        None => super::expert::profile_arguments(profile)?,
+    };
+    // An Expert side's output is bounded by the source's length
+    // ([`expert_length_us`]), which must be known.
+    if let Some(expert) = &expert {
+        let field = if !expert.video.is_empty() {
+            Some(super::expert::VIDEO_FIELD)
+        } else if !expert.audio.is_empty() {
+            Some(super::expert::AUDIO_FIELD)
+        } else {
+            None
+        };
+        if let Some(field) = field
+            && duration_us(source).is_none()
+        {
+            return Err(AppError::validation_refused_with_facts(
+                refusal::EXPERT_DURATION_UNKNOWN,
+                "Expert arguments need a source whose length is known.",
+                vec![RefusalFact::new(refusal::FIELD_FACT, field)],
+            ));
+        }
+    }
     let mut tracks = Vec::new();
     let mut notices = Vec::new();
     let mut video = None;
@@ -1333,8 +1442,27 @@ fn compose_scanned(
                         .with(notice::STREAM_FACT, index.to_string()),
                 );
             }
-            StreamKind::Video if Some(index) == main_video => match &profile.video {
-                Some(settings) => {
+            StreamKind::Video if Some(index) == main_video => match (&expert, &profile.video) {
+                (Some(expert), _) if expert.video.is_empty() => {
+                    tracks.push(PlannedTrack::copy(index));
+                }
+                (Some(expert), _) => {
+                    let scan = match picture_scan_check(index, stream) {
+                        Err(error)
+                            if scan_later
+                                && error.validation_reason()
+                                    == Some(refusal::SOURCE_SCAN_UNKNOWN) =>
+                        {
+                            scan_pending = Some(index);
+                            None
+                        }
+                        other => other?,
+                    };
+                    video = Some(plan_expert_video(index, stream, &expert.video, source)?);
+                    notices.extend(encode_notices(stream, source));
+                    notices.extend(scan);
+                }
+                (None, Some(settings)) => {
                     let scan = match picture_scan_check(index, stream) {
                         Err(error)
                             if scan_later
@@ -1350,7 +1478,7 @@ fn compose_scanned(
                     notices.extend(encode_notices(stream, source));
                     notices.extend(scan);
                 }
-                None => tracks.push(PlannedTrack::copy(index)),
+                (None, None) => tracks.push(PlannedTrack::copy(index)),
             },
             StreamKind::Video => tracks.push(PlannedTrack::copy(index)),
             StreamKind::Subtitle => tracks.push(PlannedTrack::Copy {
@@ -1364,15 +1492,29 @@ fn compose_scanned(
     let added_before = produced_from
         .map(|from| added_stereo_languages(source, from))
         .unwrap_or_default();
-    plan_audio(
-        profile.audio.as_ref(),
-        source,
-        keep_languages,
-        &added_before,
-        &mut tracks,
-        &mut notices,
-    )?;
-    order_tracks(&mut tracks, source, profile.audio.as_ref(), keep_languages);
+    let audio_arguments = match &expert {
+        Some(expert) => {
+            plan_expert_audio(&expert.audio, source, &mut tracks)?;
+            expert.audio.clone()
+        }
+        None => {
+            plan_audio(
+                profile.audio.as_ref(),
+                source,
+                keep_languages,
+                &added_before,
+                &mut tracks,
+                &mut notices,
+            )?;
+            Vec::new()
+        }
+    };
+    let ordered_by = if expert.is_some() {
+        None
+    } else {
+        profile.audio.as_ref()
+    };
+    order_tracks(&mut tracks, source, ordered_by, keep_languages);
     if video.is_none() && tracks.is_empty() {
         return Err(AppError::validation_refused(
             refusal::SOURCE_NOT_ANALYZED,
@@ -1430,6 +1572,7 @@ fn compose_scanned(
         remux: None,
         source_timing: Some(source_timing),
         scan_pending,
+        audio_arguments,
     })
 }
 
@@ -1840,6 +1983,114 @@ fn picture_scan_check(index: u32, stream: &StreamDetail) -> AppResult<Option<Pla
     }
 }
 
+/// The video of an Expert profile's encode: its arguments, checked, and
+/// the encoder they name, which is the only one the job runs on. None of
+/// the modelled choices apply: no content tuning, no HDR or colour
+/// handling of Scryer's own, no rate cap, no depth or crop. The source's
+/// display turn is still carried by the join.
+fn plan_expert_video(
+    index: u32,
+    stream: &StreamDetail,
+    arguments: &[String],
+    source: &AnalysisDetails,
+) -> AppResult<PlannedVideo> {
+    use scryer_transcode_command::expert::Side;
+    super::expert::check(arguments, Side::Video)?;
+    let encoder = super::expert::video_encoder(arguments)?;
+    // A profile 5 picture is IPT, which nothing shows without the Dolby
+    // Vision the arguments cannot carry over.
+    if stream.hdr_format().is_some()
+        && let Some(dovi) = &stream.metadata.hdr.dovi
+        && dovi.base_layer_compatibility_id.is_none_or(|id| id == 0)
+        && stream.metadata.hdr.dolby_vision == Some(true)
+    {
+        return Err(AppError::validation_refused_with_facts(
+            refusal::SETTING_UNSUPPORTED,
+            "Expert arguments cannot encode a Dolby Vision picture that has no base layer of its own.",
+            vec![RefusalFact::new(
+                refusal::SETTING_FACT,
+                super::expert::VIDEO_FIELD,
+            )],
+        ));
+    }
+    let (width, height) = stream.picture_size();
+    let pixels = width
+        .zip(height)
+        .and_then(|(w, h)| u64::try_from(i64::from(w) * i64::from(h)).ok());
+    Ok(PlannedVideo {
+        stream: index,
+        format: encoder.format(),
+        hardware: if encoder.is_software() {
+            TranscodeHardware::CpuOnly
+        } else {
+            TranscodeHardware::GpuOnly
+        },
+        pinned_encoder: Some(encoder),
+        // Unread: the arguments set the encoder's rate.
+        quality: PlannedQuality::Preset {
+            preset: TranscodeQualityPreset::High,
+        },
+        effort: TranscodeEffort::Normal,
+        preset: None,
+        film_grain: None,
+        key_interval: None,
+        source_bits_per_second: stream
+            .metadata
+            .bitrate_bps
+            .or(stream.metadata.estimated_bitrate_bps)
+            .or(source.overall_bitrate_bps),
+        source_pixels: pixels,
+        source_pixels_per_second: pixels
+            .zip(read_frame_rate(stream))
+            .map(|(pixels, fps)| (pixels as f64 * fps) as u64),
+        colour: None,
+        hdr: None,
+        bit_depth: PlannedBitDepth::Source,
+        source_bit_depth: stream
+            .metadata
+            .bit_depth
+            .and_then(|depth| u8::try_from(depth).ok())
+            .filter(|depth| *depth > 0),
+        odd_size: false,
+        rate_cap: None,
+        dolby_vision: false,
+        dolby_vision_ipt: false,
+        dolby_vision_hrd: None,
+        dolby_vision_dual_layer: false,
+        turn: planned_turn(stream),
+        container_colour: false,
+        expert: Some(arguments.to_vec()),
+    })
+}
+
+/// The audio of an Expert profile's encode: every audio track, encoded as
+/// the arguments say, or copied when there are none.
+fn plan_expert_audio(
+    arguments: &[String],
+    source: &AnalysisDetails,
+    tracks: &mut Vec<PlannedTrack>,
+) -> AppResult<()> {
+    use scryer_transcode_command::expert::Side;
+    if !arguments.is_empty() {
+        super::expert::check(arguments, Side::Audio)?;
+    }
+    for (index, stream) in source.streams.iter().enumerate() {
+        if stream.kind != StreamKind::Audio {
+            continue;
+        }
+        let index = stream_index(index)?;
+        tracks.push(if arguments.is_empty() {
+            PlannedTrack::copy(index)
+        } else {
+            PlannedTrack::Audio {
+                stream: index,
+                default: None,
+            }
+        });
+    }
+    Ok(())
+}
+
 fn plan_video(
     index: u32,
     stream: &StreamDetail,
@@ -1985,6 +2236,7 @@ fn plan_video(
         container_colour: !dolby_vision_ipt
             && colour_of(stream).is_some()
             && stream.metadata.color.provenance != scryer_media_types::Provenance::Bitstream,
+        expert: None,
     };
     if settings.rav1e.is_some() {
         return Err(unsupported("video.rav1e"));
@@ -2891,7 +3143,11 @@ fn resolve_with(
     choices: RunChoices,
 ) -> TranscodePass {
     let video = plan.video.as_ref().zip(encoder).map(|(video, encoder)| {
-        let tuning = crate::transcoding::tuning::for_pass(plan, encoder, choices).settings;
+        let tuning = if video.expert.is_some() {
+            Vec::new()
+        } else {
+            crate::transcoding::tuning::for_pass(plan, encoder, choices).settings
+        };
         PassVideo {
             encoder,
             rate: tuned_rate(rate_for(video, encoder, choices), video.quality, &tuning),
@@ -2945,6 +3201,7 @@ fn resolve_with(
             dolby_vision: video.dolby_vision,
             dolby_vision_dual_layer: video.dolby_vision_dual_layer,
             tuning,
+            expert: video.expert.clone(),
         }
     });
     TranscodePass {
@@ -2963,6 +3220,12 @@ fn resolve_with(
         // Set where the run is started, from what the job holds.
         resume: None,
         opus: Default::default(),
+        audio_arguments: plan.audio_arguments.clone(),
+        length_us: plan
+            .is_expert()
+            .then_some(plan.duration_us)
+            .flatten()
+            .map(expert_length_us),
     }
 }
 
@@ -2983,6 +3246,8 @@ pub fn remux_pass(plan: &TranscodePlan, item: &super::disc::DiscItem) -> Transco
         }),
         resume: None,
         opus: Default::default(),
+        audio_arguments: Vec::new(),
+        length_us: None,
     }
 }
 
@@ -3027,6 +3292,7 @@ pub fn compose_disc(
         remux: Some(PlanRemux { lpcm }),
         source_timing: None,
         scan_pending: None,
+        audio_arguments: Vec::new(),
     })
 }
 
@@ -3339,7 +3605,7 @@ mod tests {
             .iter()
             .filter_map(|track| match track {
                 PlannedTrack::Opus { stream, .. } => Some(*stream),
-                PlannedTrack::Copy { .. } => None,
+                PlannedTrack::Copy { .. } | PlannedTrack::Audio { .. } => None,
             })
             .collect()
     }
@@ -3454,6 +3720,7 @@ mod tests {
                 stream_ids: BTreeMap::new(),
                 notices: Vec::new(),
                 duration_us: None,
+                audio_arguments: Vec::new(),
             },
             Some(PlannedEncoder::SvtAv1),
         );
@@ -3599,6 +3866,7 @@ mod tests {
             stream_ids: Default::default(),
             notices: Vec::new(),
             duration_us: None,
+            audio_arguments: Vec::new(),
         }
     }
 
@@ -3630,6 +3898,7 @@ mod tests {
             dolby_vision_dual_layer: false,
             container_colour: false,
             turn: None,
+            expert: None,
         }
     }
 
@@ -3802,6 +4071,22 @@ mod tests {
                         }),
                         default: None,
                     }];
+                }),
+            ),
+            (
+                "expert video",
+                true,
+                video(&|v| v.expert = Some(vec!["-crf".into(), "20".into()])),
+            ),
+            (
+                "expert audio",
+                true,
+                plan(&|p| {
+                    p.tracks = vec![PlannedTrack::Audio {
+                        stream: 1,
+                        default: None,
+                    }];
+                    p.audio_arguments = vec!["-c:a".into(), "libopus".into()];
                 }),
             ),
         ]
@@ -4031,6 +4316,7 @@ mod tests {
             stream_ids: BTreeMap::new(),
             notices: Vec::new(),
             duration_us: None,
+            audio_arguments: Vec::new(),
         };
         let check_in = check_in_offering(&["libsvtav1"], &["av1_nvenc"]);
         // The hardware encoder lists only 8 bits, so the software one runs it.
@@ -4844,7 +5130,7 @@ mod tests {
                 PlannedTrack::Opus {
                     stream, channels, ..
                 } => Some((*stream, *channels)),
-                PlannedTrack::Copy { .. } => None,
+                PlannedTrack::Copy { .. } | PlannedTrack::Audio { .. } => None,
             })
             .collect()
     }
@@ -4966,7 +5252,7 @@ mod tests {
                 PlannedTrack::Opus {
                     bits_per_second, ..
                 } => Some(*bits_per_second),
-                PlannedTrack::Copy { .. } => None,
+                PlannedTrack::Copy { .. } | PlannedTrack::Audio { .. } => None,
             })
             .collect()
     }
@@ -4990,7 +5276,7 @@ mod tests {
             .tracks
             .iter()
             .map(|track| match track {
-                PlannedTrack::Copy { .. } => None,
+                PlannedTrack::Copy { .. } | PlannedTrack::Audio { .. } => None,
                 PlannedTrack::Opus { channels, .. } => Some(*channels),
             })
             .collect::<Vec<_>>()
@@ -5076,6 +5362,7 @@ mod tests {
             dolby_vision_dual_layer: false,
             container_colour: false,
             turn: None,
+            expert: None,
         };
         let rate = |source| bitrate_for(&video(source), PlannedEncoder::HevcVaapi, 1);
         // A low-rate source is not given more than it has.
@@ -5495,7 +5782,7 @@ mod tests {
             .iter()
             .filter_map(|track| match track {
                 PlannedTrack::Opus { stream, added, .. } => Some((*stream, *added)),
-                PlannedTrack::Copy { .. } => None,
+                PlannedTrack::Copy { .. } | PlannedTrack::Audio { .. } => None,
             })
             .collect();
         assert_eq!(added, vec![(1, true)]);
@@ -5684,6 +5971,7 @@ mod tests {
             stream_ids: BTreeMap::new(),
             notices: Vec::new(),
             duration_us: None,
+            audio_arguments: Vec::new(),
         };
         let listed_ten = depths(&[("av1_vaapi", &[8, 10])]);
         let listed_eight = depths(&[("av1_vaapi", &[8])]);
@@ -6746,5 +7034,307 @@ mod tests {
         assert!(!turn(90.0).same(turn(-90.0)));
         assert_eq!(PlannedTurn::from_degrees(f64::NAN), None);
         assert_eq!(PlannedTurn::from_degrees(0.004), None);
+    }
+
+    fn expert(video: &str, audio: &str) -> super::super::expert::ExpertArguments {
+        super::super::expert::ExpertArguments::from_text(Some(video), Some(audio)).unwrap()
+    }
+
+    /// An Expert plan of `source`, an hour long unless it says otherwise.
+    fn expert_plan(video: &str, audio: &str, source: &AnalysisDetails) -> AppResult<TranscodePlan> {
+        let mut source = source.clone();
+        source.duration_seconds.get_or_insert(3600.0);
+        expert_plan_of(video, audio, &source)
+    }
+
+    fn expert_plan_of(
+        video: &str,
+        audio: &str,
+        source: &AnalysisDetails,
+    ) -> AppResult<TranscodePlan> {
+        let profile = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        compose_expert(&profile, expert(video, audio), source)
+    }
+
+    fn words(text: &str) -> Vec<String> {
+        text.split(' ').map(str::to_string).collect()
+    }
+
+    #[test]
+    fn an_expert_profile_plans_its_arguments_in_place_of_the_modelled_settings() {
+        let mut hdr = video_stream(Some(10));
+        hdr.metadata.color.transfer = Some(16);
+        hdr.metadata.color.primaries = Some(9);
+        let source = source(vec![
+            hdr,
+            audio_stream(Some("eng")),
+            audio_stream(Some("jpn")),
+        ]);
+        let plan = expert_plan(
+            "-c:v libx265 -crf 18 -preset slow",
+            "-c:a libopus -b:a 96k",
+            &source,
+        )
+        .unwrap();
+        let video = plan.video.as_ref().unwrap();
+        assert_eq!(
+            video.expert,
+            Some(words("-c:v libx265 -crf 18 -preset slow"))
+        );
+        assert_eq!(video.pinned_encoder, Some(PlannedEncoder::X265));
+        assert_eq!(video.format, TranscodeVideoFormat::Hevc);
+        // None of Scryer's own HDR, colour, depth or rate handling.
+        assert_eq!(
+            (video.hdr, video.colour, video.rate_cap),
+            (None, None, None)
+        );
+        assert_eq!(video.bit_depth, PlannedBitDepth::Source);
+        assert!(!video.container_colour && !video.dolby_vision && !video.odd_size);
+        // Every audio track, whatever its language, encoded by the arguments.
+        assert_eq!(
+            plan.tracks,
+            vec![
+                PlannedTrack::Audio {
+                    stream: 1,
+                    default: None
+                },
+                PlannedTrack::Audio {
+                    stream: 2,
+                    default: None
+                },
+            ]
+        );
+        assert_eq!(plan.audio_arguments, words("-c:a libopus -b:a 96k"));
+
+        let pass = resolve(&plan, Some(PlannedEncoder::X265));
+        let pass_video = pass.video.as_ref().unwrap();
+        assert!(pass_video.tuning.is_empty());
+        assert_eq!(pass_video.expert, video.expert);
+        assert_eq!(pass.audio_arguments, plan.audio_arguments);
+        use scryer_transcode_command::fields;
+        let used = pass.fields_used();
+        assert!(used.contains(&fields::EXPERT_VIDEO) && used.contains(&fields::EXPERT_AUDIO));
+        let spec = super::super::pass_spec::pass_spec(&pass);
+        let encode = spec.video.as_ref().unwrap();
+        assert_eq!(encode.expert, video.expert);
+        assert_eq!(
+            (encode.rate, encode.preset, encode.colour, encode.hdr),
+            (None, None, None, None)
+        );
+        assert_eq!(spec.audio_arguments, plan.audio_arguments);
+        assert!(matches!(
+            spec.tracks[0],
+            scryer_transcode_command::SideTrack::Audio { stream: 1, .. }
+        ));
+        assert_eq!(
+            spec.length_us,
+            Some(3_600_000_000 + 36_000_000 + 10_000_000)
+        );
+        assert_eq!(
+            spec.fields_used(),
+            vec![
+                fields::VIDEO_STREAM,
+                fields::CUT_EVERY,
+                fields::EXPERT_VIDEO,
+                fields::EXPERT_AUDIO,
+                fields::EXPERT_LENGTH
+            ]
+        );
+        assert!(
+            [
+                fields::EXPERT_VIDEO,
+                fields::EXPERT_AUDIO,
+                fields::EXPERT_LENGTH
+            ]
+            .iter()
+            .all(|field| used.contains(field))
+        );
+    }
+
+    #[test]
+    fn a_blank_expert_side_is_copied() {
+        let source = source(vec![video_stream(Some(8)), audio_stream(Some("eng"))]);
+        let plan = expert_plan("-c:v libsvtav1 -crf 30", "", &source).unwrap();
+        assert!(plan.video.is_some());
+        assert_eq!(plan.tracks, vec![PlannedTrack::copy(1)]);
+        assert!(plan.audio_arguments.is_empty());
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert!(
+            !pass
+                .fields_used()
+                .contains(&scryer_transcode_command::fields::EXPERT_AUDIO)
+        );
+
+        let plan = expert_plan("", "-c:a libopus", &source).unwrap();
+        assert!(plan.video.is_none());
+        assert_eq!(
+            plan.tracks,
+            vec![
+                PlannedTrack::copy(0),
+                PlannedTrack::Audio {
+                    stream: 1,
+                    default: None
+                }
+            ]
+        );
+    }
+
+    #[test]
+    fn expert_arguments_that_name_no_known_encoder_or_reach_past_the_encode_are_refused() {
+        let source = source(vec![video_stream(Some(8)), audio_stream(Some("eng"))]);
+        use scryer_transcode_command::codes;
+        // The guard's own code is the reason, the argument at fault a fact.
+        for (video, audio, reason, argument) in [
+            (
+                "-c:v libx264 -crf 20",
+                "",
+                refusal::EXPERT_ENCODER_UNKNOWN,
+                None,
+            ),
+            ("-crf 20", "", codes::EXPERT_ENCODER, None),
+            ("-c:v libx265 -ss 30", "", codes::EXPERT_OPTION, Some("-ss")),
+            (
+                "-c:v libx265 -f matroska",
+                "",
+                codes::EXPERT_OPTION,
+                Some("-f"),
+            ),
+            (
+                "-c:v libx265 out.mkv",
+                "",
+                codes::EXPERT_WORD,
+                Some("out.mkv"),
+            ),
+            (
+                "",
+                "-c:a libopus -i other.mka",
+                codes::EXPERT_OPTION,
+                Some("-i"),
+            ),
+            ("", "-c:a copy", codes::EXPERT_ENCODER, Some("copy")),
+            ("-c:v libx265 -an", "", codes::EXPERT_OPTION, Some("-an")),
+        ] {
+            let error = expert_plan(video, audio, &source).unwrap_err();
+            assert_eq!(error.validation_reason(), Some(reason), "{video} | {audio}");
+            let fact = |key| {
+                error
+                    .refusal_facts()
+                    .iter()
+                    .find(|fact| fact.key == key)
+                    .map(|fact| fact.value.clone())
+            };
+            assert_eq!(
+                fact(refusal::ARGUMENT_FACT),
+                argument.map(|a| crate::RefusalFactValue::Text(a.into())),
+                "{video} | {audio}"
+            );
+        }
+        let error = expert_plan("-vcodec libx265", "", &source).unwrap_err();
+        assert_eq!(error.validation_reason(), Some(codes::EXPERT_SPELLING));
+        assert!(
+            error
+                .refusal_facts()
+                .contains(&RefusalFact::new(refusal::ACCEPTED_FACT, "-c:v"))
+        );
+        assert!(error.refusal_facts().contains(&RefusalFact::new(
+            refusal::FIELD_FACT,
+            super::super::expert::VIDEO_FIELD
+        )));
+    }
+
+    #[test]
+    fn an_expert_side_needs_a_source_whose_length_is_known_and_is_bounded_by_it() {
+        let unknown = source(vec![video_stream(Some(8)), audio_stream(Some("eng"))]);
+        let error = expert_plan_of("", "-c:a libopus", &unknown).unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::EXPERT_DURATION_UNKNOWN)
+        );
+        assert!(error.refusal_facts().contains(&RefusalFact::new(
+            refusal::FIELD_FACT,
+            super::super::expert::AUDIO_FIELD
+        )));
+        // Blank on both sides copies everything and needs no length.
+        assert!(expert_plan_of("", "", &unknown).is_ok());
+        // Audio alone is bounded too, and its pass is one a worker takes.
+        let plan = expert_plan("", "-c:a libopus -af apad", &unknown).unwrap();
+        let pass = resolve(&plan, None);
+        assert_eq!(pass.length_us, Some(expert_length_us(3_600_000_000)));
+        let spec = super::super::pass_spec::pass_spec(&pass);
+        spec.validate().unwrap();
+        assert_eq!(
+            spec.fields_used(),
+            vec![
+                scryer_transcode_command::fields::EXPERT_AUDIO,
+                scryer_transcode_command::fields::EXPERT_LENGTH
+            ]
+        );
+        assert_eq!(pass.fields_used(), spec.fields_used());
+    }
+
+    #[test]
+    fn an_expert_encode_runs_only_where_its_encoder_is_offered() {
+        let source = source(vec![video_stream(Some(10))]);
+        let plan = expert_plan("-c:v hevc_nvenc -cq 24", "", &source).unwrap();
+        let offers = |software: &[&str], hardware: &[&str]| {
+            let mut check_in = check_in_offering(software, hardware);
+            check_in.pass_fields = scryer_transcode_command::fields::ALL
+                .iter()
+                .map(|field| field.to_string())
+                .collect();
+            let chosen = choose_encoder(&plan, &check_in, Some(&EncoderDepths::default()));
+            chosen.map(|encoder| {
+                (
+                    encoder,
+                    resolve_on(&plan, encoder, &check_in).read_by(&check_in),
+                )
+            })
+        };
+        assert_eq!(offers(&["libx265"], &["hevc_vaapi"]), None);
+        // The depth is the arguments' to choose: an encoder that lists no
+        // depth still runs a 10-bit source.
+        assert_eq!(
+            offers(&[], &["hevc_nvenc"]),
+            Some((Some(PlannedEncoder::HevcNvenc), true))
+        );
+        let mut old = check_in_offering(&[], &["hevc_nvenc"]);
+        old.pass_fields = scryer_transcode_command::fields::ALL
+            .iter()
+            .filter(|field| **field != scryer_transcode_command::fields::EXPERT_VIDEO)
+            .map(|field| field.to_string())
+            .collect();
+        let encoder = choose_encoder(&plan, &old, None).unwrap();
+        assert!(!resolve_on(&plan, encoder, &old).read_by(&old));
+    }
+
+    #[test]
+    fn an_expert_audio_track_starts_over_while_the_video_goes_on() {
+        let source = source(vec![
+            video_stream(Some(8)),
+            audio_stream(Some("eng")),
+            audio_stream(None),
+        ]);
+        let mut plan = expert_plan("-c:v libx265", "-c:a libopus", &source).unwrap();
+        plan.tracks.push(PlannedTrack::copy(2));
+        let pass = resolve(&plan, Some(PlannedEncoder::X265));
+        assert!(super::super::resume::starts_over(&pass, 0));
+        assert!(super::super::resume::starts_over(&pass, 1));
+        assert!(!super::super::resume::starts_over(&pass, 2));
+        let point = super::super::resume::resume_point(
+            &pass,
+            Some(super::super::resume::HeldVideo {
+                segments: 3,
+                first_ts: 0,
+                last_ts: 450_000,
+            }),
+            &[],
+        );
+        let resume = point.resume.unwrap();
+        assert_eq!((resume.seek_cs, resume.first_segment), (0, 3));
+        assert_eq!(resume.trim_us, Some(450_000_501));
+        assert_eq!(point.starts, vec![None, None, None]);
     }
 }
