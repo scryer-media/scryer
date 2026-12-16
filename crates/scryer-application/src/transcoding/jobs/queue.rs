@@ -1925,7 +1925,20 @@ impl AppUseCase {
             self.ensure_facet_enabled(facet, "Transcoding a file")
                 .await?;
         }
-        let plan = plan::compose_disc(&profile, &import.disc)?;
+        let mut plan = plan::compose_disc(&profile, &import.disc)?;
+        // The copied title is planned later; the languages it keeps are
+        // the title's settings now, as a media file's job takes them.
+        if keeps_user_languages(&profile) {
+            let title = self
+                .services
+                .catalog
+                .titles
+                .get_by_id(&import.title_id)
+                .await?;
+            if let Some(title) = title {
+                plan.keep_languages = self.transcode_keep_languages(&title).await?;
+            }
+        }
         let mut disc = import.disc;
         let recorded = tokio::task::spawn_blocking(move || {
             let result = disc.record_clips_blocking(&crate::disk::Disk::process());
@@ -6000,33 +6013,19 @@ impl AppUseCase {
                 ));
             }
         };
-        let (keep_languages, signals) = if keeps_user_languages(profile) {
-            match self
-                .services
-                .catalog
-                .titles
-                .get_by_id(&job.title_id)
-                .await?
-            {
-                Some(title) => (
-                    self.transcode_keep_languages(&title).await?,
-                    Some(TitleContentSignals::of(&title)),
-                ),
-                None => (Vec::new(), None),
-            }
-        } else {
-            let signals = self
-                .services
-                .catalog
-                .titles
-                .list_title_content_signals(std::slice::from_ref(&job.title_id))
-                .await?
-                .into_iter()
-                .next();
-            (Vec::new(), signals)
-        };
-        let mut plan = plan::compose_from(profile, &analysis.details, None, &keep_languages)?;
+        // The languages to keep were read when the job was queued.
+        let keep_languages = &job.plan.keep_languages;
+        let signals = self
+            .services
+            .catalog
+            .titles
+            .list_title_content_signals(std::slice::from_ref(&job.title_id))
+            .await?
+            .into_iter()
+            .next();
+        let mut plan = plan::compose_from(profile, &analysis.details, None, keep_languages)?;
         plan.content = signals.as_ref().map(classify_title);
+        plan.keep_languages = keep_languages.clone();
         Ok(plan)
     }
 

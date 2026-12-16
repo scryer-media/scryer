@@ -6478,6 +6478,9 @@ enum DiscProfile {
     CopiesOnly,
     /// Copies the video and converts the audio.
     ConvertsAudioOnly,
+    /// Copies the video and keeps the title's original and chosen audio
+    /// languages; the title is in the catalog, in Japanese.
+    KeepsTitleLanguages,
 }
 
 /// A disc job like `disc_fixture_for`'s, its title as `edit` makes it.
@@ -6534,6 +6537,22 @@ async fn disc_fixture_using(
             audio.quality_preset = None;
             audio.bitrate_per_channel_kbps = Some(64);
             Some(copy_profile("Audio", Some(audio)))
+        }
+        DiscProfile::KeepsTitleLanguages => {
+            let mut audio = simple_audio();
+            audio.quality_preset = None;
+            audio.bitrate_per_channel_kbps = Some(64);
+            audio.languages = crate::transcode_profiles::TranscodeAudioLanguages::OriginalAndUser;
+            let mut title = catalog_title("title-synthetic", scryer_domain::MediaFacet::Movie, &[]);
+            title.language = Some("ja".to_string());
+            f.app
+                .services
+                .catalog
+                .titles
+                .create(title)
+                .await
+                .expect("title stored");
+            Some(copy_profile("Languages", Some(audio)))
         }
     };
     let profile = match draft {
@@ -6745,6 +6764,33 @@ async fn a_disc_title_is_planned_from_the_profile_the_job_was_queued_with() {
         let video = copied.plan.video.as_ref().expect("the title is encoded");
         assert_eq!(video.scale, None, "deleted: {deleted}");
     }
+}
+
+/// A disc title is planned with the audio languages its title had when the
+/// job was queued, not with what the title says once the copy is done.
+#[tokio::test]
+async fn a_disc_title_keeps_the_languages_read_when_the_job_was_queued() {
+    let mut d = disc_fixture_using(1, DiscProfile::KeepsTitleLanguages, |disc| disc).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+    let queued = d.job.plan.keep_languages.clone();
+    assert!(queued.contains(&"jpn".to_string()), "{queued:?}");
+    d.f.app
+        .services
+        .catalog
+        .titles
+        .delete("title-synthetic")
+        .await
+        .expect("title removed");
+    d.copy_item(&d.f.app, 0).await;
+    let copied = wait_for("the title to be planned", || async {
+        let job = d.f.job(&d.job.id).await;
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == crate::transcoding::jobs::disc::DiscStage::Encode)
+            .then_some(job)
+    })
+    .await;
+    assert_eq!(copied.plan.keep_languages, queued);
 }
 
 /// Reports `analysed_source()` for any file.

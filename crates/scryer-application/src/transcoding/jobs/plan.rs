@@ -756,6 +756,11 @@ pub struct TranscodePlan {
     /// modelled or copied.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub audio_arguments: Vec<String>,
+    /// A disc job's audio languages the profile keeps, read from the
+    /// title's settings when the job was queued, for planning its copied
+    /// title; empty for every other plan, whose tracks already hold them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keep_languages: Vec<String>,
 }
 
 /// What every copy pass of a disc job asks of the executor.
@@ -1581,6 +1586,7 @@ fn compose_scanned(
         source_timing: Some(source_timing),
         scan_pending,
         audio_arguments,
+        keep_languages: Vec::new(),
     })
 }
 
@@ -3285,6 +3291,7 @@ pub fn compose_disc(
         source_timing: None,
         scan_pending: None,
         audio_arguments: Vec::new(),
+        keep_languages: Vec::new(),
     })
 }
 
@@ -3766,6 +3773,7 @@ mod tests {
                 notices: Vec::new(),
                 duration_us: None,
                 audio_arguments: Vec::new(),
+                keep_languages: Vec::new(),
             },
             Some(PlannedEncoder::SvtAv1),
         );
@@ -3912,6 +3920,7 @@ mod tests {
             notices: Vec::new(),
             duration_us: None,
             audio_arguments: Vec::new(),
+            keep_languages: Vec::new(),
         }
     }
 
@@ -4363,6 +4372,7 @@ mod tests {
             notices: Vec::new(),
             duration_us: None,
             audio_arguments: Vec::new(),
+            keep_languages: Vec::new(),
         };
         let check_in = check_in_offering(&["libsvtav1"], &["av1_nvenc"]);
         // The hardware encoder lists only 8 bits, so the software one runs it.
@@ -6202,6 +6212,7 @@ mod tests {
             notices: Vec::new(),
             duration_us: None,
             audio_arguments: Vec::new(),
+            keep_languages: Vec::new(),
         };
         let listed_ten = depths(&[("av1_vaapi", &[8, 10])]);
         let listed_eight = depths(&[("av1_vaapi", &[8])]);
