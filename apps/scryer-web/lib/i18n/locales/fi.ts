@@ -16221,6 +16221,10 @@ const fi: LocaleDictionary = {
     "Kone, johon Scryer yhdistää SSH-tunnelivälityspalvelimen kautta ajaakseen ffmpegiä. Kukin isäntä ajaa yhden koodauksen kerrallaan, kuten työntekijä.",
   "transcoding.sshHosts.add": "Lisää SSH-isäntä",
   "transcoding.sshHosts.edit": "Muokkaa SSH-isäntää",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Hylätäänkö tämän SSH-isännän muutokset?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Tämän SSH-isännän tallentamattomat muutokset menetetään.",
   "transcoding.sshHosts.empty": "SSH-isäntiä ei ole lisätty.",
   "transcoding.sshHosts.noProxies":
     "SSH-isäntään yhdistetään SSH-tunnelivälityspalvelimen kautta, eikä sellaista ole vielä määritetty.",

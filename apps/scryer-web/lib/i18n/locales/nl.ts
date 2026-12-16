@@ -16326,6 +16326,10 @@ const nl: LocaleDictionary = {
     "Een machine die Scryer via een SSH-tunnelproxy bereikt om er ffmpeg te draaien. Elke host voert net als een worker één codering tegelijk uit.",
   "transcoding.sshHosts.add": "SSH-host toevoegen",
   "transcoding.sshHosts.edit": "SSH-host bewerken",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Wijzigingen aan deze SSH-host negeren?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Je niet-opgeslagen wijzigingen aan deze SSH-host gaan verloren.",
   "transcoding.sshHosts.empty": "Geen SSH-hosts toegevoegd.",
   "transcoding.sshHosts.noProxies":
     "Een SSH-host wordt bereikt via een SSH-tunnelproxy, en er is er nog geen ingesteld.",

@@ -16256,6 +16256,10 @@ const da: LocaleDictionary = {
     "En maskine, Scryer når via en SSH-tunnelproxy for at køre ffmpeg. Hver vært kører én kodning ad gangen, ligesom en worker.",
   "transcoding.sshHosts.add": "Tilføj SSH-vært",
   "transcoding.sshHosts.edit": "Rediger SSH-vært",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Kassér ændringerne i denne SSH-vært?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Dine ikke-gemte ændringer i denne SSH-vært går tabt.",
   "transcoding.sshHosts.empty": "Der er ikke tilføjet nogen SSH-værter.",
   "transcoding.sshHosts.noProxies":
     "En SSH-vært nås via en SSH-tunnelproxy, og der er endnu ikke sat nogen op.",

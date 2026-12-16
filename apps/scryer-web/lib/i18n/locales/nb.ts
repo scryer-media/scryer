@@ -16280,6 +16280,10 @@ const nb: LocaleDictionary = {
     "En maskin Scryer når via en SSH-tunnelproxy for å kjøre ffmpeg. Hver vert kjører én koding om gangen, som en arbeider.",
   "transcoding.sshHosts.add": "Legg til SSH-vert",
   "transcoding.sshHosts.edit": "Rediger SSH-vert",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Forkaste endringene i denne SSH-verten?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Ulagrede endringer i denne SSH-verten går tapt.",
   "transcoding.sshHosts.empty": "Ingen SSH-verter lagt til.",
   "transcoding.sshHosts.noProxies":
     "En SSH-vert nås via en SSH-tunnelproxy, og ingen er satt opp ennå.",

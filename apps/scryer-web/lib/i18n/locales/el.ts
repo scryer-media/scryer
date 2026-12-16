@@ -16620,6 +16620,10 @@ const el: LocaleDictionary = {
     "Ένα μηχάνημα στο οποίο το Scryer έχει πρόσβαση μέσω proxy σήραγγας SSH για να εκτελεί ffmpeg. Κάθε κεντρικός υπολογιστής εκτελεί μία κωδικοποίηση τη φορά, όπως ένας εργάτης.",
   "transcoding.sshHosts.add": "Προσθήκη κεντρικού υπολογιστή SSH",
   "transcoding.sshHosts.edit": "Επεξεργασία κεντρικού υπολογιστή SSH",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Απόρριψη των αλλαγών σε αυτόν τον κεντρικό υπολογιστή SSH;",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Οι μη αποθηκευμένες αλλαγές σας σε αυτόν τον κεντρικό υπολογιστή SSH θα χαθούν.",
   "transcoding.sshHosts.empty":
     "Δεν έχουν προστεθεί κεντρικοί υπολογιστές SSH.",
   "transcoding.sshHosts.noProxies":

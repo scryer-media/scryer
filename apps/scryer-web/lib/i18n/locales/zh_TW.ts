@@ -14660,6 +14660,9 @@ const zh_TW: LocaleDictionary = {
     "Scryer 透過 SSH 通道代理連線並在其上執行 ffmpeg 的機器。與工作節點一樣，每台主機一次只執行一個編碼工作。",
   "transcoding.sshHosts.add": "新增 SSH 主機",
   "transcoding.sshHosts.edit": "編輯 SSH 主機",
+  "transcoding.sshHosts.confirmDiscardTitle": "要捨棄對此 SSH 主機的變更嗎？",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "對此 SSH 主機未儲存的變更將會遺失。",
   "transcoding.sshHosts.empty": "尚未新增 SSH 主機。",
   "transcoding.sshHosts.noProxies":
     "SSH 主機透過 SSH 通道代理連線，但尚未設定任何此類代理。",

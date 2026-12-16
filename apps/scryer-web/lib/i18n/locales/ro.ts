@@ -16581,6 +16581,10 @@ const ro: LocaleDictionary = {
     "O mașină pe care Scryer o accesează printr-un proxy de tunel SSH pentru a rula ffmpeg. Fiecare gazdă rulează câte o codificare odată, ca un lucrător.",
   "transcoding.sshHosts.add": "Adaugă o gazdă SSH",
   "transcoding.sshHosts.edit": "Editează gazda SSH",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Renunți la modificările acestei gazde SSH?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Modificările nesalvate ale acestei gazde SSH se vor pierde.",
   "transcoding.sshHosts.empty": "Nicio gazdă SSH adăugată.",
   "transcoding.sshHosts.noProxies":
     "O gazdă SSH este accesată printr-un proxy de tunel SSH și încă nu este configurat niciunul.",

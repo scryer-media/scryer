@@ -16420,6 +16420,10 @@ const ru: LocaleDictionary = {
     "Машина, к которой Scryer подключается через прокси SSH-туннеля, чтобы запускать на ней ffmpeg. Каждый хост, как и обработчик, выполняет одно кодирование за раз.",
   "transcoding.sshHosts.add": "Добавить SSH-хост",
   "transcoding.sshHosts.edit": "Изменить SSH-хост",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Отменить изменения этого SSH-хоста?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Несохранённые изменения этого SSH-хоста будут потеряны.",
   "transcoding.sshHosts.empty": "SSH-хосты не добавлены.",
   "transcoding.sshHosts.noProxies":
     "К SSH-хосту подключаются через прокси SSH-туннеля, а он ещё не настроен.",

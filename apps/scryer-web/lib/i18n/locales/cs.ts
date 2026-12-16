@@ -16060,6 +16060,10 @@ const cs: LocaleDictionary = {
     "Počítač, ke kterému se Scryer připojuje přes SSH tunel proxy, aby na něm spouštěl ffmpeg. Každý hostitel provádí jako worker jedno kódování najednou.",
   "transcoding.sshHosts.add": "Přidat SSH hostitele",
   "transcoding.sshHosts.edit": "Upravit SSH hostitele",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Zahodit změny tohoto SSH hostitele?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Neuložené změny tohoto SSH hostitele budou ztraceny.",
   "transcoding.sshHosts.empty": "Nejsou přidáni žádní SSH hostitelé.",
   "transcoding.sshHosts.noProxies":
     "K SSH hostiteli se připojuje přes SSH tunel proxy a zatím žádná není nastavena.",

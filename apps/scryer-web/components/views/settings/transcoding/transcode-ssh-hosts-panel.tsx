@@ -85,6 +85,17 @@ const SSH_COLUMNS = 8;
 /** The host being added (`id` null) or edited. */
 type Draft = TranscodeSshHostSettingsInput & { id: string | null };
 
+/** Whether a draft differs from the one the form opened with. */
+function draftChanged(start: Draft, current: Draft): boolean {
+  return (
+    start.name !== current.name ||
+    start.proxyConfigId !== current.proxyConfigId ||
+    (start.ffmpegPath ?? "") !== (current.ffmpegPath ?? "") ||
+    start.scratchDir !== current.scratchDir ||
+    start.isEnabled !== current.isEnabled
+  );
+}
+
 function sortHosts(hosts: TranscodeSshHost[]): TranscodeSshHost[] {
   return [...hosts].sort((a, b) =>
     a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
@@ -104,6 +115,10 @@ export function TranscodeSshHostsPanel() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // The draft as the form opened it, to tell whether it was changed.
+  const [draftStart, setDraftStart] = useState<Draft | null>(null);
+  // A draft waiting for the open one's changes to be discarded.
+  const [pendingDraft, setPendingDraft] = useState<Draft | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<TranscodeSshHost | null>(null);
   const [mappingsHostId, setMappingsHostId] = useState<string | null>(null);
@@ -183,10 +198,22 @@ export function TranscodeSshHostsPanel() {
       { level: "ERROR" },
     );
 
+  const showDraft = (next: Draft | null) => {
+    setDraftError(null);
+    setDraft(next);
+    setDraftStart(next);
+  };
+  const openDraft = (next: Draft) => {
+    if (draft && draftStart && draftChanged(draftStart, draft)) {
+      setPendingDraft(next);
+      return;
+    }
+    showDraft(next);
+  };
+
   const openAdd = () => {
     const firstOn = proxies.find((proxy) => proxy.isEnabled) ?? proxies[0];
-    setDraftError(null);
-    setDraft({
+    openDraft({
       id: null,
       name: "",
       proxyConfigId: firstOn?.id ?? "",
@@ -197,8 +224,9 @@ export function TranscodeSshHostsPanel() {
   };
 
   const openEdit = (host: TranscodeSshHost) => {
-    setDraftError(null);
-    setDraft({
+    // The host already open stays as it is.
+    if (draft?.id === host.id) return;
+    openDraft({
       id: host.id,
       name: host.name,
       proxyConfigId: host.proxyConfigId,
@@ -243,7 +271,7 @@ export function TranscodeSshHostsPanel() {
           replaceHost(data.updateTranscodeSshHost);
         }
       }
-      setDraft(null);
+      showDraft(null);
     } catch (error) {
       setDraftError(
         transcodeErrorMessage(error, t, t("status.failedToUpdate")),
@@ -352,6 +380,9 @@ export function TranscodeSshHostsPanel() {
         current ? current.filter((host) => host.id !== removedId) : current,
       );
       setRemoving(null);
+      // The host being edited is gone; so is its form.
+      if (draft?.id === removedId) showDraft(null);
+      if (pendingDraft?.id === removedId) setPendingDraft(null);
     } catch (error) {
       fail(error);
     } finally {
@@ -682,6 +713,7 @@ export function TranscodeSshHostsPanel() {
 
       {draft ? (
         <form
+          key={draft.id ?? "new"}
           onSubmit={(event) => {
             event.preventDefault();
             void saveDraft();
@@ -819,7 +851,7 @@ export function TranscodeSshHostsPanel() {
                 variant="ghost"
                 size="sm"
                 disabled={busy}
-                onClick={() => setDraft(null)}
+                onClick={() => showDraft(null)}
               >
                 {t("label.cancel")}
               </Button>
@@ -851,6 +883,21 @@ export function TranscodeSshHostsPanel() {
         </div>
       )}
 
+      <ConfirmDialog
+        open={pendingDraft !== null}
+        title={t("transcoding.sshHosts.confirmDiscardTitle")}
+        description={t("transcoding.sshHosts.confirmDiscardDescription")}
+        confirmLabel={t("label.discard")}
+        cancelLabel={t("label.cancel")}
+        contentId="settings-transcoding-ssh-host-discard"
+        confirmButtonId="settings-transcoding-ssh-host-discard-confirm"
+        cancelButtonId="settings-transcoding-ssh-host-discard-cancel"
+        onConfirm={() => {
+          showDraft(pendingDraft);
+          setPendingDraft(null);
+        }}
+        onCancel={() => setPendingDraft(null)}
+      />
       <ConfirmDialog
         open={removing !== null}
         title={t("transcoding.sshHosts.removeTitle", {

@@ -16437,6 +16437,10 @@ const pt_BR: LocaleDictionary = {
     "Uma máquina que o Scryer acessa por um proxy de túnel SSH para executar o ffmpeg. Cada host executa uma codificação por vez, como um worker.",
   "transcoding.sshHosts.add": "Adicionar host SSH",
   "transcoding.sshHosts.edit": "Editar host SSH",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Descartar as alterações deste host SSH?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "As alterações não salvas deste host SSH serão perdidas.",
   "transcoding.sshHosts.empty": "Nenhum host SSH adicionado.",
   "transcoding.sshHosts.noProxies":
     "Um host SSH é acessado por um proxy de túnel SSH, e nenhum foi configurado ainda.",

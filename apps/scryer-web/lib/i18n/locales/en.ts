@@ -15951,6 +15951,10 @@ const en: LocaleDictionary = {
     "A machine Scryer reaches through an SSH tunnel proxy to run ffmpeg. Each host runs one encode at a time, like a worker.",
   "transcoding.sshHosts.add": "Add SSH host",
   "transcoding.sshHosts.edit": "Edit SSH host",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Discard changes to this SSH host?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Your unsaved changes to this SSH host will be lost.",
   "transcoding.sshHosts.empty": "No SSH hosts added.",
   "transcoding.sshHosts.noProxies":
     "An SSH host is reached through an SSH tunnel proxy, and none is set up yet.",

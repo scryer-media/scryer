@@ -16480,6 +16480,10 @@ const it: LocaleDictionary = {
     "Una macchina che Scryer raggiunge tramite un proxy tunnel SSH per eseguire ffmpeg. Ogni host esegue una codifica alla volta, come un worker.",
   "transcoding.sshHosts.add": "Aggiungi host SSH",
   "transcoding.sshHosts.edit": "Modifica host SSH",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Scartare le modifiche a questo host SSH?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Le modifiche non salvate a questo host SSH andranno perse.",
   "transcoding.sshHosts.empty": "Nessun host SSH aggiunto.",
   "transcoding.sshHosts.noProxies":
     "Un host SSH si raggiunge tramite un proxy tunnel SSH, e non ne è ancora configurato nessuno.",

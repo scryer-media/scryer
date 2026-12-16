@@ -16273,6 +16273,9 @@ const sr: LocaleDictionary = {
     "Рачунар до кога Scryer долази преко SSH тунел проксија да би покретао ffmpeg. Сваки хост истовремено покреће само једно кодирање, као радник.",
   "transcoding.sshHosts.add": "Додај SSH хост",
   "transcoding.sshHosts.edit": "Уреди SSH хост",
+  "transcoding.sshHosts.confirmDiscardTitle": "Одбацити измене овог SSH хоста?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Несачуване измене овог SSH хоста биће изгубљене.",
   "transcoding.sshHosts.empty": "Нема додатих SSH хостова.",
   "transcoding.sshHosts.noProxies":
     "SSH хосту се приступа преко SSH тунел проксија, а ниједан још није подешен.",

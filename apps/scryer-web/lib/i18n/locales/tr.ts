@@ -16004,6 +16004,10 @@ const tr: LocaleDictionary = {
     "Scryer'ın ffmpeg çalıştırmak için bir SSH tüneli proksisi üzerinden eriştiği makine. Her ana makine, bir çalışan gibi, aynı anda bir kodlama çalıştırır.",
   "transcoding.sshHosts.add": "SSH ana makinesi ekle",
   "transcoding.sshHosts.edit": "SSH ana makinesini düzenle",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Bu SSH ana makinesindeki değişiklikler atılsın mı?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Bu SSH ana makinesindeki kaydedilmemiş değişiklikleriniz kaybolacak.",
   "transcoding.sshHosts.empty": "Eklenmiş SSH ana makinesi yok.",
   "transcoding.sshHosts.noProxies":
     "Bir SSH ana makinesine bir SSH tüneli proksisi üzerinden erişilir ve henüz hiçbiri ayarlanmadı.",

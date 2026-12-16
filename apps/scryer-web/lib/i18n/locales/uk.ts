@@ -16298,6 +16298,10 @@ const uk: LocaleDictionary = {
     "Машина, до якої Scryer звертається через проксі SSH-тунелю, щоб запускати ffmpeg. Кожен хост виконує одне кодування за раз, як обробник.",
   "transcoding.sshHosts.add": "Додати SSH-хост",
   "transcoding.sshHosts.edit": "Редагувати SSH-хост",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Скасувати зміни цього SSH-хоста?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Незбережені зміни цього SSH-хоста буде втрачено.",
   "transcoding.sshHosts.empty": "SSH-хостів не додано.",
   "transcoding.sshHosts.noProxies":
     "До SSH-хоста підключаються через проксі SSH-тунелю, а жодного такого проксі ще не налаштовано.",

@@ -15859,6 +15859,10 @@ const ko: LocaleDictionary = {
     "Scryer가 SSH 터널 프록시를 통해 연결해 ffmpeg를 실행하는 컴퓨터입니다. 각 호스트는 워커처럼 한 번에 인코딩 하나를 실행합니다.",
   "transcoding.sshHosts.add": "SSH 호스트 추가",
   "transcoding.sshHosts.edit": "SSH 호스트 편집",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "이 SSH 호스트의 변경 사항을 취소할까요?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "이 SSH 호스트의 저장하지 않은 변경 사항이 사라집니다.",
   "transcoding.sshHosts.empty": "추가된 SSH 호스트가 없습니다.",
   "transcoding.sshHosts.noProxies":
     "SSH 호스트는 SSH 터널 프록시를 통해 연결하는데, 아직 설정된 프록시가 없습니다.",

@@ -16289,6 +16289,10 @@ const hu: LocaleDictionary = {
     "Olyan gép, amelyet a Scryer egy SSH-alagútproxyn keresztül ér el az ffmpeg futtatásához. Minden gazdagép egyszerre egy kódolást futtat, mint egy feldolgozó.",
   "transcoding.sshHosts.add": "SSH-gazdagép hozzáadása",
   "transcoding.sshHosts.edit": "SSH-gazdagép szerkesztése",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Elveti az SSH-gazdagép módosításait?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Az SSH-gazdagép nem mentett módosításai elvesznek.",
   "transcoding.sshHosts.empty": "Nincsenek hozzáadott SSH-gazdagépek.",
   "transcoding.sshHosts.noProxies":
     "Az SSH-gazdagép SSH-alagútproxyn keresztül érhető el, és még nincs ilyen beállítva.",

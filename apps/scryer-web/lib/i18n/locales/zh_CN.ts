@@ -14623,6 +14623,9 @@ const zh_CN: LocaleDictionary = {
     "Scryer 通过 SSH 隧道代理连接并在其上运行 ffmpeg 的机器。与工作节点一样，每台主机一次只运行一个编码任务。",
   "transcoding.sshHosts.add": "添加 SSH 主机",
   "transcoding.sshHosts.edit": "编辑 SSH 主机",
+  "transcoding.sshHosts.confirmDiscardTitle": "放弃对此 SSH 主机的更改？",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "对此 SSH 主机未保存的更改将会丢失。",
   "transcoding.sshHosts.empty": "尚未添加 SSH 主机。",
   "transcoding.sshHosts.noProxies":
     "SSH 主机通过 SSH 隧道代理连接，但尚未设置任何此类代理。",

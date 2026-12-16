@@ -16253,6 +16253,10 @@ const ja: LocaleDictionary = {
     "Scryer が SSH トンネルプロキシ経由で接続し、ffmpeg を実行するマシンです。各ホストはワーカーと同じく一度に 1 件のエンコードを実行します。",
   "transcoding.sshHosts.add": "SSH ホストを追加",
   "transcoding.sshHosts.edit": "SSH ホストを編集",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "この SSH ホストの変更を破棄しますか？",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "この SSH ホストの保存されていない変更は失われます。",
   "transcoding.sshHosts.empty": "SSH ホストは追加されていません。",
   "transcoding.sshHosts.noProxies":
     "SSH ホストには SSH トンネルプロキシ経由で接続しますが、まだ設定されていません。",

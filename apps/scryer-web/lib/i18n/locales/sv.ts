@@ -16304,6 +16304,10 @@ const sv: LocaleDictionary = {
     "En dator som Scryer når via en SSH-tunnelproxy för att köra ffmpeg. Varje värd kör en kodning åt gången, som en arbetare.",
   "transcoding.sshHosts.add": "Lägg till SSH-värd",
   "transcoding.sshHosts.edit": "Redigera SSH-värd",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Ignorera ändringarna i den här SSH-värden?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Dina osparade ändringar i den här SSH-värden går förlorade.",
   "transcoding.sshHosts.empty": "Inga SSH-värdar tillagda.",
   "transcoding.sshHosts.noProxies":
     "En SSH-värd nås via en SSH-tunnelproxy, och ingen är konfigurerad än.",
