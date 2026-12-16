@@ -8291,32 +8291,43 @@ async fn migration_0377_media_file_sources_follow_their_media_file() {
 }
 
 #[test]
-fn migration_0380_is_registered_for_sqlite_and_postgres() {
+fn migration_0377_builds_transcode_jobs_and_run_facts_whole_on_both_engines() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repo_root = manifest_dir
+    let db = manifest_dir
         .parent()
-        .and_then(std::path::Path::parent)
-        .expect("crate should live under repo/crates");
-    let manifest =
-        std::fs::read_to_string(repo_root.join("crates/scryer/src/db/migration_manifest.toml"))
-            .expect("migration manifest should load");
+        .expect("crate should live under crates")
+        .join("scryer/src/db");
     for file in [
-        "migrations/0380_transcode_disc_jobs.sql",
-        "postgres/migrations/0380_transcode_disc_jobs.sql",
+        "migrations/0377_release_0_23_4.sql",
+        "postgres/migrations/0377_release_0_23_4.sql",
     ] {
-        assert!(
-            manifest.contains(&format!("file = \"{file}\"")),
-            "{file} should be registered"
-        );
-        let sql = std::fs::read_to_string(repo_root.join("crates/scryer/src/db").join(file))
-            .unwrap_or_else(|error| panic!("{file} should load: {error}"));
+        let sql = std::fs::read_to_string(db.join(file)).expect("migration should load");
         for expected in [
             "import_id",
             "disc_json",
             "(media_file_id IS NULL) <> (import_id IS NULL)",
             "CREATE UNIQUE INDEX idx_transcode_jobs_open_import",
+            "ALTER TABLE workflow_operations ADD COLUMN outcome_facts_json TEXT",
+            "ALTER TABLE workflow_operations ADD COLUMN transcode_job_id TEXT",
+            "idx_workflow_operations_transcode_job",
         ] {
             assert!(sql.contains(expected), "{file}: {expected}");
+        }
+        // The tables 0377 creates are built whole, not altered after.
+        for table in [
+            "transcode_jobs",
+            "transcode_workers",
+            "transcode_ssh_hosts",
+            "transcode_profiles",
+        ] {
+            assert!(
+                !sql.contains(&format!("ALTER TABLE {table} ")),
+                "{file}: {table} is altered"
+            );
+            assert!(
+                !sql.contains(&format!("ALTER TABLE {table}\n")),
+                "{file}: {table} is altered"
+            );
         }
     }
 }
@@ -8377,31 +8388,6 @@ fn migration_0378_dismisses_old_failures_on_both_engines() {
             "idx_workflow_operations_undismissed_failures",
         ] {
             assert!(sql.contains(expected), "{file} should contain {expected}");
-        }
-    }
-}
-
-#[test]
-fn migration_0381_adds_job_run_outcome_facts_and_transcode_job_on_both_engines() {
-    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let db = manifest_dir
-        .parent()
-        .expect("crate should live under crates")
-        .join("scryer/src/db");
-    let manifest =
-        std::fs::read_to_string(db.join("migration_manifest.toml")).expect("manifest should load");
-    for file in [
-        "migrations/0381_job_run_outcome_facts_and_transcode_job.sql",
-        "postgres/migrations/0381_job_run_outcome_facts_and_transcode_job.sql",
-    ] {
-        assert!(manifest.contains(&format!("file = \"{file}\"")), "{file}");
-        let sql = std::fs::read_to_string(db.join(file)).expect("migration should load");
-        for expected in [
-            "ALTER TABLE workflow_operations ADD COLUMN outcome_facts_json TEXT",
-            "ALTER TABLE workflow_operations ADD COLUMN transcode_job_id TEXT",
-            "idx_workflow_operations_transcode_job",
-        ] {
-            assert!(sql.contains(expected), "{file}: {expected}");
         }
     }
 }

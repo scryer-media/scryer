@@ -20,11 +20,9 @@ async fn stores() -> (
         .expect("in-memory sqlite should open");
     for statement in [
         crate::release_migration::section("transcode_workers"),
-        crate::release_migration::section("transcode_worker_link"),
         crate::release_migration::section("transcode_worker_parked_jobs"),
         crate::release_migration::section("transcode_worker_capabilities"),
         crate::release_migration::section("transcode_executors"),
-        crate::release_migration::section("transcode_executor_threads"),
     ]
     .into_iter()
     // Comment lines go first: their prose may hold a semicolon.

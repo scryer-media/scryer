@@ -891,7 +891,9 @@ CREATE INDEX idx_quality_profile_transcoding_profile
 
 -- Remote transcode workers. A worker is kept until an administrator removes
 -- it. The check-in is one bounded JSON document, and the columns beside it are the
--- ones the list sorts or filters on.
+-- ones the list sorts or filters on. `cpu_threads` is the CPU threads the
+-- worker gives a pass's software work: NULL leaves the choice to each library
+-- on the machine the pass runs on.
 CREATE TABLE transcode_workers (
     id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL,
@@ -908,10 +910,25 @@ CREATE TABLE transcode_workers (
     ffmpeg_release_minor INTEGER,
     ffmpeg_source TEXT,
     current_run_id TEXT,
-    check_in_json TEXT
+    check_in_json TEXT,
+    key_fingerprint TEXT,
+    cpu_threads INTEGER CHECK (cpu_threads BETWEEN 1 AND 1024)
 );
 
 CREATE UNIQUE INDEX idx_transcode_workers_name ON transcode_workers(LOWER(name));
+
+-- A worker is found by the BLAKE3 fingerprint of its identity key, set when
+-- it enrols.
+CREATE UNIQUE INDEX idx_transcode_workers_key_fingerprint
+    ON transcode_workers(key_fingerprint);
+
+-- Scryer's own link identity is one row: the seed of its ML-DSA key,
+-- encrypted with the master key when one is set.
+CREATE TABLE transcode_link_identity (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    seed TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 
 -- Single-use enrolment tokens, stored only as their BLAKE3 hash. A used token
 -- is burned, not deleted: it records the worker key that used it, so the same
@@ -943,6 +960,15 @@ ALTER TABLE workflow_operations ADD COLUMN progress_unit TEXT;
 ALTER TABLE workflow_operations ADD COLUMN progress_rate REAL;
 ALTER TABLE workflow_operations ADD COLUMN progress_estimated_finish_at TEXT;
 ALTER TABLE workflow_operations ADD COLUMN progress_phase TEXT;
+-- The facts behind a run's outcome reason, as a JSON object of fact key to
+-- value, beside the reason code.
+ALTER TABLE workflow_operations ADD COLUMN outcome_facts_json TEXT;
+-- The transcode job a transcode run shows, kept after the run ends. It is
+-- cleared when the job's row is pruned, through the index below.
+ALTER TABLE workflow_operations ADD COLUMN transcode_job_id TEXT;
+CREATE INDEX idx_workflow_operations_transcode_job
+    ON workflow_operations (transcode_job_id)
+    WHERE transcode_job_id IS NOT NULL;
 
 -- Paused and cancelling runs are still active.
 DROP INDEX IF EXISTS idx_workflow_operations_active_job_started;
@@ -957,22 +983,6 @@ CREATE INDEX idx_workflow_operations_active_job_started
 CREATE INDEX IF NOT EXISTS idx_workflow_operations_trigger_started
     ON workflow_operations (trigger_source, started_at DESC)
     WHERE job_key IS NOT NULL;
-
--- section: transcode_worker_link
-
--- The worker link. A worker is found by the BLAKE3 fingerprint of its
--- identity key, set when it enrols. Scryer's own link identity is one row:
--- the seed of its ML-DSA key, encrypted with the master key when one is set.
-ALTER TABLE transcode_workers ADD COLUMN key_fingerprint TEXT;
-
-CREATE UNIQUE INDEX idx_transcode_workers_key_fingerprint
-    ON transcode_workers(key_fingerprint);
-
-CREATE TABLE transcode_link_identity (
-    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
-    seed TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
 
 -- section: transcode_worker_parked_jobs
 
@@ -1012,18 +1022,50 @@ CREATE TABLE transcode_worker_capabilities (
 
 -- section: transcode_jobs
 
--- Transcode jobs: one media file encoded with one transcode profile. A job
--- that has not ended (queued, running, paused or assembling) stays until it
--- ends, and at most one such job exists per media file. Placed, failed,
--- refused and cancelled jobs are deleted by housekeeping under history
--- retention.
+-- Transcode jobs: one subject converted with one transcode profile. The
+-- subject is a media file, or a held disc import whose disc folder the job
+-- remuxes into one Matroska file. Such a job has no media file until that
+-- import places the result. Exactly one of the two is set. A job that has
+-- not ended (queued, running, paused or assembling) stays until it ends, and
+-- at most one such job exists per media file and per disc import. Placed,
+-- failed, refused and cancelled jobs are deleted by housekeeping under
+-- history retention.
 -- No foreign key to the media file, as a job outlives the file's row.
 -- `facet` is the title's facet when the job was queued, so the queue can
 -- cancel the queued jobs of a facet turned off without reading titles. NULL
 -- when the title was not found then.
+-- `disc_json` holds what a disc job reads and writes: the title's play
+-- items, their byte ranges and tracks, the chapters, the stage it is in, and
+-- the clip sizes it checks each run. NULL for a media file's job.
+-- `failure_pass_end` and `failure_exit_code` say how the pass that failed
+-- the job ended: the pass's end code, and ffmpeg's exit status when it
+-- exited with one. NULL for every job no pass failed.
+-- `started_by` is the job trigger source that queued the job ('rule',
+-- 'manual', ...), and `started_by_ref_id` the id of what queued it, such as
+-- a rule's id. `original_choice` is what a lifecycle rule chose for the
+-- original file, 'keep' or 'delete' as quality profile transcoding stores
+-- the same choice. All three are written when the job is queued and never
+-- change.
+-- `record_json` is what a transcode was made with: the profile as it was
+-- queued, the choices Scryer made, the encoder input and the tools that ran
+-- it. Written when each run starts, and NULL for a job not yet started.
+-- `record_arguments_json` holds the arguments a run Scryer drives started
+-- ffmpeg with, and `record_report_json` what a worker reported running, with
+-- the run it reported for. Each is kept apart from the record so it is
+-- written in one statement, and both are cleared whenever a run's record is
+-- written. The report is read into the record only when its run matches.
+-- `clean_stop` is set by a clean shutdown on each job Scryer was running
+-- part of itself (a pass of its own ffmpeg, the join or the placement), and
+-- cleared when the queue is next read: a job found mid-way through such a
+-- part with no mark was stopped by Scryer dying, so it fails instead of
+-- starting again. `placement_settle` is set on a job Scryer died under while
+-- it placed its file, in the write that keeps the job open at the next
+-- start: the check of whether that placement landed has begun, and a start
+-- that finds it set fails the job at once.
 CREATE TABLE transcode_jobs (
     id TEXT PRIMARY KEY NOT NULL,
-    media_file_id TEXT NOT NULL,
+    media_file_id TEXT,
+    import_id TEXT,
     title_id TEXT NOT NULL,
     facet TEXT,
     episode_id TEXT,
@@ -1037,6 +1079,7 @@ CREATE TABLE transcode_jobs (
     confirmed_segments INTEGER NOT NULL,
     plan_json TEXT NOT NULL,
     ledger_json TEXT NOT NULL,
+    disc_json TEXT,
     source_path TEXT NOT NULL,
     source_size INTEGER NOT NULL,
     output_path TEXT,
@@ -1050,12 +1093,27 @@ CREATE TABLE transcode_jobs (
     queued_at TEXT NOT NULL,
     started_at TEXT,
     updated_at TEXT NOT NULL,
-    finished_at TEXT
+    finished_at TEXT,
+    failure_pass_end TEXT,
+    failure_exit_code INTEGER,
+    original_choice TEXT,
+    started_by TEXT NOT NULL,
+    started_by_ref_id TEXT,
+    record_json TEXT,
+    record_arguments_json TEXT,
+    record_report_json TEXT,
+    clean_stop INTEGER NOT NULL DEFAULT 0,
+    placement_settle INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT transcode_jobs_one_subject
+        CHECK ((media_file_id IS NULL) <> (import_id IS NULL))
 );
 
--- One job that has not ended per media file.
+-- One job that has not ended per media file, and per disc import.
 CREATE UNIQUE INDEX idx_transcode_jobs_open_media_file
     ON transcode_jobs(media_file_id)
+    WHERE state IN ('queued', 'running', 'paused', 'assembling');
+CREATE UNIQUE INDEX idx_transcode_jobs_open_import
+    ON transcode_jobs(import_id)
     WHERE state IN ('queued', 'running', 'paused', 'assembling');
 
 -- The list, newest first, and filtered by state or by media file. The state
@@ -1084,7 +1142,7 @@ CREATE INDEX idx_transcode_jobs_waiting_by_user
 -- through one of its SSH tunnel proxy configurations, at the absolute path
 -- `worker_path`. A host names the configuration and copies nothing from it;
 -- a configuration a host names cannot be deleted. A host is kept until an
--- administrator removes it.
+-- administrator removes it. `cpu_threads` is as on a worker.
 CREATE TABLE transcode_ssh_hosts (
     id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL,
@@ -1093,6 +1151,7 @@ CREATE TABLE transcode_ssh_hosts (
     worker_path TEXT NOT NULL,
     scratch_dir TEXT NOT NULL,
     is_enabled INTEGER NOT NULL DEFAULT 1,
+    cpu_threads INTEGER CHECK (cpu_threads BETWEEN 1 AND 1024),
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -1112,66 +1171,6 @@ CREATE TABLE transcode_storage_mappings (
     host_prefix TEXT NOT NULL,
     PRIMARY KEY (executor_kind, executor_id, position)
 );
-
--- section: transcode_executor_threads
-
--- The CPU threads a transcode executor gives a pass's software work: NULL
--- leaves the choice to each library on the machine the pass runs on.
-ALTER TABLE transcode_workers
-    ADD COLUMN cpu_threads INTEGER CHECK (cpu_threads BETWEEN 1 AND 1024);
-ALTER TABLE transcode_ssh_hosts
-    ADD COLUMN cpu_threads INTEGER CHECK (cpu_threads BETWEEN 1 AND 1024);
-
--- section: transcode_job_failure
-
--- How the pass that failed a transcode job ended, in their own columns
--- beside the job's reason: the pass's end code, and ffmpeg's exit status
--- when it exited with one. NULL for every job no pass failed.
-ALTER TABLE transcode_jobs ADD COLUMN failure_pass_end TEXT;
-ALTER TABLE transcode_jobs ADD COLUMN failure_exit_code INTEGER;
-
--- section: transcode_job_rule_choice
-
--- What started a transcode job and, when a lifecycle rule started it, what
--- the rule chose for the original file. All three are written when the job
--- is queued and never change. NULL on jobs queued before these columns.
---
--- `original_choice` is 'keep' or 'delete', as quality profile transcoding
--- stores the same choice. `started_by` is the job trigger source ('rule',
--- 'manual', ...), and `started_by_ref_id` the id of what started it, such as
--- the rule's id.
-ALTER TABLE transcode_jobs ADD COLUMN original_choice TEXT;
-ALTER TABLE transcode_jobs ADD COLUMN started_by TEXT;
-ALTER TABLE transcode_jobs ADD COLUMN started_by_ref_id TEXT;
-
--- section: transcode_job_records
-
--- What a transcode was made with: the profile as it was queued, the choices
--- Scryer made, the encoder input and the tools that ran it, as one JSON
--- document. Written when each run starts, it goes with the job row. NULL
--- for a job not yet started.
-ALTER TABLE transcode_jobs ADD COLUMN record_json TEXT;
--- The arguments a run Scryer drives started ffmpeg with, kept apart from
--- the record so the run writes them in one statement. Cleared whenever a
--- run's record is written.
-ALTER TABLE transcode_jobs ADD COLUMN record_arguments_json TEXT;
--- What a worker reported running, with the run it reported for, kept apart
--- from the record so the report is one statement. Cleared whenever a run's
--- record is written, and read into the record only when its run matches.
-ALTER TABLE transcode_jobs ADD COLUMN record_report_json TEXT;
-
--- section: transcode_job_clean_stop
-
--- Set by a clean shutdown on each job Scryer was running part of itself
--- (a pass of its own ffmpeg, the join or the placement), and cleared when
--- the queue is next read. A job found mid-way through such a part with no
--- mark was stopped by Scryer dying, so it fails instead of starting again.
-ALTER TABLE transcode_jobs ADD COLUMN clean_stop INTEGER NOT NULL DEFAULT 0;
--- Set on a job Scryer died under while it placed its file, in the write
--- that keeps the job open at the next start: the check of whether that
--- placement landed has begun. A start that finds it set fails the job at
--- once, so the check itself cannot take Scryer down twice.
-ALTER TABLE transcode_jobs ADD COLUMN placement_settle INTEGER NOT NULL DEFAULT 0;
 
 -- section: media_file_source_transcode_records
 

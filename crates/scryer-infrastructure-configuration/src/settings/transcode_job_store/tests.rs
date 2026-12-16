@@ -17,11 +17,6 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
         .expect("in-memory sqlite should open");
     for statement in [
         crate::release_migration::section("transcode_jobs"),
-        crate::release_migration::section("transcode_job_failure"),
-        crate::release_migration::section("transcode_job_rule_choice"),
-        crate::release_migration::section("transcode_job_records"),
-        crate::release_migration::section("transcode_job_clean_stop"),
-        crate::release_migration::TRANSCODE_DISC_JOBS,
         // The runs' table, as far as a pruned job reaches it.
         "CREATE TABLE workflow_operations (id TEXT PRIMARY KEY, transcode_job_id TEXT)",
     ]
@@ -1205,9 +1200,10 @@ async fn a_disc_job_round_trips_and_its_import_holds_one_open_job() {
         let refused = sqlx::query(
             "INSERT INTO transcode_jobs (id, media_file_id, import_id, title_id, profile_id,
                  profile_revision, executor, state, run, failed_runs, confirmed_segments,
-                 plan_json, ledger_json, source_path, source_size, queued_at, updated_at)
+                 plan_json, ledger_json, source_path, source_size, queued_at, updated_at,
+                 started_by)
              VALUES ('job-bad', ?, ?, 't', 'p', 1, 'remote_worker', 'queued', 0, 0, 0,
-                 '{}', '{}', '/s', 1, '2026', '2026')",
+                 '{}', '{}', '/s', 1, '2026', '2026', 'manual')",
         )
         .bind(media_file_id)
         .bind(import_id)
