@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TranscodeSectionCard } from "@/components/views/settings/transcoding/transcode-section-card";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
@@ -47,10 +48,8 @@ type SetResult = {
  */
 export function QualityProfileTranscodingPanel({
   qualityProfileId,
-  className,
 }: {
   qualityProfileId: string;
-  className?: string;
 }) {
   const available = useTranscodingAvailable();
   const { user } = useAuth();
@@ -62,7 +61,6 @@ export function QualityProfileTranscodingPanel({
     <QualityProfileTranscodingChoice
       qualityProfileId={qualityProfileId}
       canManage={canManage}
-      className={className}
     />
   );
 }
@@ -70,11 +68,9 @@ export function QualityProfileTranscodingPanel({
 function QualityProfileTranscodingChoice({
   qualityProfileId,
   canManage,
-  className,
 }: {
   qualityProfileId: string;
   canManage: boolean;
-  className?: string;
 }) {
   const t = useTranslate();
   const client = useClient();
@@ -177,19 +173,17 @@ function QualityProfileTranscodingChoice({
   };
 
   return (
-    <section id={PANEL_ID} className={className}>
-      <div className="space-y-4">
-        <div className="space-y-1">
-          <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-foreground">
-            {t("transcoding.title")}
-            <Badge id={`${PANEL_ID}-beta`} tone="warning">
-              {t("settings.pluginBeta")}
-            </Badge>
-          </h3>
-          <p className="max-w-[640px] text-xs text-muted-foreground">
-            {t("transcoding.qualityProfile.help")}
-          </p>
-        </div>
+    <TranscodeSectionCard
+      id={PANEL_ID}
+      title={t("transcoding.title")}
+      help={t("transcoding.qualityProfile.help")}
+      aside={
+        <Badge id={`${PANEL_ID}-beta`} tone="warning">
+          {t("settings.pluginBeta")}
+        </Badge>
+      }
+    >
+      <div className="p-4 sm:p-5">
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoadingMark className="h-4 w-4" />
@@ -279,6 +273,6 @@ function QualityProfileTranscodingChoice({
           </div>
         )}
       </div>
-    </section>
+    </TranscodeSectionCard>
   );
 }
