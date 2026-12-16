@@ -50,9 +50,20 @@ test("a window ending at midnight stays on its own day", () => {
   assert.deepEqual(week, { ...EMPTY, TUESDAY: [{ start: 1080, end: 1440 }] });
 });
 
-test("the same start and end fills the whole day", () => {
+test("the same start and end runs a full 24 hours from the start", () => {
   const week = transcodeWeekSegments([
     { days: ["SATURDAY"], startLocal: "09:15", endLocal: "09:15" },
+  ]);
+  assert.deepEqual(week, {
+    ...EMPTY,
+    SATURDAY: [{ start: 555, end: 1440 }],
+    SUNDAY: [{ start: 0, end: 555 }],
+  });
+});
+
+test("midnight to midnight fills its own day only", () => {
+  const week = transcodeWeekSegments([
+    { days: ["SATURDAY"], startLocal: "00:00", endLocal: "00:00" },
   ]);
   assert.deepEqual(week, { ...EMPTY, SATURDAY: [{ start: 0, end: 1440 }] });
 });

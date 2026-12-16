@@ -28,7 +28,8 @@ function minutesOf(value: string): number | null {
  * The stretches of each weekday the windows cover, for the schedule's week
  * chart. A window whose end is not after its start runs past midnight and
  * continues on the next day (Sunday continues on Monday); the same start and
- * end covers the whole day. Overlapping stretches of a day are merged, and
+ * end covers a full 24 hours from the start, so 00:00 to 00:00 is the whole
+ * day and 09:15 to 09:15 runs into 09:15 the next day. Overlapping stretches of a day are merged, and
  * each day's list is in time order. A window with an unreadable time draws
  * nothing.
  */
@@ -47,8 +48,6 @@ export function transcodeWeekSegments(
       if (!today) continue;
       if (end > start) {
         today.push({ start, end });
-      } else if (end === start) {
-        today.push({ start: 0, end: DAY_MINUTES });
       } else {
         today.push({ start, end: DAY_MINUTES });
         if (end > 0) {
