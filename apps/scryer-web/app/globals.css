@@ -1395,12 +1395,30 @@ body {
   --fc-scryer-panel-bg:
     linear-gradient(var(--popover), var(--popover)), var(--background);
 }
+.fc-scryer {
+  container: scryer-calendar / inline-size;
+}
+/* The side columns never shrink below their content, so the filters cannot
+   run under the title. */
 .fc-scryer .fc-scryer-header-toolbar {
   align-items: center;
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
   margin-bottom: 0.75rem;
+}
+/* Where the three groups do not fit on one line, the filters take their own
+   row above the title and the navigation. Phones use the layout below. */
+@media (min-width: 769px) {
+  @container scryer-calendar (width < 64rem) {
+    .fc-scryer .fc-scryer-header-toolbar {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 0.75rem;
+    }
+    .fc-scryer .fc-scryer-toolbar-section:first-child {
+      grid-column: 1 / -1;
+    }
+  }
 }
 .fc-scryer .fc-scryer-toolbar-section {
   align-items: center;

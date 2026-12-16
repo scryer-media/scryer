@@ -152,8 +152,205 @@ html[data-palette="TERMINAL"] {
   --scry-muted: #b2b2b2;
 }
 
-html[data-palette="TERMINAL"] :is(*, *::before, *::after) {
+/* :is() cannot match pseudo-elements, so they are listed on their own. */
+html[data-palette="TERMINAL"] *,
+html[data-palette="TERMINAL"] *::before,
+html[data-palette="TERMINAL"] *::after {
   border-radius: 0 !important;
+}
+
+/* Terminal surfaces are flat: no drop shadows, glows, glass or sheen.
+   Focus rings stay, because Tailwind draws them through --tw-ring-shadow. */
+html[data-palette="TERMINAL"] *,
+html[data-palette="TERMINAL"] *::before,
+html[data-palette="TERMINAL"] *::after {
+  --tw-shadow: 0 0 #0000 !important;
+  --tw-inset-shadow: 0 0 #0000 !important;
+  text-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Charts that are round by meaning keep their shape. */
+html[data-palette="TERMINAL"] [data-shape="round"] {
+  border-radius: 9999px !important;
+}
+
+/* !important: the shared palette rule is more specific, and the highlight
+   colour picker writes --scry-accent-grad inline on the root element. */
+html[data-palette="TERMINAL"] {
+  --palette-chrome-bg: var(--palette-chrome-surface) !important;
+  --scry-shell-bg: var(--palette-page) !important;
+  --scry-shell-side-bg: var(--palette-chrome-surface) !important;
+  --scry-search-panel-bg: var(--palette-surface) !important;
+  --scry-search-overlay-bg: rgba(0, 0, 0, 0.8) !important;
+  --scry-mobile-search-bg: var(--palette-page) !important;
+  --scry-search-sticky-bg: var(--palette-page) !important;
+  --scry-accent-grad: linear-gradient(
+    var(--scry-accent),
+    var(--scry-accent)
+  ) !important;
+  --scry-facet-movie-grad: linear-gradient(
+    var(--scry-facet-movie),
+    var(--scry-facet-movie)
+  );
+  --scry-facet-series-grad: linear-gradient(
+    var(--scry-facet-series),
+    var(--scry-facet-series)
+  );
+  --scry-facet-anime-grad: linear-gradient(
+    var(--scry-facet-anime),
+    var(--scry-facet-anime)
+  );
+}
+
+/* Gradient fills written as Tailwind classes in components, flattened. */
+html[data-palette="TERMINAL"]
+  :is(
+    [class*="bg-[linear-gradient(180deg,rgba(255,255,255,0.0"],
+    [class*="bg-[radial-gradient(circle_at_50%_18%"]
+  ) {
+  background-image: none !important;
+}
+
+html[data-palette="TERMINAL"]
+  :is(
+    [class*="bg-[linear-gradient(180deg,var(--scry-soft),"],
+    [class*="bg-[linear-gradient(180deg,var(--scry-surfC),"]
+  ) {
+  background: var(--popover) !important;
+}
+
+/* Page and panel icon tiles mix the accent with a fixed violet. */
+html[data-palette="TERMINAL"]
+  :is([class*="rgba(123,91,255,0.22))]"], [class*="rgba(155,91,255,0.2))]"]) {
+  background: rgba(var(--scry-accent-rgb), 0.16) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-facet-movie-rgb),0.96)"] {
+  background: rgb(var(--scry-facet-movie-rgb)) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-facet-series-rgb),0.96)"] {
+  background: rgb(var(--scry-facet-series-rgb)) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-facet-anime-rgb),0.96)"] {
+  background: rgb(var(--scry-facet-anime-rgb)) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-danger-rgb),0.96)"] {
+  background: rgb(var(--scry-danger-rgb)) !important;
+}
+
+html[data-palette="TERMINAL"]
+  :is(
+    [class*="bg-[linear-gradient(135deg,var(--scry-accent),var(--scry-accent2))]"],
+    [class*="from-[var(--scry-accent)]"][class*="to-[var(--scry-accent-ring)]"]
+  ) {
+  background: var(--scry-accent) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(90deg,rgba(var(--scry-accent-rgb),0.26)"] {
+  background: rgba(var(--scry-accent-rgb), 0.16) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(90deg,transparent,rgba(var(--scry-accent-rgb),0.34),transparent)]"] {
+  background: rgba(var(--scry-accent-rgb), 0.34) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[radial-gradient(circle_at_center,rgba(var(--scry-accent-rgb),0.3)"] {
+  display: none;
+}
+
+/* The header search draws its border as a gradient behind an inset fill. */
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"] {
+  background: var(--field) !important;
+  border: 1px solid var(--scry-accent) !important;
+}
+
+html[data-palette="TERMINAL"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"]::before {
+  content: none !important;
+}
+
+/* The account badge colours come inline from the user id. */
+html[data-palette="TERMINAL"]
+  [aria-controls="account-menu-content"]
+  > span:first-child {
+  background: rgba(var(--scry-accent-rgb), 0.16) !important;
+  box-shadow: inset 0 0 0 1px var(--scry-accent) !important;
+  color: var(--scry-accent-text) !important;
+}
+
+html[data-palette="TERMINAL"] [data-slot="global-search-panel"] {
+  background: var(--scry-search-panel-bg) !important;
+}
+
+/* Calendar */
+html[data-palette="TERMINAL"] .fc-scryer .fc-scryer-button.is-selected {
+  background: var(--scry-accent);
+  box-shadow: none;
+}
+
+html[data-palette="TERMINAL"] .fc-scryer .fc-scryer-event {
+  background: rgba(var(--scryer-event-rgb), 0.16);
+  box-shadow: none;
+}
+
+html[data-palette="TERMINAL"]
+  :is(
+    [data-slot="card"]:not(.bg-transparent),
+    [data-slot="dialog-content"],
+    [data-slot="sheet-content"],
+    [data-slot="select-content"],
+    [data-slot="popover-content"],
+    [data-slot="dropdown-menu-content"]
+  ) {
+  background: var(--popover) !important;
+}
+
+html[data-palette="TERMINAL"] [data-slot="card"]:not(.bg-transparent)::before {
+  content: none;
+}
+
+html[data-palette="TERMINAL"]
+  :is(
+    [data-slot="table-head"],
+    [data-slot="table-checkbox-head"],
+    [data-slot="table-actions-head"]
+  ) {
+  background: var(--palette-surface) !important;
+}
+
+/* The pinned actions head keeps its divider shadow. */
+html[data-palette="TERMINAL"]
+  :is([data-slot="table-head"], [data-slot="table-checkbox-head"]) {
+  box-shadow: none !important;
+}
+
+html[data-palette="TERMINAL"] [data-ui="calendar-facet-dot"] {
+  box-shadow: none !important;
+}
+
+html[data-palette="TERMINAL"] [data-slot="root-header"],
+html[data-palette="TERMINAL"] [data-slot="sidebar"] > * {
+  box-shadow: none;
+}
+
+html[data-palette="TERMINAL"]
+  :is(
+    [data-slot="sidebar-menu-button"],
+    [data-slot="sidebar-menu-sub-button"]
+  )[data-active="true"] {
+  background: rgba(var(--scry-accent-rgb), 0.16) !important;
 }
 
 html[data-palette]:not([data-palette="CLASSIC"]):not(
@@ -569,4 +766,39 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
   [data-timeline-kind="collection"]
   > [role="button"]:hover {
   background: var(--scry-hover);
+}
+
+/* Floating layers (popovers, menus, selects, tooltips, dialogs, sheets and the
+   search panel) lift off the page with one shadow per theme. Terminal keeps
+   its flat surfaces but still separates layers, without the inner sheen. */
+:root {
+  --scry-float-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.dark {
+  --scry-float-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.5), 0 4px 14px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+html[data-palette="TERMINAL"] {
+  --scry-float-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.72), 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+html:root
+  :is(
+    [data-radix-popper-content-wrapper] > *,
+    [data-slot="popover-content"],
+    [data-slot="select-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="tooltip-content"],
+    [data-slot="dialog-content"],
+    [data-slot="sheet-content"],
+    [data-slot="global-search-panel"],
+    [data-slot="floating-panel"],
+    .fc-scryer-hover-card
+  ) {
+  box-shadow: var(--scry-float-shadow) !important;
 }
