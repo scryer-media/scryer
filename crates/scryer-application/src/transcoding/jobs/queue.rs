@@ -177,6 +177,11 @@ pub struct TranscodeQueue {
     /// executor, until the job's next start keeps one on its ledger. Callers
     /// for the same pair share one read.
     proofs: std::sync::Mutex<HashMap<ProofKey, Arc<tokio::sync::OnceCell<TranscodeMappedChoice>>>>,
+    /// Run starts decided from what was read with the queue lock released,
+    /// by job, until the job's start under the lock takes its own.
+    resume_plans: std::sync::Mutex<HashMap<String, resume::ResumePlan>>,
+    /// Starts a dispatcher round left for their reads.
+    resume_wanted: std::sync::Mutex<Vec<resume::ResumeWanted>>,
     /// The bit depths each worker's encoders list, by worker id, from the
     /// capabilities its connection's check-in sent. Kept in memory: every
     /// connection checks in before it is given work.
@@ -3215,14 +3220,27 @@ impl AppUseCase {
         if self.transcoding_disabled_by_environment() {
             return Ok(None);
         }
+        let queue = self.transcode_queue();
+        let mut read_rounds = 0;
         loop {
             let (next, wanted) = self.transcode_dispatch_round().await?;
-            if wanted.is_empty() {
+            let starts = queue.take_resume_wanted();
+            if wanted.is_empty() && starts.is_empty() {
                 return Ok(next);
             }
             // Each pair is read once, so the rounds end.
             for wanted in wanted {
                 self.prepare_transcode_proof(wanted).await;
+            }
+            if !starts.is_empty() {
+                read_rounds += 1;
+                if read_rounds > 4 {
+                    warn!("transcode starts kept changing while what they hold was read");
+                    return Ok(next);
+                }
+            }
+            for start in starts {
+                self.prepare_transcode_resume(start).await;
             }
         }
     }
@@ -3315,6 +3333,7 @@ impl AppUseCase {
         }
         self.load_transcode_queue(&mut state).await?;
         queue.prune_proofs(&state.jobs);
+        queue.prune_resume_plans(&state.jobs);
         // Only a queued job can belong to a facet turned off, as running
         // ones finish: the setting is read only while one waits.
         if state.order.len() > state.active.len() {
@@ -3559,6 +3578,8 @@ impl AppUseCase {
                     busy.insert(worker_id);
                     continue;
                 }
+                // A start whose held pieces must be read first keeps the
+                // worker for it, like a proof.
                 self.start_transcode_job_on(&mut state, job, view, encoder)
                     .await?;
                 busy.insert(worker_id);
@@ -3602,7 +3623,13 @@ impl AppUseCase {
         inputs.version = state.version;
         // A round that left a start for its proof decides again once it is
         // taken.
-        state.last_pass = wanted.is_empty().then_some(inputs);
+        state.last_pass = (wanted.is_empty()
+            && queue
+                .resume_wanted
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner())
+                .is_empty())
+        .then_some(inputs);
         Ok((allowance.changes_at, wanted))
     }
 
@@ -3738,8 +3765,6 @@ impl AppUseCase {
         job.reason_facts.clear();
         job.started_at.get_or_insert_with(Utc::now);
         plan::note_encoder(&mut job.plan, encoder, view.worker.check_in.as_ref());
-        let mapped = self.transcode_mapped_source(&mut job, &view.worker.id);
-        let source_read = offered_source_read(&job);
         let mut pass = worker_pass(&job, encoder);
         give_threads(
             &mut pass,
@@ -3747,8 +3772,8 @@ impl AppUseCase {
             view.worker.cpu_threads,
             view.worker.check_in.as_ref(),
         );
-        resume::resume_run(
-            self.services.config.transcode_assembler.as_ref(),
+        if let Err(wanted) = resume::start_run(
+            &self.transcode_queue(),
             self.transcode_scratch(),
             &mut job,
             &mut pass,
@@ -3757,7 +3782,13 @@ impl AppUseCase {
                 .as_ref()
                 .map(|check_in| &check_in.ffmpeg),
         )
-        .await;
+        .await
+        {
+            self.transcode_queue().want_resume(wanted);
+            return Ok(());
+        }
+        let mapped = self.transcode_mapped_source(&mut job, &view.worker.id);
+        let source_read = offered_source_read(&job);
         let start = TranscodeStart {
             job_id: job.id.clone(),
             run: job.run,
@@ -4005,14 +4036,26 @@ impl AppUseCase {
             Some(&check_in),
         );
         give_threads(&mut pass, &mut job, threads, Some(&check_in));
-        resume::resume_run(
-            self.services.config.transcode_assembler.as_ref(),
+        if resume::start_run(
+            &self.transcode_queue(),
             self.transcode_scratch(),
             &mut job,
             &mut pass,
             Some(&check_in.ffmpeg),
         )
-        .await;
+        .await
+        .is_err()
+        {
+            info!(
+                job_id,
+                worker_id,
+                "a transcode job changed while its next start was read; it goes back to the queue"
+            );
+            self.requeue_transcode_job(state, job_id, false).await?;
+            return Ok(TranscodeRunAnswer::Drop {
+                job_id: job_id.to_string(),
+            });
+        }
         let mapped = self.transcode_mapped_source(&mut job, worker_id);
         let source = transcode_source(&job);
         let record = transcode_run_record(&job, worker_id, &pass, Some(&check_in));
@@ -4132,7 +4175,8 @@ impl AppUseCase {
                 run: job.run,
             });
         }
-        self.next_transcode_run(&mut state, worker_id, &job.id)
+        drop(state);
+        self.next_transcode_run_read(worker_id, &job.id, job.run)
             .await
     }
 
@@ -4444,7 +4488,8 @@ impl AppUseCase {
                     run,
                     "a mapped source read failed; the transcode goes on over the link"
                 );
-                self.next_transcode_run(&mut state, worker_id, job_id).await
+                drop(state);
+                self.next_transcode_run_read(worker_id, job_id, run).await
             }
             // Nothing the worker reports for these says that another run
             // would fail the same way, so another run is tried, on another
@@ -4489,7 +4534,8 @@ impl AppUseCase {
                     .or_default()
                     .insert(worker_id.to_string());
                 if !self.transcode_other_worker_free(&state, job_id).await? {
-                    return self.next_transcode_run(&mut state, worker_id, job_id).await;
+                    drop(state);
+                    return self.next_transcode_run_read(worker_id, job_id, run).await;
                 }
                 info!(
                     job_id,

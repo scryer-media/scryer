@@ -261,6 +261,7 @@ mod grid;
 mod job;
 mod join;
 mod pgs;
+mod phase;
 mod reader;
 mod scan;
 mod tags;
@@ -301,6 +302,7 @@ pub use join::{JoinReport, TrackReport, WRITING_APP, join, join_without_digests}
 #[cfg(any(test, feature = "test-support"))]
 pub use pgs::build as pgs_build;
 pub use pgs::{PgsForcedScan, PgsMalformed, pgs_all_forced};
+pub use phase::{PhaseFailure, PhaseLimits, PhaseRequest, audio_phase};
 pub use scan::{PieceEnds, SegmentSpan, TrackEnd, segment_span, side_piece_ends};
 #[cfg(any(test, feature = "test-support"))]
 pub use tap::mp4_walk;

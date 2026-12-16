@@ -183,6 +183,16 @@ pub const RESUME_SETTINGS_CHANGED: &str = "TRANSCODE_JOB_RESUME_SETTINGS_CHANGED
 /// again from the source's start.
 pub const RESUME_OPUS_NO_GRID: &str = "TRANSCODE_JOB_RESUME_OPUS_NO_GRID";
 
+/// The source names no Cues, so where its demuxer lands on a seek is not
+/// known, and an Opus track made from it is made again from the source's
+/// start after a stop.
+pub const RESUME_OPUS_NO_CUES: &str = "TRANSCODE_JOB_RESUME_OPUS_NO_CUES";
+
+/// Near where a run goes on, the packets of the source audio stream an
+/// Opus track is made from lie on no one phase within reach, so that
+/// track alone is made again from the source's start in that run.
+pub const RESUME_OPUS_PHASE_BREAK: &str = "TRANSCODE_JOB_RESUME_OPUS_PHASE_BREAK";
+
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
     NOT_FOUND,
@@ -243,6 +253,8 @@ pub const ALL: &[&str] = &[
     DOLBY_VISION_LOST,
     RESUME_SETTINGS_CHANGED,
     RESUME_OPUS_NO_GRID,
+    RESUME_OPUS_NO_CUES,
+    RESUME_OPUS_PHASE_BREAK,
 ];
 
 /// The profile setting a transcode cannot carry out yet.

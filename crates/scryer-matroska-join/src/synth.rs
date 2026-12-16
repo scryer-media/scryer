@@ -350,6 +350,94 @@ impl SynthFile {
         out
     }
 
+    /// The whole file in memory, with a SeekHead before the Info that names
+    /// Cues written after the last cluster, as a muxer does. Each cluster
+    /// that starts with a key block of a video track gets a cue for that
+    /// block; a file with no video track gets one for every cluster.
+    pub fn to_bytes_with_cues(&self, packets: &[SynthPacket]) -> Vec<u8> {
+        let mut body = vec![];
+        self.write_body(packets.iter().cloned(), &mut body)
+            .expect("writing to memory");
+        let video: Vec<u64> = self
+            .tracks
+            .iter()
+            .filter(|t| t.kind == 1)
+            .map(|t| t.number)
+            .collect();
+        // A SeekHead of one Seek whose position takes eight bytes.
+        let seek_head = |cues_pos: u64| {
+            let mut seek = vec![];
+            ebml::put_elem(&mut seek, id::SEEK_ID, &id::CUES.to_be_bytes());
+            ebml::put_id(&mut seek, id::SEEK_POSITION);
+            ebml::put_size(&mut seek, 8);
+            seek.extend_from_slice(&cues_pos.to_be_bytes());
+            let mut head = vec![];
+            ebml::put_elem(&mut head, id::SEEK, &seek);
+            let mut out = vec![];
+            ebml::put_elem(&mut out, id::SEEK_HEAD, &head);
+            out
+        };
+        let lead = seek_head(0).len() as u64;
+        let mut cues = vec![];
+        let mut at = 0usize;
+        for child in ebml::children(&body) {
+            let (eid, payload) = child.expect("a written body");
+            let start = at;
+            at = payload.as_ptr() as usize - body.as_ptr() as usize + payload.len();
+            if eid != id::CLUSTER {
+                continue;
+            }
+            let mut cts = 0i64;
+            let mut first = None;
+            for c in ebml::children(payload) {
+                let (cid, p) = c.expect("a written cluster");
+                if cid == id::CLUSTER_TIMESTAMP {
+                    cts = ebml::parse_uint(p).unwrap_or(0) as i64;
+                } else if cid == id::SIMPLE_BLOCK || cid == id::BLOCK_GROUP {
+                    let block = if cid == id::SIMPLE_BLOCK {
+                        Some((p, None))
+                    } else {
+                        ebml::child(p, id::BLOCK).ok().flatten().map(|b| {
+                            let unreferenced =
+                                ebml::child(p, id::REFERENCE_BLOCK).ok().flatten().is_none();
+                            (b, Some(unreferenced))
+                        })
+                    };
+                    first = block.and_then(|(b, group_key)| {
+                        let (track, n) = ebml::parse_size(b)?;
+                        let rel = i16::from_be_bytes([*b.get(n)?, *b.get(n + 1)?]);
+                        let key = group_key.unwrap_or(b.get(n + 2)? & 0x80 != 0);
+                        Some((track, cts + i64::from(rel), key))
+                    });
+                    break;
+                }
+            }
+            let Some((track, ts, key)) = first else {
+                continue;
+            };
+            if !video.is_empty() && !(key && video.contains(&track)) {
+                continue;
+            }
+            let mut positions = vec![];
+            ebml::put_uint(&mut positions, id::CUE_TRACK, track);
+            ebml::put_uint(
+                &mut positions,
+                id::CUE_CLUSTER_POSITION,
+                lead + start as u64,
+            );
+            let mut point = vec![];
+            ebml::put_uint(&mut point, id::CUE_TIME, ts.max(0) as u64);
+            ebml::put_elem(&mut point, id::CUE_TRACK_POSITIONS, &positions);
+            ebml::put_elem(&mut cues, id::CUE_POINT, &point);
+        }
+        let mut segment = seek_head(lead + body.len() as u64);
+        segment.extend_from_slice(&body);
+        ebml::put_elem(&mut segment, id::CUES, &cues);
+        let mut out = self.ebml_head();
+        ebml::put_elem(&mut out, id::SEGMENT, &segment);
+        out
+    }
+
     /// Streams the file with an unknown-size Segment, one cluster in
     /// memory at a time.
     pub fn write_stream(

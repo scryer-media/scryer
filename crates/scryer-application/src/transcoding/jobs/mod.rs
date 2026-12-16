@@ -932,6 +932,22 @@ pub trait TranscodeAssembler: Send + Sync {
         })
     }
 
+    /// The key phase the decoder of audio stream `stream` of the Matroska
+    /// source at `source` starts on, for a run that seeks as `ask` says:
+    /// the `key_offset` of a grid with `ask.grid`'s spacing and frame size,
+    /// read from the source's packets near the seek.
+    async fn audio_phase(
+        &self,
+        _source: PathBuf,
+        _stream: u32,
+        _ask: resume::PhaseAsk,
+    ) -> Result<i64, resume::PhaseMiss> {
+        Err(resume::PhaseMiss::StartOver(resume::PieceReadFailure {
+            code: None,
+            detail: "this build cannot read a source's audio packets".to_string(),
+        }))
+    }
+
     /// Add a disc job's play-item piece to its title's file, and finish the
     /// file once it holds every item. Never writes the piece or the disc.
     async fn append_disc(

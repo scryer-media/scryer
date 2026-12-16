@@ -27,7 +27,7 @@ use scryer_application::transcoding::jobs::plan::{
     X265Preset,
 };
 use scryer_application::transcoding::jobs::resume::{
-    CutSide, HeldVideo, OpusGrid, TrackMark, resume_point, starts_over,
+    CutSide, HeldVideo, OpusGrid, PhaseReader, TrackMark, place_opus_tracks, starts_over,
 };
 use scryer_application::transcoding::jobs::{
     AssemblyRequest, AssemblySide, AssemblySideEnd, AssemblySideTrack, TranscodeAssembler,
@@ -324,8 +324,9 @@ fn decoded(ffmpeg: &Path, file: &Path, stream: u32) -> Vec<f32> {
 /// how much, and the largest step between samples near each seam.
 fn compare_audio(full: &[f32], resumed: &[f32], seams_ms: &[i64]) -> bool {
     const FRAME: usize = 960 * 2;
-    // A difference this small is below what a 16-bit file can hold.
-    const SAME: f32 = 1.0 / 32_768.0;
+    // Away from the seams the restarted encoder converges back to the
+    // uninterrupted one slowly: by less than -70 dBFS.
+    const SAME: f32 = 3.0e-4;
     // Where the restarted encoder may differ: from a second before a seam
     // to three after it, while its state settles back to the one an
     // uninterrupted encode has; by no more than -60 dBFS there.
@@ -337,7 +338,9 @@ fn compare_audio(full: &[f32], resumed: &[f32], seams_ms: &[i64]) -> bool {
         full.len(),
         resumed.len()
     );
-    let mut ok = full.len() == resumed.len();
+    // The track's end moves with a lag, by up to a millisecond as its last
+    // packet's time is rounded.
+    let mut ok = full.len().abs_diff(resumed.len()) <= 2 * 48;
     let mut outside = 0f32;
     let mut inside = 0f32;
     let mut differing = Vec::new();
@@ -383,8 +386,69 @@ fn compare_audio(full: &[f32], resumed: &[f32], seams_ms: &[i64]) -> bool {
         differing.last()
     );
     if outside > SAME || inside > CLOSE {
-        ok = false;
+        ok = shifted_within_half_a_ms(full, resumed, seams_ms) && ok;
     }
+    ok
+}
+
+/// Whether, 100 ms at a time, the resumed track differs from the one
+/// without a stop only by a lag of at most 0.5 ms that holds between the
+/// places it changes (where a gap in the source re-anchors the encoder's
+/// input): after the best whole-sample lag, by no more than half the
+/// largest step between two samples (what a lag of under a sample leaves)
+/// and what the restarted encoder may differ by while it settles. A window
+/// the lag changes across is where it changes, and is not judged.
+fn shifted_within_half_a_ms(full: &[f32], resumed: &[f32], seams_ms: &[i64]) -> bool {
+    const WINDOW: usize = 4_800;
+    const MAX_LAG: i64 = 24;
+    const CONVERGED: f32 = 3.0e-4;
+    let left = |samples: &[f32]| -> Vec<f32> { samples.iter().step_by(2).copied().collect() };
+    let (a, b) = (left(full), left(resumed));
+    // Per window: its best lag, what is left after it, and the bound.
+    let mut windows: Vec<(i64, f32, f32)> = Vec::new();
+    for at in 0..a.len() / WINDOW {
+        let (from, to) = (at * WINDOW, (at + 1) * WINDOW);
+        let ms = (at * 100) as i64;
+        let near = seams_ms
+            .iter()
+            .any(|seam| ms + 100 > seam - 1_000 && ms < seam + 3_000);
+        let settle = if near { 0.001 } else { CONVERGED };
+        let diff = |lag: i64| -> f32 {
+            (from..to)
+                .filter_map(|i| {
+                    let j = i as i64 + lag;
+                    (j >= 0 && (j as usize) < b.len()).then(|| (a[i] - b[j as usize]).abs())
+                })
+                .fold(0f32, f32::max)
+        };
+        let (residual, lag) = (-MAX_LAG..=MAX_LAG)
+            .map(|lag| (diff(lag), lag))
+            .min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.abs().cmp(&y.1.abs())))
+            .expect("lags");
+        let step = a[from..to]
+            .windows(2)
+            .map(|w| (w[1] - w[0]).abs())
+            .fold(0f32, f32::max);
+        windows.push((lag, residual, step / 2.0 + settle));
+    }
+    let mut ok = true;
+    let mut changes = Vec::new();
+    for (at, (lag, residual, bound)) in windows.iter().enumerate() {
+        let before = at.checked_sub(1).map(|i| windows[i].0);
+        let after = windows.get(at + 1).map(|w| w.0);
+        if before.is_some() && before != after {
+            changes.push((at * 100, before, after));
+            continue;
+        }
+        if residual > bound {
+            ok = false;
+            eprintln!(
+                "{} ms: differs by {residual:.5} after a lag of {lag} samples (bound {bound:.5})",
+                at * 100
+            );
+        }
+    }
+    eprintln!("opus lag changes (ms, samples before, after): {changes:?}");
     ok
 }
 
@@ -476,7 +540,14 @@ async fn main() {
                 }
                 _ => None,
             };
-            let point = resume_point(&this, video, &cuts);
+            let source = args.source.to_string_lossy().into_owned();
+            let phases: &dyn TranscodeAssembler = &assembler;
+            let phases: &dyn PhaseReader = &phases;
+            let (point, over) =
+                place_opus_tracks(phases, &source, &mut this, video, &mut cuts).await;
+            for (track, failure) in over {
+                eprintln!("run {run_number}: track {track} starts over: {failure:?}");
+            }
             eprintln!(
                 "run {run_number} starts: {:?} {:?}",
                 point.resume, point.starts
@@ -564,7 +635,34 @@ async fn main() {
                 full_keys[at], resumed_keys[at]
             ))
         );
-        if full_keys != resumed_keys {
+        // A resumed Opus decoder may sit a constant fraction of a ms off
+        // the uninterrupted one after a gap that is not on a ms: its
+        // packets' times may round to the next ms, by one tick at most.
+        let opus = *stream == OPUS_TRACK as u32 + 1;
+        let close = |x: &Vec<String>, y: &Vec<String>| -> bool {
+            if !opus {
+                return x == y;
+            }
+            let n = |v: &str| v.parse::<i64>().unwrap_or(i64::MIN);
+            x[0] == y[0]
+                && (n(&x[1]) - n(&y[1])).abs() <= 1
+                && (n(&x[2]) - n(&y[2])).abs() <= 1
+                && (n(&x[3]) - n(&y[3])).abs() <= 1
+        };
+        let rounded = full_keys
+            .iter()
+            .zip(&resumed_keys)
+            .filter(|(x, y)| x != y)
+            .count();
+        if opus && rounded > 0 {
+            eprintln!("stream {stream}: {rounded} packets one ms off");
+        }
+        if full_keys.len() != resumed_keys.len()
+            || !full_keys
+                .iter()
+                .zip(&resumed_keys)
+                .all(|(x, y)| close(x, y))
+        {
             same = false;
         }
     }

@@ -134,7 +134,6 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     stream: *stream,
                     stream_id: pass.stream_ids.get(stream).copied(),
                     drop_before: None,
-                    drop_before_ms: None,
                     subtitle: subtitle.as_ref().map(|subtitle| command::Subtitle {
                         codec: subtitle.command_codec(),
                         action: match subtitle.action {
@@ -221,7 +220,6 @@ fn remux_track(track: RemuxTrack) -> command::SideTrack {
             stream: stream_id,
             stream_id: Some(stream_id),
             drop_before: None,
-            drop_before_ms: None,
             subtitle: None,
             title: command::Title::Keep,
             default: command::DefaultFlag::Keep,
@@ -413,7 +411,6 @@ pub(super) mod tests {
                     stream: 2,
                     stream_id: None,
                     drop_before: None,
-                    drop_before_ms: None,
                     subtitle: None,
                     title: command::Title::Keep,
                     default: command::DefaultFlag::Keep,
