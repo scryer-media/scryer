@@ -45,6 +45,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
             rate: Some(match video.rate {
                 PassRate::Crf { value } => command::RateControl::Crf { value },
                 PassRate::Cq { value } => command::RateControl::Cq { value },
+                PassRate::Quality { value } => command::RateControl::Quality { value },
                 PassRate::Bitrate { bits_per_second } => {
                     command::RateControl::Bitrate { bits_per_second }
                 }

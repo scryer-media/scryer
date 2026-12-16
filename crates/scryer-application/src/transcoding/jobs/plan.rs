@@ -236,9 +236,19 @@ pub enum PassPreset {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PassRate {
-    Crf { value: u8 },
-    Cq { value: u8 },
-    Bitrate { bits_per_second: u32 },
+    Crf {
+        value: u8,
+    },
+    Cq {
+        value: u8,
+    },
+    /// A hardware encoder's own constant quality, on its own scale.
+    Quality {
+        value: u8,
+    },
+    Bitrate {
+        bits_per_second: u32,
+    },
 }
 
 /// The quality the profile asked for.
@@ -634,6 +644,10 @@ pub struct TranscodePlan {
     /// [`note_encoder`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub x265_sao: bool,
+    /// Whether the current run's hevc_videotoolbox takes a constant
+    /// quality: chosen for the run's executor by [`note_encoder`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub videotoolbox_quality: bool,
     /// Whether the current run's ffmpeg is Scryer's build, the only one
     /// whose SVT-AV1 the tuning table's SVT-AV1 cells are written for:
     /// chosen for the run's executor by [`note_encoder`].
@@ -1239,6 +1253,7 @@ pub fn compose_from(
         videotoolbox_hdr: false,
         variance_boost: false,
         x265_sao: false,
+        videotoolbox_quality: false,
         scryer_ffmpeg: false,
         content: None,
         stream_ids,
@@ -1465,6 +1480,7 @@ pub fn note_encoder(
     plan.videotoolbox_hdr = choices.videotoolbox_hdr;
     plan.variance_boost = choices.variance_boost;
     plan.x265_sao = choices.x265_sao;
+    plan.videotoolbox_quality = choices.videotoolbox_quality;
     plan.scryer_ffmpeg = choices.scryer_ffmpeg;
     // The note a cover known only as a stream left at planning names it,
     // and stays.
@@ -2545,6 +2561,9 @@ pub struct RunChoices {
     pub variance_boost: bool,
     /// The executor reads the x265 SAO switch the tuning table may set.
     pub x265_sao: bool,
+    /// hevc_videotoolbox takes a constant quality: the executor reads the
+    /// field and runs on Apple silicon, where ffmpeg's wrapper offers it.
+    pub videotoolbox_quality: bool,
     /// The executor's ffmpeg is Scryer's build, as its check-in reports
     /// it.
     pub scryer_ffmpeg: bool,
@@ -2558,6 +2577,7 @@ impl RunChoices {
             videotoolbox_hdr: plan.videotoolbox_hdr,
             variance_boost: plan.variance_boost,
             x265_sao: plan.x265_sao,
+            videotoolbox_quality: plan.videotoolbox_quality,
             scryer_ffmpeg: plan.scryer_ffmpeg,
         }
     }
@@ -2585,6 +2605,11 @@ impl RunChoices {
             // executor that reads the field passes it to SVT-AV1.
             variance_boost: reads_field(check_in, fields::VARIANCE_BOOST),
             x265_sao: reads_field(check_in, fields::SAO),
+            // ffmpeg's wrapper takes `-q:v` only where it is built for
+            // Apple silicon (`vtenc_qscale_enabled`); the worker's own
+            // architecture stands for its ffmpeg's.
+            videotoolbox_quality: reads_field(check_in, fields::RATE_QUALITY)
+                && check_in.arch == crate::transcoding::workers::check_in::WorkerArch::Aarch64,
             scryer_ffmpeg: check_in.ffmpeg.fork_level.is_some(),
         }
     }
@@ -2617,7 +2642,7 @@ fn resolve_with(
         .zip(encoder)
         .map(|(video, encoder)| PassVideo {
             encoder,
-            rate: rate_for(video, encoder),
+            rate: rate_for(video, encoder, choices),
             preset: video
                 .preset
                 .or_else(|| default_preset(encoder, video.effort)),
@@ -2736,6 +2761,7 @@ pub fn compose_disc(
         videotoolbox_hdr: false,
         variance_boost: false,
         x265_sao: false,
+        videotoolbox_quality: false,
         scryer_ffmpeg: false,
         content: None,
         stream_ids: BTreeMap::new(),
@@ -2796,7 +2822,7 @@ fn factor(scale: u8, best: u8, worst: u8) -> u8 {
     worst - u8::try_from((span * steps + 4) / 9).unwrap_or(0)
 }
 
-fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder) -> PassRate {
+fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) -> PassRate {
     if let PlannedQuality::Factor { value } = video.quality {
         return if encoder.is_nvenc() {
             PassRate::Cq { value }
@@ -2818,6 +2844,16 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder) -> PassRate {
         PlannedEncoder::HevcNvenc => PassRate::Cq {
             value: factor(scale, 16, 34),
         },
+        // Higher is better, and steep: on synthetic 720p grain, quality
+        // 60 is about x265's size at CRF 22 and 70 six times it. A constant
+        // quality spends little on easy pictures, where a bit rate
+        // overspends.
+        PlannedEncoder::HevcVideotoolbox if choices.videotoolbox_quality => PassRate::Quality {
+            value: 70 - factor(scale, 0, 25),
+        },
+        // The other hardware encoders' constant quality modes depend on
+        // the driver; until the worker's probe proves one, they get a bit
+        // rate.
         _ => PassRate::Bitrate {
             bits_per_second: bitrate_for(video, encoder, scale),
         },
@@ -3070,6 +3106,7 @@ mod tests {
                 videotoolbox_hdr: false,
                 variance_boost: false,
                 x265_sao: false,
+                videotoolbox_quality: false,
                 scryer_ffmpeg: false,
                 content: None,
                 stream_ids: BTreeMap::new(),
@@ -3213,6 +3250,7 @@ mod tests {
             videotoolbox_hdr: false,
             variance_boost: false,
             x265_sao: false,
+            videotoolbox_quality: false,
             scryer_ffmpeg: false,
             content: None,
             stream_ids: Default::default(),
@@ -3641,6 +3679,7 @@ mod tests {
             videotoolbox_hdr: false,
             variance_boost: false,
             x265_sao: false,
+            videotoolbox_quality: false,
             scryer_ffmpeg: false,
             content: None,
             stream_ids: BTreeMap::new(),
@@ -5009,6 +5048,7 @@ mod tests {
             videotoolbox_hdr: false,
             variance_boost: false,
             x265_sao: false,
+            videotoolbox_quality: false,
             scryer_ffmpeg: false,
             content: None,
             stream_ids: BTreeMap::new(),
@@ -5573,6 +5613,70 @@ mod tests {
         assert_eq!(checked, 4 * 14 * 3 * 2 * 2 * 2);
     }
 
+    /// hevc_videotoolbox gets its constant quality only from a worker on
+    /// Apple silicon that reads the field; every other run, and every other
+    /// hardware encoder, keeps a bit rate.
+    #[test]
+    fn videotoolbox_takes_a_constant_quality_only_where_its_worker_offers_it() {
+        use crate::transcoding::workers::check_in::WorkerArch;
+        let mut video = intermediate_video();
+        video.format = TranscodeVideoFormat::Hevc;
+        let plan = planned_with(video, video_stream(Some(10))).unwrap();
+        let rate = |encoder, videotoolbox_quality| {
+            resolve_with(
+                &plan,
+                Some(encoder),
+                RunChoices {
+                    videotoolbox_quality,
+                    ..RunChoices::default()
+                },
+            )
+            .video
+            .unwrap()
+            .rate
+        };
+        // Quality scale 7 of 10.
+        assert_eq!(
+            rate(PlannedEncoder::HevcVideotoolbox, true),
+            PassRate::Quality {
+                value: 70 - factor(7, 0, 25)
+            }
+        );
+        assert!(matches!(
+            rate(PlannedEncoder::HevcVideotoolbox, false),
+            PassRate::Bitrate { .. }
+        ));
+        for encoder in [
+            PlannedEncoder::HevcQsv,
+            PlannedEncoder::HevcVaapi,
+            PlannedEncoder::HevcAmf,
+        ] {
+            assert!(
+                matches!(rate(encoder, true), PassRate::Bitrate { .. }),
+                "{encoder:?}"
+            );
+        }
+        let offered = |arch: WorkerArch, reads: bool| {
+            let mut check_in = executor(None, true);
+            check_in.arch = arch;
+            if !reads {
+                check_in
+                    .pass_fields
+                    .retain(|field| field != scryer_transcode_command::fields::RATE_QUALITY);
+            }
+            RunChoices::on(&plan, Some(&check_in)).videotoolbox_quality
+        };
+        assert!(offered(WorkerArch::Aarch64, true));
+        assert!(!offered(WorkerArch::X86_64, true));
+        assert!(!offered(WorkerArch::Aarch64, false));
+        // The choice is the run's: it is settled from the plan it was noted on.
+        let mut noted = plan.clone();
+        let mut check_in = executor(None, true);
+        check_in.arch = WorkerArch::Aarch64;
+        note_encoder(&mut noted, None, Some(&check_in));
+        assert!(RunChoices::settled(&noted).videotoolbox_quality);
+    }
+
     /// An executor that does not read the variance boost, or whose ffmpeg
     /// is not Scryer's build, is given the pass without it, and the run's
     /// record names what was left out and why.
@@ -5647,6 +5751,7 @@ mod tests {
         // without it.
         let unread = RunChoices {
             x265_sao: false,
+            videotoolbox_quality: false,
             ..read
         };
         let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::X265, unread);
