@@ -90,6 +90,8 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
             stream_ids: Default::default(),
             notices: Vec::new(),
             duration_us: None,
+            audio_arguments: Vec::new(),
+            keep_languages: Vec::new(),
         },
         ledger: TranscodeLedger::default(),
         disc: None,
@@ -839,6 +841,8 @@ async fn record_writes_for_a_superseded_run_change_nothing() {
         threads: None,
         resume: None,
         opus: Default::default(),
+        audio_arguments: Vec::new(),
+        length_us: None,
     };
     let record_of = |run: u32| {
         TranscodeRecord::of_run(
@@ -951,6 +955,8 @@ async fn an_ended_jobs_unreported_record_reads_as_not_reported() {
         threads: None,
         resume: None,
         opus: Default::default(),
+        audio_arguments: Vec::new(),
+        length_us: None,
     };
     let record = TranscodeRecord::of_run(
         &held.plan,
@@ -1003,6 +1009,8 @@ async fn a_workers_report_is_kept_for_its_own_run_only() {
         threads: None,
         resume: None,
         opus: Default::default(),
+        audio_arguments: Vec::new(),
+        length_us: None,
     };
     let record_of = |run: u32| {
         TranscodeRecord::of_run(
