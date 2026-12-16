@@ -12,7 +12,22 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { IconButton } from "@/components/ui/icon-button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  SECTION_FOOTER_CLASS,
+  SECTION_FRAME_CLASS,
+  SECTION_TABLE_ROW_CLASS,
+  STATUS_TONE_CLASS,
+  SectionTableHead,
+  SectionTableHeadRow,
+} from "@/components/views/settings/transcoding/transcode-section-card";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   setTranscodeStorageMappingsMutation,
@@ -20,6 +35,7 @@ import {
   type TranscodeExecutorKind,
   type TranscodeStorageMapping,
 } from "@/lib/graphql/transcoding";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   transcodeErrorMessage,
@@ -156,115 +172,132 @@ export function TranscodeStorageMappingsDialog({
           </div>
         ) : (
           <form
-            className="space-y-3"
+            className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
               void save();
             }}
           >
-            {rows.length === 0 ? (
-              <p
-                id={selectorId(idPrefix, "empty")}
-                className="text-sm text-muted-foreground"
-              >
-                {t("transcoding.mappings.empty")}
-              </p>
-            ) : (
-              <ul className="space-y-3">
-                {rows.map((row, index) => {
-                  const rowId = selectorId(idPrefix, "row", String(row.key));
-                  return (
-                    <li
-                      key={row.key}
-                      id={rowId}
-                      data-invalid={errorRow === index ? "true" : undefined}
-                      className={
-                        errorRow === index
-                          ? "grid gap-2 rounded-md border border-[var(--scry-danger-border)] p-3 sm:grid-cols-[1fr_1fr_auto]"
-                          : "grid gap-2 rounded-md border border-border p-3 sm:grid-cols-[1fr_1fr_auto]"
-                      }
-                    >
-                      <div className="space-y-1">
-                        <Label htmlFor={selectorId(rowId, "scryer")}>
-                          {t("transcoding.mappings.scryerPath")}
-                        </Label>
-                        <Input
-                          id={selectorId(rowId, "scryer")}
-                          value={row.scryerPrefix}
-                          maxLength={MAX_PATH_CHARS}
-                          placeholder="/media"
-                          disabled={disabled}
-                          className="font-mono text-xs"
-                          onChange={(event) =>
-                            editRow(row.key, {
-                              scryerPrefix: event.target.value,
-                            })
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor={selectorId(rowId, "host")}>
-                          {t("transcoding.mappings.hostPath")}
-                        </Label>
-                        <Input
-                          id={selectorId(rowId, "host")}
-                          value={row.hostPrefix}
-                          maxLength={MAX_PATH_CHARS}
-                          placeholder="/mnt/media"
-                          disabled={disabled}
-                          className="font-mono text-xs"
-                          onChange={(event) =>
-                            editRow(row.key, { hostPrefix: event.target.value })
-                          }
-                        />
-                      </div>
-                      <div className="flex items-end">
-                        <Button
-                          id={selectorId(rowId, "remove")}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={disabled}
-                          aria-label={t("transcoding.mappings.removeRow", {
-                            row: index + 1,
-                          })}
-                          onClick={() =>
-                            setRows((current) =>
-                              current
-                                ? current.filter(
-                                    (existing) => existing.key !== row.key,
-                                  )
-                                : current,
-                            )
-                          }
+            <div className={SECTION_FRAME_CLASS}>
+              <Table id={selectorId(idPrefix, "table")}>
+                <TableHeader>
+                  <SectionTableHeadRow>
+                    <SectionTableHead>
+                      {t("transcoding.mappings.scryerPath")}
+                    </SectionTableHead>
+                    <SectionTableHead>
+                      {t("transcoding.mappings.hostPath")}
+                    </SectionTableHead>
+                    <SectionTableHead className="w-12" />
+                  </SectionTableHeadRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.length === 0 ? (
+                    <TableRow className={SECTION_TABLE_ROW_CLASS}>
+                      <TableCell
+                        id={selectorId(idPrefix, "empty")}
+                        colSpan={3}
+                        className="text-muted-foreground"
+                      >
+                        {t("transcoding.mappings.empty")}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    rows.map((row, index) => {
+                      const rowId = selectorId(
+                        idPrefix,
+                        "row",
+                        String(row.key),
+                      );
+                      const invalid = errorRow === index;
+                      return (
+                        <TableRow
+                          key={row.key}
+                          id={rowId}
+                          data-invalid={invalid ? "true" : undefined}
+                          className={SECTION_TABLE_ROW_CLASS}
                         >
-                          <Trash2 className="h-4 w-4" />
-                          {t("label.remove")}
-                        </Button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            <Button
-              id={selectorId(idPrefix, "add")}
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={disabled || rows.length >= MAX_MAPPINGS}
-              onClick={addRow}
-            >
-              <Plus className="h-4 w-4" />
-              {t("transcoding.mappings.add")}
-            </Button>
+                          <TableCell className="align-top">
+                            <Input
+                              id={selectorId(rowId, "scryer")}
+                              aria-label={t("transcoding.mappings.scryerPath")}
+                              aria-invalid={invalid || undefined}
+                              value={row.scryerPrefix}
+                              maxLength={MAX_PATH_CHARS}
+                              placeholder="/media"
+                              disabled={disabled}
+                              className="font-mono text-xs"
+                              onChange={(event) =>
+                                editRow(row.key, {
+                                  scryerPrefix: event.target.value,
+                                })
+                              }
+                            />
+                          </TableCell>
+                          <TableCell className="align-top">
+                            <Input
+                              id={selectorId(rowId, "host")}
+                              aria-label={t("transcoding.mappings.hostPath")}
+                              aria-invalid={invalid || undefined}
+                              value={row.hostPrefix}
+                              maxLength={MAX_PATH_CHARS}
+                              placeholder="/mnt/media"
+                              disabled={disabled}
+                              className="font-mono text-xs"
+                              onChange={(event) =>
+                                editRow(row.key, {
+                                  hostPrefix: event.target.value,
+                                })
+                              }
+                            />
+                          </TableCell>
+                          <TableCell className="text-right align-top">
+                            <IconButton
+                              id={selectorId(rowId, "remove")}
+                              tone="delete"
+                              label={t("transcoding.mappings.removeRow", {
+                                row: index + 1,
+                              })}
+                              disabled={disabled}
+                              onClick={() =>
+                                setRows((current) =>
+                                  current
+                                    ? current.filter(
+                                        (existing) => existing.key !== row.key,
+                                      )
+                                    : current,
+                                )
+                              }
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </IconButton>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+              <div className={SECTION_FOOTER_CLASS}>
+                <Button
+                  id={selectorId(idPrefix, "add")}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={disabled || rows.length >= MAX_MAPPINGS}
+                  onClick={addRow}
+                >
+                  <Plus className="h-4 w-4" />
+                  {t("transcoding.mappings.add")}
+                </Button>
+              </div>
+            </div>
 
             {error ? (
               <p
                 id={selectorId(idPrefix, "error")}
                 role="alert"
-                className="text-sm text-[var(--scry-danger-text,inherit)]"
+                className={cn("text-sm", STATUS_TONE_CLASS.bad)}
               >
                 {error}
               </p>

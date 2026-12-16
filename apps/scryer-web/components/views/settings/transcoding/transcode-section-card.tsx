@@ -16,6 +16,9 @@ export const SECTION_TABLE_DETAIL_ROW_CLASS =
 /** The inset strip at the foot of a section card. */
 export const SECTION_FOOTER_CLASS =
   "border-t border-[var(--scry-border3)] bg-[var(--scry-inset)] px-4 py-3";
+/** A table or list framed inside a dialog, the way a section card frames one. */
+export const SECTION_FRAME_CLASS =
+  "overflow-hidden rounded-[12px] border border-[var(--scry-border3)]";
 /** Status text: plain coloured words, never a pill. */
 export const STATUS_TONE_CLASS = {
   ok: "text-[var(--scry-success-text-soft)]",
