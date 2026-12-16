@@ -728,9 +728,9 @@ function ScrollEdgeFade({
       {edge === "bottom" ? (
         <span
           data-slot="scroll-more-hint"
-          className="flex size-6 items-center justify-center rounded-full border border-[var(--scry-border2)] bg-[var(--scry-card)] text-[var(--scry-muted2)] shadow-[0_2px_8px_rgba(0,0,0,0.18)]"
+          className="flex size-7 items-center justify-center rounded-full border border-[var(--scry-border2)] bg-[var(--scry-card)] text-[var(--scry-ink2)] shadow-[0_1px_2px_rgba(0,0,0,0.14),0_4px_12px_rgba(0,0,0,0.14)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
         >
-          <ChevronDown className="h-3.5 w-3.5" />
+          <ChevronDown className="h-4 w-4" strokeWidth={2.25} />
         </span>
       ) : null}
     </div>
