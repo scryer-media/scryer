@@ -14255,6 +14255,45 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "這些專家設定屬於另一個編碼器。",
   "transcoding.refusal.expertValueInvalid": "{{field}} 的值不被允許。",
+  "transcoding.refusal.expertArguments":
+    "這些 ffmpeg 參數不適用於此設定檔。請確認它們指定了設定檔的編碼器。",
+  "transcoding.refusal.expertArgumentsNamed":
+    "參數指定的 {{argument}} 不是此設定檔的編碼器。請用 -c:v 指定設定檔的編碼器。",
+  "transcoding.refusal.expertText":
+    "無法讀取 ffmpeg 參數。請閉合所有引號，並且不要以反斜線結尾。",
+  "transcoding.refusal.expertTextNamed":
+    "無法在 {{argument}} 處讀取 ffmpeg 參數。請閉合所有引號，並且不要以反斜線結尾。",
+  "transcoding.refusal.expertTooLong": "ffmpeg 參數太長。請縮短。",
+  "transcoding.refusal.expertTooLongNamed":
+    "以 {{argument}} 開頭的參數太長。請縮短。",
+  "transcoding.refusal.expertWord":
+    "請移除多餘的字詞。輸出由 Scryer 自行寫入，所以每個字詞都必須是選項或選項的值。",
+  "transcoding.refusal.expertWordNamed":
+    "請移除 {{argument}}。輸出由 Scryer 自行寫入，所以每個字詞都必須是選項或選項的值。",
+  "transcoding.refusal.expertOption":
+    "請移除由 Scryer 自行設定或超出編碼範圍的選項。",
+  "transcoding.refusal.expertOptionNamed":
+    "請移除 {{argument}}。它由 Scryer 自行設定，或超出了編碼範圍。",
+  "transcoding.refusal.expertNoValue": "有選項缺少值。請為它指定值或將它移除。",
+  "transcoding.refusal.expertNoValueNamed":
+    "請為 {{argument}} 指定值，或將它移除。",
+  "transcoding.refusal.expertSpelling":
+    "請用 -c:v 或 -c:a 指定編碼器，用 -vf 或 -af 指定濾鏡。",
+  "transcoding.refusal.expertSpellingNamed":
+    "請按接受的形式寫 {{argument}}：影片用 -c:v 和 -vf，音訊用 -c:a 和 -af。",
+  "transcoding.refusal.expertSpellingAs": "請寫成 {{accepted}}。",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "請將 {{argument}} 寫成 {{accepted}}。",
+  "transcoding.refusal.expertFilters": "請只用一條濾鏡鏈，濾鏡之間以逗號分隔。",
+  "transcoding.refusal.expertFiltersNamed":
+    "請移除第二個 {{argument}}。請只用一條濾鏡鏈，濾鏡之間以逗號分隔。",
+  "transcoding.refusal.expertStreams":
+    "音訊參數中的元數據選項必須指定音訊串流，例如 -metadata:s:a。",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} 必須指定音訊串流，例如 -metadata:s:a。",
+  "transcoding.refusal.expertEncoder": "請用 -c:v 指定影片編碼器。",
+  "transcoding.refusal.expertEncoderNamed":
+    "請將 {{argument}} 換成編碼器。如要保持串流不變，請將參數留空。",
   "transcoding.refusal.formatNotOffered": "該編碼器不提供此格式。",
   "transcoding.refusal.hardwareNotOffered": "該編碼器不提供此硬件選項。",
   "transcoding.refusal.nameRequired": "請輸入名稱。",

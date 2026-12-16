@@ -15896,6 +15896,48 @@ const nl: LocaleDictionary = {
     "Deze expertinstellingen horen bij de andere encoder.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} heeft een waarde die niet is toegestaan.",
+  "transcoding.refusal.expertArguments":
+    "Deze ffmpeg-argumenten passen niet bij dit profiel. Controleer of ze de encoder van het profiel noemen.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "De argumenten noemen {{argument}}, en dat is niet de encoder van dit profiel. Noem de encoder van het profiel met -c:v.",
+  "transcoding.refusal.expertText":
+    "De ffmpeg-argumenten kunnen niet worden gelezen. Sluit elk aanhalingsteken en eindig niet met een backslash.",
+  "transcoding.refusal.expertTextNamed":
+    "De ffmpeg-argumenten kunnen bij {{argument}} niet worden gelezen. Sluit elk aanhalingsteken en eindig niet met een backslash.",
+  "transcoding.refusal.expertTooLong":
+    "De ffmpeg-argumenten zijn te lang. Maak ze korter.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Het argument dat begint met {{argument}} is te lang. Maak het korter.",
+  "transcoding.refusal.expertWord":
+    "Verwijder het losse woord. Elk woord moet een optie of de waarde ervan zijn, want Scryer schrijft de uitvoer zelf.",
+  "transcoding.refusal.expertWordNamed":
+    "Verwijder {{argument}}. Elk woord moet een optie of de waarde ervan zijn, want Scryer schrijft de uitvoer zelf.",
+  "transcoding.refusal.expertOption":
+    "Verwijder de optie die Scryer zelf instelt of die buiten de codering reikt.",
+  "transcoding.refusal.expertOptionNamed":
+    "Verwijder {{argument}}. Scryer stelt die zelf in, of die reikt buiten de codering.",
+  "transcoding.refusal.expertNoValue":
+    "Een optie heeft geen waarde. Geef er een of verwijder de optie.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Geef {{argument}} een waarde of verwijder de optie.",
+  "transcoding.refusal.expertSpelling":
+    "Noem de encoder met -c:v of -c:a, en de filters met -vf of -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Schrijf {{argument}} in de toegestane vorm: -c:v en -vf voor video, -c:a en -af voor audio.",
+  "transcoding.refusal.expertSpellingAs": "Schrijf het als {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Schrijf {{argument}} als {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Gebruik één filterketen, met de filters gescheiden door komma's.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Verwijder de tweede {{argument}}. Gebruik één filterketen, met de filters gescheiden door komma's.",
+  "transcoding.refusal.expertStreams":
+    "Metadata-opties in de audio-argumenten moeten audiostreams noemen, zoals -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} moet audiostreams noemen, zoals -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Noem de video-encoder met -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Vervang {{argument}} door een encoder. Laat de argumenten leeg om de stream te houden zoals hij is.",
   "transcoding.refusal.formatNotOffered":
     "Dat formaat wordt voor deze encoder niet aangeboden.",
   "transcoding.refusal.hardwareNotOffered":

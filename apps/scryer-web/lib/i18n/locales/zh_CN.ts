@@ -14237,6 +14237,46 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "这些专家设置属于另一个编码器。",
   "transcoding.refusal.expertValueInvalid": "{{field}} 的值不被允许。",
+  "transcoding.refusal.expertArguments":
+    "这些 ffmpeg 参数不适合此配置文件。请确认它们指定了配置文件的编码器。",
+  "transcoding.refusal.expertArgumentsNamed":
+    "参数指定的 {{argument}} 不是此配置文件的编码器。请用 -c:v 指定配置文件的编码器。",
+  "transcoding.refusal.expertText":
+    "无法读取 ffmpeg 参数。请闭合所有引号，且不要以反斜杠结尾。",
+  "transcoding.refusal.expertTextNamed":
+    "无法在 {{argument}} 处读取 ffmpeg 参数。请闭合所有引号，且不要以反斜杠结尾。",
+  "transcoding.refusal.expertTooLong": "ffmpeg 参数过长。请缩短。",
+  "transcoding.refusal.expertTooLongNamed":
+    "以 {{argument}} 开头的参数过长。请缩短。",
+  "transcoding.refusal.expertWord":
+    "请删除多余的词。输出由 Scryer 自行写入，因此每个词都必须是选项或选项的值。",
+  "transcoding.refusal.expertWordNamed":
+    "请删除 {{argument}}。输出由 Scryer 自行写入，因此每个词都必须是选项或选项的值。",
+  "transcoding.refusal.expertOption":
+    "请删除由 Scryer 自行设置或超出编码范围的选项。",
+  "transcoding.refusal.expertOptionNamed":
+    "请删除 {{argument}}。它由 Scryer 自行设置，或超出了编码范围。",
+  "transcoding.refusal.expertNoValue": "有选项缺少值。请为其指定值或将其删除。",
+  "transcoding.refusal.expertNoValueNamed":
+    "请为 {{argument}} 指定值，或将其删除。",
+  "transcoding.refusal.expertSpelling":
+    "请用 -c:v 或 -c:a 指定编码器，用 -vf 或 -af 指定滤镜。",
+  "transcoding.refusal.expertSpellingNamed":
+    "请按接受的形式书写 {{argument}}：视频用 -c:v 和 -vf，音频用 -c:a 和 -af。",
+  "transcoding.refusal.expertSpellingAs": "请写成 {{accepted}}。",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "请将 {{argument}} 写成 {{accepted}}。",
+  "transcoding.refusal.expertFilters":
+    "请只使用一条滤镜链，滤镜之间用逗号分隔。",
+  "transcoding.refusal.expertFiltersNamed":
+    "请删除第二个 {{argument}}。请只使用一条滤镜链，滤镜之间用逗号分隔。",
+  "transcoding.refusal.expertStreams":
+    "音频参数中的元数据选项必须指定音频流，例如 -metadata:s:a。",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} 必须指定音频流，例如 -metadata:s:a。",
+  "transcoding.refusal.expertEncoder": "请用 -c:v 指定视频编码器。",
+  "transcoding.refusal.expertEncoderNamed":
+    "请将 {{argument}} 替换为编码器。要保持流不变，请将参数留空。",
   "transcoding.refusal.formatNotOffered": "该编码器不提供此格式。",
   "transcoding.refusal.hardwareNotOffered": "该编码器不提供此硬件选项。",
   "transcoding.refusal.nameRequired": "请输入名称。",

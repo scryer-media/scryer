@@ -15872,6 +15872,48 @@ const uk: LocaleDictionary = {
     "Ці експертні налаштування належать іншому кодувальнику.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} має недозволене значення.",
+  "transcoding.refusal.expertArguments":
+    "Ці аргументи ffmpeg не підходять для цього профілю. Перевірте, що в них вказано кодувальник профілю.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "В аргументах вказано {{argument}}, але це не кодувальник цього профілю. Вкажіть кодувальник профілю через -c:v.",
+  "transcoding.refusal.expertText":
+    "Не вдається прочитати аргументи ffmpeg. Закрийте всі лапки й не закінчуйте зворотною скісною рискою.",
+  "transcoding.refusal.expertTextNamed":
+    "Не вдається прочитати аргументи ffmpeg у місці {{argument}}. Закрийте всі лапки й не закінчуйте зворотною скісною рискою.",
+  "transcoding.refusal.expertTooLong":
+    "Аргументи ffmpeg задовгі. Скоротіть їх.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Аргумент, що починається з {{argument}}, задовгий. Скоротіть його.",
+  "transcoding.refusal.expertWord":
+    "Видаліть зайве слово. Кожне слово має бути параметром або його значенням, бо вихідний файл Scryer записує сам.",
+  "transcoding.refusal.expertWordNamed":
+    "Видаліть {{argument}}. Кожне слово має бути параметром або його значенням, бо вихідний файл Scryer записує сам.",
+  "transcoding.refusal.expertOption":
+    "Видаліть параметр, який Scryer задає сам або який виходить за межі кодування.",
+  "transcoding.refusal.expertOptionNamed":
+    "Видаліть {{argument}}. Scryer задає цей параметр сам, або він виходить за межі кодування.",
+  "transcoding.refusal.expertNoValue":
+    "Параметр не має значення. Задайте його або видаліть параметр.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Задайте значення для {{argument}} або видаліть цей параметр.",
+  "transcoding.refusal.expertSpelling":
+    "Вкажіть кодувальник через -c:v або -c:a, а фільтри через -vf або -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Запишіть {{argument}} у прийнятній формі: -c:v і -vf для відео, -c:a і -af для звуку.",
+  "transcoding.refusal.expertSpellingAs": "Запишіть це як {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Запишіть {{argument}} як {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Використовуйте один ланцюжок фільтрів, розділяючи фільтри комами.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Видаліть другий {{argument}}. Використовуйте один ланцюжок фільтрів, розділяючи фільтри комами.",
+  "transcoding.refusal.expertStreams":
+    "Параметри метаданих в аргументах звуку мають вказувати звукові потоки, наприклад -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} має вказувати звукові потоки, наприклад -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Вкажіть відеокодувальник через -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Замініть {{argument}} кодувальником. Щоб залишити потік без змін, залиште аргументи порожніми.",
   "transcoding.refusal.formatNotOffered":
     "Цей формат не пропонується для цього кодувальника.",
   "transcoding.refusal.hardwareNotOffered":

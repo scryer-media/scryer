@@ -15847,6 +15847,48 @@ const sr: LocaleDictionary = {
     "Ова стручна подешавања припадају другом кодеру.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} има недозвољену вредност.",
+  "transcoding.refusal.expertArguments":
+    "Ови ffmpeg аргументи не одговарају овом профилу. Проверите да ли наводе кодер профила.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Аргументи наводе {{argument}}, што није кодер овог профила. Наведите кодер профила помоћу -c:v.",
+  "transcoding.refusal.expertText":
+    "ffmpeg аргументи не могу да се прочитају. Затворите све наводнике и немојте завршити обрнутом косом цртом.",
+  "transcoding.refusal.expertTextNamed":
+    "ffmpeg аргументи не могу да се прочитају код {{argument}}. Затворите све наводнике и немојте завршити обрнутом косом цртом.",
+  "transcoding.refusal.expertTooLong":
+    "ffmpeg аргументи су предугачки. Скратите их.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Аргумент који почиње са {{argument}} је предугачак. Скратите га.",
+  "transcoding.refusal.expertWord":
+    "Уклоните сувишну реч. Свака реч мора бити опција или њена вредност, јер Scryer сам уписује излаз.",
+  "transcoding.refusal.expertWordNamed":
+    "Уклоните {{argument}}. Свака реч мора бити опција или њена вредност, јер Scryer сам уписује излаз.",
+  "transcoding.refusal.expertOption":
+    "Уклоните опцију коју Scryer сам поставља или која излази ван кодирања.",
+  "transcoding.refusal.expertOptionNamed":
+    "Уклоните {{argument}}. Scryer је сам поставља или она излази ван кодирања.",
+  "transcoding.refusal.expertNoValue":
+    "Опција нема вредност. Задајте је или уклоните опцију.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Задајте вредност за {{argument}} или уклоните ту опцију.",
+  "transcoding.refusal.expertSpelling":
+    "Наведите кодер помоћу -c:v или -c:a, а филтере помоћу -vf или -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Напишите {{argument}} у прихваћеном облику: -c:v и -vf за видео, -c:a и -af за звук.",
+  "transcoding.refusal.expertSpellingAs": "Напишите то као {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Напишите {{argument}} као {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Користите један ланац филтера, са филтерима одвојеним зарезима.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Уклоните друго {{argument}}. Користите један ланац филтера, са филтерима одвојеним зарезима.",
+  "transcoding.refusal.expertStreams":
+    "Опције метаподатака у аудио аргументима морају да наводе аудио токове, као у -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} мора да наводи аудио токове, као у -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Наведите видео кодер помоћу -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Замените {{argument}} кодером. Да бисте ток задржали какав јесте, оставите аргументе празне.",
   "transcoding.refusal.formatNotOffered":
     "Тај формат није понуђен за овај кодер.",
   "transcoding.refusal.hardwareNotOffered":

@@ -15581,6 +15581,48 @@ const tr: LocaleDictionary = {
     "Bu uzman ayarları diğer kodlayıcıya ait.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} izin verilmeyen bir değere sahip.",
+  "transcoding.refusal.expertArguments":
+    "Bu ffmpeg bağımsız değişkenleri bu profile uymuyor. Profilin kodlayıcısını belirttiklerinden emin olun.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Bağımsız değişkenler {{argument}} belirtiyor; bu, bu profilin kodlayıcısı değil. Profilin kodlayıcısını -c:v ile belirtin.",
+  "transcoding.refusal.expertText":
+    "ffmpeg bağımsız değişkenleri okunamıyor. Tüm tırnakları kapatın ve ters eğik çizgiyle bitirmeyin.",
+  "transcoding.refusal.expertTextNamed":
+    "ffmpeg bağımsız değişkenleri {{argument}} konumunda okunamıyor. Tüm tırnakları kapatın ve ters eğik çizgiyle bitirmeyin.",
+  "transcoding.refusal.expertTooLong":
+    "ffmpeg bağımsız değişkenleri çok uzun. Kısaltın.",
+  "transcoding.refusal.expertTooLongNamed":
+    "{{argument}} ile başlayan bağımsız değişken çok uzun. Kısaltın.",
+  "transcoding.refusal.expertWord":
+    "Fazla sözcüğü kaldırın. Çıktıyı Scryer kendisi yazdığı için her sözcük bir seçenek ya da onun değeri olmalıdır.",
+  "transcoding.refusal.expertWordNamed":
+    "{{argument}} öğesini kaldırın. Çıktıyı Scryer kendisi yazdığı için her sözcük bir seçenek ya da onun değeri olmalıdır.",
+  "transcoding.refusal.expertOption":
+    "Scryer'ın kendisinin ayarladığı ya da kodlamanın dışına uzanan seçeneği kaldırın.",
+  "transcoding.refusal.expertOptionNamed":
+    "{{argument}} öğesini kaldırın. Bunu Scryer kendisi ayarlar ya da kodlamanın dışına uzanır.",
+  "transcoding.refusal.expertNoValue":
+    "Bir seçeneğin değeri yok. Bir değer verin ya da seçeneği kaldırın.",
+  "transcoding.refusal.expertNoValueNamed":
+    "{{argument}} için bir değer verin ya da seçeneği kaldırın.",
+  "transcoding.refusal.expertSpelling":
+    "Kodlayıcıyı -c:v veya -c:a ile, filtreleri -vf veya -af ile belirtin.",
+  "transcoding.refusal.expertSpellingNamed":
+    "{{argument}} öğesini kabul edilen biçimde yazın: video için -c:v ve -vf, ses için -c:a ve -af.",
+  "transcoding.refusal.expertSpellingAs": "Bunu {{accepted}} olarak yazın.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "{{argument}} yerine {{accepted}} yazın.",
+  "transcoding.refusal.expertFilters":
+    "Filtreleri virgülle ayırarak tek bir filtre zinciri kullanın.",
+  "transcoding.refusal.expertFiltersNamed":
+    "İkinci {{argument}} öğesini kaldırın. Filtreleri virgülle ayırarak tek bir filtre zinciri kullanın.",
+  "transcoding.refusal.expertStreams":
+    "Ses bağımsız değişkenlerindeki meta veri seçenekleri, -metadata:s:a gibi ses akışlarını belirtmelidir.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}}, -metadata:s:a gibi ses akışlarını belirtmelidir.",
+  "transcoding.refusal.expertEncoder": "Video kodlayıcısını -c:v ile belirtin.",
+  "transcoding.refusal.expertEncoderNamed":
+    "{{argument}} yerine bir kodlayıcı yazın. Akışı olduğu gibi tutmak için bağımsız değişkenleri boş bırakın.",
   "transcoding.refusal.formatNotOffered":
     "Bu biçim bu kodlayıcı için sunulmuyor.",
   "transcoding.refusal.hardwareNotOffered":

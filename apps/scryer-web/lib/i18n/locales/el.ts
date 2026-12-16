@@ -16180,6 +16180,49 @@ const el: LocaleDictionary = {
     "Αυτές οι ρυθμίσεις για ειδικούς ανήκουν στον άλλο κωδικοποιητή.",
   "transcoding.refusal.expertValueInvalid":
     "Το πεδίο {{field}} έχει τιμή που δεν επιτρέπεται.",
+  "transcoding.refusal.expertArguments":
+    "Αυτά τα ορίσματα ffmpeg δεν ταιριάζουν σε αυτό το προφίλ. Ελέγξτε ότι ορίζουν τον κωδικοποιητή του προφίλ.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Τα ορίσματα ορίζουν {{argument}}, που δεν είναι ο κωδικοποιητής αυτού του προφίλ. Ορίστε τον κωδικοποιητή του προφίλ με -c:v.",
+  "transcoding.refusal.expertText":
+    "Τα ορίσματα ffmpeg δεν μπορούν να διαβαστούν. Κλείστε κάθε εισαγωγικό και μην τελειώνετε με ανάποδη κάθετο.",
+  "transcoding.refusal.expertTextNamed":
+    "Τα ορίσματα ffmpeg δεν μπορούν να διαβαστούν στο {{argument}}. Κλείστε κάθε εισαγωγικό και μην τελειώνετε με ανάποδη κάθετο.",
+  "transcoding.refusal.expertTooLong":
+    "Τα ορίσματα ffmpeg είναι πολύ μεγάλα. Συντομεύστε τα.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Το όρισμα που αρχίζει με {{argument}} είναι πολύ μεγάλο. Συντομεύστε το.",
+  "transcoding.refusal.expertWord":
+    "Αφαιρέστε την περιττή λέξη. Κάθε λέξη πρέπει να είναι επιλογή ή τιμή της, γιατί το Scryer γράφει μόνο του την έξοδο.",
+  "transcoding.refusal.expertWordNamed":
+    "Αφαιρέστε το {{argument}}. Κάθε λέξη πρέπει να είναι επιλογή ή τιμή της, γιατί το Scryer γράφει μόνο του την έξοδο.",
+  "transcoding.refusal.expertOption":
+    "Αφαιρέστε την επιλογή που ορίζει μόνο του το Scryer ή που ξεφεύγει από την κωδικοποίηση.",
+  "transcoding.refusal.expertOptionNamed":
+    "Αφαιρέστε το {{argument}}. Το ορίζει μόνο του το Scryer ή ξεφεύγει από την κωδικοποίηση.",
+  "transcoding.refusal.expertNoValue":
+    "Μια επιλογή δεν έχει τιμή. Δώστε της μία ή αφαιρέστε την.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Δώστε τιμή στο {{argument}} ή αφαιρέστε το.",
+  "transcoding.refusal.expertSpelling":
+    "Ορίστε τον κωδικοποιητή με -c:v ή -c:a και τα φίλτρα με -vf ή -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Γράψτε το {{argument}} στην αποδεκτή μορφή: -c:v και -vf για το βίντεο, -c:a και -af για τον ήχο.",
+  "transcoding.refusal.expertSpellingAs": "Γράψτε το ως {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Γράψτε το {{argument}} ως {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Χρησιμοποιήστε μία αλυσίδα φίλτρων, με τα φίλτρα χωρισμένα με κόμματα.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Αφαιρέστε το δεύτερο {{argument}}. Χρησιμοποιήστε μία αλυσίδα φίλτρων, με τα φίλτρα χωρισμένα με κόμματα.",
+  "transcoding.refusal.expertStreams":
+    "Οι επιλογές μεταδεδομένων στα ορίσματα ήχου πρέπει να ορίζουν ροές ήχου, όπως -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "Το {{argument}} πρέπει να ορίζει ροές ήχου, όπως -metadata:s:a.",
+  "transcoding.refusal.expertEncoder":
+    "Ορίστε τον κωδικοποιητή βίντεο με -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Αντικαταστήστε το {{argument}} με έναν κωδικοποιητή. Για να μείνει η ροή ως έχει, αφήστε τα ορίσματα κενά.",
   "transcoding.refusal.formatNotOffered":
     "Αυτή η μορφή δεν προσφέρεται για αυτόν τον κωδικοποιητή.",
   "transcoding.refusal.hardwareNotOffered":

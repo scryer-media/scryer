@@ -15433,6 +15433,47 @@ const ko: LocaleDictionary = {
     "이 전문가 설정은 다른 인코더용입니다.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}}의 값이 허용되지 않습니다.",
+  "transcoding.refusal.expertArguments":
+    "이 ffmpeg 인수는 이 프로필에 맞지 않습니다. 프로필의 인코더를 지정하는지 확인하세요.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "인수가 지정한 {{argument}}은(는) 이 프로필의 인코더가 아닙니다. -c:v로 프로필의 인코더를 지정하세요.",
+  "transcoding.refusal.expertText":
+    "ffmpeg 인수를 읽을 수 없습니다. 모든 따옴표를 닫고 백슬래시로 끝내지 마세요.",
+  "transcoding.refusal.expertTextNamed":
+    "{{argument}}에서 ffmpeg 인수를 읽을 수 없습니다. 모든 따옴표를 닫고 백슬래시로 끝내지 마세요.",
+  "transcoding.refusal.expertTooLong": "ffmpeg 인수가 너무 깁니다. 줄이세요.",
+  "transcoding.refusal.expertTooLongNamed":
+    "{{argument}}(으)로 시작하는 인수가 너무 깁니다. 줄이세요.",
+  "transcoding.refusal.expertWord":
+    "불필요한 단어를 제거하세요. 출력은 Scryer가 직접 쓰므로 모든 단어는 옵션이나 그 값이어야 합니다.",
+  "transcoding.refusal.expertWordNamed":
+    "{{argument}}을(를) 제거하세요. 출력은 Scryer가 직접 쓰므로 모든 단어는 옵션이나 그 값이어야 합니다.",
+  "transcoding.refusal.expertOption":
+    "Scryer가 직접 설정하거나 인코딩 범위를 벗어나는 옵션을 제거하세요.",
+  "transcoding.refusal.expertOptionNamed":
+    "{{argument}}을(를) 제거하세요. Scryer가 직접 설정하거나 인코딩 범위를 벗어나는 옵션입니다.",
+  "transcoding.refusal.expertNoValue":
+    "값이 없는 옵션이 있습니다. 값을 지정하거나 옵션을 제거하세요.",
+  "transcoding.refusal.expertNoValueNamed":
+    "{{argument}}에 값을 지정하거나 제거하세요.",
+  "transcoding.refusal.expertSpelling":
+    "인코더는 -c:v 또는 -c:a로, 필터는 -vf 또는 -af로 지정하세요.",
+  "transcoding.refusal.expertSpellingNamed":
+    "{{argument}}을(를) 허용된 형식으로 쓰세요. 비디오는 -c:v와 -vf, 오디오는 -c:a와 -af입니다.",
+  "transcoding.refusal.expertSpellingAs": "{{accepted}}(으)로 쓰세요.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "{{argument}}을(를) {{accepted}}(으)로 쓰세요.",
+  "transcoding.refusal.expertFilters":
+    "필터 체인은 하나만 쓰고 필터는 쉼표로 구분하세요.",
+  "transcoding.refusal.expertFiltersNamed":
+    "두 번째 {{argument}}을(를) 제거하세요. 필터 체인은 하나만 쓰고 필터는 쉼표로 구분하세요.",
+  "transcoding.refusal.expertStreams":
+    "오디오 인수의 메타데이터 옵션은 -metadata:s:a처럼 오디오 스트림을 지정해야 합니다.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}}은(는) -metadata:s:a처럼 오디오 스트림을 지정해야 합니다.",
+  "transcoding.refusal.expertEncoder": "-c:v로 비디오 인코더를 지정하세요.",
+  "transcoding.refusal.expertEncoderNamed":
+    "{{argument}}을(를) 인코더로 바꾸세요. 스트림을 그대로 두려면 인수를 비워 두세요.",
   "transcoding.refusal.formatNotOffered":
     "해당 형식은 이 인코더에서 제공되지 않습니다.",
   "transcoding.refusal.hardwareNotOffered":

@@ -15524,6 +15524,48 @@ const en: LocaleDictionary = {
     "These expert settings belong to the other encoder.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} has a value that is not allowed.",
+  "transcoding.refusal.expertArguments":
+    "These ffmpeg arguments do not fit this profile. Check that they name the profile's encoder.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "The arguments name {{argument}}, which is not this profile's encoder. Name the profile's encoder with -c:v.",
+  "transcoding.refusal.expertText":
+    "The ffmpeg arguments cannot be read. Close every quote, and do not end with a backslash.",
+  "transcoding.refusal.expertTextNamed":
+    "The ffmpeg arguments cannot be read at {{argument}}. Close every quote, and do not end with a backslash.",
+  "transcoding.refusal.expertTooLong":
+    "The ffmpeg arguments are too long. Shorten them.",
+  "transcoding.refusal.expertTooLongNamed":
+    "The argument starting {{argument}} is too long. Shorten it.",
+  "transcoding.refusal.expertWord":
+    "Remove the stray word. Every word must be an option or its value, because Scryer writes the output itself.",
+  "transcoding.refusal.expertWordNamed":
+    "Remove {{argument}}. Every word must be an option or its value, because Scryer writes the output itself.",
+  "transcoding.refusal.expertOption":
+    "Remove the option that Scryer sets itself or that reaches outside the encode.",
+  "transcoding.refusal.expertOptionNamed":
+    "Remove {{argument}}. Scryer sets it itself, or it reaches outside the encode.",
+  "transcoding.refusal.expertNoValue":
+    "An option has no value. Give it one or remove it.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Give {{argument}} a value, or remove it.",
+  "transcoding.refusal.expertSpelling":
+    "Name the encoder with -c:v or -c:a, and the filters with -vf or -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Write {{argument}} in the accepted form: -c:v and -vf for video, -c:a and -af for audio.",
+  "transcoding.refusal.expertSpellingAs": "Write it as {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Write {{argument}} as {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Use one filter chain, with its filters separated by commas.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Remove the second {{argument}}. Use one filter chain, with its filters separated by commas.",
+  "transcoding.refusal.expertStreams":
+    "Metadata options in the audio arguments must name audio streams, as in -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} must name audio streams, as in -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Name the video encoder with -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Replace {{argument}} with an encoder. To keep the stream as it is, leave the arguments empty.",
   "transcoding.refusal.formatNotOffered":
     "That format is not offered for this encoder.",
   "transcoding.refusal.hardwareNotOffered":

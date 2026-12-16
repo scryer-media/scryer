@@ -16143,6 +16143,48 @@ const ro: LocaleDictionary = {
     "Aceste setări expert aparțin celuilalt codificator.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} are o valoare nepermisă.",
+  "transcoding.refusal.expertArguments":
+    "Aceste argumente ffmpeg nu se potrivesc cu acest profil. Verificați că numesc encoderul profilului.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Argumentele numesc {{argument}}, care nu este encoderul acestui profil. Numiți encoderul profilului cu -c:v.",
+  "transcoding.refusal.expertText":
+    "Argumentele ffmpeg nu pot fi citite. Închideți toate ghilimelele și nu terminați cu o bară oblică inversă.",
+  "transcoding.refusal.expertTextNamed":
+    "Argumentele ffmpeg nu pot fi citite la {{argument}}. Închideți toate ghilimelele și nu terminați cu o bară oblică inversă.",
+  "transcoding.refusal.expertTooLong":
+    "Argumentele ffmpeg sunt prea lungi. Scurtați-le.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Argumentul care începe cu {{argument}} este prea lung. Scurtați-l.",
+  "transcoding.refusal.expertWord":
+    "Eliminați cuvântul în plus. Fiecare cuvânt trebuie să fie o opțiune sau valoarea ei, deoarece Scryer scrie singur ieșirea.",
+  "transcoding.refusal.expertWordNamed":
+    "Eliminați {{argument}}. Fiecare cuvânt trebuie să fie o opțiune sau valoarea ei, deoarece Scryer scrie singur ieșirea.",
+  "transcoding.refusal.expertOption":
+    "Eliminați opțiunea pe care Scryer o setează singur sau care trece dincolo de codare.",
+  "transcoding.refusal.expertOptionNamed":
+    "Eliminați {{argument}}. Scryer o setează singur, sau trece dincolo de codare.",
+  "transcoding.refusal.expertNoValue":
+    "O opțiune nu are valoare. Dați-i una sau eliminați-o.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Dați o valoare pentru {{argument}} sau eliminați opțiunea.",
+  "transcoding.refusal.expertSpelling":
+    "Numiți encoderul cu -c:v sau -c:a, iar filtrele cu -vf sau -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Scrieți {{argument}} în forma acceptată: -c:v și -vf pentru video, -c:a și -af pentru audio.",
+  "transcoding.refusal.expertSpellingAs": "Scrieți-o ca {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Scrieți {{argument}} ca {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Folosiți un singur lanț de filtre, cu filtrele separate prin virgule.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Eliminați al doilea {{argument}}. Folosiți un singur lanț de filtre, cu filtrele separate prin virgule.",
+  "transcoding.refusal.expertStreams":
+    "Opțiunile de metadate din argumentele audio trebuie să numească fluxuri audio, ca în -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} trebuie să numească fluxuri audio, ca în -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Numiți encoderul video cu -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Înlocuiți {{argument}} cu un encoder. Pentru a păstra fluxul așa cum este, lăsați argumentele goale.",
   "transcoding.refusal.formatNotOffered":
     "Acel format nu este oferit pentru acest codificator.",
   "transcoding.refusal.hardwareNotOffered":

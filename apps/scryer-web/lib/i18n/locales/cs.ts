@@ -15636,6 +15636,48 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Tato expertní nastavení patří k jinému kodéru.",
   "transcoding.refusal.expertValueInvalid": "{{field}} má nepovolenou hodnotu.",
+  "transcoding.refusal.expertArguments":
+    "Tyto argumenty ffmpeg neodpovídají tomuto profilu. Zkontrolujte, že uvádějí kodér profilu.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Argumenty uvádějí {{argument}}, což není kodér tohoto profilu. Uveďte kodér profilu pomocí -c:v.",
+  "transcoding.refusal.expertText":
+    "Argumenty ffmpeg nelze přečíst. Uzavřete všechny uvozovky a nekončete zpětným lomítkem.",
+  "transcoding.refusal.expertTextNamed":
+    "Argumenty ffmpeg nelze přečíst u {{argument}}. Uzavřete všechny uvozovky a nekončete zpětným lomítkem.",
+  "transcoding.refusal.expertTooLong":
+    "Argumenty ffmpeg jsou příliš dlouhé. Zkraťte je.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Argument začínající {{argument}} je příliš dlouhý. Zkraťte ho.",
+  "transcoding.refusal.expertWord":
+    "Odeberte přebytečné slovo. Každé slovo musí být volba nebo její hodnota, protože výstup zapisuje Scryer sám.",
+  "transcoding.refusal.expertWordNamed":
+    "Odeberte {{argument}}. Každé slovo musí být volba nebo její hodnota, protože výstup zapisuje Scryer sám.",
+  "transcoding.refusal.expertOption":
+    "Odeberte volbu, kterou Scryer nastavuje sám nebo která zasahuje mimo kódování.",
+  "transcoding.refusal.expertOptionNamed":
+    "Odeberte {{argument}}. Scryer tuto volbu nastavuje sám, nebo zasahuje mimo kódování.",
+  "transcoding.refusal.expertNoValue":
+    "Volba nemá hodnotu. Zadejte ji, nebo volbu odeberte.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Zadejte hodnotu pro {{argument}}, nebo volbu odeberte.",
+  "transcoding.refusal.expertSpelling":
+    "Kodér uveďte pomocí -c:v nebo -c:a a filtry pomocí -vf nebo -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Zapište {{argument}} v přijímaném tvaru: -c:v a -vf pro video, -c:a a -af pro zvuk.",
+  "transcoding.refusal.expertSpellingAs": "Zapište to jako {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Zapište {{argument}} jako {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Použijte jeden řetězec filtrů a filtry v něm oddělte čárkami.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Odeberte druhé {{argument}}. Použijte jeden řetězec filtrů a filtry v něm oddělte čárkami.",
+  "transcoding.refusal.expertStreams":
+    "Volby metadat ve zvukových argumentech musí uvádět zvukové stopy, například -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} musí uvádět zvukové stopy, například -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Uveďte kodér videa pomocí -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Nahraďte {{argument}} kodérem. Chcete-li stopu ponechat beze změny, nechte argumenty prázdné.",
   "transcoding.refusal.formatNotOffered":
     "Tento formát není pro tento kodér k dispozici.",
   "transcoding.refusal.hardwareNotOffered":

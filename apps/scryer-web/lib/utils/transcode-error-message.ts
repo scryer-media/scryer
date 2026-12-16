@@ -11,12 +11,58 @@ export const TRANSCODE_DISABLED_BY_ENVIRONMENT =
   "TRANSCODE_DISABLED_BY_ENVIRONMENT";
 
 /**
+ * An Expert profile's ffmpeg arguments refused, by the server's reason (the
+ * transcode worker's guard names them `GUARD_EXPERT_*`). Renaming a reason is
+ * a change to its line here. Each key has a `Named` form that shows the
+ * `argument` fact, and the spelling refusal has `As` and `NamedAs` forms that
+ * also show the `accepted` fact.
+ */
+export const TRANSCODE_EXPERT_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  GUARD_EXPERT_ARGUMENTS: "transcoding.refusal.expertArguments",
+  GUARD_EXPERT_TEXT: "transcoding.refusal.expertText",
+  GUARD_EXPERT_TOO_LONG: "transcoding.refusal.expertTooLong",
+  GUARD_EXPERT_WORD: "transcoding.refusal.expertWord",
+  GUARD_EXPERT_OPTION: "transcoding.refusal.expertOption",
+  GUARD_EXPERT_NO_VALUE: "transcoding.refusal.expertNoValue",
+  GUARD_EXPERT_SPELLING: "transcoding.refusal.expertSpelling",
+  GUARD_EXPERT_FILTERS: "transcoding.refusal.expertFilters",
+  GUARD_EXPERT_STREAMS: "transcoding.refusal.expertStreams",
+  GUARD_EXPERT_ENCODER: "transcoding.refusal.expertEncoder",
+};
+
+/** The Expert refusal whose copy can also name the accepted spelling. */
+const EXPERT_SPELLING_KEY = "transcoding.refusal.expertSpelling";
+
+/**
+ * An Expert arguments refusal in the viewer's language, naming the argument
+ * at fault and, for a spelling, the accepted one, when the server sent them.
+ * Null for a reason that is not an Expert arguments refusal.
+ */
+export function transcodeExpertRefusalMessage(
+  reason: string,
+  facts: { argument?: unknown; accepted?: unknown },
+  t: Translate,
+): string | null {
+  if (!Object.hasOwn(TRANSCODE_EXPERT_REFUSAL_KEYS, reason)) return null;
+  const key = TRANSCODE_EXPERT_REFUSAL_KEYS[reason];
+  const text = (value: unknown) =>
+    typeof value === "string" && value !== "" ? value : null;
+  const argument = text(facts.argument);
+  const accepted = key === EXPERT_SPELLING_KEY ? text(facts.accepted) : null;
+  return t(`${key}${argument ? "Named" : ""}${accepted ? "As" : ""}`, {
+    argument: argument ?? "",
+    accepted: accepted ?? "",
+  });
+}
+
+/**
  * Transcoding refusals the server names with `extensions.reason`
  * (`crates/scryer-application/src/transcode_profiles/refusal.rs`,
  * `transcoding/refusal.rs` and `transcoding/workers/refusal.rs`). Each is said
  * in the viewer's language; any other failure shows the server's sentence.
  */
 export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  ...TRANSCODE_EXPERT_REFUSAL_KEYS,
   TRANSCODE_PROFILE_NAME_REQUIRED: "transcoding.refusal.nameRequired",
   TRANSCODE_PROFILE_NAME_TOO_LONG: "transcoding.refusal.nameTooLong",
   TRANSCODE_PROFILE_NAME_TAKEN: "transcoding.refusal.profileNameTaken",
@@ -353,6 +399,12 @@ export function transcodeErrorMessage(
     return userFacingGraphQlErrorMessage(error, fallback, t);
   }
   const key = TRANSCODE_REFUSAL_KEYS[refusal.reason];
+  const expert = transcodeExpertRefusalMessage(
+    refusal.reason,
+    refusal.facts,
+    t,
+  );
+  if (expert !== null) return expert;
   const { field, windowIndex, maxWindows, maxWorkers } = refusal.facts;
   if (FIELD_REASONS.has(refusal.reason)) {
     return t(key, {
@@ -1069,6 +1121,10 @@ export function transcodeJobReasonMessage(
       return parts.join(" ");
     }
     default:
-      return null;
+      return transcodeExpertRefusalMessage(
+        code,
+        { argument: fact("argument"), accepted: fact("accepted") },
+        t,
+      );
   }
 }

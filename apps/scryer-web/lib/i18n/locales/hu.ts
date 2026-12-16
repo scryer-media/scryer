@@ -15853,6 +15853,49 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Ezek a szakértői beállítások a másik kódolóhoz tartoznak.",
   "transcoding.refusal.expertValueInvalid": "{{field}}: nem megengedett érték.",
+  "transcoding.refusal.expertArguments":
+    "Ezek az ffmpeg-argumentumok nem illenek ehhez a profilhoz. Ellenőrizze, hogy a profil kódolóját nevezik-e meg.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Az argumentumok a(z) {{argument}} kódolót nevezik meg, de ez nem ennek a profilnak a kódolója. Nevezze meg a profil kódolóját a -c:v opcióval.",
+  "transcoding.refusal.expertText":
+    "Az ffmpeg-argumentumok nem olvashatók. Zárjon le minden idézőjelet, és ne fordított perjellel fejezze be.",
+  "transcoding.refusal.expertTextNamed":
+    "Az ffmpeg-argumentumok nem olvashatók ennél: {{argument}}. Zárjon le minden idézőjelet, és ne fordított perjellel fejezze be.",
+  "transcoding.refusal.expertTooLong":
+    "Az ffmpeg-argumentumok túl hosszúak. Rövidítse le őket.",
+  "transcoding.refusal.expertTooLongNamed":
+    "A(z) {{argument}} kezdetű argumentum túl hosszú. Rövidítse le.",
+  "transcoding.refusal.expertWord":
+    "Távolítsa el a felesleges szót. Minden szó opció vagy annak értéke legyen, mert a kimenetet a Scryer maga írja.",
+  "transcoding.refusal.expertWordNamed":
+    "Távolítsa el ezt: {{argument}}. Minden szó opció vagy annak értéke legyen, mert a kimenetet a Scryer maga írja.",
+  "transcoding.refusal.expertOption":
+    "Távolítsa el az opciót, amelyet a Scryer maga állít be, vagy amely túlnyúlik a kódoláson.",
+  "transcoding.refusal.expertOptionNamed":
+    "Távolítsa el ezt: {{argument}}. A Scryer maga állítja be, vagy túlnyúlik a kódoláson.",
+  "transcoding.refusal.expertNoValue":
+    "Egy opciónak nincs értéke. Adjon meg egyet, vagy távolítsa el.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Adjon értéket ennek: {{argument}}, vagy távolítsa el.",
+  "transcoding.refusal.expertSpelling":
+    "A kódolót a -c:v vagy -c:a, a szűrőket a -vf vagy -af opcióval nevezze meg.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Írja a(z) {{argument}} opciót az elfogadott formában: -c:v és -vf a videóhoz, -c:a és -af a hanghoz.",
+  "transcoding.refusal.expertSpellingAs": "Írja így: {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "A(z) {{argument}} helyett írja ezt: {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Egyetlen szűrőláncot használjon, a szűrőket vesszővel elválasztva.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Távolítsa el a második {{argument}} opciót. Egyetlen szűrőláncot használjon, a szűrőket vesszővel elválasztva.",
+  "transcoding.refusal.expertStreams":
+    "A hangargumentumok metaadat-opcióinak hangfolyamokat kell megnevezniük, például -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "A(z) {{argument}} opciónak hangfolyamokat kell megneveznie, például -metadata:s:a.",
+  "transcoding.refusal.expertEncoder":
+    "Nevezze meg a videókódolót a -c:v opcióval.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Cserélje a(z) {{argument}} értéket egy kódolóra. Ha a folyamot változatlanul szeretné megtartani, hagyja üresen az argumentumokat.",
   "transcoding.refusal.formatNotOffered":
     "Ez a formátum nem választható ennél a kódolónál.",
   "transcoding.refusal.hardwareNotOffered":

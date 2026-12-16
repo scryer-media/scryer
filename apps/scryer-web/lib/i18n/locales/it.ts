@@ -16043,6 +16043,48 @@ const it: LocaleDictionary = {
     "Queste impostazioni esperte appartengono all’altro encoder.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} ha un valore non consentito.",
+  "transcoding.refusal.expertArguments":
+    "Questi argomenti ffmpeg non si adattano a questo profilo. Verifica che indichino l’encoder del profilo.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Gli argomenti indicano {{argument}}, che non è l’encoder di questo profilo. Indica l’encoder del profilo con -c:v.",
+  "transcoding.refusal.expertText":
+    "Gli argomenti ffmpeg non si possono leggere. Chiudi tutte le virgolette e non terminare con una barra rovesciata.",
+  "transcoding.refusal.expertTextNamed":
+    "Gli argomenti ffmpeg non si possono leggere in {{argument}}. Chiudi tutte le virgolette e non terminare con una barra rovesciata.",
+  "transcoding.refusal.expertTooLong":
+    "Gli argomenti ffmpeg sono troppo lunghi. Accorciali.",
+  "transcoding.refusal.expertTooLongNamed":
+    "L’argomento che inizia con {{argument}} è troppo lungo. Accorcialo.",
+  "transcoding.refusal.expertWord":
+    "Rimuovi la parola in più. Ogni parola deve essere un’opzione o il suo valore, perché Scryer scrive l’output da sé.",
+  "transcoding.refusal.expertWordNamed":
+    "Rimuovi {{argument}}. Ogni parola deve essere un’opzione o il suo valore, perché Scryer scrive l’output da sé.",
+  "transcoding.refusal.expertOption":
+    "Rimuovi l’opzione che Scryer imposta da sé o che va oltre la codifica.",
+  "transcoding.refusal.expertOptionNamed":
+    "Rimuovi {{argument}}. Scryer la imposta da sé, oppure va oltre la codifica.",
+  "transcoding.refusal.expertNoValue":
+    "A un’opzione manca il valore. Assegnagliene uno o rimuovila.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Assegna un valore a {{argument}} o rimuovila.",
+  "transcoding.refusal.expertSpelling":
+    "Indica l’encoder con -c:v o -c:a e i filtri con -vf o -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Scrivi {{argument}} nella forma accettata: -c:v e -vf per il video, -c:a e -af per l’audio.",
+  "transcoding.refusal.expertSpellingAs": "Scrivilo come {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Scrivi {{argument}} come {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Usa una sola catena di filtri, con i filtri separati da virgole.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Rimuovi il secondo {{argument}}. Usa una sola catena di filtri, con i filtri separati da virgole.",
+  "transcoding.refusal.expertStreams":
+    "Le opzioni dei metadati negli argomenti audio devono indicare flussi audio, come in -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} deve indicare flussi audio, come in -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Indica l’encoder video con -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Sostituisci {{argument}} con un encoder. Per lasciare il flusso com’è, lascia vuoti gli argomenti.",
   "transcoding.refusal.formatNotOffered":
     "Questo formato non è disponibile per questo encoder.",
   "transcoding.refusal.hardwareNotOffered":

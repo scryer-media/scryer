@@ -15786,6 +15786,48 @@ const fi: LocaleDictionary = {
     "Nämä asiantuntija-asetukset kuuluvat toiselle kooderille.",
   "transcoding.refusal.expertValueInvalid":
     "Kentällä {{field}} on arvo, joka ei ole sallittu.",
+  "transcoding.refusal.expertArguments":
+    "Nämä ffmpeg-argumentit eivät sovi tähän profiiliin. Tarkista, että ne nimeävät profiilin enkooderin.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Argumentit nimeävät {{argument}}, joka ei ole tämän profiilin enkooderi. Nimeä profiilin enkooderi valinnalla -c:v.",
+  "transcoding.refusal.expertText":
+    "ffmpeg-argumentteja ei voi lukea. Sulje kaikki lainausmerkit äläkä päätä kenoviivaan.",
+  "transcoding.refusal.expertTextNamed":
+    "ffmpeg-argumentteja ei voi lukea kohdassa {{argument}}. Sulje kaikki lainausmerkit äläkä päätä kenoviivaan.",
+  "transcoding.refusal.expertTooLong":
+    "ffmpeg-argumentit ovat liian pitkät. Lyhennä niitä.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Argumentti, joka alkaa {{argument}}, on liian pitkä. Lyhennä sitä.",
+  "transcoding.refusal.expertWord":
+    "Poista ylimääräinen sana. Jokaisen sanan on oltava valinta tai sen arvo, koska Scryer kirjoittaa tulosteen itse.",
+  "transcoding.refusal.expertWordNamed":
+    "Poista {{argument}}. Jokaisen sanan on oltava valinta tai sen arvo, koska Scryer kirjoittaa tulosteen itse.",
+  "transcoding.refusal.expertOption":
+    "Poista valinta, jonka Scryer asettaa itse tai joka ulottuu koodauksen ulkopuolelle.",
+  "transcoding.refusal.expertOptionNamed":
+    "Poista {{argument}}. Scryer asettaa sen itse, tai se ulottuu koodauksen ulkopuolelle.",
+  "transcoding.refusal.expertNoValue":
+    "Valinnalta puuttuu arvo. Anna sille arvo tai poista se.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Anna valinnalle {{argument}} arvo tai poista se.",
+  "transcoding.refusal.expertSpelling":
+    "Nimeä enkooderi valinnalla -c:v tai -c:a ja suodattimet valinnalla -vf tai -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Kirjoita {{argument}} hyväksytyssä muodossa: -c:v ja -vf videolle, -c:a ja -af äänelle.",
+  "transcoding.refusal.expertSpellingAs": "Kirjoita se muodossa {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Kirjoita {{argument}} muodossa {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Käytä yhtä suodatinketjua ja erota suodattimet pilkuilla.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Poista toinen {{argument}}. Käytä yhtä suodatinketjua ja erota suodattimet pilkuilla.",
+  "transcoding.refusal.expertStreams":
+    "Ääniargumenttien metatietovalintojen on nimettävä äänivirrat, kuten -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "Valinnan {{argument}} on nimettävä äänivirrat, kuten -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Nimeä videoenkooderi valinnalla -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Korvaa {{argument}} enkooderilla. Jos haluat pitää virran ennallaan, jätä argumentit tyhjiksi.",
   "transcoding.refusal.formatNotOffered":
     "Tätä muotoa ei tarjota tälle kooderille.",
   "transcoding.refusal.hardwareNotOffered":

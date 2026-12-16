@@ -15822,6 +15822,49 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "これらのエキスパート設定はもう一方のエンコーダー用です。",
   "transcoding.refusal.expertValueInvalid": "{{field}} の値は使用できません。",
+  "transcoding.refusal.expertArguments":
+    "この ffmpeg 引数はこのプロファイルに合いません。プロファイルのエンコーダーを指定しているか確認してください。",
+  "transcoding.refusal.expertArgumentsNamed":
+    "引数が指定している {{argument}} はこのプロファイルのエンコーダーではありません。-c:v でプロファイルのエンコーダーを指定してください。",
+  "transcoding.refusal.expertText":
+    "ffmpeg 引数を読み取れません。引用符をすべて閉じ、末尾をバックスラッシュにしないでください。",
+  "transcoding.refusal.expertTextNamed":
+    "ffmpeg 引数を {{argument}} の位置で読み取れません。引用符をすべて閉じ、末尾をバックスラッシュにしないでください。",
+  "transcoding.refusal.expertTooLong":
+    "ffmpeg 引数が長すぎます。短くしてください。",
+  "transcoding.refusal.expertTooLongNamed":
+    "{{argument}} で始まる引数が長すぎます。短くしてください。",
+  "transcoding.refusal.expertWord":
+    "余分な語を削除してください。出力は Scryer が書き込むため、各語はオプションかその値である必要があります。",
+  "transcoding.refusal.expertWordNamed":
+    "{{argument}} を削除してください。出力は Scryer が書き込むため、各語はオプションかその値である必要があります。",
+  "transcoding.refusal.expertOption":
+    "Scryer が自分で設定するオプション、またはエンコードの範囲を超えるオプションを削除してください。",
+  "transcoding.refusal.expertOptionNamed":
+    "{{argument}} を削除してください。Scryer が自分で設定するか、エンコードの範囲を超えるオプションです。",
+  "transcoding.refusal.expertNoValue":
+    "値のないオプションがあります。値を指定するか、削除してください。",
+  "transcoding.refusal.expertNoValueNamed":
+    "{{argument}} に値を指定するか、削除してください。",
+  "transcoding.refusal.expertSpelling":
+    "エンコーダーは -c:v または -c:a で、フィルターは -vf または -af で指定してください。",
+  "transcoding.refusal.expertSpellingNamed":
+    "{{argument}} は使用できる形式で書いてください。映像は -c:v と -vf、音声は -c:a と -af です。",
+  "transcoding.refusal.expertSpellingAs": "{{accepted}} と書いてください。",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "{{argument}} は {{accepted}} と書いてください。",
+  "transcoding.refusal.expertFilters":
+    "フィルターチェーンは 1 つにし、フィルターはカンマで区切ってください。",
+  "transcoding.refusal.expertFiltersNamed":
+    "2 つ目の {{argument}} を削除してください。フィルターチェーンは 1 つにし、フィルターはカンマで区切ってください。",
+  "transcoding.refusal.expertStreams":
+    "音声引数のメタデータオプションは、-metadata:s:a のように音声ストリームを指定する必要があります。",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} は、-metadata:s:a のように音声ストリームを指定する必要があります。",
+  "transcoding.refusal.expertEncoder":
+    "映像エンコーダーを -c:v で指定してください。",
+  "transcoding.refusal.expertEncoderNamed":
+    "{{argument}} をエンコーダーに置き換えてください。ストリームをそのまま残すには、引数を空にしてください。",
   "transcoding.refusal.formatNotOffered":
     "その形式はこのエンコーダーでは選べません。",
   "transcoding.refusal.hardwareNotOffered":

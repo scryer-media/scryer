@@ -15825,6 +15825,48 @@ const da: LocaleDictionary = {
     "Disse ekspertindstillinger hører til den anden encoder.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} har en værdi, der ikke er tilladt.",
+  "transcoding.refusal.expertArguments":
+    "Disse ffmpeg-argumenter passer ikke til denne profil. Kontrollér, at de angiver profilens encoder.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Argumenterne angiver {{argument}}, som ikke er denne profils encoder. Angiv profilens encoder med -c:v.",
+  "transcoding.refusal.expertText":
+    "ffmpeg-argumenterne kan ikke læses. Luk alle anførselstegn, og slut ikke med en omvendt skråstreg.",
+  "transcoding.refusal.expertTextNamed":
+    "ffmpeg-argumenterne kan ikke læses ved {{argument}}. Luk alle anførselstegn, og slut ikke med en omvendt skråstreg.",
+  "transcoding.refusal.expertTooLong":
+    "ffmpeg-argumenterne er for lange. Gør dem kortere.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Argumentet, der begynder med {{argument}}, er for langt. Gør det kortere.",
+  "transcoding.refusal.expertWord":
+    "Fjern det overskydende ord. Hvert ord skal være en indstilling eller dens værdi, fordi Scryer selv skriver outputtet.",
+  "transcoding.refusal.expertWordNamed":
+    "Fjern {{argument}}. Hvert ord skal være en indstilling eller dens værdi, fordi Scryer selv skriver outputtet.",
+  "transcoding.refusal.expertOption":
+    "Fjern den indstilling, som Scryer selv sætter, eller som rækker ud over kodningen.",
+  "transcoding.refusal.expertOptionNamed":
+    "Fjern {{argument}}. Scryer sætter den selv, eller den rækker ud over kodningen.",
+  "transcoding.refusal.expertNoValue":
+    "En indstilling mangler en værdi. Giv den en, eller fjern den.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Giv {{argument}} en værdi, eller fjern den.",
+  "transcoding.refusal.expertSpelling":
+    "Angiv encoderen med -c:v eller -c:a og filtrene med -vf eller -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Skriv {{argument}} i den godkendte form: -c:v og -vf til video, -c:a og -af til lyd.",
+  "transcoding.refusal.expertSpellingAs": "Skriv det som {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Skriv {{argument}} som {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Brug én filterkæde med filtrene adskilt af kommaer.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Fjern det andet {{argument}}. Brug én filterkæde med filtrene adskilt af kommaer.",
+  "transcoding.refusal.expertStreams":
+    "Metadataindstillinger i lydargumenterne skal angive lydstreams, som i -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} skal angive lydstreams, som i -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Angiv videoencoderen med -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Erstat {{argument}} med en encoder. Lad argumenterne være tomme for at beholde streamen, som den er.",
   "transcoding.refusal.formatNotOffered":
     "Det format tilbydes ikke for denne encoder.",
   "transcoding.refusal.hardwareNotOffered":
