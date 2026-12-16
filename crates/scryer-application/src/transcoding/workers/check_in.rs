@@ -231,6 +231,11 @@ pub struct WorkerCheckIn {
     /// probe them, whose listed depths stand instead.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub proven_depths: Option<std::collections::BTreeMap<String, Vec<u8>>>,
+    /// The hardware encoders, by ffmpeg name, whose constant-quality mode
+    /// encoded in the worker's own probe; for an encoder probed on several
+    /// devices, only one that did so on every device.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub proven_quality: Vec<String>,
 }
 
 impl WorkerCheckIn {
@@ -255,6 +260,7 @@ impl WorkerCheckIn {
                 MAX_HARDWARE_ENCODERS,
                 short_name,
             ),
+            proven_quality: clean_list(self.proven_quality, MAX_HARDWARE_ENCODERS, short_name),
             health_problems: clean_list(self.health_problems, MAX_PROBLEMS, health_code),
             pass_fields: scryer_transcode_command::fields::ALL
                 .iter()

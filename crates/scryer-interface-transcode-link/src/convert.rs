@@ -77,7 +77,25 @@ pub fn check_in(value: &CheckIn) -> WorkerCheckIn {
         parked_total: live.parked_total,
         pass_fields: value.pass_fields.clone(),
         proven_depths: proven_depths(&value.hardware.encoder_depths),
+        proven_quality: proven_quality(&value.hardware.encoder_depths),
     }
+}
+
+/// The hardware encoders whose constant-quality probe encoded; for one
+/// probed on several devices, only one that did so on every device, since
+/// the job does not choose the device.
+fn proven_quality(probed: &[checkin::EncoderDepths]) -> Vec<String> {
+    let mut proven: Vec<String> = Vec::new();
+    for entry in probed {
+        let every = probed
+            .iter()
+            .filter(|other| other.encoder == entry.encoder)
+            .all(|other| other.constant_quality);
+        if every && !proven.contains(&entry.encoder) {
+            proven.push(entry.encoder.clone());
+        }
+    }
+    proven
 }
 
 /// The depths each hardware encoder wrote in the worker's probe; for one
@@ -270,5 +288,38 @@ pub(crate) fn ffmpeg_source(source: checkin::FfmpegSource) -> FfmpegSource {
         checkin::FfmpegSource::Path => FfmpegSource::Path,
         checkin::FfmpegSource::Jellyfin => FfmpegSource::Jellyfin,
         checkin::FfmpegSource::Unknown => FfmpegSource::Unknown,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use scryer_transcode_link::checkin::{EncoderDepths, ProbeFailure};
+    use scryer_transcode_link::messages::HwFamily;
+
+    fn probed(encoder: &str, device: &str, constant_quality: bool) -> EncoderDepths {
+        EncoderDepths {
+            encoder: encoder.into(),
+            family: HwFamily::of_encoder(encoder).unwrap(),
+            device: Some(device.into()),
+            bit_depths: vec![8, 10],
+            ten_bit_failure: None,
+            constant_quality,
+            quality_failure: (!constant_quality).then_some(ProbeFailure::ExitedNonZero),
+        }
+    }
+
+    /// An encoder counts as proven in constant quality only where it encoded
+    /// that way on every device it was probed on.
+    #[test]
+    fn constant_quality_is_proven_only_on_every_device() {
+        let proven = super::proven_quality(&[
+            probed("hevc_vaapi", "gpu0", true),
+            probed("hevc_vaapi", "gpu1", false),
+            probed("hevc_qsv", "gpu0", true),
+            probed("hevc_qsv", "gpu1", true),
+            probed("av1_qsv", "gpu0", false),
+        ]);
+        assert_eq!(proven, ["hevc_qsv"]);
+        assert!(super::proven_quality(&[]).is_empty());
     }
 }

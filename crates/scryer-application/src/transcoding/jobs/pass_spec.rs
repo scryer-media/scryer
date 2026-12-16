@@ -283,7 +283,7 @@ fn source_format(value: PlannedSourceFormat) -> command::SourceFormat {
     }
 }
 
-fn pass_encoder(value: PlannedEncoder) -> command::VideoEncoder {
+pub(crate) fn pass_encoder(value: PlannedEncoder) -> command::VideoEncoder {
     match value {
         PlannedEncoder::SvtAv1 => command::VideoEncoder::SvtAv1,
         PlannedEncoder::Aom => command::VideoEncoder::Aom,
