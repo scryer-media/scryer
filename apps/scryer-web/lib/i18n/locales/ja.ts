@@ -15776,6 +15776,8 @@ const ja: LocaleDictionary = {
     "元の音声トラックはそのまま残り、{{format}} のステレオトラックが追加されます。",
   "transcoding.expert.argumentsBlank":
     "オンになっていますが引数がありません。ffmpeg の引数を入力するか、オフにしてください。",
+  "transcoding.expert.needsPermission":
+    "エキスパートには {{permission}} 権限が必要です。",
   "transcoding.profile.confirmDiscardTitle":
     "このプロファイルの変更を破棄しますか？",
   "transcoding.profile.confirmDiscardDescription":

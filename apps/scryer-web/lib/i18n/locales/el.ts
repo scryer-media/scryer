@@ -16131,6 +16131,8 @@ const el: LocaleDictionary = {
     "Τα αρχικά κομμάτια ήχου διατηρούνται και προστίθεται ένα στερεοφωνικό κομμάτι σε {{format}}.",
   "transcoding.expert.argumentsBlank":
     "Είναι ενεργοποιημένο χωρίς ορίσματα. Εισαγάγετε τα ορίσματα ffmpeg ή απενεργοποιήστε το.",
+  "transcoding.expert.needsPermission":
+    "Το επίπεδο Για ειδικούς απαιτεί το δικαίωμα {{permission}}.",
   "transcoding.profile.confirmDiscardTitle":
     "Απόρριψη των αλλαγών σε αυτό το προφίλ;",
   "transcoding.profile.confirmDiscardDescription":

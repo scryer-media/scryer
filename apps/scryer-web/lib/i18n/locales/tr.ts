@@ -15534,6 +15534,8 @@ const tr: LocaleDictionary = {
     "Özgün ses parçaları korunur ve {{format}} biçiminde bir stereo parça eklenir.",
   "transcoding.expert.argumentsBlank":
     "Bu, bağımsız değişken olmadan açık. ffmpeg bağımsız değişkenlerini girin veya kapatın.",
+  "transcoding.expert.needsPermission":
+    "Uzman için {{permission}} izni gerekir.",
   "transcoding.profile.confirmDiscardTitle":
     "Bu profildeki değişiklikler atılsın mı?",
   "transcoding.profile.confirmDiscardDescription":

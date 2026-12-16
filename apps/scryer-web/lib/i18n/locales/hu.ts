@@ -15807,6 +15807,8 @@ const hu: LocaleDictionary = {
     "Az eredeti hangsávok megmaradnak, és egy {{format}} formátumú sztereó sáv is hozzáadódik.",
   "transcoding.expert.argumentsBlank":
     "Ez argumentumok nélkül van bekapcsolva. Adja meg az ffmpeg-argumentumait, vagy kapcsolja ki.",
+  "transcoding.expert.needsPermission":
+    "A Szakértő szinthez a(z) {{permission}} jogosultság szükséges.",
   "transcoding.profile.confirmDiscardTitle": "Elveti a profil módosításait?",
   "transcoding.profile.confirmDiscardDescription":
     "A profil nem mentett módosításai elvesznek.",

@@ -15477,6 +15477,8 @@ const en: LocaleDictionary = {
     "The original audio tracks are kept, and a stereo {{format}} track is added.",
   "transcoding.expert.argumentsBlank":
     "This is switched on with no arguments. Enter its ffmpeg arguments, or switch it off.",
+  "transcoding.expert.needsPermission":
+    "Expert needs the {{permission}} permission.",
   "transcoding.profile.confirmDiscardTitle": "Discard changes to this profile?",
   "transcoding.profile.confirmDiscardDescription":
     "Your unsaved changes to this profile will be lost.",

@@ -14212,6 +14212,7 @@ const zh_HK: LocaleDictionary = {
     "保留原有音軌，並加入一條 {{format}} 立體聲音軌。",
   "transcoding.expert.argumentsBlank":
     "已開啟但沒有參數。請輸入 ffmpeg 參數，或將其關閉。",
+  "transcoding.expert.needsPermission": "專家模式需要「{{permission}}」權限。",
   "transcoding.profile.confirmDiscardTitle": "放棄對此配置的變更？",
   "transcoding.profile.confirmDiscardDescription":
     "您對此配置未儲存的變更將會遺失。",

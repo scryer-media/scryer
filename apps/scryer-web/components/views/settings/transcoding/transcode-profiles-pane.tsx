@@ -104,7 +104,14 @@ function UsedBy({ usedBy }: { usedBy: TranscodeProfileRow["usedBy"] }) {
   );
 }
 
-export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
+export function TranscodeProfilesPane({
+  canManage,
+  canManageSystem,
+}: {
+  canManage: boolean;
+  /** Whether the viewer may write Expert ffmpeg arguments. */
+  canManageSystem: boolean;
+}) {
   const t = useTranslate();
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
@@ -374,6 +381,7 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
       {draft ? (
         <TranscodeProfileEditor
           draft={effectiveTranscodeProfileDraft(draft)}
+          canManageSystem={canManageSystem}
           blankArguments={blankArguments}
           encoders={TRANSCODE_ENCODERS.filter(
             (encoder) =>

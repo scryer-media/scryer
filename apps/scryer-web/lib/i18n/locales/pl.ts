@@ -15913,6 +15913,8 @@ const pl: LocaleDictionary = {
     "Oryginalne ścieżki dźwiękowe zostają zachowane i dodawana jest ścieżka stereo w formacie {{format}}.",
   "transcoding.expert.argumentsBlank":
     "Ta część jest włączona bez argumentów. Wpisz jej argumenty ffmpeg albo ją wyłącz.",
+  "transcoding.expert.needsPermission":
+    "Poziom Ekspercki wymaga uprawnienia {{permission}}.",
   "transcoding.profile.confirmDiscardTitle": "Odrzucić zmiany w tym profilu?",
   "transcoding.profile.confirmDiscardDescription":
     "Niezapisane zmiany w tym profilu zostaną utracone.",

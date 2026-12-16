@@ -15801,6 +15801,8 @@ const sr: LocaleDictionary = {
     "Оригинални звучни записи се задржавају и додаје се стерео запис у {{format}}.",
   "transcoding.expert.argumentsBlank":
     "Укључено је без аргумената. Унесите ffmpeg аргументе или га искључите.",
+  "transcoding.expert.needsPermission":
+    "За ниво Стручно потребна је дозвола {{permission}}.",
   "transcoding.profile.confirmDiscardTitle": "Одбацити измене овог профила?",
   "transcoding.profile.confirmDiscardDescription":
     "Несачуване измене овог профила биће изгубљене.",

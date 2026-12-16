@@ -15823,6 +15823,8 @@ const uk: LocaleDictionary = {
     "Початкові звукові доріжки зберігаються, і додається стереодоріжка в {{format}}.",
   "transcoding.expert.argumentsBlank":
     "Увімкнено без аргументів. Введіть аргументи ffmpeg або вимкніть.",
+  "transcoding.expert.needsPermission":
+    "Для рівня «Експертний» потрібен дозвіл «{{permission}}».",
   "transcoding.profile.confirmDiscardTitle": "Скасувати зміни цього профілю?",
   "transcoding.profile.confirmDiscardDescription":
     "Незбережені зміни цього профілю буде втрачено.",

@@ -16113,6 +16113,8 @@ const fr: LocaleDictionary = {
     "Les pistes audio d’origine sont conservées et une piste stéréo en {{format}} est ajoutée.",
   "transcoding.expert.argumentsBlank":
     "Cette partie est activée sans arguments. Saisissez ses arguments ffmpeg ou désactivez-la.",
+  "transcoding.expert.needsPermission":
+    "Le niveau Expert nécessite l’autorisation {{permission}}.",
   "transcoding.profile.confirmDiscardTitle":
     "Abandonner les modifications de ce profil ?",
   "transcoding.profile.confirmDiscardDescription":

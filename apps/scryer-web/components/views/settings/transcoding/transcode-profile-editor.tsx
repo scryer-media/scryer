@@ -41,6 +41,7 @@ import {
   offeredOnHardware,
   resolutionsFor,
   simpleGpuNoteKeys,
+  transcodeExpertAccess,
   transcodeExpertInput,
   videoFormatsFor,
   type AudioDraft,
@@ -158,6 +159,7 @@ function ToggleGroup<T extends string>({
   options,
   optionLabel,
   optionHelp,
+  optionRefusal,
   disabled,
   onChange,
 }: {
@@ -167,6 +169,8 @@ function ToggleGroup<T extends string>({
   options: readonly T[];
   optionLabel: (value: T) => string;
   optionHelp: (value: T) => string;
+  /** Why an option cannot be chosen, or null when it can. */
+  optionRefusal?: (value: T) => string | null;
   disabled: boolean;
   onChange: (value: T) => void;
 }) {
@@ -177,28 +181,37 @@ function ToggleGroup<T extends string>({
       aria-label={label}
       className="inline-flex max-w-full flex-wrap gap-1 rounded-md border border-border p-1"
     >
-      {options.map((option) => (
-        <ActionTooltip key={option} content={optionHelp(option)}>
-          <Button
-            id={selectorId(id, option)}
-            type="button"
-            variant={option === value ? "default" : "ghost"}
-            aria-pressed={option === value}
-            aria-describedby={selectorId(id, option, "help")}
-            disabled={disabled}
-            onClick={() => onChange(option)}
+      {options.map((option) => {
+        const refusal = optionRefusal?.(option) ?? null;
+        return (
+          <ActionTooltip
+            key={option}
+            content={refusal ?? optionHelp(option)}
+            // A refused option is disabled; its wrapper takes focus so the
+            // reason can still be read from the keyboard.
+            wrapperTabIndex={refusal ? 0 : undefined}
           >
-            {optionLabel(option)}
-          </Button>
-        </ActionTooltip>
-      ))}
+            <Button
+              id={selectorId(id, option)}
+              type="button"
+              variant={option === value ? "default" : "ghost"}
+              aria-pressed={option === value}
+              aria-describedby={selectorId(id, option, "help")}
+              disabled={disabled || refusal !== null}
+              onClick={() => onChange(option)}
+            >
+              {optionLabel(option)}
+            </Button>
+          </ActionTooltip>
+        );
+      })}
       {options.map((option) => (
         <span
           key={option}
           id={selectorId(id, option, "help")}
           className="sr-only"
         >
-          {optionHelp(option)}
+          {optionRefusal?.(option) ?? optionHelp(option)}
         </span>
       ))}
     </div>
@@ -277,9 +290,10 @@ function FactsBlock({
 
 export function TranscodeProfileEditor({
   draft,
+  canManageSystem,
   blankArguments,
   encoders,
-  disabled,
+  disabled: editorDisabled,
   saving,
   error,
   onChange,
@@ -289,6 +303,8 @@ export function TranscodeProfileEditor({
   onCancel,
 }: {
   draft: TranscodeProfileDraft;
+  /** Whether the viewer may write Expert ffmpeg arguments. */
+  canManageSystem: boolean;
   blankArguments: BlankArguments;
   encoders: readonly TranscodeEncoder[];
   disabled: boolean;
@@ -308,6 +324,9 @@ export function TranscodeProfileEditor({
   const expert = level === "EXPERT";
   const remote = draft.encoder === "REMOTE_WORKER";
   const nameLabel = t("label.name");
+  const expertAccess = transcodeExpertAccess(draft, canManageSystem);
+  // An Expert profile the viewer may not edit: only its level can change.
+  const disabled = editorDisabled || expertAccess.readOnly;
 
   return (
     <TranscodeSectionCard
@@ -410,7 +429,14 @@ export function TranscodeProfileEditor({
                 options={TRANSCODE_LEVELS}
                 optionLabel={(value) => t(`transcoding.level.${value}`)}
                 optionHelp={(value) => t(`transcoding.levelHelp.${value}`)}
-                disabled={disabled}
+                optionRefusal={(value) =>
+                  value === "EXPERT" && !expertAccess.offered
+                    ? t("transcoding.expert.needsPermission", {
+                        permission: t("permissions.MANAGE_SYSTEM_SETTINGS"),
+                      })
+                    : null
+                }
+                disabled={editorDisabled}
                 onChange={(next) => onChange({ level: next })}
               />
             </div>
@@ -512,7 +538,7 @@ export function TranscodeProfileEditor({
                   />
                 )}
               </SwitchPanel>
-              {expert ? (
+              {expert && !expertAccess.readOnly ? (
                 <TranscodeExpertCommand
                   key={draft.id ?? "new"}
                   idPrefix={id("expert")}

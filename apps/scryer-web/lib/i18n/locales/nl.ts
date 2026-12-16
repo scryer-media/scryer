@@ -15849,6 +15849,8 @@ const nl: LocaleDictionary = {
     "De oorspronkelijke audiotracks blijven behouden en er wordt een stereotrack in {{format}} toegevoegd.",
   "transcoding.expert.argumentsBlank":
     "Dit staat aan zonder argumenten. Voer de ffmpeg-argumenten in of zet het uit.",
+  "transcoding.expert.needsPermission":
+    "Expert vereist de machtiging {{permission}}.",
   "transcoding.profile.confirmDiscardTitle":
     "Wijzigingen aan dit profiel negeren?",
   "transcoding.profile.confirmDiscardDescription":

@@ -15738,6 +15738,8 @@ const fi: LocaleDictionary = {
     "Alkuperäiset ääniraidat säilytetään, ja lisätään {{format}}-muotoinen stereoraita.",
   "transcoding.expert.argumentsBlank":
     "Tämä on päällä ilman argumentteja. Anna sen ffmpeg-argumentit tai kytke se pois päältä.",
+  "transcoding.expert.needsPermission":
+    "Asiantuntija vaatii käyttöoikeuden {{permission}}.",
   "transcoding.profile.confirmDiscardTitle":
     "Hylätäänkö tämän profiilin muutokset?",
   "transcoding.profile.confirmDiscardDescription":

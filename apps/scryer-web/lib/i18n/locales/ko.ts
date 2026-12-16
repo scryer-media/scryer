@@ -15386,6 +15386,8 @@ const ko: LocaleDictionary = {
     "원본 오디오 트랙은 유지되고 {{format}} 스테레오 트랙이 추가됩니다.",
   "transcoding.expert.argumentsBlank":
     "인수 없이 켜져 있습니다. ffmpeg 인수를 입력하거나 끄세요.",
+  "transcoding.expert.needsPermission":
+    "전문가 모드에는 {{permission}} 권한이 필요합니다.",
   "transcoding.profile.confirmDiscardTitle":
     "이 프로필의 변경 사항을 버릴까요?",
   "transcoding.profile.confirmDiscardDescription":

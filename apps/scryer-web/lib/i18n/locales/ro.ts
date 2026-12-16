@@ -16095,6 +16095,8 @@ const ro: LocaleDictionary = {
     "Pistele audio originale se păstrează și se adaugă o pistă stereo în {{format}}.",
   "transcoding.expert.argumentsBlank":
     "Este activat fără argumente. Introduceți argumentele ffmpeg sau dezactivați-l.",
+  "transcoding.expert.needsPermission":
+    "Expert necesită permisiunea {{permission}}.",
   "transcoding.profile.confirmDiscardTitle":
     "Renunțați la modificările acestui profil?",
   "transcoding.profile.confirmDiscardDescription":

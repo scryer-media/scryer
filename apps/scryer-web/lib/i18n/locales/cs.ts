@@ -15588,6 +15588,8 @@ const cs: LocaleDictionary = {
     "Původní zvukové stopy zůstanou zachovány a přidá se stereo stopa ve formátu {{format}}.",
   "transcoding.expert.argumentsBlank":
     "Tato část je zapnutá, ale nemá žádné argumenty. Zadejte argumenty ffmpeg, nebo ji vypněte.",
+  "transcoding.expert.needsPermission":
+    "Úroveň Expertní vyžaduje oprávnění {{permission}}.",
   "transcoding.profile.confirmDiscardTitle": "Zahodit změny tohoto profilu?",
   "transcoding.profile.confirmDiscardDescription":
     "Vaše neuložené změny tohoto profilu budou ztraceny.",

@@ -15942,6 +15942,8 @@ const ru: LocaleDictionary = {
     "Исходные звуковые дорожки сохраняются, и добавляется стереодорожка в {{format}}.",
   "transcoding.expert.argumentsBlank":
     "Включено без аргументов. Введите аргументы ffmpeg или выключите.",
+  "transcoding.expert.needsPermission":
+    "Для уровня «Эксперт» нужно разрешение «{{permission}}».",
   "transcoding.profile.confirmDiscardTitle":
     "Отменить изменения этого профиля?",
   "transcoding.profile.confirmDiscardDescription":

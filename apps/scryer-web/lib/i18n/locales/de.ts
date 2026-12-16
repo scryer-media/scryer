@@ -15992,6 +15992,8 @@ const de: LocaleDictionary = {
     "Die ursprünglichen Audiospuren bleiben erhalten, und eine Stereospur in {{format}} wird hinzugefügt.",
   "transcoding.expert.argumentsBlank":
     "Dies ist ohne Argumente eingeschaltet. Geben Sie die ffmpeg-Argumente ein, oder schalten Sie es aus.",
+  "transcoding.expert.needsPermission":
+    "Experte erfordert die Berechtigung „{{permission}}“.",
   "transcoding.profile.confirmDiscardTitle":
     "Änderungen an diesem Profil verwerfen?",
   "transcoding.profile.confirmDiscardDescription":

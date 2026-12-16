@@ -420,6 +420,23 @@ export function draftFromTranscodeProfile(
 }
 
 /**
+ * What a viewer may do with Expert. Expert runs the arguments it is given,
+ * so it needs the permission that manages system settings, as SSH hosts do.
+ * Without it Expert is not offered, and an Expert profile opens read-only:
+ * it can still be moved to Simple or Intermediate, or deleted.
+ */
+export function transcodeExpertAccess(
+  draft: Pick<TranscodeProfileDraft, "kind" | "level">,
+  canManageSystem: boolean,
+): { offered: boolean; readOnly: boolean } {
+  return {
+    offered: canManageSystem,
+    readOnly:
+      !canManageSystem && draft.kind === "ENCODE" && draft.level === "EXPERT",
+  };
+}
+
+/**
  * Whether a draft differs from the one the editor opened with. Switching the
  * level and back changes nothing, since the draft keeps every level's values.
  */

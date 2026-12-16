@@ -14194,6 +14194,7 @@ const zh_CN: LocaleDictionary = {
     "保留原始音轨，并添加一条 {{format}} 立体声音轨。",
   "transcoding.expert.argumentsBlank":
     "已开启但没有参数。请输入 ffmpeg 参数，或将其关闭。",
+  "transcoding.expert.needsPermission": "专家模式需要“{{permission}}”权限。",
   "transcoding.profile.confirmDiscardTitle": "放弃对此配置的更改？",
   "transcoding.profile.confirmDiscardDescription":
     "您对此配置未保存的更改将会遗失。",

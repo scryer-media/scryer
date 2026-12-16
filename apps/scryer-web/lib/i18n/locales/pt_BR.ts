@@ -15952,6 +15952,8 @@ const pt_BR: LocaleDictionary = {
     "As faixas de áudio originais são mantidas e uma faixa estéreo em {{format}} é adicionada.",
   "transcoding.expert.argumentsBlank":
     "Está ativado sem argumentos. Insira os argumentos do ffmpeg ou desative-o.",
+  "transcoding.expert.needsPermission":
+    "Especialista exige a permissão {{permission}}.",
   "transcoding.profile.confirmDiscardTitle":
     "Descartar as alterações deste perfil?",
   "transcoding.profile.confirmDiscardDescription":

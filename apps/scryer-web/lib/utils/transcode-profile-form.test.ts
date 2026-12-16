@@ -16,6 +16,7 @@ import {
   sameExpertArguments,
   simpleGpuNoteKeys,
   transcodeDraftChanged,
+  transcodeExpertAccess,
   effectiveTranscodeProfileDraft,
   resolutionsFor,
   transcodeProfileOptionLabel,
@@ -564,5 +565,27 @@ test("a picker names a Remux profile as Remux and an Encode profile by name", ()
   assert.equal(
     transcodeProfileOptionLabel({ name: "Smaller", kind: "ENCODE" }, t),
     "Smaller",
+  );
+});
+
+test("Expert needs the system settings permission", () => {
+  const expert = { kind: "ENCODE" as const, level: "EXPERT" as const };
+  assert.deepEqual(transcodeExpertAccess(expert, true), {
+    offered: true,
+    readOnly: false,
+  });
+  // Without it an Expert profile is shown, not edited.
+  assert.deepEqual(transcodeExpertAccess(expert, false), {
+    offered: false,
+    readOnly: true,
+  });
+  // Moved to another level, it is the viewer's to edit again.
+  assert.deepEqual(
+    transcodeExpertAccess({ ...expert, level: "INTERMEDIATE" }, false),
+    { offered: false, readOnly: false },
+  );
+  assert.equal(
+    transcodeExpertAccess({ kind: "REMUX", level: "EXPERT" }, false).readOnly,
+    false,
   );
 });

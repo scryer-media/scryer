@@ -15827,6 +15827,8 @@ const sv: LocaleDictionary = {
     "De ursprungliga ljudspåren behålls och ett stereospår i {{format}} läggs till.",
   "transcoding.expert.argumentsBlank":
     "Den här är påslagen utan argument. Ange dess ffmpeg-argument eller stäng av den.",
+  "transcoding.expert.needsPermission":
+    "Expert kräver behörigheten {{permission}}.",
   "transcoding.profile.confirmDiscardTitle":
     "Ignorera ändringarna i den här profilen?",
   "transcoding.profile.confirmDiscardDescription":

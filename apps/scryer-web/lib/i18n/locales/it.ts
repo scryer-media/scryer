@@ -15993,6 +15993,8 @@ const it: LocaleDictionary = {
     "Le tracce audio originali vengono mantenute e viene aggiunta una traccia stereo in {{format}}.",
   "transcoding.expert.argumentsBlank":
     "È attivo senza argomenti. Inserisci gli argomenti ffmpeg oppure disattivalo.",
+  "transcoding.expert.needsPermission":
+    "Esperto richiede il permesso {{permission}}.",
   "transcoding.profile.confirmDiscardTitle":
     "Scartare le modifiche a questo profilo?",
   "transcoding.profile.confirmDiscardDescription":

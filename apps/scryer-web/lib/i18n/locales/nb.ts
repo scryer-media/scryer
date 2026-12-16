@@ -15801,6 +15801,8 @@ const nb: LocaleDictionary = {
     "De opprinnelige lydsporene beholdes, og et stereospor i {{format}} legges til.",
   "transcoding.expert.argumentsBlank":
     "Denne er slått på uten argumenter. Skriv inn ffmpeg-argumentene, eller slå den av.",
+  "transcoding.expert.needsPermission":
+    "Ekspert krever tillatelsen {{permission}}.",
   "transcoding.profile.confirmDiscardTitle":
     "Forkaste endringene i denne profilen?",
   "transcoding.profile.confirmDiscardDescription":

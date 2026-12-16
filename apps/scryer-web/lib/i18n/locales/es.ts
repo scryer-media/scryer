@@ -16047,6 +16047,8 @@ const es: LocaleDictionary = {
     "Se conservan las pistas de audio originales y se añade una pista estéreo en {{format}}.",
   "transcoding.expert.argumentsBlank":
     "Está activado sin argumentos. Introduzca sus argumentos de ffmpeg o desactívelo.",
+  "transcoding.expert.needsPermission":
+    "Experto requiere el permiso {{permission}}.",
   "transcoding.profile.confirmDiscardTitle":
     "¿Descartar los cambios de este perfil?",
   "transcoding.profile.confirmDiscardDescription":
