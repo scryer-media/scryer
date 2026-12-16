@@ -1639,9 +1639,11 @@ body {
   display: inline-flex;
   font-size: 0.68rem;
   font-weight: 700;
+  align-self: center;
+  justify-content: center;
   line-height: 1;
-  margin-top: 0.35rem;
-  padding: 0.28rem 0.5rem;
+  margin: 0 0.4rem 0.6rem;
+  padding: 0.3rem 0.7rem;
 }
 .fc-scryer .fc-scryer-day-panel {
   background: var(--fc-scryer-panel-bg);
@@ -1955,10 +1957,10 @@ body {
   }
   .fc-scryer .fc-scryer-more-link {
     font-size: 0.58rem;
-    margin-top: 0.2rem;
+    margin: 0 0.14rem 0.3rem;
     max-width: 100%;
     overflow: hidden;
-    padding: 0.2rem 0.28rem;
+    padding: 0.2rem 0.45rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
