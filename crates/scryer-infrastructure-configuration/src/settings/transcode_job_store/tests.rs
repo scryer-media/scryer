@@ -78,7 +78,6 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
             carry_covers: false,
             videotoolbox_hdr: false,
             variance_boost: false,
-            x265_sao: false,
             hardware_quality: false,
             scryer_ffmpeg: false,
             content: None,

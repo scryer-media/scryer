@@ -639,11 +639,6 @@ pub struct TranscodePlan {
     /// [`note_encoder`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub variance_boost: bool,
-    /// Whether the current run's executor reads the x265 SAO switch the
-    /// tuning table may set: chosen for the run's executor by
-    /// [`note_encoder`].
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub x265_sao: bool,
     /// Whether the current run's hardware encoder takes its constant
     /// quality: chosen for the run's encoder and executor by
     /// [`note_encoder`].
@@ -1253,7 +1248,6 @@ pub fn compose_from(
         carry_covers: false,
         videotoolbox_hdr: false,
         variance_boost: false,
-        x265_sao: false,
         hardware_quality: false,
         scryer_ffmpeg: false,
         content: None,
@@ -1480,7 +1474,6 @@ pub fn note_encoder(
     plan.carry_covers = choices.carry_covers;
     plan.videotoolbox_hdr = choices.videotoolbox_hdr;
     plan.variance_boost = choices.variance_boost;
-    plan.x265_sao = choices.x265_sao;
     plan.hardware_quality = choices.hardware_quality;
     plan.scryer_ffmpeg = choices.scryer_ffmpeg;
     // The note a cover known only as a stream left at planning names it,
@@ -2560,8 +2553,6 @@ pub struct RunChoices {
     /// The executor reads the SVT-AV1 variance boost the tuning table may
     /// set.
     pub variance_boost: bool,
-    /// The executor reads the x265 SAO switch the tuning table may set.
-    pub x265_sao: bool,
     /// The hardware encoder takes its constant quality: the executor's
     /// probe encoded in that mode, and it reads the field (NVENC's `-cq`
     /// needs none).
@@ -2578,7 +2569,6 @@ impl RunChoices {
             carry_covers: plan.carry_covers,
             videotoolbox_hdr: plan.videotoolbox_hdr,
             variance_boost: plan.variance_boost,
-            x265_sao: plan.x265_sao,
             hardware_quality: plan.hardware_quality,
             scryer_ffmpeg: plan.scryer_ffmpeg,
         }
@@ -2610,7 +2600,6 @@ impl RunChoices {
             // An encoder parameter, not a fix of Scryer's build: any
             // executor that reads the field passes it to SVT-AV1.
             variance_boost: reads_field(check_in, fields::VARIANCE_BOOST),
-            x265_sao: reads_field(check_in, fields::SAO),
             // A mode the driver or the platform may not offer
             // (VideoToolbox's `-q:v` is Apple silicon only); the worker's
             // probe encodes in it.
@@ -2771,7 +2760,6 @@ pub fn compose_disc(
         carry_covers: false,
         videotoolbox_hdr: false,
         variance_boost: false,
-        x265_sao: false,
         hardware_quality: false,
         scryer_ffmpeg: false,
         content: None,
@@ -3140,7 +3128,6 @@ mod tests {
                 carry_covers: false,
                 videotoolbox_hdr: false,
                 variance_boost: false,
-                x265_sao: false,
                 hardware_quality: false,
                 scryer_ffmpeg: false,
                 content: None,
@@ -3284,7 +3271,6 @@ mod tests {
             carry_covers: false,
             videotoolbox_hdr: false,
             variance_boost: false,
-            x265_sao: false,
             hardware_quality: false,
             scryer_ffmpeg: false,
             content: None,
@@ -3713,7 +3699,6 @@ mod tests {
             carry_covers: false,
             videotoolbox_hdr: false,
             variance_boost: false,
-            x265_sao: false,
             hardware_quality: false,
             scryer_ffmpeg: false,
             content: None,
@@ -5082,7 +5067,6 @@ mod tests {
             carry_covers: false,
             videotoolbox_hdr: false,
             variance_boost: false,
-            x265_sao: false,
             hardware_quality: false,
             scryer_ffmpeg: false,
             content: None,
@@ -5599,7 +5583,6 @@ mod tests {
                                 });
                                 let choices = RunChoices {
                                     variance_boost: true,
-                                    x265_sao: true,
                                     scryer_ffmpeg,
                                     ..RunChoices::default()
                                 };
@@ -5619,9 +5602,6 @@ mod tests {
                                         vec![TunedSetting::X265Tune {
                                             value: X265TuneValue::Animation,
                                         }]
-                                    }
-                                    (PlannedEncoder::X265, _) => {
-                                        vec![TunedSetting::X265Sao { on: false }]
                                     }
                                     _ => Vec::new(),
                                 };
@@ -5844,7 +5824,6 @@ mod tests {
         }
         let read = RunChoices {
             variance_boost: true,
-            x265_sao: true,
             scryer_ffmpeg: true,
             ..RunChoices::default()
         };
@@ -5856,7 +5835,7 @@ mod tests {
             vec![crate::transcoding::tuning::TunedSetting::SvtAv1Tune {
                 value: crate::transcoding::tuning::SvtAv1TuneValue::VisualQuality,
             }],
-            vec![crate::transcoding::tuning::TunedSetting::X265Sao { on: false }],
+            Vec::new(),
         ];
         assert_eq!(base(&plan), expected);
         // So does a title not found when the job was queued: it is not
@@ -5866,23 +5845,5 @@ mod tests {
         }
         plan.content = None;
         assert_eq!(base(&plan), expected);
-        // An executor that does not read the SAO switch is given the pass
-        // without it.
-        let unread = RunChoices {
-            x265_sao: false,
-            hardware_quality: false,
-            ..read
-        };
-        let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::X265, unread);
-        assert!(tuning.settings.is_empty());
-        assert_eq!(
-            tuning.skipped,
-            vec![TuningSkip {
-                setting: "x265.sao".to_string(),
-                reason: reason::FIELD_NOT_READ.to_string(),
-            }]
-        );
-        note_encoder(&mut plan, None, Some(&executor(Some(1), true)));
-        assert!(RunChoices::settled(&plan).x265_sao);
     }
 }
