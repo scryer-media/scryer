@@ -201,13 +201,12 @@ export function TranscodeExpertCommand({
       </div>
       <pre
         id={selectorId(idPrefix, "command")}
-        aria-live="polite"
-        className="min-h-[3.25rem] border-t border-[var(--scry-border3)] bg-[var(--scry-inset)] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[var(--scry-ink2)] [overflow-wrap:anywhere]"
+        className="m-0 min-h-[3.25rem] border-t border-[var(--scry-border3)] bg-[var(--scry-inset)] p-4 font-mono text-xs leading-[1.7] whitespace-pre-wrap text-[var(--scry-ink2)] [overflow-wrap:anywhere]"
       >
         {preview.state === "loading" ? (
           <LoadingMark className="h-4 w-4" />
         ) : preview.state === "refused" ? (
-          <span role="alert" className="font-sans text-sm text-destructive">
+          <span role="status" className="font-sans text-sm text-destructive">
             {preview.message}
           </span>
         ) : (
@@ -274,23 +273,30 @@ export function TranscodeExpertCommand({
             </Button>
           </>
         )}
-        {test ? (
-          <TestResult id={selectorId(testId, "result")} test={test} />
-        ) : null}
+        {/* Always present, so a result is announced when it arrives. */}
+        <div
+          id={selectorId(testId, "result")}
+          role="status"
+          className={
+            test?.state === "failed" ||
+            (test?.state === "done" && !test.result.passed)
+              ? "basis-full"
+              : undefined
+          }
+        >
+          {test ? <TestResult test={test} /> : null}
+        </div>
       </div>
     </div>
   );
 }
 
-function TestResult({ id, test }: { id: string; test: TestOutcome }) {
+function TestResult({ test }: { test: TestOutcome }) {
   const t = useTranslate();
   if (test.state === "running") return null;
   if (test.state === "done" && test.result.passed) {
     return (
-      <p
-        id={id}
-        className="inline-flex items-center gap-2 text-sm text-[var(--scry-success-text-soft)]"
-      >
+      <p className="inline-flex items-center gap-2 text-sm text-[var(--scry-success-text-soft)]">
         <CircleCheck className="h-4 w-4" />
         {t("transcoding.expert.testPassed", {
           machine: test.machine,
@@ -309,7 +315,7 @@ function TestResult({ id, test }: { id: string; test: TestOutcome }) {
         : t("transcoding.expert.testFailed", { machine: test.machine });
   const output = test.state === "done" ? test.result.errorOutput : null;
   return (
-    <div id={id} role="alert" className="basis-full space-y-2">
+    <div className="space-y-2">
       <p className="inline-flex items-center gap-2 text-sm text-destructive">
         <CircleX className="h-4 w-4" />
         {message}

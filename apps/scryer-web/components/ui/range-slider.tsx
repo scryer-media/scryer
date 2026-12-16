@@ -102,6 +102,8 @@ function RangeSlider({
 type SliderProps = {
   id: string;
   ariaLabel: string;
+  /** What a screen reader says for the value, when the number alone is not enough. */
+  valueText?: string;
   min: number;
   max: number;
   step?: number;
@@ -115,6 +117,7 @@ type SliderProps = {
 function Slider({
   id,
   ariaLabel,
+  valueText,
   min,
   max,
   step = 1,
@@ -134,6 +137,7 @@ function Slider({
         id={id}
         type="range"
         aria-label={ariaLabel}
+        aria-valuetext={valueText}
         min={min}
         max={max}
         step={step}
