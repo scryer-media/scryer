@@ -21,6 +21,7 @@ import {
   overlayProgressQuery,
   overlaysQuery,
   overlayTemplateQuery,
+  overlayTemplateThumbnailsQuery,
   posterPushTargetsQuery,
   previewOverlayTemplateQuery,
   validateOverlayTemplateQuery,
@@ -174,7 +175,9 @@ export function usePosterOverlays() {
       try {
         const result = await client.mutation(document, variables).toPromise();
         if (result.error || !result.data) {
-          showStatus(overlayErrorMessage(result.error, t, t(failureKey)));
+          showStatus(overlayErrorMessage(result.error, t, t(failureKey)), {
+            level: "ERROR",
+          });
           return null;
         }
         const data = result.data as Record<string, unknown>;
@@ -283,7 +286,7 @@ export function usePosterOverlays() {
         false,
       );
       if (saved) {
-        showStatus(t("settings.overlays.settingsSaved"));
+        showStatus(t("settings.overlays.settingsSaved"), { level: "SUCCESS" });
       }
       return saved !== null;
     },
@@ -429,7 +432,7 @@ export function usePosterOverlays() {
       true,
     );
     if (result) {
-      showStatus(t("settings.overlays.rebuildQueued"));
+      showStatus(t("settings.overlays.rebuildQueued"), { level: "SUCCESS" });
     }
   }, [run, showStatus, t]);
 
@@ -454,6 +457,7 @@ export function usePosterOverlays() {
         t("settings.overlays.reverted", {
           count: Number(result.revertAllOverlays ?? 0),
         }),
+        { level: "SUCCESS" },
       );
     }
     return result !== null;
@@ -474,6 +478,7 @@ export function usePosterOverlays() {
             t,
             t("settings.overlays.loadError"),
           ),
+          { level: "ERROR" },
         );
         return null;
       }
@@ -595,6 +600,7 @@ export function usePosterPushTargets(active: boolean) {
               t,
               t("settings.overlays.saveError"),
             ),
+            { level: "ERROR" },
           );
           return;
         }
@@ -605,6 +611,7 @@ export function usePosterPushTargets(active: boolean) {
               server: target.displayName,
             },
           ),
+          { level: "SUCCESS" },
         );
         await reload();
       } finally {
@@ -845,4 +852,67 @@ export function usePosterOverlayPreview(
   }, [client, facet, sample, shape, shuffles, svg, t]);
 
   return { preview: state, shuffle };
+}
+
+/**
+ * Every saved template drawn small with `sample`, by template id, for the
+ * template lists. Read once per change to a template or the sample; a
+ * template that could not be drawn has no entry.
+ */
+export function useOverlayTemplateThumbnails(
+  templates: readonly OverlayTemplate[] | undefined,
+  sample: OverlaySample | null,
+): ReadonlyMap<string, string> {
+  const client = useClient();
+  const [thumbnails, setThumbnails] = React.useState<
+    ReadonlyMap<string, string>
+  >(() => new Map());
+  const templatesKey = (templates ?? [])
+    .map((template) => `${template.id}:${template.contentHash}`)
+    .join("|");
+  const input = React.useMemo(
+    () =>
+      sample && {
+        resolution: sample.resolution,
+        hdr: sample.hdr,
+        audio: sample.audio,
+        audioChannels: sample.audioChannels,
+        edition: sample.edition,
+        seriesStatus: sample.seriesStatus,
+        videoCodec: sample.videoCodec,
+        source: sample.source,
+      },
+    [sample],
+  );
+  React.useEffect(() => {
+    if (!templatesKey || !input) {
+      setThumbnails(new Map());
+      return;
+    }
+    let current = true;
+    void client
+      .query(
+        overlayTemplateThumbnailsQuery,
+        { input },
+        { requestPolicy: "network-only" },
+      )
+      .toPromise()
+      .then((result) => {
+        if (!current) {
+          return;
+        }
+        const drawn = new Map<string, string>();
+        for (const thumbnail of (result.data?.overlayTemplateThumbnails ??
+          []) as { templateId: string; image: string | null }[]) {
+          if (thumbnail.image) {
+            drawn.set(thumbnail.templateId, thumbnail.image);
+          }
+        }
+        setThumbnails(drawn);
+      });
+    return () => {
+      current = false;
+    };
+  }, [client, input, templatesKey]);
+  return thumbnails;
 }

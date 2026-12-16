@@ -721,6 +721,63 @@ impl PreviewOverlayTemplateInput {
     }
 }
 
+/// The sample values to draw the saved templates' list thumbnails with.
+/// Empty or absent values leave that field unset.
+#[derive(InputObject, Default)]
+#[graphql(name = "OverlayTemplateThumbnailsInput")]
+pub struct OverlayTemplateThumbnailsInput {
+    /// A resolution token from `sampleOptions.resolutions`.
+    pub resolution: Option<String>,
+    /// An HDR token from `sampleOptions.hdr`.
+    pub hdr: Option<String>,
+    /// An audio token from `sampleOptions.audio`.
+    pub audio: Option<String>,
+    /// A layout from `sampleOptions.audioChannels`.
+    pub audio_channels: Option<String>,
+    /// Free text, as an edition would appear on a release.
+    pub edition: Option<String>,
+    /// A status token from `sampleOptions.seriesStatus`.
+    pub series_status: Option<String>,
+    /// A codec token from `sampleOptions.videoCodec`.
+    pub video_codec: Option<String>,
+    /// A source token from `sampleOptions.source`.
+    pub source: Option<String>,
+}
+
+impl OverlayTemplateThumbnailsInput {
+    pub fn sample(&self) -> OverlaySampleValues {
+        OverlaySampleValues {
+            resolution: self.resolution.clone(),
+            hdr: self.hdr.clone(),
+            audio: self.audio.clone(),
+            audio_channels: self.audio_channels.clone(),
+            edition: self.edition.clone(),
+            series_status: self.series_status.clone(),
+            video_codec: self.video_codec.clone(),
+            source: self.source.clone(),
+            lifecycle_days_left: None,
+        }
+    }
+}
+
+/// A saved template drawn small for the template lists, or why it could
+/// not be drawn.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "OverlayTemplateThumbnail")]
+pub struct OverlayTemplateThumbnailPayload {
+    /// The template.
+    pub template_id: ID,
+    /// The template's `contentHash` when it was drawn.
+    pub content_hash: String,
+    /// `data:image/webp;base64,...`, the template on a neutral background.
+    /// Null when it could not be drawn.
+    pub image: Option<String>,
+    /// Why it could not be drawn.
+    pub error: Option<String>,
+    /// Stable reason code for `error`.
+    pub error_reason: Option<String>,
+}
+
 /// A rendered template preview, or why it could not be rendered.
 #[derive(SimpleObject, Clone)]
 #[graphql(name = "OverlayTemplatePreview")]

@@ -8629,7 +8629,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flaga",
   "settings.overlays.countdownStyle.bookmark": "Zakładka",
   "settings.overlays.countdownStyle.badge": "Znaczek",
-  "settings.overlays.newCountdownTemplate": "Nowy szablon odliczania",
+  "settings.overlays.customizeCountdown": "Dostosuj",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Ten szablon odliczania już nie istnieje. Wybierz inny.",
   "settings.overlays.renderingTitle": "Renderowanie",
@@ -8645,8 +8645,9 @@ const pl: LocaleDictionary = {
   "settings.overlays.templateName": "Nazwa",
   "settings.overlays.templateNameRequired": "Nadaj szablonowi nazwę.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Wersja formatu szablonu {{version}}. Pola: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Wersja formatu szablonu {{version}}",
+  "settings.overlays.templateFieldsTitle": "Pola",
   "settings.overlays.validate": "Sprawdź szablon",
   "settings.overlays.addBadge": "Dodaj znaczek",
   "settings.overlays.badges": "Znaczki",

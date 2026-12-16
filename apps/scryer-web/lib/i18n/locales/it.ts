@@ -14867,8 +14867,7 @@ const it: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Bandierina",
   "settings.overlays.countdownStyle.bookmark": "Segnalibro",
   "settings.overlays.countdownStyle.badge": "Etichetta",
-  "settings.overlays.newCountdownTemplate":
-    "Nuovo modello di conto alla rovescia",
+  "settings.overlays.customizeCountdown": "Personalizza",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Quel modello di conto alla rovescia non esiste più. Scegline un altro.",
   "settings.overlays.renderingTitle": "Disegno",
@@ -14885,8 +14884,9 @@ const it: LocaleDictionary = {
   "settings.overlays.templateName": "Nome",
   "settings.overlays.templateNameRequired": "Dai un nome al modello.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Formato del modello versione {{version}}. Campi: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Formato del modello versione {{version}}",
+  "settings.overlays.templateFieldsTitle": "Campi",
   "settings.overlays.validate": "Verifica modello",
   "settings.overlays.addBadge": "Aggiungi badge",
   "settings.overlays.badges": "Badge",

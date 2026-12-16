@@ -2372,151 +2372,52 @@ jobs:
             throw "scryer-tray --webview-smoke failed with exit code $LASTEXITCODE"
           }
 
-      - name: Create README.txt
-        if: steps.scope.outputs.run == 'true'
+      - name: Collect release executables
+        if: steps.scope.outputs.run == 'true' && github.event_name == 'push' && needs.release-trust.result == 'success'
         shell: pwsh
         run: |
-          @"
-          scryer for Windows
-          ==================
-
-          Desktop Quick Start
-          -------------------
-          1. Double-click scryer-tray.exe.
-          2. Scryer starts locally and opens http://localhost:8080.
-          3. The tray menu can open, stop, restart, or exit Scryer.
-
-          The tray keeps desktop data, logs, and runtime state in:
-
-              %LOCALAPPDATA%\ScryerMedia\Scryer
-
-          It uses the ScryerMedia.Scryer.Desktop.v1 Credential Manager namespace.
-          It never reads or changes legacy portable Scryer data.
-
-          Command-Line Use
-          ----------------
-          scryer.exe remains available for terminals and automation. It uses its
-          existing default data directory unless you pass --data-dir:
-
-              scryer.exe --data-dir C:\scryer-data
-
-          Unsigned Windows Build
-          ----------------------
-          These files are deliberately unsigned. Windows may show a browser download
-          warning, a SmartScreen "More info" prompt, and an "Unknown publisher" UAC
-          prompt for the MSI. Verify the SHA-256 checksum and GitHub build provenance
-          published with the release before proceeding.
-
-          Encryption Key
-          --------------
-          Scryer encrypts passwords and API keys stored in its database.
-          On first run an encryption key is auto-generated and stored
-          securely by Windows. No manual key management is needed.
-
-          To override the key (advanced), set the environment variable
-          SCRYER_ENCRYPTION_KEY before starting scryer.
-
-          Long Paths
-          ----------
-          scryer.exe is long-path-aware. Windows must also have long paths
-          enabled system-wide (LongPathsEnabled=1) for paths beyond the
-          legacy 260-character limit to work reliably.
-
-          Environment Variables
-          ---------------------
-          SCRYER_MOVIES_PATH      Movies directory
-          SCRYER_SERIES_PATH      Series directory
-          SCRYER_BIND             Listen address (default: 127.0.0.1:8080)
-          SCRYER_OPEN_BROWSER     Set to "false" to disable auto-open
-          SCRYER_DB_PATH          Override database path (advanced)
-          "@ | Set-Content -Path README.txt -Encoding UTF8
-
-      - name: Package graphical Windows setup
-        if: steps.scope.outputs.run == 'true'
-        shell: pwsh
-        run: |
-          Copy-Item "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE\scryer-setup.exe" "${{ matrix.artifact_name }}-setup.exe"
-
-      - name: Package zip
-        if: steps.scope.outputs.run == 'true'
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $stage = "${{ matrix.artifact_name }}-stage"
-          New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item `
-            "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE\scryer.exe", `
-            "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE\scryer-tray.exe", `
-            LICENSE, README.txt `
-            -Destination $stage -Force
-          # The human-facing download. Built with the runner's own zip tooling so
-          # no Rust ZIP crate is needed anywhere in the workspace.
-          Compress-Archive -Path "$stage\*" -DestinationPath "${{ matrix.artifact_name }}.zip"
-
-      # The upgrade channel consumes tar.gz on every platform, Windows included,
-      # so the in-app upgrade engine only ever walks one container format. Member
-      # names are passed explicitly: bsdtar would otherwise prefix them with "./",
-      # which the signed manifest's member paths do not use.
-      - name: Package portable tarball
-        if: steps.scope.outputs.run == 'true'
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $stage = "${{ matrix.artifact_name }}-stage"
-          tar --create --gzip `
-            --file "${{ matrix.artifact_name }}-portable.tar.gz" `
-            --directory $stage `
-            scryer.exe scryer-tray.exe LICENSE README.txt
-          if ($LASTEXITCODE -ne 0) {
-            throw "tar failed to package the portable upgrade artifact"
-          }
-
+          $bin = "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE"
+          New-Item -ItemType Directory -Path windows-input | Out-Null
+          Copy-Item -LiteralPath "$bin\scryer.exe", "$bin\scryer-tray.exe", "$bin\scryer-setup.exe" -Destination windows-input
+      - name: Pass unsigned executables to signing
+        if: steps.scope.outputs.run == 'true' && github.event_name == 'push' && needs.release-trust.result == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-input-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            windows-input/scryer.exe
+            windows-input/scryer-tray.exe
+            windows-input/scryer-setup.exe
+          if-no-files-found: error
+          retention-days: 1
       - name: Install WiX v4
-        if: steps.scope.outputs.run == 'true'
+        if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
           $toolPath = Join-Path $env:RUNNER_TEMP "wix"
           dotnet tool install --tool-path $toolPath wix --version 4.0.5
+          if ($LASTEXITCODE -ne 0) { throw "WiX installation failed" }
           $toolPath | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-
-      - name: Package unsigned MSI
-        if: steps.scope.outputs.run == 'true'
+      - name: Package and validate unsigned CI build
+        if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
-          $metadata = cargo metadata --format-version 1 --no-deps | ConvertFrom-Json
-          $version = ($metadata.packages | Where-Object { $_.name -eq "scryer" } | Select-Object -First 1).version
-          Copy-Item crates\scryer\resources\windows\scryer.ico "${{ matrix.artifact_name }}-stage\scryer.ico" -Force
-          .\packaging\windows\build-msi.ps1 `
-            -Architecture ${{ matrix.msi_arch }} `
-            -StageDir "${{ matrix.artifact_name }}-stage" `
-            -Version $version `
-            -OutputPath "${{ matrix.artifact_name }}.msi" `
-            -DistributionOwner msi
-          .\packaging\windows\build-msi.ps1 `
-            -Architecture ${{ matrix.msi_arch }} `
-            -StageDir "${{ matrix.artifact_name }}-stage" `
-            -Version $version `
-            -OutputPath "${{ matrix.artifact_name }}-winget.msi" `
-            -DistributionOwner winget
-
-      - name: Validate packaged Windows artifact
-        if: steps.scope.outputs.run == 'true'
-        shell: pwsh
-        run: |
+          $metadata = cargo metadata --locked --format-version 1 --no-deps | ConvertFrom-Json
+          $version = ($metadata.packages | Where-Object name -eq "scryer" | Select-Object -First 1).version
+          ./.github/scripts/package-windows.ps1 -Architecture ${{ matrix.arch }} `
+            -BinaryDir "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE" -Version $version
           .\.github\scripts\test-windows-startup-auth.ps1
           .\.github\scripts\validate-windows-package.ps1 `
             -Architecture ${{ matrix.arch }} `
-            -ZipPath "${{ matrix.artifact_name }}.zip" `
-            -TarballPath "${{ matrix.artifact_name }}-portable.tar.gz" `
-            -MsiPath "${{ matrix.artifact_name }}.msi" `
-            -MsiMetadataPath "${{ matrix.artifact_name }}.msi.json" `
-            -WingetMsiPath "${{ matrix.artifact_name }}-winget.msi" `
-            -WingetMsiMetadataPath "${{ matrix.artifact_name }}-winget.msi.json" `
+            -ZipPath "scryer-windows-${{ matrix.arch }}.zip" `
+            -TarballPath "scryer-windows-${{ matrix.arch }}-portable.tar.gz" `
+            -MsiPath "scryer-windows-${{ matrix.arch }}.msi" `
+            -MsiMetadataPath "scryer-windows-${{ matrix.arch }}.msi.json" `
+            -WingetMsiPath "scryer-windows-${{ matrix.arch }}-winget.msi" `
+            -WingetMsiMetadataPath "scryer-windows-${{ matrix.arch }}-winget.msi.json" `
+            -SetupPath "scryer-windows-${{ matrix.arch }}-setup.exe" `
             -BuiltExePath "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE\scryer.exe" `
             -BuiltTrayPath "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE\scryer-tray.exe"
-
       - name: Show sccache stats
         if: ${{ steps.scope.outputs.run == 'true' && (always()) }}
         shell: pwsh
@@ -2528,8 +2429,8 @@ jobs:
             "sccache not installed; skipping stats" | Tee-Object -FilePath "${{ matrix.artifact_name }}-sccache-stats.txt"
           }
 
-      - name: Upload release package
-        if: ${{ steps.scope.outputs.run == 'true' && (success()) }}
+      - name: Upload unsigned CI package
+        if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ${{ matrix.artifact_name }}-${{ github.run_id }}
@@ -2571,6 +2472,262 @@ jobs:
         with:
           name: cargo-timings-${{ matrix.artifact_name }}-${{ github.run_id }}
           path: ${{ github.event_name == 'pull_request' && format('{0}/target/cargo-timings/*', github.workspace) || format('{0}/{1}/cargo-timings/*', runner.temp, env.RELEASE_TARGET_NAME) }}
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Only these two isolated x64 jobs can sign. Neither checks out source,
+  # builds software or runs downloaded binaries. Intermediate artifact names
+  # stay outside the release and WinGet download patterns.
+  windows-sign-exes:
+    needs: [release-trust, windows-build]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    environment: windows-release
+    permissions:
+      contents: read
+      id-token: write # Exchange this trusted tag job's identity for Azure CLI access.
+    env:
+      AZURE_CORE_OUTPUT: none
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, arm64]
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: windows-input-${{ matrix.arch }}-${{ github.run_id }}
+          path: payload
+      - name: Check signing configuration
+        if: >-
+          vars.SIGNING_ENDPOINT != 'https://eus.codesigning.azure.net' &&
+          vars.SIGNING_ENDPOINT != 'https://eus.codesigning.azure.net/' ||
+          vars.SIGNING_ACCOUNT != 'scryermediasigning' ||
+          !vars.SIGNING_PROFILE || !vars.AZURE_CLIENT_ID ||
+          !vars.AZURE_TENANT_ID || !vars.AZURE_SUBSCRIPTION_ID
+        shell: pwsh
+        run: throw 'Missing or unexpected signing configuration'
+
+      - name: Log in through GitHub OIDC
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          audience: api://AzureADTokenExchange
+
+      - name: Sign release executables
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files: |-
+            ${{ github.workspace }}\payload\scryer.exe
+            ${{ github.workspace }}\payload\scryer-tray.exe
+            ${{ github.workspace }}\payload\scryer-setup.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          cache-dependencies: false
+          exclude-environment-credential: true
+          exclude-azure-cli-credential: false
+          trace: false
+
+      - name: Pass signed executables to packaging
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-exes-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            payload/scryer.exe
+            payload/scryer-tray.exe
+            payload/scryer-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  windows-package:
+    needs: [release-trust, windows-sign-exes]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: windows-exes-${{ matrix.arch }}-${{ github.run_id }}
+          path: payload
+      - name: Install WiX v4
+        shell: pwsh
+        run: |
+          $toolPath = Join-Path $env:RUNNER_TEMP "wix"
+          dotnet tool install --tool-path $toolPath wix --version 4.0.5
+          if ($LASTEXITCODE -ne 0) { throw "WiX installation failed" }
+          $toolPath | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Package verified executables
+        shell: pwsh
+        run: |
+          foreach ($file in @("payload/scryer.exe", "payload/scryer-tray.exe", "payload/scryer-setup.exe")) {
+            & ./.github/scripts/verify-windows-signature.ps1 -Path $file -RequireSignature
+          }
+          ./.github/scripts/package-windows.ps1 -Architecture ${{ matrix.arch }} -BinaryDir payload `
+            -Version ($env:GITHUB_REF_NAME -replace "^scryer-v", "")
+      - name: Pass packages to installer signing
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-packages-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            scryer-windows-${{ matrix.arch }}.zip
+            scryer-windows-${{ matrix.arch }}-portable.tar.gz
+            scryer-windows-${{ matrix.arch }}.msi
+            scryer-windows-${{ matrix.arch }}.msi.json
+            scryer-windows-${{ matrix.arch }}-setup.exe
+            scryer-windows-${{ matrix.arch }}-winget.msi
+            scryer-windows-${{ matrix.arch }}-winget.msi.json
+          if-no-files-found: error
+          retention-days: 1
+
+  windows-sign-msis:
+    needs: [release-trust, windows-package]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    environment: windows-release
+    permissions:
+      contents: read
+      id-token: write # Exchange this trusted tag job's identity for Azure CLI access.
+    env:
+      AZURE_CORE_OUTPUT: none
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, arm64]
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: windows-packages-${{ matrix.arch }}-${{ github.run_id }}
+          path: payload
+      - name: Check signing configuration
+        if: >-
+          vars.SIGNING_ENDPOINT != 'https://eus.codesigning.azure.net' &&
+          vars.SIGNING_ENDPOINT != 'https://eus.codesigning.azure.net/' ||
+          vars.SIGNING_ACCOUNT != 'scryermediasigning' ||
+          !vars.SIGNING_PROFILE || !vars.AZURE_CLIENT_ID ||
+          !vars.AZURE_TENANT_ID || !vars.AZURE_SUBSCRIPTION_ID
+        shell: pwsh
+        run: throw 'Missing or unexpected signing configuration'
+
+      - name: Log in through GitHub OIDC
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          audience: api://AzureADTokenExchange
+
+      - name: Sign release installers
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files: |-
+            ${{ github.workspace }}\payload\scryer-windows-${{ matrix.arch }}.msi
+            ${{ github.workspace }}\payload\scryer-windows-${{ matrix.arch }}-winget.msi
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          cache-dependencies: false
+          exclude-environment-credential: true
+          exclude-azure-cli-credential: false
+          trace: false
+
+      - name: Pass signed packages to native validation
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-signed-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            payload/scryer-windows-${{ matrix.arch }}.zip
+            payload/scryer-windows-${{ matrix.arch }}-portable.tar.gz
+            payload/scryer-windows-${{ matrix.arch }}.msi
+            payload/scryer-windows-${{ matrix.arch }}.msi.json
+            payload/scryer-windows-${{ matrix.arch }}-setup.exe
+            payload/scryer-windows-${{ matrix.arch }}-winget.msi
+            payload/scryer-windows-${{ matrix.arch }}-winget.msi.json
+          if-no-files-found: error
+          retention-days: 1
+
+  windows-release-validation:
+    needs: [release-trust, windows-sign-msis]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: windows-2025
+          - arch: arm64
+            runner: windows-11-vs2026-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: windows-exes-${{ matrix.arch }}-${{ github.run_id }}
+          path: payload
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: windows-signed-${{ matrix.arch }}-${{ github.run_id }}
+          path: .
+      - name: Validate signed Windows packages on the target architecture
+        shell: pwsh
+        run: |
+          .\.github\scripts\test-windows-startup-auth.ps1
+          .\.github\scripts\validate-windows-package.ps1 `
+            -Architecture ${{ matrix.arch }} `
+            -ZipPath "scryer-windows-${{ matrix.arch }}.zip" `
+            -TarballPath "scryer-windows-${{ matrix.arch }}-portable.tar.gz" `
+            -MsiPath "scryer-windows-${{ matrix.arch }}.msi" `
+            -MsiMetadataPath "scryer-windows-${{ matrix.arch }}.msi.json" `
+            -WingetMsiPath "scryer-windows-${{ matrix.arch }}-winget.msi" `
+            -WingetMsiMetadataPath "scryer-windows-${{ matrix.arch }}-winget.msi.json" `
+            -SetupPath "scryer-windows-${{ matrix.arch }}-setup.exe" `
+            -BuiltExePath "payload\scryer.exe" `
+            -BuiltTrayPath "payload\scryer-tray.exe" `
+            -RequireSignature
+      - name: Upload validated Windows release package
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: scryer-windows-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            scryer-windows-${{ matrix.arch }}.zip
+            scryer-windows-${{ matrix.arch }}-portable.tar.gz
+            scryer-windows-${{ matrix.arch }}.msi
+            scryer-windows-${{ matrix.arch }}.msi.json
+            scryer-windows-${{ matrix.arch }}-setup.exe
+            scryer-windows-${{ matrix.arch }}-winget.msi
+            scryer-windows-${{ matrix.arch }}-winget.msi.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload native validation diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-validation-logs-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            scryer-windows-${{ matrix.arch }}-*.log
           if-no-files-found: warn
           retention-days: 14
 
@@ -2651,6 +2808,8 @@ jobs:
           git config gpg.format ssh
           git config gpg.ssh.allowedSignersFile "$GITHUB_WORKSPACE/.github/release-signing/allowed_signers"
           git verify-tag "$RELEASE_TAG"
+          # Bind the verified tag to the exact commit used by the build jobs.
+          test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
           git fetch origin \
             "refs/heads/main:refs/remotes/origin/main" \
             "refs/heads/$release_branch:refs/remotes/origin/$release_branch"
@@ -2870,7 +3029,7 @@ jobs:
     name: publish-release
     runs-on: ubuntu-26.04
     timeout-minutes: 20
-    needs: [release-trust, rust-clippy, rust-nextest, linux-build, macos-build, windows-build, oci-verify, archive-provenance]
+    needs: [release-trust, rust-clippy, rust-nextest, linux-build, macos-build, windows-build, windows-release-validation, oci-verify, archive-provenance]
     environment:
       name: release-credentials
     permissions:
@@ -3253,7 +3412,7 @@ jobs:
     name: winget-prep
     runs-on: ubuntu-26.04
     timeout-minutes: 20
-    needs: [release-trust, windows-build, winget-xtask-build]
+    needs: [release-trust, windows-build, windows-release-validation, winget-xtask-build]
     permissions:
       contents: read
     if: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'scryer-v') }}
@@ -3310,7 +3469,7 @@ jobs:
 
   release-subjects:
     name: prepare-release-subjects
-    needs: [release-trust, linux-build, macos-build, windows-build, winget-prep]
+    needs: [release-trust, linux-build, macos-build, windows-build, windows-release-validation, winget-prep]
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10

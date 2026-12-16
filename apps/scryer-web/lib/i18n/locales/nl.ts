@@ -14724,7 +14724,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Vlag",
   "settings.overlays.countdownStyle.bookmark": "Bladwijzer",
   "settings.overlays.countdownStyle.badge": "Badge",
-  "settings.overlays.newCountdownTemplate": "Nieuwe aftel-template",
+  "settings.overlays.customizeCountdown": "Aanpassen",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Die aftel-template bestaat niet meer. Kies een andere.",
   "settings.overlays.renderingTitle": "Weergave",
@@ -14741,8 +14741,9 @@ const nl: LocaleDictionary = {
   "settings.overlays.templateName": "Naam",
   "settings.overlays.templateNameRequired": "Geef de template een naam.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Templateformaat versie {{version}}. Velden: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Templateformaat versie {{version}}",
+  "settings.overlays.templateFieldsTitle": "Velden",
   "settings.overlays.validate": "Template controleren",
   "settings.overlays.addBadge": "Badge toevoegen",
   "settings.overlays.badges": "Badges",

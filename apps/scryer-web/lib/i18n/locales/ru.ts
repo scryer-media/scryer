@@ -14825,7 +14825,7 @@ const ru: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Флажок",
   "settings.overlays.countdownStyle.bookmark": "Закладка",
   "settings.overlays.countdownStyle.badge": "Значок",
-  "settings.overlays.newCountdownTemplate": "Новый шаблон обратного отсчёта",
+  "settings.overlays.customizeCountdown": "Настроить",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Этого шаблона обратного отсчёта больше нет. Выберите другой.",
   "settings.overlays.renderingTitle": "Отрисовка",
@@ -14841,8 +14841,9 @@ const ru: LocaleDictionary = {
   "settings.overlays.templateName": "Название",
   "settings.overlays.templateNameRequired": "Дайте шаблону название.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Версия формата шаблона {{version}}. Поля: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Версия формата шаблона {{version}}",
+  "settings.overlays.templateFieldsTitle": "Поля",
   "settings.overlays.validate": "Проверить шаблон",
   "settings.overlays.addBadge": "Добавить значок",
   "settings.overlays.badges": "Значки",

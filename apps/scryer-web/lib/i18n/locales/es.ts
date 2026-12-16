@@ -14930,7 +14930,7 @@ const es: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Banderín",
   "settings.overlays.countdownStyle.bookmark": "Marcapáginas",
   "settings.overlays.countdownStyle.badge": "Insignia",
-  "settings.overlays.newCountdownTemplate": "Nueva plantilla de cuenta atrás",
+  "settings.overlays.customizeCountdown": "Personalizar",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Esa plantilla de cuenta atrás ya no existe. Elige otra.",
   "settings.overlays.renderingTitle": "Dibujo",
@@ -14946,8 +14946,9 @@ const es: LocaleDictionary = {
   "settings.overlays.templateName": "Nombre",
   "settings.overlays.templateNameRequired": "Ponle un nombre a la plantilla.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Formato de plantilla versión {{version}}. Campos: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Formato de plantilla versión {{version}}",
+  "settings.overlays.templateFieldsTitle": "Campos",
   "settings.overlays.validate": "Comprobar plantilla",
   "settings.overlays.addBadge": "Añadir insignia",
   "settings.overlays.badges": "Insignias",

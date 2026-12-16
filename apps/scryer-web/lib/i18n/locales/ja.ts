@@ -14662,7 +14662,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "フラッグ",
   "settings.overlays.countdownStyle.bookmark": "しおり",
   "settings.overlays.countdownStyle.badge": "バッジ",
-  "settings.overlays.newCountdownTemplate": "新しいカウントダウンテンプレート",
+  "settings.overlays.customizeCountdown": "カスタマイズ",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "そのカウントダウンテンプレートはもう存在しません。別のものを選んでください。",
   "settings.overlays.renderingTitle": "描画",
@@ -14679,8 +14679,9 @@ const ja: LocaleDictionary = {
   "settings.overlays.templateNameRequired":
     "テンプレートに名前を付けてください。",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "テンプレート形式バージョン {{version}}。フィールド: {{fields}}。",
+  "settings.overlays.templateFormatVersion":
+    "テンプレート形式バージョン {{version}}",
+  "settings.overlays.templateFieldsTitle": "フィールド",
   "settings.overlays.validate": "テンプレートを確認",
   "settings.overlays.addBadge": "バッジを追加",
   "settings.overlays.badges": "バッジ",

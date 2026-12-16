@@ -8726,7 +8726,7 @@ const el: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Σημαία",
   "settings.overlays.countdownStyle.bookmark": "Σελιδοδείκτης",
   "settings.overlays.countdownStyle.badge": "Σήμα",
-  "settings.overlays.newCountdownTemplate": "Νέο πρότυπο αντίστροφης μέτρησης",
+  "settings.overlays.customizeCountdown": "Προσαρμογή",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Αυτό το πρότυπο αντίστροφης μέτρησης δεν υπάρχει πλέον. Επιλέξτε άλλο.",
   "settings.overlays.renderingTitle": "Απόδοση",
@@ -8743,8 +8743,9 @@ const el: LocaleDictionary = {
   "settings.overlays.templateName": "Όνομα",
   "settings.overlays.templateNameRequired": "Δώστε όνομα στο πρότυπο.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Έκδοση μορφής προτύπου {{version}}. Πεδία: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Έκδοση μορφής προτύπου {{version}}",
+  "settings.overlays.templateFieldsTitle": "Πεδία",
   "settings.overlays.validate": "Έλεγχος προτύπου",
   "settings.overlays.addBadge": "Προσθήκη σήματος",
   "settings.overlays.badges": "Σήματα",

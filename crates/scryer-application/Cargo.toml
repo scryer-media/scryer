@@ -40,9 +40,9 @@ scryer-disk = { path = "../scryer-disk" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 # The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
 # capability probe.
-scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "183495e35844d998f70b2f82639ad25d243a512e" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "183495e35844d998f70b2f82639ad25d243a512e" }
-scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "183495e35844d998f70b2f82639ad25d243a512e" }
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "b3335ad53ce726297be0c51f841e37ef97a0a21c" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "b3335ad53ce726297be0c51f841e37ef97a0a21c" }
+scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "b3335ad53ce726297be0c51f841e37ef97a0a21c" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
@@ -120,5 +120,5 @@ bytes = "1"
 http = "1"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
-h3 = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.8" }
-h3-quinn = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.8" }
+h3 = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.9" }
+h3-quinn = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.9" }

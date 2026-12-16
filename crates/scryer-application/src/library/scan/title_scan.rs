@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::scan_title_finalize::ScannedArrAdoptions;
+use super::scan_title_finalize::{MovieScanReads, ScannedArrAdoptions};
 use super::*;
 use crate::arr_file_snapshot::{
     ArrFileSnapshot, ArrSnapshotEpisode, ArrSnapshotFileMatch, ArrSnapshotFileOwner,
@@ -582,10 +582,15 @@ impl StaleFiles {
     }
 
     /// Read the volume of the record `id` at `path`, which the scan saw alive,
-    /// when none is recorded yet: one followed read, once per file.
-    async fn seen_alive(&mut self, id: &str, path: &Path) {
+    /// when none is recorded yet: one followed read, once per file, unless
+    /// the scan's own read of the file this pass gave the volume as `read`.
+    async fn seen_alive(&mut self, id: &str, path: &Path, read: Option<VolumeToken>) {
         if self.seen_on.contains_key(id) {
             self.alive.insert(id.to_owned());
+            return;
+        }
+        if read.is_some() {
+            self.seen(id, read);
             return;
         }
         let (reading, volume) = Disk::process().follow_with_volume(path).await;
@@ -1306,6 +1311,7 @@ async fn cleanup_missing_movie_title_records(
     title: &Title,
     cleanup: &LibraryScanMovieCleanupContext,
     movie_scope: &MovieScanScope,
+    read_volumes: &HashMap<String, VolumeToken>,
 ) -> bool {
     let mut title_updated = false;
     // The quality profiles that lost a file; each reopens only its own movie.
@@ -1358,6 +1364,12 @@ async fn cleanup_missing_movie_title_records(
             continue;
         }
 
+        // A file the walk read this pass is there, on the volume that read
+        // gave.
+        if let Some(volume) = read_volumes.get(&media_file.file_path) {
+            stale.seen(&media_file.id, Some(volume.clone()));
+            continue;
+        }
         let file_path = stored_path_to_path_buf(&media_file.file_path);
         if !stale
             .movie_path_confirmed_missing(Some(&media_file.id), file_path.as_path())
@@ -1425,7 +1437,9 @@ async fn cleanup_missing_movie_title_records(
             .ordered_path
             .as_deref()
             .is_some_and(|path| movie_scope.file_is_outside_canonical_folder(path));
-        let missing_by_path = if let Some(path) = collection.ordered_path.as_deref() {
+        let missing_by_path = if let Some(path) = collection.ordered_path.as_deref()
+            && !read_volumes.contains_key(path)
+        {
             stale
                 .movie_path_confirmed_missing(None, Path::new(path))
                 .await
@@ -3176,12 +3190,6 @@ impl AppUseCase {
             .await?;
         }
         let discovered_file_count = discovered_files.len();
-        let movie_scope = MovieScanScope::from_scan_inputs(
-            cleanup.canonical_folder_path.as_deref(),
-            title.folder_path.as_deref(),
-            cleanup.scan_folder_path.as_deref(),
-            &discovered_files,
-        );
 
         debug!(
             title_id = %title.id,
@@ -3201,6 +3209,7 @@ impl AppUseCase {
         // The files this walk catalogued, so each quality profile's election
         // can tell whether all of its files are new.
         let mut newly_imported_paths = HashSet::new();
+        let mut reads = MovieScanReads::default();
         for file in &discovered_files {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
                 break;
@@ -3217,6 +3226,7 @@ impl AppUseCase {
                 mode,
                 arr_files.remove(&file.path),
                 &mut arr_adoptions,
+                &mut reads,
             )
             .await?;
             if summary.imported > imported_before {
@@ -3231,9 +3241,25 @@ impl AppUseCase {
         }
 
         if !library_scan_cancel_requested(cancel_token.as_ref()) {
+            // A file with nothing at its name is judged as one the walk did
+            // not find.
+            let mut discovered_files = discovered_files;
+            discovered_files.retain(|file| !reads.gone.contains(&file.path));
+            let movie_scope = MovieScanScope::from_scan_inputs(
+                cleanup.canonical_folder_path.as_deref(),
+                title.folder_path.as_deref(),
+                cleanup.scan_folder_path.as_deref(),
+                &discovered_files,
+            );
             let (_, arr_updated) = arr_adoptions.apply(self, &title, &mut summary).await;
-            let cleanup_updated =
-                cleanup_missing_movie_title_records(self, &title, &cleanup, &movie_scope).await;
+            let cleanup_updated = cleanup_missing_movie_title_records(
+                self,
+                &title,
+                &cleanup,
+                &movie_scope,
+                &reads.volumes,
+            )
+            .await;
             let roles_updated = normalize_movie_file_roles_after_scan(
                 self,
                 &title,
@@ -3650,6 +3676,9 @@ impl AppUseCase {
         let mut summary = LibraryScanSummary::default();
         let mut layout_summary = TitleScanLayoutSummary::default();
         let mut seen_paths = HashSet::new();
+        // The volume each tracked file was read on this pass, from the scan's
+        // own stat of it.
+        let mut read_volumes: HashMap<String, VolumeToken> = HashMap::new();
         let analysis_limit = self.runtime.library.library_scan_analysis_limit.clone();
         let mut unchanged_file_skips = 0usize;
         let mut analyzed_files = 0usize;
@@ -3769,10 +3798,9 @@ impl AppUseCase {
                 if library_scan_cancel_requested(cancel_token.as_ref()) {
                     break;
                 }
-                if !file.path.trim().is_empty() {
-                    seen_paths.insert(file.path.clone());
-                }
-                remaining_existing_paths.remove(&file.path);
+                let newly_seen =
+                    !file.path.trim().is_empty() && seen_paths.insert(file.path.clone());
+                let tracked = remaining_existing_paths.remove(&file.path);
                 summary.scanned += 1;
 
                 let source_path = stored_path_to_path_buf(&file.path);
@@ -3781,12 +3809,36 @@ impl AppUseCase {
                     snapshot
                 } else {
                     let stat_started = Instant::now();
-                    match file_source_snapshot_from_path(&source_path).await {
-                        Ok(snapshot) => {
+                    match file_source_snapshot_and_volume_from_path(&source_path).await {
+                        Ok((snapshot, volume)) => {
                             stat_elapsed = stat_elapsed.saturating_add(stat_started.elapsed());
+                            if tracked && let Some(volume) = volume {
+                                read_volumes.insert(file.path.clone(), volume);
+                            }
                             snapshot
                         }
-                        Err(error) => {
+                        // Nothing at the name: a link that leads nowhere, which
+                        // a listing that hides links shows as a file. It is
+                        // judged with the tracked files the walk did not find.
+                        Err(failed) if failed.kind == std::io::ErrorKind::NotFound => {
+                            stat_elapsed = stat_elapsed.saturating_add(stat_started.elapsed());
+                            if tracked {
+                                remaining_existing_paths.insert(file.path.clone());
+                            }
+                            if newly_seen {
+                                seen_paths.remove(&file.path);
+                            }
+                            summary.scanned -= 1;
+                            pending_progress.absorb(TitleScanProgressDelta::completed(1));
+                            flush_title_scan_progress_batch(
+                                self,
+                                session_id,
+                                &mut *pending_progress,
+                            )
+                            .await;
+                            continue;
+                        }
+                        Err(super::scan_title_files::FileSourceReadError { error, .. }) => {
                             stat_elapsed = stat_elapsed.saturating_add(stat_started.elapsed());
                             warn!(
                                 error = %error,
@@ -4301,7 +4353,11 @@ impl AppUseCase {
                         && !remaining_existing_paths.contains(path)
                     {
                         stale
-                            .seen_alive(&record.id, &stored_path_to_path_buf(&record.file_path))
+                            .seen_alive(
+                                &record.id,
+                                &stored_path_to_path_buf(&record.file_path),
+                                read_volumes.remove(path),
+                            )
                             .await;
                     }
                 }

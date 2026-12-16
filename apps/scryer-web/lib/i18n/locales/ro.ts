@@ -8710,7 +8710,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Steag",
   "settings.overlays.countdownStyle.bookmark": "Semn de carte",
   "settings.overlays.countdownStyle.badge": "Insignă",
-  "settings.overlays.newCountdownTemplate": "Șablon nou de numărătoare inversă",
+  "settings.overlays.customizeCountdown": "Personalizează",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Acel șablon de numărătoare inversă nu mai există. Alegeți altul.",
   "settings.overlays.renderingTitle": "Randare",
@@ -8727,8 +8727,9 @@ const ro: LocaleDictionary = {
   "settings.overlays.templateName": "Nume",
   "settings.overlays.templateNameRequired": "Dați un nume șablonului.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Versiunea formatului de șablon: {{version}}. Câmpuri: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Versiunea formatului de șablon: {{version}}",
+  "settings.overlays.templateFieldsTitle": "Câmpuri",
   "settings.overlays.validate": "Verifică șablonul",
   "settings.overlays.addBadge": "Adaugă insignă",
   "settings.overlays.badges": "Insigne",

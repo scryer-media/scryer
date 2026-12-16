@@ -1059,6 +1059,15 @@ pub struct PosterOverlayPreviewRequest {
     pub shape: OverlayTemplateShape,
 }
 
+/// One saved template to draw as a list thumbnail.
+#[derive(Clone, Debug)]
+pub struct PosterOverlayThumbnailRequest {
+    pub template_svg: String,
+    /// Portrait for a poster template, landscape for an episode template.
+    pub shape: OverlayTemplateShape,
+    pub values: std::collections::BTreeMap<&'static str, String>,
+}
+
 /// A Plex item's poster, as the push reads it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlexPosterItem {
@@ -1360,6 +1369,16 @@ pub trait PosterOverlayEngine: Send + Sync {
     /// fitted to the landscape editor preview as a lossy WebP, for the
     /// browser to show under the template layer. Never stored.
     async fn render_preview_still(&self, still: Vec<u8>) -> AppResult<Vec<u8>>;
+    /// CPU work off the artwork pool, for a request: each template drawn
+    /// small on the neutral placeholder as a lossy WebP, in order, in one
+    /// blocking task. A poster template's countdown is `poster_countdown`,
+    /// an episode template's the built-in landscape one. A template that
+    /// cannot be drawn gives its own error. Never stored.
+    async fn render_thumbnails(
+        &self,
+        templates: Vec<PosterOverlayThumbnailRequest>,
+        poster_countdown: Arc<str>,
+    ) -> AppResult<Vec<AppResult<Vec<u8>>>>;
     /// Check an uploaded logo and store it as the list's logo, replacing any
     /// earlier one. Nothing is removed.
     async fn store_collection_logo(&self, subscription_id: &str, bytes: Vec<u8>) -> AppResult<()>;

@@ -13164,7 +13164,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "旗帜",
   "settings.overlays.countdownStyle.bookmark": "书签",
   "settings.overlays.countdownStyle.badge": "徽章",
-  "settings.overlays.newCountdownTemplate": "新建倒计时模板",
+  "settings.overlays.customizeCountdown": "自定义",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "该倒计时模板已不存在。请选择其他模板。",
   "settings.overlays.renderingTitle": "绘制",
@@ -13179,8 +13179,8 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.templateName": "名称",
   "settings.overlays.templateNameRequired": "请为模板命名。",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "模板格式版本 {{version}}。字段：{{fields}}。",
+  "settings.overlays.templateFormatVersion": "模板格式版本 {{version}}",
+  "settings.overlays.templateFieldsTitle": "字段",
   "settings.overlays.validate": "检查模板",
   "settings.overlays.addBadge": "添加徽章",
   "settings.overlays.badges": "徽章",

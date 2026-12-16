@@ -8580,7 +8580,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Zászló",
   "settings.overlays.countdownStyle.bookmark": "Könyvjelző",
   "settings.overlays.countdownStyle.badge": "Jelvény",
-  "settings.overlays.newCountdownTemplate": "Új visszaszámlálási sablon",
+  "settings.overlays.customizeCountdown": "Testreszabás",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Ez a visszaszámlálási sablon már nem létezik. Válasszon másikat.",
   "settings.overlays.renderingTitle": "Renderelés",
@@ -8597,8 +8597,9 @@ const hu: LocaleDictionary = {
   "settings.overlays.templateName": "Név",
   "settings.overlays.templateNameRequired": "Adjon nevet a sablonnak.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Sablonformátum-verzió: {{version}}. Mezők: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Sablonformátum-verzió: {{version}}",
+  "settings.overlays.templateFieldsTitle": "Mezők",
   "settings.overlays.validate": "Sablon ellenőrzése",
   "settings.overlays.addBadge": "Jelvény hozzáadása",
   "settings.overlays.badges": "Jelvények",

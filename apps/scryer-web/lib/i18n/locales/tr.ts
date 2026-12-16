@@ -8399,7 +8399,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Bayrak",
   "settings.overlays.countdownStyle.bookmark": "Yer imi",
   "settings.overlays.countdownStyle.badge": "Rozet",
-  "settings.overlays.newCountdownTemplate": "Yeni geri sayım şablonu",
+  "settings.overlays.customizeCountdown": "Özelleştir",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Bu geri sayım şablonu artık yok. Başka birini seçin.",
   "settings.overlays.renderingTitle": "Oluşturma",
@@ -8415,8 +8415,8 @@ const tr: LocaleDictionary = {
   "settings.overlays.templateName": "Ad",
   "settings.overlays.templateNameRequired": "Şablona bir ad verin.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Şablon biçimi sürümü {{version}}. Alanlar: {{fields}}.",
+  "settings.overlays.templateFormatVersion": "Şablon biçimi sürümü {{version}}",
+  "settings.overlays.templateFieldsTitle": "Alanlar",
   "settings.overlays.validate": "Şablonu denetle",
   "settings.overlays.addBadge": "Rozet ekle",
   "settings.overlays.badges": "Rozetler",

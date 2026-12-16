@@ -8548,7 +8548,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Прапорець",
   "settings.overlays.countdownStyle.bookmark": "Закладка",
   "settings.overlays.countdownStyle.badge": "Значок",
-  "settings.overlays.newCountdownTemplate": "Новий шаблон зворотного відліку",
+  "settings.overlays.customizeCountdown": "Налаштувати",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Цього шаблону зворотного відліку більше не існує. Виберіть інший.",
   "settings.overlays.renderingTitle": "Рендеринг",
@@ -8564,8 +8564,9 @@ const uk: LocaleDictionary = {
   "settings.overlays.templateName": "Назва",
   "settings.overlays.templateNameRequired": "Дайте шаблону назву.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Версія формату шаблону {{version}}. Поля: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Версія формату шаблону {{version}}",
+  "settings.overlays.templateFieldsTitle": "Поля",
   "settings.overlays.validate": "Перевірити шаблон",
   "settings.overlays.addBadge": "Додати значок",
   "settings.overlays.badges": "Значки",

@@ -8529,7 +8529,7 @@ const fi: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Lippu",
   "settings.overlays.countdownStyle.bookmark": "Kirjanmerkki",
   "settings.overlays.countdownStyle.badge": "Merkki",
-  "settings.overlays.newCountdownTemplate": "Uusi lähtölaskennan malli",
+  "settings.overlays.customizeCountdown": "Mukauta",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Tätä lähtölaskennan mallia ei ole enää olemassa. Valitse toinen.",
   "settings.overlays.renderingTitle": "Piirtäminen",
@@ -8544,8 +8544,8 @@ const fi: LocaleDictionary = {
   "settings.overlays.templateName": "Nimi",
   "settings.overlays.templateNameRequired": "Anna mallille nimi.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Mallin muotoversio {{version}}. Kentät: {{fields}}.",
+  "settings.overlays.templateFormatVersion": "Mallin muotoversio {{version}}",
+  "settings.overlays.templateFieldsTitle": "Kentät",
   "settings.overlays.validate": "Tarkista malli",
   "settings.overlays.addBadge": "Lisää merkki",
   "settings.overlays.badges": "Merkit",

@@ -114,6 +114,8 @@ export type OverlayTemplate = {
   name: string;
   /** Fixed when the template is created. */
   shape: OverlayTemplateShape;
+  /** Changes whenever the template's SVG does. */
+  contentHash: string;
 };
 
 export type OverlayCounts = {

@@ -14295,7 +14295,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "깃발",
   "settings.overlays.countdownStyle.bookmark": "책갈피",
   "settings.overlays.countdownStyle.badge": "배지",
-  "settings.overlays.newCountdownTemplate": "새 카운트다운 템플릿",
+  "settings.overlays.customizeCountdown": "사용자 지정",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "해당 카운트다운 템플릿이 더 이상 없습니다. 다른 템플릿을 선택하세요.",
   "settings.overlays.renderingTitle": "그리기",
@@ -14311,8 +14311,8 @@ const ko: LocaleDictionary = {
   "settings.overlays.templateName": "이름",
   "settings.overlays.templateNameRequired": "템플릿 이름을 입력하세요.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "템플릿 형식 버전 {{version}}. 필드: {{fields}}.",
+  "settings.overlays.templateFormatVersion": "템플릿 형식 버전 {{version}}",
+  "settings.overlays.templateFieldsTitle": "필드",
   "settings.overlays.validate": "템플릿 확인",
   "settings.overlays.addBadge": "배지 추가",
   "settings.overlays.badges": "배지",

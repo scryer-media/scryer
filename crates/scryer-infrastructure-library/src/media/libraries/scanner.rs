@@ -235,7 +235,13 @@ fn scan_walked_directory_blocking(
                 continue;
             }
             if file.size_bytes.is_none() {
-                file.size_bytes = Disk::process().follow_blocking(&file.path).size();
+                let reading = Disk::process().follow_blocking(&file.path);
+                // A link that leads nowhere, listed as a file where listings
+                // hide links, is no candidate for the folder's movie.nfo.
+                if reading.exists() == Some(false) {
+                    continue;
+                }
+                file.size_bytes = reading.size();
             }
             if is_sample_video_candidate(&file.path, file.size_bytes) {
                 continue;
@@ -306,6 +312,7 @@ fn scan_directory_with_metrics_blocking(
         .skip_episodic_scan_junk_and_trailers()
         .supported_video_files_only()
         .max_depth(scryer_application::LIBRARY_SCAN_MAX_RECURSIVE_DEPTH)
+        .decide_files_by_name()
         .walk_with(&root_path, |walked_dir| {
             linked.note(&walked_dir);
             collect_directory_files_with_source_snapshot(
@@ -341,7 +348,8 @@ fn scan_library_with_metrics_blocking(
     let mut linked = LinkedSubdirs::default();
     // The batch is never full, so nothing is sent on the channel.
     let (sender, _receiver) = mpsc::channel(1);
-    movie_scan_walker().walk_with(&root_path, |walked_dir| {
+    let walker = movie_scan_walker().decide_files_by_name();
+    walker.walk_with(&root_path, |walked_dir| {
         linked.note(&walked_dir);
         scan_walked_directory_blocking(
             &allowed_extensions,

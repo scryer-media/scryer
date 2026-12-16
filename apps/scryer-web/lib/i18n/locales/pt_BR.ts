@@ -14832,8 +14832,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Bandeira",
   "settings.overlays.countdownStyle.bookmark": "Marcador",
   "settings.overlays.countdownStyle.badge": "Selo",
-  "settings.overlays.newCountdownTemplate":
-    "Novo modelo de contagem regressiva",
+  "settings.overlays.customizeCountdown": "Personalizar",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Esse modelo de contagem regressiva não existe mais. Escolha outro.",
   "settings.overlays.renderingTitle": "Desenho",
@@ -14850,8 +14849,9 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.templateName": "Nome",
   "settings.overlays.templateNameRequired": "Dê um nome ao modelo.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Formato de modelo versão {{version}}. Campos: {{fields}}.",
+  "settings.overlays.templateFormatVersion":
+    "Formato de modelo versão {{version}}",
+  "settings.overlays.templateFieldsTitle": "Campos",
   "settings.overlays.validate": "Verificar modelo",
   "settings.overlays.addBadge": "Adicionar selo",
   "settings.overlays.badges": "Selos",

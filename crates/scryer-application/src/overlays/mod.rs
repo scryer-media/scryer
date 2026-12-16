@@ -74,8 +74,9 @@ pub use ports::{
     PosterOverlayPlexClient, PosterOverlayPreviewPoster, PosterOverlayPreviewRequest,
     PosterOverlayRenderRequest, PosterOverlayRendered, PosterOverlayRepository,
     PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
-    PosterOverlayVariant, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
-    PushComposeRequest, PushComposeSource, PushPixels, StoredOriginal,
+    PosterOverlayThumbnailRequest, PosterOverlayVariant, PosterPushConnection,
+    PosterPushConnectionCounts, PosterPushState, PushComposeRequest, PushComposeSource, PushPixels,
+    StoredOriginal,
 };
 pub use push::PosterPushCounts;
 pub use push_format::{
@@ -90,7 +91,7 @@ pub use service::{
     AppPosterOverlayServices, OverlayPass, OverviewTemplates, PosterOverlayImage,
     PosterOverlayImageRead, PosterOverlayOverview, PosterOverlayOverviewParts,
     PosterOverlayPassProgress, PosterOverlayPassSummary, PosterOverlayPreview,
-    PosterOverlayPreviewChoice, PosterPushTarget, episode_overlays_offered,
-    master_episode_for_proxy_source, overlay_title_for_proxy_source,
+    PosterOverlayPreviewChoice, PosterOverlayTemplateThumbnail, PosterPushTarget,
+    episode_overlays_offered, master_episode_for_proxy_source, overlay_title_for_proxy_source,
 };
 pub use silo::{silo_content_ids, silo_season_content_id};

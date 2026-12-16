@@ -1413,8 +1413,8 @@ impl BoundaryFrame {
 
 /// Whether a link's name says it is a file: a video, subtitle, artwork or
 /// title sidecar. Such a link is never followed to learn whether it is a
-/// folder.
-fn link_name_is_a_file(path: &Path) -> bool {
+/// folder, here or in a library scan's walk.
+pub(crate) fn link_name_is_a_file(path: &Path) -> bool {
     scryer_domain::is_video_file(path)
         || scryer_domain::is_subtitle_file(path)
         || scryer_domain::is_image_file(path)

@@ -2,14 +2,13 @@ import * as React from "react";
 import { Link } from "react-router";
 import { useClient } from "urql";
 
-import { ChevronDown, ChevronRight } from "lucide-react";
-
 import { ColorField } from "@/components/common/color-picker-popover";
 import type { PlexCollectionList } from "@/components/views/lists/plex-collection-setting";
 import { ProviderTile } from "@/components/views/lists/provider-tile";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TableDisclosureButton } from "@/components/ui/table-disclosure-button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -36,6 +35,7 @@ import {
   overlayErrorMessage,
   overlayPayloadError,
 } from "@/lib/utils/overlay-error-message";
+import { selectorId } from "@/lib/utils/dom-ids";
 import { buildListsPath } from "@/lib/utils/routing";
 
 const PREVIEW_DELAY_MS = 400;
@@ -170,6 +170,7 @@ function CollectionPosterRow({ list, limits, onSaved }: PosterRowProps) {
             t("settings.collectionPosters.saveFailed"),
           )
         : t("settings.collectionPosters.saved"),
+      { level: result.error ? "ERROR" : "SUCCESS" },
     );
     await onSaved();
     setBusy(false);
@@ -180,7 +181,9 @@ function CollectionPosterRow({ list, limits, onSaved }: PosterRowProps) {
       return;
     }
     if (file.size > limits.collectionLogoMaxBytes) {
-      showStatus(t("settings.collectionPosters.logoTooLarge"));
+      showStatus(t("settings.collectionPosters.logoTooLarge"), {
+        level: "ERROR",
+      });
       return;
     }
     setBusy(true);
@@ -197,9 +200,12 @@ function CollectionPosterRow({ list, limits, onSaved }: PosterRowProps) {
           t,
           t("settings.collectionPosters.logoUploadFailed"),
         ),
+        { level: "ERROR" },
       );
     } else {
-      showStatus(t("settings.collectionPosters.logoUploaded"));
+      showStatus(t("settings.collectionPosters.logoUploaded"), {
+        level: "SUCCESS",
+      });
       update({ logoSource: "custom" });
       setLogoVersion((version) => version + 1);
       await onSaved();
@@ -399,7 +405,7 @@ export function SettingsCollectionPosters({
     <section id="settings-collection-posters" className={panelClass}>
       <div className={headerClass}>
         <h3 className={titleClass}>{t("settings.collectionPosters.title")}</h3>
-        <Button asChild variant="primary" size="sm">
+        <Button asChild variant="secondary" size="sm">
           <Link
             id="settings-collection-posters-lists"
             to={buildListsPath("public")}
@@ -412,98 +418,105 @@ export function SettingsCollectionPosters({
         <p className={mutedClass}>{t("settings.collectionPosters.help")}</p>
         {lists.length === 0 ? (
           <p className={mutedClass}>{t("settings.collectionPosters.empty")}</p>
-        ) : (
-          <Table
-            id="settings-collection-posters-table"
-            wrapperClassName="rounded-[12px] border border-[var(--scry-border3)]"
-          >
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("settings.collectionPosters.list")}</TableHead>
-                <TableHead className="w-[1%]">
-                  {t("settings.collectionPosters.poster")}
-                </TableHead>
-                <TableHead className="hidden w-[1%] sm:table-cell">
-                  {t("settings.collectionPosters.background")}
-                </TableHead>
-                <TableHead className="hidden md:table-cell">
-                  {t("settings.collectionPosters.label")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {lists.map((list) => {
-                const open = openId === list.subscriptionId;
-                const Chevron = open ? ChevronDown : ChevronRight;
-                return (
-                  <React.Fragment key={list.subscriptionId}>
-                    <TableRow
-                      id={`collection-poster-row-${list.subscriptionId}`}
-                      className="cursor-pointer hover:bg-[var(--scry-hover)]"
-                      aria-expanded={open}
-                      onClick={() =>
-                        setOpenId(open ? null : list.subscriptionId)
-                      }
-                    >
-                      <TableCell>
-                        <div className="flex min-w-0 items-center gap-3">
-                          <Chevron className="h-4 w-4 shrink-0 text-[var(--scry-muted)]" />
-                          <ProviderTile
-                            provider={{
-                              providerType: list.provider,
-                              name: list.provider,
-                              tile: null,
-                            }}
-                            size="sm"
-                          />
-                          <span className="truncate text-[14px] font-semibold text-[var(--scry-ink)]">
-                            {list.name}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          tone={list.posterEnabled ? "positive" : "neutral"}
-                        >
-                          {list.posterEnabled
-                            ? t("settings.collectionPosters.on")
-                            : t("settings.collectionPosters.off")}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="hidden sm:table-cell">
-                        <span className="flex items-center gap-2">
-                          <span
-                            aria-hidden="true"
-                            className="h-4 w-6 rounded border border-[var(--scry-border2)]"
-                            style={{ backgroundColor: list.posterBackground }}
-                          />
-                          <span className="font-mono text-[12px] text-[var(--scry-muted)]">
-                            {list.posterBackground}
-                          </span>
+        ) : null}
+      </div>
+      {lists.length > 0 ? (
+        <Table id="settings-collection-posters-table">
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("settings.collectionPosters.list")}</TableHead>
+              <TableHead className="w-[1%]">
+                {t("settings.collectionPosters.poster")}
+              </TableHead>
+              <TableHead className="hidden w-[1%] sm:table-cell">
+                {t("settings.collectionPosters.background")}
+              </TableHead>
+              <TableHead className="hidden md:table-cell">
+                {t("settings.collectionPosters.label")}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {lists.map((list) => {
+              const open = openId === list.subscriptionId;
+              return (
+                <React.Fragment key={list.subscriptionId}>
+                  <TableRow
+                    data-ui="settings-table-row"
+                    id={selectorId(
+                      "settings-collection-posters-row",
+                      list.subscriptionId,
+                    )}
+                    className="cursor-pointer"
+                    onClick={() => setOpenId(open ? null : list.subscriptionId)}
+                  >
+                    <TableCell>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <TableDisclosureButton
+                          id={selectorId(
+                            "settings-collection-posters-toggle",
+                            list.subscriptionId,
+                          )}
+                          expanded={open}
+                          aria-label={list.name}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setOpenId(open ? null : list.subscriptionId);
+                          }}
+                        />
+                        <ProviderTile
+                          provider={{
+                            providerType: list.provider,
+                            name: list.provider,
+                            tile: null,
+                          }}
+                          size="sm"
+                        />
+                        <span className="truncate text-[14px] font-semibold text-[var(--scry-ink)]">
+                          {list.name}
                         </span>
-                      </TableCell>
-                      <TableCell className="hidden truncate text-[13px] text-[var(--scry-ink2)] md:table-cell">
-                        {list.posterText ?? list.name}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge tone={list.posterEnabled ? "positive" : "neutral"}>
+                        {list.posterEnabled
+                          ? t("settings.collectionPosters.on")
+                          : t("settings.collectionPosters.off")}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      <span className="flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="h-4 w-6 rounded border border-[var(--scry-border2)]"
+                          style={{ backgroundColor: list.posterBackground }}
+                        />
+                        <span className="font-mono text-[12px] text-[var(--scry-muted)]">
+                          {list.posterBackground}
+                        </span>
+                      </span>
+                    </TableCell>
+                    <TableCell className="hidden truncate text-[13px] text-[var(--scry-ink2)] md:table-cell">
+                      {list.posterText ?? list.name}
+                    </TableCell>
+                  </TableRow>
+                  {open ? (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={4}>
+                        <CollectionPosterRow
+                          list={list}
+                          limits={limits}
+                          onSaved={reload}
+                        />
                       </TableCell>
                     </TableRow>
-                    {open ? (
-                      <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={4}>
-                          <CollectionPosterRow
-                            list={list}
-                            limits={limits}
-                            onSaved={reload}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ) : null}
-                  </React.Fragment>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+                  ) : null}
+                </React.Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
+      ) : null}
     </section>
   );
 }

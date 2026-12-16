@@ -65,6 +65,15 @@ pub(crate) struct Learned {
     /// Whether the root's listings report a link as a regular file, once
     /// the root answered the question.
     pub links_hidden: std::sync::OnceLock<bool>,
+    /// For tests: listings under the root show links as regular files, and
+    /// reads of a listed entry's own kind and reads through links are
+    /// counted.
+    #[cfg(any(test, feature = "test-support"))]
+    pub links_listed_as_files: AtomicBool,
+    #[cfg(any(test, feature = "test-support"))]
+    pub own_kind_reads: std::sync::atomic::AtomicUsize,
+    #[cfg(any(test, feature = "test-support"))]
+    pub followed_reads: std::sync::atomic::AtomicUsize,
     /// Reads that outlived their bound and have not answered yet.
     stuck: Mutex<Stuck>,
     /// A trial read is out while the root is suspect.

@@ -102,6 +102,13 @@ impl VolumeToken {
         &self.0
     }
 
+    /// The token of a followed stat the caller made itself, the same one
+    /// [`Disk::follow_with_volume_blocking`] reads for that file. `None` on
+    /// Windows, whose volume serial std does not give.
+    pub fn of_metadata(metadata: &std::fs::Metadata) -> Option<Self> {
+        Self::of(&super::backend::RawStat::of(metadata).extra)
+    }
+
     pub(crate) fn of(extra: &super::backend::Extra) -> Option<Self> {
         if let Some(serial) = extra.serial {
             return Some(Self(format!("w:{serial:x}")));
@@ -441,6 +448,8 @@ impl Disk {
     /// read on when the reading names one: the same one probe as
     /// [`Self::follow_blocking`].
     pub fn follow_with_volume_blocking(&self, path: &Path) -> (PathReading, Option<VolumeToken>) {
+        #[cfg(any(test, feature = "test-support"))]
+        super::test_support::count_followed(self, path);
         let result = self.call("stat", || self.inner.backend.stat(path));
         let volume = result
             .as_ref()

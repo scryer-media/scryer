@@ -9,6 +9,7 @@ import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   usePosterOverlayPreview,
+  useOverlayTemplateThumbnails,
   usePosterOverlays,
   usePosterPushTargets,
 } from "@/lib/hooks/use-poster-overlays";
@@ -115,35 +116,44 @@ export function SettingsPosterOverlaysContainer({
   // Preview with the best value of every field, so every badge shows.
   const sampleOptions = overview?.sampleOptions;
   const defaultEdition = t("settings.overlays.sampleEditionDefault");
+  const defaultSample = React.useMemo<OverlaySample | null>(
+    () =>
+      sampleOptions
+        ? {
+            resolution: sampleOptions.resolutions[0]?.token ?? "",
+            hdr: sampleOptions.hdr[0]?.token ?? "",
+            audio: sampleOptions.audio[0]?.token ?? "",
+            audioChannels: sampleOptions.audioChannels[0] ?? "",
+            edition: defaultEdition,
+            seriesStatus: sampleOptions.seriesStatus[0]?.token ?? "",
+            // The commonest values rather than the newest, so the first
+            // preview looks like a typical library title.
+            videoCodec:
+              sampleOptions.videoCodec.find((option) => option.token === "h265")
+                ?.token ??
+              sampleOptions.videoCodec[0]?.token ??
+              "",
+            source:
+              sampleOptions.source.find((option) => option.token === "bluray")
+                ?.token ??
+              sampleOptions.source[0]?.token ??
+              "",
+            lifecycleDaysLeft: "",
+          }
+        : null,
+    [defaultEdition, sampleOptions],
+  );
   React.useEffect(() => {
-    if (!sampleOptions) {
-      return;
+    if (defaultSample) {
+      setSample((current) => current ?? defaultSample);
     }
-    setSample(
-      (current) =>
-        current ?? {
-          resolution: sampleOptions.resolutions[0]?.token ?? "",
-          hdr: sampleOptions.hdr[0]?.token ?? "",
-          audio: sampleOptions.audio[0]?.token ?? "",
-          audioChannels: sampleOptions.audioChannels[0] ?? "",
-          edition: defaultEdition,
-          seriesStatus: sampleOptions.seriesStatus[0]?.token ?? "",
-          // The commonest values rather than the newest, so the first
-          // preview looks like a typical library title.
-          videoCodec:
-            sampleOptions.videoCodec.find((option) => option.token === "h265")
-              ?.token ??
-            sampleOptions.videoCodec[0]?.token ??
-            "",
-          source:
-            sampleOptions.source.find((option) => option.token === "bluray")
-              ?.token ??
-            sampleOptions.source[0]?.token ??
-            "",
-          lifecycleDaysLeft: "",
-        },
-    );
-  }, [defaultEdition, sampleOptions]);
+  }, [defaultSample]);
+  // The lists always use the default sample, so changing the editor's
+  // sample does not redraw them.
+  const thumbnails = useOverlayTemplateThumbnails(
+    pane === "templates" ? overview?.templates : undefined,
+    defaultSample,
+  );
   const activeSample = sample ?? EMPTY_SAMPLE;
   // Preview on a poster from the first enabled library's kind, so a series
   // template is checked against a series poster.
@@ -189,7 +199,7 @@ export function SettingsPosterOverlaysContainer({
       event.preventDefault();
       const hours = Number.parseFloat(settingsDraft.reconcileHours);
       if (!Number.isFinite(hours)) {
-        showStatus(t("settings.overlays.settingsInvalid"));
+        showStatus(t("settings.overlays.settingsInvalid"), { level: "ERROR" });
         return;
       }
       void overlays.saveSettings(Math.round(hours * SECONDS_PER_HOUR));
@@ -213,18 +223,6 @@ export function SettingsPosterOverlaysContainer({
     [builtinEpisodeTemplate, builtinTemplate],
   );
 
-  // A new countdown template starts from the style chosen now, and starting
-  // again goes back to it.
-  const chosenStyle = overview?.settings.countdownStyle;
-  const countdownStyles = overview?.countdownStyles;
-  const startCountdownTemplate = React.useCallback(() => {
-    const svg =
-      countdownStyles?.find((option) => option.style === chosenStyle)?.svg ??
-      countdownStyles?.[0]?.svg ??
-      "";
-    setTemplateDraft({ id: "", name: "", svg, startSvg: svg });
-  }, [chosenStyle, countdownStyles]);
-
   // The list carries no SVGs; the one opened is read when it is opened.
   const { loadTemplate } = overlays;
   const editTemplate = React.useCallback(
@@ -237,6 +235,23 @@ export function SettingsPosterOverlaysContainer({
     },
     [loadTemplate],
   );
+
+  // Customizing the countdown opens the saved template it uses, or a new
+  // template copied from the built-in style it uses.
+  const chosenTemplateId = overview?.settings.countdownTemplateId ?? null;
+  const chosenStyle = overview?.settings.countdownStyle;
+  const countdownStyles = overview?.countdownStyles;
+  const customizeCountdown = React.useCallback(() => {
+    if (chosenTemplateId) {
+      editTemplate(chosenTemplateId);
+      return;
+    }
+    const svg =
+      countdownStyles?.find((option) => option.style === chosenStyle)?.svg ??
+      countdownStyles?.[0]?.svg ??
+      "";
+    setTemplateDraft({ id: "", name: "", svg, startSvg: svg });
+  }, [chosenStyle, chosenTemplateId, countdownStyles, editTemplate]);
 
   // A copy opens as a new template of the same shape; nothing is saved
   // until the operator saves it.
@@ -265,14 +280,13 @@ export function SettingsPosterOverlaysContainer({
         return;
       }
       if (!templateDraft.name.trim()) {
-        showStatus(t("settings.overlays.templateNameRequired"));
         return;
       }
       if (await overlays.saveTemplate(templateDraft)) {
         setTemplateDraft(null);
       }
     },
-    [overlays, showStatus, t, templateDraft],
+    [overlays, templateDraft],
   );
 
   const validateTemplate = React.useCallback(async () => {
@@ -331,7 +345,7 @@ export function SettingsPosterOverlaysContainer({
         templateDraft={templateDraft}
         setTemplateDraft={setTemplateDraft}
         onStartTemplate={startTemplate}
-        onStartCountdownTemplate={startCountdownTemplate}
+        onCustomizeCountdown={customizeCountdown}
         onSetCountdown={(choice) => void overlays.setCountdown(choice)}
         onEditTemplate={editTemplate}
         onDuplicateTemplate={duplicateTemplate}
@@ -344,6 +358,7 @@ export function SettingsPosterOverlaysContainer({
         onPreviewFacetChange={setPreviewFacet}
         onShufflePreview={shufflePreview}
         sample={activeSample}
+        thumbnails={thumbnails}
         setSample={(update) =>
           setSample((current) => {
             const base = current ?? EMPTY_SAMPLE;

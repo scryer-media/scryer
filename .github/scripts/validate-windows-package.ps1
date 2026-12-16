@@ -24,7 +24,12 @@ param(
   [string]$BuiltExePath,
 
   [Parameter(Mandatory = $true)]
-  [string]$BuiltTrayPath
+  [string]$BuiltTrayPath,
+
+  [Parameter(Mandatory = $true)]
+  [string]$SetupPath,
+
+  [switch]$RequireSignature
 )
 
 $ErrorActionPreference = "Stop"
@@ -513,6 +518,14 @@ if ($builtTrayHash -ne (Get-FileHash $tarballTray -Algorithm SHA256).Hash) {
   throw "Tarballed scryer-tray.exe hash differs from built executable."
 }
 
+foreach ($file in @($packagedExe, $packagedTray, $msiCopy, $wingetMsiCopy, $SetupPath)) {
+  & "$PSScriptRoot/verify-windows-signature.ps1" -Path $file -RequireSignature:$RequireSignature
+}
+$builtSetup = Join-Path (Split-Path $BuiltExePath -Parent) "scryer-setup.exe"
+if ((Get-FileHash $builtSetup).Hash -ne (Get-FileHash $SetupPath).Hash) {
+  throw "Setup executable differs from the build output."
+}
+
 $msiMetadata = Get-Content $MsiMetadataPath -Raw | ConvertFrom-Json
 $wingetMsiMetadata = Get-Content $WingetMsiMetadataPath -Raw | ConvertFrom-Json
 foreach ($metadata in @($msiMetadata, $wingetMsiMetadata)) {
@@ -557,13 +570,6 @@ Invoke-AttachmentServicesSave -Path $msiCopy -Source ($sourceUrl -replace 'zip$'
 Invoke-AttachmentServicesSave -Path $wingetMsiCopy -Source "https://github.com/scryer-media/scryer/releases/download/scryer-local-ci/$(Split-Path $wingetMsiCopy -Leaf)"
 
 Invoke-ScryerStartupSmoke -ExePath $packagedExe -Label "packaged"
-
-foreach ($unsignedArtifact in @($packagedExe, $packagedTray, $msiCopy, $wingetMsiCopy)) {
-  $signature = Get-AuthenticodeSignature -FilePath $unsignedArtifact
-  if ($signature.Status -ne "NotSigned") {
-    throw "Expected intentionally unsigned artifact $unsignedArtifact, got Authenticode status $($signature.Status)."
-  }
-}
 
 $desktopProfile = Join-Path $env:LOCALAPPDATA "ScryerMedia\Scryer"
 # Neither file may collide with anything Scryer writes: this runs against the real profile.

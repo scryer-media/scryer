@@ -8561,7 +8561,7 @@ const nb: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flagg",
   "settings.overlays.countdownStyle.bookmark": "Bokmerke",
   "settings.overlays.countdownStyle.badge": "Merke",
-  "settings.overlays.newCountdownTemplate": "Ny mal for nedtelling",
+  "settings.overlays.customizeCountdown": "Tilpass",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Den nedtellingsmalen finnes ikke lenger. Velg en annen.",
   "settings.overlays.renderingTitle": "Gjengivelse",
@@ -8578,8 +8578,8 @@ const nb: LocaleDictionary = {
   "settings.overlays.templateName": "Navn",
   "settings.overlays.templateNameRequired": "Gi malen et navn.",
   "settings.overlays.templateSvg": "SVG",
-  "settings.overlays.templateHelp":
-    "Malformatversjon {{version}}. Felt: {{fields}}.",
+  "settings.overlays.templateFormatVersion": "Malformatversjon {{version}}",
+  "settings.overlays.templateFieldsTitle": "Felt",
   "settings.overlays.validate": "Sjekk malen",
   "settings.overlays.addBadge": "Legg til merke",
   "settings.overlays.badges": "Merker",

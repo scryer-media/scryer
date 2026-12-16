@@ -26831,6 +26831,73 @@ enum OverlayTemplateShape {
 }
 
 """
+A saved template drawn small for the template lists, or why it could
+not be drawn.
+"""
+type OverlayTemplateThumbnail {
+	"""
+	The template.
+	"""
+	templateId: ID!
+	"""
+	The template's `contentHash` when it was drawn.
+	"""
+	contentHash: String!
+	"""
+	`data:image/webp;base64,...`, the template on a neutral background.
+	Null when it could not be drawn.
+	"""
+	image: String
+	"""
+	Why it could not be drawn.
+	"""
+	error: String
+	"""
+	Stable reason code for `error`.
+	"""
+	errorReason: String
+}
+
+"""
+The sample values to draw the saved templates' list thumbnails with.
+Empty or absent values leave that field unset.
+"""
+input OverlayTemplateThumbnailsInput {
+	"""
+	A resolution token from `sampleOptions.resolutions`.
+	"""
+	resolution: String
+	"""
+	An HDR token from `sampleOptions.hdr`.
+	"""
+	hdr: String
+	"""
+	An audio token from `sampleOptions.audio`.
+	"""
+	audio: String
+	"""
+	A layout from `sampleOptions.audioChannels`.
+	"""
+	audioChannels: String
+	"""
+	Free text, as an edition would appear on a release.
+	"""
+	edition: String
+	"""
+	A status token from `sampleOptions.seriesStatus`.
+	"""
+	seriesStatus: String
+	"""
+	A codec token from `sampleOptions.videoCodec`.
+	"""
+	videoCodec: String
+	"""
+	A source token from `sampleOptions.source`.
+	"""
+	source: String
+}
+
+"""
 Result of checking a template without saving it.
 """
 type OverlayTemplateValidation {
@@ -32128,6 +32195,17 @@ type QueryRoot {
 		"""
 		input: PlexCollectionPosterInput!
 	): PlexCollectionPosterPreview!
+	"""
+	Every saved template drawn small on a neutral background with the
+	sample values, for the template lists. Nothing is saved. Requires
+	catalog or library settings access.
+	"""
+	overlayTemplateThumbnails(
+		"""
+		The sample values to draw with.
+		"""
+		input: OverlayTemplateThumbnailsInput! = {resolution: null, hdr: null, audio: null, audioChannels: null, edition: null, seriesStatus: null, videoCodec: null, source: null}
+	): [OverlayTemplateThumbnail!]!
 	"""
 	Check a template against the format without saving it.
 	"""
