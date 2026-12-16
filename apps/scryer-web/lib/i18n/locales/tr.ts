@@ -7258,6 +7258,34 @@ const tr: LocaleDictionary = {
     "Scryer'ın dönüştürme geçici klasörü kullanılamadı.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Scryer'ın dönüştürme geçici klasöründe boş alan bekleniyor.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Kodlama sürekli başarısız oldu: ffmpeg durması istendiğinde durmadı. Çalışan, o bitene kadar başka bir kodlama almaz.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Kaynak video geçmeli taramalı ve dönüştürme henüz taramasızlaştırma yapmıyor, bu yüzden iş başlatılmadı.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Kaynak video geçmeli taramalı ({{order}}) ve dönüştürme henüz taramasızlaştırma yapmıyor, bu yüzden iş başlatılmadı.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Kaynak video geçmeli taramalı: okunan {{pictures}} resmin {{interlaced}} tanesi geçmeli. Dönüştürme henüz taramasızlaştırma yapmıyor, bu yüzden iş başlatılmadı.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analiz kaynak videonun resimlerini okumadı, bu yüzden geçmeli olup olmadıklarını söyleyemiyor. Dosyayı yeniden analiz etmek bunu netleştirir.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analiz kaynağın {{codec}} videosunun resimlerini okumadı, bu yüzden geçmeli olup olmadıklarını söyleyemiyor. Dosyayı yeniden analiz etmek bunu netleştirir.",
+  "transcoding.job.fieldOrder.topFirst": "önce üst alan",
+  "transcoding.job.fieldOrder.bottomFirst": "önce alt alan",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Scryer'ın dönüştürme geçici klasöründe boş alan bekleniyor: {{available}} boş, {{required}} gerekli.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Dönüştürülen dosya doğrulandı ve saklanıyor, ancak kitaplığın biriminde henüz ona yer yok.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Dönüştürülen dosya doğrulandı ve saklanıyor, ancak kitaplığın biriminde {{available}} boş alan var ve dosyanın {{required}} alana ihtiyacı var.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Dönüştürülen dosya doğrulandı ve saklanıyor, ancak kitaplığın biriminde gereken {{required}} alan henüz yok.",
+  "transcoding.job.reason.placementWaiting":
+    "Dönüştürülen dosya doğrulandı ve saklanıyor, ancak henüz kitaplığa yerleştirilemedi. Özgün dosya değişmedi.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer en geç {{time}} itibarıyla yeniden dener.",
+  "transcoding.job.reason.placementAttempts":
+    "Şu ana kadarki denemeler: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator":
     "Bir yönetici tarafından duraklatıldı.",
   "transcoding.job.reason.pausedBySchedule":
@@ -15497,6 +15525,10 @@ const tr: LocaleDictionary = {
     "Kaynağın kapak resimleri çıktıya aktarılmaz.",
   "transcoding.notice.interlacedSource":
     "Kaynak video geçmeli taramalı ({{fieldOrder}}); kodlamada taramasızlaştırma yapılmaz.",
+  "transcoding.notice.scanUndecided":
+    "Analiz kaynak videonun geçmeli taramalı olup olmadığını söyleyemedi; kodlamada taramasızlaştırma yapılmaz.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Analizin okuduğu {{pictures}} resmin {{progressive}} tanesi aşamalı, {{interlaced}} tanesi geçmeli; bu yüzden kaynak videonun geçmeli taramalı olup olmadığını söyleyemedi. Kodlamada taramasızlaştırma yapılmaz.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR kaynağı renk tanımının bir kısmını dışarıda bırakıyor ({{missing}}); kodlama yalnızca kaynağın belirttiğini yazar.",
   "transcoding.notice.hdrMasteringNotWritten":

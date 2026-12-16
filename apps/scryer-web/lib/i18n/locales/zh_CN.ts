@@ -7183,6 +7183,32 @@ const zh_CN: LocaleDictionary = {
     "无法使用 Scryer 的转码临时文件夹。",
   "transcoding.job.reason.waitingForScratchSpace":
     "正在等待 Scryer 的转码临时文件夹腾出可用空间。",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "编码多次失败：已要求 ffmpeg 停止，但它没有停止。在它结束之前，该工作节点不会接受其他编码。",
+  "transcoding.job.reason.sourceInterlaced":
+    "源视频为隔行扫描，而转码暂不进行去隔行处理，因此未启动该任务。",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "源视频为隔行扫描（{{order}}），而转码暂不进行去隔行处理，因此未启动该任务。",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "源视频为隔行扫描：读取的 {{pictures}} 帧中有 {{interlaced}} 帧为隔行。转码暂不进行去隔行处理，因此未启动该任务。",
+  "transcoding.job.reason.sourceScanUnknown":
+    "分析未读取源视频的帧，因此无法判断它们是否为隔行扫描。重新分析该文件即可确定。",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "分析未读取源 {{codec}} 视频的帧，因此无法判断它们是否为隔行扫描。重新分析该文件即可确定。",
+  "transcoding.job.fieldOrder.topFirst": "顶场优先",
+  "transcoding.job.fieldOrder.bottomFirst": "底场优先",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "正在等待 Scryer 的转码临时文件夹腾出可用空间：可用 {{available}}，需要 {{required}}。",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "转码结果已通过校验并保留，但媒体库所在卷暂时没有足够空间。",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "转码结果已通过校验并保留，但媒体库所在卷仅剩 {{available}}，而它需要 {{required}}。",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "转码结果已通过校验并保留，但媒体库所在卷暂时没有所需的 {{required}}。",
+  "transcoding.job.reason.placementWaiting":
+    "转码结果已通过校验并保留，但暂时无法放入媒体库。原文件保持不变。",
+  "transcoding.job.reason.placementRetryAt": "Scryer 最迟将于 {{time}} 重试。",
+  "transcoding.job.reason.placementAttempts": "目前已尝试：{{attempts}} 次。",
   "transcoding.job.reason.pausedByOperator": "已被管理员暂停。",
   "transcoding.job.reason.pausedBySchedule": "因不在转码计划时段内而暂停。",
   "transcoding.job.reason.pausedByPauseSwitch": "因转码已暂停而暂停。",
@@ -14156,6 +14182,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.notice.coverNotCarried": "源文件的封面图片不会带入输出文件。",
   "transcoding.notice.interlacedSource":
     "源视频为隔行扫描（{{fieldOrder}}）；编码不会进行去隔行处理。",
+  "transcoding.notice.scanUndecided":
+    "分析无法判断源视频是否为隔行扫描；编码不会进行去隔行处理。",
+  "transcoding.notice.scanUndecidedCounted":
+    "分析读取的 {{pictures}} 帧中，{{progressive}} 帧为逐行、{{interlaced}} 帧为隔行，因此无法判断源视频是否为隔行扫描；编码不会进行去隔行处理。",
   "transcoding.notice.hdrColourIncomplete":
     "HDR 源文件缺少部分色彩描述（{{missing}}）；编码只写入源文件给出的信息。",
   "transcoding.notice.hdrMasteringNotWritten":

@@ -4229,6 +4229,32 @@ const zh_TW: LocaleDictionary = {
     "無法使用 Scryer 的轉碼暫存資料夾。",
   "transcoding.job.reason.waitingForScratchSpace":
     "正在等待 Scryer 的轉碼暫存資料夾騰出可用空間。",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "編碼多次失敗：已要求 ffmpeg 停止，但它沒有停止。在它結束之前，該工作節點不會接受其他編碼。",
+  "transcoding.job.reason.sourceInterlaced":
+    "來源影片為交錯掃描，而轉碼暫不進行去交錯處理，因此未啟動該工作。",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "來源影片為交錯掃描（{{order}}），而轉碼暫不進行去交錯處理，因此未啟動該工作。",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "來源影片為交錯掃描：讀取的 {{pictures}} 個畫面中有 {{interlaced}} 個為交錯。轉碼暫不進行去交錯處理，因此未啟動該工作。",
+  "transcoding.job.reason.sourceScanUnknown":
+    "分析未讀取來源影片的畫面，因此無法判斷它們是否為交錯掃描。重新分析該檔案即可確定。",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "分析未讀取來源 {{codec}} 影片的畫面，因此無法判斷它們是否為交錯掃描。重新分析該檔案即可確定。",
+  "transcoding.job.fieldOrder.topFirst": "上圖場優先",
+  "transcoding.job.fieldOrder.bottomFirst": "下圖場優先",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "正在等待 Scryer 的轉碼暫存資料夾騰出可用空間：可用 {{available}}，需要 {{required}}。",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "轉碼結果已通過驗證並保留，但媒體庫所在的磁碟區暫時沒有足夠空間。",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "轉碼結果已通過驗證並保留，但媒體庫所在的磁碟區僅剩 {{available}}，而它需要 {{required}}。",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "轉碼結果已通過驗證並保留，但媒體庫所在的磁碟區暫時沒有所需的 {{required}}。",
+  "transcoding.job.reason.placementWaiting":
+    "轉碼結果已通過驗證並保留，但暫時無法放入媒體庫。原始檔案維持不變。",
+  "transcoding.job.reason.placementRetryAt": "Scryer 最遲會於 {{time}} 重試。",
+  "transcoding.job.reason.placementAttempts": "目前已嘗試：{{attempts}} 次。",
   "transcoding.job.reason.pausedByOperator": "已由管理員暫停。",
   "transcoding.job.reason.pausedBySchedule": "因不在轉碼排程時段內而暫停。",
   "transcoding.job.reason.pausedByPauseSwitch": "因轉碼已暫停而暫停。",
@@ -14191,6 +14217,10 @@ const zh_TW: LocaleDictionary = {
   "transcoding.notice.coverNotCarried": "來源的封面圖片不會帶入輸出檔案。",
   "transcoding.notice.interlacedSource":
     "來源影片為交錯掃描（{{fieldOrder}}）；編碼不會進行去交錯處理。",
+  "transcoding.notice.scanUndecided":
+    "分析無法判斷來源影片是否為交錯掃描；編碼不會進行去交錯處理。",
+  "transcoding.notice.scanUndecidedCounted":
+    "分析讀取的 {{pictures}} 個畫面中，{{progressive}} 個為漸進式、{{interlaced}} 個為交錯，因此無法判斷來源影片是否為交錯掃描；編碼不會進行去交錯處理。",
   "transcoding.notice.hdrColourIncomplete":
     "HDR 來源缺少部分色彩描述（{{missing}}）；編碼只寫入來源提供的資訊。",
   "transcoding.notice.hdrMasteringNotWritten":

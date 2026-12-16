@@ -2143,6 +2143,34 @@ const ru: LocaleDictionary = {
     "Не удалось использовать временную папку Scryer для перекодирования.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Ожидание свободного места во временной папке Scryer для перекодирования.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Кодирование раз за разом завершалось ошибкой: ffmpeg не остановился по команде. Обработчик не возьмёт другое кодирование, пока процесс не завершится.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Исходное видео чересстрочное, а перекодирование пока не устраняет чересстрочность, поэтому задание не запущено.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Исходное видео чересстрочное ({{order}}), а перекодирование пока не устраняет чересстрочность, поэтому задание не запущено.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Исходное видео чересстрочное: {{interlaced}} из {{pictures}} прочитанных кадров чересстрочные. Перекодирование пока не устраняет чересстрочность, поэтому задание не запущено.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Анализ не прочитал кадры исходного видео, поэтому не может определить, чересстрочные ли они. Повторный анализ файла это решит.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Анализ не прочитал кадры исходного видео {{codec}}, поэтому не может определить, чересстрочные ли они. Повторный анализ файла это решит.",
+  "transcoding.job.fieldOrder.topFirst": "сначала верхнее поле",
+  "transcoding.job.fieldOrder.bottomFirst": "сначала нижнее поле",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Ожидание свободного места во временной папке Scryer для перекодирования: свободно {{available}}, нужно {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Перекодированный файл проверен и сохранён, но на томе библиотеки для него пока нет места.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Перекодированный файл проверен и сохранён, но на томе библиотеки свободно {{available}}, а нужно {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Перекодированный файл проверен и сохранён, но на томе библиотеки пока нет нужных {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Перекодированный файл проверен и сохранён, но его пока не удалось поместить в библиотеку. Оригинал не изменён.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer повторит попытку не позднее {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Попыток на данный момент: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Приостановлено администратором.",
   "transcoding.job.reason.pausedBySchedule":
     "Приостановлено вне расписания перекодирования.",
@@ -15906,6 +15934,10 @@ const ru: LocaleDictionary = {
     "Обложки источника не переносятся в результат.",
   "transcoding.notice.interlacedSource":
     "Исходное видео чересстрочное ({{fieldOrder}}); при кодировании чересстрочность не устраняется.",
+  "transcoding.notice.scanUndecided":
+    "Анализ не смог определить, чересстрочное ли исходное видео; при кодировании чересстрочность не устраняется.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Из {{pictures}} кадров, прочитанных анализом, {{progressive}} прогрессивные и {{interlaced}} чересстрочные, поэтому он не смог определить, чересстрочное ли исходное видео; при кодировании чересстрочность не устраняется.",
   "transcoding.notice.hdrColourIncomplete":
     "В HDR-источнике нет части описания цвета ({{missing}}); при кодировании записывается только то, что указано в источнике.",
   "transcoding.notice.hdrMasteringNotWritten":

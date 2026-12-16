@@ -7465,6 +7465,34 @@ const pl: LocaleDictionary = {
     "Nie można użyć folderu roboczego transkodowania Scryera.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Oczekiwanie na wolne miejsce w folderze roboczym transkodowania Scryera.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Kodowanie stale kończy się błędem: ffmpeg nie zatrzymał się na polecenie. Węzeł roboczy nie przyjmie innego kodowania, dopóki się nie zakończy.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Wideo źródłowe ma przeplot, a transkodowanie nie usuwa jeszcze przeplotu, więc zadanie nie zostało uruchomione.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Wideo źródłowe ma przeplot ({{order}}), a transkodowanie nie usuwa jeszcze przeplotu, więc zadanie nie zostało uruchomione.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Wideo źródłowe ma przeplot: {{interlaced}} z {{pictures}} odczytanych obrazów ma przeplot. Transkodowanie nie usuwa jeszcze przeplotu, więc zadanie nie zostało uruchomione.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analiza nie odczytała obrazów wideo źródłowego, więc nie może stwierdzić, czy mają przeplot. Ponowna analiza pliku to rozstrzygnie.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analiza nie odczytała obrazów źródłowego wideo {{codec}}, więc nie może stwierdzić, czy mają przeplot. Ponowna analiza pliku to rozstrzygnie.",
+  "transcoding.job.fieldOrder.topFirst": "najpierw pole górne",
+  "transcoding.job.fieldOrder.bottomFirst": "najpierw pole dolne",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Oczekiwanie na wolne miejsce w folderze roboczym transkodowania Scryera: wolne {{available}}, potrzeba {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Transkod jest zweryfikowany i zachowany, ale na woluminie biblioteki nie ma jeszcze na niego miejsca.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Transkod jest zweryfikowany i zachowany, ale wolumin biblioteki ma {{available}} wolnego miejsca, a potrzeba {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Transkod jest zweryfikowany i zachowany, ale na woluminie biblioteki nie ma jeszcze potrzebnych {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Transkod jest zweryfikowany i zachowany, ale nie udało się go jeszcze umieścić w bibliotece. Oryginał jest bez zmian.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer spróbuje ponownie najpóźniej o {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Dotychczasowe próby: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Wstrzymane przez administratora.",
   "transcoding.job.reason.pausedBySchedule":
     "Wstrzymane poza harmonogramem transkodowania.",
@@ -15880,6 +15908,10 @@ const pl: LocaleDictionary = {
     "Okładki źródła nie są przenoszone do wyniku.",
   "transcoding.notice.interlacedSource":
     "Wideo źródłowe ma przeplot ({{fieldOrder}}); kodowanie nie usuwa przeplotu.",
+  "transcoding.notice.scanUndecided":
+    "Analiza nie mogła stwierdzić, czy wideo źródłowe ma przeplot; kodowanie nie usuwa przeplotu.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Spośród {{pictures}} obrazów odczytanych przez analizę {{progressive}} jest progresywnych, a {{interlaced}} z przeplotem, więc nie mogła stwierdzić, czy wideo źródłowe ma przeplot; kodowanie nie usuwa przeplotu.",
   "transcoding.notice.hdrColourIncomplete":
     "Źródło HDR pomija część opisu kolorów ({{missing}}); kodowanie zapisuje tylko to, co podaje źródło.",
   "transcoding.notice.hdrMasteringNotWritten":

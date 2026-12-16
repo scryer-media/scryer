@@ -7415,6 +7415,34 @@ const hu: LocaleDictionary = {
     "A Scryer átkódolási ideiglenes mappája nem használható.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Várakozás szabad helyre a Scryer átkódolási ideiglenes mappájában.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "A kódolás ismételten sikertelen volt: az ffmpeg nem állt le, amikor erre utasították. A feldolgozó addig nem vállal másik kódolást, amíg az be nem fejeződik.",
+  "transcoding.job.reason.sourceInterlaced":
+    "A forrásvideó váltottsoros, és az átkódolás még nem szünteti meg a váltottsorosságot, ezért a feladat nem indult el.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "A forrásvideó váltottsoros ({{order}}), és az átkódolás még nem szünteti meg a váltottsorosságot, ezért a feladat nem indult el.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "A forrásvideó váltottsoros: a beolvasott {{pictures}} képből {{interlaced}} váltottsoros. Az átkódolás még nem szünteti meg a váltottsorosságot, ezért a feladat nem indult el.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Az elemzés nem olvasta be a forrásvideó képeit, így nem tudja megállapítani, hogy váltottsorosak-e. A fájl újbóli elemzése eldönti.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Az elemzés nem olvasta be a forrás {{codec}} videójának képeit, így nem tudja megállapítani, hogy váltottsorosak-e. A fájl újbóli elemzése eldönti.",
+  "transcoding.job.fieldOrder.topFirst": "felső félkép először",
+  "transcoding.job.fieldOrder.bottomFirst": "alsó félkép először",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Várakozás szabad helyre a Scryer átkódolási ideiglenes mappájában: {{available}} szabad, {{required}} szükséges.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Az átkódolt fájl ellenőrzött és megmarad, de a könyvtár kötetén még nincs hely számára.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Az átkódolt fájl ellenőrzött és megmarad, de a könyvtár kötetén {{available}} szabad, a fájlnak pedig {{required}} kell.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Az átkódolt fájl ellenőrzött és megmarad, de a könyvtár kötetén még nincs meg a szükséges {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Az átkódolt fájl ellenőrzött és megmarad, de még nem sikerült a könyvtárba helyezni. Az eredeti változatlan.",
+  "transcoding.job.reason.placementRetryAt":
+    "A Scryer legkésőbb {{time}} időpontban újra megpróbálja.",
+  "transcoding.job.reason.placementAttempts":
+    "Eddigi próbálkozások: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator":
     "Rendszergazda által szüneteltetve.",
   "transcoding.job.reason.pausedBySchedule":
@@ -15770,6 +15798,10 @@ const hu: LocaleDictionary = {
     "A forrás borítóképei nem kerülnek át a kimenetbe.",
   "transcoding.notice.interlacedSource":
     "A forrásvideó váltottsoros ({{fieldOrder}}); a kódolás nem szünteti meg a váltottsorosságot.",
+  "transcoding.notice.scanUndecided":
+    "Az elemzés nem tudta megállapítani, hogy a forrásvideó váltottsoros-e; a kódolás nem szünteti meg a váltottsorosságot.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Az elemzés által beolvasott {{pictures}} képből {{progressive}} progresszív és {{interlaced}} váltottsoros, így nem tudta megállapítani, hogy a forrásvideó váltottsoros-e; a kódolás nem szünteti meg a váltottsorosságot.",
   "transcoding.notice.hdrColourIncomplete":
     "A HDR-forrás színleírásának egy része hiányzik ({{missing}}); a kódolás csak azt írja ki, amit a forrás megad.",
   "transcoding.notice.hdrMasteringNotWritten":

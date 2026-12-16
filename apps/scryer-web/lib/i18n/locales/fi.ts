@@ -7364,6 +7364,34 @@ const fi: LocaleDictionary = {
     "Scryerin transkoodauksen työkansiota ei voitu käyttää.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Odotetaan vapaata tilaa Scryerin transkoodauksen työkansiossa.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Koodaus epäonnistui toistuvasti: ffmpeg ei pysähtynyt pyydettäessä. Työntekijä ei ota muuta koodausta ennen kuin se päättyy.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Lähdevideo on lomitettu, eikä transkoodaus vielä poista lomitusta, joten työtä ei aloitettu.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Lähdevideo on lomitettu ({{order}}), eikä transkoodaus vielä poista lomitusta, joten työtä ei aloitettu.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Lähdevideo on lomitettu: {{interlaced}}/{{pictures}} luetuista kuvista on lomitettuja. Transkoodaus ei vielä poista lomitusta, joten työtä ei aloitettu.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analyysi ei lukenut lähdevideon kuvia, joten se ei voi päätellä, ovatko ne lomitettuja. Analysoi tiedosto uudelleen asian ratkaisemiseksi.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analyysi ei lukenut lähteen {{codec}}-videon kuvia, joten se ei voi päätellä, ovatko ne lomitettuja. Analysoi tiedosto uudelleen asian ratkaisemiseksi.",
+  "transcoding.job.fieldOrder.topFirst": "yläkenttä ensin",
+  "transcoding.job.fieldOrder.bottomFirst": "alakenttä ensin",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Odotetaan vapaata tilaa Scryerin transkoodauksen työkansiossa: vapaana {{available}}, tarvitaan {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Transkoodattu tiedosto on varmistettu ja säilytetty, mutta kirjaston taltiolla ei ole vielä tilaa sille.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Transkoodattu tiedosto on varmistettu ja säilytetty, mutta kirjaston taltiolla on vapaana {{available}} ja tiedosto tarvitsee {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Transkoodattu tiedosto on varmistettu ja säilytetty, mutta kirjaston taltiolla ei ole vielä tarvittavaa {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Transkoodattu tiedosto on varmistettu ja säilytetty, mutta sitä ei vielä voitu sijoittaa kirjastoon. Alkuperäinen on ennallaan.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer yrittää uudelleen viimeistään {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Yrityksiä tähän mennessä: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Ylläpitäjä keskeytti.",
   "transcoding.job.reason.pausedBySchedule":
     "Keskeytetty transkoodausaikataulun ulkopuolella.",
@@ -15706,6 +15734,10 @@ const fi: LocaleDictionary = {
     "Lähteen kansikuvia ei siirretä tulosteeseen.",
   "transcoding.notice.interlacedSource":
     "Lähdevideo on lomitettu ({{fieldOrder}}); koodauksesta ei poisteta lomitusta.",
+  "transcoding.notice.scanUndecided":
+    "Analyysi ei voinut päätellä, onko lähdevideo lomitettu; koodauksesta ei poisteta lomitusta.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Analyysin lukemista {{pictures}} kuvasta {{progressive}} on progressiivisia ja {{interlaced}} lomitettuja, joten se ei voinut päätellä, onko lähdevideo lomitettu; koodauksesta ei poisteta lomitusta.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-lähteen värikuvauksesta puuttuu osa ({{missing}}); koodaus kirjoittaa vain sen, mitä lähde ilmoittaa.",
   "transcoding.notice.hdrMasteringNotWritten":

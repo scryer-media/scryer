@@ -7550,6 +7550,34 @@ const el: LocaleDictionary = {
     "Ο προσωρινός φάκελος διακωδικοποίησης του Scryer δεν ήταν δυνατό να χρησιμοποιηθεί.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Αναμονή για ελεύθερο χώρο στον προσωρινό φάκελο διακωδικοποίησης του Scryer.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Η κωδικοποίηση αποτύγχανε επανειλημμένα: το ffmpeg δεν σταμάτησε όταν του ζητήθηκε. Ο εργάτης δεν αναλαμβάνει άλλη κωδικοποίηση μέχρι να τερματιστεί.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Το βίντεο της πηγής είναι πεπλεγμένο και η διακωδικοποίηση δεν κάνει ακόμη αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Το βίντεο της πηγής είναι πεπλεγμένο ({{order}}) και η διακωδικοποίηση δεν κάνει ακόμη αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Το βίντεο της πηγής είναι πεπλεγμένο: {{interlaced}} από τις {{pictures}} εικόνες που διαβάστηκαν είναι πεπλεγμένες. Η διακωδικοποίηση δεν κάνει ακόμη αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Η ανάλυση δεν διάβασε τις εικόνες του βίντεο της πηγής, οπότε δεν μπορεί να κρίνει αν είναι πεπλεγμένες. Μια νέα ανάλυση του αρχείου θα το ξεκαθαρίσει.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Η ανάλυση δεν διάβασε τις εικόνες του βίντεο {{codec}} της πηγής, οπότε δεν μπορεί να κρίνει αν είναι πεπλεγμένες. Μια νέα ανάλυση του αρχείου θα το ξεκαθαρίσει.",
+  "transcoding.job.fieldOrder.topFirst": "πρώτα το πάνω πεδίο",
+  "transcoding.job.fieldOrder.bottomFirst": "πρώτα το κάτω πεδίο",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Αναμονή για ελεύθερο χώρο στον προσωρινό φάκελο διακωδικοποίησης του Scryer: {{available}} ελεύθερα, χρειάζονται {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Η διακωδικοποίηση επαληθεύτηκε και διατηρείται, αλλά ο τόμος της βιβλιοθήκης δεν έχει ακόμη χώρο για αυτήν.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Η διακωδικοποίηση επαληθεύτηκε και διατηρείται, αλλά ο τόμος της βιβλιοθήκης έχει {{available}} ελεύθερα και χρειάζεται {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Η διακωδικοποίηση επαληθεύτηκε και διατηρείται, αλλά ο τόμος της βιβλιοθήκης δεν έχει ακόμη τα {{required}} που χρειάζεται.",
+  "transcoding.job.reason.placementWaiting":
+    "Η διακωδικοποίηση επαληθεύτηκε και διατηρείται, αλλά δεν ήταν ακόμη δυνατό να τοποθετηθεί στη βιβλιοθήκη. Το πρωτότυπο είναι αμετάβλητο.",
+  "transcoding.job.reason.placementRetryAt":
+    "Το Scryer θα προσπαθήσει ξανά έως τις {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Προσπάθειες μέχρι τώρα: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Σε παύση από διαχειριστή.",
   "transcoding.job.reason.pausedBySchedule":
     "Σε παύση εκτός του χρονοπρογράμματος διακωδικοποίησης.",
@@ -16093,6 +16121,10 @@ const el: LocaleDictionary = {
     "Οι εικόνες εξωφύλλου της πηγής δεν μεταφέρονται στην έξοδο.",
   "transcoding.notice.interlacedSource":
     "Το βίντεο της πηγής είναι πεπλεγμένο ({{fieldOrder}})· η κωδικοποίηση δεν κάνει αποπλέξη.",
+  "transcoding.notice.scanUndecided":
+    "Η ανάλυση δεν μπόρεσε να κρίνει αν το βίντεο της πηγής είναι πεπλεγμένο· η κωδικοποίηση δεν κάνει αποπλέξη.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Από τις {{pictures}} εικόνες που διάβασε η ανάλυση, οι {{progressive}} είναι προοδευτικές και οι {{interlaced}} πεπλεγμένες, οπότε δεν μπόρεσε να κρίνει αν το βίντεο της πηγής είναι πεπλεγμένο· η κωδικοποίηση δεν κάνει αποπλέξη.",
   "transcoding.notice.hdrColourIncomplete":
     "Η πηγή HDR παραλείπει μέρος της περιγραφής χρώματός της ({{missing}})· η κωδικοποίηση γράφει μόνο ό,τι δηλώνει η πηγή.",
   "transcoding.notice.hdrMasteringNotWritten":

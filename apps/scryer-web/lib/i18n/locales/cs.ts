@@ -4513,6 +4513,33 @@ const cs: LocaleDictionary = {
     "Pracovní složku Scryeru pro překódování nelze použít.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Čeká se na volné místo v pracovní složce Scryeru pro překódování.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Kódování opakovaně selhávalo: ffmpeg se po pokynu nezastavil. Pracovní uzel nepřevezme jiné kódování, dokud neskončí.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Zdrojové video je prokládané a překódování zatím neodstraňuje prokládání, proto úloha nebyla spuštěna.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Zdrojové video je prokládané ({{order}}) a překódování zatím neodstraňuje prokládání, proto úloha nebyla spuštěna.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Zdrojové video je prokládané: {{interlaced}} z {{pictures}} přečtených snímků je prokládaných. Překódování zatím neodstraňuje prokládání, proto úloha nebyla spuštěna.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analýza nepřečetla snímky zdrojového videa, takže nelze určit, zda jsou prokládané. Rozhodne to nová analýza souboru.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analýza nepřečetla snímky zdrojového videa {{codec}}, takže nelze určit, zda jsou prokládané. Rozhodne to nová analýza souboru.",
+  "transcoding.job.fieldOrder.topFirst": "horní půlsnímek první",
+  "transcoding.job.fieldOrder.bottomFirst": "dolní půlsnímek první",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Čeká se na volné místo v pracovní složce Scryeru pro překódování: volno {{available}}, potřeba {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Překódovaný soubor je ověřený a zachovaný, ale svazek knihovny pro něj zatím nemá místo.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Překódovaný soubor je ověřený a zachovaný, ale svazek knihovny má volno {{available}} a soubor potřebuje {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Překódovaný soubor je ověřený a zachovaný, ale svazek knihovny zatím nemá potřebných {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Překódovaný soubor je ověřený a zachovaný, ale zatím se ho nepodařilo umístit do knihovny. Originál zůstal beze změny.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer to zkusí znovu nejpozději {{time}}.",
+  "transcoding.job.reason.placementAttempts": "Dosavadní pokusy: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Pozastaveno administrátorem.",
   "transcoding.job.reason.pausedBySchedule":
     "Pozastaveno mimo plán překódování.",
@@ -15554,6 +15581,10 @@ const cs: LocaleDictionary = {
     "Obrázky obálky zdroje se do výstupu nepřenesou.",
   "transcoding.notice.interlacedSource":
     "Zdrojové video je prokládané ({{fieldOrder}}); kódování neprovádí odstranění prokládání.",
+  "transcoding.notice.scanUndecided":
+    "Analýza nedokázala určit, zda je zdrojové video prokládané; kódování neprovádí odstranění prokládání.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Z {{pictures}} snímků, které analýza přečetla, je {{progressive}} progresivních a {{interlaced}} prokládaných, takže nedokázala určit, zda je zdrojové video prokládané; kódování neprovádí odstranění prokládání.",
   "transcoding.notice.hdrColourIncomplete":
     "Zdroj HDR vynechává část popisu barev ({{missing}}); kódování zapíše jen to, co zdroj uvádí.",
   "transcoding.notice.hdrMasteringNotWritten":

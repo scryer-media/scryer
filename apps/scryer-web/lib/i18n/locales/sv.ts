@@ -7390,6 +7390,33 @@ const sv: LocaleDictionary = {
     "Scryers mellanlagringsmapp för omkodning kunde inte användas.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Väntar på ledigt utrymme i Scryers mellanlagringsmapp för omkodning.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Kodningen misslyckades upprepade gånger: ffmpeg stannade inte när den ombads. Arbetaren tar ingen annan kodning förrän den har avslutats.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Källvideon är sammanflätad, och en omkodning avflätar inte ännu, så jobbet startades inte.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Källvideon är sammanflätad ({{order}}), och en omkodning avflätar inte ännu, så jobbet startades inte.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Källvideon är sammanflätad: {{interlaced}} av de {{pictures}} lästa bilderna är sammanflätade. En omkodning avflätar inte ännu, så jobbet startades inte.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analysen läste inte källvideons bilder, så den kan inte avgöra om de är sammanflätade. Analysera filen igen för att avgöra det.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analysen läste inte bilderna i källans {{codec}}-video, så den kan inte avgöra om de är sammanflätade. Analysera filen igen för att avgöra det.",
+  "transcoding.job.fieldOrder.topFirst": "övre fältet först",
+  "transcoding.job.fieldOrder.bottomFirst": "nedre fältet först",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Väntar på ledigt utrymme i Scryers mellanlagringsmapp för omkodning: {{available}} ledigt, {{required}} behövs.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Omkodningen är verifierad och sparad, men bibliotekets volym har inte plats för den ännu.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Omkodningen är verifierad och sparad, men bibliotekets volym har {{available}} ledigt och den behöver {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Omkodningen är verifierad och sparad, men bibliotekets volym har inte de {{required}} den behöver ännu.",
+  "transcoding.job.reason.placementWaiting":
+    "Omkodningen är verifierad och sparad, men den kunde inte placeras i biblioteket ännu. Originalet är oförändrat.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer försöker igen senast {{time}}.",
+  "transcoding.job.reason.placementAttempts": "Försök hittills: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Pausad av en administratör.",
   "transcoding.job.reason.pausedBySchedule":
     "Pausad utanför schemat för omkodning.",
@@ -15797,6 +15824,10 @@ const sv: LocaleDictionary = {
     "Källans omslagsbilder förs inte över till utdata.",
   "transcoding.notice.interlacedSource":
     "Källvideon är sammanflätad ({{fieldOrder}}); kodningen avflätas inte.",
+  "transcoding.notice.scanUndecided":
+    "Analysen kunde inte avgöra om källvideon är sammanflätad; kodningen avflätas inte.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Av de {{pictures}} bilder som analysen läste är {{progressive}} progressiva och {{interlaced}} sammanflätade, så den kunde inte avgöra om källvideon är sammanflätad; kodningen avflätas inte.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-källan utelämnar en del av sin färgbeskrivning ({{missing}}); kodningen skriver bara det källan anger.",
   "transcoding.notice.hdrMasteringNotWritten":

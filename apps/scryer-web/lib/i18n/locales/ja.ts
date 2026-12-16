@@ -7677,6 +7677,34 @@ const ja: LocaleDictionary = {
     "Scryer のトランスコード用一時フォルダーを使用できませんでした。",
   "transcoding.job.reason.waitingForScratchSpace":
     "Scryer のトランスコード用一時フォルダーの空き容量を待っています。",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "エンコードが繰り返し失敗しました: 停止を指示しても ffmpeg が終了しませんでした。終了するまで、ワーカーは別のエンコードを受け付けません。",
+  "transcoding.job.reason.sourceInterlaced":
+    "ソース映像はインターレースで、トランスコードはまだインターレース解除を行わないため、ジョブを開始しませんでした。",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "ソース映像はインターレース ({{order}}) で、トランスコードはまだインターレース解除を行わないため、ジョブを開始しませんでした。",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "ソース映像はインターレースです: 読み取った {{pictures}} 枚のうち {{interlaced}} 枚がインターレースでした。トランスコードはまだインターレース解除を行わないため、ジョブを開始しませんでした。",
+  "transcoding.job.reason.sourceScanUnknown":
+    "解析でソース映像のピクチャを読み取っていないため、インターレースかどうか判断できません。ファイルを再解析すると判断できます。",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "解析でソースの {{codec}} 映像のピクチャを読み取っていないため、インターレースかどうか判断できません。ファイルを再解析すると判断できます。",
+  "transcoding.job.fieldOrder.topFirst": "トップフィールドファースト",
+  "transcoding.job.fieldOrder.bottomFirst": "ボトムフィールドファースト",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Scryer のトランスコード用一時フォルダーの空き容量を待っています: 空き {{available}}、必要 {{required}}。",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "トランスコード結果は検証済みで保持されていますが、ライブラリのボリュームにまだ空きがありません。",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "トランスコード結果は検証済みで保持されていますが、ライブラリのボリュームの空きは {{available}} で、{{required}} 必要です。",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "トランスコード結果は検証済みで保持されていますが、ライブラリのボリュームに必要な {{required}} の空きがまだありません。",
+  "transcoding.job.reason.placementWaiting":
+    "トランスコード結果は検証済みで保持されていますが、まだライブラリに配置できていません。元のファイルはそのままです。",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer は遅くとも {{time}} までに再試行します。",
+  "transcoding.job.reason.placementAttempts":
+    "これまでの試行回数: {{attempts}}。",
   "transcoding.job.reason.pausedByOperator": "管理者が一時停止しました。",
   "transcoding.job.reason.pausedBySchedule":
     "トランスコードのスケジュール外のため一時停止しました。",
@@ -15737,6 +15765,10 @@ const ja: LocaleDictionary = {
     "ソースのカバー画像は出力に引き継がれません。",
   "transcoding.notice.interlacedSource":
     "ソース映像はインターレース ({{fieldOrder}}) です。エンコードではインターレース解除を行いません。",
+  "transcoding.notice.scanUndecided":
+    "解析ではソース映像がインターレースかどうか判断できませんでした。エンコードではインターレース解除を行いません。",
+  "transcoding.notice.scanUndecidedCounted":
+    "解析で読み取った {{pictures}} 枚のうち、プログレッシブが {{progressive}} 枚、インターレースが {{interlaced}} 枚で、ソース映像がインターレースかどうか判断できませんでした。エンコードではインターレース解除を行いません。",
   "transcoding.notice.hdrColourIncomplete":
     "HDR ソースは色情報の一部 ({{missing}}) を省いています。エンコードではソースが示す内容のみを書き込みます。",
   "transcoding.notice.hdrMasteringNotWritten":

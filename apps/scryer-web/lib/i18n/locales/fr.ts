@@ -7790,6 +7790,34 @@ const fr: LocaleDictionary = {
     "Le dossier temporaire de transcodage de Scryer n'a pas pu être utilisé.",
   "transcoding.job.reason.waitingForScratchSpace":
     "En attente d'espace libre dans le dossier temporaire de transcodage de Scryer.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "L'encodage a échoué à plusieurs reprises : ffmpeg ne s'est pas arrêté quand on le lui a demandé. Le worker ne prend aucun autre encodage tant qu'il n'a pas pris fin.",
+  "transcoding.job.reason.sourceInterlaced":
+    "La vidéo source est entrelacée, et un transcodage ne la désentrelace pas encore ; la tâche n'a donc pas été lancée.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "La vidéo source est entrelacée ({{order}}), et un transcodage ne la désentrelace pas encore ; la tâche n'a donc pas été lancée.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "La vidéo source est entrelacée : {{interlaced}} des {{pictures}} images lues sont entrelacées. Un transcodage ne la désentrelace pas encore ; la tâche n'a donc pas été lancée.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "L'analyse n'a pas lu les images de la vidéo source ; elle ne peut donc pas dire si elles sont entrelacées. Analysez de nouveau le fichier pour trancher.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "L'analyse n'a pas lu les images de la vidéo {{codec}} de la source ; elle ne peut donc pas dire si elles sont entrelacées. Analysez de nouveau le fichier pour trancher.",
+  "transcoding.job.fieldOrder.topFirst": "trame supérieure en premier",
+  "transcoding.job.fieldOrder.bottomFirst": "trame inférieure en premier",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "En attente d'espace libre dans le dossier temporaire de transcodage de Scryer : {{available}} libres, {{required}} nécessaires.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Le transcodage est vérifié et conservé, mais le volume de la bibliothèque n'a pas encore la place de l'accueillir.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Le transcodage est vérifié et conservé, mais le volume de la bibliothèque a {{available}} libres et il lui faut {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Le transcodage est vérifié et conservé, mais le volume de la bibliothèque n'a pas encore les {{required}} qu'il lui faut.",
+  "transcoding.job.reason.placementWaiting":
+    "Le transcodage est vérifié et conservé, mais il n'a pas encore pu être placé dans la bibliothèque. L'original est inchangé.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer réessaie au plus tard à {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Tentatives jusqu'ici : {{attempts}}.",
   "transcoding.job.reason.pausedByOperator":
     "Mise en pause par un administrateur.",
   "transcoding.job.reason.pausedBySchedule":
@@ -16076,6 +16104,10 @@ const fr: LocaleDictionary = {
     "Les images de couverture de la source ne sont pas reprises dans le fichier produit.",
   "transcoding.notice.interlacedSource":
     "La vidéo source est entrelacée ({{fieldOrder}}) ; l'encodage ne la désentrelace pas.",
+  "transcoding.notice.scanUndecided":
+    "L'analyse n'a pas pu dire si la vidéo source est entrelacée ; l'encodage ne la désentrelace pas.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Sur les {{pictures}} images lues par l'analyse, {{progressive}} sont progressives et {{interlaced}} entrelacées ; elle n'a donc pas pu dire si la vidéo source est entrelacée. L'encodage ne la désentrelace pas.",
   "transcoding.notice.hdrColourIncomplete":
     "La source HDR omet une partie de sa description des couleurs ({{missing}}) ; l'encodage n'écrit que ce que la source indique.",
   "transcoding.notice.hdrMasteringNotWritten":

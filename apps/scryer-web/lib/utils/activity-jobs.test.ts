@@ -258,6 +258,7 @@ test("a transcode that kept failing says how its last pass ended", () => {
     "PASS_SOURCE_FAILED",
     "PASS_SCRATCH_LOW",
     "PASS_WORKER_PANICKED",
+    "PASS_STOP_TIMED_OUT",
     "TRANSCODE_SSH_HOST_RUN_STALLED",
     "TRANSCODE_SSH_HOST_RUN_SCRATCH_FULL",
   ]) {

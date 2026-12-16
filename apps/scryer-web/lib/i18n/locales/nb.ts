@@ -7390,6 +7390,33 @@ const nb: LocaleDictionary = {
     "Den midlertidige omkodingsmappen til Scryer kunne ikke brukes.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Venter på ledig plass i den midlertidige omkodingsmappen til Scryer.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Kodingen mislyktes gjentatte ganger: ffmpeg stoppet ikke da den ble bedt om det. Arbeideren tar ingen annen koding før den har avsluttet.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Kildevideoen er linjeflettet, og en omkoding avfletter ikke ennå, så jobben ble ikke startet.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Kildevideoen er linjeflettet ({{order}}), og en omkoding avfletter ikke ennå, så jobben ble ikke startet.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Kildevideoen er linjeflettet: {{interlaced}} av de {{pictures}} leste bildene er linjeflettet. En omkoding avfletter ikke ennå, så jobben ble ikke startet.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analysen leste ikke bildene i kildevideoen, så den kan ikke avgjøre om de er linjeflettet. Analyser filen på nytt for å avgjøre det.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analysen leste ikke bildene i kildens {{codec}}-video, så den kan ikke avgjøre om de er linjeflettet. Analyser filen på nytt for å avgjøre det.",
+  "transcoding.job.fieldOrder.topFirst": "øvre felt først",
+  "transcoding.job.fieldOrder.bottomFirst": "nedre felt først",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Venter på ledig plass i den midlertidige omkodingsmappen til Scryer: {{available}} ledig, {{required}} trengs.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Omkodingen er bekreftet og beholdt, men bibliotekets volum har ikke plass til den ennå.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Omkodingen er bekreftet og beholdt, men bibliotekets volum har {{available}} ledig, og den trenger {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Omkodingen er bekreftet og beholdt, men bibliotekets volum har ikke de {{required}} den trenger ennå.",
+  "transcoding.job.reason.placementWaiting":
+    "Omkodingen er bekreftet og beholdt, men den kunne ikke plasseres i biblioteket ennå. Originalen er uendret.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer prøver igjen senest {{time}}.",
+  "transcoding.job.reason.placementAttempts": "Forsøk så langt: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator":
     "Satt på pause av en administrator.",
   "transcoding.job.reason.pausedBySchedule":
@@ -15772,6 +15799,10 @@ const nb: LocaleDictionary = {
     "Omslagsbildene i kilden blir ikke tatt med i resultatet.",
   "transcoding.notice.interlacedSource":
     "Kildevideoen er linjeflettet ({{fieldOrder}}); kodingen blir ikke avflettet.",
+  "transcoding.notice.scanUndecided":
+    "Analysen kunne ikke avgjøre om kildevideoen er linjeflettet; kodingen blir ikke avflettet.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Av de {{pictures}} bildene analysen leste, er {{progressive}} progressive og {{interlaced}} linjeflettet, så den kunne ikke avgjøre om kildevideoen er linjeflettet; kodingen blir ikke avflettet.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-kilden utelater deler av fargebeskrivelsen sin ({{missing}}); kodingen skriver bare det kilden oppgir.",
   "transcoding.notice.hdrMasteringNotWritten":

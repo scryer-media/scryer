@@ -7519,6 +7519,34 @@ const ko: LocaleDictionary = {
     "Scryer의 트랜스코딩 임시 폴더를 사용할 수 없습니다.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "인코딩이 계속 실패했습니다: 중지하라고 지시했지만 ffmpeg가 멈추지 않았습니다. 종료될 때까지 작업자는 다른 인코딩을 받지 않습니다.",
+  "transcoding.job.reason.sourceInterlaced":
+    "소스 영상이 인터레이스이고 트랜스코딩은 아직 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "소스 영상이 인터레이스({{order}})이고 트랜스코딩은 아직 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "소스 영상이 인터레이스입니다: 읽은 픽처 {{pictures}}개 중 {{interlaced}}개가 인터레이스입니다. 트랜스코딩은 아직 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "분석에서 소스 영상의 픽처를 읽지 않아 인터레이스인지 판단할 수 없습니다. 파일을 다시 분석하면 판단할 수 있습니다.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "분석에서 소스의 {{codec}} 영상 픽처를 읽지 않아 인터레이스인지 판단할 수 없습니다. 파일을 다시 분석하면 판단할 수 있습니다.",
+  "transcoding.job.fieldOrder.topFirst": "상위 필드 우선",
+  "transcoding.job.fieldOrder.bottomFirst": "하위 필드 우선",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다: 여유 {{available}}, 필요 {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "트랜스코딩 결과는 검증되어 보관 중이지만 라이브러리 볼륨에 아직 공간이 없습니다.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "트랜스코딩 결과는 검증되어 보관 중이지만 라이브러리 볼륨의 여유 공간은 {{available}}이고 {{required}}이 필요합니다.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "트랜스코딩 결과는 검증되어 보관 중이지만 라이브러리 볼륨에 필요한 {{required}}의 공간이 아직 없습니다.",
+  "transcoding.job.reason.placementWaiting":
+    "트랜스코딩 결과는 검증되어 보관 중이지만 아직 라이브러리에 배치하지 못했습니다. 원본은 그대로입니다.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer가 늦어도 {{time}}까지 다시 시도합니다.",
+  "transcoding.job.reason.placementAttempts":
+    "지금까지 시도 횟수: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "관리자가 일시 중지했습니다.",
   "transcoding.job.reason.pausedBySchedule":
     "트랜스코딩 일정 밖이라 일시 중지되었습니다.",
@@ -15351,6 +15379,10 @@ const ko: LocaleDictionary = {
     "소스의 커버 이미지는 출력에 포함되지 않습니다.",
   "transcoding.notice.interlacedSource":
     "소스 영상은 인터레이스({{fieldOrder}})입니다. 인코딩 시 디인터레이스하지 않습니다.",
+  "transcoding.notice.scanUndecided":
+    "분석에서 소스 영상이 인터레이스인지 판단할 수 없었습니다. 인코딩 시 디인터레이스하지 않습니다.",
+  "transcoding.notice.scanUndecidedCounted":
+    "분석에서 읽은 픽처 {{pictures}}개 중 {{progressive}}개는 프로그레시브, {{interlaced}}개는 인터레이스여서 소스 영상이 인터레이스인지 판단할 수 없었습니다. 인코딩 시 디인터레이스하지 않습니다.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR 소스에 색 정보 일부({{missing}})가 빠져 있습니다. 인코딩 시 소스가 밝힌 내용만 기록합니다.",
   "transcoding.notice.hdrMasteringNotWritten":

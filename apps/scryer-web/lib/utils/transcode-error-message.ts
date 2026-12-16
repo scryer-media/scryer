@@ -3,6 +3,8 @@ import {
   graphQlErrorExtension,
   userFacingGraphQlErrorMessage,
 } from "../graphql/error-message.ts";
+import { PUBLIC_ERROR_REASON_KEYS } from "../graphql/public-error-reason-keys.ts";
+import { formatByteCount } from "./byte-size.ts";
 
 /** The host turned transcoding off with `SCRYER_DISABLE_TRANSCODING`. */
 export const TRANSCODE_DISABLED_BY_ENVIRONMENT =
@@ -49,6 +51,8 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.rateCapNotHonoured",
   TRANSCODE_PROFILE_ENCODER_NOT_AVAILABLE_ON_HOST:
     "transcoding.refusal.encoderNotAvailableOnHost",
+  TRANSCODE_JOB_SOURCE_INTERLACED: "transcoding.job.reason.sourceInterlaced",
+  TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN: "transcoding.job.reason.sourceScanUnknown",
   TRANSCODE_SCHEDULE_TOO_MANY_WINDOWS: "transcoding.refusal.tooManyWindows",
   TRANSCODE_SCHEDULE_WINDOW_WITHOUT_DAYS:
     "transcoding.refusal.windowWithoutDays",
@@ -367,6 +371,16 @@ export function transcodeErrorMessage(
   if (refusal.reason === "TRANSCODE_WORKER_LIMIT_REACHED") {
     return t(key, { max: Number(maxWorkers) || 256 });
   }
+  const fromFacts = transcodeJobReasonMessage(
+    refusal.reason,
+    Object.entries(refusal.facts).map(([factKey, value]) => ({
+      key: factKey,
+      value: value === null || value === undefined ? null : String(value),
+    })),
+    t,
+    (value) => value,
+  );
+  if (fromFacts !== null) return fromFacts;
   return transcodeExecutorRefusalMessage(refusal.reason, key, refusal.facts, t);
 }
 
@@ -698,7 +712,9 @@ export const TRANSCODE_PLAN_NOTICE_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_PLAN_LOSES_EMBEDDED_CAPTIONS:
     "transcoding.notice.losesEmbeddedCaptions",
   TRANSCODE_PLAN_COVER_NOT_CARRIED: "transcoding.notice.coverNotCarried",
+  // Kept for transcode records written before the scan check.
   TRANSCODE_PLAN_INTERLACED_SOURCE: "transcoding.notice.interlacedSource",
+  TRANSCODE_PLAN_SCAN_UNDECIDED: "transcoding.notice.scanUndecided",
   TRANSCODE_PLAN_HDR_COLOUR_INCOMPLETE:
     "transcoding.notice.hdrColourIncomplete",
   TRANSCODE_PLAN_HDR_MASTERING_NOT_WRITTEN:
@@ -725,10 +741,143 @@ export function transcodePlanNoticeMessage(
     const found = facts.find((item) => item.key === key);
     return found?.value ?? found?.values?.join(", ") ?? "";
   };
-  return t(TRANSCODE_PLAN_NOTICE_KEYS[code], {
+  // With the pictures the analysis read, the scan notice counts them.
+  const key =
+    code === "TRANSCODE_PLAN_SCAN_UNDECIDED" && fact("pictures") !== ""
+      ? "transcoding.notice.scanUndecidedCounted"
+      : TRANSCODE_PLAN_NOTICE_KEYS[code];
+  return t(key, {
+    pictures: fact("pictures"),
+    progressive: fact("progressivePictures"),
+    interlaced: fact("interlacedPictures"),
     standards: fact("captionStandards"),
     fieldOrder: fact("fieldOrder"),
     missing: fact("missingColour"),
     encoder: fact("encoder"),
   });
+}
+
+/** A transcode job's reason fact, as `TranscodeJob.reasonFacts` carries it. */
+export type TranscodeJobReasonFact = TranscodePlanNoticeFact;
+
+/** How a field order the server names reads; `interlaced` names none. */
+const FIELD_ORDER_KEYS: Readonly<Record<string, string>> = {
+  top_first: "transcoding.job.fieldOrder.topFirst",
+  bottom_first: "transcoding.job.fieldOrder.bottomFirst",
+};
+
+/** A byte count fact, formatted, or null when it is missing or malformed. */
+function bytesFact(value: string): string | null {
+  if (value === "") return null;
+  const bytes = Number(value);
+  return Number.isSafeInteger(bytes) && bytes >= 0
+    ? formatByteCount(bytes)
+    : null;
+}
+
+/**
+ * Why a transcode job is held, waits or was refused, with the facts the
+ * server keeps beside the code (`TranscodeJob.reason` and `reasonFacts`):
+ * the bytes a wait needs and has, the time a waiting placement is tried
+ * again by, how often it was tried, and what the analysis read of an
+ * interlaced source. `formatTime` shows an RFC 3339 time in the viewer's
+ * format. Null for a code this helper does not fill from facts, so the
+ * caller says it from the code alone.
+ */
+export function transcodeJobReasonMessage(
+  code: string,
+  facts: readonly TranscodeJobReasonFact[],
+  t: Translate,
+  formatTime: (value: string) => string,
+): string | null {
+  const fact = (key: string) => {
+    const found = facts.find((item) => item.key === key);
+    return found?.value ?? found?.values?.join(", ") ?? "";
+  };
+  const counts = (key: string) => numberFact(fact(key), -1);
+  switch (code) {
+    case "TRANSCODE_JOB_SOURCE_INTERLACED": {
+      const orderKey = FIELD_ORDER_KEYS[fact("fieldOrder")];
+      const pictures = counts("pictures");
+      const interlaced = counts("interlacedPictures");
+      if (pictures > 0 && interlaced >= 0) {
+        return t("transcoding.job.reason.sourceInterlacedCounted", {
+          pictures: pictures.toLocaleString(),
+          interlaced: interlaced.toLocaleString(),
+        });
+      }
+      return orderKey
+        ? t("transcoding.job.reason.sourceInterlacedOrder", {
+            order: t(orderKey),
+          })
+        : t("transcoding.job.reason.sourceInterlaced");
+    }
+    case "TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN": {
+      const codec = fact("codec");
+      return codec !== "" && codec !== "unknown"
+        ? t("transcoding.job.reason.sourceScanUnknownCodec", { codec })
+        : t("transcoding.job.reason.sourceScanUnknown");
+    }
+    case "TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE": {
+      const available = bytesFact(fact("availableBytes"));
+      const required = bytesFact(fact("requiredBytes"));
+      return available && required
+        ? t("transcoding.job.reason.waitingForScratchSpaceBytes", {
+            available,
+            required,
+          })
+        : t("transcoding.job.reason.waitingForScratchSpace");
+    }
+    case "TRANSCODE_JOB_PLACEMENT_WAITING_FOR_SPACE":
+    case "TRANSCODE_JOB_PLACEMENT_WAITING": {
+      const retryAt = fact("retryAt");
+      const attempts = counts("placementAttempts");
+      const available = bytesFact(fact("availableBytes"));
+      const required = bytesFact(fact("requiredBytes"));
+      let text: string;
+      if (code === "TRANSCODE_JOB_PLACEMENT_WAITING") {
+        text = t("transcoding.job.reason.placementWaiting");
+      } else if (available && required) {
+        text = t("transcoding.job.reason.placementWaitingForSpaceBytes", {
+          available,
+          required,
+        });
+      } else if (required) {
+        text = t("transcoding.job.reason.placementWaitingForSpaceNeeds", {
+          required,
+        });
+      } else {
+        text = t("transcoding.job.reason.placementWaitingForSpace");
+      }
+      // The failure it waits on, when this client can say it.
+      const cause = fact("placementCause");
+      const causeKey =
+        cause === ""
+          ? null
+          : Object.hasOwn(TRANSCODE_REFUSAL_KEYS, cause)
+            ? TRANSCODE_REFUSAL_KEYS[cause]
+            : Object.hasOwn(PUBLIC_ERROR_REASON_KEYS, cause)
+              ? PUBLIC_ERROR_REASON_KEYS[cause]
+              : null;
+      const parts = [text];
+      if (causeKey) parts.push(t(causeKey));
+      if (retryAt !== "") {
+        parts.push(
+          t("transcoding.job.reason.placementRetryAt", {
+            time: formatTime(retryAt),
+          }),
+        );
+      }
+      if (attempts > 0) {
+        parts.push(
+          t("transcoding.job.reason.placementAttempts", {
+            attempts: attempts.toLocaleString(),
+          }),
+        );
+      }
+      return parts.join(" ");
+    }
+    default:
+      return null;
+  }
 }

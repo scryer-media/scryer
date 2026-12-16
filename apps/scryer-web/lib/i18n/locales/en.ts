@@ -7259,6 +7259,32 @@ const en: LocaleDictionary = {
     "Scryer's transcode scratch folder could not be used.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Waiting for free space in Scryer's transcode scratch folder.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "The encode kept failing: ffmpeg did not stop when told to. The worker takes no other encode until it ends.",
+  "transcoding.job.reason.sourceInterlaced":
+    "The source video is interlaced, and a transcode does not deinterlace yet, so the job was not started.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "The source video is interlaced ({{order}}), and a transcode does not deinterlace yet, so the job was not started.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "The source video is interlaced: {{interlaced}} of the {{pictures}} pictures read are interlaced. A transcode does not deinterlace yet, so the job was not started.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "The analysis did not read the source video's pictures, so it cannot tell whether they are interlaced. Analyze the file again to settle it.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "The analysis did not read the pictures of the source's {{codec}} video, so it cannot tell whether they are interlaced. Analyze the file again to settle it.",
+  "transcoding.job.fieldOrder.topFirst": "top field first",
+  "transcoding.job.fieldOrder.bottomFirst": "bottom field first",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Waiting for free space in Scryer's transcode scratch folder: {{available}} free, {{required}} needed.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "The transcode is verified and kept, but the library's volume does not have room for it yet.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "The transcode is verified and kept, but the library's volume has {{available}} free and it needs {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "The transcode is verified and kept, but the library's volume does not have the {{required}} it needs yet.",
+  "transcoding.job.reason.placementWaiting":
+    "The transcode is verified and kept, but it could not be placed in the library yet. The original is unchanged.",
+  "transcoding.job.reason.placementRetryAt": "Scryer tries again by {{time}}.",
+  "transcoding.job.reason.placementAttempts": "Attempts so far: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Paused by an administrator.",
   "transcoding.job.reason.pausedBySchedule":
     "Paused outside the transcoding schedule.",
@@ -15444,6 +15470,10 @@ const en: LocaleDictionary = {
     "The source's cover pictures are not carried into the output.",
   "transcoding.notice.interlacedSource":
     "The source video is interlaced ({{fieldOrder}}); the encode is not deinterlaced.",
+  "transcoding.notice.scanUndecided":
+    "The analysis could not tell whether the source video is interlaced; the encode is not deinterlaced.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Of the {{pictures}} pictures the analysis read, {{progressive}} are progressive and {{interlaced}} interlaced, so it could not tell whether the source video is interlaced; the encode is not deinterlaced.",
   "transcoding.notice.hdrColourIncomplete":
     "The HDR source leaves part of its colour description out ({{missing}}); the encode writes only what the source states.",
   "transcoding.notice.hdrMasteringNotWritten":

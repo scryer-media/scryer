@@ -11,6 +11,7 @@ import {
   TRANSCODE_WORKER_PROBLEM_KEYS,
   transcodeErrorMessage,
   transcodeFieldLabel,
+  transcodeJobReasonMessage,
   transcodeManagedFfmpegFailureMessage,
   transcodeParkedReasonMessage,
   transcodePlanNoticeMessage,
@@ -486,6 +487,125 @@ test("a plan notice is said from its code and facts, and an unknown one shown as
   assert.equal(
     transcodePlanNoticeMessage("TRANSCODE_PLAN_SOMETHING_NEW", [], t),
     "TRANSCODE_PLAN_SOMETHING_NEW",
+  );
+});
+
+test("an undecided scan notice counts the pictures when the analysis read them", () => {
+  assert.equal(
+    transcodePlanNoticeMessage(
+      "TRANSCODE_PLAN_SCAN_UNDECIDED",
+      [
+        { key: "stream", value: "0" },
+        { key: "pictures", value: "240" },
+        { key: "progressivePictures", value: "200" },
+        { key: "interlacedPictures", value: "40" },
+      ],
+      t,
+    ),
+    "Of the 240 pictures the analysis read, 200 are progressive and 40 interlaced, so it could not tell whether the source video is interlaced; the encode is not deinterlaced.",
+  );
+  assert.equal(
+    transcodePlanNoticeMessage(
+      "TRANSCODE_PLAN_SCAN_UNDECIDED",
+      [{ key: "stream", value: "0" }],
+      t,
+    ),
+    en["transcoding.notice.scanUndecided"],
+  );
+});
+
+test("a held or waiting transcode job is said from its code and facts", () => {
+  const at = (value: string) => `<${value}>`;
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_SOURCE_INTERLACED",
+      [
+        { key: "fieldOrder", value: "top_first" },
+        { key: "pictures", value: "1200" },
+        { key: "interlacedPictures", value: "1200" },
+      ],
+      t,
+      at,
+    ),
+    "The source video is interlaced: 1,200 of the 1,200 pictures read are interlaced. A transcode does not deinterlace yet, so the job was not started.",
+  );
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_SOURCE_INTERLACED",
+      [{ key: "fieldOrder", value: "bottom_first" }],
+      t,
+      at,
+    ),
+    "The source video is interlaced (bottom field first), and a transcode does not deinterlace yet, so the job was not started.",
+  );
+  // `interlaced` names no order, so the sentence leaves it out.
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_SOURCE_INTERLACED",
+      [{ key: "fieldOrder", value: "interlaced" }],
+      t,
+      at,
+    ),
+    en["transcoding.job.reason.sourceInterlaced"],
+  );
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN",
+      [{ key: "codec", value: "mpeg2video" }],
+      t,
+      at,
+    ),
+    "The analysis did not read the pictures of the source's mpeg2video video, so it cannot tell whether they are interlaced. Analyze the file again to settle it.",
+  );
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE",
+      [
+        { key: "availableBytes", value: "1073741824" },
+        { key: "requiredBytes", value: "6442450944" },
+      ],
+      t,
+      at,
+    ),
+    "Waiting for free space in Scryer's transcode scratch folder: 1.0 GiB free, 6.0 GiB needed.",
+  );
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_PLACEMENT_WAITING_FOR_SPACE",
+      [
+        { key: "availableBytes", value: "1073741824" },
+        { key: "requiredBytes", value: "2147483648" },
+        { key: "placementCause", value: "IMPORT_DISK_FULL" },
+        { key: "retryAt", value: "2026-12-15T20:00:00Z" },
+        { key: "placementAttempts", value: "3" },
+      ],
+      t,
+      at,
+    ),
+    [
+      "The transcode is verified and kept, but the library's volume has 1.0 GiB free and it needs 2.0 GiB.",
+      en["error.reason.IMPORT_DISK_FULL" as keyof typeof en],
+      "Scryer tries again by <2026-12-15T20:00:00Z>.",
+      "Attempts so far: 3.",
+    ].join(" "),
+  );
+  // A cause this client does not know adds nothing.
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_PLACEMENT_WAITING",
+      [
+        { key: "placementCause", value: "SOMETHING_NEW" },
+        { key: "retryAt", value: "2026-12-15T20:00:00Z" },
+        { key: "placementAttempts", value: "1" },
+      ],
+      t,
+      at,
+    ),
+    `${en["transcoding.job.reason.placementWaiting"]} Scryer tries again by <2026-12-15T20:00:00Z>. Attempts so far: 1.`,
+  );
+  assert.equal(
+    transcodeJobReasonMessage("TRANSCODE_JOB_SOMETHING_NEW", [], t, at),
+    null,
   );
 });
 

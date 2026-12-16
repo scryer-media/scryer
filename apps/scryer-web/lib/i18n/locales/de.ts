@@ -7732,6 +7732,34 @@ const de: LocaleDictionary = {
     "Der Scryer-Arbeitsordner für Transkodierungen konnte nicht verwendet werden.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Wartet auf freien Speicherplatz im Scryer-Arbeitsordner für Transkodierungen.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Die Kodierung ist wiederholt fehlgeschlagen: ffmpeg hat auf die Aufforderung hin nicht angehalten. Der Worker übernimmt keine andere Kodierung, bis es beendet ist.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Das Quellvideo ist im Zeilensprungverfahren, und eine Transkodierung entfernt den Zeilensprung noch nicht, daher wurde der Auftrag nicht gestartet.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Das Quellvideo ist im Zeilensprungverfahren ({{order}}), und eine Transkodierung entfernt den Zeilensprung noch nicht, daher wurde der Auftrag nicht gestartet.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Das Quellvideo ist im Zeilensprungverfahren: {{interlaced}} von {{pictures}} gelesenen Bildern sind im Zeilensprung. Eine Transkodierung entfernt den Zeilensprung noch nicht, daher wurde der Auftrag nicht gestartet.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Die Analyse hat die Bilder des Quellvideos nicht gelesen und kann daher nicht feststellen, ob sie im Zeilensprungverfahren sind. Eine erneute Analyse der Datei klärt das.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Die Analyse hat die Bilder des {{codec}}-Quellvideos nicht gelesen und kann daher nicht feststellen, ob sie im Zeilensprungverfahren sind. Eine erneute Analyse der Datei klärt das.",
+  "transcoding.job.fieldOrder.topFirst": "oberes Halbbild zuerst",
+  "transcoding.job.fieldOrder.bottomFirst": "unteres Halbbild zuerst",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Wartet auf freien Speicherplatz im Scryer-Arbeitsordner für Transkodierungen: {{available}} frei, {{required}} benötigt.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Die transkodierte Datei ist geprüft und bleibt erhalten, aber auf dem Volume der Bibliothek ist noch kein Platz für sie.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Die transkodierte Datei ist geprüft und bleibt erhalten, aber das Volume der Bibliothek hat {{available}} frei, und sie benötigt {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Die transkodierte Datei ist geprüft und bleibt erhalten, aber das Volume der Bibliothek hat die benötigten {{required}} noch nicht frei.",
+  "transcoding.job.reason.placementWaiting":
+    "Die transkodierte Datei ist geprüft und bleibt erhalten, konnte aber noch nicht in der Bibliothek abgelegt werden. Das Original ist unverändert.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer versucht es spätestens {{time}} erneut.",
+  "transcoding.job.reason.placementAttempts":
+    "Bisherige Versuche: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator":
     "Von einem Administrator pausiert.",
   "transcoding.job.reason.pausedBySchedule":
@@ -15956,6 +15984,10 @@ const de: LocaleDictionary = {
     "Die Coverbilder der Quelle werden nicht in die Ausgabe übernommen.",
   "transcoding.notice.interlacedSource":
     "Das Quellvideo ist im Zeilensprungverfahren ({{fieldOrder}}); die Kodierung entfernt den Zeilensprung nicht.",
+  "transcoding.notice.scanUndecided":
+    "Die Analyse konnte nicht feststellen, ob das Quellvideo im Zeilensprungverfahren ist; die Kodierung entfernt den Zeilensprung nicht.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Von den {{pictures}} Bildern, die die Analyse gelesen hat, sind {{progressive}} progressiv und {{interlaced}} im Zeilensprung, daher konnte sie nicht feststellen, ob das Quellvideo im Zeilensprungverfahren ist; die Kodierung entfernt den Zeilensprung nicht.",
   "transcoding.notice.hdrColourIncomplete":
     "Die HDR-Quelle lässt einen Teil ihrer Farbbeschreibung aus ({{missing}}); die Kodierung schreibt nur, was die Quelle angibt.",
   "transcoding.notice.hdrMasteringNotWritten":

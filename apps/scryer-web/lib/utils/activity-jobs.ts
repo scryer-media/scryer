@@ -520,6 +520,7 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   PASS_SOURCE_FAILED: "transcoding.job.reason.passEnd.sourceFailed",
   PASS_SCRATCH_LOW: "transcoding.job.reason.passEnd.scratchLow",
   PASS_WORKER_PANICKED: "transcoding.job.reason.passEnd.workerPanicked",
+  PASS_STOP_TIMED_OUT: "transcoding.job.reason.passEnd.stopTimedOut",
   TRANSCODE_SSH_HOST_RUN_STALLED:
     "transcoding.job.reason.passEnd.sshRunStalled",
   TRANSCODE_SSH_HOST_RUN_SCRATCH_FULL:
@@ -572,6 +573,9 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_NOT_WORTH_ENCODING: "transcoding.job.reason.notWorthEncoding",
   TRANSCODE_JOB_OUTPUT_REJECTED: "transcoding.job.reason.outputRejected",
   TRANSCODE_JOB_PLACEMENT_FAILED: "transcoding.job.reason.placementFailed",
+  TRANSCODE_JOB_PLACEMENT_WAITING_FOR_SPACE:
+    "transcoding.job.reason.placementWaitingForSpace",
+  TRANSCODE_JOB_PLACEMENT_WAITING: "transcoding.job.reason.placementWaiting",
   TRANSCODE_JOB_DESTINATION_TAKEN: "transcoding.job.reason.destinationTaken",
   TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN: "transcoding.job.reason.originalNotChosen",
   TRANSCODE_JOB_EPISODE_UNLINKED: "transcoding.job.reason.episodeUnlinked",
@@ -590,6 +594,8 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED:
     "transcoding.job.reason.dolbyVisionSettingUnsupported",
   TRANSCODE_JOB_DOLBY_VISION_LOST: "transcoding.job.reason.dolbyVisionLost",
+  TRANSCODE_JOB_SOURCE_INTERLACED: "transcoding.job.reason.sourceInterlaced",
+  TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN: "transcoding.job.reason.sourceScanUnknown",
   // A queued job whose facet was turned off for the instance.
   SETTINGS_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
 };

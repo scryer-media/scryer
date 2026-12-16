@@ -7740,6 +7740,34 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível usar a pasta temporária de transcodificação do Scryer.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Aguardando espaço livre na pasta temporária de transcodificação do Scryer.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "A codificação continuou falhando: o ffmpeg não parou quando solicitado. O worker não aceita outra codificação até que ele termine.",
+  "transcoding.job.reason.sourceInterlaced":
+    "O vídeo de origem é entrelaçado e a transcodificação ainda não faz desentrelaçamento, então o trabalho não foi iniciado.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "O vídeo de origem é entrelaçado ({{order}}) e a transcodificação ainda não faz desentrelaçamento, então o trabalho não foi iniciado.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "O vídeo de origem é entrelaçado: {{interlaced}} das {{pictures}} imagens lidas são entrelaçadas. A transcodificação ainda não faz desentrelaçamento, então o trabalho não foi iniciado.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "A análise não leu as imagens do vídeo de origem, então não consegue dizer se são entrelaçadas. Analise o arquivo de novo para resolver isso.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "A análise não leu as imagens do vídeo {{codec}} de origem, então não consegue dizer se são entrelaçadas. Analise o arquivo de novo para resolver isso.",
+  "transcoding.job.fieldOrder.topFirst": "campo superior primeiro",
+  "transcoding.job.fieldOrder.bottomFirst": "campo inferior primeiro",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Aguardando espaço livre na pasta temporária de transcodificação do Scryer: {{available}} livres, {{required}} necessários.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "A transcodificação está verificada e foi mantida, mas o volume da biblioteca ainda não tem espaço para ela.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "A transcodificação está verificada e foi mantida, mas o volume da biblioteca tem {{available}} livres e ela precisa de {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "A transcodificação está verificada e foi mantida, mas o volume da biblioteca ainda não tem os {{required}} de que ela precisa.",
+  "transcoding.job.reason.placementWaiting":
+    "A transcodificação está verificada e foi mantida, mas ainda não pôde ser colocada na biblioteca. O original não mudou.",
+  "transcoding.job.reason.placementRetryAt":
+    "O Scryer tenta de novo até {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Tentativas até agora: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Pausada por um administrador.",
   "transcoding.job.reason.pausedBySchedule":
     "Pausada fora do agendamento de transcodificação.",
@@ -15914,6 +15942,10 @@ const pt_BR: LocaleDictionary = {
     "As imagens de capa da origem não são levadas para o resultado.",
   "transcoding.notice.interlacedSource":
     "O vídeo de origem é entrelaçado ({{fieldOrder}}); a codificação não faz desentrelaçamento.",
+  "transcoding.notice.scanUndecided":
+    "A análise não conseguiu dizer se o vídeo de origem é entrelaçado; a codificação não faz desentrelaçamento.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Das {{pictures}} imagens que a análise leu, {{progressive}} são progressivas e {{interlaced}} entrelaçadas, então ela não conseguiu dizer se o vídeo de origem é entrelaçado; a codificação não faz desentrelaçamento.",
   "transcoding.notice.hdrColourIncomplete":
     "A origem HDR omite parte da descrição de cores ({{missing}}); a codificação grava apenas o que a origem informa.",
   "transcoding.notice.hdrMasteringNotWritten":

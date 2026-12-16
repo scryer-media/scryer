@@ -7396,6 +7396,34 @@ const sr: LocaleDictionary = {
     "Радна фасцикла за транскодирање у Scryer-у није могла да се користи.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Чекање на слободан простор у радној фасцикли за транскодирање у Scryer-у.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Кодирање стално не успева: ffmpeg се није зауставио када му је наложено. Радник не преузима друго кодирање док се не заврши.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Изворни видео је проплетен, а транскодирање још не уклања проплитање, па задатак није покренут.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Изворни видео је проплетен ({{order}}), а транскодирање још не уклања проплитање, па задатак није покренут.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Изворни видео је проплетен: {{interlaced}} од {{pictures}} прочитаних слика је проплетено. Транскодирање још не уклања проплитање, па задатак није покренут.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Анализа није прочитала слике изворног видеа, па не може да утврди да ли су проплетене. Поновна анализа датотеке ће то решити.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Анализа није прочитала слике изворног {{codec}} видеа, па не може да утврди да ли су проплетене. Поновна анализа датотеке ће то решити.",
+  "transcoding.job.fieldOrder.topFirst": "прво горње поље",
+  "transcoding.job.fieldOrder.bottomFirst": "прво доње поље",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Чекање на слободан простор у радној фасцикли за транскодирање у Scryer-у: слободно {{available}}, потребно {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Транскодирана датотека је проверена и задржана, али волумен библиотеке још нема места за њу.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Транскодирана датотека је проверена и задржана, али волумен библиотеке има слободно {{available}}, а потребно јој је {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Транскодирана датотека је проверена и задржана, али волумен библиотеке још нема потребних {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Транскодирана датотека је проверена и задржана, али још није могла да се смести у библиотеку. Оригинал је непромењен.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer покушава поново најкасније у {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Досадашњи покушаји: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Паузирао администратор.",
   "transcoding.job.reason.pausedBySchedule":
     "Паузирано ван распореда транскодирања.",
@@ -15762,6 +15790,10 @@ const sr: LocaleDictionary = {
     "Насловне слике извора се не преносе у излаз.",
   "transcoding.notice.interlacedSource":
     "Изворни видео је проплетен ({{fieldOrder}}); проплитање се при кодирању не уклања.",
+  "transcoding.notice.scanUndecided":
+    "Анализа није могла да утврди да ли је изворни видео проплетен; проплитање се при кодирању не уклања.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Од {{pictures}} слика које је анализа прочитала, {{progressive}} је прогресивно и {{interlaced}} проплетено, па није могла да утврди да ли је изворни видео проплетен; проплитање се при кодирању не уклања.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR извор изоставља део описа боја ({{missing}}); кодирање уписује само оно што извор наводи.",
   "transcoding.notice.hdrMasteringNotWritten":

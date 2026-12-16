@@ -7384,6 +7384,34 @@ const da: LocaleDictionary = {
     "Scryers midlertidige mappe til transkodning kunne ikke bruges.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Venter på ledig plads i Scryers midlertidige mappe til transkodning.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Kodningen blev ved med at mislykkes: ffmpeg stoppede ikke, da den blev bedt om det. Arbejderen tager ingen anden kodning, før den er afsluttet.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Kildevideoen er interlaced, og en transkodning deinterlacer endnu ikke, så jobbet blev ikke startet.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Kildevideoen er interlaced ({{order}}), og en transkodning deinterlacer endnu ikke, så jobbet blev ikke startet.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Kildevideoen er interlaced: {{interlaced}} af de {{pictures}} læste billeder er interlaced. En transkodning deinterlacer endnu ikke, så jobbet blev ikke startet.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analysen læste ikke kildevideoens billeder, så den kan ikke afgøre, om de er interlaced. Analysér filen igen for at afgøre det.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analysen læste ikke billederne i kildens {{codec}}-video, så den kan ikke afgøre, om de er interlaced. Analysér filen igen for at afgøre det.",
+  "transcoding.job.fieldOrder.topFirst": "øverste felt først",
+  "transcoding.job.fieldOrder.bottomFirst": "nederste felt først",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Venter på ledig plads i Scryers midlertidige mappe til transkodning: {{available}} ledig, {{required}} nødvendig.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Transkodningen er verificeret og bevaret, men bibliotekets diskenhed har endnu ikke plads til den.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Transkodningen er verificeret og bevaret, men bibliotekets diskenhed har {{available}} ledig, og den skal bruge {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Transkodningen er verificeret og bevaret, men bibliotekets diskenhed har endnu ikke de {{required}}, den skal bruge.",
+  "transcoding.job.reason.placementWaiting":
+    "Transkodningen er verificeret og bevaret, men den kunne endnu ikke placeres i biblioteket. Originalen er uændret.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer prøver igen senest {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Forsøg indtil videre: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator":
     "Sat på pause af en administrator.",
   "transcoding.job.reason.pausedBySchedule":
@@ -15743,6 +15771,10 @@ const da: LocaleDictionary = {
     "Kildens forsidebilleder overføres ikke til outputtet.",
   "transcoding.notice.interlacedSource":
     "Kildevideoen er interlaced ({{fieldOrder}}); kodningen deinterlaces ikke.",
+  "transcoding.notice.scanUndecided":
+    "Analysen kunne ikke afgøre, om kildevideoen er interlaced; kodningen deinterlaces ikke.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Af de {{pictures}} billeder, analysen læste, er {{progressive}} progressive og {{interlaced}} interlaced, så den kunne ikke afgøre, om kildevideoen er interlaced; kodningen deinterlaces ikke.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-kilden udelader en del af sin farvebeskrivelse ({{missing}}); kodningen skriver kun det, kilden angiver.",
   "transcoding.notice.hdrMasteringNotWritten":

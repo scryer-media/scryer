@@ -7400,6 +7400,34 @@ const uk: LocaleDictionary = {
     "Не вдалося використати тимчасову папку транскодування Scryer.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Очікування вільного місця в тимчасовій папці транскодування Scryer.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Кодування постійно не вдавалося: ffmpeg не зупинився на команду. Обробник не візьме інше кодування, доки процес не завершиться.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Відео джерела черезрядкове, а транскодування поки не виконує деінтерлейсинг, тож завдання не запущено.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Відео джерела черезрядкове ({{order}}), а транскодування поки не виконує деінтерлейсинг, тож завдання не запущено.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Відео джерела черезрядкове: {{interlaced}} із {{pictures}} прочитаних кадрів черезрядкові. Транскодування поки не виконує деінтерлейсинг, тож завдання не запущено.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Аналіз не прочитав кадри відео джерела, тож не може визначити, чи вони черезрядкові. Повторний аналіз файлу це вирішить.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Аналіз не прочитав кадри відео {{codec}} джерела, тож не може визначити, чи вони черезрядкові. Повторний аналіз файлу це вирішить.",
+  "transcoding.job.fieldOrder.topFirst": "спочатку верхнє поле",
+  "transcoding.job.fieldOrder.bottomFirst": "спочатку нижнє поле",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Очікування вільного місця в тимчасовій папці транскодування Scryer: вільно {{available}}, потрібно {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Транскодований файл перевірено й збережено, але на томі бібліотеки для нього поки немає місця.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Транскодований файл перевірено й збережено, але на томі бібліотеки вільно {{available}}, а потрібно {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Транскодований файл перевірено й збережено, але на томі бібліотеки поки немає потрібних {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Транскодований файл перевірено й збережено, але його поки не вдалося розмістити в бібліотеці. Оригінал не змінено.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer спробує знову не пізніше {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Спроб на цей момент: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Призупинено адміністратором.",
   "transcoding.job.reason.pausedBySchedule":
     "Призупинено поза розкладом транскодування.",
@@ -15788,6 +15816,10 @@ const uk: LocaleDictionary = {
     "Обкладинки джерела не переносяться до результату.",
   "transcoding.notice.interlacedSource":
     "Відео джерела черезрядкове ({{fieldOrder}}); деінтерлейсинг під час кодування не виконується.",
+  "transcoding.notice.scanUndecided":
+    "Аналіз не зміг визначити, чи відео джерела черезрядкове; деінтерлейсинг під час кодування не виконується.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Із {{pictures}} кадрів, прочитаних аналізом, {{progressive}} прогресивні та {{interlaced}} черезрядкові, тож він не зміг визначити, чи відео джерела черезрядкове; деінтерлейсинг під час кодування не виконується.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-джерело опускає частину опису кольору ({{missing}}); кодування записує лише те, що вказує джерело.",
   "transcoding.notice.hdrMasteringNotWritten":

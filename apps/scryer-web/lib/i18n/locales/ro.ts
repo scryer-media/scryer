@@ -7536,6 +7536,34 @@ const ro: LocaleDictionary = {
     "Folderul de lucru pentru transcodare al Scryer nu a putut fi folosit.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al Scryer.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Codificarea a eșuat în mod repetat: ffmpeg nu s-a oprit când i s-a cerut. Lucrătorul nu preia altă codificare până nu se încheie.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Video-ul sursă este întrețesut, iar transcodarea nu face încă deîntrețesere, așa că lucrarea nu a fost pornită.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Video-ul sursă este întrețesut ({{order}}), iar transcodarea nu face încă deîntrețesere, așa că lucrarea nu a fost pornită.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Video-ul sursă este întrețesut: {{interlaced}} din cele {{pictures}} imagini citite sunt întrețesute. Transcodarea nu face încă deîntrețesere, așa că lucrarea nu a fost pornită.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analiza nu a citit imaginile video-ului sursă, așa că nu poate spune dacă sunt întrețesute. Analizați din nou fișierul pentru a lămuri.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analiza nu a citit imaginile video-ului {{codec}} al sursei, așa că nu poate spune dacă sunt întrețesute. Analizați din nou fișierul pentru a lămuri.",
+  "transcoding.job.fieldOrder.topFirst": "câmpul superior primul",
+  "transcoding.job.fieldOrder.bottomFirst": "câmpul inferior primul",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al Scryer: {{available}} liberi, {{required}} necesari.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Transcodarea este verificată și păstrată, dar volumul bibliotecii nu are încă loc pentru ea.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Transcodarea este verificată și păstrată, dar volumul bibliotecii are {{available}} liberi, iar ea are nevoie de {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Transcodarea este verificată și păstrată, dar volumul bibliotecii nu are încă cei {{required}} de care are nevoie.",
+  "transcoding.job.reason.placementWaiting":
+    "Transcodarea este verificată și păstrată, dar nu a putut fi plasată încă în bibliotecă. Originalul este neschimbat.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer încearcă din nou cel târziu la {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Încercări până acum: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Întreruptă de un administrator.",
   "transcoding.job.reason.pausedBySchedule":
     "Întreruptă în afara programului de transcodare.",
@@ -16060,6 +16088,10 @@ const ro: LocaleDictionary = {
     "Imaginile de copertă ale sursei nu sunt preluate în rezultat.",
   "transcoding.notice.interlacedSource":
     "Video-ul sursă este întrețesut ({{fieldOrder}}); codificarea nu este deîntrețesută.",
+  "transcoding.notice.scanUndecided":
+    "Analiza nu a putut spune dacă video-ul sursă este întrețesut; codificarea nu este deîntrețesută.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Din cele {{pictures}} imagini citite de analiză, {{progressive}} sunt progresive și {{interlaced}} întrețesute, așa că nu a putut spune dacă video-ul sursă este întrețesut; codificarea nu este deîntrețesută.",
   "transcoding.notice.hdrColourIncomplete":
     "Sursa HDR omite o parte din descrierea culorilor ({{missing}}); codificarea scrie doar ce declară sursa.",
   "transcoding.notice.hdrMasteringNotWritten":

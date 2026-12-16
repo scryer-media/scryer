@@ -7605,6 +7605,34 @@ const nl: LocaleDictionary = {
     "De tijdelijke transcodeermap van Scryer kon niet worden gebruikt.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Wacht op vrije ruimte in de tijdelijke transcodeermap van Scryer.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "De codering bleef mislukken: ffmpeg stopte niet toen dat werd gevraagd. De worker neemt geen andere codering aan totdat het is beëindigd.",
+  "transcoding.job.reason.sourceInterlaced":
+    "De bronvideo is geïnterlinieerd en een transcode deïnterlinieert nog niet, dus de taak is niet gestart.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "De bronvideo is geïnterlinieerd ({{order}}) en een transcode deïnterlinieert nog niet, dus de taak is niet gestart.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "De bronvideo is geïnterlinieerd: {{interlaced}} van de {{pictures}} gelezen beelden zijn geïnterlinieerd. Een transcode deïnterlinieert nog niet, dus de taak is niet gestart.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "De analyse heeft de beelden van de bronvideo niet gelezen en kan dus niet bepalen of ze geïnterlinieerd zijn. Analyseer het bestand opnieuw om dat te beslissen.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "De analyse heeft de beelden van de {{codec}}-video van de bron niet gelezen en kan dus niet bepalen of ze geïnterlinieerd zijn. Analyseer het bestand opnieuw om dat te beslissen.",
+  "transcoding.job.fieldOrder.topFirst": "bovenste veld eerst",
+  "transcoding.job.fieldOrder.bottomFirst": "onderste veld eerst",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Wacht op vrije ruimte in de tijdelijke transcodeermap van Scryer: {{available}} vrij, {{required}} nodig.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "De transcode is gecontroleerd en bewaard, maar het volume van de bibliotheek heeft er nog geen ruimte voor.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "De transcode is gecontroleerd en bewaard, maar het volume van de bibliotheek heeft {{available}} vrij en hij heeft {{required}} nodig.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "De transcode is gecontroleerd en bewaard, maar het volume van de bibliotheek heeft de benodigde {{required}} nog niet vrij.",
+  "transcoding.job.reason.placementWaiting":
+    "De transcode is gecontroleerd en bewaard, maar kon nog niet in de bibliotheek worden geplaatst. Het origineel is ongewijzigd.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer probeert het uiterlijk om {{time}} opnieuw.",
+  "transcoding.job.reason.placementAttempts":
+    "Pogingen tot nu toe: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Gepauzeerd door een beheerder.",
   "transcoding.job.reason.pausedBySchedule":
     "Gepauzeerd buiten het transcodeerschema.",
@@ -15809,6 +15837,10 @@ const nl: LocaleDictionary = {
     "De hoesafbeeldingen van de bron worden niet meegenomen in de uitvoer.",
   "transcoding.notice.interlacedSource":
     "De bronvideo is geïnterlinieerd ({{fieldOrder}}); de codering deïnterlinieert niet.",
+  "transcoding.notice.scanUndecided":
+    "De analyse kon niet bepalen of de bronvideo geïnterlinieerd is; de codering deïnterlinieert niet.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Van de {{pictures}} beelden die de analyse las, zijn er {{progressive}} progressief en {{interlaced}} geïnterlinieerd, dus kon ze niet bepalen of de bronvideo geïnterlinieerd is; de codering deïnterlinieert niet.",
   "transcoding.notice.hdrColourIncomplete":
     "De HDR-bron laat een deel van de kleurbeschrijving weg ({{missing}}); de codering schrijft alleen wat de bron vermeldt.",
   "transcoding.notice.hdrMasteringNotWritten":
