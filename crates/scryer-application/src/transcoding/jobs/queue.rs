@@ -239,7 +239,7 @@ pub struct TranscodeQueue {
     /// Set by a clean shutdown: from then on no job starts and no join
     /// begins, so nothing Scryer runs itself starts after the shutdown
     /// marked what was under way.
-    stopping: std::sync::atomic::AtomicBool,
+    pub(crate) stopping: std::sync::atomic::AtomicBool,
     /// The clean shutdown's marking of the jobs Scryer runs part of itself:
     /// done once, and awaited by every caller.
     clean_stop: tokio::sync::OnceCell<()>,
@@ -3480,7 +3480,7 @@ impl AppUseCase {
         }
         // The local worker runs while it is wanted, jobs queued or not.
         let local = self.local_worker_wanted().await?;
-        self.sync_local_worker(local);
+        let _ = self.sync_local_worker(local);
         // Read once, with the lock released, by the first round that would
         // start a job.
         let queue = self.transcode_queue();
@@ -5368,6 +5368,9 @@ impl AppUseCase {
                 }
             })
             .await;
+        // Scryer's own worker is asked to stop and given the time it needs
+        // to end its passes, so none is counted against its job as a crash.
+        self.stop_local_worker().await;
         // What the last changes queued to remove from scratch is done before
         // Scryer exits, unless the volume stalls.
         if tokio::time::timeout(scratch_tidy::SHUTDOWN_TIDY_WAIT, queue.scratch_tidied())

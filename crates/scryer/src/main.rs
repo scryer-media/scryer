@@ -717,10 +717,23 @@ fn install_panic_logging_hook() {
     }));
 }
 
+/// The executable "Transcode on this machine" starts as its worker: the
+/// running one. On Linux that is `/proc/self/exe`, which stays this build
+/// when an upgrade replaces the file in place.
+fn transcode_worker_executable() -> Option<std::path::PathBuf> {
+    if cfg!(target_os = "linux") {
+        Some(std::path::PathBuf::from("/proc/self/exe"))
+    } else {
+        std::env::current_exe().ok()
+    }
+}
+
 fn main() -> std::process::ExitCode {
     #[cfg(target_os = "linux")]
     configure_jemalloc();
-    if std::env::args().nth(1).as_deref() == Some("__import-file-worker") {
+    // Read as OS strings: a data path that is not UTF-8 must not panic here.
+    let mode = std::env::args_os().nth(1);
+    if mode.as_deref() == Some(std::ffi::OsStr::new("__import-file-worker")) {
         std::process::exit(
             scryer_infrastructure_workflow::workflow::file_importer::run_import_file_worker(),
         );
@@ -728,10 +741,12 @@ fn main() -> std::process::ExitCode {
     // The transcode worker Scryer starts as its own child for "Transcode on
     // this machine", with its link on the standard streams. It runs before
     // any of Scryer's own start-up and ends with the worker's exit code.
-    if std::env::args().nth(1).as_deref()
-        == Some(scryer_application::transcoding::local_worker::WORKER_MODE)
+    if mode.as_deref()
+        == Some(std::ffi::OsStr::new(
+            scryer_application::transcoding::local_worker::WORKER_MODE,
+        ))
     {
-        return scryer_transcode_worker::cli::run(std::env::args().skip(2));
+        return scryer_transcode_worker::cli::run(std::env::args_os().skip(2));
     }
     match application_upgrade_helper::maybe_run_upgrade_helper() {
         Ok(true) => return std::process::ExitCode::SUCCESS,
@@ -1911,7 +1926,7 @@ async fn bootstrap_application(
         .app_services_builder(indexer_client, download_client)
         .with_transcode_worker_connections(transcode_link.clone())
         // "Transcode on this machine" starts this executable as its worker.
-        .with_transcode_worker_executable(std::env::current_exe().ok())
+        .with_transcode_worker_executable(transcode_worker_executable())
         .with_transcode_assembler(Arc::new(
             scryer_interface_transcode_link::MatroskaJoinAssembler,
         ))

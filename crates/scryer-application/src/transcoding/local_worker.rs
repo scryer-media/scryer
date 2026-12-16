@@ -5,9 +5,14 @@
 //! transcode scratch, and is served as one worker connection, so probing,
 //! encoder offers, supervision, cleanup and trials all come from the worker.
 //!
-//! The child ends with Scryer on every platform: on Linux by a parent-death
-//! signal, on Windows by a job object whose only handle Scryer holds, and
-//! everywhere by its standard input closing, which ends the worker.
+//! The child ends with Scryer on every platform by its standard input
+//! closing, which ends the worker, and on Windows also by a job object whose
+//! only handle Scryer holds. There is no parent-death signal: on Linux it
+//! follows the thread that started the child, and runtime threads can be
+//! retired while the child runs.
+//!
+//! The child gets only the environment the worker and its ffmpeg need
+//! ([`WORKER_ENV`]): Scryer's own settings and secrets stay with Scryer.
 
 use std::ffi::OsString;
 use std::io;
@@ -19,9 +24,11 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 
 use scryer_transcode_link::exit;
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
+use scryer_transcode_run::process::FFMPEG_ENV;
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
 use tokio::sync::watch;
+use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
@@ -45,7 +52,10 @@ pub fn local_worker_scratch(scratch: &Path) -> PathBuf {
 
 /// The arguments after [`WORKER_MODE`]: the link on the standard streams,
 /// pinned to Scryer's key, with the managed ffmpeg, the local worker's
-/// scratch, and Scryer's scratch floor in whole GiB, rounded up.
+/// scratch, and Scryer's scratch floor in whole GiB, rounded up. Its local
+/// log keeps warnings and errors only: what it logs once linked reaches
+/// Scryer over the link, so standard error carries what happens before the
+/// link is up, and panics.
 pub fn worker_args(
     core_fingerprint: &str,
     scratch: &Path,
@@ -62,7 +72,34 @@ pub fn worker_args(
         ffmpeg.as_os_str().to_owned(),
         "--scratch-floor-gib".into(),
         scratch_floor_bytes.div_ceil(1 << 30).to_string().into(),
+        "--log-level".into(),
+        "warn".into(),
     ]
+}
+
+/// The environment variables the local worker keeps; everything else of
+/// Scryer's is cleared. Those its ffmpeg keeps ([`FFMPEG_ENV`]), and these.
+pub const WORKER_ENV: &[&str] = &["HOME", "LANG", "LC_ALL", "TZ", "TMPDIR", "USERPROFILE"];
+
+/// Whether `name` is the variable `kept`: names are case-blind on Windows.
+fn same_variable(name: &std::ffi::OsStr, kept: &str) -> bool {
+    if cfg!(windows) {
+        name.eq_ignore_ascii_case(kept)
+    } else {
+        name == kept
+    }
+}
+
+/// The environment the local worker is started with, from `vars`.
+fn worker_env(vars: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<(OsString, OsString)> {
+    vars.into_iter()
+        .filter(|(name, _)| {
+            FFMPEG_ENV
+                .iter()
+                .chain(WORKER_ENV)
+                .any(|kept| same_variable(name, kept))
+        })
+        .collect()
 }
 
 /// A started local worker: its process, its streams, and on Windows the
@@ -76,39 +113,26 @@ pub struct WorkerChild {
     _group: crate::child_process::ProcessGroup,
 }
 
-/// Start `executable` in [`WORKER_MODE`] with `args`. Call it from an async
-/// task, never from a blocking thread: on Linux the parent-death signal
-/// follows the thread that started the child, and the runtime's worker
-/// threads live as long as Scryer does.
+/// Start `executable` in [`WORKER_MODE`] with `args` and the environment
+/// [`WORKER_ENV`] allows.
 pub fn spawn_worker(executable: &Path, args: &[OsString]) -> io::Result<WorkerChild> {
     let mut cmd = Command::new(executable);
     cmd.arg(WORKER_MODE)
         .args(args)
+        .env_clear()
+        .envs(worker_env(std::env::vars_os()))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    #[cfg(target_os = "linux")]
-    {
-        let parent = std::process::id() as libc::pid_t;
-        // SAFETY: only async-signal-safe calls between fork and exec.
-        unsafe {
-            cmd.pre_exec(move || {
-                if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) != 0 {
-                    return Err(io::Error::last_os_error());
-                }
-                // Scryer ended before the signal was armed.
-                if libc::getppid() != parent {
-                    return Err(io::Error::other("Scryer ended while starting the worker"));
-                }
-                Ok(())
-            });
-        }
-    }
     #[cfg(windows)]
     let group = crate::child_process::ProcessGroup::new()?;
+    // No console window of its own, and held until it is in the job.
     #[cfg(windows)]
-    cmd.creation_flags(windows_sys::Win32::System::Threading::CREATE_SUSPENDED);
+    cmd.creation_flags(
+        windows_sys::Win32::System::Threading::CREATE_SUSPENDED
+            | windows_sys::Win32::System::Threading::CREATE_NO_WINDOW,
+    );
 
     let mut child = cmd.spawn()?;
     #[cfg(windows)]
@@ -138,8 +162,12 @@ const MAX_BACKOFF: Duration = Duration::from_secs(60);
 /// A worker that ran at least this long starts again after the first wait.
 const STEADY_RUN: Duration = Duration::from_secs(60);
 /// How long a worker whose link closed is given to end its passes and exit
-/// before it is killed.
-const STOP_GRACE: Duration = Duration::from_secs(30);
+/// before it is killed: longer than the worker waits for its passes
+/// ([`exit::STOP_BOUND`]) plus its ffmpeg's own stop
+/// ([`scryer_transcode_run::supervise::STOP_WAIT`]), so a stop Scryer asks
+/// for is never a kill the worker counts against a job.
+const STOP_GRACE: Duration =
+    exit::STOP_BOUND.saturating_add(scryer_transcode_run::supervise::STOP_WAIT);
 /// The longest line of the worker's standard error kept for the log.
 const MAX_STDERR_LINE: u64 = 8 * 1024;
 
@@ -249,7 +277,12 @@ pub struct LocalWorkerState {
 /// after it ends, and stopped when it is no longer wanted.
 pub struct LocalWorker {
     running: Mutex<Option<(LocalWorkerWanted, CancellationToken)>>,
-    state: Mutex<LocalWorkerState>,
+    /// The newest supervision task. Each waits for the one before it to end
+    /// before it starts a worker, so two never run at once.
+    task: Mutex<Option<JoinHandle<()>>>,
+    /// The supervision the state belongs to, and the state. A supervision
+    /// that was stopped writes nothing more.
+    state: Mutex<(u64, LocalWorkerState)>,
     /// Counts up whenever what the settings page shows of the local worker
     /// may have changed: a start, an end, a wait, a check-in.
     changed: watch::Sender<u64>,
@@ -259,7 +292,8 @@ impl Default for LocalWorker {
     fn default() -> Self {
         Self {
             running: Mutex::new(None),
-            state: Mutex::new(LocalWorkerState::default()),
+            task: Mutex::new(None),
+            state: Mutex::new((0, LocalWorkerState::default())),
             changed: watch::channel(0).0,
         }
     }
@@ -268,7 +302,28 @@ impl Default for LocalWorker {
 impl LocalWorker {
     /// How the last process ended and when the next start is due.
     pub fn state(&self) -> LocalWorkerState {
-        *self.state.lock().unwrap_or_else(|p| p.into_inner())
+        self.state.lock().unwrap_or_else(|p| p.into_inner()).1
+    }
+
+    /// Start a new supervision: what the last one knew is dropped and it
+    /// writes nothing more. Returns the new one's generation.
+    fn next_generation(&self) -> u64 {
+        let generation = {
+            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            state.0 = state.0.wrapping_add(1);
+            state.1 = LocalWorkerState::default();
+            state.0
+        };
+        self.ring();
+        generation
+    }
+
+    fn take_task(&self) -> Option<JoinHandle<()>> {
+        self.task.lock().unwrap_or_else(|p| p.into_inner()).take()
+    }
+
+    fn set_task(&self, task: JoinHandle<()>) {
+        *self.task.lock().unwrap_or_else(|p| p.into_inner()) = Some(task);
     }
 
     /// Rung whenever the local worker's state or record may have changed.
@@ -282,16 +337,22 @@ impl LocalWorker {
             .send_modify(|version| *version = version.wrapping_add(1));
     }
 
-    fn update(&self, change: impl FnOnce(&mut LocalWorkerState)) {
+    /// Change the state of supervision `generation`; `false` when that
+    /// supervision was stopped.
+    fn update(&self, generation: u64, change: impl FnOnce(&mut LocalWorkerState)) -> bool {
         let changed = {
             let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
-            let before = *state;
-            change(&mut state);
-            *state != before
+            if state.0 != generation {
+                return false;
+            }
+            let before = state.1;
+            change(&mut state.1);
+            state.1 != before
         };
         if changed {
             self.ring();
         }
+        true
     }
 
     /// Whether the local worker is wanted, as the last dispatch pass found.
@@ -303,14 +364,15 @@ impl LocalWorker {
         self.running.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    fn note_exit(&self, exit: LocalWorkerExit) {
-        self.update(|state| state.last_exit = Some(exit));
-        // The worker's link ended with it: its record is no longer live.
-        self.ring();
+    fn note_exit(&self, generation: u64, exit: LocalWorkerExit) {
+        if self.update(generation, |state| state.last_exit = Some(exit)) {
+            // The worker's link ended with it: its record is no longer live.
+            self.ring();
+        }
     }
 
-    fn note_wait(&self, until: Option<DateTime<Utc>>) {
-        self.update(|state| state.restarting_at = until);
+    fn note_wait(&self, generation: u64, until: Option<DateTime<Utc>>) {
+        self.update(generation, |state| state.restarting_at = until);
     }
 }
 
@@ -342,31 +404,90 @@ impl AppUseCase {
 
     /// Start, start again or stop the local worker to match what is wanted.
     /// Called by each dispatch pass; it does nothing when nothing changed.
-    pub(crate) fn sync_local_worker(&self, wanted: Option<LocalWorkerWanted>) {
-        let supervisor = self.transcode_queue().local.worker.clone();
+    /// Nothing is started once Scryer is stopping. A new worker starts only
+    /// after the one before it has ended; the receiver, given when anything
+    /// changed, is told when it has.
+    pub(crate) fn sync_local_worker(
+        &self,
+        wanted: Option<LocalWorkerWanted>,
+    ) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        let queue = self.transcode_queue();
+        let wanted = wanted.filter(|_| !queue.stopping.load(std::sync::atomic::Ordering::SeqCst));
+        let supervisor = queue.local.worker.clone();
         let mut running = supervisor.lock();
         if running.as_ref().map(|(was, _)| was) == wanted.as_ref() {
-            return;
+            return None;
         }
         if let Some((_, stop)) = running.take() {
             stop.cancel();
             info!("stopping the local transcode worker");
         }
-        supervisor.note_wait(None);
-        let Some(wanted) = wanted else {
-            supervisor.ring();
+        let generation = supervisor.next_generation();
+        let stop = CancellationToken::new();
+        if let Some(wanted) = &wanted {
+            *running = Some((wanted.clone(), stop.clone()));
+        }
+        let previous = supervisor.take_task();
+        let (ended, ended_rx) = tokio::sync::oneshot::channel();
+        let app = self.clone();
+        let task = tokio::spawn(async move {
+            if let Some(previous) = previous {
+                let _ = previous.await;
+            }
+            let _ = ended.send(());
+            if let Some(wanted) = wanted
+                && !stop.is_cancelled()
+            {
+                app.supervise_local_worker(wanted, stop, generation).await;
+            }
+        });
+        supervisor.set_task(task);
+        drop(running);
+        Some(ended_rx)
+    }
+
+    /// Start the local worker again on what is wanted now, and wait until
+    /// the worker before has ended, so nothing it ran is still in use.
+    pub(crate) async fn restart_local_worker(&self) -> crate::AppResult<()> {
+        let wanted = self.local_worker_wanted().await?;
+        let Some(ended) = self.sync_local_worker(wanted) else {
+            return Ok(());
+        };
+        if tokio::time::timeout(STOP_GRACE + Duration::from_secs(5), ended)
+            .await
+            .is_err()
+        {
+            warn!("the local transcode worker did not stop in time");
+        }
+        Ok(())
+    }
+
+    /// Stop the local worker and wait for it to end: its link is closed, it
+    /// ends its passes, and it is killed only past [`STOP_GRACE`]. For
+    /// Scryer's own shutdown, after `stopping` is set.
+    pub(crate) async fn stop_local_worker(&self) {
+        let _ = self.sync_local_worker(None);
+        let Some(task) = self.transcode_queue().local.worker.take_task() else {
             return;
         };
-        let stop = CancellationToken::new();
-        *running = Some((wanted.clone(), stop.clone()));
-        drop(running);
-        let app = self.clone();
-        tokio::spawn(async move { app.supervise_local_worker(wanted, stop).await });
+        // The task kills the worker at STOP_GRACE; this bound is only for a
+        // task that never returns.
+        if tokio::time::timeout(STOP_GRACE + Duration::from_secs(5), task)
+            .await
+            .is_err()
+        {
+            warn!("the local transcode worker did not stop in time");
+        }
     }
 
     /// Keep the local worker running until `stop`: start it, serve it, and
     /// start it again after a wait that grows while it keeps ending.
-    async fn supervise_local_worker(&self, wanted: LocalWorkerWanted, stop: CancellationToken) {
+    async fn supervise_local_worker(
+        &self,
+        wanted: LocalWorkerWanted,
+        stop: CancellationToken,
+        generation: u64,
+    ) {
         // One seat while the thread setting stays: a worker that keeps
         // failing before its first handshake does not write its record again.
         let mut seat: Option<StartedWorkerSeat> = None;
@@ -390,7 +511,7 @@ impl AppUseCase {
                 return;
             };
             let supervisor = self.transcode_queue().local.worker.clone();
-            supervisor.note_wait(None);
+            supervisor.note_wait(generation, None);
             let started = tokio::time::Instant::now();
             let exit = match self.run_local_worker_once(&wanted, seat, &stop).await {
                 Ok(exit) => {
@@ -405,7 +526,7 @@ impl AppUseCase {
                     LocalWorkerExit::StartFailed
                 }
             };
-            supervisor.note_exit(exit);
+            supervisor.note_exit(generation, exit);
             if stop.is_cancelled() {
                 return;
             }
@@ -415,16 +536,16 @@ impl AppUseCase {
             let until = chrono::Duration::from_std(backoff)
                 .ok()
                 .map(|wait| Utc::now() + wait);
-            supervisor.note_wait(until);
+            supervisor.note_wait(generation, until);
             // A stop that came in meanwhile has cleared the wait already, or
             // clears it here.
             if stop.is_cancelled() {
-                supervisor.note_wait(None);
+                supervisor.note_wait(generation, None);
                 return;
             }
             tokio::select! {
                 () = stop.cancelled() => {
-                    supervisor.note_wait(None);
+                    supervisor.note_wait(generation, None);
                     return;
                 }
                 () = tokio::time::sleep(backoff) => {}
@@ -495,6 +616,24 @@ impl AppUseCase {
     }
 }
 
+/// Drop the rest of a cut line without holding it: `false` when the stream
+/// ended.
+async fn skip_line(reader: &mut (impl AsyncBufRead + Unpin)) -> bool {
+    loop {
+        let (found, used) = match reader.fill_buf().await {
+            Ok([]) | Err(_) => return false,
+            Ok(buf) => match buf.iter().position(|&byte| byte == b'\n') {
+                Some(at) => (true, at + 1),
+                None => (false, buf.len()),
+            },
+        };
+        reader.consume(used);
+        if found {
+            return true;
+        }
+    }
+}
+
 /// Log the worker's standard error, a line at a time, each cut to
 /// [`MAX_STDERR_LINE`] bytes.
 async fn log_stderr(stderr: impl AsyncRead + Unpin) {
@@ -510,13 +649,45 @@ async fn log_stderr(stderr: impl AsyncRead + Unpin) {
             Ok(0) | Err(_) => return,
             Ok(_) => {}
         }
-        if line.last() != Some(&b'\n') {
-            // A cut line: drop the rest of it.
-            let mut rest = Vec::new();
-            let _ = reader.read_until(b'\n', &mut rest).await;
-        }
+        let cut = line.last() != Some(&b'\n');
         let text = String::from_utf8_lossy(&line);
-        info!(target: "scryer::transcode_worker", executor_id = LOCAL_EXECUTOR_ID, "{}", text.trim_end());
+        let text = text.trim_end();
+        match stderr_level(text) {
+            StderrLevel::Error => {
+                tracing::error!(target: "scryer::transcode_worker", executor_id = LOCAL_EXECUTOR_ID, "{text}")
+            }
+            StderrLevel::Warn => {
+                warn!(target: "scryer::transcode_worker", executor_id = LOCAL_EXECUTOR_ID, "{text}")
+            }
+            StderrLevel::Info => {
+                info!(target: "scryer::transcode_worker", executor_id = LOCAL_EXECUTOR_ID, "{text}")
+            }
+        }
+        if cut && !skip_line(&mut reader).await {
+            return;
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StderrLevel {
+    Error,
+    Warn,
+    Info,
+}
+
+/// The level of a line of the worker's standard error. Its log lines read
+/// `<ms> <Level> <target>: <message>`; anything else (a panic, a refused
+/// command line) is a warning.
+fn stderr_level(line: &str) -> StderrLevel {
+    let mut words = line.split_ascii_whitespace();
+    let stamped = words
+        .next()
+        .is_some_and(|word| word.bytes().all(|byte| byte.is_ascii_digit()));
+    match (stamped, words.next()) {
+        (true, Some("Error")) => StderrLevel::Error,
+        (true, Some("Info" | "Debug" | "Trace")) => StderrLevel::Info,
+        _ => StderrLevel::Warn,
     }
 }
 
@@ -575,14 +746,90 @@ mod tests {
                 "/ffmpeg/bin/ffmpeg",
                 "--scratch-floor-gib",
                 "2",
+                "--log-level",
+                "warn",
             ]
         );
+        assert_eq!(worker_args("k", Path::new("s"), Path::new("f"), 0)[8], "0");
+    }
+
+    #[test]
+    fn a_stop_outlasts_the_workers_own_stop() {
+        assert!(STOP_GRACE > exit::STOP_BOUND);
+        assert!(STOP_GRACE > scryer_transcode_run::supervise::STOP_WAIT);
+        assert!(STOP_GRACE - exit::STOP_BOUND >= scryer_transcode_run::supervise::STOP_WAIT);
+    }
+
+    #[test]
+    fn the_worker_gets_only_the_environment_it_needs() {
+        let vars = [
+            ("PATH", "/usr/bin"),
+            ("HOME", "/home/scryer"),
+            ("LD_LIBRARY_PATH", "/opt/lib"),
+            ("SCRYER_ENCRYPTION_KEY", "secret"),
+            ("DATABASE_URL", "postgres://secret"),
+            ("AWS_SECRET_ACCESS_KEY", "secret"),
+        ]
+        .map(|(name, value)| (OsString::from(name), OsString::from(value)));
+        let kept: Vec<String> = worker_env(vars)
+            .into_iter()
+            .map(|(name, _)| name.into_string().unwrap())
+            .collect();
+        assert_eq!(kept, ["PATH", "HOME", "LD_LIBRARY_PATH"]);
+    }
+
+    #[test]
+    fn the_workers_lines_keep_their_level() {
         assert_eq!(
-            worker_args("k", Path::new("s"), Path::new("f"), 0)
-                .last()
-                .unwrap(),
-            "0"
+            stderr_level("1765 Error worker: no scratch"),
+            StderrLevel::Error
         );
+        assert_eq!(
+            stderr_level("1765 Warn worker::link: link down"),
+            StderrLevel::Warn
+        );
+        assert_eq!(stderr_level("1765 Info worker: up"), StderrLevel::Info);
+        assert_eq!(
+            stderr_level("thread 'main' panicked at src/x.rs:1"),
+            StderrLevel::Warn
+        );
+        assert_eq!(
+            stderr_level("Error the core"),
+            StderrLevel::Warn,
+            "not a log line"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cut_line_is_dropped_without_being_held() {
+        let long = vec![b'x'; 3 * MAX_STDERR_LINE as usize];
+        let mut input = long.clone();
+        input.extend_from_slice(b"\nnext\n");
+        let mut reader = BufReader::with_capacity(64, &input[..]);
+        let mut line = Vec::new();
+        (&mut reader)
+            .take(MAX_STDERR_LINE)
+            .read_until(b'\n', &mut line)
+            .await
+            .unwrap();
+        assert_eq!(line.len() as u64, MAX_STDERR_LINE);
+        assert!(skip_line(&mut reader).await);
+        line.clear();
+        reader.read_until(b'\n', &mut line).await.unwrap();
+        assert_eq!(line, b"next\n");
+        assert!(!skip_line(&mut reader).await, "the stream ended");
+    }
+
+    #[test]
+    fn a_stopped_supervision_writes_nothing_more() {
+        let worker = LocalWorker::default();
+        let old = 0;
+        let new = worker.next_generation();
+        worker.note_exit(old, LocalWorkerExit::Killed);
+        worker.note_wait(old, Some(Utc::now()));
+        assert_eq!(worker.state(), LocalWorkerState::default());
+        worker.note_exit(new, LocalWorkerExit::Failed);
+        assert_eq!(worker.state().last_exit, Some(LocalWorkerExit::Failed));
     }
 
     #[test]
@@ -607,19 +854,19 @@ mod tests {
         let mut changed = worker.subscribe();
         changed.borrow_and_update();
 
-        worker.note_wait(None);
+        worker.note_wait(0, None);
         assert!(!changed.has_changed().unwrap(), "nothing changed");
 
         let until = Utc::now();
-        worker.note_wait(Some(until));
+        worker.note_wait(0, Some(until));
         assert!(changed.has_changed().unwrap(), "a wait is signalled");
         changed.borrow_and_update();
         assert_eq!(worker.state().restarting_at, Some(until));
 
-        worker.note_exit(LocalWorkerExit::Failed);
+        worker.note_exit(0, LocalWorkerExit::Failed);
         assert!(changed.has_changed().unwrap(), "an end is signalled");
         changed.borrow_and_update();
-        worker.note_exit(LocalWorkerExit::Failed);
+        worker.note_exit(0, LocalWorkerExit::Failed);
         assert!(
             changed.has_changed().unwrap(),
             "a repeated end is signalled too: the record's link ended again"

@@ -1974,12 +1974,15 @@ async fn host_worker(
 }
 
 /// Whether the worker's scratch folder is free: no worker process holds
-/// its lock.
+/// its lock. The lock file must exist: a worker that never made it proves
+/// nothing either way.
 fn scratch_free(scratch: &Path) -> bool {
     std::fs::OpenOptions::new()
         .write(true)
         .open(scratch.join("scryer-transcode").join(".lock"))
-        .is_ok_and(|lock| lock.try_lock().is_ok())
+        .expect("the worker made its scratch lock file")
+        .try_lock()
+        .is_ok()
 }
 
 #[cfg(unix)]
@@ -2348,6 +2351,61 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .expect("the local worker reads");
     assert_eq!(status.restarting_at, None);
 
+    // On again, then moved to another ffmpeg while it runs: the new worker
+    // starts only once the one before has ended, so it never finds its
+    // scratch held.
+    ctx.app
+        .set_transcode_local_ffmpeg_enabled(&admin, true)
+        .await
+        .expect("switched on");
+    wait_for_local_ffmpeg(&ctx, &admin, "8.1.1").await;
+    // The moved ffmpeg reports another version, so its worker is told apart.
+    let moved = tools.path().join("ffmpeg-moved");
+    std::fs::copy(&ffmpeg, &moved).expect("stand-in copied");
+    let body = std::fs::read_to_string(&moved)
+        .expect("stand-in")
+        .replace("ffmpeg version 8.1.1", "ffmpeg version 8.1.2");
+    std::fs::write(&moved, body).expect("stand-in written");
+    ctx.managed_ffmpeg.set_active_ffmpeg(Some(moved));
+    ctx.app
+        .set_transcode_local_ffmpeg_enabled(&admin, true)
+        .await
+        .expect("the queue is rung");
+    wait_for_local_ffmpeg(&ctx, &admin, "8.1.2").await;
+    let status = ctx
+        .app
+        .transcode_local_worker(&admin)
+        .await
+        .expect("the local worker reads");
+    assert_eq!(status.last_exit_reason, None, "no worker ended on its own");
+    assert_eq!(status.restarting_at, None);
+
+    // Scryer's shutdown stops it and waits for it to end.
+    ctx.app.stop_transcoding_for_shutdown().await;
+    assert!(
+        scratch_free(&worker_scratch),
+        "the worker ended before shutdown went on"
+    );
+
     stop.cancel();
     dispatcher.await.expect("the dispatcher stops");
+}
+
+/// Wait until Scryer's own worker is connected and takes jobs with an
+/// ffmpeg whose version names `version`.
+async fn wait_for_local_ffmpeg(ctx: &TestContext, admin: &scryer_domain::User, version: &str) {
+    wait_until("Scryer's own worker to connect on that ffmpeg", || async {
+        local_worker(ctx, admin).await.is_some_and(|view| {
+            view.connected
+                && view.takes_jobs
+                && view.worker.check_in.as_ref().is_some_and(|check_in| {
+                    check_in
+                        .ffmpeg
+                        .version
+                        .as_deref()
+                        .is_some_and(|found| found.contains(version))
+                })
+        })
+    })
+    .await;
 }

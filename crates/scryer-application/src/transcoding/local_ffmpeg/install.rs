@@ -779,13 +779,14 @@ impl AppUseCase {
             .config
             .managed_ffmpeg
             .set_active_ffmpeg(Some(binary.clone()));
-        // The local worker starts again on the new binary.
+        // The local worker starts again on the new binary, and the replaced
+        // binary and any leftover go only once the worker before it, and
+        // its ffmpeg, have ended. On Windows a binary still running cannot
+        // be removed and stays until the next sweep.
+        if let Err(error) = self.restart_local_worker().await {
+            warn!(error = %error, "could not start the local transcode worker on the new ffmpeg");
+        }
         self.ring_transcode_queue();
-        // The replaced binary and any leftover go once the new one is
-        // recorded and active. A pass already running keeps its ffmpeg: on
-        // Unix the running process keeps the removed file, and on Windows a
-        // binary still running cannot be removed and stays until the next
-        // sweep. The next run of that job starts the new binary.
         pipeline::sweep_leftovers(&dir, Some(binary_file_name(version))).await;
         Ok(())
     }
