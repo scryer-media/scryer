@@ -7413,6 +7413,77 @@ const hu: LocaleDictionary = {
     "Minden darab megérkezett, de ez a Scryer még nem tudja egy fájllá összefűzni őket.",
   "transcoding.job.reason.assemblyFailed":
     "A darabok egy fájllá fűzése sikertelen volt.",
+  "transcoding.join.reason.inputUnreadable":
+    "Egy darabot nem sikerült beolvasni.",
+  "transcoding.join.reason.outputUnwritable":
+    "Az összefűzött fájlt nem sikerült kiírni.",
+  "transcoding.join.reason.notMatroska": "Egy darab nem Matroska-fájl.",
+  "transcoding.join.reason.malformed": "Egy darab sérült adatot tartalmaz.",
+  "transcoding.join.reason.truncated": "Egy darab túl korán ér véget.",
+  "transcoding.join.reason.elementTooLarge":
+    "Egy darab nagyobb elemet tartalmaz, mint amit az összefűzés megenged.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "A feladatnak több darabja vagy sávja van, mint amit az összefűzés megenged, vagy egy sincs.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "A darabok nem közös időbélyeg-skálát használnak.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Egy időbélyeg nem fér el az összefűzött fájlban.",
+  "transcoding.join.reason.unknownTrack":
+    "Egy darab olyan sáv csomagjait tartalmazza, amelyet nem jelöl meg.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Egy kódolt videószakasz nem pontosan egy videósávot tartalmaz.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Egy kódolt videószakasz sávja eltér az első szakaszétól.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Egy kódolt videószakasz más képelforgatást ad meg, mint a forrás.",
+  "transcoding.join.reason.segmentEmpty":
+    "Egy kódolt videószakasznak nincs képkockája.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Egy kódolt videószakasz nem kulcskockával kezdődik.",
+  "transcoding.join.reason.segmentOverlap":
+    "Egy kódolt videószakasz átfedi az előzőt.",
+  "transcoding.join.reason.segmentGap":
+    "Két kódolt videószakasz között rés van.",
+  "transcoding.join.reason.segmentTooLong":
+    "Egy kódolt videószakasznak több képkockája van, mint amit az összefűzés megenged.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "A hang és a feliratok egyik darabjának más sávjai vannak, mint az első darabnak.",
+  "transcoding.join.reason.ledgerMismatch":
+    "A hang és a feliratok egyik darabjának nyilvántartása nem pontosan egyszer nevezi meg minden sávját.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "A hang és a feliratok egyik darabja nem a nyilvántartásában megnevezett csomagnál folytatódik.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "A hang és a feliratok egyik darabja olyan csomagnál folytat egy sávot, amely nem kulcscsomag.",
+  "transcoding.join.reason.sideOverlap":
+    "A hang és a feliratok egyik darabja átfedi az előzőt.",
+  "transcoding.join.reason.sidePieceShort":
+    "A hang és a feliratok egyik darabja a nyilvántartása szerint megtartandó csomagok előtt ér véget.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "A forrás mellékletei, például a betűtípusok, hiányoznak abból a darabból, amelynek vinnie kellene őket.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "A film részeinek összefűzési terve érvénytelen.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "A film egyik részéből hiányzik egy sáv, vagy a helyén másik folyamot visz.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Ahol a film két része találkozik, egy sávban a határt meghaladó rés vagy átfedés van.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Egy sáv hossza nem egyezik a filmével.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Egy videó- vagy hangsávból képkockák hiányoznak a film egyik részében.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Egy hangsáv időbélyegei visszafelé haladnak.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "A másolás előrehaladási nyilvántartása egy másik másoláshoz tartozik, vagy nem olvasható.",
+  "transcoding.join.reason.appendRecordIo":
+    "A másolás előrehaladási nyilvántartását nem sikerült olvasni vagy írni.",
+  "transcoding.join.reason.appendOutputShort":
+    "A filmfájl rövidebb, mint amit az előrehaladási nyilvántartás mond.",
+  "transcoding.join.reason.appendIncomplete":
+    "A másolás véget ért, mielőtt a film minden része hozzá lett volna adva.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "A film egyik részében a Dolby Vision alap- és bővítőrétege nem alkot párt.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Egy Dolby Vision réteget nem sikerült a beolvasott formájában egyesíteni.",
   "transcoding.job.reason.scratchUnavailable":
     "A Scryer átkódolási ideiglenes mappája nem használható.",
   "transcoding.job.reason.waitingForScratchSpace":

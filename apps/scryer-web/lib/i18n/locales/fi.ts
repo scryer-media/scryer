@@ -7362,6 +7362,76 @@ const fi: LocaleDictionary = {
     "Kaikki osat ovat valmiina, mutta tämä Scryer ei vielä pysty yhdistämään niitä yhdeksi tiedostoksi.",
   "transcoding.job.reason.assemblyFailed":
     "Osien yhdistäminen yhdeksi tiedostoksi epäonnistui.",
+  "transcoding.join.reason.inputUnreadable": "Osaa ei voitu lukea.",
+  "transcoding.join.reason.outputUnwritable":
+    "Yhdistettyä tiedostoa ei voitu kirjoittaa.",
+  "transcoding.join.reason.notMatroska": "Osa ei ole Matroska-tiedosto.",
+  "transcoding.join.reason.malformed": "Osassa on vioittunutta dataa.",
+  "transcoding.join.reason.truncated": "Osa päättyy liian aikaisin.",
+  "transcoding.join.reason.elementTooLarge":
+    "Osassa on elementti, joka on suurempi kuin yhdistäminen sallii.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "Työssä on enemmän osia tai raitoja kuin yhdistäminen sallii, tai ei yhtään.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Osilla ei ole yhteistä aikaleimojen asteikkoa.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Aikaleima ei mahdu yhdistettyyn tiedostoon.",
+  "transcoding.join.reason.unknownTrack":
+    "Osassa on paketteja raidasta, jota se ei ilmoita.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Koodatussa videosegmentissä ei ole täsmälleen yhtä videoraitaa.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Koodatun videosegmentin raita eroaa ensimmäisen segmentin raidasta.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Koodattu videosegmentti ilmoittaa eri kuvan kierron kuin lähde.",
+  "transcoding.join.reason.segmentEmpty":
+    "Koodatussa videosegmentissä ei ole kuvia.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Koodattu videosegmentti ei ala avainkuvalla.",
+  "transcoding.join.reason.segmentOverlap":
+    "Koodattu videosegmentti menee edellisen päälle.",
+  "transcoding.join.reason.segmentGap":
+    "Kahden koodatun videosegmentin välissä on aukko.",
+  "transcoding.join.reason.segmentTooLong":
+    "Koodatussa videosegmentissä on enemmän kuvia kuin yhdistäminen sallii.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "Äänen ja tekstitysten osassa on eri raidat kuin ensimmäisessä osassa.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Äänen ja tekstitysten osan kirjanpito ei mainitse jokaista sen raitaa täsmälleen kerran.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Äänen ja tekstitysten osa ei jatku paketista, jonka sen kirjanpito mainitsee.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Äänen ja tekstitysten osa jatkaa raitaa paketista, joka ei ole avainpaketti.",
+  "transcoding.join.reason.sideOverlap":
+    "Äänen ja tekstitysten osa menee edellisen päälle.",
+  "transcoding.join.reason.sidePieceShort":
+    "Äänen ja tekstitysten osa päättyy ennen paketteja, jotka sen kirjanpito säilyttää.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Lähteen liitteet, kuten fontit, puuttuvat osasta, jonka pitäisi kuljettaa ne.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "Elokuvan osien yhdistämisen suunnitelma ei ole kelvollinen.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "Elokuvan osasta puuttuu raita, tai sen tilalla on toinen virta.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Kohdassa, jossa kaksi elokuvan osaa kohtaavat, raidassa on rajan ylittävä aukko tai päällekkäisyys.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Raidan pituus ei vastaa elokuvan pituutta.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Video- tai ääniraidasta puuttuu kuvia elokuvan osassa.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Ääniraidan aikaleimat kulkevat taaksepäin.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Kopion edistymiskirjanpito kuuluu toiselle kopiolle tai sitä ei voi lukea.",
+  "transcoding.join.reason.appendRecordIo":
+    "Kopion edistymiskirjanpitoa ei voitu lukea tai kirjoittaa.",
+  "transcoding.join.reason.appendOutputShort":
+    "Elokuvatiedosto on lyhyempi kuin edistymiskirjanpito kertoo.",
+  "transcoding.join.reason.appendIncomplete":
+    "Kopiointi päättyi ennen kuin kaikki elokuvan osat oli lisätty.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "Elokuvan osassa Dolby Visionin perus- ja parannuskerros eivät muodosta pareja.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Dolby Vision -kerrosta ei voitu yhdistää sellaisena kuin se luettiin.",
   "transcoding.job.reason.scratchUnavailable":
     "Scryerin transkoodauksen työkansiota ei voitu käyttää.",
   "transcoding.job.reason.waitingForScratchSpace":

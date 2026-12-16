@@ -7517,6 +7517,75 @@ const ko: LocaleDictionary = {
     "모든 부분이 준비되었지만 이 Scryer는 아직 하나의 파일로 합칠 수 없습니다.",
   "transcoding.job.reason.assemblyFailed":
     "부분을 하나의 파일로 합치지 못했습니다.",
+  "transcoding.join.reason.inputUnreadable": "부분을 읽을 수 없었습니다.",
+  "transcoding.join.reason.outputUnwritable": "합친 파일을 쓸 수 없었습니다.",
+  "transcoding.join.reason.notMatroska": "부분이 Matroska 파일이 아닙니다.",
+  "transcoding.join.reason.malformed": "부분에 손상된 데이터가 있습니다.",
+  "transcoding.join.reason.truncated": "부분이 너무 일찍 끝납니다.",
+  "transcoding.join.reason.elementTooLarge":
+    "부분에 합치기가 허용하는 것보다 큰 요소가 있습니다.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "작업의 부분이나 트랙이 합치기가 허용하는 것보다 많거나 하나도 없습니다.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "부분들의 타임스탬프 단위가 같지 않습니다.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "합친 파일에 들어가지 않는 타임스탬프가 있습니다.",
+  "transcoding.join.reason.unknownTrack":
+    "부분에 선언하지 않은 트랙의 패킷이 있습니다.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "인코딩된 영상 세그먼트에 영상 트랙이 정확히 하나가 아닙니다.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "인코딩된 영상 세그먼트의 트랙이 첫 세그먼트의 트랙과 다릅니다.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "인코딩된 영상 세그먼트가 소스와 다른 화면 회전을 지정합니다.",
+  "transcoding.join.reason.segmentEmpty":
+    "인코딩된 영상 세그먼트에 프레임이 없습니다.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "인코딩된 영상 세그먼트가 키프레임으로 시작하지 않습니다.",
+  "transcoding.join.reason.segmentOverlap":
+    "인코딩된 영상 세그먼트가 앞 세그먼트와 겹칩니다.",
+  "transcoding.join.reason.segmentGap":
+    "인코딩된 두 영상 세그먼트 사이에 빈틈이 있습니다.",
+  "transcoding.join.reason.segmentTooLong":
+    "인코딩된 영상 세그먼트의 프레임이 합치기가 허용하는 것보다 많습니다.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "오디오와 자막 부분의 트랙이 첫 부분과 다릅니다.",
+  "transcoding.join.reason.ledgerMismatch":
+    "오디오와 자막 부분의 기록이 각 트랙을 정확히 한 번씩 적고 있지 않습니다.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "오디오와 자막 부분이 기록에 적힌 패킷에서 이어지지 않습니다.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "오디오와 자막 부분이 키 패킷이 아닌 패킷에서 트랙을 이어 갑니다.",
+  "transcoding.join.reason.sideOverlap":
+    "오디오와 자막 부분이 앞 부분과 겹칩니다.",
+  "transcoding.join.reason.sidePieceShort":
+    "오디오와 자막 부분이 기록상 남겨야 할 패킷보다 먼저 끝납니다.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "글꼴 같은 소스의 첨부 파일이 그것을 담아야 할 부분에 없습니다.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "본편의 부분을 합치는 계획이 올바르지 않습니다.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "본편의 한 부분에 트랙이 없거나 그 자리에 다른 스트림이 있습니다.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "본편의 두 부분이 만나는 곳에서 트랙의 빈틈이나 겹침이 한도를 넘습니다.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "트랙의 길이가 본편의 길이와 맞지 않습니다.",
+  "transcoding.join.reason.appendFramesMissing":
+    "본편의 한 부분에서 영상 또는 오디오 트랙의 프레임이 빠져 있습니다.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "오디오 트랙의 타임스탬프가 거꾸로 갑니다.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "복사의 진행 기록이 다른 복사의 것이거나 읽을 수 없습니다.",
+  "transcoding.join.reason.appendRecordIo":
+    "복사의 진행 기록을 읽거나 쓸 수 없었습니다.",
+  "transcoding.join.reason.appendOutputShort":
+    "영화 파일이 진행 기록에 적힌 것보다 짧습니다.",
+  "transcoding.join.reason.appendIncomplete":
+    "본편의 모든 부분을 추가하기 전에 복사가 끝났습니다.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "본편의 한 부분에서 Dolby Vision 기본 레이어와 향상 레이어가 짝을 이루지 않습니다.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Dolby Vision 레이어를 읽은 그대로 병합할 수 없었습니다.",
   "transcoding.job.reason.scratchUnavailable":
     "Scryer의 트랜스코딩 임시 폴더를 사용할 수 없습니다.",
   "transcoding.job.reason.waitingForScratchSpace":

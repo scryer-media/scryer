@@ -7257,6 +7257,76 @@ const en: LocaleDictionary = {
     "Every piece is in, but this Scryer cannot join them into one file yet.",
   "transcoding.job.reason.assemblyFailed":
     "Joining the pieces into one file failed.",
+  "transcoding.join.reason.inputUnreadable": "A piece could not be read.",
+  "transcoding.join.reason.outputUnwritable":
+    "The joined file could not be written.",
+  "transcoding.join.reason.notMatroska": "A piece is not a Matroska file.",
+  "transcoding.join.reason.malformed": "A piece holds damaged data.",
+  "transcoding.join.reason.truncated": "A piece ends too early.",
+  "transcoding.join.reason.elementTooLarge":
+    "A piece holds an element larger than the join allows.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "The job has more pieces or tracks than the join allows, or none.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "The pieces do not share one timestamp scale.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "A timestamp does not fit in the joined file.",
+  "transcoding.join.reason.unknownTrack":
+    "A piece holds packets of a track it does not declare.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "An encoded video segment does not hold exactly one video track.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "An encoded video segment's track differs from the first segment's.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "An encoded video segment states another picture rotation than the source's.",
+  "transcoding.join.reason.segmentEmpty":
+    "An encoded video segment has no frames.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "An encoded video segment does not start on a key frame.",
+  "transcoding.join.reason.segmentOverlap":
+    "An encoded video segment overlaps the one before it.",
+  "transcoding.join.reason.segmentGap":
+    "There is a gap between two encoded video segments.",
+  "transcoding.join.reason.segmentTooLong":
+    "An encoded video segment has more frames than the join allows.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "A piece of the audio and subtitles has other tracks than the first piece.",
+  "transcoding.join.reason.ledgerMismatch":
+    "The record of a piece of the audio and subtitles does not name each of its tracks once.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "A piece of the audio and subtitles does not resume at the packet its record names.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "A piece of the audio and subtitles resumes a track on a packet that is not a key packet.",
+  "transcoding.join.reason.sideOverlap":
+    "A piece of the audio and subtitles overlaps the one before it.",
+  "transcoding.join.reason.sidePieceShort":
+    "A piece of the audio and subtitles ends before the packets its record keeps.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "The source's attachments, such as fonts, are missing from the piece that should carry them.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "The plan for joining the film's parts is not valid.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "A part of the film lacks a track, or carries another stream in its place.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Where two parts of the film meet, a track has a gap or overlap past the limit.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "A track's length does not match the film's.",
+  "transcoding.join.reason.appendFramesMissing":
+    "A video or audio track is missing frames in a part of the film.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "An audio track's timestamps go backwards.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "The copy's progress record belongs to another copy or cannot be read.",
+  "transcoding.join.reason.appendRecordIo":
+    "The copy's progress record could not be read or written.",
+  "transcoding.join.reason.appendOutputShort":
+    "The movie file is shorter than the progress record says.",
+  "transcoding.join.reason.appendIncomplete":
+    "The copy ended before every part of the film was added.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "In a part of the film, the Dolby Vision base and enhancement layers do not pair up.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "A Dolby Vision layer could not be merged as read.",
   "transcoding.job.reason.scratchUnavailable":
     "Scryer's transcode scratch folder could not be used.",
   "transcoding.job.reason.waitingForScratchSpace":

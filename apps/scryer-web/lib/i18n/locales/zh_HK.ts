@@ -4226,6 +4226,68 @@ const zh_HK: LocaleDictionary = {
   "transcoding.job.reason.assemblyUnavailable":
     "所有分段已經齊備，但這個 Scryer 暫時未能將它們合併成一個檔案。",
   "transcoding.job.reason.assemblyFailed": "將分段合併成一個檔案失敗。",
+  "transcoding.join.reason.inputUnreadable": "無法讀取某個分段。",
+  "transcoding.join.reason.outputUnwritable": "無法寫入合併後的檔案。",
+  "transcoding.join.reason.notMatroska": "某個分段不是 Matroska 檔案。",
+  "transcoding.join.reason.malformed": "某個分段包含損壞的資料。",
+  "transcoding.join.reason.truncated": "某個分段過早結束。",
+  "transcoding.join.reason.elementTooLarge":
+    "某個分段包含的元素超出合併所容許的大小。",
+  "transcoding.join.reason.jobOutOfBounds":
+    "該工作的分段或軌道超出合併所容許的數量，或者一個也沒有。",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "各分段的時間戳記刻度不一致。",
+  "transcoding.join.reason.timestampOutOfRange":
+    "某個時間戳記無法放入合併後的檔案。",
+  "transcoding.join.reason.unknownTrack": "某個分段包含其未宣告的軌道的封包。",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "某個編碼後的影片分段並非剛好包含一條影片軌道。",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "某個編碼後的影片分段的軌道與第一個分段的不同。",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "某個編碼後的影片分段宣告的畫面旋轉與來源不同。",
+  "transcoding.join.reason.segmentEmpty": "某個編碼後的影片分段沒有任何影格。",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "某個編碼後的影片分段不是由關鍵影格開始。",
+  "transcoding.join.reason.segmentOverlap":
+    "某個編碼後的影片分段與前一個分段重疊。",
+  "transcoding.join.reason.segmentGap": "兩個編碼後的影片分段之間有空隙。",
+  "transcoding.join.reason.segmentTooLong":
+    "某個編碼後的影片分段的影格數超出合併所容許的數量。",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "音訊和字幕的某個分段的軌道與第一個分段不同。",
+  "transcoding.join.reason.ledgerMismatch":
+    "音訊和字幕的某個分段的紀錄沒有將其每條軌道剛好列出一次。",
+  "transcoding.join.reason.sideResumeMismatch":
+    "音訊和字幕的某個分段沒有由其紀錄指定的封包處接續。",
+  "transcoding.join.reason.sideResumeNotKey":
+    "音訊和字幕的某個分段由非關鍵封包處接續某條軌道。",
+  "transcoding.join.reason.sideOverlap":
+    "音訊和字幕的某個分段與前一個分段重疊。",
+  "transcoding.join.reason.sidePieceShort":
+    "音訊和字幕的某個分段在其紀錄保留的封包之前已經結束。",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "來源的附件（例如字型）在應承載它們的分段中缺失。",
+  "transcoding.join.reason.appendPlanInvalid": "合併正片各部分的計劃無效。",
+  "transcoding.join.reason.appendTrackMismatch":
+    "正片的某個部分缺少一條軌道，或在其位置上承載了另一條串流。",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "在正片兩個部分的銜接處，某條軌道的空隙或重疊超出限度。",
+  "transcoding.join.reason.appendDurationMismatch":
+    "某條軌道的長度與正片不符。",
+  "transcoding.join.reason.appendFramesMissing":
+    "正片的某個部分中，影片或音訊軌道缺少影格。",
+  "transcoding.join.reason.appendNotMonotonic": "某條音訊軌道的時間戳記倒退。",
+  "transcoding.join.reason.appendRecordMismatch":
+    "複製的進度紀錄屬於另一次複製，或無法讀取。",
+  "transcoding.join.reason.appendRecordIo": "無法讀取或寫入複製的進度紀錄。",
+  "transcoding.join.reason.appendOutputShort": "影片檔案比進度紀錄所示的短。",
+  "transcoding.join.reason.appendIncomplete":
+    "複製在正片所有部分加入之前已經結束。",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "在正片的某個部分中，Dolby Vision 基礎層與增強層無法配對。",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "無法按讀取的原樣合併某個 Dolby Vision 層。",
   "transcoding.job.reason.scratchUnavailable":
     "無法使用 Scryer 的轉碼暫存資料夾。",
   "transcoding.job.reason.waitingForScratchSpace":

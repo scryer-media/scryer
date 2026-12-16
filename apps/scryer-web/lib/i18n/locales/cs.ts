@@ -4511,6 +4511,76 @@ const cs: LocaleDictionary = {
     "Všechny části jsou hotové, ale tento Scryer je zatím neumí spojit do jednoho souboru.",
   "transcoding.job.reason.assemblyFailed":
     "Spojení částí do jednoho souboru selhalo.",
+  "transcoding.join.reason.inputUnreadable": "Část nebylo možné přečíst.",
+  "transcoding.join.reason.outputUnwritable":
+    "Spojený soubor nebylo možné zapsat.",
+  "transcoding.join.reason.notMatroska": "Část není soubor Matroska.",
+  "transcoding.join.reason.malformed": "Část obsahuje poškozená data.",
+  "transcoding.join.reason.truncated": "Část končí příliš brzy.",
+  "transcoding.join.reason.elementTooLarge":
+    "Část obsahuje prvek větší, než spojení dovoluje.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "Úloha má více částí nebo stop, než spojení dovoluje, nebo žádné.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Části nesdílejí jedno měřítko časových značek.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Časová značka se do spojeného souboru nevejde.",
+  "transcoding.join.reason.unknownTrack":
+    "Část obsahuje pakety stopy, kterou neohlašuje.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Zakódovaný úsek videa neobsahuje právě jednu video stopu.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Stopa zakódovaného úseku videa se liší od stopy prvního úseku.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Zakódovaný úsek videa uvádí jiné otočení obrazu než zdroj.",
+  "transcoding.join.reason.segmentEmpty":
+    "Zakódovaný úsek videa nemá žádné snímky.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Zakódovaný úsek videa nezačíná klíčovým snímkem.",
+  "transcoding.join.reason.segmentOverlap":
+    "Zakódovaný úsek videa se překrývá s předchozím.",
+  "transcoding.join.reason.segmentGap":
+    "Mezi dvěma zakódovanými úseky videa je mezera.",
+  "transcoding.join.reason.segmentTooLong":
+    "Zakódovaný úsek videa má více snímků, než spojení dovoluje.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "Část zvuku a titulků má jiné stopy než první část.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Záznam části zvuku a titulků neuvádí každou její stopu právě jednou.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Část zvuku a titulků nenavazuje na paket, který uvádí její záznam.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Část zvuku a titulků navazuje ve stopě na paket, který není klíčový.",
+  "transcoding.join.reason.sideOverlap":
+    "Část zvuku a titulků se překrývá s předchozí.",
+  "transcoding.join.reason.sidePieceShort":
+    "Část zvuku a titulků končí před pakety, které má podle záznamu zachovat.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "V části, která je má nést, chybí přílohy zdroje, například písma.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "Plán spojení částí filmu není platný.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "Části filmu chybí stopa, nebo místo ní nese jiný datový proud.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "V místě, kde se setkávají dvě části filmu, má stopa mezeru nebo překryv nad limit.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Délka stopy neodpovídá délce filmu.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Video nebo zvukové stopě chybí v části filmu snímky.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Časové značky zvukové stopy jdou pozpátku.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Záznam o průběhu kopírování patří jinému kopírování nebo ho nelze přečíst.",
+  "transcoding.join.reason.appendRecordIo":
+    "Záznam o průběhu kopírování nebylo možné přečíst ani zapsat.",
+  "transcoding.join.reason.appendOutputShort":
+    "Soubor filmu je kratší, než uvádí záznam o průběhu.",
+  "transcoding.join.reason.appendIncomplete":
+    "Kopírování skončilo dřív, než byly přidány všechny části filmu.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "V části filmu se základní a rozšiřující vrstva Dolby Vision nepárují.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Vrstvu Dolby Vision nebylo možné sloučit tak, jak byla přečtena.",
   "transcoding.job.reason.scratchUnavailable":
     "Pracovní složku Scryeru pro překódování nelze použít.",
   "transcoding.job.reason.waitingForScratchSpace":

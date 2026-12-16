@@ -7534,6 +7534,76 @@ const ro: LocaleDictionary = {
     "Toate bucățile au sosit, dar acest Scryer nu le poate încă uni într-un singur fișier.",
   "transcoding.job.reason.assemblyFailed":
     "Unirea bucăților într-un singur fișier a eșuat.",
+  "transcoding.join.reason.inputUnreadable": "O bucată nu a putut fi citită.",
+  "transcoding.join.reason.outputUnwritable":
+    "Fișierul unit nu a putut fi scris.",
+  "transcoding.join.reason.notMatroska": "O bucată nu este un fișier Matroska.",
+  "transcoding.join.reason.malformed": "O bucată conține date deteriorate.",
+  "transcoding.join.reason.truncated": "O bucată se termină prea devreme.",
+  "transcoding.join.reason.elementTooLarge":
+    "O bucată conține un element mai mare decât permite unirea.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "Sarcina are mai multe bucăți sau piste decât permite unirea, sau niciuna.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Bucățile nu au o scară comună a marcajelor de timp.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Un marcaj de timp nu încape în fișierul unit.",
+  "transcoding.join.reason.unknownTrack":
+    "O bucată conține pachete ale unei piste pe care nu o declară.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Un segment video codat nu conține exact o pistă video.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Pista unui segment video codat diferă de cea a primului segment.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Un segment video codat indică o altă rotire a imaginii decât sursa.",
+  "transcoding.join.reason.segmentEmpty":
+    "Un segment video codat nu are cadre.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Un segment video codat nu începe cu un cadru cheie.",
+  "transcoding.join.reason.segmentOverlap":
+    "Un segment video codat se suprapune peste cel dinainte.",
+  "transcoding.join.reason.segmentGap":
+    "Există un gol între două segmente video codate.",
+  "transcoding.join.reason.segmentTooLong":
+    "Un segment video codat are mai multe cadre decât permite unirea.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "O bucată a sunetului și subtitrărilor are alte piste decât prima bucată.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Evidența unei bucăți a sunetului și subtitrărilor nu numește fiecare pistă a sa exact o dată.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "O bucată a sunetului și subtitrărilor nu continuă de la pachetul pe care îl numește evidența sa.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "O bucată a sunetului și subtitrărilor continuă o pistă de la un pachet care nu este cheie.",
+  "transcoding.join.reason.sideOverlap":
+    "O bucată a sunetului și subtitrărilor se suprapune peste cea dinainte.",
+  "transcoding.join.reason.sidePieceShort":
+    "O bucată a sunetului și subtitrărilor se termină înainte de pachetele pe care le păstrează evidența sa.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Atașamentele sursei, cum ar fi fonturile, lipsesc din bucata care ar trebui să le poarte.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "Planul de unire a părților filmului nu este valid.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "Unei părți a filmului îi lipsește o pistă sau poartă alt flux în locul ei.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Acolo unde se întâlnesc două părți ale filmului, o pistă are un gol sau o suprapunere peste limită.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Durata unei piste nu se potrivește cu cea a filmului.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Unei piste video sau audio îi lipsesc cadre într-o parte a filmului.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Marcajele de timp ale unei piste audio merg înapoi.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Evidența progresului copierii aparține altei copieri sau nu poate fi citită.",
+  "transcoding.join.reason.appendRecordIo":
+    "Evidența progresului copierii nu a putut fi citită sau scrisă.",
+  "transcoding.join.reason.appendOutputShort":
+    "Fișierul filmului este mai scurt decât spune evidența progresului.",
+  "transcoding.join.reason.appendIncomplete":
+    "Copierea s-a încheiat înainte ca toate părțile filmului să fie adăugate.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "Într-o parte a filmului, straturile de bază și de îmbunătățire Dolby Vision nu formează perechi.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Un strat Dolby Vision nu a putut fi îmbinat așa cum a fost citit.",
   "transcoding.job.reason.scratchUnavailable":
     "Folderul de lucru pentru transcodare al Scryer nu a putut fi folosit.",
   "transcoding.job.reason.waitingForScratchSpace":

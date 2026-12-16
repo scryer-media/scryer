@@ -2140,6 +2140,76 @@ const ru: LocaleDictionary = {
     "Все части получены, но этот Scryer пока не умеет объединять их в один файл.",
   "transcoding.job.reason.assemblyFailed":
     "Не удалось объединить части в один файл.",
+  "transcoding.join.reason.inputUnreadable": "Не удалось прочитать часть.",
+  "transcoding.join.reason.outputUnwritable":
+    "Не удалось записать объединённый файл.",
+  "transcoding.join.reason.notMatroska": "Часть не является файлом Matroska.",
+  "transcoding.join.reason.malformed": "Часть содержит повреждённые данные.",
+  "transcoding.join.reason.truncated": "Часть заканчивается слишком рано.",
+  "transcoding.join.reason.elementTooLarge":
+    "Часть содержит элемент больше, чем допускает объединение.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "В задании больше частей или дорожек, чем допускает объединение, или их нет совсем.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "У частей нет общей шкалы меток времени.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Метка времени не помещается в объединённый файл.",
+  "transcoding.join.reason.unknownTrack":
+    "Часть содержит пакеты дорожки, которую она не объявляет.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Закодированный сегмент видео содержит не ровно одну видеодорожку.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Дорожка закодированного сегмента видео отличается от дорожки первого сегмента.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Закодированный сегмент видео указывает другой поворот изображения, чем источник.",
+  "transcoding.join.reason.segmentEmpty":
+    "В закодированном сегменте видео нет кадров.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Закодированный сегмент видео начинается не с ключевого кадра.",
+  "transcoding.join.reason.segmentOverlap":
+    "Закодированный сегмент видео перекрывает предыдущий.",
+  "transcoding.join.reason.segmentGap":
+    "Между двумя закодированными сегментами видео есть разрыв.",
+  "transcoding.join.reason.segmentTooLong":
+    "В закодированном сегменте видео больше кадров, чем допускает объединение.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "У части звука и субтитров другие дорожки, чем у первой части.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Запись части звука и субтитров называет не каждую её дорожку ровно один раз.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Часть звука и субтитров продолжается не с пакета, указанного в её записи.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Часть звука и субтитров продолжает дорожку с пакета, который не является ключевым.",
+  "transcoding.join.reason.sideOverlap":
+    "Часть звука и субтитров перекрывает предыдущую.",
+  "transcoding.join.reason.sidePieceShort":
+    "Часть звука и субтитров заканчивается раньше пакетов, которые сохраняет её запись.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Вложений источника, например шрифтов, нет в части, которая должна их нести.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "План объединения частей фильма недействителен.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "В части фильма нет дорожки, или вместо неё другой поток.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "В месте стыка двух частей фильма у дорожки разрыв или перекрытие сверх допуска.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Длительность дорожки не совпадает с длительностью фильма.",
+  "transcoding.join.reason.appendFramesMissing":
+    "В части фильма у видео- или аудиодорожки не хватает кадров.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Метки времени аудиодорожки идут назад.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Запись о ходе копирования относится к другому копированию или не читается.",
+  "transcoding.join.reason.appendRecordIo":
+    "Не удалось прочитать или записать запись о ходе копирования.",
+  "transcoding.join.reason.appendOutputShort":
+    "Файл фильма короче, чем указано в записи о ходе копирования.",
+  "transcoding.join.reason.appendIncomplete":
+    "Копирование завершилось до того, как были добавлены все части фильма.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "В части фильма базовый слой и слой улучшения Dolby Vision не образуют пары.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Не удалось объединить слой Dolby Vision в прочитанном виде.",
   "transcoding.job.reason.scratchUnavailable":
     "Не удалось использовать временную папку Scryer для перекодирования.",
   "transcoding.job.reason.waitingForScratchSpace":

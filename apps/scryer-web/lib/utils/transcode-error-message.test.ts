@@ -4,6 +4,7 @@ import test from "node:test";
 import en from "../i18n/locales/en.ts";
 import {
   TRANSCODE_FIELD_LABEL_KEYS,
+  TRANSCODE_JOIN_REASON_KEYS,
   TRANSCODE_PARKED_REASON_KEYS,
   TRANSCODE_PLAN_NOTICE_KEYS,
   TRANSCODE_REFUSAL_KEYS,
@@ -896,4 +897,48 @@ test("an output check failure names the check from its facts", () => {
   );
   assert.equal(said({ check: "start", sourceValue: "0" }), general);
   assert.equal(said({}), general);
+});
+
+test("a failed join adds the join's own reason when this client knows it", () => {
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_ASSEMBLY_FAILED",
+      [{ key: "joinReason", value: "TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH" }],
+      t,
+      (value) => value,
+    ),
+    `${en["transcoding.job.reason.assemblyFailed"]} An encoded video segment states another picture rotation than the source's.`,
+  );
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED",
+      [
+        { key: "discItem", value: "1" },
+        { key: "joinReason", value: "TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED" },
+      ],
+      t,
+      (value) => value,
+    ),
+    `${en["transcoding.job.reason.discSeamCheckFailed"]} ${en["transcoding.join.reason.appendSeamCheckFailed"]}`,
+  );
+  // Without a known join code the caller says the reason from its code.
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_ASSEMBLY_FAILED",
+      [{ key: "joinReason", value: "TRANSCODE_JOIN_SOMETHING_NEW" }],
+      t,
+      (value) => value,
+    ),
+    null,
+  );
+  assert.equal(
+    transcodeJobReasonMessage("TRANSCODE_JOB_ASSEMBLY_FAILED", [], t, (v) => v),
+    null,
+  );
+});
+
+test("every join reason has an English sentence", () => {
+  for (const key of Object.values(TRANSCODE_JOIN_REASON_KEYS)) {
+    assert.ok(Object.hasOwn(en, key), key);
+  }
 });

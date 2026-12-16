@@ -7382,6 +7382,76 @@ const da: LocaleDictionary = {
     "Alle dele er modtaget, men denne Scryer kan endnu ikke samle dem til én fil.",
   "transcoding.job.reason.assemblyFailed":
     "Samling af delene til én fil mislykkedes.",
+  "transcoding.join.reason.inputUnreadable": "En del kunne ikke læses.",
+  "transcoding.join.reason.outputUnwritable":
+    "Den samlede fil kunne ikke skrives.",
+  "transcoding.join.reason.notMatroska": "En del er ikke en Matroska-fil.",
+  "transcoding.join.reason.malformed": "En del indeholder beskadigede data.",
+  "transcoding.join.reason.truncated": "En del slutter for tidligt.",
+  "transcoding.join.reason.elementTooLarge":
+    "En del indeholder et element, der er større end samlingen tillader.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "Jobbet har flere dele eller spor, end samlingen tillader, eller ingen.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Delene deler ikke én tidsstempelskala.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Et tidsstempel passer ikke i den samlede fil.",
+  "transcoding.join.reason.unknownTrack":
+    "En del indeholder pakker fra et spor, den ikke angiver.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Et kodet videosegment indeholder ikke præcis ét videospor.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Et kodet videosegments spor afviger fra det første segments.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Et kodet videosegment angiver en anden billedrotation end kildens.",
+  "transcoding.join.reason.segmentEmpty":
+    "Et kodet videosegment har ingen billeder.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Et kodet videosegment starter ikke med et nøglebillede.",
+  "transcoding.join.reason.segmentOverlap":
+    "Et kodet videosegment overlapper det foregående.",
+  "transcoding.join.reason.segmentGap":
+    "Der er et hul mellem to kodede videosegmenter.",
+  "transcoding.join.reason.segmentTooLong":
+    "Et kodet videosegment har flere billeder, end samlingen tillader.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "En del af lyden og underteksterne har andre spor end den første del.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Registreringen for en del af lyden og underteksterne nævner ikke hvert af dens spor én gang.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "En del af lyden og underteksterne fortsætter ikke ved den pakke, dens registrering angiver.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "En del af lyden og underteksterne fortsætter et spor på en pakke, der ikke er en nøglepakke.",
+  "transcoding.join.reason.sideOverlap":
+    "En del af lyden og underteksterne overlapper den foregående.",
+  "transcoding.join.reason.sidePieceShort":
+    "En del af lyden og underteksterne slutter før de pakker, dens registrering beholder.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Kildens vedhæftninger, f.eks. skrifttyper, mangler i den del, der skulle bære dem.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "Planen for at samle filmens dele er ikke gyldig.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "En del af filmen mangler et spor eller har en anden strøm i stedet.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Hvor to dele af filmen mødes, har et spor et hul eller overlap ud over grænsen.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Et spors længde passer ikke med filmens.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Et video- eller lydspor mangler billeder i en del af filmen.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Et lydspors tidsstempler går baglæns.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Kopiens fremdriftsregistrering hører til en anden kopi eller kan ikke læses.",
+  "transcoding.join.reason.appendRecordIo":
+    "Kopiens fremdriftsregistrering kunne ikke læses eller skrives.",
+  "transcoding.join.reason.appendOutputShort":
+    "Filmfilen er kortere, end fremdriftsregistreringen siger.",
+  "transcoding.join.reason.appendIncomplete":
+    "Kopieringen sluttede, før alle filmens dele var tilføjet.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "I en del af filmen passer Dolby Visions basislag og forbedringslag ikke sammen.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Et Dolby Vision-lag kunne ikke flettes, som det blev læst.",
   "transcoding.job.reason.scratchUnavailable":
     "Scryers midlertidige mappe til transkodning kunne ikke bruges.",
   "transcoding.job.reason.waitingForScratchSpace":

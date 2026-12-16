@@ -7256,6 +7256,75 @@ const tr: LocaleDictionary = {
     "Tüm parçalar geldi, ancak bu Scryer onları henüz tek bir dosyada birleştiremiyor.",
   "transcoding.job.reason.assemblyFailed":
     "Parçalar tek bir dosyada birleştirilemedi.",
+  "transcoding.join.reason.inputUnreadable": "Bir bölüm okunamadı.",
+  "transcoding.join.reason.outputUnwritable": "Birleştirilen dosya yazılamadı.",
+  "transcoding.join.reason.notMatroska": "Bir bölüm Matroska dosyası değil.",
+  "transcoding.join.reason.malformed": "Bir bölüm bozuk veri içeriyor.",
+  "transcoding.join.reason.truncated": "Bir bölüm çok erken bitiyor.",
+  "transcoding.join.reason.elementTooLarge":
+    "Bir bölüm, birleştirmenin izin verdiğinden büyük bir öğe içeriyor.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "İşin, birleştirmenin izin verdiğinden fazla bölümü ya da parçası var veya hiç yok.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Bölümler ortak bir zaman damgası ölçeği kullanmıyor.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Bir zaman damgası birleştirilen dosyaya sığmıyor.",
+  "transcoding.join.reason.unknownTrack":
+    "Bir bölüm, bildirmediği bir parçanın paketlerini içeriyor.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Kodlanan bir video kesimi tam olarak bir video parçası içermiyor.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Kodlanan bir video kesiminin parçası ilk kesiminkinden farklı.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Kodlanan bir video kesimi kaynaktakinden farklı bir görüntü dönüşü belirtiyor.",
+  "transcoding.join.reason.segmentEmpty":
+    "Kodlanan bir video kesiminde hiç kare yok.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Kodlanan bir video kesimi anahtar kareyle başlamıyor.",
+  "transcoding.join.reason.segmentOverlap":
+    "Kodlanan bir video kesimi öncekiyle çakışıyor.",
+  "transcoding.join.reason.segmentGap":
+    "Kodlanan iki video kesimi arasında boşluk var.",
+  "transcoding.join.reason.segmentTooLong":
+    "Kodlanan bir video kesiminde birleştirmenin izin verdiğinden fazla kare var.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "Ses ve altyazıların bir bölümü ilk bölümden farklı parçalara sahip.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Ses ve altyazıların bir bölümünün kaydı, parçalarının her birini tam bir kez belirtmiyor.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Ses ve altyazıların bir bölümü, kaydının belirttiği paketten devam etmiyor.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Ses ve altyazıların bir bölümü, bir parçayı anahtar olmayan bir paketten sürdürüyor.",
+  "transcoding.join.reason.sideOverlap":
+    "Ses ve altyazıların bir bölümü öncekiyle çakışıyor.",
+  "transcoding.join.reason.sidePieceShort":
+    "Ses ve altyazıların bir bölümü, kaydının tuttuğu paketlerden önce bitiyor.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Kaynağın yazı tipleri gibi ekleri, onları taşıması gereken bölümde yok.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "Filmin kısımlarını birleştirme planı geçerli değil.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "Filmin bir kısmında bir parça eksik ya da onun yerine başka bir akış var.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Filmin iki kısmının birleştiği yerde bir parçada sınırı aşan bir boşluk veya çakışma var.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Bir parçanın süresi filmin süresiyle uyuşmuyor.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Filmin bir kısmında bir video veya ses parçasında kareler eksik.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Bir ses parçasının zaman damgaları geriye gidiyor.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Kopyanın ilerleme kaydı başka bir kopyaya ait ya da okunamıyor.",
+  "transcoding.join.reason.appendRecordIo":
+    "Kopyanın ilerleme kaydı okunamadı veya yazılamadı.",
+  "transcoding.join.reason.appendOutputShort":
+    "Film dosyası, ilerleme kaydının söylediğinden kısa.",
+  "transcoding.join.reason.appendIncomplete":
+    "Kopyalama, filmin tüm kısımları eklenmeden bitti.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "Filmin bir kısmında Dolby Vision temel ve geliştirme katmanları eşleşmiyor.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Bir Dolby Vision katmanı okunduğu hâliyle birleştirilemedi.",
   "transcoding.job.reason.scratchUnavailable":
     "Scryer'ın dönüştürme geçici klasörü kullanılamadı.",
   "transcoding.job.reason.waitingForScratchSpace":

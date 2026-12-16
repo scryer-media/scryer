@@ -7788,6 +7788,78 @@ const fr: LocaleDictionary = {
     "Toutes les parties sont là, mais ce Scryer ne sait pas encore les réunir en un seul fichier.",
   "transcoding.job.reason.assemblyFailed":
     "La réunion des parties en un seul fichier a échoué.",
+  "transcoding.join.reason.inputUnreadable": "Une partie n'a pas pu être lue.",
+  "transcoding.join.reason.outputUnwritable":
+    "Le fichier réuni n'a pas pu être écrit.",
+  "transcoding.join.reason.notMatroska":
+    "Une partie n'est pas un fichier Matroska.",
+  "transcoding.join.reason.malformed":
+    "Une partie contient des données endommagées.",
+  "transcoding.join.reason.truncated": "Une partie se termine trop tôt.",
+  "transcoding.join.reason.elementTooLarge":
+    "Une partie contient un élément plus grand que ce que la réunion autorise.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "La tâche a plus de parties ou de pistes que la réunion n'en autorise, ou aucune.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Les parties ne partagent pas une même échelle d'horodatage.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Un horodatage ne tient pas dans le fichier réuni.",
+  "transcoding.join.reason.unknownTrack":
+    "Une partie contient des paquets d'une piste qu'elle ne déclare pas.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Un segment vidéo encodé ne contient pas exactement une piste vidéo.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "La piste d'un segment vidéo encodé diffère de celle du premier segment.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Un segment vidéo encodé indique une autre rotation de l'image que la source.",
+  "transcoding.join.reason.segmentEmpty":
+    "Un segment vidéo encodé n'a aucune image.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Un segment vidéo encodé ne commence pas par une image clé.",
+  "transcoding.join.reason.segmentOverlap":
+    "Un segment vidéo encodé chevauche le précédent.",
+  "transcoding.join.reason.segmentGap":
+    "Il y a un trou entre deux segments vidéo encodés.",
+  "transcoding.join.reason.segmentTooLong":
+    "Un segment vidéo encodé a plus d'images que la réunion n'en autorise.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "Une partie de l'audio et des sous-titres a d'autres pistes que la première partie.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Le relevé d'une partie de l'audio et des sous-titres ne nomme pas chacune de ses pistes une seule fois.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Une partie de l'audio et des sous-titres ne reprend pas au paquet que nomme son relevé.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Une partie de l'audio et des sous-titres reprend une piste sur un paquet qui n'est pas un paquet clé.",
+  "transcoding.join.reason.sideOverlap":
+    "Une partie de l'audio et des sous-titres chevauche la précédente.",
+  "transcoding.join.reason.sidePieceShort":
+    "Une partie de l'audio et des sous-titres se termine avant les paquets que son relevé conserve.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Les pièces jointes de la source, comme les polices, manquent dans la partie qui devait les porter.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "Le plan de réunion des parties du film n'est pas valide.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "Une partie du film n'a pas une piste, ou porte un autre flux à sa place.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Là où deux parties du film se rejoignent, une piste a un trou ou un chevauchement au-delà de la limite.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "La durée d'une piste ne correspond pas à celle du film.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Il manque des images à une piste vidéo ou audio dans une partie du film.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Les horodatages d'une piste audio reculent.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Le relevé de progression de la copie appartient à une autre copie ou ne peut pas être lu.",
+  "transcoding.join.reason.appendRecordIo":
+    "Le relevé de progression de la copie n'a pas pu être lu ni écrit.",
+  "transcoding.join.reason.appendOutputShort":
+    "Le fichier du film est plus court que ce qu'indique le relevé de progression.",
+  "transcoding.join.reason.appendIncomplete":
+    "La copie s'est terminée avant que toutes les parties du film soient ajoutées.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "Dans une partie du film, les couches de base et d'amélioration Dolby Vision ne s'apparient pas.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Une couche Dolby Vision n'a pas pu être fusionnée telle qu'elle a été lue.",
   "transcoding.job.reason.scratchUnavailable":
     "Le dossier temporaire de transcodage de Scryer n'a pas pu être utilisé.",
   "transcoding.job.reason.waitingForScratchSpace":

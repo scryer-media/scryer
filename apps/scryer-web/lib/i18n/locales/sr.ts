@@ -7394,6 +7394,76 @@ const sr: LocaleDictionary = {
     "Сви делови су стигли, али овај Scryer још не може да их споји у једну датотеку.",
   "transcoding.job.reason.assemblyFailed":
     "Спајање делова у једну датотеку није успело.",
+  "transcoding.join.reason.inputUnreadable": "Део није могао да се прочита.",
+  "transcoding.join.reason.outputUnwritable":
+    "Спојена датотека није могла да се упише.",
+  "transcoding.join.reason.notMatroska": "Део није Matroska датотека.",
+  "transcoding.join.reason.malformed": "Део садржи оштећене податке.",
+  "transcoding.join.reason.truncated": "Део се завршава прерано.",
+  "transcoding.join.reason.elementTooLarge":
+    "Део садржи елемент већи него што спајање дозвољава.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "Задатак има више делова или записа него што спајање дозвољава, или ниједан.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Делови немају заједничку скалу временских ознака.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Временска ознака не стаје у спојену датотеку.",
+  "transcoding.join.reason.unknownTrack":
+    "Део садржи пакете записа који не наводи.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Кодирани видео сегмент не садржи тачно један видео запис.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Запис кодираног видео сегмента разликује се од записа првог сегмента.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Кодирани видео сегмент наводи другачију ротацију слике од извора.",
+  "transcoding.join.reason.segmentEmpty":
+    "Кодирани видео сегмент нема кадрове.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Кодирани видео сегмент не почиње кључним кадром.",
+  "transcoding.join.reason.segmentOverlap":
+    "Кодирани видео сегмент преклапа претходни.",
+  "transcoding.join.reason.segmentGap":
+    "Између два кодирана видео сегмента постоји празнина.",
+  "transcoding.join.reason.segmentTooLong":
+    "Кодирани видео сегмент има више кадрова него што спајање дозвољава.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "Део звука и титлова има друге записе од првог дела.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Евиденција дела звука и титлова не наводи сваки његов запис тачно једном.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Део звука и титлова не наставља се од пакета који наводи његова евиденција.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Део звука и титлова наставља запис од пакета који није кључни.",
+  "transcoding.join.reason.sideOverlap":
+    "Део звука и титлова преклапа претходни.",
+  "transcoding.join.reason.sidePieceShort":
+    "Део звука и титлова завршава се пре пакета које његова евиденција задржава.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "Прилози извора, као што су фонтови, недостају у делу који треба да их носи.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "План спајања делова филма није исправан.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "Делу филма недостаје запис или уместо њега носи други ток.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "Где се два дела филма сусрећу, запис има празнину или преклапање преко границе.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Трајање записа не одговара трајању филма.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Видео или аудио запису недостају кадрови у делу филма.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Временске ознаке аудио записа иду уназад.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Евиденција о напретку копирања припада другом копирању или не може да се прочита.",
+  "transcoding.join.reason.appendRecordIo":
+    "Евиденција о напретку копирања није могла да се прочита ни упише.",
+  "transcoding.join.reason.appendOutputShort":
+    "Датотека филма је краћа него што каже евиденција о напретку.",
+  "transcoding.join.reason.appendIncomplete":
+    "Копирање се завршило пре него што су додати сви делови филма.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "У делу филма основни и побољшавајући слој Dolby Vision не чине парове.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Слој Dolby Vision није могао да се споји онако како је прочитан.",
   "transcoding.job.reason.scratchUnavailable":
     "Радна фасцикла за транскодирање у Scryer-у није могла да се користи.",
   "transcoding.job.reason.waitingForScratchSpace":

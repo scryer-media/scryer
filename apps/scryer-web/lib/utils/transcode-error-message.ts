@@ -800,6 +800,80 @@ const OUTPUT_CHECKS_OF_A_STREAM: ReadonlySet<string> = new Set([
   "content",
 ]);
 
+/**
+ * The join's own reason codes, by the `joinReason` fact of a failed
+ * assembly or disc append.
+ */
+export const TRANSCODE_JOIN_REASON_KEYS: Readonly<Record<string, string>> = {
+  TRANSCODE_JOIN_INPUT_UNREADABLE: "transcoding.join.reason.inputUnreadable",
+  TRANSCODE_JOIN_OUTPUT_UNWRITABLE: "transcoding.join.reason.outputUnwritable",
+  TRANSCODE_JOIN_NOT_MATROSKA: "transcoding.join.reason.notMatroska",
+  TRANSCODE_JOIN_MALFORMED: "transcoding.join.reason.malformed",
+  TRANSCODE_JOIN_TRUNCATED: "transcoding.join.reason.truncated",
+  TRANSCODE_JOIN_ELEMENT_TOO_LARGE: "transcoding.join.reason.elementTooLarge",
+  TRANSCODE_JOIN_JOB_OUT_OF_BOUNDS: "transcoding.join.reason.jobOutOfBounds",
+  TRANSCODE_JOIN_TIMESTAMP_SCALE_MISMATCH:
+    "transcoding.join.reason.timestampScaleMismatch",
+  TRANSCODE_JOIN_TIMESTAMP_OUT_OF_RANGE:
+    "transcoding.join.reason.timestampOutOfRange",
+  TRANSCODE_JOIN_UNKNOWN_TRACK: "transcoding.join.reason.unknownTrack",
+  TRANSCODE_JOIN_SEGMENT_NOT_VIDEO_ONLY:
+    "transcoding.join.reason.segmentNotVideoOnly",
+  TRANSCODE_JOIN_SEGMENT_TRACK_MISMATCH:
+    "transcoding.join.reason.segmentTrackMismatch",
+  TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH:
+    "transcoding.join.reason.segmentTurnMismatch",
+  TRANSCODE_JOIN_SEGMENT_EMPTY: "transcoding.join.reason.segmentEmpty",
+  TRANSCODE_JOIN_SEGMENT_NOT_KEY_START:
+    "transcoding.join.reason.segmentNotKeyStart",
+  TRANSCODE_JOIN_SEGMENT_OVERLAP: "transcoding.join.reason.segmentOverlap",
+  TRANSCODE_JOIN_SEGMENT_GAP: "transcoding.join.reason.segmentGap",
+  TRANSCODE_JOIN_SEGMENT_TOO_LONG: "transcoding.join.reason.segmentTooLong",
+  TRANSCODE_JOIN_SIDE_LAYOUT_MISMATCH:
+    "transcoding.join.reason.sideLayoutMismatch",
+  TRANSCODE_JOIN_LEDGER_MISMATCH: "transcoding.join.reason.ledgerMismatch",
+  TRANSCODE_JOIN_SIDE_RESUME_MISMATCH:
+    "transcoding.join.reason.sideResumeMismatch",
+  TRANSCODE_JOIN_SIDE_RESUME_NOT_KEY:
+    "transcoding.join.reason.sideResumeNotKey",
+  TRANSCODE_JOIN_SIDE_OVERLAP: "transcoding.join.reason.sideOverlap",
+  TRANSCODE_JOIN_SIDE_PIECE_SHORT: "transcoding.join.reason.sidePieceShort",
+  TRANSCODE_JOIN_METADATA_ATTACHMENTS_MISSING:
+    "transcoding.join.reason.metadataAttachmentsMissing",
+  TRANSCODE_JOIN_APPEND_PLAN_INVALID:
+    "transcoding.join.reason.appendPlanInvalid",
+  TRANSCODE_JOIN_APPEND_TRACK_MISMATCH:
+    "transcoding.join.reason.appendTrackMismatch",
+  TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED:
+    "transcoding.join.reason.appendSeamCheckFailed",
+  TRANSCODE_JOIN_APPEND_DURATION_MISMATCH:
+    "transcoding.join.reason.appendDurationMismatch",
+  TRANSCODE_JOIN_APPEND_FRAMES_MISSING:
+    "transcoding.join.reason.appendFramesMissing",
+  TRANSCODE_JOIN_APPEND_NOT_MONOTONIC:
+    "transcoding.join.reason.appendNotMonotonic",
+  TRANSCODE_JOIN_APPEND_RECORD_MISMATCH:
+    "transcoding.join.reason.appendRecordMismatch",
+  TRANSCODE_JOIN_APPEND_RECORD_IO: "transcoding.join.reason.appendRecordIo",
+  TRANSCODE_JOIN_APPEND_OUTPUT_SHORT:
+    "transcoding.join.reason.appendOutputShort",
+  TRANSCODE_JOIN_APPEND_INCOMPLETE: "transcoding.join.reason.appendIncomplete",
+  TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH:
+    "transcoding.join.reason.appendDvLayerMismatch",
+  TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED:
+    "transcoding.join.reason.appendDvLayerMalformed",
+};
+
+/** The job reasons whose `joinReason` fact names the join's own code. */
+const JOIN_FAILURE_KEYS: Readonly<Record<string, string>> = {
+  TRANSCODE_JOB_ASSEMBLY_FAILED: "transcoding.job.reason.assemblyFailed",
+  TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED:
+    "transcoding.job.reason.discSeamCheckFailed",
+  TRANSCODE_JOB_DISC_APPEND_FAILED: "transcoding.job.reason.discAppendFailed",
+  TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED:
+    "transcoding.job.reason.discDolbyVisionNotCarried",
+};
+
 /** A whole-number fact in the viewer's format, else the value as sent. */
 function integerFact(value: string): string {
   const number = Number(value);
@@ -900,6 +974,15 @@ export function transcodeJobReasonMessage(
       const text = t("transcoding.job.reason.outputTrackMismatch");
       const detail = transcodeOutputCheckText(facts, t);
       return detail ? `${text} ${detail}` : text;
+    }
+    case "TRANSCODE_JOB_ASSEMBLY_FAILED":
+    case "TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED":
+    case "TRANSCODE_JOB_DISC_APPEND_FAILED":
+    case "TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED": {
+      const join = fact("joinReason");
+      return Object.hasOwn(TRANSCODE_JOIN_REASON_KEYS, join)
+        ? `${t(JOIN_FAILURE_KEYS[code])} ${t(TRANSCODE_JOIN_REASON_KEYS[join])}`
+        : null;
     }
     case "TRANSCODE_JOB_QUEUE_FULL": {
       const max = counts("maxOpenJobs");
