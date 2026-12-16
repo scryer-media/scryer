@@ -536,6 +536,11 @@ pub struct TranscodePlan {
     /// [`note_encoder`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub variance_boost: bool,
+    /// Whether the current run's executor reads the x265 SAO switch the
+    /// tuning table may set: chosen for the run's executor by
+    /// [`note_encoder`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub x265_sao: bool,
     /// Whether the current run's ffmpeg is Scryer's build, the only one
     /// whose SVT-AV1 the tuning table's SVT-AV1 cells are written for:
     /// chosen for the run's executor by [`note_encoder`].
@@ -1140,6 +1145,7 @@ pub fn compose_from(
         carry_covers: false,
         videotoolbox_hdr: false,
         variance_boost: false,
+        x265_sao: false,
         scryer_ffmpeg: false,
         content: None,
         stream_ids,
@@ -1365,6 +1371,7 @@ pub fn note_encoder(
     plan.carry_covers = choices.carry_covers;
     plan.videotoolbox_hdr = choices.videotoolbox_hdr;
     plan.variance_boost = choices.variance_boost;
+    plan.x265_sao = choices.x265_sao;
     plan.scryer_ffmpeg = choices.scryer_ffmpeg;
     // The note a cover known only as a stream left at planning names it,
     // and stays.
@@ -2392,6 +2399,8 @@ pub struct RunChoices {
     /// The executor reads the SVT-AV1 variance boost the tuning table may
     /// set.
     pub variance_boost: bool,
+    /// The executor reads the x265 SAO switch the tuning table may set.
+    pub x265_sao: bool,
     /// The executor's ffmpeg is Scryer's build, as its check-in reports
     /// it.
     pub scryer_ffmpeg: bool,
@@ -2404,6 +2413,7 @@ impl RunChoices {
             carry_covers: plan.carry_covers,
             videotoolbox_hdr: plan.videotoolbox_hdr,
             variance_boost: plan.variance_boost,
+            x265_sao: plan.x265_sao,
             scryer_ffmpeg: plan.scryer_ffmpeg,
         }
     }
@@ -2430,6 +2440,7 @@ impl RunChoices {
             // An encoder parameter, not a fix of Scryer's build: any
             // executor that reads the field passes it to SVT-AV1.
             variance_boost: reads_field(check_in, fields::VARIANCE_BOOST),
+            x265_sao: reads_field(check_in, fields::SAO),
             scryer_ffmpeg: check_in.ffmpeg.fork_level.is_some(),
         }
     }
@@ -2564,6 +2575,7 @@ pub fn compose_disc(
         carry_covers: false,
         videotoolbox_hdr: false,
         variance_boost: false,
+        x265_sao: false,
         scryer_ffmpeg: false,
         content: None,
         stream_ids: BTreeMap::new(),
@@ -2897,6 +2909,7 @@ mod tests {
                 carry_covers: false,
                 videotoolbox_hdr: false,
                 variance_boost: false,
+                x265_sao: false,
                 scryer_ffmpeg: false,
                 content: None,
                 stream_ids: BTreeMap::new(),
@@ -3039,6 +3052,7 @@ mod tests {
             carry_covers: false,
             videotoolbox_hdr: false,
             variance_boost: false,
+            x265_sao: false,
             scryer_ffmpeg: false,
             content: None,
             stream_ids: Default::default(),
@@ -3464,6 +3478,7 @@ mod tests {
             carry_covers: false,
             videotoolbox_hdr: false,
             variance_boost: false,
+            x265_sao: false,
             scryer_ffmpeg: false,
             content: None,
             stream_ids: BTreeMap::new(),
@@ -4639,6 +4654,7 @@ mod tests {
             carry_covers: false,
             videotoolbox_hdr: false,
             variance_boost: false,
+            x265_sao: false,
             scryer_ffmpeg: false,
             content: None,
             stream_ids: BTreeMap::new(),
@@ -5105,7 +5121,7 @@ mod tests {
     #[test]
     fn every_tuned_pass_gives_a_valid_spec() {
         use crate::transcoding::content::{ContentClassification, ContentType};
-        use crate::transcoding::tuning::{TunedSetting, X265TuneValue};
+        use crate::transcoding::tuning::{SvtAv1TuneValue, TunedSetting, X265TuneValue};
         let mut checked = 0;
         for content in ContentType::ALL {
             for encoder in PlannedEncoder::ALL {
@@ -5154,6 +5170,7 @@ mod tests {
                                 });
                                 let choices = RunChoices {
                                     variance_boost: true,
+                                    x265_sao: true,
                                     scryer_ffmpeg,
                                     ..RunChoices::default()
                                 };
@@ -5164,12 +5181,19 @@ mod tests {
                                     {
                                         vec![TunedSetting::SvtAv1VarianceBoostStrength { value: 1 }]
                                     }
-                                    (
-                                        PlannedEncoder::X265,
-                                        ContentType::Anime | ContentType::Animation,
-                                    ) => vec![TunedSetting::X265Tune {
-                                        value: X265TuneValue::Animation,
-                                    }],
+                                    (PlannedEncoder::SvtAv1, _) if scryer_ffmpeg => {
+                                        vec![TunedSetting::SvtAv1Tune {
+                                            value: SvtAv1TuneValue::VisualQuality,
+                                        }]
+                                    }
+                                    (PlannedEncoder::X265, ContentType::Anime) => {
+                                        vec![TunedSetting::X265Tune {
+                                            value: X265TuneValue::Animation,
+                                        }]
+                                    }
+                                    (PlannedEncoder::X265, _) => {
+                                        vec![TunedSetting::X265Sao { on: false }]
+                                    }
                                     _ => Vec::new(),
                                 };
                                 assert_eq!(
@@ -5237,29 +5261,50 @@ mod tests {
         assert!(!RunChoices::settled(&plan).scryer_ffmpeg);
         note_encoder(&mut plan, None, Some(&executor(Some(1), true)));
         assert!(RunChoices::settled(&plan).scryer_ffmpeg);
-        // The profile's setting turned off leaves every encoder untuned.
+        // The profile's setting turned off gives every title the base.
         if let Some(video) = plan.profile.video.as_mut() {
             video.by_content = false;
         }
         let read = RunChoices {
             variance_boost: true,
+            x265_sao: true,
             scryer_ffmpeg: true,
             ..RunChoices::default()
         };
-        let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::SvtAv1, read);
-        assert_eq!(
-            tuning.none_reason.as_deref(),
-            Some(crate::transcoding::tuning::reason::BY_CONTENT_OFF)
-        );
-        // A title not found when the job was queued is not guessed at.
+        let base = |plan: &TranscodePlan| {
+            [PlannedEncoder::SvtAv1, PlannedEncoder::X265]
+                .map(|encoder| crate::transcoding::tuning::for_pass(plan, encoder, read).settings)
+        };
+        let expected = [
+            vec![crate::transcoding::tuning::TunedSetting::SvtAv1Tune {
+                value: crate::transcoding::tuning::SvtAv1TuneValue::VisualQuality,
+            }],
+            vec![crate::transcoding::tuning::TunedSetting::X265Sao { on: false }],
+        ];
+        assert_eq!(base(&plan), expected);
+        // So does a title not found when the job was queued: it is not
+        // guessed at.
         if let Some(video) = plan.profile.video.as_mut() {
             video.by_content = true;
         }
         plan.content = None;
-        let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::X265, read);
+        assert_eq!(base(&plan), expected);
+        // An executor that does not read the SAO switch is given the pass
+        // without it.
+        let unread = RunChoices {
+            x265_sao: false,
+            ..read
+        };
+        let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::X265, unread);
+        assert!(tuning.settings.is_empty());
         assert_eq!(
-            tuning.none_reason.as_deref(),
-            Some(crate::transcoding::tuning::reason::CONTENT_UNKNOWN)
+            tuning.skipped,
+            vec![TuningSkip {
+                setting: "x265.sao".to_string(),
+                reason: reason::FIELD_NOT_READ.to_string(),
+            }]
         );
+        note_encoder(&mut plan, None, Some(&executor(Some(1), true)));
+        assert!(RunChoices::settled(&plan).x265_sao);
     }
 }

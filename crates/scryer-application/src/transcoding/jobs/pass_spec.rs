@@ -11,7 +11,7 @@ use super::plan::{
     PlannedRange, PlannedSourceFormat, PlannedSubtitleAction, PlannedTrack, PlannedTransfer,
     X265Preset,
 };
-use crate::transcoding::tuning::{TunedSetting, X265TuneValue};
+use crate::transcoding::tuning::{SvtAv1TuneValue, TunedSetting, X265TuneValue};
 
 /// How far ffmpeg reads into an MPEG-TS source to find its streams.
 const MPEGTS_PROBE_US: u64 = 600_000_000;
@@ -230,25 +230,34 @@ fn video_tune(tuning: &[TunedSetting]) -> Option<command::Tune> {
         } => Some(command::Tune::X265 {
             tune: command::X265Tune::Animation,
         }),
-        TunedSetting::SvtAv1VarianceBoostStrength { .. } => None,
+        TunedSetting::SvtAv1Tune {
+            value: SvtAv1TuneValue::VisualQuality,
+        } => Some(command::Tune::SvtAv1 {
+            metric: command::SvtAv1Tune::VisualQuality,
+        }),
+        TunedSetting::X265Sao { .. } | TunedSetting::SvtAv1VarianceBoostStrength { .. } => None,
     })
 }
 
 /// The encoder parameters the tuning table chose; `None` when it chose
 /// none, so the encoder keeps its own defaults.
 fn encoder_tuning(tuning: &[TunedSetting]) -> Option<command::Tuning> {
-    let mut svt = command::SvtAv1Tuning::default();
-    let mut any = false;
+    let mut svt = None::<command::SvtAv1Tuning>;
+    let mut x265 = None::<command::X265Tuning>;
     for setting in tuning {
-        if let TunedSetting::SvtAv1VarianceBoostStrength { value } = setting {
-            svt.variance_boost = Some(command::VarianceBoost {
-                strength: Some(*value),
-                ..Default::default()
-            });
-            any = true;
+        match *setting {
+            TunedSetting::SvtAv1VarianceBoostStrength { value } => {
+                svt.get_or_insert_default().variance_boost = Some(command::VarianceBoost {
+                    strength: Some(value),
+                    ..Default::default()
+                });
+            }
+            TunedSetting::X265Sao { on } => x265.get_or_insert_default().sao = Some(on),
+            TunedSetting::X265Tune { .. } | TunedSetting::SvtAv1Tune { .. } => {}
         }
     }
-    any.then_some(command::Tuning::SvtAv1(svt))
+    svt.map(command::Tuning::SvtAv1)
+        .or(x265.map(command::Tuning::X265))
 }
 
 fn default_flag(flag: Option<bool>) -> command::DefaultFlag {
@@ -442,6 +451,20 @@ mod tests {
             }];
         }
         passes.push(x265);
+        let mut live_action = pass(PlannedEncoder::X265);
+        if let Some(video) = &mut live_action.video {
+            video.preset = None;
+            video.film_grain = None;
+            video.tuning = vec![TunedSetting::X265Sao { on: false }];
+        }
+        passes.push(live_action);
+        let mut visual = full_pass();
+        if let Some(video) = &mut visual.video {
+            video.tuning = vec![TunedSetting::SvtAv1Tune {
+                value: SvtAv1TuneValue::VisualQuality,
+            }];
+        }
+        passes.push(visual);
         for pass in passes {
             let mut planned = pass.fields_used();
             let mut named = pass_spec(&pass).fields_used();
