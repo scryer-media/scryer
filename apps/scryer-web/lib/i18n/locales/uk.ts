@@ -15988,6 +15988,7 @@ const uk: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "З'єднання обробників не прослуховується, тож показано лише токен. Задайте SCRYER_TRANSCODE_LINK_BIND і SCRYER_TRANSCODE_LINK_ADDRESS і перезапустіть Scryer, щоб видавати рядки реєстрації.",
   "transcoding.workers.disconnected": "Не підключено",
+  "transcoding.workers.holdsJob": "Утримує завдання",
   "transcoding.workers.tokenExpires": "Токен спливає {{time}}",
   "transcoding.workers.lastSeen": "Востаннє в мережі {{time}}",
   "transcoding.workers.busy": "Кодує",

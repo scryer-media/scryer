@@ -16301,6 +16301,7 @@ const el: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "Η σύνδεση εργατών δεν βρίσκεται σε ακρόαση, οπότε εμφανίζεται μόνο το διακριτικό. Ορίστε SCRYER_TRANSCODE_LINK_BIND και SCRYER_TRANSCODE_LINK_ADDRESS και επανεκκινήστε το Scryer για να εκδίδονται συμβολοσειρές εγγραφής.",
   "transcoding.workers.disconnected": "Μη συνδεδεμένος",
+  "transcoding.workers.holdsJob": "Κρατά μια εργασία",
   "transcoding.workers.tokenExpires": "Το διακριτικό λήγει {{time}}",
   "transcoding.workers.lastSeen": "Τελευταία εμφάνιση: {{time}}",
   "transcoding.workers.busy": "Κωδικοποιεί",

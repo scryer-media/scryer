@@ -15963,6 +15963,7 @@ const sr: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "Веза за раднике не ослушкује, па се приказује само токен. Подесите SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и поново покрените Scryer да бисте издавали низове за упис.",
   "transcoding.workers.disconnected": "Није повезан",
+  "transcoding.workers.holdsJob": "Држи посао",
   "transcoding.workers.tokenExpires": "Токен истиче {{time}}",
   "transcoding.workers.lastSeen": "Последњи пут виђен {{time}}",
   "transcoding.workers.busy": "Кодира",

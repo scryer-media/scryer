@@ -16262,6 +16262,7 @@ const ro: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "Legătura pentru lucrători nu ascultă, așa că este afișat doar tokenul. Setați SCRYER_TRANSCODE_LINK_BIND și SCRYER_TRANSCODE_LINK_ADDRESS și reporniți Scryer pentru a emite șiruri de înrolare.",
   "transcoding.workers.disconnected": "Neconectat",
+  "transcoding.workers.holdsJob": "Reține o sarcină",
   "transcoding.workers.tokenExpires": "Tokenul expiră {{time}}",
   "transcoding.workers.lastSeen": "Văzut ultima dată {{time}}",
   "transcoding.workers.busy": "Codifică",

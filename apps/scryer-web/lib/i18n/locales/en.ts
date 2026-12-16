@@ -15641,6 +15641,7 @@ const en: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "The worker link is not listening, so only the token is shown. Set SCRYER_TRANSCODE_LINK_BIND and SCRYER_TRANSCODE_LINK_ADDRESS and restart Scryer to issue enrolment strings.",
   "transcoding.workers.disconnected": "Not connected",
+  "transcoding.workers.holdsJob": "Holds a job",
   "transcoding.workers.tokenExpires": "Token expires {{time}}",
   "transcoding.workers.lastSeen": "Last seen {{time}}",
   "transcoding.workers.busy": "Encoding",

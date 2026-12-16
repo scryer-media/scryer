@@ -16014,6 +16014,7 @@ const nl: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "De workerlink luistert niet, dus alleen het token wordt getoond. Stel SCRYER_TRANSCODE_LINK_BIND en SCRYER_TRANSCODE_LINK_ADDRESS in en herstart Scryer om registratiereeksen uit te geven.",
   "transcoding.workers.disconnected": "Niet verbonden",
+  "transcoding.workers.holdsJob": "Houdt een taak vast",
   "transcoding.workers.tokenExpires": "Token verloopt {{time}}",
   "transcoding.workers.lastSeen": "Laatst gezien {{time}}",
   "transcoding.workers.busy": "Bezig met encoderen",

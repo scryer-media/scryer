@@ -15548,6 +15548,7 @@ const ko: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "워커 링크가 수신 대기 중이 아니어서 토큰만 표시됩니다. SCRYER_TRANSCODE_LINK_BIND와 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
   "transcoding.workers.disconnected": "연결 안 됨",
+  "transcoding.workers.holdsJob": "작업을 보유 중",
   "transcoding.workers.tokenExpires": "토큰 만료: {{time}}",
   "transcoding.workers.lastSeen": "마지막 확인: {{time}}",
   "transcoding.workers.busy": "인코딩 중",

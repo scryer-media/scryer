@@ -16108,6 +16108,7 @@ const ru: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "Связь с обработчиками не принимает подключения, поэтому показан только токен. Задайте SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и перезапустите Scryer, чтобы выдавать строки регистрации.",
   "transcoding.workers.disconnected": "Не подключён",
+  "transcoding.workers.holdsJob": "Удерживает задание",
   "transcoding.workers.tokenExpires": "Токен истекает {{time}}",
   "transcoding.workers.lastSeen": "Последний раз на связи {{time}}",
   "transcoding.workers.busy": "Кодирует",

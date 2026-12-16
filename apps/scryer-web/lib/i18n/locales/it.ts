@@ -16161,6 +16161,7 @@ const it: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "Il collegamento dei worker non è in ascolto, quindi viene mostrato solo il token. Imposta SCRYER_TRANSCODE_LINK_BIND e SCRYER_TRANSCODE_LINK_ADDRESS e riavvia Scryer per emettere stringhe di registrazione.",
   "transcoding.workers.disconnected": "Non connesso",
+  "transcoding.workers.holdsJob": "Trattiene un lavoro",
   "transcoding.workers.tokenExpires": "Il token scade il {{time}}",
   "transcoding.workers.lastSeen": "Visto l’ultima volta il {{time}}",
   "transcoding.workers.busy": "In codifica",

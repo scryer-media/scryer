@@ -15967,6 +15967,7 @@ const nb: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "Arbeiderkoblingen lytter ikke, så bare tokenet vises. Angi SCRYER_TRANSCODE_LINK_BIND og SCRYER_TRANSCODE_LINK_ADDRESS og start Scryer på nytt for å utstede registreringsstrenger.",
   "transcoding.workers.disconnected": "Ikke tilkoblet",
+  "transcoding.workers.holdsJob": "Holder en jobb",
   "transcoding.workers.tokenExpires": "Tokenet utløper {{time}}",
   "transcoding.workers.lastSeen": "Sist sett {{time}}",
   "transcoding.workers.busy": "Koder",

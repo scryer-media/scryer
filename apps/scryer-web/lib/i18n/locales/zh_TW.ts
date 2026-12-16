@@ -14373,6 +14373,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "工作節點連結未在監聽，因此只顯示權杖。設定 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 並重新啟動 Scryer 後即可核發註冊字串。",
   "transcoding.workers.disconnected": "未連線",
+  "transcoding.workers.holdsJob": "仍佔用一個工作",
   "transcoding.workers.tokenExpires": "權杖到期時間：{{time}}",
   "transcoding.workers.lastSeen": "最後在線：{{time}}",
   "transcoding.workers.busy": "編碼中",

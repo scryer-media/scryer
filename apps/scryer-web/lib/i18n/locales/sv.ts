@@ -15993,6 +15993,7 @@ const sv: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "Arbetarlänken lyssnar inte, så bara token visas. Ange SCRYER_TRANSCODE_LINK_BIND och SCRYER_TRANSCODE_LINK_ADDRESS och starta om Scryer för att utfärda registreringssträngar.",
   "transcoding.workers.disconnected": "Inte ansluten",
+  "transcoding.workers.holdsJob": "Håller ett jobb",
   "transcoding.workers.tokenExpires": "Token går ut {{time}}",
   "transcoding.workers.lastSeen": "Senast sedd {{time}}",
   "transcoding.workers.busy": "Kodar",

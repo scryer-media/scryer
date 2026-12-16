@@ -16080,6 +16080,7 @@ const pl: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "Łącze procesów roboczych nie nasłuchuje, więc pokazano tylko token. Ustaw SCRYER_TRANSCODE_LINK_BIND i SCRYER_TRANSCODE_LINK_ADDRESS i uruchom ponownie Scryera, aby wydawać ciągi rejestracji.",
   "transcoding.workers.disconnected": "Niepołączony",
+  "transcoding.workers.holdsJob": "Trzyma zadanie",
   "transcoding.workers.tokenExpires": "Token wygasa {{time}}",
   "transcoding.workers.lastSeen": "Ostatnio widziany {{time}}",
   "transcoding.workers.busy": "Koduje",

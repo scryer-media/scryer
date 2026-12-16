@@ -15695,6 +15695,7 @@ const tr: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "Çalışan bağlantısı dinlemiyor, bu yüzden yalnızca belirteç gösteriliyor. Kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_BIND ve SCRYER_TRANSCODE_LINK_ADDRESS değerlerini ayarlayıp Scryer'ı yeniden başlatın.",
   "transcoding.workers.disconnected": "Bağlı değil",
+  "transcoding.workers.holdsJob": "Bir işi tutuyor",
   "transcoding.workers.tokenExpires": "Belirtecin sona ermesi: {{time}}",
   "transcoding.workers.lastSeen": "Son görülme: {{time}}",
   "transcoding.workers.busy": "Kodluyor",

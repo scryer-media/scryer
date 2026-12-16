@@ -16282,6 +16282,7 @@ const fr: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "La liaison des workers n’écoute pas, seul le jeton est donc affiché. Définissez SCRYER_TRANSCODE_LINK_BIND et SCRYER_TRANSCODE_LINK_ADDRESS puis redémarrez Scryer pour émettre des chaînes d’inscription.",
   "transcoding.workers.disconnected": "Non connecté",
+  "transcoding.workers.holdsJob": "Retient une tâche",
   "transcoding.workers.tokenExpires": "Le jeton expire le {{time}}",
   "transcoding.workers.lastSeen": "Vu pour la dernière fois le {{time}}",
   "transcoding.workers.busy": "Encodage en cours",

@@ -14339,6 +14339,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "工作节点链接未在监听，因此只显示令牌。设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer 后即可签发注册字符串。",
   "transcoding.workers.disconnected": "未连接",
+  "transcoding.workers.holdsJob": "仍占用一个任务",
   "transcoding.workers.tokenExpires": "令牌过期时间：{{time}}",
   "transcoding.workers.lastSeen": "最后在线：{{time}}",
   "transcoding.workers.busy": "编码中",

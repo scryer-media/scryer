@@ -15972,6 +15972,7 @@ const hu: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "A feldolgozói kapcsolat nem figyel, ezért csak a token látható. Regisztrációs karakterláncok kiadásához állítsa be a SCRYER_TRANSCODE_LINK_BIND és a SCRYER_TRANSCODE_LINK_ADDRESS változót, majd indítsa újra a Scryert.",
   "transcoding.workers.disconnected": "Nincs csatlakozva",
+  "transcoding.workers.holdsJob": "Egy feladatot tart",
   "transcoding.workers.tokenExpires": "A token lejár: {{time}}",
   "transcoding.workers.lastSeen": "Utoljára látva: {{time}}",
   "transcoding.workers.busy": "Kódol",

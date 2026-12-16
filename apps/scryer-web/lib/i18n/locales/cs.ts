@@ -15752,6 +15752,7 @@ const cs: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "Spojení s workery nenaslouchá, proto se zobrazuje jen token. Nastavte SCRYER_TRANSCODE_LINK_BIND a SCRYER_TRANSCODE_LINK_ADDRESS a restartujte Scryer, aby vydával registrační řetězce.",
   "transcoding.workers.disconnected": "Nepřipojen",
+  "transcoding.workers.holdsJob": "Drží úlohu",
   "transcoding.workers.tokenExpires": "Token vyprší {{time}}",
   "transcoding.workers.lastSeen": "Naposledy viděn {{time}}",
   "transcoding.workers.busy": "Kóduje",

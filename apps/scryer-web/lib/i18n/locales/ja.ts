@@ -15940,6 +15940,7 @@ const ja: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "ワーカーリンクが待ち受けていないため、トークンのみを表示しています。SCRYER_TRANSCODE_LINK_BIND と SCRYER_TRANSCODE_LINK_ADDRESS を設定して Scryer を再起動すると、登録文字列を発行できます。",
   "transcoding.workers.disconnected": "未接続",
+  "transcoding.workers.holdsJob": "ジョブを保持中",
   "transcoding.workers.tokenExpires": "トークンの期限: {{time}}",
   "transcoding.workers.lastSeen": "最終確認: {{time}}",
   "transcoding.workers.busy": "エンコード中",

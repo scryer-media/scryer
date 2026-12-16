@@ -600,7 +600,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                 const status = statusOf(worker);
                 const standing = standingLabel(worker);
                 const standingClass = standingTone(worker);
-                const subLine =
+                const lastLine =
                   worker.status === "AWAITING_ENROLMENT" &&
                   worker.enrolmentExpiresAt
                     ? t("transcoding.workers.tokenExpires", {
@@ -617,6 +617,15 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                           ),
                         })
                       : null;
+                // A worker that dropped its link while busy still holds the
+                // job until it comes back or the job is reassigned.
+                const holdsJob =
+                  worker.status === "SEEN" && !worker.connected && worker.busy;
+                const subLine = holdsJob
+                  ? [t("transcoding.workers.holdsJob"), lastLine]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : lastLine;
                 return (
                   <Fragment key={worker.id}>
                     <TableRow

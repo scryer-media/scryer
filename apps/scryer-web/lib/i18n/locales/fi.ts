@@ -15905,6 +15905,7 @@ const fi: LocaleDictionary = {
   "transcoding.workers.linkNotListening":
     "Työntekijälinkki ei kuuntele, joten vain tunnus näytetään. Aseta SCRYER_TRANSCODE_LINK_BIND ja SCRYER_TRANSCODE_LINK_ADDRESS ja käynnistä Scryer uudelleen, jotta se voi antaa rekisteröintimerkkijonoja.",
   "transcoding.workers.disconnected": "Ei yhdistetty",
+  "transcoding.workers.holdsJob": "Pitää työtä",
   "transcoding.workers.tokenExpires": "Tunnus vanhenee {{time}}",
   "transcoding.workers.lastSeen": "Viimeksi nähty {{time}}",
   "transcoding.workers.busy": "Koodaa",
