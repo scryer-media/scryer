@@ -434,12 +434,13 @@ pub(crate) async fn execute_upgrade(
         .await;
     }
 
-    crate::import_workflow::film_link::follow_placed_film_file_into_paired_title(
+    crate::import_workflow::film_link::follow_placed_film_file_with_proof(
         app,
         actor,
         import_id,
         title,
         &finalized.replacement,
+        prepared.paired_link_proof.as_ref(),
     )
     .await;
 

@@ -144,41 +144,96 @@ impl PlacementFailure {
 /// The name a transcode is placed under, in its original's folder. A
 /// transcode that replaces its original takes the original's stem with the
 /// Matroska extension, never a name the naming template renders. One kept
-/// beside it takes the original's stem, a short tag of the transcode
-/// profile and the kept-transcode mark (`<stem>.<tag>.enc.mkv`), so the
-/// kept encodes of two profiles never take the same name; with the renamer
-/// on, the renamer then names it from its own facts and keeps the mark.
-pub(crate) fn transcode_destination(
-    original_path: &Path,
-    replaces_original: bool,
-    profile_id: &str,
-) -> PathBuf {
+/// beside it takes the original's stem and the kept-transcode mark
+/// (`<stem>.enc.mkv`); with the renamer on, the renamer then names it from
+/// its own facts and keeps the mark. [`kept_destination`] chooses among the
+/// numbered names when another kept encode of the same original holds this
+/// one.
+pub(crate) fn transcode_destination(original_path: &Path, replaces_original: bool) -> PathBuf {
+    if replaces_original {
+        let stem = original_path
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        original_path.with_file_name(format!("{stem}.mkv"))
+    } else {
+        kept_transcode_path(original_path, 1)
+    }
+}
+
+/// How many names a kept encode of one original may take: `<stem>.enc.mkv`,
+/// then `<stem>.2.enc.mkv` up to this number.
+pub(crate) const KEPT_TRANSCODE_NAMES: u32 = 5;
+
+/// The `number`th name a kept encode of the original at `original_path`
+/// may take: `<stem>.enc.mkv` for the first, `<stem>.<number>.enc.mkv`
+/// after it.
+pub(crate) fn kept_transcode_path(original_path: &Path, number: u32) -> PathBuf {
     let stem = original_path
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let name = if replaces_original {
-        format!("{stem}.mkv")
+    let mark = crate::library::rename::KEPT_TRANSCODE_MARK;
+    let name = if number <= 1 {
+        format!("{stem}.{mark}.mkv")
     } else {
-        format!(
-            "{stem}.{}.{}.mkv",
-            kept_profile_tag(profile_id),
-            crate::library::rename::KEPT_TRANSCODE_MARK
-        )
+        format!("{stem}.{number}.{mark}.mkv")
     };
     original_path.with_file_name(name)
 }
 
-/// The tag a kept transcode's name carries for its profile: the first
-/// eight letters and digits of the profile's id, which does not change when
-/// the profile is renamed or edited.
-fn kept_profile_tag(profile_id: &str) -> String {
-    profile_id
-        .chars()
-        .filter(char::is_ascii_alphanumeric)
-        .take(8)
-        .collect::<String>()
-        .to_ascii_lowercase()
+/// Where the job's encode of `original` is kept: the first of the kept
+/// names that is free or already holds this job's own output, passing over
+/// names held by another encode kept beside the same original. Any other
+/// file at a name refuses the placement there with
+/// [`refusal::DESTINATION_TAKEN`]; nothing is overwritten. The names are
+/// tried in one order, so a run that stopped after placing its output finds
+/// it again by its size and BLAKE3 instead of writing another.
+///
+/// Probes: one per name tried, and one catalog read for each name another
+/// file holds.
+async fn kept_destination(
+    app: &AppUseCase,
+    job: &PlacementRequest,
+    original: &TitleMediaFile,
+) -> Result<PathBuf, PlacementFailure> {
+    let original_path = stored_path_to_path_buf(&original.file_path);
+    let mut last = transcode_destination(&original_path, false);
+    for number in 1..=KEPT_TRANSCODE_NAMES {
+        let dest = kept_transcode_path(&original_path, number);
+        match destination_holds(&dest, job).await? {
+            Destination::Free | Destination::ThisTranscode => return Ok(dest),
+            Destination::AnotherFile => {}
+        }
+        if !kept_beside_same_original(app, &dest, original).await? {
+            return Err(destination_taken(&dest));
+        }
+        last = dest;
+    }
+    Err(destination_taken(&last))
+}
+
+/// Whether the file at `dest` is catalogued as another encode kept beside
+/// `original`.
+async fn kept_beside_same_original(
+    app: &AppUseCase,
+    dest: &Path,
+    original: &TitleMediaFile,
+) -> Result<bool, PlacementFailure> {
+    let row = app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_path(&path_to_stored_string(dest))
+        .await
+        .map_err(PlacementFailure::placement)?;
+    Ok(row.is_some_and(|row| {
+        row.title_id == original.title_id
+            && row.source.as_deref().is_some_and(|source| {
+                source.kind == crate::MediaFileSourceKind::KeptTranscode
+                    && source.file_path == original.file_path
+            })
+    }))
 }
 
 /// What the quality profile the original is kept for chose for originals of
@@ -413,29 +468,42 @@ pub(crate) async fn destination_taken_before_encode(
             }
         },
     };
-    destination_taken_for(job, &original.file_path, remove).await
+    destination_taken_for(app, job, &original, remove).await
 }
 
 /// [`destination_taken_before_encode`] for an original already read and a
-/// choice already made: one probe of the destination.
+/// choice already made: one probe of the destination, more only where
+/// another encode kept beside the same original holds a kept name.
 pub(crate) async fn destination_taken_for(
+    app: &AppUseCase,
     job: &PlacementRequest,
-    original_file_path: &str,
+    original: &TitleMediaFile,
     remove: bool,
 ) -> Option<PlacementFailure> {
-    let original_path = stored_path_to_path_buf(original_file_path);
-    let dest = transcode_destination(&original_path, remove, &job.profile_id);
-    if dest == original_path {
-        return None;
-    }
+    let original_path = stored_path_to_path_buf(&original.file_path);
     let before_output = PlacementRequest {
         output_size: None,
         output_blake3: None,
         ..job.clone()
     };
-    match destination_holds(&dest, &before_output).await {
-        Ok(Destination::AnotherFile) => Some(destination_taken(&dest)),
-        Ok(_) => None,
+    let checked = if remove {
+        let dest = transcode_destination(&original_path, true);
+        if dest == original_path {
+            return None;
+        }
+        match destination_holds(&dest, &before_output).await {
+            Ok(Destination::AnotherFile) => Err(destination_taken(&dest)),
+            Ok(_) => Ok(()),
+            Err(failure) => Err(failure),
+        }
+    } else {
+        kept_destination(app, &before_output, original)
+            .await
+            .map(|_| ())
+    };
+    match checked {
+        Ok(()) => None,
+        Err(failure) if failure.code == refusal::DESTINATION_TAKEN => Some(failure),
         Err(failure) => {
             tracing::debug!(job_id = %job.job_id, detail = ?failure.detail, "the transcode's destination is checked at placement");
             None
@@ -546,18 +614,20 @@ pub(crate) async fn place_transcode_output(
         .await
         .map_err(PlacementFailure::placement)?;
     let media_root = Some(recycle_context.media_root.as_str());
-    let dest = transcode_destination(&original_path, remove, &job.profile_id);
-    if dest != original_path {
-        match destination_holds(&dest, job).await? {
-            Destination::Free => {}
-            // An earlier run placed this very file and stopped before the
-            // job was stored as placed: the import finds it already present
-            // (and its row, when that was written) and finishes what that run
-            // began, removing only what that run would have removed.
-            Destination::ThisTranscode => {}
-            Destination::AnotherFile => return Err(destination_taken(&dest)),
+    // An earlier run that placed this very file and stopped before the job
+    // was stored as placed finds it at its name: the import finds it already
+    // present (and its row, when that was written) and finishes what that
+    // run began, removing only what that run would have removed.
+    let dest = if remove {
+        let dest = transcode_destination(&original_path, true);
+        if dest != original_path && destination_holds(&dest, job).await? == Destination::AnotherFile
+        {
+            return Err(destination_taken(&dest));
         }
-    }
+        dest
+    } else {
+        kept_destination(app, job, &original).await?
+    };
     // What the transcode was made from, and with: written on the new row by
     // the placement itself, before the row replaces or sits beside the
     // original, so a placed file is never without it.
@@ -570,6 +640,13 @@ pub(crate) async fn place_transcode_output(
         Utc::now(),
         record,
     ));
+    // A transcode that replaces a linked film's file follows into the paired
+    // title only over a proven hard link of that file, proven here while
+    // the original is still in place.
+    if remove {
+        prepared.paired_link_proof =
+            crate::import_workflow::film_link::prove_paired_link(app, &title, &original).await;
+    }
     let scoring_log = format!("transcode of {}", original.id);
     let new_file_id = if remove {
         let actor = scryer_domain::User::system_execution_actor();
@@ -756,11 +833,7 @@ async fn already_replaced_original(
     app: &AppUseCase,
     job: &PlacementRequest,
 ) -> Result<Option<PlacedTranscode>, PlacementFailure> {
-    let dest = transcode_destination(
-        &stored_path_to_path_buf(&job.source_path),
-        true,
-        &job.profile_id,
-    );
+    let dest = transcode_destination(&stored_path_to_path_buf(&job.source_path), true);
     let Some(row) = app
         .services
         .library
@@ -825,7 +898,7 @@ async fn already_kept_transcode(
 /// With the renamer on for the title's facet, give a kept transcode the name
 /// the renamer renders from its own facts, through the renamer, keeping the
 /// kept-transcode mark. A file the renamer does not name, or a rename that is
-/// refused or fails, leaves it at `<original stem>.<tag>.enc.mkv`; it is placed
+/// refused or fails, leaves it at the kept name it was placed under; it is placed
 /// either way.
 async fn name_kept_transcode(
     app: &AppUseCase,
@@ -955,20 +1028,17 @@ mod tests {
     #[test]
     fn a_kept_original_never_shares_its_transcodes_path() {
         let original = Path::new("/library/Synthetic Film (2001)/Synthetic Film (2001).mkv");
-        let archive = "3F2A9C1E-0000-4000-8000-000000000001";
-        let small = "7b10d4aa-0000-4000-8000-000000000002";
         assert_eq!(
-            transcode_destination(original, false, archive),
-            Path::new("/library/Synthetic Film (2001)/Synthetic Film (2001).3f2a9c1e.enc.mkv")
+            transcode_destination(original, false),
+            Path::new("/library/Synthetic Film (2001)/Synthetic Film (2001).enc.mkv")
         );
-        // Two profiles' kept encodes of one file take different names.
-        assert_ne!(
-            transcode_destination(original, false, archive),
-            transcode_destination(original, false, small)
-        );
-        assert_eq!(transcode_destination(original, true, archive), original);
         assert_eq!(
-            transcode_destination(Path::new("/library/Synthetic/Episode.avi"), true, small),
+            kept_transcode_path(original, 2),
+            Path::new("/library/Synthetic Film (2001)/Synthetic Film (2001).2.enc.mkv")
+        );
+        assert_eq!(transcode_destination(original, true), original);
+        assert_eq!(
+            transcode_destination(Path::new("/library/Synthetic/Episode.avi"), true),
             Path::new("/library/Synthetic/Episode.mkv")
         );
     }

@@ -7518,7 +7518,7 @@ async fn a_taken_destination_is_refused_before_anything_is_encoded() {
     f.map_storage(&worker, &library.0.to_string_lossy(), "/mnt/synthetic")
         .await;
     let file = f.media_file_at("file-taken", &source).await;
-    let dest = crate::transcoding::jobs::transcode_destination(&source, false, &profile);
+    let dest = crate::transcoding::jobs::transcode_destination(&source, false);
     std::fs::write(&dest, b"another file").unwrap();
 
     let refused = f

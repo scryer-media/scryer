@@ -413,17 +413,10 @@ async fn with_the_renamer_off_a_kept_transcode_takes_its_originals_stem_and_the_
     assert_eq!(transcode.role, crate::MediaFileRole::Additional);
     assert_eq!(
         PathBuf::from(&transcode.file_path),
-        placement.fixture.title_folder.join(format!(
-            "synthetic.placement.original.1080p.{}.enc.mkv",
-            placement
-                .request
-                .profile_id
-                .chars()
-                .filter(char::is_ascii_alphanumeric)
-                .take(8)
-                .collect::<String>()
-                .to_ascii_lowercase()
-        ))
+        placement
+            .fixture
+            .title_folder
+            .join("synthetic.placement.original.1080p.enc.mkv")
     );
     assert_original_kept(&placement).await;
 }
@@ -873,11 +866,7 @@ async fn a_destination_another_file_holds_is_never_overwritten() {
     ] {
         let placement = scenario(name, Some(choice)).await;
         let replaces = choice == TranscodeOriginal::Delete;
-        let dest = crate::transcoding::jobs::transcode_destination(
-            &placement.original,
-            replaces,
-            &placement.request.profile_id,
-        );
+        let dest = crate::transcoding::jobs::transcode_destination(&placement.original, replaces);
         std::fs::write(&dest, b"another file").expect("occupy the destination");
         let _probe = probe_agrees_with_the_name(1920, 1080);
 
@@ -1025,11 +1014,7 @@ async fn a_placement_cut_off_by_a_crash_before_the_file_landed_fails() {
     ] {
         let placement = scenario(name, Some(choice)).await;
         let replaces = choice == TranscodeOriginal::Delete;
-        let dest = crate::transcoding::jobs::transcode_destination(
-            &placement.original,
-            replaces,
-            &placement.request.profile_id,
-        );
+        let dest = crate::transcoding::jobs::transcode_destination(&placement.original, replaces);
         if dest != placement.original {
             std::fs::write(&dest, b"another file").expect("occupy the destination");
         }
@@ -1676,4 +1661,114 @@ async fn a_cancelled_replace_leaves_the_original() {
         crate::transcoding::jobs::TranscodeJobState::Cancelled
     );
     assert_nothing_placed(&placement).await;
+}
+
+/// Catalog `path` as an encode kept beside `placement`'s original, as
+/// another profile's placement leaves it.
+async fn seed_kept_encode_of_original(placement: &Placement, path: &Path, bytes: &[u8]) -> String {
+    std::fs::write(path, bytes).expect("write the other kept encode");
+    let media_files = &placement.fixture.app.services.library.media_files;
+    let id = media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: placement.fixture.title.id.clone(),
+            file_path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as i64,
+            role: crate::MediaFileRole::Additional,
+            ..Default::default()
+        })
+        .await
+        .expect("catalog the other kept encode");
+    let original = media_files
+        .get_media_file_by_id(&placement.original_id)
+        .await
+        .expect("read the original")
+        .expect("the original exists");
+    let mut source = crate::MediaFileSource::external_encode_of(&original, chrono::Utc::now());
+    source.media_file_id = id.clone();
+    source.facts.kind = crate::MediaFileSourceKind::KeptTranscode;
+    assert!(
+        media_files
+            .record_media_file_source(&source)
+            .await
+            .expect("record the other kept encode's source")
+    );
+    id
+}
+
+/// A second profile's kept encode of one original takes the next numbered
+/// name when the first holds the other encode, and a run of it again after a
+/// crash finds its own file there instead of writing a third.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_second_kept_encode_of_one_original_takes_the_next_name() {
+    let placement = scenario("Synthetic Second Kept", Some(TranscodeOriginal::Keep)).await;
+    placement
+        .fixture
+        .app
+        .update_media_settings(
+            &placement.fixture.user,
+            MediaFacet::Movie,
+            UpdateMediaSettings {
+                rename_enabled: Some(false),
+                ..empty_update_media_settings()
+            },
+        )
+        .await
+        .expect("renamer off");
+    let folder = &placement.fixture.title_folder;
+    let first_name = folder.join("synthetic.placement.original.1080p.enc.mkv");
+    let second_name = folder.join("synthetic.placement.original.1080p.2.enc.mkv");
+    let third_name = folder.join("synthetic.placement.original.1080p.3.enc.mkv");
+    let other_id =
+        seed_kept_encode_of_original(&placement, &first_name, b"another profile's encode").await;
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+
+    let placed = place(&placement).await.expect("placed");
+
+    let transcode = movie_files(&placement.fixture)
+        .await
+        .into_iter()
+        .find(|file| file.id == placed.media_file_id)
+        .expect("the transcode's row");
+    assert_ne!(transcode.id, other_id);
+    assert_eq!(PathBuf::from(&transcode.file_path), second_name);
+    assert_eq!(
+        Some(digest(&second_name).to_hex().to_string()),
+        placement.request.output_blake3
+    );
+    assert_eq!(
+        std::fs::read(&first_name).expect("the other encode stays"),
+        b"another profile's encode"
+    );
+
+    let again = place(&placement).await.expect("the re-run finishes");
+    assert_eq!(again.media_file_id, placed.media_file_id);
+    assert!(!third_name.exists(), "no third copy");
+    assert_original_kept(&placement).await;
+}
+
+/// The first kept name held by a file that is not a kept encode of the same
+/// original refuses the placement; no numbered name is taken instead.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_kept_name_another_file_holds_is_not_passed_over() {
+    let placement = scenario("Synthetic Kept Stranger", Some(TranscodeOriginal::Keep)).await;
+    let folder = &placement.fixture.title_folder;
+    let first_name = folder.join("synthetic.placement.original.1080p.enc.mkv");
+    std::fs::write(&first_name, b"a file of the operator's").expect("occupy the first name");
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+
+    let failure = place(&placement).await.expect_err("kept out");
+
+    assert_eq!(failure.code, job_refusal::DESTINATION_TAKEN);
+    assert!(
+        !folder
+            .join("synthetic.placement.original.1080p.2.enc.mkv")
+            .exists()
+    );
+    assert_eq!(
+        std::fs::read(&first_name).expect("still there"),
+        b"a file of the operator's"
+    );
+    assert_original_kept(&placement).await;
 }

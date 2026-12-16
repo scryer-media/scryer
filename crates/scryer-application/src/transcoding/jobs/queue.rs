@@ -30,6 +30,7 @@ use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
+mod destination_start;
 mod imported;
 mod retry;
 mod source_watch;
@@ -198,6 +199,9 @@ pub struct TranscodeQueue {
     /// What each queued job no run shows waits for, by job id, as the last
     /// dispatch pass found it: what Activity's page of waiting jobs shows.
     waiting_for: std::sync::Mutex<HashMap<String, &'static str>>,
+    /// Destination checks for jobs that never ran, taken with the queue
+    /// lock released before their first start.
+    destination_checks: std::sync::Mutex<destination_start::DestinationChecks>,
     /// Bumped whenever the jobs no run shows change: one is queued, starts,
     /// ends, is paused or resumed, or waits for something else.
     waiting_changed: tokio::sync::watch::Sender<u64>,
@@ -2233,8 +2237,9 @@ impl AppUseCase {
                     let facet = known.map(|(facet, _)| facet.clone());
                     let job = new_transcode_job(file, facet, profile, plan, &origin, now);
                     if let Some(taken) = super::place::destination_taken_for(
+                        self,
                         &super::place::PlacementRequest::of(&job),
-                        &file.file_path,
+                        file,
                         super::place::removes_original(origin.original),
                     )
                     .await
@@ -3256,13 +3261,16 @@ impl AppUseCase {
         }
         loop {
             let (next, wanted) = self.transcode_dispatch_round().await?;
-            if wanted.is_empty() {
+            let destinations = self.transcode_queue().take_destination_checks_wanted();
+            if wanted.is_empty() && destinations.is_empty() {
                 return Ok(next);
             }
             // Each pair is read once, so the rounds end.
             for wanted in wanted {
                 self.prepare_transcode_proof(wanted).await;
             }
+            // Each job's destination is checked once before its first start.
+            self.check_destinations_for_first_start(destinations).await;
         }
     }
 
@@ -3354,6 +3362,7 @@ impl AppUseCase {
         }
         self.load_transcode_queue(&mut state).await?;
         queue.prune_proofs(&state.jobs);
+        queue.prune_destination_checks(&state.jobs);
         // Only a queued job can belong to a facet turned off, as running
         // ones finish: the setting is read only while one waits.
         if state.order.len() > state.active.len() {
@@ -3598,6 +3607,28 @@ impl AppUseCase {
                     busy.insert(worker_id);
                     continue;
                 }
+                // A job that never ran has its destination checked once
+                // more, with the lock released, before anything is encoded.
+                match queue.destination_at_first_start(&job) {
+                    destination_start::AtFirstStart::Checked => {}
+                    destination_start::AtFirstStart::Unchecked => {
+                        busy.insert(worker_id);
+                        continue;
+                    }
+                    destination_start::AtFirstStart::Taken(taken) => {
+                        self.end_transcode_job(
+                            &mut state,
+                            &job.id,
+                            TranscodeJobState::Failed,
+                            Some(taken.code),
+                            taken.facts,
+                            None,
+                            taken.message,
+                        )
+                        .await?;
+                        continue;
+                    }
+                }
                 self.start_transcode_job_on(&mut state, job, view, encoder)
                     .await?;
                 busy.insert(worker_id);
@@ -3639,9 +3670,10 @@ impl AppUseCase {
                 .await;
         }
         inputs.version = state.version;
-        // A round that left a start for its proof decides again once it is
-        // taken.
-        state.last_pass = wanted.is_empty().then_some(inputs);
+        // A round that left a start for its proof or its destination check
+        // decides again once it is taken.
+        state.last_pass =
+            (wanted.is_empty() && !queue.destination_checks_wanted()).then_some(inputs);
         Ok((allowance.changes_at, wanted))
     }
 
@@ -3765,27 +3797,6 @@ impl AppUseCase {
         view: &TranscodeWorkerView,
         encoder: Option<PlannedEncoder>,
     ) -> AppResult<()> {
-        // A job that never ran checks its destination once more before
-        // anything is encoded for it.
-        if job.started_at.is_none()
-            && let Some(taken) = super::place::destination_taken_before_encode(
-                self,
-                &super::place::PlacementRequest::of(&job),
-            )
-            .await
-        {
-            return self
-                .end_transcode_job(
-                    state,
-                    &job.id,
-                    TranscodeJobState::Failed,
-                    Some(taken.code),
-                    taken.facts,
-                    None,
-                    taken.message,
-                )
-                .await;
-        }
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.state = TranscodeJobState::Running;
         job.worker_id = Some(view.worker.id.clone());

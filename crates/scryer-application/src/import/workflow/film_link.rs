@@ -853,16 +853,103 @@ async fn side_takes_file(
     Ok(rank(candidate) <= rank(current))
 }
 
-/// Whether `file` is a transcode Scryer placed, which never replaces the
-/// paired title's own file: it follows only into a paired title that holds
-/// no file for the film.
-fn transcode_replacement_held(file: &TitleMediaFile) -> bool {
-    file.source.as_deref().is_some_and(|source| {
-        matches!(
-            source.kind,
-            crate::MediaFileSourceKind::Transcode | crate::MediaFileSourceKind::KeptTranscode
-        )
-    })
+/// What was proven, before a transcode replaced a film file, about the
+/// paired title's one film file: that it was the pair's hard link of the
+/// file being replaced, that it held another file, or that the disk could
+/// not say.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PairedLinkProof {
+    /// The paired title's file `file_id` at `file_path` was one file with
+    /// the replaced original.
+    Shared {
+        file_id: String,
+        file_path: String,
+        size_bytes: i64,
+    },
+    NotShared,
+    Unknown,
+}
+
+impl PairedLinkProof {
+    /// Whether this proves `current`, the paired title's file now, to be
+    /// the hard link of the file the transcode replaced.
+    fn proves(&self, current: &TitleMediaFile) -> bool {
+        matches!(self, Self::Shared { file_id, file_path, size_bytes }
+            if *file_id == current.id
+                && *file_path == current.file_path
+                && *size_bytes == current.size_bytes)
+    }
+}
+
+/// Before a transcode replaces `file` in `title`: whether the paired
+/// title's one film file is the same file, through the pair's hard link.
+/// `None` when `file` is not a linked film file or the paired title holds
+/// no single film file, so there is nothing for a follow to replace.
+///
+/// Probes: none unless the file is in a linked pair whose other side holds
+/// one film file; then one read of each name, as [`names_share_file`].
+pub(crate) async fn prove_paired_link(
+    app: &AppUseCase,
+    title: &Title,
+    file: &TitleMediaFile,
+) -> Option<PairedLinkProof> {
+    let (record, side) = linked_pair_for_file(app, title, file).await.ok()??;
+    let pair = load_film_pair(app, &record.series_movie_link_id, &record.movie_title_id)
+        .await
+        .ok()?;
+    let SideFile::One(current) = side_film_file(app, &pair, side.other()).await.ok()? else {
+        return None;
+    };
+    if current.id == file.id {
+        return None;
+    }
+    let depth = crate::location::verify::disk_depth(app.resolve_verification_depth().await);
+    Some(
+        match names_share_file(&file.file_path, &current.file_path, depth).await {
+            Some(true) => PairedLinkProof::Shared {
+                file_id: current.id.clone(),
+                file_path: current.file_path.clone(),
+                size_bytes: current.size_bytes,
+            },
+            Some(false) => PairedLinkProof::NotShared,
+            None => PairedLinkProof::Unknown,
+        },
+    )
+}
+
+/// The kind of encode `file` is, when Scryer placed it as a transcode.
+fn transcode_kind(file: &TitleMediaFile) -> Option<crate::MediaFileSourceKind> {
+    file.source
+        .as_deref()
+        .map(|source| source.kind)
+        .filter(|kind| {
+            matches!(
+                kind,
+                crate::MediaFileSourceKind::Transcode | crate::MediaFileSourceKind::KeptTranscode
+            )
+        })
+}
+
+/// Why a transcode that replaced its original does not replace `current`,
+/// the paired title's file: only a file proven to be the pair's hard link of
+/// that original is replaced.
+fn unproven_transcode_follow(
+    proof: Option<&PairedLinkProof>,
+    current: &TitleMediaFile,
+) -> Option<AppError> {
+    match proof {
+        Some(proof) if proof.proves(current) => None,
+        Some(PairedLinkProof::Shared { .. } | PairedLinkProof::NotShared) => {
+            Some(AppError::validation_refused(
+                reason::NOT_SHARED,
+                "the paired title's file is not the file the transcode replaced",
+            ))
+        }
+        Some(PairedLinkProof::Unknown) | None => Some(AppError::validation_refused(
+            reason::SHARING_UNKNOWN,
+            "whether the paired title's file is the file the transcode replaced could not be read",
+        )),
+    }
 }
 
 /// Whether follows into `title` are skipped because its facet is turned off.
@@ -911,7 +998,21 @@ pub(crate) async fn follow_placed_film_file_into_paired_title(
     title: &Title,
     file: &TitleMediaFile,
 ) {
-    if let Err(error) = follow_inner(app, actor, import_id, title, file).await {
+    follow_placed_film_file_with_proof(app, actor, import_id, title, file, None).await;
+}
+
+/// [`follow_placed_film_file_into_paired_title`] for a transcode that
+/// replaced its original, with what was proven about the paired title's
+/// file before the original went.
+pub(crate) async fn follow_placed_film_file_with_proof(
+    app: &AppUseCase,
+    actor: &User,
+    import_id: &str,
+    title: &Title,
+    file: &TitleMediaFile,
+    proof: Option<&PairedLinkProof>,
+) {
+    if let Err(error) = follow_inner(app, actor, import_id, title, file, proof).await {
         tracing::warn!(error = %error, title_id = %title.id, file_id = %file.id, "the paired title of the same film kept its file");
     }
 }
@@ -922,7 +1023,13 @@ async fn follow_inner(
     import_id: &str,
     title: &Title,
     file: &TitleMediaFile,
+    proof: Option<&PairedLinkProof>,
 ) -> AppResult<()> {
+    // An encode kept beside its original replaces nothing on either side.
+    let transcode = transcode_kind(file);
+    if transcode == Some(crate::MediaFileSourceKind::KeptTranscode) {
+        return Ok(());
+    }
     let Some((record, side)) = linked_pair_for_file(app, title, file).await? else {
         return Ok(());
     };
@@ -963,6 +1070,15 @@ async fn follow_inner(
             "the paired title's bad files keep the film file from following",
         ));
     }
+    // A transcode replaces the paired title's file only when that file was
+    // proven to be the pair's hard link of the original it replaced.
+    if transcode.is_some()
+        && let SideFile::One(current) = &current
+        && let Some(refusal) = unproven_transcode_follow(proof, current)
+    {
+        mark_film_link_broken(app, &record, film_link_failure_code(&refusal)).await;
+        return Err(refusal);
+    }
     let outcome = match current {
         SideFile::None => {
             if side_admits_file(app, &pair, other_side, file).await? {
@@ -981,10 +1097,6 @@ async fn follow_inner(
             "the paired title holds more than one file for the film",
         )),
         SideFile::One(current) if current.id == file.id => Ok(None),
-        SideFile::One(_) if transcode_replacement_held(file) => Err(AppError::validation_refused(
-            reason::TRANSCODE_REPLACEMENT_HELD,
-            "the paired title keeps its own file: a transcode does not replace another title's file",
-        )),
         SideFile::One(current) => {
             if side_takes_file(app, &pair, other_side, &current, file).await? {
                 let other = app.title_for_naming(pair.title(other_side)).await;

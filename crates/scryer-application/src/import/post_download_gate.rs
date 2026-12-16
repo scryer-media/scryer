@@ -67,6 +67,9 @@ pub(crate) struct PreparedImportCandidate {
     /// placement writes it on the new row before the row takes any role or
     /// replaces any file, and gives the new row's id to `media_file_id`.
     pub produced_from: Option<crate::MediaFileSource>,
+    /// For a transcode that replaces its original: what was proven, before
+    /// the original went, about the paired title's file for the same film.
+    pub(crate) paired_link_proof: Option<crate::import_workflow::film_link::PairedLinkProof>,
 }
 
 pub(crate) struct PostDownloadAcquisitionDecision {
@@ -2065,6 +2068,7 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
             source_snapshot: source_snapshot_after,
             release_listing_json: release_listing_json.map(str::to_string),
             produced_from: None,
+            paired_link_proof: None,
         });
     }
 }
