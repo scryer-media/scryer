@@ -5,6 +5,7 @@
 
 use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
+use std::time::Duration;
 
 use chrono::Utc;
 use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
@@ -1543,6 +1544,9 @@ async fn a_run_that_did_not_hold_leaves_its_reason_on_the_waiting_job_until_the_
     let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
     let worker = f.worker("Only", software_worker()).await;
     let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.app
+        .transcode_queue()
+        .set_lost_run_backoff_first(Duration::ZERO);
     f.pass().await;
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
 
@@ -1563,12 +1567,14 @@ async fn a_run_that_did_not_hold_leaves_its_reason_on_the_waiting_job_until_the_
     assert_eq!(waiting.state, TranscodeJobState::Queued);
     assert_eq!(waiting.reason.as_deref(), Some(ssh::SCRATCH_LOW));
     assert_eq!(
-        waiting.reason_facts,
-        vec![
+        waiting.reason_facts[..3],
+        [
             RefusalFact::new(ssh::FREE_BYTES_FACT, "1024"),
             RefusalFact::new(ssh::FLOOR_BYTES_FACT, "4096"),
+            RefusalFact::new(refusal::LOST_RUNS_FACT, "1"),
         ]
     );
+    assert!(fact(&waiting, refusal::RETRY_AT_FACT).is_some());
     assert_eq!(waiting.detail.as_deref(), Some("synthetic host words"));
     let stored = crate::transcoding::jobs::facts_to_stored(&waiting.reason_facts);
     assert_eq!(
@@ -1615,6 +1621,223 @@ async fn a_worker_s_own_not_held_end_leaves_no_reason() {
     let waiting = f.job(&job.id).await;
     assert_eq!(waiting.state, TranscodeJobState::Queued);
     assert_eq!(waiting.reason, None);
+}
+
+/// The end of a run its SSH host lost, as the host reports it.
+fn lost_on_host() -> TranscodePassEnd {
+    pass_end(
+        TranscodePassOutcome::NotHeld,
+        crate::transcoding::ssh_hosts::refusal::SCRATCH_LOW,
+    )
+}
+
+/// Runs lost to their host without new finished segments wait longer each
+/// time, and past the limit the job fails with a code and the count; the
+/// run's outcome carries the same facts.
+#[tokio::test]
+async fn runs_lost_again_and_again_wait_longer_and_then_fail_the_job() {
+    use crate::transcoding::jobs::LOST_RUN_LIMIT;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    let queue = f.app.transcode_queue();
+    queue.set_lost_run_backoff_first(Duration::from_secs(60 * 60));
+    f.pass().await;
+    f.app
+        .transcode_pass_ended(&worker, &job.id, 1, lost_on_host())
+        .await
+        .expect("answered");
+
+    // The next run waits its time; the run shows why, with the facts.
+    f.pass().await;
+    let waiting = f.job(&job.id).await;
+    assert_eq!(waiting.state, TranscodeJobState::Queued);
+    assert_eq!(waiting.run, 1, "no run starts during the wait");
+    assert_eq!(waiting.ledger.lost.as_ref().map(|lost| lost.count), Some(1));
+    assert_eq!(fact(&waiting, refusal::LOST_RUNS_FACT), Some("1"));
+    let slot = f
+        .run(&job)
+        .await
+        .expect("its run")
+        .activity
+        .queue
+        .expect("the run waits");
+    assert_eq!(slot.waiting_for, refusal::WAITING_AFTER_LOST_RUN);
+    assert_eq!(slot.reason_facts, waiting.reason_facts);
+
+    queue.set_lost_run_backoff_first(Duration::ZERO);
+    for lost in 2..=LOST_RUN_LIMIT {
+        f.pass().await;
+        let running = f.job(&job.id).await;
+        assert_eq!(running.state, TranscodeJobState::Running);
+        assert_eq!(running.run, lost);
+        f.app
+            .transcode_pass_ended(&worker, &job.id, lost, lost_on_host())
+            .await
+            .expect("answered");
+    }
+    let failed = f.job(&job.id).await;
+    assert_eq!(failed.state, TranscodeJobState::Failed);
+    assert_eq!(
+        failed.reason.as_deref(),
+        Some(refusal::RUNS_KEPT_BEING_LOST)
+    );
+    let limit = LOST_RUN_LIMIT.to_string();
+    assert_eq!(fact(&failed, refusal::LOST_RUNS_FACT), Some(limit.as_str()));
+    assert_eq!(
+        fact(&failed, refusal::PASS_END_FACT),
+        Some(crate::transcoding::ssh_hosts::refusal::SCRATCH_LOW)
+    );
+    let ended = f
+        .transcode_runs()
+        .await
+        .into_iter()
+        .find(|run| Some(&run.id) == failed.job_run_id.as_ref())
+        .expect("its run is stored");
+    assert_eq!(
+        ended.activity.outcome_reason.as_deref(),
+        Some(refusal::RUNS_KEPT_BEING_LOST)
+    );
+    assert_eq!(ended.activity.outcome_facts, failed.reason_facts);
+}
+
+/// A lost run that kept new finished segments starts the count over.
+#[tokio::test]
+async fn a_lost_run_that_kept_new_segments_starts_the_count_over() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.app
+        .transcode_queue()
+        .set_lost_run_backoff_first(Duration::ZERO);
+    f.pass().await;
+    f.app
+        .transcode_pass_ended(&worker, &job.id, 1, lost_on_host())
+        .await
+        .expect("answered");
+    assert_eq!(
+        f.job(&job.id).await.ledger.lost.map(|lost| lost.count),
+        Some(1)
+    );
+
+    f.pass().await;
+    assert!(
+        f.app
+            .record_transcode_piece(
+                &worker,
+                &job.id,
+                TranscodePiece {
+                    run: 2,
+                    segment: Some(0),
+                    path: "/synthetic-scratch/r2-v0.mkv".to_string(),
+                    size: 15,
+                    crc: None,
+                    item: None,
+                },
+            )
+            .await
+            .expect("recorded")
+    );
+    f.app
+        .transcode_pass_ended(&worker, &job.id, 2, lost_on_host())
+        .await
+        .expect("answered");
+    let waiting = f.job(&job.id).await;
+    assert_eq!(waiting.state, TranscodeJobState::Queued);
+    assert_eq!(waiting.ledger.lost, None);
+    assert_eq!(fact(&waiting, refusal::LOST_RUNS_FACT), None);
+}
+
+/// A running job whose worker stays away too long goes to another worker.
+/// The worker that comes back is told to drop it, and what it still sends
+/// for its old run changes nothing of the new one.
+#[tokio::test]
+async fn a_job_whose_worker_stays_away_goes_to_another_and_the_old_one_is_dropped() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let away = f.worker("Away", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    let queue = f.app.transcode_queue();
+    queue.set_lost_run_backoff_first(Duration::ZERO);
+    f.pass().await;
+    assert_eq!(
+        f.job(&job.id).await.worker_id.as_deref(),
+        Some(away.as_str())
+    );
+
+    // Within the limit the job waits for its worker.
+    f.link.disconnect(&away);
+    let other = f.worker("Other", software_worker()).await;
+    f.pass().await;
+    let waiting = f.job(&job.id).await;
+    assert_eq!(waiting.state, TranscodeJobState::Running);
+    assert_eq!(waiting.worker_id.as_deref(), Some(away.as_str()));
+    assert_eq!(
+        f.waiting_for(&job).await,
+        Some(refusal::WAITING_FOR_WORKER_RETURN.to_string())
+    );
+
+    // Past it, the job goes back to the queue and to the other worker.
+    queue.set_worker_away_limit(Duration::ZERO);
+    f.pass().await;
+    f.pass().await;
+    let moved = f.job(&job.id).await;
+    assert_eq!(moved.state, TranscodeJobState::Running);
+    assert_eq!(moved.worker_id.as_deref(), Some(other.as_str()));
+    assert_eq!(moved.run, 2);
+    assert_eq!(moved.ledger.lost.as_ref().map(|lost| lost.count), Some(1));
+
+    // The worker comes back still holding its old run: it is told to drop
+    // it, and its late piece and end are refused.
+    f.link.connect(&away);
+    assert_eq!(
+        f.app
+            .transcode_worker_status(&away, Some((&job.id, Some(1))))
+            .await
+            .expect("answered"),
+        TranscodeRunAnswer::Drop {
+            job_id: job.id.clone()
+        }
+    );
+    assert!(
+        !f.app
+            .record_transcode_piece(
+                &away,
+                &job.id,
+                TranscodePiece {
+                    run: 1,
+                    segment: Some(0),
+                    path: "/synthetic-scratch/r1-v0.mkv".to_string(),
+                    size: 15,
+                    crc: None,
+                    item: None,
+                },
+            )
+            .await
+            .expect("answered")
+    );
+    assert_eq!(
+        f.app
+            .transcode_pass_ended(
+                &away,
+                &job.id,
+                1,
+                pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED"),
+            )
+            .await
+            .expect("answered"),
+        TranscodeRunAnswer::Drop {
+            job_id: job.id.clone()
+        }
+    );
+    let after = f.job(&job.id).await;
+    assert_eq!(after.state, TranscodeJobState::Running);
+    assert_eq!(after.worker_id.as_deref(), Some(other.as_str()));
+    assert_eq!(after.run, 2);
+    assert!(after.ledger.pieces.is_empty());
+    assert_eq!(after.failed_runs, 0);
 }
 
 #[tokio::test]
@@ -2438,6 +2661,35 @@ async fn a_job_whose_source_is_upgraded_to_a_new_path_is_cancelled() {
     w.assert_running_ended().await;
 }
 
+/// Jobs whose sources go in the same batch of events end together: one
+/// write for all of them.
+#[tokio::test]
+async fn jobs_whose_sources_go_together_end_in_one_write() {
+    let w = source_watch().await;
+    let profile = w.f.profile("Other", TranscodeHardware::PreferGpu).await;
+    let mut queued = Vec::new();
+    for id in ["file-d", "file-e", "file-f"] {
+        queued.push(w.f.queue(&w.f.media_file(id).await, &profile).await);
+    }
+    let mut payloads = Vec::new();
+    for id in ["file-a", "file-d", "file-e", "file-f"] {
+        let file = stored_file(&w.f, id).await;
+        payloads.push(crate::catalog::workflow::media_file_deleted_payload(
+            &synthetic_title(),
+            &file,
+        ));
+    }
+    let writes = w.f.jobs.writes();
+    w.watch(payloads).await;
+    assert_eq!(w.f.jobs.writes(), writes + 1, "one write ends them all");
+    w.assert_running_ended().await;
+    for job in &queued {
+        let ended = w.f.job(&job.id).await;
+        assert_eq!(ended.state, TranscodeJobState::Cancelled);
+        assert_eq!(ended.reason.as_deref(), Some(refusal::SOURCE_MOVED));
+    }
+}
+
 #[tokio::test]
 async fn a_job_whose_source_is_upgraded_in_place_is_cancelled() {
     let w = source_watch().await;
@@ -3226,6 +3478,67 @@ async fn a_running_job_s_room_counts_against_other_starts_and_not_its_own_upload
     assert_eq!(queue.run_scratch_held_by(&first.id), None);
     f.pass().await;
     assert_eq!(f.job(&second.id).await.state, TranscodeJobState::Running);
+}
+
+/// A job's files leave scratch with the queue lock released: while their
+/// removal is held, as on a stalled volume, the queue still answers, and
+/// the files go once it runs.
+#[tokio::test]
+async fn removals_from_scratch_do_not_hold_the_queue() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let queue = f.app.transcode_queue();
+    queue.set_scratch_free(u64::MAX);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("One", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    let job = f.job(&job.id).await;
+    let dir = scratch.path().join(&job.id);
+    std::fs::create_dir_all(&dir).expect("job folder");
+    let piece = dir.join("r1-v0.mkv");
+    std::fs::write(&piece, b"piece").expect("piece");
+    let worker = job.worker_id.clone().expect("given a worker");
+    f.app
+        .record_transcode_piece(
+            &worker,
+            &job.id,
+            TranscodePiece {
+                run: job.run,
+                segment: Some(0),
+                path: piece.to_string_lossy().into_owned(),
+                size: 5,
+                crc: None,
+                item: None,
+            },
+        )
+        .await
+        .expect("recorded");
+
+    queue.pause_scratch_tidying(true);
+    f.app
+        .cancel_transcode_job(&f.admin, &job.id)
+        .await
+        .expect("cancelled");
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Cancelled);
+    assert!(piece.exists(), "its removal is still held");
+    assert!(queue.scratch_tidy_queued() > 0);
+    // The queue lock is free while the removal is held.
+    tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        f.app.transcode_queue_order(),
+    )
+    .await
+    .expect("the queue answers while a removal is held");
+
+    queue.pause_scratch_tidying(false);
+    tokio::time::timeout(std::time::Duration::from_secs(30), queue.scratch_tidied())
+        .await
+        .expect("the removals ran");
+    assert!(!piece.exists(), "the recorded piece is removed");
+    assert!(!dir.exists(), "the emptied job folder is removed");
 }
 
 #[tokio::test]
@@ -4033,6 +4346,10 @@ mod ssh_hosts {
             .await;
             if clean {
                 lab.f.app.stop_transcoding_for_shutdown().await;
+            } else {
+                let mut died = lab.f.job(&job.id).await;
+                deaths_spent(&mut died, refusal::PHASE_PASS);
+                lab.f.jobs.inner.update(&died, None).await.expect("stored");
             }
             // The new process probes the host before its next job; that probe
             // runs outside any run folder, so its ffmpeg writes nothing.
@@ -4659,7 +4976,7 @@ mod local_ffmpeg {
             .expect("read");
         assert_eq!(resumed.state, TranscodeJobState::Queued);
         assert_ne!(resumed.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
-        // The mark is taken: a crash from here on fails the job.
+        // The mark is taken: a crash from here on counts as a death.
         assert!(
             lab.f
                 .jobs
@@ -4707,11 +5024,13 @@ async fn a_restart_fails_work_scryer_ran_itself_and_the_queue_goes_on() {
     let freed_worker = died.worker_id.clone().expect("on a worker");
     let died_run = died.job_run_id.clone().expect("started");
     died.worker_id = Some(LOCAL_EXECUTOR_ID.to_string());
+    deaths_spent(&mut died, refusal::PHASE_PASS);
     f.jobs.inner.update(&died, None).await.expect("stored");
     let mut join = f.job(&joining.id).await;
     assert_eq!(join.state, TranscodeJobState::Queued);
     join.state = TranscodeJobState::Assembling;
     join.output_path = Some("/synthetic-scratch/joined.mkv".to_string());
+    deaths_spent(&mut join, refusal::PHASE_JOIN);
     f.jobs.inner.update(&join, None).await.expect("stored");
     let kept = f.job(&remote.id).await;
     assert_eq!(kept.state, TranscodeJobState::Running);
@@ -4834,6 +5153,7 @@ async fn a_restart_fails_a_placement_whose_check_died_and_the_queue_goes_on() {
     cut_off.output_size = Some(1024);
     cut_off.output_blake3 = Some(blake3::hash(b"synthetic joined").to_hex().to_string());
     cut_off.placement_settle = true;
+    deaths_spent(&mut cut_off, refusal::PHASE_PLACEMENT);
     f.jobs.inner.update(&cut_off, None).await.expect("stored");
 
     let app = restarted(&f);
@@ -4859,6 +5179,51 @@ async fn a_restart_fails_a_placement_whose_check_died_and_the_queue_goes_on() {
         f.link.started_on(&behind.id),
         vec![(freed_worker.clone(), 1)]
     );
+}
+
+/// Scryer may die a few times under a part of a job it runs itself: each
+/// death is counted on the job and the job is taken up again. One more
+/// fails it with the part and the count.
+#[tokio::test]
+async fn a_few_deaths_of_scryer_under_a_job_are_let_pass_and_counted() {
+    use crate::transcoding::jobs::SCRYER_DEATHS_ALLOWED;
+    use crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
+
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("One", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    for death in 1..=SCRYER_DEATHS_ALLOWED + 1 {
+        // Running on Scryer's own ffmpeg when the process died.
+        let mut died = f.job(&job.id).await;
+        died.state = TranscodeJobState::Running;
+        died.worker_id = Some(LOCAL_EXECUTOR_ID.to_string());
+        f.jobs.inner.update(&died, None).await.expect("stored");
+
+        let app = restarted(&f);
+        app.transcode_dispatch_pass().await.expect("dispatch pass");
+        let after = read_job(&app, &f, &job.id).await;
+        assert_eq!(after.ledger.scryer_deaths(), death);
+        if death <= SCRYER_DEATHS_ALLOWED {
+            assert_ne!(after.state, TranscodeJobState::Failed, "{:?}", after.reason);
+        } else {
+            assert_eq!(after.state, TranscodeJobState::Failed);
+            assert_eq!(after.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
+            assert_eq!(fact(&after, refusal::PHASE_FACT), Some(refusal::PHASE_PASS));
+            let deaths = death.to_string();
+            assert_eq!(fact(&after, refusal::DEATHS_FACT), Some(deaths.as_str()));
+        }
+    }
+}
+
+/// Spend the job's allowance of Scryer deaths under `phase`: the next one
+/// fails it.
+fn deaths_spent(job: &mut TranscodeJob, phase: &str) {
+    job.ledger.scryer_deaths = vec![crate::transcoding::jobs::TranscodePhaseDeaths {
+        phase: phase.to_string(),
+        count: crate::transcoding::jobs::SCRYER_DEATHS_ALLOWED,
+    }];
 }
 
 async fn read_job(app: &AppUseCase, f: &Fixture, id: &str) -> TranscodeJob {
@@ -5290,6 +5655,7 @@ async fn a_join_cut_off_by_a_restart_runs_again_over_its_leftover() {
         "{:?}",
         joined.ledger.pieces
     );
+    app.transcode_queue().scratch_tidied().await;
     for piece in &pieces {
         assert!(!piece.exists(), "the joined pieces are discarded");
     }
@@ -5551,6 +5917,35 @@ async fn a_facet_s_queued_jobs_end_in_one_write() {
         assert!(f.run(job).await.is_none(), "none had a run");
     }
     assert_eq!(f.job(&other.id).await.state, TranscodeJobState::Queued);
+}
+
+/// Jobs that never ran made nothing in scratch, so ending them reads and
+/// removes nothing there: a folder under one's id is not even looked at.
+#[tokio::test]
+async fn ending_jobs_that_never_ran_does_no_work_in_scratch() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let mut frozen = Vec::new();
+    for index in 0..3 {
+        let file = faceted_file(&f, &format!("synthetic-anime-{index}"), MediaFacet::Anime).await;
+        frozen.push(f.queue(&file, &profile).await);
+    }
+    f.pass().await;
+    for job in &frozen {
+        std::fs::create_dir(scratch.path().join(&job.id)).expect("folder");
+    }
+
+    super::facet_disabled_jobs::set_disabled_facets(&f.app, &[MediaFacet::Anime]).await;
+    f.pass().await;
+    for job in &frozen {
+        assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Cancelled);
+        assert!(
+            scratch.path().join(&job.id).is_dir(),
+            "a job that never ran does no folder work"
+        );
+    }
 }
 
 /// Turning a facet off cancels its queued jobs at the next pass, with the
@@ -6969,6 +7364,7 @@ async fn a_disc_copy_that_died_with_scryer_settles_its_import_at_the_restart() {
     let mut died = d.f.job(&d.job.id).await;
     assert_eq!(died.state, TranscodeJobState::Running);
     died.worker_id = Some(crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID.to_string());
+    deaths_spent(&mut died, refusal::PHASE_PASS);
     d.f.jobs.inner.update(&died, None).await.expect("stored");
 
     let app = restarted(&d.f);
@@ -7067,6 +7463,7 @@ async fn a_restart_clears_what_a_dead_local_run_left_and_keeps_the_rest() {
     let mut died = d.f.job(&d.job.id).await;
     assert_eq!(died.state, TranscodeJobState::Running);
     died.worker_id = Some(crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID.to_string());
+    deaths_spent(&mut died, refusal::PHASE_PASS);
     d.f.jobs.inner.update(&died, None).await.expect("stored");
 
     let job_dir = d.scratch.path().join(&d.job.id);
@@ -7095,6 +7492,7 @@ async fn a_restart_clears_what_a_dead_local_run_left_and_keeps_the_rest() {
     app.transcode_dispatch_pass().await.expect("dispatch pass");
     let failed = read_job(&app, &d.f, &d.job.id).await;
     assert_eq!(failed.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
+    app.transcode_queue().scratch_tidied().await;
 
     let mut left: Vec<String> = std::fs::read_dir(&job_dir)
         .expect("the folder stays for what it still holds")

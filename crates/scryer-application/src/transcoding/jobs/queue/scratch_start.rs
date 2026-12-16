@@ -90,7 +90,7 @@ impl TranscodeQueue {
 
     /// Have the recheck ring the dispatcher for jobs whose start waits for
     /// room in scratch.
-    fn wait_to_start_for_scratch(&self, job_id: &str) -> bool {
+    pub(super) fn wait_to_start_for_scratch(&self, job_id: &str) -> bool {
         let mut waits = self.scratch_waits();
         waits.starts.insert(job_id.to_string());
         let start = !waits.waiter;
@@ -177,7 +177,7 @@ impl AppUseCase {
 /// `run`. A new run never writes to them. Committed pieces, the current
 /// run's uploads and every other name are left alone, and a link is never
 /// followed.
-pub(super) fn clear_earlier_run_parts(scratch: Option<&Path>, job_id: &str, run: u32) {
+pub(super) async fn clear_earlier_run_parts(scratch: Option<&Path>, job_id: &str, run: u32) {
     let Some(root) = scratch else {
         return;
     };
@@ -188,7 +188,7 @@ pub(super) fn clear_earlier_run_parts(scratch: Option<&Path>, job_id: &str, run:
     if dir.parent() != Some(root) || !super::inside_transcode_scratch(root, &dir) {
         return;
     }
-    tokio::task::spawn_blocking(move || clear_earlier_run_parts_blocking(&dir, run));
+    let _ = tokio::task::spawn_blocking(move || clear_earlier_run_parts_blocking(&dir, run)).await;
 }
 
 /// The run an unfinished upload of a piece belongs to, by its name.

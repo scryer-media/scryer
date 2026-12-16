@@ -11954,14 +11954,20 @@ type JobRunPayload {
 	"""
 	sourceRead: JobRunSourceReadPayload
 	"""
-	The transcode job an active transcode run shows, or null for any
-	other run and once the run has ended.
+	The transcode job a transcode run shows, kept once the run has
+	ended, so the job can be retried from it. Null for any other run, for
+	a transcode run that never had a job, and once the job's row is gone.
 	"""
 	transcodeJobId: ID
 	"""
 	Reason code of how the run ended, or null when the outcome has none.
 	"""
 	outcomeReason: String
+	"""
+	The facts behind `outcomeReason`, such as `lostRuns`; empty when it
+	has none.
+	"""
+	outcomeFacts: [TranscodeJobFact!]!
 	"""
 	Controls the run honours. Both are false once the run has ended.
 	"""
@@ -12027,6 +12033,11 @@ type JobRunQueuePayload {
 	Stable code for what the run waits for.
 	"""
 	waitingFor: String!
+	"""
+	The facts behind the reason of the transcode job the run shows while
+	it waits, such as `retryAt`; empty for any other run.
+	"""
+	reasonFacts: [TranscodeJobFact!]!
 }
 
 """
@@ -41413,6 +41424,18 @@ type TranscodeJob {
 	"""
 	reasonFacts: [TranscodeJobFact!]!
 	"""
+	Runs lost in a row to their host or connection without new finished
+	segments; the job fails with `TRANSCODE_JOB_RUNS_KEPT_BEING_LOST`
+	when this reaches the limit.
+	"""
+	lostRuns: Int!
+	"""
+	Times Scryer stopped without a clean shutdown while it ran part of
+	this job itself. A few are let pass under each part; one more fails
+	the job with `TRANSCODE_JOB_DIED_WITH_SCRYER`.
+	"""
+	scryerDeaths: Int!
+	"""
 	What the output will not carry from the source.
 	"""
 	notices: [TranscodeJobNotice!]!
@@ -46111,6 +46134,11 @@ type WaitingTranscodeJob {
 	or why a queued one waits when its last try left one.
 	"""
 	reason: String
+	"""
+	The facts behind `reason`, such as `retryAt`; empty when it has
+	none.
+	"""
+	reasonFacts: [TranscodeJobFact!]!
 	"""
 	Stable code, prefixed `TRANSCODE_JOB_WAITING_FOR_`: what a queued
 	job waits for, as the dispatcher last found it; null before it has

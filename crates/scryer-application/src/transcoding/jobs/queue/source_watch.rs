@@ -192,18 +192,14 @@ impl AppUseCase {
             })
             .map(|job| job.id.clone())
             .collect();
-        for job_id in hits {
-            self.end_transcode_job(
-                &mut state,
-                &job_id,
-                TranscodeJobState::Cancelled,
-                Some(refusal::SOURCE_MOVED),
-                Vec::new(),
-                None,
-                "the source file was replaced, moved or deleted",
-            )
-            .await?;
-        }
+        self.end_transcode_jobs(
+            &mut state,
+            &hits,
+            TranscodeJobState::Cancelled,
+            Some(refusal::SOURCE_MOVED),
+            "the source file was replaced, moved or deleted",
+        )
+        .await?;
         Ok(state.jobs.values().any(|job| reads_source(job.state)))
     }
 }

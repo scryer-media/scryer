@@ -240,6 +240,35 @@ pub struct JobRunQueuePayload {
     pub position: Option<i32>,
     /// Stable code for what the run waits for.
     pub waiting_for: String,
+    /// The facts behind the reason of the transcode job the run shows while
+    /// it waits, such as `retryAt`; empty for any other run.
+    pub reason_facts: Vec<TranscodeJobFactPayload>,
+}
+
+/// One fact behind a transcode job's reason code.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "TranscodeJobFact")]
+pub struct TranscodeJobFactPayload {
+    /// Stable fact name, such as `guard`, `passEnd` or `maxRuns`.
+    pub key: String,
+    /// The value, when the fact holds one.
+    pub value: Option<String>,
+    /// The values, when the fact holds a list; empty otherwise.
+    pub values: Vec<String>,
+}
+
+impl From<scryer_application::RefusalFact> for TranscodeJobFactPayload {
+    fn from(fact: scryer_application::RefusalFact) -> Self {
+        let (value, values) = match fact.value {
+            scryer_application::RefusalFactValue::Text(value) => (Some(value), Vec::new()),
+            scryer_application::RefusalFactValue::List(values) => (None, values),
+        };
+        Self {
+            key: fact.key.to_string(),
+            value,
+            values,
+        }
+    }
 }
 
 /// Where a transcode run's source is read from.
@@ -552,11 +581,15 @@ pub struct JobRunPayload {
     /// How a transcode run reads its source, or null when there is nothing
     /// to say beyond the usual read over the link.
     pub source_read: Option<JobRunSourceReadPayload>,
-    /// The transcode job an active transcode run shows, or null for any
-    /// other run and once the run has ended.
+    /// The transcode job a transcode run shows, kept once the run has
+    /// ended, so the job can be retried from it. Null for any other run, for
+    /// a transcode run that never had a job, and once the job's row is gone.
     pub transcode_job_id: Option<ID>,
     /// Reason code of how the run ended, or null when the outcome has none.
     pub outcome_reason: Option<String>,
+    /// The facts behind `outcomeReason`, such as `lostRuns`; empty when it
+    /// has none.
+    pub outcome_facts: Vec<TranscodeJobFactPayload>,
     /// Controls the run honours. Both are false once the run has ended.
     pub controls: JobRunControlsPayload,
     /// Whether the run is a routine pass of a background service, which

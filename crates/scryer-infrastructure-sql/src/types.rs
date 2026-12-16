@@ -34,6 +34,8 @@ pub struct WorkflowOperationRecord {
     pub trigger_ref_id: Option<String>,
     pub runs_on_worker: Option<String>,
     pub outcome_reason: Option<String>,
+    pub outcome_facts_json: Option<String>,
+    pub transcode_job_id: Option<String>,
     pub progress_done: Option<i64>,
     pub progress_total: Option<i64>,
     pub progress_unit: Option<String>,

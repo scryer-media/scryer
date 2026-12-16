@@ -8381,6 +8381,31 @@ fn migration_0378_dismisses_old_failures_on_both_engines() {
     }
 }
 
+#[test]
+fn migration_0380_adds_job_run_outcome_facts_on_both_engines() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let db = manifest_dir
+        .parent()
+        .expect("crate should live under crates")
+        .join("scryer/src/db");
+    let manifest =
+        std::fs::read_to_string(db.join("migration_manifest.toml")).expect("manifest should load");
+    for file in [
+        "migrations/0380_job_run_outcome_facts.sql",
+        "postgres/migrations/0380_job_run_outcome_facts.sql",
+    ] {
+        assert!(manifest.contains(&format!("file = \"{file}\"")), "{file}");
+        let sql = std::fs::read_to_string(db.join(file)).expect("migration should load");
+        for expected in [
+            "ALTER TABLE workflow_operations ADD COLUMN outcome_facts_json TEXT",
+            "ALTER TABLE workflow_operations ADD COLUMN transcode_job_id TEXT",
+            "idx_workflow_operations_transcode_job",
+        ] {
+            assert!(sql.contains(expected), "{file}: {expected}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn migration_0378_counts_earlier_failures_as_dismissed() {
     let directory = tempfile::tempdir().expect("temp dir");

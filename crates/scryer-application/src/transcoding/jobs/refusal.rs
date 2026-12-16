@@ -102,6 +102,18 @@ pub const WAITING_FOR_NEWER_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_NEWER_WORK
 pub const WAITING_IN_QUEUE: &str = "TRANSCODE_JOB_WAITING_IN_QUEUE";
 /// Waiting: the job's worker disconnected and the job waits for it.
 pub const WAITING_FOR_WORKER_RETURN: &str = "TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN";
+/// Waiting: the job's last run was lost to its host or connection, and the
+/// next one starts at `retryAt`. `lostRuns` holds the runs lost in a row
+/// without new finished segments.
+pub const WAITING_AFTER_LOST_RUN: &str = "TRANSCODE_JOB_WAITING_AFTER_LOST_RUN";
+/// The job's runs were lost to their host or connection too many times in
+/// a row without new finished segments. `lostRuns` holds how many, and
+/// `passEnd` the last loss's own code when it gave one.
+pub const RUNS_KEPT_BEING_LOST: &str = "TRANSCODE_JOB_RUNS_KEPT_BEING_LOST";
+/// A running job's worker was away longer than Scryer waits for it, so the
+/// job went back to the queue for another worker. The `awaySeconds` fact
+/// holds how long Scryer waited.
+pub const WORKER_AWAY_TOO_LONG: &str = "TRANSCODE_JOB_WORKER_AWAY_TOO_LONG";
 /// The joined output is not smaller than its source, so it was kept out of
 /// the library. The `expectedSize` fact holds the source's size and
 /// `foundSize` the output's.
@@ -136,8 +148,9 @@ pub const ORIGINAL_NOT_CHOSEN: &str = "TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN";
 /// transcode was not placed; the original was left as it was.
 pub const EPISODE_UNLINKED: &str = "TRANSCODE_JOB_EPISODE_UNLINKED";
 /// Scryer stopped without shutting down while it ran part of the job
-/// itself, so that part may be what stopped it; the job is not started
-/// again. The `phase` fact names the part.
+/// itself too many times, so that part may be what stops it; the job is not
+/// started again. The `phase` fact names the part and `scryerDeaths` how
+/// many times.
 pub const DIED_WITH_SCRYER: &str = "TRANSCODE_JOB_DIED_WITH_SCRYER";
 /// A part of the job Scryer runs itself panicked; the `phase` fact names
 /// the part. The job is not started again.
@@ -228,6 +241,9 @@ pub const ALL: &[&str] = &[
     WAITING_FOR_NEWER_WORKER,
     WAITING_IN_QUEUE,
     WAITING_FOR_WORKER_RETURN,
+    WAITING_AFTER_LOST_RUN,
+    RUNS_KEPT_BEING_LOST,
+    WORKER_AWAY_TOO_LONG,
     NOT_WORTH_ENCODING,
     OUTPUT_REJECTED,
     PLACEMENT_FAILED,
@@ -321,6 +337,14 @@ pub const ORIGINAL_LEFT_TO_CLEANUP: &str = "LEFT_TO_CLEANUP";
 /// The part of a job Scryer runs itself that panicked or was running when
 /// Scryer stopped: [`PHASE_PASS`], [`PHASE_JOIN`] or [`PHASE_PLACEMENT`].
 pub const PHASE_FACT: &str = "phase";
+/// The times Scryer stopped without shutting down while it ran the part of
+/// the job the `phase` fact names.
+pub const DEATHS_FACT: &str = "scryerDeaths";
+/// The job's runs lost to their host or connection in a row without new
+/// finished segments.
+pub const LOST_RUNS_FACT: &str = "lostRuns";
+/// How long, in seconds, Scryer waited for a job's worker to come back.
+pub const AWAY_SECONDS_FACT: &str = "awaySeconds";
 /// [`PHASE_FACT`]: a pass Scryer drives itself, with its own ffmpeg or on
 /// an SSH host.
 pub const PHASE_PASS: &str = "PASS";
@@ -382,6 +406,9 @@ pub const ALL_FACTS: &[&str] = &[
     PLACED_MEDIA_FILE_FACT,
     ORIGINAL_FACT,
     PHASE_FACT,
+    DEATHS_FACT,
+    LOST_RUNS_FACT,
+    AWAY_SECONDS_FACT,
     SIGNAL_FACT,
     DISC_ITEM_FACT,
     DISC_TRACK_FACT,

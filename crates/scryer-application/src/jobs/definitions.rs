@@ -309,6 +309,9 @@ pub struct JobRunActivity {
     pub progress: JobRunProgress,
     /// Reason code of how the run ended, when the outcome has one.
     pub outcome_reason: Option<String>,
+    /// The facts behind `outcome_reason`, stored in their own column.
+    #[serde(default, skip)]
+    pub outcome_facts: Vec<crate::RefusalFact>,
     /// Where a queued run stands in its lane and what it waits for, or why
     /// a held run is held. Kept in memory for active runs only; never
     /// stored.
@@ -320,8 +323,8 @@ pub struct JobRunActivity {
     #[serde(default, skip)]
     pub source_read: Option<JobRunSourceRead>,
     /// The transcode job a transcode run shows, so a client can tell the
-    /// run from the job's waiting row. Kept in memory for active runs only;
-    /// never stored.
+    /// run from the job's waiting row and act on the job once the run has
+    /// ended. Stored in its own column, and cleared when the job's row goes.
     #[serde(default, skip)]
     pub transcode_job_id: Option<String>,
 }
@@ -351,6 +354,9 @@ pub struct JobRunQueueSlot {
     pub position: Option<u32>,
     /// A stable code for what the run waits for.
     pub waiting_for: String,
+    /// The facts behind the job's reason while it waits, for a run that
+    /// shows a job with one.
+    pub reason_facts: Vec<crate::RefusalFact>,
 }
 
 /// Which controls a run honours. Held in memory for active runs only.

@@ -27,6 +27,7 @@ use crate::queries::sql_runtime::{
     SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, TitleSqlCondition, repo_err,
 };
 use crate::types::WorkflowOperationRecord;
+use scryer_application::transcoding::jobs::{facts_from_stored, facts_to_stored};
 
 use super::download_submission_store::{BindingClaim, claim_or_create_binding_download_id_tx};
 
@@ -1608,14 +1609,15 @@ pub async fn create_workflow_operations(
     Ok(records)
 }
 
-const WORKFLOW_OPERATION_COLUMNS: usize = 28;
+const WORKFLOW_OPERATION_COLUMNS: usize = 30;
 const WORKFLOW_OPERATION_INSERT: &str = "INSERT INTO workflow_operations
          (id, operation_type, status, job_key, trigger_source, actor_user_id,
           progress_json, summary_json, summary_text, error_text, started_at,
           completed_at, created_at, updated_at, trigger_ref_id, runs_on_worker,
           outcome_reason, title_id, collection_id, episode_id, release_id,
           media_file_id, progress_done, progress_total, progress_unit,
-          progress_rate, progress_estimated_finish_at, progress_phase)";
+          progress_rate, progress_estimated_finish_at, progress_phase,
+          outcome_facts_json, transcode_job_id)";
 
 /// One row's binds, in [`WORKFLOW_OPERATION_INSERT`]'s column order.
 fn workflow_operation_args(row: WorkflowOperationInsert) -> Vec<SqlArg> {
@@ -1653,6 +1655,8 @@ fn workflow_operation_args(row: WorkflowOperationInsert) -> Vec<SqlArg> {
         SqlArg::OptF64(row.activity.progress.rate),
         SqlArg::OptTimestamp(row.activity.progress.estimated_finish_at),
         SqlArg::OptText(row.activity.progress.phase),
+        SqlArg::OptText(facts_to_stored(&row.activity.outcome_facts)),
+        SqlArg::OptText(row.activity.transcode_job_id),
     ]
 }
 
@@ -2839,6 +2843,8 @@ pub fn workflow_operation_from_row(row: &SqlRow) -> AppResult<WorkflowOperationR
         trigger_ref_id: row.opt_text("trigger_ref_id")?,
         runs_on_worker: row.opt_text("runs_on_worker")?,
         outcome_reason: row.opt_text("outcome_reason")?,
+        outcome_facts_json: row.opt_text("outcome_facts_json")?,
+        transcode_job_id: row.opt_text("transcode_job_id")?,
         progress_done: row.opt_i64("progress_done")?,
         progress_total: row.opt_i64("progress_total")?,
         progress_unit: row.opt_text("progress_unit")?,
@@ -2909,9 +2915,10 @@ pub fn job_run_record_from_workflow(record: WorkflowOperationRecord) -> AppResul
                 phase: record.progress_phase,
             },
             outcome_reason: record.outcome_reason,
+            outcome_facts: facts_from_stored(record.outcome_facts_json.as_deref()),
             queue: None,
             source_read: None,
-            transcode_job_id: None,
+            transcode_job_id: record.transcode_job_id,
         },
     })
 }

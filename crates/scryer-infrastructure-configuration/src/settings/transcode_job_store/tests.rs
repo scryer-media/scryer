@@ -22,6 +22,8 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
         crate::release_migration::section("transcode_job_records"),
         crate::release_migration::section("transcode_job_clean_stop"),
         crate::release_migration::TRANSCODE_DISC_JOBS,
+        // The runs' table, as far as a pruned job reaches it.
+        "CREATE TABLE workflow_operations (id TEXT PRIMARY KEY, transcode_job_id TEXT)",
     ]
     .into_iter()
     .flat_map(|migration| migration.split(';'))
@@ -378,7 +380,7 @@ async fn open_jobs_read_oldest_first_and_the_list_newest_first() {
 
 #[tokio::test]
 async fn housekeeping_deletes_only_ended_jobs_past_retention() {
-    let (store, _pool) = store().await;
+    let (store, pool) = store().await;
     let cutoff = Utc.with_ymd_and_hms(2026, 3, 2, 0, 0, 0).unwrap();
     for (id, state, finished) in [
         (
@@ -409,8 +411,29 @@ async fn housekeeping_deletes_only_ended_jobs_past_retention() {
         row.finished_at = finished;
         store.update(&row, None).await.unwrap();
     }
+    for (run, job) in [("run-old", "old-placed"), ("run-open", "open")] {
+        sqlx::query("INSERT INTO workflow_operations (id, transcode_job_id) VALUES (?, ?)")
+            .bind(run)
+            .bind(job)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
     assert_eq!(store.delete_ended_before(cutoff).await.unwrap(), 3);
     assert_eq!(store.delete_ended_before(cutoff).await.unwrap(), 0);
+    let runs: Vec<(String, Option<String>)> =
+        sqlx::query_as("SELECT id, transcode_job_id FROM workflow_operations ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        runs,
+        [
+            ("run-old".to_string(), None),
+            ("run-open".to_string(), Some("open".to_string())),
+        ],
+        "a pruned job's run lets go of it; another's keeps its job"
+    );
     let mut left: Vec<String> = store
         .list(&TranscodeJobFilter::default(), 10, 0)
         .await

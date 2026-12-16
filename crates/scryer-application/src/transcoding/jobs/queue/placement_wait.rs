@@ -166,6 +166,7 @@ impl AppUseCase {
         job.reason_facts
             .retain(|fact| fact.key == refusal::PLACEMENT_ATTEMPTS_FACT);
         self.store_transcode_job(state, job.clone()).await?;
+        self.show_placement_wait(state, &job).await;
         Ok(job)
     }
 
@@ -223,6 +224,7 @@ impl AppUseCase {
         job.reason_facts = facts;
         job.detail = failure.detail.as_deref().and_then(bounded_detail);
         let job_id = job.id.clone();
+        self.show_placement_wait(state, &job).await;
         self.store_transcode_job(state, job).await?;
         let room = if short {
             room.folder.map(|folder| (folder, room.required))
@@ -237,6 +239,28 @@ impl AppUseCase {
             },
         );
         Ok(())
+    }
+
+    /// Show a job's placement wait on its run: queued, with what it waits
+    /// for and the facts behind it, while it waits; running again once it
+    /// is tried.
+    async fn show_placement_wait(&self, state: &mut QueueState, job: &TranscodeJob) {
+        let slot = job
+            .reason
+            .as_deref()
+            .filter(|reason| is_placement_wait(Some(reason)))
+            .map(|reason| crate::JobRunQueueSlot {
+                position: None,
+                waiting_for: reason.to_string(),
+                reason_facts: job.reason_facts.clone(),
+            });
+        let status = if slot.is_some() {
+            crate::JobRunStatus::Queued
+        } else {
+            crate::JobRunStatus::Running
+        };
+        self.set_transcode_run_slot(state, &job.id, slot).await;
+        self.set_transcode_run_status(state, &job.id, status).await;
     }
 
     /// Hand a waiting placement to the recheck task, starting it when none
@@ -338,6 +362,12 @@ impl super::TranscodeQueue {
         let mut jobs: Vec<String> = self.scratch_waits().placements.keys().cloned().collect();
         jobs.sort();
         jobs
+    }
+
+    /// The placements not begun because a shutdown had begun.
+    #[cfg(test)]
+    pub(crate) fn placements_stopped(&self) -> u64 {
+        self.scratch_waits().placements_stopped
     }
 }
 

@@ -2,8 +2,8 @@ use async_graphql::{ComplexObject, Context, Enum, ID, Object, Result as GqlResul
 use scryer_application::transcoding::jobs::{
     TranscodeExecutorKind, TranscodeJob, TranscodeJobQuery, TranscodeJobState, WaitingTranscodeJob,
 };
-use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
+pub use scryer_interface_media::types::TranscodeJobFactPayload;
 use scryer_interface_media::types::{
     FromApplication, JobSubjectPayload, JobTriggerSourceValue, Long,
 };
@@ -88,32 +88,6 @@ impl From<TranscodeExecutorKind> for TranscodeExecutorValue {
     }
 }
 
-/// One fact behind a transcode job's reason code.
-#[derive(SimpleObject)]
-#[graphql(name = "TranscodeJobFact")]
-pub struct TranscodeJobFactPayload {
-    /// Stable fact name, such as `guard`, `passEnd` or `maxRuns`.
-    key: String,
-    /// The value, when the fact holds one.
-    value: Option<String>,
-    /// The values, when the fact holds a list; empty otherwise.
-    values: Vec<String>,
-}
-
-impl From<RefusalFact> for TranscodeJobFactPayload {
-    fn from(fact: RefusalFact) -> Self {
-        let (value, values) = match fact.value {
-            RefusalFactValue::Text(value) => (Some(value), Vec::new()),
-            RefusalFactValue::List(values) => (None, values),
-        };
-        Self {
-            key: fact.key.to_string(),
-            value,
-            values,
-        }
-    }
-}
-
 /// Something a transcode job's output will not carry from its source. It
 /// does not stop the job.
 #[derive(SimpleObject)]
@@ -189,6 +163,14 @@ pub struct TranscodeJobPayload {
     reason: Option<String>,
     /// The facts behind the reason.
     reason_facts: Vec<TranscodeJobFactPayload>,
+    /// Runs lost in a row to their host or connection without new finished
+    /// segments; the job fails with `TRANSCODE_JOB_RUNS_KEPT_BEING_LOST`
+    /// when this reaches the limit.
+    lost_runs: i32,
+    /// Times Scryer stopped without a clean shutdown while it ran part of
+    /// this job itself. A few are let pass under each part; one more fails
+    /// the job with `TRANSCODE_JOB_DIED_WITH_SCRYER`.
+    scryer_deaths: i32,
     /// What the output will not carry from the source.
     notices: Vec<TranscodeJobNoticePayload>,
     /// The last error as ffmpeg or the worker reported it, for people to read.
@@ -242,6 +224,8 @@ impl From<TranscodeJob> for TranscodeJobPayload {
             output_blake3: job.output_blake3,
             reason: job.reason,
             reason_facts: job.reason_facts.into_iter().map(Into::into).collect(),
+            lost_runs: count(job.ledger.lost.as_ref().map_or(0, |lost| lost.count)),
+            scryer_deaths: count(job.ledger.scryer_deaths()),
             notices: job.plan.notices.into_iter().map(Into::into).collect(),
             detail: job.detail,
             failure_pass_end: job.failure.as_ref().map(|failure| failure.pass_end.clone()),
@@ -287,6 +271,9 @@ pub struct WaitingTranscodeJobPayload {
     /// Stable code, prefixed `TRANSCODE_JOB_`: why a paused job is paused,
     /// or why a queued one waits when its last try left one.
     reason: Option<String>,
+    /// The facts behind `reason`, such as `retryAt`; empty when it has
+    /// none.
+    reason_facts: Vec<TranscodeJobFactPayload>,
     /// Stable code, prefixed `TRANSCODE_JOB_WAITING_FOR_`: what a queued
     /// job waits for, as the dispatcher last found it; null before it has
     /// looked.
@@ -309,6 +296,7 @@ impl From<WaitingTranscodeJob> for WaitingTranscodeJobPayload {
             episode_id: job.episode_id.map(ID),
             state: job.state.into(),
             reason: job.reason,
+            reason_facts: job.reason_facts.into_iter().map(Into::into).collect(),
             waiting_for: job.waiting_for,
             queued_by: job.queued_by.map(ID),
             queued_at: job.queued_at,

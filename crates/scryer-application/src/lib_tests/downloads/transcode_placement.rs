@@ -1107,6 +1107,11 @@ async fn a_placement_whose_check_died_with_scryer_fails_without_checking_again()
             .expect("job read")
             .expect("job held");
         held.placement_settle = true;
+        // The deaths a job is let pass under its placement are spent.
+        held.ledger.scryer_deaths = vec![crate::transcoding::jobs::TranscodePhaseDeaths {
+            phase: job_refusal::PHASE_PLACEMENT.to_string(),
+            count: crate::transcoding::jobs::SCRYER_DEATHS_ALLOWED,
+        }];
         jobs.update(&held, None).await.expect("check recorded");
 
         let app = restarted_over(&placement);
@@ -1136,6 +1141,7 @@ async fn a_placement_whose_check_died_with_scryer_fails_without_checking_again()
         );
         assert_eq!(job_fact(&job, job_refusal::PLACED_MEDIA_FILE_FACT), None);
         assert!(!job.placement_settle, "{name}: the end clears the record");
+        app.transcode_queue().scratch_tidied().await;
         assert!(
             !output.exists(),
             "the job's joined file left scratch: {name}"
@@ -1271,6 +1277,16 @@ async fn held_for_a_failing_placement(
 ) -> (AppUseCase, std::fs::Permissions) {
     use std::os::unix::fs::PermissionsExt;
     hold_job_cut_off_in_placement(placement).await;
+    // Started, as a job that reaches its placement is: Activity shows it
+    // under a run.
+    let jobs = &placement.fixture.app.services.config.transcode_jobs;
+    let mut started = jobs
+        .get(&placement.request.job_id)
+        .await
+        .expect("job read")
+        .expect("job held");
+    started.job_run_id = Some("synthetic-placement-run".to_string());
+    jobs.update(&started, None).await.expect("started");
     placement
         .fixture
         .app
@@ -1321,6 +1337,18 @@ async fn a_placement_that_may_pass_waits_with_its_file_and_is_placed_once_it_can
         Some(OUTPUT_BYTES.to_string().as_str())
     );
     assert!(job_fact(&job, job_refusal::RETRY_AT_FACT).is_some());
+    // Activity shows the run waiting, with what it waits for and why.
+    let run = app
+        .runtime
+        .jobs
+        .job_run_tracker
+        .active_run(job.job_run_id.as_deref().expect("a run"))
+        .await
+        .expect("the run is active");
+    assert_eq!(run.status, crate::JobRunStatus::Queued);
+    let slot = run.activity.queue.expect("the run waits");
+    assert_eq!(slot.waiting_for, job_refusal::PLACEMENT_WAITING_FOR_SPACE);
+    assert_eq!(slot.reason_facts, job.reason_facts);
     assert!(output.exists(), "the joined file is kept");
     assert_nothing_placed(&placement).await;
     assert_eq!(
@@ -1347,6 +1375,7 @@ async fn a_placement_that_may_pass_waits_with_its_file_and_is_placed_once_it_can
     let job = settled_job(&app, &placement).await;
     assert_eq!(job.state, TranscodeJobState::Placed, "{:?}", job.detail);
     assert_eq!(job.reason, None);
+    queue.scratch_tidied().await;
     assert!(
         !output.exists(),
         "the placed job's joined file leaves scratch"
@@ -1388,6 +1417,48 @@ async fn a_waiting_placement_can_be_cancelled() {
         read_placement_job(&app, &placement).await.state,
         TranscodeJobState::Cancelled
     );
+}
+
+/// Once a shutdown has begun no placement starts: a waiting placement that
+/// falls due keeps its wait and its joined file, and nothing is placed.
+#[cfg(unix)]
+#[tokio::test]
+async fn no_placement_starts_once_a_shutdown_has_begun() {
+    use crate::transcoding::jobs::TranscodeJobState;
+    let placement = scenario("Synthetic Shutdown Wait", Some(TranscodeOriginal::Keep)).await;
+    let output = PathBuf::from(placement.request.output_path.clone().expect("output"));
+    let _probe = probe_sequence_agrees_with_the_names(std::iter::repeat_n((1920, 1080), 2));
+    let (app, writable) = held_for_a_failing_placement(&placement, 0).await;
+    let queue = app.transcode_queue();
+    let job = job_waiting_with(
+        &app,
+        &placement,
+        job_refusal::PLACEMENT_WAITING_FOR_SPACE,
+        "1",
+    )
+    .await;
+    std::fs::set_permissions(&placement.fixture.title_folder, writable).expect("writable");
+
+    app.stop_transcoding_for_shutdown().await;
+    // The placement falls due and could now be made.
+    queue.set_placement_retry_first(Duration::ZERO);
+    queue.set_library_free(u64::MAX);
+    recheck_round(&app).await;
+    crate::test_wait::wait_for("the placement to be held for the shutdown", || {
+        let queue = queue.clone();
+        async move { (queue.placements_stopped() > 0).then_some(()) }
+    })
+    .await;
+    let after = read_placement_job(&app, &placement).await;
+    assert_eq!(after.state, TranscodeJobState::Assembling);
+    assert_eq!(after.updated_at, job.updated_at, "nothing is written");
+    assert_eq!(
+        after.reason.as_deref(),
+        Some(job_refusal::PLACEMENT_WAITING_FOR_SPACE)
+    );
+    assert!(output.exists(), "the joined file is kept");
+    assert_nothing_placed(&placement).await;
+    assert_eq!(digest(&placement.original), placement.original_digest);
 }
 
 async fn read_placement_job(

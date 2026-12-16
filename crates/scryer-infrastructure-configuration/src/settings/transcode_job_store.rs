@@ -383,8 +383,8 @@ impl TranscodeJobRepository for TranscodeJobStore {
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &format!(
-                "SELECT id, media_file_id, import_id, title_id, episode_id, state, reason, queued_by,
-                        queued_at, started_by
+                "SELECT id, media_file_id, import_id, title_id, episode_id, state, reason,
+                        reason_facts_json, queued_by, queued_at, started_by
                  FROM transcode_jobs
                  WHERE job_run_id IS NULL AND state IN {WAITING_STATES} {by_user}
                  ORDER BY queued_at ASC, id ASC LIMIT {{}} OFFSET {{}}"
@@ -589,17 +589,50 @@ impl TranscodeJobRepository for TranscodeJobStore {
         }
         let mut deleted = 0;
         loop {
-            let rows = SqlRuntime::execute_write(
+            // A chunk at a time: the runs that show its jobs let go of them,
+            // and the jobs go, in one transaction.
+            let rows = SqlRuntime::run_in_transaction(
                 &self.datastore,
                 "delete_ended_transcode_jobs",
-                &format!(
-                    "DELETE FROM transcode_jobs WHERE id IN (
-                         SELECT id FROM transcode_jobs
-                         WHERE state IN {PURGED_STATES} AND finished_at < {{}}
-                         LIMIT {{}}
-                     )"
-                ),
-                vec![SqlArg::Timestamp(before), SqlArg::I64(PURGE_CHUNK)],
+                move |tx| {
+                    Box::pin(async move {
+                        let ids: Vec<String> = SqlRuntime::fetch_all(
+                            SqlExec::Tx(tx),
+                            &format!(
+                                "SELECT id FROM transcode_jobs
+                                 WHERE state IN {PURGED_STATES} AND finished_at < {{}}
+                                 LIMIT {{}}"
+                            ),
+                            &[SqlArg::Timestamp(before), SqlArg::I64(PURGE_CHUNK)],
+                        )
+                        .await?
+                        .iter()
+                        .map(|row| row.text("id"))
+                        .collect::<AppResult<_>>()?;
+                        if ids.is_empty() {
+                            return Ok(0);
+                        }
+                        let marks = std::iter::repeat_n("{}", ids.len())
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        let args: Vec<SqlArg> = ids.iter().cloned().map(SqlArg::Text).collect();
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            &format!(
+                                "UPDATE workflow_operations SET transcode_job_id = NULL
+                                 WHERE transcode_job_id IN ({marks})"
+                            ),
+                            &args,
+                        )
+                        .await?;
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            &format!("DELETE FROM transcode_jobs WHERE id IN ({marks})"),
+                            &args,
+                        )
+                        .await
+                    })
+                },
             )
             .await?;
             deleted += rows;
@@ -711,6 +744,7 @@ fn row_to_waiting_job(row: &SqlRow) -> AppResult<WaitingTranscodeJob> {
         state: TranscodeJobState::from_stored(&state)
             .ok_or_else(|| repo_err(format!("unknown stored transcode job state {state:?}")))?,
         reason: row.opt_text("reason")?,
+        reason_facts: facts_from_stored(row.opt_text("reason_facts_json")?.as_deref()),
         queued_by: row.opt_text("queued_by")?,
         queued_at: row.timestamp("queued_at")?,
         started_by: row

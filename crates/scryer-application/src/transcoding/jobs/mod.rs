@@ -50,6 +50,8 @@ pub(crate) use queue::ProofGate;
 pub(crate) use queue::TranscodeJobOrigin;
 pub(crate) use queue::panic_text;
 pub(crate) use queue::scratch_free_bytes;
+#[cfg(test)]
+pub(crate) use queue::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
 pub use queue::{
     TranscodeAssignment, TranscodeJobList, TranscodeJobQuery, TranscodePassEnd,
     TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer, TranscodeStart,
@@ -285,6 +287,30 @@ pub struct TranscodeLedger {
     /// pass ran without it; newest last.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub threads_not_sent: Vec<TranscodeThreadsNotSent>,
+    /// The runs lost to their host or connection in a row without new
+    /// finished segments; `None` once a run kept some, or before any loss.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lost: Option<TranscodeLostRuns>,
+    /// The times Scryer stopped without shutting down while it ran a part
+    /// of the job itself, by part.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scryer_deaths: Vec<TranscodePhaseDeaths>,
+}
+
+/// Runs of a job lost in a row to their host or connection.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodeLostRuns {
+    pub count: u32,
+    /// When the last one was lost: the next run waits from here.
+    pub at: DateTime<Utc>,
+}
+
+/// The times Scryer died while it ran one part of a job itself.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodePhaseDeaths {
+    /// The part, as the `phase` fact names it.
+    pub phase: String,
+    pub count: u32,
 }
 
 /// A run whose pass ran without its executor's thread count, because the
@@ -296,6 +322,14 @@ pub struct TranscodeThreadsNotSent {
 }
 
 impl TranscodeLedger {
+    /// The times Scryer stopped without shutting down under any part of
+    /// the job it ran itself.
+    pub fn scryer_deaths(&self) -> u32 {
+        self.scryer_deaths
+            .iter()
+            .fold(0, |sum, deaths| sum.saturating_add(deaths.count))
+    }
+
     /// Keep that a run's pass ran without the executor's thread count,
     /// replacing an earlier note of the same run.
     pub fn record_threads_not_sent(&mut self, run: u32, threads: u16) {
@@ -493,6 +527,8 @@ pub struct WaitingTranscodeJob {
     /// Why a paused job is paused, or why a queued one waits when its last
     /// try left a code.
     pub reason: Option<String>,
+    /// The facts behind the reason.
+    pub reason_facts: Vec<RefusalFact>,
     pub queued_by: Option<String>,
     pub queued_at: DateTime<Utc>,
     pub started_by: Option<JobTriggerSource>,
@@ -511,6 +547,7 @@ impl WaitingTranscodeJob {
             episode_id: job.episode_id.clone(),
             state: job.state,
             reason: job.reason.clone(),
+            reason_facts: job.reason_facts.clone(),
             queued_by: job.queued_by.clone(),
             queued_at: job.queued_at,
             started_by: job.started_by,

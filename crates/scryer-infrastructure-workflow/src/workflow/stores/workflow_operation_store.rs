@@ -9,6 +9,7 @@ use scryer_application::{
 use scryer_domain::{LifecycleActionJobReceipt, LifecycleActionJobReceiptState};
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
+use scryer_application::transcoding::jobs::facts_to_stored;
 
 #[derive(Clone)]
 pub struct WorkflowOperationStore {
@@ -323,6 +324,8 @@ impl JobRunRepository for WorkflowOperationStore {
         let error_text = run.error_text.clone();
         let completed_at = run.completed_at.map(|value| value.to_rfc3339());
         let outcome_reason = run.activity.outcome_reason.clone();
+        let outcome_facts = facts_to_stored(&run.activity.outcome_facts);
+        let transcode_job_id = run.activity.transcode_job_id.clone();
         // A write without typed progress leaves the stored progress alone, so
         // a job's own write never clears what its handle recorded.
         let progress = (!run.activity.progress.is_empty()).then(|| run.activity.progress.clone());
@@ -338,6 +341,8 @@ impl JobRunRepository for WorkflowOperationStore {
                 let error_text = error_text.clone();
                 let completed_at = completed_at.clone();
                 let outcome_reason = outcome_reason.clone();
+                let outcome_facts = outcome_facts.clone();
+                let transcode_job_id = transcode_job_id.clone();
                 let progress = progress.clone();
                 Box::pin(async move {
                     let now = Utc::now();
@@ -357,6 +362,8 @@ impl JobRunRepository for WorkflowOperationStore {
                              error_text = {},
                              completed_at = {},
                              outcome_reason = {},
+                             outcome_facts_json = {},
+                             transcode_job_id = COALESCE({}, transcode_job_id),
                              updated_at = {}",
                     );
                     let mut args = vec![
@@ -368,6 +375,8 @@ impl JobRunRepository for WorkflowOperationStore {
                         SqlArg::OptText(error_text),
                         opt_timestamp_arg(completed_at.as_deref()),
                         SqlArg::OptText(outcome_reason),
+                        SqlArg::OptText(outcome_facts),
+                        SqlArg::OptText(transcode_job_id),
                         SqlArg::Timestamp(now),
                     ];
                     if let Some(progress) = progress {

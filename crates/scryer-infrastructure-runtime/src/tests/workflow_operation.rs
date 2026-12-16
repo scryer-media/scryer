@@ -1108,11 +1108,16 @@ async fn job_run_activity_fields_round_trip_and_active_states_stay_active() {
             phase: Some("COPYING".to_string()),
         },
         outcome_reason: None,
+        outcome_facts: Vec::new(),
         queue: None,
         source_read: None,
-        transcode_job_id: None,
+        transcode_job_id: Some("transcode-job-fixture".to_string()),
     };
     let created = store.create_job_run(&run).await.expect("create run");
+    assert_eq!(
+        created.activity.transcode_job_id.as_deref(),
+        Some("transcode-job-fixture")
+    );
     assert_eq!(created.trigger_source, JobTriggerSource::Rule);
     assert_eq!(
         created.activity.trigger_ref_id.as_deref(),
@@ -1189,8 +1194,15 @@ async fn job_run_activity_fields_round_trip_and_active_states_stay_active() {
     ended.status = JobRunStatus::Cancelled;
     ended.completed_at = Some(Utc::now());
     ended.activity.outcome_reason = Some("JOB_RUN_CANCELLED".to_string());
+    // A write that does not name the run's transcode job leaves it stored.
+    ended.activity.transcode_job_id = None;
     let ended = store.update_job_run(&ended).await.expect("end run");
     assert_eq!(ended.status, JobRunStatus::Cancelled);
+    assert_eq!(
+        ended.activity.transcode_job_id.as_deref(),
+        Some("transcode-job-fixture"),
+        "an ended run keeps its transcode job"
+    );
     assert_eq!(
         ended.activity.outcome_reason.as_deref(),
         Some("JOB_RUN_CANCELLED")

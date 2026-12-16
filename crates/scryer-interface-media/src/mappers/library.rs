@@ -745,6 +745,7 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
                 .position
                 .map(|position| i32::try_from(position).unwrap_or(i32::MAX)),
             waiting_for: slot.waiting_for,
+            reason_facts: slot.reason_facts.into_iter().map(Into::into).collect(),
         }),
         source_read: run
             .activity
@@ -756,12 +757,14 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
                 },
                 fallback: read.fallback,
             }),
-        transcode_job_id: run
-            .activity
-            .transcode_job_id
-            .filter(|_| !run.status.is_terminal())
-            .map(Into::into),
+        transcode_job_id: run.activity.transcode_job_id.map(Into::into),
         outcome_reason: run.activity.outcome_reason,
+        outcome_facts: run
+            .activity
+            .outcome_facts
+            .into_iter()
+            .map(Into::into)
+            .collect(),
         controls: JobRunControlsPayload {
             cancellable: run.controls.cancellable && !run.status.is_terminal(),
             pausable: run.controls.pausable && !run.status.is_terminal(),

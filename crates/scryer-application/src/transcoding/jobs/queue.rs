@@ -30,8 +30,14 @@ use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
+mod bulk_end;
 mod placement_wait;
+mod run_losses;
+#[cfg(test)]
+pub(crate) use run_losses::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
 mod scratch_start;
+mod scratch_tidy;
+use scratch_tidy::Tidy;
 mod source_watch;
 
 use super::disc::DiscStage;
@@ -195,6 +201,11 @@ pub struct TranscodeQueue {
     /// Held by a join from its space check until it has taken its room, so
     /// two joins never count the same free bytes.
     scratch_check: tokio::sync::Mutex<()>,
+    /// The removals from scratch that changes under the lock queued, run
+    /// with it released.
+    tidy: scratch_tidy::ScratchTidy,
+    /// Running jobs whose workers are away, and the waits after lost runs.
+    losses: run_losses::RunLosses,
     /// What each queued job no run shows waits for, by job id, as the last
     /// dispatch pass found it: what Activity's page of waiting jobs shows.
     waiting_for: std::sync::Mutex<HashMap<String, &'static str>>,
@@ -294,6 +305,9 @@ struct ScratchWaits {
     waiters_started: u64,
     #[cfg(test)]
     rounds: u64,
+    /// Placements not begun because a shutdown had begun.
+    #[cfg(test)]
+    placements_stopped: u64,
 }
 
 /// A join's room in scratch: held from its space check until the join ends.
@@ -807,6 +821,11 @@ impl QueueState {
 
     fn remove(&mut self, id: &str) -> Option<TranscodeJob> {
         self.order.retain(|held| held != id);
+        self.forget(id)
+    }
+
+    /// [`Self::remove`] for a job already taken out of the order.
+    fn forget(&mut self, id: &str) -> Option<TranscodeJob> {
         self.marks.remove(id);
         self.failed_on.remove(id);
         self.cannot_on.remove(id);
@@ -1278,22 +1297,6 @@ struct Capable {
     lacks_only_dolby_vision: bool,
     /// None is able, but one would be if it read the newer pass fields.
     lacks_only_fields: bool,
-}
-
-/// Delete the job's recorded pieces of runs other than `keep_run`, or all
-/// of them when `keep_run` is `None`. Only the exact paths recorded are
-/// deleted, and only inside `scratch`; the dropped pieces leave the ledger
-/// either way.
-async fn discard_pieces(scratch: Option<&Path>, job: &mut TranscodeJob, keep_run: Option<u32>) {
-    let (keep, drop): (Vec<TranscodePiece>, Vec<TranscodePiece>) =
-        std::mem::take(&mut job.ledger.pieces)
-            .into_iter()
-            .partition(|piece| Some(piece.run) == keep_run);
-    for piece in drop {
-        remove_scratch_file(scratch, &job.id, &piece.path).await;
-    }
-    job.ledger.pieces = keep;
-    job.confirmed_segments = job.ledger.video_segments(job.run).len() as u32;
 }
 
 /// Delete one file a job recorded, when it lies inside the scratch folder.
@@ -2343,17 +2346,19 @@ impl AppUseCase {
     /// leaves nothing behind and the next one starts clean.
     ///
     /// A job Scryer was running part of itself when it stopped (see
-    /// [`in_process_phase`]) is taken up again only when a clean shutdown
+    /// [`in_process_phase`]) is taken up as it was when a clean shutdown
     /// marked it. Without the mark Scryer died under that part, and the part
-    /// may be what killed it: the job fails with
+    /// may be what killed it: the death is counted on the job, by part, and
+    /// the job is taken up again while that part's count stays within
+    /// [`run_losses::SCRYER_DEATHS_ALLOWED`]. One more fails it with
     /// [`refusal::DIED_WITH_SCRYER`] and nothing of it starts, so one job
     /// cannot take Scryer down at every start. A placement Scryer died under
-    /// is first checked for having landed: the job stays open, is not placed
-    /// again, and ends placed when its file is found in the library and
+    /// is checked for having landed instead of being placed again: the job
+    /// stays open and ends placed when its file is found in the library and
     /// failed otherwise (see [`PlacementMode::SettleDead`]). The same write
     /// that ends the others records on it that its check has begun, and a
-    /// later start that finds that record fails it at once: no job, and no
-    /// check of one, can take Scryer down twice.
+    /// death under that check counts as one under the placement. Every
+    /// count is written in that one write.
     async fn load_transcode_queue(&self, state: &mut QueueState) -> AppResult<()> {
         if state.loaded {
             return Ok(());
@@ -2392,11 +2397,15 @@ impl AppUseCase {
         let mut dying = Vec::new();
         let mut settle = HashSet::new();
         let mut settle_at = Vec::new();
-        for (index, job) in jobs.iter().enumerate() {
+        // Jobs taken up again after a death that is let pass.
+        let mut retaken = Vec::new();
+        for index in 0..jobs.len() {
+            let job = &jobs[index];
             let phase = in_process_phase(job);
             // A check of whether a placement landed began at an earlier start
             // and never finished: the check may be what took Scryer down, so
-            // the job fails without it, clean-stop mark or not.
+            // it counts as a death under the placement, clean-stop mark or
+            // not.
             let settle_died = job.placement_settle && phase == Some(refusal::PHASE_PLACEMENT);
             if !settle_died && clean_stops.contains(&job.id) {
                 continue;
@@ -2404,24 +2413,42 @@ impl AppUseCase {
             let Some(phase) = phase else {
                 continue;
             };
-            if phase == refusal::PHASE_PLACEMENT && !settle_died {
-                warn!(job_id = %job.id, "Scryer stopped while it placed this transcode; the job ends placed if its file is in the library, and failed otherwise");
-                settle.insert(job.id.clone());
-                settle_at.push(index);
+            let job_id = jobs[index].id.clone();
+            // Each death under a part counts; the first few are let pass.
+            let (deaths, past) = run_losses::count_scryer_death(&mut jobs[index], phase);
+            if !past {
+                if phase == refusal::PHASE_PLACEMENT {
+                    warn!(
+                        job_id,
+                        deaths,
+                        "Scryer stopped while it placed this transcode or checked its placement; the job ends placed if its file is in the library, and failed otherwise"
+                    );
+                    settle.insert(job_id);
+                    settle_at.push(index);
+                } else {
+                    warn!(
+                        job_id,
+                        phase,
+                        deaths,
+                        "Scryer stopped while it ran part of this transcode job itself; the job is taken up again"
+                    );
+                    retaken.push(index);
+                }
                 continue;
             }
-            if settle_died {
-                warn!(job_id = %job.id, "Scryer stopped while it checked whether this transcode's placement landed; the job fails without checking again");
-            } else {
-                warn!(job_id = %job.id, phase, "Scryer stopped while it ran part of this transcode job itself; the job fails instead of starting again");
-            }
-            dying.push((index, phase));
+            warn!(
+                job_id,
+                phase,
+                deaths,
+                "Scryer stopped too many times while it ran part of this transcode job itself; the job fails instead of starting again"
+            );
+            dying.push((index, phase, deaths));
         }
         self.settle_disc_imports_of(
             state,
             &dying
                 .iter()
-                .map(|(index, _)| {
+                .map(|(index, _, _)| {
                     (
                         &jobs[*index],
                         TranscodeJobState::Failed,
@@ -2431,21 +2458,24 @@ impl AppUseCase {
                 .collect::<Vec<_>>(),
         )
         .await?;
-        for (index, phase) in dying {
+        for (index, phase, deaths) in dying {
             // Its runs died with Scryer: nothing of them still writes.
             let ending = self
                 .prepare_transcode_job_end_of(
                     jobs[index].clone(),
                     TranscodeJobState::Failed,
                     Some(refusal::DIED_WITH_SCRYER),
-                    vec![RefusalFact::new(refusal::PHASE_FACT, phase)],
+                    vec![
+                        RefusalFact::new(refusal::PHASE_FACT, phase),
+                        RefusalFact::new(refusal::DEATHS_FACT, deaths.to_string()),
+                    ],
                     None,
                     true,
                 )
                 .await;
             endings.push((index, ending));
         }
-        if !endings.is_empty() || !settle_at.is_empty() {
+        if !endings.is_empty() || !settle_at.is_empty() || !retaken.is_empty() {
             let now = Utc::now();
             for (index, ending) in &mut endings {
                 ending.job.updated_at = now;
@@ -2457,10 +2487,15 @@ impl AppUseCase {
                 jobs[*index].placement_settle = true;
                 jobs[*index].updated_at = now;
             }
+            // A job taken up again keeps the count of its deaths.
+            for index in &retaken {
+                jobs[*index].updated_at = now;
+            }
             let written: Vec<TranscodeJob> = endings
                 .iter()
                 .map(|(_, ending)| ending.job.clone())
                 .chain(settle_at.iter().map(|index| jobs[*index].clone()))
+                .chain(retaken.iter().map(|index| jobs[*index].clone()))
                 .collect();
             store.update_many(&written).await?;
         }
@@ -2617,6 +2652,7 @@ impl AppUseCase {
                 record.activity.queue = Some(JobRunQueueSlot {
                     position: None,
                     waiting_for: availability::refusal::DISABLED_BY_ENVIRONMENT.to_string(),
+                    reason_facts: Vec::new(),
                 });
             }
             let controls = if in_process_phase(job) == Some(refusal::PHASE_PLACEMENT) {
@@ -2672,23 +2708,50 @@ impl AppUseCase {
             .transcode_jobs
             .update_many(&jobs)
             .await?;
+        // The ended jobs leave the order in one pass.
+        let ended: HashSet<&str> = jobs
+            .iter()
+            .filter(|job| !job.state.is_open())
+            .map(|job| job.id.as_str())
+            .collect();
+        if !ended.is_empty() {
+            state.order.retain(|id| !ended.contains(id.as_str()));
+        }
         for job in &jobs {
-            self.put_stored_transcode_job(state, job.clone());
+            self.put_stored_transcode_job_of(state, job.clone(), false);
         }
         Ok(jobs)
     }
 
     /// The queue's half of storing a job, once the store holds it.
     fn put_stored_transcode_job(&self, state: &mut QueueState, job: TranscodeJob) {
+        self.put_stored_transcode_job_of(state, job, true);
+    }
+
+    /// [`Self::put_stored_transcode_job`]; an ended job is taken out of the
+    /// order only when `in_order` says it is still there.
+    fn put_stored_transcode_job_of(
+        &self,
+        state: &mut QueueState,
+        job: TranscodeJob,
+        in_order: bool,
+    ) {
         let queue = self.transcode_queue();
         queue.note_disc_scratch(&job);
         queue.note_run_scratch(&job);
+        if job.state != TranscodeJobState::Running {
+            queue.clear_worker_away(&job.id);
+        }
         let waiting = !state.runs.contains_key(&job.id);
         if job.state.is_open() {
             state.put(job);
         } else {
             queue.waiting_for().remove(&job.id);
-            state.remove(&job.id);
+            if in_order {
+                state.remove(&job.id);
+            } else {
+                state.forget(&job.id);
+            }
             // An ended job's pieces are gone from scratch: a join waiting
             // for room may have it now.
             queue.recheck_scratch();
@@ -2721,12 +2784,18 @@ impl AppUseCase {
         waiting_for: &'static str,
     ) {
         if state.runs.contains_key(job_id) {
+            let reason_facts = state
+                .jobs
+                .get(job_id)
+                .map(|job| job.reason_facts.clone())
+                .unwrap_or_default();
             self.set_transcode_run_slot(
                 state,
                 job_id,
                 Some(JobRunQueueSlot {
                     position: None,
                     waiting_for: waiting_for.to_string(),
+                    reason_facts,
                 }),
             )
             .await;
@@ -2806,7 +2875,7 @@ impl AppUseCase {
         if tell_worker && let Some(worker) = &worker {
             self.stop_transcode_job_on(worker, &job.id);
         }
-        discard_pieces(self.transcode_scratch(), &mut job, None).await;
+        self.discard_pieces(&mut job, None);
         job.state = TranscodeJobState::Queued;
         match why {
             Some(why) => {
@@ -2971,23 +3040,32 @@ impl AppUseCase {
         detail: Option<String>,
         runs_died: bool,
     ) -> TranscodeJobEnd {
+        let ran = !bulk_end::never_ran(&job);
         let worker = job.worker_id.take();
         if let Some(worker) = &worker {
             self.stop_transcode_job_on(worker, &job.id);
         }
-        discard_pieces(self.transcode_scratch(), &mut job, None).await;
+        self.discard_pieces(&mut job, None);
+        let job_id = job.id.clone();
+        let id = || job_id.clone();
         if let Some(output) = job.output_path.take() {
-            remove_scratch_file(self.transcode_scratch(), &job.id, &output).await;
+            self.tidy_scratch(Tidy::File {
+                job_id: id(),
+                path: output,
+            });
         }
         if job.disc.is_some() {
-            remove_disc_title_files(self.transcode_scratch(), &job.id).await;
+            self.tidy_scratch(Tidy::DiscTitle { job_id: id() });
         }
         // With a worker, its run may still be writing: what that run leaves
-        // goes when it reports its end (see `transcode_pass_ended`).
-        if worker.is_none() || runs_died {
-            clear_ended_job_runs(self.transcode_scratch(), &job.id).await;
+        // goes when it reports its end (see `transcode_pass_ended`). A job
+        // that never ran made nothing there.
+        if ran {
+            if worker.is_none() || runs_died {
+                self.tidy_scratch(Tidy::EndedRuns { job_id: id() });
+            }
+            self.tidy_scratch(Tidy::EmptyFolder { job_id: id() });
         }
-        remove_empty_job_folder(self.transcode_scratch(), &job.id).await;
         let outcome_reason = run_outcome_reason(reason, &facts);
         job.placement_settle = false;
         job.state = end;
@@ -3027,6 +3105,7 @@ impl AppUseCase {
             run.update_activity(|activity| {
                 activity.queue = None;
                 activity.outcome_reason = outcome_reason.clone();
+                activity.outcome_facts = job.reason_facts.clone();
             })
             .await;
             let outcome = match end {
@@ -3124,7 +3203,7 @@ impl AppUseCase {
         if let Some(worker) = &worker {
             self.stop_transcode_job_on(worker, &job.id);
         }
-        discard_pieces(self.transcode_scratch(), &mut job, None).await;
+        self.discard_pieces(&mut job, None);
         job.state = TranscodeJobState::Paused;
         job.reason = Some(reason.to_string());
         job.reason_facts.clear();
@@ -3139,6 +3218,7 @@ impl AppUseCase {
                 activity.queue = Some(JobRunQueueSlot {
                     position: None,
                     waiting_for: reason.to_string(),
+                    reason_facts: Vec::new(),
                 });
             })
             .await;
@@ -3302,52 +3382,22 @@ impl AppUseCase {
         if frozen.is_empty() {
             return Ok(());
         }
-        self.settle_disc_imports_of(
-            state,
-            &frozen
-                .iter()
-                .map(|job| {
-                    (
-                        job,
-                        TranscodeJobState::Cancelled,
-                        Some(crate::error_reasons::settings::FACET_DISABLED),
-                    )
-                })
-                .collect::<Vec<_>>(),
-        )
-        .await?;
+        let ids: Vec<String> = frozen
+            .iter()
+            .map(|job| {
+                info!(job_id = %job.id, "a queued transcode job's facet is turned off; it is cancelled");
+                job.id.clone()
+            })
+            .collect();
         // Every frozen job ends in one write, then leaves the queue.
-        let mut endings = Vec::with_capacity(frozen.len());
-        for job in frozen {
-            info!(job_id = %job.id, "a queued transcode job's facet is turned off; it is cancelled");
-            endings.push(
-                self.prepare_transcode_job_end(
-                    job,
-                    TranscodeJobState::Cancelled,
-                    Some(crate::error_reasons::settings::FACET_DISABLED),
-                    Vec::new(),
-                    None,
-                )
-                .await,
-            );
-        }
-        let stored = self
-            .store_transcode_jobs(
-                state,
-                endings.iter().map(|ending| ending.job.clone()).collect(),
-            )
-            .await?;
-        for (mut ending, job) in endings.into_iter().zip(stored) {
-            ending.job = job;
-            self.finish_transcode_job_end(
-                state,
-                ending,
-                "the transcode job was cancelled because its facet is turned off",
-            )
-            .await;
-        }
-        self.transcode_queue().ring();
-        Ok(())
+        self.end_transcode_jobs(
+            state,
+            &ids,
+            TranscodeJobState::Cancelled,
+            Some(crate::error_reasons::settings::FACET_DISABLED),
+            "the transcode job was cancelled because its facet is turned off",
+        )
+        .await
     }
 
     /// One locked round of a pass, and the proofs its starts still need.
@@ -3403,6 +3453,9 @@ impl AppUseCase {
         // Whether a start needs the scratch's free space read, and whether
         // one waits for room there.
         let (mut read_scratch, mut short_of_scratch) = (false, false);
+        // A job that waits for a time or for its worker: the next round
+        // decides again even when nothing else changed.
+        let mut waits_for_time = false;
         let views_by_id: HashMap<&str, &TranscodeWorkerView> = views
             .iter()
             .map(|view| (view.worker.id.as_str(), view))
@@ -3443,14 +3496,33 @@ impl AppUseCase {
                             .await?;
                         self.set_transcode_run_status(&state, &job_id, JobRunStatus::Paused)
                             .await;
-                    } else {
-                        let slot = worker
-                            .filter(|view| !view.connected)
-                            .map(|_| JobRunQueueSlot {
+                    } else if let Some(view) = worker.filter(|view| !view.connected) {
+                        // Away: the job waits for its worker for a bounded
+                        // time, then goes to another.
+                        let away = queue.note_worker_away(&job, &view.worker.id);
+                        if away >= queue.worker_away_limit() {
+                            info!(job_id = %job.id, worker_id = %view.worker.id, "a transcode job's worker stayed away too long; it goes back to the queue");
+                            queue.clear_worker_away(&job.id);
+                            self.requeue_lost_run(
+                                &mut state,
+                                &job.id,
+                                true,
+                                run_losses::worker_away_reason(away),
+                            )
+                            .await?;
+                        } else {
+                            let slot = Some(JobRunQueueSlot {
                                 position: None,
                                 waiting_for: refusal::WAITING_FOR_WORKER_RETURN.to_string(),
+                                reason_facts: job.reason_facts.clone(),
                             });
-                        self.set_transcode_run_slot(&mut state, &job_id, slot).await;
+                            self.set_transcode_run_slot(&mut state, &job_id, slot).await;
+                            self.recheck_dispatch_later(&job_id);
+                            waits_for_time = true;
+                        }
+                    } else {
+                        queue.clear_worker_away(&job_id);
+                        self.set_transcode_run_slot(&mut state, &job_id, None).await;
                     }
                 }
                 TranscodeJobState::Paused
@@ -3505,6 +3577,18 @@ impl AppUseCase {
                 };
                 self.note_transcode_waiting(&mut state, &job_id, waiting_for)
                     .await;
+                continue;
+            }
+            // After a lost run the next one waits its time; the jobs behind
+            // it go on.
+            if queue
+                .lost_run_retry_at(job)
+                .is_some_and(|retry_at| retry_at > Utc::now())
+            {
+                waits_for_time = true;
+                self.note_transcode_waiting(&mut state, &job_id, refusal::WAITING_AFTER_LOST_RUN)
+                    .await;
+                self.recheck_dispatch_later(&job_id);
                 continue;
             }
             let capable = capable_by_key
@@ -3684,7 +3768,8 @@ impl AppUseCase {
         // again once it is taken, and one with a start short of scratch at
         // the next ring, as the space it waits for is not among the inputs.
         state.last_pass =
-            (wanted.is_empty() && !read_scratch && !short_of_scratch).then_some(inputs);
+            (wanted.is_empty() && !read_scratch && !short_of_scratch && !waits_for_time)
+                .then_some(inputs);
         Ok((allowance.changes_at, wanted, read_scratch))
     }
 
@@ -3808,12 +3893,15 @@ impl AppUseCase {
         view: &TranscodeWorkerView,
         encoder: Option<PlannedEncoder>,
     ) -> AppResult<()> {
-        discard_pieces(self.transcode_scratch(), &mut job, None).await;
+        self.discard_pieces(&mut job, None);
         job.state = TranscodeJobState::Running;
         job.worker_id = Some(view.worker.id.clone());
         job.executor = TranscodeExecutorKind::of(&view.worker.id);
         job.run += 1;
-        scratch_start::clear_earlier_run_parts(self.transcode_scratch(), &job.id, job.run);
+        self.tidy_scratch(Tidy::EarlierParts {
+            job_id: job.id.clone(),
+            run: job.run,
+        });
         if ssh_requeue_reason(job.reason.as_deref()).is_some() {
             // The words went with the run that did not hold.
             job.detail = None;
@@ -4069,10 +4157,13 @@ impl AppUseCase {
                 job_id: job_id.to_string(),
             });
         };
-        discard_pieces(self.transcode_scratch(), &mut job, None).await;
+        self.discard_pieces(&mut job, None);
         job.run += 1;
         let run = job.run;
-        scratch_start::clear_earlier_run_parts(self.transcode_scratch(), &job.id, run);
+        self.tidy_scratch(Tidy::EarlierParts {
+            job_id: job.id.clone(),
+            run,
+        });
         // The run's choices follow the executor's check-in as it is now.
         plan::note_encoder(
             &mut job.plan,
@@ -4248,6 +4339,8 @@ impl AppUseCase {
             .transcode_jobs
             .update_ledger(&job)
             .await?;
+        // The uploaded piece fills part of the room the run holds.
+        queue.note_run_scratch(&job);
         state.put(job);
         Ok(true)
     }
@@ -4326,8 +4419,12 @@ impl AppUseCase {
         if ended {
             // The job ended while this run still cleared its folder, as a
             // cancel does; the run is over, so what it left is gone now.
-            clear_ended_job_runs(self.transcode_scratch(), job_id).await;
-            remove_empty_job_folder(self.transcode_scratch(), job_id).await;
+            self.tidy_scratch(Tidy::EndedRuns {
+                job_id: job_id.to_string(),
+            });
+            self.tidy_scratch(Tidy::EmptyFolder {
+                job_id: job_id.to_string(),
+            });
         }
         let Some(job) = state.jobs.get(job_id).cloned() else {
             return Ok(TranscodeRunAnswer::Drop {
@@ -4492,9 +4589,22 @@ impl AppUseCase {
                 })
             }
             TranscodePassOutcome::NotHeld => {
-                let why = RequeueReason::of(&end, detail);
-                self.requeue_transcode_job_for(&mut state, job_id, false, why)
-                    .await?;
+                // A run its SSH host or Scryer's own ffmpeg lost counts
+                // toward the losses in a row a job is let have.
+                match RequeueReason::of(&end, detail) {
+                    Some(why) if run_losses::counts_as_lost(&why) => {
+                        self.requeue_lost_run(&mut state, job_id, false, why)
+                            .await?
+                    }
+                    Some(why) => {
+                        self.requeue_transcode_job_for(&mut state, job_id, false, Some(why))
+                            .await?
+                    }
+                    None => {
+                        self.requeue_transcode_job_for(&mut state, job_id, false, None)
+                            .await?
+                    }
+                }
                 Ok(TranscodeRunAnswer::Drop {
                     job_id: job_id.to_string(),
                 })
@@ -4746,7 +4856,7 @@ impl AppUseCase {
         let run = job.run;
         let appends = in_remux_stage(&job);
         // Pieces of earlier runs are not part of the join.
-        discard_pieces(self.transcode_scratch(), &mut job, Some(run)).await;
+        self.discard_pieces(&mut job, Some(run));
         job.state = TranscodeJobState::Assembling;
         job.reason = None;
         job.reason_facts.clear();
@@ -5009,6 +5119,16 @@ impl AppUseCase {
                 }
             })
             .await;
+        // What the last changes queued to remove from scratch is done before
+        // Scryer exits, unless the volume stalls.
+        if tokio::time::timeout(scratch_tidy::SHUTDOWN_TIDY_WAIT, queue.scratch_tidied())
+            .await
+            .is_err()
+        {
+            warn!(
+                "left some transcode scratch files in place: removing them took too long at shutdown"
+            );
+        }
     }
 
     /// Join a job's pieces in Scryer's scratch. Without a join in this
@@ -5087,7 +5207,7 @@ impl AppUseCase {
                 return Ok(());
             }
         }
-        let request = {
+        let (request, leftover) = {
             let mut state = queue.state.lock().await;
             let Some(job) = state.jobs.get(job_id).cloned() else {
                 return Ok(());
@@ -5135,11 +5255,9 @@ impl AppUseCase {
             // its file's digest, left at most a partial file at this path:
             // the join's own output, removed before it is written again.
             let output_text = output.to_string_lossy().into_owned();
-            let leftover = job.output_blake3.is_none()
-                && job.output_path.as_deref() == Some(output_text.as_str());
-            if leftover {
-                remove_scratch_file(self.transcode_scratch(), job_id, &output_text).await;
-            }
+            let leftover = (job.output_blake3.is_none()
+                && job.output_path.as_deref() == Some(output_text.as_str()))
+            .then(|| output_text.clone());
             // Recorded before the join writes it, so a cancel meanwhile
             // deletes it by this exact path.
             let mut job = job;
@@ -5158,8 +5276,12 @@ impl AppUseCase {
                 output,
             };
             self.store_transcode_job(&mut state, job).await?;
-            request
+            (request, leftover)
         };
+        // Removed with the lock released, and before the join writes there.
+        if let Some(leftover) = leftover {
+            remove_scratch_file(self.transcode_scratch(), job_id, &leftover).await;
+        }
         let output = request.output.clone();
         let result = assembler.assemble(request).await;
         // The join has written what it will: scratch's free space shows it.
@@ -5172,7 +5294,10 @@ impl AppUseCase {
             .filter(|job| job.state == TranscodeJobState::Assembling)
         else {
             // Cancelled meanwhile: the join's output is this job's own file.
-            remove_scratch_file(self.transcode_scratch(), job_id, &output.to_string_lossy()).await;
+            self.tidy_scratch(Tidy::File {
+                job_id: job_id.to_string(),
+                path: output.to_string_lossy().into_owned(),
+            });
             return Ok(());
         };
         match result {
@@ -5185,7 +5310,7 @@ impl AppUseCase {
                 job.reason = None;
                 self.store_transcode_job(&mut state, job.clone()).await?;
                 if !job.ledger.pieces.is_empty() {
-                    discard_pieces(self.transcode_scratch(), &mut job, Some(u32::MAX)).await;
+                    self.discard_pieces(&mut job, Some(u32::MAX));
                     self.store_transcode_job(&mut state, job).await?;
                 }
                 drop(state);
@@ -5395,7 +5520,7 @@ impl AppUseCase {
             }
             Some(Ok(DiscAppended::Appended { next })) => {
                 // The item is in the title's file: its piece is not needed.
-                discard_pieces(self.transcode_scratch(), &mut job, Some(u32::MAX)).await;
+                self.discard_pieces(&mut job, Some(u32::MAX));
                 if let Some(disc) = job.disc.as_mut() {
                     disc.appended = u32::try_from(next).unwrap_or(u32::MAX);
                 }
@@ -5416,7 +5541,7 @@ impl AppUseCase {
                 job.reason_facts.clear();
                 self.store_transcode_job(&mut state, job.clone()).await?;
                 if !job.ledger.pieces.is_empty() {
-                    discard_pieces(self.transcode_scratch(), &mut job, Some(u32::MAX)).await;
+                    self.discard_pieces(&mut job, Some(u32::MAX));
                     self.store_transcode_job(&mut state, job).await?;
                 }
                 drop(state);
@@ -5808,6 +5933,19 @@ impl AppUseCase {
                 }
                 return Ok(());
             };
+            // Scryer is shutting down: nothing is placed from now on. The
+            // shutdown marks the job under this lock, before or after this
+            // check, so the next start places it; a waiting one keeps its
+            // wait.
+            if mode == PlacementMode::Place
+                && queue.stopping.load(std::sync::atomic::Ordering::SeqCst)
+            {
+                #[cfg(test)]
+                {
+                    queue.scratch_waits().placements_stopped += 1;
+                }
+                return Ok(());
+            }
             let job = self.begin_placement_retry(&mut state, job).await?;
             state.placing.insert(job_id.to_string());
             if let Some(run) = state.runs.get_mut(job_id) {
@@ -5884,16 +6022,20 @@ impl AppUseCase {
         };
         match result {
             Ok(facts) => {
+                let id = || job_id.to_string();
                 if let Some(output) = job.output_path.take() {
-                    remove_scratch_file(self.transcode_scratch(), job_id, &output).await;
+                    self.tidy_scratch(Tidy::File {
+                        job_id: id(),
+                        path: output,
+                    });
                 }
                 if job.disc.is_some() {
-                    remove_disc_title_files(self.transcode_scratch(), job_id).await;
+                    self.tidy_scratch(Tidy::DiscTitle { job_id: id() });
                 }
                 // A placed job's runs are over; what an earlier one that died
                 // left goes with them.
-                clear_ended_job_runs(self.transcode_scratch(), job_id).await;
-                remove_empty_job_folder(self.transcode_scratch(), job_id).await;
+                self.tidy_scratch(Tidy::EndedRuns { job_id: id() });
+                self.tidy_scratch(Tidy::EmptyFolder { job_id: id() });
                 job.state = TranscodeJobState::Placed;
                 job.placement_settle = false;
                 job.reason = None;
