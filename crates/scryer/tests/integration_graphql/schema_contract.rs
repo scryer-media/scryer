@@ -922,11 +922,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         query_field_count, 250,
         "query fields: {query_field_names:?}"
     );
-    // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
-    // keys are pinned on trust-on-first-use, so a legitimate server rekey needs
-    // an explicit operator-driven way to forget the pin. Every other proxy and
-    // download-client change in that work package is additive fields on types
-    // that already existed. 215->216.
+    // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
+    // are pinned on trust-on-first-use, so a legitimate server rekey needs an
+    // explicit operator-driven way to forget the pin. Every other proxy and
+    // download-client change is additive fields on types that already
+    // existed. 215->216.
     // Indexer search (spec 0002) adds two mutations on the interactive-search
     // job: issueInteractiveReleaseCandidateToken and queueUnlinkedRelease.
     // 216->218.

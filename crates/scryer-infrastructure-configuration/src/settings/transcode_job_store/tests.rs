@@ -301,8 +301,7 @@ async fn a_ledger_write_changes_only_the_ledger_its_count_and_the_update_time() 
     expected.updated_at = passed.updated_at;
     assert_eq!(store.get("job-a").await.unwrap().unwrap(), expected);
 
-    // A piece with no checksum leaves the field out, so a ledger written
-    // before the checksum was optional reads back the same way.
+    // A piece with no checksum leaves the field out.
     let ledger: String = sqlx::query("SELECT ledger_json FROM transcode_jobs WHERE id = 'job-a'")
         .fetch_one(&pool)
         .await
