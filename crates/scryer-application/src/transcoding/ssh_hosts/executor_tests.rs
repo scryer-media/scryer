@@ -1890,6 +1890,7 @@ libx265 AVOptions:\n\
                     rate_cap: None,
                     crop_even: false,
                     dolby_vision: false,
+                    dolby_vision_dual_layer: false,
                     tuning: Vec::new(),
                 }),
                 tracks: vec![PlannedTrack::copy(1)],

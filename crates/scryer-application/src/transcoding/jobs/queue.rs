@@ -30,6 +30,7 @@ use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
+mod fix_level;
 mod source_watch;
 
 use super::disc::DiscStage;
@@ -1247,6 +1248,9 @@ struct Capable {
     lacks_only_dolby_vision: bool,
     /// None is able, but one would be if it read the newer pass fields.
     lacks_only_fields: bool,
+    /// None is able, but one would be if its ffmpeg were at the fix level
+    /// the job needs.
+    lacks_only_fix_level: bool,
 }
 
 /// Delete the job's recorded pieces of runs other than `keep_run`, or all
@@ -3457,6 +3461,7 @@ impl AppUseCase {
                 .entry(plan::CapabilityKey::of(&job.plan))
                 .or_insert_with(|| {
                     let mut lacks_only_fields = false;
+                    let mut lacks_only_fix_level = false;
                     let workers: Vec<(String, Option<PlannedEncoder>)> = eligible
                         .iter()
                         .filter_map(|view| {
@@ -3467,6 +3472,14 @@ impl AppUseCase {
                                 check_in,
                                 Some(depths.map_or(&no_depths, |depths| depths.as_ref())),
                             )?;
+                            if !fix_level::reached_by(
+                                plan::FixNeeds::of(&job.plan),
+                                encoder,
+                                check_in,
+                            ) {
+                                lacks_only_fix_level = true;
+                                return None;
+                            }
                             if !worker_pass_on(job, encoder, check_in).read_by(check_in) {
                                 lacks_only_fields = true;
                                 return None;
@@ -3511,6 +3524,7 @@ impl AppUseCase {
                             })
                         });
                     Capable {
+                        lacks_only_fix_level: workers.is_empty() && lacks_only_fix_level,
                         lacks_only_fields: workers.is_empty() && lacks_only_fields,
                         workers,
                         lacks_only_depth,
@@ -3580,6 +3594,8 @@ impl AppUseCase {
                 crate::transcoding::ssh_hosts::refusal::FORWARD_UNAVAILABLE
             } else if eligible.is_empty() {
                 refusal::WAITING_FOR_WORKER
+            } else if capable.lacks_only_fix_level {
+                refusal::WAITING_FOR_FFMPEG_FIX
             } else if capable.lacks_only_fields {
                 refusal::WAITING_FOR_NEWER_WORKER
             } else if capable.lacks_only_depth {

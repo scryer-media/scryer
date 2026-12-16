@@ -368,6 +368,16 @@ pub struct PlannedVideo {
     /// chosen, and the output must have it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dolby_vision: bool,
+    /// The Dolby Vision source is dual layer (profile 7). The encode has no
+    /// enhancement layer, so it runs only on Scryer's ffmpeg at the fix
+    /// level whose RPUs say so.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dolby_vision_dual_layer: bool,
+    /// The colour description comes from the container, not the coded
+    /// stream: the decoder does not put it on the frames, so only a relabel
+    /// of the frames carries it into the encode.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub container_colour: bool,
 }
 
 /// The Dolby Vision profile an AV1 encode writes.
@@ -644,6 +654,9 @@ pub struct PassVideo {
     /// [`PlannedVideo::dolby_vision`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dolby_vision: bool,
+    /// [`PlannedVideo::dolby_vision_dual_layer`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dolby_vision_dual_layer: bool,
     /// The settings the tuning table chose for the title's content type.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tuning: Vec<crate::transcoding::tuning::TunedSetting>,
@@ -770,6 +783,13 @@ impl TranscodePass {
         }
         if self.video.as_ref().is_some_and(|video| video.dolby_vision) {
             used.push(fields::DOLBY_VISION);
+        }
+        if self
+            .video
+            .as_ref()
+            .is_some_and(|video| video.dolby_vision_dual_layer)
+        {
+            used.push(fields::DOLBY_VISION_DUAL_LAYER);
         }
         let tuned = self.video.iter().flat_map(|video| &video.tuning);
         for field in tuned.filter_map(|setting| setting.pass_field()) {
@@ -925,6 +945,7 @@ pub struct CapabilityKey {
     /// `None` for a plan with no video encode.
     pub video: Option<EncoderNeeds>,
     pub streams: StreamDemands,
+    pub fixes: FixNeeds,
 }
 
 impl CapabilityKey {
@@ -932,6 +953,33 @@ impl CapabilityKey {
         Self {
             video: plan.video.as_ref().map(EncoderNeeds::of),
             streams: StreamDemands::of_plan(plan),
+            fixes: FixNeeds::of(plan),
+        }
+    }
+}
+
+/// What of a plan only a build of Scryer's ffmpeg at a given fix level, or
+/// any build with the right filters, runs correctly.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct FixNeeds {
+    /// [`PlannedVideo::dolby_vision_dual_layer`].
+    pub dolby_vision_dual_layer: bool,
+    /// [`PlanRemux::lpcm`].
+    pub lpcm: bool,
+    /// [`PlannedVideo::container_colour`]: the encode needs `setparams`.
+    pub container_colour: bool,
+    /// [`PlannedVideo::odd_size`]: an x265 encode needs `crop`.
+    pub odd_size: bool,
+}
+
+impl FixNeeds {
+    pub fn of(plan: &TranscodePlan) -> Self {
+        let video = plan.video.as_ref();
+        Self {
+            dolby_vision_dual_layer: video.is_some_and(|video| video.dolby_vision_dual_layer),
+            lpcm: plan.remux.is_some_and(|remux| remux.lpcm),
+            container_colour: video.is_some_and(|video| video.container_colour),
+            odd_size: video.is_some_and(|video| video.odd_size),
         }
     }
 }
@@ -1538,6 +1586,9 @@ fn plan_video(
         odd_size: width.is_some_and(|w| w % 2 != 0) || height.is_some_and(|h| h % 2 != 0),
         rate_cap: None,
         dolby_vision,
+        dolby_vision_dual_layer: dolby_vision && dolby_vision_dual_layer(stream),
+        container_colour: colour_of(stream).is_some()
+            && stream.metadata.color.provenance != scryer_media_types::Provenance::Bitstream,
     };
     if settings.rav1e.is_some() {
         return Err(unsupported("video.rav1e"));
@@ -1650,6 +1701,17 @@ pub fn keeps_dolby_vision(hdr: TranscodeHdr) -> bool {
 
 /// Whether the video stream has Dolby Vision: a configuration record, or
 /// the analysis says so without one.
+/// Whether the source's Dolby Vision is dual layer: profile 7, or a stated
+/// enhancement layer.
+fn dolby_vision_dual_layer(stream: &StreamDetail) -> bool {
+    stream
+        .metadata
+        .hdr
+        .dovi
+        .as_ref()
+        .is_some_and(|dovi| dovi.profile == Some(7) || dovi.enhancement_layer_present == Some(true))
+}
+
 fn has_dolby_vision(stream: &StreamDetail) -> bool {
     stream.metadata.hdr.dovi.is_some() || stream.metadata.hdr.dolby_vision == Some(true)
 }
@@ -2433,6 +2495,7 @@ fn resolve_with(
             // Set whatever the encoder: one that cannot write it refuses
             // the pass rather than dropping it.
             dolby_vision: video.dolby_vision,
+            dolby_vision_dual_layer: video.dolby_vision_dual_layer,
             tuning: crate::transcoding::tuning::for_pass(plan, encoder, choices).settings,
         });
     TranscodePass {
@@ -3006,6 +3069,8 @@ mod tests {
             odd_size: false,
             rate_cap: None,
             dolby_vision: false,
+            dolby_vision_dual_layer: false,
+            container_colour: false,
         }
     }
 
@@ -3487,6 +3552,24 @@ mod tests {
             let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
             assert!(pass.video.as_ref().expect("pass video").dolby_vision);
             assert!(pass.fields_used().contains(&fields::DOLBY_VISION));
+            // Only profile 7 is dual layer, and needs the fixed build.
+            let dual = dovi.0 == 7;
+            assert_eq!(
+                plan.video.as_ref().unwrap().dolby_vision_dual_layer,
+                dual,
+                "{dovi:?}"
+            );
+            assert_eq!(
+                pass.video.as_ref().unwrap().dolby_vision_dual_layer,
+                dual,
+                "{dovi:?}"
+            );
+            assert_eq!(
+                pass.fields_used()
+                    .contains(&fields::DOLBY_VISION_DUAL_LAYER),
+                dual
+            );
+            assert_eq!(FixNeeds::of(&plan).dolby_vision_dual_layer, dual);
         }
         // Profile 8.4 over HLG.
         let plan = planned_with(av1_video(), dolby_vision_stream(18, Some((8, 4)))).unwrap();
@@ -3496,6 +3579,35 @@ mod tests {
         automatic.hdr = TranscodeHdr::Automatic;
         let plan = planned_with(automatic, dolby_vision_stream(16, Some((8, 1)))).unwrap();
         assert!(plan.video.as_ref().unwrap().dolby_vision);
+    }
+
+    #[test]
+    fn colour_only_the_container_carries_is_marked_for_a_relabel() {
+        use scryer_media_types::Provenance;
+        for (provenance, container) in [
+            (Provenance::Bitstream, false),
+            (Provenance::Container, true),
+            (Provenance::Unknown, true),
+        ] {
+            let mut stream = dolby_vision_stream(16, None);
+            stream.metadata.color.provenance = provenance;
+            let plan = planned_with(av1_video(), stream).unwrap();
+            assert_eq!(
+                plan.video.as_ref().unwrap().container_colour,
+                container,
+                "{provenance:?}"
+            );
+            assert_eq!(
+                FixNeeds::of(&plan).container_colour,
+                container,
+                "{provenance:?}"
+            );
+        }
+        // No colour description: nothing to relabel.
+        let mut stream = video_stream(Some(10));
+        stream.metadata.color = Default::default();
+        let plan = planned_with(av1_video(), stream).unwrap();
+        assert!(!plan.video.as_ref().unwrap().container_colour);
     }
 
     #[test]
@@ -3856,7 +3968,8 @@ mod tests {
 
     #[test]
     fn lossy_object_audio_is_copied_with_a_notice_when_every_track_is_converted() {
-        let planned = |object: Option<scryer_media_types::ObjectAudio>, profile_text: Option<&str>| {
+        let planned = |object: Option<scryer_media_types::ObjectAudio>,
+                       profile_text: Option<&str>| {
             let mut settings = crate::transcode_profiles::tests::simple_audio();
             settings.action = TranscodeAudioAction::ConvertEveryTrack;
             let mut track = audio_stream(Some("eng"));
@@ -3894,8 +4007,14 @@ mod tests {
             assert_eq!(planned(None, text), (false, vec![]), "{text:?}");
         }
         // The typed value only counts for the codec that carries it lossily.
-        assert_eq!(lossy_object_audio("truehd", Some(scryer_media_types::ObjectAudio::DolbyAtmos)), None);
-        assert_eq!(lossy_object_audio("dts", Some(scryer_media_types::ObjectAudio::DtsX)), Some("dts_x"));
+        assert_eq!(
+            lossy_object_audio("truehd", Some(scryer_media_types::ObjectAudio::DolbyAtmos)),
+            None
+        );
+        assert_eq!(
+            lossy_object_audio("dts", Some(scryer_media_types::ObjectAudio::DtsX)),
+            Some("dts_x")
+        );
     }
 
     fn opus_rates(tracks: &[PlannedTrack]) -> Vec<u32> {
@@ -4009,6 +4128,8 @@ mod tests {
             odd_size: false,
             rate_cap: None,
             dolby_vision: false,
+            dolby_vision_dual_layer: false,
+            container_colour: false,
         };
         let rate = |source| bitrate_for(&video(source), PlannedEncoder::HevcVaapi, 1);
         // A low-rate source is not given more than it has.
