@@ -2649,13 +2649,11 @@ fn resolve_with(
     encoder: Option<PlannedEncoder>,
     choices: RunChoices,
 ) -> TranscodePass {
-    let video = plan
-        .video
-        .as_ref()
-        .zip(encoder)
-        .map(|(video, encoder)| PassVideo {
+    let video = plan.video.as_ref().zip(encoder).map(|(video, encoder)| {
+        let tuning = crate::transcoding::tuning::for_pass(plan, encoder, choices).settings;
+        PassVideo {
             encoder,
-            rate: rate_for(video, encoder, choices),
+            rate: tuned_rate(rate_for(video, encoder, choices), video.quality, &tuning),
             preset: video
                 .preset
                 .or_else(|| default_preset(encoder, video.effort)),
@@ -2705,8 +2703,9 @@ fn resolve_with(
             // the pass rather than dropping it.
             dolby_vision: video.dolby_vision,
             dolby_vision_dual_layer: video.dolby_vision_dual_layer,
-            tuning: crate::transcoding::tuning::for_pass(plan, encoder, choices).settings,
-        });
+            tuning,
+        }
+    });
     TranscodePass {
         source_format: plan.source_format,
         video,
@@ -2832,6 +2831,31 @@ fn factor(scale: u8, best: u8, worst: u8) -> u8 {
     let steps = u32::from(scale.clamp(1, 10) - 1);
     let span = u32::from(worst - best);
     worst - u8::try_from((span * steps + 4) / 9).unwrap_or(0)
+}
+
+/// x265's animation tune lowers its CRF from the quality scale by 2: at the
+/// same CRF the tune gives anime a file about 15% smaller and about 1 dB
+/// lower in XPSNR, and 2 lower gives about the untuned size at a slightly
+/// higher score. A CRF the profile gives is used as given.
+fn tuned_rate(
+    rate: PassRate,
+    quality: PlannedQuality,
+    tuning: &[crate::transcoding::tuning::TunedSetting],
+) -> PassRate {
+    use crate::transcoding::tuning::{TunedSetting, X265TuneValue};
+    let animation = tuning.contains(&TunedSetting::X265Tune {
+        value: X265TuneValue::Animation,
+    });
+    match rate {
+        PassRate::Crf { value }
+            if animation && !matches!(quality, PlannedQuality::Factor { .. }) =>
+        {
+            PassRate::Crf {
+                value: value.saturating_sub(2),
+            }
+        }
+        rate => rate,
+    }
 }
 
 fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) -> PassRate {
@@ -5870,6 +5894,64 @@ mod tests {
         );
         // Never above the source's own rate.
         assert_eq!(hevc(None, hd, 1_287_545), 1_287_545);
+    }
+
+    /// x265's animation tune runs a quality-scale CRF 2 lower, and the run's
+    /// record names that CRF. A CRF the profile gives is used as given.
+    #[test]
+    fn the_animation_tune_lowers_a_scaled_x265_crf_by_two() {
+        use crate::transcoding::content::{ContentClassification, ContentType};
+        use crate::transcoding::record::{
+            EncoderInput, RecordExecutor, ToolIdentity, TranscodeRecord,
+        };
+        let mut video = crate::transcode_profiles::tests::simple_video();
+        video.format = TranscodeVideoFormat::Hevc;
+        let base = planned_with(video, video_stream(Some(10))).unwrap();
+        let of = |content, quality: Option<PlannedQuality>| {
+            let mut plan = base.clone();
+            plan.content = Some(ContentClassification {
+                content_type: content,
+                evidence: Vec::new(),
+            });
+            if let (Some(quality), Some(video)) = (quality, plan.video.as_mut()) {
+                video.quality = quality;
+            }
+            let pass = resolve_with(&plan, Some(PlannedEncoder::X265), RunChoices::default());
+            let record = TranscodeRecord::of_run(
+                &plan,
+                1,
+                &pass,
+                EncoderInput::run_by_scryer(&pass),
+                ToolIdentity::of(
+                    RecordExecutor::ScryerFfmpeg,
+                    Some(PlannedEncoder::X265),
+                    None,
+                ),
+            );
+            let rate = pass.video.unwrap().rate;
+            assert_eq!(record.choices.rate, Some(rate), "{content:?}");
+            rate
+        };
+        let balanced = factor(6, 16, 30);
+        assert_eq!(
+            of(ContentType::Anime, None),
+            PassRate::Crf {
+                value: balanced - 2
+            }
+        );
+        for content in [
+            ContentType::Animation,
+            ContentType::Action,
+            ContentType::Standard,
+        ] {
+            assert_eq!(
+                of(content, None),
+                PassRate::Crf { value: balanced },
+                "{content:?}"
+            );
+        }
+        let typed = Some(PlannedQuality::Factor { value: 22 });
+        assert_eq!(of(ContentType::Anime, typed), PassRate::Crf { value: 22 });
     }
 
     /// An executor that does not read the variance boost, or whose ffmpeg
