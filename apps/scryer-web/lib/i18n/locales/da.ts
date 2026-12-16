@@ -15773,6 +15773,18 @@ const da: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Foretræk GPU",
   "transcoding.hardware.GPU_ONLY": "Kræv GPU",
   "transcoding.hardware.CPU_ONLY": "Kun CPU",
+  "transcoding.gpu.byContentOnCpu":
+    "Gælder kun, når encodningen kører på CPU'en med SVT-AV1 eller x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Kun en CPU-encodning laver 8-bit output, så en kilde med mere end 8 bit encodes på CPU'en.",
+  "transcoding.gpu.eightBitRefused":
+    "Kun en CPU-encodning laver 8-bit output, så med Kræv GPU afvises en kilde med mere end 8 bit.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU-encodere kan ikke skrive Dolby Vision, så en mediefil med Dolby Vision encodes på CPU'en.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU-encodere kan ikke skrive Dolby Vision, så med Kræv GPU afvises en mediefil med Dolby Vision. Behold HDR, drop Dolby Vision encoder den på en GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "På en GPU er det kun NVIDIA-encodere, der bruger indsats.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Konvertér alle spor",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Tilføj et stereospor",
   "transcoding.audioFormat.OPUS": "Opus",

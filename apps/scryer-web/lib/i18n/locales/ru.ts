@@ -15937,6 +15937,18 @@ const ru: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Предпочитать GPU",
   "transcoding.hardware.GPU_ONLY": "Требовать GPU",
   "transcoding.hardware.CPU_ONLY": "Только CPU",
+  "transcoding.gpu.byContentOnCpu":
+    "Действует, только когда кодирование идёт на CPU, с SVT-AV1 или x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8-битный результат даёт только кодирование на CPU, поэтому источник глубже 8 бит кодируется на CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "8-битный результат даёт только кодирование на CPU, поэтому с параметром «Требовать GPU» источник глубже 8 бит отклоняется.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Кодировщики GPU не умеют записывать Dolby Vision, поэтому медиафайл с Dolby Vision кодируется на CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Кодировщики GPU не умеют записывать Dolby Vision, поэтому с параметром «Требовать GPU» медиафайл с Dolby Vision отклоняется. Вариант «Сохранить HDR, убрать Dolby Vision» кодирует его на GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "На GPU усилие учитывают только кодировщики NVIDIA.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Преобразовать каждую дорожку",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Добавить стереодорожку",
   "transcoding.audioFormat.OPUS": "Opus",

@@ -15844,6 +15844,18 @@ const nl: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "GPU voorkeur",
   "transcoding.hardware.GPU_ONLY": "GPU vereist",
   "transcoding.hardware.CPU_ONLY": "Alleen CPU",
+  "transcoding.gpu.byContentOnCpu":
+    "Geldt alleen als de codering op de CPU draait, met SVT-AV1 of x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Alleen een codering op de CPU maakt 8-bits uitvoer, dus een bron van meer dan 8 bits wordt op de CPU gecodeerd.",
+  "transcoding.gpu.eightBitRefused":
+    "Alleen een codering op de CPU maakt 8-bits uitvoer, dus met GPU vereist wordt een bron van meer dan 8 bits geweigerd.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU-encoders kunnen geen Dolby Vision schrijven, dus een mediabestand met Dolby Vision wordt op de CPU gecodeerd.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU-encoders kunnen geen Dolby Vision schrijven, dus met GPU vereist wordt een mediabestand met Dolby Vision geweigerd. HDR behouden, Dolby Vision verwijderen codeert het op een GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Op een GPU gebruiken alleen NVIDIA-encoders de inspanning.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Elk spoor omzetten",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Stereospoor toevoegen",
   "transcoding.audioFormat.OPUS": "Opus",

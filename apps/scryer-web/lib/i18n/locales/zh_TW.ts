@@ -14223,6 +14223,18 @@ const zh_TW: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "優先使用 GPU",
   "transcoding.hardware.GPU_ONLY": "必須使用 GPU",
   "transcoding.hardware.CPU_ONLY": "僅限 CPU",
+  "transcoding.gpu.byContentOnCpu":
+    "僅在使用 SVT-AV1 或 x265 於 CPU 上編碼時生效。",
+  "transcoding.gpu.eightBitOnCpu":
+    "只有 CPU 編碼能輸出 8 位元，因此高於 8 位元的來源會在 CPU 上編碼。",
+  "transcoding.gpu.eightBitRefused":
+    "只有 CPU 編碼能輸出 8 位元，因此選擇「必須使用 GPU」時，高於 8 位元的來源會遭到拒絕。",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU 編碼器無法寫入 Dolby Vision，因此含 Dolby Vision 的媒體檔案會在 CPU 上編碼。",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU 編碼器無法寫入 Dolby Vision，因此選擇「必須使用 GPU」時，含 Dolby Vision 的媒體檔案會遭到拒絕。選擇「保留 HDR，移除 Dolby Vision」即可在 GPU 上編碼。",
+  "transcoding.gpu.effortNvencOnly":
+    "在 GPU 上，只有 NVIDIA 編碼器會使用編碼強度。",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "轉換每條音軌",
   "transcoding.audioAction.ADD_STEREO_TRACK": "新增立體聲音軌",
   "transcoding.audioFormat.OPUS": "Opus",

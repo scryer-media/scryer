@@ -3,11 +3,15 @@ import test from "node:test";
 
 import type { TranscodeProfile } from "../graphql/transcoding.ts";
 import {
+  TRANSCODE_GPU_RULES,
   audioFormatsFor,
+  choicesOnHardware,
   draftFromTranscodeProfile,
   emptyTranscodeProfileDraft,
+  gpuNoteKey,
   hardwareChoicesFor,
   hdrChoicesFor,
+  offeredOnHardware,
   normalizeTranscodeProfileDraft,
   resolutionsFor,
   transcodeAudioSummary,
@@ -155,18 +159,105 @@ test("encoding in Scryer forces AV1 and drops the hardware choice", () => {
   assert.equal(draft.video.hardware, "PREFER_GPU");
 });
 
-test("a remote worker offers every hardware choice at every level", () => {
-  assert.deepEqual(hardwareChoicesFor("REMOTE_WORKER"), [
+test("a remote worker offers every hardware choice at Intermediate, and Simple is Prefer GPU", () => {
+  assert.deepEqual(hardwareChoicesFor("REMOTE_WORKER", "INTERMEDIATE"), [
     "CPU_ONLY",
     "PREFER_GPU",
     "GPU_ONLY",
   ]);
+  assert.deepEqual(hardwareChoicesFor("REMOTE_WORKER", "SIMPLE"), [
+    "PREFER_GPU",
+  ]);
   const base = emptyTranscodeProfileDraft();
-  const simple = normalizeTranscodeProfileDraft({
+  const intermediate = normalizeTranscodeProfileDraft({
     ...base,
+    level: "INTERMEDIATE",
     video: { ...base.video, hardware: "GPU_ONLY" },
   });
-  assert.equal(simple.video.hardware, "GPU_ONLY");
+  assert.equal(intermediate.video.hardware, "GPU_ONLY");
+  assert.equal(
+    normalizeTranscodeProfileDraft({ ...intermediate, level: "SIMPLE" }).video
+      .hardware,
+    "PREFER_GPU",
+  );
+});
+
+test("Require GPU does not offer what only a CPU encode does", () => {
+  assert.equal(offeredOnHardware("GPU_ONLY", "byContent"), false);
+  assert.equal(offeredOnHardware("PREFER_GPU", "byContent"), true);
+  assert.equal(offeredOnHardware("CPU_ONLY", "byContent"), true);
+  assert.equal(offeredOnHardware("GPU_ONLY", "effort"), true);
+  assert.deepEqual(
+    choicesOnHardware(
+      "GPU_ONLY",
+      "bitDepth",
+      ["TEN", "EIGHT", "SAME_AS_SOURCE"],
+      "TEN",
+    ),
+    ["TEN", "SAME_AS_SOURCE"],
+  );
+  assert.deepEqual(
+    choicesOnHardware(
+      "PREFER_GPU",
+      "bitDepth",
+      ["TEN", "EIGHT", "SAME_AS_SOURCE"],
+      "TEN",
+    ),
+    ["TEN", "EIGHT", "SAME_AS_SOURCE"],
+  );
+  // A profile saved with 8-bit opens showing it.
+  assert.deepEqual(
+    choicesOnHardware(
+      "GPU_ONLY",
+      "bitDepth",
+      ["TEN", "EIGHT", "SAME_AS_SOURCE"],
+      "EIGHT",
+    ),
+    ["TEN", "EIGHT", "SAME_AS_SOURCE"],
+  );
+  // Keeping HDR stays offered: only a Dolby Vision source is refused.
+  assert.deepEqual(
+    choicesOnHardware(
+      "GPU_ONLY",
+      "hdr",
+      ["KEEP", "KEEP_DROP_DOLBY_VISION"],
+      "KEEP_DROP_DOLBY_VISION",
+    ),
+    ["KEEP", "KEEP_DROP_DOLBY_VISION"],
+  );
+});
+
+test("each GPU mode names its note, and CPU only has none", () => {
+  assert.equal(
+    gpuNoteKey("PREFER_GPU", "byContent"),
+    "transcoding.gpu.byContentOnCpu",
+  );
+  assert.equal(gpuNoteKey("GPU_ONLY", "byContent"), null);
+  assert.equal(
+    gpuNoteKey("PREFER_GPU", "bitDepth", "EIGHT"),
+    "transcoding.gpu.eightBitOnCpu",
+  );
+  assert.equal(
+    gpuNoteKey("GPU_ONLY", "bitDepth", "EIGHT"),
+    "transcoding.gpu.eightBitRefused",
+  );
+  assert.equal(gpuNoteKey("GPU_ONLY", "bitDepth", "TEN"), null);
+  assert.equal(
+    gpuNoteKey("PREFER_GPU", "hdr", "KEEP"),
+    "transcoding.gpu.dolbyVisionOnCpu",
+  );
+  assert.equal(
+    gpuNoteKey("GPU_ONLY", "hdr", "KEEP"),
+    "transcoding.gpu.dolbyVisionRefused",
+  );
+  assert.equal(gpuNoteKey("GPU_ONLY", "hdr", "KEEP_DROP_DOLBY_VISION"), null);
+  assert.equal(
+    gpuNoteKey("GPU_ONLY", "effort"),
+    "transcoding.gpu.effortNvencOnly",
+  );
+  for (const rule of TRANSCODE_GPU_RULES) {
+    assert.equal(gpuNoteKey("CPU_ONLY", rule.setting, rule.choice), null);
+  }
 });
 
 test("resolution is a real choice: Simple up to 1080p, Intermediate 2160p", () => {

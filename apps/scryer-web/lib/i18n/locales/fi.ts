@@ -15733,6 +15733,18 @@ const fi: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Suosi GPU:ta",
   "transcoding.hardware.GPU_ONLY": "Vaadi GPU",
   "transcoding.hardware.CPU_ONLY": "Vain CPU",
+  "transcoding.gpu.byContentOnCpu":
+    "Pätee vain, kun koodaus tehdään suorittimella SVT-AV1:llä tai x265:llä.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Vain suorittimella tehty koodaus tuottaa 8-bittistä kuvaa, joten yli 8-bittinen lähde koodataan suorittimella.",
+  "transcoding.gpu.eightBitRefused":
+    "Vain suorittimella tehty koodaus tuottaa 8-bittistä kuvaa, joten Vaadi GPU -asetuksella yli 8-bittinen lähde hylätään.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU-kooderit eivät osaa kirjoittaa Dolby Visionia, joten Dolby Vision -mediatiedosto koodataan suorittimella.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU-kooderit eivät osaa kirjoittaa Dolby Visionia, joten Vaadi GPU -asetuksella Dolby Vision -mediatiedosto hylätään. Säilytä HDR, pudota Dolby Vision koodaa sen GPU:lla.",
+  "transcoding.gpu.effortNvencOnly":
+    "GPU:lla työmäärää käyttävät vain NVIDIA-kooderit.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Muunna jokainen raita",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Lisää stereoraita",
   "transcoding.audioFormat.OPUS": "Opus",

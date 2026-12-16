@@ -15796,6 +15796,18 @@ const sr: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Предност GPU-у",
   "transcoding.hardware.GPU_ONLY": "Захтевај GPU",
   "transcoding.hardware.CPU_ONLY": "Само CPU",
+  "transcoding.gpu.byContentOnCpu":
+    "Важи само када се кодирање ради на CPU-у, са SVT-AV1 или x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8-битни излаз прави само кодирање на CPU-у, па се извор дубљи од 8 бита кодира на CPU-у.",
+  "transcoding.gpu.eightBitRefused":
+    "8-битни излаз прави само кодирање на CPU-у, па се уз Захтевај GPU извор дубљи од 8 бита одбија.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU кодери не могу да упишу Dolby Vision, па се медијска датотека са Dolby Vision кодира на CPU-у.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU кодери не могу да упишу Dolby Vision, па се уз Захтевај GPU медијска датотека са Dolby Vision одбија. Задржи HDR, избаци Dolby Vision је кодира на GPU-у.",
+  "transcoding.gpu.effortNvencOnly":
+    "На GPU-у труд користе само NVIDIA кодери.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Конвертуј сваки запис",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Додај стерео запис",
   "transcoding.audioFormat.OPUS": "Opus",

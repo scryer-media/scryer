@@ -15908,6 +15908,18 @@ const pl: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Preferuj GPU",
   "transcoding.hardware.GPU_ONLY": "Wymagaj GPU",
   "transcoding.hardware.CPU_ONLY": "Tylko CPU",
+  "transcoding.gpu.byContentOnCpu":
+    "Dotyczy tylko kodowania na CPU, za pomocą SVT-AV1 lub x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Wyjście 8-bitowe daje tylko kodowanie na CPU, więc źródło głębsze niż 8 bitów jest kodowane na CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "Wyjście 8-bitowe daje tylko kodowanie na CPU, więc przy opcji Wymagaj GPU źródło głębsze niż 8 bitów jest odrzucane.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Kodery GPU nie potrafią zapisać Dolby Vision, więc plik multimedialny z Dolby Vision jest kodowany na CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Kodery GPU nie potrafią zapisać Dolby Vision, więc przy opcji Wymagaj GPU plik multimedialny z Dolby Vision jest odrzucany. Opcja Zachowaj HDR, pomiń Dolby Vision koduje go na GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Na GPU nakład pracy uwzględniają tylko kodery NVIDIA.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Konwertuj każdą ścieżkę",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Dodaj ścieżkę stereo",
   "transcoding.audioFormat.OPUS": "Opus",

@@ -15381,6 +15381,18 @@ const ko: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "GPU 우선",
   "transcoding.hardware.GPU_ONLY": "GPU 필수",
   "transcoding.hardware.CPU_ONLY": "CPU만",
+  "transcoding.gpu.byContentOnCpu":
+    "SVT-AV1 또는 x265로 CPU에서 인코딩할 때만 적용됩니다.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8비트 출력은 CPU 인코딩으로만 만들 수 있으므로, 8비트보다 깊은 원본은 CPU에서 인코딩됩니다.",
+  "transcoding.gpu.eightBitRefused":
+    "8비트 출력은 CPU 인코딩으로만 만들 수 있으므로, GPU 필수에서는 8비트보다 깊은 원본이 거부됩니다.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU 인코더는 Dolby Vision을 기록할 수 없으므로, Dolby Vision이 있는 미디어 파일은 CPU에서 인코딩됩니다.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU 인코더는 Dolby Vision을 기록할 수 없으므로, GPU 필수에서는 Dolby Vision이 있는 미디어 파일이 거부됩니다. HDR 유지, Dolby Vision 제거를 선택하면 GPU에서 인코딩됩니다.",
+  "transcoding.gpu.effortNvencOnly":
+    "GPU에서는 NVIDIA 인코더만 처리 강도를 사용합니다.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "모든 트랙 변환",
   "transcoding.audioAction.ADD_STEREO_TRACK": "스테레오 트랙 추가",
   "transcoding.audioFormat.OPUS": "Opus",

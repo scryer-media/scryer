@@ -15818,6 +15818,18 @@ const uk: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Надавати перевагу GPU",
   "transcoding.hardware.GPU_ONLY": "Вимагати GPU",
   "transcoding.hardware.CPU_ONLY": "Лише CPU",
+  "transcoding.gpu.byContentOnCpu":
+    "Діє, лише коли кодування йде на CPU, з SVT-AV1 або x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8-бітний результат дає лише кодування на CPU, тому джерело глибше за 8 біт кодується на CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "8-бітний результат дає лише кодування на CPU, тому з параметром «Вимагати GPU» джерело глибше за 8 біт відхиляється.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Кодувальники GPU не вміють записувати Dolby Vision, тому медіафайл із Dolby Vision кодується на CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Кодувальники GPU не вміють записувати Dolby Vision, тому з параметром «Вимагати GPU» медіафайл із Dolby Vision відхиляється. Варіант «Зберегти HDR, відкинути Dolby Vision» кодує його на GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "На GPU зусилля враховують лише кодувальники NVIDIA.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Конвертувати кожну доріжку",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Додати стереодоріжку",
   "transcoding.audioFormat.OPUS": "Opus",

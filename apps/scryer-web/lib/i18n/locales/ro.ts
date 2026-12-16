@@ -16090,6 +16090,18 @@ const ro: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Preferă GPU",
   "transcoding.hardware.GPU_ONLY": "Necesită GPU",
   "transcoding.hardware.CPU_ONLY": "Doar CPU",
+  "transcoding.gpu.byContentOnCpu":
+    "Se aplică doar când codarea rulează pe CPU, cu SVT-AV1 sau x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Doar o codare pe CPU produce ieșire pe 8 biți, așa că o sursă cu mai mult de 8 biți este codată pe CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "Doar o codare pe CPU produce ieșire pe 8 biți, așa că, cu Necesită GPU, o sursă cu mai mult de 8 biți este refuzată.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Codificatoarele GPU nu pot scrie Dolby Vision, așa că un fișier media cu Dolby Vision este codat pe CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Codificatoarele GPU nu pot scrie Dolby Vision, așa că, cu Necesită GPU, un fișier media cu Dolby Vision este refuzat. Păstrează HDR, renunță la Dolby Vision îl codează pe un GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Pe un GPU, doar codificatoarele NVIDIA folosesc efortul.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Convertește fiecare pistă",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Adaugă o pistă stereo",
   "transcoding.audioFormat.OPUS": "Opus",

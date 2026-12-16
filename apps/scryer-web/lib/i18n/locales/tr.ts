@@ -15529,6 +15529,18 @@ const tr: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "GPU'yu tercih et",
   "transcoding.hardware.GPU_ONLY": "GPU gerektir",
   "transcoding.hardware.CPU_ONLY": "Yalnızca CPU",
+  "transcoding.gpu.byContentOnCpu":
+    "Yalnızca kodlama CPU'da, SVT-AV1 ya da x265 ile yapıldığında geçerlidir.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8 bit çıktıyı yalnızca CPU'da kodlama üretir, bu yüzden 8 bitten derin bir kaynak CPU'da kodlanır.",
+  "transcoding.gpu.eightBitRefused":
+    "8 bit çıktıyı yalnızca CPU'da kodlama üretir, bu yüzden GPU gerektir seçiliyken 8 bitten derin bir kaynak reddedilir.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU kodlayıcıları Dolby Vision yazamaz, bu yüzden Dolby Vision içeren bir medya dosyası CPU'da kodlanır.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU kodlayıcıları Dolby Vision yazamaz, bu yüzden GPU gerektir seçiliyken Dolby Vision içeren bir medya dosyası reddedilir. HDR'yi koru, Dolby Vision'ı at seçeneği onu GPU'da kodlar.",
+  "transcoding.gpu.effortNvencOnly":
+    "GPU'da eforu yalnızca NVIDIA kodlayıcıları kullanır.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Her parçayı dönüştür",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Bir stereo parça ekle",
   "transcoding.audioFormat.OPUS": "Opus",

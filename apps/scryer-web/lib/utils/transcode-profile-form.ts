@@ -152,16 +152,115 @@ export function audioFormatsFor(
 }
 
 /**
- * The hardware choices an encoder offers; encoding in Scryer has none. A
- * remote worker offers all three at Simple and Intermediate: with Prefer GPU
- * the form offers the GPU's settings and the encode falls back to the CPU.
+ * The hardware choices to offer. Encoding in Scryer has none, and Simple is
+ * always Prefer GPU; a remote worker at Intermediate offers all three.
  */
 export function hardwareChoicesFor(
   encoder: TranscodeEncoder,
+  level: TranscodeLevel,
 ): readonly TranscodeHardware[] {
-  return encoder === "IN_SCRYER"
+  return encoder === "IN_SCRYER" || level === "SIMPLE"
     ? ["PREFER_GPU"]
     : ["CPU_ONLY", "PREFER_GPU", "GPU_ONLY"];
+}
+
+/** A video setting whose effect depends on whether the encode is on a GPU. */
+export type TranscodeGpuSetting = "byContent" | "bitDepth" | "hdr" | "effort";
+
+/**
+ * How a GPU encode treats one setting, or one choice of it, and the note its
+ * tooltip carries in each GPU mode (`null` for none). With Require GPU a
+ * setting the encode ignores or refuses is not offered.
+ */
+export type TranscodeGpuRule = {
+  setting: TranscodeGpuSetting;
+  /** The one choice the rule is about, or `null` for the whole setting. */
+  choice: string | null;
+  preferGpu: string;
+  requireGpu: { offered: boolean; note: string | null };
+};
+
+/**
+ * What the planner does differently on a GPU. Only the software encoders
+ * (SVT-AV1, libaom, x265) make 8-bit output or write Dolby Vision, only
+ * SVT-AV1 and x265 are tuned by content type, and of the hardware encoders
+ * only NVENC is given a speed by effort.
+ */
+export const TRANSCODE_GPU_RULES: readonly TranscodeGpuRule[] = [
+  {
+    setting: "byContent",
+    choice: null,
+    preferGpu: "transcoding.gpu.byContentOnCpu",
+    requireGpu: { offered: false, note: null },
+  },
+  {
+    setting: "bitDepth",
+    choice: "EIGHT",
+    preferGpu: "transcoding.gpu.eightBitOnCpu",
+    requireGpu: { offered: false, note: "transcoding.gpu.eightBitRefused" },
+  },
+  {
+    setting: "hdr",
+    choice: "KEEP",
+    preferGpu: "transcoding.gpu.dolbyVisionOnCpu",
+    requireGpu: { offered: true, note: "transcoding.gpu.dolbyVisionRefused" },
+  },
+  {
+    setting: "effort",
+    choice: null,
+    preferGpu: "transcoding.gpu.effortNvencOnly",
+    requireGpu: { offered: true, note: "transcoding.gpu.effortNvencOnly" },
+  },
+];
+
+function gpuRule(
+  setting: TranscodeGpuSetting,
+  choice: string | null,
+): TranscodeGpuRule | undefined {
+  return TRANSCODE_GPU_RULES.find(
+    (rule) => rule.setting === setting && rule.choice === choice,
+  );
+}
+
+/** Whether the form offers a setting, or one choice of it, with this hardware. */
+export function offeredOnHardware(
+  hardware: TranscodeHardware,
+  setting: TranscodeGpuSetting,
+  choice: string | null = null,
+): boolean {
+  if (hardware !== "GPU_ONLY") return true;
+  return gpuRule(setting, choice)?.requireGpu.offered ?? true;
+}
+
+/**
+ * The choices of a setting to offer with this hardware. The choice the
+ * profile holds stays offered, so a saved profile opens showing it.
+ */
+export function choicesOnHardware<T extends string>(
+  hardware: TranscodeHardware,
+  setting: TranscodeGpuSetting,
+  choices: readonly T[],
+  current: T,
+): readonly T[] {
+  return choices.filter(
+    (choice) =>
+      choice === current || offeredOnHardware(hardware, setting, choice),
+  );
+}
+
+/**
+ * The translation key of the note a setting, or one choice of it, carries
+ * with this hardware; `null` when it works the same on any encoder.
+ */
+export function gpuNoteKey(
+  hardware: TranscodeHardware,
+  setting: TranscodeGpuSetting,
+  choice: string | null = null,
+): string | null {
+  if (hardware === "CPU_ONLY") return null;
+  const rule = gpuRule(setting, choice);
+  if (rule === undefined) return null;
+  return hardware === "PREFER_GPU" ? rule.preferGpu : rule.requireGpu.note;
 }
 
 export type VideoDraft = {
@@ -316,7 +415,7 @@ export function normalizeTranscodeProfileDraft(
     format: pick(draft.video.format, videoFormatsFor(encoder)),
     resolution: pick(draft.video.resolution, resolutionsFor(level)),
     hdr: pick(draft.video.hdr, hdrChoicesFor(level, draft.video.hdr)),
-    hardware: pick(draft.video.hardware, hardwareChoicesFor(encoder)),
+    hardware: pick(draft.video.hardware, hardwareChoicesFor(encoder, level)),
     bitDepth: simple ? "TEN" : draft.video.bitDepth,
     effort: simple ? "SLOW" : draft.video.effort,
     byContent: simple || draft.video.byContent,

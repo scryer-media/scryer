@@ -15802,6 +15802,18 @@ const hu: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "GPU előnyben",
   "transcoding.hardware.GPU_ONLY": "GPU szükséges",
   "transcoding.hardware.CPU_ONLY": "Csak CPU",
+  "transcoding.gpu.byContentOnCpu":
+    "Csak akkor érvényes, ha a kódolás CPU-n fut, SVT-AV1-gyel vagy x265-tel.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8 bites kimenetet csak a CPU-s kódolás ad, ezért a 8 bitnél mélyebb forrás CPU-n kódolódik.",
+  "transcoding.gpu.eightBitRefused":
+    "8 bites kimenetet csak a CPU-s kódolás ad, ezért a GPU szükséges beállítással a 8 bitnél mélyebb forrás elutasításra kerül.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "A GPU-s kódolók nem tudnak Dolby Visiont írni, ezért a Dolby Visiont tartalmazó médiafájl CPU-n kódolódik.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "A GPU-s kódolók nem tudnak Dolby Visiont írni, ezért a GPU szükséges beállítással a Dolby Visiont tartalmazó médiafájl elutasításra kerül. A HDR megtartása, Dolby Vision elhagyása beállítás GPU-n kódolja.",
+  "transcoding.gpu.effortNvencOnly":
+    "GPU-n csak az NVIDIA kódolók veszik figyelembe a ráfordítást.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Minden sáv konvertálása",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Sztereó sáv hozzáadása",
   "transcoding.audioFormat.OPUS": "Opus",

@@ -16126,6 +16126,18 @@ const el: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Προτίμηση GPU",
   "transcoding.hardware.GPU_ONLY": "Απαίτηση GPU",
   "transcoding.hardware.CPU_ONLY": "Μόνο CPU",
+  "transcoding.gpu.byContentOnCpu":
+    "Ισχύει μόνο όταν η κωδικοποίηση γίνεται στη CPU, με SVT-AV1 ή x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Έξοδο 8-bit δίνει μόνο η κωδικοποίηση στη CPU, οπότε μια πηγή με βάθος πάνω από 8 bit κωδικοποιείται στη CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "Έξοδο 8-bit δίνει μόνο η κωδικοποίηση στη CPU, οπότε με την Απαίτηση GPU μια πηγή με βάθος πάνω από 8 bit απορρίπτεται.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Οι κωδικοποιητές GPU δεν μπορούν να γράψουν Dolby Vision, οπότε ένα αρχείο πολυμέσων με Dolby Vision κωδικοποιείται στη CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Οι κωδικοποιητές GPU δεν μπορούν να γράψουν Dolby Vision, οπότε με την Απαίτηση GPU ένα αρχείο πολυμέσων με Dolby Vision απορρίπτεται. Η επιλογή Διατήρηση HDR, χωρίς Dolby Vision το κωδικοποιεί σε GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Σε GPU, την προσπάθεια τη χρησιμοποιούν μόνο οι κωδικοποιητές NVIDIA.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Μετατροπή κάθε κομματιού",
   "transcoding.audioAction.ADD_STEREO_TRACK":
     "Προσθήκη στερεοφωνικού κομματιού",
