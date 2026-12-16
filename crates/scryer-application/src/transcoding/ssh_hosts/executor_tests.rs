@@ -90,6 +90,7 @@ fn host(proxy_id: &str, ffmpeg_path: &str, scratch_dir: &str) -> TranscodeSshHos
         name: "Synthetic host".to_string(),
         proxy_config_id: proxy_id.to_string(),
         ffmpeg_path: ffmpeg_path.to_string(),
+        worker_path: String::new(),
         scratch_dir: scratch_dir.to_string(),
         is_enabled: true,
         created_at: now,

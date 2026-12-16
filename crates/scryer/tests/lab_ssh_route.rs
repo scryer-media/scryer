@@ -873,6 +873,7 @@ fn ssh_route_lab() {
                 name: "Lab host".to_string(),
                 proxy_config_id: proxy.id.clone(),
                 ffmpeg_path: Some(format!("{}/ffmpeg", cfg.remote_dir)),
+                worker_path: format!("{}/scryer-transcode-worker", cfg.remote_dir),
                 scratch_dir: format!("{}/scratch", cfg.remote_dir),
                 is_enabled: true,
             },

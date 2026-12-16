@@ -3794,6 +3794,7 @@ mod ssh_hosts {
                 name: format!("Synthetic {name}"),
                 proxy_config_id: ledger.0.clone(),
                 ffmpeg_path: ffmpeg.to_string_lossy().into_owned(),
+                worker_path: String::new(),
                 scratch_dir: host_scratch.to_string_lossy().into_owned(),
                 is_enabled: true,
                 created_at: now,
@@ -8166,6 +8167,7 @@ async fn a_disabled_instance_refuses_what_starts_or_sets_up_transcoding() {
         name: "Synthetic host".to_string(),
         proxy_config_id: "synthetic-proxy".to_string(),
         ffmpeg_path: None,
+        worker_path: "/synthetic/scryer-transcode-worker".to_string(),
         scratch_dir: "/synthetic-scratch".to_string(),
         is_enabled: true,
     };

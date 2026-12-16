@@ -230,6 +230,8 @@ pub struct TranscodeQueue {
     waiting_changed: tokio::sync::watch::Sender<u64>,
     /// The SSH hosts' runs, holds and probes.
     pub(crate) ssh: crate::transcoding::ssh_hosts::dispatch::SshRuns,
+    /// The workers Scryer starts itself and keeps running.
+    pub(crate) started: crate::transcoding::started_workers::StartedWorkers,
     /// The local ffmpeg's run, hold and probe.
     pub(crate) local: crate::transcoding::local_ffmpeg::LocalRuns,
     /// Set by a clean shutdown: from then on no job starts and no join
@@ -3391,8 +3393,12 @@ impl AppUseCase {
             let stop = stop.child_token();
             tokio::spawn(async move { app.run_transcode_source_watch(stop).await })
         };
+        if let Err(error) = self.reconcile_ssh_workers().await {
+            warn!(error = %error, "could not start the SSH hosts' transcode workers");
+        }
         self.run_transcode_dispatch_loop(stop).await;
         watch.abort();
+        self.stop_started_workers().await;
     }
 
     async fn run_transcode_dispatch_loop(&self, stop: CancellationToken) {

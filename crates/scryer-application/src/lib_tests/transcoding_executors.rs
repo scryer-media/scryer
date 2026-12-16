@@ -173,6 +173,7 @@ fn host_input(name: &str, proxy: &str) -> TranscodeSshHostInput {
         name: name.to_string(),
         proxy_config_id: proxy.to_string(),
         ffmpeg_path: None,
+        worker_path: "/opt/synthetic/scryer-transcode-worker".to_string(),
         scratch_dir: "/var/tmp/scryer-scratch/".to_string(),
         is_enabled: true,
     }

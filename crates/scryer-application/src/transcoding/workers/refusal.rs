@@ -11,6 +11,9 @@ pub const NAME_REQUIRED: &str = "TRANSCODE_WORKER_NAME_REQUIRED";
 pub const NAME_TOO_LONG: &str = "TRANSCODE_WORKER_NAME_TOO_LONG";
 /// Another worker already has this name.
 pub const NAME_TAKEN: &str = "TRANSCODE_WORKER_NAME_TAKEN";
+/// The name is one Scryer keeps for a worker it starts itself: it holds a
+/// colon, or is `local`.
+pub const NAME_RESERVED: &str = "TRANSCODE_WORKER_NAME_RESERVED";
 /// No worker has the given id.
 pub const NOT_FOUND: &str = "TRANSCODE_WORKER_NOT_FOUND";
 /// As many workers are registered as an instance may hold.
@@ -31,6 +34,7 @@ pub const ALL: &[&str] = &[
     NAME_REQUIRED,
     NAME_TOO_LONG,
     NAME_TAKEN,
+    NAME_RESERVED,
     NOT_FOUND,
     LIMIT_REACHED,
     ALREADY_REVOKED,

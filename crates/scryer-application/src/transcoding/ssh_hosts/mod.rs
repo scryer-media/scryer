@@ -19,6 +19,7 @@ pub mod readiness;
 pub mod refusal;
 pub mod remote_ffmpeg;
 pub mod run;
+pub mod session;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -49,6 +50,9 @@ pub struct TranscodeSshHost {
     /// The ffmpeg to run: a bare program name found on the host's `PATH`, or
     /// an absolute path.
     pub ffmpeg_path: String,
+    /// The absolute path of the host's `scryer-transcode-worker`; empty for
+    /// a host saved before it was asked for, which runs nothing.
+    pub worker_path: String,
     /// The folder on the host a pass writes its output to before Scryer
     /// takes it.
     pub scratch_dir: String,
@@ -77,6 +81,8 @@ pub struct TranscodeSshHostInput {
     pub proxy_config_id: String,
     /// `None` or blank runs [`DEFAULT_FFMPEG_PATH`].
     pub ffmpeg_path: Option<String>,
+    /// The absolute path of the host's `scryer-transcode-worker`.
+    pub worker_path: String,
     pub scratch_dir: String,
     pub is_enabled: bool,
 }
@@ -150,6 +156,38 @@ pub fn checked_ffmpeg_path(path: Option<&str>) -> AppResult<String> {
         return Ok(path.to_string());
     }
     Err(invalid())
+}
+
+/// The worker path as stored: an absolute POSIX or Windows path, written in
+/// its own style. It is the first word of the command the host runs, so it
+/// may not start with `-` or hold a control character.
+pub fn checked_worker_path(path: &str) -> AppResult<String> {
+    let path = path.trim();
+    if path.is_empty() {
+        return Err(AppError::validation_refused(
+            refusal::WORKER_PATH_REQUIRED,
+            "An SSH transcode host needs the path of its scryer-transcode-worker.",
+        ));
+    }
+    let invalid = || {
+        AppError::validation_refused_with_facts(
+            refusal::WORKER_PATH_INVALID,
+            "The worker path must be an absolute path on the host.",
+            vec![RefusalFact::new(
+                refusal::MAX_PATH_CHARS_FACT,
+                MAX_FFMPEG_PATH_CHARS.to_string(),
+            )],
+        )
+    };
+    if path.chars().count() > MAX_FFMPEG_PATH_CHARS
+        || path.starts_with('-')
+        || path.chars().any(char::is_control)
+    {
+        return Err(invalid());
+    }
+    AbsolutePath::parse(path)
+        .map(|path| path.render())
+        .map_err(|_| invalid())
 }
 
 /// The scratch folder as stored: an absolute POSIX or Windows path, written
@@ -402,6 +440,7 @@ impl AppUseCase {
         self.ensure_transcoding_allowed()?;
         let name = checked_name(&input.name)?;
         let ffmpeg_path = checked_ffmpeg_path(input.ffmpeg_path.as_deref())?;
+        let worker_path = checked_worker_path(&input.worker_path)?;
         let scratch_dir = checked_scratch_dir(&input.scratch_dir)?;
         let proxy_config_id = input.proxy_config_id.trim().to_string();
         let now = Utc::now();
@@ -410,6 +449,7 @@ impl AppUseCase {
             name,
             proxy_config_id,
             ffmpeg_path,
+            worker_path,
             scratch_dir,
             is_enabled: input.is_enabled,
             created_at: now,
@@ -431,6 +471,7 @@ impl AppUseCase {
             .await?;
         drop(proxy_assignment);
         info!(ssh_host_id = %host.id, "registered an SSH transcode host");
+        self.reconcile_ssh_workers_after_change().await;
         // The dispatcher acts on host changes at its next pass: wake it.
         self.ring_transcode_queue();
         self.transcode_ssh_host_view(host).await
@@ -447,6 +488,7 @@ impl AppUseCase {
         self.ensure_transcoding_allowed()?;
         let name = checked_name(&input.name)?;
         let ffmpeg_path = checked_ffmpeg_path(input.ffmpeg_path.as_deref())?;
+        let worker_path = checked_worker_path(&input.worker_path)?;
         let scratch_dir = checked_scratch_dir(&input.scratch_dir)?;
         let proxy_config_id = input.proxy_config_id.trim().to_string();
         let proxy_assignment = self
@@ -462,6 +504,7 @@ impl AppUseCase {
             name,
             proxy_config_id,
             ffmpeg_path,
+            worker_path,
             scratch_dir,
             is_enabled: input.is_enabled,
             updated_at: Utc::now(),
@@ -473,6 +516,7 @@ impl AppUseCase {
             .update_ssh_host(host.clone())
             .await?;
         drop(proxy_assignment);
+        self.reconcile_ssh_workers_after_change().await;
         self.ring_transcode_queue();
         self.transcode_ssh_host_view(host).await
     }
@@ -507,6 +551,7 @@ impl AppUseCase {
             .set_ssh_host_enabled(id, enabled, now)
             .await?;
         drop(proxy_assignment);
+        self.reconcile_ssh_workers_after_change().await;
         // A host turned off gives its running job back at the next pass.
         self.ring_transcode_queue();
         host.is_enabled = enabled;
@@ -523,8 +568,7 @@ impl AppUseCase {
             .remove_ssh_host(id)
             .await?;
         // The host's worker goes with it.
-        self.remove_started_worker(&crate::transcoding::ssh_hosts::dispatch::executor_id(id))
-            .await?;
+        self.remove_ssh_worker_after_host_removed(id);
         info!(ssh_host_id = %id, "removed an SSH transcode host");
         self.ring_transcode_queue();
         Ok(())

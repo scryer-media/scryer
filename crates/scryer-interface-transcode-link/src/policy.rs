@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use scryer_application::AppUseCase;
-use scryer_application::transcoding::started_workers::StartedWorker;
+use scryer_application::transcoding::started_workers::{StartedWorker, is_started_worker_id};
 use scryer_application::transcoding::workers::{WorkerEnrolOutcome, WorkerEnrolment};
 use scryer_transcode_link::ErrorKind;
 use scryer_transcode_link::handshake::{ServerPolicy, WorkerRecord};
@@ -24,14 +24,27 @@ pub struct LinkPolicy {
     app: AppUseCase,
     registry: Arc<Registry>,
     gates: HelloGates,
+    /// Whether a worker Scryer started may be served. Only on the stream
+    /// Scryer started it on: a worker that dialled in never is one, so a
+    /// started worker's record is never served twice.
+    serves_started: bool,
 }
 
 impl LinkPolicy {
+    /// The policy for workers that dial in.
     pub fn new(app: AppUseCase, registry: Arc<Registry>) -> Self {
         Self {
             app,
             registry,
             gates: HelloGates::default(),
+            serves_started: false,
+        }
+    }
+
+    fn for_started(app: AppUseCase, registry: Arc<Registry>) -> Self {
+        Self {
+            serves_started: true,
+            ..Self::new(app, registry)
         }
     }
 }
@@ -67,6 +80,10 @@ impl ServerPolicy for LinkPolicy {
         let Some(worker) = worker else {
             return WorkerRecord::Unknown;
         };
+        if is_started_worker_id(&worker.id) && !self.serves_started {
+            warn!(worker_id = %worker.id, "a worker that dialled in presented the key of a worker Scryer starts");
+            return WorkerRecord::Unknown;
+        }
         let public = worker
             .public_key
             .as_deref()
@@ -119,7 +136,9 @@ impl ServerPolicy for LinkPolicy {
             WorkerEnrolOutcome::TokenUsed => return Err(ErrorKind::TokenUsed),
             WorkerEnrolOutcome::TokenExpired => return Err(ErrorKind::TokenExpired),
         };
-        if self.registry.is_ended(&worker_id) {
+        if self.registry.is_ended(&worker_id)
+            || (is_started_worker_id(&worker_id) && !self.serves_started)
+        {
             return Err(ErrorKind::TokenUnknown);
         }
         let name = match wait(self.app.transcode_worker_by_key(&fingerprint)) {
@@ -145,7 +164,7 @@ pub struct StartedPolicy {
 impl StartedPolicy {
     pub fn new(app: AppUseCase, registry: Arc<Registry>, seat: StartedWorker) -> Self {
         Self {
-            inner: LinkPolicy::new(app, registry),
+            inner: LinkPolicy::for_started(app, registry),
             seat,
         }
     }

@@ -27,6 +27,11 @@ pub const PROXY_DISABLED: &str = "TRANSCODE_SSH_HOST_PROXY_DISABLED";
 /// The ffmpeg path is empty, too long, holds a control character, or is
 /// neither a bare program name nor an absolute path.
 pub const FFMPEG_PATH_INVALID: &str = "TRANSCODE_SSH_HOST_FFMPEG_PATH_INVALID";
+/// No worker path was given.
+pub const WORKER_PATH_REQUIRED: &str = "TRANSCODE_SSH_HOST_WORKER_PATH_REQUIRED";
+/// The worker path is too long, starts with `-`, holds a control
+/// character, or is not an absolute path.
+pub const WORKER_PATH_INVALID: &str = "TRANSCODE_SSH_HOST_WORKER_PATH_INVALID";
 /// No scratch folder was given.
 pub const SCRATCH_DIR_REQUIRED: &str = "TRANSCODE_SSH_HOST_SCRATCH_DIR_REQUIRED";
 /// The scratch folder is too long or is not an absolute path.
@@ -137,6 +142,8 @@ pub const READINESS_NOT_CHECKED: &str = "TRANSCODE_SSH_HOST_READINESS_NOT_CHECKE
 
 /// Every reason owned by SSH transcode hosts.
 pub const ALL: &[&str] = &[
+    WORKER_PATH_REQUIRED,
+    WORKER_PATH_INVALID,
     NAME_REQUIRED,
     NAME_TOO_LONG,
     NAME_TAKEN,

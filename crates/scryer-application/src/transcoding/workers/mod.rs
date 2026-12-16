@@ -451,6 +451,14 @@ fn checked_name(name: &str) -> AppResult<String> {
             format!("A transcode worker's name is at most {MAX_NAME_CHARS} characters."),
         ));
     }
+    // A worker Scryer starts is named after its executor id; names are
+    // unique ignoring case, so none of those may be taken.
+    if is_started_worker_id(&name.to_lowercase()) {
+        return Err(AppError::validation_refused(
+            refusal::NAME_RESERVED,
+            "A transcode worker's name may not hold a colon or be \"local\".",
+        ));
+    }
     Ok(name)
 }
 

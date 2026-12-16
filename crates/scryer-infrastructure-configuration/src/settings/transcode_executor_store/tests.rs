@@ -63,6 +63,7 @@ fn host(id: &str, name: &str, proxy: &str, enabled: bool) -> TranscodeSshHost {
         name: name.to_string(),
         proxy_config_id: proxy.to_string(),
         ffmpeg_path: "ffmpeg".to_string(),
+        worker_path: "/opt/synthetic/scryer-transcode-worker".to_string(),
         scratch_dir: "/var/tmp/scratch".to_string(),
         is_enabled: enabled,
         created_at: at,

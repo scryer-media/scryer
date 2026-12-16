@@ -355,6 +355,9 @@ pub struct TranscodeSshHostPayload {
     /// The ffmpeg the host runs: a program name on its PATH, or an absolute
     /// path.
     ffmpeg_path: String,
+    /// The absolute path of `scryer-transcode-worker` on the host; empty for
+    /// a host saved before it was asked for, which runs nothing.
+    worker_path: String,
     /// The folder on the host a pass writes its output to.
     scratch_dir: String,
     /// Whether jobs may run on the host.
@@ -449,6 +452,7 @@ impl From<TranscodeSshHostView> for TranscodeSshHostPayload {
             proxy_name: view.proxy_name,
             proxy_enabled: view.proxy_enabled,
             ffmpeg_path: host.ffmpeg_path,
+            worker_path: host.worker_path,
             scratch_dir: host.scratch_dir,
             is_enabled: host.is_enabled,
             created_at: host.created_at,
@@ -470,6 +474,8 @@ pub struct TranscodeSshHostSettingsInput {
     /// A program name on the host's PATH, or an absolute path; `ffmpeg` when
     /// omitted or blank.
     ffmpeg_path: Option<String>,
+    /// The absolute path of `scryer-transcode-worker` on the host.
+    worker_path: String,
     /// An absolute folder on the host.
     scratch_dir: String,
     /// Whether jobs may run on the host.
@@ -482,6 +488,7 @@ impl From<TranscodeSshHostSettingsInput> for TranscodeSshHostInput {
             name: input.name,
             proxy_config_id: input.proxy_config_id.to_string(),
             ffmpeg_path: input.ffmpeg_path,
+            worker_path: input.worker_path,
             scratch_dir: input.scratch_dir,
             is_enabled: input.is_enabled,
         }

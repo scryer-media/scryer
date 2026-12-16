@@ -14,6 +14,7 @@ use scryer_infrastructure_crypto::EncryptionKey;
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
 use crate::settings::crypto::{current_encryption_key, decrypt_value, encrypt_value};
+use scryer_application::transcoding::started_workers::is_started_worker_id;
 
 /// How the link identity seed is named in encryption errors.
 const LINK_SEED_LABEL: &str = "transcode link identity";
@@ -113,7 +114,8 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
                 .map(|row| row.i64("workers"))
                 .transpose()?
                 .unwrap_or(0);
-                if count.max(0) as usize >= MAX_WORKERS {
+                // A worker Scryer starts counts against its own kind's limit.
+                if !is_started_worker_id(&worker.id) && count.max(0) as usize >= MAX_WORKERS {
                     return Err(limit_reached());
                 }
                 ensure_unique_name(SqlExec::Tx(tx), &worker.name, &worker.id).await?;

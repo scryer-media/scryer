@@ -14,7 +14,7 @@ use scryer_application::transcoding::workers::capabilities::WorkerCapabilities;
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
-const SSH_HOST_COLUMNS: &str = "id, name, proxy_config_id, ffmpeg_path, scratch_dir, is_enabled, created_at, updated_at, cpu_threads";
+const SSH_HOST_COLUMNS: &str = "id, name, proxy_config_id, ffmpeg_path, scratch_dir, is_enabled, created_at, updated_at, cpu_threads, worker_path";
 
 /// Host ids read per statement; [`MAX_SSH_HOSTS`] fits in one.
 const PROBE_READ_CHUNK: usize = 500;
@@ -81,7 +81,7 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
                     SqlExec::Tx(tx),
                     &format!(
                         "INSERT INTO transcode_ssh_hosts ({SSH_HOST_COLUMNS})
-                         VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}})"
+                         VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}})"
                     ),
                     &[
                         SqlArg::Text(host.id),
@@ -93,6 +93,7 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
                         SqlArg::Timestamp(host.created_at),
                         SqlArg::Timestamp(host.updated_at),
                         SqlArg::OptI32(host.cpu_threads.stored().map(i32::from)),
+                        SqlArg::Text(host.worker_path),
                     ],
                 )
                 .await?;
@@ -111,7 +112,7 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
                     SqlExec::Tx(tx),
                     "UPDATE transcode_ssh_hosts
                      SET name = {}, proxy_config_id = {}, ffmpeg_path = {}, scratch_dir = {},
-                         is_enabled = {}, updated_at = {}
+                         is_enabled = {}, updated_at = {}, worker_path = {}
                      WHERE id = {}",
                     &[
                         SqlArg::Text(host.name),
@@ -120,6 +121,7 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
                         SqlArg::Text(host.scratch_dir),
                         SqlArg::Bool(host.is_enabled),
                         SqlArg::Timestamp(host.updated_at),
+                        SqlArg::Text(host.worker_path),
                         SqlArg::Text(host.id.clone()),
                     ],
                 )
@@ -467,6 +469,7 @@ fn row_to_ssh_host(row: &SqlRow) -> AppResult<TranscodeSshHost> {
         name: row.text("name")?,
         proxy_config_id: row.text("proxy_config_id")?,
         ffmpeg_path: row.text("ffmpeg_path")?,
+        worker_path: row.text("worker_path")?,
         scratch_dir: row.text("scratch_dir")?,
         is_enabled: row.bool("is_enabled")?,
         created_at: row.timestamp("created_at")?,
