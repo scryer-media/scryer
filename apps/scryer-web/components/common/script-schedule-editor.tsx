@@ -370,17 +370,20 @@ export function WeekdayToggles({
   days,
   onChange,
   disabled,
+  hideLabel = false,
 }: {
   idPrefix: string;
   days: ScheduleWeekdayValue[];
   onChange: (days: ScheduleWeekdayValue[]) => void;
   disabled?: boolean;
+  /** Keep the "Days" label for screen readers only, as under a "Days" column. */
+  hideLabel?: boolean;
 }) {
   const t = useTranslate();
   const labelId = selectorId(idPrefix, "days-label");
   return (
-    <div className="min-w-0 space-y-1.5">
-      <div className="flex h-5 items-center">
+    <div className={hideLabel ? "min-w-0" : "min-w-0 space-y-1.5"}>
+      <div className={hideLabel ? "sr-only" : "flex h-5 items-center"}>
         <Label id={labelId} className="block">
           {t("script.schedule.days")}
         </Label>

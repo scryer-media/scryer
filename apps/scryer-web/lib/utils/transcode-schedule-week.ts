@@ -1,0 +1,92 @@
+import {
+  SCHEDULE_WEEKDAYS,
+  type ScheduleWeekdayValue,
+} from "../types/scripts.ts";
+
+/** One window's stretch of one day, in minutes from midnight; end is exclusive. */
+export type DaySegment = { start: number; end: number };
+
+/** The windows a schedule's week chart draws: start and end as `HH:MM`. */
+export type WeekWindow = {
+  days: readonly ScheduleWeekdayValue[];
+  startLocal: string;
+  endLocal: string;
+};
+
+const DAY_MINUTES = 24 * 60;
+
+function minutesOf(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})/.exec(value);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}
+
+/**
+ * The stretches of each weekday the windows cover, for the schedule's week
+ * chart. A window whose end is not after its start runs past midnight and
+ * continues on the next day (Sunday continues on Monday); the same start and
+ * end covers the whole day. Overlapping stretches of a day are merged, and
+ * each day's list is in time order. A window with an unreadable time draws
+ * nothing.
+ */
+export function transcodeWeekSegments(
+  windows: readonly WeekWindow[],
+): Record<ScheduleWeekdayValue, DaySegment[]> {
+  const raw = new Map<ScheduleWeekdayValue, DaySegment[]>(
+    SCHEDULE_WEEKDAYS.map((day) => [day, []]),
+  );
+  for (const window of windows) {
+    const start = minutesOf(window.startLocal);
+    const end = minutesOf(window.endLocal);
+    if (start === null || end === null) continue;
+    for (const day of new Set(window.days)) {
+      const today = raw.get(day);
+      if (!today) continue;
+      if (end > start) {
+        today.push({ start, end });
+      } else if (end === start) {
+        today.push({ start: 0, end: DAY_MINUTES });
+      } else {
+        today.push({ start, end: DAY_MINUTES });
+        if (end > 0) {
+          const next =
+            SCHEDULE_WEEKDAYS[
+              (SCHEDULE_WEEKDAYS.indexOf(day) + 1) % SCHEDULE_WEEKDAYS.length
+            ];
+          raw.get(next)?.push({ start: 0, end });
+        }
+      }
+    }
+  }
+  const out = {} as Record<ScheduleWeekdayValue, DaySegment[]>;
+  for (const day of SCHEDULE_WEEKDAYS) {
+    const sorted = (raw.get(day) ?? []).sort(
+      (a, b) => a.start - b.start || a.end - b.end,
+    );
+    const merged: DaySegment[] = [];
+    for (const segment of sorted) {
+      const last = merged[merged.length - 1];
+      if (last && segment.start <= last.end) {
+        last.end = Math.max(last.end, segment.end);
+      } else {
+        merged.push({ ...segment });
+      }
+    }
+    out[day] = merged;
+  }
+  return out;
+}
+
+/** A segment's left edge and width as percentages of the day. */
+export function segmentPercent(segment: DaySegment): {
+  left: number;
+  width: number;
+} {
+  return {
+    left: (segment.start / DAY_MINUTES) * 100,
+    width: ((segment.end - segment.start) / DAY_MINUTES) * 100,
+  };
+}
