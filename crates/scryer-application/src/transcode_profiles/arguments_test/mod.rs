@@ -159,19 +159,22 @@ pub async fn test_arguments_on(
 pub fn unavailable_refusal(unavailable: TrialUnavailable) -> AppError {
     let (reason, message) = match unavailable {
         TrialUnavailable::UnknownWorker => (refusal::MACHINE_NOT_FOUND, "No worker has that id."),
-        TrialUnavailable::NotConnected => {
-            (refusal::MACHINE_NOT_CONNECTED, "The worker is not connected.")
-        }
+        TrialUnavailable::NotConnected => (
+            refusal::MACHINE_NOT_CONNECTED,
+            "The worker is not connected.",
+        ),
         TrialUnavailable::TooOld => (
             refusal::MACHINE_TOO_OLD,
             "The worker's version does not run tests.",
         ),
-        TrialUnavailable::BusyWithJob => {
-            (refusal::MACHINE_BUSY, "The worker is running a transcode job.")
-        }
-        TrialUnavailable::BusyWithTrial => {
-            (refusal::MACHINE_TESTING, "The worker is running another test.")
-        }
+        TrialUnavailable::BusyWithJob => (
+            refusal::MACHINE_BUSY,
+            "The worker is running a transcode job.",
+        ),
+        TrialUnavailable::BusyWithTrial => (
+            refusal::MACHINE_TESTING,
+            "The worker is running another test.",
+        ),
         TrialUnavailable::LinkDropped => (
             refusal::CONNECTION_LOST,
             "The worker's connection ended before it answered.",

@@ -7220,7 +7220,10 @@ mod tests {
                 "TRANSCODE_LOCAL_FFMPEG_",
                 crate::transcoding::local_ffmpeg::refusal::ALL,
             ),
-            ("TRANSCODE_TEST_", crate::transcode_profiles::arguments_test::refusal::ALL),
+            (
+                "TRANSCODE_TEST_",
+                crate::transcode_profiles::arguments_test::refusal::ALL,
+            ),
             // The worker link's own health codes, passed through unchanged.
             (
                 "WORKER_",
