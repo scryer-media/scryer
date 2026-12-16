@@ -15540,18 +15540,60 @@ const sr: LocaleDictionary = {
   "transcoding.profile.deleteHelp":
     "Профил транскодирања се брише. Ово не може да се поништи.",
   "transcoding.profile.deleteTitle": "Обрисати {{name}}?",
-  "transcoding.profile.edit": "Уреди",
   "transcoding.profile.empty": "Још нема профила транскодирања.",
-  "transcoding.profile.intro":
-    "Профил транскодирања одређује како се датотека конвертује. Изаберите га у профилу квалитета да бисте га користили.",
-  "transcoding.profile.mkvNote": "Кодирања се записују као MKV датотеке.",
   "transcoding.profile.new": "Нови профил",
-  "transcoding.profile.notWholeNumber": "{{field}} мора бити цео број.",
   "transcoding.profile.saved": "Профил транскодирања је сачуван.",
-  "transcoding.profile.remux":
-    "Remux: видео и звук се копирају непромењени у Matroska датотеку. Ништа се поново не кодира.",
   "transcoding.profile.video": "Видео",
   "transcoding.profile.videoCopied": "Видео се копира непромењен.",
+  "transcoding.profile.title": "Профили транскодирања",
+  "transcoding.profile.editTitle": "Уреди профил транскодирања",
+  "transcoding.profile.usedBy": "Користи",
+  "transcoding.profile.rules": "Правила:",
+  "transcoding.profile.notUsed": "Не користи се",
+  "transcoding.profile.copiedUnchanged": "Копирано непромењено",
+  "transcoding.profile.customArguments": "Сопствени аргументи",
+  "transcoding.profile.qualityValue": "Квалитет {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Видео и звук су искључени, па овај профил не би ништа променио. Да бисте диск копирали непромењен, изаберите Remux.",
+  "transcoding.profile.kind.ENCODE": "Кодирај",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Поново кодирај видео, звук или обоје.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Копирај Blu-ray диск у једну MKV датотеку. Ништа се поново не кодира, а остале датотеке остају нетакнуте.",
+  "transcoding.profile.videoOffHelp": "Искључено копира видео непромењен.",
+  "transcoding.profile.audioOffHelp":
+    "Искључено копира сваку звучну нумеру непромењену.",
+  "transcoding.profile.appliesTo": "Важи за",
+  "transcoding.profile.blurayDiscs": "Blu-ray дискови",
+  "transcoding.profile.remuxDiscs": "Копирани у један MKV",
+  "transcoding.profile.otherFiles": "Свака друга датотека",
+  "transcoding.profile.otherFilesLeft": "Остаје каква јесте",
+  "transcoding.profile.discFirst": "Прво",
+  "transcoding.profile.discFirstValue": "Главни наслов се копира у један MKV",
+  "transcoding.profile.discThen": "Затим",
+  "transcoding.profile.discThenEncode": "Кодирано подешавањима изнад",
+  "transcoding.profile.discThenRemux":
+    "Задржано како је копирано, у изворном кодеку",
+  "transcoding.profile.discAlwaysKept": "Увек се задржава",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD и DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM звук",
+  "transcoding.profile.discLpcmValue": "Чува се као FLAC",
+  "transcoding.field.output": "Излаз",
+  "transcoding.hardware.setByArguments": "Одређују видео аргументи",
+  "transcoding.help.hardware":
+    "Предност GPU-у кодира на GPU-у, а на CPU-у кад ниједан GPU не може да преузме посао. Захтевај GPU кодира само на GPU-у.",
+  "transcoding.expert.videoArguments": "Видео аргументи",
+  "transcoding.expert.audioArguments": "Аудио аргументи",
+  "transcoding.expert.commandLine": "Командна линија",
+  "transcoding.expert.test": "Тестирај",
+  "transcoding.expert.testMachine": "Тестирај на",
+  "transcoding.expert.scryerFfmpeg": "Scryer-ов ffmpeg",
+  "transcoding.expert.noTestMachine":
+    "Нема машине за тест. Укључите Scryer-ов ffmpeg, додајте SSH хост или повежите радника.",
+  "transcoding.expert.testPassed":
+    "Успело на {{machine}}: кадрова: {{frames}}, време: {{seconds}} s",
+  "transcoding.expert.testFailed": "Није успело на {{machine}}",
   "transcoding.qualityProfile.help":
     "Конвертујте датотеке које овај профил квалитета доноси помоћу профила транскодирања.",
   "transcoding.qualityProfile.noProfiles":
@@ -15696,8 +15738,6 @@ const sr: LocaleDictionary = {
   "transcoding.field.channels": "Канали",
   "transcoding.field.effort": "Труд",
   "transcoding.field.encoder": "Кодер",
-  "transcoding.field.ffmpegAudio": "ffmpeg подешавања звука",
-  "transcoding.field.ffmpegVideo": "ffmpeg подешавања видеа",
   "transcoding.field.format": "Формат",
   "transcoding.field.hardware": "Хардвер",
   "transcoding.field.byContent": "Бирај подешавања кодера по типу садржаја",
@@ -15713,14 +15753,12 @@ const sr: LocaleDictionary = {
     "Више труда даје мању датотеку истог квалитета и траје дуже.",
   "transcoding.help.byContent":
     "Scryer разликује аниме и анимацију од играног садржаја и додаје сопствено подешавање кодера за ту врсту слике. Квалитет, проток и брзина остају како су подешени.",
-  "transcoding.help.expertBlank":
-    "Оставите поље празно да бисте користили подразумевану вредност кодера.",
   "transcoding.help.qualityScale": "10 је највиши квалитет и највећа датотека.",
   "transcoding.help.audioOpus": "Звук се кодира у Opus.",
   "transcoding.help.resolution":
     "Опција „Исто као извор“ задржава оригиналну величину кадра.",
   "transcoding.help.simpleVideo":
-    "На нивоу Једноставно, HDR се обрађује аутоматски, а Scryer бира битску дубину, труд и хардвер.",
+    "На нивоу Једноставно HDR се обрађује аутоматски, а Scryer бира битску дубину и труд.",
   "transcoding.encoder.REMOTE_WORKER": "Удаљени радник",
   "transcoding.encoder.IN_SCRYER": "У Scryer-у",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15733,9 +15771,8 @@ const sr: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Изаберите предефинисани квалитет; Scryer бира остало.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Подесите квалитет од 1 до 10 и изаберите HDR, битску дубину, труд и хардвер.",
-  "transcoding.levelHelp.EXPERT":
-    "Све из нивоа Средње, плус сопствена подешавања кодера.",
+    "Подесите квалитет од 1 до 10 и изаберите HDR, битску дубину и труд.",
+  "transcoding.levelHelp.EXPERT": "Сами напишите ffmpeg аргументе.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Исто као извор",
@@ -15757,7 +15794,7 @@ const sr: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Нормално",
   "transcoding.effort.FAST": "Брзо (већа датотека)",
   "transcoding.hardware.PREFER_GPU": "Предност GPU-у",
-  "transcoding.hardware.GPU_ONLY": "Само GPU",
+  "transcoding.hardware.GPU_ONLY": "Захтевај GPU",
   "transcoding.hardware.CPU_ONLY": "Само CPU",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Конвертуј сваки запис",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Додај стерео запис",
@@ -15772,34 +15809,14 @@ const sr: LocaleDictionary = {
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "Оригинални и пожељни језици",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Психовизуелно",
-  "transcoding.expert.encoder": "Кодер",
-  "transcoding.expert.crf": "CRF (константни квалитет)",
-  "transcoding.expert.preset": "Предефинисано",
   "transcoding.expert.filmGrain": "Филмско зрно",
   "transcoding.expert.tune": "Подешавање",
-  "transcoding.expert.keyframeInterval": "Интервал кључних кадрова",
-  "transcoding.expert.pixelFormat": "Формат пиксела",
-  "transcoding.expert.toneMap": "Мапирање тонова",
-  "transcoding.expert.scaler": "Скалер",
-  "transcoding.expert.encoderParams": "Параметри кодера",
-  "transcoding.expert.extraArgs": "Додатни ffmpeg аргументи",
-  "transcoding.expert.maxBitrateKbps": "Највећи проток (kbps)",
-  "transcoding.expert.bufferKbits": "Бафер протока (kbit)",
-  "transcoding.expert.deinterlace": "Уклањање проплитања",
-  "transcoding.expert.bitrateKbps": "Проток (kbps)",
-  "transcoding.expert.vbr": "VBR режим",
-  "transcoding.expert.frameDuration": "Трајање оквира",
-  "transcoding.expert.application": "Намена",
-  "transcoding.expert.downmix": "Смањење броја канала",
-  "transcoding.expert.loudness": "Гласноћа",
-  "transcoding.expert.trackRule": "Правило записа",
   "transcoding.expert.speed": "Брзина",
   "transcoding.expert.quantizer": "Квантизатор",
   "transcoding.expert.tiles": "Плочице",
   "transcoding.expert.minKeyframeInterval": "Најмањи интервал кључних кадрова",
   "transcoding.expert.maxKeyframeInterval": "Највећи интервал кључних кадрова",
   "transcoding.expert.lowLatency": "Мало кашњење",
-  "transcoding.expert.encoderDefault": "Подразумевана вредност кодера",
   "transcoding.refusal.audioBitrateNotOffered":
     "Тај проток звука није понуђен.",
   "transcoding.refusal.expertSettingsForOtherEncoder":

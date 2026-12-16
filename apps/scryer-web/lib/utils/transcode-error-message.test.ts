@@ -78,8 +78,12 @@ test("an unknown field path is shown as sent", () => {
     "video.somethingNew",
   );
   assert.equal(
-    transcodeFieldLabel("video.ffmpeg.crf", t),
-    en["transcoding.expert.crf"],
+    transcodeFieldLabel("video.rav1e.speed", t),
+    en["transcoding.expert.speed"],
+  );
+  assert.equal(
+    transcodeFieldLabel("expert.videoArguments", t),
+    en["transcoding.expert.videoArguments"],
   );
 });
 

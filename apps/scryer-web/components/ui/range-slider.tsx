@@ -99,5 +99,55 @@ function RangeSlider({
   );
 }
 
-export { RangeSlider };
-export type { RangeSliderProps, RangeSliderThumb };
+type SliderProps = {
+  id: string;
+  ariaLabel: string;
+  min: number;
+  max: number;
+  step?: number;
+  value: number;
+  disabled?: boolean;
+  onValueChange: (value: number) => void;
+  className?: string;
+};
+
+/** One thumb on the same track, filled from the start to the value. */
+function Slider({
+  id,
+  ariaLabel,
+  min,
+  max,
+  step = 1,
+  value,
+  disabled,
+  onValueChange,
+  className,
+}: SliderProps) {
+  return (
+    <div data-slot="slider" className={cn("relative h-5", className)}>
+      <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--scry-border2)]" />
+      <div
+        className="absolute top-1/2 left-0 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[var(--scry-accent)] to-[var(--scry-accent-ring)]"
+        style={{ right: `${100 - percentOf(value, min, max)}%` }}
+      />
+      <input
+        id={id}
+        type="range"
+        aria-label={ariaLabel}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onValueChange(Number(event.target.value))}
+        className={cn(
+          "absolute inset-x-0 top-1/2 -translate-y-1/2 disabled:opacity-50",
+          RANGE_SLIDER_INPUT_CLASS_NAME,
+        )}
+      />
+    </div>
+  );
+}
+
+export { RangeSlider, Slider };
+export type { RangeSliderProps, RangeSliderThumb, SliderProps };

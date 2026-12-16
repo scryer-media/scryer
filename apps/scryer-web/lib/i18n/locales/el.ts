@@ -15863,19 +15863,63 @@ const el: LocaleDictionary = {
   "transcoding.profile.deleteHelp":
     "Το προφίλ διακωδικοποίησης διαγράφεται. Δεν μπορεί να αναιρεθεί.",
   "transcoding.profile.deleteTitle": "Διαγραφή {{name}};",
-  "transcoding.profile.edit": "Επεξεργασία",
   "transcoding.profile.empty": "Δεν υπάρχουν ακόμα προφίλ διακωδικοποίησης.",
-  "transcoding.profile.intro":
-    "Ένα προφίλ διακωδικοποίησης ορίζει πώς μετατρέπεται ένα αρχείο. Επιλέξτε ένα σε ένα προφίλ ποιότητας για να το χρησιμοποιήσετε.",
-  "transcoding.profile.mkvNote": "Οι κωδικοποιήσεις γράφονται ως αρχεία MKV.",
   "transcoding.profile.new": "Νέο προφίλ",
-  "transcoding.profile.notWholeNumber":
-    "Το πεδίο {{field}} πρέπει να είναι ακέραιος αριθμός.",
   "transcoding.profile.saved": "Το προφίλ διακωδικοποίησης αποθηκεύτηκε.",
-  "transcoding.profile.remux":
-    "Remux: το βίντεο και ο ήχος αντιγράφονται αμετάβλητα σε αρχείο Matroska. Τίποτα δεν επανακωδικοποιείται.",
   "transcoding.profile.video": "Βίντεο",
   "transcoding.profile.videoCopied": "Το βίντεο αντιγράφεται χωρίς αλλαγές.",
+  "transcoding.profile.title": "Προφίλ διακωδικοποίησης",
+  "transcoding.profile.editTitle": "Επεξεργασία προφίλ διακωδικοποίησης",
+  "transcoding.profile.usedBy": "Χρησιμοποιείται από",
+  "transcoding.profile.rules": "Κανόνες:",
+  "transcoding.profile.notUsed": "Δεν χρησιμοποιείται",
+  "transcoding.profile.copiedUnchanged": "Αντιγράφεται αμετάβλητο",
+  "transcoding.profile.customArguments": "Προσαρμοσμένα ορίσματα",
+  "transcoding.profile.qualityValue": "Ποιότητα {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Το βίντεο και ο ήχος είναι και τα δύο απενεργοποιημένα, άρα αυτό το προφίλ δεν θα άλλαζε τίποτα. Για να αντιγράψετε έναν δίσκο αμετάβλητο, επιλέξτε Remux.",
+  "transcoding.profile.kind.ENCODE": "Κωδικοποίηση",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Επανακωδικοποίηση του βίντεο, του ήχου ή και των δύο.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Αντιγραφή ενός δίσκου Blu-ray σε ένα αρχείο MKV. Τίποτα δεν επανακωδικοποιείται και τα άλλα αρχεία μένουν ως έχουν.",
+  "transcoding.profile.videoOffHelp":
+    "Όταν είναι απενεργοποιημένο, το βίντεο αντιγράφεται αμετάβλητο.",
+  "transcoding.profile.audioOffHelp":
+    "Όταν είναι απενεργοποιημένο, κάθε κομμάτι ήχου αντιγράφεται αμετάβλητο.",
+  "transcoding.profile.appliesTo": "Ισχύει για",
+  "transcoding.profile.blurayDiscs": "Δίσκοι Blu-ray",
+  "transcoding.profile.remuxDiscs": "Αντιγράφονται σε ένα MKV",
+  "transcoding.profile.otherFiles": "Κάθε άλλο αρχείο",
+  "transcoding.profile.otherFilesLeft": "Μένει ως έχει",
+  "transcoding.profile.discFirst": "Πρώτα",
+  "transcoding.profile.discFirstValue":
+    "Ο κύριος τίτλος αντιγράφεται σε ένα MKV",
+  "transcoding.profile.discThen": "Έπειτα",
+  "transcoding.profile.discThenEncode":
+    "Κωδικοποιείται με τις παραπάνω ρυθμίσεις",
+  "transcoding.profile.discThenRemux":
+    "Μένει όπως αντιγράφηκε, στον αρχικό του κωδικοποιητή",
+  "transcoding.profile.discAlwaysKept": "Διατηρούνται πάντα",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD και DTS-HD",
+  "transcoding.profile.discLpcm": "Ήχος LPCM",
+  "transcoding.profile.discLpcmValue": "Αποθηκεύεται ως FLAC",
+  "transcoding.field.output": "Έξοδος",
+  "transcoding.hardware.setByArguments": "Ορίζεται από τα ορίσματα βίντεο",
+  "transcoding.help.hardware":
+    "Η Προτίμηση GPU κωδικοποιεί σε GPU, και στη CPU όταν καμία GPU δεν μπορεί να αναλάβει την εργασία. Η Απαίτηση GPU κωδικοποιεί μόνο σε GPU.",
+  "transcoding.expert.videoArguments": "Ορίσματα βίντεο",
+  "transcoding.expert.audioArguments": "Ορίσματα ήχου",
+  "transcoding.expert.commandLine": "Γραμμή εντολών",
+  "transcoding.expert.test": "Δοκιμή",
+  "transcoding.expert.testMachine": "Δοκιμή σε",
+  "transcoding.expert.scryerFfmpeg": "Το ffmpeg του Scryer",
+  "transcoding.expert.noTestMachine":
+    "Δεν υπάρχει μηχάνημα για δοκιμή. Ενεργοποιήστε το ffmpeg του Scryer, προσθέστε κεντρικό υπολογιστή SSH ή συνδέστε έναν εργάτη.",
+  "transcoding.expert.testPassed":
+    "Επιτυχία στο {{machine}}: καρέ {{frames}} σε {{seconds}} δευτ.",
+  "transcoding.expert.testFailed": "Αποτυχία στο {{machine}}",
   "transcoding.qualityProfile.help":
     "Μετατροπή των αρχείων που φέρνει αυτό το προφίλ ποιότητας με ένα προφίλ διακωδικοποίησης.",
   "transcoding.qualityProfile.noProfiles":
@@ -16022,8 +16066,6 @@ const el: LocaleDictionary = {
   "transcoding.field.channels": "Κανάλια",
   "transcoding.field.effort": "Προσπάθεια",
   "transcoding.field.encoder": "Κωδικοποιητής",
-  "transcoding.field.ffmpegAudio": "Ρυθμίσεις ήχου ffmpeg",
-  "transcoding.field.ffmpegVideo": "Ρυθμίσεις βίντεο ffmpeg",
   "transcoding.field.format": "Μορφή",
   "transcoding.field.hardware": "Υλικό",
   "transcoding.field.byContent":
@@ -16040,15 +16082,13 @@ const el: LocaleDictionary = {
     "Περισσότερη προσπάθεια δίνει μικρότερο αρχείο στην ίδια ποιότητα, αλλά διαρκεί περισσότερο.",
   "transcoding.help.byContent":
     "Το Scryer ξεχωρίζει τα anime και τα κινούμενα σχέδια από τη ζωντανή δράση και προσθέτει τις ρυθμίσεις του κωδικοποιητή για αυτό το είδος εικόνας. Η ποιότητα, ο ρυθμός και η ταχύτητα μένουν όπως έχουν οριστεί.",
-  "transcoding.help.expertBlank":
-    "Αφήστε ένα πεδίο κενό για να χρησιμοποιηθεί η προεπιλογή του κωδικοποιητή.",
   "transcoding.help.qualityScale":
     "Το 10 είναι η υψηλότερη ποιότητα και το μεγαλύτερο αρχείο.",
   "transcoding.help.audioOpus": "Ο ήχος κωδικοποιείται σε Opus.",
   "transcoding.help.resolution":
     "Η επιλογή «Ίδιο με την πηγή» διατηρεί το αρχικό μέγεθος καρέ.",
   "transcoding.help.simpleVideo":
-    "Στο επίπεδο «Απλό», το HDR αντιμετωπίζεται αυτόματα και το Scryer επιλέγει βάθος bit, προσπάθεια και υλικό.",
+    "Στο Απλό, το HDR χειρίζεται αυτόματα και το Scryer επιλέγει βάθος bit και προσπάθεια.",
   "transcoding.encoder.REMOTE_WORKER": "Απομακρυσμένος εργάτης",
   "transcoding.encoder.IN_SCRYER": "Στο Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -16061,9 +16101,8 @@ const el: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Επιλέξτε μια προεπιλογή ποιότητας· το Scryer επιλέγει τα υπόλοιπα.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Ορίστε την ποιότητα από 1 έως 10 και επιλέξτε HDR, βάθος bit, προσπάθεια και υλικό.",
-  "transcoding.levelHelp.EXPERT":
-    "Ό,τι υπάρχει στο επίπεδο «Ενδιάμεσο», συν τις ρυθμίσεις του ίδιου του κωδικοποιητή.",
+    "Ορίστε την ποιότητα από 1 έως 10 και επιλέξτε HDR, βάθος bit και προσπάθεια.",
+  "transcoding.levelHelp.EXPERT": "Γράψτε μόνοι σας τα ορίσματα του ffmpeg.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Ίδιο με την πηγή",
@@ -16085,7 +16124,7 @@ const el: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Κανονική",
   "transcoding.effort.FAST": "Γρήγορη (μεγαλύτερο αρχείο)",
   "transcoding.hardware.PREFER_GPU": "Προτίμηση GPU",
-  "transcoding.hardware.GPU_ONLY": "Μόνο GPU",
+  "transcoding.hardware.GPU_ONLY": "Απαίτηση GPU",
   "transcoding.hardware.CPU_ONLY": "Μόνο CPU",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Μετατροπή κάθε κομματιού",
   "transcoding.audioAction.ADD_STEREO_TRACK":
@@ -16102,34 +16141,14 @@ const el: LocaleDictionary = {
     "Πρωτότυπη και προτιμώμενες γλώσσες",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Ψυχοοπτικό",
-  "transcoding.expert.encoder": "Κωδικοποιητής",
-  "transcoding.expert.crf": "CRF (σταθερή ποιότητα)",
-  "transcoding.expert.preset": "Προεπιλογή",
   "transcoding.expert.filmGrain": "Κόκκος φιλμ",
   "transcoding.expert.tune": "Βελτιστοποίηση",
-  "transcoding.expert.keyframeInterval": "Διάστημα καρέ-κλειδιών",
-  "transcoding.expert.pixelFormat": "Μορφή pixel",
-  "transcoding.expert.toneMap": "Αντιστοίχιση τόνων",
-  "transcoding.expert.scaler": "Κλιμακωτής",
-  "transcoding.expert.encoderParams": "Παράμετροι κωδικοποιητή",
-  "transcoding.expert.extraArgs": "Πρόσθετα ορίσματα ffmpeg",
-  "transcoding.expert.maxBitrateKbps": "Μέγιστος ρυθμός bit (kbps)",
-  "transcoding.expert.bufferKbits": "Buffer ρυθμού (kbit)",
-  "transcoding.expert.deinterlace": "Αποπλέξη",
-  "transcoding.expert.bitrateKbps": "Ρυθμός bit (kbps)",
-  "transcoding.expert.vbr": "Λειτουργία VBR",
-  "transcoding.expert.frameDuration": "Διάρκεια πλαισίου",
-  "transcoding.expert.application": "Εφαρμογή",
-  "transcoding.expert.downmix": "Downmix",
-  "transcoding.expert.loudness": "Ακουστότητα",
-  "transcoding.expert.trackRule": "Κανόνας κομματιών",
   "transcoding.expert.speed": "Ταχύτητα",
   "transcoding.expert.quantizer": "Κβαντιστής",
   "transcoding.expert.tiles": "Πλακίδια",
   "transcoding.expert.minKeyframeInterval": "Ελάχιστο διάστημα καρέ-κλειδιών",
   "transcoding.expert.maxKeyframeInterval": "Μέγιστο διάστημα καρέ-κλειδιών",
   "transcoding.expert.lowLatency": "Χαμηλή καθυστέρηση",
-  "transcoding.expert.encoderDefault": "Προεπιλογή κωδικοποιητή",
   "transcoding.refusal.audioBitrateNotOffered":
     "Αυτός ο ρυθμός bit ήχου δεν προσφέρεται.",
   "transcoding.refusal.expertSettingsForOtherEncoder":

@@ -15515,19 +15515,60 @@ const ja: LocaleDictionary = {
   "transcoding.profile.deleteHelp":
     "トランスコードプロファイルを削除します。元に戻すことはできません。",
   "transcoding.profile.deleteTitle": "{{name}} を削除しますか？",
-  "transcoding.profile.edit": "編集",
   "transcoding.profile.empty": "トランスコードプロファイルはまだありません。",
-  "transcoding.profile.intro":
-    "トランスコードプロファイルはファイルの変換方法を決めます。使うには品質プロファイルで選択します。",
-  "transcoding.profile.mkvNote":
-    "エンコードは MKV ファイルとして書き出されます。",
   "transcoding.profile.new": "新しいプロファイル",
-  "transcoding.profile.notWholeNumber": "{{field}} は整数で入力してください。",
   "transcoding.profile.saved": "トランスコードプロファイルを保存しました。",
-  "transcoding.profile.remux":
-    "リマックス: 映像と音声はどちらも変更せずに Matroska ファイルへコピーされます。再エンコードは行われません。",
   "transcoding.profile.video": "映像",
   "transcoding.profile.videoCopied": "映像はそのままコピーされます。",
+  "transcoding.profile.title": "トランスコードプロファイル",
+  "transcoding.profile.editTitle": "トランスコードプロファイルを編集",
+  "transcoding.profile.usedBy": "使用元",
+  "transcoding.profile.rules": "ルール:",
+  "transcoding.profile.notUsed": "未使用",
+  "transcoding.profile.copiedUnchanged": "そのままコピー",
+  "transcoding.profile.customArguments": "カスタム引数",
+  "transcoding.profile.qualityValue": "品質 {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "映像と音声がどちらもオフのため、このプロファイルでは何も変わりません。ディスクをそのままコピーするにはリマックスを選んでください。",
+  "transcoding.profile.kind.ENCODE": "エンコード",
+  "transcoding.profile.kind.REMUX": "リマックス",
+  "transcoding.profile.kindHelp.ENCODE":
+    "映像、音声、またはその両方を再エンコードします。",
+  "transcoding.profile.kindHelp.REMUX":
+    "Blu-ray ディスクを 1 つの MKV ファイルにコピーします。再エンコードは行わず、ほかのファイルには手を加えません。",
+  "transcoding.profile.videoOffHelp":
+    "オフにすると映像はそのままコピーされます。",
+  "transcoding.profile.audioOffHelp":
+    "オフにするとすべての音声トラックがそのままコピーされます。",
+  "transcoding.profile.appliesTo": "対象",
+  "transcoding.profile.blurayDiscs": "Blu-ray ディスク",
+  "transcoding.profile.remuxDiscs": "1 つの MKV にコピー",
+  "transcoding.profile.otherFiles": "その他のファイル",
+  "transcoding.profile.otherFilesLeft": "そのまま",
+  "transcoding.profile.discFirst": "最初に",
+  "transcoding.profile.discFirstValue": "メインタイトルを 1 つの MKV にコピー",
+  "transcoding.profile.discThen": "次に",
+  "transcoding.profile.discThenEncode": "上の設定でエンコード",
+  "transcoding.profile.discThenRemux": "コピーしたまま、元のコーデックで保持",
+  "transcoding.profile.discAlwaysKept": "常に保持",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision、TrueHD、DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM 音声",
+  "transcoding.profile.discLpcmValue": "FLAC として保存",
+  "transcoding.field.output": "出力",
+  "transcoding.hardware.setByArguments": "映像の引数で決まります",
+  "transcoding.help.hardware":
+    "GPU を優先では GPU でエンコードし、どの GPU もジョブを受けられないときは CPU でエンコードします。GPU 必須では GPU でのみエンコードします。",
+  "transcoding.expert.videoArguments": "映像の引数",
+  "transcoding.expert.audioArguments": "音声の引数",
+  "transcoding.expert.commandLine": "コマンドライン",
+  "transcoding.expert.test": "テスト",
+  "transcoding.expert.testMachine": "テスト先",
+  "transcoding.expert.scryerFfmpeg": "Scryer の ffmpeg",
+  "transcoding.expert.noTestMachine":
+    "テストできるマシンがありません。Scryer の ffmpeg をオンにするか、SSH ホストを追加するか、ワーカーを接続してください。",
+  "transcoding.expert.testPassed":
+    "{{machine}} で成功: {{frames}} フレームを {{seconds}} 秒で処理",
+  "transcoding.expert.testFailed": "{{machine}} で失敗",
   "transcoding.qualityProfile.help":
     "この品質プロファイルで取得したファイルを、トランスコードプロファイルで変換します。",
   "transcoding.qualityProfile.noProfiles":
@@ -15670,8 +15711,6 @@ const ja: LocaleDictionary = {
   "transcoding.field.channels": "チャンネル",
   "transcoding.field.effort": "処理負荷",
   "transcoding.field.encoder": "エンコーダー",
-  "transcoding.field.ffmpegAudio": "ffmpeg の音声設定",
-  "transcoding.field.ffmpegVideo": "ffmpeg の映像設定",
   "transcoding.field.format": "形式",
   "transcoding.field.hardware": "ハードウェア",
   "transcoding.field.byContent":
@@ -15688,15 +15727,13 @@ const ja: LocaleDictionary = {
     "処理負荷を上げると、同じ品質でファイルが小さくなりますが、時間がかかります。",
   "transcoding.help.byContent":
     "Scryer はアニメやアニメーションを実写と見分け、その種類の映像向けにエンコーダーが用意しているチューニングを加えます。品質、レート、速度は設定どおりのままです。",
-  "transcoding.help.expertBlank":
-    "空欄にするとエンコーダーの既定値を使います。",
   "transcoding.help.qualityScale":
     "10 が最高品質で、ファイルも最大になります。",
   "transcoding.help.audioOpus": "音声は Opus でエンコードされます。",
   "transcoding.help.resolution":
     "「元と同じ」を選ぶと元のフレームサイズを保ちます。",
   "transcoding.help.simpleVideo":
-    "「シンプル」では HDR は自動で処理され、ビット深度・処理負荷・ハードウェアは Scryer が選びます。",
+    "シンプルでは HDR は自動で処理され、ビット深度と処理負荷は Scryer が選びます。",
   "transcoding.encoder.REMOTE_WORKER": "リモートワーカー",
   "transcoding.encoder.IN_SCRYER": "Scryer 内",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15709,9 +15746,8 @@ const ja: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "品質のプリセットを選ぶと、残りは Scryer が決めます。",
   "transcoding.levelHelp.INTERMEDIATE":
-    "品質を 1～10 で設定し、HDR・ビット深度・処理負荷・ハードウェアを選びます。",
-  "transcoding.levelHelp.EXPERT":
-    "中級のすべてに加え、エンコーダー固有の設定も使えます。",
+    "品質を 1～10 で設定し、HDR、ビット深度、処理負荷を選びます。",
+  "transcoding.levelHelp.EXPERT": "ffmpeg の引数を自分で書きます。",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "元と同じ",
@@ -15733,7 +15769,7 @@ const ja: LocaleDictionary = {
   "transcoding.effort.NORMAL": "標準",
   "transcoding.effort.FAST": "速い（大きいファイル）",
   "transcoding.hardware.PREFER_GPU": "GPU を優先",
-  "transcoding.hardware.GPU_ONLY": "GPU のみ",
+  "transcoding.hardware.GPU_ONLY": "GPU 必須",
   "transcoding.hardware.CPU_ONLY": "CPU のみ",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "すべてのトラックを変換",
   "transcoding.audioAction.ADD_STEREO_TRACK": "ステレオトラックを追加",
@@ -15748,34 +15784,14 @@ const ja: LocaleDictionary = {
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "オリジナルと優先言語",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "心理視覚",
-  "transcoding.expert.encoder": "エンコーダー",
-  "transcoding.expert.crf": "CRF（固定品質）",
-  "transcoding.expert.preset": "プリセット",
   "transcoding.expert.filmGrain": "フィルムグレイン",
   "transcoding.expert.tune": "チューニング",
-  "transcoding.expert.keyframeInterval": "キーフレーム間隔",
-  "transcoding.expert.pixelFormat": "ピクセル形式",
-  "transcoding.expert.toneMap": "トーンマッピング",
-  "transcoding.expert.scaler": "スケーラー",
-  "transcoding.expert.encoderParams": "エンコーダーパラメーター",
-  "transcoding.expert.extraArgs": "追加の ffmpeg 引数",
-  "transcoding.expert.maxBitrateKbps": "最大ビットレート（kbps）",
-  "transcoding.expert.bufferKbits": "レートバッファー（kbit）",
-  "transcoding.expert.deinterlace": "インターレース解除",
-  "transcoding.expert.bitrateKbps": "ビットレート（kbps）",
-  "transcoding.expert.vbr": "VBR モード",
-  "transcoding.expert.frameDuration": "フレーム長",
-  "transcoding.expert.application": "アプリケーション",
-  "transcoding.expert.downmix": "ダウンミックス",
-  "transcoding.expert.loudness": "ラウドネス",
-  "transcoding.expert.trackRule": "トラックルール",
   "transcoding.expert.speed": "速度",
   "transcoding.expert.quantizer": "量子化値",
   "transcoding.expert.tiles": "タイル",
   "transcoding.expert.minKeyframeInterval": "最小キーフレーム間隔",
   "transcoding.expert.maxKeyframeInterval": "最大キーフレーム間隔",
   "transcoding.expert.lowLatency": "低遅延",
-  "transcoding.expert.encoderDefault": "エンコーダーの既定値",
   "transcoding.refusal.audioBitrateNotOffered":
     "その音声ビットレートは選べません。",
   "transcoding.refusal.expertSettingsForOtherEncoder":

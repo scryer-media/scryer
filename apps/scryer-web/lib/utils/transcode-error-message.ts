@@ -250,6 +250,8 @@ export function transcodeRefusalMappingIndex(error: unknown): number | null {
  */
 export const TRANSCODE_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   name: "label.name",
+  kind: "transcoding.field.output",
+  level: "transcoding.field.level",
   "video.format": "transcoding.field.format",
   "video.resolution": "transcoding.field.resolution",
   "video.qualityPreset": "transcoding.field.quality",
@@ -259,7 +261,6 @@ export const TRANSCODE_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   "video.effort": "transcoding.field.effort",
   "video.hardware": "transcoding.field.hardware",
   "video.byContent": "transcoding.field.byContent",
-  "video.ffmpeg": "transcoding.field.ffmpegVideo",
   "video.rav1e": "transcoding.field.rav1e",
   "audio.format": "transcoding.field.format",
   "audio.qualityPreset": "transcoding.field.quality",
@@ -267,7 +268,9 @@ export const TRANSCODE_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   "audio.channels": "transcoding.field.channels",
   "audio.lossless": "transcoding.field.lossless",
   "audio.languages": "transcoding.field.languages",
-  "audio.ffmpeg": "transcoding.field.ffmpegAudio",
+  expert: "transcoding.level.EXPERT",
+  "expert.videoArguments": "transcoding.expert.videoArguments",
+  "expert.audioArguments": "transcoding.expert.audioArguments",
 };
 
 /** Reasons whose copy names the setting from the `field` fact. */
@@ -318,8 +321,8 @@ export function transcodeFieldLabel(path: string, t: Translate): string {
   if (Object.hasOwn(TRANSCODE_FIELD_LABEL_KEYS, path)) {
     return t(TRANSCODE_FIELD_LABEL_KEYS[path]);
   }
-  // Expert settings name their own flag; the editor labels them the same way.
-  const expert = /^(?:video|audio)\.(?:ffmpeg|rav1e)\.(\w+)$/.exec(path);
+  // rav1e settings name their own flag; the record labels them the same way.
+  const expert = /^video\.rav1e\.(\w+)$/.exec(path);
   if (expert) {
     const key = `transcoding.expert.${expert[1]}`;
     const label = t(key);

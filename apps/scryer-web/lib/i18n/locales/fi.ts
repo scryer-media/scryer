@@ -15476,19 +15476,61 @@ const fi: LocaleDictionary = {
   "transcoding.profile.deleteHelp":
     "Transkoodausprofiili poistetaan. Tätä ei voi kumota.",
   "transcoding.profile.deleteTitle": "Poistetaanko {{name}}?",
-  "transcoding.profile.edit": "Muokkaa",
   "transcoding.profile.empty": "Transkoodausprofiileja ei vielä ole.",
-  "transcoding.profile.intro":
-    "Transkoodausprofiili kertoo, miten tiedosto muunnetaan. Ota se käyttöön valitsemalla se laatuprofiilissa.",
-  "transcoding.profile.mkvNote": "Koodaukset kirjoitetaan MKV-tiedostoina.",
   "transcoding.profile.new": "Uusi profiili",
-  "transcoding.profile.notWholeNumber":
-    "Kentän {{field}} on oltava kokonaisluku.",
   "transcoding.profile.saved": "Transkoodausprofiili tallennettu.",
-  "transcoding.profile.remux":
-    "Remux: video ja ääni kopioidaan muuttamattomina Matroska-tiedostoon. Mitään ei koodata uudelleen.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video kopioidaan muuttamattomana.",
+  "transcoding.profile.title": "Transkoodausprofiilit",
+  "transcoding.profile.editTitle": "Muokkaa transkoodausprofiilia",
+  "transcoding.profile.usedBy": "Käyttää",
+  "transcoding.profile.rules": "Säännöt:",
+  "transcoding.profile.notUsed": "Ei käytössä",
+  "transcoding.profile.copiedUnchanged": "Kopioitu muuttamattomana",
+  "transcoding.profile.customArguments": "Omat argumentit",
+  "transcoding.profile.qualityValue": "Laatu {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Video ja ääni ovat molemmat pois päältä, joten tämä profiili ei muuttaisi mitään. Valitse Remux, jos haluat kopioida levyn muuttamattomana.",
+  "transcoding.profile.kind.ENCODE": "Koodaa",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Koodaa video, ääni tai molemmat uudelleen.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Kopioi Blu-ray-levy yhteen MKV-tiedostoon. Mitään ei koodata uudelleen, eikä muihin tiedostoihin kosketa.",
+  "transcoding.profile.videoOffHelp":
+    "Pois päältä video kopioidaan muuttamattomana.",
+  "transcoding.profile.audioOffHelp":
+    "Pois päältä jokainen ääniraita kopioidaan muuttamattomana.",
+  "transcoding.profile.appliesTo": "Koskee",
+  "transcoding.profile.blurayDiscs": "Blu-ray-levyt",
+  "transcoding.profile.remuxDiscs": "Kopioidaan yhteen MKV:hen",
+  "transcoding.profile.otherFiles": "Kaikki muut tiedostot",
+  "transcoding.profile.otherFilesLeft": "Jätetään ennalleen",
+  "transcoding.profile.discFirst": "Ensin",
+  "transcoding.profile.discFirstValue": "Päänimike kopioidaan yhteen MKV:hen",
+  "transcoding.profile.discThen": "Sitten",
+  "transcoding.profile.discThenEncode": "Koodataan yllä olevilla asetuksilla",
+  "transcoding.profile.discThenRemux":
+    "Pidetään kopioituna alkuperäisessä koodekissa",
+  "transcoding.profile.discAlwaysKept": "Säilytetään aina",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD ja DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM-ääni",
+  "transcoding.profile.discLpcmValue": "Tallennetaan FLAC-muodossa",
+  "transcoding.field.output": "Tuloste",
+  "transcoding.hardware.setByArguments": "Videoargumentit määräävät",
+  "transcoding.help.hardware":
+    "Suosi GPU:ta koodaa GPU:lla, ja CPU:lla, kun mikään GPU ei voi ottaa työtä. Vaadi GPU koodaa vain GPU:lla.",
+  "transcoding.expert.videoArguments": "Videoargumentit",
+  "transcoding.expert.audioArguments": "Ääniargumentit",
+  "transcoding.expert.commandLine": "Komentorivi",
+  "transcoding.expert.test": "Testaa",
+  "transcoding.expert.testMachine": "Testaa koneella",
+  "transcoding.expert.scryerFfmpeg": "Scryerin ffmpeg",
+  "transcoding.expert.noTestMachine":
+    "Ei konetta, jolla testata. Ota Scryerin ffmpeg käyttöön, lisää SSH-isäntä tai yhdistä työntekijä.",
+  "transcoding.expert.testPassed":
+    "Onnistui koneella {{machine}}: kuvia {{frames}}, aika {{seconds}} s",
+  "transcoding.expert.testFailed": "Epäonnistui koneella {{machine}}",
   "transcoding.qualityProfile.help":
     "Muunna tämän laatuprofiilin tuomat tiedostot transkoodausprofiililla.",
   "transcoding.qualityProfile.noProfiles":
@@ -15632,8 +15674,6 @@ const fi: LocaleDictionary = {
   "transcoding.field.channels": "Kanavat",
   "transcoding.field.effort": "Työmäärä",
   "transcoding.field.encoder": "Kooderi",
-  "transcoding.field.ffmpegAudio": "ffmpegin ääniasetukset",
-  "transcoding.field.ffmpegVideo": "ffmpegin videoasetukset",
   "transcoding.field.format": "Muoto",
   "transcoding.field.hardware": "Laitteisto",
   "transcoding.field.byContent":
@@ -15650,14 +15690,12 @@ const fi: LocaleDictionary = {
     "Suurempi työmäärä tekee pienemmän tiedoston samalla laadulla ja kestää kauemmin.",
   "transcoding.help.byContent":
     "Scryer erottaa animen ja animaation näytellystä kuvasta ja lisää kooderin oman virityksen sellaiselle kuvalle. Laatu, bittinopeus ja nopeus pysyvät asetettuina.",
-  "transcoding.help.expertBlank":
-    "Jätä kenttä tyhjäksi käyttääksesi kooderin oletusta.",
   "transcoding.help.qualityScale": "10 on korkein laatu ja suurin tiedosto.",
   "transcoding.help.audioOpus": "Ääni koodataan Opus-muotoon.",
   "transcoding.help.resolution":
     "Sama kuin lähde säilyttää alkuperäisen kuvakoon.",
   "transcoding.help.simpleVideo":
-    "Yksinkertainen-tasolla HDR käsitellään automaattisesti, ja Scryer valitsee bittisyvyyden, työmäärän ja laitteiston.",
+    "Yksinkertaisessa HDR käsitellään automaattisesti, ja Scryer valitsee bittisyvyyden ja työmäärän.",
   "transcoding.encoder.REMOTE_WORKER": "Etätyöntekijä",
   "transcoding.encoder.IN_SCRYER": "Scryerissä",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15670,9 +15708,8 @@ const fi: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Valitse laatuesiasetus; Scryer valitsee loput.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Aseta laatu väliltä 1–10 ja valitse HDR, bittisyvyys, työmäärä ja laitteisto.",
-  "transcoding.levelHelp.EXPERT":
-    "Kaikki Keskitason asetukset sekä kooderin omat asetukset.",
+    "Aseta laatu väliltä 1–10 ja valitse HDR, bittisyvyys ja työmäärä.",
+  "transcoding.levelHelp.EXPERT": "Kirjoita ffmpeg-argumentit itse.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Sama kuin lähde",
@@ -15694,7 +15731,7 @@ const fi: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normaali",
   "transcoding.effort.FAST": "Nopea (suurempi tiedosto)",
   "transcoding.hardware.PREFER_GPU": "Suosi GPU:ta",
-  "transcoding.hardware.GPU_ONLY": "Vain GPU",
+  "transcoding.hardware.GPU_ONLY": "Vaadi GPU",
   "transcoding.hardware.CPU_ONLY": "Vain CPU",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Muunna jokainen raita",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Lisää stereoraita",
@@ -15710,34 +15747,14 @@ const fi: LocaleDictionary = {
     "Alkuperäinen ja ensisijaiset kielet",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psykovisuaalinen",
-  "transcoding.expert.encoder": "Kooderi",
-  "transcoding.expert.crf": "CRF (vakiolaatu)",
-  "transcoding.expert.preset": "Esiasetus",
   "transcoding.expert.filmGrain": "Filmin rakeisuus",
   "transcoding.expert.tune": "Viritys",
-  "transcoding.expert.keyframeInterval": "Avainkehysväli",
-  "transcoding.expert.pixelFormat": "Pikselimuoto",
-  "transcoding.expert.toneMap": "Sävykartoitus",
-  "transcoding.expert.scaler": "Skaalain",
-  "transcoding.expert.encoderParams": "Kooderin parametrit",
-  "transcoding.expert.extraArgs": "Ylimääräiset ffmpeg-argumentit",
-  "transcoding.expert.maxBitrateKbps": "Suurin bittinopeus (kbps)",
-  "transcoding.expert.bufferKbits": "Nopeuspuskuri (kbit)",
-  "transcoding.expert.deinterlace": "Lomituksen poisto",
-  "transcoding.expert.bitrateKbps": "Bittinopeus (kbps)",
-  "transcoding.expert.vbr": "VBR-tila",
-  "transcoding.expert.frameDuration": "Kehyksen kesto",
-  "transcoding.expert.application": "Käyttötarkoitus",
-  "transcoding.expert.downmix": "Alasmiksaus",
-  "transcoding.expert.loudness": "Äänekkyys",
-  "transcoding.expert.trackRule": "Raitasääntö",
   "transcoding.expert.speed": "Nopeus",
   "transcoding.expert.quantizer": "Kvantisoija",
   "transcoding.expert.tiles": "Ruudut",
   "transcoding.expert.minKeyframeInterval": "Pienin avainkehysväli",
   "transcoding.expert.maxKeyframeInterval": "Suurin avainkehysväli",
   "transcoding.expert.lowLatency": "Pieni viive",
-  "transcoding.expert.encoderDefault": "Kooderin oletus",
   "transcoding.refusal.audioBitrateNotOffered":
     "Tätä äänen bittinopeutta ei tarjota.",
   "transcoding.refusal.expertSettingsForOtherEncoder":

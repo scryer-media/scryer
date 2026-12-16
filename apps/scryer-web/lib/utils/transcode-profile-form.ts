@@ -1,5 +1,5 @@
 import type {
-  Rav1eTune,
+  TranscodeAudio,
   TranscodeAudioAction,
   TranscodeAudioChannels,
   TranscodeAudioFormat,
@@ -12,17 +12,19 @@ import type {
   TranscodeLevel,
   TranscodeLosslessAudio,
   TranscodeProfile,
+  TranscodeProfileKind,
   TranscodeQualityPreset,
   TranscodeResolution,
+  TranscodeVideo,
   TranscodeVideoFormat,
 } from "../graphql/transcoding.ts";
 
 /** The longest profile name the server keeps. */
 export const TRANSCODE_PROFILE_NAME_MAX_CHARS = 100;
-/** Intermediate and Expert video quality, higher is better and larger. */
+/** Intermediate video quality, higher is better and larger. */
 export const TRANSCODE_QUALITY_SCALE_MIN = 1;
 export const TRANSCODE_QUALITY_SCALE_MAX = 10;
-/** The audio bitrates per channel Intermediate and Expert offer, in kbit/s. */
+/** The audio bitrates per channel Intermediate offers, in kbit/s. */
 export const TRANSCODE_AUDIO_BITRATES_PER_CHANNEL_KBPS = [
   32, 48, 64, 80, 96, 128, 160,
 ] as const;
@@ -33,6 +35,10 @@ export const TRANSCODE_AUDIO_BITRATES_PER_CHANNEL_KBPS = [
  */
 export const TRANSCODE_ENCODERS: readonly TranscodeEncoder[] = [
   "REMOTE_WORKER",
+];
+export const TRANSCODE_PROFILE_KINDS: readonly TranscodeProfileKind[] = [
+  "ENCODE",
+  "REMUX",
 ];
 export const TRANSCODE_LEVELS: readonly TranscodeLevel[] = [
   "SIMPLE",
@@ -75,35 +81,18 @@ export const TRANSCODE_AUDIO_LANGUAGES: readonly TranscodeAudioLanguages[] = [
   "ALL",
   "ORIGINAL_AND_USER",
 ];
-export const RAV1E_TUNES: readonly Rav1eTune[] = ["PSYCHOVISUAL", "PSNR"];
 
 /**
  * Settings no transcode carries out yet, by their path in the profile input:
  * the server refuses to save a profile that sets one
  * (`TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT`), and the editor does not
- * offer them. `video.resolution` covers every size but the source's,
- * `video.hdr` covers `TO_SDR`, and `audio.format` covers `AAC`; the rest are
- * expert settings. The list is `crates/scryer-application/src/
- * transcode_profiles/not_carried_out.rs`, whose test reads this one.
+ * offer them. `video.hdr` covers `TO_SDR` and `audio.format` covers `AAC`.
+ * The list is `crates/scryer-application/src/transcode_profiles/
+ * not_carried_out.rs`, whose test reads this one.
  */
 export const TRANSCODE_SETTINGS_NOT_CARRIED_OUT = [
-  "video.resolution",
   "video.hdr",
-  "video.ffmpeg.tune",
-  "video.ffmpeg.pixelFormat",
-  "video.ffmpeg.toneMap",
-  "video.ffmpeg.scaler",
-  "video.ffmpeg.deinterlace",
-  "video.ffmpeg.encoderParams",
-  "video.ffmpeg.extraArgs",
   "audio.format",
-  "audio.ffmpeg.vbr",
-  "audio.ffmpeg.frameDuration",
-  "audio.ffmpeg.application",
-  "audio.ffmpeg.downmix",
-  "audio.ffmpeg.loudness",
-  "audio.ffmpeg.trackRule",
-  "audio.ffmpeg.extraArgs",
 ] as const;
 
 /** The video formats an encoder makes. */
@@ -111,15 +100,6 @@ export function videoFormatsFor(
   encoder: TranscodeEncoder,
 ): readonly TranscodeVideoFormat[] {
   return encoder === "IN_SCRYER" ? ["AV_1"] : ["AV_1", "HEVC"];
-}
-
-const NOT_CARRIED_OUT: ReadonlySet<string> = new Set(
-  TRANSCODE_SETTINGS_NOT_CARRIED_OUT,
-);
-
-/** Whether a transcode carries out the setting at `path` when it is set. */
-export function transcodeSettingCarriedOut(path: string): boolean {
-  return !NOT_CARRIED_OUT.has(path);
 }
 
 /**
@@ -139,20 +119,13 @@ function offered<T>(
     : carriedOut;
 }
 
-/**
- * The output sizes to offer. Simple takes sizes up to 1080p and the other
- * levels up to 2160p, but no transcode scales yet, so only the source's size
- * is offered (`video.resolution`).
- */
+/** The output sizes a level offers: Simple up to 1080p, Intermediate 2160p. */
 export function resolutionsFor(
   level: TranscodeLevel,
-  current?: TranscodeResolution,
 ): readonly TranscodeResolution[] {
-  const all: readonly TranscodeResolution[] =
-    level === "SIMPLE"
-      ? ["SAME_AS_SOURCE", "P1080", "P720", "P480"]
-      : ["SAME_AS_SOURCE", "P2160", "P1080", "P720", "P480"];
-  return offered(all, ["SAME_AS_SOURCE"], current);
+  return level === "SIMPLE"
+    ? ["SAME_AS_SOURCE", "P1080", "P720", "P480"]
+    : ["SAME_AS_SOURCE", "P2160", "P1080", "P720", "P480"];
 }
 
 /**
@@ -179,82 +152,17 @@ export function audioFormatsFor(
 }
 
 /**
- * The expert settings to show: those a transcode carries out, and any other
- * that holds a value, so it can be cleared.
+ * The hardware choices an encoder offers; encoding in Scryer has none. A
+ * remote worker offers all three at Simple and Intermediate: with Prefer GPU
+ * the form offers the GPU's settings and the encode falls back to the CPU.
  */
-export function shownExpertFields<K extends string>(
-  path: string,
-  keys: readonly K[],
-  values: Record<K, string>,
-): readonly K[] {
-  return keys.filter(
-    (key) =>
-      transcodeSettingCarriedOut(`${path}.${key}`) || values[key].trim() !== "",
-  );
-}
-
-/** The hardware choices an encoder offers; encoding in Scryer has none. */
 export function hardwareChoicesFor(
   encoder: TranscodeEncoder,
-  level: TranscodeLevel,
 ): readonly TranscodeHardware[] {
-  return encoder === "IN_SCRYER" || level === "SIMPLE"
+  return encoder === "IN_SCRYER"
     ? ["PREFER_GPU"]
-    : ["PREFER_GPU", "GPU_ONLY", "CPU_ONLY"];
+    : ["CPU_ONLY", "PREFER_GPU", "GPU_ONLY"];
 }
-
-/** The expert ffmpeg video settings, each as typed into its field. */
-export const FFMPEG_VIDEO_FIELDS = [
-  "encoder",
-  "crf",
-  "preset",
-  "filmGrain",
-  "tune",
-  "keyframeInterval",
-  "pixelFormat",
-  "toneMap",
-  "scaler",
-  "encoderParams",
-  "extraArgs",
-  "maxBitrateKbps",
-  "bufferKbits",
-] as const;
-export type FfmpegVideoField = (typeof FFMPEG_VIDEO_FIELDS)[number];
-const FFMPEG_VIDEO_NUMBERS: ReadonlySet<FfmpegVideoField> = new Set([
-  "crf",
-  "filmGrain",
-  "keyframeInterval",
-  "maxBitrateKbps",
-  "bufferKbits",
-]);
-
-/** The expert ffmpeg audio settings, each as typed into its field. */
-export const FFMPEG_AUDIO_FIELDS = [
-  "encoder",
-  "bitrateKbps",
-  "vbr",
-  "frameDuration",
-  "application",
-  "downmix",
-  "loudness",
-  "trackRule",
-  "extraArgs",
-] as const;
-export type FfmpegAudioField = (typeof FFMPEG_AUDIO_FIELDS)[number];
-const FFMPEG_AUDIO_NUMBERS: ReadonlySet<FfmpegAudioField> = new Set([
-  "bitrateKbps",
-]);
-
-/** The expert rav1e number settings, each as typed into its field. */
-export const RAV1E_NUMBER_FIELDS = [
-  "speed",
-  "quantizer",
-  "tiles",
-  "minKeyframeInterval",
-  "maxKeyframeInterval",
-  "filmGrain",
-] as const;
-export type Rav1eNumberField = (typeof RAV1E_NUMBER_FIELDS)[number];
 
 export type VideoDraft = {
   format: TranscodeVideoFormat;
@@ -266,11 +174,6 @@ export type VideoDraft = {
   effort: TranscodeEffort;
   hardware: TranscodeHardware;
   byContent: boolean;
-  ffmpeg: Record<FfmpegVideoField, string>;
-  deinterlace: boolean;
-  rav1e: Record<Rav1eNumberField, string>;
-  rav1eTune: Rav1eTune | "";
-  rav1eLowLatency: boolean;
 };
 
 export type AudioDraft = {
@@ -281,36 +184,35 @@ export type AudioDraft = {
   channels: TranscodeAudioChannels;
   lossless: TranscodeLosslessAudio;
   languages: TranscodeAudioLanguages;
-  ffmpeg: Record<FfmpegAudioField, string>;
 };
 
 /**
- * A profile as the editor holds it. Turning video or audio off keeps what was
- * entered, so turning it back on restores it; only the input sent leaves it out.
+ * A profile as the editor holds it. Switching the kind, the level, or video
+ * or audio off keeps what was entered, so switching back restores it; only
+ * the input sent leaves it out.
  */
 export type TranscodeProfileDraft = {
   id: string | null;
   name: string;
+  kind: TranscodeProfileKind;
   encoder: TranscodeEncoder;
+  /** The level an Encode profile is at; a Remux profile sends none. */
   level: TranscodeLevel;
   videoOn: boolean;
   video: VideoDraft;
   audioOn: boolean;
   audio: AudioDraft;
+  /** Expert's ffmpeg video arguments, as typed. */
+  videoArguments: string;
+  /** Expert's ffmpeg audio arguments, as typed. */
+  audioArguments: string;
 };
-
-function blankRecord<K extends string>(keys: readonly K[]): Record<K, string> {
-  return Object.fromEntries(keys.map((key) => [key, ""])) as Record<K, string>;
-}
-
-function text(value: string | number | null | undefined): string {
-  return value === null || value === undefined ? "" : String(value);
-}
 
 export function emptyTranscodeProfileDraft(): TranscodeProfileDraft {
   return {
     id: null,
     name: "",
+    kind: "ENCODE",
     encoder: "REMOTE_WORKER",
     level: "SIMPLE",
     videoOn: true,
@@ -324,11 +226,6 @@ export function emptyTranscodeProfileDraft(): TranscodeProfileDraft {
       effort: "SLOW",
       hardware: "PREFER_GPU",
       byContent: true,
-      ffmpeg: blankRecord(FFMPEG_VIDEO_FIELDS),
-      deinterlace: false,
-      rav1e: blankRecord(RAV1E_NUMBER_FIELDS),
-      rav1eTune: "",
-      rav1eLowLatency: false,
     },
     audioOn: false,
     audio: {
@@ -339,9 +236,14 @@ export function emptyTranscodeProfileDraft(): TranscodeProfileDraft {
       channels: "SAME_AS_SOURCE",
       lossless: "KEEP",
       languages: "ALL",
-      ffmpeg: blankRecord(FFMPEG_AUDIO_FIELDS),
     },
+    videoArguments: "",
+    audioArguments: "",
   };
+}
+
+function hasText(value: string | null | undefined): value is string {
+  return typeof value === "string" && value.trim() !== "";
 }
 
 /** The editor's draft of a saved profile. */
@@ -351,14 +253,23 @@ export function draftFromTranscodeProfile(
   const draft = emptyTranscodeProfileDraft();
   draft.id = profile.id;
   draft.name = profile.name;
+  draft.kind = profile.kind;
   draft.encoder = profile.encoder;
-  draft.level = profile.level;
-  draft.videoOn = profile.video !== null;
-  draft.audioOn = profile.audio !== null;
+  draft.level = profile.level ?? draft.level;
+  if (profile.kind === "ENCODE") {
+    if (profile.level === "EXPERT") {
+      draft.videoOn = hasText(profile.expert?.videoArguments);
+      draft.audioOn = hasText(profile.expert?.audioArguments);
+    } else {
+      draft.videoOn = profile.video !== null;
+      draft.audioOn = profile.audio !== null;
+    }
+  }
+  draft.videoArguments = profile.expert?.videoArguments ?? "";
+  draft.audioArguments = profile.expert?.audioArguments ?? "";
   const video = profile.video;
   if (video) {
     draft.video = {
-      ...draft.video,
       format: video.format,
       resolution: video.resolution,
       qualityPreset: video.qualityPreset ?? draft.video.qualityPreset,
@@ -369,26 +280,10 @@ export function draftFromTranscodeProfile(
       hardware: video.hardware,
       byContent: video.byContent,
     };
-    if (video.ffmpeg) {
-      const ffmpeg = video.ffmpeg;
-      draft.video.ffmpeg = Object.fromEntries(
-        FFMPEG_VIDEO_FIELDS.map((key) => [key, text(ffmpeg[key])]),
-      ) as Record<FfmpegVideoField, string>;
-      draft.video.deinterlace = ffmpeg.deinterlace;
-    }
-    if (video.rav1E) {
-      const rav1e = video.rav1E;
-      draft.video.rav1e = Object.fromEntries(
-        RAV1E_NUMBER_FIELDS.map((key) => [key, text(rav1e[key])]),
-      ) as Record<Rav1eNumberField, string>;
-      draft.video.rav1eTune = rav1e.tune ?? "";
-      draft.video.rav1eLowLatency = rav1e.lowLatency;
-    }
   }
   const audio = profile.audio;
   if (audio) {
     draft.audio = {
-      ...draft.audio,
       action: audio.action,
       format: audio.format,
       qualityPreset: audio.qualityPreset ?? draft.audio.qualityPreset,
@@ -398,12 +293,6 @@ export function draftFromTranscodeProfile(
       lossless: audio.lossless,
       languages: audio.languages,
     };
-    if (audio.ffmpeg) {
-      const ffmpeg = audio.ffmpeg;
-      draft.audio.ffmpeg = Object.fromEntries(
-        FFMPEG_AUDIO_FIELDS.map((key) => [key, text(ffmpeg[key])]),
-      ) as Record<FfmpegAudioField, string>;
-    }
   }
   return normalizeTranscodeProfileDraft(draft);
 }
@@ -414,8 +303,8 @@ function pick<T>(value: T, allowed: readonly T[]): T {
 
 /**
  * Brings every choice in line with the draft's encoder and level, after
- * either changes: what the encoder does not offer moves to what it does, and
- * Simple's fixed settings return to their values.
+ * either changes: what the encoder or level does not offer moves to what it
+ * does, and Simple's fixed settings return to their values.
  */
 export function normalizeTranscodeProfileDraft(
   draft: TranscodeProfileDraft,
@@ -425,15 +314,12 @@ export function normalizeTranscodeProfileDraft(
   const video: VideoDraft = {
     ...draft.video,
     format: pick(draft.video.format, videoFormatsFor(encoder)),
-    resolution: pick(
-      draft.video.resolution,
-      resolutionsFor(level, draft.video.resolution),
-    ),
+    resolution: pick(draft.video.resolution, resolutionsFor(level)),
     hdr: pick(draft.video.hdr, hdrChoicesFor(level, draft.video.hdr)),
-    hardware: pick(draft.video.hardware, hardwareChoicesFor(encoder, level)),
+    hardware: pick(draft.video.hardware, hardwareChoicesFor(encoder)),
     bitDepth: simple ? "TEN" : draft.video.bitDepth,
     effort: simple ? "SLOW" : draft.video.effort,
-    byContent: simple || (level !== "EXPERT" && draft.video.byContent),
+    byContent: simple || draft.video.byContent,
   };
   const audio: AudioDraft = simple
     ? {
@@ -453,140 +339,158 @@ export function normalizeTranscodeProfileDraft(
   return { ...draft, video, audio };
 }
 
-/** A typed number that is not a whole number, by the setting's input path. */
-export class TranscodeDraftNumberError extends Error {
-  readonly field: string;
-
-  constructor(field: string) {
-    super(field);
-    this.field = field;
-  }
+function videoInput(v: VideoDraft, simple: boolean): Record<string, unknown> {
+  return {
+    format: v.format,
+    resolution: v.resolution,
+    qualityPreset: simple ? v.qualityPreset : null,
+    qualityScale: simple ? null : v.qualityScale,
+    hdr: v.hdr,
+    bitDepth: v.bitDepth,
+    effort: v.effort,
+    hardware: v.hardware,
+    byContent: v.byContent,
+  };
 }
 
-function wholeNumber(value: string, field: string): number | null {
-  const trimmed = value.trim();
-  if (trimmed === "") return null;
-  const parsed = Number(trimmed);
-  if (!Number.isSafeInteger(parsed)) {
-    throw new TranscodeDraftNumberError(field);
-  }
-  return parsed;
+function audioInput(a: AudioDraft, simple: boolean): Record<string, unknown> {
+  return {
+    action: a.action,
+    format: a.format,
+    qualityPreset: simple ? a.qualityPreset : null,
+    bitratePerChannelKbps: simple ? null : a.bitratePerChannelKbps,
+    channels: a.channels,
+    lossless: a.lossless,
+    languages: a.languages,
+  };
 }
 
-function optionalText(value: string): string | null {
-  const trimmed = value.trim();
-  return trimmed === "" ? null : trimmed;
-}
-
-type InputRecord = Record<string, string | number | boolean | null>;
-
-function expertInput<K extends string>(
-  values: Record<K, string>,
-  keys: readonly K[],
-  numbers: ReadonlySet<K>,
-  path: string,
-): InputRecord {
-  const input: InputRecord = {};
-  for (const key of keys) {
-    input[key] = numbers.has(key)
-      ? wholeNumber(values[key], `${path}.${key}`)
-      : optionalText(values[key]);
-  }
-  return input;
-}
-
-function anySet(input: InputRecord): boolean {
-  return Object.values(input).some(
-    (value) => value !== null && value !== false,
-  );
+/** The `TranscodeExpertInput` of a draft: blank or switched-off sides are null. */
+export function transcodeExpertInput(draft: TranscodeProfileDraft): {
+  videoArguments: string | null;
+  audioArguments: string | null;
+} {
+  return {
+    videoArguments:
+      draft.videoOn && hasText(draft.videoArguments)
+        ? draft.videoArguments.trim()
+        : null,
+    audioArguments:
+      draft.audioOn && hasText(draft.audioArguments)
+        ? draft.audioArguments.trim()
+        : null,
+  };
 }
 
 /**
- * The `TranscodeProfileInput` for a draft. Only the settings the draft's level
- * and encoder take are sent; expert settings left blank are left out. Throws
- * `TranscodeDraftNumberError` when a typed number is not a whole number.
+ * Why a draft cannot be saved as it stands. An Encode profile that encodes
+ * neither video nor audio would copy the file unchanged, which is what Remux
+ * is for; it is refused here rather than saved as a hidden remux.
+ */
+export type TranscodeDraftProblem = "NOTHING_ENCODED";
+
+export type TranscodeProfileInputResult =
+  | { ok: true; input: Record<string, unknown> }
+  | { ok: false; problem: TranscodeDraftProblem };
+
+/**
+ * The `TranscodeProfileInput` for a draft. A Remux profile sends its name and
+ * encoder only; Expert sends its arguments and no modelled settings; Simple
+ * and Intermediate send the settings their level takes for each side that is
+ * on.
  */
 export function transcodeProfileInput(
   draft: TranscodeProfileDraft,
-): Record<string, unknown> {
+): TranscodeProfileInputResult {
   const normalized = normalizeTranscodeProfileDraft(draft);
-  const { encoder, level } = normalized;
+  const { encoder, level, kind } = normalized;
+  const name = normalized.name.trim();
+  if (kind === "REMUX") {
+    return {
+      ok: true,
+      input: {
+        name,
+        kind,
+        encoder,
+        level: null,
+        video: null,
+        audio: null,
+        expert: null,
+      },
+    };
+  }
+  if (level === "EXPERT") {
+    const expert = transcodeExpertInput(normalized);
+    if (expert.videoArguments === null && expert.audioArguments === null) {
+      return { ok: false, problem: "NOTHING_ENCODED" };
+    }
+    return {
+      ok: true,
+      input: { name, kind, encoder, level, video: null, audio: null, expert },
+    };
+  }
+  if (!normalized.videoOn && !normalized.audioOn) {
+    return { ok: false, problem: "NOTHING_ENCODED" };
+  }
   const simple = level === "SIMPLE";
-  const expert = level === "EXPERT";
-  const inScryer = encoder === "IN_SCRYER";
-
-  let video: Record<string, unknown> | null = null;
-  if (normalized.videoOn) {
-    const v = normalized.video;
-    video = {
-      format: v.format,
-      resolution: v.resolution,
-      qualityPreset: simple ? v.qualityPreset : null,
-      qualityScale: simple ? null : v.qualityScale,
-      hdr: v.hdr,
-      bitDepth: v.bitDepth,
-      effort: v.effort,
-      hardware: v.hardware,
-      byContent: v.byContent,
-      ffmpeg: null,
-      rav1E: null,
-    };
-    if (expert && !inScryer) {
-      const ffmpeg = {
-        ...expertInput(
-          v.ffmpeg,
-          FFMPEG_VIDEO_FIELDS,
-          FFMPEG_VIDEO_NUMBERS,
-          "video.ffmpeg",
-        ),
-        deinterlace: v.deinterlace,
-      };
-      if (anySet(ffmpeg)) video.ffmpeg = ffmpeg;
-    }
-    if (expert && inScryer) {
-      const rav1e = {
-        ...expertInput(
-          v.rav1e,
-          RAV1E_NUMBER_FIELDS,
-          new Set(RAV1E_NUMBER_FIELDS),
-          "video.rav1e",
-        ),
-        tune: v.rav1eTune === "" ? null : v.rav1eTune,
-        lowLatency: v.rav1eLowLatency,
-      };
-      if (anySet(rav1e)) video.rav1E = rav1e;
-    }
-  }
-
-  let audio: Record<string, unknown> | null = null;
-  if (normalized.audioOn) {
-    const a = normalized.audio;
-    audio = {
-      action: a.action,
-      format: a.format,
-      qualityPreset: simple ? a.qualityPreset : null,
-      bitratePerChannelKbps: simple ? null : a.bitratePerChannelKbps,
-      channels: a.channels,
-      lossless: a.lossless,
-      languages: a.languages,
-      ffmpeg: null,
-    };
-    if (expert && !inScryer) {
-      const ffmpeg = expertInput(
-        a.ffmpeg,
-        FFMPEG_AUDIO_FIELDS,
-        FFMPEG_AUDIO_NUMBERS,
-        "audio.ffmpeg",
-      );
-      if (anySet(ffmpeg)) audio.ffmpeg = ffmpeg;
-    }
-  }
-
   return {
-    name: normalized.name.trim(),
-    encoder,
-    level,
-    video,
-    audio,
+    ok: true,
+    input: {
+      name,
+      kind,
+      encoder,
+      level,
+      video: normalized.videoOn ? videoInput(normalized.video, simple) : null,
+      audio: normalized.audioOn ? audioInput(normalized.audio, simple) : null,
+      expert: null,
+    },
   };
+}
+
+type Translate = (
+  key: string,
+  values?: Record<string, string | number | boolean | null | undefined>,
+) => string;
+
+/** What the profiles table says a profile does to the video. */
+export function transcodeVideoSummary(
+  profile: Pick<TranscodeProfile, "kind" | "level" | "video">,
+  t: Translate,
+): string {
+  if (profile.kind === "REMUX") return t("transcoding.profile.copiedUnchanged");
+  if (profile.level === "EXPERT") {
+    return t("transcoding.profile.customArguments");
+  }
+  const video: TranscodeVideo | null = profile.video;
+  if (!video) return t("transcoding.profile.videoCopied");
+  const parts = [t(`transcoding.videoFormat.${video.format}`)];
+  if (video.resolution !== "SAME_AS_SOURCE") {
+    parts.push(t(`transcoding.resolution.${video.resolution}`));
+  }
+  if (profile.level === "SIMPLE" && video.qualityPreset) {
+    parts.push(t(`transcoding.qualityPreset.${video.qualityPreset}`));
+  } else if (video.qualityScale !== null) {
+    parts.push(
+      t("transcoding.profile.qualityValue", { value: video.qualityScale }),
+    );
+    parts.push(t(`transcoding.bitDepth.${video.bitDepth}`));
+  }
+  return parts.join(" · ");
+}
+
+/** What the profiles table says a profile does to the audio. */
+export function transcodeAudioSummary(
+  profile: Pick<TranscodeProfile, "kind" | "level" | "audio">,
+  t: Translate,
+): string {
+  if (profile.kind === "REMUX") return t("transcoding.profile.copiedUnchanged");
+  if (profile.level === "EXPERT") {
+    return t("transcoding.profile.customArguments");
+  }
+  const audio: TranscodeAudio | null = profile.audio;
+  if (!audio) return t("transcoding.profile.audioCopied");
+  return [
+    t(`transcoding.audioFormat.${audio.format}`),
+    t(`transcoding.audioAction.${audio.action}`),
+  ].join(" · ");
 }

@@ -15541,18 +15541,61 @@ const hu: LocaleDictionary = {
   "transcoding.profile.deleteHelp":
     "A Scryer törli az átkódolási profilt. Ez nem vonható vissza.",
   "transcoding.profile.deleteTitle": "Törli: {{name}}?",
-  "transcoding.profile.edit": "Szerkesztés",
   "transcoding.profile.empty": "Még nincsenek átkódolási profilok.",
-  "transcoding.profile.intro":
-    "Az átkódolási profil határozza meg, hogyan konvertálódjon egy fájl. A használatához válassza ki egy minőségi profilban.",
-  "transcoding.profile.mkvNote": "A Scryer a kódolásokat MKV-fájlként írja ki.",
   "transcoding.profile.new": "Új profil",
-  "transcoding.profile.notWholeNumber": "{{field}}: egész számnak kell lennie.",
   "transcoding.profile.saved": "Átkódolási profil mentve.",
-  "transcoding.profile.remux":
-    "Remux: a videó és a hang is változatlanul kerül át egy Matroska-fájlba. Semmi sincs újrakódolva.",
   "transcoding.profile.video": "Videó",
   "transcoding.profile.videoCopied": "A videó változatlanul átmásolódik.",
+  "transcoding.profile.title": "Átkódolási profilok",
+  "transcoding.profile.editTitle": "Átkódolási profil szerkesztése",
+  "transcoding.profile.usedBy": "Használja",
+  "transcoding.profile.rules": "Szabályok:",
+  "transcoding.profile.notUsed": "Nincs használatban",
+  "transcoding.profile.copiedUnchanged": "Változatlanul másolva",
+  "transcoding.profile.customArguments": "Egyéni argumentumok",
+  "transcoding.profile.qualityValue": "Minőség: {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "A videó és a hang is ki van kapcsolva, így ez a profil semmit sem változtatna. Ha egy lemezt változatlanul szeretne másolni, válassza a Remux lehetőséget.",
+  "transcoding.profile.kind.ENCODE": "Kódolás",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "A videó, a hang vagy mindkettő újrakódolása.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Blu-ray-lemez másolása egyetlen MKV-fájlba. Semmi sincs újrakódolva, és a többi fájl érintetlen marad.",
+  "transcoding.profile.videoOffHelp":
+    "Kikapcsolva a videó változatlanul másolódik.",
+  "transcoding.profile.audioOffHelp":
+    "Kikapcsolva minden hangsáv változatlanul másolódik.",
+  "transcoding.profile.appliesTo": "Érvényes",
+  "transcoding.profile.blurayDiscs": "Blu-ray-lemezek",
+  "transcoding.profile.remuxDiscs": "Egyetlen MKV-ba másolva",
+  "transcoding.profile.otherFiles": "Minden más fájl",
+  "transcoding.profile.otherFilesLeft": "Úgy marad, ahogy van",
+  "transcoding.profile.discFirst": "Először",
+  "transcoding.profile.discFirstValue": "A fő cím egyetlen MKV-ba másolódik",
+  "transcoding.profile.discThen": "Ezután",
+  "transcoding.profile.discThenEncode": "A fenti beállításokkal kódolva",
+  "transcoding.profile.discThenRemux":
+    "Másolt formában marad, az eredeti kodekben",
+  "transcoding.profile.discAlwaysKept": "Mindig megmarad",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD és DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM hang",
+  "transcoding.profile.discLpcmValue": "FLAC-ként tárolva",
+  "transcoding.field.output": "Kimenet",
+  "transcoding.hardware.setByArguments": "A videóargumentumok határozzák meg",
+  "transcoding.help.hardware":
+    "A GPU előnyben GPU-n kódol, és a CPU-n, ha egyik GPU sem tudja átvenni a feladatot. A GPU szükséges csak GPU-n kódol.",
+  "transcoding.expert.videoArguments": "Videóargumentumok",
+  "transcoding.expert.audioArguments": "Hangargumentumok",
+  "transcoding.expert.commandLine": "Parancssor",
+  "transcoding.expert.test": "Teszt",
+  "transcoding.expert.testMachine": "Teszt ezen",
+  "transcoding.expert.scryerFfmpeg": "A Scryer ffmpeg-je",
+  "transcoding.expert.noTestMachine":
+    "Nincs gép a teszteléshez. Kapcsolja be a Scryer ffmpeg-jét, adjon hozzá SSH-gazdagépet, vagy csatlakoztasson egy feldolgozót.",
+  "transcoding.expert.testPassed":
+    "Sikeres ezen: {{machine}}: {{frames}} képkocka, {{seconds}} mp",
+  "transcoding.expert.testFailed": "Sikertelen ezen: {{machine}}",
   "transcoding.qualityProfile.help":
     "Az ezzel a minőségi profillal beérkező fájlok konvertálása egy átkódolási profillal.",
   "transcoding.qualityProfile.noProfiles":
@@ -15697,8 +15740,6 @@ const hu: LocaleDictionary = {
   "transcoding.field.channels": "Csatornák",
   "transcoding.field.effort": "Ráfordítás",
   "transcoding.field.encoder": "Kódoló",
-  "transcoding.field.ffmpegAudio": "ffmpeg-hangbeállítások",
-  "transcoding.field.ffmpegVideo": "ffmpeg-videóbeállítások",
   "transcoding.field.format": "Formátum",
   "transcoding.field.hardware": "Hardver",
   "transcoding.field.byContent":
@@ -15715,15 +15756,13 @@ const hu: LocaleDictionary = {
     "Nagyobb ráfordítással azonos minőség mellett kisebb fájl készül, de tovább tart.",
   "transcoding.help.byContent":
     "A Scryer megkülönbözteti az animét és az animációt az élőszereplős felvételtől, és hozzáadja a kódoló saját hangolását az adott képtípushoz. A minőség, a bitráta és a sebesség a beállított marad.",
-  "transcoding.help.expertBlank":
-    "A kódoló alapértelmezésének használatához hagyja üresen a mezőt.",
   "transcoding.help.qualityScale":
     "A 10 a legjobb minőség és a legnagyobb fájl.",
   "transcoding.help.audioOpus": "A hang Opus formátumba kódolódik.",
   "transcoding.help.resolution":
     "Az „Ugyanaz, mint a forrás” megtartja az eredeti képméretet.",
   "transcoding.help.simpleVideo":
-    "Egyszerű szinten a HDR kezelése automatikus, a bitmélységet, a ráfordítást és a hardvert pedig a Scryer választja.",
+    "Az Egyszerű szinten a HDR kezelése automatikus, a bitmélységet és a ráfordítást a Scryer választja.",
   "transcoding.encoder.REMOTE_WORKER": "Távoli feldolgozó",
   "transcoding.encoder.IN_SCRYER": "A Scryerben",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15736,9 +15775,9 @@ const hu: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Válasszon minőségi presetet; a többit a Scryer választja.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Állítsa be a minőséget 1-től 10-ig, és válassza ki a HDR-t, a bitmélységet, a ráfordítást és a hardvert.",
+    "Állítsa be a minőséget 1 és 10 között, és válassza ki a HDR-t, a bitmélységet és a ráfordítást.",
   "transcoding.levelHelp.EXPERT":
-    "Minden, ami a Középhaladó szinten, továbbá a kódoló saját beállításai.",
+    "Írja meg saját maga az ffmpeg-argumentumokat.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Ugyanaz, mint a forrás",
@@ -15761,7 +15800,7 @@ const hu: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normál",
   "transcoding.effort.FAST": "Gyors (nagyobb fájl)",
   "transcoding.hardware.PREFER_GPU": "GPU előnyben",
-  "transcoding.hardware.GPU_ONLY": "Csak GPU",
+  "transcoding.hardware.GPU_ONLY": "GPU szükséges",
   "transcoding.hardware.CPU_ONLY": "Csak CPU",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Minden sáv konvertálása",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Sztereó sáv hozzáadása",
@@ -15777,34 +15816,14 @@ const hu: LocaleDictionary = {
     "Eredeti és előnyben részesített nyelvek",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Pszichovizuális",
-  "transcoding.expert.encoder": "Kódoló",
-  "transcoding.expert.crf": "CRF (állandó minőség)",
-  "transcoding.expert.preset": "Preset",
   "transcoding.expert.filmGrain": "Filmszemcse",
   "transcoding.expert.tune": "Hangolás",
-  "transcoding.expert.keyframeInterval": "Kulcskocka-időköz",
-  "transcoding.expert.pixelFormat": "Pixelformátum",
-  "transcoding.expert.toneMap": "Tónusleképezés",
-  "transcoding.expert.scaler": "Méretező",
-  "transcoding.expert.encoderParams": "Kódolóparaméterek",
-  "transcoding.expert.extraArgs": "További ffmpeg-argumentumok",
-  "transcoding.expert.maxBitrateKbps": "Maximális bitráta (kbps)",
-  "transcoding.expert.bufferKbits": "Bitrátapuffer (kbit)",
-  "transcoding.expert.deinterlace": "Váltottsoros kép megszüntetése",
-  "transcoding.expert.bitrateKbps": "Bitráta (kbps)",
-  "transcoding.expert.vbr": "VBR mód",
-  "transcoding.expert.frameDuration": "Képkocka időtartama",
-  "transcoding.expert.application": "Alkalmazás",
-  "transcoding.expert.downmix": "Lekeverés",
-  "transcoding.expert.loudness": "Hangosság",
-  "transcoding.expert.trackRule": "Sávszabály",
   "transcoding.expert.speed": "Sebesség",
   "transcoding.expert.quantizer": "Kvantáló",
   "transcoding.expert.tiles": "Csempék",
   "transcoding.expert.minKeyframeInterval": "Minimális kulcskocka-időköz",
   "transcoding.expert.maxKeyframeInterval": "Maximális kulcskocka-időköz",
   "transcoding.expert.lowLatency": "Alacsony késleltetés",
-  "transcoding.expert.encoderDefault": "Kódoló alapértelmezése",
   "transcoding.refusal.audioBitrateNotOffered":
     "Ez a hangbitráta nem választható.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
