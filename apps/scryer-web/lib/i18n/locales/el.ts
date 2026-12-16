@@ -8663,18 +8663,18 @@ const el: LocaleDictionary = {
   "settings.overlays.turnOn": "Ενεργοποίηση",
   "settings.overlays.builtinTemplate": "Ενσωματωμένο",
   "settings.overlays.countdownTitle": "Αντίστροφη μέτρηση διαγραφής",
-  "settings.overlays.countdownTemplate": "Πρότυπο αντίστροφης μέτρησης",
-  "settings.overlays.countdownTemplateHelp":
-    "Οι κάρτες τίτλου επεισοδίων κρατούν το ενσωματωμένο σήμα μίας γραμμής.",
+  "settings.overlays.builtinCountdown":
+    "Αντίστροφη μέτρηση ενσωματωμένου προτύπου",
+  "settings.overlays.builtinCountdownHelp":
+    "Τα δικά σας πρότυπα αφίσας ορίζουν τη δική τους. Οι κάρτες τίτλου επεισοδίων κρατούν το ενσωματωμένο σήμα μίας γραμμής.",
+  "settings.overlays.templateCountdownHelp":
+    "Εμφανίζεται στους τίτλους που πρόκειται να διαγράψει ένας κανόνας κύκλου ζωής, εκτός αν το πρότυπο δείχνει ήδη ένα πεδίο κύκλου ζωής.",
   "settings.overlays.countdownStyle.cornerRibbon": "Κορδέλα γωνίας, πάνω δεξιά",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Κορδέλα γωνίας, πάνω αριστερά",
   "settings.overlays.countdownStyle.flag": "Σημαία",
   "settings.overlays.countdownStyle.bookmark": "Σελιδοδείκτης",
   "settings.overlays.countdownStyle.badge": "Σήμα",
-  "settings.overlays.customizeCountdown": "Προσαρμογή",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Αυτό το πρότυπο αντίστροφης μέτρησης δεν υπάρχει πλέον. Επιλέξτε άλλο.",
   "settings.overlays.renderingTitle": "Απόδοση",
   "settings.overlays.reconcileHours": "Έλεγχος ασφαλείας (ώρες)",
   "settings.overlays.reconcileHelp":

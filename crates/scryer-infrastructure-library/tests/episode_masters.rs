@@ -3174,7 +3174,7 @@ fn episode_dated_pass(
         deletion_dates: None,
         now: Some(Utc::now()),
         item_badges: scryer_application::overlays::ItemBadges::On(source.clone()),
-        countdown: Arc::from(""),
+        countdowns: scryer_application::overlays::Countdowns::uniform(""),
     }
 }
 
@@ -3371,6 +3371,7 @@ fn red_bar_template(id: &str) -> PosterOverlayTemplate {
         svg: svg.into(),
         content_hash: template_digest(svg),
         shape: OverlayTemplateShape::Episode,
+        countdown_style: scryer_application::overlays::PosterCountdownStyle::default(),
         created_at: now,
         updated_at: now,
     }
@@ -3401,6 +3402,7 @@ async fn a_library_draws_its_chosen_episode_template_and_the_built_in_once_it_is
     store
         .save_template(&PosterOverlayTemplate {
             shape: OverlayTemplateShape::Poster,
+            countdown_style: scryer_application::overlays::PosterCountdownStyle::default(),
             ..template.clone()
         })
         .await

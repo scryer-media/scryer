@@ -8487,9 +8487,12 @@ const da: LocaleDictionary = {
   "settings.overlays.turnOn": "Slå til",
   "settings.overlays.builtinTemplate": "Indbygget",
   "settings.overlays.countdownTitle": "Nedtælling til sletning",
-  "settings.overlays.countdownTemplate": "Skabelon for nedtælling",
-  "settings.overlays.countdownTemplateHelp":
-    "Titelkort for afsnit beholder det indbyggede mærkat på én linje.",
+  "settings.overlays.builtinCountdown":
+    "Nedtælling for den indbyggede skabelon",
+  "settings.overlays.builtinCountdownHelp":
+    "Egne plakatskabeloner vælger deres egen. Titelkort for afsnit beholder det indbyggede mærkat på én linje.",
+  "settings.overlays.templateCountdownHelp":
+    "Vises på titler, som en livscyklusregel snart sletter, medmindre skabelonen selv viser et livscyklusfelt.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Hjørnebånd, øverst til højre",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -8497,9 +8500,6 @@ const da: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flag",
   "settings.overlays.countdownStyle.bookmark": "Bogmærke",
   "settings.overlays.countdownStyle.badge": "Mærkat",
-  "settings.overlays.customizeCountdown": "Tilpas",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Den skabelon for nedtælling findes ikke længere. Vælg en anden.",
   "settings.overlays.renderingTitle": "Gengivelse",
   "settings.overlays.reconcileHours": "Sikkerhedskontrol (timer)",
   "settings.overlays.reconcileHelp":

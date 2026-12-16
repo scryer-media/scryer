@@ -14771,9 +14771,12 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.turnOn": "Ligar",
   "settings.overlays.builtinTemplate": "Embutido",
   "settings.overlays.countdownTitle": "Contagem regressiva de exclusão",
-  "settings.overlays.countdownTemplate": "Modelo de contagem regressiva",
-  "settings.overlays.countdownTemplateHelp":
-    "Os cards de episódio mantêm o selo embutido de uma linha.",
+  "settings.overlays.builtinCountdown":
+    "Contagem regressiva do modelo embutido",
+  "settings.overlays.builtinCountdownHelp":
+    "Os modelos de pôster personalizados escolhem a sua. Os cards de episódio mantêm o selo embutido de uma linha.",
+  "settings.overlays.templateCountdownHelp":
+    "Aparece nos títulos que uma regra de ciclo de vida vai excluir, a menos que o modelo já mostre um campo de ciclo de vida.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Faixa de canto, superior direito",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -14781,9 +14784,6 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Bandeira",
   "settings.overlays.countdownStyle.bookmark": "Marcador",
   "settings.overlays.countdownStyle.badge": "Selo",
-  "settings.overlays.customizeCountdown": "Personalizar",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Esse modelo de contagem regressiva não existe mais. Escolha outro.",
   "settings.overlays.renderingTitle": "Desenho",
   "settings.overlays.reconcileHours": "Verificação de segurança (horas)",
   "settings.overlays.reconcileHelp":

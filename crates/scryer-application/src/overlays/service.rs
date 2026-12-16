@@ -7,9 +7,10 @@ use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
 use scryer_domain::{AppPermission, Id, MediaFacet, MediaServerProvider, User};
 
+use super::dated::Countdowns;
 use super::fields::{
-    OverlayCountdown, OverlayFields, OverlaySampleValues, change_key_countdown, countdown_version,
-    input_hash, push_change_key, source_digest, template_digest, template_version,
+    OverlayCountdown, OverlayFields, OverlaySampleValues, change_key_countdown, input_hash,
+    push_change_key, source_digest, template_digest, template_version,
 };
 use super::item_artwork::ItemBadgeCounts;
 use super::item_badges::{ItemBadgePassCounts, ItemBadges};
@@ -70,10 +71,11 @@ pub struct OverlayPass {
     pub now: Option<DateTime<Utc>>,
     /// What happens to season and episode badges.
     pub item_badges: ItemBadges,
-    /// The countdown template the overlay settings choose, drawn over a
-    /// dated portrait poster or season badge whose template shows no
-    /// lifecycle field, and alone where a library has overlays off.
-    pub countdown: Arc<str>,
+    /// The countdown of each poster template, drawn over a dated portrait
+    /// poster or season badge whose template shows no lifecycle field, and
+    /// alone where a library has overlays off: a title draws the one of the
+    /// poster template its library uses.
+    pub countdowns: Countdowns,
 }
 
 /// Poster overlays: the store, the render engine, and the wake handle the
@@ -125,8 +127,6 @@ pub struct AppPosterOverlayServices {
     /// on. Starts `true` for the same reason; set again as soon as a pass
     /// saves one.
     pub(super) any_countdown_copies: Arc<CountdownCopies>,
-    /// The countdown template last resolved from the overlay settings.
-    pub(super) countdown_templates: Arc<super::dated::CountdownTemplates>,
     /// Orders overlay file work against housekeeping purges.
     pub(crate) purge_gate: PurgeGate,
     /// Episode master files; absent where none are kept.
@@ -195,7 +195,6 @@ impl AppPosterOverlayServices {
             any_library_enabled: Arc::new(AtomicBool::new(true)),
             any_episodes_enabled: Arc::new(AtomicBool::new(true)),
             any_countdown_copies: Arc::new(CountdownCopies::default()),
-            countdown_templates: Arc::default(),
             purge_gate: PurgeGate::default(),
             episode_masters: None,
         }
@@ -754,10 +753,10 @@ impl AppPosterOverlayServices {
             }
         };
         let builtin = self.engine.builtin_template();
-        let countdown = &pass.countdown;
-        let countdown_key = countdown_version(countdown);
-        let template_for =
-            |inputs: Option<&PosterOverlayInputs>| page.template_for(inputs, builtin, countdown);
+        let countdowns = &pass.countdowns;
+        let template_for = |inputs: Option<&PosterOverlayInputs>| {
+            page.template_for(inputs, builtin, &countdowns.for_inputs(inputs).svg)
+        };
         // A poster drawn again for Scryer is kept, fitted, for the push that
         // follows, but only when some connection is pushed to.
         let keep_push_base = self
@@ -772,13 +771,14 @@ impl AppPosterOverlayServices {
             let inputs = page.inputs.get(title_id.as_str());
             let prior = page.states.get(title_id.as_str()).cloned();
             let template_svg = template_for(inputs);
+            let countdown = countdowns.for_inputs(inputs);
             renders.push(self.render_one(
                 title_id,
                 inputs,
                 prior,
                 template_svg,
-                countdown,
-                &countdown_key,
+                &countdown.svg,
+                &countdown.version,
                 excluded_facets,
                 keep_push_base,
             ));
@@ -879,7 +879,7 @@ impl AppPosterOverlayServices {
                     change_key: push_key,
                     rerendered: *rerendered,
                     template_svg: template_for(Some(inputs)),
-                    countdown_svg: countdown,
+                    countdown_svg: &countdowns.for_inputs(Some(inputs)).svg,
                     base: base.as_ref(),
                 })
             })
@@ -1888,6 +1888,9 @@ pub struct PosterOverlayPreviewChoice {
     pub title_id: Option<String>,
     /// Portrait poster or landscape episode preview.
     pub shape: OverlayTemplateShape,
+    /// The countdown the draft poster template draws; the built-in
+    /// template's when absent.
+    pub countdown_style: Option<PosterCountdownStyle>,
     /// The browser already shows the still of the episode in `title_id`
     /// from an earlier preview, so only the template layer is sent.
     pub still_shown: bool,
@@ -2281,17 +2284,15 @@ impl AppUseCase {
     }
 
     /// Update the reconcile interval, whether posters show lifecycle
-    /// deletion dates, the template drawn as the countdown and the built-in
-    /// style drawn when there is none (`None` keeps each of the last three;
-    /// `Some(None)` draws the built-in style). Turning dates on or off
-    /// announces it once, so badges appear or come off without waiting for
-    /// a pass.
+    /// deletion dates and the countdown the built-in template draws (`None`
+    /// keeps each of the last two). Turning dates on or off, or changing
+    /// the countdown while they show, announces it once, so badges appear,
+    /// change or come off without waiting for a pass.
     pub async fn update_poster_overlay_settings(
         &self,
         actor: &User,
         reconcile_interval_seconds: u64,
         show_deletion_dates: Option<bool>,
-        countdown_template_id: Option<Option<String>>,
         countdown_style: Option<PosterCountdownStyle>,
     ) -> AppResult<PosterOverlaySettings> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
@@ -2307,43 +2308,16 @@ impl AppUseCase {
         }
         let before = overlays.repository.get_settings().await?;
         let shown_before = before.show_deletion_dates;
-        let countdown_before = (before.countdown_template_id.clone(), before.countdown_style);
-        let countdown_template_id = match countdown_template_id {
-            Some(Some(id)) => {
-                let id = id.trim().to_string();
-                match overlays.repository.get_template(&id).await? {
-                    None => {
-                        return Err(AppError::validation_refused(
-                            reasons::COUNTDOWN_TEMPLATE_UNKNOWN,
-                            format!("overlay template {id} does not exist"),
-                        ));
-                    }
-                    Some(template) if template.shape != OverlayTemplateShape::Poster => {
-                        return Err(shape_mismatch(&template, OverlayTemplateShape::Poster));
-                    }
-                    Some(_) => {}
-                }
-                Some(id)
-            }
-            Some(None) => None,
-            None => before.countdown_template_id,
-        };
         let settings = PosterOverlaySettings {
             reconcile_interval_seconds,
             show_deletion_dates: show_deletion_dates.unwrap_or(shown_before),
-            countdown_template_id,
             countdown_style: countdown_style.unwrap_or(before.countdown_style),
         };
         overlays.repository.save_settings(&settings).await?;
-        overlays.forget_countdown_template();
         // A new countdown changes the key of every dated copy, so the dated
         // titles are visited again while dates are shown; undated copies
         // keep their keys and are left alone.
-        let countdown_changed = countdown_before
-            != (
-                settings.countdown_template_id.clone(),
-                settings.countdown_style,
-            );
+        let countdown_changed = settings.countdown_style != before.countdown_style;
         if settings.show_deletion_dates != shown_before
             || (settings.show_deletion_dates && countdown_changed)
         {
@@ -2363,6 +2337,7 @@ impl AppUseCase {
         name: &str,
         svg: &str,
         shape: Option<OverlayTemplateShape>,
+        countdown_style: Option<PosterCountdownStyle>,
     ) -> AppResult<PosterOverlayTemplate> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
@@ -2402,6 +2377,12 @@ impl AppUseCase {
             svg: svg.to_string(),
             content_hash: template_digest(svg),
             shape,
+            countdown_style: match shape {
+                OverlayTemplateShape::Poster => countdown_style
+                    .or(existing.as_ref().map(|template| template.countdown_style))
+                    .unwrap_or_default(),
+                OverlayTemplateShape::Episode => PosterCountdownStyle::default(),
+            },
             created_at: existing
                 .as_ref()
                 .map(|template| template.created_at)
@@ -2411,8 +2392,21 @@ impl AppUseCase {
         overlays.repository.save_template(&template).await?;
         match shape {
             OverlayTemplateShape::Poster => {
-                overlays.forget_countdown_template();
                 overlays.request_pass();
+                // A new countdown changes the keys of the dated copies drawn
+                // with it, seasons and libraries with overlays off included.
+                if existing
+                    .as_ref()
+                    .is_some_and(|existing| existing.countdown_style != template.countdown_style)
+                    && overlays
+                        .repository
+                        .get_settings()
+                        .await?
+                        .show_deletion_dates
+                {
+                    self.announce_every_lifecycle_deletion_date_changed(actor)
+                        .await;
+                }
             }
             // Episode overlays drawn with it are drawn again; their pushes
             // follow from that pass.
@@ -2439,8 +2433,6 @@ impl AppUseCase {
         let deleted = overlays.repository.delete_template(template_id).await?;
         match shape {
             Some(OverlayTemplateShape::Poster) if deleted => {
-                // A deleted countdown template leaves the built-in one drawn.
-                overlays.forget_countdown_template();
                 overlays.request_pass();
             }
             // Libraries that used it draw the built-in episode template.
@@ -2541,7 +2533,7 @@ impl AppUseCase {
             None => sample_ratings(),
         };
         let values = fields.with_ratings(&ratings).template_values();
-        let countdown_svg = overlays.current_countdown_template().await?;
+        let countdown_svg = overlays.countdown_of_style(choice.countdown_style).await?;
         let image = overlays
             .engine
             .render_preview(PosterOverlayPreviewRequest {
@@ -2584,28 +2576,19 @@ impl AppUseCase {
         // poster, none on an episode.
         let episode_values = fields.template_values();
         let poster_values = fields.with_ratings(&sample_ratings()).template_values();
-        let poster_countdown = match templates
-            .iter()
-            .any(|template| template.shape == OverlayTemplateShape::Poster)
-        {
-            true => overlays.current_countdown_template().await?,
-            false => Arc::from(""),
-        };
         let requests = templates
             .iter()
             .map(|template| PosterOverlayThumbnailRequest {
                 template_svg: template.svg.clone(),
                 shape: template.shape,
+                countdown_style: template.countdown_style,
                 values: match template.shape {
                     OverlayTemplateShape::Poster => poster_values.clone(),
                     OverlayTemplateShape::Episode => episode_values.clone(),
                 },
             })
             .collect();
-        let images = overlays
-            .engine
-            .render_thumbnails(requests, poster_countdown)
-            .await?;
+        let images = overlays.engine.render_thumbnails(requests).await?;
         Ok(templates
             .into_iter()
             .zip(images)
@@ -2758,7 +2741,7 @@ impl AppUseCase {
         let shows_dates = self
             .settings_show_lifecycle_deletion_dates(&settings)
             .await?;
-        let countdown = overlays.countdown_template_for(&settings).await?;
+        let countdowns = overlays.countdowns_for(&settings).await?;
         let (deletion_dates, item_badges) = if shows_dates {
             let candidates = self.services.customization.lifecycle_evaluation.clone();
             (
@@ -2779,7 +2762,7 @@ impl AppUseCase {
             deletion_dates,
             now: None,
             item_badges,
-            countdown,
+            countdowns,
         })
     }
 }

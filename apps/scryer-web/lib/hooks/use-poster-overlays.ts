@@ -27,7 +27,7 @@ import {
   validateOverlayTemplateQuery,
 } from "@/lib/graphql/queries";
 import type {
-  PosterCountdownChoice,
+  PosterCountdownStyle,
   OverlayCounts,
   OverlayDiskUsage,
   OverlayDiskEstimate,
@@ -319,19 +319,13 @@ export function usePosterOverlays() {
     [reconcileIntervalSeconds, run],
   );
 
-  /**
-   * The countdown, saved as soon as it is chosen: a custom template, or a
-   * built-in style and no template.
-   */
-  const setCountdown = React.useCallback(
-    async (choice: PosterCountdownChoice) => {
+  /** The countdown the built-in template draws, saved as soon as it is chosen. */
+  const setBuiltinCountdown = React.useCallback(
+    async (countdownStyle: PosterCountdownStyle) => {
       if (reconcileIntervalSeconds === undefined) {
         return false;
       }
-      const chosen =
-        "templateId" in choice
-          ? { countdownTemplateId: choice.templateId }
-          : { countdownTemplateId: null, countdownStyle: choice.style };
+      const chosen = { countdownStyle };
       const saved = await run(
         updateOverlaySettingsMutation,
         { input: { reconcileIntervalSeconds, ...chosen } },
@@ -361,6 +355,9 @@ export function usePosterOverlays() {
             name: draft.name,
             svg: draft.svg,
             shape: draft.shape ?? "POSTER",
+            ...(draft.shape === "EPISODE"
+              ? {}
+              : { countdownStyle: draft.countdownStyle ?? null }),
           },
         },
         "settings.overlays.saveError",
@@ -411,11 +408,6 @@ export function usePosterOverlays() {
                       }
                     : library,
                 ),
-                // So does the countdown.
-                settings:
-                  current.settings.countdownTemplateId === id
-                    ? { ...current.settings, countdownTemplateId: null }
-                    : current.settings,
               }
             : current,
         true,
@@ -487,6 +479,7 @@ export function usePosterOverlays() {
         name: template.name,
         svg: template.svg,
         shape: template.shape,
+        countdownStyle: template.countdownStyle ?? undefined,
       };
     },
     [client, showStatus, t],
@@ -534,7 +527,7 @@ export function usePosterOverlays() {
     estimateDisk,
     saveSettings,
     setShowDeletionDates,
-    setCountdown,
+    setBuiltinCountdown,
     saveTemplate,
     deleteTemplate,
     rebuild,
@@ -733,6 +726,7 @@ export function usePosterOverlayPreview(
   sample: OverlaySample,
   facet: OverlayPreviewFacet,
   shape: OverlayTemplateShape = "POSTER",
+  countdownStyle?: PosterCountdownStyle,
 ): { preview: OverlayPreviewState; shuffle: () => void } {
   const client = useClient();
   const t = useTranslate();
@@ -782,7 +776,9 @@ export function usePosterOverlayPreview(
                   : Number(sample.lifecycleDaysLeft),
               posterFacet: facet,
               posterTitleId: pinned,
-              ...(episode ? { shape, stillShown } : {}),
+              ...(episode
+                ? { shape, stillShown }
+                : { countdownStyle: countdownStyle ?? null }),
             },
           },
           { requestPolicy: "network-only" },
@@ -849,7 +845,7 @@ export function usePosterOverlayPreview(
         });
     }, PREVIEW_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [client, facet, sample, shape, shuffles, svg, t]);
+  }, [client, countdownStyle, facet, sample, shape, shuffles, svg, t]);
 
   return { preview: state, shuffle };
 }

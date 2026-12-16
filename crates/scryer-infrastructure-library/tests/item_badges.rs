@@ -19,19 +19,19 @@ use chrono::{DateTime, NaiveDate, Utc};
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
-    AppPosterOverlayServices, EpisodeMasterCandidate, EpisodeMasterDueRetry, EpisodeMasterFetch,
-    EpisodeMasterLibraryCounts, EpisodeMasterScope, EpisodeMasterServed, EpisodeOverlayCandidate,
-    EpisodeOverlayRender, EpisodePreviewMaster, ItemArtwork, ItemArtworkKind, ItemArtworkRead,
-    ItemArtworkState, ItemArtworkUpload, ItemBadgeCounts, ItemBadgeDate, ItemBadgePlan,
-    ItemBadgeSource, ItemBadgeTarget, ItemBadges, LogoChoice, OverlayCountdown, OverlayMediaFacts,
-    OverlayPass, PageDeletionDates, PlexCollectionList, PlexCollectionMember,
-    PlexCollectionMemberSummary, PlexCollectionTitle, PlexMaintenanceWindow, PlexMovieVersion,
-    PlexPosterItem, PlexPosterUpload, PosterOverlayDeletionDates, PosterOverlayInputs,
-    PosterOverlayJellyfinClient, PosterOverlayLibraryConfig, PosterOverlayLibraryUpdate,
-    PosterOverlayPlexClient, PosterOverlayPreviewPoster, PosterOverlayRepository,
-    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
-    PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat,
-    pushed_bytes_digest, reasons, source_digest,
+    AppPosterOverlayServices, Countdowns, EpisodeMasterCandidate, EpisodeMasterDueRetry,
+    EpisodeMasterFetch, EpisodeMasterLibraryCounts, EpisodeMasterScope, EpisodeMasterServed,
+    EpisodeOverlayCandidate, EpisodeOverlayRender, EpisodePreviewMaster, ItemArtwork,
+    ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload, ItemBadgeCounts,
+    ItemBadgeDate, ItemBadgePlan, ItemBadgeSource, ItemBadgeTarget, ItemBadges, LogoChoice,
+    OverlayCountdown, OverlayMediaFacts, OverlayPass, PageDeletionDates, PlexCollectionList,
+    PlexCollectionMember, PlexCollectionMemberSummary, PlexCollectionTitle, PlexMaintenanceWindow,
+    PlexMovieVersion, PlexPosterItem, PlexPosterUpload, PosterOverlayDeletionDates,
+    PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
+    PosterOverlayLibraryUpdate, PosterOverlayPlexClient, PosterOverlayPreviewPoster,
+    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
+    PosterOverlayTemplate, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
+    PushImageFormat, pushed_bytes_digest, reasons, source_digest,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
@@ -653,7 +653,7 @@ fn undated_pass() -> OverlayPass {
         deletion_dates: None,
         now: None,
         item_badges: ItemBadges::Off,
-        countdown: Arc::from(COUNTDOWN_TEMPLATE),
+        countdowns: Countdowns::uniform(COUNTDOWN_TEMPLATE),
     }
 }
 
@@ -729,6 +729,11 @@ impl PosterOverlayRepository for CountingStore {
     }
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
         self.inner.list_templates().await
+    }
+    async fn list_template_countdown_styles(
+        &self,
+    ) -> AppResult<Vec<(String, scryer_application::overlays::PosterCountdownStyle)>> {
+        self.inner.list_template_countdown_styles().await
     }
     async fn get_template(&self, template_id: &str) -> AppResult<Option<PosterOverlayTemplate>> {
         self.inner.get_template(template_id).await

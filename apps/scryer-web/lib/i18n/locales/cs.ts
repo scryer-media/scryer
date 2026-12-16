@@ -14426,18 +14426,17 @@ const cs: LocaleDictionary = {
   "settings.overlays.turnOn": "Zapnout",
   "settings.overlays.builtinTemplate": "Vestavěná",
   "settings.overlays.countdownTitle": "Odpočet smazání",
-  "settings.overlays.countdownTemplate": "Šablona odpočtu",
-  "settings.overlays.countdownTemplateHelp":
-    "Karty epizod si ponechávají vestavěný jednořádkový odznak.",
+  "settings.overlays.builtinCountdown": "Odpočet vestavěné šablony",
+  "settings.overlays.builtinCountdownHelp":
+    "Vlastní šablony plakátů si nastavují vlastní. Karty epizod si ponechávají vestavěný jednořádkový odznak.",
+  "settings.overlays.templateCountdownHelp":
+    "Zobrazuje se u titulů, které pravidlo životního cyklu brzy smaže, pokud šablona sama nezobrazuje pole životního cyklu.",
   "settings.overlays.countdownStyle.cornerRibbon": "Rohová stuha vpravo nahoře",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Rohová stuha vlevo nahoře",
   "settings.overlays.countdownStyle.flag": "Vlajka",
   "settings.overlays.countdownStyle.bookmark": "Záložka",
   "settings.overlays.countdownStyle.badge": "Štítek",
-  "settings.overlays.customizeCountdown": "Přizpůsobit",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Tato šablona odpočtu už neexistuje. Vyberte jinou.",
   "settings.overlays.renderingTitle": "Vykreslování",
   "settings.overlays.reconcileHours": "Pojistná kontrola (hodiny)",
   "settings.overlays.reconcileHelp":

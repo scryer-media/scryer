@@ -8565,9 +8565,11 @@ const pl: LocaleDictionary = {
   "settings.overlays.turnOn": "Włącz",
   "settings.overlays.builtinTemplate": "Wbudowany",
   "settings.overlays.countdownTitle": "Odliczanie do usunięcia",
-  "settings.overlays.countdownTemplate": "Szablon odliczania",
-  "settings.overlays.countdownTemplateHelp":
-    "Karty tytułowe odcinków zachowują wbudowany jednowierszowy znaczek.",
+  "settings.overlays.builtinCountdown": "Odliczanie wbudowanego szablonu",
+  "settings.overlays.builtinCountdownHelp":
+    "Własne szablony plakatów mają własne ustawienie. Karty tytułowe odcinków zachowują wbudowany jednowierszowy znaczek.",
+  "settings.overlays.templateCountdownHelp":
+    "Pojawia się na tytułach, które reguła cyklu życia wkrótce usunie, chyba że szablon sam pokazuje pole cyklu życia.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Wstęga narożna, prawy górny róg",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -8575,9 +8577,6 @@ const pl: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flaga",
   "settings.overlays.countdownStyle.bookmark": "Zakładka",
   "settings.overlays.countdownStyle.badge": "Znaczek",
-  "settings.overlays.customizeCountdown": "Dostosuj",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Ten szablon odliczania już nie istnieje. Wybierz inny.",
   "settings.overlays.renderingTitle": "Renderowanie",
   "settings.overlays.reconcileHours": "Kontrola zabezpieczająca (godziny)",
   "settings.overlays.reconcileHelp":

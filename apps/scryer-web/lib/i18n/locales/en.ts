@@ -8332,18 +8332,17 @@ const en: LocaleDictionary = {
   "settings.overlays.turnOn": "Turn on",
   "settings.overlays.builtinTemplate": "Built-in",
   "settings.overlays.countdownTitle": "Deletion countdown",
-  "settings.overlays.countdownTemplate": "Countdown template",
-  "settings.overlays.countdownTemplateHelp":
-    "Episode title cards keep the built-in one-line badge.",
+  "settings.overlays.builtinCountdown": "Built-in template countdown",
+  "settings.overlays.builtinCountdownHelp":
+    "Custom poster templates set their own. Episode title cards keep the built-in one-line badge.",
+  "settings.overlays.templateCountdownHelp":
+    "Shown on titles a lifecycle rule is about to delete, unless the template shows a lifecycle field.",
   "settings.overlays.countdownStyle.cornerRibbon": "Corner ribbon, top right",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Corner ribbon, top left",
   "settings.overlays.countdownStyle.flag": "Flag",
   "settings.overlays.countdownStyle.bookmark": "Bookmark",
   "settings.overlays.countdownStyle.badge": "Badge",
-  "settings.overlays.customizeCountdown": "Customize",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "That countdown template no longer exists. Choose another.",
   "settings.overlays.renderingTitle": "Rendering",
   "settings.overlays.reconcileHours": "Safety-net check (hours)",
   "settings.overlays.reconcileHelp":

@@ -14665,17 +14665,16 @@ const nl: LocaleDictionary = {
   "settings.overlays.turnOn": "Inschakelen",
   "settings.overlays.builtinTemplate": "Ingebouwd",
   "settings.overlays.countdownTitle": "Verwijderaftelling",
-  "settings.overlays.countdownTemplate": "Aftel-template",
-  "settings.overlays.countdownTemplateHelp":
-    "Afleveringskaarten houden de ingebouwde badge van één regel.",
+  "settings.overlays.builtinCountdown": "Aftelling van de ingebouwde template",
+  "settings.overlays.builtinCountdownHelp":
+    "Eigen postertemplates kiezen hun eigen aftelling. Afleveringskaarten houden de ingebouwde badge van één regel.",
+  "settings.overlays.templateCountdownHelp":
+    "Verschijnt op titels die een levenscyclusregel binnenkort verwijdert, tenzij de template zelf een levenscyclusveld toont.",
   "settings.overlays.countdownStyle.cornerRibbon": "Hoeklint rechtsboven",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "Hoeklint linksboven",
   "settings.overlays.countdownStyle.flag": "Vlag",
   "settings.overlays.countdownStyle.bookmark": "Bladwijzer",
   "settings.overlays.countdownStyle.badge": "Badge",
-  "settings.overlays.customizeCountdown": "Aanpassen",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Die aftel-template bestaat niet meer. Kies een andere.",
   "settings.overlays.renderingTitle": "Weergave",
   "settings.overlays.reconcileHours": "Vangnetcontrole (uren)",
   "settings.overlays.reconcileHelp":

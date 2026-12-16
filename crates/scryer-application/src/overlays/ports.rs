@@ -26,10 +26,8 @@ pub struct PosterOverlaySettings {
     /// Titles, seasons and episodes a lifecycle rule is about to delete show
     /// when it will. Off by default.
     pub show_deletion_dates: bool,
-    /// The template drawn as the deletion countdown; `None` draws the
-    /// built-in `countdown_style`.
-    pub countdown_template_id: Option<String>,
-    /// The built-in countdown drawn when no template is chosen.
+    /// The countdown the built-in template draws. A stored poster template
+    /// carries its own.
     pub countdown_style: PosterCountdownStyle,
 }
 
@@ -38,7 +36,6 @@ impl Default for PosterOverlaySettings {
         Self {
             reconcile_interval_seconds: DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
             show_deletion_dates: false,
-            countdown_template_id: None,
             countdown_style: PosterCountdownStyle::default(),
         }
     }
@@ -164,6 +161,10 @@ pub struct PosterOverlayTemplate {
     pub svg: String,
     pub content_hash: String,
     pub shape: OverlayTemplateShape,
+    /// The countdown drawn over a dated title whose poster template shows no
+    /// lifecycle field itself. Episode templates keep it at the default and
+    /// never draw it: title cards take the built-in landscape countdown.
+    pub countdown_style: PosterCountdownStyle,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -491,6 +492,10 @@ pub trait PosterOverlayRepository: Send + Sync {
         &self,
         template_ids: &[String],
     ) -> AppResult<HashMap<String, String>>;
+    /// The countdown style of every poster template, by id.
+    async fn list_template_countdown_styles(
+        &self,
+    ) -> AppResult<Vec<(String, PosterCountdownStyle)>>;
     async fn get_template(&self, template_id: &str) -> AppResult<Option<PosterOverlayTemplate>>;
     async fn save_template(&self, template: &PosterOverlayTemplate) -> AppResult<()>;
     async fn delete_template(&self, template_id: &str) -> AppResult<bool>;
@@ -1065,6 +1070,9 @@ pub struct PosterOverlayThumbnailRequest {
     pub template_svg: String,
     /// Portrait for a poster template, landscape for an episode template.
     pub shape: OverlayTemplateShape,
+    /// The countdown a poster template draws; an episode template draws
+    /// the built-in landscape one.
+    pub countdown_style: PosterCountdownStyle,
     pub values: std::collections::BTreeMap<&'static str, String>,
 }
 
@@ -1371,13 +1379,11 @@ pub trait PosterOverlayEngine: Send + Sync {
     async fn render_preview_still(&self, still: Vec<u8>) -> AppResult<Vec<u8>>;
     /// CPU work off the artwork pool, for a request: each template drawn
     /// small on the neutral placeholder as a lossy WebP, in order, in one
-    /// blocking task. A poster template's countdown is `poster_countdown`,
-    /// an episode template's the built-in landscape one. A template that
-    /// cannot be drawn gives its own error. Never stored.
+    /// blocking task. A template that cannot be drawn gives its own error.
+    /// Never stored.
     async fn render_thumbnails(
         &self,
         templates: Vec<PosterOverlayThumbnailRequest>,
-        poster_countdown: Arc<str>,
     ) -> AppResult<Vec<AppResult<Vec<u8>>>>;
     /// Check an uploaded logo and store it as the list's logo, replacing any
     /// earlier one. Nothing is removed.

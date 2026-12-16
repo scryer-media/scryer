@@ -25714,8 +25714,8 @@ type MutationRoot {
 	): Boolean!
 	"""
 	Change the safety-net reconcile interval, whether lifecycle deletion
-	dates show on posters, and the template or built-in style drawn as
-	the countdown.
+	dates show on posters, and the countdown the built-in template
+	draws.
 	"""
 	updateOverlaySettings(
 		"""
@@ -26528,13 +26528,9 @@ type OverlaySettings {
 	"""
 	showDeletionDates: Boolean!
 	"""
-	The custom template drawn as the "leaving in N days" countdown, on
-	posters in Scryer and on the ones pushed to media servers. Null draws
-	`countdownStyle`.
-	"""
-	countdownTemplateId: ID
-	"""
-	The built-in countdown drawn when no custom template is chosen.
+	The "leaving in N days" countdown the built-in template draws, on
+	posters in Scryer and on the ones pushed to media servers. A custom
+	poster template carries its own `countdownStyle`.
 	"""
 	countdownStyle: PosterCountdownStyle!
 }
@@ -26564,6 +26560,13 @@ type OverlayTemplate {
 	What the template is drawn on; fixed when it is created.
 	"""
 	shape: OverlayTemplateShape!
+	"""
+	The countdown a poster template draws over a title a lifecycle rule
+	is about to delete, unless the template shows a lifecycle field
+	itself. Null for an episode template: episode title cards take the
+	built-in one-line badge.
+	"""
+	countdownStyle: PosterCountdownStyle
 	"""
 	When the template was created.
 	"""
@@ -28373,7 +28376,7 @@ type PosterCountdownStyleOption {
 	"""
 	style: PosterCountdownStyle!
 	"""
-	Its SVG, a starting point for a countdown template of one's own.
+	Its SVG.
 	"""
 	svg: String!
 }
@@ -28606,6 +28609,11 @@ input PreviewOverlayTemplateInput {
 	drawn on an episode still from a series or anime library.
 	"""
 	shape: OverlayTemplateShape
+	"""
+	The countdown the draft poster template draws; the built-in
+	template's when omitted.
+	"""
+	countdownStyle: PosterCountdownStyle
 	"""
 	True when the browser already shows the still of the episode in
 	`posterTitleId` from an earlier preview, so only the template layer
@@ -35116,6 +35124,12 @@ input SaveOverlayTemplateInput {
 	`OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
 	"""
 	shape: OverlayTemplateShape
+	"""
+	The countdown a poster template draws. Omitted keeps a saved
+	template's style and gives a new one the default; an episode
+	template ignores it.
+	"""
+	countdownStyle: PosterCountdownStyle
 }
 
 """
@@ -45088,13 +45102,8 @@ input UpdateOverlaySettingsInput {
 	"""
 	showDeletionDates: Boolean
 	"""
-	The custom template drawn as the countdown. Null draws
-	`countdownStyle`; omitted keeps the current choice.
-	"""
-	countdownTemplateId: ID
-	"""
-	The built-in countdown drawn when no custom template is chosen.
-	Omitted keeps the current style.
+	The countdown the built-in template draws. Omitted keeps the current
+	style.
 	"""
 	countdownStyle: PosterCountdownStyle
 }

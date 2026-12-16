@@ -14762,9 +14762,11 @@ const ru: LocaleDictionary = {
   "settings.overlays.turnOn": "Включить",
   "settings.overlays.builtinTemplate": "Встроенный",
   "settings.overlays.countdownTitle": "Обратный отсчёт до удаления",
-  "settings.overlays.countdownTemplate": "Шаблон обратного отсчёта",
-  "settings.overlays.countdownTemplateHelp":
-    "Карточки эпизодов сохраняют встроенный однострочный значок.",
+  "settings.overlays.builtinCountdown": "Обратный отсчёт встроенного шаблона",
+  "settings.overlays.builtinCountdownHelp":
+    "Собственные шаблоны постеров задают свой. Карточки эпизодов сохраняют встроенный однострочный значок.",
+  "settings.overlays.templateCountdownHelp":
+    "Показывается на тайтлах, которые правило жизненного цикла скоро удалит, если шаблон сам не выводит поле жизненного цикла.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Угловая лента справа вверху",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -14772,9 +14774,6 @@ const ru: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Флажок",
   "settings.overlays.countdownStyle.bookmark": "Закладка",
   "settings.overlays.countdownStyle.badge": "Значок",
-  "settings.overlays.customizeCountdown": "Настроить",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Этого шаблона обратного отсчёта больше нет. Выберите другой.",
   "settings.overlays.renderingTitle": "Отрисовка",
   "settings.overlays.reconcileHours": "Контрольная проверка (часы)",
   "settings.overlays.reconcileHelp":

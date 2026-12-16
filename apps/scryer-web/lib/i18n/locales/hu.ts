@@ -8516,18 +8516,17 @@ const hu: LocaleDictionary = {
   "settings.overlays.turnOn": "Bekapcsolás",
   "settings.overlays.builtinTemplate": "Beépített",
   "settings.overlays.countdownTitle": "Törlési visszaszámlálás",
-  "settings.overlays.countdownTemplate": "Visszaszámlálási sablon",
-  "settings.overlays.countdownTemplateHelp":
-    "Az epizód-címkártyák a beépített egysoros jelvényt tartják meg.",
+  "settings.overlays.builtinCountdown": "A beépített sablon visszaszámlálása",
+  "settings.overlays.builtinCountdownHelp":
+    "A saját posztersablonok a sajátjukat használják. Az epizód-címkártyák a beépített egysoros jelvényt tartják meg.",
+  "settings.overlays.templateCountdownHelp":
+    "Azokon a címeken jelenik meg, amelyeket egy életciklus-szabály hamarosan töröl, hacsak a sablon maga nem mutat életciklus-mezőt.",
   "settings.overlays.countdownStyle.cornerRibbon": "Sarokszalag, jobbra fent",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Sarokszalag, balra fent",
   "settings.overlays.countdownStyle.flag": "Zászló",
   "settings.overlays.countdownStyle.bookmark": "Könyvjelző",
   "settings.overlays.countdownStyle.badge": "Jelvény",
-  "settings.overlays.customizeCountdown": "Testreszabás",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Ez a visszaszámlálási sablon már nem létezik. Válasszon másikat.",
   "settings.overlays.renderingTitle": "Renderelés",
   "settings.overlays.reconcileHours": "Biztonsági ellenőrzés (óra)",
   "settings.overlays.reconcileHelp":

@@ -14,7 +14,7 @@ use chrono::{DateTime, Duration, Utc};
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
-    AppPosterOverlayServices, ItemArtwork, ItemArtworkRead, ItemBadges, OverlayPass,
+    AppPosterOverlayServices, Countdowns, ItemArtwork, ItemArtworkRead, ItemBadges, OverlayPass,
     PageDeletionDates, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem, PlexPosterUpload,
     PosterCountdownStyle, PosterOverlayDeletionDates, PosterOverlayImage, PosterOverlayImageRead,
     PosterOverlayJellyfinClient, PosterOverlayLibraryUpdate, PosterOverlayPlexClient,
@@ -202,7 +202,7 @@ fn plain_pass() -> OverlayPass {
         deletion_dates: None,
         now: None,
         item_badges: ItemBadges::Off,
-        countdown: Arc::from(COUNTDOWN_TEMPLATE),
+        countdowns: Countdowns::uniform(COUNTDOWN_TEMPLATE),
     }
 }
 
@@ -4322,7 +4322,9 @@ async fn a_new_day_redraws_only_the_dated_copies_scryer_serves() {
         let probe = tempfile::tempdir().unwrap();
         let engine = OverlayEngine::new(probe.path(), Arc::new(ScriptedFetch::default())).unwrap();
         OverlayPass {
-            countdown: Arc::from(engine.countdown_style_template(PosterCountdownStyle::Flag)),
+            countdowns: Countdowns::uniform(
+                engine.countdown_style_template(PosterCountdownStyle::Flag),
+            ),
             ..dated_pass(&dates, tomorrow)
         }
     };
@@ -4666,7 +4668,6 @@ async fn the_deletion_date_setting_starts_off_and_is_kept() {
     let wanted = scryer_application::overlays::PosterOverlaySettings {
         reconcile_interval_seconds: 7_200,
         show_deletion_dates: true,
-        countdown_template_id: None,
         countdown_style: PosterCountdownStyle::Flag,
     };
     store.save_settings(&wanted).await.expect("save settings");
@@ -4692,36 +4693,62 @@ async fn the_deletion_date_setting_starts_off_and_is_kept() {
 }
 
 #[tokio::test]
-async fn a_deleted_countdown_template_leaves_the_built_in_one() {
+async fn a_poster_template_keeps_its_countdown_style() {
     let dir = tempfile::tempdir().unwrap();
     let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
         .await
         .expect("sqlite services");
     let store = PosterOverlayStore::new(services.datastore());
     let now = chrono::Utc::now();
-    let template = scryer_application::overlays::PosterOverlayTemplate {
-        id: "countdown-template".into(),
-        name: "Countdown".into(),
-        svg: "<svg/>".into(),
-        content_hash: scryer_application::overlays::template_digest("<svg/>"),
-        shape: scryer_application::overlays::OverlayTemplateShape::Poster,
-        created_at: now,
-        updated_at: now,
-    };
-    store.save_template(&template).await.expect("save template");
-    let chosen = scryer_application::overlays::PosterOverlaySettings {
-        countdown_template_id: Some(template.id.clone()),
-        countdown_style: PosterCountdownStyle::Bookmark,
-        ..Default::default()
-    };
-    store.save_settings(&chosen).await.expect("save settings");
-    assert_eq!(store.get_settings().await.expect("read settings"), chosen);
+    let template =
+        |id: &str, shape, countdown_style| scryer_application::overlays::PosterOverlayTemplate {
+            id: id.into(),
+            name: id.into(),
+            svg: "<svg/>".into(),
+            content_hash: scryer_application::overlays::template_digest("<svg/>"),
+            shape,
+            countdown_style,
+            created_at: now,
+            updated_at: now,
+        };
+    let poster = scryer_application::overlays::OverlayTemplateShape::Poster;
+    let episode = scryer_application::overlays::OverlayTemplateShape::Episode;
+    for saved in [
+        template("flagged", poster, PosterCountdownStyle::Flag),
+        template("episode", episode, PosterCountdownStyle::default()),
+    ] {
+        store.save_template(&saved).await.expect("save template");
+    }
 
-    assert!(store.delete_template(&template.id).await.expect("delete"));
-    let after = store.get_settings().await.expect("read settings");
-    assert_eq!(after.countdown_template_id, None);
-    // The style picked before the template comes back.
-    assert_eq!(after.countdown_style, PosterCountdownStyle::Bookmark);
+    let read = store
+        .get_template("flagged")
+        .await
+        .expect("read template")
+        .expect("stored");
+    assert_eq!(read.countdown_style, PosterCountdownStyle::Flag);
+
+    // A new style replaces the old one.
+    store
+        .save_template(&template("flagged", poster, PosterCountdownStyle::Bookmark))
+        .await
+        .expect("save template");
+    // Only poster templates draw a countdown, so only they are listed.
+    assert_eq!(
+        store
+            .list_template_countdown_styles()
+            .await
+            .expect("read styles"),
+        [("flagged".to_string(), PosterCountdownStyle::Bookmark)]
+    );
+    let listed = store
+        .list_template_summaries()
+        .await
+        .expect("list templates");
+    assert!(
+        listed
+            .iter()
+            .any(|t| t.id == "flagged" && t.countdown_style == PosterCountdownStyle::Bookmark)
+    );
 }
 
 /// Libraries with overlays on and off, titles of two facets in each, push

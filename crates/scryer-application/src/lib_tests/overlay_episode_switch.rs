@@ -292,6 +292,7 @@ fn template(id: &str, shape: OverlayTemplateShape) -> PosterOverlayTemplate {
         svg: "<svg/>".into(),
         content_hash: template_digest("<svg/>"),
         shape,
+        countdown_style: crate::overlays::PosterCountdownStyle::default(),
         created_at: now,
         updated_at: now,
     }
