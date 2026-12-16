@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -11,6 +11,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  SECTION_FRAME_CLASS,
+  SECTION_TABLE_DETAIL_ROW_CLASS,
+  SECTION_TABLE_ROW_CLASS,
+  SectionTableHead,
+  SectionTableHeadRow,
+} from "@/components/views/settings/transcoding/transcode-section-card";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
@@ -20,6 +34,7 @@ import {
   type TranscodeWorker,
   type TranscodeWorkerParkedJob,
 } from "@/lib/graphql/transcoding";
+import { cn } from "@/lib/utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
@@ -44,6 +59,7 @@ function parkedJobName(
 
 /** Parked jobs read per page. */
 const PAGE_SIZE = 50;
+const PARKED_COLUMNS = 6;
 
 type ParkedJobsResult = {
   transcodeWorkerParkedJobs?: TranscodeWorkerParkedJob[] | null;
@@ -149,7 +165,7 @@ export function TranscodeWorkerParkedJobsDialog({
     >
       <DialogContent
         id="settings-transcoding-parked-dialog"
-        className="max-h-[85vh] overflow-y-auto sm:max-w-3xl"
+        className="max-h-[85vh] overflow-y-auto sm:max-w-4xl"
       >
         <DialogHeader>
           <DialogTitle>
@@ -160,90 +176,114 @@ export function TranscodeWorkerParkedJobsDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {jobs.length === 0 && !loading ? (
-          <p
-            id="settings-transcoding-parked-empty"
-            className="text-sm text-muted-foreground"
-          >
-            {t("transcoding.workers.parkedEmpty")}
-          </p>
-        ) : (
-          <ul className="space-y-3">
-            {jobs.map((job) => (
-              <li
-                key={job.jobId}
-                id={selectorId("settings-transcoding-parked-job", job.jobId)}
-                data-reason={job.reason}
-                className="space-y-2 rounded-md border border-border p-3"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <dl className="grid min-w-0 flex-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-                    <div className="min-w-0 sm:col-span-2">
-                      <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        {t("transcoding.workers.parkedJob")}
-                      </dt>
-                      <dd className="break-words text-foreground">
-                        {parkedJobName(job.subject, t)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        {t("transcoding.workers.parkedRun")}
-                      </dt>
-                      <dd className="text-foreground">{job.run}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        {t("transcoding.workers.parkedReason")}
-                      </dt>
-                      <dd className="text-foreground">
-                        {transcodeParkedReasonMessage(job.reason, t)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        {t("transcoding.workers.parkedStrikes")}
-                      </dt>
-                      <dd className="text-foreground">{job.strikes}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        {t("transcoding.workers.parkedAt")}
-                      </dt>
-                      <dd className="text-foreground">
-                        {formatUiDateTime(job.parkedAt, dateTimeFormat)}
-                      </dd>
-                    </div>
-                  </dl>
-                  <Button
-                    id={selectorId(
-                      "settings-transcoding-parked-job",
-                      job.jobId,
-                      "release",
-                    )}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!canManage || busy}
-                    onClick={() => setReleasing(job)}
+        <div className={SECTION_FRAME_CLASS}>
+          <Table id="settings-transcoding-parked-table">
+            <TableHeader>
+              <SectionTableHeadRow>
+                <SectionTableHead>
+                  {t("transcoding.workers.parkedJob")}
+                </SectionTableHead>
+                <SectionTableHead>
+                  {t("transcoding.workers.parkedRun")}
+                </SectionTableHead>
+                <SectionTableHead>
+                  {t("transcoding.workers.parkedReason")}
+                </SectionTableHead>
+                <SectionTableHead className="text-right">
+                  {t("transcoding.workers.parkedStrikes")}
+                </SectionTableHead>
+                <SectionTableHead>
+                  {t("transcoding.workers.parkedAt")}
+                </SectionTableHead>
+                <SectionTableHead className="text-right">
+                  {t("label.actions")}
+                </SectionTableHead>
+              </SectionTableHeadRow>
+            </TableHeader>
+            <TableBody>
+              {jobs.length === 0 && !loading ? (
+                <TableRow className={SECTION_TABLE_ROW_CLASS}>
+                  <TableCell
+                    id="settings-transcoding-parked-empty"
+                    colSpan={PARKED_COLUMNS}
+                    className="text-muted-foreground"
                   >
-                    {t("transcoding.workers.parkedRelease")}
-                  </Button>
-                </div>
-                <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 font-mono text-xs text-foreground">
-                  {job.error}
-                </pre>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {loading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <LoadingMark className="h-4 w-4" />
-            {t("label.loading")}
-          </div>
-        ) : null}
+                    {t("transcoding.workers.parkedEmpty")}
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              {jobs.map((job) => {
+                const rowId = selectorId(
+                  "settings-transcoding-parked-job",
+                  job.jobId,
+                );
+                return (
+                  <Fragment key={job.jobId}>
+                    <TableRow
+                      id={rowId}
+                      data-reason={job.reason}
+                      className={cn(SECTION_TABLE_ROW_CLASS, "border-b-0")}
+                    >
+                      <TableCell className="whitespace-normal break-words font-medium text-[var(--scry-ink2)]">
+                        {parkedJobName(job.subject, t)}
+                      </TableCell>
+                      <TableCell>{job.run}</TableCell>
+                      <TableCell className="whitespace-normal">
+                        {transcodeParkedReasonMessage(job.reason, t)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {job.strikes}
+                      </TableCell>
+                      <TableCell>
+                        {formatUiDateTime(job.parkedAt, dateTimeFormat)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          id={selectorId(
+                            "settings-transcoding-parked-job",
+                            job.jobId,
+                            "release",
+                          )}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!canManage || busy}
+                          onClick={() => setReleasing(job)}
+                        >
+                          {t("transcoding.workers.parkedRelease")}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                    <TableRow className={SECTION_TABLE_DETAIL_ROW_CLASS}>
+                      <TableCell colSpan={PARKED_COLUMNS} className="pt-0">
+                        <pre
+                          id={selectorId(
+                            "settings-transcoding-parked-job",
+                            job.jobId,
+                            "error",
+                          )}
+                          className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[var(--scry-inset)] p-3 font-mono text-xs text-[var(--scry-ink2)]"
+                        >
+                          {job.error}
+                        </pre>
+                      </TableCell>
+                    </TableRow>
+                  </Fragment>
+                );
+              })}
+              {loading ? (
+                <TableRow className={SECTION_TABLE_ROW_CLASS}>
+                  <TableCell colSpan={PARKED_COLUMNS}>
+                    <span className="flex items-center gap-2 text-muted-foreground">
+                      <LoadingMark className="h-4 w-4" />
+                      {t("label.loading")}
+                    </span>
+                  </TableCell>
+                </TableRow>
+              ) : null}
+            </TableBody>
+          </Table>
+        </div>
 
         <DialogFooter>
           {hasMore && !loading ? (
