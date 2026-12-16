@@ -83,35 +83,17 @@ pub fn video_encoder(arguments: &[String]) -> AppResult<PlannedEncoder> {
 }
 
 /// The path of each side's text in the profile.
-pub const VIDEO_FIELD: &str = "expert.videoArguments";
-pub const AUDIO_FIELD: &str = "expert.audioArguments";
+pub const VIDEO_FIELD: &str = crate::transcode_profiles::TranscodeExpert::VIDEO_FIELD;
+pub const AUDIO_FIELD: &str = crate::transcode_profiles::TranscodeExpert::AUDIO_FIELD;
 
-/// A refusal of the command crate's Expert guard as Scryer raises it: the
-/// guard's own code is the reason, with the profile field, the argument at
-/// fault and the spelling to use instead as facts beside it.
+/// A refusal of the command crate's Expert guard, as the profile raises it
+/// ([`crate::transcode_profiles::expert_refusal`]), naming the side's field.
 fn refused_arguments(refused: &command::Refusal, side: command::expert::Side) -> AppError {
     let field = match side {
         command::expert::Side::Video => VIDEO_FIELD,
         command::expert::Side::Audio => AUDIO_FIELD,
     };
-    let mut facts = vec![RefusalFact::new(refusal::FIELD_FACT, field)];
-    facts.extend(refused_facts(refused));
-    AppError::validation_refused_with_facts(
-        refused.code,
-        format!("The Expert arguments cannot be used: {}", refused.detail),
-        facts,
-    )
-}
-
-fn refused_facts(refused: &command::Refusal) -> Vec<RefusalFact> {
-    let mut facts = Vec::new();
-    if let Some(argument) = &refused.argument {
-        facts.push(RefusalFact::new(refusal::ARGUMENT_FACT, argument.as_str()));
-    }
-    if let Some(accepted) = refused.accepted {
-        facts.push(RefusalFact::new(refusal::ACCEPTED_FACT, accepted));
-    }
-    facts
+    crate::transcode_profiles::expert_refusal(refused, field)
 }
 
 /// A refusal of the pass builder (the guard, or the translator) for a pass
@@ -121,7 +103,7 @@ pub fn refused(refused: &command::Refusal) -> AppError {
     AppError::validation_refused_with_facts(
         refused.code,
         format!("The pass cannot be built: {}", refused.detail),
-        refused_facts(refused),
+        crate::transcode_profiles::guard_facts(refused),
     )
 }
 

@@ -345,26 +345,34 @@ pub fn check_expert_side(
     let Some(text) = text else {
         return Ok(Vec::new());
     };
-    let arguments = expert::split(text).map_err(|refused| expert_refusal(refused, field))?;
-    expert::check(&arguments, side).map_err(|refused| expert_refusal(refused, field))?;
+    let arguments = expert::split(text).map_err(|refused| expert_refusal(&refused, field))?;
+    expert::check(&arguments, side).map_err(|refused| expert_refusal(&refused, field))?;
     Ok(arguments)
 }
 
 /// The guard's refusal of Expert argument text as an application refusal
 /// naming the profile field it was written in.
-pub fn expert_refusal(refused: GuardRefusal, field: &'static str) -> AppError {
+pub fn expert_refusal(refused: &GuardRefusal, field: &'static str) -> AppError {
     let mut facts = vec![RefusalFact::new(refusal::FIELD_FACT, field)];
+    facts.extend(guard_facts(refused));
+    AppError::validation_refused_with_facts(
+        refused.code,
+        format!("The ffmpeg arguments are refused: {}.", refused.detail),
+        facts,
+    )
+}
+
+/// The argument a guard refusal names and the spelling to use instead, as
+/// the `argument` and `accepted` facts, when it names them.
+pub fn guard_facts(refused: &GuardRefusal) -> Vec<RefusalFact> {
+    let mut facts = Vec::new();
     if let Some(argument) = refused.argument.as_deref() {
         facts.push(RefusalFact::new(refusal::ARGUMENT_FACT, argument));
     }
     if let Some(accepted) = refused.accepted {
         facts.push(RefusalFact::new(refusal::ACCEPTED_FACT, accepted));
     }
-    AppError::validation_refused_with_facts(
-        refused.code,
-        format!("The ffmpeg arguments are refused: {}.", refused.detail),
-        facts,
-    )
+    facts
 }
 
 /// How a profile converts video.
