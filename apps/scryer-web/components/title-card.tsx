@@ -101,6 +101,12 @@ export type TitleCardProps = {
    * card only makes it clickable above the full-card target.
    */
   selectionControl?: React.ReactNode;
+  /**
+   * When false, the selection control is only revealed on hover or focus, and
+   * its slot collapses while hidden so the indicators beside it keep their
+   * place.
+   */
+  selectionControlShown?: boolean;
   /** Click the card body (opens overview/detail). When omitted, the body is inert. */
   onOpen?: () => void;
   onAdd?: () => void;
@@ -153,6 +159,7 @@ function TitleCardImpl({
   onDismiss,
   dismissLabel,
   selectionControl,
+  selectionControlShown,
   onOpen,
   onAdd,
   onRequest,
@@ -266,7 +273,13 @@ function TitleCardImpl({
           indicator (always visible) */}
       <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex items-center gap-1.5">
         {selectionControl ? (
-          <span className="pointer-events-auto flex items-center">
+          <span
+            className={cn(
+              "pointer-events-auto flex items-center transition-[max-width,margin] duration-200",
+              selectionControlShown === false &&
+                "-mr-1.5 max-w-0 overflow-hidden group-hover:mr-0 group-hover:max-w-6 group-hover:overflow-visible group-focus-within:mr-0 group-focus-within:max-w-6 group-focus-within:overflow-visible no-hover:mr-0 no-hover:max-w-6 no-hover:overflow-visible",
+            )}
+          >
             {selectionControl}
           </span>
         ) : null}
