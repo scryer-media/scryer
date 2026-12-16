@@ -7890,6 +7890,8 @@ const pt_BR: LocaleDictionary = {
     "Este arquivo tem Dolby Vision, que só uma codificação por software de 10 bits preserva (SVT-AV1 ou libaom para AV1, x265 para HEVC), e as configurações do perfil de transcodificação impedem isso.",
   "transcoding.job.reason.dolbyVisionLost":
     "A transcodificação perdeu o Dolby Vision da origem, então não foi adicionada à biblioteca.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "O x265 só grava o Dolby Vision deste arquivo com um display de masterização HDR10, e a origem não tem nenhum. O original foi mantido. Escolha para este título um perfil de transcodificação que mantenha o HDR e descarte o Dolby Vision, ou um que codifique AV1.",
   "transcoding.job.reason.guardDolbyVision":
     "O codificador não consegue gravar Dolby Vision: só SVT-AV1, libaom e x265 o gravam, em 10 bits.",
   "transcoding.job.phase.encoding": "Codificando",

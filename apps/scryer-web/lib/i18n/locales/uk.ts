@@ -7549,6 +7549,8 @@ const uk: LocaleDictionary = {
     "Цей файл має Dolby Vision, який може перенести лише 10-бітне програмне кодування (SVT-AV1 або libaom для AV1, x265 для HEVC), а налаштування профілю перекодування це виключають.",
   "transcoding.job.reason.dolbyVisionLost":
     "Перекодування втратило Dolby Vision джерела, тому його не додано до бібліотеки.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 записує Dolby Vision цього файлу лише з даними мастеринг-дисплея HDR10, а в джерелі їх немає. Оригінал збережено. Виберіть для цього тайтла профіль перекодування, який зберігає HDR і відкидає Dolby Vision, або профіль, який кодує AV1.",
   "transcoding.job.reason.guardDolbyVision":
     "Кодувальник не може записати Dolby Vision: його записують лише SVT-AV1, libaom і x265, у 10 бітах.",
   "transcoding.job.phase.encoding": "Кодування",

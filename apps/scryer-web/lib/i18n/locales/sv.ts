@@ -7537,6 +7537,8 @@ const sv: LocaleDictionary = {
     "Den här filen har Dolby Vision, som bara en 10-bitars programvarukodning kan bära (SVT-AV1 eller libaom för AV1, x265 för HEVC), och omkodningsprofilens inställningar utesluter det.",
   "transcoding.job.reason.dolbyVisionLost":
     "Omkodningen förlorade källans Dolby Vision, så den lades inte till i biblioteket.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 skriver bara den här filens Dolby Vision med en HDR10-masteringskärm, och källan har ingen. Originalet behölls. Välj för den här titeln en omkodningsprofil som behåller HDR och tar bort Dolby Vision, eller en som kodar AV1.",
   "transcoding.job.reason.guardDolbyVision":
     "Kodaren kan inte skriva Dolby Vision: bara SVT-AV1, libaom och x265 skriver det, med 10 bitar.",
   "transcoding.job.phase.encoding": "Kodar",

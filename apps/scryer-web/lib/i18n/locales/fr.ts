@@ -7941,6 +7941,8 @@ const fr: LocaleDictionary = {
     "Ce fichier est en Dolby Vision, que seul un encodage logiciel 10 bits conserve (SVT-AV1 ou libaom pour l'AV1, x265 pour le HEVC), et les réglages du profil de transcodage l'excluent.",
   "transcoding.job.reason.dolbyVisionLost":
     "Le transcodage a perdu le Dolby Vision de la source ; il n'a donc pas été ajouté à la bibliothèque.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 n'écrit le Dolby Vision de ce fichier qu'avec un écran de mastering HDR10, et la source n'en a pas. L'original a été conservé. Choisissez pour ce titre un profil de transcodage qui garde le HDR et abandonne le Dolby Vision, ou un profil qui encode en AV1.",
   "transcoding.job.reason.guardDolbyVision":
     "L'encodeur ne peut pas écrire le Dolby Vision : seuls SVT-AV1, libaom et x265 l'écrivent, en 10 bits.",
   "transcoding.job.phase.encoding": "Encodage",

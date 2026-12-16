@@ -7318,6 +7318,8 @@ const zh_CN: LocaleDictionary = {
     "此文件带有杜比视界，只有 10 位软件编码才能保留（AV1 用 SVT-AV1 或 libaom，HEVC 用 x265），而转码配置的设置排除了这一点。",
   "transcoding.job.reason.dolbyVisionLost":
     "转码结果丢失了源文件的杜比视界，因此未加入媒体库。",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 只有在具备 HDR10 母版显示器信息时才能写入此文件的杜比视界，而源文件没有。已保留原文件。请为此标题选择保留 HDR 并舍弃杜比视界的转码配置，或编码 AV1 的转码配置。",
   "transcoding.job.reason.guardDolbyVision":
     "编码器无法写入杜比视界：只有 SVT-AV1、libaom 和 x265 能写入，且须为 10 位。",
   "transcoding.job.phase.encoding": "编码中",

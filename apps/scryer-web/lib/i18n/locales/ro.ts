@@ -7685,6 +7685,8 @@ const ro: LocaleDictionary = {
     "Acest fișier are Dolby Vision, pe care îl poate păstra doar o codificare software pe 10 biți (SVT-AV1 sau libaom pentru AV1, x265 pentru HEVC), iar setările profilului de transcodare exclud acest lucru.",
   "transcoding.job.reason.dolbyVisionLost":
     "Transcodarea a pierdut Dolby Vision din sursă, așa că nu a fost adăugată în bibliotecă.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 scrie Dolby Vision din acest fișier doar cu un afișaj de mastering HDR10, iar sursa nu are. Originalul a fost păstrat. Alege pentru acest titlu un profil de transcodare care păstrează HDR și renunță la Dolby Vision, sau unul care codifică AV1.",
   "transcoding.job.reason.guardDolbyVision":
     "Codificatorul nu poate scrie Dolby Vision: doar SVT-AV1, libaom și x265 îl scriu, pe 10 biți.",
   "transcoding.job.phase.encoding": "Codificare",

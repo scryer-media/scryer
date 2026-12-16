@@ -7544,6 +7544,8 @@ const sr: LocaleDictionary = {
     "Ова датотека има Dolby Vision, који може да пренесе само 10-битно софтверско кодирање (SVT-AV1 или libaom за AV1, x265 за HEVC), а подешавања профила транскодирања то искључују.",
   "transcoding.job.reason.dolbyVisionLost":
     "Транскодирање је изгубило Dolby Vision из извора, па није додато у библиотеку.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 уписује Dolby Vision ове датотеке само са HDR10 мастеринг екраном, а извор га нема. Оригинал је задржан. За овај наслов изаберите профил транскодирања који задржава HDR и одбацује Dolby Vision, или профил који кодира AV1.",
   "transcoding.job.reason.guardDolbyVision":
     "Кодер не може да упише Dolby Vision: уписују га само SVT-AV1, libaom и x265, у 10 бита.",
   "transcoding.job.phase.encoding": "Кодирање",

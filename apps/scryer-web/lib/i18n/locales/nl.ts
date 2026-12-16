@@ -7754,6 +7754,8 @@ const nl: LocaleDictionary = {
     "Dit bestand heeft Dolby Vision, dat alleen een 10-bits softwarecodering meeneemt (SVT-AV1 of libaom voor AV1, x265 voor HEVC), en de instellingen van het transcodeerprofiel sluiten dat uit.",
   "transcoding.job.reason.dolbyVisionLost":
     "De transcode is de Dolby Vision van de bron kwijtgeraakt en is daarom niet aan de bibliotheek toegevoegd.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 schrijft de Dolby Vision van dit bestand alleen met een HDR10-masteringdisplay, en de bron heeft er geen. Het origineel is behouden. Kies voor deze titel een transcodeerprofiel dat HDR behoudt en Dolby Vision weglaat, of een dat AV1 codeert.",
   "transcoding.job.reason.guardDolbyVision":
     "De encoder kan geen Dolby Vision schrijven: alleen SVT-AV1, libaom en x265 schrijven het, op 10 bits.",
   "transcoding.job.phase.encoding": "Coderen",

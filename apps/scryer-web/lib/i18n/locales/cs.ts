@@ -4658,6 +4658,8 @@ const cs: LocaleDictionary = {
     "Tento soubor má Dolby Vision, které přenese jen 10bitové softwarové kódování (SVT-AV1 nebo libaom pro AV1, x265 pro HEVC), a nastavení profilu překódování to vylučuje.",
   "transcoding.job.reason.dolbyVisionLost":
     "Překódovaný soubor přišel o Dolby Vision zdroje, proto nebyl přidán do knihovny.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 zapíše Dolby Vision tohoto souboru jen s údaji o masteringovém displeji HDR10, a zdroj je nemá. Originál zůstal zachován. Vyberte pro tento titul profil překódování, který zachová HDR a Dolby Vision vynechá, nebo profil, který kóduje AV1.",
   "transcoding.job.reason.guardDolbyVision":
     "Kodér neumí zapsat Dolby Vision: zapisují ho jen SVT-AV1, libaom a x265, a to v 10 bitech.",
   "transcoding.job.phase.encoding": "Kódování",

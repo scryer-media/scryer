@@ -7513,6 +7513,8 @@ const fi: LocaleDictionary = {
     "Tässä tiedostossa on Dolby Vision, jonka vain 10-bittinen ohjelmistokoodaus voi säilyttää (SVT-AV1 tai libaom AV1:lle, x265 HEVC:lle), ja transkoodausprofiilin asetukset estävät sen.",
   "transcoding.job.reason.dolbyVisionLost":
     "Transkoodaus menetti lähteen Dolby Visionin, joten sitä ei lisätty kirjastoon.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 kirjoittaa tämän tiedoston Dolby Visionin vain HDR10-masterointinäytön tiedoilla, eikä lähteessä ole niitä. Alkuperäinen säilytettiin. Valitse tälle nimikkeelle transkoodausprofiili, joka säilyttää HDR:n ja jättää Dolby Visionin pois, tai profiili, joka koodaa AV1:tä.",
   "transcoding.job.reason.guardDolbyVision":
     "Kooderi ei voi kirjoittaa Dolby Visionia: vain SVT-AV1, libaom ja x265 kirjoittavat sitä, 10-bittisenä.",
   "transcoding.job.phase.encoding": "Koodataan",

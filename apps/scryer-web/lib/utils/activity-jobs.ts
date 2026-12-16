@@ -703,6 +703,8 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED:
     "transcoding.job.reason.dolbyVisionSettingUnsupported",
   TRANSCODE_JOB_DOLBY_VISION_LOST: "transcoding.job.reason.dolbyVisionLost",
+  TRANSCODE_JOB_DOLBY_VISION_NEEDS_MASTERING_DISPLAY:
+    "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay",
   TRANSCODE_JOB_NOT_FOUND: "transcoding.job.reason.notFound",
   TRANSCODE_JOB_MEDIA_FILE_NOT_FOUND:
     "transcoding.job.reason.mediaFileNotFound",
