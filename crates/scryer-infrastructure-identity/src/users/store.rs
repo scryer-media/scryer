@@ -2470,6 +2470,23 @@ mod tests {
             .execute(&pool)
             .await
             .expect("papyrus accepted");
+        let terminal = include_str!("../../../scryer/src/db/migrations/0379_terminal_palette.sql");
+        assert_eq!(
+            terminal,
+            include_str!("../../../scryer/src/db/postgres/migrations/0379_terminal_palette.sql")
+        );
+        sqlx::raw_sql(terminal)
+            .execute(&pool)
+            .await
+            .expect("terminal migration");
+        let row: (String, String, String) = sqlx::query_as(
+            "SELECT theme, highlight_color, palette FROM user_ui_settings WHERE user_id = 'existing'")
+            .fetch_one(&pool).await.expect("preserved papyrus preference");
+        assert_eq!(row, ("system".into(), "#123456".into(), "PAPYRUS".into()));
+        sqlx::query("UPDATE user_ui_settings SET palette = 'TERMINAL'")
+            .execute(&pool)
+            .await
+            .expect("terminal accepted");
         assert!(
             sqlx::query("UPDATE user_ui_settings SET palette = 'CUSTOM'")
                 .execute(&pool)

@@ -591,17 +591,21 @@ impl PosterOverlayEngine for OverlayEngine {
     async fn render_thumbnails(
         &self,
         templates: Vec<PosterOverlayThumbnailRequest>,
-        poster_countdown: Arc<str>,
     ) -> AppResult<Vec<AppResult<Vec<u8>>>> {
-        let landscape = self.landscape_countdown_template();
+        let countdowns: Vec<&'static str> = templates
+            .iter()
+            .map(|template| match template.shape {
+                OverlayTemplateShape::Poster => {
+                    self.countdown_style_template(template.countdown_style)
+                }
+                OverlayTemplateShape::Episode => self.landscape_countdown_template(),
+            })
+            .collect();
         self.on_request("overlay thumbnails", move |renderer| {
             Ok(templates
                 .iter()
-                .map(|template| {
-                    let countdown: &str = match template.shape {
-                        OverlayTemplateShape::Poster => &poster_countdown,
-                        OverlayTemplateShape::Episode => landscape,
-                    };
+                .zip(countdowns)
+                .map(|(template, countdown)| {
                     renderer.render_thumbnail(
                         &template.template_svg,
                         countdown,

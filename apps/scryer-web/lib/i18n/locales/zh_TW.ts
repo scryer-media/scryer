@@ -1081,6 +1081,7 @@ const zh_TW: LocaleDictionary = {
   "palette.ember": "餘燼",
   "palette.graphite": "石墨",
   "palette.papyrus": "莎草紙",
+  "palette.terminal": "終端機",
   "palette.choose": "選擇色彩配置",
   "palette.saveFailed": "無法儲存您的外觀。已還原先前的選擇。",
   "titleDelete.refusal.selection": "請選取不重複的作品。",
@@ -13262,16 +13263,16 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.turnOn": "開啟",
   "settings.overlays.builtinTemplate": "內建",
   "settings.overlays.countdownTitle": "刪除倒數",
-  "settings.overlays.countdownTemplate": "倒數範本",
-  "settings.overlays.countdownTemplateHelp": "單集標題卡保留內建的單行徽章。",
+  "settings.overlays.builtinCountdown": "內建範本的倒數",
+  "settings.overlays.builtinCountdownHelp":
+    "自訂海報範本各自設定。單集標題卡保留內建的單行徽章。",
+  "settings.overlays.templateCountdownHelp":
+    "顯示在生命週期規則即將刪除的作品上，除非範本本身已顯示生命週期欄位。",
   "settings.overlays.countdownStyle.cornerRibbon": "右上角緞帶",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "左上角緞帶",
   "settings.overlays.countdownStyle.flag": "旗幟",
   "settings.overlays.countdownStyle.bookmark": "書籤",
   "settings.overlays.countdownStyle.badge": "徽章",
-  "settings.overlays.customizeCountdown": "自訂",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "該倒數範本已不存在。請選擇其他範本。",
   "settings.overlays.renderingTitle": "繪製",
   "settings.overlays.reconcileHours": "保底檢查（小時）",
   "settings.overlays.reconcileHelp":

@@ -4584,6 +4584,7 @@ const fi: LocaleDictionary = {
   "palette.ember": "Hiillos",
   "palette.graphite": "Grafiitti",
   "palette.papyrus": "Papyrus",
+  "palette.terminal": "Pääte",
   "palette.choose": "Valitse väripaletti",
   "palette.saveFailed":
     "Ulkoasua ei voitu tallentaa. Edellinen valintasi on palautettu.",
@@ -8599,18 +8600,17 @@ const fi: LocaleDictionary = {
   "settings.overlays.turnOn": "Ota käyttöön",
   "settings.overlays.builtinTemplate": "Sisäänrakennettu",
   "settings.overlays.countdownTitle": "Poiston lähtölaskenta",
-  "settings.overlays.countdownTemplate": "Lähtölaskennan malli",
-  "settings.overlays.countdownTemplateHelp":
-    "Jaksojen nimikortit säilyttävät sisäänrakennetun yksirivisen merkin.",
+  "settings.overlays.builtinCountdown": "Sisäänrakennetun mallin lähtölaskenta",
+  "settings.overlays.builtinCountdownHelp":
+    "Omat julistemallit valitsevat omansa. Jaksojen nimikortit säilyttävät sisäänrakennetun yksirivisen merkin.",
+  "settings.overlays.templateCountdownHelp":
+    "Näkyy nimikkeissä, jotka elinkaarisääntö on poistamassa, ellei malli itse näytä elinkaarikenttää.",
   "settings.overlays.countdownStyle.cornerRibbon": "Kulmanauha, oikea yläkulma",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Kulmanauha, vasen yläkulma",
   "settings.overlays.countdownStyle.flag": "Lippu",
   "settings.overlays.countdownStyle.bookmark": "Kirjanmerkki",
   "settings.overlays.countdownStyle.badge": "Merkki",
-  "settings.overlays.customizeCountdown": "Mukauta",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Tätä lähtölaskennan mallia ei ole enää olemassa. Valitse toinen.",
   "settings.overlays.renderingTitle": "Piirtäminen",
   "settings.overlays.reconcileHours": "Varmistustarkistus (tuntia)",
   "settings.overlays.reconcileHelp": "Tarkistukset ajetaan vain yöllä klo 3–9.",

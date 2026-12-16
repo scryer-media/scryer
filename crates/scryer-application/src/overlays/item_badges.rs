@@ -75,10 +75,9 @@ use scryer_domain::{
     MediaServerProvider,
 };
 
+use super::dated::{Countdown, Countdowns};
 use super::episode_masters::{EpisodeMasterVariant, EpisodeOverlayCandidate, EpisodeTemplates};
-use super::fields::{
-    OverlayCountdown, OverlayFields, countdown_version, pushed_bytes_digest, source_digest,
-};
+use super::fields::{OverlayCountdown, OverlayFields, pushed_bytes_digest, source_digest};
 use super::item_artwork::{
     ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload, SeenImage,
 };
@@ -168,23 +167,52 @@ pub struct ItemBadgePlan {
 }
 
 impl ItemBadgePlan {
-    /// Portrait badges are drawn with the countdown template in use, so its
-    /// `version` joins their state keys: another template badges them again.
+    /// Portrait badges are drawn with their title's countdown, so its
+    /// version joins their state keys: another countdown badges them again.
     /// Landscape badges always take the built-in landscape countdown.
-    pub(super) fn keyed_by_countdown(mut self, version: &str) -> Self {
-        let keyed = |kind: ItemArtworkKind, key: &mut String| {
-            if kind.shape() == PushShape::Portrait {
+    pub(super) fn keyed_by_countdown(mut self, countdowns: &TitleCountdowns) -> Self {
+        let keyed = |kind: ItemArtworkKind, title_id: &str, key: &mut String| {
+            if kind.shape() == PushShape::Portrait
+                && let Some(countdown) = countdowns.get(title_id)
+            {
                 key.push('.');
-                key.push_str(version);
+                key.push_str(&countdown.version);
             }
         };
         for target in &mut self.targets {
-            keyed(target.kind, &mut target.state_key);
+            keyed(target.kind, &target.title_id, &mut target.state_key);
         }
         for date in &mut self.dated {
-            keyed(date.kind, &mut date.state_key);
+            keyed(date.kind, &date.title_id, &mut date.state_key);
         }
         self
+    }
+}
+
+/// The countdown each title of a page draws on its season posters: the
+/// one of the poster template its library uses.
+#[derive(Debug, Default)]
+pub(super) struct TitleCountdowns(HashMap<String, Countdown>);
+
+impl TitleCountdowns {
+    pub(super) fn of(
+        countdowns: &Countdowns,
+        title_ids: &[String],
+        inputs: &HashMap<String, PosterOverlayInputs>,
+    ) -> Self {
+        Self(
+            title_ids
+                .iter()
+                .map(|title_id| {
+                    let countdown = countdowns.for_inputs(inputs.get(title_id.as_str()));
+                    (title_id.clone(), countdown.clone())
+                })
+                .collect(),
+        )
+    }
+
+    fn get(&self, title_id: &str) -> Option<&Countdown> {
+        self.0.get(title_id)
     }
 }
 
@@ -862,6 +890,7 @@ impl AppPosterOverlayServices {
                 return counts;
             }
         };
+        let countdowns = TitleCountdowns::of(&pass.countdowns, &eligible, inputs);
         let plan = match source {
             Some(source) if !eligible.is_empty() => {
                 let now = pass.now.unwrap_or_else(Utc::now);
@@ -877,7 +906,7 @@ impl AppPosterOverlayServices {
             }
             _ => ItemBadgePlan::default(),
         }
-        .keyed_by_countdown(&countdown_version(&pass.countdown));
+        .keyed_by_countdown(&countdowns);
         let mut plan = plan;
         match self
             .episode_master_bases(&eligible, &plan.targets, pass)
@@ -928,7 +957,7 @@ impl AppPosterOverlayServices {
                 .capture_items(
                     &connection,
                     target.format,
-                    Some(&pass.countdown),
+                    Some(&countdowns),
                     work,
                     &mut writes,
                     &mut counts,
@@ -950,7 +979,7 @@ impl AppPosterOverlayServices {
                     self.upload_items(
                         &connection,
                         &mut target.format,
-                        Some(&pass.countdown),
+                        Some(&countdowns),
                         open,
                         &mut writes,
                     )
@@ -1145,7 +1174,7 @@ impl AppPosterOverlayServices {
         &self,
         connection: &MediaServerConnection,
         remembered: &mut Option<PushImageFormat>,
-        countdown: Option<&Arc<str>>,
+        countdown: Option<&TitleCountdowns>,
         work: Vec<Work>,
         writes: &mut ItemWrites,
     ) -> ItemBadgePassCounts {
@@ -1251,7 +1280,7 @@ impl AppPosterOverlayServices {
         &self,
         connection: &MediaServerConnection,
         remembered: Option<PushImageFormat>,
-        countdown: Option<&Arc<str>>,
+        countdown: Option<&TitleCountdowns>,
         work: Vec<Work>,
         writes: &mut ItemWrites,
         counts: &mut ItemBadgePassCounts,
@@ -1405,7 +1434,7 @@ impl AppPosterOverlayServices {
         &self,
         connection: &MediaServerConnection,
         remembered: &mut Option<PushImageFormat>,
-        countdown: Option<&Arc<str>>,
+        countdown: Option<&TitleCountdowns>,
         pending: Pending<'_>,
         writes: &mut ItemWrites,
     ) -> ItemBadgePassCounts {
@@ -1536,7 +1565,7 @@ impl AppPosterOverlayServices {
         server: &ItemServer<'_>,
         connection: &MediaServerConnection,
         remembered: &mut Option<PushImageFormat>,
-        countdown: Option<&Arc<str>>,
+        countdown: Option<&TitleCountdowns>,
         target: &ItemBadgeTarget,
         state: &mut ItemArtworkState,
     ) -> AppResult<Badged> {
@@ -1678,7 +1707,7 @@ impl AppPosterOverlayServices {
     fn badge_countdown(
         &self,
         target: &ItemBadgeTarget,
-        countdown: Option<&Arc<str>>,
+        countdown: Option<&TitleCountdowns>,
     ) -> AppResult<Option<ItemBadgeCountdown>> {
         let Some(value) = target.countdown else {
             return Ok(None);
@@ -1686,9 +1715,14 @@ impl AppPosterOverlayServices {
         Ok(Some(ItemBadgeCountdown {
             countdown: value,
             template: match target.kind.shape() {
-                PushShape::Portrait => countdown.cloned().ok_or_else(|| {
-                    AppError::Repository("a dated season badge has no countdown template".into())
-                })?,
+                PushShape::Portrait => countdown
+                    .and_then(|countdowns| countdowns.get(&target.title_id))
+                    .map(|countdown| countdown.svg.clone())
+                    .ok_or_else(|| {
+                        AppError::Repository(
+                            "a dated season badge has no countdown template".into(),
+                        )
+                    })?,
                 PushShape::Landscape => Arc::from(self.engine.landscape_countdown_template()),
             },
         }))
@@ -1733,7 +1767,7 @@ impl AppPosterOverlayServices {
         &self,
         connection: &MediaServerConnection,
         remembered: Option<PushImageFormat>,
-        countdown: Option<&Arc<str>>,
+        countdown: Option<&TitleCountdowns>,
         target: &ItemBadgeTarget,
         original: &[u8],
     ) -> AppResult<String> {
@@ -1762,7 +1796,7 @@ impl AppPosterOverlayServices {
         server: &ItemServer<'_>,
         connection: &MediaServerConnection,
         remembered: &mut Option<PushImageFormat>,
-        countdown: Option<&Arc<str>>,
+        countdown: Option<&TitleCountdowns>,
         target: &ItemBadgeTarget,
         item_id: &str,
         located: &Located,
@@ -2118,7 +2152,7 @@ impl AppPosterOverlayServices {
             item_badges: pass.item_badges.clone(),
             now: pass.now,
             deletion_dates: None,
-            countdown: pass.countdown.clone(),
+            countdowns: pass.countdowns.clone(),
         };
         let mut after: Option<String> = None;
         loop {

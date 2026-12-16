@@ -4576,6 +4576,7 @@ const uk: LocaleDictionary = {
   "palette.ember": "Жар",
   "palette.graphite": "Графіт",
   "palette.papyrus": "Папірус",
+  "palette.terminal": "Термінал",
   "palette.choose": "Вибрати палітру кольорів",
   "palette.saveFailed":
     "Не вдалося зберегти оформлення. Попередній вибір відновлено.",
@@ -8617,9 +8618,11 @@ const uk: LocaleDictionary = {
   "settings.overlays.turnOn": "Увімкнути",
   "settings.overlays.builtinTemplate": "Вбудований",
   "settings.overlays.countdownTitle": "Зворотний відлік до видалення",
-  "settings.overlays.countdownTemplate": "Шаблон зворотного відліку",
-  "settings.overlays.countdownTemplateHelp":
-    "Картки епізодів зберігають вбудований однорядковий значок.",
+  "settings.overlays.builtinCountdown": "Зворотний відлік вбудованого шаблону",
+  "settings.overlays.builtinCountdownHelp":
+    "Власні шаблони постерів задають свій. Картки епізодів зберігають вбудований однорядковий значок.",
+  "settings.overlays.templateCountdownHelp":
+    "Показується на тайтлах, які правило життєвого циклу незабаром видалить, якщо шаблон сам не показує поле життєвого циклу.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Кутова стрічка, вгорі праворуч",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -8627,9 +8630,6 @@ const uk: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Прапорець",
   "settings.overlays.countdownStyle.bookmark": "Закладка",
   "settings.overlays.countdownStyle.badge": "Значок",
-  "settings.overlays.customizeCountdown": "Налаштувати",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Цього шаблону зворотного відліку більше не існує. Виберіть інший.",
   "settings.overlays.renderingTitle": "Рендеринг",
   "settings.overlays.reconcileHours": "Страхувальна перевірка (години)",
   "settings.overlays.reconcileHelp":

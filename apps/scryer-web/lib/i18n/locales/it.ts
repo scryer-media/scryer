@@ -4046,6 +4046,7 @@ const it: LocaleDictionary = {
   "palette.ember": "Brace",
   "palette.graphite": "Grafite",
   "palette.papyrus": "Papiro",
+  "palette.terminal": "Terminale",
   "palette.choose": "Scegli la tavolozza dei colori",
   "palette.saveFailed":
     "Impossibile salvare l'aspetto. La selezione precedente è stata ripristinata.",
@@ -14937,9 +14938,12 @@ const it: LocaleDictionary = {
   "settings.overlays.turnOn": "Attiva",
   "settings.overlays.builtinTemplate": "Integrato",
   "settings.overlays.countdownTitle": "Conto alla rovescia di eliminazione",
-  "settings.overlays.countdownTemplate": "Modello del conto alla rovescia",
-  "settings.overlays.countdownTemplateHelp":
-    "Le schede degli episodi mantengono il badge integrato su una riga.",
+  "settings.overlays.builtinCountdown":
+    "Conto alla rovescia del modello integrato",
+  "settings.overlays.builtinCountdownHelp":
+    "I modelli di poster personalizzati scelgono il proprio. Le schede degli episodi mantengono il badge integrato su una riga.",
+  "settings.overlays.templateCountdownHelp":
+    "Compare sui titoli che una regola del ciclo di vita sta per eliminare, a meno che il modello non mostri già un campo del ciclo di vita.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Nastro d’angolo, in alto a destra",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -14947,9 +14951,6 @@ const it: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Bandierina",
   "settings.overlays.countdownStyle.bookmark": "Segnalibro",
   "settings.overlays.countdownStyle.badge": "Etichetta",
-  "settings.overlays.customizeCountdown": "Personalizza",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Quel modello di conto alla rovescia non esiste più. Scegline un altro.",
   "settings.overlays.renderingTitle": "Disegno",
   "settings.overlays.reconcileHours": "Controllo di sicurezza (ore)",
   "settings.overlays.reconcileHelp":

@@ -1,10 +1,14 @@
 import * as React from "react";
+import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { Copy, Edit, Plus, RefreshCw, Trash2, Undo2 } from "lucide-react";
 
 import { AddNewButton } from "@/components/common/add-new-button";
 import { FacetTags } from "@/components/common/facet-select";
 import { LoadingMark } from "@/components/common/loading-mark";
-import { SettingsPosterOverlayTemplateEditor } from "@/components/views/settings/settings-poster-overlay-template-editor";
+import {
+  COUNTDOWN_STYLE_KEYS,
+  SettingsPosterOverlayTemplateEditor,
+} from "@/components/views/settings/settings-poster-overlay-template-editor";
 import { SettingsCollectionPosters } from "@/components/views/settings/settings-collection-posters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +25,11 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
+  Tooltip,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Table,
   TableActionsCell,
   TableActionsHead,
@@ -35,7 +44,6 @@ import { useFacets } from "@/lib/facets/use-facets";
 import { usePosterOverlayEpisodeMasters } from "@/lib/hooks/use-poster-overlays";
 import { episodeStillFailureKey } from "@/lib/utils/overlay-error-message";
 import type {
-  PosterCountdownChoice,
   PosterCountdownStyle,
   OverlayLibrary,
   OverlayOverview,
@@ -53,17 +61,6 @@ import { selectorId } from "@/lib/utils/dom-ids";
 
 /** Radix Select forbids an empty value, so the built-in template needs a token. */
 export const BUILTIN_TEMPLATE_VALUE = "__builtin__";
-
-/** Built-in countdown styles share the select with custom templates. */
-const COUNTDOWN_STYLE_PREFIX = "__style__:";
-
-const COUNTDOWN_STYLE_KEYS: Record<PosterCountdownStyle, string> = {
-  CORNER_RIBBON: "settings.overlays.countdownStyle.cornerRibbon",
-  CORNER_RIBBON_LEFT: "settings.overlays.countdownStyle.cornerRibbonLeft",
-  FLAG: "settings.overlays.countdownStyle.flag",
-  BOOKMARK: "settings.overlays.countdownStyle.bookmark",
-  BADGE: "settings.overlays.countdownStyle.badge",
-};
 
 const PANEL_CLASS =
   "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
@@ -113,9 +110,8 @@ type SettingsPosterOverlaysSectionProps = {
     React.SetStateAction<OverlayTemplateDraft | null>
   >;
   onStartTemplate: (shape: OverlayTemplateShape) => void;
-  /** Edit the countdown in use: its saved template, or a copy of its style. */
-  onCustomizeCountdown: () => void;
-  onSetCountdown: (choice: PosterCountdownChoice) => void;
+  /** The countdown the built-in template draws. */
+  onSetBuiltinCountdown: (style: PosterCountdownStyle) => void;
   onEditTemplate: (templateId: string) => void;
   /** Opens a new template with the SVG of `templateId`. */
   onDuplicateTemplate: (templateId: string) => void;
@@ -155,8 +151,7 @@ export function SettingsPosterOverlaysSection({
   templateDraft,
   setTemplateDraft,
   onStartTemplate,
-  onCustomizeCountdown,
-  onSetCountdown,
+  onSetBuiltinCountdown,
   onEditTemplate,
   onDuplicateTemplate,
   onRequestDeleteTemplate,
@@ -601,82 +596,49 @@ export function SettingsPosterOverlaysSection({
                 ))}
               </TableBody>
             </Table>
+            <div
+              className={`${SETTING_ROW_CLASS} flex-col border-t border-[var(--scry-border3)] sm:flex-row sm:items-center`}
+            >
+              <div className={SETTING_TEXT_CLASS}>
+                <Label htmlFor="settings-poster-overlays-builtin-countdown">
+                  {t("settings.overlays.builtinCountdown")}
+                </Label>
+                <p className={`text-xs text-pretty ${MUTED_TEXT_CLASS}`}>
+                  {t("settings.overlays.builtinCountdownHelp")}
+                </p>
+              </div>
+              <Select
+                value={overview.settings.countdownStyle}
+                disabled={disabled}
+                onValueChange={(value) =>
+                  onSetBuiltinCountdown(value as PosterCountdownStyle)
+                }
+              >
+                <SelectTrigger
+                  id="settings-poster-overlays-builtin-countdown"
+                  className="w-full shrink-0 sm:w-[220px]"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {overview.countdownStyles.map(({ style }) => (
+                    <SelectItem
+                      key={style}
+                      id={selectorId(
+                        "settings-poster-overlays-builtin-countdown-option",
+                        style,
+                      )}
+                      value={style}
+                    >
+                      {t(COUNTDOWN_STYLE_KEYS[style])}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </section>
 
           <EpisodeStillsPanel libraries={libraries} />
-
-          <section
-            id="settings-poster-overlays-countdown"
-            className={PANEL_CLASS}
-          >
-            <div className={PANEL_HEADER_CLASS}>
-              <h3 className={PANEL_TITLE_CLASS}>
-                {t("settings.overlays.countdownTitle")}
-              </h3>
-            </div>
-            <div className={`${PANEL_BODY_CLASS} space-y-1.5`}>
-              <Label htmlFor="settings-poster-overlays-countdown-template">
-                {t("settings.overlays.countdownTemplate")}
-              </Label>
-              <div className="flex flex-wrap items-center gap-2">
-                <Select
-                  value={
-                    overview.settings.countdownTemplateId ??
-                    `${COUNTDOWN_STYLE_PREFIX}${overview.settings.countdownStyle}`
-                  }
-                  disabled={disabled}
-                  onValueChange={(value) =>
-                    onSetCountdown(
-                      value.startsWith(COUNTDOWN_STYLE_PREFIX)
-                        ? {
-                            style: value.slice(
-                              COUNTDOWN_STYLE_PREFIX.length,
-                            ) as PosterCountdownStyle,
-                          }
-                        : { templateId: value },
-                    )
-                  }
-                >
-                  <SelectTrigger
-                    id="settings-poster-overlays-countdown-template"
-                    className="w-full max-w-[260px]"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {overview.countdownStyles.map(({ style }) => (
-                      <SelectItem
-                        key={style}
-                        value={`${COUNTDOWN_STYLE_PREFIX}${style}`}
-                      >
-                        {t(COUNTDOWN_STYLE_KEYS[style])}
-                      </SelectItem>
-                    ))}
-                    {posterTemplates.map((template) => (
-                      <SelectItem key={template.id} value={template.id}>
-                        {template.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {canManage ? (
-                  <Button
-                    id="settings-poster-overlays-countdown-customize"
-                    variant="secondary"
-                    size="sm"
-                    disabled={disabled || templateDraft !== null}
-                    onClick={onCustomizeCountdown}
-                  >
-                    <Edit className="h-4 w-4" />
-                    {t("settings.overlays.customizeCountdown")}
-                  </Button>
-                ) : null}
-              </div>
-              <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-                {t("settings.overlays.countdownTemplateHelp")}
-              </p>
-            </div>
-          </section>
 
           <TemplateListPanel
             shape="POSTER"
@@ -784,12 +746,26 @@ function TemplateListPanel({
                 data-ui="settings-table-row"
                 key={template.id}
                 id={selectorId(`${prefix}-row`, template.id)}
+                className={disabled ? undefined : "cursor-pointer"}
+                onClick={(event) => {
+                  if (
+                    disabled ||
+                    (event.target instanceof Element &&
+                      event.target.closest(
+                        "button, a, input, select, textarea, [role='button']",
+                      ))
+                  ) {
+                    return;
+                  }
+                  onEdit(template.id);
+                }}
               >
                 <TableCell>
                   <div className="flex items-center gap-3">
                     <TemplateThumbnail
                       image={thumbnails.get(template.id)}
                       episode={episode}
+                      name={template.name}
                     />
                     <span>{template.name}</span>
                   </div>
@@ -843,21 +819,55 @@ function TemplateListPanel({
   );
 }
 
-/** A saved template drawn small, or an empty frame of its shape until it is. */
+/**
+ * A saved template drawn small, enlarged while hovered or focused, or an
+ * empty frame of its shape until it is drawn.
+ */
 function TemplateThumbnail({
   image,
   episode,
+  name,
 }: {
   image: string | undefined;
   episode: boolean;
+  name: string;
 }) {
   const frame = `shrink-0 overflow-hidden rounded-[4px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] ${
     episode ? "h-[54px] w-24" : "h-[60px] w-10"
   }`;
-  return image ? (
-    <img src={image} alt="" aria-hidden className={`${frame} object-cover`} />
-  ) : (
-    <span aria-hidden className={`block ${frame}`} />
+  if (!image) {
+    return <span aria-hidden className={`block ${frame}`} />;
+  }
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <img
+            src={image}
+            alt={name}
+            tabIndex={0}
+            className={`${frame} cursor-zoom-in object-cover`}
+          />
+        </TooltipTrigger>
+        <TooltipPrimitive.Portal>
+          <TooltipPrimitive.Content
+            side="right"
+            align="center"
+            sideOffset={12}
+            collisionPadding={16}
+            className="z-[90] overflow-hidden rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] shadow-2xl animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
+          >
+            <img
+              src={image}
+              alt=""
+              className={
+                episode ? "block h-[216px] w-[384px]" : "block h-[360px] w-60"
+              }
+            />
+          </TooltipPrimitive.Content>
+        </TooltipPrimitive.Portal>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 

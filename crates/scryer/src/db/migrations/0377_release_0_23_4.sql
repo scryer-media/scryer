@@ -1231,3 +1231,21 @@ ALTER TABLE library_scan_unmatched_items ADD COLUMN linked_target TEXT;
 -- left above its target is still on that volume. NULL until a scan sees the
 -- file.
 ALTER TABLE media_files ADD COLUMN link_volume TEXT;
+
+-- section: poster_overlay_template_countdown_style
+
+-- The countdown a poster template draws over a dated title whose template
+-- shows no lifecycle field itself. Unknown values read back as the default
+-- corner ribbon. Episode templates keep the default and never draw it. Each
+-- poster template starts with the style the settings chose for all of them,
+-- which stays the built-in template's.
+ALTER TABLE poster_overlay_templates
+    ADD COLUMN countdown_style TEXT NOT NULL DEFAULT 'corner_ribbon';
+UPDATE poster_overlay_templates
+   SET countdown_style = COALESCE(
+       (SELECT countdown_style FROM poster_overlay_settings WHERE id = 'default'),
+       'corner_ribbon')
+ WHERE shape = 'poster';
+-- No template is drawn as the countdown any more; the column is not read.
+UPDATE poster_overlay_settings SET countdown_template_id = NULL
+ WHERE countdown_template_id IS NOT NULL;

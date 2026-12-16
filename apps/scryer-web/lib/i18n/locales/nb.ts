@@ -4584,6 +4584,7 @@ const nb: LocaleDictionary = {
   "palette.ember": "Glød",
   "palette.graphite": "Grafitt",
   "palette.papyrus": "Papyrus",
+  "palette.terminal": "Terminal",
   "palette.choose": "Velg fargepalett",
   "palette.saveFailed":
     "Kunne ikke lagre utseendet ditt. Det forrige valget ditt er gjenopprettet.",
@@ -8629,9 +8630,11 @@ const nb: LocaleDictionary = {
   "settings.overlays.turnOn": "Slå på",
   "settings.overlays.builtinTemplate": "Innebygd",
   "settings.overlays.countdownTitle": "Nedtelling til sletting",
-  "settings.overlays.countdownTemplate": "Mal for nedtelling",
-  "settings.overlays.countdownTemplateHelp":
-    "Tittelkort for episoder beholder det innebygde merket på én linje.",
+  "settings.overlays.builtinCountdown": "Nedtelling for den innebygde malen",
+  "settings.overlays.builtinCountdownHelp":
+    "Egne plakatmaler velger sin egen. Tittelkort for episoder beholder det innebygde merket på én linje.",
+  "settings.overlays.templateCountdownHelp":
+    "Vises på titler som en livssyklusregel snart sletter, med mindre malen selv viser et livssyklusfelt.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Hjørnebånd, øverst til høyre",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -8639,9 +8642,6 @@ const nb: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flagg",
   "settings.overlays.countdownStyle.bookmark": "Bokmerke",
   "settings.overlays.countdownStyle.badge": "Merke",
-  "settings.overlays.customizeCountdown": "Tilpass",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Den nedtellingsmalen finnes ikke lenger. Velg en annen.",
   "settings.overlays.renderingTitle": "Gjengivelse",
   "settings.overlays.reconcileHours": "Sikkerhetssjekk (timer)",
   "settings.overlays.reconcileHelp":

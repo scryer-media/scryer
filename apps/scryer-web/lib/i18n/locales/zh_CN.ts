@@ -3567,6 +3567,7 @@ const zh_CN: LocaleDictionary = {
   "palette.ember": "余烬",
   "palette.graphite": "石墨",
   "palette.papyrus": "莎草纸",
+  "palette.terminal": "终端",
   "palette.choose": "选择色彩配置",
   "palette.saveFailed": "无法保存您的外观。已还原先前的选择。",
   "titleDelete.refusal.selection": "请选择不重复的标题。",
@@ -13230,16 +13231,16 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.turnOn": "开启",
   "settings.overlays.builtinTemplate": "内置",
   "settings.overlays.countdownTitle": "删除倒计时",
-  "settings.overlays.countdownTemplate": "倒计时模板",
-  "settings.overlays.countdownTemplateHelp": "剧集标题卡保留内置的单行徽章。",
+  "settings.overlays.builtinCountdown": "内置模板的倒计时",
+  "settings.overlays.builtinCountdownHelp":
+    "自定义海报模板各自设置。剧集标题卡保留内置的单行徽章。",
+  "settings.overlays.templateCountdownHelp":
+    "显示在生命周期规则即将删除的作品上，除非模板本身已显示生命周期字段。",
   "settings.overlays.countdownStyle.cornerRibbon": "右上角丝带",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "左上角丝带",
   "settings.overlays.countdownStyle.flag": "旗帜",
   "settings.overlays.countdownStyle.bookmark": "书签",
   "settings.overlays.countdownStyle.badge": "徽章",
-  "settings.overlays.customizeCountdown": "自定义",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "该倒计时模板已不存在。请选择其他模板。",
   "settings.overlays.renderingTitle": "绘制",
   "settings.overlays.reconcileHours": "兜底检查（小时）",
   "settings.overlays.reconcileHelp":

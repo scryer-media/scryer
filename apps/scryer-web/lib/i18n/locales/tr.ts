@@ -4506,6 +4506,7 @@ const tr: LocaleDictionary = {
   "palette.ember": "Kor",
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirüs",
+  "palette.terminal": "Terminal",
   "palette.choose": "Renk paleti seçin",
   "palette.saveFailed":
     "Görünümünüz kaydedilemedi. Önceki seçiminiz geri yüklendi.",
@@ -8469,17 +8470,16 @@ const tr: LocaleDictionary = {
   "settings.overlays.turnOn": "Aç",
   "settings.overlays.builtinTemplate": "Yerleşik",
   "settings.overlays.countdownTitle": "Silme geri sayımı",
-  "settings.overlays.countdownTemplate": "Geri sayım şablonu",
-  "settings.overlays.countdownTemplateHelp":
-    "Bölüm başlık kartları yerleşik tek satırlık rozeti korur.",
+  "settings.overlays.builtinCountdown": "Yerleşik şablonun geri sayımı",
+  "settings.overlays.builtinCountdownHelp":
+    "Özel afiş şablonları kendi geri sayımını seçer. Bölüm başlık kartları yerleşik tek satırlık rozeti korur.",
+  "settings.overlays.templateCountdownHelp":
+    "Bir yaşam döngüsü kuralının silmek üzere olduğu yapımlarda gösterilir; şablon kendisi bir yaşam döngüsü alanı gösteriyorsa gösterilmez.",
   "settings.overlays.countdownStyle.cornerRibbon": "Köşe şeridi, sağ üst",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "Köşe şeridi, sol üst",
   "settings.overlays.countdownStyle.flag": "Bayrak",
   "settings.overlays.countdownStyle.bookmark": "Yer imi",
   "settings.overlays.countdownStyle.badge": "Rozet",
-  "settings.overlays.customizeCountdown": "Özelleştir",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Bu geri sayım şablonu artık yok. Başka birini seçin.",
   "settings.overlays.renderingTitle": "Oluşturma",
   "settings.overlays.reconcileHours": "Güvenlik denetimi (saat)",
   "settings.overlays.reconcileHelp":
