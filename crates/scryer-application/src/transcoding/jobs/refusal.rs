@@ -98,6 +98,12 @@ pub const WAITING_FOR_DOLBY_VISION_ENCODER: &str = "TRANSCODE_JOB_WAITING_FOR_DO
 /// the pass fields it needs (a bit depth other than the source's, or
 /// attachments).
 pub const WAITING_FOR_NEWER_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_NEWER_WORKER";
+/// Waiting: a connected worker can run the job, but its ffmpeg is below
+/// the fix level the job needs: Scryer's ffmpeg n9.1-scryer.4 or later,
+/// for a disc copy with LPCM audio, Dolby Vision from a dual-layer
+/// (profile 7) source, colour only the container states, or an odd-sized
+/// picture for x265. A stock ffmpeg runs the last two.
+pub const WAITING_FOR_FFMPEG_FIX: &str = "TRANSCODE_JOB_WAITING_FOR_FFMPEG_FIX";
 /// Waiting: an earlier job is ahead of it in the queue.
 pub const WAITING_IN_QUEUE: &str = "TRANSCODE_JOB_WAITING_IN_QUEUE";
 /// Waiting: the job's worker disconnected and the job waits for it.
@@ -242,6 +248,7 @@ pub const ALL: &[&str] = &[
     WAITING_FOR_TEN_BIT_ENCODER,
     WAITING_FOR_DOLBY_VISION_ENCODER,
     WAITING_FOR_NEWER_WORKER,
+    WAITING_FOR_FFMPEG_FIX,
     WAITING_IN_QUEUE,
     WAITING_FOR_WORKER_RETURN,
     WAITING_AFTER_LOST_RUN,

@@ -11,7 +11,7 @@ use super::plan::{
     PlannedRange, PlannedSourceFormat, PlannedSubtitleAction, PlannedTrack, PlannedTransfer,
     X265Preset,
 };
-use crate::transcoding::tuning::{TunedSetting, X265TuneValue};
+use crate::transcoding::tuning::{SvtAv1TuneValue, TunedSetting, X265TuneValue};
 
 /// How far ffmpeg reads into an MPEG-TS source to find its streams.
 const MPEGTS_PROBE_US: u64 = 600_000_000;
@@ -106,8 +106,9 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
             stream_id: video
                 .stream
                 .and_then(|stream| pass.stream_ids.get(&stream).copied()),
-            pad_even: video.pad_even,
+            crop_even: video.crop_even,
             dolby_vision: video.dolby_vision,
+            dolby_vision_dual_layer: video.dolby_vision_dual_layer,
             trim_us: None,
             key_frames_us: Vec::new(),
             cuts_us: Vec::new(),
@@ -229,25 +230,34 @@ fn video_tune(tuning: &[TunedSetting]) -> Option<command::Tune> {
         } => Some(command::Tune::X265 {
             tune: command::X265Tune::Animation,
         }),
-        TunedSetting::SvtAv1VarianceBoostStrength { .. } => None,
+        TunedSetting::SvtAv1Tune {
+            value: SvtAv1TuneValue::VisualQuality,
+        } => Some(command::Tune::SvtAv1 {
+            metric: command::SvtAv1Tune::VisualQuality,
+        }),
+        TunedSetting::X265Sao { .. } | TunedSetting::SvtAv1VarianceBoostStrength { .. } => None,
     })
 }
 
 /// The encoder parameters the tuning table chose; `None` when it chose
 /// none, so the encoder keeps its own defaults.
 fn encoder_tuning(tuning: &[TunedSetting]) -> Option<command::Tuning> {
-    let mut svt = command::SvtAv1Tuning::default();
-    let mut any = false;
+    let mut svt = None::<command::SvtAv1Tuning>;
+    let mut x265 = None::<command::X265Tuning>;
     for setting in tuning {
-        if let TunedSetting::SvtAv1VarianceBoostStrength { value } = setting {
-            svt.variance_boost = Some(command::VarianceBoost {
-                strength: Some(*value),
-                ..Default::default()
-            });
-            any = true;
+        match *setting {
+            TunedSetting::SvtAv1VarianceBoostStrength { value } => {
+                svt.get_or_insert_default().variance_boost = Some(command::VarianceBoost {
+                    strength: Some(value),
+                    ..Default::default()
+                });
+            }
+            TunedSetting::X265Sao { on } => x265.get_or_insert_default().sao = Some(on),
+            TunedSetting::X265Tune { .. } | TunedSetting::SvtAv1Tune { .. } => {}
         }
     }
-    any.then_some(command::Tuning::SvtAv1(svt))
+    svt.map(command::Tuning::SvtAv1)
+        .or(x265.map(command::Tuning::X265))
 }
 
 fn default_flag(flag: Option<bool>) -> command::DefaultFlag {
@@ -335,8 +345,9 @@ mod tests {
                 bit_depth: PlannedBitDepth::Ten,
                 stream: Some(0),
                 rate_cap: None,
-                pad_even: false,
+                crop_even: false,
                 dolby_vision: false,
+                dolby_vision_dual_layer: false,
                 tuning: Vec::new(),
             }),
             tracks: vec![
@@ -440,6 +451,20 @@ mod tests {
             }];
         }
         passes.push(x265);
+        let mut live_action = pass(PlannedEncoder::X265);
+        if let Some(video) = &mut live_action.video {
+            video.preset = None;
+            video.film_grain = None;
+            video.tuning = vec![TunedSetting::X265Sao { on: false }];
+        }
+        passes.push(live_action);
+        let mut visual = full_pass();
+        if let Some(video) = &mut visual.video {
+            video.tuning = vec![TunedSetting::SvtAv1Tune {
+                value: SvtAv1TuneValue::VisualQuality,
+            }];
+        }
+        passes.push(visual);
         for pass in passes {
             let mut planned = pass.fields_used();
             let mut named = pass_spec(&pass).fields_used();
@@ -607,7 +632,7 @@ mod tests {
         let with = vec![command::LPCM_DECODER.to_string()];
         let dialect = command::Dialect::for_build(Some(command::FFMPEG_FLOOR), command::Os::Linux)
             .expect("dialect");
-        let translate = |decoders: &[String]| {
+        let translate = |decoders: &[String], fork: Option<command::ForkLevel>| {
             command::translate(
                 &spec,
                 &dialect,
@@ -617,12 +642,16 @@ mod tests {
                     filters: command::Filters::Unknown,
                     decoders: command::Codecs::Listed(decoders),
                     encoders: command::Codecs::Listed(&encoders),
-                    fork: None,
+                    fork,
                 },
             )
         };
-        let refused = translate(&without).expect_err("no pcm_bluray decoder");
+        let fixed = Some(command::ForkLevel::LPCM_TO_FLAC);
+        let refused = translate(&without, fixed).expect_err("no pcm_bluray decoder");
         assert_eq!(refused.code, command::codes::AUDIO_CODEC);
-        translate(&with).expect("the decoder and encoder are listed");
+        translate(&with, fixed).expect("the decoder and encoder are listed");
+        // Below the fix level the conversion is refused as a build matter.
+        let refused = translate(&with, None).expect_err("not Scryer's ffmpeg");
+        assert_eq!(refused.code, command::codes::FFMPEG_BUILD);
     }
 }

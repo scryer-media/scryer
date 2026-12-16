@@ -1,5 +1,5 @@
-//! Encoder settings chosen by a title's content type, on top of the
-//! high-quality, efficient encode every profile gets.
+//! Encoder settings for a Simple or Intermediate profile: a base every
+//! title gets, and settings chosen by a title's content type.
 //!
 //! The table never touches rate control, the quality value or the speed
 //! preset, and never applies to an Expert profile.
@@ -13,7 +13,7 @@ use crate::transcoding::jobs::plan::{PlannedEncoder, RunChoices};
 
 /// The version of [`TABLE`]. Bump it whenever a cell changes, so a record
 /// says which table its changes came from.
-pub const TABLE_VERSION: u32 = 1;
+pub const TABLE_VERSION: u32 = 2;
 
 /// Why the table changed nothing for a pass.
 pub mod reason {
@@ -57,12 +57,24 @@ pub enum X265TuneValue {
     Animation,
 }
 
+/// The value SVT-AV1's `tune` takes from the table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SvtAv1TuneValue {
+    /// Tune 0, subjective quality.
+    VisualQuality,
+}
+
 /// A setting the table sets on the pass.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "setting", rename_all = "snake_case")]
 pub enum TunedSetting {
     /// x265 `--tune`.
     X265Tune { value: X265TuneValue },
+    /// x265 sample adaptive offset, on or off.
+    X265Sao { on: bool },
+    /// SVT-AV1 `tune`.
+    SvtAv1Tune { value: SvtAv1TuneValue },
     /// SVT-AV1 `variance-boost-strength`, 1 to 4.
     SvtAv1VarianceBoostStrength { value: u8 },
 }
@@ -72,6 +84,8 @@ impl TunedSetting {
     pub fn name(self) -> &'static str {
         match self {
             Self::X265Tune { .. } => "x265.tune",
+            Self::X265Sao { .. } => "x265.sao",
+            Self::SvtAv1Tune { .. } => "svtav1.tune",
             Self::SvtAv1VarianceBoostStrength { .. } => "svtav1.variance-boost-strength",
         }
     }
@@ -82,7 +96,8 @@ impl TunedSetting {
     pub fn pass_field(self) -> Option<&'static str> {
         use scryer_transcode_command::fields;
         match self {
-            Self::X265Tune { .. } => None,
+            Self::X265Tune { .. } | Self::SvtAv1Tune { .. } => None,
+            Self::X265Sao { .. } => Some(fields::SAO),
             Self::SvtAv1VarianceBoostStrength { .. } => Some(fields::VARIANCE_BOOST),
         }
     }
@@ -94,9 +109,14 @@ impl TunedSetting {
     fn skip_reason(self, choices: RunChoices) -> Option<&'static str> {
         match self {
             Self::X265Tune { .. } => None,
-            Self::SvtAv1VarianceBoostStrength { .. } if !choices.scryer_ffmpeg => {
+            Self::X265Sao { .. } if !choices.x265_sao => Some(reason::FIELD_NOT_READ),
+            Self::X265Sao { .. } => None,
+            Self::SvtAv1Tune { .. } | Self::SvtAv1VarianceBoostStrength { .. }
+                if !choices.scryer_ffmpeg =>
+            {
                 Some(reason::NOT_SCRYER_FFMPEG)
             }
+            Self::SvtAv1Tune { .. } => None,
             Self::SvtAv1VarianceBoostStrength { .. } if !choices.variance_boost => {
                 Some(reason::FIELD_NOT_READ)
             }
@@ -110,6 +130,10 @@ impl TunedSetting {
             Self::X265Tune {
                 value: X265TuneValue::Animation,
             } => "animation".to_string(),
+            Self::X265Sao { on } => if on { "on" } else { "off" }.to_string(),
+            Self::SvtAv1Tune {
+                value: SvtAv1TuneValue::VisualQuality,
+            } => "visual_quality".to_string(),
             Self::SvtAv1VarianceBoostStrength { value } => value.to_string(),
         }
     }
@@ -132,42 +156,77 @@ impl TableEncoder {
     }
 }
 
-/// One cell: what the table sets for an encoder and content type.
+/// Which titles a cell applies to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Titles {
+    /// Every title except those of the listed content types; also a title
+    /// whose content type is not known, or a profile that does not choose
+    /// by content type.
+    AllExcept(&'static [ContentType]),
+    /// Titles of one content type, when the profile chooses by it.
+    Of(ContentType),
+}
+
+impl Titles {
+    fn include(self, content: Option<ContentType>) -> bool {
+        match (self, content) {
+            (Self::AllExcept(except), Some(content)) => !except.contains(&content),
+            (Self::AllExcept(_), None) => true,
+            (Self::Of(of), content) => content == Some(of),
+        }
+    }
+}
+
+/// One cell: what the table sets for an encoder and the titles it covers.
 struct Cell {
     encoder: TableEncoder,
-    content_type: ContentType,
+    titles: Titles,
     setting: TunedSetting,
 }
 
 /// The tuning table, version [`TABLE_VERSION`]. Each row cites its source.
 ///
-/// SVT-AV1 rows: SVT-AV1-HDR v4.3.1 (421c659). Its defaults (tune PSNR,
-/// variance boost strength 2 at octile 5, quantisation matrices on, AC
-/// bias 1.0) are documented as tuned for animation and live action alike,
-/// so only anime differs: `Docs/Appendix-Variance-Boost.md` says strength
-/// 1 "tends to be best for simple, untextured, or smooth animation". No
-/// tune and no curve are sent; for a PQ source the encoder picks the PQ
+/// SVT-AV1 rows: SVT-AV1-HDR v4.3.1 (421c659). Its default tune is 1,
+/// which weighs PSNR, SSIM and VMAF; `README.md` gives tune 0, visual
+/// quality, to "prioritize even further detail retention", and that tune
+/// turns on the encoder's sharpness controls (`derive_vq_params` in
+/// `Source/Lib/Globals/enc_handle.c`) and a sharper key frame loop filter
+/// (`Source/Lib/Codec/deblocking_filter.c`). Every title but anime gets
+/// it. Anime keeps the default tune, whose artifact prevention suits flat
+/// areas, and eases variance boost: `Docs/Appendix-Variance-Boost.md` says
+/// strength 1 "tends to be best for simple, untextured, or smooth
+/// animation". No curve is sent; for a PQ source the encoder picks the PQ
 /// curve itself.
 ///
-/// x265 rows: x265 4.2 (e444744), `doc/reST/presets.rst`, "Animation":
-/// `--tune animation` "adjusts encoder settings to optimize the encode
-/// quality for animation content without impacting the encode speed".
+/// x265 rows: x265 4.2 (e444744). `doc/reST/cli.rst` turns sample
+/// adaptive offset on by default; it smooths fine texture and grain, and
+/// the grain tune in `doc/reST/presets.rst` turns it off. Every title but
+/// anime gets it off. Anime gets `--tune animation`, which "adjusts
+/// encoder settings to optimize the encode quality for animation content";
+/// other animation, much of it rendered in 3D with texture and grain, gets
+/// the live action settings. Strong intra smoothing stays on: the same
+/// page gives it to "prevent blocking or banding artifacts".
 const TABLE: &[Cell] = &[
     Cell {
         encoder: TableEncoder::SvtAv1,
-        content_type: ContentType::Anime,
+        titles: Titles::AllExcept(&[ContentType::Anime]),
+        setting: TunedSetting::SvtAv1Tune {
+            value: SvtAv1TuneValue::VisualQuality,
+        },
+    },
+    Cell {
+        encoder: TableEncoder::SvtAv1,
+        titles: Titles::Of(ContentType::Anime),
         setting: TunedSetting::SvtAv1VarianceBoostStrength { value: 1 },
     },
     Cell {
         encoder: TableEncoder::X265,
-        content_type: ContentType::Anime,
-        setting: TunedSetting::X265Tune {
-            value: X265TuneValue::Animation,
-        },
+        titles: Titles::AllExcept(&[ContentType::Anime]),
+        setting: TunedSetting::X265Sao { on: false },
     },
     Cell {
         encoder: TableEncoder::X265,
-        content_type: ContentType::Animation,
+        titles: Titles::Of(ContentType::Anime),
         setting: TunedSetting::X265Tune {
             value: X265TuneValue::Animation,
         },
@@ -270,24 +329,25 @@ impl Tuning {
 }
 
 /// The table's settings for `encoder`, for a pass that sets no tune of its
-/// own. `None` content means the profile does not choose by content type.
+/// own. `None` content means the profile does not choose by content type,
+/// or the title's is not known: such a title gets the cells for every
+/// title.
 pub fn tune(input: &TuningInput, encoder: PlannedEncoder) -> Tuning {
     if input.expert {
         return Tuning::none(reason::EXPERT_PROFILE);
     }
-    if input.content.is_none() && !input.content_unknown {
-        return Tuning::none(reason::BY_CONTENT_OFF);
-    }
     let Some(table) = TableEncoder::of(encoder).filter(|_| has_cells_for(encoder)) else {
-        return Tuning::none(reason::NONE_FOR_ENCODER);
+        return Tuning::none(if input.content.is_none() && !input.content_unknown {
+            reason::BY_CONTENT_OFF
+        } else {
+            reason::NONE_FOR_ENCODER
+        });
     };
-    let Some(content) = input.content.as_ref().map(|content| content.content_type) else {
-        return Tuning::none(reason::CONTENT_UNKNOWN);
-    };
+    let content = input.content.as_ref().map(|content| content.content_type);
     let mut tuning = Tuning::default();
     for cell in TABLE
         .iter()
-        .filter(|cell| cell.encoder == table && cell.content_type == content)
+        .filter(|cell| cell.encoder == table && cell.titles.include(content))
     {
         if tuning
             .settings
@@ -300,7 +360,13 @@ pub fn tune(input: &TuningInput, encoder: PlannedEncoder) -> Tuning {
         tuning.changes.push(TuningChange::of(cell.setting));
     }
     if tuning.settings.is_empty() {
-        return Tuning::none(reason::NONE_FOR_CONTENT);
+        return Tuning::none(if content.is_some() {
+            reason::NONE_FOR_CONTENT
+        } else if input.content_unknown {
+            reason::CONTENT_UNKNOWN
+        } else {
+            reason::BY_CONTENT_OFF
+        });
     }
     tuning
 }
@@ -353,61 +419,87 @@ mod tests {
         }
     }
 
-    #[test]
-    fn x265_tunes_for_anime_and_animation_only() {
-        for content in ContentType::ALL {
-            let tuning = tune(&input(content), PlannedEncoder::X265);
-            let animated = matches!(content, ContentType::Anime | ContentType::Animation);
-            if animated {
-                assert_eq!(
-                    tuning.settings,
-                    vec![TunedSetting::X265Tune {
-                        value: X265TuneValue::Animation
-                    }],
-                    "{content:?}"
-                );
-                assert_eq!(
-                    tuning.changes,
-                    vec![TuningChange {
-                        setting: "x265.tune".to_string(),
-                        before: None,
-                        after: "animation".to_string(),
-                        table_version: TABLE_VERSION,
-                    }]
-                );
-                assert_eq!(tuning.none_reason, None);
-            } else {
-                assert!(tuning.settings.is_empty(), "{content:?}");
-                assert_eq!(
-                    tuning.none_reason.as_deref(),
-                    Some(reason::NONE_FOR_CONTENT)
-                );
-            }
-        }
+    fn x265_for_anime() -> Vec<TunedSetting> {
+        vec![TunedSetting::X265Tune {
+            value: X265TuneValue::Animation,
+        }]
+    }
+
+    fn x265_for_every_other_title() -> Vec<TunedSetting> {
+        vec![TunedSetting::X265Sao { on: false }]
+    }
+
+    fn svt_av1_for_anime() -> Vec<TunedSetting> {
+        vec![TunedSetting::SvtAv1VarianceBoostStrength { value: 1 }]
+    }
+
+    fn svt_av1_for_every_other_title() -> Vec<TunedSetting> {
+        vec![TunedSetting::SvtAv1Tune {
+            value: SvtAv1TuneValue::VisualQuality,
+        }]
     }
 
     #[test]
-    fn svt_av1_eases_variance_boost_for_anime_only() {
+    fn x265_tunes_anime_for_animation_and_turns_sao_off_for_the_rest() {
+        for content in ContentType::ALL {
+            let tuning = tune(&input(content), PlannedEncoder::X265);
+            let expected = if content == ContentType::Anime {
+                x265_for_anime()
+            } else {
+                x265_for_every_other_title()
+            };
+            assert_eq!(tuning.settings, expected, "{content:?}");
+            assert_eq!(tuning.none_reason, None);
+        }
+        assert_eq!(
+            tune(&input(ContentType::Anime), PlannedEncoder::X265).changes,
+            vec![TuningChange {
+                setting: "x265.tune".to_string(),
+                before: None,
+                after: "animation".to_string(),
+                table_version: TABLE_VERSION,
+            }]
+        );
+        assert_eq!(
+            tune(&input(ContentType::Animation), PlannedEncoder::X265).changes,
+            vec![TuningChange {
+                setting: "x265.sao".to_string(),
+                before: None,
+                after: "off".to_string(),
+                table_version: TABLE_VERSION,
+            }]
+        );
+    }
+
+    #[test]
+    fn svt_av1_eases_variance_boost_for_anime_and_tunes_the_rest_for_visual_quality() {
         for content in ContentType::ALL {
             let tuning = tune(&input(content), PlannedEncoder::SvtAv1);
-            if content == ContentType::Anime {
-                assert_eq!(
-                    tuning.changes,
-                    vec![TuningChange {
-                        setting: "svtav1.variance-boost-strength".to_string(),
-                        before: None,
-                        after: "1".to_string(),
-                        table_version: TABLE_VERSION,
-                    }]
-                );
+            let expected = if content == ContentType::Anime {
+                svt_av1_for_anime()
             } else {
-                assert!(tuning.settings.is_empty(), "{content:?}");
-                assert_eq!(
-                    tuning.none_reason.as_deref(),
-                    Some(reason::NONE_FOR_CONTENT)
-                );
-            }
+                svt_av1_for_every_other_title()
+            };
+            assert_eq!(tuning.settings, expected, "{content:?}");
         }
+        assert_eq!(
+            tune(&input(ContentType::Anime), PlannedEncoder::SvtAv1).changes,
+            vec![TuningChange {
+                setting: "svtav1.variance-boost-strength".to_string(),
+                before: None,
+                after: "1".to_string(),
+                table_version: TABLE_VERSION,
+            }]
+        );
+        assert_eq!(
+            tune(&input(ContentType::Standard), PlannedEncoder::SvtAv1).changes,
+            vec![TuningChange {
+                setting: "svtav1.tune".to_string(),
+                before: None,
+                after: "visual_quality".to_string(),
+                table_version: TABLE_VERSION,
+            }]
+        );
     }
 
     #[test]
@@ -439,39 +531,43 @@ mod tests {
     }
 
     #[test]
-    fn without_content_type_nothing_is_tuned() {
-        let tuning = tune(&TuningInput::default(), PlannedEncoder::X265);
-        assert!(tuning.changes.is_empty());
-        assert_eq!(tuning.none_reason.as_deref(), Some(reason::BY_CONTENT_OFF));
-    }
-
-    #[test]
-    fn by_content_off_is_the_reason_on_every_encoder() {
-        for encoder in PlannedEncoder::ALL {
-            let tuning = tune(&TuningInput::default(), encoder);
+    fn without_a_content_type_every_title_gets_the_base() {
+        let unknown = TuningInput {
+            content_unknown: true,
+            ..TuningInput::default()
+        };
+        for input in [TuningInput::default(), unknown] {
             assert_eq!(
-                tuning.none_reason.as_deref(),
-                Some(reason::BY_CONTENT_OFF),
-                "{encoder:?}"
+                tune(&input, PlannedEncoder::X265).settings,
+                x265_for_every_other_title()
+            );
+            assert_eq!(
+                tune(&input, PlannedEncoder::SvtAv1).settings,
+                svt_av1_for_every_other_title()
             );
         }
     }
 
     #[test]
-    fn an_unknown_content_type_is_named_only_for_an_encoder_with_cells() {
+    fn an_encoder_without_cells_names_why_nothing_applies() {
         let unknown = TuningInput {
             content_unknown: true,
             ..TuningInput::default()
         };
         for encoder in PlannedEncoder::ALL {
-            let expected = if has_cells_for(encoder) {
-                reason::CONTENT_UNKNOWN
-            } else {
-                reason::NONE_FOR_ENCODER
-            };
+            if has_cells_for(encoder) {
+                continue;
+            }
+            assert_eq!(
+                tune(&TuningInput::default(), encoder)
+                    .none_reason
+                    .as_deref(),
+                Some(reason::BY_CONTENT_OFF),
+                "{encoder:?}"
+            );
             assert_eq!(
                 tune(&unknown, encoder).none_reason.as_deref(),
-                Some(expected),
+                Some(reason::NONE_FOR_ENCODER),
                 "{encoder:?}"
             );
         }
@@ -493,10 +589,34 @@ mod tests {
                 ..RunChoices::default()
             };
             assert_eq!(anime.skip_reason(choices), expected);
+            let tune = TunedSetting::SvtAv1Tune {
+                value: SvtAv1TuneValue::VisualQuality,
+            };
+            assert_eq!(
+                tune.skip_reason(choices),
+                (!scryer_ffmpeg).then_some(reason::NOT_SCRYER_FFMPEG)
+            );
             let x265 = TunedSetting::X265Tune {
                 value: X265TuneValue::Animation,
             };
             assert_eq!(x265.skip_reason(choices), None, "x265 needs no gate");
+        }
+    }
+
+    #[test]
+    fn x265_sao_needs_only_the_field() {
+        let sao = TunedSetting::X265Sao { on: false };
+        for scryer_ffmpeg in [false, true] {
+            let choices = |x265_sao| RunChoices {
+                scryer_ffmpeg,
+                x265_sao,
+                ..RunChoices::default()
+            };
+            assert_eq!(
+                sao.skip_reason(choices(false)),
+                Some(reason::FIELD_NOT_READ)
+            );
+            assert_eq!(sao.skip_reason(choices(true)), None);
         }
     }
 }

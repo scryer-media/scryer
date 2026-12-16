@@ -357,7 +357,7 @@ pub struct PlannedVideo {
     #[serde(default)]
     pub source_bit_depth: Option<u8>,
     /// The source picture's width or height is odd. x265 cannot encode
-    /// that, so a pass with x265 pads it to an even size.
+    /// that, so a pass with x265 crops it to an even size.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub odd_size: bool,
     /// The Expert profile's maximum bit rate; only an encoder that keeps it
@@ -369,6 +369,16 @@ pub struct PlannedVideo {
     /// chosen, and the output must have it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dolby_vision: bool,
+    /// The Dolby Vision source is dual layer (profile 7). The encode has no
+    /// enhancement layer, so it runs only on Scryer's ffmpeg at the fix
+    /// level whose RPUs say so.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dolby_vision_dual_layer: bool,
+    /// The colour description comes from the container, not the coded
+    /// stream: the decoder does not put it on the frames, so only a relabel
+    /// of the frames carries it into the encode.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub container_colour: bool,
 }
 
 /// The Dolby Vision profile an AV1 encode writes.
@@ -527,6 +537,11 @@ pub struct TranscodePlan {
     /// [`note_encoder`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub variance_boost: bool,
+    /// Whether the current run's executor reads the x265 SAO switch the
+    /// tuning table may set: chosen for the run's executor by
+    /// [`note_encoder`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub x265_sao: bool,
     /// Whether the current run's ffmpeg is Scryer's build, the only one
     /// whose SVT-AV1 the tuning table's SVT-AV1 cells are written for:
     /// chosen for the run's executor by [`note_encoder`].
@@ -636,14 +651,18 @@ pub struct PassVideo {
     /// The maximum bit rate, with the buffer the encoder keeps it over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate_cap: Option<PlannedRateCap>,
-    /// Pad an odd-sized picture to an even size before the encoder (x265);
-    /// the output gains one row or column.
+    /// Crop an odd-sized picture to an even size before the encoder (x265,
+    /// which refuses odd 4:2:0 sizes); the output loses its last row or
+    /// column and keeps its pixel aspect ratio.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub pad_even: bool,
+    pub crop_even: bool,
     /// Turn the encoder's Dolby Vision on: the plan's
     /// [`PlannedVideo::dolby_vision`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dolby_vision: bool,
+    /// [`PlannedVideo::dolby_vision_dual_layer`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dolby_vision_dual_layer: bool,
     /// The settings the tuning table chose for the title's content type.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tuning: Vec<crate::transcoding::tuning::TunedSetting>,
@@ -757,8 +776,8 @@ impl TranscodePass {
         {
             used.push(fields::RATE_CAP);
         }
-        if self.video.as_ref().is_some_and(|video| video.pad_even) {
-            used.push(fields::PAD_EVEN);
+        if self.video.as_ref().is_some_and(|video| video.crop_even) {
+            used.push(fields::CROP_EVEN);
         }
         if self.covers {
             used.push(fields::COVERS);
@@ -770,6 +789,13 @@ impl TranscodePass {
         }
         if self.video.as_ref().is_some_and(|video| video.dolby_vision) {
             used.push(fields::DOLBY_VISION);
+        }
+        if self
+            .video
+            .as_ref()
+            .is_some_and(|video| video.dolby_vision_dual_layer)
+        {
+            used.push(fields::DOLBY_VISION_DUAL_LAYER);
         }
         let tuned = self.video.iter().flat_map(|video| &video.tuning);
         for field in tuned.filter_map(|setting| setting.pass_field()) {
@@ -925,6 +951,7 @@ pub struct CapabilityKey {
     /// `None` for a plan with no video encode.
     pub video: Option<EncoderNeeds>,
     pub streams: StreamDemands,
+    pub fixes: FixNeeds,
 }
 
 impl CapabilityKey {
@@ -932,6 +959,33 @@ impl CapabilityKey {
         Self {
             video: plan.video.as_ref().map(EncoderNeeds::of),
             streams: StreamDemands::of_plan(plan),
+            fixes: FixNeeds::of(plan),
+        }
+    }
+}
+
+/// What of a plan only a build of Scryer's ffmpeg at a given fix level, or
+/// any build with the right filters, runs correctly.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct FixNeeds {
+    /// [`PlannedVideo::dolby_vision_dual_layer`].
+    pub dolby_vision_dual_layer: bool,
+    /// [`PlanRemux::lpcm`].
+    pub lpcm: bool,
+    /// [`PlannedVideo::container_colour`]: the encode needs `setparams`.
+    pub container_colour: bool,
+    /// [`PlannedVideo::odd_size`]: an x265 encode needs `crop`.
+    pub odd_size: bool,
+}
+
+impl FixNeeds {
+    pub fn of(plan: &TranscodePlan) -> Self {
+        let video = plan.video.as_ref();
+        Self {
+            dolby_vision_dual_layer: video.is_some_and(|video| video.dolby_vision_dual_layer),
+            lpcm: plan.remux.is_some_and(|remux| remux.lpcm),
+            container_colour: video.is_some_and(|video| video.container_colour),
+            odd_size: video.is_some_and(|video| video.odd_size),
         }
     }
 }
@@ -1045,6 +1099,7 @@ pub fn compose_from(
         keep_languages,
         &added_before,
         &mut tracks,
+        &mut notices,
     )?;
     order_tracks(&mut tracks, source, profile.audio.as_ref(), keep_languages);
     if video.is_none() && tracks.is_empty() {
@@ -1091,6 +1146,7 @@ pub fn compose_from(
         carry_covers: false,
         videotoolbox_hdr: false,
         variance_boost: false,
+        x265_sao: false,
         scryer_ffmpeg: false,
         content: None,
         stream_ids,
@@ -1284,6 +1340,19 @@ fn encode_notices(stream: &StreamDetail, source: &AnalysisDetails) -> Vec<PlanNo
             );
         }
     }
+    // Every encode is 4:2:0. A grey picture loses nothing by it.
+    if let Some(chroma) = stream.metadata.chroma_subsampling
+        && !matches!(
+            chroma,
+            scryer_media_types::ChromaSubsampling::Yuv420
+                | scryer_media_types::ChromaSubsampling::Monochrome
+        )
+    {
+        notices.push(
+            PlanNotice::new(notice::CHROMA_SUBSAMPLED_TO_420)
+                .with(notice::CHROMA_SUBSAMPLING_FACT, chroma.as_str()),
+        );
+    }
     notices
 }
 
@@ -1303,6 +1372,7 @@ pub fn note_encoder(
     plan.carry_covers = choices.carry_covers;
     plan.videotoolbox_hdr = choices.videotoolbox_hdr;
     plan.variance_boost = choices.variance_boost;
+    plan.x265_sao = choices.x265_sao;
     plan.scryer_ffmpeg = choices.scryer_ffmpeg;
     // The note a cover known only as a stream left at planning names it,
     // and stays.
@@ -1468,6 +1538,26 @@ fn plan_video(
         }
         TranscodeBitDepth::Eight => PlannedBitDepth::Source,
     };
+    // Every encode is 4:2:0. At the source's depth a hardware encoder is
+    // given no pixel format and may keep a 4:2:2 or 4:4:4 source's chroma,
+    // so such a source is encoded at a stated 10 bits, which every encoder
+    // takes as 4:2:0 and which keeps the most of the source's detail. A
+    // profile that asks for 8 bits keeps them.
+    let not_420 = stream.metadata.chroma_subsampling.is_some_and(|chroma| {
+        !matches!(
+            chroma,
+            scryer_media_types::ChromaSubsampling::Yuv420
+                | scryer_media_types::ChromaSubsampling::Monochrome
+        )
+    });
+    let bit_depth = if not_420
+        && bit_depth == PlannedBitDepth::Source
+        && settings.bit_depth != TranscodeBitDepth::Eight
+    {
+        PlannedBitDepth::Ten
+    } else {
+        bit_depth
+    };
     // The pass builder makes 8-bit output only of a picture it is told is
     // SDR; an HDR picture cut to 8 bits is refused there, so it is refused
     // here by the same code.
@@ -1508,6 +1598,9 @@ fn plan_video(
         odd_size: width.is_some_and(|w| w % 2 != 0) || height.is_some_and(|h| h % 2 != 0),
         rate_cap: None,
         dolby_vision,
+        dolby_vision_dual_layer: dolby_vision && dolby_vision_dual_layer(stream),
+        container_colour: colour_of(stream).is_some()
+            && stream.metadata.color.provenance != scryer_media_types::Provenance::Bitstream,
     };
     if settings.rav1e.is_some() {
         return Err(unsupported("video.rav1e"));
@@ -1604,6 +1697,17 @@ pub fn keeps_dolby_vision(hdr: TranscodeHdr) -> bool {
 
 /// Whether the video stream has Dolby Vision: a configuration record, or
 /// the analysis says so without one.
+/// Whether the source's Dolby Vision is dual layer: profile 7, or a stated
+/// enhancement layer.
+fn dolby_vision_dual_layer(stream: &StreamDetail) -> bool {
+    stream
+        .metadata
+        .hdr
+        .dovi
+        .as_ref()
+        .is_some_and(|dovi| dovi.profile == Some(7) || dovi.enhancement_layer_present == Some(true))
+}
+
 fn has_dolby_vision(stream: &StreamDetail) -> bool {
     stream.metadata.hdr.dovi.is_some() || stream.metadata.hdr.dolby_vision == Some(true)
 }
@@ -1803,6 +1907,22 @@ fn is_lossless(stream: &StreamDetail) -> bool {
                 .is_some_and(|profile| profile.contains("MA")))
 }
 
+/// The object-based audio a lossy codec carries that an Opus encode would
+/// drop, by its `objectAudio` fact name: Dolby Atmos in E-AC-3, and DTS:X
+/// in a lossy DTS stream. Only the probe's typed fact counts, never a
+/// profile name.
+fn lossy_object_audio(
+    codec: &str,
+    object: Option<scryer_media_types::ObjectAudio>,
+) -> Option<&'static str> {
+    use scryer_media_types::ObjectAudio;
+    match (codec, object?) {
+        ("eac3", ObjectAudio::DolbyAtmos) => Some("dolby_atmos"),
+        ("dts", ObjectAudio::DtsX) => Some("dts_x"),
+        _ => None,
+    }
+}
+
 fn is_opus(stream: &StreamDetail) -> bool {
     stream
         .codec
@@ -1862,6 +1982,7 @@ fn plan_audio(
     keep_languages: &[String],
     added_before: &BTreeSet<Option<String>>,
     tracks: &mut Vec<PlannedTrack>,
+    notices: &mut Vec<PlanNotice>,
 ) -> AppResult<()> {
     let mut audio: Vec<(u32, &StreamDetail)> = source
         .streams
@@ -1939,7 +2060,25 @@ fn plan_audio(
     match settings.action {
         TranscodeAudioAction::ConvertEveryTrack => {
             for (stream, detail) in &audio {
+                // Lossy object audio is copied: converting it keeps the
+                // bed and loses the objects, for no gain in size.
+                let objects = (!is_lossless(detail))
+                    .then(|| {
+                        lossy_object_audio(
+                            detail.codec.as_ref()?.as_str(),
+                            detail.metadata.object_audio,
+                        )
+                    })
+                    .flatten();
+                if let Some(objects) = objects {
+                    notices.push(
+                        PlanNotice::new(notice::OBJECT_AUDIO_COPIED)
+                            .with(notice::STREAM_FACT, stream.to_string())
+                            .with(notice::OBJECT_AUDIO_FACT, objects),
+                    );
+                }
                 let keep = (is_opus(detail) && opus_fits_channels(detail, settings.channels))
+                    || objects.is_some()
                     || (settings.lossless == TranscodeLosslessAudio::Keep && is_lossless(detail));
                 tracks.push(if keep {
                     PlannedTrack::copy(*stream)
@@ -2170,14 +2309,14 @@ pub fn choose_encoder_for(
                 _ => true,
             }
     };
-    // x265 takes an odd-sized picture only padded, which a worker that
-    // does not read the pad field would not do.
-    let pads = |encoder: PlannedEncoder| {
+    // x265 takes an odd-sized picture only cropped, which a worker that
+    // does not read the crop field would not do.
+    let crops = |encoder: PlannedEncoder| {
         !(video.odd_size && encoder == PlannedEncoder::X265)
             || check_in
                 .pass_fields
                 .iter()
-                .any(|field| field == scryer_transcode_command::fields::PAD_EVEN)
+                .any(|field| field == scryer_transcode_command::fields::CROP_EVEN)
     };
     // Dolby Vision is carried only by an encoder that writes it, on a
     // worker whose ffmpeg lists its option. Leaving the depths out leaves
@@ -2190,7 +2329,7 @@ pub fn choose_encoder_for(
     if let Some(pinned) = video.pinned_encoder {
         return (worker_offers(check_in, pinned)
             && depth_fits(pinned)
-            && pads(pinned)
+            && crops(pinned)
             && carries(pinned))
         .then_some(Some(pinned));
     }
@@ -2201,7 +2340,7 @@ pub fn choose_encoder_for(
             && video
                 .rate_cap_buffer
                 .is_none_or(|buffer| encoder.keeps_rate_cap(buffer))
-            && pads(*encoder)
+            && crops(*encoder)
             && worker_offers(check_in, *encoder)
             && depth_fits(*encoder)
     };
@@ -2233,6 +2372,8 @@ pub struct RunChoices {
     /// The executor reads the SVT-AV1 variance boost the tuning table may
     /// set.
     pub variance_boost: bool,
+    /// The executor reads the x265 SAO switch the tuning table may set.
+    pub x265_sao: bool,
     /// The executor's ffmpeg is Scryer's build, as its check-in reports
     /// it.
     pub scryer_ffmpeg: bool,
@@ -2245,6 +2386,7 @@ impl RunChoices {
             carry_covers: plan.carry_covers,
             videotoolbox_hdr: plan.videotoolbox_hdr,
             variance_boost: plan.variance_boost,
+            x265_sao: plan.x265_sao,
             scryer_ffmpeg: plan.scryer_ffmpeg,
         }
     }
@@ -2271,6 +2413,7 @@ impl RunChoices {
             // An encoder parameter, not a fix of Scryer's build: any
             // executor that reads the field passes it to SVT-AV1.
             variance_boost: reads_field(check_in, fields::VARIANCE_BOOST),
+            x265_sao: reads_field(check_in, fields::SAO),
             scryer_ffmpeg: check_in.ffmpeg.fork_level.is_some(),
         }
     }
@@ -2332,10 +2475,11 @@ fn resolve_with(
                 }),
                 ..cap
             }),
-            pad_even: video.odd_size && encoder == PlannedEncoder::X265,
+            crop_even: video.odd_size && encoder == PlannedEncoder::X265,
             // Set whatever the encoder: one that cannot write it refuses
             // the pass rather than dropping it.
             dolby_vision: video.dolby_vision,
+            dolby_vision_dual_layer: video.dolby_vision_dual_layer,
             tuning: crate::transcoding::tuning::for_pass(plan, encoder, choices).settings,
         });
     TranscodePass {
@@ -2404,6 +2548,7 @@ pub fn compose_disc(
         carry_covers: false,
         videotoolbox_hdr: false,
         variance_boost: false,
+        x265_sao: false,
         scryer_ffmpeg: false,
         content: None,
         stream_ids: BTreeMap::new(),
@@ -2737,6 +2882,7 @@ mod tests {
                 carry_covers: false,
                 videotoolbox_hdr: false,
                 variance_boost: false,
+                x265_sao: false,
                 scryer_ffmpeg: false,
                 content: None,
                 stream_ids: BTreeMap::new(),
@@ -2879,6 +3025,7 @@ mod tests {
             carry_covers: false,
             videotoolbox_hdr: false,
             variance_boost: false,
+            x265_sao: false,
             scryer_ffmpeg: false,
             content: None,
             stream_ids: Default::default(),
@@ -2909,6 +3056,8 @@ mod tests {
             odd_size: false,
             rate_cap: None,
             dolby_vision: false,
+            dolby_vision_dual_layer: false,
+            container_colour: false,
         }
     }
 
@@ -3220,19 +3369,19 @@ mod tests {
             ("libsvtav1", &[8, 10]),
         ]);
 
-        // x265 runs an odd-sized picture only where the pad is read.
+        // x265 runs an odd-sized picture only where the crop is read.
         let odd = of("odd size");
-        let mut no_pad = check_in_offering(&["libx265"], &[]);
-        no_pad.pass_fields = all_fields
+        let mut no_crop = check_in_offering(&["libx265"], &[]);
+        no_crop.pass_fields = all_fields
             .iter()
-            .filter(|field| *field != fields::PAD_EVEN)
+            .filter(|field| *field != fields::CROP_EVEN)
             .cloned()
             .collect();
         assert_eq!(
-            eligibility(&base, &no_pad, &listed).0,
+            eligibility(&base, &no_crop, &listed).0,
             Some((Some(PlannedEncoder::X265), true))
         );
-        assert_eq!(eligibility(&odd, &no_pad, &listed).0, None);
+        assert_eq!(eligibility(&odd, &no_crop, &listed).0, None);
         assert_ne!(CapabilityKey::of(&odd), CapabilityKey::of(&base));
 
         // VAAPI cannot keep a maximum rate; x265 can, over a buffer.
@@ -3302,6 +3451,7 @@ mod tests {
             carry_covers: false,
             videotoolbox_hdr: false,
             variance_boost: false,
+            x265_sao: false,
             scryer_ffmpeg: false,
             content: None,
             stream_ids: BTreeMap::new(),
@@ -3390,6 +3540,24 @@ mod tests {
             let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
             assert!(pass.video.as_ref().expect("pass video").dolby_vision);
             assert!(pass.fields_used().contains(&fields::DOLBY_VISION));
+            // Only profile 7 is dual layer, and needs the fixed build.
+            let dual = dovi.0 == 7;
+            assert_eq!(
+                plan.video.as_ref().unwrap().dolby_vision_dual_layer,
+                dual,
+                "{dovi:?}"
+            );
+            assert_eq!(
+                pass.video.as_ref().unwrap().dolby_vision_dual_layer,
+                dual,
+                "{dovi:?}"
+            );
+            assert_eq!(
+                pass.fields_used()
+                    .contains(&fields::DOLBY_VISION_DUAL_LAYER),
+                dual
+            );
+            assert_eq!(FixNeeds::of(&plan).dolby_vision_dual_layer, dual);
         }
         // Profile 8.4 over HLG.
         let plan = planned_with(av1_video(), dolby_vision_stream(18, Some((8, 4)))).unwrap();
@@ -3399,6 +3567,35 @@ mod tests {
         automatic.hdr = TranscodeHdr::Automatic;
         let plan = planned_with(automatic, dolby_vision_stream(16, Some((8, 1)))).unwrap();
         assert!(plan.video.as_ref().unwrap().dolby_vision);
+    }
+
+    #[test]
+    fn colour_only_the_container_carries_is_marked_for_a_relabel() {
+        use scryer_media_types::Provenance;
+        for (provenance, container) in [
+            (Provenance::Bitstream, false),
+            (Provenance::Container, true),
+            (Provenance::Unknown, true),
+        ] {
+            let mut stream = dolby_vision_stream(16, None);
+            stream.metadata.color.provenance = provenance;
+            let plan = planned_with(av1_video(), stream).unwrap();
+            assert_eq!(
+                plan.video.as_ref().unwrap().container_colour,
+                container,
+                "{provenance:?}"
+            );
+            assert_eq!(
+                FixNeeds::of(&plan).container_colour,
+                container,
+                "{provenance:?}"
+            );
+        }
+        // No colour description: nothing to relabel.
+        let mut stream = video_stream(Some(10));
+        stream.metadata.color = Default::default();
+        let plan = planned_with(av1_video(), stream).unwrap();
+        assert!(!plan.video.as_ref().unwrap().container_colour);
     }
 
     #[test]
@@ -3757,6 +3954,57 @@ mod tests {
         );
     }
 
+    #[test]
+    fn lossy_object_audio_is_copied_with_a_notice_when_every_track_is_converted() {
+        let planned = |object: Option<scryer_media_types::ObjectAudio>,
+                       profile_text: Option<&str>| {
+            let mut settings = crate::transcode_profiles::tests::simple_audio();
+            settings.action = TranscodeAudioAction::ConvertEveryTrack;
+            let mut track = audio_stream(Some("eng"));
+            track.codec = Some("eac3".into());
+            track.channels = Some(6);
+            track.metadata.object_audio = object;
+            track.metadata.profile = profile_text.map(String::from);
+            let plan = compose(
+                &profile(intermediate_video(), settings),
+                &source(vec![video_stream(Some(10)), track]),
+                &[],
+            )
+            .unwrap();
+            // The audio track; the video is not one of the plan's tracks.
+            let copied = matches!(plan.tracks[..], [PlannedTrack::Copy { .. }]);
+            let notices = plan
+                .notices
+                .into_iter()
+                .filter(|n| n.code == notice::OBJECT_AUDIO_COPIED)
+                .collect::<Vec<_>>();
+            (copied, notices)
+        };
+        let (copied, notices) = planned(Some(scryer_media_types::ObjectAudio::DolbyAtmos), None);
+        assert!(copied);
+        assert_eq!(
+            notices,
+            vec![
+                PlanNotice::new(notice::OBJECT_AUDIO_COPIED)
+                    .with(notice::STREAM_FACT, "1")
+                    .with(notice::OBJECT_AUDIO_FACT, "dolby_atmos")
+            ]
+        );
+        // Plain E-AC-3 is converted; a profile's words alone decide nothing.
+        for text in [None, Some("Dolby Digital Plus + Dolby Atmos")] {
+            assert_eq!(planned(None, text), (false, vec![]), "{text:?}");
+        }
+        // The typed value only counts for the codec that carries it lossily.
+        assert_eq!(
+            lossy_object_audio("truehd", Some(scryer_media_types::ObjectAudio::DolbyAtmos)),
+            None
+        );
+        assert_eq!(
+            lossy_object_audio("dts", Some(scryer_media_types::ObjectAudio::DtsX)),
+            Some("dts_x")
+        );
+    }
+
     fn opus_rates(tracks: &[PlannedTrack]) -> Vec<u32> {
         tracks
             .iter()
@@ -3868,6 +4116,8 @@ mod tests {
             odd_size: false,
             rate_cap: None,
             dolby_vision: false,
+            dolby_vision_dual_layer: false,
+            container_colour: false,
         };
         let rate = |source| bitrate_for(&video(source), PlannedEncoder::HevcVaapi, 1);
         // A low-rate source is not given more than it has.
@@ -4293,7 +4543,7 @@ mod tests {
     }
 
     #[test]
-    fn x265_pads_an_odd_sized_picture_for_a_worker_that_reads_the_pad() {
+    fn x265_crops_an_odd_sized_picture_for_a_worker_that_reads_the_crop() {
         use scryer_transcode_command::fields;
         let mut odd = video_stream(Some(10));
         odd.width = Some(1919);
@@ -4308,7 +4558,7 @@ mod tests {
         )
         .unwrap();
         assert!(plan.video.as_ref().unwrap().odd_size);
-        // A worker that does not read the pad field is not given x265.
+        // A worker that does not read the crop field is not given x265.
         let older = check_in_offering(&["libx265"], &[]);
         assert_eq!(choose_encoder(&plan, &older, None), None);
         let mut newer = older.clone();
@@ -4318,14 +4568,14 @@ mod tests {
             Some(Some(PlannedEncoder::X265))
         );
         let pass = resolve(&plan, Some(PlannedEncoder::X265));
-        assert!(pass.video.as_ref().unwrap().pad_even);
-        assert!(pass.fields_used().contains(&fields::PAD_EVEN));
+        assert!(pass.video.as_ref().unwrap().crop_even);
+        assert!(pass.fields_used().contains(&fields::CROP_EVEN));
         assert!(!pass.read_by(&older));
         let spec = super::super::pass_spec::pass_spec(&pass);
         spec.validate().expect("the spec is valid");
-        assert!(spec.video.as_ref().unwrap().pad_even);
+        assert!(spec.video.as_ref().unwrap().crop_even);
 
-        // Pinned, it is planned, and chosen only where the pad is read.
+        // Pinned, it is planned, and chosen only where the crop is read.
         let mut pinned = hevc;
         pinned.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
             encoder: Some("libx265".into()),
@@ -4343,7 +4593,7 @@ mod tests {
             Some(Some(PlannedEncoder::X265))
         );
 
-        // An even picture is never padded.
+        // An even picture is never cropped.
         let plan = compose(
             &profile(intermediate_video(), audio),
             &source(vec![video_stream(Some(10)), audio_stream(None)]),
@@ -4351,8 +4601,8 @@ mod tests {
         )
         .unwrap();
         let pass = resolve(&plan, Some(PlannedEncoder::X265));
-        assert!(!pass.video.as_ref().unwrap().pad_even);
-        assert!(!pass.fields_used().contains(&fields::PAD_EVEN));
+        assert!(!pass.video.as_ref().unwrap().crop_even);
+        assert!(!pass.fields_used().contains(&fields::CROP_EVEN));
     }
 
     #[test]
@@ -4467,6 +4717,7 @@ mod tests {
             carry_covers: false,
             videotoolbox_hdr: false,
             variance_boost: false,
+            x265_sao: false,
             scryer_ffmpeg: false,
             content: None,
             stream_ids: BTreeMap::new(),
@@ -4501,6 +4752,7 @@ mod tests {
         picture.metadata.hdr.hdr10 = Some(true);
         picture.metadata.color.transfer = Some(16);
         picture.metadata.field_order = Some("top_first".into());
+        picture.metadata.chroma_subsampling = Some(scryer_media_types::ChromaSubsampling::Yuv422);
         let mut with_captions = source(vec![picture, audio_stream(None)]);
         with_captions.caption_services = vec![scryer_media_types::CaptionService {
             stream_id: "0".into(),
@@ -4525,8 +4777,12 @@ mod tests {
                 notice::LOSES_EMBEDDED_CAPTIONS,
                 notice::INTERLACED_SOURCE,
                 notice::HDR_COLOUR_INCOMPLETE,
+                notice::CHROMA_SUBSAMPLED_TO_420,
             ]
         );
+        assert_eq!(plan.notices[4].facts[0].value.as_deref(), Some("4:2:2"));
+        // Held to 4:2:0 on every encoder: a stated 10 bits, not the source's.
+        assert_eq!(plan.video.as_ref().unwrap().bit_depth, PlannedBitDepth::Ten);
         assert_eq!(plan.notices[1].facts[0].values, vec!["CEA-608".to_string()]);
         assert_eq!(
             plan.notices[3].facts[0].values,
@@ -4928,7 +5184,7 @@ mod tests {
     #[test]
     fn every_tuned_pass_gives_a_valid_spec() {
         use crate::transcoding::content::{ContentClassification, ContentType};
-        use crate::transcoding::tuning::{TunedSetting, X265TuneValue};
+        use crate::transcoding::tuning::{SvtAv1TuneValue, TunedSetting, X265TuneValue};
         let mut checked = 0;
         for content in ContentType::ALL {
             for encoder in PlannedEncoder::ALL {
@@ -4977,6 +5233,7 @@ mod tests {
                                 });
                                 let choices = RunChoices {
                                     variance_boost: true,
+                                    x265_sao: true,
                                     scryer_ffmpeg,
                                     ..RunChoices::default()
                                 };
@@ -4987,12 +5244,19 @@ mod tests {
                                     {
                                         vec![TunedSetting::SvtAv1VarianceBoostStrength { value: 1 }]
                                     }
-                                    (
-                                        PlannedEncoder::X265,
-                                        ContentType::Anime | ContentType::Animation,
-                                    ) => vec![TunedSetting::X265Tune {
-                                        value: X265TuneValue::Animation,
-                                    }],
+                                    (PlannedEncoder::SvtAv1, _) if scryer_ffmpeg => {
+                                        vec![TunedSetting::SvtAv1Tune {
+                                            value: SvtAv1TuneValue::VisualQuality,
+                                        }]
+                                    }
+                                    (PlannedEncoder::X265, ContentType::Anime) => {
+                                        vec![TunedSetting::X265Tune {
+                                            value: X265TuneValue::Animation,
+                                        }]
+                                    }
+                                    (PlannedEncoder::X265, _) => {
+                                        vec![TunedSetting::X265Sao { on: false }]
+                                    }
                                     _ => Vec::new(),
                                 };
                                 assert_eq!(
@@ -5060,29 +5324,50 @@ mod tests {
         assert!(!RunChoices::settled(&plan).scryer_ffmpeg);
         note_encoder(&mut plan, None, Some(&executor(Some(1), true)));
         assert!(RunChoices::settled(&plan).scryer_ffmpeg);
-        // The profile's setting turned off leaves every encoder untuned.
+        // The profile's setting turned off gives every title the base.
         if let Some(video) = plan.profile.video.as_mut() {
             video.by_content = false;
         }
         let read = RunChoices {
             variance_boost: true,
+            x265_sao: true,
             scryer_ffmpeg: true,
             ..RunChoices::default()
         };
-        let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::SvtAv1, read);
-        assert_eq!(
-            tuning.none_reason.as_deref(),
-            Some(crate::transcoding::tuning::reason::BY_CONTENT_OFF)
-        );
-        // A title not found when the job was queued is not guessed at.
+        let base = |plan: &TranscodePlan| {
+            [PlannedEncoder::SvtAv1, PlannedEncoder::X265]
+                .map(|encoder| crate::transcoding::tuning::for_pass(plan, encoder, read).settings)
+        };
+        let expected = [
+            vec![crate::transcoding::tuning::TunedSetting::SvtAv1Tune {
+                value: crate::transcoding::tuning::SvtAv1TuneValue::VisualQuality,
+            }],
+            vec![crate::transcoding::tuning::TunedSetting::X265Sao { on: false }],
+        ];
+        assert_eq!(base(&plan), expected);
+        // So does a title not found when the job was queued: it is not
+        // guessed at.
         if let Some(video) = plan.profile.video.as_mut() {
             video.by_content = true;
         }
         plan.content = None;
-        let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::X265, read);
+        assert_eq!(base(&plan), expected);
+        // An executor that does not read the SAO switch is given the pass
+        // without it.
+        let unread = RunChoices {
+            x265_sao: false,
+            ..read
+        };
+        let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::X265, unread);
+        assert!(tuning.settings.is_empty());
         assert_eq!(
-            tuning.none_reason.as_deref(),
-            Some(crate::transcoding::tuning::reason::CONTENT_UNKNOWN)
+            tuning.skipped,
+            vec![TuningSkip {
+                setting: "x265.sao".to_string(),
+                reason: reason::FIELD_NOT_READ.to_string(),
+            }]
         );
+        note_encoder(&mut plan, None, Some(&executor(Some(1), true)));
+        assert!(RunChoices::settled(&plan).x265_sao);
     }
 }
