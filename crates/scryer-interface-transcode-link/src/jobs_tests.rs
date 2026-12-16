@@ -243,6 +243,7 @@ fn report(end: PassEnd) -> PassReport {
 fn copy_pass() -> TranscodePass {
     TranscodePass {
         resume: None,
+        opus: Default::default(),
         remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,

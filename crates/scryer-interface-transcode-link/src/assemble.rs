@@ -15,8 +15,9 @@ use async_trait::async_trait;
 use scryer_application::disk::{Disk, Open};
 use scryer_application::transcoding::jobs::disc::{DiscRemux, DiscTrackKind};
 use scryer_application::transcoding::jobs::pass_spec::remux_track_outputs;
+use scryer_application::transcoding::jobs::refusal;
 use scryer_application::transcoding::jobs::resume::{
-    CutSideEnds, PieceReadFailure, SegmentTimes, TrackMark,
+    CutSideEnds, OpusGrid, PieceReadFailure, SegmentTimes, TrackMark,
 };
 use scryer_application::transcoding::jobs::{
     AssembledFile, AssemblyFailure, AssemblyRequest, AssemblySideEnd, DiscAppendFailure,
@@ -99,6 +100,14 @@ impl TranscodeAssembler for MatroskaJoinAssembler {
 
     async fn segment_times(&self, path: PathBuf) -> Result<SegmentTimes, PieceReadFailure> {
         tokio::task::spawn_blocking(move || segment_times_blocking(&path))
+            .await
+            .unwrap_or_else(|error| {
+                Err(read_failure(None, format!("the read ended early: {error}")))
+            })
+    }
+
+    async fn audio_grid(&self, source: PathBuf, stream: u32) -> Result<OpusGrid, PieceReadFailure> {
+        tokio::task::spawn_blocking(move || audio_grid_blocking(&source, stream))
             .await
             .unwrap_or_else(|error| {
                 Err(read_failure(None, format!("the read ended early: {error}")))
@@ -471,6 +480,41 @@ fn segment_times_blocking(path: &std::path::Path) -> Result<SegmentTimes, PieceR
     Ok(SegmentTimes {
         first_ts: span.first_ts,
         last_ts: span.last_ts,
+    })
+}
+
+/// The grid of a Matroska source's audio stream, read from its first
+/// packets through a bounded buffer.
+fn audio_grid_blocking(
+    source: &std::path::Path,
+    stream: u32,
+) -> Result<OpusGrid, PieceReadFailure> {
+    let file = Disk::process()
+        .open_blocking(source, Open::read())
+        .map_err(|error| {
+            read_failure(
+                Some(TRANSCODE_JOIN_INPUT_UNREADABLE),
+                format!("opening the source: {error}"),
+            )
+        })?;
+    let grid = scryer_matroska_join::audio_grid(
+        BufReader::with_capacity(1 << 20, file),
+        stream as usize,
+        &JoinLimits::default(),
+        &scryer_matroska_join::GridLimits::default(),
+    )
+    .map_err(|failure| match failure {
+        scryer_matroska_join::GridFailure::Unreadable(error) => {
+            read_failure(Some(error.reason()), error.to_string())
+        }
+        other => read_failure(Some(refusal::RESUME_OPUS_NO_GRID), format!("{other:?}")),
+    })?;
+    Ok(OpusGrid {
+        sample_rate: grid.sample_rate,
+        spacing: grid.spacing,
+        key_offset: grid.key_offset,
+        frame: grid.frame,
+        first_sample: grid.first_sample,
     })
 }
 

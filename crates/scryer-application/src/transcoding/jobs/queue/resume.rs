@@ -1,14 +1,15 @@
 //! What a starting run keeps of its job's stopped runs, and where it
 //! starts. See [`super::super::resume`] for the shape of what is kept.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use tracing::{info, warn};
 
-use super::super::plan::{PassResume, TranscodePass};
+use super::super::plan::{PassOpus, PassResume, PlannedSourceFormat, PlannedTrack, TranscodePass};
 use super::super::resume::{
-    CutSide, HeldVideo, StartedOver, TrackMark, TranscodeResume, resume_point, starts_over,
+    CutSide, HeldVideo, OpusGrid, StartedOver, TrackMark, TranscodeResume, resume_point,
+    starts_over,
 };
 use super::super::{
     AssemblySide, AssemblySideEnd, AssemblySideTrack, TranscodeAssembler, TranscodeJob,
@@ -42,6 +43,9 @@ pub(crate) fn resume_basis(
     let mut plain = pass.clone();
     plain.resume = None;
     plain.threads = None;
+    // Each Opus track's grid is the source's, and where it restarts is the
+    // run's own.
+    plain.opus.clear();
     let mut hasher = blake3::Hasher::new();
     hasher.update(&serde_json::to_vec(&plain).unwrap_or_default());
     hasher.update(b"\0");
@@ -95,6 +99,33 @@ pub(crate) async fn resume_run(
         started_over: None,
     };
     pass.resume = None;
+    pass.opus.clear();
+    let basis = resume_basis(job, pass, ffmpeg);
+    if job
+        .ledger
+        .resume
+        .as_ref()
+        .is_some_and(|prior| prior.basis != basis)
+    {
+        // Another source, perhaps: its streams are measured again.
+        job.ledger.opus_grids = None;
+    }
+    if pass.remux.is_none() {
+        let grids = opus_grids(assembler, job, pass).await;
+        pass.opus = grids
+            .into_iter()
+            .map(|(index, grid)| {
+                (
+                    index,
+                    PassOpus {
+                        grid,
+                        trim_samples: None,
+                        preroll_packets: 0,
+                    },
+                )
+            })
+            .collect();
+    }
     if pass.remux.is_some() {
         discard_pieces(scratch, job, None).await;
         if let Some(root) = scratch {
@@ -108,7 +139,6 @@ pub(crate) async fn resume_run(
         job.ledger.resume = None;
         return start;
     }
-    let basis = resume_basis(job, pass, ffmpeg);
     let tracks = pass.tracks.len();
     let prior = job.ledger.resume.take();
     let fresh = |started_over| TranscodeResume {
@@ -222,6 +252,12 @@ pub(crate) async fn resume_run(
         last_ts: span.last_ts,
     });
     let point = resume_point(pass, held_video, &held.cuts);
+    for index in 0..pass.tracks.len() {
+        if starts_over(pass, index) && point.resume.is_some() {
+            info!(job_id = %job.id, run, track = index, "an Opus track of a transcode run is made again from the source's start: its source stream has no measured grid");
+        }
+    }
+    pass.opus = point.opus;
     let starts = point.starts;
     let held_any = point.resume.is_some();
     pass.resume = point.resume;
@@ -274,9 +310,9 @@ async fn adopt_cut_side(
     };
     let mut track_ends = ends.ends;
     track_ends.resize(pass.tracks.len(), None);
-    for (track, planned) in pass.tracks.iter().enumerate() {
-        if starts_over(planned) {
-            track_ends[track] = None;
+    for (track, end) in track_ends.iter_mut().enumerate() {
+        if starts_over(pass, track) {
+            *end = None;
         }
     }
     let size = match Disk::process().open(&cut, Open::read()).await {
@@ -302,6 +338,54 @@ async fn adopt_cut_side(
         ends: track_ends,
         first_ts: ends.first_ts,
     })
+}
+
+/// The grid of the source stream of each Opus track of `pass`, measured
+/// the first time a run of the job starts and kept on its ledger, so every
+/// run is placed on the same one. A track whose grid cannot be measured is
+/// left out, and is made again from the start in every run.
+async fn opus_grids(
+    assembler: &dyn TranscodeAssembler,
+    job: &mut TranscodeJob,
+    pass: &TranscodePass,
+) -> BTreeMap<usize, OpusGrid> {
+    if let Some(grids) = &job.ledger.opus_grids {
+        return grids.clone();
+    }
+    let opus: Vec<(usize, u32)> = pass
+        .tracks
+        .iter()
+        .enumerate()
+        .filter_map(|(index, track)| match track {
+            PlannedTrack::Opus { stream, .. } => Some((index, *stream)),
+            _ => None,
+        })
+        .collect();
+    let mut grids = BTreeMap::new();
+    if opus.is_empty() {
+        job.ledger.opus_grids = Some(grids.clone());
+        return grids;
+    }
+    if pass.source_format != PlannedSourceFormat::Matroska {
+        info!(job_id = %job.id, tracks = ?opus.iter().map(|(index, _)| *index).collect::<Vec<_>>(), "the Opus tracks of a transcode job are made again from the start after a stop: only a Matroska source's audio packets are read for where a decoder can start");
+        job.ledger.opus_grids = Some(grids.clone());
+        return grids;
+    }
+    for (index, stream) in opus {
+        match assembler
+            .audio_grid(PathBuf::from(&job.source_path), stream)
+            .await
+        {
+            Ok(grid) => {
+                grids.insert(index, grid);
+            }
+            Err(failure) => {
+                info!(job_id = %job.id, track = index, stream, reason = failure.code.as_deref().unwrap_or_default(), detail = %failure.detail, "an Opus track of a transcode job is made again from the start after a stop: its source stream's packets give no place a decoder can start");
+            }
+        }
+    }
+    job.ledger.opus_grids = Some(grids.clone());
+    grids
 }
 
 /// The side streams a finished job joins, in order: each kept stopped

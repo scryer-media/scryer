@@ -257,6 +257,7 @@ mod digest;
 mod dovi;
 mod ebml;
 mod error;
+mod grid;
 mod job;
 mod join;
 mod pgs;
@@ -290,6 +291,7 @@ pub use error::{
     DvLayerMalformation, DvLayerMismatch, InputRef, JoinError, Malformation, PlanFault,
     RecordFault, TrackMismatch, reasons,
 };
+pub use grid::{AudioGrid, GridFailure, GridLimits, audio_grid};
 pub use job::{
     AppendPlan, Boundary, ChapterMark, Connection, DolbyVisionLayers, InputSource, JoinJob,
     JoinLimits, MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k,

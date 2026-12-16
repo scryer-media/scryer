@@ -30,7 +30,7 @@ pub mod read_progress;
 pub mod refusal;
 pub mod resume;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
 use async_trait::async_trait;
@@ -289,6 +289,11 @@ pub struct TranscodeLedger {
     /// What the next run goes on from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resume: Option<resume::TranscodeResume>,
+    /// The grid of the source stream each Opus track is made from, by
+    /// index in the plan's tracks, measured once for the job; `None` until
+    /// it is. A track missing here has no measurable grid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opus_grids: Option<BTreeMap<usize, resume::OpusGrid>>,
 }
 
 /// A run whose pass ran without its executor's thread count, because the
@@ -911,6 +916,19 @@ pub trait TranscodeAssembler: Send + Sync {
         Err(resume::PieceReadFailure {
             code: None,
             detail: "this build cannot read transcode pieces".to_string(),
+        })
+    }
+
+    /// The grid of audio stream `stream` of the Matroska source at
+    /// `source`, read from the stream's first packets.
+    async fn audio_grid(
+        &self,
+        _source: PathBuf,
+        _stream: u32,
+    ) -> Result<resume::OpusGrid, resume::PieceReadFailure> {
+        Err(resume::PieceReadFailure {
+            code: None,
+            detail: "this build cannot read a source's audio packets".to_string(),
         })
     }
 

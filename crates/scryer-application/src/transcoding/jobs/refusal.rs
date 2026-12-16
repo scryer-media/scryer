@@ -178,6 +178,11 @@ pub const DOLBY_VISION_LOST: &str = "TRANSCODE_JOB_DOLBY_VISION_LOST";
 /// started from the beginning. Kept on the job beside the run it names.
 pub const RESUME_SETTINGS_CHANGED: &str = "TRANSCODE_JOB_RESUME_SETTINGS_CHANGED";
 
+/// The packets of the source audio stream an Opus track is made from give
+/// no place a decoder can start, so after a stop that track alone is made
+/// again from the source's start.
+pub const RESUME_OPUS_NO_GRID: &str = "TRANSCODE_JOB_RESUME_OPUS_NO_GRID";
+
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
     NOT_FOUND,
@@ -237,6 +242,7 @@ pub const ALL: &[&str] = &[
     DOLBY_VISION_SETTING_UNSUPPORTED,
     DOLBY_VISION_LOST,
     RESUME_SETTINGS_CHANGED,
+    RESUME_OPUS_NO_GRID,
 ];
 
 /// The profile setting a transcode cannot carry out yet.

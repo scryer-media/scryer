@@ -1,5 +1,7 @@
 use super::super::pass_spec::tests::pass;
-use super::super::plan::{PlannedEncoder, PlannedSourceFormat, PlannedTrack, TranscodePass};
+use super::super::plan::{
+    PassOpus, PlannedEncoder, PlannedSourceFormat, PlannedTrack, TranscodePass,
+};
 use super::*;
 
 /// A pass with two copied tracks and an Opus track.
@@ -175,4 +177,71 @@ fn a_pass_without_video_seeks_by_its_copied_tracks_alone() {
     assert_eq!(resume.seek_cs, 8_900);
     assert_eq!(resume.first_segment, 0);
     assert_eq!(resume.trim_us, None);
+}
+
+/// The pass with its Opus track on a 44.1 kHz grid whose first sample is
+/// half a second into the source.
+fn with_grid(mut pass: TranscodePass) -> TranscodePass {
+    pass.opus.insert(
+        2,
+        PassOpus {
+            grid: OpusGrid {
+                sample_rate: 44_100,
+                spacing: 1_152,
+                key_offset: 0,
+                frame: 1_152,
+                first_sample: 22_050,
+            },
+            trim_samples: None,
+            preroll_packets: 0,
+        },
+    );
+    pass
+}
+
+#[test]
+fn a_measured_opus_track_restarts_a_second_before_where_its_kept_part_ends() {
+    let pass = with_grid(copy_copy_opus());
+    // Packet 15 000 of the track starts at 22 050 + 15 000 * 882 samples:
+    // 300.5 s.
+    let cuts = [cut(
+        1,
+        vec![
+            Some(TrackMark::KeyAt { ts: 300_000 }),
+            Some(TrackMark::From { ts: 299_900 }),
+            Some(TrackMark::KeyAt { ts: 300_500 }),
+        ],
+        0,
+    )];
+    let point = resume_point(&pass, video(2, 0, 300_299), &cuts);
+    assert_eq!(point.starts[2], Some(TrackMark::KeyAt { ts: 300_500 }));
+    let opus = point.opus[&2];
+    assert_eq!(opus.trim_samples, Some(22_050 + 14_950 * 882));
+    assert_eq!(opus.preroll_packets, 50);
+    // The restart is at 299.5 s, the earliest place a track needs.
+    assert_eq!(point.resume.expect("resumes").seek_cs, 29_850);
+}
+
+#[test]
+fn a_measured_opus_track_with_nothing_kept_starts_from_its_first_sample() {
+    let pass = with_grid(copy_copy_opus());
+    let cuts = [cut(
+        1,
+        vec![Some(TrackMark::KeyAt { ts: 300_000 }), None, None],
+        0,
+    )];
+    let point = resume_point(&pass, video(2, 0, 300_299), &cuts);
+    assert_eq!(point.starts[2], None);
+    assert_eq!(point.opus[&2].trim_samples, None);
+    assert_eq!(point.opus[&2].preroll_packets, 0);
+    assert_eq!(point.resume.expect("resumes").seek_cs, 0);
+}
+
+#[test]
+fn a_first_run_is_given_the_grid_alone() {
+    let pass = with_grid(copy_copy_opus());
+    let point = resume_point(&pass, None, &[]);
+    assert_eq!(point.resume, None);
+    assert_eq!(point.opus[&2].grid, pass.opus[&2].grid);
+    assert_eq!(point.opus[&2].trim_samples, None);
 }
