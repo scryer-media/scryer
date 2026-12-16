@@ -7365,7 +7365,19 @@ const en: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "A transcode cannot read this file's container.",
   "transcoding.job.reason.nothingToChange":
-    "The profile copies the video and every audio track, and the file is already Matroska, so a transcode would change nothing.",
+    "This is a Remux profile, which copies Blu-ray discs only. It leaves a media file as it is.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "The Expert video arguments name no encoder a transcode runs. Name an AV1 or HEVC encoder with -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "The Expert video arguments name {{encoder}}, which a transcode does not run. Name an AV1 or HEVC encoder with -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "The profile's Expert arguments reach outside the encode or cannot be read. Correct them in the transcode profile.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "An Expert video encode needs the file's length, and the analysis did not give it. Analyze the file again.",
+  "transcoding.job.reason.expertOutputFormat":
+    "The Expert encode did not make AV1 or HEVC video in Matroska, so it was not added to the library. The original was kept.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "The Expert encode made {{codec}} in {{container}}, not AV1 or HEVC video in Matroska, so it was not added to the library. The original was kept.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "The file has attachments, and a transcode has no way to carry them across from this container.",
   "transcoding.job.reason.settingUnsupported":
@@ -15482,6 +15494,10 @@ const en: LocaleDictionary = {
     "This is switched on with no arguments. Enter its ffmpeg arguments, or switch it off.",
   "transcoding.expert.needsPermission":
     "Expert needs the {{permission}} permission.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Name the encoder with -c:v and the filters with -vf. Other spellings, such as -vcodec or -filter:v, are refused.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Name the encoder with -c:a and the filters with -af. Other spellings, such as -acodec or -filter:a, are refused.",
   "transcoding.profile.confirmDiscardTitle": "Discard changes to this profile?",
   "transcoding.profile.confirmDiscardDescription":
     "Your unsaved changes to this profile will be lost.",
@@ -15586,10 +15602,6 @@ const en: LocaleDictionary = {
     "This quality profile no longer exists.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Save this quality profile before choosing a transcode profile for it.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "A rate buffer needs a maximum bitrate.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "The encoder cannot keep this maximum bitrate. x265, libaom-av1 and NVENC keep one with a buffer; SVT-AV1 keeps one only without a buffer.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "This machine is too small to transcode on. Choose an encoder that runs on another machine.",
   "transcoding.refusal.originalNotChosen":
@@ -15599,6 +15611,10 @@ const en: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} cannot be carried out by a transcode yet. Choose another value or clear it.",
   "transcoding.refusal.settingRequired": "{{field}} is required.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} does not apply to a Remux profile.",
+  "transcoding.refusal.nothingToEncode":
+    "This profile converts nothing. Switch on the video, the audio or both.",
   "transcoding.refusal.tooManyWindows":
     "A schedule can hold at most {{max}} windows.",
   "transcoding.refusal.unnamedSetting": "A setting",

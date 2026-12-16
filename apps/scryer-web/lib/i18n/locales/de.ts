@@ -7840,7 +7840,19 @@ const de: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Eine Transkodierung kann den Container dieser Datei nicht lesen.",
   "transcoding.job.reason.nothingToChange":
-    "Das Profil kopiert das Video und alle Tonspuren, und die Datei ist bereits Matroska, daher würde eine Transkodierung nichts ändern.",
+    "Dies ist ein Remux-Profil, das nur Blu-ray-Discs kopiert. Eine Mediendatei lässt es unverändert.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Die Experten-Videoargumente nennen keinen Encoder, den eine Transkodierung ausführt. Nenne einen AV1- oder HEVC-Encoder mit -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Die Experten-Videoargumente nennen {{encoder}}, den eine Transkodierung nicht ausführt. Nenne einen AV1- oder HEVC-Encoder mit -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Die Expertenargumente des Profils reichen über die Kodierung hinaus oder sind nicht lesbar. Korrigiere sie im Transkodierungsprofil.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Eine Experten-Videokodierung braucht die Länge der Datei, und die Analyse hat sie nicht geliefert. Analysiere die Datei erneut.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Die Expertenkodierung hat kein AV1- oder HEVC-Video in Matroska erzeugt und wurde daher nicht in die Bibliothek aufgenommen. Das Original wurde behalten.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Die Expertenkodierung hat {{codec}} in {{container}} erzeugt statt AV1- oder HEVC-Video in Matroska und wurde daher nicht in die Bibliothek aufgenommen. Das Original wurde behalten.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Die Datei hat Anhänge, und eine Transkodierung kann sie aus diesem Container nicht übernehmen.",
   "transcoding.job.reason.settingUnsupported":
@@ -15997,6 +16009,10 @@ const de: LocaleDictionary = {
     "Dies ist ohne Argumente eingeschaltet. Geben Sie die ffmpeg-Argumente ein, oder schalten Sie es aus.",
   "transcoding.expert.needsPermission":
     "Experte erfordert die Berechtigung „{{permission}}“.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Nenne den Encoder mit -c:v und die Filter mit -vf. Andere Schreibweisen wie -vcodec oder -filter:v werden abgelehnt.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Nenne den Encoder mit -c:a und die Filter mit -af. Andere Schreibweisen wie -acodec oder -filter:a werden abgelehnt.",
   "transcoding.profile.confirmDiscardTitle":
     "Änderungen an diesem Profil verwerfen?",
   "transcoding.profile.confirmDiscardDescription":
@@ -16103,10 +16119,6 @@ const de: LocaleDictionary = {
     "Dieses Qualitätsprofil existiert nicht mehr.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Speichern Sie dieses Qualitätsprofil, bevor Sie ein Transkodierungsprofil dafür wählen.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Ein Ratenpuffer braucht eine maximale Bitrate.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Der Encoder kann diese maximale Bitrate nicht einhalten. x265, libaom-av1 und NVENC halten sie mit einem Puffer ein, SVT-AV1 nur ohne Puffer.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Dieser Rechner ist zu klein zum Transkodieren. Wähle einen Encoder, der auf einem anderen Rechner läuft.",
   "transcoding.refusal.originalNotChosen":
@@ -16116,6 +16128,10 @@ const de: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} kann noch von keiner Transkodierung umgesetzt werden. Wähle einen anderen Wert oder leere das Feld.",
   "transcoding.refusal.settingRequired": "{{field}} ist erforderlich.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} gilt nicht für ein Remux-Profil.",
+  "transcoding.refusal.nothingToEncode":
+    "Dieses Profil wandelt nichts um. Schalte das Video, den Ton oder beides ein.",
   "transcoding.refusal.tooManyWindows":
     "Ein Zeitplan kann höchstens {{max}} Zeitfenster enthalten.",
   "transcoding.refusal.unnamedSetting": "Eine Einstellung",

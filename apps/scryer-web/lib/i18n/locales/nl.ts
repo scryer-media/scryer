@@ -7712,7 +7712,19 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Een transcode kan de container van dit bestand niet lezen.",
   "transcoding.job.reason.nothingToChange":
-    "Het profiel kopieert de video en elk audiospoor, en het bestand is al Matroska, dus een transcode zou niets veranderen.",
+    "Dit is een Remux-profiel, dat alleen Blu-ray-discs kopieert. Een mediabestand laat het zoals het is.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "De Expert-videoargumenten noemen geen encoder die een transcode uitvoert. Noem een AV1- of HEVC-encoder met -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "De Expert-videoargumenten noemen {{encoder}}, die een transcode niet uitvoert. Noem een AV1- of HEVC-encoder met -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "De Expert-argumenten van het profiel reiken buiten de codering of zijn niet te lezen. Corrigeer ze in het transcodeerprofiel.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Een Expert-videocodering heeft de lengte van het bestand nodig, en de analyse gaf die niet. Analyseer het bestand opnieuw.",
+  "transcoding.job.reason.expertOutputFormat":
+    "De Expert-codering maakte geen AV1- of HEVC-video in Matroska en is daarom niet aan de bibliotheek toegevoegd. Het origineel is behouden.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "De Expert-codering maakte {{codec}} in {{container}}, geen AV1- of HEVC-video in Matroska, en is daarom niet aan de bibliotheek toegevoegd. Het origineel is behouden.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Het bestand heeft bijlagen, en een transcode kan die niet uit deze container overnemen.",
   "transcoding.job.reason.settingUnsupported":
@@ -15854,6 +15866,10 @@ const nl: LocaleDictionary = {
     "Dit staat aan zonder argumenten. Voer de ffmpeg-argumenten in of zet het uit.",
   "transcoding.expert.needsPermission":
     "Expert vereist de machtiging {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Noem de encoder met -c:v en de filters met -vf. Andere schrijfwijzen, zoals -vcodec of -filter:v, worden geweigerd.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Noem de encoder met -c:a en de filters met -af. Andere schrijfwijzen, zoals -acodec of -filter:a, worden geweigerd.",
   "transcoding.profile.confirmDiscardTitle":
     "Wijzigingen aan dit profiel negeren?",
   "transcoding.profile.confirmDiscardDescription":
@@ -15959,10 +15975,6 @@ const nl: LocaleDictionary = {
     "Dit kwaliteitsprofiel bestaat niet meer.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Sla dit kwaliteitsprofiel op voordat je er een transcodeerprofiel voor kiest.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Een ratebuffer heeft een maximale bitrate nodig.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "De encoder kan deze maximale bitrate niet aanhouden. x265, libaom-av1 en NVENC houden die aan met een buffer; SVT-AV1 alleen zonder buffer.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Deze machine is te klein om op te transcoderen. Kies een encoder die op een andere machine draait.",
   "transcoding.refusal.originalNotChosen":
@@ -15972,6 +15984,10 @@ const nl: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} kan nog door geen enkele transcode worden uitgevoerd. Kies een andere waarde of maak het veld leeg.",
   "transcoding.refusal.settingRequired": "{{field}} is verplicht.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} geldt niet voor een Remux-profiel.",
+  "transcoding.refusal.nothingToEncode":
+    "Dit profiel zet niets om. Zet de video, de audio of beide aan.",
   "transcoding.refusal.tooManyWindows":
     "Een schema kan maximaal {{max}} tijdvakken bevatten.",
   "transcoding.refusal.unnamedSetting": "Een instelling",

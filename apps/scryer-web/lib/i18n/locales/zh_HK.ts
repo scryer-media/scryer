@@ -4322,7 +4322,19 @@ const zh_HK: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "轉碼無法讀取此檔案的容器。",
   "transcoding.job.reason.nothingToChange":
-    "該設定檔複製影片和所有音軌，而檔案已是 Matroska，因此轉碼不會帶來任何變化。",
+    "這是重新封裝配置，只會複製藍光光碟，不會改動媒體檔案。",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "專家影片參數未有指定轉碼可執行的編碼器。請用 -c:v 指定 AV1 或 HEVC 編碼器。",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "專家影片參數指定的 {{encoder}} 並非轉碼可執行的編碼器。請用 -c:v 指定 AV1 或 HEVC 編碼器。",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "配置的專家參數超出了編碼範圍，或無法讀取。請在轉碼配置中更正。",
+  "transcoding.job.reason.expertDurationUnknown":
+    "專家影片編碼需要檔案長度，但分析未有提供。請重新分析該檔案。",
+  "transcoding.job.reason.expertOutputFormat":
+    "專家編碼的結果並非 Matroska 中的 AV1 或 HEVC 影片，因此未加入媒體庫。已保留原檔案。",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "專家編碼產生的是 {{container}} 中的 {{codec}}，而非 Matroska 中的 AV1 或 HEVC 影片，因此未加入媒體庫。已保留原檔案。",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "該檔案含有附件，而轉碼無法從此容器帶出這些附件。",
   "transcoding.job.reason.settingUnsupported":
@@ -14216,6 +14228,10 @@ const zh_HK: LocaleDictionary = {
   "transcoding.expert.argumentsBlank":
     "已開啟但沒有參數。請輸入 ffmpeg 參數，或將其關閉。",
   "transcoding.expert.needsPermission": "專家模式需要「{{permission}}」權限。",
+  "transcoding.expert.videoArgumentsHelp":
+    "請用 -c:v 指定編碼器，用 -vf 指定濾鏡。其他寫法（例如 -vcodec 或 -filter:v）會被拒絕。",
+  "transcoding.expert.audioArgumentsHelp":
+    "請用 -c:a 指定編碼器，用 -af 指定濾鏡。其他寫法（例如 -acodec 或 -filter:a）會被拒絕。",
   "transcoding.profile.confirmDiscardTitle": "放棄對此配置的變更？",
   "transcoding.profile.confirmDiscardDescription":
     "您對此配置未儲存的變更將會遺失。",
@@ -14309,10 +14325,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotFound": "此質素配置已不存在。",
   "transcoding.refusal.qualityProfileNotSaved":
     "請先儲存此質素配置，再為它選擇轉碼配置。",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "位元率緩衝區需要設定最大位元率。",
-  "transcoding.refusal.rateCapNotHonoured":
-    "該編碼器無法遵守此最大位元率。x265、libaom-av1 和 NVENC 需配合緩衝區遵守；SVT-AV1 只在不設緩衝區時遵守。",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "此機器太小，無法在其上轉碼。請選擇在其他機器上執行的編碼器。",
   "transcoding.refusal.originalNotChosen": "請選擇保留還是刪除原始檔案。",
@@ -14320,6 +14332,9 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "目前仲未有轉碼可以執行 {{field}}。請揀選其他值或將其清空。",
   "transcoding.refusal.settingRequired": "{{field}} 為必填項。",
+  "transcoding.refusal.settingNotForKind": "{{field}} 不適用於重新封裝配置。",
+  "transcoding.refusal.nothingToEncode":
+    "此配置不會轉換任何內容。請開啟視像、音訊或兩者。",
   "transcoding.refusal.tooManyWindows": "時間表最多可包含 {{max}} 個時段。",
   "transcoding.refusal.unnamedSetting": "某項設定",
   "transcoding.refusal.windowTimeInvalid":

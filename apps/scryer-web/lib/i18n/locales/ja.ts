@@ -7784,7 +7784,19 @@ const ja: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "トランスコードはこのファイルのコンテナーを読み取れません。",
   "transcoding.job.reason.nothingToChange":
-    "プロファイルは映像とすべての音声トラックをコピーし、ファイルはすでに Matroska のため、トランスコードしても何も変わりません。",
+    "これはリマックスプロファイルで、Blu-ray ディスクのみをコピーします。メディアファイルはそのままにします。",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "エキスパートの映像引数に、トランスコードで実行するエンコーダーが指定されていません。AV1 または HEVC のエンコーダーを -c:v で指定してください。",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "エキスパートの映像引数に指定された {{encoder}} は、トランスコードでは実行しません。AV1 または HEVC のエンコーダーを -c:v で指定してください。",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "プロファイルのエキスパート引数がエンコードの範囲を超えているか、読み取れません。トランスコードプロファイルで修正してください。",
+  "transcoding.job.reason.expertDurationUnknown":
+    "エキスパートの映像エンコードにはファイルの長さが必要ですが、解析で取得できませんでした。ファイルを再解析してください。",
+  "transcoding.job.reason.expertOutputFormat":
+    "エキスパートのエンコード結果が Matroska 内の AV1 または HEVC 映像ではなかったため、ライブラリに追加しませんでした。元のファイルは残しています。",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "エキスパートのエンコード結果は {{container}} 内の {{codec}} で、Matroska 内の AV1 または HEVC 映像ではなかったため、ライブラリに追加しませんでした。元のファイルは残しています。",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "ファイルに添付ファイルがあり、このコンテナーからはトランスコードで引き継ぐ方法がありません。",
   "transcoding.job.reason.settingUnsupported":
@@ -15781,6 +15793,10 @@ const ja: LocaleDictionary = {
     "オンになっていますが引数がありません。ffmpeg の引数を入力するか、オフにしてください。",
   "transcoding.expert.needsPermission":
     "エキスパートには {{permission}} 権限が必要です。",
+  "transcoding.expert.videoArgumentsHelp":
+    "エンコーダーは -c:v で、フィルターは -vf で指定してください。-vcodec や -filter:v などのほかの書き方は拒否されます。",
+  "transcoding.expert.audioArgumentsHelp":
+    "エンコーダーは -c:a で、フィルターは -af で指定してください。-acodec や -filter:a などのほかの書き方は拒否されます。",
   "transcoding.profile.confirmDiscardTitle":
     "このプロファイルの変更を破棄しますか？",
   "transcoding.profile.confirmDiscardDescription":
@@ -15885,10 +15901,6 @@ const ja: LocaleDictionary = {
     "この品質プロファイルはもう存在しません。",
   "transcoding.refusal.qualityProfileNotSaved":
     "トランスコードプロファイルを選ぶ前に、この品質プロファイルを保存してください。",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "レートバッファーには最大ビットレートが必要です。",
-  "transcoding.refusal.rateCapNotHonoured":
-    "このエンコーダーではこの最大ビットレートを守れません。x265、libaom-av1、NVENC はバッファーありで、SVT-AV1 はバッファーなしの場合のみ守れます。",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "このマシンはトランスコードするには小さすぎます。別のマシンで動作するエンコーダーを選択してください。",
   "transcoding.refusal.originalNotChosen":
@@ -15898,6 +15910,10 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} はまだどのトランスコードでも実行できません。別の値を選ぶか、空にしてください。",
   "transcoding.refusal.settingRequired": "{{field}} は必須です。",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} はリマックスプロファイルには適用されません。",
+  "transcoding.refusal.nothingToEncode":
+    "このプロファイルは何も変換しません。映像、音声、またはその両方をオンにしてください。",
   "transcoding.refusal.tooManyWindows":
     "スケジュールに設定できる時間帯は最大 {{max}} 個です。",
   "transcoding.refusal.unnamedSetting": "ある設定",

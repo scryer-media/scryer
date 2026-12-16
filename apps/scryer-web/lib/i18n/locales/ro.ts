@@ -7641,7 +7641,19 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Transcodarea nu poate citi containerul acestui fișier.",
   "transcoding.job.reason.nothingToChange":
-    "Profilul copiază video-ul și toate pistele audio, iar fișierul este deja Matroska, așa că transcodarea nu ar schimba nimic.",
+    "Acesta este un profil Remux, care copiază doar discuri Blu-ray. Lasă un fișier media neschimbat.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Argumentele video Expert nu numesc niciun encoder pe care îl rulează o transcodare. Numiți un encoder AV1 sau HEVC cu -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Argumentele video Expert numesc {{encoder}}, pe care o transcodare nu îl rulează. Numiți un encoder AV1 sau HEVC cu -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Argumentele Expert ale profilului depășesc codarea sau nu pot fi citite. Corectați-le în profilul de transcodare.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "O codare video Expert are nevoie de durata fișierului, iar analiza nu a dat-o. Analizați din nou fișierul.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Codarea Expert nu a produs video AV1 sau HEVC în Matroska, așa că nu a fost adăugată în bibliotecă. Originalul a fost păstrat.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Codarea Expert a produs {{codec}} în {{container}}, nu video AV1 sau HEVC în Matroska, așa că nu a fost adăugată în bibliotecă. Originalul a fost păstrat.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Fișierul are atașamente, iar transcodarea nu le poate prelua din acest container.",
   "transcoding.job.reason.settingUnsupported":
@@ -16100,6 +16112,10 @@ const ro: LocaleDictionary = {
     "Este activat fără argumente. Introduceți argumentele ffmpeg sau dezactivați-l.",
   "transcoding.expert.needsPermission":
     "Expert necesită permisiunea {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Numiți encoderul cu -c:v și filtrele cu -vf. Alte scrieri, precum -vcodec sau -filter:v, sunt refuzate.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Numiți encoderul cu -c:a și filtrele cu -af. Alte scrieri, precum -acodec sau -filter:a, sunt refuzate.",
   "transcoding.profile.confirmDiscardTitle":
     "Renunțați la modificările acestui profil?",
   "transcoding.profile.confirmDiscardDescription":
@@ -16206,10 +16222,6 @@ const ro: LocaleDictionary = {
     "Acest profil de calitate nu mai există.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Salvați acest profil de calitate înainte de a-i alege un profil de transcodare.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Un buffer de rată necesită un bitrate maxim.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Codificatorul nu poate respecta acest bitrate maxim. x265, libaom-av1 și NVENC îl respectă cu un buffer; SVT-AV1 îl respectă doar fără buffer.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Această mașină este prea mică pentru a transcoda pe ea. Alegeți un codificator care rulează pe altă mașină.",
   "transcoding.refusal.originalNotChosen":
@@ -16219,6 +16231,10 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} nu poate fi încă aplicat de nicio transcodare. Alege altă valoare sau golește câmpul.",
   "transcoding.refusal.settingRequired": "{{field}} este obligatoriu.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} nu se aplică unui profil Remux.",
+  "transcoding.refusal.nothingToEncode":
+    "Acest profil nu convertește nimic. Activați video-ul, audio-ul sau ambele.",
   "transcoding.refusal.tooManyWindows":
     "Numărul maxim de intervale dintr-un program este {{max}}.",
   "transcoding.refusal.unnamedSetting": "O setare",

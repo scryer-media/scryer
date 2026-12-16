@@ -7502,7 +7502,19 @@ const sr: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Транскодирање не може да прочита контејнер ове датотеке.",
   "transcoding.job.reason.nothingToChange":
-    "Профил копира видео и све аудио записе, а датотека је већ Matroska, па транскодирање не би ништа променило.",
+    "Ово је Remux профил, који копира само Blu-ray дискове. Медијску датотеку оставља непромењену.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Стручни видео аргументи не наводе кодер који транскодирање покреће. Наведите AV1 или HEVC кодер помоћу -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Стручни видео аргументи наводе {{encoder}}, који транскодирање не покреће. Наведите AV1 или HEVC кодер помоћу -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Стручни аргументи профила излазе ван кодирања или не могу да се прочитају. Исправите их у профилу транскодирања.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Стручном кодирању видеа потребна је дужина датотеке, а анализа је није дала. Поново анализирајте датотеку.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Стручно кодирање није направило AV1 или HEVC видео у Matroska формату, па није додато у библиотеку. Оригинал је задржан.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Стручно кодирање је направило {{codec}} у {{container}}, а не AV1 или HEVC видео у Matroska формату, па није додато у библиотеку. Оригинал је задржан.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Датотека има прилоге, а транскодирање не може да их пренесе из овог контејнера.",
   "transcoding.job.reason.settingUnsupported":
@@ -15806,6 +15818,10 @@ const sr: LocaleDictionary = {
     "Укључено је без аргумената. Унесите ffmpeg аргументе или га искључите.",
   "transcoding.expert.needsPermission":
     "За ниво Стручно потребна је дозвола {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Наведите кодер помоћу -c:v, а филтере помоћу -vf. Други записи, као што су -vcodec или -filter:v, се одбијају.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Наведите кодер помоћу -c:a, а филтере помоћу -af. Други записи, као што су -acodec или -filter:a, се одбијају.",
   "transcoding.profile.confirmDiscardTitle": "Одбацити измене овог профила?",
   "transcoding.profile.confirmDiscardDescription":
     "Несачуване измене овог профила биће изгубљене.",
@@ -15909,10 +15925,6 @@ const sr: LocaleDictionary = {
     "Овај профил квалитета више не постоји.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Сачувајте овај профил квалитета пре него што за њега изаберете профил транскодирања.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Баферу протока потребан је највећи проток.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Кодер не може да одржи овај највећи проток. x265, libaom-av1 и NVENC га одржавају уз бафер; SVT-AV1 га одржава само без бафера.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Овај рачунар је премали за транскодирање. Изаберите кодер који ради на другом рачунару.",
   "transcoding.refusal.originalNotChosen":
@@ -15922,6 +15934,10 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} још ниједно транскодирање не може да изврши. Изаберите другу вредност или испразните поље.",
   "transcoding.refusal.settingRequired": "{{field}} је обавезно.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} се не односи на Remux профил.",
+  "transcoding.refusal.nothingToEncode":
+    "Овај профил ништа не претвара. Укључите видео, звук или обоје.",
   "transcoding.refusal.tooManyWindows":
     "Распоред може да садржи највише прозора: {{max}}.",
   "transcoding.refusal.unnamedSetting": "Подешавање",

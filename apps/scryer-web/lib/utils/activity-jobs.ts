@@ -730,6 +730,14 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
     "transcoding.job.reason.retryUnsupportedSubject",
   TRANSCODE_JOB_SOURCE_INTERLACED: "transcoding.job.reason.sourceInterlaced",
   TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN: "transcoding.job.reason.sourceScanUnknown",
+  TRANSCODE_JOB_EXPERT_ENCODER_UNKNOWN:
+    "transcoding.job.reason.expertEncoderUnknown",
+  TRANSCODE_JOB_EXPERT_ARGUMENTS_REFUSED:
+    "transcoding.job.reason.expertArgumentsRefused",
+  TRANSCODE_JOB_EXPERT_DURATION_UNKNOWN:
+    "transcoding.job.reason.expertDurationUnknown",
+  TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT:
+    "transcoding.job.reason.expertOutputFormat",
   // A queued job whose facet was turned off for the instance.
   SETTINGS_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
 };

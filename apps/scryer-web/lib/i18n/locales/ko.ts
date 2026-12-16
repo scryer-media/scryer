@@ -7623,7 +7623,19 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "트랜스코딩으로 이 파일의 컨테이너를 읽을 수 없습니다.",
   "transcoding.job.reason.nothingToChange":
-    "프로필이 영상과 모든 오디오 트랙을 복사하고 파일이 이미 Matroska이므로 트랜스코딩해도 바뀌는 것이 없습니다.",
+    "리먹스 프로필이며 Blu-ray 디스크만 복사합니다. 미디어 파일은 그대로 둡니다.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "전문가 비디오 인수에 트랜스코딩이 실행하는 인코더가 지정되어 있지 않습니다. -c:v로 AV1 또는 HEVC 인코더를 지정하세요.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "전문가 비디오 인수에 지정된 {{encoder}}은(는) 트랜스코딩이 실행하지 않습니다. -c:v로 AV1 또는 HEVC 인코더를 지정하세요.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "프로필의 전문가 인수가 인코딩 범위를 벗어나거나 읽을 수 없습니다. 트랜스코딩 프로필에서 수정하세요.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "전문가 비디오 인코딩에는 파일 길이가 필요하지만 분석에서 얻지 못했습니다. 파일을 다시 분석하세요.",
+  "transcoding.job.reason.expertOutputFormat":
+    "전문가 인코딩 결과가 Matroska의 AV1 또는 HEVC 비디오가 아니어서 라이브러리에 추가하지 않았습니다. 원본은 유지했습니다.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "전문가 인코딩 결과가 {{container}}의 {{codec}}(으)로, Matroska의 AV1 또는 HEVC 비디오가 아니어서 라이브러리에 추가하지 않았습니다. 원본은 유지했습니다.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "파일에 첨부 파일이 있으며, 트랜스코딩으로 이 컨테이너에서 이를 옮길 방법이 없습니다.",
   "transcoding.job.reason.settingUnsupported":
@@ -15391,6 +15403,10 @@ const ko: LocaleDictionary = {
     "인수 없이 켜져 있습니다. ffmpeg 인수를 입력하거나 끄세요.",
   "transcoding.expert.needsPermission":
     "전문가 모드에는 {{permission}} 권한이 필요합니다.",
+  "transcoding.expert.videoArgumentsHelp":
+    "인코더는 -c:v로, 필터는 -vf로 지정하세요. -vcodec이나 -filter:v 같은 다른 표기는 거부됩니다.",
+  "transcoding.expert.audioArgumentsHelp":
+    "인코더는 -c:a로, 필터는 -af로 지정하세요. -acodec이나 -filter:a 같은 다른 표기는 거부됩니다.",
   "transcoding.profile.confirmDiscardTitle":
     "이 프로필의 변경 사항을 버릴까요?",
   "transcoding.profile.confirmDiscardDescription":
@@ -15494,10 +15510,6 @@ const ko: LocaleDictionary = {
     "이 품질 프로필은 더 이상 존재하지 않습니다.",
   "transcoding.refusal.qualityProfileNotSaved":
     "트랜스코딩 프로필을 고르기 전에 이 품질 프로필을 저장하세요.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "레이트 버퍼에는 최대 비트레이트가 필요합니다.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "이 인코더는 이 최대 비트레이트를 지킬 수 없습니다. x265, libaom-av1, NVENC는 버퍼와 함께, SVT-AV1은 버퍼 없이만 지킵니다.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "이 컴퓨터는 트랜스코딩하기에 너무 작습니다. 다른 컴퓨터에서 실행되는 인코더를 선택하세요.",
   "transcoding.refusal.originalNotChosen":
@@ -15507,6 +15519,10 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}}은(는) 아직 어떤 트랜스코딩에서도 적용할 수 없습니다. 다른 값을 선택하거나 비워 두세요.",
   "transcoding.refusal.settingRequired": "{{field}}은(는) 필수입니다.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}}은(는) 리먹스 프로필에 적용되지 않습니다.",
+  "transcoding.refusal.nothingToEncode":
+    "이 프로필은 아무것도 변환하지 않습니다. 비디오, 오디오 또는 둘 다를 켜세요.",
   "transcoding.refusal.tooManyWindows":
     "일정에는 시간대를 최대 {{max}}개까지 둘 수 있습니다.",
   "transcoding.refusal.unnamedSetting": "어떤 설정",

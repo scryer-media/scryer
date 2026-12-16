@@ -7521,7 +7521,19 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Az átkódolás nem tudja olvasni ennek a fájlnak a konténerét.",
   "transcoding.job.reason.nothingToChange":
-    "A profil másolja a videót és minden hangsávot, a fájl pedig már Matroska, így az átkódolás semmit sem változtatna.",
+    "Ez egy Remux-profil, amely csak Blu-ray-lemezeket másol. A médiafájlt változatlanul hagyja.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "A szakértői videóargumentumok nem neveznek meg olyan kódolót, amelyet az átkódolás futtat. Nevezzen meg egy AV1- vagy HEVC-kódolót a -c:v opcióval.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "A szakértői videóargumentumok a(z) {{encoder}} kódolót nevezik meg, amelyet az átkódolás nem futtat. Nevezzen meg egy AV1- vagy HEVC-kódolót a -c:v opcióval.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "A profil szakértői argumentumai túlnyúlnak a kódoláson, vagy nem olvashatók. Javítsa őket az átkódolási profilban.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "A szakértői videókódoláshoz kell a fájl hossza, és az elemzés nem adta meg. Elemezze újra a fájlt.",
+  "transcoding.job.reason.expertOutputFormat":
+    "A szakértői kódolás nem AV1 vagy HEVC videót készített Matroskában, ezért nem került be a könyvtárba. Az eredeti megmaradt.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "A szakértői kódolás {{codec}} formátumot készített {{container}} tárolóban, nem AV1 vagy HEVC videót Matroskában, ezért nem került be a könyvtárba. Az eredeti megmaradt.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "A fájlnak mellékletei vannak, és az átkódolás ebből a konténerből nem tudja átvinni őket.",
   "transcoding.job.reason.settingUnsupported":
@@ -15812,6 +15824,10 @@ const hu: LocaleDictionary = {
     "Ez argumentumok nélkül van bekapcsolva. Adja meg az ffmpeg-argumentumait, vagy kapcsolja ki.",
   "transcoding.expert.needsPermission":
     "A Szakértő szinthez a(z) {{permission}} jogosultság szükséges.",
+  "transcoding.expert.videoArgumentsHelp":
+    "A kódolót a -c:v, a szűrőket a -vf opcióval nevezze meg. Más írásmódokat, például a -vcodec vagy a -filter:v opciót, a rendszer elutasítja.",
+  "transcoding.expert.audioArgumentsHelp":
+    "A kódolót a -c:a, a szűrőket a -af opcióval nevezze meg. Más írásmódokat, például a -acodec vagy a -filter:a opciót, a rendszer elutasítja.",
   "transcoding.profile.confirmDiscardTitle": "Elveti a profil módosításait?",
   "transcoding.profile.confirmDiscardDescription":
     "A profil nem mentett módosításai elvesznek.",
@@ -15917,10 +15933,6 @@ const hu: LocaleDictionary = {
     "Ez a minőségi profil már nem létezik.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Mentse a minőségi profilt, mielőtt átkódolási profilt választ hozzá.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "A bitrátapufferhez maximális bitráta szükséges.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "A kódoló nem tudja tartani ezt a maximális bitrátát. Az x265, a libaom-av1 és az NVENC pufferrel tartja; az SVT-AV1 csak puffer nélkül.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Ez a gép túl kis teljesítményű az átkódoláshoz. Válasszon olyan kódolót, amely másik gépen fut.",
   "transcoding.refusal.originalNotChosen":
@@ -15930,6 +15942,10 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}}: ezt még egyik átkódolás sem tudja végrehajtani. Válasszon másik értéket, vagy törölje.",
   "transcoding.refusal.settingRequired": "{{field}}: kötelező.",
+  "transcoding.refusal.settingNotForKind":
+    "A(z) {{field}} nem vonatkozik Remux-profilra.",
+  "transcoding.refusal.nothingToEncode":
+    "Ez a profil semmit sem alakít át. Kapcsolja be a videót, a hangot vagy mindkettőt.",
   "transcoding.refusal.tooManyWindows":
     "Egy ütemezés legfeljebb {{max}} időablakot tartalmazhat.",
   "transcoding.refusal.unnamedSetting": "Egy beállítás",

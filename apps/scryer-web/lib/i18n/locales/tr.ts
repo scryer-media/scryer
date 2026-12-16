@@ -7361,7 +7361,19 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Dönüştürme bu dosyanın kapsayıcısını okuyamaz.",
   "transcoding.job.reason.nothingToChange":
-    "Profil videoyu ve tüm ses parçalarını kopyalıyor ve dosya zaten Matroska, bu yüzden dönüştürme hiçbir şeyi değiştirmez.",
+    "Bu, yalnızca Blu-ray diskleri kopyalayan bir Remux profilidir. Bir medya dosyasını olduğu gibi bırakır.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Uzman video argümanları, dönüştürmenin çalıştırdığı bir kodlayıcı belirtmiyor. -c:v ile bir AV1 veya HEVC kodlayıcısı belirtin.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Uzman video argümanları {{encoder}} kodlayıcısını belirtiyor; dönüştürme bunu çalıştırmaz. -c:v ile bir AV1 veya HEVC kodlayıcısı belirtin.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Profilin uzman argümanları kodlamanın dışına taşıyor ya da okunamıyor. Bunları dönüştürme profilinde düzeltin.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Uzman video kodlaması dosyanın süresine ihtiyaç duyar ve analiz bunu vermedi. Dosyayı yeniden analiz edin.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Uzman kodlama Matroska içinde AV1 veya HEVC video üretmedi, bu yüzden kitaplığa eklenmedi. Orijinal korundu.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Uzman kodlama {{container}} içinde {{codec}} üretti, Matroska içinde AV1 veya HEVC video değil, bu yüzden kitaplığa eklenmedi. Orijinal korundu.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Dosyada ekler var ve dönüştürmenin bunları bu kapsayıcıdan taşıma yolu yok.",
   "transcoding.job.reason.settingUnsupported":
@@ -15539,6 +15551,10 @@ const tr: LocaleDictionary = {
     "Bu, bağımsız değişken olmadan açık. ffmpeg bağımsız değişkenlerini girin veya kapatın.",
   "transcoding.expert.needsPermission":
     "Uzman için {{permission}} izni gerekir.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Kodlayıcıyı -c:v ile, filtreleri -vf ile belirtin. -vcodec veya -filter:v gibi diğer yazımlar reddedilir.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Kodlayıcıyı -c:a ile, filtreleri -af ile belirtin. -acodec veya -filter:a gibi diğer yazımlar reddedilir.",
   "transcoding.profile.confirmDiscardTitle":
     "Bu profildeki değişiklikler atılsın mı?",
   "transcoding.profile.confirmDiscardDescription":
@@ -15642,10 +15658,6 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotFound": "Bu kalite profili artık yok.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Bu kalite profili için bir dönüştürme profili seçmeden önce onu kaydedin.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Hız arabelleği bir en yüksek bit hızı gerektirir.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Kodlayıcı bu en yüksek bit hızını koruyamaz. x265, libaom-av1 ve NVENC bunu bir arabellekle korur; SVT-AV1 yalnızca arabellek olmadan korur.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Bu makine dönüştürme yapmak için çok küçük. Başka bir makinede çalışan bir kodlayıcı seçin.",
   "transcoding.refusal.originalNotChosen":
@@ -15654,6 +15666,10 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} henüz hiçbir dönüştürme tarafından uygulanamıyor. Başka bir değer seçin veya alanı boşaltın.",
   "transcoding.refusal.settingRequired": "{{field}} gereklidir.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}}, Remux profili için geçerli değil.",
+  "transcoding.refusal.nothingToEncode":
+    "Bu profil hiçbir şeyi dönüştürmüyor. Videoyu, sesi ya da ikisini birden açın.",
   "transcoding.refusal.tooManyWindows":
     "Bir zamanlama en fazla {{max}} pencere içerebilir.",
   "transcoding.refusal.unnamedSetting": "Bir ayar",

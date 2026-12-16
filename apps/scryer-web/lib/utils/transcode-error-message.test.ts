@@ -1104,3 +1104,113 @@ test("an Expert refusal kept as a job reason reads from its facts", () => {
     "Remove the option that Scryer sets itself or that reaches outside the encode.",
   );
 });
+
+test("profile kind refusals name the setting and say what to do", () => {
+  const notForKind = (field: string) =>
+    transcodeErrorMessage(
+      refusal("validation: A Remux profile does not take level.", {
+        code: "VALIDATION_ERROR",
+        reason: "TRANSCODE_PROFILE_SETTING_NOT_FOR_KIND",
+        field,
+      }),
+      t,
+      "Could not save",
+    );
+  assert.equal(notForKind("level"), "Level does not apply to a Remux profile.");
+  assert.equal(notForKind("video"), "Video does not apply to a Remux profile.");
+  assert.equal(
+    transcodeErrorMessage(
+      refusal("validation: converts nothing", {
+        code: "VALIDATION_ERROR",
+        reason: "TRANSCODE_PROFILE_NOTHING_TO_ENCODE",
+        field: "video",
+      }),
+      t,
+      "Could not save",
+    ),
+    "This profile converts nothing. Switch on the video, the audio or both.",
+  );
+  assert.equal(
+    transcodeErrorMessage(
+      refusal("validation: level", {
+        code: "VALIDATION_ERROR",
+        reason: "TRANSCODE_PROFILE_SETTING_REQUIRED",
+        field: "level",
+      }),
+      t,
+      "Could not save",
+    ),
+    "Level is required.",
+  );
+});
+
+test("the Expert permission refusal is read from the UNAUTHORIZED code", () => {
+  assert.equal(
+    transcodeErrorMessage(
+      refusal("unauthorized: Writing Expert ffmpeg arguments takes ...", {
+        code: "UNAUTHORIZED",
+        reason: "TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED",
+      }),
+      t,
+      "Could not save",
+    ),
+    "Expert needs the Manage System Settings permission.",
+  );
+});
+
+test("Expert job refusals are said from their codes and facts", () => {
+  const job = (reason: string, facts: Record<string, unknown> = {}) =>
+    transcodeJobErrorMessage(
+      refusal("validation: server words", {
+        code: "VALIDATION_ERROR",
+        reason,
+        ...facts,
+      }),
+      t,
+      "Could not queue",
+    );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_ENCODER_UNKNOWN", {
+      field: "expert.videoArguments",
+      encoder: "libx264",
+    }),
+    "The Expert video arguments name libx264, which a transcode does not run. Name an AV1 or HEVC encoder with -c:v.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_ENCODER_UNKNOWN", {
+      field: "expert.videoArguments",
+    }),
+    "The Expert video arguments name no encoder a transcode runs. Name an AV1 or HEVC encoder with -c:v.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_DURATION_UNKNOWN", { field: "expert" }),
+    "An Expert video encode needs the file's length, and the analysis did not give it. Analyze the file again.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT", {
+      codec: "h264",
+      container: "mp4",
+    }),
+    "The Expert encode made h264 in mp4, not AV1 or HEVC video in Matroska, so it was not added to the library. The original was kept.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT"),
+    "The Expert encode did not make AV1 or HEVC video in Matroska, so it was not added to the library. The original was kept.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_ARGUMENTS_REFUSED", {
+      guard: "GUARD_EXPERT_SPELLING",
+      argument: "-vcodec",
+      accepted: "-c:v",
+    }),
+    "Write -vcodec as -c:v.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_ARGUMENTS_REFUSED"),
+    "The profile's Expert arguments reach outside the encode or cannot be read. Correct them in the transcode profile.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_NOTHING_TO_CHANGE"),
+    "This is a Remux profile, which copies Blu-ray discs only. It leaves a media file as it is.",
+  );
+});

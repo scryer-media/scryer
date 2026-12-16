@@ -7495,7 +7495,19 @@ const sv: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "En omkodning kan inte läsa den här filens behållare.",
   "transcoding.job.reason.nothingToChange":
-    "Profilen kopierar videon och alla ljudspår, och filen är redan Matroska, så en omkodning skulle inte ändra något.",
+    "Det här är en Remux-profil, som bara kopierar Blu-ray-skivor. Den lämnar en mediefil som den är.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Expert-videoargumenten anger ingen kodare som en omkodning kör. Ange en AV1- eller HEVC-kodare med -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Expert-videoargumenten anger {{encoder}}, som en omkodning inte kör. Ange en AV1- eller HEVC-kodare med -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Profilens expertargument sträcker sig utanför kodningen eller kan inte läsas. Rätta dem i omkodningsprofilen.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "En expert-videokodning behöver filens längd, och analysen gav den inte. Analysera filen igen.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Expertkodningen gav inte AV1- eller HEVC-video i Matroska, så den lades inte till i biblioteket. Originalet behölls.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Expertkodningen gav {{codec}} i {{container}}, inte AV1- eller HEVC-video i Matroska, så den lades inte till i biblioteket. Originalet behölls.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Filen har bilagor, och en omkodning kan inte föra över dem från den här behållaren.",
   "transcoding.job.reason.settingUnsupported":
@@ -15832,6 +15844,10 @@ const sv: LocaleDictionary = {
     "Den här är påslagen utan argument. Ange dess ffmpeg-argument eller stäng av den.",
   "transcoding.expert.needsPermission":
     "Expert kräver behörigheten {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Ange kodaren med -c:v och filtren med -vf. Andra stavningar, som -vcodec eller -filter:v, avvisas.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Ange kodaren med -c:a och filtren med -af. Andra stavningar, som -acodec eller -filter:a, avvisas.",
   "transcoding.profile.confirmDiscardTitle":
     "Ignorera ändringarna i den här profilen?",
   "transcoding.profile.confirmDiscardDescription":
@@ -15938,10 +15954,6 @@ const sv: LocaleDictionary = {
     "Kvalitetsprofilen finns inte längre.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Spara kvalitetsprofilen innan du väljer en omkodningsprofil för den.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "En hastighetsbuffert kräver en högsta bithastighet.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Kodaren kan inte hålla den här högsta bithastigheten. x265, libaom-av1 och NVENC håller en med en buffert; SVT-AV1 håller en bara utan buffert.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Den här datorn är för liten för att koda om på. Välj en kodare som körs på en annan dator.",
   "transcoding.refusal.originalNotChosen":
@@ -15951,6 +15963,10 @@ const sv: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} kan ännu inte utföras av någon omkodning. Välj ett annat värde eller töm fältet.",
   "transcoding.refusal.settingRequired": "{{field}} krävs.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} gäller inte för en Remux-profil.",
+  "transcoding.refusal.nothingToEncode":
+    "Den här profilen konverterar ingenting. Slå på videon, ljudet eller båda.",
   "transcoding.refusal.tooManyWindows":
     "Ett schema kan innehålla högst {{max}} fönster.",
   "transcoding.refusal.unnamedSetting": "En inställning",

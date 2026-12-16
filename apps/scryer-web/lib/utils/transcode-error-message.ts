@@ -91,10 +91,11 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.qualityProfileNotSaved",
   TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN:
     "transcoding.refusal.originalNotChosen",
-  TRANSCODE_PROFILE_BUFFER_WITHOUT_RATE_CAP:
-    "transcoding.refusal.bufferWithoutRateCap",
-  TRANSCODE_PROFILE_RATE_CAP_NOT_HONOURED:
-    "transcoding.refusal.rateCapNotHonoured",
+  TRANSCODE_PROFILE_SETTING_NOT_FOR_KIND:
+    "transcoding.refusal.settingNotForKind",
+  TRANSCODE_PROFILE_NOTHING_TO_ENCODE: "transcoding.refusal.nothingToEncode",
+  // Filled with the permission's name by `transcodeErrorMessage`.
+  TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED: "transcoding.expert.needsPermission",
   TRANSCODE_PROFILE_ENCODER_NOT_AVAILABLE_ON_HOST:
     "transcoding.refusal.encoderNotAvailableOnHost",
   TRANSCODE_JOB_SOURCE_INTERLACED: "transcoding.job.reason.sourceInterlaced",
@@ -314,6 +315,8 @@ export const TRANSCODE_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   "audio.channels": "transcoding.field.channels",
   "audio.lossless": "transcoding.field.lossless",
   "audio.languages": "transcoding.field.languages",
+  video: "transcoding.profile.video",
+  audio: "transcoding.profile.audio",
   expert: "transcoding.level.EXPERT",
   "expert.videoArguments": "transcoding.expert.videoArguments",
   "expert.audioArguments": "transcoding.expert.audioArguments",
@@ -324,6 +327,7 @@ const FIELD_REASONS = new Set([
   "TRANSCODE_PROFILE_SETTING_NOT_AT_LEVEL",
   "TRANSCODE_PROFILE_SETTING_REQUIRED",
   "TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT",
+  "TRANSCODE_PROFILE_SETTING_NOT_FOR_KIND",
   "TRANSCODE_PROFILE_EXPERT_VALUE_INVALID",
 ]);
 
@@ -339,7 +343,8 @@ function transcodeRefusal(
 ): { reason: string; facts: Record<string, unknown> } | null {
   const reason =
     graphQlErrorExtension(error, "VALIDATION_ERROR", "reason") ??
-    graphQlErrorExtension(error, "NOT_FOUND", "reason");
+    graphQlErrorExtension(error, "NOT_FOUND", "reason") ??
+    graphQlErrorExtension(error, "UNAUTHORIZED", "reason");
   if (reason === null || !Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)) {
     return null;
   }
@@ -419,6 +424,9 @@ export function transcodeErrorMessage(
     return t(key, {
       window: Number.isSafeInteger(index) && index >= 0 ? index + 1 : "?",
     });
+  }
+  if (refusal.reason === "TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED") {
+    return t(key, { permission: t("permissions.MANAGE_SYSTEM_SETTINGS") });
   }
   if (refusal.reason === "TRANSCODE_SCHEDULE_TOO_MANY_WINDOWS") {
     return t(key, { max: Number(maxWindows) || 28 });
@@ -1120,6 +1128,29 @@ export function transcodeJobReasonMessage(
       }
       return parts.join(" ");
     }
+    case "TRANSCODE_JOB_EXPERT_ENCODER_UNKNOWN": {
+      const encoder = fact("encoder");
+      return encoder !== ""
+        ? t("transcoding.job.reason.expertEncoderUnknownNamed", { encoder })
+        : null;
+    }
+    case "TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT": {
+      const codec = fact("codec");
+      const container = fact("container");
+      return codec !== "" && container !== ""
+        ? t("transcoding.job.reason.expertOutputFormatNamed", {
+            codec,
+            container,
+          })
+        : null;
+    }
+    case "TRANSCODE_JOB_EXPERT_ARGUMENTS_REFUSED":
+      // The pass builder's own code says which argument and why.
+      return transcodeExpertRefusalMessage(
+        fact("guard"),
+        { argument: fact("argument"), accepted: fact("accepted") },
+        t,
+      );
     default:
       return transcodeExpertRefusalMessage(
         code,

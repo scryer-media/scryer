@@ -7469,7 +7469,19 @@ const fi: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Transkoodaus ei pysty lukemaan tämän tiedoston säiliötä.",
   "transcoding.job.reason.nothingToChange":
-    "Profiili kopioi videon ja kaikki ääniraidat, ja tiedosto on jo Matroska, joten transkoodaus ei muuttaisi mitään.",
+    "Tämä on Remux-profiili, joka kopioi vain Blu-ray-levyjä. Se jättää mediatiedoston ennalleen.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Asiantuntijan videoargumentit eivät nimeä enkooderia, jota transkoodaus ajaa. Nimeä AV1- tai HEVC-enkooderi valinnalla -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Asiantuntijan videoargumentit nimeävät enkooderin {{encoder}}, jota transkoodaus ei aja. Nimeä AV1- tai HEVC-enkooderi valinnalla -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Profiilin asiantuntija-argumentit ulottuvat koodauksen ulkopuolelle tai niitä ei voi lukea. Korjaa ne transkoodausprofiilissa.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Asiantuntijan videokoodaus tarvitsee tiedoston keston, eikä analyysi antanut sitä. Analysoi tiedosto uudelleen.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Asiantuntijakoodaus ei tuottanut AV1- tai HEVC-videota Matroskassa, joten sitä ei lisätty kirjastoon. Alkuperäinen säilytettiin.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Asiantuntijakoodaus tuotti {{codec}} säiliössä {{container}} eikä AV1- tai HEVC-videota Matroskassa, joten sitä ei lisätty kirjastoon. Alkuperäinen säilytettiin.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Tiedostossa on liitteitä, eikä transkoodaus voi siirtää niitä tästä säiliöstä.",
   "transcoding.job.reason.settingUnsupported":
@@ -15743,6 +15755,10 @@ const fi: LocaleDictionary = {
     "Tämä on päällä ilman argumentteja. Anna sen ffmpeg-argumentit tai kytke se pois päältä.",
   "transcoding.expert.needsPermission":
     "Asiantuntija vaatii käyttöoikeuden {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Nimeä enkooderi valinnalla -c:v ja suodattimet valinnalla -vf. Muut kirjoitusasut, kuten -vcodec tai -filter:v, hylätään.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Nimeä enkooderi valinnalla -c:a ja suodattimet valinnalla -af. Muut kirjoitusasut, kuten -acodec tai -filter:a, hylätään.",
   "transcoding.profile.confirmDiscardTitle":
     "Hylätäänkö tämän profiilin muutokset?",
   "transcoding.profile.confirmDiscardDescription":
@@ -15848,10 +15864,6 @@ const fi: LocaleDictionary = {
     "Tätä laatuprofiilia ei ole enää olemassa.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Tallenna tämä laatuprofiili ennen kuin valitset sille transkoodausprofiilin.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Nopeuspuskuri vaatii suurimman bittinopeuden.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Kooderi ei pysty pitämään tätä suurinta bittinopeutta. x265, libaom-av1 ja NVENC pitävät sen puskurin kanssa; SVT-AV1 pitää sen vain ilman puskuria.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Tämä kone on liian pieni transkoodaukseen. Valitse kooderi, joka toimii toisella koneella.",
   "transcoding.refusal.originalNotChosen":
@@ -15861,6 +15873,10 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "Mikään transkoodaus ei vielä pysty toteuttamaan asetusta {{field}}. Valitse toinen arvo tai tyhjennä se.",
   "transcoding.refusal.settingRequired": "{{field}} vaaditaan.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} ei koske Remux-profiilia.",
+  "transcoding.refusal.nothingToEncode":
+    "Tämä profiili ei muunna mitään. Ota käyttöön video, ääni tai molemmat.",
   "transcoding.refusal.tooManyWindows":
     "Aikataulussa voi olla enintään {{max}} aikaikkunaa.",
   "transcoding.refusal.unnamedSetting": "Asetus",

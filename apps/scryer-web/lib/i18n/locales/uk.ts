@@ -7505,7 +7505,19 @@ const uk: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Транскодування не може прочитати контейнер цього файлу.",
   "transcoding.job.reason.nothingToChange":
-    "Профіль копіює відео й усі звукові доріжки, а файл уже в Matroska, тож транскодування нічого не змінить.",
+    "Це профіль Remux, який копіює лише диски Blu-ray. Медіафайл він залишає без змін.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Експертні аргументи відео не вказують кодувальник, який запускає перекодування. Вкажіть кодувальник AV1 або HEVC через -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Експертні аргументи відео вказують {{encoder}}, який перекодування не запускає. Вкажіть кодувальник AV1 або HEVC через -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Експертні аргументи профілю виходять за межі кодування або їх неможливо прочитати. Виправте їх у профілі перекодування.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Експертному кодуванню відео потрібна тривалість файлу, а аналіз її не дав. Проаналізуйте файл повторно.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Експертне кодування не створило відео AV1 або HEVC у Matroska, тому результат не додано до бібліотеки. Оригінал збережено.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Експертне кодування створило {{codec}} у {{container}}, а не відео AV1 або HEVC у Matroska, тому результат не додано до бібліотеки. Оригінал збережено.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "У файлі є вкладення, і транскодування не може перенести їх із цього контейнера.",
   "transcoding.job.reason.settingUnsupported":
@@ -15828,6 +15840,10 @@ const uk: LocaleDictionary = {
     "Увімкнено без аргументів. Введіть аргументи ffmpeg або вимкніть.",
   "transcoding.expert.needsPermission":
     "Для рівня «Експертний» потрібен дозвіл «{{permission}}».",
+  "transcoding.expert.videoArgumentsHelp":
+    "Вкажіть кодувальник через -c:v, а фільтри через -vf. Інші написання, як-от -vcodec або -filter:v, відхиляються.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Вкажіть кодувальник через -c:a, а фільтри через -af. Інші написання, як-от -acodec або -filter:a, відхиляються.",
   "transcoding.profile.confirmDiscardTitle": "Скасувати зміни цього профілю?",
   "transcoding.profile.confirmDiscardDescription":
     "Незбережені зміни цього профілю буде втрачено.",
@@ -15934,10 +15950,6 @@ const uk: LocaleDictionary = {
     "Цього профілю якості більше не існує.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Збережіть цей профіль якості, перш ніж вибирати для нього профіль перекодування.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Буфер бітрейту потребує максимального бітрейту.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Кодувальник не може втримати цей максимальний бітрейт. x265, libaom-av1 і NVENC тримають його з буфером; SVT-AV1 тримає його лише без буфера.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Ця машина замала для перекодування. Виберіть кодувальник, що працює на іншій машині.",
   "transcoding.refusal.originalNotChosen":
@@ -15947,6 +15959,10 @@ const uk: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}}: поки жодне перекодування не може це виконати. Виберіть інше значення або очистьте поле.",
   "transcoding.refusal.settingRequired": "{{field}} обов'язкове.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} не стосується профілю Remux.",
+  "transcoding.refusal.nothingToEncode":
+    "Цей профіль нічого не перетворює. Увімкніть відео, звук або обидва.",
   "transcoding.refusal.tooManyWindows":
     "Розклад може містити щонайбільше {{max}} вікон.",
   "transcoding.refusal.unnamedSetting": "Налаштування",

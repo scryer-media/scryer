@@ -4617,7 +4617,19 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Překódování nedokáže číst kontejner tohoto souboru.",
   "transcoding.job.reason.nothingToChange":
-    "Profil kopíruje video i všechny zvukové stopy a soubor už je ve formátu Matroska, takže překódování by nic nezměnilo.",
+    "Toto je profil Remux, který kopíruje pouze disky Blu-ray. Soubor médií ponechá beze změny.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Expertní argumenty videa neuvádějí žádný kodér, který překódování spouští. Uveďte kodér AV1 nebo HEVC pomocí -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Expertní argumenty videa uvádějí {{encoder}}, který překódování nespouští. Uveďte kodér AV1 nebo HEVC pomocí -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Expertní argumenty profilu zasahují mimo kódování nebo je nelze přečíst. Opravte je v profilu překódování.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Expertní kódování videa potřebuje délku souboru a analýza ji neuvedla. Analyzujte soubor znovu.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Expertní kódování nevytvořilo video AV1 nebo HEVC v kontejneru Matroska, proto nebylo přidáno do knihovny. Originál zůstal zachován.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Expertní kódování vytvořilo {{codec}} v {{container}}, nikoli video AV1 nebo HEVC v kontejneru Matroska, proto nebylo přidáno do knihovny. Originál zůstal zachován.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Soubor má přílohy a překódování je z tohoto kontejneru nedokáže přenést.",
   "transcoding.job.reason.settingUnsupported":
@@ -15593,6 +15605,10 @@ const cs: LocaleDictionary = {
     "Tato část je zapnutá, ale nemá žádné argumenty. Zadejte argumenty ffmpeg, nebo ji vypněte.",
   "transcoding.expert.needsPermission":
     "Úroveň Expertní vyžaduje oprávnění {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Kodér uveďte pomocí -c:v a filtry pomocí -vf. Jiné zápisy, například -vcodec nebo -filter:v, budou odmítnuty.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Kodér uveďte pomocí -c:a a filtry pomocí -af. Jiné zápisy, například -acodec nebo -filter:a, budou odmítnuty.",
   "transcoding.profile.confirmDiscardTitle": "Zahodit změny tohoto profilu?",
   "transcoding.profile.confirmDiscardDescription":
     "Vaše neuložené změny tohoto profilu budou ztraceny.",
@@ -15698,10 +15714,6 @@ const cs: LocaleDictionary = {
     "Tento profil kvality již neexistuje.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Před výběrem profilu překódování tento profil kvality uložte.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Vyrovnávací paměť toku vyžaduje maximální datový tok.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Kodér tento maximální datový tok nedokáže dodržet. x265, libaom-av1 a NVENC jej dodrží s vyrovnávací pamětí, SVT-AV1 jen bez ní.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Tento počítač je na překódování příliš malý. Zvolte kodér, který běží na jiném počítači.",
   "transcoding.refusal.originalNotChosen":
@@ -15711,6 +15723,10 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} zatím žádný převod neumí provést. Zvolte jinou hodnotu nebo nastavení vymažte.",
   "transcoding.refusal.settingRequired": "{{field}} je povinné.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} se u profilu Remux nepoužívá.",
+  "transcoding.refusal.nothingToEncode":
+    "Tento profil nic nepřevádí. Zapněte video, zvuk nebo obojí.",
   "transcoding.refusal.tooManyWindows":
     "Rozvrh může obsahovat nejvýše {{max}} oken.",
   "transcoding.refusal.unnamedSetting": "Nastavení",

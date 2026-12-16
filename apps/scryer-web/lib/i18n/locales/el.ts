@@ -7659,7 +7659,19 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Η διακωδικοποίηση δεν μπορεί να διαβάσει το κοντέινερ αυτού του αρχείου.",
   "transcoding.job.reason.nothingToChange":
-    "Το προφίλ αντιγράφει το βίντεο και κάθε κομμάτι ήχου, και το αρχείο είναι ήδη Matroska, οπότε η διακωδικοποίηση δεν θα άλλαζε τίποτα.",
+    "Αυτό είναι προφίλ Remux, που αντιγράφει μόνο δίσκους Blu-ray. Αφήνει ένα αρχείο πολυμέσων ως έχει.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Τα ορίσματα βίντεο για ειδικούς δεν ορίζουν κωδικοποιητή που εκτελεί η διακωδικοποίηση. Ορίστε κωδικοποιητή AV1 ή HEVC με -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Τα ορίσματα βίντεο για ειδικούς ορίζουν {{encoder}}, τον οποίο η διακωδικοποίηση δεν εκτελεί. Ορίστε κωδικοποιητή AV1 ή HEVC με -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Τα ορίσματα για ειδικούς του προφίλ ξεφεύγουν από την κωδικοποίηση ή δεν διαβάζονται. Διορθώστε τα στο προφίλ διακωδικοποίησης.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Μια κωδικοποίηση βίντεο για ειδικούς χρειάζεται τη διάρκεια του αρχείου, και η ανάλυση δεν την έδωσε. Αναλύστε ξανά το αρχείο.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Η κωδικοποίηση για ειδικούς δεν παρήγαγε βίντεο AV1 ή HEVC σε Matroska, οπότε δεν προστέθηκε στη βιβλιοθήκη. Το πρωτότυπο διατηρήθηκε.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Η κωδικοποίηση για ειδικούς παρήγαγε {{codec}} σε {{container}}, όχι βίντεο AV1 ή HEVC σε Matroska, οπότε δεν προστέθηκε στη βιβλιοθήκη. Το πρωτότυπο διατηρήθηκε.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Το αρχείο έχει συνημμένα, και η διακωδικοποίηση δεν έχει τρόπο να τα μεταφέρει από αυτό το κοντέινερ.",
   "transcoding.job.reason.settingUnsupported":
@@ -16136,6 +16148,10 @@ const el: LocaleDictionary = {
     "Είναι ενεργοποιημένο χωρίς ορίσματα. Εισαγάγετε τα ορίσματα ffmpeg ή απενεργοποιήστε το.",
   "transcoding.expert.needsPermission":
     "Το επίπεδο Για ειδικούς απαιτεί το δικαίωμα {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Ορίστε τον κωδικοποιητή με -c:v και τα φίλτρα με -vf. Άλλες γραφές, όπως -vcodec ή -filter:v, απορρίπτονται.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Ορίστε τον κωδικοποιητή με -c:a και τα φίλτρα με -af. Άλλες γραφές, όπως -acodec ή -filter:a, απορρίπτονται.",
   "transcoding.profile.confirmDiscardTitle":
     "Απόρριψη των αλλαγών σε αυτό το προφίλ;",
   "transcoding.profile.confirmDiscardDescription":
@@ -16244,10 +16260,6 @@ const el: LocaleDictionary = {
     "Αυτό το προφίλ ποιότητας δεν υπάρχει πλέον.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Αποθηκεύστε αυτό το προφίλ ποιότητας πριν επιλέξετε προφίλ διακωδικοποίησης για αυτό.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Ένα buffer ρυθμού χρειάζεται μέγιστο ρυθμό bit.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Ο κωδικοποιητής δεν μπορεί να τηρήσει αυτόν τον μέγιστο ρυθμό bit. Τα x265, libaom-av1 και NVENC τον τηρούν με buffer· το SVT-AV1 τον τηρεί μόνο χωρίς buffer.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Αυτό το μηχάνημα είναι πολύ μικρό για διακωδικοποίηση. Επιλέξτε κωδικοποιητή που εκτελείται σε άλλο μηχάνημα.",
   "transcoding.refusal.originalNotChosen":
@@ -16258,6 +16270,10 @@ const el: LocaleDictionary = {
     "Το πεδίο {{field}} δεν μπορεί ακόμη να εφαρμοστεί από καμία μετατροπή. Επιλέξτε άλλη τιμή ή αφήστε το κενό.",
   "transcoding.refusal.settingRequired":
     "Το πεδίο {{field}} είναι υποχρεωτικό.",
+  "transcoding.refusal.settingNotForKind":
+    "Το {{field}} δεν ισχύει για προφίλ Remux.",
+  "transcoding.refusal.nothingToEncode":
+    "Αυτό το προφίλ δεν μετατρέπει τίποτα. Ενεργοποιήστε το βίντεο, τον ήχο ή και τα δύο.",
   "transcoding.refusal.tooManyWindows":
     "Ένα πρόγραμμα μπορεί να έχει έως {{max}} παράθυρα.",
   "transcoding.refusal.unnamedSetting": "Μια ρύθμιση",

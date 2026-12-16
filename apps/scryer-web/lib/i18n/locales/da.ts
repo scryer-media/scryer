@@ -7489,7 +7489,19 @@ const da: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "En transkodning kan ikke læse denne fils container.",
   "transcoding.job.reason.nothingToChange":
-    "Profilen kopierer videoen og alle lydspor, og filen er allerede Matroska, så en transkodning ville ikke ændre noget.",
+    "Dette er en Remux-profil, som kun kopierer Blu-ray-diske. Den lader en mediefil være, som den er.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Ekspert-videoargumenterne angiver ingen encoder, som en transkodning kører. Angiv en AV1- eller HEVC-encoder med -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Ekspert-videoargumenterne angiver {{encoder}}, som en transkodning ikke kører. Angiv en AV1- eller HEVC-encoder med -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Profilens ekspertargumenter rækker uden for kodningen eller kan ikke læses. Ret dem i transkodningsprofilen.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "En ekspert-videokodning kræver filens længde, og analysen angav den ikke. Analysér filen igen.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Ekspertkodningen lavede ikke AV1- eller HEVC-video i Matroska, så den blev ikke føjet til biblioteket. Originalen blev beholdt.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Ekspertkodningen lavede {{codec}} i {{container}}, ikke AV1- eller HEVC-video i Matroska, så den blev ikke føjet til biblioteket. Originalen blev beholdt.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Filen har vedhæftninger, og en transkodning kan ikke føre dem over fra denne container.",
   "transcoding.job.reason.settingUnsupported":
@@ -15783,6 +15795,10 @@ const da: LocaleDictionary = {
     "Denne er slået til uden argumenter. Angiv dens ffmpeg-argumenter, eller slå den fra.",
   "transcoding.expert.needsPermission":
     "Ekspert kræver tilladelsen {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Angiv encoderen med -c:v og filtrene med -vf. Andre stavemåder, såsom -vcodec eller -filter:v, afvises.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Angiv encoderen med -c:a og filtrene med -af. Andre stavemåder, såsom -acodec eller -filter:a, afvises.",
   "transcoding.profile.confirmDiscardTitle":
     "Kassér ændringerne i denne profil?",
   "transcoding.profile.confirmDiscardDescription":
@@ -15887,10 +15903,6 @@ const da: LocaleDictionary = {
     "Denne kvalitetsprofil findes ikke længere.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Gem denne kvalitetsprofil, før du vælger en transkodningsprofil til den.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "En bitratebuffer kræver en maksimal bitrate.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Encoderen kan ikke overholde denne maksimale bitrate. x265, libaom-av1 og NVENC overholder en med en buffer; SVT-AV1 overholder en kun uden buffer.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Denne maskine er for lille til at transkode på. Vælg en encoder, der kører på en anden maskine.",
   "transcoding.refusal.originalNotChosen":
@@ -15900,6 +15912,10 @@ const da: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} kan endnu ikke udføres af en transkodning. Vælg en anden værdi, eller ryd den.",
   "transcoding.refusal.settingRequired": "{{field}} er påkrævet.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} gælder ikke for en Remux-profil.",
+  "transcoding.refusal.nothingToEncode":
+    "Denne profil konverterer intet. Slå videoen, lyden eller begge til.",
   "transcoding.refusal.tooManyWindows":
     "En tidsplan kan højst indeholde {{max}} tidsrum.",
   "transcoding.refusal.unnamedSetting": "En indstilling",

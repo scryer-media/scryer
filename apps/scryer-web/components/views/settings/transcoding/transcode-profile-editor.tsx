@@ -453,6 +453,7 @@ export function TranscodeProfileEditor({
                   <Field
                     id={id("video-arguments")}
                     label={t("transcoding.expert.videoArguments")}
+                    help={t("transcoding.expert.videoArgumentsHelp")}
                   >
                     <Textarea
                       id={id("video-arguments")}
@@ -501,6 +502,7 @@ export function TranscodeProfileEditor({
                   <Field
                     id={id("audio-arguments")}
                     label={t("transcoding.expert.audioArguments")}
+                    help={t("transcoding.expert.audioArgumentsHelp")}
                   >
                     <Textarea
                       id={id("audio-arguments")}

@@ -7278,7 +7278,19 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "转码无法读取此文件的容器。",
   "transcoding.job.reason.nothingToChange":
-    "该配置复制视频和所有音轨，且文件已是 Matroska，因此转码不会带来任何变化。",
+    "这是重新封装配置，只复制蓝光光盘，不会改动媒体文件。",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "专家视频参数未指定转码可运行的编码器。请用 -c:v 指定 AV1 或 HEVC 编码器。",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "专家视频参数指定的 {{encoder}} 不是转码可运行的编码器。请用 -c:v 指定 AV1 或 HEVC 编码器。",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "配置的专家参数超出了编码范围，或无法读取。请在转码配置中更正。",
+  "transcoding.job.reason.expertDurationUnknown":
+    "专家视频编码需要文件时长，但分析未给出。请重新分析该文件。",
+  "transcoding.job.reason.expertOutputFormat":
+    "专家编码的结果不是 Matroska 中的 AV1 或 HEVC 视频，因此未加入媒体库。已保留原文件。",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "专家编码生成的是 {{container}} 中的 {{codec}}，而不是 Matroska 中的 AV1 或 HEVC 视频，因此未加入媒体库。已保留原文件。",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "该文件含有附件，而转码无法从此容器中带出这些附件。",
   "transcoding.job.reason.settingUnsupported":
@@ -14198,6 +14210,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.expert.argumentsBlank":
     "已开启但没有参数。请输入 ffmpeg 参数，或将其关闭。",
   "transcoding.expert.needsPermission": "专家模式需要“{{permission}}”权限。",
+  "transcoding.expert.videoArgumentsHelp":
+    "请用 -c:v 指定编码器，用 -vf 指定滤镜。其他写法（如 -vcodec 或 -filter:v）会被拒绝。",
+  "transcoding.expert.audioArgumentsHelp":
+    "请用 -c:a 指定编码器，用 -af 指定滤镜。其他写法（如 -acodec 或 -filter:a）会被拒绝。",
   "transcoding.profile.confirmDiscardTitle": "放弃对此配置的更改？",
   "transcoding.profile.confirmDiscardDescription":
     "您对此配置未保存的更改将会遗失。",
@@ -14292,9 +14308,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotFound": "此质量配置已不存在。",
   "transcoding.refusal.qualityProfileNotSaved":
     "请先保存此质量配置，再为它选择转码配置。",
-  "transcoding.refusal.bufferWithoutRateCap": "码率缓冲区需要设置最大码率。",
-  "transcoding.refusal.rateCapNotHonoured":
-    "该编码器无法遵守此最大码率。x265、libaom-av1 和 NVENC 需配合缓冲区遵守；SVT-AV1 仅在不设缓冲区时遵守。",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "此机器太小，无法在其上转码。请选择在其他机器上运行的编码器。",
   "transcoding.refusal.originalNotChosen": "请选择保留还是删除原始文件。",
@@ -14302,6 +14315,9 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "目前还没有转码能执行 {{field}}。请选择其他值或将其清空。",
   "transcoding.refusal.settingRequired": "{{field}} 为必填项。",
+  "transcoding.refusal.settingNotForKind": "{{field}} 不适用于重新封装配置。",
+  "transcoding.refusal.nothingToEncode":
+    "此配置不转换任何内容。请开启视频、音频或两者。",
   "transcoding.refusal.tooManyWindows": "时间表最多可包含 {{max}} 个时段。",
   "transcoding.refusal.unnamedSetting": "某项设置",
   "transcoding.refusal.windowTimeInvalid":
