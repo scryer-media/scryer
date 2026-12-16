@@ -39,8 +39,10 @@ import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
 import {
+  sameWeekWindows,
   segmentPercent,
   transcodeWeekSegments,
+  windowsAfterSave,
 } from "@/lib/utils/transcode-schedule-week";
 
 /** The most windows a schedule holds; the server refuses more. */
@@ -50,10 +52,6 @@ const AXIS_HOURS = [0, 6, 12, 18, 24] as const;
 
 type SettingsResult = { transcodeSettings?: TranscodeSettings | null };
 type UpdateResult = { updateTranscodeSettings?: TranscodeSettings | null };
-
-function sameWindows(a: TranscodeWindow[], b: TranscodeWindow[]): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
 
 function axisLabel(hour: number, format: UiDateTimeFormat): string {
   const atHour = hour % 24;
@@ -187,7 +185,9 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
         const next = data?.updateTranscodeSettings ?? null;
         if (next) {
           setSettings(next);
-          setWindows(next.windows);
+          setWindows((current) =>
+            windowsAfterSave(current, nextWindows, next.windows),
+          );
         }
         setGlobalStatus(t("transcoding.settings.saved"), { level: "SUCCESS" });
       } catch (error) {
@@ -212,7 +212,7 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
   }
 
   const disabled = !canManage || saving;
-  const dirty = !sameWindows(windows, settings.windows);
+  const dirty = !sameWeekWindows(windows, settings.windows);
   const changesAt = settings.changesAt
     ? formatUiDateTime(settings.changesAt, dateTimeFormat)
     : null;

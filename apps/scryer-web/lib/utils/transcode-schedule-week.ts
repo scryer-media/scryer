@@ -79,6 +79,37 @@ export function transcodeWeekSegments(
   return out;
 }
 
+/** Whether two window lists name the same days and times, in the same order. */
+export function sameWeekWindows(
+  a: readonly WeekWindow[],
+  b: readonly WeekWindow[],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (window, index) =>
+        window.startLocal === b[index].startLocal &&
+        window.endLocal === b[index].endLocal &&
+        window.days.length === b[index].days.length &&
+        window.days.every((day, at) => day === b[index].days[at]),
+    )
+  );
+}
+
+/**
+ * The windows the editor shows once a save returns. When the editor still
+ * holds the windows that were sent, it takes the saved ones; when it holds
+ * other windows, such as unsaved edits while only the pause switch was saved,
+ * it keeps them.
+ */
+export function windowsAfterSave<W extends WeekWindow>(
+  current: W[],
+  sent: readonly WeekWindow[],
+  saved: W[],
+): W[] {
+  return sameWeekWindows(current, sent) ? saved : current;
+}
+
 /** A segment's left edge and width as percentages of the day. */
 export function segmentPercent(segment: DaySegment): {
   left: number;

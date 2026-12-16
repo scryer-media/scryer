@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  sameWeekWindows,
   segmentPercent,
   transcodeWeekSegments,
+  windowsAfterSave,
 } from "./transcode-schedule-week.ts";
 
 const EMPTY = {
@@ -87,6 +89,40 @@ test("a window with an unreadable time draws nothing", () => {
     { days: ["MONDAY"], startLocal: "25:00", endLocal: "06:00" },
   ]);
   assert.deepEqual(week, EMPTY);
+});
+
+const NIGHTS = {
+  days: ["MONDAY", "TUESDAY"] as const,
+  startLocal: "01:00",
+  endLocal: "07:00",
+};
+const EVENINGS = {
+  days: ["SATURDAY"] as const,
+  startLocal: "18:00",
+  endLocal: "23:00",
+};
+
+test("windows compare by days and times in order", () => {
+  assert.equal(sameWeekWindows([NIGHTS], [{ ...NIGHTS }]), true);
+  assert.equal(sameWeekWindows([NIGHTS], [NIGHTS, EVENINGS]), false);
+  assert.equal(
+    sameWeekWindows([NIGHTS], [{ ...NIGHTS, endLocal: "06:00" }]),
+    false,
+  );
+  assert.equal(
+    sameWeekWindows([NIGHTS], [{ ...NIGHTS, days: ["MONDAY"] }]),
+    false,
+  );
+});
+
+test("a save takes the saved windows when the editor holds what was sent", () => {
+  const saved = [{ ...NIGHTS }];
+  assert.equal(windowsAfterSave([NIGHTS], [NIGHTS], saved), saved);
+});
+
+test("pausing keeps unsaved window edits", () => {
+  const draft = [NIGHTS, EVENINGS];
+  assert.equal(windowsAfterSave(draft, [NIGHTS], [{ ...NIGHTS }]), draft);
 });
 
 test("segments map to percentages of the day", () => {
