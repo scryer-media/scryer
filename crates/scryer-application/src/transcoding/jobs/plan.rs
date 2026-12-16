@@ -120,6 +120,8 @@ impl PlannedEncoder {
 
     /// Software encoders in the order they are preferred.
     const SOFTWARE_ORDER: [Self; 3] = [Self::SvtAv1, Self::Aom, Self::X265];
+    /// The order for a small file ([`tries_aom_first`]): libaom first.
+    const SMALL_FILE_SOFTWARE_ORDER: [Self; 3] = [Self::Aom, Self::SvtAv1, Self::X265];
 
     /// ffmpeg's name for the encoder, as a worker's check-in lists it.
     pub fn ffmpeg_name(self) -> &'static str {
@@ -1131,6 +1133,9 @@ pub struct EncoderNeeds {
     pub rate_cap_buffer: Option<bool>,
     /// [`PlannedVideo::dolby_vision`].
     pub dolby_vision: bool,
+    /// [`tries_aom_first`]: a software AV1 encode tries libaom before
+    /// SVT-AV1.
+    pub aom_first: bool,
 }
 
 impl EncoderNeeds {
@@ -1145,6 +1150,7 @@ impl EncoderNeeds {
             odd_size: video.odd_size,
             rate_cap_buffer: video.rate_cap.map(|cap| cap.buffer_kbits.is_some()),
             dolby_vision: video.dolby_vision,
+            aom_first: tries_aom_first(video),
         }
     }
 }
@@ -2690,6 +2696,19 @@ pub fn choose_encoder(
     )
 }
 
+/// Whether a software AV1 encode tries libaom before SVT-AV1: at the
+/// Smaller file preset and at scales 1 to 4, where libaom at its default
+/// speed gives decent quality at a lower bit rate. A CRF the profile gives
+/// keeps SVT-AV1 first.
+fn tries_aom_first(video: &PlannedVideo) -> bool {
+    video.format == TranscodeVideoFormat::Av1
+        && match video.quality {
+            PlannedQuality::Preset { preset } => preset == TranscodeQualityPreset::SmallFile,
+            PlannedQuality::Scale { value } => value <= 4,
+            PlannedQuality::Factor { .. } => false,
+        }
+}
+
 /// [`choose_encoder`] for a video's needs; `None` for no video encode.
 pub fn choose_encoder_for(
     needs: Option<&EncoderNeeds>,
@@ -2762,11 +2781,14 @@ pub fn choose_encoder_for(
             .into_iter()
             .find(|encoder| wanted(encoder))
     };
-    let software = || {
+    // A small file tries libaom first; anything that rules libaom out
+    // leaves SVT-AV1 next.
+    let order = if video.aom_first {
+        PlannedEncoder::SMALL_FILE_SOFTWARE_ORDER
+    } else {
         PlannedEncoder::SOFTWARE_ORDER
-            .into_iter()
-            .find(|encoder| wanted(encoder))
     };
+    let software = || order.into_iter().find(|encoder| wanted(encoder));
     let chosen = match video.hardware {
         TranscodeHardware::CpuOnly => software(),
         TranscodeHardware::GpuOnly => hardware(),
@@ -2875,7 +2897,7 @@ fn resolve_with(
             rate: tuned_rate(rate_for(video, encoder, choices), video.quality, &tuning),
             preset: video
                 .preset
-                .or_else(|| default_preset(encoder, video.effort)),
+                .or_else(|| default_preset(encoder, video.quality, video.effort)),
             film_grain: video
                 .film_grain
                 .filter(|_| encoder == PlannedEncoder::SvtAv1),
@@ -3008,7 +3030,12 @@ pub fn compose_disc(
     })
 }
 
-fn default_preset(encoder: PlannedEncoder, effort: TranscodeEffort) -> Option<PassPreset> {
+/// The encoder's speed where the profile gives none, by effort.
+fn default_preset(
+    encoder: PlannedEncoder,
+    quality: PlannedQuality,
+    effort: TranscodeEffort,
+) -> Option<PassPreset> {
     fn by_effort<T>(effort: TranscodeEffort, slow: T, normal: T, fast: T) -> T {
         match effort {
             TranscodeEffort::Slow => slow,
@@ -3021,8 +3048,15 @@ fn default_preset(encoder: PlannedEncoder, effort: TranscodeEffort) -> Option<Pa
         PlannedEncoder::SvtAv1 => Some(PassPreset::SvtAv1 {
             level: pick(3, 4, 6),
         }),
+        // Only a simple profile has the Smaller file preset, and it is at
+        // Slow without offering the choice.
         PlannedEncoder::Aom => Some(PassPreset::Aom {
-            cpu_used: pick(3, 4, 5),
+            cpu_used: match quality {
+                PlannedQuality::Preset {
+                    preset: TranscodeQualityPreset::SmallFile,
+                } => 5,
+                _ => pick(4, 5, 6),
+            },
         }),
         PlannedEncoder::X265 => Some(PassPreset::X265 {
             speed: by_effort(
@@ -3095,7 +3129,7 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) 
     let scale = scale_of(video.quality).unwrap_or(8);
     match encoder {
         PlannedEncoder::SvtAv1 | PlannedEncoder::Aom => PassRate::Crf {
-            value: factor(scale, 18, 40),
+            value: AV1_CRF[usize::from(scale.clamp(1, 10) - 1)],
         },
         PlannedEncoder::X265 => PassRate::Crf {
             value: factor(scale, 16, 30),
@@ -3140,6 +3174,11 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) 
         },
     }
 }
+
+/// The CRF of SVT-AV1 and libaom for scales 1 to 10: Smaller file (4) at
+/// 33. libaom runs first at scales 1 to 4, and elsewhere only where
+/// SVT-AV1 cannot.
+const AV1_CRF: [u8; 10] = [40, 38, 35, 33, 30, 28, 25, 23, 20, 18];
 
 /// VideoToolbox's `-q:v` for scales 1 to 10: Small file (4) at 60, Balanced
 /// (6) at 64, High (8) at 68, and no higher than 72, past which size climbs
@@ -4433,6 +4472,196 @@ mod tests {
         assert_eq!(
             capped(cap(200_000, Some(400_000))),
             cap(70_000, Some(100_000))
+        );
+    }
+
+    /// The Smaller file preset and scales 1 to 4 put libaom before SVT-AV1
+    /// for a software AV1 encode; every other quality keeps SVT-AV1 first.
+    /// It is an order: where libaom cannot run the plan, SVT-AV1 still does.
+    #[test]
+    fn the_smaller_file_preset_prefers_libaom_for_software_av1() {
+        let both = check_in_offering(
+            &["libsvtav1", "libaom-av1", "libx265"],
+            &["hevc_videotoolbox"],
+        );
+        let svt_only = check_in_offering(&["libsvtav1", "libx265"], &[]);
+        let plan_of = |format, hardware, quality: Option<TranscodeQualityPreset>| {
+            let mut video = crate::transcode_profiles::tests::simple_video();
+            video.format = format;
+            video.hardware = hardware;
+            video.quality_preset = quality;
+            if quality.is_none() {
+                video.quality_scale = Some(4);
+            }
+            planned_with(video, video_stream(Some(10))).unwrap()
+        };
+        let av1 = |quality| {
+            plan_of(
+                TranscodeVideoFormat::Av1,
+                TranscodeHardware::CpuOnly,
+                quality,
+            )
+        };
+        let chosen = |plan: &TranscodePlan, check_in: &WorkerCheckIn| {
+            choose_encoder(plan, check_in, None).flatten()
+        };
+        let small = Some(TranscodeQualityPreset::SmallFile);
+        assert_eq!(chosen(&av1(small), &both), Some(PlannedEncoder::Aom));
+        for other in [
+            Some(TranscodeQualityPreset::Balanced),
+            Some(TranscodeQualityPreset::High),
+        ] {
+            assert_eq!(
+                chosen(&av1(other), &both),
+                Some(PlannedEncoder::SvtAv1),
+                "{other:?}"
+            );
+        }
+        // The low end of the scale means a small file too.
+        let scaled = |value| {
+            let mut plan = av1(None);
+            plan.video.as_mut().unwrap().quality = PlannedQuality::Scale { value };
+            plan
+        };
+        for value in 1..=10 {
+            let first = if value <= 4 {
+                PlannedEncoder::Aom
+            } else {
+                PlannedEncoder::SvtAv1
+            };
+            assert_eq!(chosen(&scaled(value), &both), Some(first), "{value}");
+            assert_eq!(
+                chosen(&scaled(value), &svt_only),
+                Some(PlannedEncoder::SvtAv1),
+                "{value}"
+            );
+        }
+        // Both run Smaller file at CRF 33.
+        let crf = |plan: &TranscodePlan, encoder| resolve(plan, Some(encoder)).video.unwrap().rate;
+        for encoder in [PlannedEncoder::Aom, PlannedEncoder::SvtAv1] {
+            assert_eq!(
+                crf(&av1(small), encoder),
+                PassRate::Crf { value: 33 },
+                "{encoder:?}"
+            );
+        }
+        let mut typed = av1(small);
+        typed.video.as_mut().unwrap().quality = PlannedQuality::Factor { value: 30 };
+        assert_eq!(chosen(&typed, &both), Some(PlannedEncoder::SvtAv1));
+        // Where libaom is ruled out or missing, SVT-AV1 runs it.
+        let mut grain = av1(small);
+        grain.video.as_mut().unwrap().film_grain = Some(8);
+        assert_eq!(chosen(&grain, &both), Some(PlannedEncoder::SvtAv1));
+        assert_eq!(chosen(&av1(small), &svt_only), Some(PlannedEncoder::SvtAv1));
+        let mut dolby = av1(small);
+        dolby.video.as_mut().unwrap().dolby_vision = true;
+        let mut listed = depths(&[("libsvtav1", &[8, 10]), ("libaom-av1", &[8, 10])]);
+        listed.dolby_vision.insert("libsvtav1".into());
+        assert_eq!(
+            choose_encoder(&dolby, &both, Some(&listed)).flatten(),
+            Some(PlannedEncoder::SvtAv1)
+        );
+        listed.dolby_vision.insert("libaom-av1".into());
+        assert_eq!(
+            choose_encoder(&dolby, &both, Some(&listed)).flatten(),
+            Some(PlannedEncoder::Aom)
+        );
+        // An encoder the profile names wins.
+        let mut pinned = av1(small);
+        pinned.video.as_mut().unwrap().pinned_encoder = Some(PlannedEncoder::SvtAv1);
+        assert_eq!(chosen(&pinned, &both), Some(PlannedEncoder::SvtAv1));
+        // HEVC is unchanged, and a hardware-first profile keeps its order.
+        let hevc = plan_of(
+            TranscodeVideoFormat::Hevc,
+            TranscodeHardware::CpuOnly,
+            small,
+        );
+        assert_eq!(chosen(&hevc, &both), Some(PlannedEncoder::X265));
+        let gpu = plan_of(
+            TranscodeVideoFormat::Hevc,
+            TranscodeHardware::PreferGpu,
+            small,
+        );
+        assert_eq!(chosen(&gpu, &both), Some(PlannedEncoder::HevcVideotoolbox));
+        // Plans that differ only in the preset run on different encoders,
+        // so they do not share a capability key.
+        assert_ne!(
+            CapabilityKey::of(&av1(small)),
+            CapabilityKey::of(&av1(Some(TranscodeQualityPreset::Balanced)))
+        );
+        assert_ne!(CapabilityKey::of(&scaled(4)), CapabilityKey::of(&scaled(5)));
+        assert_eq!(
+            CapabilityKey::of(&scaled(1)),
+            CapabilityKey::of(&av1(small))
+        );
+    }
+
+    /// libaom's default speed is cpu-used 4 at Slow, 5 at Normal and 6 at
+    /// Fast, in the pass and in the run's record. The Smaller file preset,
+    /// whose profiles offer no effort, is at 5. A preset the profile gives
+    /// is used as given.
+    #[test]
+    fn libaom_runs_cpu_used_four_to_six_by_effort_and_five_at_smaller_file() {
+        use crate::transcoding::record::{
+            EncoderInput, PresetSource, RecordExecutor, ToolIdentity, TranscodeRecord,
+        };
+        let both = check_in_offering(&["libsvtav1", "libaom-av1"], &[]);
+        let mut video = crate::transcode_profiles::tests::simple_video();
+        video.format = TranscodeVideoFormat::Av1;
+        video.hardware = TranscodeHardware::CpuOnly;
+        video.quality_preset = Some(TranscodeQualityPreset::SmallFile);
+        let base = planned_with(video, video_stream(Some(10))).unwrap();
+        let smaller = PlannedQuality::Preset {
+            preset: TranscodeQualityPreset::SmallFile,
+        };
+        let run = |quality, effort, preset: Option<PassPreset>| {
+            let mut plan = base.clone();
+            let video = plan.video.as_mut().unwrap();
+            video.quality = quality;
+            video.effort = effort;
+            video.preset = preset;
+            let encoder = choose_encoder(&plan, &both, None).flatten();
+            assert_eq!(encoder, Some(PlannedEncoder::Aom), "{effort:?}");
+            let pass = resolve(&plan, encoder);
+            let record = TranscodeRecord::of_run(
+                &plan,
+                1,
+                &pass,
+                EncoderInput::run_by_scryer(&pass),
+                ToolIdentity::of(RecordExecutor::ScryerFfmpeg, encoder, None),
+            );
+            let video = pass.video.unwrap();
+            assert_eq!(record.choices.encoder, Some(PlannedEncoder::Aom));
+            assert_eq!(record.choices.preset, video.preset);
+            assert_eq!(record.choices.rate, Some(video.rate));
+            (video.preset, video.rate, record.choices.preset_source)
+        };
+        let small = PassRate::Crf { value: 33 };
+        for (effort, cpu_used) in [
+            (TranscodeEffort::Slow, 4),
+            (TranscodeEffort::Normal, 5),
+            (TranscodeEffort::Fast, 6),
+        ] {
+            assert_eq!(
+                run(PlannedQuality::Scale { value: 4 }, effort, None),
+                (
+                    Some(PassPreset::Aom { cpu_used }),
+                    small,
+                    Some(PresetSource::EffortDefault)
+                ),
+                "{effort:?}"
+            );
+        }
+        // A simple profile is at Slow without having chosen it.
+        assert_eq!(base.video.as_ref().unwrap().effort, TranscodeEffort::Slow);
+        assert_eq!(
+            run(smaller, TranscodeEffort::Slow, None).0,
+            Some(PassPreset::Aom { cpu_used: 5 })
+        );
+        let given = Some(PassPreset::Aom { cpu_used: 2 });
+        assert_eq!(
+            run(smaller, TranscodeEffort::Normal, given),
+            (given, small, Some(PresetSource::Profile))
         );
     }
 
