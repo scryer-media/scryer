@@ -174,9 +174,10 @@ impl AppUseCase {
 
 /// Remove the upload files earlier runs of a job left unfinished in its
 /// scratch folder, `<scratch>/<job id>/r<run>-*.part` for runs before
-/// `run`. A new run never writes to them. Committed pieces, the current
-/// run's uploads and every other name are left alone, and a link is never
-/// followed.
+/// `run`. A new run never writes to them. The previous run's side stream
+/// upload is left too: the new run's start adopts it or removes it itself.
+/// Committed pieces, the current run's uploads and every other name are
+/// left alone, and a link is never followed.
 pub(super) async fn clear_earlier_run_parts(scratch: Option<&Path>, job_id: &str, run: u32) {
     let Some(root) = scratch else {
         return;
@@ -199,6 +200,13 @@ fn part_run(name: &str) -> Option<u32> {
     name.strip_prefix('r')?.split_once('-')?.0.parse().ok()
 }
 
+/// Whether `name` is an earlier run's unfinished upload that a start of
+/// `run` clears.
+fn cleared_before(name: &str, run: u32) -> bool {
+    part_run(name).is_some_and(|of| of < run)
+        && name != format!("r{}-side.part", run.saturating_sub(1))
+}
+
 fn clear_earlier_run_parts_blocking(dir: &Path, run: u32) {
     use crate::disk::{FileInFolderRemoval, FolderFilesRemoval};
     let disk = Disk::process();
@@ -206,7 +214,7 @@ fn clear_earlier_run_parts_blocking(dir: &Path, run: u32) {
     let listed = disk.visit_blocking(dir, |entry| {
         if let Ok(entry) = entry
             && let Some(name) = entry.path().file_name().and_then(|name| name.to_str())
-            && part_run(name).is_some_and(|of| of < run)
+            && cleared_before(name, run)
         {
             parts.push(name.into());
         }
@@ -238,7 +246,16 @@ fn clear_earlier_run_parts_blocking(dir: &Path, run: u32) {
 
 #[cfg(test)]
 mod tests {
-    use super::part_run;
+    use super::{cleared_before, part_run};
+
+    #[test]
+    fn the_previous_runs_side_upload_is_left_to_the_new_runs_start() {
+        assert!(!cleared_before("r2-side.part", 3));
+        assert!(cleared_before("r1-side.part", 3));
+        assert!(cleared_before("r2-v4.part", 3));
+        assert!(!cleared_before("r3-v0.part", 3));
+        assert!(!cleared_before("r2-cut.mkv", 3));
+    }
 
     #[test]
     fn only_unfinished_uploads_are_given_a_run() {

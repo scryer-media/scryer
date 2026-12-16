@@ -110,6 +110,11 @@ pub(crate) async fn complete_disc_import(
         .await;
     let result = match result {
         Ok(result) => result,
+        // The job tries the placement again; the import keeps waiting for
+        // the copy, and the job's end settles it if no try places it.
+        Err(error) if crate::transcoding::jobs::placement_error_may_pass(&error) => {
+            return Err(error);
+        }
         Err(error) => {
             let failed = ImportResult {
                 decision: ImportDecision::Failed,
