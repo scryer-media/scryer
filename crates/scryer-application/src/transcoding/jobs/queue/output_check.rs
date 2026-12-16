@@ -18,7 +18,11 @@ pub(super) fn assembly_check(job: &TranscodeJob) -> Option<AssemblyCheck> {
         .chain(job.plan.tracks.iter().map(|track| track.stream()))
         .collect();
     Some(AssemblyCheck {
-        check: OutputCheck { timing, tracks },
+        check: OutputCheck {
+            timing,
+            tracks,
+            encoded: job.plan.video.as_ref().map(|video| video.stream),
+        },
         source: PathBuf::from(&job.source_path),
     })
 }

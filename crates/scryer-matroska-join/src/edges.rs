@@ -72,6 +72,9 @@ pub struct TrackEdges {
     pub timestamp_scale: u64,
     /// The lowest timestamp among a track's blocks in the head.
     pub first: BTreeMap<u64, i64>,
+    /// The timestamp of a track's first key block in the head: where a
+    /// source that opens mid-GOP can first be decoded.
+    pub first_key: BTreeMap<u64, i64>,
     /// The highest timestamp among a track's blocks from the last cluster
     /// read on.
     pub last: BTreeMap<u64, i64>,
@@ -105,11 +108,16 @@ pub fn track_edges<S: RangeSource + ?Sized>(
         if wanted.contains(&block.track) {
             let first = edges.first.entry(block.track).or_insert(block.ts);
             *first = (*first).min(block.ts);
+            if block.key {
+                edges.first_key.entry(block.track).or_insert(block.ts);
+            }
         }
         let cluster = head.state().cluster_ts.unwrap_or(0);
         match settled_in {
             Some(at) if cluster > at => break,
-            None if edges.first.len() == wanted.len() => settled_in = Some(cluster),
+            None if edges.first.len() == wanted.len() && edges.first_key.len() == wanted.len() => {
+                settled_in = Some(cluster)
+            }
             _ => {}
         }
     }
@@ -179,6 +187,65 @@ fn tail<S: RangeSource + ?Sized>(
     Ok((BTreeMap::new(), read))
 }
 
+/// [`track_edges`] for an MP4 source, from its sample tables and edit lists
+/// alone: the movie box is read, the media is not. Timestamps are in ns
+/// ([`TrackEdges::timestamp_scale`] is 1), with a single edit's start taken
+/// off as FFmpeg does. A fragmented movie, or a track whose edit list is
+/// more than one plain edit, is left out: unknown, not a fact.
+pub fn mp4_edges<R: Read + io::Seek>(
+    source: R,
+    tracks: &[u64],
+    limits: &JoinLimits,
+) -> io::Result<TrackEdges> {
+    let mut edges = TrackEdges {
+        timestamp_scale: 1,
+        ..TrackEdges::default()
+    };
+    let Ok(mut packets) = mediaprobe::packets(source, "mp4", &crate::tap::packet_options(limits))
+    else {
+        return Ok(edges);
+    };
+    // (timescale, shift) of each wanted, settleable track.
+    let settled: BTreeMap<u64, (i128, i128)> = packets
+        .streams()
+        .iter()
+        .filter(|stream| tracks.contains(&u64::from(stream.id)))
+        .filter(|stream| stream.packets.is_some() && stream.timescale > 0)
+        .filter_map(|stream| {
+            let shift = crate::tap::edit_shift(stream)?;
+            Some((
+                u64::from(stream.id),
+                (i128::from(stream.timescale), i128::from(shift)),
+            ))
+        })
+        .collect();
+    while let Some(packet) = packets.next() {
+        let Ok(packet) = packet else {
+            return Ok(TrackEdges {
+                timestamp_scale: 1,
+                ..TrackEdges::default()
+            });
+        };
+        let track = u64::from(packet.stream_id);
+        let Some(&(timescale, shift)) = settled.get(&track) else {
+            continue;
+        };
+        let Some(ns) =
+            crate::tap::rescale(i128::from(packet.pts) + shift, 1_000_000_000, timescale)
+        else {
+            continue;
+        };
+        let first = edges.first.entry(track).or_insert(ns);
+        *first = (*first).min(ns);
+        let last = edges.last.entry(track).or_insert(ns);
+        *last = (*last).max(ns);
+        if packet.key {
+            edges.first_key.entry(track).or_insert(ns);
+        }
+    }
+    Ok(edges)
+}
+
 /// One track of a whole file read by [`file_tracks`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FileTrack {
@@ -226,6 +293,17 @@ mod tests {
     /// 20 ms from `audio_start` s for `audio_s` s, a subtitle at 1 s and one
     /// at `subtitle_last` s; in 1 ms ticks.
     fn source(video: (i64, i64), audio: (i64, i64), subtitle_last: i64) -> Vec<u8> {
+        keyed_source(video, audio, subtitle_last, 0)
+    }
+
+    /// [`source`] with the video's first key frame `phase` frames in: a
+    /// capture that opens mid-GOP.
+    fn keyed_source(
+        video: (i64, i64),
+        audio: (i64, i64),
+        subtitle_last: i64,
+        phase: i64,
+    ) -> Vec<u8> {
         let file = SynthFile {
             tracks: vec![
                 SynthTrack::video(1, 11),
@@ -237,7 +315,7 @@ mod tests {
         };
         let mut packets = Vec::new();
         for i in 0..video.1 * 25 {
-            packets.push((1, video.0 * 1000 + i * 40, i % 25 == 0));
+            packets.push((1, video.0 * 1000 + i * 40, i % 25 == phase));
         }
         for i in 0..audio.1 * 50 {
             packets.push((2, audio.0 * 1000 + i * 20, true));
@@ -266,6 +344,7 @@ mod tests {
         };
         let edges = track_edges(&bytes, &[1, 2, 3], &JoinLimits::default(), &small).unwrap();
         assert_eq!(edges.first, BTreeMap::from([(1, 1000), (2, 0), (3, 1000)]));
+        assert_eq!(edges.first_key, edges.first);
         assert_eq!(
             edges.last,
             BTreeMap::from([(1, 61_000 - 40), (2, 62_000 - 20), (3, 63_000)])
@@ -276,6 +355,21 @@ mod tests {
             edges.read,
             bytes.len()
         );
+    }
+
+    #[test]
+    fn a_source_opening_mid_gop_gives_its_first_key_frame_too() {
+        let bytes = keyed_source((0, 10), (0, 10), 9, 10);
+        let edges = track_edges(
+            &bytes,
+            &[1, 2],
+            &JoinLimits::default(),
+            &EdgeLimits::default(),
+        )
+        .unwrap();
+        assert_eq!(edges.first[&1], 0);
+        assert_eq!(edges.first_key[&1], 400);
+        assert_eq!(edges.first_key[&2], 0);
     }
 
     #[test]

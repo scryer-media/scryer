@@ -641,7 +641,7 @@ impl SourceTap {
     }
 }
 
-fn packet_options(limits: &JoinLimits) -> PacketOptions {
+pub(crate) fn packet_options(limits: &JoinLimits) -> PacketOptions {
     PacketOptions::new().with_max_packet_bytes(limits.max_block_bytes)
 }
 
@@ -973,7 +973,7 @@ fn mp4_kind(handler: &str) -> u64 {
 
 /// `a * b / c`, rounded to nearest with halves away from zero, as FFmpeg's
 /// `av_rescale_rnd` with `AV_ROUND_NEAR_INF`.
-fn rescale(a: i128, b: i128, c: i128) -> Option<i64> {
+pub(crate) fn rescale(a: i128, b: i128, c: i128) -> Option<i64> {
     if c <= 0 {
         return None;
     }
@@ -989,7 +989,7 @@ fn rescale(a: i128, b: i128, c: i128) -> Option<i64> {
 /// The shift FFmpeg's MP4 demuxer gives a track's timestamps for its edit
 /// list, in the track's timescale: none without one, and the edit's start
 /// taken off for a single edit at normal rate. `None` for any other list.
-fn edit_shift(s: &PacketStream) -> Option<i64> {
+pub(crate) fn edit_shift(s: &PacketStream) -> Option<i64> {
     match s.edits.as_slice() {
         [] => Some(0),
         [e] if e.media_time >= 0 && e.rate == 0x10000 => Some(-e.media_time),

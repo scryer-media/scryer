@@ -15,7 +15,7 @@ use async_trait::async_trait;
 use scryer_application::disk::{Disk, Open};
 use scryer_application::transcoding::jobs::disc::{DiscRemux, DiscTrackKind};
 use scryer_application::transcoding::jobs::output_check::{
-    OutputTrackTiming, SourceEdges, Verdict,
+    EdgeFormat, OutputTrackTiming, SourceEdges, Verdict,
 };
 use scryer_application::transcoding::jobs::pass_spec::remux_track_outputs;
 use scryer_application::transcoding::jobs::{
@@ -504,7 +504,9 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
     if let (Some(check), Some(read)) = (&request.check, &tracks)
         && check.check.verify(read, None) == Verdict::NeedsSource
     {
-        joined.source_edges = source_edges(&check.source, &check.check.timing.track_numbers);
+        joined.source_edges = check.check.timing.edge_format.and_then(|format| {
+            source_edges(&check.source, format, &check.check.timing.track_numbers)
+        });
     }
     joined.tracks = tracks;
     Ok(joined)
@@ -514,16 +516,26 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
 /// ns; `None` when the source cannot be read.
 fn source_edges(
     source: &std::path::Path,
+    format: EdgeFormat,
     track_numbers: &std::collections::BTreeMap<u32, u64>,
 ) -> Option<SourceEdges> {
     let numbers: Vec<u64> = track_numbers.values().copied().collect();
-    let input = DiskRange::new(source)?;
-    let edges = scryer_matroska_join::track_edges(
-        &input,
-        &numbers,
-        &JoinLimits::default(),
-        &EdgeLimits::default(),
-    )
+    let edges = match format {
+        EdgeFormat::Matroska => scryer_matroska_join::track_edges(
+            &DiskRange::new(source)?,
+            &numbers,
+            &JoinLimits::default(),
+            &EdgeLimits::default(),
+        ),
+        EdgeFormat::Mp4 => {
+            let file = Disk::process().open_blocking(source, Open::read()).ok()?;
+            scryer_matroska_join::mp4_edges(
+                BufReader::with_capacity(IO_BUFFER, file),
+                &numbers,
+                &JoinLimits::default(),
+            )
+        }
+    }
     .ok()?;
     let scale = i64::try_from(edges.timestamp_scale).unwrap_or(i64::MAX);
     let by_stream = |of: &std::collections::BTreeMap<u64, i64>| {
@@ -534,6 +546,7 @@ fn source_edges(
     };
     Some(SourceEdges {
         first_ns: by_stream(&edges.first),
+        first_key_ns: by_stream(&edges.first_key),
         last_ns: by_stream(&edges.last),
     })
 }
@@ -778,10 +791,14 @@ mod tests {
                 duration_ns: Some(4_000_000_000),
                 frame_ns: Some(40_000_000),
                 video_streams: [0].into(),
+                edge_format: Some(
+                    scryer_application::transcoding::jobs::output_check::EdgeFormat::Matroska,
+                ),
                 track_numbers: [(0, 1), (1, 2)].into(),
                 ..SourceTiming::default()
             },
             tracks: vec![0, 1],
+            encoded: None,
         };
         let joined = MatroskaJoinAssembler
             .assemble(AssemblyRequest {
@@ -810,6 +827,7 @@ mod tests {
         );
         let edges = joined.source_edges.expect("source read");
         assert_eq!(edges.first_ns, [(0, 0), (1, 0)].into());
+        assert_eq!(edges.first_key_ns, edges.first_ns);
         assert_eq!(
             edges.last_ns,
             [(0, 1_960_000_000), (1, 3_980_000_000)].into()
