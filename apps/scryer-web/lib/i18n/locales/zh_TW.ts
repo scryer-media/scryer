@@ -14087,6 +14087,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "編碼結果放入媒體庫後，將依資源回收筒設定移除原始檔案。",
   "transcoding.queue.queued": "已加入轉碼佇列。",
+  "transcoding.queue.retried": "已按轉碼設定檔的目前內容重新加入佇列。",
   "transcoding.queue.failed": "無法將轉碼加入佇列。",
   "transcoding.mediaInfo.originalReplaced": "原始檔案已被取代",
   "transcoding.mediaInfo.originalReplacedHelp":

@@ -15388,6 +15388,8 @@ const tr: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Kodlanan dosya kitaplığa girdiğinde, geri dönüşüm kutusu ayarına göre özgün dosya kaldırılır.",
   "transcoding.queue.queued": "Dönüştürme kuyruğuna alındı.",
+  "transcoding.queue.retried":
+    "Dönüştürme profilinin şimdiki hâliyle yeniden kuyruğa alındı.",
   "transcoding.queue.failed": "Dönüştürme kuyruğa alınamadı.",
   "transcoding.mediaInfo.originalReplaced": "Özgün dosya değiştirildi",
   "transcoding.mediaInfo.originalReplacedHelp":

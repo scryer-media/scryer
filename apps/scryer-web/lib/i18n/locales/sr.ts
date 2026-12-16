@@ -15654,6 +15654,8 @@ const sr: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Оригинал се уклања када кодирана датотека буде у библиотеци, према подешавању корпе за отпатке.",
   "transcoding.queue.queued": "Стављено у ред за транскодирање.",
+  "transcoding.queue.retried":
+    "Поново стављено у ред са профилом транскодирања какав је сада.",
   "transcoding.queue.failed": "Транскодирање није могло да се стави у ред.",
   "transcoding.mediaInfo.originalReplaced": "Оригинал замењен",
   "transcoding.mediaInfo.originalReplacedHelp":

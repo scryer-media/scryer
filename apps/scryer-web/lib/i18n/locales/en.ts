@@ -15334,6 +15334,8 @@ const en: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "The original is removed once the encode is in the library, following the recycle bin setting.",
   "transcoding.queue.queued": "Queued for transcoding.",
+  "transcoding.queue.retried":
+    "Queued again with the transcode profile as it is now.",
   "transcoding.queue.failed": "Could not queue the transcode.",
   "transcoding.mediaInfo.originalReplaced": "Original replaced",
   "transcoding.mediaInfo.originalReplacedHelp":

@@ -1,5 +1,5 @@
-//! Queue an ended job again: the same media file, profile and choice for
-//! the original, as a new job.
+//! Queue an ended job again as a new job: the same media file and choice
+//! for the original, planned with its transcode profile as it is now.
 
 use scryer_domain::User;
 use tracing::info;
@@ -11,8 +11,10 @@ use crate::{AppError, AppResult, AppUseCase, JobTriggerSource};
 impl AppUseCase {
     /// Queue the failed or cancelled job `job_id` again, for whoever may
     /// queue a transcode. The new job encodes the same media file with the
-    /// same profile, and carries the same choice for the original, and the
-    /// same rule or quality profile behind it, that the ended job carried.
+    /// ended job's transcode profile as it is now, not as the ended job had
+    /// it: an edit since then applies, and a deleted profile is refused. It
+    /// carries the same choice for the original, and the same rule or
+    /// quality profile behind it, that the ended job carried.
     /// A file that is gone, or that changed since the job was queued, is
     /// refused with its reason; a file Scryer only renamed is encoded at its
     /// new path.

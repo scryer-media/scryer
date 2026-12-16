@@ -15843,6 +15843,8 @@ const it: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "L'originale viene rimosso quando la codifica è nella libreria, secondo l'impostazione del cestino.",
   "transcoding.queue.queued": "In coda per la transcodifica.",
+  "transcoding.queue.retried":
+    "Rimesso in coda con il profilo di transcodifica così com'è ora.",
   "transcoding.queue.failed": "Impossibile mettere in coda la transcodifica.",
   "transcoding.mediaInfo.originalReplaced": "Originale sostituito",
   "transcoding.mediaInfo.originalReplacedHelp":

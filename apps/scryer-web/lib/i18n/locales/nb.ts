@@ -15659,6 +15659,8 @@ const nb: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Originalen fjernes når kodingen er i biblioteket, etter innstillingen for papirkurven.",
   "transcoding.queue.queued": "Satt i kø for omkoding.",
+  "transcoding.queue.retried":
+    "Satt i kø igjen med omkodingsprofilen slik den er nå.",
   "transcoding.queue.failed": "Kunne ikke sette omkodingen i kø.",
   "transcoding.mediaInfo.originalReplaced": "Original erstattet",
   "transcoding.mediaInfo.originalReplacedHelp":

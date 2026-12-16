@@ -15901,6 +15901,8 @@ const es: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "El original se elimina cuando la codificación está en la biblioteca, según el ajuste de la papelera de reciclaje.",
   "transcoding.queue.queued": "En cola para transcodificar.",
+  "transcoding.queue.retried":
+    "Puesto en cola de nuevo con el perfil de transcodificación tal como está ahora.",
   "transcoding.queue.failed": "No se pudo poner en cola la transcodificación.",
   "transcoding.mediaInfo.originalReplaced": "Original reemplazado",
   "transcoding.mediaInfo.originalReplacedHelp":

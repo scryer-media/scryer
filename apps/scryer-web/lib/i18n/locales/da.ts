@@ -15633,6 +15633,8 @@ const da: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Originalen fjernes, når kodningen er i biblioteket, efter papirkurvsindstillingen.",
   "transcoding.queue.queued": "Sat i kø til transkodning.",
+  "transcoding.queue.retried":
+    "Sat i kø igen med transkodningsprofilen, som den er nu.",
   "transcoding.queue.failed": "Transkodningen kunne ikke sættes i kø.",
   "transcoding.mediaInfo.originalReplaced": "Original erstattet",
   "transcoding.mediaInfo.originalReplacedHelp":

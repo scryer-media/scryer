@@ -15763,6 +15763,8 @@ const pl: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Oryginał zostanie usunięty, gdy zakodowany plik trafi do biblioteki, zgodnie z ustawieniem kosza.",
   "transcoding.queue.queued": "Dodano do kolejki transkodowania.",
+  "transcoding.queue.retried":
+    "Ponownie dodano do kolejki z profilem transkodowania w jego obecnej postaci.",
   "transcoding.queue.failed": "Nie udało się dodać transkodowania do kolejki.",
   "transcoding.mediaInfo.originalReplaced": "Oryginał zastąpiony",
   "transcoding.mediaInfo.originalReplacedHelp":

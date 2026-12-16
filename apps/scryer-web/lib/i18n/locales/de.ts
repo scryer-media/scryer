@@ -15844,6 +15844,8 @@ const de: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Das Original wird entfernt, sobald die Kodierung in der Bibliothek ist, gemäß der Papierkorb-Einstellung.",
   "transcoding.queue.queued": "Zur Transkodierung eingereiht.",
+  "transcoding.queue.retried":
+    "Erneut eingereiht, mit dem Transkodierungsprofil in seiner jetzigen Form.",
   "transcoding.queue.failed":
     "Die Transkodierung konnte nicht eingereiht werden.",
   "transcoding.mediaInfo.originalReplaced": "Original ersetzt",

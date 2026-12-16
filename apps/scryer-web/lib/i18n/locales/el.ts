@@ -15984,6 +15984,8 @@ const el: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Το πρωτότυπο αφαιρείται μόλις η κωδικοποίηση μπει στη βιβλιοθήκη, σύμφωνα με τη ρύθμιση του κάδου ανακύκλωσης.",
   "transcoding.queue.queued": "Μπήκε στην ουρά για διακωδικοποίηση.",
+  "transcoding.queue.retried":
+    "Μπήκε ξανά στην ουρά με το προφίλ διακωδικοποίησης όπως είναι τώρα.",
   "transcoding.queue.failed":
     "Δεν ήταν δυνατή η προσθήκη της διακωδικοποίησης στην ουρά.",
   "transcoding.mediaInfo.originalReplaced": "Το πρωτότυπο αντικαταστάθηκε",

@@ -15674,6 +15674,8 @@ const uk: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Оригінал вилучається, щойно закодований файл опиниться в бібліотеці, згідно з налаштуванням кошика.",
   "transcoding.queue.queued": "Поставлено в чергу на транскодування.",
+  "transcoding.queue.retried":
+    "Знову поставлено в чергу з профілем транскодування в його теперішньому вигляді.",
   "transcoding.queue.failed": "Не вдалося поставити транскодування в чергу.",
   "transcoding.mediaInfo.originalReplaced": "Оригінал замінено",
   "transcoding.mediaInfo.originalReplacedHelp":

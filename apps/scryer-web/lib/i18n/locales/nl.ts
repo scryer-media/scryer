@@ -15700,6 +15700,8 @@ const nl: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Het origineel wordt verwijderd zodra de codering in de bibliotheek staat, volgens de instelling van de prullenbak.",
   "transcoding.queue.queued": "In de wachtrij gezet voor transcoderen.",
+  "transcoding.queue.retried":
+    "Opnieuw in de wachtrij gezet met het transcodeerprofiel zoals het nu is.",
   "transcoding.queue.failed":
     "De transcode kon niet in de wachtrij worden gezet.",
   "transcoding.mediaInfo.originalReplaced": "Origineel vervangen",

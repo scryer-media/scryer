@@ -15594,6 +15594,8 @@ const fi: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Alkuperäinen poistetaan, kun koodattu tiedosto on kirjastossa, roskakoriasetuksen mukaisesti.",
   "transcoding.queue.queued": "Jonossa transkoodattavaksi.",
+  "transcoding.queue.retried":
+    "Lisätty jonoon uudelleen transkoodausprofiililla sellaisena kuin se nyt on.",
   "transcoding.queue.failed": "Transkoodausta ei voitu lisätä jonoon.",
   "transcoding.mediaInfo.originalReplaced": "Alkuperäinen korvattu",
   "transcoding.mediaInfo.originalReplacedHelp":

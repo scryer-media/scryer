@@ -14055,6 +14055,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "编码结果进入媒体库后，将按回收站设置删除原文件。",
   "transcoding.queue.queued": "已加入转码队列。",
+  "transcoding.queue.retried": "已按转码配置的当前内容重新加入队列。",
   "transcoding.queue.failed": "无法将转码加入队列。",
   "transcoding.mediaInfo.originalReplaced": "原文件已被替换",
   "transcoding.mediaInfo.originalReplacedHelp":

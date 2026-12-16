@@ -15658,6 +15658,8 @@ const hu: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Az eredeti eltávolításra kerül, amint a kódolt fájl a könyvtárban van, a lomtár beállítása szerint.",
   "transcoding.queue.queued": "Átkódolásra sorba állítva.",
+  "transcoding.queue.retried":
+    "Újra sorba állítva az átkódolási profillal, ahogy most áll.",
   "transcoding.queue.failed": "Az átkódolást nem sikerült sorba állítani.",
   "transcoding.mediaInfo.originalReplaced": "Eredeti lecserélve",
   "transcoding.mediaInfo.originalReplacedHelp":

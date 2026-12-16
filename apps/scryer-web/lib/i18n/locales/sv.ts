@@ -15683,6 +15683,8 @@ const sv: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Originalet tas bort när kodningen finns i biblioteket, enligt inställningen för papperskorgen.",
   "transcoding.queue.queued": "Köad för omkodning.",
+  "transcoding.queue.retried":
+    "Köad igen med omkodningsprofilen som den är nu.",
   "transcoding.queue.failed": "Omkodningen kunde inte köas.",
   "transcoding.mediaInfo.originalReplaced": "Originalet ersatt",
   "transcoding.mediaInfo.originalReplacedHelp":

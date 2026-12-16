@@ -15966,6 +15966,8 @@ const fr: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "L'original est retiré une fois l'encodage dans la bibliothèque, selon le réglage de la corbeille.",
   "transcoding.queue.queued": "Mis en file pour transcodage.",
+  "transcoding.queue.retried":
+    "Remis en file avec le profil de transcodage tel qu'il est maintenant.",
   "transcoding.queue.failed": "Impossible de mettre le transcodage en file.",
   "transcoding.mediaInfo.originalReplaced": "Original remplacé",
   "transcoding.mediaInfo.originalReplacedHelp":

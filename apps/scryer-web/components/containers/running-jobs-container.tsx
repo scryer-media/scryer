@@ -371,7 +371,8 @@ export function RunningJobsContainer({
           );
           return;
         }
-        setGlobalStatus(t("transcoding.queue.queued"), { level: "SUCCESS" });
+        // The new job uses the transcode profile as it is now.
+        setGlobalStatus(t("transcoding.queue.retried"), { level: "SUCCESS" });
         onDismiss([run]);
       });
     },

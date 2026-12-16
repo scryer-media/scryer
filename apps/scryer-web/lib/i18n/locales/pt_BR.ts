@@ -15807,6 +15807,8 @@ const pt_BR: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "O original é removido assim que a codificação estiver na biblioteca, seguindo a configuração da lixeira.",
   "transcoding.queue.queued": "Na fila para transcodificação.",
+  "transcoding.queue.retried":
+    "Colocado na fila de novo com o perfil de transcodificação como está agora.",
   "transcoding.queue.failed":
     "Não foi possível colocar a transcodificação na fila.",
   "transcoding.mediaInfo.originalReplaced": "Original substituído",

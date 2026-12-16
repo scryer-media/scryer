@@ -15631,6 +15631,8 @@ const ja: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "エンコード結果がライブラリに入った時点で、ごみ箱の設定に従って元のファイルを削除します。",
   "transcoding.queue.queued": "トランスコードのキューに入れました。",
+  "transcoding.queue.retried":
+    "トランスコードプロファイルの現在の内容で、もう一度キューに入れました。",
   "transcoding.queue.failed": "トランスコードをキューに入れられませんでした。",
   "transcoding.mediaInfo.originalReplaced": "元のファイルは置き換え済み",
   "transcoding.mediaInfo.originalReplacedHelp":

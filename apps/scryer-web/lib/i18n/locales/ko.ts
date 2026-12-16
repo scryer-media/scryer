@@ -15244,6 +15244,8 @@ const ko: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "인코딩 결과가 라이브러리에 들어가면 휴지통 설정에 따라 원본을 제거합니다.",
   "transcoding.queue.queued": "트랜스코딩 대기열에 추가했습니다.",
+  "transcoding.queue.retried":
+    "트랜스코딩 프로필의 현재 설정으로 다시 대기열에 추가했습니다.",
   "transcoding.queue.failed": "트랜스코딩을 대기열에 추가할 수 없습니다.",
   "transcoding.mediaInfo.originalReplaced": "원본이 바뀜",
   "transcoding.mediaInfo.originalReplacedHelp":

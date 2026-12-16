@@ -15946,6 +15946,8 @@ const ro: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Originalul este eliminat după ce codificarea ajunge în bibliotecă, conform setării coșului de reciclare.",
   "transcoding.queue.queued": "Pus în coadă pentru transcodare.",
+  "transcoding.queue.retried":
+    "Pus din nou în coadă cu profilul de transcodare așa cum este acum.",
   "transcoding.queue.failed": "Transcodarea nu a putut fi pusă în coadă.",
   "transcoding.mediaInfo.originalReplaced": "Original înlocuit",
   "transcoding.mediaInfo.originalReplacedHelp":

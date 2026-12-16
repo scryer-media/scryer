@@ -15795,6 +15795,8 @@ const ru: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Оригинал удаляется, когда закодированный файл окажется в библиотеке, согласно настройке корзины.",
   "transcoding.queue.queued": "Поставлено в очередь на перекодирование.",
+  "transcoding.queue.retried":
+    "Снова поставлено в очередь с профилем перекодирования в его нынешнем виде.",
   "transcoding.queue.failed": "Не удалось поставить перекодирование в очередь.",
   "transcoding.mediaInfo.originalReplaced": "Оригинал заменён",
   "transcoding.mediaInfo.originalReplacedHelp":

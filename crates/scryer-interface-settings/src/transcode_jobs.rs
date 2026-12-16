@@ -483,7 +483,8 @@ impl TranscodeJobMutations {
     }
 
     /// Queue a failed or cancelled transcode job again as a new job: the
-    /// same media file, transcode profile and choice for the original.
+    /// same media file and choice for the original, with the transcode
+    /// profile as it is now.
     /// Refused when the file is gone or changed since the job was queued.
     async fn retry_transcode_job(
         &self,

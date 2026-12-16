@@ -15437,6 +15437,8 @@ const cs: LocaleDictionary = {
   "transcoding.queue.replaceHelp":
     "Originál bude odstraněn, jakmile bude zakódovaný soubor v knihovně, podle nastavení koše.",
   "transcoding.queue.queued": "Zařazeno k překódování.",
+  "transcoding.queue.retried":
+    "Znovu zařazeno s profilem překódování v jeho nynější podobě.",
   "transcoding.queue.failed": "Překódování se nepodařilo zařadit.",
   "transcoding.mediaInfo.originalReplaced": "Originál nahrazen",
   "transcoding.mediaInfo.originalReplacedHelp":
