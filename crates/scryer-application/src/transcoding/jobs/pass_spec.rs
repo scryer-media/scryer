@@ -678,6 +678,9 @@ pub(super) mod tests {
         let plan: TranscodePlan = serde_json::from_value(serde_json::json!({
             "profile": super::super::plan::tests_snapshot(),
             "source_format": "mpegts",
+            "video": null,
+            "tracks": [],
+            "attachments": 0,
             "remux": { "lpcm": lpcm },
         }))
         .expect("plan");

@@ -130,14 +130,11 @@ pub struct StartedOver {
 pub struct TranscodeResume {
     /// BLAKE3 of what every held piece must have been made with: the pass
     /// without where it starts, the executor's ffmpeg, and the source.
-    #[serde(default)]
     pub basis: String,
     /// The run [`Self::starts`] are of.
-    #[serde(default)]
     pub run: u32,
     /// Per side track: where run [`Self::run`] starts it; `None` from the
     /// start.
-    #[serde(default)]
     pub starts: Vec<Option<TrackMark>>,
     /// The cut side streams kept, oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

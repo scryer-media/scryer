@@ -183,7 +183,6 @@ pub struct TranscodePiece {
     pub run: u32,
     /// The encoded video's segment number; `None` for the run's side
     /// stream (the copied and Opus tracks).
-    #[serde(default)]
     pub segment: Option<u32>,
     /// The exact path Scryer wrote it to. Only this path is ever deleted.
     pub path: String,
@@ -282,7 +281,6 @@ pub const MAX_PASS_SOURCES: usize = 16;
 /// worker and how its recent passes read their source.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TranscodeLedger {
-    #[serde(default)]
     pub pieces: Vec<TranscodePiece>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mapped: Option<TranscodeMappedChoice>,

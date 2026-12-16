@@ -116,16 +116,12 @@ pub struct RecordChoices {
     /// What the output will not carry from the source.
     pub notices: Vec<PlanNotice>,
     /// The title's content type and why, read when the job was queued.
-    #[serde(default)]
     pub content: Option<ContentClassification>,
     /// The settings the tuning table changed for the content type.
-    #[serde(default)]
     pub tuning: Vec<TuningChange>,
     /// Why the table changed nothing, when it changed nothing.
-    #[serde(default)]
     pub tuning_none: Option<String>,
     /// The table's settings the run left out, each with why.
-    #[serde(default)]
     pub tuning_skipped: Vec<TuningSkip>,
 }
 

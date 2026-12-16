@@ -285,13 +285,9 @@ pub enum PlannedRange {
 /// The source's colour description, carried into the encode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlannedColour {
-    #[serde(default)]
     pub primaries: Option<PlannedPrimaries>,
-    #[serde(default)]
     pub transfer: Option<PlannedTransfer>,
-    #[serde(default)]
     pub matrix: Option<PlannedMatrix>,
-    #[serde(default)]
     pub range: Option<PlannedRange>,
 }
 
@@ -299,9 +295,7 @@ pub struct PlannedColour {
 /// cd/m², light levels in cd/m².
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlannedHdr {
-    #[serde(default)]
     pub mastering: Option<PlannedMastering>,
-    #[serde(default)]
     pub content_light: Option<[u16; 2]>,
 }
 
@@ -331,36 +325,24 @@ pub struct PlannedVideo {
     pub format: TranscodeVideoFormat,
     pub hardware: TranscodeHardware,
     /// The Expert profile's encoder; the only one the job runs on.
-    #[serde(default)]
     pub pinned_encoder: Option<PlannedEncoder>,
     pub quality: PlannedQuality,
     pub effort: TranscodeEffort,
     /// The Expert profile's preset, in the pinned encoder's own words.
-    #[serde(default)]
     pub preset: Option<PassPreset>,
-    #[serde(default)]
     pub film_grain: Option<u8>,
-    #[serde(default)]
     pub key_interval: Option<u32>,
     /// The source video's bit rate, for encoders that take a bit rate.
-    #[serde(default)]
     pub source_bits_per_second: Option<u64>,
-    #[serde(default)]
     pub source_pixels: Option<u64>,
     /// The picture's pixels times the source's frame rate, where the
     /// source states or shows one.
-    #[serde(default)]
     pub source_pixels_per_second: Option<u64>,
-    #[serde(default)]
     pub colour: Option<PlannedColour>,
-    #[serde(default)]
     pub hdr: Option<PlannedHdr>,
-    /// The depth the encode writes. Plans stored before it was kept encode
-    /// at the source's depth.
-    #[serde(default)]
+    /// The depth the encode writes.
     pub bit_depth: PlannedBitDepth,
     /// The source video's bit depth, when the analysis read it.
-    #[serde(default)]
     pub source_bit_depth: Option<u8>,
     /// The source picture's width or height is odd. x265 cannot encode
     /// that, so a pass with x265 crops it to an even size.
@@ -680,14 +662,11 @@ pub struct TranscodePlan {
     /// The profile the plan was composed from, as it stood then.
     pub profile: crate::transcoding::record::ProfileSnapshot,
     pub source_format: PlannedSourceFormat,
-    #[serde(default)]
     pub video: Option<PlannedVideo>,
-    #[serde(default)]
     pub tracks: Vec<PlannedTrack>,
     /// How many attached files (fonts and the like) the side stream must
     /// carry: the source's attachments. A pass that ends with another count
     /// fails its run.
-    #[serde(default)]
     pub attachments: u32,
     /// How many of [`Self::attachments`] are cover pictures, which ffmpeg
     /// reads as picture streams rather than attachments ([`source_covers`]).
@@ -833,21 +812,14 @@ impl TranscodePlan {
 pub struct PassVideo {
     pub encoder: PlannedEncoder,
     pub rate: PassRate,
-    #[serde(default)]
     pub preset: Option<PassPreset>,
-    #[serde(default)]
     pub film_grain: Option<u8>,
-    #[serde(default)]
     pub key_interval: Option<u32>,
-    #[serde(default)]
     pub colour: Option<PlannedColour>,
-    #[serde(default)]
     pub hdr: Option<PlannedHdr>,
-    #[serde(default)]
     pub bit_depth: PlannedBitDepth,
     /// The source stream encoded, by its index among all the source's
     /// streams; `None` leaves the worker to find the main video.
-    #[serde(default)]
     pub stream: Option<u32>,
     /// The maximum bit rate, with the buffer the encoder keeps it over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -882,12 +854,9 @@ pub struct PassVideo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TranscodePass {
     pub source_format: PlannedSourceFormat,
-    #[serde(default)]
     pub video: Option<PassVideo>,
-    #[serde(default)]
     pub tracks: Vec<PlannedTrack>,
     /// Copy the source's attachments into the side stream.
-    #[serde(default)]
     pub attachments: bool,
     /// Carry the source's cover pictures into the side stream as
     /// attachments.
@@ -941,7 +910,6 @@ pub struct PassOpus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trim_samples: Option<i64>,
     /// Encoded packets dropped first: the restarted encoder's warm-up.
-    #[serde(default)]
     pub preroll_packets: u32,
 }
 

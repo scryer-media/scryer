@@ -160,7 +160,7 @@ async fn hold_job_with_record(placement: &Placement, run: u32) {
 fn job_for(placement: &Placement, run: u32) -> crate::transcoding::jobs::TranscodeJob {
     use crate::transcoding::jobs::{TranscodeExecutorKind, TranscodeJob, TranscodeJobState};
     let stored = format!(
-        r#"{{"profile":{},"source_format":"matroska","video":null,"tracks":[]}}"#,
+        r#"{{"profile":{},"source_format":"matroska","video":null,"tracks":[],"attachments":0}}"#,
         serde_json::to_string(&crate::transcoding::jobs::plan::tests_snapshot()).unwrap()
     );
     let plan: crate::transcoding::jobs::TranscodePlan =
