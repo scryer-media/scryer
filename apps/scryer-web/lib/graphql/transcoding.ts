@@ -206,7 +206,6 @@ export type TranscodeWorkerCheckIn = {
   scratchTotalBytes: number | null;
   scratchFreeBytes: number | null;
   ffmpegFound: boolean;
-  ffmpegVersion: string | null;
   encodersOffered: string[];
   hardwareEncodersPassed: string[];
   healthProblems: string[];
@@ -374,7 +373,6 @@ export type TranscodeWorkerCapabilities = {
 
 export type TranscodeWorkers = {
   workers: TranscodeWorker[];
-  latestReleaseState: "UNKNOWN" | "NO_RELEASES" | "KNOWN";
   latestVersion: string | null;
 };
 
@@ -416,7 +414,7 @@ const WORKER_FIELDS = `
     ffmpegSource
     checkIn {
       runtime osName osVersion architecture cpuModel cpuThreads memoryTotalBytes
-      scratchTotalBytes scratchFreeBytes ffmpegFound ffmpegVersion
+      scratchTotalBytes scratchFreeBytes ffmpegFound
       encodersOffered hardwareEncodersPassed healthProblems
     }
     parkedJobCount
@@ -684,7 +682,6 @@ export const setTranscodeLocalFfmpegEnabledMutation = `mutation SetTranscodeLoca
 
 export const transcodeWorkersQuery = `query TranscodeWorkers {
   transcodeWorkers {
-    latestReleaseState
     latestVersion
     workers {${WORKER_FIELDS}
     }
