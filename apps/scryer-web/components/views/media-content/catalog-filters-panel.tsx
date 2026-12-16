@@ -4,6 +4,7 @@ import {
   LibraryBig,
   CalendarDays,
   ChevronDown,
+  ChevronUp,
   Film,
   Folder,
   PackageCheck,
@@ -720,19 +721,21 @@ export function ScrollEdgeFade({
       className={cn(
         "pointer-events-none absolute inset-x-0 z-10 flex justify-center transition-opacity duration-200",
         edge === "top"
-          ? "top-0 h-8 bg-gradient-to-b from-[var(--scry-surfD)] to-transparent"
+          ? "top-0 h-16 items-start bg-gradient-to-b from-[var(--scry-surfD)] via-[var(--scry-surfD)]/85 to-transparent pt-2"
           : "bottom-0 h-16 items-end bg-gradient-to-t from-[var(--scry-surfD)] via-[var(--scry-surfD)]/85 to-transparent pb-2",
         visible ? "opacity-100" : "opacity-0",
       )}
     >
-      {edge === "bottom" ? (
-        <span
-          data-slot="scroll-more-hint"
-          className="flex size-7 items-center justify-center rounded-full border border-[var(--scry-border2)] bg-[var(--scry-card)] text-[var(--scry-ink2)] shadow-[0_1px_2px_rgba(0,0,0,0.14),0_4px_12px_rgba(0,0,0,0.14)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
-        >
+      <span
+        data-slot="scroll-more-hint"
+        className="flex size-7 items-center justify-center rounded-full border border-[var(--scry-border2)] bg-[var(--scry-card)] text-[var(--scry-ink2)] shadow-[0_1px_2px_rgba(0,0,0,0.14),0_4px_12px_rgba(0,0,0,0.14)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
+      >
+        {edge === "top" ? (
+          <ChevronUp className="h-4 w-4" strokeWidth={2.25} />
+        ) : (
           <ChevronDown className="h-4 w-4" strokeWidth={2.25} />
-        </span>
-      ) : null}
+        )}
+      </span>
     </div>
   );
 }
