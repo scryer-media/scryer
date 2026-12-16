@@ -15883,7 +15883,6 @@ const nb: LocaleDictionary = {
     "Gi denne registreringsstrengen til arbeideren for å koble den til. Den inneholder Scryers koblingsadresse, fingeravtrykket til nøkkelen og et token. Den vises bare nå, virker én gang og utløper hvis den ikke brukes.",
   "transcoding.workers.linkNotListening":
     "Arbeiderkoblingen lytter ikke, så bare tokenet vises. Angi SCRYER_TRANSCODE_LINK_BIND og SCRYER_TRANSCODE_LINK_ADDRESS og start Scryer på nytt for å utstede registreringsstrenger.",
-  "transcoding.workers.connected": "Tilkoblet",
   "transcoding.workers.disconnected": "Ikke tilkoblet",
   "transcoding.workers.tokenExpires": "Tokenet utløper {{time}}",
   "transcoding.workers.lastSeen": "Sist sett {{time}}",
@@ -15926,7 +15925,6 @@ const nb: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Ukjent kilde",
   "transcoding.workers.encoders": "Kodere",
   "transcoding.workers.hardwareEncoders": "Maskinvarekodere",
-  "transcoding.workers.standing.current": "Oppdatert",
   "transcoding.workers.standing.behind":
     "Oppdatering tilgjengelig: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Oppdatering tilgjengelig",
@@ -16205,7 +16203,6 @@ const nb: LocaleDictionary = {
     "En SSH-vert nås via en SSH-tunnelproxy, og ingen er satt opp ennå.",
   "transcoding.sshHosts.openProxies": "Sett opp proxyer",
   "transcoding.sshHosts.enabledFor": "{{name}} aktivert",
-  "transcoding.sshHosts.through": "Via {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "en proxy som ikke finnes lenger",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxyen denne verten brukte, finnes ikke lenger. Rediger verten og velg en annen.",

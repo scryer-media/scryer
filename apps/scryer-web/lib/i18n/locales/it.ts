@@ -16075,7 +16075,6 @@ const it: LocaleDictionary = {
     "Dai questa stringa di registrazione al worker per collegarlo. Contiene l'indirizzo di collegamento di Scryer, l'impronta della sua chiave e un token. Viene mostrata solo ora, funziona una volta e scade se non viene usata.",
   "transcoding.workers.linkNotListening":
     "Il collegamento dei worker non è in ascolto, quindi viene mostrato solo il token. Imposta SCRYER_TRANSCODE_LINK_BIND e SCRYER_TRANSCODE_LINK_ADDRESS e riavvia Scryer per emettere stringhe di registrazione.",
-  "transcoding.workers.connected": "Connesso",
   "transcoding.workers.disconnected": "Non connesso",
   "transcoding.workers.tokenExpires": "Il token scade il {{time}}",
   "transcoding.workers.lastSeen": "Visto l’ultima volta il {{time}}",
@@ -16118,7 +16117,6 @@ const it: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Origine sconosciuta",
   "transcoding.workers.encoders": "Encoder",
   "transcoding.workers.hardwareEncoders": "Encoder hardware",
-  "transcoding.workers.standing.current": "Aggiornato",
   "transcoding.workers.standing.behind":
     "Aggiornamento disponibile: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Aggiornamento disponibile",
@@ -16403,7 +16401,6 @@ const it: LocaleDictionary = {
     "Un host SSH si raggiunge tramite un proxy tunnel SSH, e non ne è ancora configurato nessuno.",
   "transcoding.sshHosts.openProxies": "Configura i proxy",
   "transcoding.sshHosts.enabledFor": "{{name}} attivo",
-  "transcoding.sshHosts.through": "Tramite {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "un proxy che non esiste più",
   "transcoding.sshHosts.proxyMissingHelp":
     "Il proxy usato da questo host non esiste più. Modifica l'host e scegline un altro.",

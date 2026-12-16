@@ -15667,7 +15667,6 @@ const cs: LocaleDictionary = {
     "Předejte tento registrační řetězec workeru, aby se připojil. Obsahuje adresu spojení Scryeru, otisk jeho klíče a token. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
   "transcoding.workers.linkNotListening":
     "Spojení s workery nenaslouchá, proto se zobrazuje jen token. Nastavte SCRYER_TRANSCODE_LINK_BIND a SCRYER_TRANSCODE_LINK_ADDRESS a restartujte Scryer, aby vydával registrační řetězce.",
-  "transcoding.workers.connected": "Připojen",
   "transcoding.workers.disconnected": "Nepřipojen",
   "transcoding.workers.tokenExpires": "Token vyprší {{time}}",
   "transcoding.workers.lastSeen": "Naposledy viděn {{time}}",
@@ -15708,7 +15707,6 @@ const cs: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Neznámý zdroj",
   "transcoding.workers.encoders": "Kodéry",
   "transcoding.workers.hardwareEncoders": "Hardwarové kodéry",
-  "transcoding.workers.standing.current": "Aktuální",
   "transcoding.workers.standing.behind": "Dostupná aktualizace: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Dostupná aktualizace",
   "transcoding.workers.standing.refused":
@@ -15984,7 +15982,6 @@ const cs: LocaleDictionary = {
     "K SSH hostiteli se připojuje přes SSH tunel proxy a zatím žádná není nastavena.",
   "transcoding.sshHosts.openProxies": "Nastavit proxy servery",
   "transcoding.sshHosts.enabledFor": "{{name}} zapnuto",
-  "transcoding.sshHosts.through": "Přes {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "proxy, která již neexistuje",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxy, kterou tento hostitel používal, již neexistuje. Upravte hostitele a vyberte jinou.",

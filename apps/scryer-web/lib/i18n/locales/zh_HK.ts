@@ -14280,7 +14280,6 @@ const zh_HK: LocaleDictionary = {
     "把此註冊字串交給工作節點以連接它。當中包含 Scryer 的連結地址、其密鑰指紋和權杖。它只在此時顯示，只能使用一次，未使用則會過期。",
   "transcoding.workers.linkNotListening":
     "工作節點連結未在監聽，因此只顯示權杖。設定 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 並重新啟動 Scryer 後即可簽發註冊字串。",
-  "transcoding.workers.connected": "已連接",
   "transcoding.workers.disconnected": "未連接",
   "transcoding.workers.tokenExpires": "權杖到期時間：{{time}}",
   "transcoding.workers.lastSeen": "最後在線：{{time}}",
@@ -14321,7 +14320,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "來源不明",
   "transcoding.workers.encoders": "編碼器",
   "transcoding.workers.hardwareEncoders": "硬件編碼器",
-  "transcoding.workers.standing.current": "已是最新",
   "transcoding.workers.standing.behind": "有可用更新：{{version}}",
   "transcoding.workers.standing.behindUnknown": "有可用更新",
   "transcoding.workers.standing.refused": "版本過舊，無法連接；請更新",
@@ -14574,7 +14572,6 @@ const zh_HK: LocaleDictionary = {
     "SSH 主機經 SSH 隧道代理連接，但尚未設定任何此類代理。",
   "transcoding.sshHosts.openProxies": "設定代理",
   "transcoding.sshHosts.enabledFor": "啟用 {{name}}",
-  "transcoding.sshHosts.through": "經 {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "一個已不存在的代理",
   "transcoding.sshHosts.proxyMissingHelp":
     "此主機使用的代理已不存在。請編輯主機並選擇其他代理。",

@@ -15927,7 +15927,6 @@ const nl: LocaleDictionary = {
     "Geef deze registratiereeks aan de worker om hem te verbinden. Ze bevat het linkadres van Scryer, de vingerafdruk van zijn sleutel en een token. Ze wordt alleen nu getoond, werkt één keer en verloopt als ze niet wordt gebruikt.",
   "transcoding.workers.linkNotListening":
     "De workerlink luistert niet, dus alleen het token wordt getoond. Stel SCRYER_TRANSCODE_LINK_BIND en SCRYER_TRANSCODE_LINK_ADDRESS in en herstart Scryer om registratiereeksen uit te geven.",
-  "transcoding.workers.connected": "Verbonden",
   "transcoding.workers.disconnected": "Niet verbonden",
   "transcoding.workers.tokenExpires": "Token verloopt {{time}}",
   "transcoding.workers.lastSeen": "Laatst gezien {{time}}",
@@ -15969,7 +15968,6 @@ const nl: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Herkomst onbekend",
   "transcoding.workers.encoders": "Encoders",
   "transcoding.workers.hardwareEncoders": "Hardware-encoders",
-  "transcoding.workers.standing.current": "Up-to-date",
   "transcoding.workers.standing.behind": "Update beschikbaar: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Update beschikbaar",
   "transcoding.workers.standing.refused":
@@ -16248,7 +16246,6 @@ const nl: LocaleDictionary = {
     "Een SSH-host wordt bereikt via een SSH-tunnelproxy, en er is er nog geen ingesteld.",
   "transcoding.sshHosts.openProxies": "Proxy's instellen",
   "transcoding.sshHosts.enabledFor": "{{name}} ingeschakeld",
-  "transcoding.sshHosts.through": "Via {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "een proxy die niet meer bestaat",
   "transcoding.sshHosts.proxyMissingHelp":
     "De proxy die deze host gebruikte bestaat niet meer. Bewerk de host en kies een andere.",

@@ -16032,7 +16032,6 @@ const pt_BR: LocaleDictionary = {
     "Entregue esta string de registro ao worker para conectá-lo. Ela contém o endereço de link do Scryer, a impressão digital da sua chave e um token. Ela só é mostrada agora, funciona uma vez e expira se não for usada.",
   "transcoding.workers.linkNotListening":
     "O link de workers não está escutando, então só o token é mostrado. Defina SCRYER_TRANSCODE_LINK_BIND e SCRYER_TRANSCODE_LINK_ADDRESS e reinicie o Scryer para emitir strings de registro.",
-  "transcoding.workers.connected": "Conectado",
   "transcoding.workers.disconnected": "Não conectado",
   "transcoding.workers.tokenExpires": "O token expira em {{time}}",
   "transcoding.workers.lastSeen": "Visto pela última vez em {{time}}",
@@ -16074,7 +16073,6 @@ const pt_BR: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Origem desconhecida",
   "transcoding.workers.encoders": "Codificadores",
   "transcoding.workers.hardwareEncoders": "Codificadores de hardware",
-  "transcoding.workers.standing.current": "Atualizado",
   "transcoding.workers.standing.behind": "Atualização disponível: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Atualização disponível",
   "transcoding.workers.standing.refused":
@@ -16360,7 +16358,6 @@ const pt_BR: LocaleDictionary = {
     "Um host SSH é acessado por um proxy de túnel SSH, e nenhum foi configurado ainda.",
   "transcoding.sshHosts.openProxies": "Configurar proxies",
   "transcoding.sshHosts.enabledFor": "{{name}} ativado",
-  "transcoding.sshHosts.through": "Por {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "um proxy que não existe mais",
   "transcoding.sshHosts.proxyMissingHelp":
     "O proxy que este host usava não existe mais. Edite o host e escolha outro.",

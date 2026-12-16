@@ -298,8 +298,6 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
 
   const standingLabel = (worker: TranscodeWorker): string | null => {
     switch (worker.standing) {
-      case "CURRENT":
-        return t("transcoding.workers.standing.current");
       case "BEHIND":
         return workers?.latestVersion
           ? t("transcoding.workers.standing.behind", {

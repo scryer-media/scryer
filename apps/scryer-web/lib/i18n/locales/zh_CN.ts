@@ -14261,7 +14261,6 @@ const zh_CN: LocaleDictionary = {
     "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
   "transcoding.workers.linkNotListening":
     "工作节点链接未在监听，因此只显示令牌。设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer 后即可签发注册字符串。",
-  "transcoding.workers.connected": "已连接",
   "transcoding.workers.disconnected": "未连接",
   "transcoding.workers.tokenExpires": "令牌过期时间：{{time}}",
   "transcoding.workers.lastSeen": "最后在线：{{time}}",
@@ -14302,7 +14301,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "来源未知",
   "transcoding.workers.encoders": "编码器",
   "transcoding.workers.hardwareEncoders": "硬件编码器",
-  "transcoding.workers.standing.current": "已是最新",
   "transcoding.workers.standing.behind": "有可用更新：{{version}}",
   "transcoding.workers.standing.behindUnknown": "有可用更新",
   "transcoding.workers.standing.refused": "版本过旧，无法连接；请更新",
@@ -14554,7 +14552,6 @@ const zh_CN: LocaleDictionary = {
     "SSH 主机通过 SSH 隧道代理连接，但尚未设置任何此类代理。",
   "transcoding.sshHosts.openProxies": "设置代理",
   "transcoding.sshHosts.enabledFor": "启用 {{name}}",
-  "transcoding.sshHosts.through": "经由 {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "一个已不存在的代理",
   "transcoding.sshHosts.proxyMissingHelp":
     "此主机使用的代理已不存在。请编辑主机并选择其他代理。",

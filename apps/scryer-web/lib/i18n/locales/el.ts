@@ -16213,7 +16213,6 @@ const el: LocaleDictionary = {
     "Δώστε αυτή τη συμβολοσειρά εγγραφής στον εργάτη για να τον συνδέσετε. Περιέχει τη διεύθυνση σύνδεσης του Scryer, το αποτύπωμα του κλειδιού του και ένα διακριτικό. Εμφανίζεται μόνο τώρα, λειτουργεί μία φορά και λήγει αν δεν χρησιμοποιηθεί.",
   "transcoding.workers.linkNotListening":
     "Η σύνδεση εργατών δεν βρίσκεται σε ακρόαση, οπότε εμφανίζεται μόνο το διακριτικό. Ορίστε SCRYER_TRANSCODE_LINK_BIND και SCRYER_TRANSCODE_LINK_ADDRESS και επανεκκινήστε το Scryer για να εκδίδονται συμβολοσειρές εγγραφής.",
-  "transcoding.workers.connected": "Συνδεδεμένος",
   "transcoding.workers.disconnected": "Μη συνδεδεμένος",
   "transcoding.workers.tokenExpires": "Το διακριτικό λήγει {{time}}",
   "transcoding.workers.lastSeen": "Τελευταία εμφάνιση: {{time}}",
@@ -16257,7 +16256,6 @@ const el: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Άγνωστη πηγή",
   "transcoding.workers.encoders": "Κωδικοποιητές",
   "transcoding.workers.hardwareEncoders": "Κωδικοποιητές υλικού",
-  "transcoding.workers.standing.current": "Ενημερωμένος",
   "transcoding.workers.standing.behind": "Διαθέσιμη ενημέρωση: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Διαθέσιμη ενημέρωση",
   "transcoding.workers.standing.refused":
@@ -16542,7 +16540,6 @@ const el: LocaleDictionary = {
     "Η πρόσβαση σε κεντρικό υπολογιστή SSH γίνεται μέσω proxy σήραγγας SSH, και δεν έχει ρυθμιστεί ακόμα κανένα.",
   "transcoding.sshHosts.openProxies": "Ρύθμιση proxy",
   "transcoding.sshHosts.enabledFor": "Ενεργό: {{name}}",
-  "transcoding.sshHosts.through": "Μέσω {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "ενός proxy που δεν υπάρχει πλέον",
   "transcoding.sshHosts.proxyMissingHelp":
     "Το proxy που χρησιμοποιούσε αυτός ο κεντρικός υπολογιστής δεν υπάρχει πλέον. Επεξεργαστείτε τον κεντρικό υπολογιστή και επιλέξτε άλλο.",

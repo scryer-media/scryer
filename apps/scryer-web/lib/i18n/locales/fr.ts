@@ -16194,7 +16194,6 @@ const fr: LocaleDictionary = {
     "Donnez cette chaîne d’inscription au worker pour le connecter. Elle contient l’adresse de liaison de Scryer, l’empreinte de sa clé et un jeton. Elle n’est affichée que maintenant, ne fonctionne qu’une fois et expire si elle n’est pas utilisée.",
   "transcoding.workers.linkNotListening":
     "La liaison des workers n’écoute pas, seul le jeton est donc affiché. Définissez SCRYER_TRANSCODE_LINK_BIND et SCRYER_TRANSCODE_LINK_ADDRESS puis redémarrez Scryer pour émettre des chaînes d’inscription.",
-  "transcoding.workers.connected": "Connecté",
   "transcoding.workers.disconnected": "Non connecté",
   "transcoding.workers.tokenExpires": "Le jeton expire le {{time}}",
   "transcoding.workers.lastSeen": "Vu pour la dernière fois le {{time}}",
@@ -16236,7 +16235,6 @@ const fr: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Origine inconnue",
   "transcoding.workers.encoders": "Encodeurs",
   "transcoding.workers.hardwareEncoders": "Encodeurs matériels",
-  "transcoding.workers.standing.current": "À jour",
   "transcoding.workers.standing.behind": "Mise à jour disponible : {{version}}",
   "transcoding.workers.standing.behindUnknown": "Mise à jour disponible",
   "transcoding.workers.standing.refused":
@@ -16520,7 +16518,6 @@ const fr: LocaleDictionary = {
     "Un hôte SSH est joint via un proxy tunnel SSH, et aucun n'est encore configuré.",
   "transcoding.sshHosts.openProxies": "Configurer les proxys",
   "transcoding.sshHosts.enabledFor": "{{name}} activé",
-  "transcoding.sshHosts.through": "Via {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "un proxy qui n'existe plus",
   "transcoding.sshHosts.proxyMissingHelp":
     "Le proxy utilisé par cet hôte n'existe plus. Modifiez l'hôte et choisissez-en un autre.",

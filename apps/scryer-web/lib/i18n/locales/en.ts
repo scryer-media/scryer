@@ -15559,7 +15559,6 @@ const en: LocaleDictionary = {
     "Give this enrolment string to the worker to connect it. It carries Scryer's link address, the fingerprint of its key and a token. It is shown only now, works once, and expires if it is not used.",
   "transcoding.workers.linkNotListening":
     "The worker link is not listening, so only the token is shown. Set SCRYER_TRANSCODE_LINK_BIND and SCRYER_TRANSCODE_LINK_ADDRESS and restart Scryer to issue enrolment strings.",
-  "transcoding.workers.connected": "Connected",
   "transcoding.workers.disconnected": "Not connected",
   "transcoding.workers.tokenExpires": "Token expires {{time}}",
   "transcoding.workers.lastSeen": "Last seen {{time}}",
@@ -15601,7 +15600,6 @@ const en: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Source unknown",
   "transcoding.workers.encoders": "Encoders",
   "transcoding.workers.hardwareEncoders": "Hardware encoders",
-  "transcoding.workers.standing.current": "Up to date",
   "transcoding.workers.standing.behind": "Update available: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Update available",
   "transcoding.workers.standing.refused": "Too old to connect; update it",
@@ -15878,7 +15876,6 @@ const en: LocaleDictionary = {
     "An SSH host is reached through an SSH tunnel proxy, and none is set up yet.",
   "transcoding.sshHosts.openProxies": "Set up proxies",
   "transcoding.sshHosts.enabledFor": "{{name}} enabled",
-  "transcoding.sshHosts.through": "Through {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "a proxy that no longer exists",
   "transcoding.sshHosts.proxyMissingHelp":
     "The proxy this host used no longer exists. Edit the host and choose another.",

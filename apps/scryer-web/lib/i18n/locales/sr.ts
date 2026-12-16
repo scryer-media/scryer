@@ -15879,7 +15879,6 @@ const sr: LocaleDictionary = {
     "Дајте овај низ за упис раднику да бисте га повезали. Садржи адресу Scryer-ове везе, отисак његовог кључа и токен. Приказује се само сада, ради једном и истиче ако се не искористи.",
   "transcoding.workers.linkNotListening":
     "Веза за раднике не ослушкује, па се приказује само токен. Подесите SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и поново покрените Scryer да бисте издавали низове за упис.",
-  "transcoding.workers.connected": "Повезан",
   "transcoding.workers.disconnected": "Није повезан",
   "transcoding.workers.tokenExpires": "Токен истиче {{time}}",
   "transcoding.workers.lastSeen": "Последњи пут виђен {{time}}",
@@ -15920,7 +15919,6 @@ const sr: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Извор непознат",
   "transcoding.workers.encoders": "Кодери",
   "transcoding.workers.hardwareEncoders": "Хардверски кодери",
-  "transcoding.workers.standing.current": "Ажуран",
   "transcoding.workers.standing.behind": "Доступно ажурирање: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Доступно ажурирање",
   "transcoding.workers.standing.refused":
@@ -16198,7 +16196,6 @@ const sr: LocaleDictionary = {
     "SSH хосту се приступа преко SSH тунел проксија, а ниједан још није подешен.",
   "transcoding.sshHosts.openProxies": "Подеси проксије",
   "transcoding.sshHosts.enabledFor": "{{name}} укључен",
-  "transcoding.sshHosts.through": "Преко {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "проксија који више не постоји",
   "transcoding.sshHosts.proxyMissingHelp":
     "Прокси који је овај хост користио више не постоји. Уредите хост и изаберите други.",

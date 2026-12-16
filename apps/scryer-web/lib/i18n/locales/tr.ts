@@ -15609,7 +15609,6 @@ const tr: LocaleDictionary = {
     "Bağlamak için bu kayıt dizesini çalışana verin. Scryer'ın bağlantı adresini, anahtarının parmak izini ve bir belirteci taşır. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
   "transcoding.workers.linkNotListening":
     "Çalışan bağlantısı dinlemiyor, bu yüzden yalnızca belirteç gösteriliyor. Kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_BIND ve SCRYER_TRANSCODE_LINK_ADDRESS değerlerini ayarlayıp Scryer'ı yeniden başlatın.",
-  "transcoding.workers.connected": "Bağlı",
   "transcoding.workers.disconnected": "Bağlı değil",
   "transcoding.workers.tokenExpires": "Belirtecin sona ermesi: {{time}}",
   "transcoding.workers.lastSeen": "Son görülme: {{time}}",
@@ -15651,7 +15650,6 @@ const tr: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Kaynak bilinmiyor",
   "transcoding.workers.encoders": "Kodlayıcılar",
   "transcoding.workers.hardwareEncoders": "Donanım kodlayıcıları",
-  "transcoding.workers.standing.current": "Güncel",
   "transcoding.workers.standing.behind": "Güncelleme var: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Güncelleme var",
   "transcoding.workers.standing.refused":
@@ -15927,7 +15925,6 @@ const tr: LocaleDictionary = {
     "Bir SSH ana makinesine bir SSH tüneli proksisi üzerinden erişilir ve henüz hiçbiri ayarlanmadı.",
   "transcoding.sshHosts.openProxies": "Proksileri ayarla",
   "transcoding.sshHosts.enabledFor": "Etkin: {{name}}",
-  "transcoding.sshHosts.through": "Proksi: {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "artık var olmayan bir proksi",
   "transcoding.sshHosts.proxyMissingHelp":
     "Bu ana makinenin kullandığı proksi artık yok. Ana makineyi düzenleyip başka bir tane seçin.",

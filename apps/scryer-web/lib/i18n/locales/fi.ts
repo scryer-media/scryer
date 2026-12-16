@@ -15820,7 +15820,6 @@ const fi: LocaleDictionary = {
     "Anna tämä rekisteröintimerkkijono työntekijälle sen yhdistämiseksi. Se sisältää Scryerin linkkiosoitteen, sen avaimen sormenjäljen ja tunnuksen. Se näytetään vain nyt, toimii kerran ja vanhenee, jos sitä ei käytetä.",
   "transcoding.workers.linkNotListening":
     "Työntekijälinkki ei kuuntele, joten vain tunnus näytetään. Aseta SCRYER_TRANSCODE_LINK_BIND ja SCRYER_TRANSCODE_LINK_ADDRESS ja käynnistä Scryer uudelleen, jotta se voi antaa rekisteröintimerkkijonoja.",
-  "transcoding.workers.connected": "Yhdistetty",
   "transcoding.workers.disconnected": "Ei yhdistetty",
   "transcoding.workers.tokenExpires": "Tunnus vanhenee {{time}}",
   "transcoding.workers.lastSeen": "Viimeksi nähty {{time}}",
@@ -15863,7 +15862,6 @@ const fi: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Lähde tuntematon",
   "transcoding.workers.encoders": "Kooderit",
   "transcoding.workers.hardwareEncoders": "Laitteistokooderit",
-  "transcoding.workers.standing.current": "Ajan tasalla",
   "transcoding.workers.standing.behind": "Päivitys saatavilla: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Päivitys saatavilla",
   "transcoding.workers.standing.refused": "Liian vanha yhdistämään; päivitä se",
@@ -16145,7 +16143,6 @@ const fi: LocaleDictionary = {
     "SSH-isäntään yhdistetään SSH-tunnelivälityspalvelimen kautta, eikä sellaista ole vielä määritetty.",
   "transcoding.sshHosts.openProxies": "Määritä välityspalvelimet",
   "transcoding.sshHosts.enabledFor": "Käytössä: {{name}}",
-  "transcoding.sshHosts.through": "Kautta: {{proxy}}",
   "transcoding.sshHosts.proxyMissing":
     "välityspalvelin, jota ei ole enää olemassa",
   "transcoding.sshHosts.proxyMissingHelp":
