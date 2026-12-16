@@ -612,16 +612,6 @@ fn a_setting_no_transcode_carries_out_is_refused_by_its_field() {
     #[allow(clippy::type_complexity)]
     let cases: Vec<(TranscodeLevel, fn(&mut TranscodeProfileDraft), &str)> = vec![
         (
-            TranscodeLevel::Simple,
-            |d| d.video.as_mut().unwrap().resolution = TranscodeResolution::P1080,
-            "video.resolution",
-        ),
-        (
-            TranscodeLevel::Intermediate,
-            |d| d.video.as_mut().unwrap().resolution = TranscodeResolution::P2160,
-            "video.resolution",
-        ),
-        (
             TranscodeLevel::Intermediate,
             |d| d.video.as_mut().unwrap().hdr = TranscodeHdr::ToSdr,
             "video.hdr",

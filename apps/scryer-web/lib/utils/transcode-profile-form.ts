@@ -81,13 +81,11 @@ export const RAV1E_TUNES: readonly Rav1eTune[] = ["PSYCHOVISUAL", "PSNR"];
  * Settings no transcode carries out yet, by their path in the profile input:
  * the server refuses to save a profile that sets one
  * (`TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT`), and the editor does not
- * offer them. `video.resolution` covers every size but the source's,
- * `video.hdr` covers `TO_SDR`, and `audio.format` covers `AAC`; the rest are
- * expert settings. The list is `crates/scryer-application/src/
+ * offer them. `video.hdr` covers `TO_SDR`, and `audio.format` covers `AAC`;
+ * the rest are expert settings. The list is `crates/scryer-application/src/
  * transcode_profiles/not_carried_out.rs`, whose test reads this one.
  */
 export const TRANSCODE_SETTINGS_NOT_CARRIED_OUT = [
-  "video.resolution",
   "video.hdr",
   "video.ffmpeg.tune",
   "video.ffmpeg.pixelFormat",
@@ -141,8 +139,8 @@ function offered<T>(
 
 /**
  * The output sizes to offer. Simple takes sizes up to 1080p and the other
- * levels up to 2160p, but no transcode scales yet, so only the source's size
- * is offered (`video.resolution`).
+ * levels up to 2160p; a transcode scales a larger picture down to the size
+ * and never scales one up.
  */
 export function resolutionsFor(
   level: TranscodeLevel,
@@ -152,7 +150,7 @@ export function resolutionsFor(
     level === "SIMPLE"
       ? ["SAME_AS_SOURCE", "P1080", "P720", "P480"]
       : ["SAME_AS_SOURCE", "P2160", "P1080", "P720", "P480"];
-  return offered(all, ["SAME_AS_SOURCE"], current);
+  return offered(all, all, current);
 }
 
 /**

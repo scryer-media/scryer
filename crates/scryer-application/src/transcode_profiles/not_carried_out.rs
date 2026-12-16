@@ -12,11 +12,9 @@
 
 use super::{
     FfmpegAudioSettings, FfmpegVideoSettings, TranscodeAudio, TranscodeAudioFormat, TranscodeHdr,
-    TranscodeResolution, TranscodeVideo,
+    TranscodeVideo,
 };
 
-/// Any output size but the source's: scaling is not carried out.
-pub const RESOLUTION: &str = "video.resolution";
 /// Converting HDR to SDR: tone mapping is not carried out.
 pub const HDR: &str = "video.hdr";
 
@@ -34,9 +32,6 @@ fn ffmpeg_audio(audio: &TranscodeAudio, set: fn(&FfmpegAudioSettings) -> bool) -
 /// The video settings, by their path in the profile input, and whether a
 /// profile's video holds a value of it that is not carried out.
 const VIDEO: &[(&str, VideoCheck)] = &[
-    (RESOLUTION, |video| {
-        video.resolution != TranscodeResolution::SameAsSource
-    }),
     (HDR, |video| video.hdr == TranscodeHdr::ToSdr),
     ("video.ffmpeg.tune", |video| {
         ffmpeg_video(video, |ffmpeg| ffmpeg.tune.is_some())

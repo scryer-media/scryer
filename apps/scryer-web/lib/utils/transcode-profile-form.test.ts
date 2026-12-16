@@ -194,15 +194,29 @@ test("content tuning is always on for Simple, a choice for Intermediate and off 
 });
 
 test("settings no transcode carries out are offered only while a profile holds them", () => {
-  for (const level of ["SIMPLE", "INTERMEDIATE", "EXPERT"] as const) {
-    assert.deepEqual(resolutionsFor(level), ["SAME_AS_SOURCE"]);
-  }
-  assert.deepEqual(resolutionsFor("EXPERT", "P1080"), [
+  // Every size is offered: Simple up to 1080p, the other levels up to 2160p.
+  assert.deepEqual(resolutionsFor("SIMPLE"), [
     "SAME_AS_SOURCE",
     "P1080",
+    "P720",
+    "P480",
   ]);
+  for (const level of ["INTERMEDIATE", "EXPERT"] as const) {
+    assert.deepEqual(resolutionsFor(level), [
+      "SAME_AS_SOURCE",
+      "P2160",
+      "P1080",
+      "P720",
+      "P480",
+    ]);
+  }
   // Simple never takes 2160p, held or not.
-  assert.deepEqual(resolutionsFor("SIMPLE", "P2160"), ["SAME_AS_SOURCE"]);
+  assert.deepEqual(resolutionsFor("SIMPLE", "P2160"), [
+    "SAME_AS_SOURCE",
+    "P1080",
+    "P720",
+    "P480",
+  ]);
   assert.deepEqual(hdrChoicesFor("INTERMEDIATE"), [
     "KEEP",
     "KEEP_DROP_DOLBY_VISION",
@@ -274,6 +288,10 @@ test("a saved profile holding a setting no transcode carries out opens with it",
   });
   assert.deepEqual(resolutionsFor(fixed.level, fixed.video.resolution), [
     "SAME_AS_SOURCE",
+    "P2160",
+    "P1080",
+    "P720",
+    "P480",
   ]);
   assert.deepEqual(hdrChoicesFor(fixed.level, fixed.video.hdr), [
     "KEEP",
