@@ -46,8 +46,8 @@ impl OverlayMutations {
     }
 
     /// Change the safety-net reconcile interval, whether lifecycle deletion
-    /// dates show on posters, and the template or built-in style drawn as
-    /// the countdown.
+    /// dates show on posters, and the countdown the built-in template
+    /// draws.
     async fn update_overlay_settings(
         &self,
         ctx: &Context<'_>,
@@ -56,17 +56,11 @@ impl OverlayMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let interval = u64::try_from(input.reconcile_interval_seconds).unwrap_or(0);
-        let countdown_template_id = match input.countdown_template_id {
-            MaybeUndefined::Undefined => None,
-            MaybeUndefined::Null => Some(None),
-            MaybeUndefined::Value(id) => Some(Some(id.0)),
-        };
         let settings = app
             .update_poster_overlay_settings(
                 &actor,
                 interval,
                 input.show_deletion_dates,
-                countdown_template_id,
                 input.countdown_style.map(Into::into),
             )
             .await
@@ -107,6 +101,7 @@ impl OverlayMutations {
                 &input.name,
                 &input.svg,
                 input.shape.map(Into::into),
+                input.countdown_style.map(Into::into),
             )
             .await
             .map_err(to_gql_error)?;

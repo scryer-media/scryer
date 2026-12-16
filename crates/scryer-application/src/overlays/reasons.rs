@@ -59,8 +59,6 @@ pub const ORIGINAL_UNCERTAIN: &str = "OVERLAY_ORIGINAL_UNCERTAIN";
 /// be read, so Scryer cannot tell whether it is still its own and neither
 /// uploads over it nor puts anything back.
 pub const SERVER_POSTER_UNREADABLE: &str = "OVERLAY_SERVER_POSTER_UNREADABLE";
-/// The overlay settings named a countdown template that does not exist.
-pub const COUNTDOWN_TEMPLATE_UNKNOWN: &str = "OVERLAY_COUNTDOWN_TEMPLATE_UNKNOWN";
 /// Episode overlays were switched on for a library whose facet has no
 /// episodes, such as a movie library.
 pub const EPISODE_OVERLAYS_FACET_UNSUPPORTED: &str = "OVERLAY_EPISODE_FACET_UNSUPPORTED";
@@ -101,7 +99,6 @@ pub const ALL: &[&str] = &[
     ITEM_ORIGINAL_UNAVAILABLE,
     ORIGINAL_UNCERTAIN,
     SERVER_POSTER_UNREADABLE,
-    COUNTDOWN_TEMPLATE_UNKNOWN,
     EPISODE_OVERLAYS_FACET_UNSUPPORTED,
     EPISODE_STILL_FETCH_FAILED,
     EPISODE_MASTER_UNAVAILABLE,

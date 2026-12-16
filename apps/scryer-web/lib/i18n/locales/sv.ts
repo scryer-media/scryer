@@ -8559,18 +8559,17 @@ const sv: LocaleDictionary = {
   "settings.overlays.turnOn": "Slå på",
   "settings.overlays.builtinTemplate": "Inbyggd",
   "settings.overlays.countdownTitle": "Nedräkning till radering",
-  "settings.overlays.countdownTemplate": "Mall för nedräkning",
-  "settings.overlays.countdownTemplateHelp":
-    "Titelkort för avsnitt behåller det inbyggda märket på en rad.",
+  "settings.overlays.builtinCountdown": "Nedräkning för den inbyggda mallen",
+  "settings.overlays.builtinCountdownHelp":
+    "Egna affischmallar väljer sin egen. Titelkort för avsnitt behåller det inbyggda märket på en rad.",
+  "settings.overlays.templateCountdownHelp":
+    "Visas på titlar som en livscykelregel snart raderar, om inte mallen själv visar ett livscykelfält.",
   "settings.overlays.countdownStyle.cornerRibbon": "Hörnband, uppe till höger",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Hörnband, uppe till vänster",
   "settings.overlays.countdownStyle.flag": "Flagga",
   "settings.overlays.countdownStyle.bookmark": "Bokmärke",
   "settings.overlays.countdownStyle.badge": "Märke",
-  "settings.overlays.customizeCountdown": "Anpassa",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Den nedräkningsmallen finns inte längre. Välj en annan.",
   "settings.overlays.renderingTitle": "Rendering",
   "settings.overlays.reconcileHours": "Säkerhetskontroll (timmar)",
   "settings.overlays.reconcileHelp":

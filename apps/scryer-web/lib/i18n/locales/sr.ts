@@ -8533,18 +8533,17 @@ const sr: LocaleDictionary = {
   "settings.overlays.turnOn": "Укључи",
   "settings.overlays.builtinTemplate": "Уграђени",
   "settings.overlays.countdownTitle": "Одбројавање до брисања",
-  "settings.overlays.countdownTemplate": "Шаблон одбројавања",
-  "settings.overlays.countdownTemplateHelp":
-    "Картице наслова епизода задржавају уграђену значку у једном реду.",
+  "settings.overlays.builtinCountdown": "Одбројавање уграђеног шаблона",
+  "settings.overlays.builtinCountdownHelp":
+    "Сопствени шаблони постера бирају своје. Картице наслова епизода задржавају уграђену значку у једном реду.",
+  "settings.overlays.templateCountdownHelp":
+    "Приказује се на насловима које правило животног циклуса ускоро брише, осим ако шаблон сам не приказује поље животног циклуса.",
   "settings.overlays.countdownStyle.cornerRibbon": "Трака у углу, горе десно",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Трака у углу, горе лево",
   "settings.overlays.countdownStyle.flag": "Заставица",
   "settings.overlays.countdownStyle.bookmark": "Обележивач",
   "settings.overlays.countdownStyle.badge": "Значка",
-  "settings.overlays.customizeCountdown": "Прилагоди",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Тај шаблон одбројавања више не постоји. Изаберите други.",
   "settings.overlays.renderingTitle": "Исцртавање",
   "settings.overlays.reconcileHours": "Сигурносна провера (сати)",
   "settings.overlays.reconcileHelp":

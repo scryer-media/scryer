@@ -1392,6 +1392,8 @@ body {
     var(--primary) 6%
   );
   --fc-scryer-cell-bg-other: color-mix(in srgb, var(--muted) 50%, transparent);
+  --fc-scryer-panel-bg:
+    linear-gradient(var(--popover), var(--popover)), var(--background);
 }
 .fc-scryer .fc-scryer-header-toolbar {
   align-items: center;
@@ -1637,20 +1639,144 @@ body {
   display: inline-flex;
   font-size: 0.68rem;
   font-weight: 700;
+  align-self: center;
+  justify-content: center;
   line-height: 1;
-  margin-top: 0.35rem;
-  padding: 0.28rem 0.5rem;
+  margin: 0 0.4rem 0.6rem;
+  padding: 0.3rem 0.7rem;
 }
-.fc-scryer-popover {
-  --fc-classic-background: var(--background);
-  --fc-classic-foreground: var(--popover-foreground);
-  background-color: var(--background);
-  background-image: linear-gradient(var(--popover), var(--popover));
-  border-color: var(--border-color);
-  border-radius: 0.75rem;
+.fc-scryer .fc-scryer-day-panel {
+  background: var(--fc-scryer-panel-bg);
+  border: 1px solid var(--fc-scryer-grid-line);
+  border-radius: 0.875rem;
   box-shadow: var(--scry-hover-card-shadow);
   color: var(--popover-foreground);
+  display: flex;
+  flex-direction: column;
+  outline: none;
   overflow: hidden;
+  position: absolute;
+  z-index: 10;
+}
+.fc-scryer .fc-scryer-day-panel-header {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+  justify-content: space-between;
+  padding: 0.5rem 0.5rem 0.35rem 0.85rem;
+}
+.fc-scryer .fc-scryer-day-panel-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.fc-scryer .fc-scryer-day-panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.26rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.15rem 0.5rem 0.5rem;
+}
+/* One line per tile: the month view's days and a day's full list. */
+.fc-scryer .is-condensed .fc-scryer-event {
+  display: block;
+  flex: none;
+  margin-top: 0;
+}
+/* Fading a whole stack of tiles makes it hard to read, so an unmonitored one
+   is a quiet tint here with full-strength text. */
+.fc-scryer .is-condensed .fc-scryer-event.is-unmonitored {
+  background: color-mix(
+    in srgb,
+    var(--scryer-event-color, #3b82f6) 18%,
+    transparent
+  );
+  opacity: 1;
+}
+.fc-scryer .is-condensed .fc-scryer-event.is-unmonitored:hover {
+  background: color-mix(
+    in srgb,
+    var(--scryer-event-color, #3b82f6) 30%,
+    transparent
+  );
+  filter: none;
+}
+.fc-scryer
+  .is-condensed
+  .is-unmonitored
+  :is(.fc-scryer-event-title, .fc-scryer-event-badge, .fc-scryer-event-time) {
+  color: var(--popover-foreground);
+  text-shadow: none;
+}
+.fc-scryer .is-condensed .is-unmonitored .fc-scryer-event-badge {
+  background: color-mix(in srgb, var(--popover-foreground) 12%, transparent);
+}
+.fc-scryer .is-condensed .fc-scryer-event-monitoring-icon.is-unmonitored {
+  color: var(--muted-foreground);
+}
+.fc-scryer .is-condensed .fc-scryer-event:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.fc-scryer .is-condensed .fc-scryer-event-card {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  padding: 7px 8px 7px 12px;
+}
+.fc-scryer .is-condensed .fc-scryer-event-title-row {
+  align-items: center;
+  flex: 1 1 auto;
+  gap: 6px;
+  margin-bottom: 0;
+}
+.fc-scryer .is-condensed .fc-scryer-event-monitoring-icon {
+  margin-top: 0;
+}
+.fc-scryer .is-condensed .fc-scryer-event-monitoring-icon svg {
+  height: 12px;
+  width: 12px;
+}
+.fc-scryer .is-condensed .fc-scryer-event-title {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fc-scryer .is-condensed .fc-scryer-event-meta {
+  display: flex;
+  flex: none;
+}
+/* In a narrow day the title keeps the room; the preview has the rest. */
+.fc-scryer .is-condensed .fc-scryer-event {
+  container-type: inline-size;
+}
+@container (max-width: 190px) {
+  .fc-scryer .is-condensed .fc-scryer-event-card {
+    gap: 5px;
+    padding: 6px 6px 6px 10px;
+  }
+  .fc-scryer .is-condensed .fc-scryer-event-monitoring-icon,
+  .fc-scryer .is-condensed .fc-scryer-event-badge:not(:first-child),
+  .fc-scryer .is-condensed .fc-scryer-event-time {
+    display: none;
+  }
+  .fc-scryer .is-condensed .fc-scryer-event-title {
+    font-size: 12px;
+  }
+  .fc-scryer .is-condensed .fc-scryer-event-badge {
+    padding: 1px 4px;
+  }
+}
+@container (max-width: 125px) {
+  .fc-scryer .is-condensed .fc-scryer-event-meta {
+    display: none;
+  }
 }
 .fc-scryer-hover-card {
   animation: fc-scryer-hover-card-in 120ms ease-out;
@@ -1739,6 +1865,52 @@ body {
   -webkit-line-clamp: 4;
   line-height: 1.45;
   margin-top: 0.7rem;
+  overflow: hidden;
+}
+.fc-scryer-hover-card-episodes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+  max-height: 13rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.fc-scryer-hover-card-episodes li {
+  align-items: baseline;
+  display: flex;
+  gap: 0.5rem;
+  line-height: 1.35;
+}
+.fc-scryer-hover-card-episode-number {
+  color: var(--muted-foreground);
+  flex: none;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  min-width: 1.6rem;
+}
+.fc-scryer-hover-card-episode-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fc-scryer-hover-card-episode-name {
+  color: var(--popover-foreground);
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.fc-scryer-hover-card-episode-name.is-tba {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.fc-scryer-hover-card-episodes p {
+  color: var(--muted-foreground);
+  display: -webkit-box;
+  font-size: 0.72rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.4;
   overflow: hidden;
 }
 .fc-scryer-hover-card-footer {
@@ -1856,10 +2028,10 @@ body {
   }
   .fc-scryer .fc-scryer-more-link {
     font-size: 0.58rem;
-    margin-top: 0.2rem;
+    margin: 0 0.14rem 0.3rem;
     max-width: 100%;
     overflow: hidden;
-    padding: 0.2rem 0.28rem;
+    padding: 0.2rem 0.45rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

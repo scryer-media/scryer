@@ -6902,7 +6902,7 @@ export const overlayEpisodeMasterCountsQuery = `query OverlayEpisodeMasterCounts
 
 /** One template with its SVG, when it is opened for editing. */
 export const overlayTemplateQuery = `query OverlayTemplate($id: ID!) {
-  overlayTemplate(id: $id) { id name svg shape }
+  overlayTemplate(id: $id) { id name svg shape countdownStyle }
 }`;
 
 export const plexCollectionListsQuery = `query PlexCollectionLists {
@@ -6930,7 +6930,7 @@ export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPost
 
 export const overlaysQuery = `query Overlays {
   overlays {
-    settings { reconcileIntervalSeconds showDeletionDates countdownTemplateId countdownStyle }
+    settings { reconcileIntervalSeconds showDeletionDates countdownStyle }
     libraries { libraryId libraryName facet enabled episodesEnabled episodesOffered templateId episodeTemplateId }
     templates { id name shape contentHash }
     counts {${OVERLAY_COUNTS_FIELDS}}

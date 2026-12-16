@@ -14975,9 +14975,11 @@ const fr: LocaleDictionary = {
   "settings.overlays.turnOn": "Activer",
   "settings.overlays.builtinTemplate": "Intégré",
   "settings.overlays.countdownTitle": "Compte à rebours de suppression",
-  "settings.overlays.countdownTemplate": "Modèle de compte à rebours",
-  "settings.overlays.countdownTemplateHelp":
-    "Les vignettes d’épisode gardent le badge intégré sur une ligne.",
+  "settings.overlays.builtinCountdown": "Compte à rebours du modèle intégré",
+  "settings.overlays.builtinCountdownHelp":
+    "Les modèles d’affiche personnalisés choisissent le leur. Les vignettes d’épisode gardent le badge intégré sur une ligne.",
+  "settings.overlays.templateCountdownHelp":
+    "Affiché sur les titres qu’une règle de cycle de vie va bientôt supprimer, sauf si le modèle affiche déjà un champ de cycle de vie.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Ruban d’angle, en haut à droite",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -14985,9 +14987,6 @@ const fr: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Fanion",
   "settings.overlays.countdownStyle.bookmark": "Marque-page",
   "settings.overlays.countdownStyle.badge": "Pastille",
-  "settings.overlays.customizeCountdown": "Personnaliser",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Ce modèle de compte à rebours n’existe plus. Choisissez-en un autre.",
   "settings.overlays.renderingTitle": "Rendu",
   "settings.overlays.reconcileHours": "Vérification de sécurité (heures)",
   "settings.overlays.reconcileHelp":

@@ -3399,7 +3399,7 @@ impl EvaluationFixture {
         let interval = crate::overlays::DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS;
         let settings = self
             .app
-            .update_poster_overlay_settings(&self.user, interval, Some(show), None, None)
+            .update_poster_overlay_settings(&self.user, interval, Some(show), None)
             .await
             .expect("update overlay settings");
         assert_eq!(settings.show_deletion_dates, show);
@@ -3511,7 +3511,6 @@ async fn the_poster_date_setting_announces_only_a_change() {
             crate::overlays::DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
             None,
             None,
-            None,
         )
         .await
         .expect("update overlay settings");
@@ -3539,7 +3538,6 @@ async fn a_countdown_style_change_announces_while_posters_show_dates() {
         fixture.app.update_poster_overlay_settings(
             &fixture.user,
             crate::overlays::DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
-            None,
             None,
             Some(style),
         )

@@ -242,6 +242,16 @@ fn stored_push_format(value: Option<String>) -> Option<PushImageFormat> {
     value.as_deref().and_then(PushImageFormat::parse)
 }
 
+/// A stored countdown style. An unknown one reads back as the default
+/// corner ribbon, as the columns' migrations document: the style only picks
+/// a built-in look, so a fallback draws nothing wrong.
+fn countdown_style(value: Option<String>) -> PosterCountdownStyle {
+    value
+        .as_deref()
+        .and_then(PosterCountdownStyle::parse)
+        .unwrap_or_default()
+}
+
 fn template_from_row(row: &SqlRow) -> AppResult<PosterOverlayTemplate> {
     Ok(PosterOverlayTemplate {
         id: row.text("id")?,
@@ -249,6 +259,7 @@ fn template_from_row(row: &SqlRow) -> AppResult<PosterOverlayTemplate> {
         svg: row.text("svg")?,
         content_hash: row.text("content_hash")?,
         shape: template_shape(&row.text("shape")?)?,
+        countdown_style: countdown_style(row.opt_text("countdown_style")?),
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
     })
@@ -464,8 +475,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn get_settings(&self) -> AppResult<PosterOverlaySettings> {
         let row = SqlRuntime::fetch_optional(
             self.read(),
-            "SELECT reconcile_interval_seconds, show_deletion_dates, countdown_template_id,
-                    countdown_style
+            "SELECT reconcile_interval_seconds, show_deletion_dates, countdown_style
                FROM poster_overlay_settings WHERE id = {}",
             &[SqlArg::Text(SETTINGS_ID.into())],
         )
@@ -480,15 +490,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 seconds => seconds,
             },
             show_deletion_dates: row.bool("show_deletion_dates")?,
-            countdown_template_id: row.opt_text("countdown_template_id")?,
-            // An unknown style reads back as the default corner ribbon, as
-            // the column's migration documents: the style only picks a
-            // built-in look, so a fallback draws nothing wrong.
-            countdown_style: row
-                .opt_text("countdown_style")?
-                .as_deref()
-                .and_then(PosterCountdownStyle::parse)
-                .unwrap_or_default(),
+            countdown_style: countdown_style(row.opt_text("countdown_style")?),
         })
     }
 
@@ -497,20 +499,17 @@ impl PosterOverlayRepository for PosterOverlayStore {
             &self.datastore,
             "save_poster_overlay_settings",
             "INSERT INTO poster_overlay_settings
-                (id, reconcile_interval_seconds, show_deletion_dates, countdown_template_id,
-                 countdown_style, updated_at)
-             VALUES ({}, {}, {}, {}, {}, {})
+                (id, reconcile_interval_seconds, show_deletion_dates, countdown_style, updated_at)
+             VALUES ({}, {}, {}, {}, {})
              ON CONFLICT (id) DO UPDATE SET
                 reconcile_interval_seconds = excluded.reconcile_interval_seconds,
                 show_deletion_dates = excluded.show_deletion_dates,
-                countdown_template_id = excluded.countdown_template_id,
                 countdown_style = excluded.countdown_style,
                 updated_at = excluded.updated_at",
             vec![
                 SqlArg::Text(SETTINGS_ID.into()),
                 SqlArg::I64(i64::try_from(settings.reconcile_interval_seconds).unwrap_or(i64::MAX)),
                 SqlArg::Bool(settings.show_deletion_dates),
-                SqlArg::OptText(settings.countdown_template_id.clone()),
                 SqlArg::Text(settings.countdown_style.as_str().into()),
                 SqlArg::Timestamp(Utc::now()),
             ],
@@ -641,7 +640,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
         let rows = SqlRuntime::fetch_all(
             self.read(),
-            "SELECT id, name, svg, content_hash, shape, created_at, updated_at
+            "SELECT id, name, svg, content_hash, shape, countdown_style, created_at, updated_at
                FROM poster_overlay_templates ORDER BY name, id",
             &[],
         )
@@ -652,7 +651,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn list_template_summaries(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
         let rows = SqlRuntime::fetch_all(
             self.read(),
-            "SELECT id, name, '' AS svg, content_hash, shape, created_at, updated_at
+            "SELECT id, name, '' AS svg, content_hash, shape, countdown_style, created_at,
+                    updated_at
                FROM poster_overlay_templates ORDER BY name, id",
             &[],
         )
@@ -675,10 +675,31 @@ impl PosterOverlayRepository for PosterOverlayStore {
         .collect()
     }
 
+    async fn list_template_countdown_styles(
+        &self,
+    ) -> AppResult<Vec<(String, PosterCountdownStyle)>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT id, countdown_style FROM poster_overlay_templates WHERE shape = {}",
+            &[SqlArg::Text(
+                OverlayTemplateShape::Poster.as_str().to_string(),
+            )],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok((
+                row.text("id")?,
+                countdown_style(row.opt_text("countdown_style")?),
+            ))
+        })
+        .collect()
+    }
+
     async fn get_template(&self, template_id: &str) -> AppResult<Option<PosterOverlayTemplate>> {
         SqlRuntime::fetch_optional(
             self.read(),
-            "SELECT id, name, svg, content_hash, shape, created_at, updated_at
+            "SELECT id, name, svg, content_hash, shape, countdown_style, created_at, updated_at
                FROM poster_overlay_templates WHERE id = {}",
             &[SqlArg::Text(template_id.to_string())],
         )
@@ -693,12 +714,13 @@ impl PosterOverlayRepository for PosterOverlayStore {
             &self.datastore,
             "save_poster_overlay_template",
             "INSERT INTO poster_overlay_templates
-                (id, name, svg, content_hash, shape, created_at, updated_at)
-             VALUES ({}, {}, {}, {}, {}, {}, {})
+                (id, name, svg, content_hash, shape, countdown_style, created_at, updated_at)
+             VALUES ({}, {}, {}, {}, {}, {}, {}, {})
              ON CONFLICT (id) DO UPDATE SET
                 name = excluded.name,
                 svg = excluded.svg,
                 content_hash = excluded.content_hash,
+                countdown_style = excluded.countdown_style,
                 updated_at = excluded.updated_at",
             vec![
                 SqlArg::Text(template.id.clone()),
@@ -706,6 +728,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 SqlArg::Text(template.svg.clone()),
                 SqlArg::Text(template.content_hash.clone()),
                 SqlArg::Text(template.shape.as_str().to_string()),
+                SqlArg::Text(template.countdown_style.as_str().to_string()),
                 SqlArg::Timestamp(template.created_at),
                 SqlArg::Timestamp(template.updated_at),
             ],

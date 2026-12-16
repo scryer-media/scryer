@@ -8700,9 +8700,12 @@ const ro: LocaleDictionary = {
   "settings.overlays.turnOn": "Pornește",
   "settings.overlays.builtinTemplate": "Integrat",
   "settings.overlays.countdownTitle": "Numărătoare inversă până la ștergere",
-  "settings.overlays.countdownTemplate": "Șablon de numărătoare inversă",
-  "settings.overlays.countdownTemplateHelp":
-    "Cardurile de titlu ale episoadelor păstrează insigna integrată pe un singur rând.",
+  "settings.overlays.builtinCountdown":
+    "Numărătoarea inversă a șablonului integrat",
+  "settings.overlays.builtinCountdownHelp":
+    "Șabloanele de poster proprii își aleg propria numărătoare. Cardurile de titlu ale episoadelor păstrează insigna integrată pe un singur rând.",
+  "settings.overlays.templateCountdownHelp":
+    "Apare pe titlurile pe care o regulă de ciclu de viață urmează să le șteargă, cu excepția cazului în care șablonul afișează deja un câmp de ciclu de viață.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Panglică de colț, dreapta sus",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -8710,9 +8713,6 @@ const ro: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Steag",
   "settings.overlays.countdownStyle.bookmark": "Semn de carte",
   "settings.overlays.countdownStyle.badge": "Insignă",
-  "settings.overlays.customizeCountdown": "Personalizează",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Acel șablon de numărătoare inversă nu mai există. Alegeți altul.",
   "settings.overlays.renderingTitle": "Randare",
   "settings.overlays.reconcileHours": "Verificare de siguranță (ore)",
   "settings.overlays.reconcileHelp":

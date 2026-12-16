@@ -698,12 +698,12 @@ impl OverlayRenderer {
     }
 }
 
-/// List thumbnails are drawn at this size: about twice what the list
-/// shows, so they stay sharp on a high-density screen.
-pub const POSTER_THUMBNAIL_WIDTH: u32 = 80;
-pub const POSTER_THUMBNAIL_HEIGHT: u32 = 120;
-pub const EPISODE_THUMBNAIL_WIDTH: u32 = 192;
-pub const EPISODE_THUMBNAIL_HEIGHT: u32 = 108;
+/// List thumbnails are drawn at the size the list enlarges them to on
+/// hover; the row shows them scaled down.
+pub const POSTER_THUMBNAIL_WIDTH: u32 = 240;
+pub const POSTER_THUMBNAIL_HEIGHT: u32 = 360;
+pub const EPISODE_THUMBNAIL_WIDTH: u32 = 384;
+pub const EPISODE_THUMBNAIL_HEIGHT: u32 = 216;
 
 impl OverlayRenderer {
     /// A saved template drawn small on the neutral placeholder for the

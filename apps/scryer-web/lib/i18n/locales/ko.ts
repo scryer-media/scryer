@@ -14287,17 +14287,16 @@ const ko: LocaleDictionary = {
   "settings.overlays.turnOn": "켜기",
   "settings.overlays.builtinTemplate": "기본 제공",
   "settings.overlays.countdownTitle": "삭제 카운트다운",
-  "settings.overlays.countdownTemplate": "카운트다운 템플릿",
-  "settings.overlays.countdownTemplateHelp":
-    "에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
+  "settings.overlays.builtinCountdown": "기본 제공 템플릿 카운트다운",
+  "settings.overlays.builtinCountdownHelp":
+    "사용자 지정 포스터 템플릿은 각자 따로 설정합니다. 에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
+  "settings.overlays.templateCountdownHelp":
+    "라이프사이클 규칙이 곧 삭제할 작품에 표시됩니다. 템플릿이 라이프사이클 필드를 직접 표시하면 표시되지 않습니다.",
   "settings.overlays.countdownStyle.cornerRibbon": "오른쪽 위 모서리 리본",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "왼쪽 위 모서리 리본",
   "settings.overlays.countdownStyle.flag": "깃발",
   "settings.overlays.countdownStyle.bookmark": "책갈피",
   "settings.overlays.countdownStyle.badge": "배지",
-  "settings.overlays.customizeCountdown": "사용자 지정",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "해당 카운트다운 템플릿이 더 이상 없습니다. 다른 템플릿을 선택하세요.",
   "settings.overlays.renderingTitle": "그리기",
   "settings.overlays.reconcileHours": "안전 확인 주기(시간)",
   "settings.overlays.reconcileHelp":

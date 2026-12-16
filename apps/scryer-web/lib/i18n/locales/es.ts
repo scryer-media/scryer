@@ -14920,9 +14920,12 @@ const es: LocaleDictionary = {
   "settings.overlays.turnOn": "Activar",
   "settings.overlays.builtinTemplate": "Integrada",
   "settings.overlays.countdownTitle": "Cuenta atrás de eliminación",
-  "settings.overlays.countdownTemplate": "Plantilla de cuenta atrás",
-  "settings.overlays.countdownTemplateHelp":
-    "Las tarjetas de episodio mantienen la insignia integrada de una línea.",
+  "settings.overlays.builtinCountdown":
+    "Cuenta atrás de la plantilla integrada",
+  "settings.overlays.builtinCountdownHelp":
+    "Las plantillas de póster propias eligen la suya. Las tarjetas de episodio mantienen la insignia integrada de una línea.",
+  "settings.overlays.templateCountdownHelp":
+    "Aparece en los títulos que una regla de ciclo de vida va a eliminar, salvo que la plantilla ya muestre un campo de ciclo de vida.",
   "settings.overlays.countdownStyle.cornerRibbon":
     "Cinta de esquina, arriba a la derecha",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
@@ -14930,9 +14933,6 @@ const es: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Banderín",
   "settings.overlays.countdownStyle.bookmark": "Marcapáginas",
   "settings.overlays.countdownStyle.badge": "Insignia",
-  "settings.overlays.customizeCountdown": "Personalizar",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Esa plantilla de cuenta atrás ya no existe. Elige otra.",
   "settings.overlays.renderingTitle": "Dibujo",
   "settings.overlays.reconcileHours": "Comprobación de seguridad (horas)",
   "settings.overlays.reconcileHelp":

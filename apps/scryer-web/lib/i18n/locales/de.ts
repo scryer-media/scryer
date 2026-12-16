@@ -14861,17 +14861,16 @@ const de: LocaleDictionary = {
   "settings.overlays.turnOn": "Einschalten",
   "settings.overlays.builtinTemplate": "Integriert",
   "settings.overlays.countdownTitle": "Lösch-Countdown",
-  "settings.overlays.countdownTemplate": "Countdown-Vorlage",
-  "settings.overlays.countdownTemplateHelp":
-    "Episodenkarten behalten das integrierte einzeilige Abzeichen.",
+  "settings.overlays.builtinCountdown": "Countdown der integrierten Vorlage",
+  "settings.overlays.builtinCountdownHelp":
+    "Eigene Postervorlagen legen ihren eigenen fest. Episodenkarten behalten das integrierte einzeilige Abzeichen.",
+  "settings.overlays.templateCountdownHelp":
+    "Erscheint auf Titeln, die eine Lebenszyklus-Regel bald löscht, sofern die Vorlage nicht selbst ein Lebenszyklus-Feld zeigt.",
   "settings.overlays.countdownStyle.cornerRibbon": "Eckband oben rechts",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "Eckband oben links",
   "settings.overlays.countdownStyle.flag": "Fahne",
   "settings.overlays.countdownStyle.bookmark": "Lesezeichen",
   "settings.overlays.countdownStyle.badge": "Plakette",
-  "settings.overlays.customizeCountdown": "Anpassen",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "Diese Countdown-Vorlage gibt es nicht mehr. Wähle eine andere.",
   "settings.overlays.renderingTitle": "Darstellung",
   "settings.overlays.reconcileHours": "Sicherheitsprüfung (Stunden)",
   "settings.overlays.reconcileHelp":

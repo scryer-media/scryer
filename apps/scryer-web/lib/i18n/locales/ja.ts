@@ -14654,17 +14654,16 @@ const ja: LocaleDictionary = {
   "settings.overlays.turnOn": "オンにする",
   "settings.overlays.builtinTemplate": "組み込み",
   "settings.overlays.countdownTitle": "削除カウントダウン",
-  "settings.overlays.countdownTemplate": "カウントダウンのテンプレート",
-  "settings.overlays.countdownTemplateHelp":
-    "エピソードのタイトルカードは組み込みの 1 行バッジのままです。",
+  "settings.overlays.builtinCountdown": "組み込みテンプレートのカウントダウン",
+  "settings.overlays.builtinCountdownHelp":
+    "カスタムのポスターテンプレートはそれぞれ独自に設定します。エピソードのタイトルカードは組み込みの 1 行バッジのままです。",
+  "settings.overlays.templateCountdownHelp":
+    "ライフサイクルルールがまもなく削除する作品に表示されます。テンプレート自体がライフサイクルの項目を表示する場合は除きます。",
   "settings.overlays.countdownStyle.cornerRibbon": "右上のコーナーリボン",
   "settings.overlays.countdownStyle.cornerRibbonLeft": "左上のコーナーリボン",
   "settings.overlays.countdownStyle.flag": "フラッグ",
   "settings.overlays.countdownStyle.bookmark": "しおり",
   "settings.overlays.countdownStyle.badge": "バッジ",
-  "settings.overlays.customizeCountdown": "カスタマイズ",
-  "settings.overlays.refusal.countdownTemplateUnknown":
-    "そのカウントダウンテンプレートはもう存在しません。別のものを選んでください。",
   "settings.overlays.renderingTitle": "描画",
   "settings.overlays.reconcileHours": "定期確認（時間）",
   "settings.overlays.reconcileHelp":

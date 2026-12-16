@@ -2,9 +2,7 @@ export type OverlaySettings = {
   reconcileIntervalSeconds: number;
   /** Titles a lifecycle rule is about to delete show a "leaving in N days" badge. */
   showDeletionDates: boolean;
-  /** The custom template drawn as that badge; `null` draws `countdownStyle`. */
-  countdownTemplateId: string | null;
-  /** The built-in countdown drawn when no custom template is chosen. */
+  /** The countdown the built-in template draws; a custom poster template carries its own. */
   countdownStyle: PosterCountdownStyle;
 };
 
@@ -17,10 +15,6 @@ export type OverlayLimits = {
 /** The built-in "leaving in N days" countdowns, as the server names them. */
 export type PosterCountdownStyle =
   "CORNER_RIBBON" | "CORNER_RIBBON_LEFT" | "FLAG" | "BOOKMARK" | "BADGE";
-
-/** What draws the countdown: a custom template, or a built-in style. */
-export type PosterCountdownChoice =
-  { templateId: string } | { style: PosterCountdownStyle };
 
 /** A built-in countdown style and its SVG. */
 export type PosterCountdownStyleOption = {
@@ -205,6 +199,8 @@ export type OverlayTemplateDraft = {
   svg: string;
   /** `POSTER` when unset. */
   shape?: OverlayTemplateShape;
+  /** The countdown a poster template draws; the default style when unset. */
+  countdownStyle?: PosterCountdownStyle;
   /** What "start again" restores; the built-in poster template when unset. */
   startSvg?: string;
 };

@@ -3794,7 +3794,7 @@ export const setOverlayLibraryMutation = `mutation SetOverlayLibrary($input: Set
 }`;
 
 export const updateOverlaySettingsMutation = `mutation UpdateOverlaySettings($input: UpdateOverlaySettingsInput!) {
-  updateOverlaySettings(input: $input) { reconcileIntervalSeconds countdownTemplateId countdownStyle }
+  updateOverlaySettings(input: $input) { reconcileIntervalSeconds countdownStyle }
 }`;
 
 export const setPosterPushConnectionMutation = `mutation SetPosterPushConnection($connectionId: ID!, $enabled: Boolean!) {

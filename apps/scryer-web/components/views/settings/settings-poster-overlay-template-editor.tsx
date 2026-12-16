@@ -40,6 +40,7 @@ import type {
   OverlaySampleOptions,
   OverlayTemplateDraft,
   OverlayTemplateValidation,
+  PosterCountdownStyle,
 } from "@/lib/types/poster-overlays";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
@@ -87,6 +88,15 @@ function indexKeys(): () => string {
   let next = 0;
   return () => String(next++);
 }
+
+/** The name of each built-in countdown style. */
+export const COUNTDOWN_STYLE_KEYS: Record<PosterCountdownStyle, string> = {
+  CORNER_RIBBON: "settings.overlays.countdownStyle.cornerRibbon",
+  CORNER_RIBBON_LEFT: "settings.overlays.countdownStyle.cornerRibbonLeft",
+  FLAG: "settings.overlays.countdownStyle.flag",
+  BOOKMARK: "settings.overlays.countdownStyle.bookmark",
+  BADGE: "settings.overlays.countdownStyle.badge",
+};
 
 type SettingsPosterOverlayTemplateEditorProps = {
   overview: OverlayOverview;
@@ -224,34 +234,83 @@ export function SettingsPosterOverlayTemplateEditor({
       onSubmit={submit}
       noValidate
     >
-      <div className="space-y-1.5">
-        <Label htmlFor="settings-poster-overlays-template-name">
-          {t("settings.overlays.templateName")}
-        </Label>
-        <Input
-          id="settings-poster-overlays-template-name"
-          ref={nameInputRef}
-          value={draft.name}
-          disabled={busy}
-          aria-invalid={nameMissing || undefined}
-          aria-describedby={
-            nameMissing
-              ? "settings-poster-overlays-template-name-error"
-              : undefined
-          }
-          onChange={(event) =>
-            setDraft((current) =>
-              current ? { ...current, name: event.target.value } : current,
-            )
-          }
-        />
-        {nameMissing ? (
-          <p
-            id="settings-poster-overlays-template-name-error"
-            className="text-sm text-destructive"
-          >
-            {t("settings.overlays.templateNameRequired")}
-          </p>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="min-w-[220px] flex-1 space-y-1.5">
+          <Label htmlFor="settings-poster-overlays-template-name">
+            {t("settings.overlays.templateName")}
+          </Label>
+          <Input
+            id="settings-poster-overlays-template-name"
+            ref={nameInputRef}
+            value={draft.name}
+            disabled={busy}
+            aria-invalid={nameMissing || undefined}
+            aria-describedby={
+              nameMissing
+                ? "settings-poster-overlays-template-name-error"
+                : undefined
+            }
+            onChange={(event) =>
+              setDraft((current) =>
+                current ? { ...current, name: event.target.value } : current,
+              )
+            }
+          />
+          {nameMissing ? (
+            <p
+              id="settings-poster-overlays-template-name-error"
+              className="text-sm text-destructive"
+            >
+              {t("settings.overlays.templateNameRequired")}
+            </p>
+          ) : null}
+        </div>
+        {shape === "POSTER" ? (
+          <div className="w-full space-y-1.5 sm:w-[240px]">
+            <Label htmlFor="settings-poster-overlays-template-countdown">
+              {t("settings.overlays.countdownTitle")}
+            </Label>
+            <Select
+              value={
+                draft.countdownStyle ?? overview.countdownStyles[0]?.style ?? ""
+              }
+              disabled={busy}
+              onValueChange={(value) =>
+                setDraft((current) =>
+                  current
+                    ? {
+                        ...current,
+                        countdownStyle: value as PosterCountdownStyle,
+                      }
+                    : current,
+                )
+              }
+            >
+              <SelectTrigger
+                id="settings-poster-overlays-template-countdown"
+                aria-describedby="settings-poster-overlays-template-countdown-help"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {overview.countdownStyles.map(({ style }) => (
+                  <SelectItem
+                    key={style}
+                    id={`settings-poster-overlays-template-countdown-option-${style.toLowerCase()}`}
+                    value={style}
+                  >
+                    {t(COUNTDOWN_STYLE_KEYS[style])}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p
+              id="settings-poster-overlays-template-countdown-help"
+              className={`text-xs text-pretty `}
+            >
+              {t("settings.overlays.templateCountdownHelp")}
+            </p>
+          </div>
         ) : null}
       </div>
 

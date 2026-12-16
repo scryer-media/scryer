@@ -186,6 +186,7 @@ export function SettingsPosterOverlaysContainer({
     activeSample,
     activePreviewFacet,
     draftShape,
+    templateDraft?.countdownStyle,
   );
 
   // A template edit invalidates the last validation result.
@@ -209,6 +210,8 @@ export function SettingsPosterOverlaysContainer({
 
   const builtinTemplate = overview?.builtinTemplate;
   const builtinEpisodeTemplate = overview?.builtinEpisodeTemplate;
+  // A new poster template starts with the countdown the built-in one draws.
+  const builtinCountdown = overview?.settings.countdownStyle;
   const startTemplate = React.useCallback(
     (shape: OverlayTemplateShape) => {
       setTemplateDraft({
@@ -218,9 +221,10 @@ export function SettingsPosterOverlaysContainer({
           (shape === "EPISODE" ? builtinEpisodeTemplate : builtinTemplate) ??
           "",
         shape,
+        ...(shape === "EPISODE" ? {} : { countdownStyle: builtinCountdown }),
       });
     },
-    [builtinEpisodeTemplate, builtinTemplate],
+    [builtinCountdown, builtinEpisodeTemplate, builtinTemplate],
   );
 
   // The list carries no SVGs; the one opened is read when it is opened.
@@ -235,23 +239,6 @@ export function SettingsPosterOverlaysContainer({
     },
     [loadTemplate],
   );
-
-  // Customizing the countdown opens the saved template it uses, or a new
-  // template copied from the built-in style it uses.
-  const chosenTemplateId = overview?.settings.countdownTemplateId ?? null;
-  const chosenStyle = overview?.settings.countdownStyle;
-  const countdownStyles = overview?.countdownStyles;
-  const customizeCountdown = React.useCallback(() => {
-    if (chosenTemplateId) {
-      editTemplate(chosenTemplateId);
-      return;
-    }
-    const svg =
-      countdownStyles?.find((option) => option.style === chosenStyle)?.svg ??
-      countdownStyles?.[0]?.svg ??
-      "";
-    setTemplateDraft({ id: "", name: "", svg, startSvg: svg });
-  }, [chosenStyle, chosenTemplateId, countdownStyles, editTemplate]);
 
   // A copy opens as a new template of the same shape; nothing is saved
   // until the operator saves it.
@@ -345,8 +332,9 @@ export function SettingsPosterOverlaysContainer({
         templateDraft={templateDraft}
         setTemplateDraft={setTemplateDraft}
         onStartTemplate={startTemplate}
-        onCustomizeCountdown={customizeCountdown}
-        onSetCountdown={(choice) => void overlays.setCountdown(choice)}
+        onSetBuiltinCountdown={(style) =>
+          void overlays.setBuiltinCountdown(style)
+        }
         onEditTemplate={editTemplate}
         onDuplicateTemplate={duplicateTemplate}
         onRequestDeleteTemplate={setPendingDeleteId}
