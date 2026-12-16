@@ -1167,3 +1167,93 @@ html[data-palette="LIQUID_GLASS"] [data-slot="scroll-more-hint"] {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
+
+/* Side trays float as inset glass panes, like the sidebar: the gutter panel
+   draws its pane on the scroll area, inside a margin of the page. */
+html[data-palette="LIQUID_GLASS"] [data-slot="gutter-panel"] {
+  padding: 8px;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  --scry-bg: var(--glass-tint-strong);
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="gutter-panel-scroll"] {
+  border-radius: 24px;
+  background: var(--glass-tint-strong);
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+  backdrop-filter: blur(40px) saturate(200%);
+  box-shadow: var(--scry-float-shadow);
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="gutter-panel-fade"] {
+  inset: auto 8px 8px;
+  border-radius: 0 0 24px 24px;
+}
+
+/* Sheets are the same pane, inset from the edge they slide in from. */
+html[data-palette="LIQUID_GLASS"] [data-slot="sheet-content"] {
+  border-radius: 24px;
+}
+
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="sheet-content"]:is(.right-0, .left-0) {
+  top: 8px;
+  bottom: 8px;
+  height: auto;
+}
+
+/* On a phone a full-width sheet keeps the same margin on both sides. */
+@media (width < 40rem) {
+  html[data-palette="LIQUID_GLASS"]
+    [data-slot="sheet-content"]:is(.right-0, .left-0) {
+    max-width: calc(100vw - 16px);
+  }
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="sheet-content"].right-0 {
+  right: 8px;
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="sheet-content"].left-0 {
+  left: 8px;
+}
+
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="sheet-content"]:is(.top-0, .bottom-0) {
+  left: 8px;
+  right: 8px;
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="sheet-content"].top-0 {
+  top: 8px;
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="sheet-content"].bottom-0 {
+  bottom: 8px;
+}
+
+/* Rows inside a tray are borderless fills, the way grouped lists sit in a
+   macOS inspector. */
+html[data-palette="LIQUID_GLASS"] [data-slot="plugin-card"] {
+  border-color: transparent !important;
+  background: var(--glass-field) !important;
+  border-radius: 16px !important;
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="gutter-panel-more"] {
+  bottom: 20px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: var(--glass-tint-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--scry-float-shadow);
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="gutter-panel-more"] svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.5;
+}
