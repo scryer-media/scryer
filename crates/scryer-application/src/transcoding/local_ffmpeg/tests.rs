@@ -267,12 +267,15 @@ mod scripts {
                 dolby_vision: false,
                 dolby_vision_dual_layer: false,
                 tuning: Vec::new(),
+                expert: None,
             }),
             tracks: vec![PlannedTrack::copy(1)],
             attachments: false,
             covers: false,
             stream_ids: Default::default(),
             threads: None,
+            audio_arguments: Vec::new(),
+            length_us: None,
         }
     }
 

@@ -694,6 +694,8 @@ mod tests {
             covers: false,
             stream_ids: Default::default(),
             threads: None,
+            audio_arguments: Vec::new(),
+            length_us: None,
         }
     }
 

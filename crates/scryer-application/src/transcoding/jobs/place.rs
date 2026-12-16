@@ -46,6 +46,9 @@ pub(crate) struct PlacementRequest {
     /// The Dolby Vision profile the output must have: the job encodes the
     /// video and carries the source's Dolby Vision.
     pub dolby_vision_profile: Option<u8>,
+    /// Whether the job encodes the video with an Expert profile's own
+    /// arguments: its output must still be AV1 or HEVC in Matroska.
+    pub expert_video: bool,
     pub started_at: Option<chrono::DateTime<Utc>>,
     /// The keep or delete choice the job itself carries for its original:
     /// a lifecycle rule's, written when the job was queued. `None` leaves
@@ -75,6 +78,11 @@ impl PlacementRequest {
             output_blake3: job.output_blake3.clone(),
             shrinks: job.plan.video.is_some(),
             dolby_vision_profile: expected_dolby_vision(job),
+            expert_video: job
+                .plan
+                .video
+                .as_ref()
+                .is_some_and(|video| video.expert.is_some()),
             started_at: job.started_at,
             original: super::original_choice_for(job),
             quality_profile_id: (job.started_by == Some(crate::JobTriggerSource::QualityProfile))
@@ -641,6 +649,14 @@ pub(crate) async fn place_transcode_output(
         failure
     })?;
     verify_against_original(&original, &prepared)?;
+    expert_output_kept(
+        job.expert_video,
+        prepared
+            .accepted
+            .analysis
+            .as_ref()
+            .map(|analysis| &analysis.details),
+    )?;
     dolby_vision_kept(
         job.dolby_vision_profile,
         prepared
@@ -1029,6 +1045,51 @@ pub(crate) fn dolby_vision_kept(
     Err(failure)
 }
 
+/// Fails an Expert encode's output that mediaprobe does not read as AV1 or
+/// HEVC video in Matroska: the operator's arguments chose the encode, and
+/// the library takes only what a transcode is for.
+pub(crate) fn expert_output_kept(
+    expert_video: bool,
+    output: Option<&scryer_media_types::AnalysisDetails>,
+) -> Result<(), PlacementFailure> {
+    use scryer_media_types::{Codec, StreamKind};
+    if !expert_video {
+        return Ok(());
+    }
+    let container = output.and_then(|output| output.container_format.as_deref());
+    let codec = output.and_then(|output| {
+        output
+            .selected_video()
+            .or_else(|| {
+                output
+                    .streams
+                    .iter()
+                    .find(|stream| stream.kind == StreamKind::Video)
+            })
+            .and_then(|stream| stream.codec.as_ref())
+    });
+    let matroska = container.and_then(super::plan::PlannedSourceFormat::from_container)
+        == Some(super::plan::PlannedSourceFormat::Matroska);
+    if matroska && matches!(codec, Some(Codec::Av1 | Codec::Hevc)) {
+        return Ok(());
+    }
+    let mut failure = PlacementFailure::new(
+        refusal::EXPERT_OUTPUT_FORMAT,
+        "the Expert encode did not make AV1 or HEVC video in Matroska, so it was kept out of the library",
+    );
+    if let Some(container) = container {
+        failure
+            .facts
+            .push(RefusalFact::new(refusal::CONTAINER_FACT, container));
+    }
+    if let Some(codec) = codec {
+        failure
+            .facts
+            .push(RefusalFact::new(refusal::CODEC_FACT, codec.as_str()));
+    }
+    Err(failure)
+}
+
 /// The checks beyond the import gate's: the transcode still has a picture,
 /// and its duration matches the original's when both are measured.
 fn verify_against_original(
@@ -1081,6 +1142,40 @@ mod tests {
                 RefusalFact::new(refusal::EXPECTED_DOVI_PROFILE_FACT, "10"),
                 RefusalFact::new(refusal::DOVI_PROFILE_FACT, "8"),
             ]
+        );
+    }
+
+    #[test]
+    fn an_expert_output_must_be_av1_or_hevc_in_matroska() {
+        use scryer_media_types::{AnalysisDetails, Codec, StreamDetail, StreamKind};
+        let output = |container: &str, codec: Codec| {
+            let mut details = AnalysisDetails::default();
+            details.container_format = Some(container.into());
+            let mut stream = StreamDetail::default();
+            stream.kind = StreamKind::Video;
+            stream.codec = Some(codec);
+            details.streams.push(stream);
+            details
+        };
+        assert!(expert_output_kept(true, Some(&output("matroska", Codec::Av1))).is_ok());
+        assert!(expert_output_kept(true, Some(&output("matroska", Codec::Hevc))).is_ok());
+        // A modelled encode is not this check's to judge.
+        assert!(expert_output_kept(false, Some(&output("mp4", Codec::H264))).is_ok());
+        let h264 = expert_output_kept(true, Some(&output("matroska", Codec::H264))).unwrap_err();
+        assert_eq!(h264.code, refusal::EXPERT_OUTPUT_FORMAT);
+        assert_eq!(
+            h264.facts,
+            vec![
+                RefusalFact::new(refusal::CONTAINER_FACT, "matroska"),
+                RefusalFact::new(refusal::CODEC_FACT, "h264"),
+            ]
+        );
+        let mp4 = expert_output_kept(true, Some(&output("mp4", Codec::Hevc))).unwrap_err();
+        assert_eq!(mp4.code, refusal::EXPERT_OUTPUT_FORMAT);
+        let unread = expert_output_kept(true, None).unwrap_err();
+        assert_eq!(
+            (unread.code, unread.facts.len()),
+            (refusal::EXPERT_OUTPUT_FORMAT, 0)
         );
     }
 
