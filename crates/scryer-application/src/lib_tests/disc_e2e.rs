@@ -654,13 +654,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
     // The quality profile hands discs to a transcode profile that copies the
     // title, or encodes its video to AV1 and keeps Dolby Vision.
     let draft = match env.mode {
-        Mode::Remux => crate::transcode_profiles::TranscodeProfileDraft {
-            name: "Remux".to_string(),
-            encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
-            level: crate::transcode_profiles::TranscodeLevel::Intermediate,
-            video: None,
-            audio: None,
-        },
+        Mode::Remux => crate::transcode_profiles::tests::remux_draft("Remux"),
         Mode::Av1 => {
             let mut video = crate::transcode_profiles::tests::simple_video();
             video.quality_preset = None;
@@ -670,10 +664,12 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
             video.by_content = false;
             crate::transcode_profiles::TranscodeProfileDraft {
                 name: "AV1".to_string(),
+                kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
                 encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
-                level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+                level: Some(crate::transcode_profiles::TranscodeLevel::Intermediate),
                 video: Some(video),
                 audio: None,
+                expert: None,
             }
         }
     };

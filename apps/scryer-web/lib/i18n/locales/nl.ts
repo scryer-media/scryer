@@ -7712,7 +7712,19 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Een transcode kan de container van dit bestand niet lezen.",
   "transcoding.job.reason.nothingToChange":
-    "Het profiel kopieert de video en elk audiospoor, en het bestand is al Matroska, dus een transcode zou niets veranderen.",
+    "Dit is een Remux-profiel, dat alleen Blu-ray-discs kopieert. Een mediabestand laat het zoals het is.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "De Expert-videoargumenten noemen geen encoder die een transcode uitvoert. Noem een AV1- of HEVC-encoder met -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "De Expert-videoargumenten noemen {{encoder}}, die een transcode niet uitvoert. Noem een AV1- of HEVC-encoder met -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "De Expert-argumenten van het profiel reiken buiten de codering of zijn niet te lezen. Corrigeer ze in het transcodeerprofiel.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Een Expert-videocodering heeft de lengte van het bestand nodig, en de analyse gaf die niet. Analyseer het bestand opnieuw.",
+  "transcoding.job.reason.expertOutputFormat":
+    "De Expert-codering maakte geen AV1- of HEVC-video in Matroska en is daarom niet aan de bibliotheek toegevoegd. Het origineel is behouden.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "De Expert-codering maakte {{codec}} in {{container}}, geen AV1- of HEVC-video in Matroska, en is daarom niet aan de bibliotheek toegevoegd. Het origineel is behouden.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Het bestand heeft bijlagen, en een transcode kan die niet uit deze container overnemen.",
   "transcoding.job.reason.settingUnsupported":
@@ -15569,25 +15581,93 @@ const nl: LocaleDictionary = {
     "Transcoderen draait alleen binnen deze tijdvakken, in de lokale tijd van deze instantie.",
   "transcoding.settings.windowEnd": "Einde",
   "transcoding.settings.windowHelp":
-    "Een tijdvak waarvan het einde niet na het begin ligt, loopt over middernacht; hetzelfde begin en einde betekent de hele dag.",
+    "Een tijdvak waarvan het einde niet na het begin ligt, loopt over middernacht; hetzelfde begin en einde betekent volle 24 uur vanaf het begin.",
   "transcoding.settings.windowStart": "Begin",
+  "transcoding.settings.windowStartFor": "Begin van tijdvak {{number}}",
+  "transcoding.settings.windowEndFor": "Einde van tijdvak {{number}}",
+  "transcoding.detailsFor": "Details van {{name}}",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "Audio wordt ongewijzigd gekopieerd.",
   "transcoding.profile.deleteHelp":
     "Het transcodeerprofiel wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
   "transcoding.profile.deleteTitle": "{{name}} verwijderen?",
-  "transcoding.profile.edit": "Bewerken",
   "transcoding.profile.empty": "Nog geen transcodeerprofielen.",
-  "transcoding.profile.intro":
-    "Een transcodeerprofiel bepaalt hoe een bestand wordt omgezet. Kies het in een kwaliteitsprofiel om het te gebruiken.",
-  "transcoding.profile.mkvNote": "Encodes worden als MKV-bestanden geschreven.",
   "transcoding.profile.new": "Nieuw profiel",
-  "transcoding.profile.notWholeNumber": "{{field}} moet een geheel getal zijn.",
   "transcoding.profile.saved": "Transcodeerprofiel opgeslagen.",
-  "transcoding.profile.remux":
-    "Remux: video en audio worden ongewijzigd naar een Matroska-bestand gekopieerd. Er wordt niets opnieuw gecodeerd.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video wordt ongewijzigd gekopieerd.",
+  "transcoding.profile.title": "Transcodeerprofielen",
+  "transcoding.profile.editTitle": "Transcodeerprofiel bewerken",
+  "transcoding.profile.usedBy": "Gebruikt door",
+  "transcoding.profile.rules": "Regels:",
+  "transcoding.profile.notUsed": "Niet gebruikt",
+  "transcoding.profile.copiedUnchanged": "Ongewijzigd gekopieerd",
+  "transcoding.profile.customArguments": "Eigen argumenten",
+  "transcoding.profile.qualityValue": "Kwaliteit {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Video en audio staan allebei uit, dus dit profiel zou niets veranderen. Kies Remux om een disc ongewijzigd te kopiëren.",
+  "transcoding.profile.kind.ENCODE": "Coderen",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "De video, de audio of beide opnieuw coderen.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Een Blu-ray-disc naar één MKV-bestand kopiëren. Er wordt niets opnieuw gecodeerd en andere bestanden blijven ongemoeid.",
+  "transcoding.profile.videoOffHelp": "Uit kopieert de video ongewijzigd.",
+  "transcoding.profile.audioOffHelp":
+    "Uit kopieert elk audiospoor ongewijzigd.",
+  "transcoding.profile.appliesTo": "Geldt voor",
+  "transcoding.profile.blurayDiscs": "Blu-ray-discs",
+  "transcoding.profile.remuxDiscs": "Naar één MKV gekopieerd",
+  "transcoding.profile.otherFiles": "Elk ander bestand",
+  "transcoding.profile.otherFilesLeft": "Blijft zoals het is",
+  "transcoding.profile.discFirst": "Eerst",
+  "transcoding.profile.discFirstValue":
+    "De hoofdtitel wordt naar één MKV gekopieerd",
+  "transcoding.profile.discThen": "Daarna",
+  "transcoding.profile.discThenEncode":
+    "Gecodeerd met de instellingen hierboven",
+  "transcoding.profile.discThenRemux":
+    "Behouden zoals gekopieerd, in de oorspronkelijke codec",
+  "transcoding.profile.discAlwaysKept": "Altijd behouden",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD en DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM-audio",
+  "transcoding.profile.discLpcmValue": "Opgeslagen als FLAC",
+  "transcoding.field.output": "Uitvoer",
+  "transcoding.hardware.setByArguments": "Bepaald door de videoargumenten",
+  "transcoding.help.hardware":
+    "GPU voorkeur codeert op een GPU, en op de CPU als geen GPU de taak kan nemen. GPU vereist codeert alleen op een GPU.",
+  "transcoding.expert.videoArguments": "Videoargumenten",
+  "transcoding.expert.audioArguments": "Audioargumenten",
+  "transcoding.expert.commandLine": "Opdrachtregel",
+  "transcoding.expert.test": "Testen",
+  "transcoding.expert.testMachine": "Testen op",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg van Scryer",
+  "transcoding.expert.noTestMachine":
+    "Geen machine om op te testen. Zet de ffmpeg van Scryer aan, voeg een SSH-host toe of verbind een worker.",
+  "transcoding.expert.testPassed":
+    "Geslaagd op {{machine}}: {{frames}} frames in {{seconds}} seconden",
+  "transcoding.expert.testFailed": "Mislukt op {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Voeg video- of audioargumenten toe om te testen.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Tests draaien voorlopig alleen op externe workers.",
+  "transcoding.refusal.testMachineNotFound": "Die worker bestaat niet meer.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Die worker is niet verbonden.",
+  "transcoding.refusal.testMachineTooOld":
+    "De versie van die worker kan geen tests uitvoeren. Werk hem bij om argumenten te testen.",
+  "transcoding.refusal.testMachineBusy":
+    "Die machine voert een transcodeertaak uit. Probeer het opnieuw als die klaar is.",
+  "transcoding.refusal.testMachineTesting":
+    "Die machine voert al een test uit.",
+  "transcoding.refusal.testConnectionLost":
+    "De worker verbrak de verbinding voordat de test klaar was.",
+  "transcoding.refusal.testNoAnswer":
+    "De worker meldde niet hoe de test afliep.",
+  "transcoding.refusal.testMachineUnable":
+    "De worker kon de test niet uitvoeren: zijn ffmpeg of werkmap is onbruikbaar.",
+  "transcoding.refusal.testTimedOut":
+    "De test werd niet binnen de tijdslimiet voltooid.",
   "transcoding.qualityProfile.help":
     "Zet de bestanden die dit kwaliteitsprofiel binnenhaalt om met een transcodeerprofiel.",
   "transcoding.qualityProfile.noProfiles":
@@ -15733,8 +15813,6 @@ const nl: LocaleDictionary = {
   "transcoding.field.channels": "Kanalen",
   "transcoding.field.effort": "Inspanning",
   "transcoding.field.encoder": "Encoder",
-  "transcoding.field.ffmpegAudio": "ffmpeg-audio-instellingen",
-  "transcoding.field.ffmpegVideo": "ffmpeg-video-instellingen",
   "transcoding.field.format": "Formaat",
   "transcoding.field.hardware": "Hardware",
   "transcoding.field.byContent":
@@ -15751,15 +15829,12 @@ const nl: LocaleDictionary = {
     "Meer inspanning geeft een kleiner bestand bij dezelfde kwaliteit, maar duurt langer.",
   "transcoding.help.byContent":
     "Scryer onderscheidt anime en animatie van live-action en voegt de afstemming toe die de encoder zelf voor dat soort beeld biedt. Kwaliteit, bitrate en snelheid blijven zoals ingesteld.",
-  "transcoding.help.expertBlank":
-    "Laat een veld leeg om de standaardwaarde van de encoder te gebruiken.",
   "transcoding.help.qualityScale":
     "10 is de hoogste kwaliteit en het grootste bestand.",
-  "transcoding.help.audioOpus": "Audio wordt gecodeerd als Opus.",
   "transcoding.help.resolution":
     "‘Zelfde als bron’ behoudt de oorspronkelijke beeldgrootte.",
   "transcoding.help.simpleVideo":
-    "Bij Eenvoudig wordt HDR automatisch afgehandeld en kiest Scryer de bitdiepte, inspanning en hardware.",
+    "Bij Eenvoudig wordt HDR automatisch afgehandeld en kiest Scryer de bitdiepte en inspanning.",
   "transcoding.encoder.REMOTE_WORKER": "Externe worker",
   "transcoding.encoder.IN_SCRYER": "In Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15772,9 +15847,8 @@ const nl: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Kies een kwaliteitsvoorinstelling; Scryer kiest de rest.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Stel de kwaliteit in van 1 tot 10 en kies HDR, bitdiepte, inspanning en hardware.",
-  "transcoding.levelHelp.EXPERT":
-    "Alles uit Gemiddeld, plus de eigen instellingen van de encoder.",
+    "Stel de kwaliteit in van 1 tot 10 en kies HDR, bitdiepte en inspanning.",
+  "transcoding.levelHelp.EXPERT": "Schrijf de ffmpeg-argumenten zelf.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Zelfde als bron",
@@ -15797,8 +15871,38 @@ const nl: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normaal",
   "transcoding.effort.FAST": "Snel (groter bestand)",
   "transcoding.hardware.PREFER_GPU": "GPU voorkeur",
-  "transcoding.hardware.GPU_ONLY": "Alleen GPU",
+  "transcoding.hardware.GPU_ONLY": "GPU vereist",
   "transcoding.hardware.CPU_ONLY": "Alleen CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Audiotracks worden gecodeerd als {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "De oorspronkelijke audiotracks blijven behouden en er wordt een stereotrack in {{format}} toegevoegd.",
+  "transcoding.expert.argumentsBlank":
+    "Dit staat aan zonder argumenten. Voer de ffmpeg-argumenten in of zet het uit.",
+  "transcoding.expert.needsPermission":
+    "Expert vereist de machtiging {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Noem de encoder met -c:v en de filters met -vf. Andere schrijfwijzen, zoals -vcodec of -filter:v, worden geweigerd.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Noem de encoder met -c:a en de filters met -af. Andere schrijfwijzen, zoals -acodec of -filter:a, worden geweigerd.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Wijzigingen aan dit profiel negeren?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Je niet-opgeslagen wijzigingen aan dit profiel gaan verloren.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU-encoders kunnen geen Dolby Vision schrijven, dus met GPU vereist wordt een mediabestand met Dolby Vision geweigerd.",
+  "transcoding.gpu.byContentOnCpu":
+    "Geldt alleen als de codering op de CPU draait, met SVT-AV1 of x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Alleen een codering op de CPU maakt 8-bits uitvoer, dus een bron van meer dan 8 bits wordt op de CPU gecodeerd.",
+  "transcoding.gpu.eightBitRefused":
+    "Alleen een codering op de CPU maakt 8-bits uitvoer, dus met GPU vereist wordt een bron van meer dan 8 bits geweigerd.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU-encoders kunnen geen Dolby Vision schrijven, dus een mediabestand met Dolby Vision wordt op de CPU gecodeerd.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU-encoders kunnen geen Dolby Vision schrijven, dus met GPU vereist wordt een mediabestand met Dolby Vision geweigerd. HDR behouden, Dolby Vision verwijderen codeert het op een GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Op een GPU gebruiken alleen NVIDIA-encoders de inspanning.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Elk spoor omzetten",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Stereospoor toevoegen",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -15812,40 +15916,62 @@ const nl: LocaleDictionary = {
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "Originele en voorkeurstalen",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psychovisueel",
-  "transcoding.expert.encoder": "Encoder",
-  "transcoding.expert.crf": "CRF (constante kwaliteit)",
-  "transcoding.expert.preset": "Voorinstelling",
   "transcoding.expert.filmGrain": "Filmkorrel",
   "transcoding.expert.tune": "Afstemming",
-  "transcoding.expert.keyframeInterval": "Keyframe-interval",
-  "transcoding.expert.pixelFormat": "Pixelformaat",
-  "transcoding.expert.toneMap": "Tonemapping",
-  "transcoding.expert.scaler": "Schaler",
-  "transcoding.expert.encoderParams": "Encoderparameters",
-  "transcoding.expert.extraArgs": "Extra ffmpeg-argumenten",
-  "transcoding.expert.maxBitrateKbps": "Maximale bitrate (kbps)",
-  "transcoding.expert.bufferKbits": "Ratebuffer (kbit)",
-  "transcoding.expert.deinterlace": "Deïnterliniëren",
-  "transcoding.expert.bitrateKbps": "Bitrate (kbps)",
-  "transcoding.expert.vbr": "VBR-modus",
-  "transcoding.expert.frameDuration": "Frameduur",
-  "transcoding.expert.application": "Toepassing",
-  "transcoding.expert.downmix": "Downmix",
-  "transcoding.expert.loudness": "Luidheid",
-  "transcoding.expert.trackRule": "Spoorregel",
   "transcoding.expert.speed": "Snelheid",
   "transcoding.expert.quantizer": "Quantizer",
   "transcoding.expert.tiles": "Tegels",
   "transcoding.expert.minKeyframeInterval": "Minimaal keyframe-interval",
   "transcoding.expert.maxKeyframeInterval": "Maximaal keyframe-interval",
   "transcoding.expert.lowLatency": "Lage latentie",
-  "transcoding.expert.encoderDefault": "Encoderstandaard",
   "transcoding.refusal.audioBitrateNotOffered":
     "Die audiobitrate wordt niet aangeboden.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Deze expertinstellingen horen bij de andere encoder.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} heeft een waarde die niet is toegestaan.",
+  "transcoding.refusal.expertArguments":
+    "Deze ffmpeg-argumenten passen niet bij dit profiel. Controleer of ze de encoder van het profiel noemen.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "De argumenten noemen {{argument}}, en dat is niet de encoder van dit profiel. Noem de encoder van het profiel met -c:v.",
+  "transcoding.refusal.expertText":
+    "De ffmpeg-argumenten kunnen niet worden gelezen. Sluit elk aanhalingsteken en eindig niet met een backslash.",
+  "transcoding.refusal.expertTextNamed":
+    "De ffmpeg-argumenten kunnen bij {{argument}} niet worden gelezen. Sluit elk aanhalingsteken en eindig niet met een backslash.",
+  "transcoding.refusal.expertTooLong":
+    "De ffmpeg-argumenten zijn te lang. Maak ze korter.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Het argument dat begint met {{argument}} is te lang. Maak het korter.",
+  "transcoding.refusal.expertWord":
+    "Verwijder het losse woord. Elk woord moet een optie of de waarde ervan zijn, want Scryer schrijft de uitvoer zelf.",
+  "transcoding.refusal.expertWordNamed":
+    "Verwijder {{argument}}. Elk woord moet een optie of de waarde ervan zijn, want Scryer schrijft de uitvoer zelf.",
+  "transcoding.refusal.expertOption":
+    "Verwijder de optie die Scryer zelf instelt of die buiten de codering reikt.",
+  "transcoding.refusal.expertOptionNamed":
+    "Verwijder {{argument}}. Scryer stelt die zelf in, of die reikt buiten de codering.",
+  "transcoding.refusal.expertNoValue":
+    "Een optie heeft geen waarde. Geef er een of verwijder de optie.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Geef {{argument}} een waarde of verwijder de optie.",
+  "transcoding.refusal.expertSpelling":
+    "Noem de encoder met -c:v of -c:a, en de filters met -vf of -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Schrijf {{argument}} in de toegestane vorm: -c:v en -vf voor video, -c:a en -af voor audio.",
+  "transcoding.refusal.expertSpellingAs": "Schrijf het als {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Schrijf {{argument}} als {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Gebruik één filterketen, met de filters gescheiden door komma's.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Verwijder de tweede {{argument}}. Gebruik één filterketen, met de filters gescheiden door komma's.",
+  "transcoding.refusal.expertStreams":
+    "Metadata-opties in de audio-argumenten moeten audiostreams noemen, zoals -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} moet audiostreams noemen, zoals -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Noem de video-encoder met -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Vervang {{argument}} door een encoder. Laat de argumenten leeg om de stream te houden zoals hij is.",
   "transcoding.refusal.formatNotOffered":
     "Dat formaat wordt voor deze encoder niet aangeboden.",
   "transcoding.refusal.hardwareNotOffered":
@@ -15864,10 +15990,6 @@ const nl: LocaleDictionary = {
     "Dit kwaliteitsprofiel bestaat niet meer.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Sla dit kwaliteitsprofiel op voordat je er een transcodeerprofiel voor kiest.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Een ratebuffer heeft een maximale bitrate nodig.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "De encoder kan deze maximale bitrate niet aanhouden. x265, libaom-av1 en NVENC houden die aan met een buffer; SVT-AV1 alleen zonder buffer.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Deze machine is te klein om op te transcoderen. Kies een encoder die op een andere machine draait.",
   "transcoding.refusal.originalNotChosen":
@@ -15877,6 +15999,10 @@ const nl: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} kan nog door geen enkele transcode worden uitgevoerd. Kies een andere waarde of maak het veld leeg.",
   "transcoding.refusal.settingRequired": "{{field}} is verplicht.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} geldt niet voor een Remux-profiel.",
+  "transcoding.refusal.nothingToEncode":
+    "Dit profiel zet niets om. Zet de video, de audio of beide aan.",
   "transcoding.refusal.tooManyWindows":
     "Een schema kan maximaal {{max}} tijdvakken bevatten.",
   "transcoding.refusal.unnamedSetting": "Een instelling",
@@ -15921,8 +16047,8 @@ const nl: LocaleDictionary = {
     "Geef deze registratiereeks aan de worker om hem te verbinden. Ze bevat het linkadres van Scryer, de vingerafdruk van zijn sleutel en een token. Ze wordt alleen nu getoond, werkt één keer en verloopt als ze niet wordt gebruikt.",
   "transcoding.workers.linkNotListening":
     "De workerlink luistert niet, dus alleen het token wordt getoond. Stel SCRYER_TRANSCODE_LINK_BIND en SCRYER_TRANSCODE_LINK_ADDRESS in en herstart Scryer om registratiereeksen uit te geven.",
-  "transcoding.workers.connected": "Verbonden",
   "transcoding.workers.disconnected": "Niet verbonden",
+  "transcoding.workers.holdsJob": "Houdt een taak vast",
   "transcoding.workers.tokenExpires": "Token verloopt {{time}}",
   "transcoding.workers.lastSeen": "Laatst gezien {{time}}",
   "transcoding.workers.busy": "Bezig met encoderen",
@@ -15952,7 +16078,6 @@ const nl: LocaleDictionary = {
   "transcoding.workers.scratch": "Werkruimte",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} vrij van {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Gevonden",
   "transcoding.workers.ffmpegNotFound": "Niet gevonden",
   "transcoding.workers.ffmpegNoRelease": "Geen versienummer",
   "transcoding.workers.ffmpegSource.BUNDLED": "Meegeleverd met de worker",
@@ -15963,7 +16088,6 @@ const nl: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Herkomst onbekend",
   "transcoding.workers.encoders": "Encoders",
   "transcoding.workers.hardwareEncoders": "Hardware-encoders",
-  "transcoding.workers.standing.current": "Up-to-date",
   "transcoding.workers.standing.behind": "Update beschikbaar: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Update beschikbaar",
   "transcoding.workers.standing.refused":
@@ -16237,13 +16361,16 @@ const nl: LocaleDictionary = {
     "Een machine die Scryer via een SSH-tunnelproxy bereikt om er ffmpeg te draaien. Elke host voert net als een worker één codering tegelijk uit.",
   "transcoding.sshHosts.add": "SSH-host toevoegen",
   "transcoding.sshHosts.edit": "SSH-host bewerken",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Wijzigingen aan deze SSH-host negeren?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Je niet-opgeslagen wijzigingen aan deze SSH-host gaan verloren.",
   "transcoding.sshHosts.empty": "Geen SSH-hosts toegevoegd.",
   "transcoding.sshHosts.noProxies":
     "Een SSH-host wordt bereikt via een SSH-tunnelproxy, en er is er nog geen ingesteld.",
   "transcoding.sshHosts.openProxies": "Proxy's instellen",
   "transcoding.sshHosts.enabledFor": "{{name}} ingeschakeld",
-  "transcoding.sshHosts.through": "Via {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "een proxy die niet meer bestaat",
+  "transcoding.sshHosts.proxyRemoved": "Proxy verwijderd",
   "transcoding.sshHosts.proxyMissingHelp":
     "De proxy die deze host gebruikte bestaat niet meer. Bewerk de host en kies een andere.",
   "transcoding.sshHosts.proxyOffHelp":

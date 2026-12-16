@@ -29,8 +29,8 @@ included), `_episode` heads once per episode.
 A transcode head always names its choice: a bare `transcode` head is refused
 (`RULE_TRANSCODE_CHOICE_REQUIRED`). A file the profile already made at its
 current revision, or one with an open transcode job of that profile, is not
-queued again. A Matroska file that a profile copying both video and audio
-would leave as it is gets no job, so `transcode_replace` never recycles it.
+queued again. A Remux profile copies Blu-ray discs only: no media file gets
+a job under it, so `transcode_replace` naming one never recycles anything.
 
 Names in `set_quality_profile`, `move_to_library`, `move_to_root` and the
 transcode heads are checked when saving: `LIFECYCLE_QUALITY_PROFILE_NOT_FOUND`,

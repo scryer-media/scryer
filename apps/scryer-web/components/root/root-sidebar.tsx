@@ -41,7 +41,7 @@ import {
   Code2,
   ChevronDown,
   Clock,
-  Clapperboard,
+  Repeat2,
   Database,
   Download,
   FileText,
@@ -258,7 +258,7 @@ const TOP_NAV_GROUPS: TopNavGroupDefinition[] = [
         icon: SlidersHorizontal,
       },
       { kind: "settings", id: "post-processing", icon: FolderCog },
-      { kind: "settings", id: "transcoding", icon: Clapperboard },
+      { kind: "settings", id: "transcoding", icon: Repeat2 },
     ],
   },
   {
@@ -514,7 +514,7 @@ const settingsEntries: Array<{
   {
     id: "transcoding",
     label: (t) => t("transcoding.title"),
-    icon: Clapperboard,
+    icon: Repeat2,
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
   {

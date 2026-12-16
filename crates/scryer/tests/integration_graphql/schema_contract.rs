@@ -915,8 +915,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The overlay template list shows a picture of each saved template
     // through `overlayTemplateThumbnails`: 249.
     assert!(query_field_names.contains(&"overlayTemplateThumbnails"));
+    // The Expert profile editor previews the ffmpeg command its arguments
+    // run in through `transcodeCommandPreview`: 250.
+    assert!(query_field_names.contains(&"transcodeCommandPreview"));
     assert_eq!(
-        query_field_count, 249,
+        query_field_count, 250,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1177,8 +1180,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Queueing a failed or cancelled transcode job again adds
     // `retryTranscodeJob`: 368->369.
     assert!(mutation_field_names.contains(&"retryTranscodeJob"));
+    // Testing Expert arguments on a worker adds `testTranscodeArguments`:
+    // 369->370.
+    assert!(mutation_field_names.contains(&"testTranscodeArguments"));
     assert_eq!(
-        mutation_field_count, 369,
+        mutation_field_count, 370,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2016,9 +2022,25 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // and OverlayTemplateThumbnailsInput: 1315.
     // An ffmpeg a transcode run stopped that has not ended adds
     // TranscodeLingeringFfmpeg: 1316.
+    // Transcode profile kinds and Expert arguments remove the ffmpeg video
+    // and audio settings objects and inputs (-4) and add TranscodeExpert,
+    // TranscodeExpertInput, TranscodeProfileKindValue, TranscodeProfileUsage
+    // and TranscodeProfileUser (+5): 1317.
+    for name in [
+        "FfmpegVideoSettings",
+        "FfmpegAudioSettings",
+        "FfmpegVideoSettingsInput",
+        "FfmpegAudioSettingsInput",
+    ] {
+        assert!(!public_type_names.contains(&name), "kept type {name}");
+    }
+    // The Expert command preview adds TranscodeCommandPreview and
+    // TranscodeCommandSegment, and testing Expert arguments adds
+    // TranscodeArgumentsTestPayload, TranscodeTestMachineInput and
+    // TranscodeTestMachineKind: 1322.
     assert_eq!(
         public_types.len(),
-        1316,
+        1322,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2141,7 +2163,25 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // An ffmpeg a transcode run stopped that has not ended adds
     // TranscodeLingeringFfmpeg: 690->691.
     assert!(public_type_names.contains(&"TranscodeLingeringFfmpeg"));
-    assert_eq!(kind_count("OBJECT"), 691);
+    // TranscodeExpert, TranscodeProfileUsage and TranscodeProfileUser in, the
+    // ffmpeg video and audio settings out: 691->692.
+    for name in [
+        "TranscodeExpert",
+        "TranscodeProfileUsage",
+        "TranscodeProfileUser",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // The command preview's TranscodeCommandPreview and
+    // TranscodeCommandSegment, and TranscodeArgumentsTestPayload: 692->695.
+    for name in [
+        "TranscodeCommandPreview",
+        "TranscodeCommandSegment",
+        "TranscodeArgumentsTestPayload",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    assert_eq!(kind_count("OBJECT"), 695);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2173,6 +2213,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Saved overlay template pictures add OverlayTemplateThumbnailsInput:
     // 305->306.
     assert!(public_type_names.contains(&"OverlayTemplateThumbnailsInput"));
+    // TranscodeExpertInput in, the ffmpeg video and audio settings inputs
+    // out: 306->305.
+    assert!(public_type_names.contains(&"TranscodeExpertInput"));
+    // TranscodeTestMachineInput: 305->306.
+    assert!(public_type_names.contains(&"TranscodeTestMachineInput"));
     assert_eq!(kind_count("INPUT_OBJECT"), 306);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
@@ -2237,7 +2282,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A Blu-ray folder title's audio codec and layout: 305->307.
     assert!(public_type_names.contains(&"ManualImportDiscAudioCodecValue"));
     assert!(public_type_names.contains(&"ManualImportDiscAudioLayoutValue"));
-    assert_eq!(kind_count("ENUM"), 307);
+    // A transcode profile's kind: 307->308.
+    assert!(public_type_names.contains(&"TranscodeProfileKindValue"));
+    // TranscodeTestMachineKind: 308->309.
+    assert!(public_type_names.contains(&"TranscodeTestMachineKind"));
+    assert_eq!(kind_count("ENUM"), 309);
     assert!(!public_type_names.contains(&"TranscodeSshForwardCheckValue"));
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);

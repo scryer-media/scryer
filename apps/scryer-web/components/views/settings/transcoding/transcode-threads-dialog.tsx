@@ -10,7 +10,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  SECTION_FRAME_CLASS,
+  STATUS_TONE_CLASS,
+} from "@/components/views/settings/transcoding/transcode-section-card";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   MAX_TRANSCODE_EXECUTOR_THREADS,
@@ -18,6 +21,7 @@ import {
   type TranscodeExecutorKind,
   type TranscodeExecutorThreads,
 } from "@/lib/graphql/transcoding";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
 
@@ -108,14 +112,17 @@ export function TranscodeThreadsDialog({
           </p>
         ) : null}
         <form
-          className="space-y-3"
+          className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
             void save();
           }}
         >
-          <fieldset className="space-y-2" disabled={disabled}>
-            <label className="flex items-center gap-2 text-sm">
+          <fieldset className={SECTION_FRAME_CLASS} disabled={disabled}>
+            <legend className="sr-only">
+              {t("transcoding.threads.title", { name: executorName })}
+            </legend>
+            <label className="flex min-h-12 items-center gap-3 px-4 py-3 text-sm">
               <input
                 id={selectorId(idPrefix, "automatic")}
                 type="radio"
@@ -125,42 +132,40 @@ export function TranscodeThreadsDialog({
               />
               {t("transcoding.threads.automatic")}
             </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                id={selectorId(idPrefix, "count-mode")}
-                type="radio"
-                name={selectorId(idPrefix, "mode")}
-                checked={!automatic}
-                onChange={() => setAutomatic(false)}
-              />
-              {t("transcoding.threads.count")}
-            </label>
-          </fieldset>
-          {!automatic ? (
-            <div className="space-y-1">
-              <Label htmlFor={selectorId(idPrefix, "count")}>
-                {t("transcoding.threads.countLabel")}
-              </Label>
-              <Input
-                id={selectorId(idPrefix, "count")}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={MAX_TRANSCODE_EXECUTOR_THREADS}
-                step={1}
-                value={count}
-                disabled={disabled}
-                className="w-32"
-                onChange={(event) => setCount(event.target.value)}
-              />
+            <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-t border-[var(--scry-border3)] px-4 py-3">
+              <label className="flex items-center gap-3 text-sm">
+                <input
+                  id={selectorId(idPrefix, "count-mode")}
+                  type="radio"
+                  name={selectorId(idPrefix, "mode")}
+                  checked={!automatic}
+                  onChange={() => setAutomatic(false)}
+                />
+                {t("transcoding.threads.count")}
+              </label>
+              {!automatic ? (
+                <Input
+                  id={selectorId(idPrefix, "count")}
+                  aria-label={t("transcoding.threads.countLabel")}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_TRANSCODE_EXECUTOR_THREADS}
+                  step={1}
+                  value={count}
+                  disabled={disabled}
+                  className="w-28"
+                  onChange={(event) => setCount(event.target.value)}
+                />
+              ) : null}
             </div>
-          ) : null}
+          </fieldset>
 
           {error ? (
             <p
               id={selectorId(idPrefix, "error")}
               role="alert"
-              className="text-sm text-[var(--scry-danger-text,inherit)]"
+              className={cn("text-sm", STATUS_TONE_CLASS.bad)}
             >
               {error}
             </p>

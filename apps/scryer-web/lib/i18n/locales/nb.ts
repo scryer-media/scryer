@@ -7495,7 +7495,19 @@ const nb: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "En omkoding kan ikke lese containeren til denne filen.",
   "transcoding.job.reason.nothingToChange":
-    "Profilen kopierer videoen og alle lydspor, og filen er allerede Matroska, så en omkoding ville ikke endret noe.",
+    "Dette er en Remux-profil, som bare kopierer Blu-ray-plater. Den lar en mediefil være som den er.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Ekspert-videoargumentene angir ingen koder som en omkoding kjører. Angi en AV1- eller HEVC-koder med -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Ekspert-videoargumentene angir {{encoder}}, som en omkoding ikke kjører. Angi en AV1- eller HEVC-koder med -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Profilens ekspertargumenter går utenfor kodingen eller kan ikke leses. Rett dem i omkodingsprofilen.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "En ekspert-videokoding trenger lengden på filen, og analysen ga den ikke. Analyser filen på nytt.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Ekspertkodingen laget ikke AV1- eller HEVC-video i Matroska, så den ble ikke lagt til i biblioteket. Originalen ble beholdt.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Ekspertkodingen laget {{codec}} i {{container}}, ikke AV1- eller HEVC-video i Matroska, så den ble ikke lagt til i biblioteket. Originalen ble beholdt.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Filen har vedlegg, og en omkoding kan ikke føre dem over fra denne containeren.",
   "transcoding.job.reason.settingUnsupported":
@@ -15531,25 +15543,90 @@ const nb: LocaleDictionary = {
     "Omkoding kjører bare innenfor disse tidsvinduene, i den lokale tiden til denne instansen.",
   "transcoding.settings.windowEnd": "Slutt",
   "transcoding.settings.windowHelp":
-    "Et tidsvindu der slutten ikke er etter starten, går over midnatt; samme start og slutt betyr hele døgnet.",
+    "Et tidsvindu der slutten ikke er etter starten, går over midnatt; samme start og slutt betyr hele 24 timer fra starten.",
   "transcoding.settings.windowStart": "Start",
+  "transcoding.settings.windowStartFor": "Start på tidsvindu {{number}}",
+  "transcoding.settings.windowEndFor": "Slutt på tidsvindu {{number}}",
+  "transcoding.detailsFor": "Detaljer for {{name}}",
   "transcoding.profile.audio": "Lyd",
   "transcoding.profile.audioCopied": "Lyden kopieres uendret.",
   "transcoding.profile.deleteHelp":
     "Omkodingsprofilen slettes. Dette kan ikke angres.",
   "transcoding.profile.deleteTitle": "Slette {{name}}?",
-  "transcoding.profile.edit": "Rediger",
   "transcoding.profile.empty": "Ingen omkodingsprofiler ennå.",
-  "transcoding.profile.intro":
-    "En omkodingsprofil angir hvordan en fil skal konverteres. Velg en i en kvalitetsprofil for å bruke den.",
-  "transcoding.profile.mkvNote": "Kodinger skrives som MKV-filer.",
   "transcoding.profile.new": "Ny profil",
-  "transcoding.profile.notWholeNumber": "{{field}} må være et heltall.",
   "transcoding.profile.saved": "Omkodingsprofilen er lagret.",
-  "transcoding.profile.remux":
-    "Remux: både video og lyd kopieres uendret til en Matroska-fil. Ingenting kodes på nytt.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Videoen kopieres uendret.",
+  "transcoding.profile.title": "Omkodingsprofiler",
+  "transcoding.profile.editTitle": "Rediger omkodingsprofil",
+  "transcoding.profile.usedBy": "Brukes av",
+  "transcoding.profile.rules": "Regler:",
+  "transcoding.profile.notUsed": "Ikke i bruk",
+  "transcoding.profile.copiedUnchanged": "Kopiert uendret",
+  "transcoding.profile.customArguments": "Egne argumenter",
+  "transcoding.profile.qualityValue": "Kvalitet {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Både video og lyd er slått av, så profilen ville ikke endret noe. Velg Remux for å kopiere en plate uendret.",
+  "transcoding.profile.kind.ENCODE": "Kode",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Kod videoen, lyden eller begge på nytt.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Kopier en Blu-ray-plate til én MKV-fil. Ingenting kodes på nytt, og andre filer røres ikke.",
+  "transcoding.profile.videoOffHelp": "Av kopierer videoen uendret.",
+  "transcoding.profile.audioOffHelp": "Av kopierer hvert lydspor uendret.",
+  "transcoding.profile.appliesTo": "Gjelder for",
+  "transcoding.profile.blurayDiscs": "Blu-ray-plater",
+  "transcoding.profile.remuxDiscs": "Kopiert til én MKV",
+  "transcoding.profile.otherFiles": "Alle andre filer",
+  "transcoding.profile.otherFilesLeft": "Blir som de er",
+  "transcoding.profile.discFirst": "Først",
+  "transcoding.profile.discFirstValue": "Hovedtittelen kopieres til én MKV",
+  "transcoding.profile.discThen": "Deretter",
+  "transcoding.profile.discThenEncode": "Kodet med innstillingene over",
+  "transcoding.profile.discThenRemux":
+    "Beholdt slik den ble kopiert, i opprinnelig kodek",
+  "transcoding.profile.discAlwaysKept": "Beholdes alltid",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD og DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM-lyd",
+  "transcoding.profile.discLpcmValue": "Lagret som FLAC",
+  "transcoding.field.output": "Utdata",
+  "transcoding.hardware.setByArguments": "Bestemt av videoargumentene",
+  "transcoding.help.hardware":
+    "Foretrekk GPU koder på en GPU, og på CPU-en når ingen GPU kan ta jobben. Krev GPU koder bare på en GPU.",
+  "transcoding.expert.videoArguments": "Videoargumenter",
+  "transcoding.expert.audioArguments": "Lydargumenter",
+  "transcoding.expert.commandLine": "Kommandolinje",
+  "transcoding.expert.test": "Test",
+  "transcoding.expert.testMachine": "Test på",
+  "transcoding.expert.scryerFfmpeg": "Scryers ffmpeg",
+  "transcoding.expert.noTestMachine":
+    "Ingen maskin å teste på. Slå på Scryers ffmpeg, legg til en SSH-vert eller koble til en arbeider.",
+  "transcoding.expert.testPassed":
+    "Bestått på {{machine}}: {{frames}} bilder på {{seconds}} sekunder",
+  "transcoding.expert.testFailed": "Mislyktes på {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Legg til video- eller lydargumenter som skal testes.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Tester kjører foreløpig bare på eksterne arbeidere.",
+  "transcoding.refusal.testMachineNotFound":
+    "Den arbeideren finnes ikke lenger.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Den arbeideren er ikke tilkoblet.",
+  "transcoding.refusal.testMachineTooOld":
+    "Versjonen til den arbeideren kan ikke kjøre tester. Oppdater den for å teste argumenter.",
+  "transcoding.refusal.testMachineBusy":
+    "Maskinen kjører en transkodingsjobb. Prøv igjen når den er ferdig.",
+  "transcoding.refusal.testMachineTesting": "Maskinen kjører allerede en test.",
+  "transcoding.refusal.testConnectionLost":
+    "Arbeideren koblet fra før testen var ferdig.",
+  "transcoding.refusal.testNoAnswer":
+    "Arbeideren meldte ikke hvordan testen endte.",
+  "transcoding.refusal.testMachineUnable":
+    "Arbeideren kunne ikke kjøre testen: ffmpeg eller arbeidsmappen kan ikke brukes.",
+  "transcoding.refusal.testTimedOut":
+    "Testen ble ikke ferdig innen tidsgrensen.",
   "transcoding.qualityProfile.help":
     "Konverter filene denne kvalitetsprofilen henter inn, med en omkodingsprofil.",
   "transcoding.qualityProfile.noProfiles":
@@ -15691,8 +15768,6 @@ const nb: LocaleDictionary = {
   "transcoding.field.channels": "Kanaler",
   "transcoding.field.effort": "Innsats",
   "transcoding.field.encoder": "Koder",
-  "transcoding.field.ffmpegAudio": "ffmpeg-lydinnstillinger",
-  "transcoding.field.ffmpegVideo": "ffmpeg-videoinnstillinger",
   "transcoding.field.format": "Format",
   "transcoding.field.hardware": "Maskinvare",
   "transcoding.field.byContent": "Velg koderinnstillinger etter innholdstype",
@@ -15708,14 +15783,11 @@ const nb: LocaleDictionary = {
     "Mer innsats gir en mindre fil med samme kvalitet, og tar lengre tid.",
   "transcoding.help.byContent":
     "Scryer skiller anime og animasjon fra live action og legger til koderens egen tuning for den typen bilde. Kvalitet, rate og hastighet blir som angitt.",
-  "transcoding.help.expertBlank":
-    "La et felt stå tomt for å bruke koderens standard.",
   "transcoding.help.qualityScale": "10 er høyeste kvalitet og største fil.",
-  "transcoding.help.audioOpus": "Lyden kodes som Opus.",
   "transcoding.help.resolution":
     "Samme som kilden beholder den opprinnelige bildestørrelsen.",
   "transcoding.help.simpleVideo":
-    "På Enkel håndteres HDR automatisk, og Scryer velger bitdybde, innsats og maskinvare.",
+    "På Enkel håndteres HDR automatisk, og Scryer velger bitdybde og innsats.",
   "transcoding.encoder.REMOTE_WORKER": "Ekstern arbeider",
   "transcoding.encoder.IN_SCRYER": "I Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15728,9 +15800,8 @@ const nb: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Velg et kvalitetsforvalg; Scryer velger resten.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Angi kvaliteten fra 1 til 10, og velg HDR, bitdybde, innsats og maskinvare.",
-  "transcoding.levelHelp.EXPERT":
-    "Alt i Middels, pluss koderens egne innstillinger.",
+    "Sett kvaliteten fra 1 til 10, og velg HDR, bitdybde og innsats.",
+  "transcoding.levelHelp.EXPERT": "Skriv ffmpeg-argumentene selv.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Samme som kilden",
@@ -15752,8 +15823,38 @@ const nb: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normal",
   "transcoding.effort.FAST": "Rask (større fil)",
   "transcoding.hardware.PREFER_GPU": "Foretrekk GPU",
-  "transcoding.hardware.GPU_ONLY": "Bare GPU",
+  "transcoding.hardware.GPU_ONLY": "Krev GPU",
   "transcoding.hardware.CPU_ONLY": "Bare CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Lydspor kodes som {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "De opprinnelige lydsporene beholdes, og et stereospor i {{format}} legges til.",
+  "transcoding.expert.argumentsBlank":
+    "Denne er slått på uten argumenter. Skriv inn ffmpeg-argumentene, eller slå den av.",
+  "transcoding.expert.needsPermission":
+    "Ekspert krever tillatelsen {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Angi koderen med -c:v og filtrene med -vf. Andre skrivemåter, som -vcodec eller -filter:v, avvises.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Angi koderen med -c:a og filtrene med -af. Andre skrivemåter, som -acodec eller -filter:a, avvises.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Forkaste endringene i denne profilen?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Ulagrede endringer i denne profilen går tapt.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU-kodere kan ikke skrive Dolby Vision, så med Krev GPU avvises en mediefil med Dolby Vision.",
+  "transcoding.gpu.byContentOnCpu":
+    "Gjelder bare når kodingen kjører på CPU-en, med SVT-AV1 eller x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Bare koding på CPU-en lager 8-bit utdata, så en kilde med mer enn 8 bit kodes på CPU-en.",
+  "transcoding.gpu.eightBitRefused":
+    "Bare koding på CPU-en lager 8-bit utdata, så med Krev GPU avvises en kilde med mer enn 8 bit.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU-kodere kan ikke skrive Dolby Vision, så en mediefil med Dolby Vision kodes på CPU-en.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU-kodere kan ikke skrive Dolby Vision, så med Krev GPU avvises en mediefil med Dolby Vision. Behold HDR, fjern Dolby Vision koder den på en GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "På en GPU er det bare NVIDIA-kodere som bruker innsats.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Konverter hvert spor",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Legg til et stereospor",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -15768,40 +15869,62 @@ const nb: LocaleDictionary = {
     "Original- og foretrukne språk",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psykovisuell",
-  "transcoding.expert.encoder": "Koder",
-  "transcoding.expert.crf": "CRF (konstant kvalitet)",
-  "transcoding.expert.preset": "Forvalg",
   "transcoding.expert.filmGrain": "Filmkorn",
   "transcoding.expert.tune": "Tuning",
-  "transcoding.expert.keyframeInterval": "Nøkkelbildeintervall",
-  "transcoding.expert.pixelFormat": "Pikselformat",
-  "transcoding.expert.toneMap": "Tonekartlegging",
-  "transcoding.expert.scaler": "Skalerer",
-  "transcoding.expert.encoderParams": "Koderparametere",
-  "transcoding.expert.extraArgs": "Ekstra ffmpeg-argumenter",
-  "transcoding.expert.maxBitrateKbps": "Maksimal bithastighet (kbps)",
-  "transcoding.expert.bufferKbits": "Ratebuffer (kbit)",
-  "transcoding.expert.deinterlace": "Avfletting",
-  "transcoding.expert.bitrateKbps": "Bithastighet (kbps)",
-  "transcoding.expert.vbr": "VBR-modus",
-  "transcoding.expert.frameDuration": "Bildevarighet",
-  "transcoding.expert.application": "Bruksområde",
-  "transcoding.expert.downmix": "Nedmiksing",
-  "transcoding.expert.loudness": "Lydstyrke",
-  "transcoding.expert.trackRule": "Sporregel",
   "transcoding.expert.speed": "Hastighet",
   "transcoding.expert.quantizer": "Kvantiserer",
   "transcoding.expert.tiles": "Fliser",
   "transcoding.expert.minKeyframeInterval": "Minste nøkkelbildeintervall",
   "transcoding.expert.maxKeyframeInterval": "Største nøkkelbildeintervall",
   "transcoding.expert.lowLatency": "Lav forsinkelse",
-  "transcoding.expert.encoderDefault": "Koderens standard",
   "transcoding.refusal.audioBitrateNotOffered":
     "Den lydbithastigheten tilbys ikke.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Disse ekspertinnstillingene hører til den andre koderen.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} har en verdi som ikke er tillatt.",
+  "transcoding.refusal.expertArguments":
+    "Disse ffmpeg-argumentene passer ikke til denne profilen. Kontroller at de angir profilens koder.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Argumentene angir {{argument}}, som ikke er denne profilens koder. Angi profilens koder med -c:v.",
+  "transcoding.refusal.expertText":
+    "ffmpeg-argumentene kan ikke leses. Lukk alle anførselstegn, og ikke avslutt med en omvendt skråstrek.",
+  "transcoding.refusal.expertTextNamed":
+    "ffmpeg-argumentene kan ikke leses ved {{argument}}. Lukk alle anførselstegn, og ikke avslutt med en omvendt skråstrek.",
+  "transcoding.refusal.expertTooLong":
+    "ffmpeg-argumentene er for lange. Gjør dem kortere.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Argumentet som begynner med {{argument}}, er for langt. Gjør det kortere.",
+  "transcoding.refusal.expertWord":
+    "Fjern det overflødige ordet. Hvert ord må være et alternativ eller verdien til et, fordi Scryer skriver utdataene selv.",
+  "transcoding.refusal.expertWordNamed":
+    "Fjern {{argument}}. Hvert ord må være et alternativ eller verdien til et, fordi Scryer skriver utdataene selv.",
+  "transcoding.refusal.expertOption":
+    "Fjern alternativet som Scryer setter selv, eller som går utenfor kodingen.",
+  "transcoding.refusal.expertOptionNamed":
+    "Fjern {{argument}}. Scryer setter det selv, eller det går utenfor kodingen.",
+  "transcoding.refusal.expertNoValue":
+    "Et alternativ mangler verdi. Gi det en verdi, eller fjern det.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Gi {{argument}} en verdi, eller fjern det.",
+  "transcoding.refusal.expertSpelling":
+    "Angi koderen med -c:v eller -c:a, og filtrene med -vf eller -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Skriv {{argument}} i godkjent form: -c:v og -vf for video, -c:a og -af for lyd.",
+  "transcoding.refusal.expertSpellingAs": "Skriv det som {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Skriv {{argument}} som {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Bruk én filterkjede, med filtrene skilt med komma.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Fjern det andre {{argument}}. Bruk én filterkjede, med filtrene skilt med komma.",
+  "transcoding.refusal.expertStreams":
+    "Metadataalternativer i lydargumentene må angi lydstrømmer, som i -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} må angi lydstrømmer, som i -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Angi videokoderen med -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Erstatt {{argument}} med en koder. La argumentene være tomme for å beholde strømmen som den er.",
   "transcoding.refusal.formatNotOffered":
     "Det formatet tilbys ikke for denne koderen.",
   "transcoding.refusal.hardwareNotOffered":
@@ -15819,10 +15942,6 @@ const nb: LocaleDictionary = {
     "Denne kvalitetsprofilen finnes ikke lenger.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Lagre denne kvalitetsprofilen før du velger en omkodingsprofil for den.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "En ratebuffer krever en maksimal bithastighet.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Koderen kan ikke holde denne maksimale bithastigheten. x265, libaom-av1 og NVENC holder en med buffer; SVT-AV1 holder en bare uten buffer.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Denne maskinen er for liten til å omkode på. Velg en koder som kjører på en annen maskin.",
   "transcoding.refusal.originalNotChosen":
@@ -15832,6 +15951,10 @@ const nb: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} kan ennå ikke utføres av noen transkoding. Velg en annen verdi, eller tøm feltet.",
   "transcoding.refusal.settingRequired": "{{field}} er påkrevd.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} gjelder ikke for en Remux-profil.",
+  "transcoding.refusal.nothingToEncode":
+    "Denne profilen konverterer ingenting. Slå på videoen, lyden eller begge.",
   "transcoding.refusal.tooManyWindows":
     "En tidsplan kan ha høyst {{max}} tidsvinduer.",
   "transcoding.refusal.unnamedSetting": "En innstilling",
@@ -15877,8 +16000,8 @@ const nb: LocaleDictionary = {
     "Gi denne registreringsstrengen til arbeideren for å koble den til. Den inneholder Scryers koblingsadresse, fingeravtrykket til nøkkelen og et token. Den vises bare nå, virker én gang og utløper hvis den ikke brukes.",
   "transcoding.workers.linkNotListening":
     "Arbeiderkoblingen lytter ikke, så bare tokenet vises. Angi SCRYER_TRANSCODE_LINK_BIND og SCRYER_TRANSCODE_LINK_ADDRESS og start Scryer på nytt for å utstede registreringsstrenger.",
-  "transcoding.workers.connected": "Tilkoblet",
   "transcoding.workers.disconnected": "Ikke tilkoblet",
+  "transcoding.workers.holdsJob": "Holder en jobb",
   "transcoding.workers.tokenExpires": "Tokenet utløper {{time}}",
   "transcoding.workers.lastSeen": "Sist sett {{time}}",
   "transcoding.workers.busy": "Koder",
@@ -15909,7 +16032,6 @@ const nb: LocaleDictionary = {
   "transcoding.workers.scratch": "Midlertidig lagringsplass",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ledig av {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Funnet",
   "transcoding.workers.ffmpegNotFound": "Ikke funnet",
   "transcoding.workers.ffmpegNoRelease": "Ikke noe utgivelsesnummer",
   "transcoding.workers.ffmpegSource.BUNDLED": "Følger med arbeideren",
@@ -15920,7 +16042,6 @@ const nb: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Ukjent kilde",
   "transcoding.workers.encoders": "Kodere",
   "transcoding.workers.hardwareEncoders": "Maskinvarekodere",
-  "transcoding.workers.standing.current": "Oppdatert",
   "transcoding.workers.standing.behind":
     "Oppdatering tilgjengelig: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Oppdatering tilgjengelig",
@@ -16194,13 +16315,16 @@ const nb: LocaleDictionary = {
     "En maskin Scryer når via en SSH-tunnelproxy for å kjøre ffmpeg. Hver vert kjører én koding om gangen, som en arbeider.",
   "transcoding.sshHosts.add": "Legg til SSH-vert",
   "transcoding.sshHosts.edit": "Rediger SSH-vert",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Forkaste endringene i denne SSH-verten?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Ulagrede endringer i denne SSH-verten går tapt.",
   "transcoding.sshHosts.empty": "Ingen SSH-verter lagt til.",
   "transcoding.sshHosts.noProxies":
     "En SSH-vert nås via en SSH-tunnelproxy, og ingen er satt opp ennå.",
   "transcoding.sshHosts.openProxies": "Sett opp proxyer",
   "transcoding.sshHosts.enabledFor": "{{name}} aktivert",
-  "transcoding.sshHosts.through": "Via {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "en proxy som ikke finnes lenger",
+  "transcoding.sshHosts.proxyRemoved": "Proxy fjernet",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxyen denne verten brukte, finnes ikke lenger. Rediger verten og velg en annen.",
   "transcoding.sshHosts.proxyOffHelp":

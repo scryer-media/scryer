@@ -7571,7 +7571,19 @@ const pl: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Transkodowanie nie potrafi odczytać kontenera tego pliku.",
   "transcoding.job.reason.nothingToChange":
-    "Profil kopiuje wideo i wszystkie ścieżki dźwiękowe, a plik jest już w formacie Matroska, więc transkodowanie niczego by nie zmieniło.",
+    "To jest profil Remux, który kopiuje tylko płyty Blu-ray. Plik multimedialny pozostawia bez zmian.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Eksperckie argumenty wideo nie wskazują kodera, który uruchamia transkodowanie. Wskaż koder AV1 lub HEVC za pomocą -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Eksperckie argumenty wideo wskazują {{encoder}}, którego transkodowanie nie uruchamia. Wskaż koder AV1 lub HEVC za pomocą -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Eksperckie argumenty profilu wykraczają poza kodowanie lub nie da się ich odczytać. Popraw je w profilu transkodowania.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Eksperckie kodowanie wideo wymaga długości pliku, a analiza jej nie podała. Przeanalizuj plik ponownie.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Eksperckie kodowanie nie utworzyło wideo AV1 ani HEVC w kontenerze Matroska, więc nie zostało dodane do biblioteki. Oryginał został zachowany.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Eksperckie kodowanie utworzyło {{codec}} w {{container}}, a nie wideo AV1 ani HEVC w kontenerze Matroska, więc nie zostało dodane do biblioteki. Oryginał został zachowany.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Plik ma załączniki, a transkodowanie nie ma jak przenieść ich z tego kontenera.",
   "transcoding.job.reason.settingUnsupported":
@@ -15633,25 +15645,91 @@ const pl: LocaleDictionary = {
     "Transkodowanie działa tylko w tych oknach, według czasu lokalnego tej instancji.",
   "transcoding.settings.windowEnd": "Koniec",
   "transcoding.settings.windowHelp":
-    "Okno, którego koniec nie jest po początku, trwa przez północ; ten sam początek i koniec oznacza cały dzień.",
+    "Okno, którego koniec nie jest po początku, trwa przez północ; ten sam początek i koniec oznacza pełne 24 godziny od początku.",
   "transcoding.settings.windowStart": "Początek",
+  "transcoding.settings.windowStartFor": "Początek okna {{number}}",
+  "transcoding.settings.windowEndFor": "Koniec okna {{number}}",
+  "transcoding.detailsFor": "Szczegóły: {{name}}",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "Audio jest kopiowane bez zmian.",
   "transcoding.profile.deleteHelp":
     "Profil transkodowania zostanie usunięty. Tego nie można cofnąć.",
   "transcoding.profile.deleteTitle": "Usunąć {{name}}?",
-  "transcoding.profile.edit": "Edytuj",
   "transcoding.profile.empty": "Brak profili transkodowania.",
-  "transcoding.profile.intro":
-    "Profil transkodowania określa, jak przekonwertować plik. Wybierz go w profilu jakości, aby go użyć.",
-  "transcoding.profile.mkvNote": "Kodowania są zapisywane jako pliki MKV.",
   "transcoding.profile.new": "Nowy profil",
-  "transcoding.profile.notWholeNumber": "{{field}} musi być liczbą całkowitą.",
   "transcoding.profile.saved": "Zapisano profil transkodowania.",
-  "transcoding.profile.remux":
-    "Remux: wideo i audio są kopiowane bez zmian do pliku Matroska. Nic nie jest ponownie kodowane.",
   "transcoding.profile.video": "Wideo",
   "transcoding.profile.videoCopied": "Wideo jest kopiowane bez zmian.",
+  "transcoding.profile.title": "Profile transkodowania",
+  "transcoding.profile.editTitle": "Edytuj profil transkodowania",
+  "transcoding.profile.usedBy": "Używany przez",
+  "transcoding.profile.rules": "Reguły:",
+  "transcoding.profile.notUsed": "Nieużywany",
+  "transcoding.profile.copiedUnchanged": "Kopiowane bez zmian",
+  "transcoding.profile.customArguments": "Własne argumenty",
+  "transcoding.profile.qualityValue": "Jakość {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Wideo i audio są wyłączone, więc ten profil niczego by nie zmienił. Aby skopiować płytę bez zmian, wybierz Remux.",
+  "transcoding.profile.kind.ENCODE": "Koduj",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Ponownie zakoduj wideo, audio lub oba.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Skopiuj płytę Blu-ray do jednego pliku MKV. Nic nie jest ponownie kodowane, a pozostałe pliki zostają bez zmian.",
+  "transcoding.profile.videoOffHelp": "Wyłączone kopiuje wideo bez zmian.",
+  "transcoding.profile.audioOffHelp":
+    "Wyłączone kopiuje każdą ścieżkę audio bez zmian.",
+  "transcoding.profile.appliesTo": "Dotyczy",
+  "transcoding.profile.blurayDiscs": "Płyty Blu-ray",
+  "transcoding.profile.remuxDiscs": "Kopiowane do jednego MKV",
+  "transcoding.profile.otherFiles": "Każdy inny plik",
+  "transcoding.profile.otherFilesLeft": "Pozostaje bez zmian",
+  "transcoding.profile.discFirst": "Najpierw",
+  "transcoding.profile.discFirstValue":
+    "Główny tytuł jest kopiowany do jednego MKV",
+  "transcoding.profile.discThen": "Potem",
+  "transcoding.profile.discThenEncode": "Kodowane z ustawieniami powyżej",
+  "transcoding.profile.discThenRemux":
+    "Zachowane tak, jak skopiowano, w oryginalnym kodeku",
+  "transcoding.profile.discAlwaysKept": "Zawsze zachowywane",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD i DTS-HD",
+  "transcoding.profile.discLpcm": "Audio LPCM",
+  "transcoding.profile.discLpcmValue": "Zapisywane jako FLAC",
+  "transcoding.field.output": "Wynik",
+  "transcoding.hardware.setByArguments": "Ustalane przez argumenty wideo",
+  "transcoding.help.hardware":
+    "Preferuj GPU koduje na GPU, a na CPU, gdy żaden GPU nie może przyjąć zadania. Wymagaj GPU koduje tylko na GPU.",
+  "transcoding.expert.videoArguments": "Argumenty wideo",
+  "transcoding.expert.audioArguments": "Argumenty audio",
+  "transcoding.expert.commandLine": "Wiersz polecenia",
+  "transcoding.expert.test": "Testuj",
+  "transcoding.expert.testMachine": "Testuj na",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg Scryera",
+  "transcoding.expert.noTestMachine":
+    "Brak maszyny do testu. Włącz ffmpeg Scryera, dodaj host SSH lub połącz proces roboczy.",
+  "transcoding.expert.testPassed":
+    "Sukces na {{machine}}: klatki: {{frames}}, czas: {{seconds}} s",
+  "transcoding.expert.testFailed": "Niepowodzenie na {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Dodaj argumenty wideo lub audio do przetestowania.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Testy działają na razie tylko na zdalnych procesach roboczych.",
+  "transcoding.refusal.testMachineNotFound":
+    "Ten proces roboczy już nie istnieje.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Ten proces roboczy nie jest połączony.",
+  "transcoding.refusal.testMachineTooOld":
+    "Wersja tego procesu roboczego nie obsługuje testów. Zaktualizuj go, aby testować argumenty.",
+  "transcoding.refusal.testMachineBusy":
+    "Ta maszyna wykonuje zadanie transkodowania. Spróbuj ponownie, gdy się zakończy.",
+  "transcoding.refusal.testMachineTesting": "Ta maszyna wykonuje już test.",
+  "transcoding.refusal.testConnectionLost":
+    "Proces roboczy rozłączył się przed zakończeniem testu.",
+  "transcoding.refusal.testNoAnswer":
+    "Proces roboczy nie zgłosił, jak zakończył się test.",
+  "transcoding.refusal.testMachineUnable":
+    "Proces roboczy nie mógł uruchomić testu: jego ffmpeg lub folder roboczy nie nadaje się do użycia.",
+  "transcoding.refusal.testTimedOut": "Test nie zakończył się w limicie czasu.",
   "transcoding.qualityProfile.help":
     "Konwertuj pliki pozyskane przez ten profil jakości za pomocą profilu transkodowania.",
   "transcoding.qualityProfile.noProfiles":
@@ -15800,8 +15878,6 @@ const pl: LocaleDictionary = {
   "transcoding.field.channels": "Kanały",
   "transcoding.field.effort": "Nakład pracy",
   "transcoding.field.encoder": "Koder",
-  "transcoding.field.ffmpegAudio": "Ustawienia audio ffmpeg",
-  "transcoding.field.ffmpegVideo": "Ustawienia wideo ffmpeg",
   "transcoding.field.format": "Format",
   "transcoding.field.hardware": "Sprzęt",
   "transcoding.field.byContent":
@@ -15818,14 +15894,11 @@ const pl: LocaleDictionary = {
     "Większy nakład pracy daje mniejszy plik przy tej samej jakości, ale trwa dłużej.",
   "transcoding.help.byContent":
     "Scryer odróżnia anime i animację od filmów aktorskich i dodaje własne dostrojenie kodera dla takiego obrazu. Jakość, przepływność i szybkość pozostają bez zmian.",
-  "transcoding.help.expertBlank":
-    "Pozostaw pole puste, aby użyć wartości domyślnej kodera.",
   "transcoding.help.qualityScale": "10 to najwyższa jakość i największy plik.",
-  "transcoding.help.audioOpus": "Dźwięk jest kodowany do formatu Opus.",
   "transcoding.help.resolution":
     "Opcja „Jak w źródle” zachowuje oryginalny rozmiar klatki.",
   "transcoding.help.simpleVideo":
-    "Na poziomie „Prosty” HDR jest obsługiwane automatycznie, a Scryer wybiera głębię bitową, nakład pracy i sprzęt.",
+    "Na poziomie Prosty HDR jest obsługiwane automatycznie, a Scryer wybiera głębię bitową i nakład pracy.",
   "transcoding.encoder.REMOTE_WORKER": "Zdalny proces roboczy",
   "transcoding.encoder.IN_SCRYER": "W Scryerze",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15838,9 +15911,8 @@ const pl: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Wybierz preset jakości; resztę wybierze Scryer.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Ustaw jakość od 1 do 10 i wybierz HDR, głębię bitową, nakład pracy i sprzęt.",
-  "transcoding.levelHelp.EXPERT":
-    "Wszystko z poziomu „Średniozaawansowany” oraz własne ustawienia kodera.",
+    "Ustaw jakość od 1 do 10 i wybierz HDR, głębię bitową i nakład pracy.",
+  "transcoding.levelHelp.EXPERT": "Napisz argumenty ffmpeg samodzielnie.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Jak w źródle",
@@ -15862,8 +15934,37 @@ const pl: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normalnie",
   "transcoding.effort.FAST": "Szybko (większy plik)",
   "transcoding.hardware.PREFER_GPU": "Preferuj GPU",
-  "transcoding.hardware.GPU_ONLY": "Tylko GPU",
+  "transcoding.hardware.GPU_ONLY": "Wymagaj GPU",
   "transcoding.hardware.CPU_ONLY": "Tylko CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Ścieżki dźwiękowe są kodowane do formatu {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Oryginalne ścieżki dźwiękowe zostają zachowane i dodawana jest ścieżka stereo w formacie {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Ta część jest włączona bez argumentów. Wpisz jej argumenty ffmpeg albo ją wyłącz.",
+  "transcoding.expert.needsPermission":
+    "Poziom Ekspercki wymaga uprawnienia {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Wskaż koder za pomocą -c:v, a filtry za pomocą -vf. Inne zapisy, takie jak -vcodec lub -filter:v, są odrzucane.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Wskaż koder za pomocą -c:a, a filtry za pomocą -af. Inne zapisy, takie jak -acodec lub -filter:a, są odrzucane.",
+  "transcoding.profile.confirmDiscardTitle": "Odrzucić zmiany w tym profilu?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Niezapisane zmiany w tym profilu zostaną utracone.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Kodery GPU nie potrafią zapisać Dolby Vision, więc przy opcji Wymagaj GPU plik multimedialny z Dolby Vision jest odrzucany.",
+  "transcoding.gpu.byContentOnCpu":
+    "Dotyczy tylko kodowania na CPU, za pomocą SVT-AV1 lub x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Wyjście 8-bitowe daje tylko kodowanie na CPU, więc źródło głębsze niż 8 bitów jest kodowane na CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "Wyjście 8-bitowe daje tylko kodowanie na CPU, więc przy opcji Wymagaj GPU źródło głębsze niż 8 bitów jest odrzucane.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Kodery GPU nie potrafią zapisać Dolby Vision, więc plik multimedialny z Dolby Vision jest kodowany na CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Kodery GPU nie potrafią zapisać Dolby Vision, więc przy opcji Wymagaj GPU plik multimedialny z Dolby Vision jest odrzucany. Opcja Zachowaj HDR, pomiń Dolby Vision koduje go na GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Na GPU nakład pracy uwzględniają tylko kodery NVIDIA.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Konwertuj każdą ścieżkę",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Dodaj ścieżkę stereo",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -15878,27 +15979,8 @@ const pl: LocaleDictionary = {
     "Język oryginalny i preferowane",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psychowizualne",
-  "transcoding.expert.encoder": "Koder",
-  "transcoding.expert.crf": "CRF (stała jakość)",
-  "transcoding.expert.preset": "Preset",
   "transcoding.expert.filmGrain": "Ziarno filmowe",
   "transcoding.expert.tune": "Dostrojenie",
-  "transcoding.expert.keyframeInterval": "Interwał klatek kluczowych",
-  "transcoding.expert.pixelFormat": "Format pikseli",
-  "transcoding.expert.toneMap": "Mapowanie tonów",
-  "transcoding.expert.scaler": "Skaler",
-  "transcoding.expert.encoderParams": "Parametry kodera",
-  "transcoding.expert.extraArgs": "Dodatkowe argumenty ffmpeg",
-  "transcoding.expert.maxBitrateKbps": "Maksymalna przepływność (kb/s)",
-  "transcoding.expert.bufferKbits": "Bufor przepływności (kbit)",
-  "transcoding.expert.deinterlace": "Usuwanie przeplotu",
-  "transcoding.expert.bitrateKbps": "Przepływność (kb/s)",
-  "transcoding.expert.vbr": "Tryb VBR",
-  "transcoding.expert.frameDuration": "Czas trwania ramki",
-  "transcoding.expert.application": "Zastosowanie",
-  "transcoding.expert.downmix": "Downmix",
-  "transcoding.expert.loudness": "Głośność",
-  "transcoding.expert.trackRule": "Reguła ścieżek",
   "transcoding.expert.speed": "Szybkość",
   "transcoding.expert.quantizer": "Kwantyzator",
   "transcoding.expert.tiles": "Kafelki",
@@ -15907,13 +15989,54 @@ const pl: LocaleDictionary = {
   "transcoding.expert.maxKeyframeInterval":
     "Maksymalny interwał klatek kluczowych",
   "transcoding.expert.lowLatency": "Małe opóźnienie",
-  "transcoding.expert.encoderDefault": "Wartość domyślna kodera",
   "transcoding.refusal.audioBitrateNotOffered":
     "Ta przepływność audio nie jest dostępna.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Te ustawienia eksperckie należą do drugiego kodera.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} ma niedozwoloną wartość.",
+  "transcoding.refusal.expertArguments":
+    "Te argumenty ffmpeg nie pasują do tego profilu. Sprawdź, czy wskazują koder profilu.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Argumenty wskazują {{argument}}, który nie jest koderem tego profilu. Wskaż koder profilu za pomocą -c:v.",
+  "transcoding.refusal.expertText":
+    "Nie można odczytać argumentów ffmpeg. Zamknij każdy cudzysłów i nie kończ ukośnikiem wstecznym.",
+  "transcoding.refusal.expertTextNamed":
+    "Nie można odczytać argumentów ffmpeg przy {{argument}}. Zamknij każdy cudzysłów i nie kończ ukośnikiem wstecznym.",
+  "transcoding.refusal.expertTooLong":
+    "Argumenty ffmpeg są za długie. Skróć je.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Argument zaczynający się od {{argument}} jest za długi. Skróć go.",
+  "transcoding.refusal.expertWord":
+    "Usuń zbędne słowo. Każde słowo musi być opcją lub jej wartością, bo Scryer sam zapisuje wyjście.",
+  "transcoding.refusal.expertWordNamed":
+    "Usuń {{argument}}. Każde słowo musi być opcją lub jej wartością, bo Scryer sam zapisuje wyjście.",
+  "transcoding.refusal.expertOption":
+    "Usuń opcję, którą Scryer ustawia sam lub która wykracza poza kodowanie.",
+  "transcoding.refusal.expertOptionNamed":
+    "Usuń {{argument}}. Scryer ustawia tę opcję sam albo wykracza ona poza kodowanie.",
+  "transcoding.refusal.expertNoValue":
+    "Opcja nie ma wartości. Podaj ją albo usuń opcję.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Podaj wartość dla {{argument}} albo usuń tę opcję.",
+  "transcoding.refusal.expertSpelling":
+    "Wskaż koder za pomocą -c:v lub -c:a, a filtry za pomocą -vf lub -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Zapisz {{argument}} w akceptowanej postaci: -c:v i -vf dla wideo, -c:a i -af dla dźwięku.",
+  "transcoding.refusal.expertSpellingAs": "Zapisz to jako {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Zapisz {{argument}} jako {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Użyj jednego łańcucha filtrów, z filtrami rozdzielonymi przecinkami.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Usuń drugie {{argument}}. Użyj jednego łańcucha filtrów, z filtrami rozdzielonymi przecinkami.",
+  "transcoding.refusal.expertStreams":
+    "Opcje metadanych w argumentach audio muszą wskazywać strumienie audio, na przykład -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} musi wskazywać strumienie audio, na przykład -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Wskaż koder wideo za pomocą -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Zastąp {{argument}} koderem. Aby zostawić strumień bez zmian, pozostaw argumenty puste.",
   "transcoding.refusal.formatNotOffered":
     "Ten format nie jest dostępny dla tego kodera.",
   "transcoding.refusal.hardwareNotOffered":
@@ -15931,10 +16054,6 @@ const pl: LocaleDictionary = {
     "Ten profil jakości już nie istnieje.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Zapisz ten profil jakości, zanim wybierzesz dla niego profil transkodowania.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Bufor przepływności wymaga maksymalnej przepływności.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Koder nie może utrzymać tej maksymalnej przepływności. x265, libaom-av1 i NVENC utrzymują ją z buforem; SVT-AV1 utrzymuje ją tylko bez bufora.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Ten komputer jest za mały, aby na nim transkodować. Wybierz koder działający na innym komputerze.",
   "transcoding.refusal.originalNotChosen":
@@ -15944,6 +16063,10 @@ const pl: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} nie może jeszcze zostać wykonane przez żadne transkodowanie. Wybierz inną wartość lub wyczyść pole.",
   "transcoding.refusal.settingRequired": "{{field}} jest wymagane.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} nie dotyczy profilu Remux.",
+  "transcoding.refusal.nothingToEncode":
+    "Ten profil niczego nie konwertuje. Włącz wideo, dźwięk albo oba.",
   "transcoding.refusal.tooManyWindows":
     "Harmonogram może zawierać co najwyżej tyle okien: {{max}}.",
   "transcoding.refusal.unnamedSetting": "Ustawienie",
@@ -15989,8 +16112,8 @@ const pl: LocaleDictionary = {
     "Przekaż ten ciąg rejestracji procesowi roboczemu, aby go połączyć. Zawiera adres łącza Scryera, odcisk jego klucza i token. Jest pokazywany tylko teraz, działa raz i wygasa, jeśli nie zostanie użyty.",
   "transcoding.workers.linkNotListening":
     "Łącze procesów roboczych nie nasłuchuje, więc pokazano tylko token. Ustaw SCRYER_TRANSCODE_LINK_BIND i SCRYER_TRANSCODE_LINK_ADDRESS i uruchom ponownie Scryera, aby wydawać ciągi rejestracji.",
-  "transcoding.workers.connected": "Połączony",
   "transcoding.workers.disconnected": "Niepołączony",
+  "transcoding.workers.holdsJob": "Trzyma zadanie",
   "transcoding.workers.tokenExpires": "Token wygasa {{time}}",
   "transcoding.workers.lastSeen": "Ostatnio widziany {{time}}",
   "transcoding.workers.busy": "Koduje",
@@ -16021,7 +16144,6 @@ const pl: LocaleDictionary = {
   "transcoding.workers.scratch": "Miejsce robocze",
   "transcoding.workers.scratchFreeOfTotal": "wolne: {{free}} z {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Znaleziono",
   "transcoding.workers.ffmpegNotFound": "Nie znaleziono",
   "transcoding.workers.ffmpegNoRelease": "Brak numeru wydania",
   "transcoding.workers.ffmpegSource.BUNDLED": "Dołączony do procesu roboczego",
@@ -16032,7 +16154,6 @@ const pl: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Nieznane źródło",
   "transcoding.workers.encoders": "Kodery",
   "transcoding.workers.hardwareEncoders": "Kodery sprzętowe",
-  "transcoding.workers.standing.current": "Aktualny",
   "transcoding.workers.standing.behind": "Dostępna aktualizacja: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Dostępna aktualizacja",
   "transcoding.workers.standing.refused":
@@ -16305,13 +16426,15 @@ const pl: LocaleDictionary = {
     "Komputer, do którego Scryer łączy się przez proxy tunelu SSH, aby uruchamiać ffmpeg. Każdy host wykonuje jedno kodowanie naraz, jak proces roboczy.",
   "transcoding.sshHosts.add": "Dodaj host SSH",
   "transcoding.sshHosts.edit": "Edytuj host SSH",
+  "transcoding.sshHosts.confirmDiscardTitle": "Odrzucić zmiany tego hosta SSH?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Niezapisane zmiany tego hosta SSH zostaną utracone.",
   "transcoding.sshHosts.empty": "Nie dodano hostów SSH.",
   "transcoding.sshHosts.noProxies":
     "Host SSH jest osiągany przez proxy tunelu SSH, a żadne nie jest jeszcze skonfigurowane.",
   "transcoding.sshHosts.openProxies": "Skonfiguruj proxy",
   "transcoding.sshHosts.enabledFor": "{{name}} włączony",
-  "transcoding.sshHosts.through": "Przez {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "proxy, które już nie istnieje",
+  "transcoding.sshHosts.proxyRemoved": "Proxy usunięte",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxy używane przez ten host już nie istnieje. Edytuj host i wybierz inne.",
   "transcoding.sshHosts.proxyOffHelp":

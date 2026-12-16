@@ -8451,3 +8451,139 @@ async fn migration_0378_counts_earlier_failures_as_dismissed() {
         ]
     );
 }
+
+#[test]
+fn migration_0382_gives_transcode_profiles_a_kind_on_both_engines() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let db = manifest_dir
+        .parent()
+        .expect("crate should live under crates")
+        .join("scryer/src/db");
+    let manifest =
+        std::fs::read_to_string(db.join("migration_manifest.toml")).expect("manifest should load");
+    for (file, expected) in [
+        (
+            "migrations/0382_transcode_profile_kind.sql",
+            [
+                "kind TEXT NOT NULL",
+                "level TEXT,",
+                "expert_json TEXT",
+                "WHEN video_json IS NULL AND audio_json IS NULL",
+            ],
+        ),
+        (
+            "postgres/migrations/0382_transcode_profile_kind.sql",
+            [
+                "ADD COLUMN kind text NOT NULL",
+                "ALTER COLUMN level DROP NOT NULL",
+                "ADD COLUMN expert_json text",
+                "WHERE video_json IS NULL AND audio_json IS NULL",
+            ],
+        ),
+    ] {
+        assert!(manifest.contains(&format!("file = \"{file}\"")), "{file}");
+        let sql = std::fs::read_to_string(db.join(file)).expect("migration should load");
+        for expected in expected {
+            assert!(sql.contains(expected), "{file}: {expected}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn migration_0382_maps_profiles_to_a_kind_and_keeps_the_quality_profiles_choices() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let pool = pool_at_release_0_23_3(&directory, "transcode-profile-kind-0382.db").await;
+    sqlx::raw_sql(RELEASE_0_23_4_MIGRATION)
+        .execute(&pool)
+        .await
+        .expect("0377 should apply");
+    for statement in [
+        "INSERT INTO transcode_profiles
+             (id, name, encoder, level, video_json, audio_json, revision, created_at, updated_at)
+         VALUES ('synthetic-profile', 'Synthetic', 'remote_worker', 'simple', '{}', NULL, 3,
+                 '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z')",
+        "INSERT INTO transcode_profiles
+             (id, name, encoder, level, video_json, audio_json, revision, created_at, updated_at)
+         VALUES ('synthetic-copy', 'Copy', 'remote_worker', 'simple', NULL, NULL, 2,
+                 '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z')",
+        "INSERT INTO quality_profile_transcoding
+             (quality_profile_id, transcode_profile_id, original, updated_at)
+         VALUES ('synthetic-quality', 'synthetic-profile', 'keep', '2026-12-02T00:00:00Z')",
+    ] {
+        sqlx::query(statement)
+            .execute(&pool)
+            .await
+            .expect("seed a profile and its choice");
+    }
+
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0382_transcode_profile_kind.sql"
+    ))
+    .execute(&pool)
+    .await
+    .expect("0382 should apply");
+
+    let profile: (String, String, Option<String>, Option<String>, i64) = sqlx::query_as(
+        "SELECT name, kind, level, expert_json, revision FROM transcode_profiles WHERE id = 'synthetic-profile'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("the profile is kept");
+    assert_eq!(
+        profile,
+        (
+            "Synthetic".to_string(),
+            "encode".to_string(),
+            Some("simple".to_string()),
+            None,
+            3
+        )
+    );
+    // A profile that copied both the video and the audio is a Remux one.
+    let copy: (String, Option<String>, i64) = sqlx::query_as(
+        "SELECT kind, level, revision FROM transcode_profiles WHERE id = 'synthetic-copy'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("the copy profile is kept");
+    assert_eq!(copy, ("remux".to_string(), None, 2));
+    let choice: (String, String) = sqlx::query_as(
+        "SELECT transcode_profile_id, original FROM quality_profile_transcoding
+          WHERE quality_profile_id = 'synthetic-quality'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("the choice is kept");
+    assert_eq!(
+        choice,
+        ("synthetic-profile".to_string(), "keep".to_string())
+    );
+
+    // A Remux profile has no level, and a choice still names a real profile.
+    sqlx::query(
+        "INSERT INTO transcode_profiles
+             (id, name, kind, encoder, level, revision, created_at, updated_at)
+         VALUES ('synthetic-remux', 'Remux', 'remux', 'remote_worker', NULL, 1,
+                 '2026-12-03T00:00:00Z', '2026-12-03T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .expect("a profile without a level");
+    let missing = sqlx::query(
+        "INSERT INTO quality_profile_transcoding
+             (quality_profile_id, transcode_profile_id, original, updated_at)
+         VALUES ('other-quality', 'no-such-profile', 'keep', '2026-12-03T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await;
+    assert!(missing.is_err(), "the reference is still enforced");
+    let duplicate = sqlx::query(
+        "INSERT INTO transcode_profiles
+             (id, name, kind, encoder, level, revision, created_at, updated_at)
+         VALUES ('synthetic-other', 'SYNTHETIC', 'encode', 'remote_worker', 'simple', 1,
+                 '2026-12-03T00:00:00Z', '2026-12-03T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await;
+    assert!(duplicate.is_err(), "names stay unique ignoring case");
+}

@@ -51,7 +51,8 @@ export function SettingsTranscodingContainer() {
     APP_PERMISSIONS.manageCatalogSettings,
   ]);
   // SSH hosts are reached through proxy configurations, which only system
-  // administrators can read; installing Scryer's ffmpeg is theirs too.
+  // administrators can read; installing Scryer's ffmpeg and writing Expert
+  // ffmpeg arguments are theirs too.
   const canManageSystem = hasAnyAppPermission(user, [
     APP_PERMISSIONS.manageSystemSettings,
   ]);
@@ -98,9 +99,12 @@ export function SettingsTranscodingContainer() {
         activeSection={section}
       />
       {section === "profiles" ? (
-        <TranscodeProfilesPane canManage={canManage} />
+        <TranscodeProfilesPane
+          canManage={canManage}
+          canManageSystem={canManageSystem}
+        />
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-4 text-sm">
           <TranscodingSettingsPane canManage={canManage} />
           <TranscodeWorkersPanel canManage={canManage} />
           {canManageSystem ? <TranscodeManagedFfmpegPanel /> : null}

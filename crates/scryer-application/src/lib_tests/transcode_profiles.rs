@@ -305,3 +305,98 @@ async fn a_choice_for_an_unsaved_built_in_quality_profile_is_refused() {
         "saving the quality profile again keeps the choice"
     );
 }
+
+#[tokio::test]
+async fn a_transcode_profile_is_used_by_the_quality_profiles_that_choose_it() {
+    let (app, admin) = bootstrap();
+    save_default_quality_profile(&app, &admin).await;
+    let archive = app
+        .create_transcode_profile(&admin, draft("Archive"))
+        .await
+        .expect("created");
+    let unused = app
+        .create_transcode_profile(&admin, draft("Unused"))
+        .await
+        .expect("created");
+    app.set_quality_profile_transcoding(
+        &admin,
+        crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID,
+        Some((archive.id.clone(), Some(TranscodeOriginal::Keep))),
+    )
+    .await
+    .expect("stored");
+
+    let usage = app
+        .transcode_profile_usage(&admin, &[archive.clone(), unused.clone()])
+        .await
+        .expect("usage");
+    let default_profile = crate::builtin_default_quality_profile();
+    assert_eq!(
+        usage[&archive.id].quality_profiles,
+        vec![crate::transcode_profiles::TranscodeProfileUser {
+            id: default_profile.id,
+            name: default_profile.name,
+        }]
+    );
+    assert!(usage[&unused.id].quality_profiles.is_empty());
+
+    assert!(
+        app.transcode_profile_usage(&without_catalog_settings(), &[archive])
+            .await
+            .is_err(),
+        "needs catalog settings"
+    );
+}
+
+#[tokio::test]
+async fn expert_arguments_take_the_system_settings_permission() {
+    let (app, admin) = bootstrap();
+    let mut catalog_only = test_admin_user();
+    catalog_only.authorization.app =
+        AppPermissionMask::from_permissions([AppPermission::ManageCatalogSettings]);
+    let expert = || {
+        crate::transcode_profiles::tests::expert_arguments_draft(
+            Some("-c:v libsvtav1 -crf 28"),
+            None,
+        )
+    };
+
+    let error = app
+        .create_transcode_profile(&catalog_only, expert())
+        .await
+        .expect_err("catalog settings alone may not write Expert");
+    assert_eq!(error.reason(), Some(refusal::EXPERT_NOT_PERMITTED));
+    let created = app
+        .create_transcode_profile(&admin, expert())
+        .await
+        .expect("an administrator writes Expert");
+
+    let mut renamed = expert();
+    renamed.name = "Renamed".to_string();
+    let error = app
+        .update_transcode_profile(&catalog_only, &created.id, renamed)
+        .await
+        .expect_err("still Expert");
+    assert_eq!(error.reason(), Some(refusal::EXPERT_NOT_PERMITTED));
+
+    // Lowering it to Simple, then deleting it, takes catalog settings only.
+    let lowered = app
+        .update_transcode_profile(&catalog_only, &created.id, draft("Expert"))
+        .await
+        .expect("lowered");
+    assert_eq!(
+        lowered.level,
+        Some(crate::transcode_profiles::TranscodeLevel::Simple)
+    );
+    let second = app
+        .create_transcode_profile(&admin, {
+            let mut second = expert();
+            second.name = "Second".to_string();
+            second
+        })
+        .await
+        .expect("created");
+    app.delete_transcode_profile(&catalog_only, &second.id)
+        .await
+        .expect("deleting takes catalog settings only");
+}

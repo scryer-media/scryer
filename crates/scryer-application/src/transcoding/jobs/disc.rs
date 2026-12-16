@@ -158,9 +158,10 @@ pub fn dolby_vision_needs_copy(profile: &crate::transcode_profiles::TranscodePro
 /// Whether `profile` would lose a Dolby Vision title's Dolby Vision: it
 /// converts the audio and copies the video ([`dolby_vision_needs_copy`]),
 /// it keeps Dolby Vision and encodes the video with settings that rule out
-/// every encoder that writes it, or an Expert profile's arguments encode the
-/// video. A profile that drops Dolby Vision on
-/// purpose, or copies everything, loses nothing it was asked to keep.
+/// every encoder that writes it or that scale the picture down, which drops
+/// it, or an Expert profile's arguments encode the video. A profile that
+/// drops Dolby Vision on purpose, or copies everything, loses nothing it was
+/// asked to keep.
 pub fn dolby_vision_lost_by(profile: &crate::transcode_profiles::TranscodeProfile) -> bool {
     // An Expert profile's video arguments make no Dolby Vision; a profile
     // whose arguments the guard refuses is held rather than guessed at.
@@ -172,7 +173,8 @@ pub fn dolby_vision_lost_by(profile: &crate::transcode_profiles::TranscodeProfil
     dolby_vision_needs_copy(profile)
         || profile.video.as_ref().is_some_and(|video| {
             super::plan::keeps_dolby_vision(video.hdr)
-                && super::plan::dolby_vision_ruled_out_by(video).is_some()
+                && (super::plan::dolby_vision_ruled_out_by(video).is_some()
+                    || super::plan::scales_a_disc(video.resolution))
         })
 }
 

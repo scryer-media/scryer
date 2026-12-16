@@ -7278,7 +7278,19 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "转码无法读取此文件的容器。",
   "transcoding.job.reason.nothingToChange":
-    "该配置复制视频和所有音轨，且文件已是 Matroska，因此转码不会带来任何变化。",
+    "这是重新封装配置，只复制蓝光光盘，不会改动媒体文件。",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "专家视频参数未指定转码可运行的编码器。请用 -c:v 指定 AV1 或 HEVC 编码器。",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "专家视频参数指定的 {{encoder}} 不是转码可运行的编码器。请用 -c:v 指定 AV1 或 HEVC 编码器。",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "配置的专家参数超出了编码范围，或无法读取。请在转码配置中更正。",
+  "transcoding.job.reason.expertDurationUnknown":
+    "专家视频编码需要文件时长，但分析未给出。请重新分析该文件。",
+  "transcoding.job.reason.expertOutputFormat":
+    "专家编码的结果不是 Matroska 中的 AV1 或 HEVC 视频，因此未加入媒体库。已保留原文件。",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "专家编码生成的是 {{container}} 中的 {{codec}}，而不是 Matroska 中的 AV1 或 HEVC 视频，因此未加入媒体库。已保留原文件。",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "该文件含有附件，而转码无法从此容器中带出这些附件。",
   "transcoding.job.reason.settingUnsupported":
@@ -13938,24 +13950,81 @@ const zh_CN: LocaleDictionary = {
     "转码只在这些时段内运行，按此实例的本地时间计算。",
   "transcoding.settings.windowEnd": "结束",
   "transcoding.settings.windowHelp":
-    "结束时间不晚于开始时间的时段会跨过午夜；开始和结束相同表示全天。",
+    "结束时间不晚于开始时间的时段会跨过午夜；开始和结束相同表示从开始起整整 24 小时。",
   "transcoding.settings.windowStart": "开始",
+  "transcoding.settings.windowStartFor": "时段 {{number}} 的开始",
+  "transcoding.settings.windowEndFor": "时段 {{number}} 的结束",
+  "transcoding.detailsFor": "{{name}} 的详细信息",
   "transcoding.profile.audio": "音频",
   "transcoding.profile.audioCopied": "音频按原样复制。",
   "transcoding.profile.deleteHelp": "将删除此转码配置。此操作无法撤销。",
   "transcoding.profile.deleteTitle": "删除 {{name}}？",
-  "transcoding.profile.edit": "编辑",
   "transcoding.profile.empty": "还没有转码配置。",
-  "transcoding.profile.intro":
-    "转码配置说明如何转换文件。在质量配置中选择它即可使用。",
-  "transcoding.profile.mkvNote": "编码结果写入为 MKV 文件。",
   "transcoding.profile.new": "新建配置",
-  "transcoding.profile.notWholeNumber": "{{field}} 必须是整数。",
   "transcoding.profile.saved": "转码配置已保存。",
-  "transcoding.profile.remux":
-    "重新封装：视频和音频都会原样复制到 Matroska 文件中，不会重新编码。",
   "transcoding.profile.video": "视频",
   "transcoding.profile.videoCopied": "视频按原样复制。",
+  "transcoding.profile.title": "转码配置",
+  "transcoding.profile.editTitle": "编辑转码配置",
+  "transcoding.profile.usedBy": "使用者",
+  "transcoding.profile.rules": "规则：",
+  "transcoding.profile.notUsed": "未使用",
+  "transcoding.profile.copiedUnchanged": "原样复制",
+  "transcoding.profile.customArguments": "自定义参数",
+  "transcoding.profile.qualityValue": "质量 {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "视频和音频都已关闭，此配置不会做任何改变。要原样复制光盘，请选择重新封装。",
+  "transcoding.profile.kind.ENCODE": "编码",
+  "transcoding.profile.kind.REMUX": "重新封装",
+  "transcoding.profile.kindHelp.ENCODE": "重新编码视频、音频或两者。",
+  "transcoding.profile.kindHelp.REMUX":
+    "将蓝光光盘复制为一个 MKV 文件。不会重新编码，其他文件保持不动。",
+  "transcoding.profile.videoOffHelp": "关闭时视频原样复制。",
+  "transcoding.profile.audioOffHelp": "关闭时每条音轨原样复制。",
+  "transcoding.profile.appliesTo": "适用于",
+  "transcoding.profile.blurayDiscs": "蓝光光盘",
+  "transcoding.profile.remuxDiscs": "复制为一个 MKV",
+  "transcoding.profile.otherFiles": "其他所有文件",
+  "transcoding.profile.otherFilesLeft": "保持原样",
+  "transcoding.profile.discFirst": "首先",
+  "transcoding.profile.discFirstValue": "主标题复制为一个 MKV",
+  "transcoding.profile.discThen": "然后",
+  "transcoding.profile.discThenEncode": "按上面的设置编码",
+  "transcoding.profile.discThenRemux": "保持复制时的样子，使用原始编解码器",
+  "transcoding.profile.discAlwaysKept": "始终保留",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision、TrueHD 和 DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM 音频",
+  "transcoding.profile.discLpcmValue": "存储为 FLAC",
+  "transcoding.field.output": "输出",
+  "transcoding.hardware.setByArguments": "由视频参数决定",
+  "transcoding.help.hardware":
+    "优先使用 GPU 会在 GPU 上编码，没有 GPU 能接手任务时改用 CPU。必须使用 GPU 只在 GPU 上编码。",
+  "transcoding.expert.videoArguments": "视频参数",
+  "transcoding.expert.audioArguments": "音频参数",
+  "transcoding.expert.commandLine": "命令行",
+  "transcoding.expert.test": "测试",
+  "transcoding.expert.testMachine": "测试机器",
+  "transcoding.expert.scryerFfmpeg": "Scryer 的 ffmpeg",
+  "transcoding.expert.noTestMachine":
+    "没有可用于测试的机器。请开启 Scryer 的 ffmpeg、添加 SSH 主机或连接工作节点。",
+  "transcoding.expert.testPassed":
+    "在 {{machine}} 上通过：{{seconds}} 秒处理 {{frames}} 帧",
+  "transcoding.expert.testFailed": "在 {{machine}} 上失败",
+  "transcoding.refusal.testNothingToTest": "请添加要测试的视频或音频参数。",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "目前只能在远程工作节点上运行测试。",
+  "transcoding.refusal.testMachineNotFound": "该工作节点已不存在。",
+  "transcoding.refusal.testMachineNotConnected": "该工作节点未连接。",
+  "transcoding.refusal.testMachineTooOld":
+    "该工作节点的版本无法运行测试。请更新后再测试参数。",
+  "transcoding.refusal.testMachineBusy":
+    "该机器正在运行转码任务。请在任务完成后重试。",
+  "transcoding.refusal.testMachineTesting": "该机器已在运行另一项测试。",
+  "transcoding.refusal.testConnectionLost": "测试完成前工作节点已断开连接。",
+  "transcoding.refusal.testNoAnswer": "工作节点未报告测试的结束情况。",
+  "transcoding.refusal.testMachineUnable":
+    "工作节点无法运行测试：其 ffmpeg 或临时文件夹不可用。",
+  "transcoding.refusal.testTimedOut": "测试未在时间限制内完成。",
   "transcoding.qualityProfile.help": "用转码配置转换此质量配置获取的文件。",
   "transcoding.qualityProfile.noProfiles":
     "还没有转码配置。请在“自动化”的“转码”中创建。",
@@ -14091,8 +14160,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.field.channels": "声道",
   "transcoding.field.effort": "编码强度",
   "transcoding.field.encoder": "编码器",
-  "transcoding.field.ffmpegAudio": "ffmpeg 音频设置",
-  "transcoding.field.ffmpegVideo": "ffmpeg 视频设置",
   "transcoding.field.format": "格式",
   "transcoding.field.hardware": "硬件",
   "transcoding.field.byContent": "按内容类型选择编码器设置",
@@ -14107,12 +14174,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.help.effort": "强度越高，同等质量下文件越小，但耗时越长。",
   "transcoding.help.byContent":
     "Scryer 会区分动漫、动画与真人内容，并加入编码器为该类画面提供的调校。质量、码率和速度保持你的设置不变。",
-  "transcoding.help.expertBlank": "字段留空即使用编码器的默认值。",
   "transcoding.help.qualityScale": "10 为最高质量，文件也最大。",
-  "transcoding.help.audioOpus": "音频编码为 Opus。",
   "transcoding.help.resolution": "“与来源相同”会保留原始画面尺寸。",
   "transcoding.help.simpleVideo":
-    "在“简单”级别下，HDR 自动处理，位深、编码强度和硬件由 Scryer 选择。",
+    "在简单级别，HDR 会自动处理，位深和编码强度由 Scryer 选择。",
   "transcoding.encoder.REMOTE_WORKER": "远程工作节点",
   "transcoding.encoder.IN_SCRYER": "在 Scryer 中",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -14123,9 +14188,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.level.EXPERT": "专家",
   "transcoding.levelHelp.SIMPLE": "选择一个质量预设，其余由 Scryer 决定。",
   "transcoding.levelHelp.INTERMEDIATE":
-    "将质量设为 1 到 10，并选择 HDR、位深、编码强度和硬件。",
-  "transcoding.levelHelp.EXPERT":
-    "包含中级的全部内容，并可设置编码器自身的参数。",
+    "将质量设为 1 到 10，并选择 HDR、位深和编码强度。",
+  "transcoding.levelHelp.EXPERT": "自行编写 ffmpeg 参数。",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "与来源相同",
@@ -14147,8 +14211,35 @@ const zh_CN: LocaleDictionary = {
   "transcoding.effort.NORMAL": "普通",
   "transcoding.effort.FAST": "快（文件较大）",
   "transcoding.hardware.PREFER_GPU": "优先使用 GPU",
-  "transcoding.hardware.GPU_ONLY": "仅 GPU",
+  "transcoding.hardware.GPU_ONLY": "必须使用 GPU",
   "transcoding.hardware.CPU_ONLY": "仅 CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK": "音轨编码为 {{format}}。",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "保留原始音轨，并添加一条 {{format}} 立体声音轨。",
+  "transcoding.expert.argumentsBlank":
+    "已开启但没有参数。请输入 ffmpeg 参数，或将其关闭。",
+  "transcoding.expert.needsPermission": "专家模式需要“{{permission}}”权限。",
+  "transcoding.expert.videoArgumentsHelp":
+    "请用 -c:v 指定编码器，用 -vf 指定滤镜。其他写法（如 -vcodec 或 -filter:v）会被拒绝。",
+  "transcoding.expert.audioArgumentsHelp":
+    "请用 -c:a 指定编码器，用 -af 指定滤镜。其他写法（如 -acodec 或 -filter:a）会被拒绝。",
+  "transcoding.profile.confirmDiscardTitle": "放弃对此配置的更改？",
+  "transcoding.profile.confirmDiscardDescription":
+    "您对此配置未保存的更改将会遗失。",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU 编码器无法写入 Dolby Vision，因此选择“必须使用 GPU”时，带 Dolby Vision 的媒体文件会被拒绝。",
+  "transcoding.gpu.byContentOnCpu":
+    "仅在使用 SVT-AV1 或 x265 于 CPU 上编码时生效。",
+  "transcoding.gpu.eightBitOnCpu":
+    "只有 CPU 编码能输出 8 位，因此高于 8 位的来源会在 CPU 上编码。",
+  "transcoding.gpu.eightBitRefused":
+    "只有 CPU 编码能输出 8 位，因此选择“必须使用 GPU”时，高于 8 位的来源会被拒绝。",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU 编码器无法写入 Dolby Vision，因此带 Dolby Vision 的媒体文件会在 CPU 上编码。",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU 编码器无法写入 Dolby Vision，因此选择“必须使用 GPU”时，带 Dolby Vision 的媒体文件会被拒绝。选择“保留 HDR，移除 Dolby Vision”即可在 GPU 上编码。",
+  "transcoding.gpu.effortNvencOnly":
+    "在 GPU 上，只有 NVIDIA 编码器会使用编码强度。",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "转换每条音轨",
   "transcoding.audioAction.ADD_STEREO_TRACK": "添加立体声音轨",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -14162,38 +14253,58 @@ const zh_CN: LocaleDictionary = {
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "原始语言和首选语言",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "心理视觉",
-  "transcoding.expert.encoder": "编码器",
-  "transcoding.expert.crf": "CRF（恒定质量）",
-  "transcoding.expert.preset": "预设",
   "transcoding.expert.filmGrain": "胶片颗粒",
   "transcoding.expert.tune": "调校",
-  "transcoding.expert.keyframeInterval": "关键帧间隔",
-  "transcoding.expert.pixelFormat": "像素格式",
-  "transcoding.expert.toneMap": "色调映射",
-  "transcoding.expert.scaler": "缩放器",
-  "transcoding.expert.encoderParams": "编码器参数",
-  "transcoding.expert.extraArgs": "额外 ffmpeg 参数",
-  "transcoding.expert.maxBitrateKbps": "最大码率（kbps）",
-  "transcoding.expert.bufferKbits": "码率缓冲区（kbit）",
-  "transcoding.expert.deinterlace": "去隔行",
-  "transcoding.expert.bitrateKbps": "码率（kbps）",
-  "transcoding.expert.vbr": "VBR 模式",
-  "transcoding.expert.frameDuration": "帧时长",
-  "transcoding.expert.application": "应用类型",
-  "transcoding.expert.downmix": "缩混",
-  "transcoding.expert.loudness": "响度",
-  "transcoding.expert.trackRule": "音轨规则",
   "transcoding.expert.speed": "速度",
   "transcoding.expert.quantizer": "量化值",
   "transcoding.expert.tiles": "分块",
   "transcoding.expert.minKeyframeInterval": "最小关键帧间隔",
   "transcoding.expert.maxKeyframeInterval": "最大关键帧间隔",
   "transcoding.expert.lowLatency": "低延迟",
-  "transcoding.expert.encoderDefault": "编码器默认值",
   "transcoding.refusal.audioBitrateNotOffered": "不提供该音频码率。",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "这些专家设置属于另一个编码器。",
   "transcoding.refusal.expertValueInvalid": "{{field}} 的值不被允许。",
+  "transcoding.refusal.expertArguments":
+    "这些 ffmpeg 参数不适合此配置文件。请确认它们指定了配置文件的编码器。",
+  "transcoding.refusal.expertArgumentsNamed":
+    "参数指定的 {{argument}} 不是此配置文件的编码器。请用 -c:v 指定配置文件的编码器。",
+  "transcoding.refusal.expertText":
+    "无法读取 ffmpeg 参数。请闭合所有引号，且不要以反斜杠结尾。",
+  "transcoding.refusal.expertTextNamed":
+    "无法在 {{argument}} 处读取 ffmpeg 参数。请闭合所有引号，且不要以反斜杠结尾。",
+  "transcoding.refusal.expertTooLong": "ffmpeg 参数过长。请缩短。",
+  "transcoding.refusal.expertTooLongNamed":
+    "以 {{argument}} 开头的参数过长。请缩短。",
+  "transcoding.refusal.expertWord":
+    "请删除多余的词。输出由 Scryer 自行写入，因此每个词都必须是选项或选项的值。",
+  "transcoding.refusal.expertWordNamed":
+    "请删除 {{argument}}。输出由 Scryer 自行写入，因此每个词都必须是选项或选项的值。",
+  "transcoding.refusal.expertOption":
+    "请删除由 Scryer 自行设置或超出编码范围的选项。",
+  "transcoding.refusal.expertOptionNamed":
+    "请删除 {{argument}}。它由 Scryer 自行设置，或超出了编码范围。",
+  "transcoding.refusal.expertNoValue": "有选项缺少值。请为其指定值或将其删除。",
+  "transcoding.refusal.expertNoValueNamed":
+    "请为 {{argument}} 指定值，或将其删除。",
+  "transcoding.refusal.expertSpelling":
+    "请用 -c:v 或 -c:a 指定编码器，用 -vf 或 -af 指定滤镜。",
+  "transcoding.refusal.expertSpellingNamed":
+    "请按接受的形式书写 {{argument}}：视频用 -c:v 和 -vf，音频用 -c:a 和 -af。",
+  "transcoding.refusal.expertSpellingAs": "请写成 {{accepted}}。",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "请将 {{argument}} 写成 {{accepted}}。",
+  "transcoding.refusal.expertFilters":
+    "请只使用一条滤镜链，滤镜之间用逗号分隔。",
+  "transcoding.refusal.expertFiltersNamed":
+    "请删除第二个 {{argument}}。请只使用一条滤镜链，滤镜之间用逗号分隔。",
+  "transcoding.refusal.expertStreams":
+    "音频参数中的元数据选项必须指定音频流，例如 -metadata:s:a。",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} 必须指定音频流，例如 -metadata:s:a。",
+  "transcoding.refusal.expertEncoder": "请用 -c:v 指定视频编码器。",
+  "transcoding.refusal.expertEncoderNamed":
+    "请将 {{argument}} 替换为编码器。要保持流不变，请将参数留空。",
   "transcoding.refusal.formatNotOffered": "该编码器不提供此格式。",
   "transcoding.refusal.hardwareNotOffered": "该编码器不提供此硬件选项。",
   "transcoding.refusal.nameRequired": "请输入名称。",
@@ -14206,9 +14317,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotFound": "此质量配置已不存在。",
   "transcoding.refusal.qualityProfileNotSaved":
     "请先保存此质量配置，再为它选择转码配置。",
-  "transcoding.refusal.bufferWithoutRateCap": "码率缓冲区需要设置最大码率。",
-  "transcoding.refusal.rateCapNotHonoured":
-    "该编码器无法遵守此最大码率。x265、libaom-av1 和 NVENC 需配合缓冲区遵守；SVT-AV1 仅在不设缓冲区时遵守。",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "此机器太小，无法在其上转码。请选择在其他机器上运行的编码器。",
   "transcoding.refusal.originalNotChosen": "请选择保留还是删除原始文件。",
@@ -14216,6 +14324,9 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "目前还没有转码能执行 {{field}}。请选择其他值或将其清空。",
   "transcoding.refusal.settingRequired": "{{field}} 为必填项。",
+  "transcoding.refusal.settingNotForKind": "{{field}} 不适用于重新封装配置。",
+  "transcoding.refusal.nothingToEncode":
+    "此配置不转换任何内容。请开启视频、音频或两者。",
   "transcoding.refusal.tooManyWindows": "时间表最多可包含 {{max}} 个时段。",
   "transcoding.refusal.unnamedSetting": "某项设置",
   "transcoding.refusal.windowTimeInvalid":
@@ -14255,8 +14366,8 @@ const zh_CN: LocaleDictionary = {
     "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
   "transcoding.workers.linkNotListening":
     "工作节点链接未在监听，因此只显示令牌。设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer 后即可签发注册字符串。",
-  "transcoding.workers.connected": "已连接",
   "transcoding.workers.disconnected": "未连接",
+  "transcoding.workers.holdsJob": "仍占用一个任务",
   "transcoding.workers.tokenExpires": "令牌过期时间：{{time}}",
   "transcoding.workers.lastSeen": "最后在线：{{time}}",
   "transcoding.workers.busy": "编码中",
@@ -14286,7 +14397,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.scratch": "临时工作空间",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中可用 {{free}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "已找到",
   "transcoding.workers.ffmpegNotFound": "未找到",
   "transcoding.workers.ffmpegNoRelease": "无版本号",
   "transcoding.workers.ffmpegSource.BUNDLED": "随工作节点提供",
@@ -14296,7 +14406,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "来源未知",
   "transcoding.workers.encoders": "编码器",
   "transcoding.workers.hardwareEncoders": "硬件编码器",
-  "transcoding.workers.standing.current": "已是最新",
   "transcoding.workers.standing.behind": "有可用更新：{{version}}",
   "transcoding.workers.standing.behindUnknown": "有可用更新",
   "transcoding.workers.standing.refused": "版本过旧，无法连接；请更新",
@@ -14543,13 +14652,15 @@ const zh_CN: LocaleDictionary = {
     "Scryer 通过 SSH 隧道代理连接并在其上运行 ffmpeg 的机器。与工作节点一样，每台主机一次只运行一个编码任务。",
   "transcoding.sshHosts.add": "添加 SSH 主机",
   "transcoding.sshHosts.edit": "编辑 SSH 主机",
+  "transcoding.sshHosts.confirmDiscardTitle": "放弃对此 SSH 主机的更改？",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "对此 SSH 主机未保存的更改将会丢失。",
   "transcoding.sshHosts.empty": "尚未添加 SSH 主机。",
   "transcoding.sshHosts.noProxies":
     "SSH 主机通过 SSH 隧道代理连接，但尚未设置任何此类代理。",
   "transcoding.sshHosts.openProxies": "设置代理",
   "transcoding.sshHosts.enabledFor": "启用 {{name}}",
-  "transcoding.sshHosts.through": "经由 {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "一个已不存在的代理",
+  "transcoding.sshHosts.proxyRemoved": "代理已删除",
   "transcoding.sshHosts.proxyMissingHelp":
     "此主机使用的代理已不存在。请编辑主机并选择其他代理。",
   "transcoding.sshHosts.proxyOffHelp":

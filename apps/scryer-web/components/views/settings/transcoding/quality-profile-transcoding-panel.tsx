@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TranscodeSectionCard } from "@/components/views/settings/transcoding/transcode-section-card";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
@@ -17,18 +18,22 @@ import {
   setQualityProfileTranscodingMutation,
   type QualityProfileTranscoding,
   type TranscodeOriginal,
+  type TranscodeProfile,
 } from "@/lib/graphql/transcoding";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import { APP_PERMISSIONS, hasAnyAppPermission } from "@/lib/utils/permissions";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
+import { transcodeProfileOptionLabel } from "@/lib/utils/transcode-profile-form";
 
 const NO_PROFILE = "NONE";
 const ORIGINALS: readonly TranscodeOriginal[] = ["KEEP", "DELETE"];
 const PANEL_ID = "settings-quality-profile-transcoding";
 
+type ProfileOption = Pick<TranscodeProfile, "id" | "name" | "kind">;
+
 type ChoicesResult = {
-  transcodeProfiles?: { id: string; name: string }[] | null;
+  transcodeProfiles?: ProfileOption[] | null;
   qualityProfileTranscodings?: QualityProfileTranscoding[] | null;
 };
 
@@ -43,10 +48,8 @@ type SetResult = {
  */
 export function QualityProfileTranscodingPanel({
   qualityProfileId,
-  className,
 }: {
   qualityProfileId: string;
-  className?: string;
 }) {
   const available = useTranscodingAvailable();
   const { user } = useAuth();
@@ -58,7 +61,6 @@ export function QualityProfileTranscodingPanel({
     <QualityProfileTranscodingChoice
       qualityProfileId={qualityProfileId}
       canManage={canManage}
-      className={className}
     />
   );
 }
@@ -66,16 +68,14 @@ export function QualityProfileTranscodingPanel({
 function QualityProfileTranscodingChoice({
   qualityProfileId,
   canManage,
-  className,
 }: {
   qualityProfileId: string;
   canManage: boolean;
-  className?: string;
 }) {
   const t = useTranslate();
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
-  const [profiles, setProfiles] = useState<{ id: string; name: string }[]>([]);
+  const [profiles, setProfiles] = useState<ProfileOption[]>([]);
   const [choice, setChoice] = useState<QualityProfileTranscoding | null>(null);
   // A transcode profile picked before keep or delete is chosen. It is saved
   // with the operator's choice: there is no default.
@@ -154,6 +154,8 @@ function QualityProfileTranscodingChoice({
   const profileId = pendingProfileId ?? choice?.transcodeProfileId ?? null;
   const selected = profileId ?? NO_PROFILE;
   const original = pendingProfileId ? null : (choice?.original ?? null);
+  const pickedRemux =
+    profiles.find((profile) => profile.id === profileId)?.kind === "REMUX";
 
   const pickProfile = (value: string) => {
     if (value === NO_PROFILE) {
@@ -171,19 +173,17 @@ function QualityProfileTranscodingChoice({
   };
 
   return (
-    <section id={PANEL_ID} className={className}>
-      <div className="space-y-4">
-        <div className="space-y-1">
-          <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-foreground">
-            {t("transcoding.title")}
-            <Badge id={`${PANEL_ID}-beta`} tone="warning">
-              {t("settings.pluginBeta")}
-            </Badge>
-          </h3>
-          <p className="max-w-[640px] text-xs text-muted-foreground">
-            {t("transcoding.qualityProfile.help")}
-          </p>
-        </div>
+    <TranscodeSectionCard
+      id={PANEL_ID}
+      title={t("transcoding.title")}
+      help={t("transcoding.qualityProfile.help")}
+      aside={
+        <Badge id={`${PANEL_ID}-beta`} tone="warning">
+          {t("settings.pluginBeta")}
+        </Badge>
+      }
+    >
+      <div className="p-4 sm:p-5">
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoadingMark className="h-4 w-4" />
@@ -216,7 +216,7 @@ function QualityProfileTranscodingChoice({
                       id={`${PANEL_ID}-profile-option-${profile.id}`}
                       value={profile.id}
                     >
-                      {profile.name}
+                      {transcodeProfileOptionLabel(profile, t)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -224,6 +224,13 @@ function QualityProfileTranscodingChoice({
               {profiles.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                   {t("transcoding.qualityProfile.noProfiles")}
+                </p>
+              ) : pickedRemux ? (
+                <p
+                  id={`${PANEL_ID}-profile-remux-help`}
+                  className="text-xs text-muted-foreground"
+                >
+                  {t("transcoding.profile.kindHelp.REMUX")}
                 </p>
               ) : null}
             </div>
@@ -266,6 +273,6 @@ function QualityProfileTranscodingChoice({
           </div>
         )}
       </div>
-    </section>
+    </TranscodeSectionCard>
   );
 }

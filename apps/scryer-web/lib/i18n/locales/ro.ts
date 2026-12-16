@@ -7641,7 +7641,19 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Transcodarea nu poate citi containerul acestui fișier.",
   "transcoding.job.reason.nothingToChange":
-    "Profilul copiază video-ul și toate pistele audio, iar fișierul este deja Matroska, așa că transcodarea nu ar schimba nimic.",
+    "Acesta este un profil Remux, care copiază doar discuri Blu-ray. Lasă un fișier media neschimbat.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Argumentele video Expert nu numesc niciun encoder pe care îl rulează o transcodare. Numiți un encoder AV1 sau HEVC cu -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Argumentele video Expert numesc {{encoder}}, pe care o transcodare nu îl rulează. Numiți un encoder AV1 sau HEVC cu -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Argumentele Expert ale profilului depășesc codarea sau nu pot fi citite. Corectați-le în profilul de transcodare.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "O codare video Expert are nevoie de durata fișierului, iar analiza nu a dat-o. Analizați din nou fișierul.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Codarea Expert nu a produs video AV1 sau HEVC în Matroska, așa că nu a fost adăugată în bibliotecă. Originalul a fost păstrat.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Codarea Expert a produs {{codec}} în {{container}}, nu video AV1 sau HEVC în Matroska, așa că nu a fost adăugată în bibliotecă. Originalul a fost păstrat.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Fișierul are atașamente, iar transcodarea nu le poate prelua din acest container.",
   "transcoding.job.reason.settingUnsupported":
@@ -15816,26 +15828,91 @@ const ro: LocaleDictionary = {
     "Transcodarea rulează doar în aceste intervale, după ora locală a acestei instanțe.",
   "transcoding.settings.windowEnd": "Sfârșit",
   "transcoding.settings.windowHelp":
-    "Un interval al cărui sfârșit nu este după început trece de miezul nopții; același început și sfârșit înseamnă toată ziua.",
+    "Un interval al cărui sfârșit nu este după început trece de miezul nopții; același început și sfârșit înseamnă 24 de ore întregi de la început.",
   "transcoding.settings.windowStart": "Început",
+  "transcoding.settings.windowStartFor": "Începutul intervalului {{number}}",
+  "transcoding.settings.windowEndFor": "Sfârșitul intervalului {{number}}",
+  "transcoding.detailsFor": "Detalii pentru {{name}}",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "Audio este copiat neschimbat.",
   "transcoding.profile.deleteHelp":
     "Profilul de transcodare este șters. Acțiunea nu poate fi anulată.",
   "transcoding.profile.deleteTitle": "Ștergeți {{name}}?",
-  "transcoding.profile.edit": "Editează",
   "transcoding.profile.empty": "Încă niciun profil de transcodare.",
-  "transcoding.profile.intro":
-    "Un profil de transcodare spune cum se convertește un fișier. Alegeți-l într-un profil de calitate pentru a-l folosi.",
-  "transcoding.profile.mkvNote": "Codificările sunt scrise ca fișiere MKV.",
   "transcoding.profile.new": "Profil nou",
-  "transcoding.profile.notWholeNumber":
-    "{{field}} trebuie să fie un număr întreg.",
   "transcoding.profile.saved": "Profilul de transcodare a fost salvat.",
-  "transcoding.profile.remux":
-    "Remux: video și audio sunt copiate neschimbate într-un fișier Matroska. Nimic nu este recodificat.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video este copiat neschimbat.",
+  "transcoding.profile.title": "Profiluri de transcodare",
+  "transcoding.profile.editTitle": "Editează profilul de transcodare",
+  "transcoding.profile.usedBy": "Folosit de",
+  "transcoding.profile.rules": "Reguli:",
+  "transcoding.profile.notUsed": "Nefolosit",
+  "transcoding.profile.copiedUnchanged": "Copiat neschimbat",
+  "transcoding.profile.customArguments": "Argumente proprii",
+  "transcoding.profile.qualityValue": "Calitate {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Video și audio sunt ambele oprite, deci acest profil nu ar schimba nimic. Pentru a copia un disc neschimbat, alege Remux.",
+  "transcoding.profile.kind.ENCODE": "Codifică",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Recodifică video, audio sau pe amândouă.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Copiază un disc Blu-ray într-un singur fișier MKV. Nimic nu este recodificat, iar celelalte fișiere rămân neatinse.",
+  "transcoding.profile.videoOffHelp": "Oprit copiază video neschimbat.",
+  "transcoding.profile.audioOffHelp":
+    "Oprit copiază fiecare pistă audio neschimbată.",
+  "transcoding.profile.appliesTo": "Se aplică la",
+  "transcoding.profile.blurayDiscs": "Discuri Blu-ray",
+  "transcoding.profile.remuxDiscs": "Copiate într-un singur MKV",
+  "transcoding.profile.otherFiles": "Orice alt fișier",
+  "transcoding.profile.otherFilesLeft": "Rămâne cum este",
+  "transcoding.profile.discFirst": "Mai întâi",
+  "transcoding.profile.discFirstValue":
+    "Titlul principal este copiat într-un singur MKV",
+  "transcoding.profile.discThen": "Apoi",
+  "transcoding.profile.discThenEncode": "Codificat cu setările de mai sus",
+  "transcoding.profile.discThenRemux":
+    "Păstrat așa cum a fost copiat, în codecul original",
+  "transcoding.profile.discAlwaysKept": "Păstrate mereu",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD și DTS-HD",
+  "transcoding.profile.discLpcm": "Audio LPCM",
+  "transcoding.profile.discLpcmValue": "Stocat ca FLAC",
+  "transcoding.field.output": "Ieșire",
+  "transcoding.hardware.setByArguments": "Stabilit de argumentele video",
+  "transcoding.help.hardware":
+    "Preferă GPU codifică pe un GPU, iar pe CPU când niciun GPU nu poate prelua lucrarea. Necesită GPU codifică doar pe un GPU.",
+  "transcoding.expert.videoArguments": "Argumente video",
+  "transcoding.expert.audioArguments": "Argumente audio",
+  "transcoding.expert.commandLine": "Linie de comandă",
+  "transcoding.expert.test": "Testează",
+  "transcoding.expert.testMachine": "Testează pe",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg-ul Scryer",
+  "transcoding.expert.noTestMachine":
+    "Nicio mașină pe care să testezi. Pornește ffmpeg-ul Scryer, adaugă o gazdă SSH sau conectează un lucrător.",
+  "transcoding.expert.testPassed":
+    "Reușit pe {{machine}}: cadre {{frames}}, în {{seconds}} s",
+  "transcoding.expert.testFailed": "Eșuat pe {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Adăugați argumente video sau audio de testat.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Deocamdată testele rulează doar pe lucrători la distanță.",
+  "transcoding.refusal.testMachineNotFound": "Acel lucrător nu mai există.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Acel lucrător nu este conectat.",
+  "transcoding.refusal.testMachineTooOld":
+    "Versiunea acelui lucrător nu poate rula teste. Actualizați-l pentru a testa argumente.",
+  "transcoding.refusal.testMachineBusy":
+    "Acea mașină rulează o sarcină de transcodare. Încercați din nou după ce se termină.",
+  "transcoding.refusal.testMachineTesting": "Acea mașină rulează deja un test.",
+  "transcoding.refusal.testConnectionLost":
+    "Lucrătorul s-a deconectat înainte de terminarea testului.",
+  "transcoding.refusal.testNoAnswer":
+    "Lucrătorul nu a raportat cum s-a încheiat testul.",
+  "transcoding.refusal.testMachineUnable":
+    "Lucrătorul nu a putut rula testul: ffmpeg-ul sau folderul său de lucru nu poate fi folosit.",
+  "transcoding.refusal.testTimedOut":
+    "Testul nu s-a terminat în limita de timp.",
   "transcoding.qualityProfile.help":
     "Convertiți cu un profil de transcodare fișierele aduse de acest profil de calitate.",
   "transcoding.qualityProfile.noProfiles":
@@ -15981,8 +16058,6 @@ const ro: LocaleDictionary = {
   "transcoding.field.channels": "Canale",
   "transcoding.field.effort": "Efort",
   "transcoding.field.encoder": "Codificator",
-  "transcoding.field.ffmpegAudio": "Setări audio ffmpeg",
-  "transcoding.field.ffmpegVideo": "Setări video ffmpeg",
   "transcoding.field.format": "Format",
   "transcoding.field.hardware": "Hardware",
   "transcoding.field.byContent":
@@ -15999,15 +16074,12 @@ const ro: LocaleDictionary = {
     "Mai mult efort produce un fișier mai mic la aceeași calitate și durează mai mult.",
   "transcoding.help.byContent":
     "Scryer deosebește anime-ul și animația de filmările reale și adaugă reglajele proprii ale codificatorului pentru acel tip de imagine. Calitatea, rata și viteza rămân cum au fost setate.",
-  "transcoding.help.expertBlank":
-    "Lăsați un câmp gol pentru a folosi valoarea implicită a codificatorului.",
   "transcoding.help.qualityScale":
     "10 este cea mai înaltă calitate și cel mai mare fișier.",
-  "transcoding.help.audioOpus": "Sunetul este codificat în Opus.",
   "transcoding.help.resolution":
     "„La fel ca sursa” păstrează dimensiunea originală a cadrului.",
   "transcoding.help.simpleVideo":
-    "La nivelul „Simplu”, HDR este gestionat automat, iar Scryer alege adâncimea de biți, efortul și hardware-ul.",
+    "La Simplu, HDR este gestionat automat, iar Scryer alege adâncimea de biți și efortul.",
   "transcoding.encoder.REMOTE_WORKER": "Lucrător la distanță",
   "transcoding.encoder.IN_SCRYER": "În Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -16020,9 +16092,8 @@ const ro: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Alegeți o presetare de calitate; Scryer alege restul.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Setați calitatea de la 1 la 10 și alegeți HDR, adâncimea de biți, efortul și hardware-ul.",
-  "transcoding.levelHelp.EXPERT":
-    "Tot ce este în „Intermediar”, plus setările proprii ale codificatorului.",
+    "Setează calitatea de la 1 la 10 și alege HDR, adâncimea de biți și efortul.",
+  "transcoding.levelHelp.EXPERT": "Scrie singur argumentele ffmpeg.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "La fel ca sursa",
@@ -16045,8 +16116,38 @@ const ro: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normal",
   "transcoding.effort.FAST": "Rapid (fișier mai mare)",
   "transcoding.hardware.PREFER_GPU": "Preferă GPU",
-  "transcoding.hardware.GPU_ONLY": "Doar GPU",
+  "transcoding.hardware.GPU_ONLY": "Necesită GPU",
   "transcoding.hardware.CPU_ONLY": "Doar CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Pistele audio sunt codificate în {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Pistele audio originale se păstrează și se adaugă o pistă stereo în {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Este activat fără argumente. Introduceți argumentele ffmpeg sau dezactivați-l.",
+  "transcoding.expert.needsPermission":
+    "Expert necesită permisiunea {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Numiți encoderul cu -c:v și filtrele cu -vf. Alte scrieri, precum -vcodec sau -filter:v, sunt refuzate.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Numiți encoderul cu -c:a și filtrele cu -af. Alte scrieri, precum -acodec sau -filter:a, sunt refuzate.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Renunțați la modificările acestui profil?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Modificările nesalvate ale acestui profil se vor pierde.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Codificatoarele GPU nu pot scrie Dolby Vision, așa că, cu Necesită GPU, un fișier media cu Dolby Vision este refuzat.",
+  "transcoding.gpu.byContentOnCpu":
+    "Se aplică doar când codarea rulează pe CPU, cu SVT-AV1 sau x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Doar o codare pe CPU produce ieșire pe 8 biți, așa că o sursă cu mai mult de 8 biți este codată pe CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "Doar o codare pe CPU produce ieșire pe 8 biți, așa că, cu Necesită GPU, o sursă cu mai mult de 8 biți este refuzată.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Codificatoarele GPU nu pot scrie Dolby Vision, așa că un fișier media cu Dolby Vision este codat pe CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Codificatoarele GPU nu pot scrie Dolby Vision, așa că, cu Necesită GPU, un fișier media cu Dolby Vision este refuzat. Păstrează HDR, renunță la Dolby Vision îl codează pe un GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Pe un GPU, doar codificatoarele NVIDIA folosesc efortul.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Convertește fiecare pistă",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Adaugă o pistă stereo",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -16061,40 +16162,62 @@ const ro: LocaleDictionary = {
     "Limba originală și limbile preferate",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psihovizual",
-  "transcoding.expert.encoder": "Codificator",
-  "transcoding.expert.crf": "CRF (calitate constantă)",
-  "transcoding.expert.preset": "Presetare",
   "transcoding.expert.filmGrain": "Granulație de film",
   "transcoding.expert.tune": "Reglaj",
-  "transcoding.expert.keyframeInterval": "Interval între cadre cheie",
-  "transcoding.expert.pixelFormat": "Format de pixel",
-  "transcoding.expert.toneMap": "Mapare de tonuri",
-  "transcoding.expert.scaler": "Scalare",
-  "transcoding.expert.encoderParams": "Parametri ai codificatorului",
-  "transcoding.expert.extraArgs": "Argumente ffmpeg suplimentare",
-  "transcoding.expert.maxBitrateKbps": "Bitrate maxim (kbps)",
-  "transcoding.expert.bufferKbits": "Buffer de rată (kbit)",
-  "transcoding.expert.deinterlace": "Deîntrețesere",
-  "transcoding.expert.bitrateKbps": "Bitrate (kbps)",
-  "transcoding.expert.vbr": "Mod VBR",
-  "transcoding.expert.frameDuration": "Durata cadrului",
-  "transcoding.expert.application": "Aplicație",
-  "transcoding.expert.downmix": "Downmix",
-  "transcoding.expert.loudness": "Intensitate sonoră",
-  "transcoding.expert.trackRule": "Regulă pentru piste",
   "transcoding.expert.speed": "Viteză",
   "transcoding.expert.quantizer": "Cuantizator",
   "transcoding.expert.tiles": "Tile-uri",
   "transcoding.expert.minKeyframeInterval": "Interval minim între cadre cheie",
   "transcoding.expert.maxKeyframeInterval": "Interval maxim între cadre cheie",
   "transcoding.expert.lowLatency": "Latență redusă",
-  "transcoding.expert.encoderDefault": "Implicit al codificatorului",
   "transcoding.refusal.audioBitrateNotOffered":
     "Acel bitrate audio nu este oferit.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Aceste setări expert aparțin celuilalt codificator.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} are o valoare nepermisă.",
+  "transcoding.refusal.expertArguments":
+    "Aceste argumente ffmpeg nu se potrivesc cu acest profil. Verificați că numesc encoderul profilului.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Argumentele numesc {{argument}}, care nu este encoderul acestui profil. Numiți encoderul profilului cu -c:v.",
+  "transcoding.refusal.expertText":
+    "Argumentele ffmpeg nu pot fi citite. Închideți toate ghilimelele și nu terminați cu o bară oblică inversă.",
+  "transcoding.refusal.expertTextNamed":
+    "Argumentele ffmpeg nu pot fi citite la {{argument}}. Închideți toate ghilimelele și nu terminați cu o bară oblică inversă.",
+  "transcoding.refusal.expertTooLong":
+    "Argumentele ffmpeg sunt prea lungi. Scurtați-le.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Argumentul care începe cu {{argument}} este prea lung. Scurtați-l.",
+  "transcoding.refusal.expertWord":
+    "Eliminați cuvântul în plus. Fiecare cuvânt trebuie să fie o opțiune sau valoarea ei, deoarece Scryer scrie singur ieșirea.",
+  "transcoding.refusal.expertWordNamed":
+    "Eliminați {{argument}}. Fiecare cuvânt trebuie să fie o opțiune sau valoarea ei, deoarece Scryer scrie singur ieșirea.",
+  "transcoding.refusal.expertOption":
+    "Eliminați opțiunea pe care Scryer o setează singur sau care trece dincolo de codare.",
+  "transcoding.refusal.expertOptionNamed":
+    "Eliminați {{argument}}. Scryer o setează singur, sau trece dincolo de codare.",
+  "transcoding.refusal.expertNoValue":
+    "O opțiune nu are valoare. Dați-i una sau eliminați-o.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Dați o valoare pentru {{argument}} sau eliminați opțiunea.",
+  "transcoding.refusal.expertSpelling":
+    "Numiți encoderul cu -c:v sau -c:a, iar filtrele cu -vf sau -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Scrieți {{argument}} în forma acceptată: -c:v și -vf pentru video, -c:a și -af pentru audio.",
+  "transcoding.refusal.expertSpellingAs": "Scrieți-o ca {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Scrieți {{argument}} ca {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Folosiți un singur lanț de filtre, cu filtrele separate prin virgule.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Eliminați al doilea {{argument}}. Folosiți un singur lanț de filtre, cu filtrele separate prin virgule.",
+  "transcoding.refusal.expertStreams":
+    "Opțiunile de metadate din argumentele audio trebuie să numească fluxuri audio, ca în -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} trebuie să numească fluxuri audio, ca în -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Numiți encoderul video cu -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Înlocuiți {{argument}} cu un encoder. Pentru a păstra fluxul așa cum este, lăsați argumentele goale.",
   "transcoding.refusal.formatNotOffered":
     "Acel format nu este oferit pentru acest codificator.",
   "transcoding.refusal.hardwareNotOffered":
@@ -16113,10 +16236,6 @@ const ro: LocaleDictionary = {
     "Acest profil de calitate nu mai există.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Salvați acest profil de calitate înainte de a-i alege un profil de transcodare.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Un buffer de rată necesită un bitrate maxim.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Codificatorul nu poate respecta acest bitrate maxim. x265, libaom-av1 și NVENC îl respectă cu un buffer; SVT-AV1 îl respectă doar fără buffer.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Această mașină este prea mică pentru a transcoda pe ea. Alegeți un codificator care rulează pe altă mașină.",
   "transcoding.refusal.originalNotChosen":
@@ -16126,6 +16245,10 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} nu poate fi încă aplicat de nicio transcodare. Alege altă valoare sau golește câmpul.",
   "transcoding.refusal.settingRequired": "{{field}} este obligatoriu.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} nu se aplică unui profil Remux.",
+  "transcoding.refusal.nothingToEncode":
+    "Acest profil nu convertește nimic. Activați video-ul, audio-ul sau ambele.",
   "transcoding.refusal.tooManyWindows":
     "Numărul maxim de intervale dintr-un program este {{max}}.",
   "transcoding.refusal.unnamedSetting": "O setare",
@@ -16171,8 +16294,8 @@ const ro: LocaleDictionary = {
     "Dați acest șir de înrolare lucrătorului pentru a-l conecta. Conține adresa de legătură a Scryer, amprenta cheii sale și un token. Este afișat doar acum, funcționează o singură dată și expiră dacă nu este folosit.",
   "transcoding.workers.linkNotListening":
     "Legătura pentru lucrători nu ascultă, așa că este afișat doar tokenul. Setați SCRYER_TRANSCODE_LINK_BIND și SCRYER_TRANSCODE_LINK_ADDRESS și reporniți Scryer pentru a emite șiruri de înrolare.",
-  "transcoding.workers.connected": "Conectat",
   "transcoding.workers.disconnected": "Neconectat",
+  "transcoding.workers.holdsJob": "Reține o sarcină",
   "transcoding.workers.tokenExpires": "Tokenul expiră {{time}}",
   "transcoding.workers.lastSeen": "Văzut ultima dată {{time}}",
   "transcoding.workers.busy": "Codifică",
@@ -16202,7 +16325,6 @@ const ro: LocaleDictionary = {
   "transcoding.workers.scratch": "Spațiu de lucru",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} liber din {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Găsit",
   "transcoding.workers.ffmpegNotFound": "Negăsit",
   "transcoding.workers.ffmpegNoRelease": "Fără număr de versiune",
   "transcoding.workers.ffmpegSource.BUNDLED": "Inclus cu lucrătorul",
@@ -16212,7 +16334,6 @@ const ro: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Sursă necunoscută",
   "transcoding.workers.encoders": "Codificatoare",
   "transcoding.workers.hardwareEncoders": "Codificatoare hardware",
-  "transcoding.workers.standing.current": "La zi",
   "transcoding.workers.standing.behind": "Actualizare disponibilă: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Actualizare disponibilă",
   "transcoding.workers.standing.refused":
@@ -16494,13 +16615,16 @@ const ro: LocaleDictionary = {
     "O mașină pe care Scryer o accesează printr-un proxy de tunel SSH pentru a rula ffmpeg. Fiecare gazdă rulează câte o codificare odată, ca un lucrător.",
   "transcoding.sshHosts.add": "Adaugă o gazdă SSH",
   "transcoding.sshHosts.edit": "Editează gazda SSH",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Renunți la modificările acestei gazde SSH?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Modificările nesalvate ale acestei gazde SSH se vor pierde.",
   "transcoding.sshHosts.empty": "Nicio gazdă SSH adăugată.",
   "transcoding.sshHosts.noProxies":
     "O gazdă SSH este accesată printr-un proxy de tunel SSH și încă nu este configurat niciunul.",
   "transcoding.sshHosts.openProxies": "Configurează proxy-uri",
   "transcoding.sshHosts.enabledFor": "{{name}} activat",
-  "transcoding.sshHosts.through": "Prin {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "un proxy care nu mai există",
+  "transcoding.sshHosts.proxyRemoved": "Proxy eliminat",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxy-ul folosit de această gazdă nu mai există. Editați gazda și alegeți altul.",
   "transcoding.sshHosts.proxyOffHelp":

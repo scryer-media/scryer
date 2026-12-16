@@ -348,10 +348,12 @@ mod tests {
         TranscodeProfile {
             id: id.to_string(),
             name: format!("Synthetic {id}"),
+            kind: crate::transcode_profiles::TranscodeProfileKind::Remux,
             encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
-            level: crate::transcode_profiles::TranscodeLevel::Simple,
+            level: None,
             video: None,
             audio: None,
+            expert: None,
             revision,
             created_at: at,
             updated_at: at,

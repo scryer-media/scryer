@@ -7623,7 +7623,19 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "트랜스코딩으로 이 파일의 컨테이너를 읽을 수 없습니다.",
   "transcoding.job.reason.nothingToChange":
-    "프로필이 영상과 모든 오디오 트랙을 복사하고 파일이 이미 Matroska이므로 트랜스코딩해도 바뀌는 것이 없습니다.",
+    "리먹스 프로필이며 Blu-ray 디스크만 복사합니다. 미디어 파일은 그대로 둡니다.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "전문가 비디오 인수에 트랜스코딩이 실행하는 인코더가 지정되어 있지 않습니다. -c:v로 AV1 또는 HEVC 인코더를 지정하세요.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "전문가 비디오 인수에 지정된 {{encoder}}은(는) 트랜스코딩이 실행하지 않습니다. -c:v로 AV1 또는 HEVC 인코더를 지정하세요.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "프로필의 전문가 인수가 인코딩 범위를 벗어나거나 읽을 수 없습니다. 트랜스코딩 프로필에서 수정하세요.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "전문가 비디오 인코딩에는 파일 길이가 필요하지만 분석에서 얻지 못했습니다. 파일을 다시 분석하세요.",
+  "transcoding.job.reason.expertOutputFormat":
+    "전문가 인코딩 결과가 Matroska의 AV1 또는 HEVC 비디오가 아니어서 라이브러리에 추가하지 않았습니다. 원본은 유지했습니다.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "전문가 인코딩 결과가 {{container}}의 {{codec}}(으)로, Matroska의 AV1 또는 HEVC 비디오가 아니어서 라이브러리에 추가하지 않았습니다. 원본은 유지했습니다.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "파일에 첨부 파일이 있으며, 트랜스코딩으로 이 컨테이너에서 이를 옮길 방법이 없습니다.",
   "transcoding.job.reason.settingUnsupported":
@@ -15115,25 +15127,91 @@ const ko: LocaleDictionary = {
     "트랜스코딩은 이 인스턴스의 현지 시간 기준으로 이 시간대 안에서만 실행됩니다.",
   "transcoding.settings.windowEnd": "종료",
   "transcoding.settings.windowHelp":
-    "종료가 시작보다 늦지 않은 시간대는 자정을 넘어 이어집니다. 시작과 종료가 같으면 하루 종일입니다.",
+    "종료가 시작보다 늦지 않은 시간대는 자정을 넘어 이어집니다. 시작과 종료가 같으면 시작부터 꼬박 24시간입니다.",
   "transcoding.settings.windowStart": "시작",
+  "transcoding.settings.windowStartFor": "시간대 {{number}} 시작",
+  "transcoding.settings.windowEndFor": "시간대 {{number}} 종료",
+  "transcoding.detailsFor": "{{name}} 세부 정보",
   "transcoding.profile.audio": "오디오",
   "transcoding.profile.audioCopied": "오디오는 변경 없이 복사됩니다.",
   "transcoding.profile.deleteHelp":
     "트랜스코딩 프로필이 삭제됩니다. 되돌릴 수 없습니다.",
   "transcoding.profile.deleteTitle": "{{name}}을(를) 삭제할까요?",
-  "transcoding.profile.edit": "편집",
   "transcoding.profile.empty": "아직 트랜스코딩 프로필이 없습니다.",
-  "transcoding.profile.intro":
-    "트랜스코딩 프로필은 파일을 변환하는 방법을 정합니다. 사용하려면 품질 프로필에서 선택하세요.",
-  "transcoding.profile.mkvNote": "인코딩은 MKV 파일로 저장됩니다.",
   "transcoding.profile.new": "새 프로필",
-  "transcoding.profile.notWholeNumber": "{{field}}은(는) 정수여야 합니다.",
   "transcoding.profile.saved": "트랜스코딩 프로필을 저장했습니다.",
-  "transcoding.profile.remux":
-    "리먹스: 비디오와 오디오를 모두 그대로 Matroska 파일에 복사합니다. 다시 인코딩하지 않습니다.",
   "transcoding.profile.video": "비디오",
   "transcoding.profile.videoCopied": "비디오는 변경 없이 복사됩니다.",
+  "transcoding.profile.title": "트랜스코딩 프로필",
+  "transcoding.profile.editTitle": "트랜스코딩 프로필 편집",
+  "transcoding.profile.usedBy": "사용처",
+  "transcoding.profile.rules": "규칙:",
+  "transcoding.profile.notUsed": "사용 안 함",
+  "transcoding.profile.copiedUnchanged": "그대로 복사",
+  "transcoding.profile.customArguments": "사용자 지정 인수",
+  "transcoding.profile.qualityValue": "품질 {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "비디오와 오디오가 모두 꺼져 있어 이 프로필은 아무것도 바꾸지 않습니다. 디스크를 그대로 복사하려면 리먹스를 선택하세요.",
+  "transcoding.profile.kind.ENCODE": "인코딩",
+  "transcoding.profile.kind.REMUX": "리먹스",
+  "transcoding.profile.kindHelp.ENCODE":
+    "비디오, 오디오 또는 둘 다 다시 인코딩합니다.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Blu-ray 디스크를 MKV 파일 하나로 복사합니다. 다시 인코딩하지 않으며 다른 파일은 그대로 둡니다.",
+  "transcoding.profile.videoOffHelp": "끄면 비디오를 그대로 복사합니다.",
+  "transcoding.profile.audioOffHelp":
+    "끄면 모든 오디오 트랙을 그대로 복사합니다.",
+  "transcoding.profile.appliesTo": "적용 대상",
+  "transcoding.profile.blurayDiscs": "Blu-ray 디스크",
+  "transcoding.profile.remuxDiscs": "MKV 하나로 복사",
+  "transcoding.profile.otherFiles": "그 밖의 모든 파일",
+  "transcoding.profile.otherFilesLeft": "그대로 둠",
+  "transcoding.profile.discFirst": "먼저",
+  "transcoding.profile.discFirstValue": "메인 타이틀을 MKV 하나로 복사",
+  "transcoding.profile.discThen": "그다음",
+  "transcoding.profile.discThenEncode": "위 설정으로 인코딩",
+  "transcoding.profile.discThenRemux": "복사한 그대로 원래 코덱으로 유지",
+  "transcoding.profile.discAlwaysKept": "항상 유지",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD, DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM 오디오",
+  "transcoding.profile.discLpcmValue": "FLAC으로 저장",
+  "transcoding.field.output": "출력",
+  "transcoding.hardware.setByArguments": "비디오 인수로 정해짐",
+  "transcoding.help.hardware":
+    "GPU 우선은 GPU에서 인코딩하고, 작업을 맡을 GPU가 없으면 CPU에서 인코딩합니다. GPU 필수는 GPU에서만 인코딩합니다.",
+  "transcoding.expert.videoArguments": "비디오 인수",
+  "transcoding.expert.audioArguments": "오디오 인수",
+  "transcoding.expert.commandLine": "명령줄",
+  "transcoding.expert.test": "테스트",
+  "transcoding.expert.testMachine": "테스트 대상",
+  "transcoding.expert.scryerFfmpeg": "Scryer의 ffmpeg",
+  "transcoding.expert.noTestMachine":
+    "테스트할 머신이 없습니다. Scryer의 ffmpeg을 켜거나, SSH 호스트를 추가하거나, 워커를 연결하세요.",
+  "transcoding.expert.testPassed":
+    "{{machine}}에서 통과: {{seconds}}초 동안 {{frames}}프레임",
+  "transcoding.expert.testFailed": "{{machine}}에서 실패",
+  "transcoding.refusal.testNothingToTest":
+    "테스트할 비디오 또는 오디오 인수를 추가하세요.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "테스트는 현재 원격 워커에서만 실행됩니다.",
+  "transcoding.refusal.testMachineNotFound":
+    "해당 워커는 더 이상 존재하지 않습니다.",
+  "transcoding.refusal.testMachineNotConnected":
+    "해당 워커가 연결되어 있지 않습니다.",
+  "transcoding.refusal.testMachineTooOld":
+    "해당 워커의 버전은 테스트를 실행할 수 없습니다. 인수를 테스트하려면 업데이트하세요.",
+  "transcoding.refusal.testMachineBusy":
+    "해당 머신이 트랜스코드 작업을 실행 중입니다. 작업이 끝난 뒤 다시 시도하세요.",
+  "transcoding.refusal.testMachineTesting":
+    "해당 머신이 이미 테스트를 실행 중입니다.",
+  "transcoding.refusal.testConnectionLost":
+    "테스트가 끝나기 전에 워커 연결이 끊어졌습니다.",
+  "transcoding.refusal.testNoAnswer":
+    "워커가 테스트 종료 결과를 보고하지 않았습니다.",
+  "transcoding.refusal.testMachineUnable":
+    "워커가 테스트를 실행할 수 없습니다: ffmpeg 또는 작업 폴더를 사용할 수 없습니다.",
+  "transcoding.refusal.testTimedOut":
+    "테스트가 제한 시간 안에 끝나지 않았습니다.",
   "transcoding.qualityProfile.help":
     "이 품질 프로필로 가져온 파일을 트랜스코딩 프로필로 변환합니다.",
   "transcoding.qualityProfile.noProfiles":
@@ -15275,8 +15353,6 @@ const ko: LocaleDictionary = {
   "transcoding.field.channels": "채널",
   "transcoding.field.effort": "처리 강도",
   "transcoding.field.encoder": "인코더",
-  "transcoding.field.ffmpegAudio": "ffmpeg 오디오 설정",
-  "transcoding.field.ffmpegVideo": "ffmpeg 비디오 설정",
   "transcoding.field.format": "형식",
   "transcoding.field.hardware": "하드웨어",
   "transcoding.field.byContent": "콘텐츠 유형에 따라 인코더 설정 선택",
@@ -15292,15 +15368,12 @@ const ko: LocaleDictionary = {
     "강도를 높이면 같은 품질에서 파일이 작아지지만 시간이 더 걸립니다.",
   "transcoding.help.byContent":
     "Scryer는 애니메이션과 실사를 구분하고, 해당 영상 유형에 맞게 인코더가 제공하는 튜닝을 더합니다. 품질, 비트레이트, 속도는 설정한 그대로 유지됩니다.",
-  "transcoding.help.expertBlank":
-    "필드를 비워 두면 인코더 기본값을 사용합니다.",
   "transcoding.help.qualityScale":
     "10이 가장 높은 품질이며 파일도 가장 큽니다.",
-  "transcoding.help.audioOpus": "오디오는 Opus로 인코딩됩니다.",
   "transcoding.help.resolution":
     "‘원본과 동일’은 원래 프레임 크기를 유지합니다.",
   "transcoding.help.simpleVideo":
-    "‘간단’에서는 HDR이 자동으로 처리되며 Scryer가 비트 심도, 처리 강도, 하드웨어를 고릅니다.",
+    "간단에서는 HDR이 자동으로 처리되고, 비트 심도와 처리 강도는 Scryer가 고릅니다.",
   "transcoding.encoder.REMOTE_WORKER": "원격 워커",
   "transcoding.encoder.IN_SCRYER": "Scryer 내부",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15313,9 +15386,8 @@ const ko: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "품질 사전 설정을 고르면 나머지는 Scryer가 정합니다.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "품질을 1~10으로 정하고 HDR, 비트 심도, 처리 강도, 하드웨어를 고릅니다.",
-  "transcoding.levelHelp.EXPERT":
-    "중급의 모든 항목에 인코더 고유 설정이 더해집니다.",
+    "품질을 1~10으로 정하고 HDR, 비트 심도, 처리 강도를 선택합니다.",
+  "transcoding.levelHelp.EXPERT": "ffmpeg 인수를 직접 작성합니다.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "원본과 동일",
@@ -15337,8 +15409,38 @@ const ko: LocaleDictionary = {
   "transcoding.effort.NORMAL": "보통",
   "transcoding.effort.FAST": "빠름(큰 파일)",
   "transcoding.hardware.PREFER_GPU": "GPU 우선",
-  "transcoding.hardware.GPU_ONLY": "GPU만",
+  "transcoding.hardware.GPU_ONLY": "GPU 필수",
   "transcoding.hardware.CPU_ONLY": "CPU만",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "오디오 트랙은 {{format}}(으)로 인코딩됩니다.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "원본 오디오 트랙은 유지되고 {{format}} 스테레오 트랙이 추가됩니다.",
+  "transcoding.expert.argumentsBlank":
+    "인수 없이 켜져 있습니다. ffmpeg 인수를 입력하거나 끄세요.",
+  "transcoding.expert.needsPermission":
+    "전문가 모드에는 {{permission}} 권한이 필요합니다.",
+  "transcoding.expert.videoArgumentsHelp":
+    "인코더는 -c:v로, 필터는 -vf로 지정하세요. -vcodec이나 -filter:v 같은 다른 표기는 거부됩니다.",
+  "transcoding.expert.audioArgumentsHelp":
+    "인코더는 -c:a로, 필터는 -af로 지정하세요. -acodec이나 -filter:a 같은 다른 표기는 거부됩니다.",
+  "transcoding.profile.confirmDiscardTitle":
+    "이 프로필의 변경 사항을 버릴까요?",
+  "transcoding.profile.confirmDiscardDescription":
+    "이 프로필에서 저장하지 않은 변경 사항이 사라집니다.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU 인코더는 Dolby Vision을 기록할 수 없으므로, GPU 필수에서는 Dolby Vision이 있는 미디어 파일이 거부됩니다.",
+  "transcoding.gpu.byContentOnCpu":
+    "SVT-AV1 또는 x265로 CPU에서 인코딩할 때만 적용됩니다.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8비트 출력은 CPU 인코딩으로만 만들 수 있으므로, 8비트보다 깊은 원본은 CPU에서 인코딩됩니다.",
+  "transcoding.gpu.eightBitRefused":
+    "8비트 출력은 CPU 인코딩으로만 만들 수 있으므로, GPU 필수에서는 8비트보다 깊은 원본이 거부됩니다.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU 인코더는 Dolby Vision을 기록할 수 없으므로, Dolby Vision이 있는 미디어 파일은 CPU에서 인코딩됩니다.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU 인코더는 Dolby Vision을 기록할 수 없으므로, GPU 필수에서는 Dolby Vision이 있는 미디어 파일이 거부됩니다. HDR 유지, Dolby Vision 제거를 선택하면 GPU에서 인코딩됩니다.",
+  "transcoding.gpu.effortNvencOnly":
+    "GPU에서는 NVIDIA 인코더만 처리 강도를 사용합니다.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "모든 트랙 변환",
   "transcoding.audioAction.ADD_STEREO_TRACK": "스테레오 트랙 추가",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -15352,40 +15454,61 @@ const ko: LocaleDictionary = {
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "원어 및 선호 언어",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "심리시각",
-  "transcoding.expert.encoder": "인코더",
-  "transcoding.expert.crf": "CRF(고정 품질)",
-  "transcoding.expert.preset": "프리셋",
   "transcoding.expert.filmGrain": "필름 그레인",
   "transcoding.expert.tune": "튜닝",
-  "transcoding.expert.keyframeInterval": "키프레임 간격",
-  "transcoding.expert.pixelFormat": "픽셀 형식",
-  "transcoding.expert.toneMap": "톤 매핑",
-  "transcoding.expert.scaler": "스케일러",
-  "transcoding.expert.encoderParams": "인코더 매개변수",
-  "transcoding.expert.extraArgs": "추가 ffmpeg 인수",
-  "transcoding.expert.maxBitrateKbps": "최대 비트레이트(kbps)",
-  "transcoding.expert.bufferKbits": "레이트 버퍼(kbit)",
-  "transcoding.expert.deinterlace": "디인터레이스",
-  "transcoding.expert.bitrateKbps": "비트레이트(kbps)",
-  "transcoding.expert.vbr": "VBR 모드",
-  "transcoding.expert.frameDuration": "프레임 길이",
-  "transcoding.expert.application": "애플리케이션",
-  "transcoding.expert.downmix": "다운믹스",
-  "transcoding.expert.loudness": "라우드니스",
-  "transcoding.expert.trackRule": "트랙 규칙",
   "transcoding.expert.speed": "속도",
   "transcoding.expert.quantizer": "양자화 값",
   "transcoding.expert.tiles": "타일",
   "transcoding.expert.minKeyframeInterval": "최소 키프레임 간격",
   "transcoding.expert.maxKeyframeInterval": "최대 키프레임 간격",
   "transcoding.expert.lowLatency": "저지연",
-  "transcoding.expert.encoderDefault": "인코더 기본값",
   "transcoding.refusal.audioBitrateNotOffered":
     "해당 오디오 비트레이트는 제공되지 않습니다.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "이 전문가 설정은 다른 인코더용입니다.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}}의 값이 허용되지 않습니다.",
+  "transcoding.refusal.expertArguments":
+    "이 ffmpeg 인수는 이 프로필에 맞지 않습니다. 프로필의 인코더를 지정하는지 확인하세요.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "인수가 지정한 {{argument}}은(는) 이 프로필의 인코더가 아닙니다. -c:v로 프로필의 인코더를 지정하세요.",
+  "transcoding.refusal.expertText":
+    "ffmpeg 인수를 읽을 수 없습니다. 모든 따옴표를 닫고 백슬래시로 끝내지 마세요.",
+  "transcoding.refusal.expertTextNamed":
+    "{{argument}}에서 ffmpeg 인수를 읽을 수 없습니다. 모든 따옴표를 닫고 백슬래시로 끝내지 마세요.",
+  "transcoding.refusal.expertTooLong": "ffmpeg 인수가 너무 깁니다. 줄이세요.",
+  "transcoding.refusal.expertTooLongNamed":
+    "{{argument}}(으)로 시작하는 인수가 너무 깁니다. 줄이세요.",
+  "transcoding.refusal.expertWord":
+    "불필요한 단어를 제거하세요. 출력은 Scryer가 직접 쓰므로 모든 단어는 옵션이나 그 값이어야 합니다.",
+  "transcoding.refusal.expertWordNamed":
+    "{{argument}}을(를) 제거하세요. 출력은 Scryer가 직접 쓰므로 모든 단어는 옵션이나 그 값이어야 합니다.",
+  "transcoding.refusal.expertOption":
+    "Scryer가 직접 설정하거나 인코딩 범위를 벗어나는 옵션을 제거하세요.",
+  "transcoding.refusal.expertOptionNamed":
+    "{{argument}}을(를) 제거하세요. Scryer가 직접 설정하거나 인코딩 범위를 벗어나는 옵션입니다.",
+  "transcoding.refusal.expertNoValue":
+    "값이 없는 옵션이 있습니다. 값을 지정하거나 옵션을 제거하세요.",
+  "transcoding.refusal.expertNoValueNamed":
+    "{{argument}}에 값을 지정하거나 제거하세요.",
+  "transcoding.refusal.expertSpelling":
+    "인코더는 -c:v 또는 -c:a로, 필터는 -vf 또는 -af로 지정하세요.",
+  "transcoding.refusal.expertSpellingNamed":
+    "{{argument}}을(를) 허용된 형식으로 쓰세요. 비디오는 -c:v와 -vf, 오디오는 -c:a와 -af입니다.",
+  "transcoding.refusal.expertSpellingAs": "{{accepted}}(으)로 쓰세요.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "{{argument}}을(를) {{accepted}}(으)로 쓰세요.",
+  "transcoding.refusal.expertFilters":
+    "필터 체인은 하나만 쓰고 필터는 쉼표로 구분하세요.",
+  "transcoding.refusal.expertFiltersNamed":
+    "두 번째 {{argument}}을(를) 제거하세요. 필터 체인은 하나만 쓰고 필터는 쉼표로 구분하세요.",
+  "transcoding.refusal.expertStreams":
+    "오디오 인수의 메타데이터 옵션은 -metadata:s:a처럼 오디오 스트림을 지정해야 합니다.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}}은(는) -metadata:s:a처럼 오디오 스트림을 지정해야 합니다.",
+  "transcoding.refusal.expertEncoder": "-c:v로 비디오 인코더를 지정하세요.",
+  "transcoding.refusal.expertEncoderNamed":
+    "{{argument}}을(를) 인코더로 바꾸세요. 스트림을 그대로 두려면 인수를 비워 두세요.",
   "transcoding.refusal.formatNotOffered":
     "해당 형식은 이 인코더에서 제공되지 않습니다.",
   "transcoding.refusal.hardwareNotOffered":
@@ -15403,10 +15526,6 @@ const ko: LocaleDictionary = {
     "이 품질 프로필은 더 이상 존재하지 않습니다.",
   "transcoding.refusal.qualityProfileNotSaved":
     "트랜스코딩 프로필을 고르기 전에 이 품질 프로필을 저장하세요.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "레이트 버퍼에는 최대 비트레이트가 필요합니다.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "이 인코더는 이 최대 비트레이트를 지킬 수 없습니다. x265, libaom-av1, NVENC는 버퍼와 함께, SVT-AV1은 버퍼 없이만 지킵니다.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "이 컴퓨터는 트랜스코딩하기에 너무 작습니다. 다른 컴퓨터에서 실행되는 인코더를 선택하세요.",
   "transcoding.refusal.originalNotChosen":
@@ -15416,6 +15535,10 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}}은(는) 아직 어떤 트랜스코딩에서도 적용할 수 없습니다. 다른 값을 선택하거나 비워 두세요.",
   "transcoding.refusal.settingRequired": "{{field}}은(는) 필수입니다.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}}은(는) 리먹스 프로필에 적용되지 않습니다.",
+  "transcoding.refusal.nothingToEncode":
+    "이 프로필은 아무것도 변환하지 않습니다. 비디오, 오디오 또는 둘 다를 켜세요.",
   "transcoding.refusal.tooManyWindows":
     "일정에는 시간대를 최대 {{max}}개까지 둘 수 있습니다.",
   "transcoding.refusal.unnamedSetting": "어떤 설정",
@@ -15459,8 +15582,8 @@ const ko: LocaleDictionary = {
     "이 등록 문자열을 워커에 전달해 연결하세요. Scryer의 링크 주소, 키 지문, 토큰이 담겨 있습니다. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
   "transcoding.workers.linkNotListening":
     "워커 링크가 수신 대기 중이 아니어서 토큰만 표시됩니다. SCRYER_TRANSCODE_LINK_BIND와 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
-  "transcoding.workers.connected": "연결됨",
   "transcoding.workers.disconnected": "연결 안 됨",
+  "transcoding.workers.holdsJob": "작업을 보유 중",
   "transcoding.workers.tokenExpires": "토큰 만료: {{time}}",
   "transcoding.workers.lastSeen": "마지막 확인: {{time}}",
   "transcoding.workers.busy": "인코딩 중",
@@ -15490,7 +15613,6 @@ const ko: LocaleDictionary = {
   "transcoding.workers.scratch": "작업 공간",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 중 {{free}} 여유",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "찾음",
   "transcoding.workers.ffmpegNotFound": "찾을 수 없음",
   "transcoding.workers.ffmpegNoRelease": "버전 번호 없음",
   "transcoding.workers.ffmpegSource.BUNDLED": "워커에 포함됨",
@@ -15500,7 +15622,6 @@ const ko: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "출처 알 수 없음",
   "transcoding.workers.encoders": "인코더",
   "transcoding.workers.hardwareEncoders": "하드웨어 인코더",
-  "transcoding.workers.standing.current": "최신",
   "transcoding.workers.standing.behind": "업데이트 가능: {{version}}",
   "transcoding.workers.standing.behindUnknown": "업데이트 가능",
   "transcoding.workers.standing.refused":
@@ -15774,13 +15895,16 @@ const ko: LocaleDictionary = {
     "Scryer가 SSH 터널 프록시를 통해 연결해 ffmpeg를 실행하는 컴퓨터입니다. 각 호스트는 워커처럼 한 번에 인코딩 하나를 실행합니다.",
   "transcoding.sshHosts.add": "SSH 호스트 추가",
   "transcoding.sshHosts.edit": "SSH 호스트 편집",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "이 SSH 호스트의 변경 사항을 취소할까요?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "이 SSH 호스트의 저장하지 않은 변경 사항이 사라집니다.",
   "transcoding.sshHosts.empty": "추가된 SSH 호스트가 없습니다.",
   "transcoding.sshHosts.noProxies":
     "SSH 호스트는 SSH 터널 프록시를 통해 연결하는데, 아직 설정된 프록시가 없습니다.",
   "transcoding.sshHosts.openProxies": "프록시 설정",
   "transcoding.sshHosts.enabledFor": "{{name}} 사용",
-  "transcoding.sshHosts.through": "{{proxy}} 경유",
-  "transcoding.sshHosts.proxyMissing": "더 이상 존재하지 않는 프록시",
+  "transcoding.sshHosts.proxyRemoved": "프록시 삭제됨",
   "transcoding.sshHosts.proxyMissingHelp":
     "이 호스트가 사용하던 프록시가 더 이상 존재하지 않습니다. 호스트를 편집해 다른 프록시를 선택하세요.",
   "transcoding.sshHosts.proxyOffHelp":

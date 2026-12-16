@@ -11,12 +11,58 @@ export const TRANSCODE_DISABLED_BY_ENVIRONMENT =
   "TRANSCODE_DISABLED_BY_ENVIRONMENT";
 
 /**
+ * An Expert profile's ffmpeg arguments refused, by the server's reason (the
+ * transcode worker's guard names them `GUARD_EXPERT_*`). Renaming a reason is
+ * a change to its line here. Each key has a `Named` form that shows the
+ * `argument` fact, and the spelling refusal has `As` and `NamedAs` forms that
+ * also show the `accepted` fact.
+ */
+export const TRANSCODE_EXPERT_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  GUARD_EXPERT_ARGUMENTS: "transcoding.refusal.expertArguments",
+  GUARD_EXPERT_TEXT: "transcoding.refusal.expertText",
+  GUARD_EXPERT_TOO_LONG: "transcoding.refusal.expertTooLong",
+  GUARD_EXPERT_WORD: "transcoding.refusal.expertWord",
+  GUARD_EXPERT_OPTION: "transcoding.refusal.expertOption",
+  GUARD_EXPERT_NO_VALUE: "transcoding.refusal.expertNoValue",
+  GUARD_EXPERT_SPELLING: "transcoding.refusal.expertSpelling",
+  GUARD_EXPERT_FILTERS: "transcoding.refusal.expertFilters",
+  GUARD_EXPERT_STREAMS: "transcoding.refusal.expertStreams",
+  GUARD_EXPERT_ENCODER: "transcoding.refusal.expertEncoder",
+};
+
+/** The Expert refusal whose copy can also name the accepted spelling. */
+const EXPERT_SPELLING_KEY = "transcoding.refusal.expertSpelling";
+
+/**
+ * An Expert arguments refusal in the viewer's language, naming the argument
+ * at fault and, for a spelling, the accepted one, when the server sent them.
+ * Null for a reason that is not an Expert arguments refusal.
+ */
+export function transcodeExpertRefusalMessage(
+  reason: string,
+  facts: { argument?: unknown; accepted?: unknown },
+  t: Translate,
+): string | null {
+  if (!Object.hasOwn(TRANSCODE_EXPERT_REFUSAL_KEYS, reason)) return null;
+  const key = TRANSCODE_EXPERT_REFUSAL_KEYS[reason];
+  const text = (value: unknown) =>
+    typeof value === "string" && value !== "" ? value : null;
+  const argument = text(facts.argument);
+  const accepted = key === EXPERT_SPELLING_KEY ? text(facts.accepted) : null;
+  return t(`${key}${argument ? "Named" : ""}${accepted ? "As" : ""}`, {
+    argument: argument ?? "",
+    accepted: accepted ?? "",
+  });
+}
+
+/**
  * Transcoding refusals the server names with `extensions.reason`
  * (`crates/scryer-application/src/transcode_profiles/refusal.rs`,
  * `transcoding/refusal.rs` and `transcoding/workers/refusal.rs`). Each is said
  * in the viewer's language; any other failure shows the server's sentence.
  */
 export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  ...TRANSCODE_EXPERT_REFUSAL_KEYS,
   TRANSCODE_PROFILE_NAME_REQUIRED: "transcoding.refusal.nameRequired",
   TRANSCODE_PROFILE_NAME_TOO_LONG: "transcoding.refusal.nameTooLong",
   TRANSCODE_PROFILE_NAME_TAKEN: "transcoding.refusal.profileNameTaken",
@@ -45,10 +91,11 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.qualityProfileNotSaved",
   TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN:
     "transcoding.refusal.originalNotChosen",
-  TRANSCODE_PROFILE_BUFFER_WITHOUT_RATE_CAP:
-    "transcoding.refusal.bufferWithoutRateCap",
-  TRANSCODE_PROFILE_RATE_CAP_NOT_HONOURED:
-    "transcoding.refusal.rateCapNotHonoured",
+  TRANSCODE_PROFILE_SETTING_NOT_FOR_KIND:
+    "transcoding.refusal.settingNotForKind",
+  TRANSCODE_PROFILE_NOTHING_TO_ENCODE: "transcoding.refusal.nothingToEncode",
+  // Filled with the permission's name by `transcodeErrorMessage`.
+  TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED: "transcoding.expert.needsPermission",
   TRANSCODE_PROFILE_ENCODER_NOT_AVAILABLE_ON_HOST:
     "transcoding.refusal.encoderNotAvailableOnHost",
   TRANSCODE_JOB_SOURCE_INTERLACED: "transcoding.job.reason.sourceInterlaced",
@@ -208,6 +255,19 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.managedFfmpegNewBinaryDidNotRun",
   TRANSCODE_LOCAL_FFMPEG_VERIFICATION_NOT_COMPILED:
     "transcoding.refusal.managedFfmpegVerificationNotCompiled",
+  TRANSCODE_TEST_NOTHING_TO_TEST: "transcoding.refusal.testNothingToTest",
+  TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED:
+    "transcoding.refusal.testMachineKindNotSupported",
+  TRANSCODE_TEST_MACHINE_NOT_FOUND: "transcoding.refusal.testMachineNotFound",
+  TRANSCODE_TEST_MACHINE_NOT_CONNECTED:
+    "transcoding.refusal.testMachineNotConnected",
+  TRANSCODE_TEST_MACHINE_TOO_OLD: "transcoding.refusal.testMachineTooOld",
+  TRANSCODE_TEST_MACHINE_BUSY: "transcoding.refusal.testMachineBusy",
+  TRANSCODE_TEST_MACHINE_TESTING: "transcoding.refusal.testMachineTesting",
+  TRANSCODE_TEST_CONNECTION_LOST: "transcoding.refusal.testConnectionLost",
+  TRANSCODE_TEST_NO_ANSWER: "transcoding.refusal.testNoAnswer",
+  TRANSCODE_TEST_MACHINE_UNABLE: "transcoding.refusal.testMachineUnable",
+  TRANSCODE_TEST_TIMED_OUT: "transcoding.refusal.testTimedOut",
 };
 
 /** Storage mapping refusals whose copy names the mapping and its side. */
@@ -248,6 +308,8 @@ export function transcodeRefusalMappingIndex(error: unknown): number | null {
  */
 export const TRANSCODE_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   name: "label.name",
+  kind: "transcoding.field.output",
+  level: "transcoding.field.level",
   "video.format": "transcoding.field.format",
   "video.resolution": "transcoding.field.resolution",
   "video.qualityPreset": "transcoding.field.quality",
@@ -257,7 +319,6 @@ export const TRANSCODE_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   "video.effort": "transcoding.field.effort",
   "video.hardware": "transcoding.field.hardware",
   "video.byContent": "transcoding.field.byContent",
-  "video.ffmpeg": "transcoding.field.ffmpegVideo",
   "video.rav1e": "transcoding.field.rav1e",
   "audio.format": "transcoding.field.format",
   "audio.qualityPreset": "transcoding.field.quality",
@@ -265,7 +326,11 @@ export const TRANSCODE_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   "audio.channels": "transcoding.field.channels",
   "audio.lossless": "transcoding.field.lossless",
   "audio.languages": "transcoding.field.languages",
-  "audio.ffmpeg": "transcoding.field.ffmpegAudio",
+  video: "transcoding.profile.video",
+  audio: "transcoding.profile.audio",
+  expert: "transcoding.level.EXPERT",
+  "expert.videoArguments": "transcoding.expert.videoArguments",
+  "expert.audioArguments": "transcoding.expert.audioArguments",
 };
 
 /** Reasons whose copy names the setting from the `field` fact. */
@@ -273,6 +338,7 @@ const FIELD_REASONS = new Set([
   "TRANSCODE_PROFILE_SETTING_NOT_AT_LEVEL",
   "TRANSCODE_PROFILE_SETTING_REQUIRED",
   "TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT",
+  "TRANSCODE_PROFILE_SETTING_NOT_FOR_KIND",
   "TRANSCODE_PROFILE_EXPERT_VALUE_INVALID",
 ]);
 
@@ -288,7 +354,8 @@ function transcodeRefusal(
 ): { reason: string; facts: Record<string, unknown> } | null {
   const reason =
     graphQlErrorExtension(error, "VALIDATION_ERROR", "reason") ??
-    graphQlErrorExtension(error, "NOT_FOUND", "reason");
+    graphQlErrorExtension(error, "NOT_FOUND", "reason") ??
+    graphQlErrorExtension(error, "UNAUTHORIZED", "reason");
   if (reason === null || !Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)) {
     return null;
   }
@@ -316,8 +383,8 @@ export function transcodeFieldLabel(path: string, t: Translate): string {
   if (Object.hasOwn(TRANSCODE_FIELD_LABEL_KEYS, path)) {
     return t(TRANSCODE_FIELD_LABEL_KEYS[path]);
   }
-  // Expert settings name their own flag; the editor labels them the same way.
-  const expert = /^(?:video|audio)\.(?:ffmpeg|rav1e)\.(\w+)$/.exec(path);
+  // rav1e settings name their own flag; the record labels them the same way.
+  const expert = /^video\.rav1e\.(\w+)$/.exec(path);
   if (expert) {
     const key = `transcoding.expert.${expert[1]}`;
     const label = t(key);
@@ -348,6 +415,12 @@ export function transcodeErrorMessage(
     return userFacingGraphQlErrorMessage(error, fallback, t);
   }
   const key = TRANSCODE_REFUSAL_KEYS[refusal.reason];
+  const expert = transcodeExpertRefusalMessage(
+    refusal.reason,
+    refusal.facts,
+    t,
+  );
+  if (expert !== null) return expert;
   const { field, windowIndex, maxWindows, maxWorkers } = refusal.facts;
   if (FIELD_REASONS.has(refusal.reason)) {
     return t(key, {
@@ -362,6 +435,9 @@ export function transcodeErrorMessage(
     return t(key, {
       window: Number.isSafeInteger(index) && index >= 0 ? index + 1 : "?",
     });
+  }
+  if (refusal.reason === "TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED") {
+    return t(key, { permission: t("permissions.MANAGE_SYSTEM_SETTINGS") });
   }
   if (refusal.reason === "TRANSCODE_SCHEDULE_TOO_MANY_WINDOWS") {
     return t(key, { max: Number(maxWindows) || 28 });
@@ -1063,7 +1139,34 @@ export function transcodeJobReasonMessage(
       }
       return parts.join(" ");
     }
+    case "TRANSCODE_JOB_EXPERT_ENCODER_UNKNOWN": {
+      const encoder = fact("encoder");
+      return encoder !== ""
+        ? t("transcoding.job.reason.expertEncoderUnknownNamed", { encoder })
+        : null;
+    }
+    case "TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT": {
+      const codec = fact("codec");
+      const container = fact("container");
+      return codec !== "" && container !== ""
+        ? t("transcoding.job.reason.expertOutputFormatNamed", {
+            codec,
+            container,
+          })
+        : null;
+    }
+    case "TRANSCODE_JOB_EXPERT_ARGUMENTS_REFUSED":
+      // The pass builder's own code says which argument and why.
+      return transcodeExpertRefusalMessage(
+        fact("guard"),
+        { argument: fact("argument"), accepted: fact("accepted") },
+        t,
+      );
     default:
-      return null;
+      return transcodeExpertRefusalMessage(
+        code,
+        { argument: fact("argument"), accepted: fact("accepted") },
+        t,
+      );
   }
 }

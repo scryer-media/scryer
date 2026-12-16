@@ -42,13 +42,23 @@ mirrored_enum!(
     }
 );
 mirrored_enum!(
-    /// How much of the encoder a profile exposes.
+    /// What a transcode profile does with the files it is given.
+    TranscodeProfileKindValue => TranscodeProfileKind {
+        /// Re-encodes the video, the audio, or both, at the profile's level.
+        Encode,
+        /// Copies a Blu-ray disc's title into one Matroska file in its
+        /// original codecs. Any other file gets no job.
+        Remux,
+    }
+);
+mirrored_enum!(
+    /// How much of the encoder an Encode profile exposes.
     TranscodeLevelValue => TranscodeLevel {
         /// A few plain choices.
         Simple,
         /// Adds a quality scale and the main encoder choices.
         Intermediate,
-        /// Every setting, including the encoder's own.
+        /// The operator's own ffmpeg arguments for video and audio.
         Expert,
     }
 );
@@ -203,85 +213,6 @@ mirrored_enum!(
     }
 );
 
-/// ffmpeg's video settings for an Expert remote-worker profile.
-#[derive(InputObject, SimpleObject, Clone, Default)]
-#[graphql(input_name = "FfmpegVideoSettingsInput")]
-pub struct FfmpegVideoSettings {
-    /// The ffmpeg video encoder, such as libsvtav1 or hevc_nvenc.
-    pub encoder: Option<String>,
-    /// Constant rate factor.
-    pub crf: Option<u8>,
-    /// The encoder preset.
-    pub preset: Option<String>,
-    /// Film grain synthesis strength.
-    pub film_grain: Option<u8>,
-    /// The encoder tune.
-    pub tune: Option<String>,
-    /// Frames between keyframes.
-    pub keyframe_interval: Option<u32>,
-    /// The output pixel format.
-    pub pixel_format: Option<String>,
-    /// The tone mapping used to convert HDR to SDR.
-    pub tone_map: Option<String>,
-    /// The scaler used to resize.
-    pub scaler: Option<String>,
-    /// Whether to deinterlace.
-    #[graphql(default)]
-    pub deinterlace: bool,
-    /// Parameters passed to the encoder itself.
-    pub encoder_params: Option<String>,
-    /// Further ffmpeg arguments, on one line.
-    pub extra_args: Option<String>,
-    /// The most the video may average over the buffer, in kbit/s. Only an
-    /// encoder that can keep it runs the profile.
-    pub max_bitrate_kbps: Option<u32>,
-    /// The rate-control buffer the maximum is kept over, in kbit. Needs
-    /// `maxBitrateKbps`.
-    pub buffer_kbits: Option<u32>,
-}
-
-impl From<FfmpegVideoSettings> for domain::FfmpegVideoSettings {
-    fn from(value: FfmpegVideoSettings) -> Self {
-        Self {
-            encoder: value.encoder,
-            crf: value.crf,
-            preset: value.preset,
-            film_grain: value.film_grain,
-            tune: value.tune,
-            keyframe_interval: value.keyframe_interval,
-            pixel_format: value.pixel_format,
-            tone_map: value.tone_map,
-            scaler: value.scaler,
-            deinterlace: value.deinterlace,
-            encoder_params: value.encoder_params,
-            extra_args: value.extra_args,
-            max_bitrate_kbps: value.max_bitrate_kbps,
-            buffer_kbits: value.buffer_kbits,
-        }
-    }
-}
-
-impl From<domain::FfmpegVideoSettings> for FfmpegVideoSettings {
-    fn from(value: domain::FfmpegVideoSettings) -> Self {
-        Self {
-            encoder: value.encoder,
-            crf: value.crf,
-            preset: value.preset,
-            film_grain: value.film_grain,
-            tune: value.tune,
-            keyframe_interval: value.keyframe_interval,
-            pixel_format: value.pixel_format,
-            tone_map: value.tone_map,
-            scaler: value.scaler,
-            deinterlace: value.deinterlace,
-            encoder_params: value.encoder_params,
-            extra_args: value.extra_args,
-            max_bitrate_kbps: value.max_bitrate_kbps,
-            buffer_kbits: value.buffer_kbits,
-        }
-    }
-}
-
 /// rav1e's settings for an Expert in-Scryer profile.
 #[derive(InputObject, SimpleObject, Clone, Default)]
 #[graphql(name = "Rav1ESettings", input_name = "Rav1eSettingsInput")]
@@ -335,58 +266,33 @@ impl From<domain::Rav1eSettings> for Rav1eSettings {
     }
 }
 
-/// ffmpeg's audio settings for an Expert remote-worker profile.
+/// An Expert profile's own ffmpeg arguments, passed to ffmpeg after
+/// Scryer's input and before its output. Scryer refuses a second input
+/// (`-i`), an output and a container (`-f`) in either text.
 #[derive(InputObject, SimpleObject, Clone, Default)]
-#[graphql(input_name = "FfmpegAudioSettingsInput")]
-pub struct FfmpegAudioSettings {
-    /// The ffmpeg audio encoder.
-    pub encoder: Option<String>,
-    /// Bitrate in kbit/s.
-    pub bitrate_kbps: Option<u16>,
-    /// The variable bitrate mode.
-    pub vbr: Option<String>,
-    /// Opus frame duration.
-    pub frame_duration: Option<String>,
-    /// Opus application.
-    pub application: Option<String>,
-    /// How channels are downmixed.
-    pub downmix: Option<String>,
-    /// Loudness normalisation.
-    pub loudness: Option<String>,
-    /// Which tracks the settings apply to.
-    pub track_rule: Option<String>,
-    /// Further ffmpeg arguments, on one line.
-    pub extra_args: Option<String>,
+#[graphql(name = "TranscodeExpert", input_name = "TranscodeExpertInput")]
+pub struct TranscodeExpert {
+    /// ffmpeg video arguments, e.g. `-c:v libsvtav1 -crf 28`. Null or blank
+    /// copies the video.
+    pub video_arguments: Option<String>,
+    /// ffmpeg audio arguments. Null or blank copies every audio track.
+    pub audio_arguments: Option<String>,
 }
 
-impl From<FfmpegAudioSettings> for domain::FfmpegAudioSettings {
-    fn from(value: FfmpegAudioSettings) -> Self {
+impl From<TranscodeExpert> for domain::TranscodeExpert {
+    fn from(value: TranscodeExpert) -> Self {
         Self {
-            encoder: value.encoder,
-            bitrate_kbps: value.bitrate_kbps,
-            vbr: value.vbr,
-            frame_duration: value.frame_duration,
-            application: value.application,
-            downmix: value.downmix,
-            loudness: value.loudness,
-            track_rule: value.track_rule,
-            extra_args: value.extra_args,
+            video_arguments: value.video_arguments,
+            audio_arguments: value.audio_arguments,
         }
     }
 }
 
-impl From<domain::FfmpegAudioSettings> for FfmpegAudioSettings {
-    fn from(value: domain::FfmpegAudioSettings) -> Self {
+impl From<domain::TranscodeExpert> for TranscodeExpert {
+    fn from(value: domain::TranscodeExpert) -> Self {
         Self {
-            encoder: value.encoder,
-            bitrate_kbps: value.bitrate_kbps,
-            vbr: value.vbr,
-            frame_duration: value.frame_duration,
-            application: value.application,
-            downmix: value.downmix,
-            loudness: value.loudness,
-            track_rule: value.track_rule,
-            extra_args: value.extra_args,
+            video_arguments: value.video_arguments,
+            audio_arguments: value.audio_arguments,
         }
     }
 }
@@ -415,8 +321,6 @@ pub struct TranscodeVideoInput {
     /// Choose encoder settings by the title's content type. Defaults to on,
     /// except at Expert, which refuses it; Simple refuses it off.
     by_content: Option<bool>,
-    /// Expert, remote worker only.
-    ffmpeg: Option<FfmpegVideoSettings>,
     /// Expert, in Scryer only.
     #[graphql(name = "rav1E")]
     rav1e: Option<Rav1eSettings>,
@@ -451,7 +355,6 @@ impl TranscodeVideoInput {
             by_content: self
                 .by_content
                 .unwrap_or(level != domain::TranscodeLevel::Expert),
-            ffmpeg: self.ffmpeg.map(Into::into),
             rav1e: self.rav1e.map(Into::into),
         }
     }
@@ -477,8 +380,6 @@ pub struct TranscodeAudioInput {
     lossless: Option<TranscodeLosslessAudioValue>,
     /// Defaults to every language.
     languages: Option<TranscodeAudioLanguagesValue>,
-    /// Expert, remote worker only.
-    ffmpeg: Option<FfmpegAudioSettings>,
 }
 
 impl TranscodeAudioInput {
@@ -507,7 +408,6 @@ impl TranscodeAudioInput {
             languages: self
                 .languages
                 .map_or(domain::TranscodeAudioLanguages::All, Into::into),
-            ffmpeg: self.ffmpeg.map(Into::into),
         }
     }
 }
@@ -517,25 +417,37 @@ impl TranscodeAudioInput {
 pub struct TranscodeProfileInput {
     /// Unique ignoring case.
     name: String,
+    /// Encode, or Remux for Blu-ray discs only.
+    kind: TranscodeProfileKindValue,
     /// Where the encode runs; decides which settings apply.
     encoder: TranscodeEncoderValue,
-    /// How many settings the profile exposes.
-    level: TranscodeLevelValue,
-    /// Omit to copy the video unchanged.
+    /// How many settings the profile exposes. Required for ENCODE; refused
+    /// for REMUX.
+    level: Option<TranscodeLevelValue>,
+    /// Simple and Intermediate. Omit to copy the video unchanged. Refused at
+    /// EXPERT and for REMUX.
     video: Option<TranscodeVideoInput>,
-    /// Omit to copy every audio track unchanged.
+    /// Simple and Intermediate. Omit to copy every audio track unchanged.
+    /// Refused at EXPERT and for REMUX.
     audio: Option<TranscodeAudioInput>,
+    /// EXPERT only: at least one of the two texts must be set.
+    expert: Option<TranscodeExpert>,
 }
 
 impl From<TranscodeProfileInput> for domain::TranscodeProfileDraft {
     fn from(value: TranscodeProfileInput) -> Self {
-        let level = value.level.into();
+        let level: Option<domain::TranscodeLevel> = value.level.map(Into::into);
+        // Defaults follow the level; without one (a Remux profile, which
+        // refuses settings) they follow Simple's.
+        let defaults = level.unwrap_or(domain::TranscodeLevel::Simple);
         Self {
             name: value.name,
+            kind: value.kind.into(),
             encoder: value.encoder.into(),
             level,
-            video: value.video.map(|video| video.into_domain(level)),
-            audio: value.audio.map(|audio| audio.into_domain(level)),
+            video: value.video.map(|video| video.into_domain(defaults)),
+            audio: value.audio.map(|audio| audio.into_domain(defaults)),
+            expert: value.expert.map(Into::into),
         }
     }
 }
@@ -561,8 +473,6 @@ pub struct TranscodeVideoPayload {
     hardware: TranscodeHardwareValue,
     /// Whether encoder settings are chosen by the title's content type.
     by_content: bool,
-    /// Expert ffmpeg settings.
-    ffmpeg: Option<FfmpegVideoSettings>,
     /// Expert rav1e settings.
     #[graphql(name = "rav1E")]
     rav1e: Option<Rav1eSettings>,
@@ -580,7 +490,6 @@ impl From<domain::TranscodeVideo> for TranscodeVideoPayload {
             effort: value.effort.into(),
             hardware: value.hardware.into(),
             by_content: value.by_content,
-            ffmpeg: value.ffmpeg.map(Into::into),
             rav1e: value.rav1e.map(Into::into),
         }
     }
@@ -603,8 +512,6 @@ pub struct TranscodeAudioPayload {
     lossless: TranscodeLosslessAudioValue,
     /// Which languages are kept.
     languages: TranscodeAudioLanguagesValue,
-    /// Expert ffmpeg settings.
-    ffmpeg: Option<FfmpegAudioSettings>,
 }
 
 impl From<domain::TranscodeAudio> for TranscodeAudioPayload {
@@ -617,7 +524,43 @@ impl From<domain::TranscodeAudio> for TranscodeAudioPayload {
             channels: value.channels.into(),
             lossless: value.lossless.into(),
             languages: value.languages.into(),
-            ffmpeg: value.ffmpeg.map(Into::into),
+        }
+    }
+}
+
+/// A quality profile or lifecycle rule that names a transcode profile.
+#[derive(SimpleObject, Clone)]
+pub struct TranscodeProfileUser {
+    /// The quality profile's or rule's id.
+    id: ID,
+    /// Its name.
+    name: String,
+}
+
+impl From<domain::TranscodeProfileUser> for TranscodeProfileUser {
+    fn from(value: domain::TranscodeProfileUser) -> Self {
+        Self {
+            id: ID(value.id),
+            name: value.name,
+        }
+    }
+}
+
+/// What names a transcode profile.
+#[derive(SimpleObject, Clone, Default)]
+pub struct TranscodeProfileUsage {
+    /// The quality profiles that choose it, by name.
+    quality_profiles: Vec<TranscodeProfileUser>,
+    /// The lifecycle rules whose transcode step names it in the revision in
+    /// force, by name. Empty for a viewer who may not see rules.
+    rules: Vec<TranscodeProfileUser>,
+}
+
+impl From<domain::TranscodeProfileUsage> for TranscodeProfileUsage {
+    fn from(value: domain::TranscodeProfileUsage) -> Self {
+        Self {
+            quality_profiles: value.quality_profiles.into_iter().map(Into::into).collect(),
+            rules: value.rules.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -629,14 +572,22 @@ pub struct TranscodeProfilePayload {
     id: ID,
     /// The profile's name.
     name: String,
+    /// Encode, or Remux for Blu-ray discs only.
+    kind: TranscodeProfileKindValue,
     /// Where the encode runs.
     encoder: TranscodeEncoderValue,
-    /// How many settings the profile exposes.
-    level: TranscodeLevelValue,
-    /// Null when the video is copied unchanged.
+    /// How many settings an Encode profile exposes; null for Remux.
+    level: Option<TranscodeLevelValue>,
+    /// Null when the video is copied unchanged, at Expert and for Remux.
     video: Option<TranscodeVideoPayload>,
-    /// Null when every audio track is copied unchanged.
+    /// Null when every audio track is copied unchanged, at Expert and for
+    /// Remux.
     audio: Option<TranscodeAudioPayload>,
+    /// An Expert profile's own ffmpeg arguments; null otherwise.
+    expert: Option<TranscodeExpert>,
+    /// The quality profiles and lifecycle rules that name the profile.
+    /// Computed only when selected.
+    used_by: TranscodeProfileUsage,
     /// Rises when what the profile produces changes; a rename leaves it.
     revision: Long,
     /// When it was created.
@@ -650,10 +601,13 @@ impl From<domain::TranscodeProfile> for TranscodeProfilePayload {
         Self {
             id: ID(value.id),
             name: value.name,
+            kind: value.kind.into(),
             encoder: value.encoder.into(),
-            level: value.level.into(),
+            level: value.level.map(Into::into),
             video: value.video.map(Into::into),
             audio: value.audio.map(Into::into),
+            expert: value.expert.map(Into::into),
+            used_by: TranscodeProfileUsage::default(),
             revision: Long(value.revision),
             created_at: value.created_at,
             updated_at: value.updated_at,
@@ -775,17 +729,43 @@ pub struct UpdateTranscodeSettingsInput {
     windows: Vec<TranscodeWindow>,
 }
 
-/// An Expert profile's own ffmpeg arguments, passed to ffmpeg after
-/// Scryer's input and before its output. Scryer refuses a second input
-/// (`-i`), an output and a container (`-f`) in either text.
-#[derive(InputObject, SimpleObject, Clone, Default)]
-#[graphql(name = "TranscodeExpert", input_name = "TranscodeExpertInput")]
-pub struct TranscodeExpert {
-    /// ffmpeg video arguments, e.g. `-c:v libsvtav1 -crf 28`. Null or blank
-    /// copies the video.
-    pub video_arguments: Option<String>,
-    /// ffmpeg audio arguments. Null or blank copies every audio track.
-    pub audio_arguments: Option<String>,
+/// `profiles` as payloads, with `usedBy` filled in only when `selected`:
+/// one usage read for the whole list.
+async fn profile_payloads(
+    ctx: &Context<'_>,
+    profiles: Vec<domain::TranscodeProfile>,
+    selected: bool,
+) -> GqlResult<Vec<TranscodeProfilePayload>> {
+    let mut usage = if selected {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.transcode_profile_usage(&actor, &profiles)
+            .await
+            .map_err(to_gql_error)?
+    } else {
+        Default::default()
+    };
+    Ok(profiles
+        .into_iter()
+        .map(|profile| {
+            let used_by = usage.remove(&profile.id).unwrap_or_default();
+            let mut payload = TranscodeProfilePayload::from(profile);
+            payload.used_by = used_by.into();
+            payload
+        })
+        .collect())
+}
+
+/// One profile as a payload, `usedBy` filled in only when selected.
+async fn profile_payload(
+    ctx: &Context<'_>,
+    profile: domain::TranscodeProfile,
+) -> GqlResult<TranscodeProfilePayload> {
+    let selected = ctx.look_ahead().field("usedBy").exists();
+    Ok(profile_payloads(ctx, vec![profile], selected)
+        .await?
+        .pop()
+        .expect("one profile in, one payload out"))
 }
 
 /// One piece of a previewed ffmpeg command. The pieces, joined as they
@@ -817,13 +797,12 @@ impl TranscodeProfileQueries {
     ) -> GqlResult<Vec<TranscodeProfilePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        Ok(app
+        let profiles = app
             .list_transcode_profiles(&actor)
             .await
-            .map_err(to_gql_error)?
-            .into_iter()
-            .map(Into::into)
-            .collect())
+            .map_err(to_gql_error)?;
+        let selected = ctx.look_ahead().field("usedBy").exists();
+        profile_payloads(ctx, profiles, selected).await
     }
 
     /// The encoders a new profile may name on this host. A host too small to
@@ -901,6 +880,76 @@ impl TranscodeProfileQueries {
     }
 }
 
+/// The kind of machine a test of Expert arguments runs on.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+pub enum TranscodeTestMachineKind {
+    /// Scryer's own ffmpeg. Refused with
+    /// `TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED` for now.
+    ScryerFfmpeg,
+    /// An SSH host. Refused with `TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED`
+    /// for now.
+    SshHost,
+    /// A connected remote worker.
+    RemoteWorker,
+}
+
+/// The machine a test of Expert arguments runs on.
+#[derive(InputObject)]
+pub struct TranscodeTestMachineInput {
+    kind: TranscodeTestMachineKind,
+    /// The SSH host's or the worker's id; not used for Scryer's own ffmpeg.
+    id: Option<ID>,
+}
+
+impl From<TranscodeTestMachineInput> for domain::arguments_test::TestMachine {
+    fn from(value: TranscodeTestMachineInput) -> Self {
+        let id = value.id.map(|id| id.0).unwrap_or_default();
+        match value.kind {
+            TranscodeTestMachineKind::ScryerFfmpeg => Self::ScryerFfmpeg,
+            TranscodeTestMachineKind::SshHost => Self::SshHost(id),
+            TranscodeTestMachineKind::RemoteWorker => Self::RemoteWorker(id),
+        }
+    }
+}
+
+/// How a test of Expert arguments ended. A test the machine did not take
+/// is refused instead, with a `TRANSCODE_TEST_*` reason.
+#[derive(SimpleObject)]
+pub struct TranscodeArgumentsTestPayload {
+    /// ffmpeg exited 0.
+    passed: bool,
+    /// The frames ffmpeg last reported.
+    frames: Option<i32>,
+    /// The output length ffmpeg last reported, in seconds.
+    seconds: Option<f64>,
+    /// The end of ffmpeg's log, for a test that did not pass.
+    error_output: Option<String>,
+    /// Why the test ended other than by ffmpeg's exit:
+    /// `TRANSCODE_TEST_TIMED_OUT`, `TRANSCODE_TEST_MACHINE_UNABLE`, or the
+    /// code the machine refused the arguments with.
+    reason: Option<String>,
+    /// The argument the machine refused, when it named one.
+    argument: Option<String>,
+    /// The spelling the machine accepts instead, when it named one.
+    accepted: Option<String>,
+}
+
+impl From<domain::arguments_test::ArgumentsTest> for TranscodeArgumentsTestPayload {
+    fn from(value: domain::arguments_test::ArgumentsTest) -> Self {
+        Self {
+            passed: value.passed,
+            frames: value
+                .frames
+                .map(|frames| i32::try_from(frames).unwrap_or(i32::MAX)),
+            seconds: value.seconds,
+            error_output: value.error_output,
+            reason: value.reason,
+            argument: value.argument,
+            accepted: value.accepted,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct TranscodeProfileMutations;
 
@@ -914,10 +963,11 @@ impl TranscodeProfileMutations {
     ) -> GqlResult<TranscodeProfilePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        app.create_transcode_profile(&actor, input.into())
+        let profile = app
+            .create_transcode_profile(&actor, input.into())
             .await
-            .map(Into::into)
-            .map_err(to_gql_error)
+            .map_err(to_gql_error)?;
+        profile_payload(ctx, profile).await
     }
 
     /// Replace a transcode profile's name and settings.
@@ -929,10 +979,11 @@ impl TranscodeProfileMutations {
     ) -> GqlResult<TranscodeProfilePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        app.update_transcode_profile(&actor, id.as_str(), input.into())
+        let profile = app
+            .update_transcode_profile(&actor, id.as_str(), input.into())
             .await
-            .map(Into::into)
-            .map_err(to_gql_error)
+            .map_err(to_gql_error)?;
+        profile_payload(ctx, profile).await
     }
 
     /// Save the transcoding pause switch and schedule.
@@ -956,6 +1007,26 @@ impl TranscodeProfileMutations {
         .await
         .map(Into::into)
         .map_err(to_gql_error)
+    }
+
+    /// Test Expert arguments with a very short encode of generated input
+    /// on a machine. Takes the permission writing them takes. The result
+    /// reports what ffmpeg said; a machine that cannot take the test now
+    /// (unknown, not connected, too old, busy) is refused with a
+    /// `TRANSCODE_TEST_*` reason, and a test neither waits for nor
+    /// interrupts a job.
+    async fn test_transcode_arguments(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The arguments to test.")] expert: TranscodeExpert,
+        #[graphql(desc = "Where to run the test.")] machine: TranscodeTestMachineInput,
+    ) -> GqlResult<TranscodeArgumentsTestPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.test_transcode_arguments(&actor, &expert.into(), machine.into())
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
     }
 
     /// Delete a transcode profile no quality profile names.

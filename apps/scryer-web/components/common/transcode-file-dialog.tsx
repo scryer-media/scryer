@@ -27,10 +27,13 @@ import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
   queueTranscodeJobMutation,
   transcodeFileProfilesQuery,
+  type TranscodeProfile,
 } from "@/lib/graphql/transcoding";
 import { transcodeJobErrorMessage } from "@/lib/utils/activity-jobs";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
+
+type FileProfileOption = Pick<TranscodeProfile, "id" | "name" | "kind">;
 
 /**
  * The file row's Transcode action: queue the file to be encoded with a
@@ -110,7 +113,7 @@ function TranscodeFileDialog({
   const setGlobalStatus = useGlobalStatus();
   const dateTimeFormat = useUiDateTimeFormat();
   const [profiles, setProfiles] = React.useState<
-    readonly { id: string; name: string }[] | null
+    readonly FileProfileOption[] | null
   >(null);
   const [profileId, setProfileId] = React.useState("");
   const [replace, setReplace] = React.useState(false);
@@ -120,7 +123,7 @@ function TranscodeFileDialog({
     let cancelled = false;
     void (async () => {
       const { data, error } = await client
-        .query<{ transcodeProfiles?: { id: string; name: string }[] }>(
+        .query<{ transcodeProfiles?: FileProfileOption[] }>(
           transcodeFileProfilesQuery,
           {},
           { requestPolicy: "network-only" },
@@ -133,7 +136,10 @@ function TranscodeFileDialog({
           { level: "ERROR" },
         );
       }
-      const loaded = data?.transcodeProfiles ?? [];
+      // Remux applies to Blu-ray discs only, never to a library file.
+      const loaded = (data?.transcodeProfiles ?? []).filter(
+        (profile) => profile.kind !== "REMUX",
+      );
       setProfiles(loaded);
       if (loaded.length === 1) setProfileId(loaded[0].id);
     })();

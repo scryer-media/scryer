@@ -6,7 +6,7 @@ import {
   Bell,
   CalendarDays,
   Captions,
-  Clapperboard,
+  Repeat2,
   Database,
   Download,
   FileText,
@@ -785,7 +785,7 @@ export function buildRouteCommands({
                     "hevc",
                     "workers",
                   ],
-                  icon: Clapperboard,
+                  icon: Repeat2,
                   onSelect: buildNavigate(
                     onNavigate,
                     "settings",

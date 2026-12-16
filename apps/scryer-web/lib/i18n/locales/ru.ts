@@ -2248,7 +2248,19 @@ const ru: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Перекодирование не может прочитать контейнер этого файла.",
   "transcoding.job.reason.nothingToChange":
-    "Профиль копирует видео и все звуковые дорожки, а файл уже в Matroska, поэтому перекодирование ничего не изменит.",
+    "Это профиль «Ремукс», который копирует только диски Blu-ray. Медиафайл он оставляет без изменений.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Экспертные аргументы видео не указывают кодировщик, который запускает перекодирование. Укажите кодировщик AV1 или HEVC через -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Экспертные аргументы видео указывают {{encoder}}, который перекодирование не запускает. Укажите кодировщик AV1 или HEVC через -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Экспертные аргументы профиля выходят за пределы кодирования или не читаются. Исправьте их в профиле перекодирования.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Экспертному кодированию видео нужна длительность файла, а анализ её не дал. Проанализируйте файл повторно.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Экспертное кодирование не создало видео AV1 или HEVC в Matroska, поэтому результат не добавлен в библиотеку. Оригинал сохранён.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Экспертное кодирование создало {{codec}} в {{container}}, а не видео AV1 или HEVC в Matroska, поэтому результат не добавлен в библиотеку. Оригинал сохранён.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "В файле есть вложения, и перекодирование не может перенести их из этого контейнера.",
   "transcoding.job.reason.settingUnsupported":
@@ -15665,26 +15677,92 @@ const ru: LocaleDictionary = {
     "Перекодирование выполняется только в этих окнах, по местному времени этого экземпляра.",
   "transcoding.settings.windowEnd": "Конец",
   "transcoding.settings.windowHelp":
-    "Окно, конец которого не позже начала, переходит через полночь; одинаковые начало и конец означают весь день.",
+    "Окно, конец которого не позже начала, переходит через полночь; одинаковые начало и конец означают полные 24 часа от начала.",
   "transcoding.settings.windowStart": "Начало",
+  "transcoding.settings.windowStartFor": "Начало окна {{number}}",
+  "transcoding.settings.windowEndFor": "Конец окна {{number}}",
+  "transcoding.detailsFor": "Сведения: {{name}}",
   "transcoding.profile.audio": "Аудио",
   "transcoding.profile.audioCopied": "Аудио копируется без изменений.",
   "transcoding.profile.deleteHelp":
     "Профиль перекодирования будет удалён. Это действие нельзя отменить.",
   "transcoding.profile.deleteTitle": "Удалить {{name}}?",
-  "transcoding.profile.edit": "Изменить",
   "transcoding.profile.empty": "Профилей перекодирования пока нет.",
-  "transcoding.profile.intro":
-    "Профиль перекодирования задаёт, как преобразовать файл. Чтобы использовать его, выберите его в профиле качества.",
-  "transcoding.profile.mkvNote":
-    "Результаты кодирования записываются в файлы MKV.",
   "transcoding.profile.new": "Новый профиль",
-  "transcoding.profile.notWholeNumber": "{{field}}: нужно целое число.",
   "transcoding.profile.saved": "Профиль перекодирования сохранён.",
-  "transcoding.profile.remux":
-    "Ремукс: видео и аудио копируются без изменений в файл Matroska. Ничего не перекодируется.",
   "transcoding.profile.video": "Видео",
   "transcoding.profile.videoCopied": "Видео копируется без изменений.",
+  "transcoding.profile.title": "Профили перекодирования",
+  "transcoding.profile.editTitle": "Изменить профиль перекодирования",
+  "transcoding.profile.usedBy": "Используется",
+  "transcoding.profile.rules": "Правила:",
+  "transcoding.profile.notUsed": "Не используется",
+  "transcoding.profile.copiedUnchanged": "Копируется без изменений",
+  "transcoding.profile.customArguments": "Свои аргументы",
+  "transcoding.profile.qualityValue": "Качество {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Видео и аудио выключены, поэтому профиль ничего бы не изменил. Чтобы скопировать диск без изменений, выберите Ремукс.",
+  "transcoding.profile.kind.ENCODE": "Кодировать",
+  "transcoding.profile.kind.REMUX": "Ремукс",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Перекодировать видео, аудио или и то и другое.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Скопировать диск Blu-ray в один файл MKV. Ничего не перекодируется, а остальные файлы не затрагиваются.",
+  "transcoding.profile.videoOffHelp":
+    "Когда выключено, видео копируется без изменений.",
+  "transcoding.profile.audioOffHelp":
+    "Когда выключено, каждая звуковая дорожка копируется без изменений.",
+  "transcoding.profile.appliesTo": "Применяется к",
+  "transcoding.profile.blurayDiscs": "Диски Blu-ray",
+  "transcoding.profile.remuxDiscs": "Копируются в один MKV",
+  "transcoding.profile.otherFiles": "Любой другой файл",
+  "transcoding.profile.otherFilesLeft": "Остаётся как есть",
+  "transcoding.profile.discFirst": "Сначала",
+  "transcoding.profile.discFirstValue": "Основной фильм копируется в один MKV",
+  "transcoding.profile.discThen": "Затем",
+  "transcoding.profile.discThenEncode": "Кодируется с настройками выше",
+  "transcoding.profile.discThenRemux":
+    "Остаётся как скопирован, в исходном кодеке",
+  "transcoding.profile.discAlwaysKept": "Сохраняются всегда",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD и DTS-HD",
+  "transcoding.profile.discLpcm": "Аудио LPCM",
+  "transcoding.profile.discLpcmValue": "Хранится как FLAC",
+  "transcoding.field.output": "Результат",
+  "transcoding.hardware.setByArguments": "Задаётся аргументами видео",
+  "transcoding.help.hardware":
+    "Предпочитать GPU кодирует на GPU, а на CPU — когда ни один GPU не может взять задачу. Требовать GPU кодирует только на GPU.",
+  "transcoding.expert.videoArguments": "Аргументы видео",
+  "transcoding.expert.audioArguments": "Аргументы аудио",
+  "transcoding.expert.commandLine": "Командная строка",
+  "transcoding.expert.test": "Проверить",
+  "transcoding.expert.testMachine": "Проверить на",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg Scryer",
+  "transcoding.expert.noTestMachine":
+    "Не на чем проверить. Включите ffmpeg Scryer, добавьте SSH-хост или подключите обработчик.",
+  "transcoding.expert.testPassed":
+    "Успешно на {{machine}}: кадров: {{frames}}, время: {{seconds}} с",
+  "transcoding.expert.testFailed": "Ошибка на {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Добавьте аргументы видео или аудио для проверки.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Пока проверки выполняются только на удалённых обработчиках.",
+  "transcoding.refusal.testMachineNotFound": "Этого обработчика больше нет.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Этот обработчик не подключён.",
+  "transcoding.refusal.testMachineTooOld":
+    "Версия этого обработчика не поддерживает проверки. Обновите его, чтобы проверять аргументы.",
+  "transcoding.refusal.testMachineBusy":
+    "Эта машина выполняет задание перекодирования. Повторите, когда оно завершится.",
+  "transcoding.refusal.testMachineTesting":
+    "Эта машина уже выполняет проверку.",
+  "transcoding.refusal.testConnectionLost":
+    "Обработчик отключился до завершения проверки.",
+  "transcoding.refusal.testNoAnswer":
+    "Обработчик не сообщил, чем закончилась проверка.",
+  "transcoding.refusal.testMachineUnable":
+    "Обработчик не смог выполнить проверку: его ffmpeg или рабочая папка непригодны.",
+  "transcoding.refusal.testTimedOut":
+    "Проверка не завершилась за отведённое время.",
   "transcoding.qualityProfile.help":
     "Преобразовывать файлы, полученные по этому профилю качества, с помощью профиля перекодирования.",
   "transcoding.qualityProfile.noProfiles":
@@ -15828,8 +15906,6 @@ const ru: LocaleDictionary = {
   "transcoding.field.channels": "Каналы",
   "transcoding.field.effort": "Усилие",
   "transcoding.field.encoder": "Кодировщик",
-  "transcoding.field.ffmpegAudio": "Настройки аудио ffmpeg",
-  "transcoding.field.ffmpegVideo": "Настройки видео ffmpeg",
   "transcoding.field.format": "Формат",
   "transcoding.field.hardware": "Оборудование",
   "transcoding.field.byContent":
@@ -15846,15 +15922,12 @@ const ru: LocaleDictionary = {
     "Большее усилие даёт файл меньшего размера при том же качестве, но занимает больше времени.",
   "transcoding.help.byContent":
     "Scryer отличает аниме и анимацию от игрового видео и добавляет настройку, которую кодировщик предусматривает для такого изображения. Качество, битрейт и скорость остаются заданными.",
-  "transcoding.help.expertBlank":
-    "Оставьте поле пустым, чтобы использовать значение кодировщика по умолчанию.",
   "transcoding.help.qualityScale":
     "10 — наивысшее качество и самый большой файл.",
-  "transcoding.help.audioOpus": "Звук кодируется в Opus.",
   "transcoding.help.resolution":
     "«Как в источнике» сохраняет исходный размер кадра.",
   "transcoding.help.simpleVideo":
-    "На уровне «Простой» HDR обрабатывается автоматически, а глубину цвета, усилие и оборудование выбирает Scryer.",
+    "На уровне Простой HDR обрабатывается автоматически, а глубину цвета и усилие выбирает Scryer.",
   "transcoding.encoder.REMOTE_WORKER": "Удалённый обработчик",
   "transcoding.encoder.IN_SCRYER": "В Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15867,9 +15940,8 @@ const ru: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Выберите пресет качества, остальное выберет Scryer.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Задайте качество от 1 до 10 и выберите HDR, глубину цвета, усилие и оборудование.",
-  "transcoding.levelHelp.EXPERT":
-    "Всё из уровня «Средний», плюс собственные настройки кодировщика.",
+    "Задайте качество от 1 до 10 и выберите HDR, глубину цвета и усилие.",
+  "transcoding.levelHelp.EXPERT": "Напишите аргументы ffmpeg сами.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Как в источнике",
@@ -15892,8 +15964,38 @@ const ru: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Обычно",
   "transcoding.effort.FAST": "Быстро (больший файл)",
   "transcoding.hardware.PREFER_GPU": "Предпочитать GPU",
-  "transcoding.hardware.GPU_ONLY": "Только GPU",
+  "transcoding.hardware.GPU_ONLY": "Требовать GPU",
   "transcoding.hardware.CPU_ONLY": "Только CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Звуковые дорожки кодируются в {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Исходные звуковые дорожки сохраняются, и добавляется стереодорожка в {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Включено без аргументов. Введите аргументы ffmpeg или выключите.",
+  "transcoding.expert.needsPermission":
+    "Для уровня «Эксперт» нужно разрешение «{{permission}}».",
+  "transcoding.expert.videoArgumentsHelp":
+    "Укажите кодировщик через -c:v, а фильтры через -vf. Другие написания, например -vcodec или -filter:v, отклоняются.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Укажите кодировщик через -c:a, а фильтры через -af. Другие написания, например -acodec или -filter:a, отклоняются.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Отменить изменения этого профиля?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Несохранённые изменения этого профиля будут потеряны.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Кодировщики GPU не умеют записывать Dolby Vision, поэтому с параметром «Требовать GPU» медиафайл с Dolby Vision отклоняется.",
+  "transcoding.gpu.byContentOnCpu":
+    "Действует, только когда кодирование идёт на CPU, с SVT-AV1 или x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8-битный результат даёт только кодирование на CPU, поэтому источник глубже 8 бит кодируется на CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "8-битный результат даёт только кодирование на CPU, поэтому с параметром «Требовать GPU» источник глубже 8 бит отклоняется.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Кодировщики GPU не умеют записывать Dolby Vision, поэтому медиафайл с Dolby Vision кодируется на CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Кодировщики GPU не умеют записывать Dolby Vision, поэтому с параметром «Требовать GPU» медиафайл с Dolby Vision отклоняется. Вариант «Сохранить HDR, убрать Dolby Vision» кодирует его на GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "На GPU усилие учитывают только кодировщики NVIDIA.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Преобразовать каждую дорожку",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Добавить стереодорожку",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -15908,27 +16010,8 @@ const ru: LocaleDictionary = {
     "Оригинальный и предпочитаемые языки",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Психовизуальная",
-  "transcoding.expert.encoder": "Кодировщик",
-  "transcoding.expert.crf": "CRF (постоянное качество)",
-  "transcoding.expert.preset": "Пресет",
   "transcoding.expert.filmGrain": "Плёночное зерно",
   "transcoding.expert.tune": "Настройка",
-  "transcoding.expert.keyframeInterval": "Интервал ключевых кадров",
-  "transcoding.expert.pixelFormat": "Формат пикселей",
-  "transcoding.expert.toneMap": "Тональная компрессия",
-  "transcoding.expert.scaler": "Масштабатор",
-  "transcoding.expert.encoderParams": "Параметры кодировщика",
-  "transcoding.expert.extraArgs": "Дополнительные аргументы ffmpeg",
-  "transcoding.expert.maxBitrateKbps": "Максимальный битрейт (кбит/с)",
-  "transcoding.expert.bufferKbits": "Буфер битрейта (кбит)",
-  "transcoding.expert.deinterlace": "Деинтерлейсинг",
-  "transcoding.expert.bitrateKbps": "Битрейт (кбит/с)",
-  "transcoding.expert.vbr": "Режим VBR",
-  "transcoding.expert.frameDuration": "Длительность кадра",
-  "transcoding.expert.application": "Тип применения",
-  "transcoding.expert.downmix": "Понижающее микширование",
-  "transcoding.expert.loudness": "Громкость",
-  "transcoding.expert.trackRule": "Правило дорожек",
   "transcoding.expert.speed": "Скорость",
   "transcoding.expert.quantizer": "Квантователь",
   "transcoding.expert.tiles": "Тайлы",
@@ -15937,12 +16020,53 @@ const ru: LocaleDictionary = {
   "transcoding.expert.maxKeyframeInterval":
     "Максимальный интервал ключевых кадров",
   "transcoding.expert.lowLatency": "Низкая задержка",
-  "transcoding.expert.encoderDefault": "По умолчанию кодировщика",
   "transcoding.refusal.audioBitrateNotOffered":
     "Такой битрейт аудио недоступен.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Эти экспертные настройки относятся к другому кодировщику.",
   "transcoding.refusal.expertValueInvalid": "Значение {{field}} недопустимо.",
+  "transcoding.refusal.expertArguments":
+    "Эти аргументы ffmpeg не подходят для этого профиля. Проверьте, что в них указан кодировщик профиля.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "В аргументах указан {{argument}}, но это не кодировщик этого профиля. Укажите кодировщик профиля через -c:v.",
+  "transcoding.refusal.expertText":
+    "Не удаётся прочитать аргументы ffmpeg. Закройте все кавычки и не заканчивайте обратной косой чертой.",
+  "transcoding.refusal.expertTextNamed":
+    "Не удаётся прочитать аргументы ffmpeg в месте {{argument}}. Закройте все кавычки и не заканчивайте обратной косой чертой.",
+  "transcoding.refusal.expertTooLong":
+    "Аргументы ffmpeg слишком длинные. Сократите их.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Аргумент, начинающийся с {{argument}}, слишком длинный. Сократите его.",
+  "transcoding.refusal.expertWord":
+    "Удалите лишнее слово. Каждое слово должно быть параметром или его значением, потому что выходной файл Scryer записывает сам.",
+  "transcoding.refusal.expertWordNamed":
+    "Удалите {{argument}}. Каждое слово должно быть параметром или его значением, потому что выходной файл Scryer записывает сам.",
+  "transcoding.refusal.expertOption":
+    "Удалите параметр, который Scryer задаёт сам или который выходит за пределы кодирования.",
+  "transcoding.refusal.expertOptionNamed":
+    "Удалите {{argument}}. Scryer задаёт этот параметр сам, или он выходит за пределы кодирования.",
+  "transcoding.refusal.expertNoValue":
+    "У параметра нет значения. Задайте его или удалите параметр.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Задайте значение для {{argument}} или удалите этот параметр.",
+  "transcoding.refusal.expertSpelling":
+    "Укажите кодировщик через -c:v или -c:a, а фильтры через -vf или -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Запишите {{argument}} в допустимой форме: -c:v и -vf для видео, -c:a и -af для звука.",
+  "transcoding.refusal.expertSpellingAs": "Запишите это как {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Запишите {{argument}} как {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Используйте одну цепочку фильтров, разделяя фильтры запятыми.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Удалите второй {{argument}}. Используйте одну цепочку фильтров, разделяя фильтры запятыми.",
+  "transcoding.refusal.expertStreams":
+    "Параметры метаданных в аргументах звука должны указывать звуковые потоки, например -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} должен указывать звуковые потоки, например -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Укажите видеокодировщик через -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Замените {{argument}} кодировщиком. Чтобы оставить поток без изменений, оставьте аргументы пустыми.",
   "transcoding.refusal.formatNotOffered":
     "Этот формат недоступен для данного кодировщика.",
   "transcoding.refusal.hardwareNotOffered":
@@ -15960,10 +16084,6 @@ const ru: LocaleDictionary = {
     "Этот профиль качества больше не существует.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Сохраните этот профиль качества, прежде чем выбирать для него профиль перекодирования.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Для буфера битрейта нужен максимальный битрейт.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Кодировщик не может соблюдать этот максимальный битрейт. x265, libaom-av1 и NVENC соблюдают его с буфером, SVT-AV1 — только без буфера.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Этот компьютер слишком мал для перекодирования. Выберите кодировщик, работающий на другом компьютере.",
   "transcoding.refusal.originalNotChosen":
@@ -15973,6 +16093,10 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}}: пока ни одно перекодирование не может это выполнить. Выберите другое значение или очистите поле.",
   "transcoding.refusal.settingRequired": "{{field}}: обязательный параметр.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} не применяется к профилю «Ремукс».",
+  "transcoding.refusal.nothingToEncode":
+    "Этот профиль ничего не преобразует. Включите видео, звук или и то и другое.",
   "transcoding.refusal.tooManyWindows":
     "В расписании может быть не более {{max}} окон.",
   "transcoding.refusal.unnamedSetting": "Параметр",
@@ -16017,8 +16141,8 @@ const ru: LocaleDictionary = {
     "Передайте эту строку регистрации обработчику для подключения. В ней адрес связи Scryer, отпечаток его ключа и токен. Она показана только сейчас, действует один раз и истекает, если не использована.",
   "transcoding.workers.linkNotListening":
     "Связь с обработчиками не принимает подключения, поэтому показан только токен. Задайте SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и перезапустите Scryer, чтобы выдавать строки регистрации.",
-  "transcoding.workers.connected": "Подключён",
   "transcoding.workers.disconnected": "Не подключён",
+  "transcoding.workers.holdsJob": "Удерживает задание",
   "transcoding.workers.tokenExpires": "Токен истекает {{time}}",
   "transcoding.workers.lastSeen": "Последний раз на связи {{time}}",
   "transcoding.workers.busy": "Кодирует",
@@ -16049,7 +16173,6 @@ const ru: LocaleDictionary = {
   "transcoding.workers.scratch": "Рабочее пространство",
   "transcoding.workers.scratchFreeOfTotal": "Свободно {{free}} из {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Найден",
   "transcoding.workers.ffmpegNotFound": "Не найден",
   "transcoding.workers.ffmpegNoRelease": "Без номера версии",
   "transcoding.workers.ffmpegSource.BUNDLED": "Поставляется с обработчиком",
@@ -16059,7 +16182,6 @@ const ru: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Источник неизвестен",
   "transcoding.workers.encoders": "Кодировщики",
   "transcoding.workers.hardwareEncoders": "Аппаратные кодировщики",
-  "transcoding.workers.standing.current": "Актуальная версия",
   "transcoding.workers.standing.behind": "Доступно обновление: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Доступно обновление",
   "transcoding.workers.standing.refused":
@@ -16333,13 +16455,16 @@ const ru: LocaleDictionary = {
     "Машина, к которой Scryer подключается через прокси SSH-туннеля, чтобы запускать на ней ffmpeg. Каждый хост, как и обработчик, выполняет одно кодирование за раз.",
   "transcoding.sshHosts.add": "Добавить SSH-хост",
   "transcoding.sshHosts.edit": "Изменить SSH-хост",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Отменить изменения этого SSH-хоста?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Несохранённые изменения этого SSH-хоста будут потеряны.",
   "transcoding.sshHosts.empty": "SSH-хосты не добавлены.",
   "transcoding.sshHosts.noProxies":
     "К SSH-хосту подключаются через прокси SSH-туннеля, а он ещё не настроен.",
   "transcoding.sshHosts.openProxies": "Настроить прокси",
   "transcoding.sshHosts.enabledFor": "{{name}} включён",
-  "transcoding.sshHosts.through": "Через {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "прокси, которого больше нет",
+  "transcoding.sshHosts.proxyRemoved": "Прокси удалён",
   "transcoding.sshHosts.proxyMissingHelp":
     "Прокси, который использовал этот хост, больше не существует. Измени хост и выбери другой.",
   "transcoding.sshHosts.proxyOffHelp":

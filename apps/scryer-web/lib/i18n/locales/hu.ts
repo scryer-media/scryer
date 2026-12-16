@@ -7521,7 +7521,19 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Az átkódolás nem tudja olvasni ennek a fájlnak a konténerét.",
   "transcoding.job.reason.nothingToChange":
-    "A profil másolja a videót és minden hangsávot, a fájl pedig már Matroska, így az átkódolás semmit sem változtatna.",
+    "Ez egy Remux-profil, amely csak Blu-ray-lemezeket másol. A médiafájlt változatlanul hagyja.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "A szakértői videóargumentumok nem neveznek meg olyan kódolót, amelyet az átkódolás futtat. Nevezzen meg egy AV1- vagy HEVC-kódolót a -c:v opcióval.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "A szakértői videóargumentumok a(z) {{encoder}} kódolót nevezik meg, amelyet az átkódolás nem futtat. Nevezzen meg egy AV1- vagy HEVC-kódolót a -c:v opcióval.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "A profil szakértői argumentumai túlnyúlnak a kódoláson, vagy nem olvashatók. Javítsa őket az átkódolási profilban.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "A szakértői videókódoláshoz kell a fájl hossza, és az elemzés nem adta meg. Elemezze újra a fájlt.",
+  "transcoding.job.reason.expertOutputFormat":
+    "A szakértői kódolás nem AV1 vagy HEVC videót készített Matroskában, ezért nem került be a könyvtárba. Az eredeti megmaradt.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "A szakértői kódolás {{codec}} formátumot készített {{container}} tárolóban, nem AV1 vagy HEVC videót Matroskában, ezért nem került be a könyvtárba. Az eredeti megmaradt.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "A fájlnak mellékletei vannak, és az átkódolás ebből a konténerből nem tudja átvinni őket.",
   "transcoding.job.reason.settingUnsupported":
@@ -15528,25 +15540,91 @@ const hu: LocaleDictionary = {
     "Az átkódolás csak ezekben az időablakokban fut, a példány helyi idejében.",
   "transcoding.settings.windowEnd": "Vége",
   "transcoding.settings.windowHelp":
-    "Az az időablak, amelynek vége nem a kezdete után van, átnyúlik éjfélen; az azonos kezdet és vég az egész napot jelenti.",
+    "Az az időablak, amelynek vége nem a kezdete után van, átnyúlik éjfélen; az azonos kezdet és vég a kezdettől számított teljes 24 órát jelenti.",
   "transcoding.settings.windowStart": "Kezdete",
+  "transcoding.settings.windowStartFor": "A(z) {{number}}. időablak kezdete",
+  "transcoding.settings.windowEndFor": "A(z) {{number}}. időablak vége",
+  "transcoding.detailsFor": "Részletek: {{name}}",
   "transcoding.profile.audio": "Hang",
   "transcoding.profile.audioCopied": "A hang változatlanul átmásolódik.",
   "transcoding.profile.deleteHelp":
     "A Scryer törli az átkódolási profilt. Ez nem vonható vissza.",
   "transcoding.profile.deleteTitle": "Törli: {{name}}?",
-  "transcoding.profile.edit": "Szerkesztés",
   "transcoding.profile.empty": "Még nincsenek átkódolási profilok.",
-  "transcoding.profile.intro":
-    "Az átkódolási profil határozza meg, hogyan konvertálódjon egy fájl. A használatához válassza ki egy minőségi profilban.",
-  "transcoding.profile.mkvNote": "A Scryer a kódolásokat MKV-fájlként írja ki.",
   "transcoding.profile.new": "Új profil",
-  "transcoding.profile.notWholeNumber": "{{field}}: egész számnak kell lennie.",
   "transcoding.profile.saved": "Átkódolási profil mentve.",
-  "transcoding.profile.remux":
-    "Remux: a videó és a hang is változatlanul kerül át egy Matroska-fájlba. Semmi sincs újrakódolva.",
   "transcoding.profile.video": "Videó",
   "transcoding.profile.videoCopied": "A videó változatlanul átmásolódik.",
+  "transcoding.profile.title": "Átkódolási profilok",
+  "transcoding.profile.editTitle": "Átkódolási profil szerkesztése",
+  "transcoding.profile.usedBy": "Használja",
+  "transcoding.profile.rules": "Szabályok:",
+  "transcoding.profile.notUsed": "Nincs használatban",
+  "transcoding.profile.copiedUnchanged": "Változatlanul másolva",
+  "transcoding.profile.customArguments": "Egyéni argumentumok",
+  "transcoding.profile.qualityValue": "Minőség: {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "A videó és a hang is ki van kapcsolva, így ez a profil semmit sem változtatna. Ha egy lemezt változatlanul szeretne másolni, válassza a Remux lehetőséget.",
+  "transcoding.profile.kind.ENCODE": "Kódolás",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "A videó, a hang vagy mindkettő újrakódolása.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Blu-ray-lemez másolása egyetlen MKV-fájlba. Semmi sincs újrakódolva, és a többi fájl érintetlen marad.",
+  "transcoding.profile.videoOffHelp":
+    "Kikapcsolva a videó változatlanul másolódik.",
+  "transcoding.profile.audioOffHelp":
+    "Kikapcsolva minden hangsáv változatlanul másolódik.",
+  "transcoding.profile.appliesTo": "Érvényes",
+  "transcoding.profile.blurayDiscs": "Blu-ray-lemezek",
+  "transcoding.profile.remuxDiscs": "Egyetlen MKV-ba másolva",
+  "transcoding.profile.otherFiles": "Minden más fájl",
+  "transcoding.profile.otherFilesLeft": "Úgy marad, ahogy van",
+  "transcoding.profile.discFirst": "Először",
+  "transcoding.profile.discFirstValue": "A fő cím egyetlen MKV-ba másolódik",
+  "transcoding.profile.discThen": "Ezután",
+  "transcoding.profile.discThenEncode": "A fenti beállításokkal kódolva",
+  "transcoding.profile.discThenRemux":
+    "Másolt formában marad, az eredeti kodekben",
+  "transcoding.profile.discAlwaysKept": "Mindig megmarad",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD és DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM hang",
+  "transcoding.profile.discLpcmValue": "FLAC-ként tárolva",
+  "transcoding.field.output": "Kimenet",
+  "transcoding.hardware.setByArguments": "A videóargumentumok határozzák meg",
+  "transcoding.help.hardware":
+    "A GPU előnyben GPU-n kódol, és a CPU-n, ha egyik GPU sem tudja átvenni a feladatot. A GPU szükséges csak GPU-n kódol.",
+  "transcoding.expert.videoArguments": "Videóargumentumok",
+  "transcoding.expert.audioArguments": "Hangargumentumok",
+  "transcoding.expert.commandLine": "Parancssor",
+  "transcoding.expert.test": "Teszt",
+  "transcoding.expert.testMachine": "Teszt ezen",
+  "transcoding.expert.scryerFfmpeg": "A Scryer ffmpeg-je",
+  "transcoding.expert.noTestMachine":
+    "Nincs gép a teszteléshez. Kapcsolja be a Scryer ffmpeg-jét, adjon hozzá SSH-gazdagépet, vagy csatlakoztasson egy feldolgozót.",
+  "transcoding.expert.testPassed":
+    "Sikeres ezen: {{machine}}: {{frames}} képkocka, {{seconds}} mp",
+  "transcoding.expert.testFailed": "Sikertelen ezen: {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Adjon meg tesztelendő video- vagy hangargumentumokat.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "A tesztek egyelőre csak távoli feldolgozókon futnak.",
+  "transcoding.refusal.testMachineNotFound": "Ez a feldolgozó már nem létezik.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Ez a feldolgozó nincs csatlakozva.",
+  "transcoding.refusal.testMachineTooOld":
+    "Ennek a feldolgozónak a verziója nem tud teszteket futtatni. Frissítse az argumentumok teszteléséhez.",
+  "transcoding.refusal.testMachineBusy":
+    "Ez a gép átkódolási feladatot futtat. Próbálja újra, ha végzett.",
+  "transcoding.refusal.testMachineTesting": "Ez a gép már futtat egy tesztet.",
+  "transcoding.refusal.testConnectionLost":
+    "A feldolgozó kapcsolata megszakadt, mielőtt a teszt befejeződött.",
+  "transcoding.refusal.testNoAnswer":
+    "A feldolgozó nem jelentette, hogyan ért véget a teszt.",
+  "transcoding.refusal.testMachineUnable":
+    "A feldolgozó nem tudta futtatni a tesztet: az ffmpeg-je vagy a munkamappája nem használható.",
+  "transcoding.refusal.testTimedOut":
+    "A teszt nem fejeződött be az időkorláton belül.",
   "transcoding.qualityProfile.help":
     "Az ezzel a minőségi profillal beérkező fájlok konvertálása egy átkódolási profillal.",
   "transcoding.qualityProfile.noProfiles":
@@ -15691,8 +15769,6 @@ const hu: LocaleDictionary = {
   "transcoding.field.channels": "Csatornák",
   "transcoding.field.effort": "Ráfordítás",
   "transcoding.field.encoder": "Kódoló",
-  "transcoding.field.ffmpegAudio": "ffmpeg-hangbeállítások",
-  "transcoding.field.ffmpegVideo": "ffmpeg-videóbeállítások",
   "transcoding.field.format": "Formátum",
   "transcoding.field.hardware": "Hardver",
   "transcoding.field.byContent":
@@ -15709,15 +15785,12 @@ const hu: LocaleDictionary = {
     "Nagyobb ráfordítással azonos minőség mellett kisebb fájl készül, de tovább tart.",
   "transcoding.help.byContent":
     "A Scryer megkülönbözteti az animét és az animációt az élőszereplős felvételtől, és hozzáadja a kódoló saját hangolását az adott képtípushoz. A minőség, a bitráta és a sebesség a beállított marad.",
-  "transcoding.help.expertBlank":
-    "A kódoló alapértelmezésének használatához hagyja üresen a mezőt.",
   "transcoding.help.qualityScale":
     "A 10 a legjobb minőség és a legnagyobb fájl.",
-  "transcoding.help.audioOpus": "A hang Opus formátumba kódolódik.",
   "transcoding.help.resolution":
     "Az „Ugyanaz, mint a forrás” megtartja az eredeti képméretet.",
   "transcoding.help.simpleVideo":
-    "Egyszerű szinten a HDR kezelése automatikus, a bitmélységet, a ráfordítást és a hardvert pedig a Scryer választja.",
+    "Az Egyszerű szinten a HDR kezelése automatikus, a bitmélységet és a ráfordítást a Scryer választja.",
   "transcoding.encoder.REMOTE_WORKER": "Távoli feldolgozó",
   "transcoding.encoder.IN_SCRYER": "A Scryerben",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15730,9 +15803,9 @@ const hu: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Válasszon minőségi presetet; a többit a Scryer választja.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Állítsa be a minőséget 1-től 10-ig, és válassza ki a HDR-t, a bitmélységet, a ráfordítást és a hardvert.",
+    "Állítsa be a minőséget 1 és 10 között, és válassza ki a HDR-t, a bitmélységet és a ráfordítást.",
   "transcoding.levelHelp.EXPERT":
-    "Minden, ami a Középhaladó szinten, továbbá a kódoló saját beállításai.",
+    "Írja meg saját maga az ffmpeg-argumentumokat.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Ugyanaz, mint a forrás",
@@ -15755,8 +15828,37 @@ const hu: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normál",
   "transcoding.effort.FAST": "Gyors (nagyobb fájl)",
   "transcoding.hardware.PREFER_GPU": "GPU előnyben",
-  "transcoding.hardware.GPU_ONLY": "Csak GPU",
+  "transcoding.hardware.GPU_ONLY": "GPU szükséges",
   "transcoding.hardware.CPU_ONLY": "Csak CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "A hangsávok {{format}} formátumba kódolódnak.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Az eredeti hangsávok megmaradnak, és egy {{format}} formátumú sztereó sáv is hozzáadódik.",
+  "transcoding.expert.argumentsBlank":
+    "Ez argumentumok nélkül van bekapcsolva. Adja meg az ffmpeg-argumentumait, vagy kapcsolja ki.",
+  "transcoding.expert.needsPermission":
+    "A Szakértő szinthez a(z) {{permission}} jogosultság szükséges.",
+  "transcoding.expert.videoArgumentsHelp":
+    "A kódolót a -c:v, a szűrőket a -vf opcióval nevezze meg. Más írásmódokat, például a -vcodec vagy a -filter:v opciót, a rendszer elutasítja.",
+  "transcoding.expert.audioArgumentsHelp":
+    "A kódolót a -c:a, a szűrőket a -af opcióval nevezze meg. Más írásmódokat, például a -acodec vagy a -filter:a opciót, a rendszer elutasítja.",
+  "transcoding.profile.confirmDiscardTitle": "Elveti a profil módosításait?",
+  "transcoding.profile.confirmDiscardDescription":
+    "A profil nem mentett módosításai elvesznek.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "A GPU-s kódolók nem tudnak Dolby Visiont írni, ezért a GPU szükséges beállítással a Dolby Visiont tartalmazó médiafájl elutasításra kerül.",
+  "transcoding.gpu.byContentOnCpu":
+    "Csak akkor érvényes, ha a kódolás CPU-n fut, SVT-AV1-gyel vagy x265-tel.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8 bites kimenetet csak a CPU-s kódolás ad, ezért a 8 bitnél mélyebb forrás CPU-n kódolódik.",
+  "transcoding.gpu.eightBitRefused":
+    "8 bites kimenetet csak a CPU-s kódolás ad, ezért a GPU szükséges beállítással a 8 bitnél mélyebb forrás elutasításra kerül.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "A GPU-s kódolók nem tudnak Dolby Visiont írni, ezért a Dolby Visiont tartalmazó médiafájl CPU-n kódolódik.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "A GPU-s kódolók nem tudnak Dolby Visiont írni, ezért a GPU szükséges beállítással a Dolby Visiont tartalmazó médiafájl elutasításra kerül. A HDR megtartása, Dolby Vision elhagyása beállítás GPU-n kódolja.",
+  "transcoding.gpu.effortNvencOnly":
+    "GPU-n csak az NVIDIA kódolók veszik figyelembe a ráfordítást.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Minden sáv konvertálása",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Sztereó sáv hozzáadása",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -15771,39 +15873,62 @@ const hu: LocaleDictionary = {
     "Eredeti és előnyben részesített nyelvek",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Pszichovizuális",
-  "transcoding.expert.encoder": "Kódoló",
-  "transcoding.expert.crf": "CRF (állandó minőség)",
-  "transcoding.expert.preset": "Preset",
   "transcoding.expert.filmGrain": "Filmszemcse",
   "transcoding.expert.tune": "Hangolás",
-  "transcoding.expert.keyframeInterval": "Kulcskocka-időköz",
-  "transcoding.expert.pixelFormat": "Pixelformátum",
-  "transcoding.expert.toneMap": "Tónusleképezés",
-  "transcoding.expert.scaler": "Méretező",
-  "transcoding.expert.encoderParams": "Kódolóparaméterek",
-  "transcoding.expert.extraArgs": "További ffmpeg-argumentumok",
-  "transcoding.expert.maxBitrateKbps": "Maximális bitráta (kbps)",
-  "transcoding.expert.bufferKbits": "Bitrátapuffer (kbit)",
-  "transcoding.expert.deinterlace": "Váltottsoros kép megszüntetése",
-  "transcoding.expert.bitrateKbps": "Bitráta (kbps)",
-  "transcoding.expert.vbr": "VBR mód",
-  "transcoding.expert.frameDuration": "Képkocka időtartama",
-  "transcoding.expert.application": "Alkalmazás",
-  "transcoding.expert.downmix": "Lekeverés",
-  "transcoding.expert.loudness": "Hangosság",
-  "transcoding.expert.trackRule": "Sávszabály",
   "transcoding.expert.speed": "Sebesség",
   "transcoding.expert.quantizer": "Kvantáló",
   "transcoding.expert.tiles": "Csempék",
   "transcoding.expert.minKeyframeInterval": "Minimális kulcskocka-időköz",
   "transcoding.expert.maxKeyframeInterval": "Maximális kulcskocka-időköz",
   "transcoding.expert.lowLatency": "Alacsony késleltetés",
-  "transcoding.expert.encoderDefault": "Kódoló alapértelmezése",
   "transcoding.refusal.audioBitrateNotOffered":
     "Ez a hangbitráta nem választható.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Ezek a szakértői beállítások a másik kódolóhoz tartoznak.",
   "transcoding.refusal.expertValueInvalid": "{{field}}: nem megengedett érték.",
+  "transcoding.refusal.expertArguments":
+    "Ezek az ffmpeg-argumentumok nem illenek ehhez a profilhoz. Ellenőrizze, hogy a profil kódolóját nevezik-e meg.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Az argumentumok a(z) {{argument}} kódolót nevezik meg, de ez nem ennek a profilnak a kódolója. Nevezze meg a profil kódolóját a -c:v opcióval.",
+  "transcoding.refusal.expertText":
+    "Az ffmpeg-argumentumok nem olvashatók. Zárjon le minden idézőjelet, és ne fordított perjellel fejezze be.",
+  "transcoding.refusal.expertTextNamed":
+    "Az ffmpeg-argumentumok nem olvashatók ennél: {{argument}}. Zárjon le minden idézőjelet, és ne fordított perjellel fejezze be.",
+  "transcoding.refusal.expertTooLong":
+    "Az ffmpeg-argumentumok túl hosszúak. Rövidítse le őket.",
+  "transcoding.refusal.expertTooLongNamed":
+    "A(z) {{argument}} kezdetű argumentum túl hosszú. Rövidítse le.",
+  "transcoding.refusal.expertWord":
+    "Távolítsa el a felesleges szót. Minden szó opció vagy annak értéke legyen, mert a kimenetet a Scryer maga írja.",
+  "transcoding.refusal.expertWordNamed":
+    "Távolítsa el ezt: {{argument}}. Minden szó opció vagy annak értéke legyen, mert a kimenetet a Scryer maga írja.",
+  "transcoding.refusal.expertOption":
+    "Távolítsa el az opciót, amelyet a Scryer maga állít be, vagy amely túlnyúlik a kódoláson.",
+  "transcoding.refusal.expertOptionNamed":
+    "Távolítsa el ezt: {{argument}}. A Scryer maga állítja be, vagy túlnyúlik a kódoláson.",
+  "transcoding.refusal.expertNoValue":
+    "Egy opciónak nincs értéke. Adjon meg egyet, vagy távolítsa el.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Adjon értéket ennek: {{argument}}, vagy távolítsa el.",
+  "transcoding.refusal.expertSpelling":
+    "A kódolót a -c:v vagy -c:a, a szűrőket a -vf vagy -af opcióval nevezze meg.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Írja a(z) {{argument}} opciót az elfogadott formában: -c:v és -vf a videóhoz, -c:a és -af a hanghoz.",
+  "transcoding.refusal.expertSpellingAs": "Írja így: {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "A(z) {{argument}} helyett írja ezt: {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Egyetlen szűrőláncot használjon, a szűrőket vesszővel elválasztva.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Távolítsa el a második {{argument}} opciót. Egyetlen szűrőláncot használjon, a szűrőket vesszővel elválasztva.",
+  "transcoding.refusal.expertStreams":
+    "A hangargumentumok metaadat-opcióinak hangfolyamokat kell megnevezniük, például -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "A(z) {{argument}} opciónak hangfolyamokat kell megneveznie, például -metadata:s:a.",
+  "transcoding.refusal.expertEncoder":
+    "Nevezze meg a videókódolót a -c:v opcióval.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Cserélje a(z) {{argument}} értéket egy kódolóra. Ha a folyamot változatlanul szeretné megtartani, hagyja üresen az argumentumokat.",
   "transcoding.refusal.formatNotOffered":
     "Ez a formátum nem választható ennél a kódolónál.",
   "transcoding.refusal.hardwareNotOffered":
@@ -15822,10 +15947,6 @@ const hu: LocaleDictionary = {
     "Ez a minőségi profil már nem létezik.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Mentse a minőségi profilt, mielőtt átkódolási profilt választ hozzá.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "A bitrátapufferhez maximális bitráta szükséges.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "A kódoló nem tudja tartani ezt a maximális bitrátát. Az x265, a libaom-av1 és az NVENC pufferrel tartja; az SVT-AV1 csak puffer nélkül.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Ez a gép túl kis teljesítményű az átkódoláshoz. Válasszon olyan kódolót, amely másik gépen fut.",
   "transcoding.refusal.originalNotChosen":
@@ -15835,6 +15956,10 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}}: ezt még egyik átkódolás sem tudja végrehajtani. Válasszon másik értéket, vagy törölje.",
   "transcoding.refusal.settingRequired": "{{field}}: kötelező.",
+  "transcoding.refusal.settingNotForKind":
+    "A(z) {{field}} nem vonatkozik Remux-profilra.",
+  "transcoding.refusal.nothingToEncode":
+    "Ez a profil semmit sem alakít át. Kapcsolja be a videót, a hangot vagy mindkettőt.",
   "transcoding.refusal.tooManyWindows":
     "Egy ütemezés legfeljebb {{max}} időablakot tartalmazhat.",
   "transcoding.refusal.unnamedSetting": "Egy beállítás",
@@ -15879,8 +16004,8 @@ const hu: LocaleDictionary = {
     "A csatlakoztatáshoz adja meg ezt a regisztrációs karakterláncot a feldolgozónak. Tartalmazza a Scryer kapcsolati címét, a kulcsa ujjlenyomatát és egy tokent. Csak most látható, egyszer használható, és lejár, ha nem használják.",
   "transcoding.workers.linkNotListening":
     "A feldolgozói kapcsolat nem figyel, ezért csak a token látható. Regisztrációs karakterláncok kiadásához állítsa be a SCRYER_TRANSCODE_LINK_BIND és a SCRYER_TRANSCODE_LINK_ADDRESS változót, majd indítsa újra a Scryert.",
-  "transcoding.workers.connected": "Csatlakozva",
   "transcoding.workers.disconnected": "Nincs csatlakozva",
+  "transcoding.workers.holdsJob": "Egy feladatot tart",
   "transcoding.workers.tokenExpires": "A token lejár: {{time}}",
   "transcoding.workers.lastSeen": "Utoljára látva: {{time}}",
   "transcoding.workers.busy": "Kódol",
@@ -15911,7 +16036,6 @@ const hu: LocaleDictionary = {
   "transcoding.workers.scratch": "Munkaterület",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} szabad / {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Megtalálva",
   "transcoding.workers.ffmpegNotFound": "Nem található",
   "transcoding.workers.ffmpegNoRelease": "Nincs kiadási szám",
   "transcoding.workers.ffmpegSource.BUNDLED":
@@ -15923,7 +16047,6 @@ const hu: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Ismeretlen forrás",
   "transcoding.workers.encoders": "Kódolók",
   "transcoding.workers.hardwareEncoders": "Hardveres kódolók",
-  "transcoding.workers.standing.current": "Naprakész",
   "transcoding.workers.standing.behind": "Frissítés érhető el: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Frissítés érhető el",
   "transcoding.workers.standing.refused":
@@ -16200,13 +16323,16 @@ const hu: LocaleDictionary = {
     "Olyan gép, amelyet a Scryer egy SSH-alagútproxyn keresztül ér el az ffmpeg futtatásához. Minden gazdagép egyszerre egy kódolást futtat, mint egy feldolgozó.",
   "transcoding.sshHosts.add": "SSH-gazdagép hozzáadása",
   "transcoding.sshHosts.edit": "SSH-gazdagép szerkesztése",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Elveti az SSH-gazdagép módosításait?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Az SSH-gazdagép nem mentett módosításai elvesznek.",
   "transcoding.sshHosts.empty": "Nincsenek hozzáadott SSH-gazdagépek.",
   "transcoding.sshHosts.noProxies":
     "Az SSH-gazdagép SSH-alagútproxyn keresztül érhető el, és még nincs ilyen beállítva.",
   "transcoding.sshHosts.openProxies": "Proxyk beállítása",
   "transcoding.sshHosts.enabledFor": "{{name}} engedélyezve",
-  "transcoding.sshHosts.through": "Ezen keresztül: {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "egy már nem létező proxy",
+  "transcoding.sshHosts.proxyRemoved": "Proxy eltávolítva",
   "transcoding.sshHosts.proxyMissingHelp":
     "A gazdagép által használt proxy már nem létezik. Szerkessze a gazdagépet, és válasszon másikat.",
   "transcoding.sshHosts.proxyOffHelp":

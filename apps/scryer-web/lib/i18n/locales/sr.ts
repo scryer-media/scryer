@@ -7502,7 +7502,19 @@ const sr: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Транскодирање не може да прочита контејнер ове датотеке.",
   "transcoding.job.reason.nothingToChange":
-    "Профил копира видео и све аудио записе, а датотека је већ Matroska, па транскодирање не би ништа променило.",
+    "Ово је Remux профил, који копира само Blu-ray дискове. Медијску датотеку оставља непромењену.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Стручни видео аргументи не наводе кодер који транскодирање покреће. Наведите AV1 или HEVC кодер помоћу -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Стручни видео аргументи наводе {{encoder}}, који транскодирање не покреће. Наведите AV1 или HEVC кодер помоћу -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Стручни аргументи профила излазе ван кодирања или не могу да се прочитају. Исправите их у профилу транскодирања.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Стручном кодирању видеа потребна је дужина датотеке, а анализа је није дала. Поново анализирајте датотеку.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Стручно кодирање није направило AV1 или HEVC видео у Matroska формату, па није додато у библиотеку. Оригинал је задржан.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Стручно кодирање је направило {{codec}} у {{container}}, а не AV1 или HEVC видео у Matroska формату, па није додато у библиотеку. Оригинал је задржан.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Датотека има прилоге, а транскодирање не може да их пренесе из овог контејнера.",
   "transcoding.job.reason.settingUnsupported":
@@ -15527,25 +15539,88 @@ const sr: LocaleDictionary = {
     "Транскодирање ради само унутар ових прозора, по локалном времену ове инстанце.",
   "transcoding.settings.windowEnd": "Крај",
   "transcoding.settings.windowHelp":
-    "Прозор чији крај није после почетка траје преко поноћи; исти почетак и крај значе цео дан.",
+    "Прозор чији крај није после почетка траје преко поноћи; исти почетак и крај значе пуна 24 сата од почетка.",
   "transcoding.settings.windowStart": "Почетак",
+  "transcoding.settings.windowStartFor": "Почетак прозора {{number}}",
+  "transcoding.settings.windowEndFor": "Крај прозора {{number}}",
+  "transcoding.detailsFor": "Детаљи: {{name}}",
   "transcoding.profile.audio": "Звук",
   "transcoding.profile.audioCopied": "Звук се копира непромењен.",
   "transcoding.profile.deleteHelp":
     "Профил транскодирања се брише. Ово не може да се поништи.",
   "transcoding.profile.deleteTitle": "Обрисати {{name}}?",
-  "transcoding.profile.edit": "Уреди",
   "transcoding.profile.empty": "Још нема профила транскодирања.",
-  "transcoding.profile.intro":
-    "Профил транскодирања одређује како се датотека конвертује. Изаберите га у профилу квалитета да бисте га користили.",
-  "transcoding.profile.mkvNote": "Кодирања се записују као MKV датотеке.",
   "transcoding.profile.new": "Нови профил",
-  "transcoding.profile.notWholeNumber": "{{field}} мора бити цео број.",
   "transcoding.profile.saved": "Профил транскодирања је сачуван.",
-  "transcoding.profile.remux":
-    "Remux: видео и звук се копирају непромењени у Matroska датотеку. Ништа се поново не кодира.",
   "transcoding.profile.video": "Видео",
   "transcoding.profile.videoCopied": "Видео се копира непромењен.",
+  "transcoding.profile.title": "Профили транскодирања",
+  "transcoding.profile.editTitle": "Уреди профил транскодирања",
+  "transcoding.profile.usedBy": "Користи",
+  "transcoding.profile.rules": "Правила:",
+  "transcoding.profile.notUsed": "Не користи се",
+  "transcoding.profile.copiedUnchanged": "Копирано непромењено",
+  "transcoding.profile.customArguments": "Сопствени аргументи",
+  "transcoding.profile.qualityValue": "Квалитет {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Видео и звук су искључени, па овај профил не би ништа променио. Да бисте диск копирали непромењен, изаберите Remux.",
+  "transcoding.profile.kind.ENCODE": "Кодирај",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Поново кодирај видео, звук или обоје.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Копирај Blu-ray диск у једну MKV датотеку. Ништа се поново не кодира, а остале датотеке остају нетакнуте.",
+  "transcoding.profile.videoOffHelp": "Искључено копира видео непромењен.",
+  "transcoding.profile.audioOffHelp":
+    "Искључено копира сваку звучну нумеру непромењену.",
+  "transcoding.profile.appliesTo": "Важи за",
+  "transcoding.profile.blurayDiscs": "Blu-ray дискови",
+  "transcoding.profile.remuxDiscs": "Копирани у један MKV",
+  "transcoding.profile.otherFiles": "Свака друга датотека",
+  "transcoding.profile.otherFilesLeft": "Остаје каква јесте",
+  "transcoding.profile.discFirst": "Прво",
+  "transcoding.profile.discFirstValue": "Главни наслов се копира у један MKV",
+  "transcoding.profile.discThen": "Затим",
+  "transcoding.profile.discThenEncode": "Кодирано подешавањима изнад",
+  "transcoding.profile.discThenRemux":
+    "Задржано како је копирано, у изворном кодеку",
+  "transcoding.profile.discAlwaysKept": "Увек се задржава",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD и DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM звук",
+  "transcoding.profile.discLpcmValue": "Чува се као FLAC",
+  "transcoding.field.output": "Излаз",
+  "transcoding.hardware.setByArguments": "Одређују видео аргументи",
+  "transcoding.help.hardware":
+    "Предност GPU-у кодира на GPU-у, а на CPU-у кад ниједан GPU не може да преузме посао. Захтевај GPU кодира само на GPU-у.",
+  "transcoding.expert.videoArguments": "Видео аргументи",
+  "transcoding.expert.audioArguments": "Аудио аргументи",
+  "transcoding.expert.commandLine": "Командна линија",
+  "transcoding.expert.test": "Тестирај",
+  "transcoding.expert.testMachine": "Тестирај на",
+  "transcoding.expert.scryerFfmpeg": "Scryer-ов ffmpeg",
+  "transcoding.expert.noTestMachine":
+    "Нема машине за тест. Укључите Scryer-ов ffmpeg, додајте SSH хост или повежите радника.",
+  "transcoding.expert.testPassed":
+    "Успело на {{machine}}: кадрова: {{frames}}, време: {{seconds}} s",
+  "transcoding.expert.testFailed": "Није успело на {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Додајте аргументе за видео или звук које желите да тестирате.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Тестови се за сада покрећу само на удаљеним радницима.",
+  "transcoding.refusal.testMachineNotFound": "Тај радник више не постоји.",
+  "transcoding.refusal.testMachineNotConnected": "Тај радник није повезан.",
+  "transcoding.refusal.testMachineTooOld":
+    "Верзија тог радника не може да покреће тестове. Ажурирајте га да бисте тестирали аргументе.",
+  "transcoding.refusal.testMachineBusy":
+    "Та машина извршава посао транскодирања. Покушајте поново када се заврши.",
+  "transcoding.refusal.testMachineTesting": "Та машина већ извршава тест.",
+  "transcoding.refusal.testConnectionLost":
+    "Радник је прекинуо везу пре него што је тест завршен.",
+  "transcoding.refusal.testNoAnswer":
+    "Радник није пријавио како се тест завршио.",
+  "transcoding.refusal.testMachineUnable":
+    "Радник није могао да покрене тест: његов ffmpeg или радна фасцикла нису употребљиви.",
+  "transcoding.refusal.testTimedOut": "Тест се није завршио у задатом времену.",
   "transcoding.qualityProfile.help":
     "Конвертујте датотеке које овај профил квалитета доноси помоћу профила транскодирања.",
   "transcoding.qualityProfile.noProfiles":
@@ -15690,8 +15765,6 @@ const sr: LocaleDictionary = {
   "transcoding.field.channels": "Канали",
   "transcoding.field.effort": "Труд",
   "transcoding.field.encoder": "Кодер",
-  "transcoding.field.ffmpegAudio": "ffmpeg подешавања звука",
-  "transcoding.field.ffmpegVideo": "ffmpeg подешавања видеа",
   "transcoding.field.format": "Формат",
   "transcoding.field.hardware": "Хардвер",
   "transcoding.field.byContent": "Бирај подешавања кодера по типу садржаја",
@@ -15707,14 +15780,11 @@ const sr: LocaleDictionary = {
     "Више труда даје мању датотеку истог квалитета и траје дуже.",
   "transcoding.help.byContent":
     "Scryer разликује аниме и анимацију од играног садржаја и додаје сопствено подешавање кодера за ту врсту слике. Квалитет, проток и брзина остају како су подешени.",
-  "transcoding.help.expertBlank":
-    "Оставите поље празно да бисте користили подразумевану вредност кодера.",
   "transcoding.help.qualityScale": "10 је највиши квалитет и највећа датотека.",
-  "transcoding.help.audioOpus": "Звук се кодира у Opus.",
   "transcoding.help.resolution":
     "Опција „Исто као извор“ задржава оригиналну величину кадра.",
   "transcoding.help.simpleVideo":
-    "На нивоу Једноставно, HDR се обрађује аутоматски, а Scryer бира битску дубину, труд и хардвер.",
+    "На нивоу Једноставно HDR се обрађује аутоматски, а Scryer бира битску дубину и труд.",
   "transcoding.encoder.REMOTE_WORKER": "Удаљени радник",
   "transcoding.encoder.IN_SCRYER": "У Scryer-у",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15727,9 +15797,8 @@ const sr: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Изаберите предефинисани квалитет; Scryer бира остало.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Подесите квалитет од 1 до 10 и изаберите HDR, битску дубину, труд и хардвер.",
-  "transcoding.levelHelp.EXPERT":
-    "Све из нивоа Средње, плус сопствена подешавања кодера.",
+    "Подесите квалитет од 1 до 10 и изаберите HDR, битску дубину и труд.",
+  "transcoding.levelHelp.EXPERT": "Сами напишите ffmpeg аргументе.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Исто као извор",
@@ -15751,8 +15820,37 @@ const sr: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Нормално",
   "transcoding.effort.FAST": "Брзо (већа датотека)",
   "transcoding.hardware.PREFER_GPU": "Предност GPU-у",
-  "transcoding.hardware.GPU_ONLY": "Само GPU",
+  "transcoding.hardware.GPU_ONLY": "Захтевај GPU",
   "transcoding.hardware.CPU_ONLY": "Само CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Звучни записи се кодирају у {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Оригинални звучни записи се задржавају и додаје се стерео запис у {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Укључено је без аргумената. Унесите ffmpeg аргументе или га искључите.",
+  "transcoding.expert.needsPermission":
+    "За ниво Стручно потребна је дозвола {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Наведите кодер помоћу -c:v, а филтере помоћу -vf. Други записи, као што су -vcodec или -filter:v, се одбијају.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Наведите кодер помоћу -c:a, а филтере помоћу -af. Други записи, као што су -acodec или -filter:a, се одбијају.",
+  "transcoding.profile.confirmDiscardTitle": "Одбацити измене овог профила?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Несачуване измене овог профила биће изгубљене.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU кодери не могу да упишу Dolby Vision, па се уз Захтевај GPU медијска датотека са Dolby Vision одбија.",
+  "transcoding.gpu.byContentOnCpu":
+    "Важи само када се кодирање ради на CPU-у, са SVT-AV1 или x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8-битни излаз прави само кодирање на CPU-у, па се извор дубљи од 8 бита кодира на CPU-у.",
+  "transcoding.gpu.eightBitRefused":
+    "8-битни излаз прави само кодирање на CPU-у, па се уз Захтевај GPU извор дубљи од 8 бита одбија.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU кодери не могу да упишу Dolby Vision, па се медијска датотека са Dolby Vision кодира на CPU-у.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU кодери не могу да упишу Dolby Vision, па се уз Захтевај GPU медијска датотека са Dolby Vision одбија. Задржи HDR, избаци Dolby Vision је кодира на GPU-у.",
+  "transcoding.gpu.effortNvencOnly":
+    "На GPU-у труд користе само NVIDIA кодери.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Конвертуј сваки запис",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Додај стерео запис",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -15766,40 +15864,62 @@ const sr: LocaleDictionary = {
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "Оригинални и пожељни језици",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Психовизуелно",
-  "transcoding.expert.encoder": "Кодер",
-  "transcoding.expert.crf": "CRF (константни квалитет)",
-  "transcoding.expert.preset": "Предефинисано",
   "transcoding.expert.filmGrain": "Филмско зрно",
   "transcoding.expert.tune": "Подешавање",
-  "transcoding.expert.keyframeInterval": "Интервал кључних кадрова",
-  "transcoding.expert.pixelFormat": "Формат пиксела",
-  "transcoding.expert.toneMap": "Мапирање тонова",
-  "transcoding.expert.scaler": "Скалер",
-  "transcoding.expert.encoderParams": "Параметри кодера",
-  "transcoding.expert.extraArgs": "Додатни ffmpeg аргументи",
-  "transcoding.expert.maxBitrateKbps": "Највећи проток (kbps)",
-  "transcoding.expert.bufferKbits": "Бафер протока (kbit)",
-  "transcoding.expert.deinterlace": "Уклањање проплитања",
-  "transcoding.expert.bitrateKbps": "Проток (kbps)",
-  "transcoding.expert.vbr": "VBR режим",
-  "transcoding.expert.frameDuration": "Трајање оквира",
-  "transcoding.expert.application": "Намена",
-  "transcoding.expert.downmix": "Смањење броја канала",
-  "transcoding.expert.loudness": "Гласноћа",
-  "transcoding.expert.trackRule": "Правило записа",
   "transcoding.expert.speed": "Брзина",
   "transcoding.expert.quantizer": "Квантизатор",
   "transcoding.expert.tiles": "Плочице",
   "transcoding.expert.minKeyframeInterval": "Најмањи интервал кључних кадрова",
   "transcoding.expert.maxKeyframeInterval": "Највећи интервал кључних кадрова",
   "transcoding.expert.lowLatency": "Мало кашњење",
-  "transcoding.expert.encoderDefault": "Подразумевана вредност кодера",
   "transcoding.refusal.audioBitrateNotOffered":
     "Тај проток звука није понуђен.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Ова стручна подешавања припадају другом кодеру.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} има недозвољену вредност.",
+  "transcoding.refusal.expertArguments":
+    "Ови ffmpeg аргументи не одговарају овом профилу. Проверите да ли наводе кодер профила.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Аргументи наводе {{argument}}, што није кодер овог профила. Наведите кодер профила помоћу -c:v.",
+  "transcoding.refusal.expertText":
+    "ffmpeg аргументи не могу да се прочитају. Затворите све наводнике и немојте завршити обрнутом косом цртом.",
+  "transcoding.refusal.expertTextNamed":
+    "ffmpeg аргументи не могу да се прочитају код {{argument}}. Затворите све наводнике и немојте завршити обрнутом косом цртом.",
+  "transcoding.refusal.expertTooLong":
+    "ffmpeg аргументи су предугачки. Скратите их.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Аргумент који почиње са {{argument}} је предугачак. Скратите га.",
+  "transcoding.refusal.expertWord":
+    "Уклоните сувишну реч. Свака реч мора бити опција или њена вредност, јер Scryer сам уписује излаз.",
+  "transcoding.refusal.expertWordNamed":
+    "Уклоните {{argument}}. Свака реч мора бити опција или њена вредност, јер Scryer сам уписује излаз.",
+  "transcoding.refusal.expertOption":
+    "Уклоните опцију коју Scryer сам поставља или која излази ван кодирања.",
+  "transcoding.refusal.expertOptionNamed":
+    "Уклоните {{argument}}. Scryer је сам поставља или она излази ван кодирања.",
+  "transcoding.refusal.expertNoValue":
+    "Опција нема вредност. Задајте је или уклоните опцију.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Задајте вредност за {{argument}} или уклоните ту опцију.",
+  "transcoding.refusal.expertSpelling":
+    "Наведите кодер помоћу -c:v или -c:a, а филтере помоћу -vf или -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Напишите {{argument}} у прихваћеном облику: -c:v и -vf за видео, -c:a и -af за звук.",
+  "transcoding.refusal.expertSpellingAs": "Напишите то као {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Напишите {{argument}} као {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Користите један ланац филтера, са филтерима одвојеним зарезима.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Уклоните друго {{argument}}. Користите један ланац филтера, са филтерима одвојеним зарезима.",
+  "transcoding.refusal.expertStreams":
+    "Опције метаподатака у аудио аргументима морају да наводе аудио токове, као у -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} мора да наводи аудио токове, као у -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Наведите видео кодер помоћу -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Замените {{argument}} кодером. Да бисте ток задржали какав јесте, оставите аргументе празне.",
   "transcoding.refusal.formatNotOffered":
     "Тај формат није понуђен за овај кодер.",
   "transcoding.refusal.hardwareNotOffered":
@@ -15817,10 +15937,6 @@ const sr: LocaleDictionary = {
     "Овај профил квалитета више не постоји.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Сачувајте овај профил квалитета пре него што за њега изаберете профил транскодирања.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Баферу протока потребан је највећи проток.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Кодер не може да одржи овај највећи проток. x265, libaom-av1 и NVENC га одржавају уз бафер; SVT-AV1 га одржава само без бафера.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Овај рачунар је премали за транскодирање. Изаберите кодер који ради на другом рачунару.",
   "transcoding.refusal.originalNotChosen":
@@ -15830,6 +15946,10 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} још ниједно транскодирање не може да изврши. Изаберите другу вредност или испразните поље.",
   "transcoding.refusal.settingRequired": "{{field}} је обавезно.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} се не односи на Remux профил.",
+  "transcoding.refusal.nothingToEncode":
+    "Овај профил ништа не претвара. Укључите видео, звук или обоје.",
   "transcoding.refusal.tooManyWindows":
     "Распоред може да садржи највише прозора: {{max}}.",
   "transcoding.refusal.unnamedSetting": "Подешавање",
@@ -15873,8 +15993,8 @@ const sr: LocaleDictionary = {
     "Дајте овај низ за упис раднику да бисте га повезали. Садржи адресу Scryer-ове везе, отисак његовог кључа и токен. Приказује се само сада, ради једном и истиче ако се не искористи.",
   "transcoding.workers.linkNotListening":
     "Веза за раднике не ослушкује, па се приказује само токен. Подесите SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и поново покрените Scryer да бисте издавали низове за упис.",
-  "transcoding.workers.connected": "Повезан",
   "transcoding.workers.disconnected": "Није повезан",
+  "transcoding.workers.holdsJob": "Држи посао",
   "transcoding.workers.tokenExpires": "Токен истиче {{time}}",
   "transcoding.workers.lastSeen": "Последњи пут виђен {{time}}",
   "transcoding.workers.busy": "Кодира",
@@ -15904,7 +16024,6 @@ const sr: LocaleDictionary = {
   "transcoding.workers.scratch": "Радни простор",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} слободно од {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Пронађен",
   "transcoding.workers.ffmpegNotFound": "Није пронађен",
   "transcoding.workers.ffmpegNoRelease": "Нема броја издања",
   "transcoding.workers.ffmpegSource.BUNDLED": "Испоручен уз радника",
@@ -15914,7 +16033,6 @@ const sr: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Извор непознат",
   "transcoding.workers.encoders": "Кодери",
   "transcoding.workers.hardwareEncoders": "Хардверски кодери",
-  "transcoding.workers.standing.current": "Ажуран",
   "transcoding.workers.standing.behind": "Доступно ажурирање: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Доступно ажурирање",
   "transcoding.workers.standing.refused":
@@ -16187,13 +16305,15 @@ const sr: LocaleDictionary = {
     "Рачунар до кога Scryer долази преко SSH тунел проксија да би покретао ffmpeg. Сваки хост истовремено покреће само једно кодирање, као радник.",
   "transcoding.sshHosts.add": "Додај SSH хост",
   "transcoding.sshHosts.edit": "Уреди SSH хост",
+  "transcoding.sshHosts.confirmDiscardTitle": "Одбацити измене овог SSH хоста?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Несачуване измене овог SSH хоста биће изгубљене.",
   "transcoding.sshHosts.empty": "Нема додатих SSH хостова.",
   "transcoding.sshHosts.noProxies":
     "SSH хосту се приступа преко SSH тунел проксија, а ниједан још није подешен.",
   "transcoding.sshHosts.openProxies": "Подеси проксије",
   "transcoding.sshHosts.enabledFor": "{{name}} укључен",
-  "transcoding.sshHosts.through": "Преко {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "проксија који више не постоји",
+  "transcoding.sshHosts.proxyRemoved": "Прокси уклоњен",
   "transcoding.sshHosts.proxyMissingHelp":
     "Прокси који је овај хост користио више не постоји. Уредите хост и изаберите други.",
   "transcoding.sshHosts.proxyOffHelp":

@@ -1,0 +1,239 @@
+use std::sync::Mutex;
+
+use super::*;
+use crate::RefusalFactValue;
+
+/// Answers every test with `answer` and keeps what it was asked.
+struct Stand {
+    answer: Result<TrialEnd, TrialUnavailable>,
+    asked: Mutex<Vec<(String, TrialSpec, Duration)>>,
+}
+
+impl Stand {
+    fn answering(answer: Result<TrialEnd, TrialUnavailable>) -> Self {
+        Self {
+            answer,
+            asked: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+#[async_trait]
+impl ArgumentsTestRunner for Stand {
+    async fn run_trial_on_worker(
+        &self,
+        worker_id: &str,
+        spec: TrialSpec,
+        deadline: Duration,
+    ) -> AppResult<Result<TrialEnd, TrialUnavailable>> {
+        self.asked
+            .lock()
+            .unwrap()
+            .push((worker_id.to_string(), spec, deadline));
+        Ok(self.answer.clone())
+    }
+}
+
+fn expert(video: Option<&str>, audio: Option<&str>) -> TranscodeExpert {
+    TranscodeExpert {
+        video_arguments: video.map(str::to_string),
+        audio_arguments: audio.map(str::to_string),
+    }
+}
+
+fn words(text: &str) -> Vec<String> {
+    text.split_whitespace().map(str::to_string).collect()
+}
+
+fn worker() -> TestMachine {
+    TestMachine::RemoteWorker("worker-1".into())
+}
+
+#[tokio::test]
+async fn a_worker_is_pushed_the_checked_arguments_and_its_pass_is_the_result() {
+    let stand = Stand::answering(Ok(TrialEnd::Passed {
+        frames: Some(48),
+        out_time_us: Some(2_000_000),
+    }));
+    let result = test_arguments_on(
+        &stand,
+        &expert(Some("-c:v libsvtav1 -crf 28"), Some("-c:a libopus -b:a 128k")),
+        worker(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        result,
+        ArgumentsTest {
+            passed: true,
+            frames: Some(48),
+            seconds: Some(2.0),
+            error_output: None,
+            reason: None,
+            argument: None,
+            accepted: None,
+        }
+    );
+    let asked = stand.asked.lock().unwrap();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].0, "worker-1");
+    assert_eq!(
+        asked[0].1,
+        TrialSpec {
+            video_arguments: words("-c:v libsvtav1 -crf 28"),
+            audio_arguments: words("-c:a libopus -b:a 128k"),
+        }
+    );
+    assert_eq!(asked[0].2, TRIAL_DEADLINE);
+}
+
+#[tokio::test]
+async fn what_ffmpeg_said_comes_back_as_it_was_said() {
+    let stand = Stand::answering(Ok(TrialEnd::Failed {
+        exit_code: Some(8),
+        log_tail: "Unrecognized option 'crff'.\n".into(),
+    }));
+    let result = test_arguments_on(&stand, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
+        .await
+        .unwrap();
+    assert_eq!(
+        result,
+        ArgumentsTest {
+            passed: false,
+            frames: None,
+            seconds: None,
+            error_output: Some("Unrecognized option 'crff'.\n".into()),
+            reason: None,
+            argument: None,
+            accepted: None,
+        }
+    );
+
+    let stand = Stand::answering(Ok(TrialEnd::TimedOut {
+        log_tail: String::new(),
+    }));
+    let result = test_arguments_on(&stand, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
+        .await
+        .unwrap();
+    assert_eq!(result.reason.as_deref(), Some(refusal::TIMED_OUT));
+    assert_eq!(result.error_output, None);
+    assert!(!result.passed);
+}
+
+#[tokio::test]
+async fn arguments_the_worker_refused_carry_its_code_and_the_argument() {
+    let stand = Stand::answering(Ok(TrialEnd::Refused {
+        code: "GUARD_EXPERT_SPELLING".into(),
+        detail: "use -c:v".into(),
+        argument: Some("-vcodec".into()),
+        accepted: Some("-c:v".into()),
+    }));
+    let result = test_arguments_on(&stand, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
+        .await
+        .unwrap();
+    assert_eq!(
+        result,
+        ArgumentsTest {
+            passed: false,
+            frames: None,
+            seconds: None,
+            error_output: None,
+            reason: Some("GUARD_EXPERT_SPELLING".into()),
+            argument: Some("-vcodec".into()),
+            accepted: Some("-c:v".into()),
+        }
+    );
+
+    let unable = Stand::answering(Ok(TrialEnd::Refused {
+        code: scryer_transcode_link::messages::TRIAL_WORKER_UNABLE.into(),
+        detail: "no scratch".into(),
+        argument: None,
+        accepted: None,
+    }));
+    let result = test_arguments_on(&unable, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
+        .await
+        .unwrap();
+    assert_eq!(result.reason.as_deref(), Some(refusal::MACHINE_UNABLE));
+
+    let busy = Stand::answering(Ok(TrialEnd::Refused {
+        code: scryer_transcode_link::messages::TRIAL_WORKER_BUSY.into(),
+        detail: "busy".into(),
+        argument: None,
+        accepted: None,
+    }));
+    let error = test_arguments_on(&busy, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
+        .await
+        .unwrap_err();
+    assert_eq!(error.validation_reason(), Some(refusal::MACHINE_BUSY));
+}
+
+#[tokio::test]
+async fn a_worker_that_did_not_run_the_test_is_refused_with_its_own_code() {
+    let cases = [
+        (TrialUnavailable::UnknownWorker, refusal::MACHINE_NOT_FOUND),
+        (TrialUnavailable::NotConnected, refusal::MACHINE_NOT_CONNECTED),
+        (TrialUnavailable::TooOld, refusal::MACHINE_TOO_OLD),
+        (TrialUnavailable::BusyWithJob, refusal::MACHINE_BUSY),
+        (TrialUnavailable::BusyWithTrial, refusal::MACHINE_TESTING),
+        (TrialUnavailable::LinkDropped, refusal::CONNECTION_LOST),
+        (TrialUnavailable::DeadlinePassed, refusal::NO_ANSWER),
+    ];
+    for (unavailable, reason) in cases {
+        let stand = Stand::answering(Err(unavailable));
+        let error = test_arguments_on(&stand, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
+            .await
+            .unwrap_err();
+        assert_eq!(error.validation_reason(), Some(reason), "{unavailable:?}");
+    }
+    let stand = Stand::answering(Ok(TrialEnd::Unknown));
+    let error = test_arguments_on(&stand, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
+        .await
+        .unwrap_err();
+    assert_eq!(error.validation_reason(), Some(refusal::NO_ANSWER));
+}
+
+#[tokio::test]
+async fn other_machine_kinds_and_empty_arguments_are_refused_before_any_push() {
+    let stand = Stand::answering(Ok(TrialEnd::Unknown));
+    for (machine, kind) in [
+        (TestMachine::ScryerFfmpeg, "SCRYER_FFMPEG"),
+        (TestMachine::SshHost("host-1".into()), "SSH_HOST"),
+    ] {
+        let error = test_arguments_on(&stand, &expert(Some("-c:v libsvtav1 -crf 28"), None), machine)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::MACHINE_KIND_NOT_SUPPORTED)
+        );
+        let facts: Vec<_> = error
+            .refusal_facts()
+            .iter()
+            .map(|fact| (fact.key, fact.value.clone()))
+            .collect();
+        assert_eq!(
+            facts,
+            vec![(refusal::KIND_FACT, RefusalFactValue::Text(kind.into()))]
+        );
+    }
+    for blank in [expert(None, None), expert(Some("  "), Some(""))] {
+        let error = test_arguments_on(&stand, &blank, worker())
+            .await
+            .unwrap_err();
+        assert_eq!(error.validation_reason(), Some(refusal::NOTHING_TO_TEST));
+    }
+    let error = test_arguments_on(
+        &stand,
+        &expert(Some("-c:v libsvtav1 -crf 28"), None),
+        TestMachine::RemoteWorker(String::new()),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error.validation_reason(), Some(refusal::MACHINE_NOT_FOUND));
+    // Arguments the guard refuses are refused as writing them is.
+    let error = test_arguments_on(&stand, &expert(Some("-c:v libx265 -i other.mkv"), None), worker())
+        .await
+        .unwrap_err();
+    assert!(error.validation_reason().is_some());
+    assert!(stand.asked.lock().unwrap().is_empty());
+}

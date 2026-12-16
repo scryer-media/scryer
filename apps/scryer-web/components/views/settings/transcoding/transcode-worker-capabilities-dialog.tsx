@@ -2,7 +2,6 @@ import { TriangleAlert } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,6 +11,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  SECTION_FRAME_CLASS,
+  SECTION_TABLE_ROW_CLASS,
+  STATUS_TONE_CLASS,
+  SectionTableHead,
+  SectionTableHeadRow,
+} from "@/components/views/settings/transcoding/transcode-section-card";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
@@ -25,6 +38,7 @@ import {
   type TranscodeWorkerHardwareFamily,
   type TranscodeWorkerLibVersion,
 } from "@/lib/graphql/transcoding";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
 
@@ -64,10 +78,11 @@ const FAMILY_NAMES: Partial<Record<TranscodeWorkerHardwareFamily, string>> = {
   AMF: "AMF",
 };
 
-const SECTION_TITLE_CLASS =
-  "text-[11px] font-semibold uppercase tracking-wide text-muted-foreground";
 const TERM_CLASS = "text-xs text-muted-foreground";
-const SUMMARY_CLASS = "cursor-pointer text-sm text-foreground";
+const SUMMARY_CLASS = "cursor-pointer text-sm text-[var(--scry-ink2)]";
+/** A cell holding a list of names, which wraps rather than widening. */
+const LIST_CELL_CLASS =
+  "whitespace-normal break-words font-mono text-xs text-[var(--scry-ink2)]";
 
 function libVersion(version: TranscodeWorkerLibVersion | null): string | null {
   return version ? `${version.major}.${version.minor}.${version.micro}` : null;
@@ -77,20 +92,39 @@ function pciId(id: number | null): string | null {
   return id === null ? null : id.toString(16).padStart(4, "0");
 }
 
+/**
+ * One part of the report, framed with its title in a header bar. A table
+ * fills the frame; anything else sits in its padded body.
+ */
 function Section({
   id,
   title,
+  table = false,
   children,
 }: {
   id: string;
   title: string;
+  table?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="space-y-2">
-      <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
-      {children}
+    <section id={id} className={SECTION_FRAME_CLASS}>
+      <h3 className="border-b border-[var(--scry-border3)] bg-[var(--scry-inset)] px-4 py-2 text-sm font-semibold text-[var(--scry-ink2)]">
+        {title}
+      </h3>
+      {table ? children : <div className="space-y-2 p-4">{children}</div>}
     </section>
+  );
+}
+
+/** A section's line when it has nothing to list. */
+function EmptyRow({ columns, text }: { columns: number; text: string }) {
+  return (
+    <TableRow className={SECTION_TABLE_ROW_CLASS}>
+      <TableCell colSpan={columns} className="text-muted-foreground">
+        {text}
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -100,7 +134,9 @@ function Term({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="min-w-0">
       <span className={TERM_CLASS}>{label}: </span>
-      <span className="break-words text-sm text-foreground">{value}</span>
+      <span className="break-words text-sm text-[var(--scry-ink2)]">
+        {value}
+      </span>
     </div>
   );
 }
@@ -146,9 +182,13 @@ function CodecList({
         <ul className="mt-1 max-h-64 space-y-0.5 overflow-auto text-xs">
           {codecs.map((codec) => (
             <li key={codec.name} className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-foreground">{codec.name}</span>
+              <span className="font-mono text-[var(--scry-ink2)]">
+                {codec.name}
+              </span>
               {codec.hardware ? (
-                <Badge tone="info">{hardwareLabel}</Badge>
+                <span className="text-[var(--scry-accent-text)]">
+                  {hardwareLabel}
+                </span>
               ) : null}
               <span className="text-muted-foreground">{codec.description}</span>
             </li>
@@ -295,11 +335,14 @@ function TranscodeCapabilitiesDialog<Result>({
     const { ffmpeg, hwaccels, devices, probes } = capabilities;
     const build = ffmpeg.build;
     return (
-      <div className="space-y-5">
+      <div className="space-y-4">
         {ffmpeg.unavailable.length > 0 ? (
           <p
             id="settings-transcoding-capabilities-unavailable"
-            className="flex items-start gap-2 text-sm text-[var(--scry-warning-text,inherit)]"
+            className={cn(
+              "flex items-start gap-2 text-sm",
+              STATUS_TONE_CLASS.warn,
+            )}
           >
             <TriangleAlert
               className="mt-0.5 h-4 w-4 shrink-0"
@@ -342,7 +385,9 @@ function TranscodeCapabilitiesDialog<Result>({
                   const linked = libVersion(library.linked);
                   return (
                     <li key={library.name} className="font-mono">
-                      <span className="text-foreground">{library.name}</span>{" "}
+                      <span className="text-[var(--scry-ink2)]">
+                        {library.name}
+                      </span>{" "}
                       <span className="text-muted-foreground">
                         {built && linked && built !== linked
                           ? t("transcoding.capabilities.libraryBuiltLinked", {
@@ -367,7 +412,7 @@ function TranscodeCapabilitiesDialog<Result>({
                   count: build.configuration.length,
                 })}
               </summary>
-              <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 font-mono text-xs text-foreground">
+              <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[var(--scry-inset)] p-3 font-mono text-xs text-[var(--scry-ink2)]">
                 {build.configuration.join("\n")}
               </pre>
             </details>
@@ -377,155 +422,216 @@ function TranscodeCapabilitiesDialog<Result>({
         <Section
           id="settings-transcoding-capabilities-video-encoders"
           title={t("transcoding.capabilities.videoEncoders")}
+          table
         >
-          {ffmpeg.videoEncoders.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("transcoding.capabilities.videoEncodersEmpty")}
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {ffmpeg.videoEncoders.map((encoder) => (
-                <li
-                  key={encoder.name}
-                  className="space-y-0.5 rounded-md border border-border p-2"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm text-foreground">
+          <Table>
+            <TableHeader>
+              <SectionTableHeadRow>
+                <SectionTableHead>{t("label.name")}</SectionTableHead>
+                <SectionTableHead>{t("label.type")}</SectionTableHead>
+                <SectionTableHead>
+                  {t("transcoding.capabilities.bitDepths")}
+                </SectionTableHead>
+                <SectionTableHead>
+                  {t("transcoding.capabilities.pixelFormats")}
+                </SectionTableHead>
+                <SectionTableHead>
+                  {t("transcoding.capabilities.profiles")}
+                </SectionTableHead>
+                <SectionTableHead>
+                  {t("transcoding.capabilities.hardwareDevices")}
+                </SectionTableHead>
+              </SectionTableHeadRow>
+            </TableHeader>
+            <TableBody>
+              {ffmpeg.videoEncoders.length === 0 ? (
+                <EmptyRow
+                  columns={6}
+                  text={t("transcoding.capabilities.videoEncodersEmpty")}
+                />
+              ) : (
+                ffmpeg.videoEncoders.map((encoder) => (
+                  <TableRow
+                    key={encoder.name}
+                    className={SECTION_TABLE_ROW_CLASS}
+                  >
+                    <TableCell className="align-top font-mono text-sm text-[var(--scry-ink2)]">
                       {encoder.name}
-                    </span>
-                    <Badge tone={encoder.hardware ? "info" : "neutral"}>
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        "align-top",
+                        encoder.hardware
+                          ? "text-[var(--scry-accent-text)]"
+                          : STATUS_TONE_CLASS.muted,
+                      )}
+                    >
                       {encoder.hardware
                         ? hardwareLabel
                         : t("transcoding.capabilities.software")}
-                    </Badge>
-                  </div>
-                  <Term
-                    label={t("transcoding.capabilities.bitDepths")}
-                    value={list(encoder.bitDepths.map(String))}
-                  />
-                  <Term
-                    label={t("transcoding.capabilities.pixelFormats")}
-                    value={list(encoder.pixelFormats)}
-                  />
-                  <Term
-                    label={t("transcoding.capabilities.profiles")}
-                    value={list(encoder.profiles)}
-                  />
-                  <Term
-                    label={t("transcoding.capabilities.hardwareDevices")}
-                    value={list(encoder.hardwareDevices)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
+                    </TableCell>
+                    <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                      {list(encoder.bitDepths.map(String))}
+                    </TableCell>
+                    <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                      {list(encoder.pixelFormats)}
+                    </TableCell>
+                    <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                      {list(encoder.profiles)}
+                    </TableCell>
+                    <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                      {list(encoder.hardwareDevices)}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
         </Section>
 
         <Section
           id="settings-transcoding-capabilities-gpus"
           title={t("transcoding.capabilities.gpus")}
+          table
         >
-          {devices.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("transcoding.capabilities.gpusEmpty")}
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {devices.map((device) => {
-                const ids =
-                  device.vendorId !== null && device.deviceId !== null
-                    ? `${pciId(device.vendorId)}:${pciId(device.deviceId)}`
-                    : null;
-                return (
-                  <li
-                    key={device.id}
-                    className="space-y-0.5 rounded-md border border-border p-2"
-                  >
-                    <p className="text-sm text-foreground">
-                      <span className="font-mono">{device.id}</span>
-                      {" · "}
-                      {vendor(device.vendor)}
-                      {ids ? (
-                        <span className="font-mono text-muted-foreground">
-                          {` · ${ids}`}
+          <Table>
+            <TableHeader>
+              <SectionTableHeadRow>
+                <SectionTableHead>{t("label.name")}</SectionTableHead>
+                <SectionTableHead>
+                  {t("transcoding.capabilities.driver")}
+                </SectionTableHead>
+                <SectionTableHead>
+                  {t("transcoding.capabilities.families")}
+                </SectionTableHead>
+                <SectionTableHead>
+                  {t("transcoding.capabilities.encodersPassed")}
+                </SectionTableHead>
+                <SectionTableHead>
+                  {t("transcoding.capabilities.decodersPassed")}
+                </SectionTableHead>
+              </SectionTableHeadRow>
+            </TableHeader>
+            <TableBody>
+              {devices.length === 0 ? (
+                <EmptyRow
+                  columns={5}
+                  text={t("transcoding.capabilities.gpusEmpty")}
+                />
+              ) : (
+                devices.map((device) => {
+                  const ids =
+                    device.vendorId !== null && device.deviceId !== null
+                      ? `${pciId(device.vendorId)}:${pciId(device.deviceId)}`
+                      : null;
+                  return (
+                    <TableRow
+                      key={device.id}
+                      className={SECTION_TABLE_ROW_CLASS}
+                    >
+                      <TableCell className="whitespace-normal align-top text-sm text-[var(--scry-ink2)]">
+                        <span className="font-mono">{device.id}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {vendor(device.vendor)}
+                          {ids ? (
+                            <span className="font-mono">{` · ${ids}`}</span>
+                          ) : null}
                         </span>
-                      ) : null}
-                    </p>
-                    <Term
-                      label={t("transcoding.capabilities.driver")}
-                      value={device.driver}
-                    />
-                    <Term
-                      label={t("transcoding.capabilities.families")}
-                      value={list(device.families.map(family))}
-                    />
-                    <Term
-                      label={t("transcoding.capabilities.encodersPassed")}
-                      value={list(device.encoders)}
-                    />
-                    <Term
-                      label={t("transcoding.capabilities.decodersPassed")}
-                      value={list(device.decoders)}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                      </TableCell>
+                      <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                        {device.driver}
+                      </TableCell>
+                      <TableCell className="whitespace-normal align-top text-sm text-[var(--scry-ink2)]">
+                        {list(device.families.map(family))}
+                      </TableCell>
+                      <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                        {list(device.encoders)}
+                      </TableCell>
+                      <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                        {list(device.decoders)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
         </Section>
 
         <Section
           id="settings-transcoding-capabilities-probes"
           title={t("transcoding.capabilities.probes")}
+          table
         >
-          {probes.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("transcoding.capabilities.probesEmpty")}
-            </p>
-          ) : (
-            <ul className="space-y-1 text-sm">
-              {probes.map((probe, index) => (
-                <li
-                  key={`${probe.kind}-${probe.name}-${probe.family}-${probe.device ?? ""}-${index}`}
-                  data-failure={probe.failure ?? undefined}
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  <Badge tone={probe.failure ? "warning" : "positive"}>
-                    {probe.failure
-                      ? t("transcoding.capabilities.probeFailed")
-                      : t("transcoding.capabilities.probePassed")}
-                  </Badge>
-                  <span className="text-muted-foreground">
-                    {probe.kind === "UNKNOWN"
-                      ? t("label.unknown")
-                      : t(`transcoding.capabilities.probeKind.${probe.kind}`)}
-                  </span>
-                  <span className="font-mono text-foreground">
-                    {probe.name}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {[family(probe.family), probe.device]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                  {probe.failure ? (
-                    <span className="text-[var(--scry-warning-text,inherit)]">
-                      {t(
-                        `transcoding.capabilities.probeFailure.${probe.failure}`,
-                      )}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
+          <Table>
+            <TableHeader>
+              <SectionTableHeadRow>
+                <SectionTableHead>{t("label.status")}</SectionTableHead>
+                <SectionTableHead>{t("label.type")}</SectionTableHead>
+                <SectionTableHead>{t("label.name")}</SectionTableHead>
+                <SectionTableHead>
+                  {t("transcoding.capabilities.families")}
+                </SectionTableHead>
+              </SectionTableHeadRow>
+            </TableHeader>
+            <TableBody>
+              {probes.length === 0 ? (
+                <EmptyRow
+                  columns={4}
+                  text={t("transcoding.capabilities.probesEmpty")}
+                />
+              ) : (
+                probes.map((probe, index) => (
+                  <TableRow
+                    key={`${probe.kind}-${probe.name}-${probe.family}-${probe.device ?? ""}-${index}`}
+                    data-failure={probe.failure ?? undefined}
+                    className={SECTION_TABLE_ROW_CLASS}
+                  >
+                    <TableCell className="whitespace-normal align-top">
+                      <span
+                        className={
+                          probe.failure
+                            ? STATUS_TONE_CLASS.warn
+                            : STATUS_TONE_CLASS.ok
+                        }
+                      >
+                        {probe.failure
+                          ? t("transcoding.capabilities.probeFailed")
+                          : t("transcoding.capabilities.probePassed")}
+                      </span>
+                      {probe.failure ? (
+                        <span className="block text-xs text-muted-foreground">
+                          {t(
+                            `transcoding.capabilities.probeFailure.${probe.failure}`,
+                          )}
+                        </span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="align-top text-muted-foreground">
+                      {probe.kind === "UNKNOWN"
+                        ? t("label.unknown")
+                        : t(`transcoding.capabilities.probeKind.${probe.kind}`)}
+                    </TableCell>
+                    <TableCell className="align-top font-mono text-[var(--scry-ink2)]">
+                      {probe.name}
+                    </TableCell>
+                    <TableCell className="whitespace-normal align-top text-muted-foreground">
+                      {[family(probe.family), probe.device]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
         </Section>
 
         <Section
           id="settings-transcoding-capabilities-hwaccels"
           title={t("transcoding.capabilities.hwaccels")}
         >
-          <p className="break-words font-mono text-xs text-foreground">
+          <p className="break-words font-mono text-xs text-[var(--scry-ink2)]">
             {list(hwaccels) ?? t("label.none")}
           </p>
         </Section>
@@ -583,7 +689,7 @@ function TranscodeCapabilitiesDialog<Result>({
     >
       <DialogContent
         id="settings-transcoding-capabilities-dialog"
-        className="max-h-[85vh] overflow-y-auto sm:max-w-3xl"
+        className="max-h-[85vh] overflow-y-auto sm:max-w-4xl"
       >
         <DialogHeader>
           <DialogTitle>

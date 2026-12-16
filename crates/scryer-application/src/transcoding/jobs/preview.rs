@@ -11,7 +11,9 @@ use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
 use scryer_transcode_command as command;
 
 use super::expert::ExpertArguments;
-use crate::transcode_profiles::{TranscodeEncoder, TranscodeLevel, TranscodeProfile};
+use crate::transcode_profiles::{
+    TranscodeEncoder, TranscodeLevel, TranscodeProfile, TranscodeProfileKind,
+};
 use crate::{AppResult, AppUseCase, User};
 
 /// What the preview shows in place of the source.
@@ -62,8 +64,7 @@ impl AppUseCase {
         video_arguments: Option<&str>,
         audio_arguments: Option<&str>,
     ) -> AppResult<Vec<CommandSegment>> {
-        self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
-            .await?;
+        self.ensure_may_write_expert_arguments(actor).await?;
         command_preview(ExpertArguments::from_text(
             video_arguments,
             audio_arguments,
@@ -154,10 +155,12 @@ fn preview_profile() -> TranscodeProfile {
     TranscodeProfile {
         id: String::new(),
         name: String::new(),
+        kind: TranscodeProfileKind::Encode,
         encoder: TranscodeEncoder::RemoteWorker,
-        level: TranscodeLevel::Intermediate,
+        level: Some(TranscodeLevel::Expert),
         video: None,
         audio: None,
+        expert: None,
         revision: 1,
         created_at: chrono::DateTime::UNIX_EPOCH,
         updated_at: chrono::DateTime::UNIX_EPOCH,

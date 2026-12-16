@@ -11,7 +11,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::transcode_profiles::{
-    TranscodeAudio, TranscodeEncoder, TranscodeLevel, TranscodeProfile, TranscodeVideo,
+    TranscodeAudio, TranscodeEncoder, TranscodeExpert, TranscodeLevel, TranscodeProfile,
+    TranscodeProfileKind, TranscodeVideo,
 };
 use crate::transcoding::content::ContentClassification;
 use crate::transcoding::jobs::notice::PlanNotice;
@@ -28,10 +29,13 @@ use crate::transcoding::workers::{FfmpegRelease, FfmpegSource, WorkerCheckIn};
 pub struct ProfileSnapshot {
     pub profile_id: String,
     pub name: String,
-    pub level: TranscodeLevel,
+    pub kind: TranscodeProfileKind,
+    pub level: Option<TranscodeLevel>,
     pub encoder: TranscodeEncoder,
     pub video: Option<TranscodeVideo>,
     pub audio: Option<TranscodeAudio>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expert: Option<TranscodeExpert>,
     pub revision: i64,
 }
 
@@ -40,11 +44,31 @@ impl ProfileSnapshot {
         Self {
             profile_id: profile.id.clone(),
             name: profile.name.clone(),
+            kind: profile.kind,
             level: profile.level,
             encoder: profile.encoder,
             video: profile.video.clone(),
             audio: profile.audio.clone(),
+            expert: profile.expert.clone(),
             revision: profile.revision,
+        }
+    }
+
+    /// The profile as it stood when the job was queued, for the steps that
+    /// plan from it later. Its times are not kept and read as `at`.
+    pub fn profile(&self, at: chrono::DateTime<chrono::Utc>) -> TranscodeProfile {
+        TranscodeProfile {
+            id: self.profile_id.clone(),
+            name: self.name.clone(),
+            kind: self.kind,
+            encoder: self.encoder,
+            level: self.level,
+            video: self.video.clone(),
+            audio: self.audio.clone(),
+            expert: self.expert.clone(),
+            revision: self.revision,
+            created_at: at,
+            updated_at: at,
         }
     }
 }
@@ -568,6 +592,28 @@ impl TranscodeRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_snapshot_gives_back_the_profile_it_was_taken_of() {
+        let snapshot = ProfileSnapshot {
+            profile_id: "profile-1".into(),
+            name: "Expert AV1".into(),
+            kind: TranscodeProfileKind::Encode,
+            level: Some(TranscodeLevel::Expert),
+            encoder: TranscodeEncoder::RemoteWorker,
+            video: None,
+            audio: None,
+            expert: Some(TranscodeExpert {
+                video_arguments: Some("-c:v libsvtav1 -crf 28".into()),
+                audio_arguments: None,
+            }),
+            revision: 7,
+        };
+        let at = chrono::DateTime::UNIX_EPOCH;
+        let profile = snapshot.profile(at);
+        assert_eq!(ProfileSnapshot::of(&profile), snapshot);
+        assert_eq!((profile.created_at, profile.updated_at), (at, at));
+    }
 
     #[test]
     fn fork_release_tag_reads_only_scryer_builds() {

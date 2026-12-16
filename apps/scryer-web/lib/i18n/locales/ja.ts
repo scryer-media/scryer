@@ -7784,7 +7784,19 @@ const ja: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "トランスコードはこのファイルのコンテナーを読み取れません。",
   "transcoding.job.reason.nothingToChange":
-    "プロファイルは映像とすべての音声トラックをコピーし、ファイルはすでに Matroska のため、トランスコードしても何も変わりません。",
+    "これはリマックスプロファイルで、Blu-ray ディスクのみをコピーします。メディアファイルはそのままにします。",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "エキスパートの映像引数に、トランスコードで実行するエンコーダーが指定されていません。AV1 または HEVC のエンコーダーを -c:v で指定してください。",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "エキスパートの映像引数に指定された {{encoder}} は、トランスコードでは実行しません。AV1 または HEVC のエンコーダーを -c:v で指定してください。",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "プロファイルのエキスパート引数がエンコードの範囲を超えているか、読み取れません。トランスコードプロファイルで修正してください。",
+  "transcoding.job.reason.expertDurationUnknown":
+    "エキスパートの映像エンコードにはファイルの長さが必要ですが、解析で取得できませんでした。ファイルを再解析してください。",
+  "transcoding.job.reason.expertOutputFormat":
+    "エキスパートのエンコード結果が Matroska 内の AV1 または HEVC 映像ではなかったため、ライブラリに追加しませんでした。元のファイルは残しています。",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "エキスパートのエンコード結果は {{container}} 内の {{codec}} で、Matroska 内の AV1 または HEVC 映像ではなかったため、ライブラリに追加しませんでした。元のファイルは残しています。",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "ファイルに添付ファイルがあり、このコンテナーからはトランスコードで引き継ぐ方法がありません。",
   "transcoding.job.reason.settingUnsupported":
@@ -15502,26 +15514,91 @@ const ja: LocaleDictionary = {
     "トランスコードは、このインスタンスの現地時間で、これらの時間帯の中でのみ実行されます。",
   "transcoding.settings.windowEnd": "終了",
   "transcoding.settings.windowHelp":
-    "終了が開始より後でない時間帯は深夜 0 時をまたぎます。開始と終了が同じ場合は終日です。",
+    "終了が開始より後でない時間帯は深夜 0 時をまたぎます。開始と終了が同じ場合は、開始から丸 24 時間です。",
   "transcoding.settings.windowStart": "開始",
+  "transcoding.settings.windowStartFor": "時間帯 {{number}} の開始",
+  "transcoding.settings.windowEndFor": "時間帯 {{number}} の終了",
+  "transcoding.detailsFor": "{{name}} の詳細",
   "transcoding.profile.audio": "音声",
   "transcoding.profile.audioCopied": "音声はそのままコピーされます。",
   "transcoding.profile.deleteHelp":
     "トランスコードプロファイルを削除します。元に戻すことはできません。",
   "transcoding.profile.deleteTitle": "{{name}} を削除しますか？",
-  "transcoding.profile.edit": "編集",
   "transcoding.profile.empty": "トランスコードプロファイルはまだありません。",
-  "transcoding.profile.intro":
-    "トランスコードプロファイルはファイルの変換方法を決めます。使うには品質プロファイルで選択します。",
-  "transcoding.profile.mkvNote":
-    "エンコードは MKV ファイルとして書き出されます。",
   "transcoding.profile.new": "新しいプロファイル",
-  "transcoding.profile.notWholeNumber": "{{field}} は整数で入力してください。",
   "transcoding.profile.saved": "トランスコードプロファイルを保存しました。",
-  "transcoding.profile.remux":
-    "リマックス: 映像と音声はどちらも変更せずに Matroska ファイルへコピーされます。再エンコードは行われません。",
   "transcoding.profile.video": "映像",
   "transcoding.profile.videoCopied": "映像はそのままコピーされます。",
+  "transcoding.profile.title": "トランスコードプロファイル",
+  "transcoding.profile.editTitle": "トランスコードプロファイルを編集",
+  "transcoding.profile.usedBy": "使用元",
+  "transcoding.profile.rules": "ルール:",
+  "transcoding.profile.notUsed": "未使用",
+  "transcoding.profile.copiedUnchanged": "そのままコピー",
+  "transcoding.profile.customArguments": "カスタム引数",
+  "transcoding.profile.qualityValue": "品質 {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "映像と音声がどちらもオフのため、このプロファイルでは何も変わりません。ディスクをそのままコピーするにはリマックスを選んでください。",
+  "transcoding.profile.kind.ENCODE": "エンコード",
+  "transcoding.profile.kind.REMUX": "リマックス",
+  "transcoding.profile.kindHelp.ENCODE":
+    "映像、音声、またはその両方を再エンコードします。",
+  "transcoding.profile.kindHelp.REMUX":
+    "Blu-ray ディスクを 1 つの MKV ファイルにコピーします。再エンコードは行わず、ほかのファイルには手を加えません。",
+  "transcoding.profile.videoOffHelp":
+    "オフにすると映像はそのままコピーされます。",
+  "transcoding.profile.audioOffHelp":
+    "オフにするとすべての音声トラックがそのままコピーされます。",
+  "transcoding.profile.appliesTo": "対象",
+  "transcoding.profile.blurayDiscs": "Blu-ray ディスク",
+  "transcoding.profile.remuxDiscs": "1 つの MKV にコピー",
+  "transcoding.profile.otherFiles": "その他のファイル",
+  "transcoding.profile.otherFilesLeft": "そのまま",
+  "transcoding.profile.discFirst": "最初に",
+  "transcoding.profile.discFirstValue": "メインタイトルを 1 つの MKV にコピー",
+  "transcoding.profile.discThen": "次に",
+  "transcoding.profile.discThenEncode": "上の設定でエンコード",
+  "transcoding.profile.discThenRemux": "コピーしたまま、元のコーデックで保持",
+  "transcoding.profile.discAlwaysKept": "常に保持",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision、TrueHD、DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM 音声",
+  "transcoding.profile.discLpcmValue": "FLAC として保存",
+  "transcoding.field.output": "出力",
+  "transcoding.hardware.setByArguments": "映像の引数で決まります",
+  "transcoding.help.hardware":
+    "GPU を優先では GPU でエンコードし、どの GPU もジョブを受けられないときは CPU でエンコードします。GPU 必須では GPU でのみエンコードします。",
+  "transcoding.expert.videoArguments": "映像の引数",
+  "transcoding.expert.audioArguments": "音声の引数",
+  "transcoding.expert.commandLine": "コマンドライン",
+  "transcoding.expert.test": "テスト",
+  "transcoding.expert.testMachine": "テスト先",
+  "transcoding.expert.scryerFfmpeg": "Scryer の ffmpeg",
+  "transcoding.expert.noTestMachine":
+    "テストできるマシンがありません。Scryer の ffmpeg をオンにするか、SSH ホストを追加するか、ワーカーを接続してください。",
+  "transcoding.expert.testPassed":
+    "{{machine}} で成功: {{frames}} フレームを {{seconds}} 秒で処理",
+  "transcoding.expert.testFailed": "{{machine}} で失敗",
+  "transcoding.refusal.testNothingToTest":
+    "テストする映像または音声の引数を追加してください。",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "テストは現在リモートワーカーでのみ実行できます。",
+  "transcoding.refusal.testMachineNotFound": "そのワーカーは存在しません。",
+  "transcoding.refusal.testMachineNotConnected":
+    "そのワーカーは接続されていません。",
+  "transcoding.refusal.testMachineTooOld":
+    "そのワーカーのバージョンではテストを実行できません。引数をテストするには更新してください。",
+  "transcoding.refusal.testMachineBusy":
+    "そのマシンはトランスコードジョブを実行中です。完了してから再試行してください。",
+  "transcoding.refusal.testMachineTesting":
+    "そのマシンは別のテストを実行中です。",
+  "transcoding.refusal.testConnectionLost":
+    "テストが終わる前にワーカーの接続が切れました。",
+  "transcoding.refusal.testNoAnswer":
+    "ワーカーはテストの終わり方を報告しませんでした。",
+  "transcoding.refusal.testMachineUnable":
+    "ワーカーはテストを実行できませんでした: ffmpeg または作業フォルダーが使用できません。",
+  "transcoding.refusal.testTimedOut":
+    "テストは制限時間内に終わりませんでした。",
   "transcoding.qualityProfile.help":
     "この品質プロファイルで取得したファイルを、トランスコードプロファイルで変換します。",
   "transcoding.qualityProfile.noProfiles":
@@ -15664,8 +15741,6 @@ const ja: LocaleDictionary = {
   "transcoding.field.channels": "チャンネル",
   "transcoding.field.effort": "処理負荷",
   "transcoding.field.encoder": "エンコーダー",
-  "transcoding.field.ffmpegAudio": "ffmpeg の音声設定",
-  "transcoding.field.ffmpegVideo": "ffmpeg の映像設定",
   "transcoding.field.format": "形式",
   "transcoding.field.hardware": "ハードウェア",
   "transcoding.field.byContent":
@@ -15682,15 +15757,12 @@ const ja: LocaleDictionary = {
     "処理負荷を上げると、同じ品質でファイルが小さくなりますが、時間がかかります。",
   "transcoding.help.byContent":
     "Scryer はアニメやアニメーションを実写と見分け、その種類の映像向けにエンコーダーが用意しているチューニングを加えます。品質、レート、速度は設定どおりのままです。",
-  "transcoding.help.expertBlank":
-    "空欄にするとエンコーダーの既定値を使います。",
   "transcoding.help.qualityScale":
     "10 が最高品質で、ファイルも最大になります。",
-  "transcoding.help.audioOpus": "音声は Opus でエンコードされます。",
   "transcoding.help.resolution":
     "「元と同じ」を選ぶと元のフレームサイズを保ちます。",
   "transcoding.help.simpleVideo":
-    "「シンプル」では HDR は自動で処理され、ビット深度・処理負荷・ハードウェアは Scryer が選びます。",
+    "シンプルでは HDR は自動で処理され、ビット深度と処理負荷は Scryer が選びます。",
   "transcoding.encoder.REMOTE_WORKER": "リモートワーカー",
   "transcoding.encoder.IN_SCRYER": "Scryer 内",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15703,9 +15775,8 @@ const ja: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "品質のプリセットを選ぶと、残りは Scryer が決めます。",
   "transcoding.levelHelp.INTERMEDIATE":
-    "品質を 1～10 で設定し、HDR・ビット深度・処理負荷・ハードウェアを選びます。",
-  "transcoding.levelHelp.EXPERT":
-    "中級のすべてに加え、エンコーダー固有の設定も使えます。",
+    "品質を 1～10 で設定し、HDR、ビット深度、処理負荷を選びます。",
+  "transcoding.levelHelp.EXPERT": "ffmpeg の引数を自分で書きます。",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "元と同じ",
@@ -15727,8 +15798,38 @@ const ja: LocaleDictionary = {
   "transcoding.effort.NORMAL": "標準",
   "transcoding.effort.FAST": "速い（大きいファイル）",
   "transcoding.hardware.PREFER_GPU": "GPU を優先",
-  "transcoding.hardware.GPU_ONLY": "GPU のみ",
+  "transcoding.hardware.GPU_ONLY": "GPU 必須",
   "transcoding.hardware.CPU_ONLY": "CPU のみ",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "音声トラックは {{format}} でエンコードされます。",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "元の音声トラックはそのまま残り、{{format}} のステレオトラックが追加されます。",
+  "transcoding.expert.argumentsBlank":
+    "オンになっていますが引数がありません。ffmpeg の引数を入力するか、オフにしてください。",
+  "transcoding.expert.needsPermission":
+    "エキスパートには {{permission}} 権限が必要です。",
+  "transcoding.expert.videoArgumentsHelp":
+    "エンコーダーは -c:v で、フィルターは -vf で指定してください。-vcodec や -filter:v などのほかの書き方は拒否されます。",
+  "transcoding.expert.audioArgumentsHelp":
+    "エンコーダーは -c:a で、フィルターは -af で指定してください。-acodec や -filter:a などのほかの書き方は拒否されます。",
+  "transcoding.profile.confirmDiscardTitle":
+    "このプロファイルの変更を破棄しますか？",
+  "transcoding.profile.confirmDiscardDescription":
+    "このプロファイルの保存されていない変更は失われます。",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU エンコーダーは Dolby Vision を書き込めないため、GPU 必須では Dolby Vision を含むメディアファイルは拒否されます。",
+  "transcoding.gpu.byContentOnCpu":
+    "SVT-AV1 または x265 による CPU でのエンコードにのみ適用されます。",
+  "transcoding.gpu.eightBitOnCpu":
+    "8 ビット出力は CPU でのエンコードでしか作れないため、8 ビットを超えるソースは CPU でエンコードされます。",
+  "transcoding.gpu.eightBitRefused":
+    "8 ビット出力は CPU でのエンコードでしか作れないため、GPU 必須では 8 ビットを超えるソースは拒否されます。",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU エンコーダーは Dolby Vision を書き込めないため、Dolby Vision を含むメディアファイルは CPU でエンコードされます。",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU エンコーダーは Dolby Vision を書き込めないため、GPU 必須では Dolby Vision を含むメディアファイルは拒否されます。「HDR を維持し、Dolby Vision を除去」なら GPU でエンコードされます。",
+  "transcoding.gpu.effortNvencOnly":
+    "GPU では、処理負荷を使うのは NVIDIA のエンコーダーだけです。",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "すべてのトラックを変換",
   "transcoding.audioAction.ADD_STEREO_TRACK": "ステレオトラックを追加",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -15742,39 +15843,62 @@ const ja: LocaleDictionary = {
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "オリジナルと優先言語",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "心理視覚",
-  "transcoding.expert.encoder": "エンコーダー",
-  "transcoding.expert.crf": "CRF（固定品質）",
-  "transcoding.expert.preset": "プリセット",
   "transcoding.expert.filmGrain": "フィルムグレイン",
   "transcoding.expert.tune": "チューニング",
-  "transcoding.expert.keyframeInterval": "キーフレーム間隔",
-  "transcoding.expert.pixelFormat": "ピクセル形式",
-  "transcoding.expert.toneMap": "トーンマッピング",
-  "transcoding.expert.scaler": "スケーラー",
-  "transcoding.expert.encoderParams": "エンコーダーパラメーター",
-  "transcoding.expert.extraArgs": "追加の ffmpeg 引数",
-  "transcoding.expert.maxBitrateKbps": "最大ビットレート（kbps）",
-  "transcoding.expert.bufferKbits": "レートバッファー（kbit）",
-  "transcoding.expert.deinterlace": "インターレース解除",
-  "transcoding.expert.bitrateKbps": "ビットレート（kbps）",
-  "transcoding.expert.vbr": "VBR モード",
-  "transcoding.expert.frameDuration": "フレーム長",
-  "transcoding.expert.application": "アプリケーション",
-  "transcoding.expert.downmix": "ダウンミックス",
-  "transcoding.expert.loudness": "ラウドネス",
-  "transcoding.expert.trackRule": "トラックルール",
   "transcoding.expert.speed": "速度",
   "transcoding.expert.quantizer": "量子化値",
   "transcoding.expert.tiles": "タイル",
   "transcoding.expert.minKeyframeInterval": "最小キーフレーム間隔",
   "transcoding.expert.maxKeyframeInterval": "最大キーフレーム間隔",
   "transcoding.expert.lowLatency": "低遅延",
-  "transcoding.expert.encoderDefault": "エンコーダーの既定値",
   "transcoding.refusal.audioBitrateNotOffered":
     "その音声ビットレートは選べません。",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "これらのエキスパート設定はもう一方のエンコーダー用です。",
   "transcoding.refusal.expertValueInvalid": "{{field}} の値は使用できません。",
+  "transcoding.refusal.expertArguments":
+    "この ffmpeg 引数はこのプロファイルに合いません。プロファイルのエンコーダーを指定しているか確認してください。",
+  "transcoding.refusal.expertArgumentsNamed":
+    "引数が指定している {{argument}} はこのプロファイルのエンコーダーではありません。-c:v でプロファイルのエンコーダーを指定してください。",
+  "transcoding.refusal.expertText":
+    "ffmpeg 引数を読み取れません。引用符をすべて閉じ、末尾をバックスラッシュにしないでください。",
+  "transcoding.refusal.expertTextNamed":
+    "ffmpeg 引数を {{argument}} の位置で読み取れません。引用符をすべて閉じ、末尾をバックスラッシュにしないでください。",
+  "transcoding.refusal.expertTooLong":
+    "ffmpeg 引数が長すぎます。短くしてください。",
+  "transcoding.refusal.expertTooLongNamed":
+    "{{argument}} で始まる引数が長すぎます。短くしてください。",
+  "transcoding.refusal.expertWord":
+    "余分な語を削除してください。出力は Scryer が書き込むため、各語はオプションかその値である必要があります。",
+  "transcoding.refusal.expertWordNamed":
+    "{{argument}} を削除してください。出力は Scryer が書き込むため、各語はオプションかその値である必要があります。",
+  "transcoding.refusal.expertOption":
+    "Scryer が自分で設定するオプション、またはエンコードの範囲を超えるオプションを削除してください。",
+  "transcoding.refusal.expertOptionNamed":
+    "{{argument}} を削除してください。Scryer が自分で設定するか、エンコードの範囲を超えるオプションです。",
+  "transcoding.refusal.expertNoValue":
+    "値のないオプションがあります。値を指定するか、削除してください。",
+  "transcoding.refusal.expertNoValueNamed":
+    "{{argument}} に値を指定するか、削除してください。",
+  "transcoding.refusal.expertSpelling":
+    "エンコーダーは -c:v または -c:a で、フィルターは -vf または -af で指定してください。",
+  "transcoding.refusal.expertSpellingNamed":
+    "{{argument}} は使用できる形式で書いてください。映像は -c:v と -vf、音声は -c:a と -af です。",
+  "transcoding.refusal.expertSpellingAs": "{{accepted}} と書いてください。",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "{{argument}} は {{accepted}} と書いてください。",
+  "transcoding.refusal.expertFilters":
+    "フィルターチェーンは 1 つにし、フィルターはカンマで区切ってください。",
+  "transcoding.refusal.expertFiltersNamed":
+    "2 つ目の {{argument}} を削除してください。フィルターチェーンは 1 つにし、フィルターはカンマで区切ってください。",
+  "transcoding.refusal.expertStreams":
+    "音声引数のメタデータオプションは、-metadata:s:a のように音声ストリームを指定する必要があります。",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} は、-metadata:s:a のように音声ストリームを指定する必要があります。",
+  "transcoding.refusal.expertEncoder":
+    "映像エンコーダーを -c:v で指定してください。",
+  "transcoding.refusal.expertEncoderNamed":
+    "{{argument}} をエンコーダーに置き換えてください。ストリームをそのまま残すには、引数を空にしてください。",
   "transcoding.refusal.formatNotOffered":
     "その形式はこのエンコーダーでは選べません。",
   "transcoding.refusal.hardwareNotOffered":
@@ -15792,10 +15916,6 @@ const ja: LocaleDictionary = {
     "この品質プロファイルはもう存在しません。",
   "transcoding.refusal.qualityProfileNotSaved":
     "トランスコードプロファイルを選ぶ前に、この品質プロファイルを保存してください。",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "レートバッファーには最大ビットレートが必要です。",
-  "transcoding.refusal.rateCapNotHonoured":
-    "このエンコーダーではこの最大ビットレートを守れません。x265、libaom-av1、NVENC はバッファーありで、SVT-AV1 はバッファーなしの場合のみ守れます。",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "このマシンはトランスコードするには小さすぎます。別のマシンで動作するエンコーダーを選択してください。",
   "transcoding.refusal.originalNotChosen":
@@ -15805,6 +15925,10 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} はまだどのトランスコードでも実行できません。別の値を選ぶか、空にしてください。",
   "transcoding.refusal.settingRequired": "{{field}} は必須です。",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} はリマックスプロファイルには適用されません。",
+  "transcoding.refusal.nothingToEncode":
+    "このプロファイルは何も変換しません。映像、音声、またはその両方をオンにしてください。",
   "transcoding.refusal.tooManyWindows":
     "スケジュールに設定できる時間帯は最大 {{max}} 個です。",
   "transcoding.refusal.unnamedSetting": "ある設定",
@@ -15849,8 +15973,8 @@ const ja: LocaleDictionary = {
     "この登録文字列をワーカーに渡して接続してください。Scryer のリンクアドレス、その鍵のフィンガープリント、トークンが含まれます。表示されるのは今だけで、1 回だけ使え、使われないと期限切れになります。",
   "transcoding.workers.linkNotListening":
     "ワーカーリンクが待ち受けていないため、トークンのみを表示しています。SCRYER_TRANSCODE_LINK_BIND と SCRYER_TRANSCODE_LINK_ADDRESS を設定して Scryer を再起動すると、登録文字列を発行できます。",
-  "transcoding.workers.connected": "接続中",
   "transcoding.workers.disconnected": "未接続",
+  "transcoding.workers.holdsJob": "ジョブを保持中",
   "transcoding.workers.tokenExpires": "トークンの期限: {{time}}",
   "transcoding.workers.lastSeen": "最終確認: {{time}}",
   "transcoding.workers.busy": "エンコード中",
@@ -15880,7 +16004,6 @@ const ja: LocaleDictionary = {
   "transcoding.workers.scratch": "作業領域",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中 {{free}} 空き",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "検出済み",
   "transcoding.workers.ffmpegNotFound": "見つかりません",
   "transcoding.workers.ffmpegNoRelease": "バージョン番号なし",
   "transcoding.workers.ffmpegSource.BUNDLED": "ワーカーに同梱",
@@ -15890,7 +16013,6 @@ const ja: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "入手元不明",
   "transcoding.workers.encoders": "エンコーダー",
   "transcoding.workers.hardwareEncoders": "ハードウェアエンコーダー",
-  "transcoding.workers.standing.current": "最新",
   "transcoding.workers.standing.behind": "アップデートあり: {{version}}",
   "transcoding.workers.standing.behindUnknown": "アップデートあり",
   "transcoding.workers.standing.refused":
@@ -16166,13 +16288,16 @@ const ja: LocaleDictionary = {
     "Scryer が SSH トンネルプロキシ経由で接続し、ffmpeg を実行するマシンです。各ホストはワーカーと同じく一度に 1 件のエンコードを実行します。",
   "transcoding.sshHosts.add": "SSH ホストを追加",
   "transcoding.sshHosts.edit": "SSH ホストを編集",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "この SSH ホストの変更を破棄しますか？",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "この SSH ホストの保存されていない変更は失われます。",
   "transcoding.sshHosts.empty": "SSH ホストは追加されていません。",
   "transcoding.sshHosts.noProxies":
     "SSH ホストには SSH トンネルプロキシ経由で接続しますが、まだ設定されていません。",
   "transcoding.sshHosts.openProxies": "プロキシを設定",
   "transcoding.sshHosts.enabledFor": "{{name}} を有効化",
-  "transcoding.sshHosts.through": "{{proxy}} 経由",
-  "transcoding.sshHosts.proxyMissing": "存在しなくなったプロキシ",
+  "transcoding.sshHosts.proxyRemoved": "プロキシは削除済み",
   "transcoding.sshHosts.proxyMissingHelp":
     "このホストが使っていたプロキシはもう存在しません。ホストを編集して別のプロキシを選んでください。",
   "transcoding.sshHosts.proxyOffHelp":

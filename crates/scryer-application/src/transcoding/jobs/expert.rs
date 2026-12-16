@@ -36,8 +36,16 @@ impl ExpertArguments {
 /// The Expert arguments `profile` encodes with, or `None` for a profile
 /// whose encodes are modelled.
 pub fn profile_arguments(profile: &TranscodeProfile) -> AppResult<Option<ExpertArguments>> {
-    let _ = profile;
-    Ok(None)
+    profile
+        .expert
+        .as_ref()
+        .map(|expert| {
+            ExpertArguments::from_text(
+                expert.video_arguments.as_deref(),
+                expert.audio_arguments.as_deref(),
+            )
+        })
+        .transpose()
 }
 
 fn split(text: Option<&str>, side: command::expert::Side) -> AppResult<Vec<String>> {

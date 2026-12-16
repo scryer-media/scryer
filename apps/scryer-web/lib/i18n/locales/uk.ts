@@ -7505,7 +7505,19 @@ const uk: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Транскодування не може прочитати контейнер цього файлу.",
   "transcoding.job.reason.nothingToChange":
-    "Профіль копіює відео й усі звукові доріжки, а файл уже в Matroska, тож транскодування нічого не змінить.",
+    "Це профіль Remux, який копіює лише диски Blu-ray. Медіафайл він залишає без змін.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Експертні аргументи відео не вказують кодувальник, який запускає перекодування. Вкажіть кодувальник AV1 або HEVC через -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Експертні аргументи відео вказують {{encoder}}, який перекодування не запускає. Вкажіть кодувальник AV1 або HEVC через -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Експертні аргументи профілю виходять за межі кодування або їх неможливо прочитати. Виправте їх у профілі перекодування.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Експертному кодуванню відео потрібна тривалість файлу, а аналіз її не дав. Проаналізуйте файл повторно.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Експертне кодування не створило відео AV1 або HEVC у Matroska, тому результат не додано до бібліотеки. Оригінал збережено.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Експертне кодування створило {{codec}} у {{container}}, а не відео AV1 або HEVC у Matroska, тому результат не додано до бібліотеки. Оригінал збережено.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "У файлі є вкладення, і транскодування не може перенести їх із цього контейнера.",
   "transcoding.job.reason.settingUnsupported":
@@ -15545,26 +15557,90 @@ const uk: LocaleDictionary = {
     "Перекодування виконується лише в межах цих вікон, за місцевим часом цього екземпляра.",
   "transcoding.settings.windowEnd": "Кінець",
   "transcoding.settings.windowHelp":
-    "Вікно, кінець якого не пізніше за початок, триває після опівночі; однакові початок і кінець означають увесь день.",
+    "Вікно, кінець якого не пізніше за початок, триває після опівночі; однакові початок і кінець означають повні 24 години від початку.",
   "transcoding.settings.windowStart": "Початок",
+  "transcoding.settings.windowStartFor": "Початок вікна {{number}}",
+  "transcoding.settings.windowEndFor": "Кінець вікна {{number}}",
+  "transcoding.detailsFor": "Відомості: {{name}}",
   "transcoding.profile.audio": "Аудіо",
   "transcoding.profile.audioCopied": "Аудіо копіюється без змін.",
   "transcoding.profile.deleteHelp":
     "Профіль перекодування буде видалено. Це неможливо скасувати.",
   "transcoding.profile.deleteTitle": "Видалити {{name}}?",
-  "transcoding.profile.edit": "Редагувати",
   "transcoding.profile.empty": "Профілів перекодування ще немає.",
-  "transcoding.profile.intro":
-    "Профіль перекодування визначає, як конвертувати файл. Виберіть його в профілі якості, щоб використати.",
-  "transcoding.profile.mkvNote":
-    "Результати кодування записуються як файли MKV.",
   "transcoding.profile.new": "Новий профіль",
-  "transcoding.profile.notWholeNumber": "{{field}} має бути цілим числом.",
   "transcoding.profile.saved": "Профіль перекодування збережено.",
-  "transcoding.profile.remux":
-    "Remux: відео й аудіо копіюються без змін у файл Matroska. Нічого не перекодовується.",
   "transcoding.profile.video": "Відео",
   "transcoding.profile.videoCopied": "Відео копіюється без змін.",
+  "transcoding.profile.title": "Профілі перекодування",
+  "transcoding.profile.editTitle": "Змінити профіль перекодування",
+  "transcoding.profile.usedBy": "Використовується",
+  "transcoding.profile.rules": "Правила:",
+  "transcoding.profile.notUsed": "Не використовується",
+  "transcoding.profile.copiedUnchanged": "Копіюється без змін",
+  "transcoding.profile.customArguments": "Власні аргументи",
+  "transcoding.profile.qualityValue": "Якість {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Відео й аудіо вимкнено, тож профіль нічого б не змінив. Щоб скопіювати диск без змін, виберіть Remux.",
+  "transcoding.profile.kind.ENCODE": "Кодувати",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Перекодувати відео, аудіо або обидва.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Скопіювати диск Blu-ray в один файл MKV. Нічого не перекодовується, а інші файли не змінюються.",
+  "transcoding.profile.videoOffHelp":
+    "Коли вимкнено, відео копіюється без змін.",
+  "transcoding.profile.audioOffHelp":
+    "Коли вимкнено, кожна звукова доріжка копіюється без змін.",
+  "transcoding.profile.appliesTo": "Застосовується до",
+  "transcoding.profile.blurayDiscs": "Диски Blu-ray",
+  "transcoding.profile.remuxDiscs": "Копіюються в один MKV",
+  "transcoding.profile.otherFiles": "Будь-який інший файл",
+  "transcoding.profile.otherFilesLeft": "Лишається як є",
+  "transcoding.profile.discFirst": "Спочатку",
+  "transcoding.profile.discFirstValue": "Основний фільм копіюється в один MKV",
+  "transcoding.profile.discThen": "Потім",
+  "transcoding.profile.discThenEncode": "Кодується з налаштуваннями вище",
+  "transcoding.profile.discThenRemux":
+    "Лишається як скопійовано, в оригінальному кодеку",
+  "transcoding.profile.discAlwaysKept": "Завжди зберігаються",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD і DTS-HD",
+  "transcoding.profile.discLpcm": "Аудіо LPCM",
+  "transcoding.profile.discLpcmValue": "Зберігається як FLAC",
+  "transcoding.field.output": "Результат",
+  "transcoding.hardware.setByArguments": "Визначається аргументами відео",
+  "transcoding.help.hardware":
+    "Надавати перевагу GPU кодує на GPU, а на CPU — коли жоден GPU не може взяти завдання. Вимагати GPU кодує лише на GPU.",
+  "transcoding.expert.videoArguments": "Аргументи відео",
+  "transcoding.expert.audioArguments": "Аргументи аудіо",
+  "transcoding.expert.commandLine": "Командний рядок",
+  "transcoding.expert.test": "Перевірити",
+  "transcoding.expert.testMachine": "Перевірити на",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg від Scryer",
+  "transcoding.expert.noTestMachine":
+    "Немає на чому перевірити. Увімкніть ffmpeg від Scryer, додайте SSH-хост або підключіть обробник.",
+  "transcoding.expert.testPassed":
+    "Успішно на {{machine}}: кадрів: {{frames}}, час: {{seconds}} с",
+  "transcoding.expert.testFailed": "Помилка на {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Додайте аргументи відео або аудіо для перевірки.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Поки що перевірки виконуються лише на віддалених обробниках.",
+  "transcoding.refusal.testMachineNotFound": "Цього обробника більше немає.",
+  "transcoding.refusal.testMachineNotConnected": "Цей обробник не підключено.",
+  "transcoding.refusal.testMachineTooOld":
+    "Версія цього обробника не підтримує перевірки. Оновіть його, щоб перевіряти аргументи.",
+  "transcoding.refusal.testMachineBusy":
+    "Ця машина виконує завдання перекодування. Спробуйте знову, коли воно завершиться.",
+  "transcoding.refusal.testMachineTesting": "Ця машина вже виконує перевірку.",
+  "transcoding.refusal.testConnectionLost":
+    "Обробник від'єднався до завершення перевірки.",
+  "transcoding.refusal.testNoAnswer":
+    "Обробник не повідомив, чим закінчилася перевірка.",
+  "transcoding.refusal.testMachineUnable":
+    "Обробник не зміг виконати перевірку: його ffmpeg або робоча тека непридатні.",
+  "transcoding.refusal.testTimedOut":
+    "Перевірка не завершилася у відведений час.",
   "transcoding.qualityProfile.help":
     "Конвертувати файли, які приносить цей профіль якості, за профілем перекодування.",
   "transcoding.qualityProfile.noProfiles":
@@ -15710,8 +15786,6 @@ const uk: LocaleDictionary = {
   "transcoding.field.channels": "Канали",
   "transcoding.field.effort": "Зусилля",
   "transcoding.field.encoder": "Кодувальник",
-  "transcoding.field.ffmpegAudio": "Налаштування аудіо ffmpeg",
-  "transcoding.field.ffmpegVideo": "Налаштування відео ffmpeg",
   "transcoding.field.format": "Формат",
   "transcoding.field.hardware": "Апаратне забезпечення",
   "transcoding.field.byContent":
@@ -15728,14 +15802,11 @@ const uk: LocaleDictionary = {
     "Більше зусиль дає менший файл за тієї самої якості, але триває довше.",
   "transcoding.help.byContent":
     "Scryer відрізняє аніме й анімацію від ігрового кіно та додає власне налаштування кодувальника для такого зображення. Якість, бітрейт і швидкість залишаються як задано.",
-  "transcoding.help.expertBlank":
-    "Залиште поле порожнім, щоб використати типове значення кодувальника.",
   "transcoding.help.qualityScale": "10 — найвища якість і найбільший файл.",
-  "transcoding.help.audioOpus": "Звук кодується в Opus.",
   "transcoding.help.resolution":
     "«Як у джерела» зберігає оригінальний розмір кадру.",
   "transcoding.help.simpleVideo":
-    "На простому рівні HDR обробляється автоматично, а Scryer вибирає глибину кольору, зусилля й апаратне забезпечення.",
+    "На рівні Простий HDR обробляється автоматично, а глибину кольору та зусилля вибирає Scryer.",
   "transcoding.encoder.REMOTE_WORKER": "Віддалений обробник",
   "transcoding.encoder.IN_SCRYER": "У Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15748,9 +15819,8 @@ const uk: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Виберіть пресет якості; решту вибере Scryer.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Задайте якість від 1 до 10 і виберіть HDR, глибину кольору, зусилля й апаратне забезпечення.",
-  "transcoding.levelHelp.EXPERT":
-    "Усе із середнього рівня, а також власні налаштування кодувальника.",
+    "Задайте якість від 1 до 10 і виберіть HDR, глибину кольору та зусилля.",
+  "transcoding.levelHelp.EXPERT": "Напишіть аргументи ffmpeg самі.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Як у джерела",
@@ -15773,8 +15843,37 @@ const uk: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Нормально",
   "transcoding.effort.FAST": "Швидко (більший файл)",
   "transcoding.hardware.PREFER_GPU": "Надавати перевагу GPU",
-  "transcoding.hardware.GPU_ONLY": "Лише GPU",
+  "transcoding.hardware.GPU_ONLY": "Вимагати GPU",
   "transcoding.hardware.CPU_ONLY": "Лише CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Звукові доріжки кодуються в {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Початкові звукові доріжки зберігаються, і додається стереодоріжка в {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Увімкнено без аргументів. Введіть аргументи ffmpeg або вимкніть.",
+  "transcoding.expert.needsPermission":
+    "Для рівня «Експертний» потрібен дозвіл «{{permission}}».",
+  "transcoding.expert.videoArgumentsHelp":
+    "Вкажіть кодувальник через -c:v, а фільтри через -vf. Інші написання, як-от -vcodec або -filter:v, відхиляються.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Вкажіть кодувальник через -c:a, а фільтри через -af. Інші написання, як-от -acodec або -filter:a, відхиляються.",
+  "transcoding.profile.confirmDiscardTitle": "Скасувати зміни цього профілю?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Незбережені зміни цього профілю буде втрачено.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Кодувальники GPU не вміють записувати Dolby Vision, тому з параметром «Вимагати GPU» медіафайл із Dolby Vision відхиляється.",
+  "transcoding.gpu.byContentOnCpu":
+    "Діє, лише коли кодування йде на CPU, з SVT-AV1 або x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8-бітний результат дає лише кодування на CPU, тому джерело глибше за 8 біт кодується на CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "8-бітний результат дає лише кодування на CPU, тому з параметром «Вимагати GPU» джерело глибше за 8 біт відхиляється.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Кодувальники GPU не вміють записувати Dolby Vision, тому медіафайл із Dolby Vision кодується на CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Кодувальники GPU не вміють записувати Dolby Vision, тому з параметром «Вимагати GPU» медіафайл із Dolby Vision відхиляється. Варіант «Зберегти HDR, відкинути Dolby Vision» кодує його на GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "На GPU зусилля враховують лише кодувальники NVIDIA.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Конвертувати кожну доріжку",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Додати стереодоріжку",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -15789,27 +15888,8 @@ const uk: LocaleDictionary = {
     "Мова оригіналу й бажані мови",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Психовізуальне",
-  "transcoding.expert.encoder": "Кодувальник",
-  "transcoding.expert.crf": "CRF (стала якість)",
-  "transcoding.expert.preset": "Пресет",
   "transcoding.expert.filmGrain": "Зернистість плівки",
   "transcoding.expert.tune": "Налаштування",
-  "transcoding.expert.keyframeInterval": "Інтервал ключових кадрів",
-  "transcoding.expert.pixelFormat": "Формат пікселів",
-  "transcoding.expert.toneMap": "Тональне відображення",
-  "transcoding.expert.scaler": "Масштабувальник",
-  "transcoding.expert.encoderParams": "Параметри кодувальника",
-  "transcoding.expert.extraArgs": "Додаткові аргументи ffmpeg",
-  "transcoding.expert.maxBitrateKbps": "Максимальний бітрейт (кбіт/с)",
-  "transcoding.expert.bufferKbits": "Буфер бітрейту (кбіт)",
-  "transcoding.expert.deinterlace": "Деінтерлейсинг",
-  "transcoding.expert.bitrateKbps": "Бітрейт (кбіт/с)",
-  "transcoding.expert.vbr": "Режим VBR",
-  "transcoding.expert.frameDuration": "Тривалість кадру",
-  "transcoding.expert.application": "Застосування",
-  "transcoding.expert.downmix": "Зведення каналів",
-  "transcoding.expert.loudness": "Гучність",
-  "transcoding.expert.trackRule": "Правило доріжок",
   "transcoding.expert.speed": "Швидкість",
   "transcoding.expert.quantizer": "Квантувальник",
   "transcoding.expert.tiles": "Тайли",
@@ -15818,13 +15898,54 @@ const uk: LocaleDictionary = {
   "transcoding.expert.maxKeyframeInterval":
     "Максимальний інтервал ключових кадрів",
   "transcoding.expert.lowLatency": "Низька затримка",
-  "transcoding.expert.encoderDefault": "Типове для кодувальника",
   "transcoding.refusal.audioBitrateNotOffered":
     "Такий бітрейт аудіо не пропонується.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Ці експертні налаштування належать іншому кодувальнику.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} має недозволене значення.",
+  "transcoding.refusal.expertArguments":
+    "Ці аргументи ffmpeg не підходять для цього профілю. Перевірте, що в них вказано кодувальник профілю.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "В аргументах вказано {{argument}}, але це не кодувальник цього профілю. Вкажіть кодувальник профілю через -c:v.",
+  "transcoding.refusal.expertText":
+    "Не вдається прочитати аргументи ffmpeg. Закрийте всі лапки й не закінчуйте зворотною скісною рискою.",
+  "transcoding.refusal.expertTextNamed":
+    "Не вдається прочитати аргументи ffmpeg у місці {{argument}}. Закрийте всі лапки й не закінчуйте зворотною скісною рискою.",
+  "transcoding.refusal.expertTooLong":
+    "Аргументи ffmpeg задовгі. Скоротіть їх.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Аргумент, що починається з {{argument}}, задовгий. Скоротіть його.",
+  "transcoding.refusal.expertWord":
+    "Видаліть зайве слово. Кожне слово має бути параметром або його значенням, бо вихідний файл Scryer записує сам.",
+  "transcoding.refusal.expertWordNamed":
+    "Видаліть {{argument}}. Кожне слово має бути параметром або його значенням, бо вихідний файл Scryer записує сам.",
+  "transcoding.refusal.expertOption":
+    "Видаліть параметр, який Scryer задає сам або який виходить за межі кодування.",
+  "transcoding.refusal.expertOptionNamed":
+    "Видаліть {{argument}}. Scryer задає цей параметр сам, або він виходить за межі кодування.",
+  "transcoding.refusal.expertNoValue":
+    "Параметр не має значення. Задайте його або видаліть параметр.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Задайте значення для {{argument}} або видаліть цей параметр.",
+  "transcoding.refusal.expertSpelling":
+    "Вкажіть кодувальник через -c:v або -c:a, а фільтри через -vf або -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Запишіть {{argument}} у прийнятній формі: -c:v і -vf для відео, -c:a і -af для звуку.",
+  "transcoding.refusal.expertSpellingAs": "Запишіть це як {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Запишіть {{argument}} як {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Використовуйте один ланцюжок фільтрів, розділяючи фільтри комами.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Видаліть другий {{argument}}. Використовуйте один ланцюжок фільтрів, розділяючи фільтри комами.",
+  "transcoding.refusal.expertStreams":
+    "Параметри метаданих в аргументах звуку мають вказувати звукові потоки, наприклад -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} має вказувати звукові потоки, наприклад -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Вкажіть відеокодувальник через -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Замініть {{argument}} кодувальником. Щоб залишити потік без змін, залиште аргументи порожніми.",
   "transcoding.refusal.formatNotOffered":
     "Цей формат не пропонується для цього кодувальника.",
   "transcoding.refusal.hardwareNotOffered":
@@ -15842,10 +15963,6 @@ const uk: LocaleDictionary = {
     "Цього профілю якості більше не існує.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Збережіть цей профіль якості, перш ніж вибирати для нього профіль перекодування.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Буфер бітрейту потребує максимального бітрейту.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Кодувальник не може втримати цей максимальний бітрейт. x265, libaom-av1 і NVENC тримають його з буфером; SVT-AV1 тримає його лише без буфера.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Ця машина замала для перекодування. Виберіть кодувальник, що працює на іншій машині.",
   "transcoding.refusal.originalNotChosen":
@@ -15855,6 +15972,10 @@ const uk: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}}: поки жодне перекодування не може це виконати. Виберіть інше значення або очистьте поле.",
   "transcoding.refusal.settingRequired": "{{field}} обов'язкове.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} не стосується профілю Remux.",
+  "transcoding.refusal.nothingToEncode":
+    "Цей профіль нічого не перетворює. Увімкніть відео, звук або обидва.",
   "transcoding.refusal.tooManyWindows":
     "Розклад може містити щонайбільше {{max}} вікон.",
   "transcoding.refusal.unnamedSetting": "Налаштування",
@@ -15898,8 +16019,8 @@ const uk: LocaleDictionary = {
     "Передайте цей рядок реєстрації обробнику, щоб підключити його. Він містить адресу з'єднання Scryer, відбиток його ключа й токен. Він показується лише зараз, спрацьовує один раз і спливає, якщо його не використано.",
   "transcoding.workers.linkNotListening":
     "З'єднання обробників не прослуховується, тож показано лише токен. Задайте SCRYER_TRANSCODE_LINK_BIND і SCRYER_TRANSCODE_LINK_ADDRESS і перезапустіть Scryer, щоб видавати рядки реєстрації.",
-  "transcoding.workers.connected": "Підключено",
   "transcoding.workers.disconnected": "Не підключено",
+  "transcoding.workers.holdsJob": "Утримує завдання",
   "transcoding.workers.tokenExpires": "Токен спливає {{time}}",
   "transcoding.workers.lastSeen": "Востаннє в мережі {{time}}",
   "transcoding.workers.busy": "Кодує",
@@ -15929,7 +16050,6 @@ const uk: LocaleDictionary = {
   "transcoding.workers.scratch": "Тимчасове місце",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} вільно з {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Знайдено",
   "transcoding.workers.ffmpegNotFound": "Не знайдено",
   "transcoding.workers.ffmpegNoRelease": "Без номера випуску",
   "transcoding.workers.ffmpegSource.BUNDLED": "Постачається з обробником",
@@ -15940,7 +16060,6 @@ const uk: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Джерело невідоме",
   "transcoding.workers.encoders": "Кодувальники",
   "transcoding.workers.hardwareEncoders": "Апаратні кодувальники",
-  "transcoding.workers.standing.current": "Актуальна версія",
   "transcoding.workers.standing.behind": "Доступне оновлення: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Доступне оновлення",
   "transcoding.workers.standing.refused":
@@ -16212,13 +16331,16 @@ const uk: LocaleDictionary = {
     "Машина, до якої Scryer звертається через проксі SSH-тунелю, щоб запускати ffmpeg. Кожен хост виконує одне кодування за раз, як обробник.",
   "transcoding.sshHosts.add": "Додати SSH-хост",
   "transcoding.sshHosts.edit": "Редагувати SSH-хост",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Скасувати зміни цього SSH-хоста?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Незбережені зміни цього SSH-хоста буде втрачено.",
   "transcoding.sshHosts.empty": "SSH-хостів не додано.",
   "transcoding.sshHosts.noProxies":
     "До SSH-хоста підключаються через проксі SSH-тунелю, а жодного такого проксі ще не налаштовано.",
   "transcoding.sshHosts.openProxies": "Налаштувати проксі",
   "transcoding.sshHosts.enabledFor": "{{name}} увімкнено",
-  "transcoding.sshHosts.through": "Через {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "проксі, якого більше не існує",
+  "transcoding.sshHosts.proxyRemoved": "Проксі видалено",
   "transcoding.sshHosts.proxyMissingHelp":
     "Проксі, який використовував цей хост, більше не існує. Відредагуйте хост і виберіть інший.",
   "transcoding.sshHosts.proxyOffHelp":

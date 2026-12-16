@@ -1,27 +1,23 @@
 import {
-  Cpu,
-  FolderTree,
-  Gauge,
-  Pencil,
-  Plug,
+  Check,
+  ChevronRight,
+  CircleMinus,
+  Edit,
   Plus,
   Trash2,
   TriangleAlert,
+  X,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useClient } from "urql";
+import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { InfoHelp } from "@/components/common/info-help";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -31,7 +27,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  SECTION_FOOTER_CLASS,
+  SECTION_TABLE_DETAIL_ROW_CLASS,
+  SECTION_TABLE_ROW_CLASS,
+  STATUS_TONE_CLASS,
+  SectionTableHead,
+  SectionTableHeadRow,
+  TranscodeSectionCard,
+} from "@/components/views/settings/transcoding/transcode-section-card";
 import { TranscodeStorageMappingsDialog } from "@/components/views/settings/transcoding/transcode-storage-mappings-dialog";
 import { TranscodeThreadsDialog } from "@/components/views/settings/transcoding/transcode-threads-dialog";
 import { TranscodeSshHostCapabilitiesDialog } from "@/components/views/settings/transcoding/transcode-worker-capabilities-dialog";
@@ -52,6 +63,7 @@ import {
   type TranscodeSshHostSettingsInput,
   type TranscodeSshProxyOption,
 } from "@/lib/graphql/transcoding";
+import { cn } from "@/lib/utils";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -68,9 +80,21 @@ const FFMPEG_PATH_MAX_CHARS = 1024;
 const SCRATCH_DIR_MAX_CHARS = 4096;
 /** The proxy provider an SSH host is reached through. */
 const SSH_TUNNEL_PROVIDER = "ssh_tunnel";
+const SSH_COLUMNS = 8;
 
 /** The host being added (`id` null) or edited. */
 type Draft = TranscodeSshHostSettingsInput & { id: string | null };
+
+/** Whether a draft differs from the one the form opened with. */
+function draftChanged(start: Draft, current: Draft): boolean {
+  return (
+    start.name !== current.name ||
+    start.proxyConfigId !== current.proxyConfigId ||
+    (start.ffmpegPath ?? "") !== (current.ffmpegPath ?? "") ||
+    start.scratchDir !== current.scratchDir ||
+    start.isEnabled !== current.isEnabled
+  );
+}
 
 function sortHosts(hosts: TranscodeSshHost[]): TranscodeSshHost[] {
   return [...hosts].sort((a, b) =>
@@ -91,6 +115,10 @@ export function TranscodeSshHostsPanel() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // The draft as the form opened it, to tell whether it was changed.
+  const [draftStart, setDraftStart] = useState<Draft | null>(null);
+  // A draft waiting for the open one's changes to be discarded.
+  const [pendingDraft, setPendingDraft] = useState<Draft | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<TranscodeSshHost | null>(null);
   const [mappingsHostId, setMappingsHostId] = useState<string | null>(null);
@@ -105,6 +133,13 @@ export function TranscodeSshHostsPanel() {
   const capabilitiesHost =
     hosts?.find((host) => host.id === capabilitiesHostId) ?? null;
   const dateTimeFormat = useUiDateTimeFormat();
+  /**
+   * Rows the operator opened or closed. A row with a problem starts open;
+   * the rest start closed.
+   */
+  const [openOverrides, setOpenOverrides] = useState<Map<string, boolean>>(
+    () => new Map(),
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -163,10 +198,22 @@ export function TranscodeSshHostsPanel() {
       { level: "ERROR" },
     );
 
+  const showDraft = (next: Draft | null) => {
+    setDraftError(null);
+    setDraft(next);
+    setDraftStart(next);
+  };
+  const openDraft = (next: Draft) => {
+    if (draft && draftStart && draftChanged(draftStart, draft)) {
+      setPendingDraft(next);
+      return;
+    }
+    showDraft(next);
+  };
+
   const openAdd = () => {
     const firstOn = proxies.find((proxy) => proxy.isEnabled) ?? proxies[0];
-    setDraftError(null);
-    setDraft({
+    openDraft({
       id: null,
       name: "",
       proxyConfigId: firstOn?.id ?? "",
@@ -177,8 +224,9 @@ export function TranscodeSshHostsPanel() {
   };
 
   const openEdit = (host: TranscodeSshHost) => {
-    setDraftError(null);
-    setDraft({
+    // The host already open stays as it is.
+    if (draft?.id === host.id) return;
+    openDraft({
       id: host.id,
       name: host.name,
       proxyConfigId: host.proxyConfigId,
@@ -223,7 +271,7 @@ export function TranscodeSshHostsPanel() {
           replaceHost(data.updateTranscodeSshHost);
         }
       }
-      setDraft(null);
+      showDraft(null);
     } catch (error) {
       setDraftError(
         transcodeErrorMessage(error, t, t("status.failedToUpdate")),
@@ -332,6 +380,9 @@ export function TranscodeSshHostsPanel() {
         current ? current.filter((host) => host.id !== removedId) : current,
       );
       setRemoving(null);
+      // The host being edited is gone; so is its form.
+      if (draft?.id === removedId) showDraft(null);
+      if (pendingDraft?.id === removedId) setPendingDraft(null);
     } catch (error) {
       fail(error);
     } finally {
@@ -343,301 +394,344 @@ export function TranscodeSshHostsPanel() {
     <Link
       id="settings-transcoding-ssh-proxies-link"
       to={buildViewPath("settings", "proxies")}
-      className="text-sm font-medium text-[var(--scry-accent-text,inherit)] underline-offset-4 hover:underline"
+      className="font-medium text-[var(--scry-accent-text,inherit)] underline-offset-4 hover:underline"
     >
       {t("transcoding.sshHosts.openProxies")}
     </Link>
   );
 
-  return (
-    <section
-      id="settings-transcoding-ssh-hosts"
-      className="max-w-[960px] space-y-4"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+  const hostHasProblems = (host: TranscodeSshHost) =>
+    Boolean(host.lastProbe && !host.lastProbe.ready) ||
+    host.sourceForward !== null ||
+    host.proxyName === null ||
+    !host.proxyEnabled;
+
+  const toggleOpen = (host: TranscodeSshHost, open: boolean) =>
+    setOpenOverrides((current) => {
+      const next = new Map(current);
+      next.set(host.id, !open);
+      return next;
+    });
+
+  const renderDetail = (host: TranscodeSshHost, idPrefix: string) => (
+    <div className="space-y-4">
+      {host.sourceForward || host.proxyName === null || !host.proxyEnabled ? (
         <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-foreground">
-            {t("transcoding.sshHosts.title")}
-          </h2>
-          <p className="max-w-[640px] text-xs text-muted-foreground">
-            {t("transcoding.sshHosts.help")}
-          </p>
+          {host.sourceForward ? (
+            <p
+              id={selectorId(idPrefix, "source-forward")}
+              data-forward-reason={host.sourceForward.reason}
+              className={cn(
+                "flex items-start gap-2 text-sm",
+                STATUS_TONE_CLASS.warn,
+              )}
+            >
+              <TriangleAlert
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 break-words">
+                {transcodeSshForwardProblem(host.sourceForward, t)}
+              </span>
+            </p>
+          ) : null}
+          {host.proxyName === null || !host.proxyEnabled ? (
+            <p
+              id={selectorId(idPrefix, "proxy-problem")}
+              className={cn(
+                "flex items-start gap-2 text-sm",
+                STATUS_TONE_CLASS.warn,
+              )}
+            >
+              <TriangleAlert
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+              {host.proxyName === null
+                ? t("transcoding.sshHosts.proxyMissingHelp")
+                : t("transcoding.sshHosts.proxyOffHelp")}
+            </p>
+          ) : null}
         </div>
+      ) : null}
+      {host.lastProbe ? (
+        <SshHostReadiness idPrefix={idPrefix} probe={host.lastProbe} />
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {host.lastProbe?.ffmpegVersion ? (
+          <Button
+            id={selectorId(idPrefix, "capabilities")}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setCapabilitiesHostId(host.id)}
+          >
+            {t("transcoding.workers.capabilities")}
+          </Button>
+        ) : null}
         <Button
-          id="settings-transcoding-add-ssh-host"
+          id={selectorId(idPrefix, "mappings")}
           type="button"
+          variant="outline"
           size="sm"
-          disabled={busy || loading || proxies.length === 0}
-          onClick={openAdd}
+          onClick={() => setMappingsHostId(host.id)}
         >
-          <Plus className="h-4 w-4" />
-          {t("transcoding.sshHosts.add")}
+          {t("transcoding.mappings.open")}
+        </Button>
+        <Button
+          id={selectorId(idPrefix, "threads")}
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setThreadsHostId(host.id)}
+        >
+          {host.cpuThreads.mode === "COUNT"
+            ? t("transcoding.threads.openCount", {
+                count: host.cpuThreads.count ?? "?",
+              })
+            : t("transcoding.threads.open")}
         </Button>
       </div>
+    </div>
+  );
 
-      {loading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LoadingMark className="h-4 w-4" />
-          {t("label.loading")}
-        </div>
-      ) : (
-        <>
-          {proxies.length === 0 ? (
-            <div
-              id="settings-transcoding-ssh-no-proxies"
-              className="space-y-1 rounded-md border border-dashed border-border p-4"
-            >
-              <p className="text-sm text-muted-foreground">
-                {t("transcoding.sshHosts.noProxies")}
-              </p>
-              {proxyLink}
-            </div>
-          ) : null}
-          {!hosts || hosts.length === 0 ? (
-            <p
-              id="settings-transcoding-no-ssh-hosts"
-              className="text-sm text-muted-foreground"
-            >
-              {t("transcoding.sshHosts.empty")}
-            </p>
-          ) : (
-            <ul className="space-y-3">
-              {hosts.map((host) => {
+  return (
+    <div className="space-y-4">
+      <TranscodeSectionCard
+        id="settings-transcoding-ssh-hosts"
+        title={t("transcoding.sshHosts.title")}
+        help={t("transcoding.sshHosts.help")}
+      >
+        <Table id="settings-transcoding-ssh-hosts-table">
+          <TableHeader>
+            <SectionTableHeadRow>
+              <SectionTableHead className="w-10" />
+              <SectionTableHead className="w-24 text-center">
+                {t("label.enabled")}
+              </SectionTableHead>
+              <SectionTableHead>{t("label.name")}</SectionTableHead>
+              <SectionTableHead>
+                {t("transcoding.sshHosts.proxy")}
+              </SectionTableHead>
+              <SectionTableHead>
+                {t("transcoding.sshHosts.ffmpegPath")}
+              </SectionTableHead>
+              <SectionTableHead>
+                {t("transcoding.sshHosts.scratchDir")}
+              </SectionTableHead>
+              <SectionTableHead>{t("label.status")}</SectionTableHead>
+              <SectionTableHead className="w-44 text-right">
+                {t("label.actions")}
+              </SectionTableHead>
+            </SectionTableHeadRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow className={SECTION_TABLE_ROW_CLASS}>
+                <TableCell colSpan={SSH_COLUMNS}>
+                  <span className="flex items-center gap-2 text-muted-foreground">
+                    <LoadingMark className="h-4 w-4" />
+                    {t("label.loading")}
+                  </span>
+                </TableCell>
+              </TableRow>
+            ) : !hosts || hosts.length === 0 ? (
+              <TableRow className={SECTION_TABLE_ROW_CLASS}>
+                {proxies.length === 0 ? (
+                  <TableCell
+                    id="settings-transcoding-ssh-no-proxies"
+                    colSpan={SSH_COLUMNS}
+                    className="text-muted-foreground"
+                  >
+                    {t("transcoding.sshHosts.noProxies")} {proxyLink}
+                  </TableCell>
+                ) : (
+                  <TableCell
+                    id="settings-transcoding-no-ssh-hosts"
+                    colSpan={SSH_COLUMNS}
+                    className="text-muted-foreground"
+                  >
+                    {t("transcoding.sshHosts.empty")}
+                  </TableCell>
+                )}
+              </TableRow>
+            ) : (
+              hosts.map((host) => {
                 const idPrefix = selectorId(
                   "settings-transcoding-ssh-host",
                   host.id,
                 );
+                const open =
+                  openOverrides.get(host.id) ?? hostHasProblems(host);
+                const failed = Boolean(host.lastProbe && !host.lastProbe.ready);
                 return (
-                  <li
-                    key={host.id}
-                    id={idPrefix}
-                    data-ssh-host-name={host.name}
-                    className="space-y-2 rounded-md border border-border p-4"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Switch
+                  <Fragment key={host.id}>
+                    <TableRow
+                      id={idPrefix}
+                      data-ssh-host-name={host.name}
+                      className={SECTION_TABLE_ROW_CLASS}
+                    >
+                      <TableCell>
+                        <button
+                          type="button"
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          aria-label={t("transcoding.detailsFor", {
+                            name: host.name,
+                          })}
+                          aria-controls={selectorId(idPrefix, "detail")}
+                          aria-expanded={open}
+                          onClick={() => toggleOpen(host, open)}
+                        >
+                          <ChevronRight
+                            className={cn(
+                              "h-4 w-4 transition-transform",
+                              open && "rotate-90",
+                            )}
+                          />
+                        </button>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Checkbox
                           id={selectorId(idPrefix, "enabled")}
+                          size="large"
                           checked={host.isEnabled}
                           disabled={busy}
                           aria-label={t("transcoding.sshHosts.enabledFor", {
                             name: host.name,
                           })}
                           onCheckedChange={(checked) =>
-                            void setEnabled(host, checked)
+                            void setEnabled(host, checked === true)
                           }
                         />
-                        <div className="min-w-0">
-                          <p className="font-medium text-foreground">
-                            {host.name}
-                          </p>
-                          <p
-                            id={selectorId(idPrefix, "proxy")}
-                            className="text-xs text-muted-foreground"
-                          >
-                            {t("transcoding.sshHosts.through", {
-                              proxy:
-                                host.proxyName ??
-                                t("transcoding.sshHosts.proxyMissing"),
-                            })}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        <Button
-                          id={selectorId(idPrefix, "test")}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy || testingHostId !== null}
-                          onClick={() => void test(host)}
-                        >
-                          {testingHostId === host.id ? (
-                            <LoadingMark className="h-4 w-4" />
-                          ) : (
-                            <Plug className="h-4 w-4" />
+                      </TableCell>
+                      <TableCell className="font-medium text-[var(--scry-ink2)]">
+                        {host.name}
+                      </TableCell>
+                      <TableCell
+                        id={selectorId(idPrefix, "proxy")}
+                        className={
+                          host.proxyName === null
+                            ? STATUS_TONE_CLASS.bad
+                            : !host.proxyEnabled
+                              ? STATUS_TONE_CLASS.warn
+                              : undefined
+                        }
+                      >
+                        {host.proxyName ??
+                          t("transcoding.sshHosts.proxyRemoved")}
+                      </TableCell>
+                      <TableCell className="break-all font-mono text-xs text-[var(--scry-ink2)]">
+                        {host.ffmpegPath}
+                      </TableCell>
+                      <TableCell className="break-all font-mono text-xs text-[var(--scry-ink2)]">
+                        {host.scratchDir}
+                      </TableCell>
+                      <TableCell>
+                        <p
+                          id={selectorId(idPrefix, "last-test")}
+                          data-probe-reason={
+                            host.lastProbe?.readyReason ?? undefined
+                          }
+                          data-ready={
+                            host.lastProbe
+                              ? String(host.lastProbe.ready)
+                              : undefined
+                          }
+                          className={cn(
+                            "min-w-0 break-words",
+                            failed
+                              ? STATUS_TONE_CLASS.bad
+                              : host.lastProbe
+                                ? null
+                                : STATUS_TONE_CLASS.muted,
                           )}
-                          {t("transcoding.sshHosts.test")}
-                        </Button>
-                        {host.lastProbe?.ffmpegVersion ? (
+                        >
+                          {host.lastProbe
+                            ? probeSummary(host.lastProbe)
+                            : t("transcoding.sshHosts.neverTested")}
+                          {host.lastProbe?.ok &&
+                          host.lastProbe.scratchCheck === "NOT_CHECKED"
+                            ? ` · ${t("transcoding.sshHosts.scratchNotChecked")}`
+                            : null}
+                        </p>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
                           <Button
-                            id={selectorId(idPrefix, "capabilities")}
+                            id={selectorId(idPrefix, "test")}
                             type="button"
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
-                            onClick={() => setCapabilitiesHostId(host.id)}
+                            className="h-9"
+                            disabled={busy || testingHostId !== null}
+                            onClick={() => void test(host)}
                           >
-                            <Cpu className="h-4 w-4" />
-                            {t("transcoding.workers.capabilities")}
+                            {testingHostId === host.id ? (
+                              <LoadingMark className="h-4 w-4" />
+                            ) : null}
+                            {t("transcoding.sshHosts.test")}
                           </Button>
-                        ) : null}
-                        <Button
-                          id={selectorId(idPrefix, "mappings")}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setMappingsHostId(host.id)}
-                        >
-                          <FolderTree className="h-4 w-4" />
-                          {t("transcoding.mappings.open")}
-                        </Button>
-                        <Button
-                          id={selectorId(idPrefix, "threads")}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setThreadsHostId(host.id)}
-                        >
-                          <Gauge className="h-4 w-4" />
-                          {host.cpuThreads.mode === "COUNT"
-                            ? t("transcoding.threads.openCount", {
-                                count: host.cpuThreads.count ?? "?",
-                              })
-                            : t("transcoding.threads.open")}
-                        </Button>
-                        <Button
-                          id={selectorId(idPrefix, "edit")}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => openEdit(host)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                          {t("label.edit")}
-                        </Button>
-                        <Button
-                          id={selectorId(idPrefix, "remove")}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => setRemoving(host)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                          {t("label.remove")}
-                        </Button>
-                      </div>
-                    </div>
-                    <dl className="grid gap-3 sm:grid-cols-2">
-                      <div className="min-w-0">
-                        <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                          {t("transcoding.sshHosts.ffmpegPath")}
-                        </dt>
-                        <dd className="break-words font-mono text-xs text-foreground">
-                          {host.ffmpegPath}
-                        </dd>
-                      </div>
-                      <div className="min-w-0">
-                        <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                          {t("transcoding.sshHosts.scratchDir")}
-                        </dt>
-                        <dd className="break-words font-mono text-xs text-foreground">
-                          {host.scratchDir}
-                        </dd>
-                      </div>
-                    </dl>
-                    <p
-                      id={selectorId(idPrefix, "last-test")}
-                      data-probe-reason={
-                        host.lastProbe?.readyReason ?? undefined
-                      }
-                      data-ready={
-                        host.lastProbe
-                          ? String(host.lastProbe.ready)
-                          : undefined
-                      }
-                      className={
-                        host.lastProbe && !host.lastProbe.ready
-                          ? "flex items-start gap-2 text-sm text-[var(--scry-warning-text,inherit)]"
-                          : "text-xs text-muted-foreground"
-                      }
-                    >
-                      {host.lastProbe && !host.lastProbe.ready ? (
-                        <TriangleAlert
-                          className="mt-0.5 h-4 w-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                      <span className="min-w-0 break-words">
-                        {host.lastProbe
-                          ? probeSummary(host.lastProbe)
-                          : t("transcoding.sshHosts.neverTested")}
-                        {host.lastProbe?.ok &&
-                        host.lastProbe.scratchCheck === "NOT_CHECKED"
-                          ? ` · ${t("transcoding.sshHosts.scratchNotChecked")}`
-                          : null}
-                      </span>
-                    </p>
-                    {host.lastProbe ? (
-                      <SshHostReadiness
-                        idPrefix={idPrefix}
-                        probe={host.lastProbe}
-                      />
-                    ) : null}
-                    {host.sourceForward ? (
-                      <p
-                        id={selectorId(idPrefix, "source-forward")}
-                        data-forward-reason={host.sourceForward.reason}
-                        className="flex items-start gap-2 text-sm text-[var(--scry-warning-text,inherit)]"
+                          <IconButton
+                            id={selectorId(idPrefix, "edit")}
+                            tone="edit"
+                            label={t("label.edit")}
+                            disabled={busy}
+                            onClick={() => openEdit(host)}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </IconButton>
+                          <IconButton
+                            id={selectorId(idPrefix, "remove")}
+                            tone="delete"
+                            label={t("label.remove")}
+                            disabled={busy}
+                            onClick={() => setRemoving(host)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </IconButton>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                    {open ? (
+                      <TableRow
+                        id={selectorId(idPrefix, "detail")}
+                        className={SECTION_TABLE_DETAIL_ROW_CLASS}
                       >
-                        <TriangleAlert
-                          className="mt-0.5 h-4 w-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0 break-words">
-                          {transcodeSshForwardProblem(host.sourceForward, t)}
-                        </span>
-                      </p>
+                        <TableCell
+                          colSpan={SSH_COLUMNS}
+                          className="bg-muted/20 p-4"
+                        >
+                          {renderDetail(host, idPrefix)}
+                        </TableCell>
+                      </TableRow>
                     ) : null}
-                    {host.proxyName === null || !host.proxyEnabled ? (
-                      <p
-                        id={selectorId(idPrefix, "proxy-problem")}
-                        className="flex items-start gap-2 text-sm text-[var(--scry-warning-text,inherit)]"
-                      >
-                        <TriangleAlert
-                          className="mt-0.5 h-4 w-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                        {host.proxyName === null
-                          ? t("transcoding.sshHosts.proxyMissingHelp")
-                          : t("transcoding.sshHosts.proxyOffHelp")}
-                      </p>
-                    ) : null}
-                  </li>
+                  </Fragment>
                 );
-              })}
-            </ul>
-          )}
-        </>
-      )}
+              })
+            )}
+          </TableBody>
+        </Table>
+      </TranscodeSectionCard>
 
-      <Dialog
-        open={draft !== null}
-        onOpenChange={(open) => {
-          if (!open && !busy) setDraft(null);
-        }}
-      >
-        <DialogContent id="settings-transcoding-ssh-host-dialog">
-          <DialogHeader>
-            <DialogTitle>
-              {draft?.id === null
+      {draft ? (
+        <form
+          key={draft.id ?? "new"}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveDraft();
+          }}
+        >
+          <TranscodeSectionCard
+            id="settings-transcoding-ssh-host-dialog"
+            title={
+              draft.id === null
                 ? t("transcoding.sshHosts.add")
-                : t("transcoding.sshHosts.edit")}
-            </DialogTitle>
-            <DialogDescription>
-              {t("transcoding.sshHosts.dialogHelp")}
-            </DialogDescription>
-          </DialogHeader>
-          {draft ? (
-            <form
-              className="space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void saveDraft();
-              }}
-            >
-              <div className="space-y-1.5">
+                : t("transcoding.sshHosts.edit")
+            }
+            help={t("transcoding.sshHosts.dialogHelp")}
+          >
+            <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+              <div className="min-w-0 space-y-2">
                 <Label htmlFor="settings-transcoding-ssh-host-name">
                   {t("label.name")}
                 </Label>
@@ -651,17 +745,26 @@ export function TranscodeSshHostsPanel() {
                   }
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="settings-transcoding-ssh-host-proxy">
-                  {t("transcoding.sshHosts.proxy")}
-                </Label>
+              <div className="min-w-0 space-y-2">
+                <div className="flex items-center gap-1">
+                  <Label htmlFor="settings-transcoding-ssh-host-proxy">
+                    {t("transcoding.sshHosts.proxy")}
+                  </Label>
+                  <InfoHelp
+                    text={t("transcoding.sshHosts.proxyHelp")}
+                    ariaLabel={t("transcoding.sshHosts.proxy")}
+                  />
+                </div>
+                <span
+                  id="settings-transcoding-ssh-host-proxy-help"
+                  className="sr-only"
+                >
+                  {t("transcoding.sshHosts.proxyHelp")}
+                </span>
                 {proxies.length === 0 ? (
-                  <div className="space-y-1">
-                    <p className="text-sm text-muted-foreground">
-                      {t("transcoding.sshHosts.noProxies")}
-                    </p>
-                    {proxyLink}
-                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {t("transcoding.sshHosts.noProxies")} {proxyLink}
+                  </p>
                 ) : (
                   <Select
                     value={draft.proxyConfigId || undefined}
@@ -669,7 +772,10 @@ export function TranscodeSshHostsPanel() {
                       setDraft({ ...draft, proxyConfigId })
                     }
                   >
-                    <SelectTrigger id="settings-transcoding-ssh-host-proxy">
+                    <SelectTrigger
+                      id="settings-transcoding-ssh-host-proxy"
+                      aria-describedby="settings-transcoding-ssh-host-proxy-help"
+                    >
                       <SelectValue
                         placeholder={t("transcoding.sshHosts.proxyPlaceholder")}
                       />
@@ -687,16 +793,26 @@ export function TranscodeSshHostsPanel() {
                     </SelectContent>
                   </Select>
                 )}
-                <p className="text-xs text-muted-foreground">
-                  {t("transcoding.sshHosts.proxyHelp")}
-                </p>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="settings-transcoding-ssh-host-ffmpeg">
-                  {t("transcoding.sshHosts.ffmpegPath")}
-                </Label>
+              <div className="min-w-0 space-y-2">
+                <div className="flex items-center gap-1">
+                  <Label htmlFor="settings-transcoding-ssh-host-ffmpeg">
+                    {t("transcoding.sshHosts.ffmpegPath")}
+                  </Label>
+                  <InfoHelp
+                    text={t("transcoding.sshHosts.ffmpegPathHelp")}
+                    ariaLabel={t("transcoding.sshHosts.ffmpegPath")}
+                  />
+                </div>
+                <span
+                  id="settings-transcoding-ssh-host-ffmpeg-help"
+                  className="sr-only"
+                >
+                  {t("transcoding.sshHosts.ffmpegPathHelp")}
+                </span>
                 <Input
                   id="settings-transcoding-ssh-host-ffmpeg"
+                  aria-describedby="settings-transcoding-ssh-host-ffmpeg-help"
                   value={draft.ffmpegPath ?? ""}
                   maxLength={FFMPEG_PATH_MAX_CHARS}
                   placeholder="ffmpeg"
@@ -705,16 +821,26 @@ export function TranscodeSshHostsPanel() {
                     setDraft({ ...draft, ffmpegPath: event.target.value })
                   }
                 />
-                <p className="text-xs text-muted-foreground">
-                  {t("transcoding.sshHosts.ffmpegPathHelp")}
-                </p>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="settings-transcoding-ssh-host-scratch">
-                  {t("transcoding.sshHosts.scratchDir")}
-                </Label>
+              <div className="min-w-0 space-y-2">
+                <div className="flex items-center gap-1">
+                  <Label htmlFor="settings-transcoding-ssh-host-scratch">
+                    {t("transcoding.sshHosts.scratchDir")}
+                  </Label>
+                  <InfoHelp
+                    text={t("transcoding.sshHosts.scratchDirHelp")}
+                    ariaLabel={t("transcoding.sshHosts.scratchDir")}
+                  />
+                </div>
+                <span
+                  id="settings-transcoding-ssh-host-scratch-help"
+                  className="sr-only"
+                >
+                  {t("transcoding.sshHosts.scratchDirHelp")}
+                </span>
                 <Input
                   id="settings-transcoding-ssh-host-scratch"
+                  aria-describedby="settings-transcoding-ssh-host-scratch-help"
                   value={draft.scratchDir}
                   maxLength={SCRATCH_DIR_MAX_CHARS}
                   placeholder="/var/tmp/scryer-transcode"
@@ -723,60 +849,89 @@ export function TranscodeSshHostsPanel() {
                     setDraft({ ...draft, scratchDir: event.target.value })
                   }
                 />
-                <p className="text-xs text-muted-foreground">
-                  {t("transcoding.sshHosts.scratchDirHelp")}
-                </p>
               </div>
               {draft.id === null ? (
-                <div className="flex items-center gap-3">
-                  <Switch
+                <label className="flex items-center gap-3 text-sm font-medium sm:col-span-2">
+                  <Checkbox
                     id="settings-transcoding-ssh-host-enabled"
+                    size="large"
                     checked={draft.isEnabled}
-                    onCheckedChange={(isEnabled) =>
-                      setDraft({ ...draft, isEnabled })
+                    onCheckedChange={(checked) =>
+                      setDraft({ ...draft, isEnabled: checked === true })
                     }
                   />
-                  <Label htmlFor="settings-transcoding-ssh-host-enabled">
-                    {t("label.enabled")}
-                  </Label>
-                </div>
+                  {t("label.enabled")}
+                </label>
               ) : null}
               {draftError ? (
                 <p
                   id="settings-transcoding-ssh-host-error"
                   role="alert"
-                  className="text-sm text-[var(--scry-danger-text,inherit)]"
+                  className={cn("text-sm sm:col-span-2", STATUS_TONE_CLASS.bad)}
                 >
                   {draftError}
                 </p>
               ) : null}
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => setDraft(null)}
-                >
-                  {t("label.cancel")}
-                </Button>
-                <Button
-                  id="settings-transcoding-ssh-host-save"
-                  type="submit"
-                  disabled={
-                    busy ||
-                    draft.name.trim() === "" ||
-                    draft.proxyConfigId === "" ||
-                    draft.scratchDir.trim() === ""
-                  }
-                >
-                  {t("label.save")}
-                </Button>
-              </DialogFooter>
-            </form>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+            </div>
+            <div
+              className={cn(
+                SECTION_FOOTER_CLASS,
+                "flex items-center justify-end gap-2",
+              )}
+            >
+              <Button
+                id="settings-transcoding-ssh-host-cancel"
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => showDraft(null)}
+              >
+                {t("label.cancel")}
+              </Button>
+              <Button
+                id="settings-transcoding-ssh-host-save"
+                type="submit"
+                size="sm"
+                disabled={
+                  busy ||
+                  draft.name.trim() === "" ||
+                  draft.proxyConfigId === "" ||
+                  draft.scratchDir.trim() === ""
+                }
+              >
+                {t("label.save")}
+              </Button>
+            </div>
+          </TranscodeSectionCard>
+        </form>
+      ) : (
+        <div className="flex justify-center">
+          <AddNewButton
+            id="settings-transcoding-add-ssh-host"
+            icon={Plus}
+            label={t("transcoding.sshHosts.add")}
+            disabled={busy || loading || proxies.length === 0}
+            onClick={openAdd}
+          />
+        </div>
+      )}
 
+      <ConfirmDialog
+        open={pendingDraft !== null}
+        title={t("transcoding.sshHosts.confirmDiscardTitle")}
+        description={t("transcoding.sshHosts.confirmDiscardDescription")}
+        confirmLabel={t("label.discard")}
+        cancelLabel={t("label.cancel")}
+        contentId="settings-transcoding-ssh-host-discard"
+        confirmButtonId="settings-transcoding-ssh-host-discard-confirm"
+        cancelButtonId="settings-transcoding-ssh-host-discard-cancel"
+        onConfirm={() => {
+          showDraft(pendingDraft);
+          setPendingDraft(null);
+        }}
+        onCancel={() => setPendingDraft(null)}
+      />
       <ConfirmDialog
         open={removing !== null}
         title={t("transcoding.sshHosts.removeTitle", {
@@ -823,7 +978,7 @@ export function TranscodeSshHostsPanel() {
           onClose={() => setCapabilitiesHostId(null)}
         />
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -898,24 +1053,40 @@ function SshHostReadiness({
     <dl
       id={selectorId(idPrefix, "readiness")}
       aria-label={t("transcoding.sshHosts.readiness.title")}
-      className="grid gap-x-3 gap-y-1 text-xs sm:grid-cols-[max-content_1fr]"
+      className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4"
     >
       {rows.map((row) => (
-        <div key={row.key} className="contents">
-          <dt className="text-muted-foreground">{row.label}</dt>
+        <div key={row.key} className="min-w-0 space-y-1">
+          <dt className="text-xs text-muted-foreground">{row.label}</dt>
           <dd
             id={selectorId(idPrefix, `readiness-${row.key}`)}
             data-check-state={row.state}
-            className={
-              row.state === "failed"
-                ? "min-w-0 break-words text-[var(--scry-warning-text,inherit)]"
-                : "min-w-0 break-words text-foreground"
-            }
+            className="flex min-w-0 items-start gap-2 break-words text-sm text-[var(--scry-ink2)]"
           >
-            {row.value}
-            {row.detail ? (
-              <span className="block text-muted-foreground">{row.detail}</span>
-            ) : null}
+            {row.state === "passed" ? (
+              <Check
+                className={cn("mt-0.5 h-4 w-4 shrink-0", STATUS_TONE_CLASS.ok)}
+                aria-hidden="true"
+              />
+            ) : row.state === "failed" ? (
+              <X
+                className={cn("mt-0.5 h-4 w-4 shrink-0", STATUS_TONE_CLASS.bad)}
+                aria-hidden="true"
+              />
+            ) : (
+              <CircleMinus
+                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+            )}
+            <span className="min-w-0">
+              {row.value}
+              {row.detail ? (
+                <span className="block text-xs text-muted-foreground">
+                  {row.detail}
+                </span>
+              ) : null}
+            </span>
           </dd>
         </div>
       ))}

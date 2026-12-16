@@ -239,7 +239,7 @@ impl TuningInput {
     /// The table input of a plan: its profile's level and setting, and the
     /// title's content type read when the job was queued.
     pub fn of(plan: &TranscodePlan) -> Self {
-        if plan.profile.level == TranscodeLevel::Expert {
+        if plan.profile.level == Some(TranscodeLevel::Expert) {
             return Self {
                 expert: true,
                 ..Self::default()

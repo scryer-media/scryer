@@ -10,84 +10,22 @@
 //! `apps/scryer-web/lib/utils/transcode-profile-form.ts`
 //! (`TRANSCODE_SETTINGS_NOT_CARRIED_OUT`); a test here reads it.
 
-use super::{
-    FfmpegAudioSettings, FfmpegVideoSettings, TranscodeAudio, TranscodeAudioFormat, TranscodeHdr,
-    TranscodeResolution, TranscodeVideo,
-};
+use super::{TranscodeAudio, TranscodeAudioFormat, TranscodeHdr, TranscodeVideo};
 
-/// Any output size but the source's: scaling is not carried out.
-pub const RESOLUTION: &str = "video.resolution";
 /// Converting HDR to SDR: tone mapping is not carried out.
 pub const HDR: &str = "video.hdr";
 
 type VideoCheck = fn(&TranscodeVideo) -> bool;
 type AudioCheck = fn(&TranscodeAudio) -> bool;
 
-fn ffmpeg_video(video: &TranscodeVideo, set: fn(&FfmpegVideoSettings) -> bool) -> bool {
-    video.ffmpeg.as_ref().is_some_and(set)
-}
-
-fn ffmpeg_audio(audio: &TranscodeAudio, set: fn(&FfmpegAudioSettings) -> bool) -> bool {
-    audio.ffmpeg.as_ref().is_some_and(set)
-}
-
 /// The video settings, by their path in the profile input, and whether a
 /// profile's video holds a value of it that is not carried out.
-const VIDEO: &[(&str, VideoCheck)] = &[
-    (RESOLUTION, |video| {
-        video.resolution != TranscodeResolution::SameAsSource
-    }),
-    (HDR, |video| video.hdr == TranscodeHdr::ToSdr),
-    ("video.ffmpeg.tune", |video| {
-        ffmpeg_video(video, |ffmpeg| ffmpeg.tune.is_some())
-    }),
-    ("video.ffmpeg.pixelFormat", |video| {
-        ffmpeg_video(video, |ffmpeg| ffmpeg.pixel_format.is_some())
-    }),
-    ("video.ffmpeg.toneMap", |video| {
-        ffmpeg_video(video, |ffmpeg| ffmpeg.tone_map.is_some())
-    }),
-    ("video.ffmpeg.scaler", |video| {
-        ffmpeg_video(video, |ffmpeg| ffmpeg.scaler.is_some())
-    }),
-    ("video.ffmpeg.deinterlace", |video| {
-        ffmpeg_video(video, |ffmpeg| ffmpeg.deinterlace)
-    }),
-    ("video.ffmpeg.encoderParams", |video| {
-        ffmpeg_video(video, |ffmpeg| ffmpeg.encoder_params.is_some())
-    }),
-    ("video.ffmpeg.extraArgs", |video| {
-        ffmpeg_video(video, |ffmpeg| ffmpeg.extra_args.is_some())
-    }),
-];
+const VIDEO: &[(&str, VideoCheck)] = &[(HDR, |video| video.hdr == TranscodeHdr::ToSdr)];
 
 /// The audio settings, as [`VIDEO`] lists the video ones.
-const AUDIO: &[(&str, AudioCheck)] = &[
-    ("audio.format", |audio| {
-        audio.format == TranscodeAudioFormat::Aac
-    }),
-    ("audio.ffmpeg.vbr", |audio| {
-        ffmpeg_audio(audio, |ffmpeg| ffmpeg.vbr.is_some())
-    }),
-    ("audio.ffmpeg.frameDuration", |audio| {
-        ffmpeg_audio(audio, |ffmpeg| ffmpeg.frame_duration.is_some())
-    }),
-    ("audio.ffmpeg.application", |audio| {
-        ffmpeg_audio(audio, |ffmpeg| ffmpeg.application.is_some())
-    }),
-    ("audio.ffmpeg.downmix", |audio| {
-        ffmpeg_audio(audio, |ffmpeg| ffmpeg.downmix.is_some())
-    }),
-    ("audio.ffmpeg.loudness", |audio| {
-        ffmpeg_audio(audio, |ffmpeg| ffmpeg.loudness.is_some())
-    }),
-    ("audio.ffmpeg.trackRule", |audio| {
-        ffmpeg_audio(audio, |ffmpeg| ffmpeg.track_rule.is_some())
-    }),
-    ("audio.ffmpeg.extraArgs", |audio| {
-        ffmpeg_audio(audio, |ffmpeg| ffmpeg.extra_args.is_some())
-    }),
-];
+const AUDIO: &[(&str, AudioCheck)] = &[("audio.format", |audio| {
+    audio.format == TranscodeAudioFormat::Aac
+})];
 
 /// Every setting on the list, video first, by its path in the profile input.
 pub fn all() -> impl Iterator<Item = &'static str> {

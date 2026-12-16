@@ -3,6 +3,7 @@ import test from "node:test";
 
 import en from "../i18n/locales/en.ts";
 import {
+  TRANSCODE_EXPERT_REFUSAL_KEYS,
   TRANSCODE_FIELD_LABEL_KEYS,
   TRANSCODE_JOIN_REASON_KEYS,
   TRANSCODE_PARKED_REASON_KEYS,
@@ -11,6 +12,7 @@ import {
   TRANSCODE_WORKER_HEALTH_KEYS,
   TRANSCODE_WORKER_PROBLEM_KEYS,
   transcodeErrorMessage,
+  transcodeExpertRefusalMessage,
   transcodeFieldLabel,
   transcodeJobReasonMessage,
   transcodeManagedFfmpegFailureMessage,
@@ -78,8 +80,12 @@ test("an unknown field path is shown as sent", () => {
     "video.somethingNew",
   );
   assert.equal(
-    transcodeFieldLabel("video.ffmpeg.crf", t),
-    en["transcoding.expert.crf"],
+    transcodeFieldLabel("video.rav1e.speed", t),
+    en["transcoding.expert.speed"],
+  );
+  assert.equal(
+    transcodeFieldLabel("expert.videoArguments", t),
+    en["transcoding.expert.videoArguments"],
   );
 });
 
@@ -941,4 +947,270 @@ test("every join reason has an English sentence", () => {
   for (const key of Object.values(TRANSCODE_JOIN_REASON_KEYS)) {
     assert.ok(Object.hasOwn(en, key), key);
   }
+});
+
+test("every Expert refusal has English copy with and without its argument", () => {
+  for (const key of Object.values(TRANSCODE_EXPERT_REFUSAL_KEYS)) {
+    assert.ok(dictionary[key], `missing English copy for ${key}`);
+    assert.ok(
+      dictionary[`${key}Named`],
+      `missing English copy for ${key}Named`,
+    );
+  }
+  for (const suffix of ["As", "NamedAs"]) {
+    const key = `transcoding.refusal.expertSpelling${suffix}`;
+    assert.ok(dictionary[key], `missing English copy for ${key}`);
+  }
+});
+
+test("an Expert refusal names the argument at fault when the server sends it", () => {
+  const cases: [string, string | null, string, string][] = [
+    [
+      "GUARD_EXPERT_ARGUMENTS",
+      "libx264",
+      "The arguments name libx264, which is not this profile's encoder. Name the profile's encoder with -c:v.",
+      "These ffmpeg arguments do not fit this profile. Check that they name the profile's encoder.",
+    ],
+    [
+      "GUARD_EXPERT_TEXT",
+      "'",
+      "The ffmpeg arguments cannot be read at '. Close every quote, and do not end with a backslash.",
+      "The ffmpeg arguments cannot be read. Close every quote, and do not end with a backslash.",
+    ],
+    [
+      "GUARD_EXPERT_TOO_LONG",
+      "xxxx",
+      "The argument starting xxxx is too long. Shorten it.",
+      "The ffmpeg arguments are too long. Shorten them.",
+    ],
+    [
+      "GUARD_EXPERT_WORD",
+      "out.mkv",
+      "Remove out.mkv. Every word must be an option or its value, because Scryer writes the output itself.",
+      "Remove the stray word. Every word must be an option or its value, because Scryer writes the output itself.",
+    ],
+    [
+      "GUARD_EXPERT_OPTION",
+      "--",
+      "Remove --. Scryer sets it itself, or it reaches outside the encode.",
+      "Remove the option that Scryer sets itself or that reaches outside the encode.",
+    ],
+    [
+      "GUARD_EXPERT_NO_VALUE",
+      "-crf",
+      "Give -crf a value, or remove it.",
+      "An option has no value. Give it one or remove it.",
+    ],
+    [
+      "GUARD_EXPERT_SPELLING",
+      "-vcodec",
+      "Write -vcodec in the accepted form: -c:v and -vf for video, -c:a and -af for audio.",
+      "Name the encoder with -c:v or -c:a, and the filters with -vf or -af.",
+    ],
+    [
+      "GUARD_EXPERT_FILTERS",
+      "-vf",
+      "Remove the second -vf. Use one filter chain, with its filters separated by commas.",
+      "Use one filter chain, with its filters separated by commas.",
+    ],
+    [
+      "GUARD_EXPERT_STREAMS",
+      "-metadata",
+      "-metadata must name audio streams, as in -metadata:s:a.",
+      "Metadata options in the audio arguments must name audio streams, as in -metadata:s:a.",
+    ],
+    [
+      "GUARD_EXPERT_ENCODER",
+      "copy",
+      "Replace copy with an encoder. To keep the stream as it is, leave the arguments empty.",
+      "Name the video encoder with -c:v.",
+    ],
+  ];
+  for (const [reason, argument, named, unnamed] of cases) {
+    assert.equal(
+      transcodeErrorMessage(
+        refusal("validation: x", {
+          code: "VALIDATION_ERROR",
+          reason,
+          argument,
+        }),
+        t,
+        "Save failed",
+      ),
+      named,
+      reason,
+    );
+    assert.equal(
+      transcodeErrorMessage(
+        refusal("validation: x", { code: "VALIDATION_ERROR", reason }),
+        t,
+        "Save failed",
+      ),
+      unnamed,
+      reason,
+    );
+    assert.equal(
+      transcodeExpertRefusalMessage(reason, { argument: "" }, t),
+      unnamed,
+      reason,
+    );
+  }
+});
+
+test("a spelling refusal names the accepted spelling when the server sends it", () => {
+  assert.equal(
+    transcodeExpertRefusalMessage(
+      "GUARD_EXPERT_SPELLING",
+      { argument: "-c", accepted: "-c:v" },
+      t,
+    ),
+    "Write -c as -c:v.",
+  );
+  assert.equal(
+    transcodeExpertRefusalMessage(
+      "GUARD_EXPERT_SPELLING",
+      { accepted: "-af" },
+      t,
+    ),
+    "Write it as -af.",
+  );
+  // Only the spelling refusal shows an accepted spelling.
+  assert.equal(
+    transcodeExpertRefusalMessage(
+      "GUARD_EXPERT_NO_VALUE",
+      { argument: "-crf", accepted: "-c:v" },
+      t,
+    ),
+    "Give -crf a value, or remove it.",
+  );
+  assert.equal(transcodeExpertRefusalMessage("GUARD_FORMAT", {}, t), null);
+});
+
+test("an Expert refusal kept as a job reason reads from its facts", () => {
+  assert.equal(
+    transcodeJobReasonMessage(
+      "GUARD_EXPERT_SPELLING",
+      [
+        { key: "argument", value: "-filter" },
+        { key: "accepted", value: "-vf" },
+      ],
+      t,
+      (value) => value,
+    ),
+    "Write -filter as -vf.",
+  );
+  assert.equal(
+    transcodeJobReasonMessage("GUARD_EXPERT_OPTION", [], t, (value) => value),
+    "Remove the option that Scryer sets itself or that reaches outside the encode.",
+  );
+});
+
+test("profile kind refusals name the setting and say what to do", () => {
+  const notForKind = (field: string) =>
+    transcodeErrorMessage(
+      refusal("validation: A Remux profile does not take level.", {
+        code: "VALIDATION_ERROR",
+        reason: "TRANSCODE_PROFILE_SETTING_NOT_FOR_KIND",
+        field,
+      }),
+      t,
+      "Could not save",
+    );
+  assert.equal(notForKind("level"), "Level does not apply to a Remux profile.");
+  assert.equal(notForKind("video"), "Video does not apply to a Remux profile.");
+  assert.equal(
+    transcodeErrorMessage(
+      refusal("validation: converts nothing", {
+        code: "VALIDATION_ERROR",
+        reason: "TRANSCODE_PROFILE_NOTHING_TO_ENCODE",
+        field: "video",
+      }),
+      t,
+      "Could not save",
+    ),
+    "This profile converts nothing. Switch on the video, the audio or both.",
+  );
+  assert.equal(
+    transcodeErrorMessage(
+      refusal("validation: level", {
+        code: "VALIDATION_ERROR",
+        reason: "TRANSCODE_PROFILE_SETTING_REQUIRED",
+        field: "level",
+      }),
+      t,
+      "Could not save",
+    ),
+    "Level is required.",
+  );
+});
+
+test("the Expert permission refusal is read from the UNAUTHORIZED code", () => {
+  assert.equal(
+    transcodeErrorMessage(
+      refusal("unauthorized: Writing Expert ffmpeg arguments takes ...", {
+        code: "UNAUTHORIZED",
+        reason: "TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED",
+      }),
+      t,
+      "Could not save",
+    ),
+    "Expert needs the Manage System Settings permission.",
+  );
+});
+
+test("Expert job refusals are said from their codes and facts", () => {
+  const job = (reason: string, facts: Record<string, unknown> = {}) =>
+    transcodeJobErrorMessage(
+      refusal("validation: server words", {
+        code: "VALIDATION_ERROR",
+        reason,
+        ...facts,
+      }),
+      t,
+      "Could not queue",
+    );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_ENCODER_UNKNOWN", {
+      field: "expert.videoArguments",
+      encoder: "libx264",
+    }),
+    "The Expert video arguments name libx264, which a transcode does not run. Name an AV1 or HEVC encoder with -c:v.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_ENCODER_UNKNOWN", {
+      field: "expert.videoArguments",
+    }),
+    "The Expert video arguments name no encoder a transcode runs. Name an AV1 or HEVC encoder with -c:v.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_DURATION_UNKNOWN", { field: "expert" }),
+    "An Expert video encode needs the file's length, and the analysis did not give it. Analyze the file again.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT", {
+      codec: "h264",
+      container: "mp4",
+    }),
+    "The Expert encode made h264 in mp4, not AV1 or HEVC video in Matroska, so it was not added to the library. The original was kept.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT"),
+    "The Expert encode did not make AV1 or HEVC video in Matroska, so it was not added to the library. The original was kept.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_ARGUMENTS_REFUSED", {
+      guard: "GUARD_EXPERT_SPELLING",
+      argument: "-vcodec",
+      accepted: "-c:v",
+    }),
+    "Write -vcodec as -c:v.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_EXPERT_ARGUMENTS_REFUSED"),
+    "The profile's Expert arguments reach outside the encode or cannot be read. Correct them in the transcode profile.",
+  );
+  assert.equal(
+    job("TRANSCODE_JOB_NOTHING_TO_CHANGE"),
+    "This is a Remux profile, which copies Blu-ray discs only. It leaves a media file as it is.",
+  );
 });

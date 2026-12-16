@@ -4323,7 +4323,19 @@ const zh_TW: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "轉碼無法讀取此檔案的容器。",
   "transcoding.job.reason.nothingToChange":
-    "該設定檔複製影片和所有音軌，且檔案已是 Matroska，因此轉碼不會帶來任何變化。",
+    "這是重新封裝配置，只會複製藍光光碟，不會改動媒體檔案。",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "專家視訊參數未指定轉碼可執行的編碼器。請用 -c:v 指定 AV1 或 HEVC 編碼器。",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "專家視訊參數指定的 {{encoder}} 並非轉碼可執行的編碼器。請用 -c:v 指定 AV1 或 HEVC 編碼器。",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "配置的專家參數超出了編碼範圍，或無法讀取。請在轉碼配置中更正。",
+  "transcoding.job.reason.expertDurationUnknown":
+    "專家視訊編碼需要檔案長度，但分析未提供。請重新分析該檔案。",
+  "transcoding.job.reason.expertOutputFormat":
+    "專家編碼的結果並非 Matroska 中的 AV1 或 HEVC 視訊，因此未加入媒體庫。已保留原始檔案。",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "專家編碼產生的是 {{container}} 中的 {{codec}}，而非 Matroska 中的 AV1 或 HEVC 視訊，因此未加入媒體庫。已保留原始檔案。",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "該檔案含有附件，而轉碼無法從此容器帶出這些附件。",
   "transcoding.job.reason.settingUnsupported":
@@ -13970,24 +13982,81 @@ const zh_TW: LocaleDictionary = {
     "轉碼只在這些時段內執行，依此實例的本地時間計算。",
   "transcoding.settings.windowEnd": "結束",
   "transcoding.settings.windowHelp":
-    "結束時間不晚於開始時間的時段會跨過午夜；開始和結束相同表示全天。",
+    "結束時間不晚於開始時間的時段會跨過午夜；開始和結束相同表示從開始起整整 24 小時。",
   "transcoding.settings.windowStart": "開始",
+  "transcoding.settings.windowStartFor": "時段 {{number}} 的開始",
+  "transcoding.settings.windowEndFor": "時段 {{number}} 的結束",
+  "transcoding.detailsFor": "{{name}} 的詳細資料",
   "transcoding.profile.audio": "音訊",
   "transcoding.profile.audioCopied": "音訊按原樣複製。",
   "transcoding.profile.deleteHelp": "將刪除此轉碼配置。此操作無法復原。",
   "transcoding.profile.deleteTitle": "刪除 {{name}}？",
-  "transcoding.profile.edit": "編輯",
   "transcoding.profile.empty": "還沒有轉碼配置。",
-  "transcoding.profile.intro":
-    "轉碼配置說明如何轉換檔案。在品質配置中選擇它即可使用。",
-  "transcoding.profile.mkvNote": "編碼結果寫入為 MKV 檔案。",
   "transcoding.profile.new": "新增配置",
-  "transcoding.profile.notWholeNumber": "{{field}} 必須是整數。",
   "transcoding.profile.saved": "轉碼配置已儲存。",
-  "transcoding.profile.remux":
-    "重新封裝：視訊和音訊都會原樣複製到 Matroska 檔案，不會重新編碼。",
   "transcoding.profile.video": "視訊",
   "transcoding.profile.videoCopied": "視訊按原樣複製。",
+  "transcoding.profile.title": "轉碼配置",
+  "transcoding.profile.editTitle": "編輯轉碼配置",
+  "transcoding.profile.usedBy": "使用者",
+  "transcoding.profile.rules": "規則：",
+  "transcoding.profile.notUsed": "未使用",
+  "transcoding.profile.copiedUnchanged": "原樣複製",
+  "transcoding.profile.customArguments": "自訂參數",
+  "transcoding.profile.qualityValue": "品質 {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "視訊和音訊都已關閉，此配置不會做任何改變。若要原樣複製光碟，請選擇重新封裝。",
+  "transcoding.profile.kind.ENCODE": "編碼",
+  "transcoding.profile.kind.REMUX": "重新封裝",
+  "transcoding.profile.kindHelp.ENCODE": "重新編碼視訊、音訊或兩者。",
+  "transcoding.profile.kindHelp.REMUX":
+    "將藍光光碟複製成一個 MKV 檔案。不會重新編碼，其他檔案保持不動。",
+  "transcoding.profile.videoOffHelp": "關閉時視訊原樣複製。",
+  "transcoding.profile.audioOffHelp": "關閉時每條音軌原樣複製。",
+  "transcoding.profile.appliesTo": "適用於",
+  "transcoding.profile.blurayDiscs": "藍光光碟",
+  "transcoding.profile.remuxDiscs": "複製成一個 MKV",
+  "transcoding.profile.otherFiles": "其他所有檔案",
+  "transcoding.profile.otherFilesLeft": "保持原樣",
+  "transcoding.profile.discFirst": "首先",
+  "transcoding.profile.discFirstValue": "主標題複製成一個 MKV",
+  "transcoding.profile.discThen": "接著",
+  "transcoding.profile.discThenEncode": "依上方設定編碼",
+  "transcoding.profile.discThenRemux": "保持複製時的樣子，使用原始編解碼器",
+  "transcoding.profile.discAlwaysKept": "一律保留",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision、TrueHD 和 DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM 音訊",
+  "transcoding.profile.discLpcmValue": "儲存為 FLAC",
+  "transcoding.field.output": "輸出",
+  "transcoding.hardware.setByArguments": "由視訊參數決定",
+  "transcoding.help.hardware":
+    "優先使用 GPU 會在 GPU 上編碼，沒有 GPU 能接手工作時改用 CPU。必須使用 GPU 只會在 GPU 上編碼。",
+  "transcoding.expert.videoArguments": "視訊參數",
+  "transcoding.expert.audioArguments": "音訊參數",
+  "transcoding.expert.commandLine": "命令列",
+  "transcoding.expert.test": "測試",
+  "transcoding.expert.testMachine": "測試機器",
+  "transcoding.expert.scryerFfmpeg": "Scryer 的 ffmpeg",
+  "transcoding.expert.noTestMachine":
+    "沒有可供測試的機器。請開啟 Scryer 的 ffmpeg、新增 SSH 主機或連接工作節點。",
+  "transcoding.expert.testPassed":
+    "在 {{machine}} 上通過：{{seconds}} 秒處理 {{frames}} 個影格",
+  "transcoding.expert.testFailed": "在 {{machine}} 上失敗",
+  "transcoding.refusal.testNothingToTest": "請新增要測試的影片或音訊參數。",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "目前只能在遠端工作節點上執行測試。",
+  "transcoding.refusal.testMachineNotFound": "該工作節點已不存在。",
+  "transcoding.refusal.testMachineNotConnected": "該工作節點未連線。",
+  "transcoding.refusal.testMachineTooOld":
+    "該工作節點的版本無法執行測試。請更新後再測試參數。",
+  "transcoding.refusal.testMachineBusy":
+    "該機器正在執行轉碼工作。請在工作完成後重試。",
+  "transcoding.refusal.testMachineTesting": "該機器已在執行另一項測試。",
+  "transcoding.refusal.testConnectionLost": "測試完成前工作節點已中斷連線。",
+  "transcoding.refusal.testNoAnswer": "工作節點未回報測試的結束情況。",
+  "transcoding.refusal.testMachineUnable":
+    "工作節點無法執行測試：其 ffmpeg 或暫存資料夾無法使用。",
+  "transcoding.refusal.testTimedOut": "測試未在時限內完成。",
   "transcoding.qualityProfile.help": "用轉碼配置轉換此品質配置取得的檔案。",
   "transcoding.qualityProfile.noProfiles":
     "還沒有轉碼配置。請在「自動化」的「轉碼」中建立。",
@@ -14124,8 +14193,6 @@ const zh_TW: LocaleDictionary = {
   "transcoding.field.channels": "聲道",
   "transcoding.field.effort": "編碼強度",
   "transcoding.field.encoder": "編碼器",
-  "transcoding.field.ffmpegAudio": "ffmpeg 音訊設定",
-  "transcoding.field.ffmpegVideo": "ffmpeg 視訊設定",
   "transcoding.field.format": "格式",
   "transcoding.field.hardware": "硬體",
   "transcoding.field.byContent": "依內容類型選擇編碼器設定",
@@ -14140,12 +14207,10 @@ const zh_TW: LocaleDictionary = {
   "transcoding.help.effort": "強度越高，同等品質下檔案越小，但耗時越長。",
   "transcoding.help.byContent":
     "Scryer 會區分動漫、動畫與真人內容，並加入編碼器為該類畫面提供的調校。畫質、位元率和速度維持你的設定不變。",
-  "transcoding.help.expertBlank": "欄位留空即使用編碼器的預設值。",
   "transcoding.help.qualityScale": "10 為最高品質，檔案也最大。",
-  "transcoding.help.audioOpus": "音訊編碼為 Opus。",
   "transcoding.help.resolution": "「與來源相同」會保留原始畫面尺寸。",
   "transcoding.help.simpleVideo":
-    "在「簡單」級別下，HDR 自動處理，位元深度、編碼強度和硬體由 Scryer 選擇。",
+    "在簡單等級，HDR 會自動處理，位元深度和編碼強度由 Scryer 選擇。",
   "transcoding.encoder.REMOTE_WORKER": "遠端工作節點",
   "transcoding.encoder.IN_SCRYER": "在 Scryer 中",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -14156,9 +14221,8 @@ const zh_TW: LocaleDictionary = {
   "transcoding.level.EXPERT": "專家",
   "transcoding.levelHelp.SIMPLE": "選擇一個品質預設，其餘由 Scryer 決定。",
   "transcoding.levelHelp.INTERMEDIATE":
-    "將品質設為 1 到 10，並選擇 HDR、位元深度、編碼強度和硬體。",
-  "transcoding.levelHelp.EXPERT":
-    "包含中級的全部內容，並可設定編碼器自身的參數。",
+    "將品質設為 1 到 10，並選擇 HDR、位元深度和編碼強度。",
+  "transcoding.levelHelp.EXPERT": "自行撰寫 ffmpeg 參數。",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "與來源相同",
@@ -14180,8 +14244,35 @@ const zh_TW: LocaleDictionary = {
   "transcoding.effort.NORMAL": "普通",
   "transcoding.effort.FAST": "快（檔案較大）",
   "transcoding.hardware.PREFER_GPU": "優先使用 GPU",
-  "transcoding.hardware.GPU_ONLY": "僅限 GPU",
+  "transcoding.hardware.GPU_ONLY": "必須使用 GPU",
   "transcoding.hardware.CPU_ONLY": "僅限 CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK": "音軌編碼為 {{format}}。",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "保留原始音軌，並新增一條 {{format}} 立體聲音軌。",
+  "transcoding.expert.argumentsBlank":
+    "已開啟但沒有參數。請輸入 ffmpeg 參數，或將其關閉。",
+  "transcoding.expert.needsPermission": "專家模式需要「{{permission}}」權限。",
+  "transcoding.expert.videoArgumentsHelp":
+    "請用 -c:v 指定編碼器，用 -vf 指定濾鏡。其他寫法（例如 -vcodec 或 -filter:v）會被拒絕。",
+  "transcoding.expert.audioArgumentsHelp":
+    "請用 -c:a 指定編碼器，用 -af 指定濾鏡。其他寫法（例如 -acodec 或 -filter:a）會被拒絕。",
+  "transcoding.profile.confirmDiscardTitle": "放棄對此配置的變更？",
+  "transcoding.profile.confirmDiscardDescription":
+    "您對此配置未儲存的變更將會遺失。",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU 編碼器無法寫入 Dolby Vision，因此選擇「必須使用 GPU」時，含 Dolby Vision 的媒體檔案會遭到拒絕。",
+  "transcoding.gpu.byContentOnCpu":
+    "僅在使用 SVT-AV1 或 x265 於 CPU 上編碼時生效。",
+  "transcoding.gpu.eightBitOnCpu":
+    "只有 CPU 編碼能輸出 8 位元，因此高於 8 位元的來源會在 CPU 上編碼。",
+  "transcoding.gpu.eightBitRefused":
+    "只有 CPU 編碼能輸出 8 位元，因此選擇「必須使用 GPU」時，高於 8 位元的來源會遭到拒絕。",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU 編碼器無法寫入 Dolby Vision，因此含 Dolby Vision 的媒體檔案會在 CPU 上編碼。",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU 編碼器無法寫入 Dolby Vision，因此選擇「必須使用 GPU」時，含 Dolby Vision 的媒體檔案會遭到拒絕。選擇「保留 HDR，移除 Dolby Vision」即可在 GPU 上編碼。",
+  "transcoding.gpu.effortNvencOnly":
+    "在 GPU 上，只有 NVIDIA 編碼器會使用編碼強度。",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "轉換每條音軌",
   "transcoding.audioAction.ADD_STEREO_TRACK": "新增立體聲音軌",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -14195,38 +14286,58 @@ const zh_TW: LocaleDictionary = {
   "transcoding.audioLanguages.ORIGINAL_AND_USER": "原始語言和偏好語言",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "心理視覺",
-  "transcoding.expert.encoder": "編碼器",
-  "transcoding.expert.crf": "CRF（恆定品質）",
-  "transcoding.expert.preset": "預設",
   "transcoding.expert.filmGrain": "底片顆粒",
   "transcoding.expert.tune": "調校",
-  "transcoding.expert.keyframeInterval": "關鍵影格間隔",
-  "transcoding.expert.pixelFormat": "像素格式",
-  "transcoding.expert.toneMap": "色調映射",
-  "transcoding.expert.scaler": "縮放器",
-  "transcoding.expert.encoderParams": "編碼器參數",
-  "transcoding.expert.extraArgs": "額外 ffmpeg 參數",
-  "transcoding.expert.maxBitrateKbps": "最大位元率（kbps）",
-  "transcoding.expert.bufferKbits": "位元率緩衝區（kbit）",
-  "transcoding.expert.deinterlace": "去交錯",
-  "transcoding.expert.bitrateKbps": "位元率（kbps）",
-  "transcoding.expert.vbr": "VBR 模式",
-  "transcoding.expert.frameDuration": "影格時長",
-  "transcoding.expert.application": "應用類型",
-  "transcoding.expert.downmix": "降混",
-  "transcoding.expert.loudness": "響度",
-  "transcoding.expert.trackRule": "音軌規則",
   "transcoding.expert.speed": "速度",
   "transcoding.expert.quantizer": "量化值",
   "transcoding.expert.tiles": "分塊",
   "transcoding.expert.minKeyframeInterval": "最小關鍵影格間隔",
   "transcoding.expert.maxKeyframeInterval": "最大關鍵影格間隔",
   "transcoding.expert.lowLatency": "低延遲",
-  "transcoding.expert.encoderDefault": "編碼器預設值",
   "transcoding.refusal.audioBitrateNotOffered": "不提供該音訊位元率。",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "這些專家設定屬於另一個編碼器。",
   "transcoding.refusal.expertValueInvalid": "{{field}} 的值不被允許。",
+  "transcoding.refusal.expertArguments":
+    "這些 ffmpeg 參數不適用於此設定檔。請確認它們指定了設定檔的編碼器。",
+  "transcoding.refusal.expertArgumentsNamed":
+    "參數指定的 {{argument}} 不是此設定檔的編碼器。請用 -c:v 指定設定檔的編碼器。",
+  "transcoding.refusal.expertText":
+    "無法讀取 ffmpeg 參數。請關閉所有引號，且不要以反斜線結尾。",
+  "transcoding.refusal.expertTextNamed":
+    "無法在 {{argument}} 處讀取 ffmpeg 參數。請關閉所有引號，且不要以反斜線結尾。",
+  "transcoding.refusal.expertTooLong": "ffmpeg 參數過長。請縮短。",
+  "transcoding.refusal.expertTooLongNamed":
+    "以 {{argument}} 開頭的參數過長。請縮短。",
+  "transcoding.refusal.expertWord":
+    "請移除多餘的字詞。輸出由 Scryer 自行寫入，因此每個字詞都必須是選項或選項的值。",
+  "transcoding.refusal.expertWordNamed":
+    "請移除 {{argument}}。輸出由 Scryer 自行寫入，因此每個字詞都必須是選項或選項的值。",
+  "transcoding.refusal.expertOption":
+    "請移除由 Scryer 自行設定或超出編碼範圍的選項。",
+  "transcoding.refusal.expertOptionNamed":
+    "請移除 {{argument}}。它由 Scryer 自行設定，或超出了編碼範圍。",
+  "transcoding.refusal.expertNoValue": "有選項缺少值。請為它指定值或將它移除。",
+  "transcoding.refusal.expertNoValueNamed":
+    "請為 {{argument}} 指定值，或將它移除。",
+  "transcoding.refusal.expertSpelling":
+    "請用 -c:v 或 -c:a 指定編碼器，用 -vf 或 -af 指定濾鏡。",
+  "transcoding.refusal.expertSpellingNamed":
+    "請依接受的形式撰寫 {{argument}}：視訊用 -c:v 和 -vf，音訊用 -c:a 和 -af。",
+  "transcoding.refusal.expertSpellingAs": "請寫成 {{accepted}}。",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "請將 {{argument}} 寫成 {{accepted}}。",
+  "transcoding.refusal.expertFilters":
+    "請只使用一條濾鏡鏈，濾鏡之間以逗號分隔。",
+  "transcoding.refusal.expertFiltersNamed":
+    "請移除第二個 {{argument}}。請只使用一條濾鏡鏈，濾鏡之間以逗號分隔。",
+  "transcoding.refusal.expertStreams":
+    "音訊參數中的中繼資料選項必須指定音訊串流，例如 -metadata:s:a。",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} 必須指定音訊串流，例如 -metadata:s:a。",
+  "transcoding.refusal.expertEncoder": "請用 -c:v 指定視訊編碼器。",
+  "transcoding.refusal.expertEncoderNamed":
+    "請將 {{argument}} 換成編碼器。若要保持串流不變，請將參數留空。",
   "transcoding.refusal.formatNotOffered": "該編碼器不提供此格式。",
   "transcoding.refusal.hardwareNotOffered": "該編碼器不提供此硬體選項。",
   "transcoding.refusal.nameRequired": "請輸入名稱。",
@@ -14239,10 +14350,6 @@ const zh_TW: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotFound": "此品質配置已不存在。",
   "transcoding.refusal.qualityProfileNotSaved":
     "請先儲存此品質配置，再為它選擇轉碼配置。",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "位元率緩衝區需要設定最大位元率。",
-  "transcoding.refusal.rateCapNotHonoured":
-    "該編碼器無法遵守此最大位元率。x265、libaom-av1 和 NVENC 需搭配緩衝區遵守；SVT-AV1 僅在不設緩衝區時遵守。",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "此機器太小，無法在其上轉碼。請選擇在其他機器上執行的編碼器。",
   "transcoding.refusal.originalNotChosen": "請選擇保留還是刪除原始檔案。",
@@ -14250,6 +14357,9 @@ const zh_TW: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "目前還沒有轉碼能執行 {{field}}。請選擇其他值或將其清除。",
   "transcoding.refusal.settingRequired": "{{field}} 為必填項。",
+  "transcoding.refusal.settingNotForKind": "{{field}} 不適用於重新封裝配置。",
+  "transcoding.refusal.nothingToEncode":
+    "此配置不會轉換任何內容。請開啟視訊、音訊或兩者。",
   "transcoding.refusal.tooManyWindows": "排程最多可包含 {{max}} 個時段。",
   "transcoding.refusal.unnamedSetting": "某項設定",
   "transcoding.refusal.windowTimeInvalid":
@@ -14289,8 +14399,8 @@ const zh_TW: LocaleDictionary = {
     "把此註冊字串交給工作節點以連線。其中包含 Scryer 的連結位址、其金鑰指紋和權杖。它只在此時顯示，只能使用一次，未使用則會過期。",
   "transcoding.workers.linkNotListening":
     "工作節點連結未在監聽，因此只顯示權杖。設定 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 並重新啟動 Scryer 後即可核發註冊字串。",
-  "transcoding.workers.connected": "已連線",
   "transcoding.workers.disconnected": "未連線",
+  "transcoding.workers.holdsJob": "仍佔用一個工作",
   "transcoding.workers.tokenExpires": "權杖到期時間：{{time}}",
   "transcoding.workers.lastSeen": "最後在線：{{time}}",
   "transcoding.workers.busy": "編碼中",
@@ -14320,7 +14430,6 @@ const zh_TW: LocaleDictionary = {
   "transcoding.workers.scratch": "暫存工作空間",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中可用 {{free}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "已找到",
   "transcoding.workers.ffmpegNotFound": "找不到",
   "transcoding.workers.ffmpegNoRelease": "沒有版本號碼",
   "transcoding.workers.ffmpegSource.BUNDLED": "隨工作節點提供",
@@ -14330,7 +14439,6 @@ const zh_TW: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "來源不明",
   "transcoding.workers.encoders": "編碼器",
   "transcoding.workers.hardwareEncoders": "硬體編碼器",
-  "transcoding.workers.standing.current": "已是最新",
   "transcoding.workers.standing.behind": "有可用更新：{{version}}",
   "transcoding.workers.standing.behindUnknown": "有可用更新",
   "transcoding.workers.standing.refused": "版本過舊，無法連線；請更新",
@@ -14580,13 +14688,15 @@ const zh_TW: LocaleDictionary = {
     "Scryer 透過 SSH 通道代理連線並在其上執行 ffmpeg 的機器。與工作節點一樣，每台主機一次只執行一個編碼工作。",
   "transcoding.sshHosts.add": "新增 SSH 主機",
   "transcoding.sshHosts.edit": "編輯 SSH 主機",
+  "transcoding.sshHosts.confirmDiscardTitle": "要捨棄對此 SSH 主機的變更嗎？",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "對此 SSH 主機未儲存的變更將會遺失。",
   "transcoding.sshHosts.empty": "尚未新增 SSH 主機。",
   "transcoding.sshHosts.noProxies":
     "SSH 主機透過 SSH 通道代理連線，但尚未設定任何此類代理。",
   "transcoding.sshHosts.openProxies": "設定代理",
   "transcoding.sshHosts.enabledFor": "啟用 {{name}}",
-  "transcoding.sshHosts.through": "經由 {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "一個已不存在的代理",
+  "transcoding.sshHosts.proxyRemoved": "代理已刪除",
   "transcoding.sshHosts.proxyMissingHelp":
     "此主機使用的代理已不存在。請編輯主機並選擇其他代理。",
   "transcoding.sshHosts.proxyOffHelp":

@@ -1,16 +1,24 @@
 //! Saved transcode profiles, and the choice a quality profile makes of one.
 //!
-//! A transcode profile says how a file is re-encoded: which encoder, at which
-//! level of detail the profile was written, and what happens to its video and
-//! its audio. A quality profile may name one, with a choice to keep or delete
-//! the original. This module stores and validates both; nothing here runs an
+//! A transcode profile is one of two kinds. An Encode profile says how a file
+//! is re-encoded: which encoder, at which level of detail the profile was
+//! written, and what happens to its video and its audio, or at Expert the
+//! ffmpeg arguments for each. A Remux profile copies a Blu-ray disc's title
+//! into one Matroska file and changes nothing else; it applies to discs only.
+//! A quality profile may name one, with a choice to keep or delete the
+//! original. This module stores and validates both; nothing here runs an
 //! encode, and the keep-or-delete choice is a stored setting only.
 
+pub mod arguments_test;
 pub mod not_carried_out;
 pub mod refusal;
 
+use std::collections::HashMap;
+
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_transcode_command::codes::Refusal as GuardRefusal;
+use scryer_transcode_command::expert;
 use serde::{Deserialize, Serialize};
 
 use crate::host_tier::HostTier;
@@ -33,7 +41,19 @@ pub enum TranscodeEncoder {
     RemoteWorker,
 }
 
-/// How much of the encoder a profile exposes. It belongs to the profile.
+/// What a profile does with the files it is given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TranscodeProfileKind {
+    /// Re-encodes the video, the audio, or both, at the profile's level.
+    Encode,
+    /// Copies a Blu-ray disc's title into one Matroska file, every stream
+    /// in its original codec. Any other file gets no job.
+    Remux,
+}
+
+/// How much of the encoder an Encode profile exposes. It belongs to the
+/// profile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TranscodeLevel {
@@ -74,6 +94,7 @@ macro_rules! stored_tokens {
 }
 
 stored_tokens!(TranscodeEncoder { InScryer => "in_scryer", RemoteWorker => "remote_worker" });
+stored_tokens!(TranscodeProfileKind { Encode => "encode", Remux => "remux" });
 
 impl TranscodeEncoder {
     /// Whether the encode runs on Scryer's own hardware.
@@ -251,32 +272,7 @@ pub enum Rav1eTune {
     Psychovisual,
 }
 
-/// ffmpeg's video settings, named, for an Expert remote-worker profile.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct FfmpegVideoSettings {
-    pub encoder: Option<String>,
-    pub crf: Option<u8>,
-    pub preset: Option<String>,
-    pub film_grain: Option<u8>,
-    pub tune: Option<String>,
-    pub keyframe_interval: Option<u32>,
-    pub pixel_format: Option<String>,
-    pub tone_map: Option<String>,
-    pub scaler: Option<String>,
-    pub deinterlace: bool,
-    pub encoder_params: Option<String>,
-    pub extra_args: Option<String>,
-    /// The most the video may average over the buffer, kbit/s.
-    pub max_bitrate_kbps: Option<u32>,
-    /// The rate-control buffer the maximum is kept over, kbit. None: the
-    /// encoder's own, or twice the maximum for x265, which needs one.
-    pub buffer_kbits: Option<u32>,
-}
-
-/// The highest maximum bit rate a profile may set, kbit/s.
-pub const MAX_RATE_CAP_KBPS: u32 = 1_000_000;
-/// The largest rate-control buffer a profile may set, kbit.
+/// The largest rate-control buffer a planned encode is given, kbit.
 pub const MAX_RATE_BUFFER_KBITS: u32 = 4_000_000;
 
 /// rav1e's settings, named, for an Expert in-Scryer profile.
@@ -293,19 +289,82 @@ pub struct Rav1eSettings {
     pub low_latency: bool,
 }
 
-/// ffmpeg's audio settings, named, for an Expert remote-worker profile.
+/// An Expert profile's own ffmpeg arguments, one text for the video and one
+/// for the audio, split and checked by [`check_expert_side`]. A
+/// side left out copies that side's streams.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct FfmpegAudioSettings {
-    pub encoder: Option<String>,
-    pub bitrate_kbps: Option<u16>,
-    pub vbr: Option<String>,
-    pub frame_duration: Option<String>,
-    pub application: Option<String>,
-    pub downmix: Option<String>,
-    pub loudness: Option<String>,
-    pub track_rule: Option<String>,
-    pub extra_args: Option<String>,
+pub struct TranscodeExpert {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub video_arguments: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio_arguments: Option<String>,
+}
+
+impl TranscodeExpert {
+    /// The path of each text in the profile input.
+    pub const VIDEO_FIELD: &'static str = "expert.videoArguments";
+    pub const AUDIO_FIELD: &'static str = "expert.audioArguments";
+
+    /// The video arguments, split and checked; empty when the video is
+    /// copied.
+    pub fn video(&self) -> AppResult<Vec<String>> {
+        check_expert_side(
+            self.video_arguments.as_deref(),
+            expert::Side::Video,
+            Self::VIDEO_FIELD,
+        )
+    }
+
+    /// The audio arguments, split and checked; empty when every audio
+    /// track is copied.
+    pub fn audio(&self) -> AppResult<Vec<String>> {
+        check_expert_side(
+            self.audio_arguments.as_deref(),
+            expert::Side::Audio,
+            Self::AUDIO_FIELD,
+        )
+    }
+
+    fn is_empty(&self) -> bool {
+        self.video_arguments.is_none() && self.audio_arguments.is_none()
+    }
+}
+
+/// One side's Expert argument text split and checked by the transcode
+/// command's own guard ([`expert::split`], [`expert::check`]): the same
+/// check every pass makes before it runs. Empty when the text is absent
+/// (the side is copied). A refusal carries the guard's `GUARD_EXPERT_*`
+/// code, with `field`, and the `argument` and `accepted` facts when the
+/// guard names them.
+pub fn check_expert_side(
+    text: Option<&str>,
+    side: expert::Side,
+    field: &'static str,
+) -> AppResult<Vec<String>> {
+    let Some(text) = text else {
+        return Ok(Vec::new());
+    };
+    let arguments = expert::split(text).map_err(|refused| expert_refusal(refused, field))?;
+    expert::check(&arguments, side).map_err(|refused| expert_refusal(refused, field))?;
+    Ok(arguments)
+}
+
+/// The guard's refusal of Expert argument text as an application refusal
+/// naming the profile field it was written in.
+pub fn expert_refusal(refused: GuardRefusal, field: &'static str) -> AppError {
+    let mut facts = vec![RefusalFact::new(refusal::FIELD_FACT, field)];
+    if let Some(argument) = refused.argument.as_deref() {
+        facts.push(RefusalFact::new(refusal::ARGUMENT_FACT, argument));
+    }
+    if let Some(accepted) = refused.accepted {
+        facts.push(RefusalFact::new(refusal::ACCEPTED_FACT, accepted));
+    }
+    AppError::validation_refused_with_facts(
+        refused.code,
+        format!("The ffmpeg arguments are refused: {}.", refused.detail),
+        facts,
+    )
 }
 
 /// How a profile converts video.
@@ -328,8 +387,6 @@ pub struct TranscodeVideo {
     /// Intermediate, and never at Expert.
     pub by_content: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ffmpeg: Option<FfmpegVideoSettings>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rav1e: Option<Rav1eSettings>,
 }
 
@@ -347,20 +404,22 @@ pub struct TranscodeAudio {
     pub channels: TranscodeAudioChannels,
     pub lossless: TranscodeLosslessAudio,
     pub languages: TranscodeAudioLanguages,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ffmpeg: Option<FfmpegAudioSettings>,
 }
 
 /// What a caller sends to create or change a transcode profile.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscodeProfileDraft {
     pub name: String,
+    pub kind: TranscodeProfileKind,
     pub encoder: TranscodeEncoder,
-    pub level: TranscodeLevel,
-    /// `None` copies the video stream unchanged.
+    /// Required for Encode; a Remux profile has none.
+    pub level: Option<TranscodeLevel>,
+    /// `None` copies the video stream unchanged. Simple and Intermediate.
     pub video: Option<TranscodeVideo>,
-    /// `None` copies every audio track unchanged.
+    /// `None` copies every audio track unchanged. Simple and Intermediate.
     pub audio: Option<TranscodeAudio>,
+    /// Expert's own ffmpeg arguments.
+    pub expert: Option<TranscodeExpert>,
 }
 
 /// A saved transcode profile.
@@ -368,10 +427,12 @@ pub struct TranscodeProfileDraft {
 pub struct TranscodeProfile {
     pub id: String,
     pub name: String,
+    pub kind: TranscodeProfileKind,
     pub encoder: TranscodeEncoder,
-    pub level: TranscodeLevel,
+    pub level: Option<TranscodeLevel>,
     pub video: Option<TranscodeVideo>,
     pub audio: Option<TranscodeAudio>,
+    pub expert: Option<TranscodeExpert>,
     /// Starts at 1 and goes up by one each time what the profile produces
     /// changes. A rename alone does not change it.
     pub revision: i64,
@@ -381,10 +442,17 @@ pub struct TranscodeProfile {
 
 impl TranscodeProfile {
     fn produces_the_same_as(&self, draft: &TranscodeProfileDraft) -> bool {
-        self.encoder == draft.encoder
+        self.kind == draft.kind
+            && self.encoder == draft.encoder
             && self.level == draft.level
             && self.video == draft.video
             && self.audio == draft.audio
+            && self.expert == draft.expert
+    }
+
+    /// Whether this is a Remux profile, which applies to discs only.
+    pub fn is_remux(&self) -> bool {
+        self.kind == TranscodeProfileKind::Remux
     }
 }
 
@@ -417,38 +485,16 @@ impl TranscodeLevel {
 }
 
 impl TranscodeProfileDraft {
-    /// Trims the name and every expert text, and drops expert texts left empty.
+    /// Trims the name and the Expert texts, and drops Expert texts left
+    /// empty.
     pub fn normalized(mut self) -> Self {
         self.name = self.name.trim().to_string();
-        if let Some(video) = self.video.as_mut()
-            && let Some(ffmpeg) = video.ffmpeg.as_mut()
-        {
-            for value in [
-                &mut ffmpeg.encoder,
-                &mut ffmpeg.preset,
-                &mut ffmpeg.tune,
-                &mut ffmpeg.pixel_format,
-                &mut ffmpeg.tone_map,
-                &mut ffmpeg.scaler,
-                &mut ffmpeg.encoder_params,
-                &mut ffmpeg.extra_args,
-            ] {
-                trim_optional(value);
-            }
+        if let Some(expert) = self.expert.as_mut() {
+            trim_optional(&mut expert.video_arguments);
+            trim_optional(&mut expert.audio_arguments);
         }
-        if let Some(ffmpeg) = self.audio.as_mut().and_then(|audio| audio.ffmpeg.as_mut()) {
-            for value in [
-                &mut ffmpeg.encoder,
-                &mut ffmpeg.vbr,
-                &mut ffmpeg.frame_duration,
-                &mut ffmpeg.application,
-                &mut ffmpeg.downmix,
-                &mut ffmpeg.loudness,
-                &mut ffmpeg.track_rule,
-                &mut ffmpeg.extra_args,
-            ] {
-                trim_optional(value);
-            }
+        if self.expert.as_ref().is_some_and(TranscodeExpert::is_empty) {
+            self.expert = None;
         }
         self
     }
@@ -470,13 +516,63 @@ impl TranscodeProfileDraft {
                 format!("A transcode profile's name is at most {NAME_MAX_CHARS} characters."),
             ));
         }
+        let level = match self.kind {
+            TranscodeProfileKind::Remux => return self.validate_remux(),
+            TranscodeProfileKind::Encode => self.level.ok_or_else(|| setting_required("level"))?,
+        };
+        if level == TranscodeLevel::Expert && self.encoder == TranscodeEncoder::RemoteWorker {
+            return self.validate_expert_arguments();
+        }
+        if self.expert.is_some() {
+            return Err(if level == TranscodeLevel::Expert {
+                other_encoder("expert")
+            } else {
+                not_at_level_error("expert")
+            });
+        }
+        if self.video.is_none() && self.audio.is_none() {
+            return Err(nothing_to_encode("video"));
+        }
         if let Some(video) = &self.video {
-            self.validate_video(video)?;
+            self.validate_video(level, video)?;
         }
         if let Some(audio) = &self.audio {
-            self.validate_audio(audio)?;
+            self.validate_audio(level, audio)?;
         }
         self.ensure_carried_out()
+    }
+
+    /// A Remux profile copies a disc's title as it is: it takes no level and
+    /// no settings.
+    fn validate_remux(&self) -> AppResult<()> {
+        for (given, field) in [
+            (self.level.is_some(), "level"),
+            (self.video.is_some(), "video"),
+            (self.audio.is_some(), "audio"),
+            (self.expert.is_some(), "expert"),
+        ] {
+            if given {
+                return Err(refused(
+                    refusal::SETTING_NOT_FOR_KIND,
+                    field,
+                    format!("A Remux profile does not take {field}."),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Expert on a remote worker is the operator's own ffmpeg arguments:
+    /// no modelled video or audio settings, and at least one text.
+    fn validate_expert_arguments(&self) -> AppResult<()> {
+        not_at_level(self.video.is_some(), "video")?;
+        not_at_level(self.audio.is_some(), "audio")?;
+        let Some(expert) = &self.expert else {
+            return Err(nothing_to_encode("expert"));
+        };
+        expert.video()?;
+        expert.audio()?;
+        Ok(())
     }
 
     /// Refuse a setting that holds a value no transcode carries out yet, so
@@ -495,8 +591,8 @@ impl TranscodeProfileDraft {
         }
     }
 
-    fn validate_video(&self, video: &TranscodeVideo) -> AppResult<()> {
-        let simple = self.level == TranscodeLevel::Simple;
+    fn validate_video(&self, level: TranscodeLevel, video: &TranscodeVideo) -> AppResult<()> {
+        let simple = level == TranscodeLevel::Simple;
         let in_scryer = self.encoder == TranscodeEncoder::InScryer;
         if in_scryer && video.format != TranscodeVideoFormat::Av1 {
             return Err(refused(
@@ -522,10 +618,6 @@ impl TranscodeProfileDraft {
             not_at_level(video.hdr != TranscodeHdr::Automatic, "video.hdr")?;
             not_at_level(video.bit_depth != TranscodeBitDepth::Ten, "video.bitDepth")?;
             not_at_level(video.effort != TranscodeEffort::Slow, "video.effort")?;
-            not_at_level(
-                video.hardware != TranscodeHardware::PreferGpu,
-                "video.hardware",
-            )?;
             not_at_level(!video.by_content, "video.byContent")?;
         } else {
             not_at_level(video.quality_preset.is_some(), "video.qualityPreset")?;
@@ -541,23 +633,21 @@ impl TranscodeProfileDraft {
             }
             not_at_level(video.hdr == TranscodeHdr::Automatic, "video.hdr")?;
         }
-        if self.level != TranscodeLevel::Expert {
-            not_at_level(video.ffmpeg.is_some(), "video.ffmpeg")?;
+        if level != TranscodeLevel::Expert {
             not_at_level(video.rav1e.is_some(), "video.rav1e")?;
             return Ok(());
         }
+        // Only an in-Scryer profile reaches here: Expert on a remote worker
+        // takes ffmpeg arguments instead.
         not_at_level(video.by_content, "video.byContent")?;
-        match (in_scryer, &video.ffmpeg, &video.rav1e) {
-            (true, Some(_), _) => Err(other_encoder("video.ffmpeg")),
-            (false, _, Some(_)) => Err(other_encoder("video.rav1e")),
-            (_, Some(ffmpeg), _) => validate_ffmpeg_video(ffmpeg, video),
-            (_, _, Some(rav1e)) => validate_rav1e(rav1e),
-            (_, None, None) => Ok(()),
+        match &video.rav1e {
+            Some(rav1e) => validate_rav1e(rav1e),
+            None => Ok(()),
         }
     }
 
-    fn validate_audio(&self, audio: &TranscodeAudio) -> AppResult<()> {
-        if self.level == TranscodeLevel::Simple {
+    fn validate_audio(&self, level: TranscodeLevel, audio: &TranscodeAudio) -> AppResult<()> {
+        if level == TranscodeLevel::Simple {
             not_at_level(
                 audio.bitrate_per_channel_kbps.is_some(),
                 "audio.bitratePerChannelKbps",
@@ -589,91 +679,8 @@ impl TranscodeProfileDraft {
                 ));
             }
         }
-        let Some(ffmpeg) = &audio.ffmpeg else {
-            return Ok(());
-        };
-        if self.level != TranscodeLevel::Expert {
-            return Err(not_at_level_error("audio.ffmpeg"));
-        }
-        if self.encoder == TranscodeEncoder::InScryer {
-            return Err(other_encoder("audio.ffmpeg"));
-        }
-        validate_ffmpeg_audio(ffmpeg)
+        Ok(())
     }
-}
-
-/// The longest token an expert setting such as a preset or pixel format takes.
-const TOKEN_MAX_CHARS: usize = 64;
-/// The longest free-text expert setting, such as extra arguments.
-const TEXT_MAX_CHARS: usize = 2048;
-
-fn validate_ffmpeg_video(settings: &FfmpegVideoSettings, video: &TranscodeVideo) -> AppResult<()> {
-    validate_rate_cap(settings, video)?;
-    token(&settings.encoder, "video.ffmpeg.encoder")?;
-    at_most(settings.crf, 63, "video.ffmpeg.crf")?;
-    token(&settings.preset, "video.ffmpeg.preset")?;
-    at_most(settings.film_grain, 50, "video.ffmpeg.filmGrain")?;
-    token(&settings.tune, "video.ffmpeg.tune")?;
-    positive_at_most(
-        settings.keyframe_interval,
-        100_000,
-        "video.ffmpeg.keyframeInterval",
-    )?;
-    token(&settings.pixel_format, "video.ffmpeg.pixelFormat")?;
-    token(&settings.tone_map, "video.ffmpeg.toneMap")?;
-    token(&settings.scaler, "video.ffmpeg.scaler")?;
-    text(&settings.encoder_params, "video.ffmpeg.encoderParams")?;
-    text(&settings.extra_args, "video.ffmpeg.extraArgs")
-}
-
-/// The maximum bit rate and its buffer, against the encoders the profile
-/// can run on. An encoder the plan may choose that cannot keep them is left
-/// out when the job is planned, so only a profile no encoder can keep them
-/// for is refused here.
-fn validate_rate_cap(settings: &FfmpegVideoSettings, video: &TranscodeVideo) -> AppResult<()> {
-    use crate::transcoding::jobs::plan::PlannedEncoder;
-    const CAP: &str = "video.ffmpeg.maxBitrateKbps";
-    const BUFFER: &str = "video.ffmpeg.bufferKbits";
-    positive_at_most(settings.max_bitrate_kbps, MAX_RATE_CAP_KBPS, CAP)?;
-    positive_at_most(settings.buffer_kbits, MAX_RATE_BUFFER_KBITS, BUFFER)?;
-    if settings.max_bitrate_kbps.is_none() {
-        return match settings.buffer_kbits {
-            Some(_) => Err(refused(
-                refusal::BUFFER_WITHOUT_RATE_CAP,
-                BUFFER,
-                "A rate-control buffer needs a maximum bit rate.",
-            )),
-            None => Ok(()),
-        };
-    }
-    let buffer = settings.buffer_kbits.is_some();
-    // A name the plan does not know is refused when the job is planned.
-    let pinned = settings
-        .encoder
-        .as_deref()
-        .and_then(PlannedEncoder::from_ffmpeg_name);
-    let kept = match pinned {
-        Some(encoder) => encoder.keeps_rate_cap(buffer),
-        // SVT-AV1 has no buffer for a capped rate factor, and it is the AV1
-        // encoder a CPU runs; libaom would be chosen in its place.
-        None if buffer => {
-            video.format != TranscodeVideoFormat::Av1
-                || video.hardware == TranscodeHardware::GpuOnly
-        }
-        None => true,
-    };
-    if kept {
-        return Ok(());
-    }
-    Err(refused(
-        refusal::RATE_CAP_NOT_HONOURED,
-        if buffer && pinned.is_none_or(|encoder| encoder.keeps_rate_cap(false)) {
-            BUFFER
-        } else {
-            CAP
-        },
-        "The profile's encoder cannot keep this maximum bit rate. x265, libaom-av1 and NVENC keep one with a buffer; SVT-AV1 keeps one without.",
-    ))
 }
 
 fn validate_rav1e(settings: &Rav1eSettings) -> AppResult<()> {
@@ -699,48 +706,11 @@ fn validate_rav1e(settings: &Rav1eSettings) -> AppResult<()> {
     at_most(settings.film_grain, 50, "video.rav1e.filmGrain")
 }
 
-fn validate_ffmpeg_audio(settings: &FfmpegAudioSettings) -> AppResult<()> {
-    token(&settings.encoder, "audio.ffmpeg.encoder")?;
-    positive_at_most(settings.bitrate_kbps, 4096, "audio.ffmpeg.bitrateKbps")?;
-    token(&settings.vbr, "audio.ffmpeg.vbr")?;
-    token(&settings.frame_duration, "audio.ffmpeg.frameDuration")?;
-    token(&settings.application, "audio.ffmpeg.application")?;
-    token(&settings.downmix, "audio.ffmpeg.downmix")?;
-    text(&settings.loudness, "audio.ffmpeg.loudness")?;
-    text(&settings.track_rule, "audio.ffmpeg.trackRule")?;
-    text(&settings.extra_args, "audio.ffmpeg.extraArgs")
-}
-
-fn trim_optional(value: &mut Option<String>) {
+pub(crate) fn trim_optional(value: &mut Option<String>) {
     *value = value
         .take()
         .map(|text| text.trim().to_string())
         .filter(|text| !text.is_empty());
-}
-
-fn token(value: &Option<String>, field: &'static str) -> AppResult<()> {
-    match value {
-        Some(value)
-            if value.chars().count() > TOKEN_MAX_CHARS
-                || !value
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')) =>
-        {
-            Err(expert_value_invalid(field))
-        }
-        _ => Ok(()),
-    }
-}
-
-fn text(value: &Option<String>, field: &'static str) -> AppResult<()> {
-    match value {
-        Some(value)
-            if value.chars().count() > TEXT_MAX_CHARS || value.chars().any(char::is_control) =>
-        {
-            Err(expert_value_invalid(field))
-        }
-        _ => Ok(()),
-    }
 }
 
 fn at_most<T: PartialOrd>(value: Option<T>, max: T, field: &'static str) -> AppResult<()> {
@@ -799,6 +769,14 @@ fn required(given: bool, field: &'static str) -> AppResult<()> {
     } else {
         Err(setting_required(field))
     }
+}
+
+fn nothing_to_encode(field: &'static str) -> AppError {
+    refused(
+        refusal::NOTHING_TO_ENCODE,
+        field,
+        "An Encode profile converts the video, the audio or both; a profile that copies everything is a Remux profile.",
+    )
 }
 
 fn other_encoder(field: &'static str) -> AppError {
@@ -999,6 +977,24 @@ impl AppUseCase {
         Ok(encoders_offered(crate::host_tier::host_tier()))
     }
 
+    /// Refuse an actor who may not write Expert ffmpeg arguments: they run
+    /// on SSH hosts and on Scryer's own ffmpeg, so writing them, previewing
+    /// them or testing them takes the system-settings permission on top of
+    /// the catalog-settings one. Lowering or deleting an Expert profile does
+    /// not.
+    pub async fn ensure_may_write_expert_arguments(&self, actor: &User) -> AppResult<()> {
+        if self
+            .has_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
+            .await?
+        {
+            return Ok(());
+        }
+        Err(AppError::unauthorized_reason(
+            refusal::EXPERT_NOT_PERMITTED,
+            "Writing Expert ffmpeg arguments takes the system settings permission.",
+        ))
+    }
+
     pub async fn create_transcode_profile(
         &self,
         actor: &User,
@@ -1009,6 +1005,9 @@ impl AppUseCase {
         self.ensure_transcoding_allowed()?;
         let draft = draft.normalized();
         draft.validate()?;
+        if draft.level == Some(TranscodeLevel::Expert) {
+            self.ensure_may_write_expert_arguments(actor).await?;
+        }
         ensure_encoder_offered(draft.encoder, None, crate::host_tier::host_tier())?;
         let now = Utc::now();
         let profile = self
@@ -1018,10 +1017,12 @@ impl AppUseCase {
             .create(TranscodeProfile {
                 id: scryer_domain::Id::new().0,
                 name: draft.name,
+                kind: draft.kind,
                 encoder: draft.encoder,
                 level: draft.level,
                 video: draft.video,
                 audio: draft.audio,
+                expert: draft.expert,
                 revision: 1,
                 created_at: now,
                 updated_at: now,
@@ -1048,6 +1049,9 @@ impl AppUseCase {
         self.ensure_transcoding_allowed()?;
         let draft = draft.normalized();
         draft.validate()?;
+        if draft.level == Some(TranscodeLevel::Expert) {
+            self.ensure_may_write_expert_arguments(actor).await?;
+        }
         let repository = &self.services.config.transcode_profiles;
         let current = repository.get(id).await?.ok_or_else(|| not_found(id))?;
         ensure_encoder_offered(
@@ -1064,10 +1068,12 @@ impl AppUseCase {
             .update(TranscodeProfile {
                 id: current.id,
                 name: draft.name,
+                kind: draft.kind,
                 encoder: draft.encoder,
                 level: draft.level,
                 video: draft.video,
                 audio: draft.audio,
+                expert: draft.expert,
                 revision,
                 created_at: current.created_at,
                 updated_at: Utc::now(),
@@ -1205,6 +1211,129 @@ impl AppUseCase {
         .await;
         Ok(stored)
     }
+
+    /// What names each of `profiles`, keyed by profile id: the quality
+    /// profiles that choose it, and the lifecycle rules whose transcode step
+    /// names it in the revision in force. Rules are listed only to an actor
+    /// who may see them. A fixed number of reads, whatever the number of
+    /// profiles.
+    pub async fn transcode_profile_usage(
+        &self,
+        actor: &User,
+        profiles: &[TranscodeProfile],
+    ) -> AppResult<HashMap<String, TranscodeProfileUsage>> {
+        self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
+            .await?;
+        let mut usage: HashMap<String, TranscodeProfileUsage> = profiles
+            .iter()
+            .map(|profile| (profile.id.clone(), TranscodeProfileUsage::default()))
+            .collect();
+        if profiles.is_empty() {
+            return Ok(usage);
+        }
+
+        let transcodings = self
+            .services
+            .config
+            .transcode_profiles
+            .list_quality_profile_transcodings()
+            .await?;
+        if transcodings
+            .iter()
+            .any(|choice| usage.contains_key(&choice.transcode_profile_id))
+        {
+            let quality_profiles: HashMap<String, String> = self
+                .services
+                .config
+                .quality_profiles
+                .list_quality_profiles(crate::settings::keys::SETTINGS_SCOPE_SYSTEM, None)
+                .await?
+                .into_iter()
+                .map(|profile| (profile.id, profile.name))
+                .collect();
+            for choice in transcodings {
+                let Some(entry) = usage.get_mut(&choice.transcode_profile_id) else {
+                    continue;
+                };
+                let name = quality_profiles
+                    .get(&choice.quality_profile_id)
+                    .cloned()
+                    .unwrap_or_else(|| choice.quality_profile_id.clone());
+                entry.quality_profiles.push(TranscodeProfileUser {
+                    id: choice.quality_profile_id,
+                    name,
+                });
+            }
+        }
+
+        if self
+            .has_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
+            .await?
+        {
+            let ids_by_name: HashMap<&str, &str> = profiles
+                .iter()
+                .map(|profile| (profile.name.as_str(), profile.id.as_str()))
+                .collect();
+            let repository = &self.services.customization.lifecycle_rule_sets;
+            let rule_sets = repository.list_rule_sets().await?;
+            let keys: Vec<(String, i64)> = rule_sets
+                .iter()
+                .map(|rule_set| (rule_set.id.clone(), rule_set.current_revision_number))
+                .collect();
+            let revisions = repository.get_revisions(&keys).await?;
+            for (rule_set, revision) in rule_sets.into_iter().zip(revisions) {
+                let Some(revision) = revision else { continue };
+                // A revision whose actions no longer read names no profile
+                // here; its own detail view reports the fault.
+                let Ok(Some(actions)) =
+                    crate::lifecycle_rules::declared_actions::LifecycleDeclaredActions::from_persisted_json(
+                        &revision.declared_actions_json,
+                    )
+                else {
+                    continue;
+                };
+                let mut named: Vec<&str> = actions
+                    .transcode_profiles
+                    .iter()
+                    .filter_map(|name| ids_by_name.get(name.as_str()).copied())
+                    .collect();
+                named.sort_unstable();
+                named.dedup();
+                for profile_id in named {
+                    if let Some(entry) = usage.get_mut(profile_id) {
+                        entry.rules.push(TranscodeProfileUser {
+                            id: rule_set.id.clone(),
+                            name: rule_set.name.clone(),
+                        });
+                    }
+                }
+            }
+        }
+
+        for entry in usage.values_mut() {
+            entry
+                .quality_profiles
+                .sort_by(|left, right| left.name.to_lowercase().cmp(&right.name.to_lowercase()));
+            entry
+                .rules
+                .sort_by(|left, right| left.name.to_lowercase().cmp(&right.name.to_lowercase()));
+        }
+        Ok(usage)
+    }
+}
+
+/// A quality profile or lifecycle rule that names a transcode profile.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeProfileUser {
+    pub id: String,
+    pub name: String,
+}
+
+/// What names a transcode profile.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TranscodeProfileUsage {
+    pub quality_profiles: Vec<TranscodeProfileUser>,
+    pub rules: Vec<TranscodeProfileUser>,
 }
 
 #[cfg(test)]

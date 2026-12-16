@@ -17,7 +17,7 @@ import {
   Archive,
   Bell,
   Captions,
-  Clapperboard,
+  Repeat2,
   ChevronRight,
   Database,
   Download,
@@ -42,6 +42,7 @@ import {
   POSTER_OVERLAY_TABS,
 } from "@/components/views/settings/poster-overlay-tabs";
 import { RulePaneTabs } from "@/components/views/settings/rule-pane-tabs";
+import { PageTabStrip } from "@/components/common/page-tab-strip";
 import { UnderlineTabLink } from "@/components/common/underline-filter-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -252,29 +253,26 @@ function IndexerSettingsTabs({
   t: ReturnType<typeof useTranslate>;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end gap-3 border-b border-[var(--scry-border3)]">
-      <div
-        id="settings-indexers-subnav"
-        role="tablist"
-        aria-label={t("settings.indexers")}
-        className="relative top-px flex min-h-12 flex-wrap gap-x-2"
-      >
-        {INDEXER_SETTINGS_TABS.map((tab) => {
-          const item = INDEXER_SETTINGS_TAB_ITEMS[tab];
-          return (
-            <UnderlineTabLink
-              key={tab}
-              id={selectorId("settings-indexers-subnav", tab)}
-              to={buildIndexerSettingsPath(tab)}
-              selected={activeTab === tab}
-              icon={<item.icon className="h-4 w-4" />}
-              label={t(item.labelKey)}
-              badge={item.beta ? t("settings.pluginBeta") : undefined}
-            />
-          );
-        })}
-      </div>
-    </div>
+    <PageTabStrip
+      id="settings-indexers-subnav"
+      ariaLabel={t("settings.indexers")}
+      className="mb-6"
+    >
+      {INDEXER_SETTINGS_TABS.map((tab) => {
+        const item = INDEXER_SETTINGS_TAB_ITEMS[tab];
+        return (
+          <UnderlineTabLink
+            key={tab}
+            id={selectorId("settings-indexers-subnav", tab)}
+            to={buildIndexerSettingsPath(tab)}
+            selected={activeTab === tab}
+            icon={<item.icon className="h-4 w-4" />}
+            label={t(item.labelKey)}
+            badge={item.beta ? t("settings.pluginBeta") : undefined}
+          />
+        );
+      })}
+    </PageTabStrip>
   );
 }
 
@@ -571,7 +569,7 @@ export const SettingsContainer = memo(function SettingsContainer({
       case "subtitles":
         return Captions;
       case "transcoding":
-        return Clapperboard;
+        return Repeat2;
       case "acquisition":
         return Rss;
       case "indexers":

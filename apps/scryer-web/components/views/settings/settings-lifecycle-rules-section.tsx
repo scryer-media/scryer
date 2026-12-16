@@ -1141,7 +1141,7 @@ export function SettingsLifecycleRulesSection({
         </div>
 
         {isEditorOpen ? (
-          <Card>
+          <Card id="settings-lifecycle-rule-editor">
             <CardHeader>
               <CardTitle className="text-base">
                 {editingSystemOwned

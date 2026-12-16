@@ -4617,7 +4617,19 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Překódování nedokáže číst kontejner tohoto souboru.",
   "transcoding.job.reason.nothingToChange":
-    "Profil kopíruje video i všechny zvukové stopy a soubor už je ve formátu Matroska, takže překódování by nic nezměnilo.",
+    "Toto je profil Remux, který kopíruje pouze disky Blu-ray. Soubor médií ponechá beze změny.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Expertní argumenty videa neuvádějí žádný kodér, který překódování spouští. Uveďte kodér AV1 nebo HEVC pomocí -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Expertní argumenty videa uvádějí {{encoder}}, který překódování nespouští. Uveďte kodér AV1 nebo HEVC pomocí -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Expertní argumenty profilu zasahují mimo kódování nebo je nelze přečíst. Opravte je v profilu překódování.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Expertní kódování videa potřebuje délku souboru a analýza ji neuvedla. Analyzujte soubor znovu.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Expertní kódování nevytvořilo video AV1 nebo HEVC v kontejneru Matroska, proto nebylo přidáno do knihovny. Originál zůstal zachován.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Expertní kódování vytvořilo {{codec}} v {{container}}, nikoli video AV1 nebo HEVC v kontejneru Matroska, proto nebylo přidáno do knihovny. Originál zůstal zachován.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Soubor má přílohy a překódování je z tohoto kontejneru nedokáže přenést.",
   "transcoding.job.reason.settingUnsupported":
@@ -15311,25 +15323,88 @@ const cs: LocaleDictionary = {
     "Překódování běží jen v těchto oknech, v místním čase této instance.",
   "transcoding.settings.windowEnd": "Konec",
   "transcoding.settings.windowHelp":
-    "Okno, jehož konec není po začátku, pokračuje přes půlnoc; stejný začátek a konec znamená celý den.",
+    "Okno, jehož konec není po začátku, pokračuje přes půlnoc; stejný začátek a konec znamená celých 24 hodin od začátku.",
   "transcoding.settings.windowStart": "Začátek",
+  "transcoding.settings.windowStartFor": "Začátek okna {{number}}",
+  "transcoding.settings.windowEndFor": "Konec okna {{number}}",
+  "transcoding.detailsFor": "Podrobnosti: {{name}}",
   "transcoding.profile.audio": "Zvuk",
   "transcoding.profile.audioCopied": "Zvuk se zkopíruje beze změny.",
   "transcoding.profile.deleteHelp":
     "Profil překódování bude smazán. Tuto akci nelze vrátit.",
   "transcoding.profile.deleteTitle": "Smazat {{name}}?",
-  "transcoding.profile.edit": "Upravit",
   "transcoding.profile.empty": "Zatím žádné profily překódování.",
-  "transcoding.profile.intro":
-    "Profil překódování určuje, jak soubor převést. Chcete-li ho použít, vyberte ho v profilu kvality.",
-  "transcoding.profile.mkvNote": "Kódované soubory se zapisují jako MKV.",
   "transcoding.profile.new": "Nový profil",
-  "transcoding.profile.notWholeNumber": "{{field}} musí být celé číslo.",
   "transcoding.profile.saved": "Profil překódování byl uložen.",
-  "transcoding.profile.remux":
-    "Remux: video i zvuk se beze změny zkopírují do souboru Matroska. Nic se znovu nekóduje.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video se zkopíruje beze změny.",
+  "transcoding.profile.title": "Profily překódování",
+  "transcoding.profile.editTitle": "Upravit profil překódování",
+  "transcoding.profile.usedBy": "Používá",
+  "transcoding.profile.rules": "Pravidla:",
+  "transcoding.profile.notUsed": "Nepoužito",
+  "transcoding.profile.copiedUnchanged": "Zkopírováno beze změny",
+  "transcoding.profile.customArguments": "Vlastní argumenty",
+  "transcoding.profile.qualityValue": "Kvalita {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Video i zvuk jsou vypnuté, takže tento profil by nic nezměnil. Chcete-li disk zkopírovat beze změny, zvolte Remux.",
+  "transcoding.profile.kind.ENCODE": "Kódovat",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Znovu zakódovat video, zvuk nebo obojí.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Zkopírovat disk Blu-ray do jednoho souboru MKV. Nic se znovu nekóduje a ostatní soubory zůstanou beze změny.",
+  "transcoding.profile.videoOffHelp": "Vypnuto zkopíruje video beze změny.",
+  "transcoding.profile.audioOffHelp":
+    "Vypnuto zkopíruje každou zvukovou stopu beze změny.",
+  "transcoding.profile.appliesTo": "Platí pro",
+  "transcoding.profile.blurayDiscs": "Disky Blu-ray",
+  "transcoding.profile.remuxDiscs": "Zkopírováno do jednoho MKV",
+  "transcoding.profile.otherFiles": "Každý jiný soubor",
+  "transcoding.profile.otherFilesLeft": "Zůstane, jak je",
+  "transcoding.profile.discFirst": "Nejprve",
+  "transcoding.profile.discFirstValue":
+    "Hlavní titul se zkopíruje do jednoho MKV",
+  "transcoding.profile.discThen": "Poté",
+  "transcoding.profile.discThenEncode": "Zakódováno podle nastavení výše",
+  "transcoding.profile.discThenRemux":
+    "Ponecháno, jak bylo zkopírováno, v původním kodeku",
+  "transcoding.profile.discAlwaysKept": "Vždy zachováno",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD a DTS-HD",
+  "transcoding.profile.discLpcm": "Zvuk LPCM",
+  "transcoding.profile.discLpcmValue": "Uloženo jako FLAC",
+  "transcoding.field.output": "Výstup",
+  "transcoding.hardware.setByArguments": "Určeno argumenty videa",
+  "transcoding.help.hardware":
+    "Upřednostnit GPU kóduje na GPU, a na CPU, když žádné GPU úlohu nepřevezme. Vyžadovat GPU kóduje jen na GPU.",
+  "transcoding.expert.videoArguments": "Argumenty videa",
+  "transcoding.expert.audioArguments": "Argumenty zvuku",
+  "transcoding.expert.commandLine": "Příkazový řádek",
+  "transcoding.expert.test": "Otestovat",
+  "transcoding.expert.testMachine": "Otestovat na",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg Scryeru",
+  "transcoding.expert.noTestMachine":
+    "Není na čem testovat. Zapněte ffmpeg Scryeru, přidejte SSH hostitele nebo připojte worker.",
+  "transcoding.expert.testPassed":
+    "Úspěch na {{machine}}: snímků {{frames}}, za {{seconds}} s",
+  "transcoding.expert.testFailed": "Selhalo na {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Přidejte argumenty videa nebo zvuku k otestování.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Testy zatím běží jen na vzdálených workerech.",
+  "transcoding.refusal.testMachineNotFound": "Tento worker už neexistuje.",
+  "transcoding.refusal.testMachineNotConnected": "Tento worker není připojen.",
+  "transcoding.refusal.testMachineTooOld":
+    "Verze tohoto workeru neumí spouštět testy. Aktualizujte jej, abyste mohli argumenty testovat.",
+  "transcoding.refusal.testMachineBusy":
+    "Tento stroj právě zpracovává úlohu překódování. Zkuste to znovu, až skončí.",
+  "transcoding.refusal.testMachineTesting": "Tento stroj už spouští jiný test.",
+  "transcoding.refusal.testConnectionLost":
+    "Worker se odpojil dřív, než test skončil.",
+  "transcoding.refusal.testNoAnswer": "Worker neoznámil, jak test skončil.",
+  "transcoding.refusal.testMachineUnable":
+    "Worker nemohl test spustit: jeho ffmpeg nebo pracovní složka nejsou použitelné.",
+  "transcoding.refusal.testTimedOut": "Test neskončil v časovém limitu.",
   "transcoding.qualityProfile.help":
     "Převádět soubory získané tímto profilem kvality pomocí profilu překódování.",
   "transcoding.qualityProfile.noProfiles":
@@ -15475,8 +15550,6 @@ const cs: LocaleDictionary = {
   "transcoding.field.channels": "Kanály",
   "transcoding.field.effort": "Úsilí",
   "transcoding.field.encoder": "Kodér",
-  "transcoding.field.ffmpegAudio": "Nastavení zvuku ffmpeg",
-  "transcoding.field.ffmpegVideo": "Nastavení videa ffmpeg",
   "transcoding.field.format": "Formát",
   "transcoding.field.hardware": "Hardware",
   "transcoding.field.byContent": "Volit nastavení kodéru podle typu obsahu",
@@ -15492,14 +15565,11 @@ const cs: LocaleDictionary = {
     "Větší úsilí vytvoří menší soubor při stejné kvalitě, ale trvá déle.",
   "transcoding.help.byContent":
     "Scryer rozliší anime a animaci od hraného obsahu a přidá ladění kodéru určené pro takový obraz. Kvalita, datový tok a rychlost zůstávají podle nastavení.",
-  "transcoding.help.expertBlank":
-    "Ponechte pole prázdné, chcete-li použít výchozí hodnotu kodéru.",
   "transcoding.help.qualityScale": "10 je nejvyšší kvalita a největší soubor.",
-  "transcoding.help.audioOpus": "Zvuk se kóduje do formátu Opus.",
   "transcoding.help.resolution":
     "Volba Stejné jako zdroj zachová původní velikost obrazu.",
   "transcoding.help.simpleVideo":
-    "Na úrovni Jednoduchá se HDR řeší automaticky a Scryer zvolí bitovou hloubku, úsilí i hardware.",
+    "Na úrovni Jednoduchá se HDR řeší automaticky a Scryer zvolí bitovou hloubku a úsilí.",
   "transcoding.encoder.REMOTE_WORKER": "Vzdálený worker",
   "transcoding.encoder.IN_SCRYER": "Ve Scryeru",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15512,9 +15582,8 @@ const cs: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Vyberte předvolbu kvality; zbytek zvolí Scryer.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Nastavte kvalitu od 1 do 10 a zvolte HDR, bitovou hloubku, úsilí a hardware.",
-  "transcoding.levelHelp.EXPERT":
-    "Vše z úrovně Pokročilá a navíc vlastní nastavení kodéru.",
+    "Nastavte kvalitu od 1 do 10 a zvolte HDR, bitovou hloubku a úsilí.",
+  "transcoding.levelHelp.EXPERT": "Argumenty ffmpeg napište sami.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Stejné jako zdroj",
@@ -15537,8 +15606,37 @@ const cs: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normální",
   "transcoding.effort.FAST": "Rychlé (větší soubor)",
   "transcoding.hardware.PREFER_GPU": "Upřednostnit GPU",
-  "transcoding.hardware.GPU_ONLY": "Pouze GPU",
+  "transcoding.hardware.GPU_ONLY": "Vyžadovat GPU",
   "transcoding.hardware.CPU_ONLY": "Pouze CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Zvukové stopy se kódují do formátu {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Původní zvukové stopy zůstanou zachovány a přidá se stereo stopa ve formátu {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Tato část je zapnutá, ale nemá žádné argumenty. Zadejte argumenty ffmpeg, nebo ji vypněte.",
+  "transcoding.expert.needsPermission":
+    "Úroveň Expertní vyžaduje oprávnění {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Kodér uveďte pomocí -c:v a filtry pomocí -vf. Jiné zápisy, například -vcodec nebo -filter:v, budou odmítnuty.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Kodér uveďte pomocí -c:a a filtry pomocí -af. Jiné zápisy, například -acodec nebo -filter:a, budou odmítnuty.",
+  "transcoding.profile.confirmDiscardTitle": "Zahodit změny tohoto profilu?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Vaše neuložené změny tohoto profilu budou ztraceny.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Kodéry GPU neumějí zapsat Dolby Vision, takže s volbou Vyžadovat GPU se mediální soubor s Dolby Vision odmítne.",
+  "transcoding.gpu.byContentOnCpu":
+    "Platí jen tehdy, když kódování běží na CPU, se SVT-AV1 nebo x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8bitový výstup vytváří jen kódování na CPU, takže zdroj s hloubkou větší než 8 bitů se kóduje na CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "8bitový výstup vytváří jen kódování na CPU, takže s volbou Vyžadovat GPU se zdroj s hloubkou větší než 8 bitů odmítne.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Kodéry GPU neumějí zapsat Dolby Vision, takže mediální soubor s Dolby Vision se kóduje na CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Kodéry GPU neumějí zapsat Dolby Vision, takže s volbou Vyžadovat GPU se mediální soubor s Dolby Vision odmítne. Volba Ponechat HDR, odebrat Dolby Vision ho zakóduje na GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Na GPU používají úsilí jen kodéry NVIDIA.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Převést každou stopu",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Přidat stereo stopu",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -15553,27 +15651,8 @@ const cs: LocaleDictionary = {
     "Původní a preferované jazyky",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psychovizuální",
-  "transcoding.expert.encoder": "Kodér",
-  "transcoding.expert.crf": "CRF (konstantní kvalita)",
-  "transcoding.expert.preset": "Předvolba",
   "transcoding.expert.filmGrain": "Filmové zrno",
   "transcoding.expert.tune": "Ladění",
-  "transcoding.expert.keyframeInterval": "Interval klíčových snímků",
-  "transcoding.expert.pixelFormat": "Formát pixelů",
-  "transcoding.expert.toneMap": "Mapování tónů",
-  "transcoding.expert.scaler": "Škálovač",
-  "transcoding.expert.encoderParams": "Parametry kodéru",
-  "transcoding.expert.extraArgs": "Další argumenty ffmpeg",
-  "transcoding.expert.maxBitrateKbps": "Maximální datový tok (kbps)",
-  "transcoding.expert.bufferKbits": "Vyrovnávací paměť toku (kbit)",
-  "transcoding.expert.deinterlace": "Odstranit prokládání",
-  "transcoding.expert.bitrateKbps": "Datový tok (kbps)",
-  "transcoding.expert.vbr": "Režim VBR",
-  "transcoding.expert.frameDuration": "Délka rámce",
-  "transcoding.expert.application": "Typ použití",
-  "transcoding.expert.downmix": "Downmix",
-  "transcoding.expert.loudness": "Hlasitost",
-  "transcoding.expert.trackRule": "Pravidlo stop",
   "transcoding.expert.speed": "Rychlost",
   "transcoding.expert.quantizer": "Kvantizér",
   "transcoding.expert.tiles": "Dlaždice",
@@ -15582,12 +15661,53 @@ const cs: LocaleDictionary = {
   "transcoding.expert.maxKeyframeInterval":
     "Maximální interval klíčových snímků",
   "transcoding.expert.lowLatency": "Nízká latence",
-  "transcoding.expert.encoderDefault": "Výchozí kodéru",
   "transcoding.refusal.audioBitrateNotOffered":
     "Tento datový tok zvuku není k dispozici.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Tato expertní nastavení patří k jinému kodéru.",
   "transcoding.refusal.expertValueInvalid": "{{field}} má nepovolenou hodnotu.",
+  "transcoding.refusal.expertArguments":
+    "Tyto argumenty ffmpeg neodpovídají tomuto profilu. Zkontrolujte, že uvádějí kodér profilu.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Argumenty uvádějí {{argument}}, což není kodér tohoto profilu. Uveďte kodér profilu pomocí -c:v.",
+  "transcoding.refusal.expertText":
+    "Argumenty ffmpeg nelze přečíst. Uzavřete všechny uvozovky a nekončete zpětným lomítkem.",
+  "transcoding.refusal.expertTextNamed":
+    "Argumenty ffmpeg nelze přečíst u {{argument}}. Uzavřete všechny uvozovky a nekončete zpětným lomítkem.",
+  "transcoding.refusal.expertTooLong":
+    "Argumenty ffmpeg jsou příliš dlouhé. Zkraťte je.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Argument začínající {{argument}} je příliš dlouhý. Zkraťte ho.",
+  "transcoding.refusal.expertWord":
+    "Odeberte přebytečné slovo. Každé slovo musí být volba nebo její hodnota, protože výstup zapisuje Scryer sám.",
+  "transcoding.refusal.expertWordNamed":
+    "Odeberte {{argument}}. Každé slovo musí být volba nebo její hodnota, protože výstup zapisuje Scryer sám.",
+  "transcoding.refusal.expertOption":
+    "Odeberte volbu, kterou Scryer nastavuje sám nebo která zasahuje mimo kódování.",
+  "transcoding.refusal.expertOptionNamed":
+    "Odeberte {{argument}}. Scryer tuto volbu nastavuje sám, nebo zasahuje mimo kódování.",
+  "transcoding.refusal.expertNoValue":
+    "Volba nemá hodnotu. Zadejte ji, nebo volbu odeberte.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Zadejte hodnotu pro {{argument}}, nebo volbu odeberte.",
+  "transcoding.refusal.expertSpelling":
+    "Kodér uveďte pomocí -c:v nebo -c:a a filtry pomocí -vf nebo -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Zapište {{argument}} v přijímaném tvaru: -c:v a -vf pro video, -c:a a -af pro zvuk.",
+  "transcoding.refusal.expertSpellingAs": "Zapište to jako {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Zapište {{argument}} jako {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Použijte jeden řetězec filtrů a filtry v něm oddělte čárkami.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Odeberte druhé {{argument}}. Použijte jeden řetězec filtrů a filtry v něm oddělte čárkami.",
+  "transcoding.refusal.expertStreams":
+    "Volby metadat ve zvukových argumentech musí uvádět zvukové stopy, například -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} musí uvádět zvukové stopy, například -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Uveďte kodér videa pomocí -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Nahraďte {{argument}} kodérem. Chcete-li stopu ponechat beze změny, nechte argumenty prázdné.",
   "transcoding.refusal.formatNotOffered":
     "Tento formát není pro tento kodér k dispozici.",
   "transcoding.refusal.hardwareNotOffered":
@@ -15605,10 +15725,6 @@ const cs: LocaleDictionary = {
     "Tento profil kvality již neexistuje.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Před výběrem profilu překódování tento profil kvality uložte.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Vyrovnávací paměť toku vyžaduje maximální datový tok.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Kodér tento maximální datový tok nedokáže dodržet. x265, libaom-av1 a NVENC jej dodrží s vyrovnávací pamětí, SVT-AV1 jen bez ní.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Tento počítač je na překódování příliš malý. Zvolte kodér, který běží na jiném počítači.",
   "transcoding.refusal.originalNotChosen":
@@ -15618,6 +15734,10 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} zatím žádný převod neumí provést. Zvolte jinou hodnotu nebo nastavení vymažte.",
   "transcoding.refusal.settingRequired": "{{field}} je povinné.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} se u profilu Remux nepoužívá.",
+  "transcoding.refusal.nothingToEncode":
+    "Tento profil nic nepřevádí. Zapněte video, zvuk nebo obojí.",
   "transcoding.refusal.tooManyWindows":
     "Rozvrh může obsahovat nejvýše {{max}} oken.",
   "transcoding.refusal.unnamedSetting": "Nastavení",
@@ -15661,8 +15781,8 @@ const cs: LocaleDictionary = {
     "Předejte tento registrační řetězec workeru, aby se připojil. Obsahuje adresu spojení Scryeru, otisk jeho klíče a token. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
   "transcoding.workers.linkNotListening":
     "Spojení s workery nenaslouchá, proto se zobrazuje jen token. Nastavte SCRYER_TRANSCODE_LINK_BIND a SCRYER_TRANSCODE_LINK_ADDRESS a restartujte Scryer, aby vydával registrační řetězce.",
-  "transcoding.workers.connected": "Připojen",
   "transcoding.workers.disconnected": "Nepřipojen",
+  "transcoding.workers.holdsJob": "Drží úlohu",
   "transcoding.workers.tokenExpires": "Token vyprší {{time}}",
   "transcoding.workers.lastSeen": "Naposledy viděn {{time}}",
   "transcoding.workers.busy": "Kóduje",
@@ -15692,7 +15812,6 @@ const cs: LocaleDictionary = {
   "transcoding.workers.scratch": "Pracovní prostor",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} volných z {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Nalezen",
   "transcoding.workers.ffmpegNotFound": "Nenalezen",
   "transcoding.workers.ffmpegNoRelease": "Bez čísla verze",
   "transcoding.workers.ffmpegSource.BUNDLED": "Dodáno s workerem",
@@ -15702,7 +15821,6 @@ const cs: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Neznámý zdroj",
   "transcoding.workers.encoders": "Kodéry",
   "transcoding.workers.hardwareEncoders": "Hardwarové kodéry",
-  "transcoding.workers.standing.current": "Aktuální",
   "transcoding.workers.standing.behind": "Dostupná aktualizace: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Dostupná aktualizace",
   "transcoding.workers.standing.refused":
@@ -15973,13 +16091,16 @@ const cs: LocaleDictionary = {
     "Počítač, ke kterému se Scryer připojuje přes SSH tunel proxy, aby na něm spouštěl ffmpeg. Každý hostitel provádí jako worker jedno kódování najednou.",
   "transcoding.sshHosts.add": "Přidat SSH hostitele",
   "transcoding.sshHosts.edit": "Upravit SSH hostitele",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Zahodit změny tohoto SSH hostitele?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Neuložené změny tohoto SSH hostitele budou ztraceny.",
   "transcoding.sshHosts.empty": "Nejsou přidáni žádní SSH hostitelé.",
   "transcoding.sshHosts.noProxies":
     "K SSH hostiteli se připojuje přes SSH tunel proxy a zatím žádná není nastavena.",
   "transcoding.sshHosts.openProxies": "Nastavit proxy servery",
   "transcoding.sshHosts.enabledFor": "{{name}} zapnuto",
-  "transcoding.sshHosts.through": "Přes {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "proxy, která již neexistuje",
+  "transcoding.sshHosts.proxyRemoved": "Proxy odstraněna",
   "transcoding.sshHosts.proxyMissingHelp":
     "Proxy, kterou tento hostitel používal, již neexistuje. Upravte hostitele a vyberte jinou.",
   "transcoding.sshHosts.proxyOffHelp":

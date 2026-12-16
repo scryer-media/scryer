@@ -116,7 +116,10 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     .stream
                     .and_then(|stream| pass.stream_ids.get(&stream).copied()),
                 crop_even: video.crop_even,
-                scale: None,
+                scale: video.scale.map(|scale| command::Scale {
+                    width: scale.width,
+                    height: scale.height,
+                }),
                 dolby_vision: video.dolby_vision,
                 dolby_vision_dual_layer: video.dolby_vision_dual_layer,
                 trim_us: pass.resume.and_then(|resume| resume.trim_us),
@@ -413,6 +416,7 @@ pub(super) mod tests {
                 stream: Some(0),
                 rate_cap: None,
                 crop_even: false,
+                scale: None,
                 dolby_vision: false,
                 dolby_vision_dual_layer: false,
                 tuning: Vec::new(),
@@ -569,6 +573,14 @@ pub(super) mod tests {
             }];
         }
         passes.push(visual);
+        let mut scaled = pass(PlannedEncoder::SvtAv1);
+        if let Some(video) = &mut scaled.video {
+            video.scale = Some(super::super::plan::PlannedScale {
+                width: 1920,
+                height: 1080,
+            });
+        }
+        passes.push(scaled);
         for pass in passes {
             let mut planned = pass.fields_used();
             let mut named = pass_spec(&pass).fields_used();

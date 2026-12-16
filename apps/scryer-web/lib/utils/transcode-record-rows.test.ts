@@ -1,27 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  AUDIO_FFMPEG_KEYS,
-  RAV1E_KEYS,
-  VIDEO_FFMPEG_KEYS,
-  expertEntries,
-} from "./transcode-record-rows.ts";
+import { RAV1E_KEYS, expertEntries } from "./transcode-record-rows.ts";
 
 test("only listed settings show, so __typename never becomes a row", () => {
   const settings = {
-    __typename: "FfmpegVideoSettings",
-    encoder: "libx265",
-    crf: 20,
-    preset: null,
-    deinterlace: true,
-    extraArgs: "-x265-params aq-mode=3",
+    __typename: "Rav1eSettings",
+    speed: 6,
+    quantizer: 80,
+    tiles: null,
+    lowLatency: true,
   };
-  assert.deepEqual(expertEntries(settings, VIDEO_FFMPEG_KEYS), [
-    { key: "encoder", value: "libx265" },
-    { key: "crf", value: 20 },
-    { key: "deinterlace", value: true },
-    { key: "extraArgs", value: "-x265-params aq-mode=3" },
+  assert.deepEqual(expertEntries(settings, RAV1E_KEYS), [
+    { key: "speed", value: 6 },
+    { key: "quantizer", value: 80 },
+    { key: "lowLatency", value: true },
   ]);
 });
 
@@ -37,17 +30,17 @@ test("unset, false and missing settings are left out", () => {
     { key: "speed", value: 4 },
     { key: "tune", value: "PSYCHOVISUAL" },
   ]);
-  assert.deepEqual(expertEntries(null, AUDIO_FFMPEG_KEYS), []);
+  assert.deepEqual(expertEntries(null, RAV1E_KEYS), []);
 });
 
 test("rows follow the key list's order, not the response's", () => {
   const settings = {
-    __typename: "FfmpegAudioSettings",
-    loudness: "ebu",
-    encoder: "libopus",
+    __typename: "Rav1eSettings",
+    lowLatency: true,
+    speed: 2,
   };
   assert.deepEqual(
-    expertEntries(settings, AUDIO_FFMPEG_KEYS).map((entry) => entry.key),
-    ["encoder", "loudness"],
+    expertEntries(settings, RAV1E_KEYS).map((entry) => entry.key),
+    ["speed", "lowLatency"],
   );
 });

@@ -7659,7 +7659,19 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Η διακωδικοποίηση δεν μπορεί να διαβάσει το κοντέινερ αυτού του αρχείου.",
   "transcoding.job.reason.nothingToChange":
-    "Το προφίλ αντιγράφει το βίντεο και κάθε κομμάτι ήχου, και το αρχείο είναι ήδη Matroska, οπότε η διακωδικοποίηση δεν θα άλλαζε τίποτα.",
+    "Αυτό είναι προφίλ Remux, που αντιγράφει μόνο δίσκους Blu-ray. Αφήνει ένα αρχείο πολυμέσων ως έχει.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Τα ορίσματα βίντεο για ειδικούς δεν ορίζουν κωδικοποιητή που εκτελεί η διακωδικοποίηση. Ορίστε κωδικοποιητή AV1 ή HEVC με -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Τα ορίσματα βίντεο για ειδικούς ορίζουν {{encoder}}, τον οποίο η διακωδικοποίηση δεν εκτελεί. Ορίστε κωδικοποιητή AV1 ή HEVC με -c:v.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Τα ορίσματα για ειδικούς του προφίλ ξεφεύγουν από την κωδικοποίηση ή δεν διαβάζονται. Διορθώστε τα στο προφίλ διακωδικοποίησης.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Μια κωδικοποίηση βίντεο για ειδικούς χρειάζεται τη διάρκεια του αρχείου, και η ανάλυση δεν την έδωσε. Αναλύστε ξανά το αρχείο.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Η κωδικοποίηση για ειδικούς δεν παρήγαγε βίντεο AV1 ή HEVC σε Matroska, οπότε δεν προστέθηκε στη βιβλιοθήκη. Το πρωτότυπο διατηρήθηκε.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Η κωδικοποίηση για ειδικούς παρήγαγε {{codec}} σε {{container}}, όχι βίντεο AV1 ή HEVC σε Matroska, οπότε δεν προστέθηκε στη βιβλιοθήκη. Το πρωτότυπο διατηρήθηκε.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Το αρχείο έχει συνημμένα, και η διακωδικοποίηση δεν έχει τρόπο να τα μεταφέρει από αυτό το κοντέινερ.",
   "transcoding.job.reason.settingUnsupported":
@@ -15850,26 +15862,95 @@ const el: LocaleDictionary = {
     "Η διακωδικοποίηση εκτελείται μόνο μέσα σε αυτά τα παράθυρα, στην τοπική ώρα αυτής της εγκατάστασης.",
   "transcoding.settings.windowEnd": "Τέλος",
   "transcoding.settings.windowHelp":
-    "Ένα παράθυρο του οποίου το τέλος δεν είναι μετά την αρχή του συνεχίζεται μετά τα μεσάνυχτα· ίδια αρχή και τέλος σημαίνει ολόκληρη την ημέρα.",
+    "Ένα παράθυρο του οποίου το τέλος δεν είναι μετά την αρχή του συνεχίζεται μετά τα μεσάνυχτα· ίδια αρχή και τέλος σημαίνει πλήρεις 24 ώρες από την αρχή.",
   "transcoding.settings.windowStart": "Αρχή",
+  "transcoding.settings.windowStartFor": "Αρχή του παραθύρου {{number}}",
+  "transcoding.settings.windowEndFor": "Τέλος του παραθύρου {{number}}",
+  "transcoding.detailsFor": "Λεπτομέρειες για {{name}}",
   "transcoding.profile.audio": "Ήχος",
   "transcoding.profile.audioCopied": "Ο ήχος αντιγράφεται χωρίς αλλαγές.",
   "transcoding.profile.deleteHelp":
     "Το προφίλ διακωδικοποίησης διαγράφεται. Δεν μπορεί να αναιρεθεί.",
   "transcoding.profile.deleteTitle": "Διαγραφή {{name}};",
-  "transcoding.profile.edit": "Επεξεργασία",
   "transcoding.profile.empty": "Δεν υπάρχουν ακόμα προφίλ διακωδικοποίησης.",
-  "transcoding.profile.intro":
-    "Ένα προφίλ διακωδικοποίησης ορίζει πώς μετατρέπεται ένα αρχείο. Επιλέξτε ένα σε ένα προφίλ ποιότητας για να το χρησιμοποιήσετε.",
-  "transcoding.profile.mkvNote": "Οι κωδικοποιήσεις γράφονται ως αρχεία MKV.",
   "transcoding.profile.new": "Νέο προφίλ",
-  "transcoding.profile.notWholeNumber":
-    "Το πεδίο {{field}} πρέπει να είναι ακέραιος αριθμός.",
   "transcoding.profile.saved": "Το προφίλ διακωδικοποίησης αποθηκεύτηκε.",
-  "transcoding.profile.remux":
-    "Remux: το βίντεο και ο ήχος αντιγράφονται αμετάβλητα σε αρχείο Matroska. Τίποτα δεν επανακωδικοποιείται.",
   "transcoding.profile.video": "Βίντεο",
   "transcoding.profile.videoCopied": "Το βίντεο αντιγράφεται χωρίς αλλαγές.",
+  "transcoding.profile.title": "Προφίλ διακωδικοποίησης",
+  "transcoding.profile.editTitle": "Επεξεργασία προφίλ διακωδικοποίησης",
+  "transcoding.profile.usedBy": "Χρησιμοποιείται από",
+  "transcoding.profile.rules": "Κανόνες:",
+  "transcoding.profile.notUsed": "Δεν χρησιμοποιείται",
+  "transcoding.profile.copiedUnchanged": "Αντιγράφεται αμετάβλητο",
+  "transcoding.profile.customArguments": "Προσαρμοσμένα ορίσματα",
+  "transcoding.profile.qualityValue": "Ποιότητα {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Το βίντεο και ο ήχος είναι και τα δύο απενεργοποιημένα, άρα αυτό το προφίλ δεν θα άλλαζε τίποτα. Για να αντιγράψετε έναν δίσκο αμετάβλητο, επιλέξτε Remux.",
+  "transcoding.profile.kind.ENCODE": "Κωδικοποίηση",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Επανακωδικοποίηση του βίντεο, του ήχου ή και των δύο.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Αντιγραφή ενός δίσκου Blu-ray σε ένα αρχείο MKV. Τίποτα δεν επανακωδικοποιείται και τα άλλα αρχεία μένουν ως έχουν.",
+  "transcoding.profile.videoOffHelp":
+    "Όταν είναι απενεργοποιημένο, το βίντεο αντιγράφεται αμετάβλητο.",
+  "transcoding.profile.audioOffHelp":
+    "Όταν είναι απενεργοποιημένο, κάθε κομμάτι ήχου αντιγράφεται αμετάβλητο.",
+  "transcoding.profile.appliesTo": "Ισχύει για",
+  "transcoding.profile.blurayDiscs": "Δίσκοι Blu-ray",
+  "transcoding.profile.remuxDiscs": "Αντιγράφονται σε ένα MKV",
+  "transcoding.profile.otherFiles": "Κάθε άλλο αρχείο",
+  "transcoding.profile.otherFilesLeft": "Μένει ως έχει",
+  "transcoding.profile.discFirst": "Πρώτα",
+  "transcoding.profile.discFirstValue":
+    "Ο κύριος τίτλος αντιγράφεται σε ένα MKV",
+  "transcoding.profile.discThen": "Έπειτα",
+  "transcoding.profile.discThenEncode":
+    "Κωδικοποιείται με τις παραπάνω ρυθμίσεις",
+  "transcoding.profile.discThenRemux":
+    "Μένει όπως αντιγράφηκε, στον αρχικό του κωδικοποιητή",
+  "transcoding.profile.discAlwaysKept": "Διατηρούνται πάντα",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD και DTS-HD",
+  "transcoding.profile.discLpcm": "Ήχος LPCM",
+  "transcoding.profile.discLpcmValue": "Αποθηκεύεται ως FLAC",
+  "transcoding.field.output": "Έξοδος",
+  "transcoding.hardware.setByArguments": "Ορίζεται από τα ορίσματα βίντεο",
+  "transcoding.help.hardware":
+    "Η Προτίμηση GPU κωδικοποιεί σε GPU, και στη CPU όταν καμία GPU δεν μπορεί να αναλάβει την εργασία. Η Απαίτηση GPU κωδικοποιεί μόνο σε GPU.",
+  "transcoding.expert.videoArguments": "Ορίσματα βίντεο",
+  "transcoding.expert.audioArguments": "Ορίσματα ήχου",
+  "transcoding.expert.commandLine": "Γραμμή εντολών",
+  "transcoding.expert.test": "Δοκιμή",
+  "transcoding.expert.testMachine": "Δοκιμή σε",
+  "transcoding.expert.scryerFfmpeg": "Το ffmpeg του Scryer",
+  "transcoding.expert.noTestMachine":
+    "Δεν υπάρχει μηχάνημα για δοκιμή. Ενεργοποιήστε το ffmpeg του Scryer, προσθέστε κεντρικό υπολογιστή SSH ή συνδέστε έναν εργάτη.",
+  "transcoding.expert.testPassed":
+    "Επιτυχία στο {{machine}}: καρέ {{frames}} σε {{seconds}} δευτ.",
+  "transcoding.expert.testFailed": "Αποτυχία στο {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Προσθέστε ορίσματα βίντεο ή ήχου για δοκιμή.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Οι δοκιμές εκτελούνται προς το παρόν μόνο σε απομακρυσμένους εργάτες.",
+  "transcoding.refusal.testMachineNotFound":
+    "Αυτός ο εργάτης δεν υπάρχει πλέον.",
+  "transcoding.refusal.testMachineNotConnected":
+    "Αυτός ο εργάτης δεν είναι συνδεδεμένος.",
+  "transcoding.refusal.testMachineTooOld":
+    "Η έκδοση αυτού του εργάτη δεν εκτελεί δοκιμές. Ενημερώστε τον για να δοκιμάσετε ορίσματα.",
+  "transcoding.refusal.testMachineBusy":
+    "Αυτό το μηχάνημα εκτελεί μια εργασία μετακωδικοποίησης. Δοκιμάστε ξανά όταν τελειώσει.",
+  "transcoding.refusal.testMachineTesting":
+    "Αυτό το μηχάνημα εκτελεί ήδη μια δοκιμή.",
+  "transcoding.refusal.testConnectionLost":
+    "Ο εργάτης αποσυνδέθηκε πριν τελειώσει η δοκιμή.",
+  "transcoding.refusal.testNoAnswer":
+    "Ο εργάτης δεν ανέφερε πώς τελείωσε η δοκιμή.",
+  "transcoding.refusal.testMachineUnable":
+    "Ο εργάτης δεν μπόρεσε να εκτελέσει τη δοκιμή: το ffmpeg ή ο φάκελος εργασίας του δεν είναι χρησιμοποιήσιμα.",
+  "transcoding.refusal.testTimedOut":
+    "Η δοκιμή δεν ολοκληρώθηκε εντός του χρονικού ορίου.",
   "transcoding.qualityProfile.help":
     "Μετατροπή των αρχείων που φέρνει αυτό το προφίλ ποιότητας με ένα προφίλ διακωδικοποίησης.",
   "transcoding.qualityProfile.noProfiles":
@@ -16016,8 +16097,6 @@ const el: LocaleDictionary = {
   "transcoding.field.channels": "Κανάλια",
   "transcoding.field.effort": "Προσπάθεια",
   "transcoding.field.encoder": "Κωδικοποιητής",
-  "transcoding.field.ffmpegAudio": "Ρυθμίσεις ήχου ffmpeg",
-  "transcoding.field.ffmpegVideo": "Ρυθμίσεις βίντεο ffmpeg",
   "transcoding.field.format": "Μορφή",
   "transcoding.field.hardware": "Υλικό",
   "transcoding.field.byContent":
@@ -16034,15 +16113,12 @@ const el: LocaleDictionary = {
     "Περισσότερη προσπάθεια δίνει μικρότερο αρχείο στην ίδια ποιότητα, αλλά διαρκεί περισσότερο.",
   "transcoding.help.byContent":
     "Το Scryer ξεχωρίζει τα anime και τα κινούμενα σχέδια από τη ζωντανή δράση και προσθέτει τις ρυθμίσεις του κωδικοποιητή για αυτό το είδος εικόνας. Η ποιότητα, ο ρυθμός και η ταχύτητα μένουν όπως έχουν οριστεί.",
-  "transcoding.help.expertBlank":
-    "Αφήστε ένα πεδίο κενό για να χρησιμοποιηθεί η προεπιλογή του κωδικοποιητή.",
   "transcoding.help.qualityScale":
     "Το 10 είναι η υψηλότερη ποιότητα και το μεγαλύτερο αρχείο.",
-  "transcoding.help.audioOpus": "Ο ήχος κωδικοποιείται σε Opus.",
   "transcoding.help.resolution":
     "Η επιλογή «Ίδιο με την πηγή» διατηρεί το αρχικό μέγεθος καρέ.",
   "transcoding.help.simpleVideo":
-    "Στο επίπεδο «Απλό», το HDR αντιμετωπίζεται αυτόματα και το Scryer επιλέγει βάθος bit, προσπάθεια και υλικό.",
+    "Στο Απλό, το HDR χειρίζεται αυτόματα και το Scryer επιλέγει βάθος bit και προσπάθεια.",
   "transcoding.encoder.REMOTE_WORKER": "Απομακρυσμένος εργάτης",
   "transcoding.encoder.IN_SCRYER": "Στο Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -16055,9 +16131,8 @@ const el: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Επιλέξτε μια προεπιλογή ποιότητας· το Scryer επιλέγει τα υπόλοιπα.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Ορίστε την ποιότητα από 1 έως 10 και επιλέξτε HDR, βάθος bit, προσπάθεια και υλικό.",
-  "transcoding.levelHelp.EXPERT":
-    "Ό,τι υπάρχει στο επίπεδο «Ενδιάμεσο», συν τις ρυθμίσεις του ίδιου του κωδικοποιητή.",
+    "Ορίστε την ποιότητα από 1 έως 10 και επιλέξτε HDR, βάθος bit και προσπάθεια.",
+  "transcoding.levelHelp.EXPERT": "Γράψτε μόνοι σας τα ορίσματα του ffmpeg.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Ίδιο με την πηγή",
@@ -16079,8 +16154,38 @@ const el: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Κανονική",
   "transcoding.effort.FAST": "Γρήγορη (μεγαλύτερο αρχείο)",
   "transcoding.hardware.PREFER_GPU": "Προτίμηση GPU",
-  "transcoding.hardware.GPU_ONLY": "Μόνο GPU",
+  "transcoding.hardware.GPU_ONLY": "Απαίτηση GPU",
   "transcoding.hardware.CPU_ONLY": "Μόνο CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Τα κομμάτια ήχου κωδικοποιούνται σε {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Τα αρχικά κομμάτια ήχου διατηρούνται και προστίθεται ένα στερεοφωνικό κομμάτι σε {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Είναι ενεργοποιημένο χωρίς ορίσματα. Εισαγάγετε τα ορίσματα ffmpeg ή απενεργοποιήστε το.",
+  "transcoding.expert.needsPermission":
+    "Το επίπεδο Για ειδικούς απαιτεί το δικαίωμα {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Ορίστε τον κωδικοποιητή με -c:v και τα φίλτρα με -vf. Άλλες γραφές, όπως -vcodec ή -filter:v, απορρίπτονται.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Ορίστε τον κωδικοποιητή με -c:a και τα φίλτρα με -af. Άλλες γραφές, όπως -acodec ή -filter:a, απορρίπτονται.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Απόρριψη των αλλαγών σε αυτό το προφίλ;",
+  "transcoding.profile.confirmDiscardDescription":
+    "Οι μη αποθηκευμένες αλλαγές σας σε αυτό το προφίλ θα χαθούν.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Οι κωδικοποιητές GPU δεν μπορούν να γράψουν Dolby Vision, οπότε με την Απαίτηση GPU ένα αρχείο πολυμέσων με Dolby Vision απορρίπτεται.",
+  "transcoding.gpu.byContentOnCpu":
+    "Ισχύει μόνο όταν η κωδικοποίηση γίνεται στη CPU, με SVT-AV1 ή x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "Έξοδο 8-bit δίνει μόνο η κωδικοποίηση στη CPU, οπότε μια πηγή με βάθος πάνω από 8 bit κωδικοποιείται στη CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "Έξοδο 8-bit δίνει μόνο η κωδικοποίηση στη CPU, οπότε με την Απαίτηση GPU μια πηγή με βάθος πάνω από 8 bit απορρίπτεται.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Οι κωδικοποιητές GPU δεν μπορούν να γράψουν Dolby Vision, οπότε ένα αρχείο πολυμέσων με Dolby Vision κωδικοποιείται στη CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Οι κωδικοποιητές GPU δεν μπορούν να γράψουν Dolby Vision, οπότε με την Απαίτηση GPU ένα αρχείο πολυμέσων με Dolby Vision απορρίπτεται. Η επιλογή Διατήρηση HDR, χωρίς Dolby Vision το κωδικοποιεί σε GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Σε GPU, την προσπάθεια τη χρησιμοποιούν μόνο οι κωδικοποιητές NVIDIA.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Μετατροπή κάθε κομματιού",
   "transcoding.audioAction.ADD_STEREO_TRACK":
     "Προσθήκη στερεοφωνικού κομματιού",
@@ -16096,40 +16201,63 @@ const el: LocaleDictionary = {
     "Πρωτότυπη και προτιμώμενες γλώσσες",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Ψυχοοπτικό",
-  "transcoding.expert.encoder": "Κωδικοποιητής",
-  "transcoding.expert.crf": "CRF (σταθερή ποιότητα)",
-  "transcoding.expert.preset": "Προεπιλογή",
   "transcoding.expert.filmGrain": "Κόκκος φιλμ",
   "transcoding.expert.tune": "Βελτιστοποίηση",
-  "transcoding.expert.keyframeInterval": "Διάστημα καρέ-κλειδιών",
-  "transcoding.expert.pixelFormat": "Μορφή pixel",
-  "transcoding.expert.toneMap": "Αντιστοίχιση τόνων",
-  "transcoding.expert.scaler": "Κλιμακωτής",
-  "transcoding.expert.encoderParams": "Παράμετροι κωδικοποιητή",
-  "transcoding.expert.extraArgs": "Πρόσθετα ορίσματα ffmpeg",
-  "transcoding.expert.maxBitrateKbps": "Μέγιστος ρυθμός bit (kbps)",
-  "transcoding.expert.bufferKbits": "Buffer ρυθμού (kbit)",
-  "transcoding.expert.deinterlace": "Αποπλέξη",
-  "transcoding.expert.bitrateKbps": "Ρυθμός bit (kbps)",
-  "transcoding.expert.vbr": "Λειτουργία VBR",
-  "transcoding.expert.frameDuration": "Διάρκεια πλαισίου",
-  "transcoding.expert.application": "Εφαρμογή",
-  "transcoding.expert.downmix": "Downmix",
-  "transcoding.expert.loudness": "Ακουστότητα",
-  "transcoding.expert.trackRule": "Κανόνας κομματιών",
   "transcoding.expert.speed": "Ταχύτητα",
   "transcoding.expert.quantizer": "Κβαντιστής",
   "transcoding.expert.tiles": "Πλακίδια",
   "transcoding.expert.minKeyframeInterval": "Ελάχιστο διάστημα καρέ-κλειδιών",
   "transcoding.expert.maxKeyframeInterval": "Μέγιστο διάστημα καρέ-κλειδιών",
   "transcoding.expert.lowLatency": "Χαμηλή καθυστέρηση",
-  "transcoding.expert.encoderDefault": "Προεπιλογή κωδικοποιητή",
   "transcoding.refusal.audioBitrateNotOffered":
     "Αυτός ο ρυθμός bit ήχου δεν προσφέρεται.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Αυτές οι ρυθμίσεις για ειδικούς ανήκουν στον άλλο κωδικοποιητή.",
   "transcoding.refusal.expertValueInvalid":
     "Το πεδίο {{field}} έχει τιμή που δεν επιτρέπεται.",
+  "transcoding.refusal.expertArguments":
+    "Αυτά τα ορίσματα ffmpeg δεν ταιριάζουν σε αυτό το προφίλ. Ελέγξτε ότι ορίζουν τον κωδικοποιητή του προφίλ.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Τα ορίσματα ορίζουν {{argument}}, που δεν είναι ο κωδικοποιητής αυτού του προφίλ. Ορίστε τον κωδικοποιητή του προφίλ με -c:v.",
+  "transcoding.refusal.expertText":
+    "Τα ορίσματα ffmpeg δεν μπορούν να διαβαστούν. Κλείστε κάθε εισαγωγικό και μην τελειώνετε με ανάποδη κάθετο.",
+  "transcoding.refusal.expertTextNamed":
+    "Τα ορίσματα ffmpeg δεν μπορούν να διαβαστούν στο {{argument}}. Κλείστε κάθε εισαγωγικό και μην τελειώνετε με ανάποδη κάθετο.",
+  "transcoding.refusal.expertTooLong":
+    "Τα ορίσματα ffmpeg είναι πολύ μεγάλα. Συντομεύστε τα.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Το όρισμα που αρχίζει με {{argument}} είναι πολύ μεγάλο. Συντομεύστε το.",
+  "transcoding.refusal.expertWord":
+    "Αφαιρέστε την περιττή λέξη. Κάθε λέξη πρέπει να είναι επιλογή ή τιμή της, γιατί το Scryer γράφει μόνο του την έξοδο.",
+  "transcoding.refusal.expertWordNamed":
+    "Αφαιρέστε το {{argument}}. Κάθε λέξη πρέπει να είναι επιλογή ή τιμή της, γιατί το Scryer γράφει μόνο του την έξοδο.",
+  "transcoding.refusal.expertOption":
+    "Αφαιρέστε την επιλογή που ορίζει μόνο του το Scryer ή που ξεφεύγει από την κωδικοποίηση.",
+  "transcoding.refusal.expertOptionNamed":
+    "Αφαιρέστε το {{argument}}. Το ορίζει μόνο του το Scryer ή ξεφεύγει από την κωδικοποίηση.",
+  "transcoding.refusal.expertNoValue":
+    "Μια επιλογή δεν έχει τιμή. Δώστε της μία ή αφαιρέστε την.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Δώστε τιμή στο {{argument}} ή αφαιρέστε το.",
+  "transcoding.refusal.expertSpelling":
+    "Ορίστε τον κωδικοποιητή με -c:v ή -c:a και τα φίλτρα με -vf ή -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Γράψτε το {{argument}} στην αποδεκτή μορφή: -c:v και -vf για το βίντεο, -c:a και -af για τον ήχο.",
+  "transcoding.refusal.expertSpellingAs": "Γράψτε το ως {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Γράψτε το {{argument}} ως {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Χρησιμοποιήστε μία αλυσίδα φίλτρων, με τα φίλτρα χωρισμένα με κόμματα.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Αφαιρέστε το δεύτερο {{argument}}. Χρησιμοποιήστε μία αλυσίδα φίλτρων, με τα φίλτρα χωρισμένα με κόμματα.",
+  "transcoding.refusal.expertStreams":
+    "Οι επιλογές μεταδεδομένων στα ορίσματα ήχου πρέπει να ορίζουν ροές ήχου, όπως -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "Το {{argument}} πρέπει να ορίζει ροές ήχου, όπως -metadata:s:a.",
+  "transcoding.refusal.expertEncoder":
+    "Ορίστε τον κωδικοποιητή βίντεο με -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Αντικαταστήστε το {{argument}} με έναν κωδικοποιητή. Για να μείνει η ροή ως έχει, αφήστε τα ορίσματα κενά.",
   "transcoding.refusal.formatNotOffered":
     "Αυτή η μορφή δεν προσφέρεται για αυτόν τον κωδικοποιητή.",
   "transcoding.refusal.hardwareNotOffered":
@@ -16148,10 +16276,6 @@ const el: LocaleDictionary = {
     "Αυτό το προφίλ ποιότητας δεν υπάρχει πλέον.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Αποθηκεύστε αυτό το προφίλ ποιότητας πριν επιλέξετε προφίλ διακωδικοποίησης για αυτό.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Ένα buffer ρυθμού χρειάζεται μέγιστο ρυθμό bit.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Ο κωδικοποιητής δεν μπορεί να τηρήσει αυτόν τον μέγιστο ρυθμό bit. Τα x265, libaom-av1 και NVENC τον τηρούν με buffer· το SVT-AV1 τον τηρεί μόνο χωρίς buffer.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Αυτό το μηχάνημα είναι πολύ μικρό για διακωδικοποίηση. Επιλέξτε κωδικοποιητή που εκτελείται σε άλλο μηχάνημα.",
   "transcoding.refusal.originalNotChosen":
@@ -16162,6 +16286,10 @@ const el: LocaleDictionary = {
     "Το πεδίο {{field}} δεν μπορεί ακόμη να εφαρμοστεί από καμία μετατροπή. Επιλέξτε άλλη τιμή ή αφήστε το κενό.",
   "transcoding.refusal.settingRequired":
     "Το πεδίο {{field}} είναι υποχρεωτικό.",
+  "transcoding.refusal.settingNotForKind":
+    "Το {{field}} δεν ισχύει για προφίλ Remux.",
+  "transcoding.refusal.nothingToEncode":
+    "Αυτό το προφίλ δεν μετατρέπει τίποτα. Ενεργοποιήστε το βίντεο, τον ήχο ή και τα δύο.",
   "transcoding.refusal.tooManyWindows":
     "Ένα πρόγραμμα μπορεί να έχει έως {{max}} παράθυρα.",
   "transcoding.refusal.unnamedSetting": "Μια ρύθμιση",
@@ -16207,8 +16335,8 @@ const el: LocaleDictionary = {
     "Δώστε αυτή τη συμβολοσειρά εγγραφής στον εργάτη για να τον συνδέσετε. Περιέχει τη διεύθυνση σύνδεσης του Scryer, το αποτύπωμα του κλειδιού του και ένα διακριτικό. Εμφανίζεται μόνο τώρα, λειτουργεί μία φορά και λήγει αν δεν χρησιμοποιηθεί.",
   "transcoding.workers.linkNotListening":
     "Η σύνδεση εργατών δεν βρίσκεται σε ακρόαση, οπότε εμφανίζεται μόνο το διακριτικό. Ορίστε SCRYER_TRANSCODE_LINK_BIND και SCRYER_TRANSCODE_LINK_ADDRESS και επανεκκινήστε το Scryer για να εκδίδονται συμβολοσειρές εγγραφής.",
-  "transcoding.workers.connected": "Συνδεδεμένος",
   "transcoding.workers.disconnected": "Μη συνδεδεμένος",
+  "transcoding.workers.holdsJob": "Κρατά μια εργασία",
   "transcoding.workers.tokenExpires": "Το διακριτικό λήγει {{time}}",
   "transcoding.workers.lastSeen": "Τελευταία εμφάνιση: {{time}}",
   "transcoding.workers.busy": "Κωδικοποιεί",
@@ -16239,7 +16367,6 @@ const el: LocaleDictionary = {
   "transcoding.workers.scratch": "Προσωρινός χώρος",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ελεύθερα από {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Βρέθηκε",
   "transcoding.workers.ffmpegNotFound": "Δεν βρέθηκε",
   "transcoding.workers.ffmpegNoRelease": "Χωρίς αριθμό έκδοσης",
   "transcoding.workers.ffmpegSource.BUNDLED": "Συνοδεύει τον εργάτη",
@@ -16251,7 +16378,6 @@ const el: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Άγνωστη πηγή",
   "transcoding.workers.encoders": "Κωδικοποιητές",
   "transcoding.workers.hardwareEncoders": "Κωδικοποιητές υλικού",
-  "transcoding.workers.standing.current": "Ενημερωμένος",
   "transcoding.workers.standing.behind": "Διαθέσιμη ενημέρωση: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Διαθέσιμη ενημέρωση",
   "transcoding.workers.standing.refused":
@@ -16530,14 +16656,17 @@ const el: LocaleDictionary = {
     "Ένα μηχάνημα στο οποίο το Scryer έχει πρόσβαση μέσω proxy σήραγγας SSH για να εκτελεί ffmpeg. Κάθε κεντρικός υπολογιστής εκτελεί μία κωδικοποίηση τη φορά, όπως ένας εργάτης.",
   "transcoding.sshHosts.add": "Προσθήκη κεντρικού υπολογιστή SSH",
   "transcoding.sshHosts.edit": "Επεξεργασία κεντρικού υπολογιστή SSH",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Απόρριψη των αλλαγών σε αυτόν τον κεντρικό υπολογιστή SSH;",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Οι μη αποθηκευμένες αλλαγές σας σε αυτόν τον κεντρικό υπολογιστή SSH θα χαθούν.",
   "transcoding.sshHosts.empty":
     "Δεν έχουν προστεθεί κεντρικοί υπολογιστές SSH.",
   "transcoding.sshHosts.noProxies":
     "Η πρόσβαση σε κεντρικό υπολογιστή SSH γίνεται μέσω proxy σήραγγας SSH, και δεν έχει ρυθμιστεί ακόμα κανένα.",
   "transcoding.sshHosts.openProxies": "Ρύθμιση proxy",
   "transcoding.sshHosts.enabledFor": "Ενεργό: {{name}}",
-  "transcoding.sshHosts.through": "Μέσω {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "ενός proxy που δεν υπάρχει πλέον",
+  "transcoding.sshHosts.proxyRemoved": "Το proxy αφαιρέθηκε",
   "transcoding.sshHosts.proxyMissingHelp":
     "Το proxy που χρησιμοποιούσε αυτός ο κεντρικός υπολογιστής δεν υπάρχει πλέον. Επεξεργαστείτε τον κεντρικό υπολογιστή και επιλέξτε άλλο.",
   "transcoding.sshHosts.proxyOffHelp":

@@ -7361,7 +7361,19 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Dönüştürme bu dosyanın kapsayıcısını okuyamaz.",
   "transcoding.job.reason.nothingToChange":
-    "Profil videoyu ve tüm ses parçalarını kopyalıyor ve dosya zaten Matroska, bu yüzden dönüştürme hiçbir şeyi değiştirmez.",
+    "Bu, yalnızca Blu-ray diskleri kopyalayan bir Remux profilidir. Bir medya dosyasını olduğu gibi bırakır.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Uzman video argümanları, dönüştürmenin çalıştırdığı bir kodlayıcı belirtmiyor. -c:v ile bir AV1 veya HEVC kodlayıcısı belirtin.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Uzman video argümanları {{encoder}} kodlayıcısını belirtiyor; dönüştürme bunu çalıştırmaz. -c:v ile bir AV1 veya HEVC kodlayıcısı belirtin.",
+  "transcoding.job.reason.expertArgumentsRefused":
+    "Profilin uzman argümanları kodlamanın dışına taşıyor ya da okunamıyor. Bunları dönüştürme profilinde düzeltin.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Uzman video kodlaması dosyanın süresine ihtiyaç duyar ve analiz bunu vermedi. Dosyayı yeniden analiz edin.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Uzman kodlama Matroska içinde AV1 veya HEVC video üretmedi, bu yüzden kitaplığa eklenmedi. Orijinal korundu.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Uzman kodlama {{container}} içinde {{codec}} üretti, Matroska içinde AV1 veya HEVC video değil, bu yüzden kitaplığa eklenmedi. Orijinal korundu.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
     "Dosyada ekler var ve dönüştürmenin bunları bu kapsayıcıdan taşıma yolu yok.",
   "transcoding.job.reason.settingUnsupported":
@@ -15259,25 +15271,90 @@ const tr: LocaleDictionary = {
     "Dönüştürme yalnızca bu pencerelerin içinde, bu kurulumun yerel saatiyle çalışır.",
   "transcoding.settings.windowEnd": "Bitiş",
   "transcoding.settings.windowHelp":
-    "Bitişi başlangıcından sonra olmayan bir pencere gece yarısını geçer; aynı başlangıç ve bitiş tüm gün anlamına gelir.",
+    "Bitişi başlangıcından sonra olmayan bir pencere gece yarısını geçer; aynı başlangıç ve bitiş, başlangıçtan itibaren tam 24 saat anlamına gelir.",
   "transcoding.settings.windowStart": "Başlangıç",
+  "transcoding.settings.windowStartFor": "{{number}}. pencerenin başlangıcı",
+  "transcoding.settings.windowEndFor": "{{number}}. pencerenin bitişi",
+  "transcoding.detailsFor": "{{name}} ayrıntıları",
   "transcoding.profile.audio": "Ses",
   "transcoding.profile.audioCopied": "Ses değiştirilmeden kopyalanır.",
   "transcoding.profile.deleteHelp":
     "Dönüştürme profili silinir. Bu geri alınamaz.",
   "transcoding.profile.deleteTitle": "Silinsin mi: {{name}}?",
-  "transcoding.profile.edit": "Düzenle",
   "transcoding.profile.empty": "Henüz dönüştürme profili yok.",
-  "transcoding.profile.intro":
-    "Dönüştürme profili bir dosyanın nasıl dönüştürüleceğini belirtir. Kullanmak için bir kalite profilinde birini seçin.",
-  "transcoding.profile.mkvNote": "Kodlamalar MKV dosyası olarak yazılır.",
   "transcoding.profile.new": "Yeni profil",
-  "transcoding.profile.notWholeNumber": "{{field}} bir tam sayı olmalıdır.",
   "transcoding.profile.saved": "Dönüştürme profili kaydedildi.",
-  "transcoding.profile.remux":
-    "Remux: video ve ses değiştirilmeden bir Matroska dosyasına kopyalanır. Hiçbir şey yeniden kodlanmaz.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video değiştirilmeden kopyalanır.",
+  "transcoding.profile.title": "Dönüştürme profilleri",
+  "transcoding.profile.editTitle": "Dönüştürme profilini düzenle",
+  "transcoding.profile.usedBy": "Kullanan",
+  "transcoding.profile.rules": "Kurallar:",
+  "transcoding.profile.notUsed": "Kullanılmıyor",
+  "transcoding.profile.copiedUnchanged": "Değiştirilmeden kopyalanır",
+  "transcoding.profile.customArguments": "Özel argümanlar",
+  "transcoding.profile.qualityValue": "Kalite {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Video ve ses kapalı, bu yüzden bu profil hiçbir şeyi değiştirmez. Bir diski değiştirmeden kopyalamak için Remux'u seçin.",
+  "transcoding.profile.kind.ENCODE": "Kodla",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Videoyu, sesi ya da ikisini yeniden kodla.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Bir Blu-ray diski tek bir MKV dosyasına kopyala. Hiçbir şey yeniden kodlanmaz ve diğer dosyalara dokunulmaz.",
+  "transcoding.profile.videoOffHelp":
+    "Kapalıyken video değiştirilmeden kopyalanır.",
+  "transcoding.profile.audioOffHelp":
+    "Kapalıyken her ses parçası değiştirilmeden kopyalanır.",
+  "transcoding.profile.appliesTo": "Uygulandığı yer",
+  "transcoding.profile.blurayDiscs": "Blu-ray diskler",
+  "transcoding.profile.remuxDiscs": "Tek bir MKV'ye kopyalanır",
+  "transcoding.profile.otherFiles": "Diğer her dosya",
+  "transcoding.profile.otherFilesLeft": "Olduğu gibi bırakılır",
+  "transcoding.profile.discFirst": "Önce",
+  "transcoding.profile.discFirstValue": "Ana başlık tek bir MKV'ye kopyalanır",
+  "transcoding.profile.discThen": "Sonra",
+  "transcoding.profile.discThenEncode": "Yukarıdaki ayarlarla kodlanır",
+  "transcoding.profile.discThenRemux":
+    "Kopyalandığı gibi, özgün kodeğinde tutulur",
+  "transcoding.profile.discAlwaysKept": "Her zaman korunur",
+  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD ve DTS-HD",
+  "transcoding.profile.discLpcm": "LPCM ses",
+  "transcoding.profile.discLpcmValue": "FLAC olarak saklanır",
+  "transcoding.field.output": "Çıktı",
+  "transcoding.hardware.setByArguments": "Video argümanları belirler",
+  "transcoding.help.hardware":
+    "GPU'yu tercih et bir GPU'da, hiçbir GPU işi alamadığında ise CPU'da kodlar. GPU gerektir yalnızca bir GPU'da kodlar.",
+  "transcoding.expert.videoArguments": "Video argümanları",
+  "transcoding.expert.audioArguments": "Ses argümanları",
+  "transcoding.expert.commandLine": "Komut satırı",
+  "transcoding.expert.test": "Test et",
+  "transcoding.expert.testMachine": "Şurada test et",
+  "transcoding.expert.scryerFfmpeg": "Scryer'ın ffmpeg'i",
+  "transcoding.expert.noTestMachine":
+    "Test edilecek makine yok. Scryer'ın ffmpeg'ini açın, bir SSH ana makinesi ekleyin ya da bir çalışan bağlayın.",
+  "transcoding.expert.testPassed":
+    "{{machine}} üzerinde başarılı: {{seconds}} saniyede {{frames}} kare",
+  "transcoding.expert.testFailed": "{{machine}} üzerinde başarısız",
+  "transcoding.refusal.testNothingToTest":
+    "Test etmek için video veya ses argümanları ekleyin.",
+  "transcoding.refusal.testMachineKindNotSupported":
+    "Testler şimdilik yalnızca uzak çalışanlarda çalışır.",
+  "transcoding.refusal.testMachineNotFound": "Bu çalışan artık yok.",
+  "transcoding.refusal.testMachineNotConnected": "Bu çalışan bağlı değil.",
+  "transcoding.refusal.testMachineTooOld":
+    "Bu çalışanın sürümü test çalıştıramıyor. Argümanları test etmek için güncelleyin.",
+  "transcoding.refusal.testMachineBusy":
+    "Bu makine bir dönüştürme işi çalıştırıyor. İş bitince yeniden deneyin.",
+  "transcoding.refusal.testMachineTesting":
+    "Bu makine zaten bir test çalıştırıyor.",
+  "transcoding.refusal.testConnectionLost":
+    "Çalışanın bağlantısı test bitmeden kesildi.",
+  "transcoding.refusal.testNoAnswer":
+    "Çalışan testin nasıl bittiğini bildirmedi.",
+  "transcoding.refusal.testMachineUnable":
+    "Çalışan testi çalıştıramadı: ffmpeg'i veya çalışma klasörü kullanılamıyor.",
+  "transcoding.refusal.testTimedOut": "Test süre sınırı içinde bitmedi.",
   "transcoding.qualityProfile.help":
     "Bu kalite profilinin getirdiği dosyaları bir dönüştürme profiliyle dönüştürün.",
   "transcoding.qualityProfile.noProfiles":
@@ -15422,8 +15499,6 @@ const tr: LocaleDictionary = {
   "transcoding.field.channels": "Kanallar",
   "transcoding.field.effort": "Efor",
   "transcoding.field.encoder": "Kodlayıcı",
-  "transcoding.field.ffmpegAudio": "ffmpeg ses ayarları",
-  "transcoding.field.ffmpegVideo": "ffmpeg video ayarları",
   "transcoding.field.format": "Biçim",
   "transcoding.field.hardware": "Donanım",
   "transcoding.field.byContent": "Kodlayıcı ayarlarını içerik türüne göre seç",
@@ -15439,14 +15514,11 @@ const tr: LocaleDictionary = {
     "Daha fazla efor aynı kalitede daha küçük bir dosya oluşturur ve daha uzun sürer.",
   "transcoding.help.byContent":
     "Scryer anime ve animasyonu canlı çekimden ayırır ve o tür görüntü için kodlayıcının kendi ince ayarını ekler. Kalite, hız denetimi ve kodlama hızı ayarlandığı gibi kalır.",
-  "transcoding.help.expertBlank":
-    "Kodlayıcının varsayılanını kullanmak için bir alanı boş bırakın.",
   "transcoding.help.qualityScale": "10 en yüksek kalite ve en büyük dosyadır.",
-  "transcoding.help.audioOpus": "Ses Opus olarak kodlanır.",
   "transcoding.help.resolution":
     "Kaynakla aynı seçeneği özgün kare boyutunu korur.",
   "transcoding.help.simpleVideo":
-    "Basit düzeyde HDR otomatik işlenir ve bit derinliğini, eforu ve donanımı Scryer seçer.",
+    "Basit düzeyde HDR otomatik işlenir; bit derinliğini ve eforu Scryer seçer.",
   "transcoding.encoder.REMOTE_WORKER": "Uzak çalışan",
   "transcoding.encoder.IN_SCRYER": "Scryer içinde",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15459,9 +15531,8 @@ const tr: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Bir kalite ön ayarı seçin; gerisini Scryer seçer.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Kaliteyi 1 ile 10 arasında ayarlayın; HDR, bit derinliği, efor ve donanımı seçin.",
-  "transcoding.levelHelp.EXPERT":
-    "Orta düzeydeki her şey, ayrıca kodlayıcının kendi ayarları.",
+    "Kaliteyi 1 ile 10 arasında ayarlayın; HDR, bit derinliği ve eforu seçin.",
+  "transcoding.levelHelp.EXPERT": "ffmpeg argümanlarını kendiniz yazın.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Kaynakla aynı",
@@ -15483,8 +15554,38 @@ const tr: LocaleDictionary = {
   "transcoding.effort.NORMAL": "Normal",
   "transcoding.effort.FAST": "Hızlı (daha büyük dosya)",
   "transcoding.hardware.PREFER_GPU": "GPU'yu tercih et",
-  "transcoding.hardware.GPU_ONLY": "Yalnızca GPU",
+  "transcoding.hardware.GPU_ONLY": "GPU gerektir",
   "transcoding.hardware.CPU_ONLY": "Yalnızca CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Ses parçaları {{format}} olarak kodlanır.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Özgün ses parçaları korunur ve {{format}} biçiminde bir stereo parça eklenir.",
+  "transcoding.expert.argumentsBlank":
+    "Bu, bağımsız değişken olmadan açık. ffmpeg bağımsız değişkenlerini girin veya kapatın.",
+  "transcoding.expert.needsPermission":
+    "Uzman için {{permission}} izni gerekir.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Kodlayıcıyı -c:v ile, filtreleri -vf ile belirtin. -vcodec veya -filter:v gibi diğer yazımlar reddedilir.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Kodlayıcıyı -c:a ile, filtreleri -af ile belirtin. -acodec veya -filter:a gibi diğer yazımlar reddedilir.",
+  "transcoding.profile.confirmDiscardTitle":
+    "Bu profildeki değişiklikler atılsın mı?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Bu profilde kaydedilmemiş değişiklikleriniz kaybolacak.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU kodlayıcıları Dolby Vision yazamaz, bu yüzden GPU gerektir seçiliyken Dolby Vision içeren bir medya dosyası reddedilir.",
+  "transcoding.gpu.byContentOnCpu":
+    "Yalnızca kodlama CPU'da, SVT-AV1 ya da x265 ile yapıldığında geçerlidir.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8 bit çıktıyı yalnızca CPU'da kodlama üretir, bu yüzden 8 bitten derin bir kaynak CPU'da kodlanır.",
+  "transcoding.gpu.eightBitRefused":
+    "8 bit çıktıyı yalnızca CPU'da kodlama üretir, bu yüzden GPU gerektir seçiliyken 8 bitten derin bir kaynak reddedilir.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU kodlayıcıları Dolby Vision yazamaz, bu yüzden Dolby Vision içeren bir medya dosyası CPU'da kodlanır.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU kodlayıcıları Dolby Vision yazamaz, bu yüzden GPU gerektir seçiliyken Dolby Vision içeren bir medya dosyası reddedilir. HDR'yi koru, Dolby Vision'ı at seçeneği onu GPU'da kodlar.",
+  "transcoding.gpu.effortNvencOnly":
+    "GPU'da eforu yalnızca NVIDIA kodlayıcıları kullanır.",
   "transcoding.audioAction.CONVERT_EVERY_TRACK": "Her parçayı dönüştür",
   "transcoding.audioAction.ADD_STEREO_TRACK": "Bir stereo parça ekle",
   "transcoding.audioFormat.OPUS": "Opus",
@@ -15499,39 +15600,61 @@ const tr: LocaleDictionary = {
     "Özgün ve tercih edilen diller",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psikogörsel",
-  "transcoding.expert.encoder": "Kodlayıcı",
-  "transcoding.expert.crf": "CRF (sabit kalite)",
-  "transcoding.expert.preset": "Ön ayar",
   "transcoding.expert.filmGrain": "Film greni",
   "transcoding.expert.tune": "İnce ayar",
-  "transcoding.expert.keyframeInterval": "Anahtar kare aralığı",
-  "transcoding.expert.pixelFormat": "Piksel biçimi",
-  "transcoding.expert.toneMap": "Ton eşleme",
-  "transcoding.expert.scaler": "Ölçekleyici",
-  "transcoding.expert.encoderParams": "Kodlayıcı parametreleri",
-  "transcoding.expert.extraArgs": "Ek ffmpeg argümanları",
-  "transcoding.expert.maxBitrateKbps": "En yüksek bit hızı (kbps)",
-  "transcoding.expert.bufferKbits": "Hız arabelleği (kbit)",
-  "transcoding.expert.deinterlace": "Taramasızlaştırma",
-  "transcoding.expert.bitrateKbps": "Bit hızı (kbps)",
-  "transcoding.expert.vbr": "VBR modu",
-  "transcoding.expert.frameDuration": "Kare süresi",
-  "transcoding.expert.application": "Uygulama",
-  "transcoding.expert.downmix": "Kanal azaltma",
-  "transcoding.expert.loudness": "Ses yüksekliği",
-  "transcoding.expert.trackRule": "Parça kuralı",
   "transcoding.expert.speed": "Hız",
   "transcoding.expert.quantizer": "Nicemleyici",
   "transcoding.expert.tiles": "Döşemeler",
   "transcoding.expert.minKeyframeInterval": "En kısa anahtar kare aralığı",
   "transcoding.expert.maxKeyframeInterval": "En uzun anahtar kare aralığı",
   "transcoding.expert.lowLatency": "Düşük gecikme",
-  "transcoding.expert.encoderDefault": "Kodlayıcı varsayılanı",
   "transcoding.refusal.audioBitrateNotOffered": "Bu ses bit hızı sunulmuyor.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
     "Bu uzman ayarları diğer kodlayıcıya ait.",
   "transcoding.refusal.expertValueInvalid":
     "{{field}} izin verilmeyen bir değere sahip.",
+  "transcoding.refusal.expertArguments":
+    "Bu ffmpeg bağımsız değişkenleri bu profile uymuyor. Profilin kodlayıcısını belirttiklerinden emin olun.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Bağımsız değişkenler {{argument}} belirtiyor; bu, bu profilin kodlayıcısı değil. Profilin kodlayıcısını -c:v ile belirtin.",
+  "transcoding.refusal.expertText":
+    "ffmpeg bağımsız değişkenleri okunamıyor. Tüm tırnakları kapatın ve ters eğik çizgiyle bitirmeyin.",
+  "transcoding.refusal.expertTextNamed":
+    "ffmpeg bağımsız değişkenleri {{argument}} konumunda okunamıyor. Tüm tırnakları kapatın ve ters eğik çizgiyle bitirmeyin.",
+  "transcoding.refusal.expertTooLong":
+    "ffmpeg bağımsız değişkenleri çok uzun. Kısaltın.",
+  "transcoding.refusal.expertTooLongNamed":
+    "{{argument}} ile başlayan bağımsız değişken çok uzun. Kısaltın.",
+  "transcoding.refusal.expertWord":
+    "Fazla sözcüğü kaldırın. Çıktıyı Scryer kendisi yazdığı için her sözcük bir seçenek ya da onun değeri olmalıdır.",
+  "transcoding.refusal.expertWordNamed":
+    "{{argument}} öğesini kaldırın. Çıktıyı Scryer kendisi yazdığı için her sözcük bir seçenek ya da onun değeri olmalıdır.",
+  "transcoding.refusal.expertOption":
+    "Scryer'ın kendisinin ayarladığı ya da kodlamanın dışına uzanan seçeneği kaldırın.",
+  "transcoding.refusal.expertOptionNamed":
+    "{{argument}} öğesini kaldırın. Bunu Scryer kendisi ayarlar ya da kodlamanın dışına uzanır.",
+  "transcoding.refusal.expertNoValue":
+    "Bir seçeneğin değeri yok. Bir değer verin ya da seçeneği kaldırın.",
+  "transcoding.refusal.expertNoValueNamed":
+    "{{argument}} için bir değer verin ya da seçeneği kaldırın.",
+  "transcoding.refusal.expertSpelling":
+    "Kodlayıcıyı -c:v veya -c:a ile, filtreleri -vf veya -af ile belirtin.",
+  "transcoding.refusal.expertSpellingNamed":
+    "{{argument}} öğesini kabul edilen biçimde yazın: video için -c:v ve -vf, ses için -c:a ve -af.",
+  "transcoding.refusal.expertSpellingAs": "Bunu {{accepted}} olarak yazın.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "{{argument}} yerine {{accepted}} yazın.",
+  "transcoding.refusal.expertFilters":
+    "Filtreleri virgülle ayırarak tek bir filtre zinciri kullanın.",
+  "transcoding.refusal.expertFiltersNamed":
+    "İkinci {{argument}} öğesini kaldırın. Filtreleri virgülle ayırarak tek bir filtre zinciri kullanın.",
+  "transcoding.refusal.expertStreams":
+    "Ses bağımsız değişkenlerindeki meta veri seçenekleri, -metadata:s:a gibi ses akışlarını belirtmelidir.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}}, -metadata:s:a gibi ses akışlarını belirtmelidir.",
+  "transcoding.refusal.expertEncoder": "Video kodlayıcısını -c:v ile belirtin.",
+  "transcoding.refusal.expertEncoderNamed":
+    "{{argument}} yerine bir kodlayıcı yazın. Akışı olduğu gibi tutmak için bağımsız değişkenleri boş bırakın.",
   "transcoding.refusal.formatNotOffered":
     "Bu biçim bu kodlayıcı için sunulmuyor.",
   "transcoding.refusal.hardwareNotOffered":
@@ -15548,10 +15671,6 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotFound": "Bu kalite profili artık yok.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Bu kalite profili için bir dönüştürme profili seçmeden önce onu kaydedin.",
-  "transcoding.refusal.bufferWithoutRateCap":
-    "Hız arabelleği bir en yüksek bit hızı gerektirir.",
-  "transcoding.refusal.rateCapNotHonoured":
-    "Kodlayıcı bu en yüksek bit hızını koruyamaz. x265, libaom-av1 ve NVENC bunu bir arabellekle korur; SVT-AV1 yalnızca arabellek olmadan korur.",
   "transcoding.refusal.encoderNotAvailableOnHost":
     "Bu makine dönüştürme yapmak için çok küçük. Başka bir makinede çalışan bir kodlayıcı seçin.",
   "transcoding.refusal.originalNotChosen":
@@ -15560,6 +15679,10 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} henüz hiçbir dönüştürme tarafından uygulanamıyor. Başka bir değer seçin veya alanı boşaltın.",
   "transcoding.refusal.settingRequired": "{{field}} gereklidir.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}}, Remux profili için geçerli değil.",
+  "transcoding.refusal.nothingToEncode":
+    "Bu profil hiçbir şeyi dönüştürmüyor. Videoyu, sesi ya da ikisini birden açın.",
   "transcoding.refusal.tooManyWindows":
     "Bir zamanlama en fazla {{max}} pencere içerebilir.",
   "transcoding.refusal.unnamedSetting": "Bir ayar",
@@ -15603,8 +15726,8 @@ const tr: LocaleDictionary = {
     "Bağlamak için bu kayıt dizesini çalışana verin. Scryer'ın bağlantı adresini, anahtarının parmak izini ve bir belirteci taşır. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
   "transcoding.workers.linkNotListening":
     "Çalışan bağlantısı dinlemiyor, bu yüzden yalnızca belirteç gösteriliyor. Kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_BIND ve SCRYER_TRANSCODE_LINK_ADDRESS değerlerini ayarlayıp Scryer'ı yeniden başlatın.",
-  "transcoding.workers.connected": "Bağlı",
   "transcoding.workers.disconnected": "Bağlı değil",
+  "transcoding.workers.holdsJob": "Bir işi tutuyor",
   "transcoding.workers.tokenExpires": "Belirtecin sona ermesi: {{time}}",
   "transcoding.workers.lastSeen": "Son görülme: {{time}}",
   "transcoding.workers.busy": "Kodluyor",
@@ -15635,7 +15758,6 @@ const tr: LocaleDictionary = {
   "transcoding.workers.scratch": "Geçici alan",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} boş / {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
-  "transcoding.workers.ffmpegFound": "Bulundu",
   "transcoding.workers.ffmpegNotFound": "Bulunamadı",
   "transcoding.workers.ffmpegNoRelease": "Sürüm numarası yok",
   "transcoding.workers.ffmpegSource.BUNDLED": "Çalışanla birlikte gelen",
@@ -15645,7 +15767,6 @@ const tr: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.UNKNOWN": "Kaynak bilinmiyor",
   "transcoding.workers.encoders": "Kodlayıcılar",
   "transcoding.workers.hardwareEncoders": "Donanım kodlayıcıları",
-  "transcoding.workers.standing.current": "Güncel",
   "transcoding.workers.standing.behind": "Güncelleme var: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Güncelleme var",
   "transcoding.workers.standing.refused":
@@ -15916,13 +16037,16 @@ const tr: LocaleDictionary = {
     "Scryer'ın ffmpeg çalıştırmak için bir SSH tüneli proksisi üzerinden eriştiği makine. Her ana makine, bir çalışan gibi, aynı anda bir kodlama çalıştırır.",
   "transcoding.sshHosts.add": "SSH ana makinesi ekle",
   "transcoding.sshHosts.edit": "SSH ana makinesini düzenle",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Bu SSH ana makinesindeki değişiklikler atılsın mı?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Bu SSH ana makinesindeki kaydedilmemiş değişiklikleriniz kaybolacak.",
   "transcoding.sshHosts.empty": "Eklenmiş SSH ana makinesi yok.",
   "transcoding.sshHosts.noProxies":
     "Bir SSH ana makinesine bir SSH tüneli proksisi üzerinden erişilir ve henüz hiçbiri ayarlanmadı.",
   "transcoding.sshHosts.openProxies": "Proksileri ayarla",
   "transcoding.sshHosts.enabledFor": "Etkin: {{name}}",
-  "transcoding.sshHosts.through": "Proksi: {{proxy}}",
-  "transcoding.sshHosts.proxyMissing": "artık var olmayan bir proksi",
+  "transcoding.sshHosts.proxyRemoved": "Proksi kaldırıldı",
   "transcoding.sshHosts.proxyMissingHelp":
     "Bu ana makinenin kullandığı proksi artık yok. Ana makineyi düzenleyip başka bir tane seçin.",
   "transcoding.sshHosts.proxyOffHelp":
