@@ -34,6 +34,8 @@ mod bulk_end;
 mod destination_start;
 mod fix_level;
 mod imported;
+mod output_check;
+mod picture_rescan;
 mod placement_wait;
 mod resume;
 mod retry;
@@ -351,6 +353,9 @@ struct ProofWanted {
     job_id: String,
     worker_id: String,
     source_path: String,
+    /// The job's plan waits on a re-read of its source's pictures: that,
+    /// not a proof, is taken.
+    pictures: bool,
 }
 
 impl TranscodeQueue {
@@ -1684,7 +1689,7 @@ impl AppUseCase {
         origin: TranscodeJobOrigin,
     ) -> AppResult<TranscodeJob> {
         self.ensure_transcoding_allowed()?;
-        let file = self
+        let mut file = self
             .services
             .library
             .media_files
@@ -1750,17 +1755,32 @@ impl AppUseCase {
         }
         // A file made from another is planned with what its source had, so a
         // stereo track an earlier encode added is not added again.
-        let produced_from = file
-            .source
-            .as_deref()
-            .and_then(|source| source.analysis.as_ref())
-            .map(|analysis| &analysis.details);
-        let mut plan = plan::compose_from(
-            &profile,
-            &file.analysis_details,
-            produced_from,
-            &keep_languages,
-        )?;
+        let compose = |file: &crate::TitleMediaFile| {
+            let produced_from = file
+                .source
+                .as_deref()
+                .and_then(|source| source.analysis.as_ref())
+                .map(|analysis| &analysis.details);
+            plan::compose_from(
+                &profile,
+                &file.analysis_details,
+                produced_from,
+                &keep_languages,
+            )
+        };
+        // An analysis from before the picture scan is read again once.
+        let mut plan = match compose(&file) {
+            Err(error) if error.validation_reason() == Some(refusal::SOURCE_SCAN_UNKNOWN) => {
+                match self.read_pictures_again(&file).await? {
+                    Some(read) => {
+                        file = read;
+                        compose(&file)?
+                    }
+                    None => return Err(error),
+                }
+            }
+            planned => planned?,
+        };
         plan.content = content;
         let job = new_transcode_job(&file, facet, &profile, plan, &origin, Utc::now());
         if let Some(taken) = super::place::destination_taken_before_encode(
@@ -2284,7 +2304,14 @@ impl AppUseCase {
                 .as_deref()
                 .and_then(|source| source.analysis.as_ref())
                 .map(|analysis| &analysis.details);
-            match plan::compose_from(profile, &file.analysis_details, produced_from, languages) {
+            // A file whose pictures need a re-read is read when its job is
+            // about to start, not here.
+            match plan::compose_scan_later(
+                profile,
+                &file.analysis_details,
+                produced_from,
+                languages,
+            ) {
                 Ok(mut plan) => {
                     plan.content = known.map(|(_, classification)| classification.clone());
                     let facet = known.map(|(facet, _)| facet.clone());
@@ -3404,7 +3431,11 @@ impl AppUseCase {
             }
             // Each pair is read once, so the rounds end.
             for wanted in wanted {
-                self.prepare_transcode_proof(wanted).await;
+                if wanted.pictures {
+                    self.settle_transcode_picture_scan(&wanted.job_id).await;
+                } else {
+                    self.prepare_transcode_proof(wanted).await;
+                }
             }
             // Each job's destination is checked once before its first start.
             self.check_destinations_for_first_start(destinations).await;
@@ -3755,11 +3786,13 @@ impl AppUseCase {
                 // and taken together with the lock released, so a start does
                 // not wait one pass per read.
                 let mut pending = false;
-                if needs_proof(&queue, &job, &worker_id) {
+                let pictures = job.plan.scan_pending.is_some();
+                if pictures || needs_proof(&queue, &job, &worker_id) {
                     wanted.push(ProofWanted {
                         job_id: job.id.clone(),
                         worker_id: worker_id.clone(),
                         source_path: job.source_path.clone(),
+                        pictures,
                     });
                     pending = true;
                 }
@@ -3949,6 +3982,7 @@ impl AppUseCase {
                 job_id,
                 worker_id,
                 source_path,
+                ..
             } = wanted;
             let mappings = match self
                 .transcode_storage_mappings_for(&executor_ref(&worker_id))
@@ -4377,6 +4411,7 @@ impl AppUseCase {
                     job_id: job.id.clone(),
                     worker_id: worker_id.to_string(),
                     source_path: job.source_path.clone(),
+                    pictures: false,
                 })
             })
         };
@@ -5383,6 +5418,7 @@ impl AppUseCase {
             let mut job = job;
             job.output_path = Some(output_text);
             let request = AssemblyRequest {
+                check: output_check::assembly_check(&job),
                 job_id: job.id.clone(),
                 video_segments: segments,
                 metadata: (side.is_empty() && job.plan.join_reads_source_metadata()).then(|| {
@@ -5422,6 +5458,19 @@ impl AppUseCase {
         };
         match result {
             Ok(file) => {
+                if let Some(facts) = output_check::output_mismatch(&job, &file) {
+                    return self
+                        .end_transcode_job(
+                            &mut state,
+                            job_id,
+                            TranscodeJobState::Failed,
+                            Some(refusal::OUTPUT_TRACK_MISMATCH),
+                            facts,
+                            None,
+                            "the joined file's tracks do not match the source",
+                        )
+                        .await;
+                }
                 // Still open: the joined file is verified and placed next.
                 // Its digest is stored before any piece is deleted, so a stop
                 // between the two leaves a job with its output recorded.

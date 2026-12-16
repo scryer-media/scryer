@@ -256,6 +256,7 @@ mod append;
 mod digest;
 mod dovi;
 mod ebml;
+mod edges;
 mod error;
 mod job;
 mod join;
@@ -286,6 +287,7 @@ pub use append::{
     SeamGap, append_all, append_all_layered, piece_tracks, scan_pgs_track,
 };
 pub use digest::{DecodeFailure, PayloadEncoding, TrackDigest, UndecodableFrame};
+pub use edges::{EdgeLimits, FileTrack, RangeSource, TrackEdges, file_tracks, mp4_edges, track_edges};
 pub use error::{
     DvLayerMalformation, DvLayerMismatch, InputRef, JoinError, Malformation, PlanFault,
     RecordFault, TrackMismatch, reasons,

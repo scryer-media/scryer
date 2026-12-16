@@ -14,6 +14,9 @@ use std::path::PathBuf;
 use async_trait::async_trait;
 use scryer_application::disk::{Disk, Open};
 use scryer_application::transcoding::jobs::disc::{DiscRemux, DiscTrackKind};
+use scryer_application::transcoding::jobs::output_check::{
+    EdgeFormat, OutputTrackTiming, SourceEdges, Verdict,
+};
 use scryer_application::transcoding::jobs::pass_spec::remux_track_outputs;
 use scryer_application::transcoding::jobs::resume::{
     CutSideEnds, PieceReadFailure, SegmentTimes, TrackMark,
@@ -30,9 +33,10 @@ use scryer_matroska_join::reasons::{
     TRANSCODE_JOIN_INPUT_UNREADABLE, TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
 };
 use scryer_matroska_join::{
-    AppendPlan, Appender, Boundary, ChapterMark, Connection, DolbyVisionLayers, InputSource,
-    JoinError, JoinJob, JoinLimits, MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece,
-    Ticks45k, TrackContinuation, join_without_digests, piece_tracks, segment_span, side_piece_ends,
+    AppendPlan, Appender, Boundary, ChapterMark, Connection, DolbyVisionLayers, EdgeLimits,
+    InputSource, JoinError, JoinJob, JoinLimits, JoinReport, MetadataInput, OutputTrack, PlayItem,
+    RangeSource, SeamTolerance, SidePiece, Ticks45k, TrackContinuation, join_without_digests,
+    piece_tracks, segment_span, side_piece_ends,
 };
 
 /// The codec of the AC-3 core a TrueHD track's copy writes after it.
@@ -481,6 +485,24 @@ fn io_failure(code: &str, what: &str, error: &io::Error) -> AssemblyFailure {
     }
 }
 
+/// Each joined track's packets and first and last timestamps, in ns.
+fn track_timing(report: &JoinReport<()>) -> Vec<OutputTrackTiming> {
+    let scale = i64::try_from(report.timestamp_scale).unwrap_or(i64::MAX);
+    report
+        .tracks
+        .iter()
+        .map(|track| OutputTrackTiming {
+            packets: track.packets,
+            first_ns: track
+                .first_timestamp
+                .map(|ticks| ticks.saturating_mul(scale)),
+            last_ns: track
+                .last_timestamp
+                .map(|ticks| ticks.saturating_mul(scale)),
+        })
+        .collect()
+}
+
 fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
     // `create_new`: the output must not exist, so nothing else is replaced.
     // Read back through the same handle for its digest.
@@ -494,6 +516,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             )
         })?;
     let mut sink = BufWriter::with_capacity(IO_BUFFER, file);
+    let mut tracks = None;
     let whole = |side: &scryer_application::transcoding::jobs::AssemblySide| {
         side.tracks
             .iter()
@@ -566,10 +589,11 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             }),
             limits: JoinLimits::default(),
         };
-        join_without_digests(&job, &mut sink).map_err(|error| AssemblyFailure {
+        let report = join_without_digests(&job, &mut sink).map_err(|error| AssemblyFailure {
             code: Some(error.reason().to_string()),
             detail: error.to_string(),
         })?;
+        tracks = Some(track_timing(&report));
     }
     let mut file = sink.into_inner().map_err(|error| {
         io_failure(
@@ -594,13 +618,151 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             &error,
         )
     })?;
-    digest(file).map_err(|error| {
+    let mut joined = if tracks.is_some() {
+        digest(file)
+    } else {
+        // The side stream was copied whole: its tracks are read in the
+        // same pass as its digest.
+        digest_reading_tracks(file).map(|(mut joined, read)| {
+            tracks = read;
+            joined.tracks = None;
+            joined
+        })
+    }
+    .map_err(|error| {
         io_failure(
             TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
             "reading the joined file",
             &error,
         )
+    })?;
+    if let (Some(check), Some(read)) = (&request.check, &tracks)
+        && check.check.verify(read, None) == Verdict::NeedsSource
+    {
+        joined.source_edges = check.check.timing.edge_format.and_then(|format| {
+            source_edges(&check.source, format, &check.check.timing.track_numbers)
+        });
+    }
+    joined.tracks = tracks;
+    Ok(joined)
+}
+
+/// The source's track edges from its head and tail, by source stream, in
+/// ns; `None` when the source cannot be read.
+fn source_edges(
+    source: &std::path::Path,
+    format: EdgeFormat,
+    track_numbers: &std::collections::BTreeMap<u32, u64>,
+) -> Option<SourceEdges> {
+    let numbers: Vec<u64> = track_numbers.values().copied().collect();
+    let edges = match format {
+        EdgeFormat::Matroska => scryer_matroska_join::track_edges(
+            &DiskRange::new(source)?,
+            &numbers,
+            &JoinLimits::default(),
+            &EdgeLimits::default(),
+        ),
+        EdgeFormat::Mp4 => {
+            let file = Disk::process().open_blocking(source, Open::read()).ok()?;
+            scryer_matroska_join::mp4_edges(
+                BufReader::with_capacity(IO_BUFFER, file),
+                &numbers,
+                &JoinLimits::default(),
+            )
+        }
+    }
+    .ok()?;
+    let scale = i64::try_from(edges.timestamp_scale).unwrap_or(i64::MAX);
+    let by_stream = |of: &std::collections::BTreeMap<u64, i64>| {
+        track_numbers
+            .iter()
+            .filter_map(|(stream, number)| Some((*stream, of.get(number)?.saturating_mul(scale))))
+            .collect()
+    };
+    Some(SourceEdges {
+        first_ns: by_stream(&edges.first),
+        first_key_ns: by_stream(&edges.first_key),
+        last_ns: by_stream(&edges.last),
     })
+}
+
+/// A source read from any offset through the disk service.
+struct DiskRange<'a> {
+    path: &'a std::path::Path,
+    length: u64,
+}
+
+impl<'a> DiskRange<'a> {
+    fn new(path: &'a std::path::Path) -> Option<Self> {
+        let file = Disk::process().open_blocking(path, Open::read()).ok()?;
+        let length = file.metadata().ok()?.len();
+        Some(Self { path, length })
+    }
+}
+
+impl RangeSource for DiskRange<'_> {
+    fn length(&self) -> u64 {
+        self.length
+    }
+    fn open_at(&self, offset: u64) -> io::Result<Box<dyn Read + '_>> {
+        let mut file = Disk::process().open_blocking(self.path, Open::read())?;
+        file.seek(io::SeekFrom::Start(offset))?;
+        Ok(Box::new(BufReader::with_capacity(IO_BUFFER, file)))
+    }
+}
+
+/// Reads a hashing reader's bytes through to its hasher.
+struct Hashing<R> {
+    inner: R,
+    hasher: blake3::Hasher,
+    size: u64,
+}
+
+impl<R: Read> Read for Hashing<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let read = self.inner.read(buf)?;
+        self.hasher.update(&buf[..read]);
+        self.size += read as u64;
+        Ok(read)
+    }
+}
+
+/// [`digest`], reading the file's tracks from the same bytes. A file whose
+/// tracks cannot be read gives no tracks; the digest still covers it all.
+fn digest_reading_tracks(
+    file: File,
+) -> io::Result<(AssembledFile, Option<Vec<OutputTrackTiming>>)> {
+    let mut hashing = Hashing {
+        inner: BufReader::with_capacity(1 << 20, file),
+        hasher: blake3::Hasher::new(),
+        size: 0,
+    };
+    let read = scryer_matroska_join::file_tracks(&mut hashing, &JoinLimits::default()).ok();
+    io::copy(&mut hashing, &mut io::sink())?;
+    let tracks = read.map(|(scale, tracks)| {
+        let scale = i64::try_from(scale).unwrap_or(i64::MAX);
+        tracks
+            .iter()
+            .map(|track| OutputTrackTiming {
+                packets: track.packets,
+                first_ns: track
+                    .first_timestamp
+                    .map(|ticks| ticks.saturating_mul(scale)),
+                last_ns: track
+                    .last_timestamp
+                    .map(|ticks| ticks.saturating_mul(scale)),
+            })
+            .collect()
+    });
+    Ok((
+        AssembledFile {
+            size: hashing.size,
+            blake3: hashing.hasher.finalize().to_hex().to_string(),
+            tracks: None,
+            source_edges: None,
+        },
+        tracks,
+    ))
 }
 
 fn digest(file: File) -> io::Result<AssembledFile> {
@@ -619,6 +781,8 @@ fn digest(file: File) -> io::Result<AssembledFile> {
     Ok(AssembledFile {
         size,
         blake3: hasher.finalize().to_hex().to_string(),
+        tracks: None,
+        source_edges: None,
     })
 }
 
@@ -674,6 +838,7 @@ mod tests {
         let _ = std::fs::remove_file(&output);
         let file = MatroskaJoinAssembler
             .assemble(AssemblyRequest {
+                check: None,
                 job_id: "synthetic-job".into(),
                 video_segments: vec![a, b],
                 side: vec![AssemblySide::whole(side, 1)],
@@ -709,6 +874,7 @@ mod tests {
         let _ = std::fs::remove_file(&output);
         let file = MatroskaJoinAssembler
             .assemble(AssemblyRequest {
+                check: None,
                 job_id: "synthetic-job".into(),
                 video_segments: vec![],
                 side: vec![AssemblySide::whole(side.clone(), 1)],
@@ -725,6 +891,82 @@ mod tests {
             std::fs::read(&side).unwrap(),
             side_bytes,
             "the side stream is read, not moved"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A copied video is checked like any track: the file's tracks are read
+    /// while it is hashed, and a check the analysis cannot settle reads the
+    /// source's head and tail.
+    #[tokio::test]
+    async fn a_copied_file_gives_its_tracks_and_the_source_edges_when_asked() {
+        use scryer_application::transcoding::jobs::output_check::{OutputCheck, SourceTiming};
+        let dir = scratch("copied-check");
+        // Video for 2 s, audio for 4 s: the container's duration is the audio.
+        let file = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![SynthTrack::video(1, 0xA1), SynthTrack::opus(2, 0xB1)],
+            ..Default::default()
+        };
+        let mut packets: Vec<SynthPacket> = (0..50)
+            .map(|k| SynthPacket::simple(1, k * 40, k == 0, packet_bytes(1, k as u64, 64)))
+            .collect();
+        packets.extend(
+            (0..200).map(|k| SynthPacket::simple(2, k * 20, true, packet_bytes(2, k as u64, 32))),
+        );
+        packets.sort_by_key(|packet| packet.ts);
+        let bytes = file.to_bytes(&packets);
+        let side = dir.join("r1-side.mkv");
+        let source = dir.join("synthetic-source.mkv");
+        std::fs::write(&side, &bytes).unwrap();
+        std::fs::write(&source, &bytes).unwrap();
+        let output = dir.join("r1-joined.mkv");
+        let _ = std::fs::remove_file(&output);
+        let check = OutputCheck {
+            timing: SourceTiming {
+                duration_ns: Some(4_000_000_000),
+                frame_ns: Some(40_000_000),
+                video_streams: [0].into(),
+                edge_format: Some(
+                    scryer_application::transcoding::jobs::output_check::EdgeFormat::Matroska,
+                ),
+                track_numbers: [(0, 1), (1, 2)].into(),
+                ..SourceTiming::default()
+            },
+            tracks: vec![0, 1],
+            encoded: None,
+        };
+        let joined = MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                check: Some(scryer_application::transcoding::jobs::AssemblyCheck {
+                    check,
+                    source: source.clone(),
+                }),
+                job_id: "synthetic-job".into(),
+                video_segments: vec![],
+                side: Some(side),
+                side_tracks: 2,
+                output: output.clone(),
+                metadata: None,
+            })
+            .await
+            .expect("copied");
+        let tracks = joined.tracks.expect("tracks read");
+        assert_eq!(tracks.len(), 2);
+        assert_eq!(
+            (tracks[0].packets, tracks[0].last_ns),
+            (50, Some(1_960_000_000))
+        );
+        assert_eq!(
+            (tracks[1].packets, tracks[1].last_ns),
+            (200, Some(3_980_000_000))
+        );
+        let edges = joined.source_edges.expect("source read");
+        assert_eq!(edges.first_ns, [(0, 0), (1, 0)].into());
+        assert_eq!(edges.first_key_ns, edges.first_ns);
+        assert_eq!(
+            edges.last_ns,
+            [(0, 1_960_000_000), (1, 3_980_000_000)].into()
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -751,6 +993,7 @@ mod tests {
         let _ = std::fs::remove_file(&output);
         MatroskaJoinAssembler
             .assemble(AssemblyRequest {
+                check: None,
                 job_id: "synthetic-job".into(),
                 video_segments: vec![a],
                 side: Vec::new(),
@@ -785,6 +1028,7 @@ mod tests {
         let _ = std::fs::remove_file(&output);
         let failure = MatroskaJoinAssembler
             .assemble(AssemblyRequest {
+                check: None,
                 job_id: "synthetic-job".into(),
                 video_segments: vec![a.clone()],
                 side: Vec::new(),
@@ -801,6 +1045,7 @@ mod tests {
         // An output that already exists is never written over.
         let failure = MatroskaJoinAssembler
             .assemble(AssemblyRequest {
+                check: None,
                 job_id: "synthetic-job".into(),
                 video_segments: vec![a],
                 side: Vec::new(),

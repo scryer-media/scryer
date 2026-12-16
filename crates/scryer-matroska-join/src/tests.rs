@@ -3300,6 +3300,34 @@ mod tap {
     }
 
     #[test]
+    fn an_mp4_sources_edges_come_from_its_tables() {
+        let (file, _) = mp4_file(false);
+        let edges =
+            crate::mp4_edges(std::io::Cursor::new(&file), &[1, 2], &JoinLimits::default()).unwrap();
+        assert_eq!(edges.timestamp_scale, 1);
+        // Video: frames of 1001/24000 s, shown out of decode order, the
+        // edit's one frame taken off.
+        assert_eq!(edges.first, [(1, 0), (2, -21_333_333)].into());
+        assert_eq!(edges.first_key, [(1, 0), (2, -21_333_333)].into());
+        assert_eq!(
+            edges.last,
+            [(1, 25_025_000_000), (2, 20_010_666_667)].into()
+        );
+        // A track not asked for is left out.
+        let one =
+            crate::mp4_edges(std::io::Cursor::new(&file), &[2], &JoinLimits::default()).unwrap();
+        assert_eq!(one.first.keys().copied().collect::<Vec<_>>(), vec![2]);
+        // Not an MP4: nothing is settled.
+        let none = crate::mp4_edges(
+            std::io::Cursor::new(b"not a movie".to_vec()),
+            &[1],
+            &JoinLimits::default(),
+        )
+        .unwrap();
+        assert!(none.first.is_empty() && none.last.is_empty());
+    }
+
+    #[test]
     fn a_resumed_mp4_tap_reads_its_index_and_open_frames_again() {
         for moov_first in [true, false] {
             let (file, index) = mp4_file(moov_first);

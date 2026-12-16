@@ -62,6 +62,8 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         confirmed_segments: 0,
         plan: TranscodePlan {
             remux: None,
+            source_timing: None,
+            scan_pending: None,
             profile: scryer_application::transcoding::record::ProfileSnapshot {
                 profile_id: "profile-synthetic".to_string(),
                 name: "Synthetic".to_string(),

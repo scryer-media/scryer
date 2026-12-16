@@ -55,6 +55,16 @@ pub const ASSEMBLY_UNAVAILABLE: &str = "TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE";
 /// Joining the pieces into one file failed; the `joinReason` fact holds
 /// the join's own code when it gave one.
 pub const ASSEMBLY_FAILED: &str = "TRANSCODE_JOB_ASSEMBLY_FAILED";
+/// The joined file differs from its source: a track starts or ends apart
+/// from where it does in the source, a video track holds no frames, the
+/// file holds another number of tracks, or a video segment the run made is
+/// missing from the join. Nothing is placed and the source is untouched.
+/// `check` names the check (`tracks`, `start`, `end`, `packets`,
+/// `segments`), `stream` the source stream when one track differs, and
+/// `sourceValue` and `outputValue` the two values: milliseconds from each
+/// file's earliest track start, or a count (for `segments`, the first
+/// missing segment number and the segments joined).
+pub const OUTPUT_TRACK_MISMATCH: &str = "TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH";
 /// Scryer's scratch folder for transcodes could not be used.
 pub const SCRATCH_UNAVAILABLE: &str = "TRANSCODE_JOB_SCRATCH_UNAVAILABLE";
 /// Scryer's transcode scratch has less free space than the job writes
@@ -214,6 +224,19 @@ pub const RETRY_UNSUPPORTED_SUBJECT: &str = "TRANSCODE_JOB_RETRY_UNSUPPORTED_SUB
 /// started from the beginning. Kept on the job beside the run it names.
 pub const RESUME_SETTINGS_CHANGED: &str = "TRANSCODE_JOB_RESUME_SETTINGS_CHANGED";
 
+/// The source video is interlaced, and an encode does not deinterlace yet,
+/// so it would keep the combing. The job is not started; copying the video
+/// is unaffected. `stream` names the video and `fieldOrder` gives its
+/// order. When the analysis read the pictures, `pictures` and
+/// `interlacedPictures` say how many it read and how many were interlaced:
+/// at least as many as were progressive.
+pub const SOURCE_INTERLACED: &str = "TRANSCODE_JOB_SOURCE_INTERLACED";
+/// The analysis did not read the source video's pictures and its sequence
+/// header allows interlacing, so it cannot tell whether the pictures are
+/// interlaced, and an encode is not started. `stream` names the video and
+/// `codec` its codec; analyzing the file again settles it.
+pub const SOURCE_SCAN_UNKNOWN: &str = "TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN";
+
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
     NOT_FOUND,
@@ -237,6 +260,7 @@ pub const ALL: &[&str] = &[
     SOURCE_UNREADABLE,
     ASSEMBLY_UNAVAILABLE,
     ASSEMBLY_FAILED,
+    OUTPUT_TRACK_MISMATCH,
     SCRATCH_UNAVAILABLE,
     WAITING_FOR_SCRATCH_SPACE,
     PAUSED_BY_OPERATOR,
@@ -280,6 +304,8 @@ pub const ALL: &[&str] = &[
     DOLBY_VISION_LOST,
     RETRY_UNSUPPORTED_SUBJECT,
     RESUME_SETTINGS_CHANGED,
+    SOURCE_INTERLACED,
+    SOURCE_SCAN_UNKNOWN,
 ];
 
 /// The profile setting a transcode cannot carry out yet.
@@ -300,6 +326,12 @@ pub const MAX_OPEN_JOBS_FACT: &str = "maxOpenJobs";
 pub const STATE_FACT: &str = "state";
 /// The join's own reason code for a failed assembly.
 pub const JOIN_REASON_FACT: &str = "joinReason";
+/// Which check of the joined file failed.
+pub const CHECK_FACT: &str = "check";
+/// The source's value the joined file was checked against.
+pub const SOURCE_VALUE_FACT: &str = "sourceValue";
+/// The joined file's value.
+pub const OUTPUT_VALUE_FACT: &str = "outputValue";
 /// The source's size, in bytes, when the job was queued.
 pub const EXPECTED_SIZE_FACT: &str = "expectedSize";
 /// The source's size, in bytes, as found when it was read.
@@ -317,6 +349,13 @@ pub const GUARD_STREAM_FACT: &str = "guardStream";
 pub const STREAM_FACT: &str = "stream";
 /// The codec of the stream a refusal is about, by mediaprobe's name.
 pub const CODEC_FACT: &str = "codec";
+/// The source video's field order, as the analysis gives it:
+/// `interlaced`, `top_first` or `bottom_first`.
+pub const FIELD_ORDER_FACT: &str = "fieldOrder";
+/// How many of the source video's pictures the analysis read.
+pub const PICTURES_FACT: &str = "pictures";
+/// How many of the pictures read were interlaced.
+pub const INTERLACED_PICTURES_FACT: &str = "interlacedPictures";
 /// The source video's width and height, for a setting its size rules out.
 pub const WIDTH_FACT: &str = "width";
 /// See [`WIDTH_FACT`].
@@ -404,6 +443,9 @@ pub const ALL_FACTS: &[&str] = &[
     MAX_OPEN_JOBS_FACT,
     STATE_FACT,
     JOIN_REASON_FACT,
+    CHECK_FACT,
+    SOURCE_VALUE_FACT,
+    OUTPUT_VALUE_FACT,
     EXPECTED_SIZE_FACT,
     FOUND_SIZE_FACT,
     EXPECTED_ATTACHMENTS_FACT,
@@ -433,6 +475,9 @@ pub const ALL_FACTS: &[&str] = &[
     DOVI_PROFILE_FACT,
     EXPECTED_DOVI_PROFILE_FACT,
     DOVI_COMPATIBILITY_FACT,
+    FIELD_ORDER_FACT,
+    PICTURES_FACT,
+    INTERLACED_PICTURES_FACT,
 ];
 
 #[cfg(test)]
