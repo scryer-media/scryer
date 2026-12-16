@@ -328,6 +328,9 @@ pub struct SynthFile {
     /// Write the Segment with a known size (otherwise unknown, as a muxer
     /// writing to a pipe does). Clusters always have known sizes.
     pub sized_segment: bool,
+    /// Start a new cluster once one spans this many ticks; `None` splits
+    /// only at video key frames and where a cluster runs out of room.
+    pub cluster_ticks: Option<i64>,
 }
 
 impl SynthFile {
@@ -428,6 +431,7 @@ impl SynthFile {
                     let rel = p.ts - cts;
                     (p.key && video.contains(&p.track) && body.len() > 12)
                         || !(-32768..=32767).contains(&rel)
+                        || self.cluster_ticks.is_some_and(|t| rel >= t)
                         || body.len() > (2 << 20)
                 }
             };

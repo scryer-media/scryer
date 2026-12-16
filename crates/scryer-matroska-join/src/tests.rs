@@ -129,6 +129,7 @@ fn side_file() -> SynthFile {
             0xF0,
         )],
         sized_segment: false,
+        cluster_ticks: None,
     }
 }
 
@@ -152,6 +153,8 @@ fn whole(track: u64) -> TrackContinuation {
         skip_packets: 0,
         keep_packets: None,
         resume_timestamp: None,
+        start: None,
+        end: None,
     }
 }
 
@@ -161,6 +164,8 @@ fn cont(track: u64, skip: u64, keep: Option<u64>, resume: Option<i64>) -> TrackC
         skip_packets: skip,
         keep_packets: keep,
         resume_timestamp: resume,
+        start: None,
+        end: None,
     }
 }
 
@@ -1063,6 +1068,64 @@ fn refuses_a_gap_between_segments() {
             previous_last: frame_ts(47),
             first: frame_ts(49),
             allowed_step: 43
+        }
+    );
+}
+
+/// Frames at the given times (ms), a key frame first, in that order.
+fn timed_frames(times: &[i64], seed: u64) -> Vec<SynthPacket> {
+    times
+        .iter()
+        .enumerate()
+        .map(|(i, ts)| {
+            SynthPacket::simple(
+                1,
+                *ts,
+                i == 0,
+                synth::packet_bytes(1, i as u64 + seed, 64 + i % 7),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_seam_inside_the_slow_part_of_a_mixed_rate_source_joins() {
+    // 24 fps declared, then a stretch at 12 fps: segment 1 is cut inside
+    // the slow stretch, so the seam's step is one slow frame.
+    let fast: Vec<i64> = (0..24).map(|i| frame_ts(i)).collect();
+    let slow_start = fast[23] + 83;
+    let slow: Vec<i64> = (0..24).map(|i| slow_start + i * 83).collect();
+    let (first_half, second_half) = slow.split_at(12);
+    let segment0: Vec<i64> = fast.iter().chain(first_half).copied().collect();
+    let (mut job, _, _) = plain_job();
+    job.segments = vec![
+        segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&timed_frames(&segment0, 0)),
+        segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&timed_frames(second_half, 100)),
+    ];
+    job.side[0].source = side_file().to_bytes(&side_packets(0..40, 0, 0..80, 0..2));
+    let (_, report) = run(&job).expect("a long frame at the seam is the source's own");
+    assert_eq!(report.tracks[0].packets, 48);
+}
+
+#[test]
+fn a_lost_frame_in_the_slow_part_of_a_mixed_rate_source_is_refused() {
+    let fast: Vec<i64> = (0..24).map(|i| frame_ts(i)).collect();
+    let slow_start = fast[23] + 83;
+    let slow: Vec<i64> = (0..24).map(|i| slow_start + i * 83).collect();
+    let segment0: Vec<i64> = fast.iter().chain(&slow[..12]).copied().collect();
+    let (mut job, _, _) = plain_job();
+    job.segments = vec![
+        segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&timed_frames(&segment0, 0)),
+        segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&timed_frames(&slow[13..], 100)),
+    ];
+    job.side[0].source = side_file().to_bytes(&side_packets(0..40, 0, 0..80, 0..2));
+    assert_eq!(
+        refuse(&job),
+        JoinError::SegmentGap {
+            segment: 1,
+            previous_last: slow[11],
+            first: slow[13],
+            allowed_step: 84
         }
     );
 }

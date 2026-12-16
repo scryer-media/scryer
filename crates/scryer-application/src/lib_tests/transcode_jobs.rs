@@ -3976,7 +3976,11 @@ mod ssh_hosts {
         let requeued = lab.f.job(&job.id).await;
         assert_eq!(requeued.state, TranscodeJobState::Queued);
         assert_eq!(requeued.worker_id, None);
-        assert!(requeued.ledger.pieces.is_empty());
+        assert_eq!(
+            requeued.ledger.pieces.len(),
+            1,
+            "the finished segment stays for the next run to go on from"
+        );
         wait_until("the host's run to end and be cleaned up", || async {
             lab.host_scratch_left().is_empty()
                 && !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
@@ -8133,4 +8137,268 @@ async fn a_taken_destination_is_refused_before_anything_is_encoded() {
     assert_eq!(ended.state, TranscodeJobState::Failed);
     assert_eq!(ended.reason.as_deref(), Some(refusal::DESTINATION_TAKEN));
     assert_eq!(std::fs::read(&dest).unwrap(), b"another file");
+}
+
+/// A join that reads where held pieces end from their names: segment `n`
+/// holds frames from `150 s * n` to just before `150 s * (n + 1)`, and a
+/// stopped side stream ends every track at 280 s.
+struct ResumingAssembler;
+
+#[async_trait::async_trait]
+impl crate::transcoding::jobs::TranscodeAssembler for ResumingAssembler {
+    fn available(&self) -> bool {
+        true
+    }
+
+    async fn assemble(
+        &self,
+        _request: crate::transcoding::jobs::AssemblyRequest,
+    ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
+    {
+        Err(crate::transcoding::jobs::AssemblyFailure {
+            code: None,
+            detail: "synthetic".to_string(),
+        })
+    }
+
+    async fn cut_side_ends(
+        &self,
+        _path: PathBuf,
+        starts: Vec<Option<crate::transcoding::jobs::resume::TrackMark>>,
+    ) -> Result<
+        crate::transcoding::jobs::resume::CutSideEnds,
+        crate::transcoding::jobs::resume::PieceReadFailure,
+    > {
+        Ok(crate::transcoding::jobs::resume::CutSideEnds {
+            ends: starts
+                .iter()
+                .map(|_| Some(crate::transcoding::jobs::resume::TrackMark::KeyAt { ts: 280_000 }))
+                .collect(),
+            first_ts: Some(0),
+        })
+    }
+
+    async fn segment_times(
+        &self,
+        path: PathBuf,
+    ) -> Result<
+        crate::transcoding::jobs::resume::SegmentTimes,
+        crate::transcoding::jobs::resume::PieceReadFailure,
+    > {
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let segment: i64 = name
+            .trim_start_matches("r1-v")
+            .trim_end_matches(".mkv")
+            .parse()
+            .expect("a segment name");
+        Ok(crate::transcoding::jobs::resume::SegmentTimes {
+            first_ts: segment * 150_000,
+            last_ts: segment * 150_000 + 149_983,
+        })
+    }
+}
+
+/// A job that copies the source's audio and adds a stereo Opus track,
+/// whose first run kept segments 0 and 1 and wrote part of its side
+/// stream, then was paused.
+async fn paused_with_pieces(
+    f: &mut Fixture,
+    scratch: &std::path::Path,
+) -> (TranscodeJob, String, String, Vec<PathBuf>) {
+    f.app.services.config.transcode_assembler = Arc::new(ResumingAssembler);
+    f.app.services.config.transcode_scratch = Some(scratch.to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let mut video = simple_video();
+    video.hardware = TranscodeHardware::PreferGpu;
+    video.quality_preset = None;
+    video.quality_scale = Some(7);
+    video.hdr = crate::transcode_profiles::TranscodeHdr::Keep;
+    let mut audio = simple_audio();
+    audio.action = crate::transcode_profiles::TranscodeAudioAction::AddStereoTrack;
+    audio.quality_preset = None;
+    audio.bitrate_per_channel_kbps = Some(64);
+    let profile = f
+        .app
+        .create_transcode_profile(
+            &f.admin,
+            TranscodeProfileDraft {
+                name: "Keep and add stereo".to_string(),
+                encoder: TranscodeEncoder::RemoteWorker,
+                level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+                video: Some(video),
+                audio: Some(audio),
+            },
+        )
+        .await
+        .expect("profile created")
+        .id;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    let job_dir = scratch.join(&job.id);
+    std::fs::create_dir_all(&job_dir).expect("job dir");
+    let mut segments = Vec::new();
+    for segment in 0..2u32 {
+        let path = job_dir.join(format!("r1-v{segment}.mkv"));
+        std::fs::write(&path, b"synthetic segment").expect("segment");
+        assert!(
+            f.app
+                .record_transcode_piece(
+                    &worker,
+                    &job.id,
+                    TranscodePiece {
+                        run: 1,
+                        segment: Some(segment),
+                        path: path.to_string_lossy().into_owned(),
+                        size: 17,
+                        crc: Some(7),
+                        item: None,
+                    },
+                )
+                .await
+                .expect("recorded")
+        );
+        segments.push(path);
+    }
+    std::fs::write(job_dir.join("r1-side.part"), b"synthetic side stream").expect("side part");
+    let run_id = f.job(&job.id).await.job_run_id.unwrap();
+    f.app
+        .pause_job_run(&f.admin, &run_id)
+        .await
+        .expect("paused");
+    (job, worker, run_id, segments)
+}
+
+#[tokio::test]
+async fn a_paused_job_keeps_its_pieces_and_its_next_run_goes_on_from_them() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    let (job, _, run_id, segments) = paused_with_pieces(&mut f, scratch.path()).await;
+    let paused = f.job(&job.id).await;
+    assert_eq!(paused.ledger.pieces.len(), 2, "a pause keeps the segments");
+    assert!(segments.iter().all(|path| path.exists()));
+    assert!(scratch.path().join(&job.id).join("r1-side.part").exists());
+
+    f.app
+        .resume_job_run(&f.admin, &run_id)
+        .await
+        .expect("resumed");
+    f.pass().await;
+
+    let running = f.job(&job.id).await;
+    assert_eq!(running.state, TranscodeJobState::Running);
+    assert_eq!(running.run, 2);
+    assert_eq!(running.confirmed_segments, 2);
+    let cut = scratch.path().join(&job.id).join("r1-cut.mkv");
+    assert_eq!(
+        std::fs::read(&cut).expect("the stopped run's side stream is kept"),
+        b"synthetic side stream"
+    );
+    assert!(!scratch.path().join(&job.id).join("r1-side.part").exists());
+    let mut held: Vec<(u32, Option<u32>)> = running
+        .ledger
+        .pieces
+        .iter()
+        .map(|piece| (piece.run, piece.segment))
+        .collect();
+    held.sort();
+    assert_eq!(held, vec![(1, None), (1, Some(0)), (1, Some(1))]);
+    let resume = running
+        .ledger
+        .resume
+        .as_ref()
+        .expect("what the run goes on from");
+    assert_eq!(resume.run, 2);
+    assert_eq!(resume.started_over, None);
+    assert_eq!(resume.cuts.len(), 1);
+
+    let started = f
+        .link
+        .started
+        .lock()
+        .unwrap()
+        .last()
+        .cloned()
+        .expect("started");
+    assert_eq!(started.1.run, 2);
+    let pass_resume = started.1.pass.resume.expect("the pass goes on");
+    assert_eq!(pass_resume.first_segment, 2);
+    assert_eq!(pass_resume.trim_us, Some(299_983_501));
+    let restarts = started
+        .1
+        .pass
+        .tracks
+        .iter()
+        .any(crate::transcoding::jobs::resume::starts_over);
+    // From a second before the earliest place a track goes on, unless a
+    // track is made again from the start.
+    assert_eq!(pass_resume.seek_cs, if restarts { 0 } else { 27_900 });
+    for (start, track) in resume.starts.iter().zip(&started.1.pass.tracks) {
+        assert_eq!(
+            start.is_some(),
+            !crate::transcoding::jobs::resume::starts_over(track),
+            "{track:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn pieces_made_with_other_settings_are_dropped_and_the_run_starts_over() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    let (job, worker, run_id, segments) = paused_with_pieces(&mut f, scratch.path()).await;
+    let neighbour = scratch.path().join(&job.id).join("operator-notes.txt");
+    std::fs::write(&neighbour, b"keep").expect("neighbour");
+    // The worker comes back with another ffmpeg.
+    let mut check_in = software_worker();
+    check_in.ffmpeg.fork_level = Some(check_in.ffmpeg.fork_level.unwrap_or(0) + 1);
+    let capabilities = listed_capabilities(&check_in, &[8, 10]);
+    f.app
+        .record_transcode_worker_check_in(
+            &worker,
+            Some("1.0.0"),
+            Some(WorkerProtocolRange {
+                current: LINK_PROTOCOL_VERSION,
+                min: LINK_PROTOCOL_VERSION,
+            }),
+            None,
+            check_in,
+        )
+        .await
+        .expect("checked in");
+    f.app
+        .record_transcode_worker_capabilities(&worker, capabilities)
+        .await
+        .expect("capabilities recorded");
+
+    f.app
+        .resume_job_run(&f.admin, &run_id)
+        .await
+        .expect("resumed");
+    f.pass().await;
+
+    let running = f.job(&job.id).await;
+    assert_eq!(running.run, 2);
+    assert!(running.ledger.pieces.is_empty());
+    assert_eq!(running.confirmed_segments, 0);
+    assert!(segments.iter().all(|path| !path.exists()));
+    assert!(!scratch.path().join(&job.id).join("r1-side.part").exists());
+    assert!(neighbour.exists(), "a file no run made stays");
+    let resume = running.ledger.resume.as_ref().expect("the new run's start");
+    assert_eq!(
+        resume
+            .started_over
+            .as_ref()
+            .map(|over| (over.run, over.reason.as_str())),
+        Some((2, refusal::RESUME_SETTINGS_CHANGED))
+    );
+    let started = f
+        .link
+        .started
+        .lock()
+        .unwrap()
+        .last()
+        .cloned()
+        .expect("started");
+    assert_eq!(started.1.pass.resume, None);
 }

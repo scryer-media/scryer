@@ -556,9 +556,11 @@ pub async fn run_local_pass<S: ScratchSpace>(
                 detail.push_str(&format!("the side stream could not be kept: {why}\n"));
             }
         }
-    } else {
+    } else if pass.spec.kind == scryer_transcode_command::PassKind::Remux || side.bytes == 0 {
         pieces.discard(&side_part).await;
     }
+    // Any other stopped run's side stream stays for the job's next run to
+    // go on from; the job's end clears it by its name.
     finish_run_dir(&dir).await;
 
     LocalPassResult {

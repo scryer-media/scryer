@@ -14,9 +14,11 @@
 //! against the file read back, and only then renamed to its piece name and
 //! recorded on the job. The upload files are the only files this module
 //! deletes, each by the exact path it created, when the job's lease ends;
-//! a piece renamed into place belongs to the job from then on.
+//! a piece renamed into place belongs to the job from then on, and so does
+//! a side stream's upload, which the job's next run goes on from.
 //!
-//! Each run reads the source from its start, so the worker is asked to keep
+//! A run that goes on from held pieces still reads its source from the
+//! start when one of its tracks starts over, so the worker is asked to keep
 //! all of it (`keep_from` 0) with every pass and every accepted piece.
 //!
 //! File work runs off the async runtime, at most [`IO_PERMITS`] at a time.
@@ -63,7 +65,8 @@ pub const IO_PERMITS: usize = 8;
 const MIN_OUTPUT_BUDGET: u64 = 1 << 30;
 /// Bytes read at a time when a finished upload is checked.
 const CHECK_CHUNK: usize = 1 << 20;
-/// The source byte a restart of a run reads from: always the start.
+/// The source byte the worker keeps from for a restart of a run: the start,
+/// which a restart may read again.
 const KEEP_FROM: u64 = 0;
 
 /// What the served jobs ask of the use cases.
@@ -953,7 +956,11 @@ impl LinkJobs {
             .get_mut(upload.job())
             .filter(|served| served.worker == worker_id)
             .ok_or_else(unknown)?;
-        served.created.insert(path.clone());
+        // A side stream's upload outlives a lease that ends early: the job's
+        // next run goes on from it, and the job's end clears it by name.
+        if !matches!(target, Target::Side { .. }) {
+            served.created.insert(path.clone());
+        }
         Ok(served
             .parts
             .entry(target)

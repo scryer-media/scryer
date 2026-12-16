@@ -317,7 +317,7 @@ impl TranscodeAssembler for ShimAssembler {
             "assemble".into(),
             request.job_id.clone().into(),
             request.output.clone().into_os_string(),
-            path(&request.side),
+            path(&request.side.first().map(|side| side.path.clone())),
             request.side_tracks.to_string().into(),
             path(
                 &request

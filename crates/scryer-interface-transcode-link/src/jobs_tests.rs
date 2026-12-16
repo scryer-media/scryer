@@ -242,6 +242,7 @@ fn report(end: PassEnd) -> PassReport {
 
 fn copy_pass() -> TranscodePass {
     TranscodePass {
+        resume: None,
         remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,

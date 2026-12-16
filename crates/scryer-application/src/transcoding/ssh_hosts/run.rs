@@ -826,9 +826,12 @@ pub async fn run_ssh_pass(
                 detail.push_str(&format!("the side stream could not be kept: {why}\n"));
             }
         }
-    } else {
+    } else if pass.spec.kind == scryer_transcode_command::PassKind::Remux || report.side.bytes == 0
+    {
         pieces.discard(&side_part).await;
     }
+    // Any other stopped run's side stream stays for the job's next run to
+    // go on from; the job's end clears it by its name.
     if !gone {
         finish_run_dir(session, &run_dir).await;
     }

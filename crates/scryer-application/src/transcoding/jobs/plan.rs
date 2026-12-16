@@ -697,6 +697,24 @@ pub struct TranscodePass {
     /// track.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remux: Option<RemuxSide>,
+    /// Where a run that continues the pieces an earlier run left starts;
+    /// `None` reads the source from its start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume: Option<PassResume>,
+}
+
+/// Where a run starts that keeps what earlier runs of its job finished.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PassResume {
+    /// The input seek, in centiseconds of the source from its start.
+    pub seek_cs: u32,
+    /// The number of the run's first video segment: the segments before
+    /// it are held.
+    pub first_segment: u32,
+    /// Video frames before this source time (µs) are not encoded: they are
+    /// in the held segments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trim_us: Option<u64>,
 }
 
 /// The streams a copy pass writes, by packet id, in output order.
@@ -775,6 +793,9 @@ impl TranscodePass {
             .is_some_and(|video| video.rate_cap.is_some())
         {
             used.push(fields::RATE_CAP);
+        }
+        if self.video.is_some() && self.remux.is_none() {
+            used.push(fields::CUT_EVERY);
         }
         if self.video.as_ref().is_some_and(|video| video.crop_even) {
             used.push(fields::CROP_EVEN);
@@ -2495,6 +2516,8 @@ fn resolve_with(
             tracks: Vec::new(),
             lpcm: remux.lpcm,
         }),
+        // Set where the run is started, from what the job holds.
+        resume: None,
     }
 }
 
@@ -2513,6 +2536,7 @@ pub fn remux_pass(plan: &TranscodePlan, item: &super::disc::DiscItem) -> Transco
             tracks: item.tracks.clone(),
             lpcm: plan.remux.is_some_and(|remux| remux.lpcm),
         }),
+        resume: None,
     }
 }
 

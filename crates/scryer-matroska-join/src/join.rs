@@ -462,6 +462,8 @@ fn join_keeping<S: InputSource, W: Write + Seek, K: Kept>(
             st.skip = c.skip_packets;
             st.keep = c.keep_packets;
             st.resume = c.resume_timestamp;
+            st.start = c.start;
+            st.end = c.end;
         }
         sides.push(SideCursor {
             piece: pi,
@@ -996,7 +998,8 @@ struct VideoCursor<'a, S> {
     /// Timestamps of the current segment.
     pts: Vec<i64>,
     first: bool,
-    /// The previous segment's last timestamp and largest frame step.
+    /// The previous segment's last timestamp, and its last frame step with
+    /// one tick for rounding.
     prev: Option<(i64, Option<i64>)>,
     /// The largest step allowed between segments, from DefaultDuration.
     frame_step: Option<i64>,
@@ -1051,19 +1054,17 @@ impl<S: InputSource> VideoCursor<'_, S> {
             return Err(JoinError::SegmentEmpty { segment });
         }
         self.pts.sort_unstable();
-        let mut max_step = None;
-        for w in self.pts.windows(2) {
-            if w[0] == w[1] {
-                return Err(JoinError::SegmentOverlap {
-                    segment,
-                    previous_last: w[0],
-                    first: w[1],
-                });
-            }
-            let step = w[1] - w[0];
-            max_step = Some(max_step.map_or(step, |m: i64| m.max(step)));
+        if let Some(w) = self.pts.windows(2).find(|w| w[0] == w[1]) {
+            return Err(JoinError::SegmentOverlap {
+                segment,
+                previous_last: w[0],
+                first: w[1],
+            });
         }
-        let (first, last) = (self.pts[0], self.pts[self.pts.len() - 1]);
+        let n = self.pts.len();
+        let (first, last) = (self.pts[0], self.pts[n - 1]);
+        let first_step = (n >= 2).then(|| self.pts[1] - first);
+        let last_step = (n >= 2).then(|| last - self.pts[n - 2]);
         if let Some((prev_last, prev_step)) = self.prev {
             if first <= prev_last {
                 return Err(JoinError::SegmentOverlap {
@@ -1072,7 +1073,14 @@ impl<S: InputSource> VideoCursor<'_, S> {
                     first,
                 });
             }
-            if let Some(allowed) = self.frame_step.or(prev_step)
+            // The longest frame on either side of the seam, as the frames'
+            // own times give it, or the declared frame duration when that
+            // is longer: a mixed or variable rate source has real long
+            // frames, and a seam inside its slow part is not a lost frame.
+            if let Some(allowed) = [self.frame_step, prev_step, first_step.map(|s| s + 1)]
+                .into_iter()
+                .flatten()
+                .max()
                 && first - prev_last > allowed
             {
                 return Err(JoinError::SegmentGap {
@@ -1083,7 +1091,7 @@ impl<S: InputSource> VideoCursor<'_, S> {
                 });
             }
         }
-        self.prev = Some((last, max_step));
+        self.prev = Some((last, last_step.map(|s| s + 1)));
         Ok(())
     }
 }
@@ -1094,6 +1102,12 @@ struct TrackState {
     skip: u64,
     keep: Option<u64>,
     resume: Option<i64>,
+    start: Option<crate::job::Boundary>,
+    end: Option<crate::job::Boundary>,
+    /// The start boundary was met (or there is none).
+    started: bool,
+    /// The end boundary was met.
+    ended: bool,
     /// Blocks of the track read from the piece.
     seen: u64,
     /// Blocks kept.
@@ -1105,7 +1119,14 @@ struct TrackState {
 
 impl TrackState {
     fn keep_reached(&self) -> bool {
-        self.keep.is_some_and(|k| self.kept >= k)
+        self.ended || self.keep.is_some_and(|k| self.kept >= k)
+    }
+
+    /// What a killed run's piece must hold of the track before its cut
+    /// tail: what the ledger keeps, or every block before a
+    /// [`crate::job::Boundary::From`] end.
+    fn cut_allowed(&self) -> bool {
+        self.keep_reached() || matches!(self.end, Some(crate::job::Boundary::From(_)))
     }
 }
 
@@ -1168,6 +1189,15 @@ impl<'a> SideCursor<'a> {
                     if st.seen <= st.skip {
                         continue;
                     }
+                    if !st.started {
+                        if st.start.is_some_and(|s| !s.met_by(b.ts, b.key)) {
+                            continue;
+                        }
+                        st.started = true;
+                    }
+                    if !st.ended && st.end.is_some_and(|e| e.met_by(b.ts, b.key)) {
+                        st.ended = true;
+                    }
                     if st.keep_reached() {
                         if st.after_keep.is_none() {
                             st.after_keep = Some(b.ts);
@@ -1206,7 +1236,7 @@ impl<'a> SideCursor<'a> {
                 Err(RawErr::Eof { at }) => {
                     // A killed run's piece: its cut tail is fine once every
                     // track has what the ledger keeps from it.
-                    if self.states.iter().all(TrackState::keep_reached) {
+                    if self.states.iter().all(TrackState::cut_allowed) {
                         self.finish();
                     } else {
                         return Err(JoinError::Truncated { input, at });

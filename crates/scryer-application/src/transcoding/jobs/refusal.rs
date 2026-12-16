@@ -209,6 +209,11 @@ pub const DOLBY_VISION_LOST: &str = "TRANSCODE_JOB_DOLBY_VISION_LOST";
 /// held disc import's copy; the import queues its copy again itself.
 pub const RETRY_UNSUPPORTED_SUBJECT: &str = "TRANSCODE_JOB_RETRY_UNSUPPORTED_SUBJECT";
 
+/// The pieces a job held were made with another pass, another ffmpeg or
+/// another source than its next run's, so they were dropped and the run
+/// started from the beginning. Kept on the job beside the run it names.
+pub const RESUME_SETTINGS_CHANGED: &str = "TRANSCODE_JOB_RESUME_SETTINGS_CHANGED";
+
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
     NOT_FOUND,
@@ -274,6 +279,7 @@ pub const ALL: &[&str] = &[
     DOLBY_VISION_SETTING_UNSUPPORTED,
     DOLBY_VISION_LOST,
     RETRY_UNSUPPORTED_SUBJECT,
+    RESUME_SETTINGS_CHANGED,
 ];
 
 /// The profile setting a transcode cannot carry out yet.

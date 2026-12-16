@@ -19,8 +19,8 @@ use std::path::PathBuf;
 
 use scryer_application::transcoding::jobs::disc::DiscRemux;
 use scryer_application::transcoding::jobs::{
-    AssemblyMetadata, AssemblyRequest, DiscAppendFault, DiscAppendRequest, DiscAppended,
-    TranscodeAssembler, decode_link_json,
+    AssemblyMetadata, AssemblyRequest, AssemblySide, DiscAppendFault, DiscAppendRequest,
+    DiscAppended, TranscodeAssembler, decode_link_json,
 };
 use scryer_interface_transcode_link::MatroskaJoinAssembler;
 
@@ -78,7 +78,12 @@ fn main() {
                 let request = AssemblyRequest {
                     job_id: args[1].clone(),
                     output: PathBuf::from(&args[2]),
-                    side: optional_path(&args[3]),
+                    side: optional_path(&args[3])
+                        .map(|path| {
+                            AssemblySide::whole(path, args[4].parse().expect("side tracks"))
+                        })
+                        .into_iter()
+                        .collect(),
                     side_tracks: args[4].parse().expect("side tracks"),
                     metadata: optional_path(&args[5]).map(|source| AssemblyMetadata {
                         source,
