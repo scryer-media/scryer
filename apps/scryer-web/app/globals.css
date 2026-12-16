@@ -1867,6 +1867,48 @@ body {
   margin-top: 0.7rem;
   overflow: hidden;
 }
+.fc-scryer-hover-card-episodes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+  max-height: 13rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.fc-scryer-hover-card-episodes li {
+  align-items: baseline;
+  display: flex;
+  gap: 0.5rem;
+  line-height: 1.35;
+}
+.fc-scryer-hover-card-episode-number {
+  color: var(--muted-foreground);
+  flex: none;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  min-width: 1.6rem;
+}
+.fc-scryer-hover-card-episode-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fc-scryer-hover-card-episode-name {
+  color: var(--popover-foreground);
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.fc-scryer-hover-card-episodes p {
+  color: var(--muted-foreground);
+  display: -webkit-box;
+  font-size: 0.72rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.4;
+  overflow: hidden;
+}
 .fc-scryer-hover-card-footer {
   align-items: center;
   border-top: 1px solid color-mix(in srgb, var(--border-color) 72%, transparent);

@@ -42,6 +42,12 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import type { LibraryRecord } from "@/lib/types";
 import { artworkFallbackStyle } from "@/lib/utils/artwork-fallback";
+import {
+  episodeNumberLabel,
+  groupEpisodeRuns,
+  hasRealEpisodeTitle,
+  realText,
+} from "@/lib/utils/calendar-episode-runs";
 import { buildCalendarEventHref } from "@/lib/utils/calendar-event-href";
 import {
   readStoredCalendarViewMode,
@@ -75,6 +81,8 @@ export type CalendarEpisodeItem = {
   monitored: boolean;
   playbackLinks: MediaServerPlaybackLink[];
   mediaAvailability: EpisodeMediaAvailability;
+  /** Every episode of a run shown as this one item, this one first. */
+  run?: CalendarEpisodeItem[];
 };
 
 type CalendarMonitoringStatus = "monitored" | "unmonitored";
@@ -308,12 +316,13 @@ function formatEpisodeLabel(
   t: ReturnType<typeof useTranslate>,
 ): string {
   const parts: string[] = [ep.titleName];
-  if (ep.seasonNumber && ep.episodeNumber) {
-    parts.push(`S${ep.seasonNumber}E${ep.episodeNumber}`);
-  } else if (ep.episodeNumber) {
-    parts.push(`E${ep.episodeNumber}`);
+  const number = episodeNumberLabel(ep);
+  if (ep.seasonNumber && number) {
+    parts.push(`S${ep.seasonNumber}E${number}`);
+  } else if (number) {
+    parts.push(`E${number}`);
   }
-  if (showsEpisodeTitle(ep)) {
+  if (!ep.run && showsEpisodeTitle(ep)) {
     parts.push(`- ${episodeTitleOrTba(ep.episodeTitle, t)}`);
   }
   return parts.join(" ");
@@ -323,13 +332,24 @@ function formatEpisodeBadge(
   ep: CalendarEpisodeItem,
   t: ReturnType<typeof useTranslate>,
 ): string | null {
-  if (ep.seasonNumber && ep.episodeNumber) {
-    return `S${ep.seasonNumber}E${ep.episodeNumber}`;
-  }
-  if (ep.episodeNumber) {
-    return `E${ep.episodeNumber}`;
-  }
+  const number = episodeNumberLabel(ep);
+  if (ep.seasonNumber && number) return `S${ep.seasonNumber}E${number}`;
+  if (number) return `E${number}`;
   return ep.titleFacet === "movie" ? t("calendar.type.movie") : null;
+}
+
+/** A run has a pill only when all of its episodes share it. */
+function availabilityPillOf(
+  ep: CalendarEpisodeItem,
+  t: ReturnType<typeof useTranslate>,
+) {
+  const pill = episodeAvailabilityPill(ep.mediaAvailability, t);
+  const shared = ep.run?.every(
+    (other) =>
+      episodeAvailabilityPill(other.mediaAvailability, t)?.label ===
+      pill?.label,
+  );
+  return shared === false ? null : pill;
 }
 
 // The comp chip shows an air time next to the code badge. Only render it when
@@ -352,17 +372,15 @@ function formatTooltip(
   t: ReturnType<typeof useTranslate>,
 ): string {
   const lines: string[] = [ep.titleName];
-  if (ep.seasonNumber && ep.episodeNumber) {
+  const number = episodeNumberLabel(ep);
+  if (ep.seasonNumber && number) {
     lines.push(
-      t("calendar.seasonEpisode", {
-        season: ep.seasonNumber,
-        episode: ep.episodeNumber,
-      }),
+      t("calendar.seasonEpisode", { season: ep.seasonNumber, episode: number }),
     );
-  } else if (ep.episodeNumber) {
-    lines.push(t("calendar.episode", { episode: ep.episodeNumber }));
+  } else if (number) {
+    lines.push(t("calendar.episode", { episode: number }));
   }
-  if (showsEpisodeTitle(ep)) {
+  if (!ep.run && showsEpisodeTitle(ep)) {
     lines.push(episodeTitleOrTba(ep.episodeTitle, t));
   }
   lines.push(
@@ -384,7 +402,7 @@ function formatTooltip(
 function EpisodeTile({ ep }: { ep: CalendarEpisodeItem }) {
   const t = useTranslate();
   const badge = formatEpisodeBadge(ep, t);
-  const availabilityPill = episodeAvailabilityPill(ep.mediaAvailability, t);
+  const availabilityPill = availabilityPillOf(ep, t);
   const time = formatAirTime(ep.airDate);
 
   return (
@@ -478,9 +496,12 @@ export function CalendarEventHoverCard({
   }, [episode]);
   // The episode's own still first, then its title's background, then a poster.
   const imageUrl =
-    [episode.imageUrl, episode.titleBackgroundUrl, posterFallbackUrl].find(
-      (url) => url && !failedImages.includes(url),
-    ) ?? null;
+    [
+      episode.imageUrl,
+      ...(episode.run ?? []).map((ep) => ep.imageUrl),
+      episode.titleBackgroundUrl,
+      posterFallbackUrl,
+    ].find((url) => url && !failedImages.includes(url)) ?? null;
   const isPoster =
     imageUrl === posterFallbackUrl || episode.titleFacet === "movie";
 
@@ -516,9 +537,13 @@ export function CalendarEventHoverCard({
     ),
   );
   const badge = formatEpisodeBadge(episode, t);
-  const availabilityPill = episodeAvailabilityPill(
-    episode.mediaAvailability,
-    t,
+  const availabilityPill = availabilityPillOf(episode, t);
+  // Only the episodes of a run that have something of their own to say.
+  const runDetails = (episode.run ?? []).filter(
+    (ep) =>
+      hasRealEpisodeTitle(ep) ||
+      realText(ep.overview) ||
+      ep.playbackLinks.length,
   );
   const airDate = formatAirDateLabel(episode.airDate, t);
 
@@ -575,19 +600,49 @@ export function CalendarEventHoverCard({
           ) : null}
         </div>
         <h3 className="fc-scryer-hover-card-title">{episode.titleName}</h3>
-        {!isMovie && showsEpisodeTitle(episode) ? (
-          <p className="fc-scryer-hover-card-episode-title">
-            {episodeTitleOrTba(episode.episodeTitle, t)}
-          </p>
-        ) : null}
-        {episode.overview ? (
-          <p className="fc-scryer-hover-card-overview">{episode.overview}</p>
-        ) : null}
-        <WatchInMediaServerMenu
-          links={episode.playbackLinks}
-          showLabel
-          className="mt-2"
-        />
+        {episode.run ? (
+          runDetails.length > 0 ? (
+            <ul className="fc-scryer-hover-card-episodes">
+              {runDetails.map((ep) => {
+                const overview = realText(ep.overview);
+                return (
+                  <li key={ep.id}>
+                    <span className="fc-scryer-hover-card-episode-number">
+                      E{ep.episodeNumber}
+                    </span>
+                    <div className="fc-scryer-hover-card-episode-copy">
+                      {hasRealEpisodeTitle(ep) ? (
+                        <span className="fc-scryer-hover-card-episode-name">
+                          {ep.episodeTitle}
+                        </span>
+                      ) : null}
+                      {overview ? <p>{overview}</p> : null}
+                    </div>
+                    <WatchInMediaServerMenu links={ep.playbackLinks} compact />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null
+        ) : (
+          <>
+            {!isMovie && showsEpisodeTitle(episode) ? (
+              <p className="fc-scryer-hover-card-episode-title">
+                {episodeTitleOrTba(episode.episodeTitle, t)}
+              </p>
+            ) : null}
+            {realText(episode.overview) ? (
+              <p className="fc-scryer-hover-card-overview">
+                {episode.overview}
+              </p>
+            ) : null}
+            <WatchInMediaServerMenu
+              links={episode.playbackLinks}
+              showLabel
+              className="mt-2"
+            />
+          </>
+        )}
         <div className="fc-scryer-hover-card-footer">
           {airDate ? (
             <span>
@@ -663,7 +718,14 @@ export function CalendarView({
 
   useEffect(() => {
     if (!hoverPreview) return;
-    const closePreview = () => {
+    const closePreview = (event: Event) => {
+      // The card's own episode list scrolls without closing it.
+      if (
+        event.target instanceof Element &&
+        event.target.closest(".fc-scryer-hover-card")
+      ) {
+        return;
+      }
       setHoverPreview(null);
     };
     window.addEventListener("resize", closePreview);
@@ -698,18 +760,23 @@ export function CalendarView({
     [episodes, facetFilter, visibleMonitoringStatuses],
   );
 
+  const calendarItems = useMemo(
+    () => groupEpisodeRuns(filteredEpisodes),
+    [filteredEpisodes],
+  );
+
   const dayEventCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const ep of filteredEpisodes) {
+    for (const ep of calendarItems) {
       if (!ep.airDate) continue;
       counts.set(ep.airDate, (counts.get(ep.airDate) ?? 0) + 1);
     }
     return counts;
-  }, [filteredEpisodes]);
+  }, [calendarItems]);
 
   const events = useMemo(
     () =>
-      filteredEpisodes
+      calendarItems
         .filter((ep) => ep.airDate)
         .map((ep) => ({
           id: ep.id,
@@ -718,7 +785,7 @@ export function CalendarView({
           url: buildCalendarEventHref(ep) ?? undefined,
           extendedProps: ep,
         })),
-    [filteredEpisodes, t],
+    [calendarItems, t],
   );
 
   const lastDateRangeRef = useRef<string | null>(null);
@@ -853,7 +920,7 @@ export function CalendarView({
   const openDayEpisodes = useMemo(
     () =>
       openDay
-        ? filteredEpisodes
+        ? calendarItems
             .filter((ep) => ep.airDate?.slice(0, 10) === openDay)
             .map((ep) => ({ ep, label: formatEpisodeLabel(ep, t) }))
             .sort((a, b) =>
@@ -861,7 +928,7 @@ export function CalendarView({
             )
             .map(({ ep }) => ep)
         : [],
-    [filteredEpisodes, openDay, t],
+    [calendarItems, openDay, t],
   );
 
   const renderMoreLinkContent = useCallback(
