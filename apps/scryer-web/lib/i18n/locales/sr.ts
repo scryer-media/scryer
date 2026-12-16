@@ -15517,6 +15517,7 @@ const sr: LocaleDictionary = {
   "transcoding.record.rate": "Контрола протока",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Квалитет {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Предефинисана брзина",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, подешено профилом",

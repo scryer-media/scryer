@@ -15805,6 +15805,7 @@ const ro: LocaleDictionary = {
   "transcoding.record.rate": "Controlul ratei",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Calitate {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Presetare de viteză",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, setat de profil",

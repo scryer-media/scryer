@@ -15822,6 +15822,7 @@ const fr: LocaleDictionary = {
   "transcoding.record.rate": "Contrôle du débit",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Qualité {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbit/s",
   "transcoding.record.preset": "Préréglage de vitesse",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, fixé par le profil",

@@ -15195,6 +15195,7 @@ const en: LocaleDictionary = {
   "transcoding.record.rate": "Rate control",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Quality {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Speed preset",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, set by the profile",

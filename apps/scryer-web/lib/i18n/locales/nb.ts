@@ -15520,6 +15520,7 @@ const nb: LocaleDictionary = {
   "transcoding.record.rate": "Ratekontroll",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Kvalitet {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Hastighetsforvalg",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, angitt av profilen",

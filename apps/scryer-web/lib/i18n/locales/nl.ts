@@ -15558,6 +15558,7 @@ const nl: LocaleDictionary = {
   "transcoding.record.rate": "Bitrateregeling",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Kwaliteit {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Snelheidsvoorinstelling",
   "transcoding.record.presetSource.PROFILE":

@@ -13949,6 +13949,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.record.rate": "碼率控制",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "質素 {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "速度預設",
   "transcoding.record.presetSource.PROFILE": "{{preset}}，由設定檔設定",

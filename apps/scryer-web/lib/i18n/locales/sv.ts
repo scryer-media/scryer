@@ -15546,6 +15546,7 @@ const sv: LocaleDictionary = {
   "transcoding.record.rate": "Hastighetsstyrning",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Kvalitet {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbit/s",
   "transcoding.record.preset": "Hastighetsförinställning",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, angiven av profilen",

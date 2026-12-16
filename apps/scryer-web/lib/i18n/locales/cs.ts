@@ -15301,6 +15301,7 @@ const cs: LocaleDictionary = {
   "transcoding.record.rate": "Řízení datového toku",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Kvalita {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kb/s",
   "transcoding.record.preset": "Předvolba rychlosti",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, nastaveno profilem",

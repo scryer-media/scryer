@@ -15839,6 +15839,7 @@ const el: LocaleDictionary = {
   "transcoding.record.rate": "Έλεγχος ρυθμού",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Ποιότητα {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Προεπιλογή ταχύτητας",
   "transcoding.record.presetSource.PROFILE":

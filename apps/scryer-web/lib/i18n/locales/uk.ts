@@ -15535,6 +15535,7 @@ const uk: LocaleDictionary = {
   "transcoding.record.rate": "Керування бітрейтом",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Якість {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} кбіт/с",
   "transcoding.record.preset": "Пресет швидкості",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, задано профілем",

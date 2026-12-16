@@ -15106,6 +15106,7 @@ const ko: LocaleDictionary = {
   "transcoding.record.rate": "전송률 제어",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "품질 {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "속도 프리셋",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, 프로필에서 지정",

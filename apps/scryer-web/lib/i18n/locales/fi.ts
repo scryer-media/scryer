@@ -15455,6 +15455,7 @@ const fi: LocaleDictionary = {
   "transcoding.record.rate": "Bittinopeuden ohjaus",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Laatu {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Nopeusesiasetus",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, profiilin asettama",

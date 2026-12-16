@@ -15250,6 +15250,7 @@ const tr: LocaleDictionary = {
   "transcoding.record.rate": "Hız denetimi",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Kalite {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Hız ön ayarı",
   "transcoding.record.presetSource.PROFILE":

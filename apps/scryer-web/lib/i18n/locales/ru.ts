@@ -15654,6 +15654,7 @@ const ru: LocaleDictionary = {
   "transcoding.record.rate": "Управление битрейтом",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Качество {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} кбит/с",
   "transcoding.record.preset": "Пресет скорости",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, задан профилем",

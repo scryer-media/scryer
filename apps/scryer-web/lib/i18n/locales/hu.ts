@@ -15516,6 +15516,7 @@ const hu: LocaleDictionary = {
   "transcoding.record.rate": "Bitrátaszabályozás",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Minőség {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Sebességi preset",
   "transcoding.record.presetSource.PROFILE":
