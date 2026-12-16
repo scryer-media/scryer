@@ -45,82 +45,86 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 bytes: MPEGTS_PROBE_BYTES,
             }),
         },
-        video: pass.video.as_ref().map(|video| command::VideoEncode {
-            encoder: pass_encoder(video.encoder),
-            decode: command::Decode::Software,
-            rate: Some(match video.rate {
-                PassRate::Crf { value } => command::RateControl::Crf { value },
-                PassRate::Cq { value } => command::RateControl::Cq { value },
-                PassRate::Quality { value } => command::RateControl::Quality { value },
-                PassRate::Bitrate { bits_per_second } => {
-                    command::RateControl::Bitrate { bits_per_second }
-                }
-            }),
-            cap: video.rate_cap.map(|cap| command::RateCap {
-                max_kbps: cap.max_kbps,
-                buffer_kbits: cap.buffer_kbits,
-            }),
-            preset: video.preset.map(|preset| match preset {
-                PassPreset::SvtAv1 { level } => command::Preset::SvtAv1 { level },
-                PassPreset::Aom { cpu_used } => command::Preset::Aom { cpu_used },
-                PassPreset::X265 { speed } => command::Preset::X265 {
-                    speed: x265_speed(speed),
+        video: pass.video.as_ref().map(|video| match &video.expert {
+            Some(arguments) => expert_video(pass, video.encoder, video.stream, arguments),
+            None => command::VideoEncode {
+                encoder: pass_encoder(video.encoder),
+                decode: command::Decode::Software,
+                rate: Some(match video.rate {
+                    PassRate::Crf { value } => command::RateControl::Crf { value },
+                    PassRate::Cq { value } => command::RateControl::Cq { value },
+                    PassRate::Quality { value } => command::RateControl::Quality { value },
+                    PassRate::Bitrate { bits_per_second } => {
+                        command::RateControl::Bitrate { bits_per_second }
+                    }
+                }),
+                cap: video.rate_cap.map(|cap| command::RateCap {
+                    max_kbps: cap.max_kbps,
+                    buffer_kbits: cap.buffer_kbits,
+                }),
+                preset: video.preset.map(|preset| match preset {
+                    PassPreset::SvtAv1 { level } => command::Preset::SvtAv1 { level },
+                    PassPreset::Aom { cpu_used } => command::Preset::Aom { cpu_used },
+                    PassPreset::X265 { speed } => command::Preset::X265 {
+                        speed: x265_speed(speed),
+                    },
+                    PassPreset::Nvenc { level } => command::Preset::Nvenc { level },
+                }),
+                tune: video_tune(&video.tuning),
+                tuning: encoder_tuning(&video.tuning),
+                film_grain: video.film_grain,
+                key_interval: video.key_interval,
+                colour: video.colour.map(|colour| command::Colour {
+                    primaries: colour.primaries.map(|value| match value {
+                        PlannedPrimaries::Bt709 => command::Primaries::Bt709,
+                        PlannedPrimaries::Bt2020 => command::Primaries::Bt2020,
+                    }),
+                    transfer: colour.transfer.map(|value| match value {
+                        PlannedTransfer::Bt709 => command::Transfer::Bt709,
+                        PlannedTransfer::Smpte2084 => command::Transfer::Smpte2084,
+                        PlannedTransfer::AribStdB67 => command::Transfer::AribStdB67,
+                    }),
+                    matrix: colour.matrix.map(|value| match value {
+                        PlannedMatrix::Bt709 => command::Matrix::Bt709,
+                        PlannedMatrix::Bt2020Nc => command::Matrix::Bt2020Nc,
+                    }),
+                    range: colour.range.map(|value| match value {
+                        PlannedRange::Tv => command::Range::Tv,
+                        PlannedRange::Pc => command::Range::Pc,
+                    }),
+                }),
+                hdr: video.hdr.map(|hdr| command::Hdr {
+                    mastering: hdr.mastering.map(|mastering| command::MasteringDisplay {
+                        red: mastering.red,
+                        green: mastering.green,
+                        blue: mastering.blue,
+                        white: mastering.white,
+                        max_luminance: mastering.max_luminance,
+                        min_luminance: mastering.min_luminance,
+                    }),
+                    content_light: hdr
+                        .content_light
+                        .map(|[max_cll, max_fall]| command::ContentLight { max_cll, max_fall }),
+                }),
+                bit_depth: match video.bit_depth {
+                    PlannedBitDepth::Source => command::BitDepth::Source,
+                    PlannedBitDepth::Eight => command::BitDepth::Eight,
+                    PlannedBitDepth::Ten => command::BitDepth::Ten,
                 },
-                PassPreset::Nvenc { level } => command::Preset::Nvenc { level },
-            }),
-            tune: video_tune(&video.tuning),
-            tuning: encoder_tuning(&video.tuning),
-            film_grain: video.film_grain,
-            key_interval: video.key_interval,
-            colour: video.colour.map(|colour| command::Colour {
-                primaries: colour.primaries.map(|value| match value {
-                    PlannedPrimaries::Bt709 => command::Primaries::Bt709,
-                    PlannedPrimaries::Bt2020 => command::Primaries::Bt2020,
-                }),
-                transfer: colour.transfer.map(|value| match value {
-                    PlannedTransfer::Bt709 => command::Transfer::Bt709,
-                    PlannedTransfer::Smpte2084 => command::Transfer::Smpte2084,
-                    PlannedTransfer::AribStdB67 => command::Transfer::AribStdB67,
-                }),
-                matrix: colour.matrix.map(|value| match value {
-                    PlannedMatrix::Bt709 => command::Matrix::Bt709,
-                    PlannedMatrix::Bt2020Nc => command::Matrix::Bt2020Nc,
-                }),
-                range: colour.range.map(|value| match value {
-                    PlannedRange::Tv => command::Range::Tv,
-                    PlannedRange::Pc => command::Range::Pc,
-                }),
-            }),
-            hdr: video.hdr.map(|hdr| command::Hdr {
-                mastering: hdr.mastering.map(|mastering| command::MasteringDisplay {
-                    red: mastering.red,
-                    green: mastering.green,
-                    blue: mastering.blue,
-                    white: mastering.white,
-                    max_luminance: mastering.max_luminance,
-                    min_luminance: mastering.min_luminance,
-                }),
-                content_light: hdr
-                    .content_light
-                    .map(|[max_cll, max_fall]| command::ContentLight { max_cll, max_fall }),
-            }),
-            bit_depth: match video.bit_depth {
-                PlannedBitDepth::Source => command::BitDepth::Source,
-                PlannedBitDepth::Eight => command::BitDepth::Eight,
-                PlannedBitDepth::Ten => command::BitDepth::Ten,
+                stream: video.stream,
+                stream_id: video
+                    .stream
+                    .and_then(|stream| pass.stream_ids.get(&stream).copied()),
+                crop_even: video.crop_even,
+                dolby_vision: video.dolby_vision,
+                dolby_vision_dual_layer: video.dolby_vision_dual_layer,
+                trim_us: pass.resume.and_then(|resume| resume.trim_us),
+                key_frames_us: Vec::new(),
+                cuts_us: Vec::new(),
+                first_segment: pass.resume.map_or(0, |resume| resume.first_segment),
+                cut_every_us: Some(CUT_EVERY_US),
+                expert: None,
             },
-            stream: video.stream,
-            stream_id: video
-                .stream
-                .and_then(|stream| pass.stream_ids.get(&stream).copied()),
-            crop_even: video.crop_even,
-            dolby_vision: video.dolby_vision,
-            dolby_vision_dual_layer: video.dolby_vision_dual_layer,
-            trim_us: pass.resume.and_then(|resume| resume.trim_us),
-            key_frames_us: Vec::new(),
-            cuts_us: Vec::new(),
-            first_segment: pass.resume.map_or(0, |resume| resume.first_segment),
-            cut_every_us: Some(CUT_EVERY_US),
         }),
         tracks: pass
             .tracks
@@ -179,10 +183,54 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                         },
                     }
                 }
+                PlannedTrack::Audio { stream, default } => command::SideTrack::Audio {
+                    stream: *stream,
+                    stream_id: pass.stream_ids.get(stream).copied(),
+                    title: command::Title::Keep,
+                    default: default_flag(*default),
+                },
             })
             .collect(),
         attachments: pass.attachments,
         covers: pass.covers,
+        audio_arguments: pass.audio_arguments.clone(),
+        length_us: pass.length_us,
+    }
+}
+
+/// An Expert profile's video encode: its arguments and the encoder they
+/// name, decoded in software, cut and resumed as every encode is. None of
+/// the modelled settings are given.
+fn expert_video(
+    pass: &TranscodePass,
+    encoder: PlannedEncoder,
+    stream: Option<u32>,
+    arguments: &[String],
+) -> command::VideoEncode {
+    command::VideoEncode {
+        encoder: pass_encoder(encoder),
+        decode: command::Decode::Software,
+        rate: None,
+        cap: None,
+        preset: None,
+        tune: None,
+        tuning: None,
+        film_grain: None,
+        key_interval: None,
+        colour: None,
+        hdr: None,
+        bit_depth: command::BitDepth::Source,
+        stream,
+        stream_id: stream.and_then(|stream| pass.stream_ids.get(&stream).copied()),
+        crop_even: false,
+        dolby_vision: false,
+        dolby_vision_dual_layer: false,
+        trim_us: pass.resume.and_then(|resume| resume.trim_us),
+        key_frames_us: Vec::new(),
+        cuts_us: Vec::new(),
+        first_segment: pass.resume.map_or(0, |resume| resume.first_segment),
+        cut_every_us: Some(CUT_EVERY_US),
+        expert: Some(arguments.to_vec()),
     }
 }
 
@@ -203,6 +251,8 @@ fn remux_spec(tracks: &[RemuxTrack], threads: Option<u16>) -> command::PassSpec 
         tracks: tracks.iter().map(|track| remux_track(*track)).collect(),
         attachments: false,
         covers: false,
+        audio_arguments: Vec::new(),
+        length_us: None,
     }
 }
 
@@ -364,6 +414,7 @@ pub(super) mod tests {
                 dolby_vision: false,
                 dolby_vision_dual_layer: false,
                 tuning: Vec::new(),
+                expert: None,
             }),
             tracks: vec![
                 PlannedTrack::copy(2),
@@ -379,6 +430,8 @@ pub(super) mod tests {
             covers: false,
             stream_ids: Default::default(),
             threads: None,
+            audio_arguments: Vec::new(),
+            length_us: None,
         }
     }
 

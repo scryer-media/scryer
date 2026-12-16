@@ -147,15 +147,28 @@ impl DiscRemux {
 /// and an executor's ffmpeg may be older, so such a title is not given to
 /// it.
 pub fn dolby_vision_needs_copy(profile: &crate::transcode_profiles::TranscodeProfile) -> bool {
-    profile.video.is_none() && profile.audio.is_some()
+    match super::expert::profile_arguments(profile) {
+        Ok(Some(expert)) => expert.video.is_empty() && !expert.audio.is_empty(),
+        Ok(None) => profile.video.is_none() && profile.audio.is_some(),
+        // Arguments the guard refuses never encode anything.
+        Err(_) => false,
+    }
 }
 
 /// Whether `profile` would lose a Dolby Vision title's Dolby Vision: it
 /// converts the audio and copies the video ([`dolby_vision_needs_copy`]),
-/// or it keeps Dolby Vision and encodes the video with settings that rule
-/// out every encoder that writes it. A profile that drops Dolby Vision on
+/// it keeps Dolby Vision and encodes the video with settings that rule out
+/// every encoder that writes it, or an Expert profile's arguments encode the
+/// video. A profile that drops Dolby Vision on
 /// purpose, or copies everything, loses nothing it was asked to keep.
 pub fn dolby_vision_lost_by(profile: &crate::transcode_profiles::TranscodeProfile) -> bool {
+    // An Expert profile's video arguments make no Dolby Vision; a profile
+    // whose arguments the guard refuses is held rather than guessed at.
+    match super::expert::profile_arguments(profile) {
+        Ok(Some(expert)) if !expert.video.is_empty() => return true,
+        Err(_) => return true,
+        _ => {}
+    }
     dolby_vision_needs_copy(profile)
         || profile.video.as_ref().is_some_and(|video| {
             super::plan::keeps_dolby_vision(video.hdr)
