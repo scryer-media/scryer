@@ -260,7 +260,6 @@ async fn join(job: &str, args: &Args, segments: Vec<PathBuf>, side: Vec<Assembly
     let _ = std::fs::remove_file(&output);
     MatroskaJoinAssembler
         .assemble(AssemblyRequest {
-            check: None,
             job_id: job.to_string(),
             video_segments: segments,
             video_turn: source_turn(),
