@@ -186,7 +186,8 @@ pub const DOLBY_VISION_LOST: &str = "TRANSCODE_JOB_DOLBY_VISION_LOST";
 /// exit status. Every run of the same source stops the same way, so the
 /// job is not run again. The profile can drop Dolby Vision on purpose with
 /// "Keep HDR, drop Dolby Vision", or encode AV1.
-pub const DOLBY_VISION_NEEDS_MASTERING_DISPLAY: &str = "TRANSCODE_JOB_DOLBY_VISION_NEEDS_MASTERING_DISPLAY";
+pub const DOLBY_VISION_NEEDS_MASTERING_DISPLAY: &str =
+    "TRANSCODE_JOB_DOLBY_VISION_NEEDS_MASTERING_DISPLAY";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[

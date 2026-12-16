@@ -3846,7 +3846,12 @@ mod ssh_hosts {
         })
         .await;
         let failed = lab.f.job(&job.id).await;
-        assert_eq!(failed.state, TranscodeJobState::Failed, "{:?}", failed.detail);
+        assert_eq!(
+            failed.state,
+            TranscodeJobState::Failed,
+            "{:?}",
+            failed.detail
+        );
         assert_eq!(
             failed.reason.as_deref(),
             Some(refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY),
@@ -4424,7 +4429,12 @@ mod local_ffmpeg {
         })
         .await;
         let failed = lab.f.job(&first.id).await;
-        assert_eq!(failed.state, TranscodeJobState::Failed, "{:?}", failed.detail);
+        assert_eq!(
+            failed.state,
+            TranscodeJobState::Failed,
+            "{:?}",
+            failed.detail
+        );
         assert_eq!(
             failed.reason.as_deref(),
             Some(refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY)

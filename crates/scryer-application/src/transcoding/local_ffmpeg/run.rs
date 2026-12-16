@@ -484,7 +484,13 @@ pub async fn run_local_pass<S: ScratchSpace>(
     // ffmpeg exited after naming a fault every run of the source would hit;
     // the executor itself is fine, so it is not held for a probe.
     let fault = (code == PassEnd::PassFfmpegFailed.code())
-        .then(|| watch.fault.get().copied().and_then(jobs_refusal::for_ffmpeg_fault))
+        .then(|| {
+            watch
+                .fault
+                .get()
+                .copied()
+                .and_then(jobs_refusal::for_ffmpeg_fault)
+        })
         .flatten();
     if let Some(reason) = fault {
         code = reason.to_string();
