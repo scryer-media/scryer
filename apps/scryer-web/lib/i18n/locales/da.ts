@@ -7281,6 +7281,7 @@ const da: LocaleDictionary = {
   "activity.jobs.resume": "Genoptag",
   "activity.jobs.cancel": "Annuller",
   "activity.jobs.controlFailed": "Kunne ikke ændre jobbet.",
+  "activity.jobs.retryFailed": "Jobbet kunne ikke prøves igen.",
   "activity.jobs.services.title": "Baggrundstjenester",
   "activity.jobs.services.wantedWalk": "Gennemløb af ønskede",
   "activity.jobs.services.titleHydration": "Titelmetadata",
@@ -7384,6 +7385,68 @@ const da: LocaleDictionary = {
     "Scryers midlertidige mappe til transkodning kunne ikke bruges.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Venter på ledig plads i Scryers midlertidige mappe til transkodning.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Kodningen blev ved med at mislykkes: ffmpeg stoppede ikke, da den blev bedt om det. Arbejderen tager ingen anden kodning, før den er afsluttet.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Kildevideoen er interlaced, og en transkodning deinterlacer endnu ikke, så jobbet blev ikke startet.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Kildevideoen er interlaced ({{order}}), og en transkodning deinterlacer endnu ikke, så jobbet blev ikke startet.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Kildevideoen er interlaced: {{interlaced}} af de {{pictures}} læste billeder er interlaced. En transkodning deinterlacer endnu ikke, så jobbet blev ikke startet.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analysen læste ikke kildevideoens billeder, så den kan ikke afgøre, om de er interlaced. Analysér filen igen for at afgøre det.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analysen læste ikke billederne i kildens {{codec}}-video, så den kan ikke afgøre, om de er interlaced. Analysér filen igen for at afgøre det.",
+  "transcoding.job.fieldOrder.topFirst": "øverste felt først",
+  "transcoding.job.fieldOrder.bottomFirst": "nederste felt først",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Venter på ledig plads i Scryers midlertidige mappe til transkodning: {{available}} ledig, {{required}} nødvendig.",
+  "transcoding.job.reason.notFound": "Transkodningsjobbet findes ikke længere.",
+  "transcoding.job.reason.mediaFileNotFound": "Mediefilen findes ikke længere.",
+  "transcoding.job.reason.profileNotFound":
+    "Transkodningsprofilen findes ikke længere.",
+  "transcoding.job.reason.alreadyQueued":
+    "Denne fil har allerede en transkodning, der ikke er færdig.",
+  "transcoding.job.reason.queueFull":
+    "Transkodningskøen er fuld. Vent på, at jobbene i køen bliver færdige.",
+  "transcoding.job.reason.queueFullMax":
+    "Transkodningskøen er fuld: den rummer højst {{max}} job, der ikke er færdige.",
+  "transcoding.job.reason.executorUnavailable":
+    "Ingen transkodningsarbejder eller -vært kan køre denne profil endnu.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Filen er ikke analyseret endnu, så dens spor kendes ikke. Analysér den først.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "En transkodning kan ikke læse denne fils container.",
+  "transcoding.job.reason.nothingToChange":
+    "Profilen kopierer videoen og alle lydspor, og filen er allerede Matroska, så en transkodning ville ikke ændre noget.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Filen har vedhæftninger, og en transkodning kan ikke føre dem over fra denne container.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profilen beder om en indstilling, som en transkodning endnu ikke kan udføre.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profilen beder om en indstilling, som en transkodning endnu ikke kan udføre: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Transkodningsjobbet er i en tilstand, der ikke tillader dette.",
+  "transcoding.job.reason.scratchPathOutside":
+    "En registreret midlertidig sti ligger uden for Scryers midlertidige mappe til transkodning, så den blev ikke slettet.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "En diskimports kopi sættes i kø igen af dens import, ikke her.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Der ligger allerede en anden fil på {{destination}}, hvor transkodningen skulle placeres. Intet blev overskrevet.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "En arbejder kunne køre dette job, men dens ffmpeg er ældre end den udgivelse, jobbet kræver. Opdater ffmpeg på arbejderen.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Transkodningen er verificeret og bevaret, men bibliotekets diskenhed har endnu ikke plads til den.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Transkodningen er verificeret og bevaret, men bibliotekets diskenhed har {{available}} ledig, og den skal bruge {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Transkodningen er verificeret og bevaret, men bibliotekets diskenhed har endnu ikke de {{required}}, den skal bruge.",
+  "transcoding.job.reason.placementWaiting":
+    "Transkodningen er verificeret og bevaret, men den kunne endnu ikke placeres i biblioteket. Originalen er uændret.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer prøver igen senest {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Forsøg indtil videre: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator":
     "Sat på pause af en administrator.",
   "transcoding.job.reason.pausedBySchedule":
@@ -7436,6 +7499,20 @@ const da: LocaleDictionary = {
     "Filen er ikke længere knyttet til noget afsnit, så dens transkodning blev ikke placeret, og originalen blev efterladt uændret.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer stoppede, mens den selv kørte denne transkodning, så transkodningen blev ikke startet igen.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Dens seneste kørsel gik tabt på grund af værten eller forbindelsen, så næste kørsel venter et stykke tid.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Dens seneste kørsel gik tabt på grund af værten eller forbindelsen ({{count}} i træk), så næste kørsel venter et stykke tid.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Dens kørsler blev ved med at gå tabt på grund af værten eller forbindelsen uden at gøre nye segmenter færdige, så transkodningen stoppede.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Dens kørsler gik tabt på grund af værten eller forbindelsen {{count}} gange i træk uden at gøre nye segmenter færdige, så transkodningen stoppede.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Dens arbejder var væk længere, end Scryer venter, så transkodningen gik tilbage i køen til en anden arbejder.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Dens arbejder var væk i mere end {{minutes}} min, så transkodningen gik tilbage i køen til en anden arbejder.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer stoppede {{count}} gange under dette trin, som den selv kører ({{phase}}), så transkodningen blev ikke startet igen.",
   "transcoding.job.reason.runPanicked":
     "Transkodningen stoppede på en intern fejl i Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7451,13 +7528,13 @@ const da: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Diskens film har Dolby Vision, som ikke kunne overføres til filmfilen: dens lag kunne ikke samles, eller transkodningsprofilen konverterer kun lyden. Der blev ikke lavet nogen filmfil. Disken blev efterladt, som den var.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Denne fils Dolby Vision kan ikke overføres til en AV1-kodning. Det kan kun Dolby Vision-profil 7 og 8 i HEVC. Vælg en transkodningsprofil, der bevarer HDR og dropper Dolby Vision.",
+    "Denne fils Dolby Vision kan ikke overføres til denne kodning. Dolby Vision-profil 7 og 8 i HEVC kan overføres til AV1 eller HEVC, og profil 5 kun til HEVC. Vælg en transkodningsprofil, der bevarer HDR og dropper Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Denne fil har Dolby Vision, som kun en 10-bit AV1-kodning med SVT-AV1 eller libaom kan bære, og transkodningsprofilens indstillinger udelukker det.",
+    "Denne fil har Dolby Vision, som kun en 10-bit softwarekodning kan bære (SVT-AV1 eller libaom til AV1, x265 til HEVC), og transkodningsprofilens indstillinger udelukker det.",
   "transcoding.job.reason.dolbyVisionLost":
     "Transkodningen mistede kildens Dolby Vision, så den blev ikke føjet til biblioteket.",
   "transcoding.job.reason.guardDolbyVision":
-    "Koderen kan ikke skrive Dolby Vision: kun SVT-AV1 og libaom skriver det, med 10 bit.",
+    "Koderen kan ikke skrive Dolby Vision: kun SVT-AV1, libaom og x265 skriver det, med 10 bit.",
   "transcoding.job.phase.encoding": "Koder",
   "transcoding.job.phase.assembling": "Samler dele",
   "transcoding.job.phase.placing": "Verificerer og placerer",
@@ -15089,7 +15166,7 @@ const da: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Denne disks film har Dolby Vision, men Scryer kan ikke se, hvilken stream der bærer det, så disken blev ikke kopieret. Gennemgå den i Manuel import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Denne disks film har Dolby Vision, og titlens transkodningsprofil ville miste det: den konverterer kun lyden, eller den koder videoen med indstillinger, der ikke kan bære Dolby Vision. Vælg en transkodningsprofil, der koder 10-bit AV1 med SVT-AV1 eller libaom, eller en, der kun kopierer, eller gennemgå den i Manuel import.",
+    "Filmen på denne disk har Dolby Vision, og titlens transkodningsprofil ville miste det: den konverterer kun lyden, eller den koder videoen med indstillinger, der ikke kan bære Dolby Vision. Vælg en transkodningsprofil, der koder 10-bit AV1 med SVT-AV1 eller libaom eller 10-bit HEVC med x265, eller en, der kun kopierer, eller gennemgå den i Manuel import.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Denne titel har ikke den kvalitetsprofil, eller den er slået fra for denne titel.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15266,6 +15343,10 @@ const da: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Downloader {{version}}: {{downloaded}} af {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Pakker {{version}} ud…",
+  "transcoding.managedFfmpeg.lingering":
+    "En ffmpeg, som Scryer stoppede ({{time}}), er ikke afsluttet. Ingen andre job kører på Scryers ffmpeg, før den er.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "En ffmpeg, som Scryer stoppede ({{time}}, proces {{pid}}), er ikke afsluttet. Ingen andre job kører på Scryers ffmpeg, før den er.",
   "transcoding.managedFfmpeg.lastFailure":
     "Det seneste forsøg mislykkedes ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Opdater automatisk",
@@ -15309,6 +15390,16 @@ const da: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Geninstaller {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Denne build af Scryers ffmpeg kræver glibc {{required}} eller nyere, og denne maskine har glibc {{host}}, så intet blev installeret.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryers ffmpeg {{version}} blev hentet, men kunne ikke køre, så den blev ikke installeret.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryers ffmpeg {{version}} blev hentet, men kunne ikke køre, så den blev ikke brugt. {{kept}} bruges fortsat.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryers ffmpeg {{version}} blev hentet, men angiver en ældre version, end Scryer kræver, så den blev ikke installeret.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryers ffmpeg {{version}} blev hentet, men angiver en ældre version, end Scryer kræver, så den blev ikke brugt. {{kept}} bruges fortsat.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryers ffmpeg blev bedt om at stoppe og er ikke afsluttet, så denne kørsel sluttede uden den. Ingen andre job kører på Scryers ffmpeg, før den er.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunne ikke installeres. Serverloggen indeholder detaljerne.",
   "transcoding.settings.addWindow": "Tilføj tidsrum",
@@ -15370,6 +15461,19 @@ const da: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Lavet af",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-transkodning",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Kodning lavet uden for Scryer",
+  "transcoding.queue.action": "Transkod",
+  "transcoding.queue.title": "Transkod denne fil",
+  "transcoding.queue.description":
+    "Scryer koder denne fil med den profil, du vælger, og beholder originalen ved siden af, medmindre du vælger at erstatte den.",
+  "transcoding.queue.pickProfile": "Vælg en profil",
+  "transcoding.queue.replace": "Erstat originalen",
+  "transcoding.queue.replaceHelp":
+    "Originalen fjernes, når kodningen er i biblioteket, efter papirkurvsindstillingen.",
+  "transcoding.queue.queued": "Sat i kø til transkodning.",
+  "transcoding.queue.failed": "Transkodningen kunne ikke sættes i kø.",
+  "transcoding.mediaInfo.originalReplaced": "Original erstattet",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Filen, denne kodning blev lavet ud fra, er siden blevet opgraderet, erstattet eller slettet.",
   "transcoding.mediaInfo.sourceFile": "Kildefil",
   "transcoding.mediaInfo.quality": "Kvalitet",
   "transcoding.record.button": "Transkodningsinfo",
@@ -15500,6 +15604,7 @@ const da: LocaleDictionary = {
     "Lad et felt være tomt for at bruge encoderens standard.",
   "transcoding.help.qualityScale":
     "10 er den højeste kvalitet og den største fil.",
+  "transcoding.help.audioOpus": "Lyden kodes som Opus.",
   "transcoding.help.resolution":
     "Samme som kilden beholder den oprindelige billedstørrelse.",
   "transcoding.help.simpleVideo":
@@ -15616,6 +15721,8 @@ const da: LocaleDictionary = {
     "Vælg, om originalfilen skal beholdes eller slettes.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} er ikke tilgængelig på dette niveau.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} kan endnu ikke udføres af en transkodning. Vælg en anden værdi, eller ryd den.",
   "transcoding.refusal.settingRequired": "{{field}} er påkrævet.",
   "transcoding.refusal.tooManyWindows":
     "En tidsplan kan højst indeholde {{max}} tidsrum.",
@@ -15725,8 +15832,14 @@ const da: LocaleDictionary = {
     "Kodningen udelader de undertekster for hørehæmmede, der ligger i kildens video ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Kildens forsidebilleder overføres ikke til outputtet.",
-  "transcoding.notice.interlacedSource":
-    "Kildevideoen er interlaced ({{fieldOrder}}); kodningen deinterlaces ikke.",
+  "transcoding.notice.scanUndecided":
+    "Analysen kunne ikke afgøre, om kildevideoen er interlaced; kodningen deinterlaces ikke.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Af de {{pictures}} billeder, analysen læste, er {{progressive}} progressive og {{interlaced}} interlaced, så den kunne ikke afgøre, om kildevideoen er interlaced; kodningen deinterlaces ikke.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Kildens chroma er {{chroma}}; kodningen er 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Et objektlydspor ({{objectAudio}}) kopieres uændret i stedet for at blive konverteret til Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-kilden udelader en del af sin farvebeskrivelse ({{missing}}); kodningen skriver kun det, kilden angiver.",
   "transcoding.notice.hdrMasteringNotWritten":

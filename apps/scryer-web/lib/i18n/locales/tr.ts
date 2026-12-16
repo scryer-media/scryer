@@ -7156,6 +7156,7 @@ const tr: LocaleDictionary = {
   "activity.jobs.resume": "Sürdür",
   "activity.jobs.cancel": "İptal et",
   "activity.jobs.controlFailed": "İş değiştirilemedi.",
+  "activity.jobs.retryFailed": "İş yeniden denenemedi.",
   "activity.jobs.services.title": "Arka plan hizmetleri",
   "activity.jobs.services.wantedWalk": "Arananlar turu",
   "activity.jobs.services.titleHydration": "Yapım üst verisi",
@@ -7258,6 +7259,67 @@ const tr: LocaleDictionary = {
     "Scryer'ın dönüştürme geçici klasörü kullanılamadı.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Scryer'ın dönüştürme geçici klasöründe boş alan bekleniyor.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Kodlama sürekli başarısız oldu: ffmpeg durması istendiğinde durmadı. Çalışan, o bitene kadar başka bir kodlama almaz.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Kaynak video geçmeli taramalı ve dönüştürme henüz taramasızlaştırma yapmıyor, bu yüzden iş başlatılmadı.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Kaynak video geçmeli taramalı ({{order}}) ve dönüştürme henüz taramasızlaştırma yapmıyor, bu yüzden iş başlatılmadı.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Kaynak video geçmeli taramalı: okunan {{pictures}} resmin {{interlaced}} tanesi geçmeli. Dönüştürme henüz taramasızlaştırma yapmıyor, bu yüzden iş başlatılmadı.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analiz kaynak videonun resimlerini okumadı, bu yüzden geçmeli olup olmadıklarını söyleyemiyor. Dosyayı yeniden analiz etmek bunu netleştirir.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analiz kaynağın {{codec}} videosunun resimlerini okumadı, bu yüzden geçmeli olup olmadıklarını söyleyemiyor. Dosyayı yeniden analiz etmek bunu netleştirir.",
+  "transcoding.job.fieldOrder.topFirst": "önce üst alan",
+  "transcoding.job.fieldOrder.bottomFirst": "önce alt alan",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Scryer'ın dönüştürme geçici klasöründe boş alan bekleniyor: {{available}} boş, {{required}} gerekli.",
+  "transcoding.job.reason.notFound": "Dönüştürme işi artık yok.",
+  "transcoding.job.reason.mediaFileNotFound": "Medya dosyası artık yok.",
+  "transcoding.job.reason.profileNotFound": "Dönüştürme profili artık yok.",
+  "transcoding.job.reason.alreadyQueued":
+    "Bu dosyanın henüz bitmemiş bir dönüştürmesi var.",
+  "transcoding.job.reason.queueFull":
+    "Dönüştürme kuyruğu dolu. Kuyruktaki işlerin bitmesini bekleyin.",
+  "transcoding.job.reason.queueFullMax":
+    "Dönüştürme kuyruğu dolu: en fazla {{max}} bitmemiş iş alır.",
+  "transcoding.job.reason.executorUnavailable":
+    "Henüz hiçbir dönüştürme çalışanı veya ana bilgisayarı bu profili çalıştıramaz.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Dosya henüz analiz edilmedi, bu yüzden akışları bilinmiyor. Önce analiz edin.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Dönüştürme bu dosyanın kapsayıcısını okuyamaz.",
+  "transcoding.job.reason.nothingToChange":
+    "Profil videoyu ve tüm ses parçalarını kopyalıyor ve dosya zaten Matroska, bu yüzden dönüştürme hiçbir şeyi değiştirmez.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Dosyada ekler var ve dönüştürmenin bunları bu kapsayıcıdan taşıma yolu yok.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profil, dönüştürmenin henüz uygulayamadığı bir ayar istiyor.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profil, dönüştürmenin henüz uygulayamadığı bir ayar istiyor: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Dönüştürme işi buna izin vermeyen bir durumda.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Kayıtlı bir geçici yol Scryer'ın dönüştürme geçici klasörünün dışında, bu yüzden silinmedi.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Bir disk içe aktarmasının kopyasını burası değil, kendi içe aktarması yeniden kuyruğa alır.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Dönüştürülen dosyanın gideceği {{destination}} konumunda zaten başka bir dosya var. Hiçbir şeyin üzerine yazılmadı.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Bir çalışan bu işi çalıştırabilir, ancak ffmpeg'i işin gerektirdiği sürümden eski. Çalışandaki ffmpeg'i güncelleyin.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Dönüştürülen dosya doğrulandı ve saklanıyor, ancak kitaplığın biriminde henüz ona yer yok.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Dönüştürülen dosya doğrulandı ve saklanıyor, ancak kitaplığın biriminde {{available}} boş alan var ve dosyanın {{required}} alana ihtiyacı var.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Dönüştürülen dosya doğrulandı ve saklanıyor, ancak kitaplığın biriminde gereken {{required}} alan henüz yok.",
+  "transcoding.job.reason.placementWaiting":
+    "Dönüştürülen dosya doğrulandı ve saklanıyor, ancak henüz kitaplığa yerleştirilemedi. Özgün dosya değişmedi.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer en geç {{time}} itibarıyla yeniden dener.",
+  "transcoding.job.reason.placementAttempts":
+    "Şu ana kadarki denemeler: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator":
     "Bir yönetici tarafından duraklatıldı.",
   "transcoding.job.reason.pausedBySchedule":
@@ -7311,6 +7373,20 @@ const tr: LocaleDictionary = {
     "Dosya artık hiçbir bölüme bağlı değil, bu yüzden dönüştürülen dosya yerleştirilmedi ve özgün dosya olduğu gibi bırakıldı.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer bu dönüştürmeyi kendisi çalıştırırken durdu, bu yüzden dönüştürme yeniden başlatılmadı.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Son çalıştırması ana bilgisayar veya bağlantı yüzünden kaybedildi, bu yüzden sonraki çalıştırma bir süre bekler.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Son çalıştırması ana bilgisayar veya bağlantı yüzünden kaybedildi (art arda {{count}}), bu yüzden sonraki çalıştırma bir süre bekler.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Çalıştırmaları yeni parça bitirmeden ana bilgisayar veya bağlantı yüzünden kaybedilmeye devam etti, bu yüzden dönüştürme durdu.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Çalıştırmaları yeni parça bitirmeden ana bilgisayar veya bağlantı yüzünden art arda {{count}} kez kaybedildi, bu yüzden dönüştürme durdu.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Çalışanı Scryer'ın beklediğinden uzun süre uzakta kaldı, bu yüzden dönüştürme başka bir çalışan için kuyruğa döndü.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Çalışanı {{minutes}} dakikadan uzun süre uzakta kaldı, bu yüzden dönüştürme başka bir çalışan için kuyruğa döndü.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer kendi çalıştırdığı bu adım ({{phase}}) sırasında {{count}} kez durdu, bu yüzden dönüştürme yeniden başlatılmadı.",
   "transcoding.job.reason.runPanicked":
     "Dönüştürme Scryer'daki bir iç hata nedeniyle durdu.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7326,13 +7402,13 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Diskteki filmde film dosyasına aktarılamayan Dolby Vision var: katmanları birleştirilemedi ya da dönüştürme profili yalnızca sesi dönüştürüyor. Film dosyası oluşturulmadı. Disk olduğu gibi bırakıldı.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Bu dosyanın Dolby Vision'ı bir AV1 kodlamasına aktarılamaz. Yalnızca HEVC'deki Dolby Vision profil 7 ve 8 aktarılabilir. HDR'yi koruyup Dolby Vision'ı bırakan bir dönüştürme profili seçin.",
+    "Bu dosyanın Dolby Vision'ı bu kodlamaya aktarılamaz. HEVC'deki Dolby Vision profil 7 ve 8, AV1'e veya HEVC'ye aktarılabilir; profil 5 yalnızca HEVC'ye aktarılabilir. HDR'yi koruyup Dolby Vision'ı bırakan bir dönüştürme profili seçin.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Bu dosyada yalnızca SVT-AV1 veya libaom ile yapılan 10 bit AV1 kodlamasının taşıyabildiği Dolby Vision var ve dönüştürme profilinin ayarları bunu dışarıda bırakıyor.",
+    "Bu dosyada yalnızca 10 bit yazılım kodlamasının (AV1 için SVT-AV1 veya libaom, HEVC için x265) taşıyabildiği Dolby Vision var ve dönüştürme profilinin ayarları bunu dışarıda bırakıyor.",
   "transcoding.job.reason.dolbyVisionLost":
     "Dönüştürme kaynağın Dolby Vision'ını kaybetti, bu yüzden kitaplığa eklenmedi.",
   "transcoding.job.reason.guardDolbyVision":
-    "Kodlayıcı Dolby Vision yazamaz: yalnızca SVT-AV1 ve libaom bunu 10 bitte yazar.",
+    "Kodlayıcı Dolby Vision yazamaz: bunu yalnızca SVT-AV1, libaom ve x265 10 bitte yazar.",
   "transcoding.job.phase.encoding": "Kodlanıyor",
   "transcoding.job.phase.assembling": "Parçalar birleştiriliyor",
   "transcoding.job.phase.placing": "Doğrulanıyor ve yerleştiriliyor",
@@ -14849,7 +14925,7 @@ const tr: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Bu diskin filminde Dolby Vision var, ancak Scryer hangi akışın onu taşıdığını belirleyemiyor, bu yüzden disk kopyalanmadı. Elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Bu diskin filminde Dolby Vision var ve yapımın dönüştürme profili onu kaybeder: yalnızca sesi dönüştürür ya da videoyu Dolby Vision taşıyamayan ayarlarla kodlar. SVT-AV1 veya libaom ile 10 bit AV1 kodlayan bir dönüştürme profili ya da yalnızca kopyalayan bir profil seçin veya Elle içe aktarmada inceleyin.",
+    "Bu diskteki filmde Dolby Vision var ve başlığın dönüştürme profili onu kaybeder: yalnızca sesi dönüştürür ya da videoyu Dolby Vision'ı taşıyamayan ayarlarla kodlar. SVT-AV1 veya libaom ile 10 bit AV1 ya da x265 ile 10 bit HEVC kodlayan bir dönüştürme profili, yalnızca kopyalayan bir profil seçin veya Elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Bu yapımda o kalite profili yok veya bu yapım için kapalı.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15023,6 +15099,10 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} indiriliyor: {{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} açılıyor…",
+  "transcoding.managedFfmpeg.lingering":
+    "Scryer'ın durdurduğu bir ffmpeg ({{time}}) sonlanmadı. Sonlanana kadar Scryer'ın ffmpeg'inde başka iş çalışmaz.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Scryer'ın durdurduğu bir ffmpeg ({{time}}, işlem {{pid}}) sonlanmadı. Sonlanana kadar Scryer'ın ffmpeg'inde başka iş çalışmaz.",
   "transcoding.managedFfmpeg.lastFailure":
     "Son deneme başarısız oldu ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Otomatik güncelle",
@@ -15066,6 +15146,16 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Yeniden kur: {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Scryer'ın ffmpeg'inin bu derlemesi glibc {{required}} veya daha yenisini gerektirir; bu makinede glibc {{host}} var, bu yüzden hiçbir şey kurulmadı.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak çalışmadı, bu yüzden kurulmadı.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak çalışmadı, bu yüzden kullanılmıyor. {{kept}} kullanılmaya devam ediyor.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak Scryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kurulmadı.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak Scryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kullanılmıyor. {{kept}} kullanılmaya devam ediyor.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryer'ın ffmpeg'ine durması söylendi ancak sonlanmadı, bu yüzden bu çalıştırma onsuz bitti. Sonlanana kadar Scryer'ın ffmpeg'inde başka iş çalışmaz.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer'ın ffmpeg'i kurulamadı. Ayrıntılar sunucu günlüğünde.",
   "transcoding.settings.addWindow": "Pencere ekle",
@@ -15128,6 +15218,19 @@ const tr: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer dönüştürmesi",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Scryer dışında yapılan kodlama",
+  "transcoding.queue.action": "Dönüştür",
+  "transcoding.queue.title": "Bu dosyayı dönüştür",
+  "transcoding.queue.description":
+    "Scryer bu dosyayı seçtiğiniz profille kodlar ve değiştirmeyi seçmediğiniz sürece özgün dosyayı yanında tutar.",
+  "transcoding.queue.pickProfile": "Bir profil seçin",
+  "transcoding.queue.replace": "Özgün dosyayı değiştir",
+  "transcoding.queue.replaceHelp":
+    "Kodlanan dosya kitaplığa girdiğinde, geri dönüşüm kutusu ayarına göre özgün dosya kaldırılır.",
+  "transcoding.queue.queued": "Dönüştürme kuyruğuna alındı.",
+  "transcoding.queue.failed": "Dönüştürme kuyruğa alınamadı.",
+  "transcoding.mediaInfo.originalReplaced": "Özgün dosya değiştirildi",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Bu kodlamanın yapıldığı dosya o zamandan beri yükseltildi, değiştirildi veya silindi.",
   "transcoding.mediaInfo.sourceFile": "Kaynak dosya",
   "transcoding.mediaInfo.quality": "Kalite",
   "transcoding.record.button": "Dönüştürme bilgisi",
@@ -15258,6 +15361,7 @@ const tr: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "Kodlayıcının varsayılanını kullanmak için bir alanı boş bırakın.",
   "transcoding.help.qualityScale": "10 en yüksek kalite ve en büyük dosyadır.",
+  "transcoding.help.audioOpus": "Ses Opus olarak kodlanır.",
   "transcoding.help.resolution":
     "Kaynakla aynı seçeneği özgün kare boyutunu korur.",
   "transcoding.help.simpleVideo":
@@ -15372,6 +15476,8 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.originalNotChosen":
     "Özgün dosyanın korunacağını mı yoksa silineceğini mi seçin.",
   "transcoding.refusal.settingNotAtLevel": "{{field}} bu düzeyde kullanılamaz.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} henüz hiçbir dönüştürme tarafından uygulanamıyor. Başka bir değer seçin veya alanı boşaltın.",
   "transcoding.refusal.settingRequired": "{{field}} gereklidir.",
   "transcoding.refusal.tooManyWindows":
     "Bir zamanlama en fazla {{max}} pencere içerebilir.",
@@ -15478,8 +15584,14 @@ const tr: LocaleDictionary = {
     "Kodlama kaynağın videosunun içinde taşınan kapalı altyazıları atar ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Kaynağın kapak resimleri çıktıya aktarılmaz.",
-  "transcoding.notice.interlacedSource":
-    "Kaynak video geçmeli taramalı ({{fieldOrder}}); kodlamada taramasızlaştırma yapılmaz.",
+  "transcoding.notice.scanUndecided":
+    "Analiz kaynak videonun geçmeli taramalı olup olmadığını söyleyemedi; kodlamada taramasızlaştırma yapılmaz.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Analizin okuduğu {{pictures}} resmin {{progressive}} tanesi aşamalı, {{interlaced}} tanesi geçmeli; bu yüzden kaynak videonun geçmeli taramalı olup olmadığını söyleyemedi. Kodlamada taramasızlaştırma yapılmaz.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Kaynağın renk alt örneklemesi {{chroma}}; kodlama 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Nesne tabanlı bir ses parçası ({{objectAudio}}) Opus'a dönüştürülmek yerine olduğu gibi kopyalanır.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR kaynağı renk tanımının bir kısmını dışarıda bırakıyor ({{missing}}); kodlama yalnızca kaynağın belirttiğini yazar.",
   "transcoding.notice.hdrMasteringNotWritten":

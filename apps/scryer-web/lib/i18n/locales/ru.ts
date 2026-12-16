@@ -2036,6 +2036,7 @@ const ru: LocaleDictionary = {
   "activity.jobs.resume": "Возобновить",
   "activity.jobs.cancel": "Отменить",
   "activity.jobs.controlFailed": "Не удалось изменить задание.",
+  "activity.jobs.retryFailed": "Не удалось повторить задание.",
   "activity.jobs.services.title": "Фоновые службы",
   "activity.jobs.services.wantedWalk": "Обход разыскиваемого",
   "activity.jobs.services.titleHydration": "Метаданные тайтлов",
@@ -2143,6 +2144,69 @@ const ru: LocaleDictionary = {
     "Не удалось использовать временную папку Scryer для перекодирования.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Ожидание свободного места во временной папке Scryer для перекодирования.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Кодирование раз за разом завершалось ошибкой: ffmpeg не остановился по команде. Обработчик не возьмёт другое кодирование, пока процесс не завершится.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Исходное видео чересстрочное, а перекодирование пока не устраняет чересстрочность, поэтому задание не запущено.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Исходное видео чересстрочное ({{order}}), а перекодирование пока не устраняет чересстрочность, поэтому задание не запущено.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Исходное видео чересстрочное: {{interlaced}} из {{pictures}} прочитанных кадров чересстрочные. Перекодирование пока не устраняет чересстрочность, поэтому задание не запущено.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Анализ не прочитал кадры исходного видео, поэтому не может определить, чересстрочные ли они. Повторный анализ файла это решит.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Анализ не прочитал кадры исходного видео {{codec}}, поэтому не может определить, чересстрочные ли они. Повторный анализ файла это решит.",
+  "transcoding.job.fieldOrder.topFirst": "сначала верхнее поле",
+  "transcoding.job.fieldOrder.bottomFirst": "сначала нижнее поле",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Ожидание свободного места во временной папке Scryer для перекодирования: свободно {{available}}, нужно {{required}}.",
+  "transcoding.job.reason.notFound":
+    "Задание перекодирования больше не существует.",
+  "transcoding.job.reason.mediaFileNotFound": "Медиафайл больше не существует.",
+  "transcoding.job.reason.profileNotFound":
+    "Профиль перекодирования больше не существует.",
+  "transcoding.job.reason.alreadyQueued":
+    "У этого файла уже есть незавершённое перекодирование.",
+  "transcoding.job.reason.queueFull":
+    "Очередь перекодирования заполнена. Дождитесь завершения заданий в очереди.",
+  "transcoding.job.reason.queueFullMax":
+    "Очередь перекодирования заполнена: в ней не больше {{max}} незавершённых заданий.",
+  "transcoding.job.reason.executorUnavailable":
+    "Ни один обработчик или хост перекодирования пока не может выполнить этот профиль.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Файл ещё не проанализирован, поэтому его дорожки неизвестны. Сначала проанализируйте его.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Перекодирование не может прочитать контейнер этого файла.",
+  "transcoding.job.reason.nothingToChange":
+    "Профиль копирует видео и все звуковые дорожки, а файл уже в Matroska, поэтому перекодирование ничего не изменит.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "В файле есть вложения, и перекодирование не может перенести их из этого контейнера.",
+  "transcoding.job.reason.settingUnsupported":
+    "Профиль требует настройку, которую перекодирование пока не умеет применять.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Профиль требует настройку, которую перекодирование пока не умеет применять: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Задание перекодирования находится в состоянии, которое этого не допускает.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Записанный временный путь лежит вне временной папки Scryer для перекодирования, поэтому он не удалён.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Копию импорта диска снова ставит в очередь сам импорт, а не это действие.",
+  "transcoding.job.reason.destinationTakenAt":
+    "По пути {{destination}}, куда должен попасть перекодированный файл, уже есть другой файл. Ничего не перезаписано.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Обработчик мог бы выполнить это задание, но его ffmpeg старше выпуска, который нужен заданию. Обновите ffmpeg на обработчике.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Перекодированный файл проверен и сохранён, но на томе библиотеки для него пока нет места.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Перекодированный файл проверен и сохранён, но на томе библиотеки свободно {{available}}, а нужно {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Перекодированный файл проверен и сохранён, но на томе библиотеки пока нет нужных {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Перекодированный файл проверен и сохранён, но его пока не удалось поместить в библиотеку. Оригинал не изменён.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer повторит попытку не позднее {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Попыток на данный момент: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Приостановлено администратором.",
   "transcoding.job.reason.pausedBySchedule":
     "Приостановлено вне расписания перекодирования.",
@@ -2195,6 +2259,20 @@ const ru: LocaleDictionary = {
     "Файл больше не связан ни с одним эпизодом, поэтому результат перекодирования не размещён, а оригинал остался без изменений.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer остановился, пока сам выполнял это перекодирование, поэтому оно не было запущено повторно.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Его последний запуск потерян из-за хоста или соединения, поэтому следующий запуск немного подождёт.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Его последний запуск потерян из-за хоста или соединения ({{count}} подряд), поэтому следующий запуск немного подождёт.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Его запуски раз за разом терялись из-за хоста или соединения, не завершив новых сегментов, поэтому перекодирование остановлено.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Его запуски терялись из-за хоста или соединения {{count}} раз подряд, не завершив новых сегментов, поэтому перекодирование остановлено.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Его обработчик отсутствовал дольше, чем ждёт Scryer, поэтому перекодирование вернулось в очередь для другого обработчика.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Его обработчик отсутствовал больше {{minutes}} мин, поэтому перекодирование вернулось в очередь для другого обработчика.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer останавливался {{count}} раз во время этого шага, который выполняет сам ({{phase}}), поэтому перекодирование не запущено снова.",
   "transcoding.job.reason.runPanicked":
     "Перекодирование остановилось из-за внутренней ошибки Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -2210,13 +2288,13 @@ const ru: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Dolby Vision фильма с диска не удалось перенести в файл фильма: его слои не удалось объединить, или профиль перекодирования преобразует только звук. Файл фильма не создан. Диск остался без изменений.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Dolby Vision этого файла нельзя перенести в кодирование AV1. Это возможно только для профилей Dolby Vision 7 и 8 в HEVC. Выберите профиль перекодирования, который сохраняет HDR и отбрасывает Dolby Vision.",
+    "Dolby Vision этого файла нельзя перенести в это кодирование. Профили Dolby Vision 7 и 8 в HEVC можно перенести в AV1 или HEVC, а профиль 5 — только в HEVC. Выберите профиль перекодирования, который сохраняет HDR и отбрасывает Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "В этом файле есть Dolby Vision, который переносит только 10-битное кодирование AV1 через SVT-AV1 или libaom, а настройки профиля перекодирования это исключают.",
+    "В этом файле есть Dolby Vision, который переносит только 10-битное программное кодирование (SVT-AV1 или libaom для AV1, x265 для HEVC), а настройки профиля перекодирования это исключают.",
   "transcoding.job.reason.dolbyVisionLost":
     "Перекодированный файл потерял Dolby Vision источника, поэтому он не добавлен в библиотеку.",
   "transcoding.job.reason.guardDolbyVision":
-    "Кодировщик не может записать Dolby Vision: его записывают только SVT-AV1 и libaom, в 10 битах.",
+    "Кодировщик не может записать Dolby Vision: его записывают только SVT-AV1, libaom и x265, в 10 битах.",
   "transcoding.job.phase.encoding": "Кодирование",
   "transcoding.job.phase.assembling": "Объединение частей",
   "transcoding.job.phase.placing": "Проверка и размещение",
@@ -15250,7 +15328,7 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Фильм на этом диске в Dolby Vision, но Scryer не может определить, какой поток его несёт, поэтому диск не был скопирован. Проверьте его в разделе «Ручной импорт».",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Фильм на этом диске в Dolby Vision, а профиль перекодирования этого фильма потеряет его: он преобразует только звук или кодирует видео с настройками, которые не переносят Dolby Vision. Выберите профиль перекодирования, который кодирует 10-битный AV1 через SVT-AV1 или libaom, или профиль, который только копирует, либо проверьте диск в разделе «Ручной импорт».",
+    "В фильме на этом диске есть Dolby Vision, и профиль перекодирования тайтла потеряет его: он преобразует только звук или кодирует видео с настройками, которые не переносят Dolby Vision. Выберите профиль перекодирования, который кодирует 10-битный AV1 через SVT-AV1 или libaom либо 10-битный HEVC через x265, или профиль, который только копирует, либо проверьте его в ручном импорте.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Другой фильм из этой загрузки уже превращается в файл фильма для этого импорта. Этот выбор не использован: дождитесь окончания того преобразования или отмените его, затем выберите снова.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -15425,6 +15503,10 @@ const ru: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Загрузка {{version}}: {{downloaded}} из {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Распаковка {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "ffmpeg, остановленный Scryer ({{time}}), не завершился. Пока он не завершится, другие задания на ffmpeg от Scryer не запускаются.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "ffmpeg, остановленный Scryer ({{time}}, процесс {{pid}}), не завершился. Пока он не завершится, другие задания на ffmpeg от Scryer не запускаются.",
   "transcoding.managedFfmpeg.lastFailure":
     "Последняя попытка не удалась ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Обновлять автоматически",
@@ -15468,6 +15550,16 @@ const ru: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Переустановить {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Этой сборке ffmpeg от Scryer нужна glibc {{required}} или новее, а в этой системе glibc {{host}}, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "ffmpeg {{version}} от Scryer загружен, но не запустился, поэтому не установлен.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "ffmpeg {{version}} от Scryer загружен, но не запустился, поэтому не используется. По-прежнему используется {{kept}}.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "ffmpeg {{version}} от Scryer загружен, но сообщает версию старше, чем нужна Scryer, поэтому не установлен.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "ffmpeg {{version}} от Scryer загружен, но сообщает версию старше, чем нужна Scryer, поэтому не используется. По-прежнему используется {{kept}}.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "ffmpeg от Scryer получил команду остановиться, но не завершился, поэтому этот запуск закончился без него. Пока он не завершится, другие задания на ffmpeg от Scryer не запускаются.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не удалось установить ffmpeg от Scryer. Подробности — в журнале сервера.",
   "transcoding.settings.addWindow": "Добавить окно",
@@ -15530,6 +15622,19 @@ const ru: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Создано",
   "transcoding.mediaInfo.kind.TRANSCODE": "Перекодирование в Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Кодирование вне Scryer",
+  "transcoding.queue.action": "Перекодировать",
+  "transcoding.queue.title": "Перекодировать этот файл",
+  "transcoding.queue.description":
+    "Scryer кодирует этот файл выбранным профилем и оставляет оригинал рядом, если вы не выберете его замену.",
+  "transcoding.queue.pickProfile": "Выберите профиль",
+  "transcoding.queue.replace": "Заменить оригинал",
+  "transcoding.queue.replaceHelp":
+    "Оригинал удаляется, когда закодированный файл окажется в библиотеке, согласно настройке корзины.",
+  "transcoding.queue.queued": "Поставлено в очередь на перекодирование.",
+  "transcoding.queue.failed": "Не удалось поставить перекодирование в очередь.",
+  "transcoding.mediaInfo.originalReplaced": "Оригинал заменён",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Файл, из которого сделано это кодирование, с тех пор был улучшен, заменён или удалён.",
   "transcoding.mediaInfo.sourceFile": "Исходный файл",
   "transcoding.mediaInfo.quality": "Качество",
   "transcoding.record.button": "Сведения о перекодировании",
@@ -15662,6 +15767,7 @@ const ru: LocaleDictionary = {
     "Оставьте поле пустым, чтобы использовать значение кодировщика по умолчанию.",
   "transcoding.help.qualityScale":
     "10 — наивысшее качество и самый большой файл.",
+  "transcoding.help.audioOpus": "Звук кодируется в Opus.",
   "transcoding.help.resolution":
     "«Как в источнике» сохраняет исходный размер кадра.",
   "transcoding.help.simpleVideo":
@@ -15781,6 +15887,8 @@ const ru: LocaleDictionary = {
     "Выберите, сохранять исходный файл или удалять.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}}: недоступно на этом уровне.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}}: пока ни одно перекодирование не может это выполнить. Выберите другое значение или очистите поле.",
   "transcoding.refusal.settingRequired": "{{field}}: обязательный параметр.",
   "transcoding.refusal.tooManyWindows":
     "В расписании может быть не более {{max}} окон.",
@@ -15888,8 +15996,14 @@ const ru: LocaleDictionary = {
     "При кодировании скрытые субтитры, встроенные в видео источника ({{standards}}), теряются.",
   "transcoding.notice.coverNotCarried":
     "Обложки источника не переносятся в результат.",
-  "transcoding.notice.interlacedSource":
-    "Исходное видео чересстрочное ({{fieldOrder}}); при кодировании чересстрочность не устраняется.",
+  "transcoding.notice.scanUndecided":
+    "Анализ не смог определить, чересстрочное ли исходное видео; при кодировании чересстрочность не устраняется.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Из {{pictures}} кадров, прочитанных анализом, {{progressive}} прогрессивные и {{interlaced}} чересстрочные, поэтому он не смог определить, чересстрочное ли исходное видео; при кодировании чересстрочность не устраняется.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Цветовая субдискретизация источника — {{chroma}}; кодирование идёт в 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Объектная звуковая дорожка ({{objectAudio}}) копируется как есть, а не преобразуется в Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "В HDR-источнике нет части описания цвета ({{missing}}); при кодировании записывается только то, что указано в источнике.",
   "transcoding.notice.hdrMasteringNotWritten":

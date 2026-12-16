@@ -7419,6 +7419,7 @@ const ko: LocaleDictionary = {
   "activity.jobs.resume": "재개",
   "activity.jobs.cancel": "취소",
   "activity.jobs.controlFailed": "작업을 변경하지 못했습니다.",
+  "activity.jobs.retryFailed": "작업을 다시 시도할 수 없습니다.",
   "activity.jobs.services.title": "백그라운드 서비스",
   "activity.jobs.services.wantedWalk": "찾는 항목 순회",
   "activity.jobs.services.titleHydration": "타이틀 메타데이터",
@@ -7519,6 +7520,68 @@ const ko: LocaleDictionary = {
     "Scryer의 트랜스코딩 임시 폴더를 사용할 수 없습니다.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "인코딩이 계속 실패했습니다: 중지하라고 지시했지만 ffmpeg가 멈추지 않았습니다. 종료될 때까지 작업자는 다른 인코딩을 받지 않습니다.",
+  "transcoding.job.reason.sourceInterlaced":
+    "소스 영상이 인터레이스이고 트랜스코딩은 아직 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "소스 영상이 인터레이스({{order}})이고 트랜스코딩은 아직 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "소스 영상이 인터레이스입니다: 읽은 픽처 {{pictures}}개 중 {{interlaced}}개가 인터레이스입니다. 트랜스코딩은 아직 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "분석에서 소스 영상의 픽처를 읽지 않아 인터레이스인지 판단할 수 없습니다. 파일을 다시 분석하면 판단할 수 있습니다.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "분석에서 소스의 {{codec}} 영상 픽처를 읽지 않아 인터레이스인지 판단할 수 없습니다. 파일을 다시 분석하면 판단할 수 있습니다.",
+  "transcoding.job.fieldOrder.topFirst": "상위 필드 우선",
+  "transcoding.job.fieldOrder.bottomFirst": "하위 필드 우선",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다: 여유 {{available}}, 필요 {{required}}.",
+  "transcoding.job.reason.notFound": "트랜스코딩 작업이 더 이상 없습니다.",
+  "transcoding.job.reason.mediaFileNotFound": "미디어 파일이 더 이상 없습니다.",
+  "transcoding.job.reason.profileNotFound":
+    "트랜스코딩 프로필이 더 이상 없습니다.",
+  "transcoding.job.reason.alreadyQueued":
+    "이 파일에는 아직 끝나지 않은 트랜스코딩이 있습니다.",
+  "transcoding.job.reason.queueFull":
+    "트랜스코딩 대기열이 가득 찼습니다. 대기열의 작업이 끝날 때까지 기다려 주세요.",
+  "transcoding.job.reason.queueFullMax":
+    "트랜스코딩 대기열이 가득 찼습니다: 끝나지 않은 작업은 최대 {{max}}개까지입니다.",
+  "transcoding.job.reason.executorUnavailable":
+    "아직 이 프로필을 실행할 수 있는 트랜스코딩 작업자나 호스트가 없습니다.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "파일이 아직 분석되지 않아 스트림을 알 수 없습니다. 먼저 분석하세요.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "트랜스코딩으로 이 파일의 컨테이너를 읽을 수 없습니다.",
+  "transcoding.job.reason.nothingToChange":
+    "프로필이 영상과 모든 오디오 트랙을 복사하고 파일이 이미 Matroska이므로 트랜스코딩해도 바뀌는 것이 없습니다.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "파일에 첨부 파일이 있으며, 트랜스코딩으로 이 컨테이너에서 이를 옮길 방법이 없습니다.",
+  "transcoding.job.reason.settingUnsupported":
+    "프로필이 트랜스코딩에서 아직 수행할 수 없는 설정을 요구합니다.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "프로필이 트랜스코딩에서 아직 수행할 수 없는 설정을 요구합니다: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "트랜스코딩 작업이 이 요청을 허용하지 않는 상태입니다.",
+  "transcoding.job.reason.scratchPathOutside":
+    "기록된 임시 경로가 Scryer의 트랜스코딩 임시 폴더 밖에 있어 삭제하지 않았습니다.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "디스크 가져오기의 복사본은 여기가 아니라 해당 가져오기에서 다시 대기열에 넣습니다.",
+  "transcoding.job.reason.destinationTakenAt":
+    "트랜스코딩 결과가 놓일 {{destination}}에 이미 다른 파일이 있습니다. 아무것도 덮어쓰지 않았습니다.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "이 작업을 실행할 수 있는 작업자가 있지만, 그 ffmpeg가 작업에 필요한 릴리스보다 오래되었습니다. 작업자의 ffmpeg를 업데이트하세요.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "트랜스코딩 결과는 검증되어 보관 중이지만 라이브러리 볼륨에 아직 공간이 없습니다.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "트랜스코딩 결과는 검증되어 보관 중이지만 라이브러리 볼륨의 여유 공간은 {{available}}이고 {{required}}이 필요합니다.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "트랜스코딩 결과는 검증되어 보관 중이지만 라이브러리 볼륨에 필요한 {{required}}의 공간이 아직 없습니다.",
+  "transcoding.job.reason.placementWaiting":
+    "트랜스코딩 결과는 검증되어 보관 중이지만 아직 라이브러리에 배치하지 못했습니다. 원본은 그대로입니다.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer가 늦어도 {{time}}까지 다시 시도합니다.",
+  "transcoding.job.reason.placementAttempts":
+    "지금까지 시도 횟수: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "관리자가 일시 중지했습니다.",
   "transcoding.job.reason.pausedBySchedule":
     "트랜스코딩 일정 밖이라 일시 중지되었습니다.",
@@ -7571,6 +7634,20 @@ const ko: LocaleDictionary = {
     "파일이 더 이상 어떤 에피소드에도 연결되어 있지 않아 트랜스코드를 배치하지 않았고 원본은 그대로 두었습니다.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer가 이 트랜스코드를 직접 실행하던 중 중지되어 트랜스코드를 다시 시작하지 않았습니다.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "마지막 실행이 호스트나 연결 문제로 끊어져 다음 실행은 잠시 기다립니다.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "마지막 실행이 호스트나 연결 문제로 끊어져({{count}}회 연속) 다음 실행은 잠시 기다립니다.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "새 세그먼트를 완료하지 못한 채 실행이 호스트나 연결 문제로 계속 끊어져 트랜스코딩을 중단했습니다.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "새 세그먼트를 완료하지 못한 채 실행이 호스트나 연결 문제로 {{count}}회 연속 끊어져 트랜스코딩을 중단했습니다.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "작업자가 Scryer가 기다리는 시간보다 오래 자리를 비워 트랜스코딩이 다른 작업자를 위해 대기열로 돌아갔습니다.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "작업자가 {{minutes}}분 넘게 자리를 비워 트랜스코딩이 다른 작업자를 위해 대기열로 돌아갔습니다.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer가 직접 실행하는 이 단계({{phase}}) 중에 {{count}}회 멈춰 트랜스코딩을 다시 시작하지 않았습니다.",
   "transcoding.job.reason.runPanicked":
     "Scryer 내부 오류로 트랜스코드가 중지되었습니다.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7586,13 +7663,13 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "디스크 본편의 Dolby Vision을 영화 파일로 옮기지 못했습니다. 레이어를 합치지 못했거나 트랜스코딩 프로필이 오디오만 변환합니다. 영화 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "이 파일의 Dolby Vision은 AV1 인코딩으로 옮길 수 없습니다. HEVC의 Dolby Vision 프로필 7과 8만 옮길 수 있습니다. HDR은 유지하고 Dolby Vision은 버리는 트랜스코딩 프로필을 선택하세요.",
+    "이 파일의 Dolby Vision은 이 인코딩으로 옮길 수 없습니다. HEVC의 Dolby Vision 프로필 7과 8은 AV1이나 HEVC로 옮길 수 있고, 프로필 5는 HEVC로만 옮길 수 있습니다. HDR은 유지하고 Dolby Vision은 버리는 트랜스코딩 프로필을 선택하세요.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "이 파일에는 Dolby Vision이 있으며, SVT-AV1 또는 libaom을 사용한 10비트 AV1 인코딩만 이를 옮길 수 있는데 트랜스코딩 프로필 설정이 이를 허용하지 않습니다.",
+    "이 파일에는 Dolby Vision이 있으며, 10비트 소프트웨어 인코딩(AV1은 SVT-AV1 또는 libaom, HEVC는 x265)만 이를 옮길 수 있는데 트랜스코딩 프로필 설정이 이를 허용하지 않습니다.",
   "transcoding.job.reason.dolbyVisionLost":
     "트랜스코딩 결과에서 소스의 Dolby Vision이 사라져 라이브러리에 추가하지 않았습니다.",
   "transcoding.job.reason.guardDolbyVision":
-    "인코더가 Dolby Vision을 쓸 수 없습니다. SVT-AV1과 libaom만 10비트로 쓸 수 있습니다.",
+    "인코더가 Dolby Vision을 쓸 수 없습니다: SVT-AV1, libaom, x265만 10비트로 쓸 수 있습니다.",
   "transcoding.job.phase.encoding": "인코딩 중",
   "transcoding.job.phase.assembling": "부분 합치는 중",
   "transcoding.job.phase.placing": "검증 및 배치 중",
@@ -14705,7 +14782,7 @@ const ko: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "이 디스크의 본편은 Dolby Vision이지만 어느 스트림에 담겨 있는지 Scryer가 알 수 없어 디스크를 복사하지 않았습니다. 수동 가져오기에서 확인하세요.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "이 디스크의 본편은 Dolby Vision이며, 타이틀의 트랜스코딩 프로필로는 Dolby Vision이 사라집니다. 오디오만 변환하거나 Dolby Vision을 옮길 수 없는 설정으로 비디오를 인코딩하기 때문입니다. SVT-AV1 또는 libaom으로 10비트 AV1을 인코딩하는 트랜스코딩 프로필이나 복사만 하는 프로필을 선택하거나 수동 가져오기에서 확인하세요.",
+    "이 디스크의 본편에는 Dolby Vision이 있으며, 타이틀의 트랜스코딩 프로필로는 이를 잃게 됩니다. 오디오만 변환하거나 Dolby Vision을 옮길 수 없는 설정으로 영상을 인코딩하기 때문입니다. SVT-AV1 또는 libaom으로 10비트 AV1을, 또는 x265로 10비트 HEVC를 인코딩하는 트랜스코딩 프로필이나 복사만 하는 프로필을 선택하거나, 수동 가져오기에서 검토하세요.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "이 다운로드의 다른 타이틀을 이 가져오기용 영화 파일로 이미 만드는 중입니다. 이 선택은 사용되지 않았습니다. 그 작업이 끝날 때까지 기다리거나 취소한 뒤 다시 선택하세요.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -14878,6 +14955,10 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} 다운로드 중: {{total}} 중 {{downloaded}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} 압축 해제 중…",
+  "transcoding.managedFfmpeg.lingering":
+    "Scryer가 중지한 ffmpeg({{time}})가 아직 종료되지 않았습니다. 종료될 때까지 Scryer ffmpeg에서 다른 작업은 실행되지 않습니다.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Scryer가 중지한 ffmpeg({{time}}, 프로세스 {{pid}})가 아직 종료되지 않았습니다. 종료될 때까지 Scryer ffmpeg에서 다른 작업은 실행되지 않습니다.",
   "transcoding.managedFfmpeg.lastFailure":
     "마지막 시도가 실패했습니다({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "자동 업데이트",
@@ -14921,6 +15002,16 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "{{version}} 다시 설치",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "이 Scryer ffmpeg 빌드에는 glibc {{required}} 이상이 필요하지만 이 컴퓨터의 glibc는 {{host}}이므로 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryer ffmpeg {{version}}을(를) 다운로드했지만 실행되지 않아 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryer ffmpeg {{version}}을(를) 다운로드했지만 실행되지 않아 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryer ffmpeg {{version}}을(를) 다운로드했지만 Scryer에 필요한 것보다 오래된 버전으로 보고되어 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryer ffmpeg {{version}}을(를) 다운로드했지만 Scryer에 필요한 것보다 오래된 버전으로 보고되어 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryer ffmpeg에 중지를 요청했지만 종료되지 않아 이 실행은 ffmpeg 없이 끝났습니다. 종료될 때까지 Scryer ffmpeg에서 다른 작업은 실행되지 않습니다.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer ffmpeg를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
   "transcoding.settings.addWindow": "시간대 추가",
@@ -14982,6 +15073,19 @@ const ko: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "생성 방식",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 트랜스코딩",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Scryer 밖에서 만든 인코딩",
+  "transcoding.queue.action": "트랜스코딩",
+  "transcoding.queue.title": "이 파일 트랜스코딩",
+  "transcoding.queue.description":
+    "Scryer가 선택한 프로필로 이 파일을 인코딩하며, 바꾸기를 선택하지 않으면 원본을 옆에 그대로 둡니다.",
+  "transcoding.queue.pickProfile": "프로필 선택",
+  "transcoding.queue.replace": "원본 바꾸기",
+  "transcoding.queue.replaceHelp":
+    "인코딩 결과가 라이브러리에 들어가면 휴지통 설정에 따라 원본을 제거합니다.",
+  "transcoding.queue.queued": "트랜스코딩 대기열에 추가했습니다.",
+  "transcoding.queue.failed": "트랜스코딩을 대기열에 추가할 수 없습니다.",
+  "transcoding.mediaInfo.originalReplaced": "원본이 바뀜",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "이 인코딩의 원본 파일이 그 후 업그레이드, 교체 또는 삭제되었습니다.",
   "transcoding.mediaInfo.sourceFile": "원본 파일",
   "transcoding.mediaInfo.quality": "품질",
   "transcoding.record.button": "트랜스코딩 정보",
@@ -15111,6 +15215,7 @@ const ko: LocaleDictionary = {
     "필드를 비워 두면 인코더 기본값을 사용합니다.",
   "transcoding.help.qualityScale":
     "10이 가장 높은 품질이며 파일도 가장 큽니다.",
+  "transcoding.help.audioOpus": "오디오는 Opus로 인코딩됩니다.",
   "transcoding.help.resolution":
     "‘원본과 동일’은 원래 프레임 크기를 유지합니다.",
   "transcoding.help.simpleVideo":
@@ -15227,6 +15332,8 @@ const ko: LocaleDictionary = {
     "원본 파일을 유지할지 삭제할지 선택하세요.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}}은(는) 이 수준에서 사용할 수 없습니다.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}}은(는) 아직 어떤 트랜스코딩에서도 적용할 수 없습니다. 다른 값을 선택하거나 비워 두세요.",
   "transcoding.refusal.settingRequired": "{{field}}은(는) 필수입니다.",
   "transcoding.refusal.tooManyWindows":
     "일정에는 시간대를 최대 {{max}}개까지 둘 수 있습니다.",
@@ -15332,8 +15439,14 @@ const ko: LocaleDictionary = {
     "인코딩 시 소스 영상에 들어 있는 폐쇄 자막({{standards}})이 빠집니다.",
   "transcoding.notice.coverNotCarried":
     "소스의 커버 이미지는 출력에 포함되지 않습니다.",
-  "transcoding.notice.interlacedSource":
-    "소스 영상은 인터레이스({{fieldOrder}})입니다. 인코딩 시 디인터레이스하지 않습니다.",
+  "transcoding.notice.scanUndecided":
+    "분석에서 소스 영상이 인터레이스인지 판단할 수 없었습니다. 인코딩 시 디인터레이스하지 않습니다.",
+  "transcoding.notice.scanUndecidedCounted":
+    "분석에서 읽은 픽처 {{pictures}}개 중 {{progressive}}개는 프로그레시브, {{interlaced}}개는 인터레이스여서 소스 영상이 인터레이스인지 판단할 수 없었습니다. 인코딩 시 디인터레이스하지 않습니다.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "소스의 크로마는 {{chroma}}이며, 인코딩은 4:2:0입니다.",
+  "transcoding.notice.objectAudioCopied":
+    "객체 기반 오디오 트랙({{objectAudio}})은 Opus로 변환하지 않고 그대로 복사합니다.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR 소스에 색 정보 일부({{missing}})가 빠져 있습니다. 인코딩 시 소스가 밝힌 내용만 기록합니다.",
   "transcoding.notice.hdrMasteringNotWritten":

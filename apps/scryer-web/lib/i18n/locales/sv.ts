@@ -7285,6 +7285,7 @@ const sv: LocaleDictionary = {
   "activity.jobs.resume": "Återuppta",
   "activity.jobs.cancel": "Avbryt",
   "activity.jobs.controlFailed": "Det gick inte att ändra jobbet.",
+  "activity.jobs.retryFailed": "Jobbet kunde inte försökas igen.",
   "activity.jobs.services.title": "Bakgrundstjänster",
   "activity.jobs.services.wantedWalk": "Genomgång av önskade",
   "activity.jobs.services.titleHydration": "Titelmetadata",
@@ -7390,6 +7391,67 @@ const sv: LocaleDictionary = {
     "Scryers mellanlagringsmapp för omkodning kunde inte användas.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Väntar på ledigt utrymme i Scryers mellanlagringsmapp för omkodning.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Kodningen misslyckades upprepade gånger: ffmpeg stannade inte när den ombads. Arbetaren tar ingen annan kodning förrän den har avslutats.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Källvideon är sammanflätad, och en omkodning avflätar inte ännu, så jobbet startades inte.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Källvideon är sammanflätad ({{order}}), och en omkodning avflätar inte ännu, så jobbet startades inte.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Källvideon är sammanflätad: {{interlaced}} av de {{pictures}} lästa bilderna är sammanflätade. En omkodning avflätar inte ännu, så jobbet startades inte.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analysen läste inte källvideons bilder, så den kan inte avgöra om de är sammanflätade. Analysera filen igen för att avgöra det.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analysen läste inte bilderna i källans {{codec}}-video, så den kan inte avgöra om de är sammanflätade. Analysera filen igen för att avgöra det.",
+  "transcoding.job.fieldOrder.topFirst": "övre fältet först",
+  "transcoding.job.fieldOrder.bottomFirst": "nedre fältet först",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Väntar på ledigt utrymme i Scryers mellanlagringsmapp för omkodning: {{available}} ledigt, {{required}} behövs.",
+  "transcoding.job.reason.notFound": "Omkodningsjobbet finns inte längre.",
+  "transcoding.job.reason.mediaFileNotFound": "Mediefilen finns inte längre.",
+  "transcoding.job.reason.profileNotFound":
+    "Omkodningsprofilen finns inte längre.",
+  "transcoding.job.reason.alreadyQueued":
+    "Den här filen har redan en omkodning som inte är klar.",
+  "transcoding.job.reason.queueFull":
+    "Omkodningskön är full. Vänta tills jobben i kön är klara.",
+  "transcoding.job.reason.queueFullMax":
+    "Omkodningskön är full: den rymmer högst {{max}} jobb som inte är klara.",
+  "transcoding.job.reason.executorUnavailable":
+    "Ingen omkodningsarbetare eller -värd kan köra den här profilen ännu.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Filen har inte analyserats ännu, så dess spår är okända. Analysera den först.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "En omkodning kan inte läsa den här filens behållare.",
+  "transcoding.job.reason.nothingToChange":
+    "Profilen kopierar videon och alla ljudspår, och filen är redan Matroska, så en omkodning skulle inte ändra något.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Filen har bilagor, och en omkodning kan inte föra över dem från den här behållaren.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profilen begär en inställning som en omkodning inte kan utföra ännu.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profilen begär en inställning som en omkodning inte kan utföra ännu: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Omkodningsjobbet är i ett tillstånd som inte tillåter detta.",
+  "transcoding.job.reason.scratchPathOutside":
+    "En registrerad mellanlagringssökväg ligger utanför Scryers mellanlagringsmapp för omkodning, så den togs inte bort.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Kopian från en skivimport köas igen av importen, inte här.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Det finns redan en annan fil på {{destination}}, där omkodningen skulle hamna. Inget skrevs över.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "En arbetare skulle kunna köra jobbet, men dess ffmpeg är äldre än den version jobbet behöver. Uppdatera ffmpeg på arbetaren.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Omkodningen är verifierad och sparad, men bibliotekets volym har inte plats för den ännu.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Omkodningen är verifierad och sparad, men bibliotekets volym har {{available}} ledigt och den behöver {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Omkodningen är verifierad och sparad, men bibliotekets volym har inte de {{required}} den behöver ännu.",
+  "transcoding.job.reason.placementWaiting":
+    "Omkodningen är verifierad och sparad, men den kunde inte placeras i biblioteket ännu. Originalet är oförändrat.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer försöker igen senast {{time}}.",
+  "transcoding.job.reason.placementAttempts": "Försök hittills: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Pausad av en administratör.",
   "transcoding.job.reason.pausedBySchedule":
     "Pausad utanför schemat för omkodning.",
@@ -7441,6 +7503,20 @@ const sv: LocaleDictionary = {
     "Filen är inte längre kopplad till något avsnitt, så dess omkodning placerades inte och originalet lämnades orört.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer stoppades medan den själv körde den här omkodningen, så omkodningen startades inte igen.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Den senaste körningen förlorades på grund av värden eller anslutningen, så nästa körning väntar en stund.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Den senaste körningen förlorades på grund av värden eller anslutningen ({{count}} i rad), så nästa körning väntar en stund.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Körningarna fortsatte att förloras på grund av värden eller anslutningen utan att slutföra nya segment, så omkodningen stoppades.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Körningarna förlorades på grund av värden eller anslutningen {{count}} gånger i rad utan att slutföra nya segment, så omkodningen stoppades.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Arbetaren var borta längre än Scryer väntar, så omkodningen gick tillbaka till kön för en annan arbetare.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Arbetaren var borta i mer än {{minutes}} min, så omkodningen gick tillbaka till kön för en annan arbetare.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer stoppades {{count}} gånger under det här steget som den kör själv ({{phase}}), så omkodningen startades inte igen.",
   "transcoding.job.reason.runPanicked":
     "Omkodningen stoppades av ett internt fel i Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7456,13 +7532,13 @@ const sv: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Skivans film har Dolby Vision som inte kunde föras över till filmfilen: dess lager kunde inte fogas ihop, eller så konverterar omkodningsprofilen bara ljudet. Ingen filmfil skapades. Skivan lämnades som den var.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Den här filens Dolby Vision kan inte föras över till en AV1-kodning. Det kan bara Dolby Vision-profil 7 och 8 i HEVC. Välj en omkodningsprofil som behåller HDR och tar bort Dolby Vision.",
+    "Den här filens Dolby Vision kan inte föras över till den här kodningen. Dolby Vision-profil 7 och 8 i HEVC kan föras över till AV1 eller HEVC, och profil 5 bara till HEVC. Välj en omkodningsprofil som behåller HDR och tar bort Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Den här filen har Dolby Vision, som bara en 10-bitars AV1-kodning med SVT-AV1 eller libaom kan bära, och omkodningsprofilens inställningar utesluter det.",
+    "Den här filen har Dolby Vision, som bara en 10-bitars programvarukodning kan bära (SVT-AV1 eller libaom för AV1, x265 för HEVC), och omkodningsprofilens inställningar utesluter det.",
   "transcoding.job.reason.dolbyVisionLost":
     "Omkodningen förlorade källans Dolby Vision, så den lades inte till i biblioteket.",
   "transcoding.job.reason.guardDolbyVision":
-    "Kodaren kan inte skriva Dolby Vision: bara SVT-AV1 och libaom skriver det, med 10 bitar.",
+    "Kodaren kan inte skriva Dolby Vision: bara SVT-AV1, libaom och x265 skriver det, med 10 bitar.",
   "transcoding.job.phase.encoding": "Kodar",
   "transcoding.job.phase.assembling": "Fogar ihop delar",
   "transcoding.job.phase.placing": "Verifierar och placerar",
@@ -15144,7 +15220,7 @@ const sv: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Filmen på den här skivan har Dolby Vision, men Scryer kan inte avgöra vilken ström som bär det, så skivan kopierades inte. Granska den i Manuell import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Filmen på den här skivan har Dolby Vision, och titelns omkodningsprofil skulle förlora det: den konverterar bara ljudet, eller kodar videon med inställningar som inte kan bära Dolby Vision. Välj en omkodningsprofil som kodar 10-bitars AV1 med SVT-AV1 eller libaom, eller en som bara kopierar, eller granska den i Manuell import.",
+    "Filmen på den här skivan har Dolby Vision, och titelns omkodningsprofil skulle förlora det: den konverterar bara ljudet, eller kodar videon med inställningar som inte kan bära Dolby Vision. Välj en omkodningsprofil som kodar 10-bitars AV1 med SVT-AV1 eller libaom eller 10-bitars HEVC med x265, eller en som bara kopierar, eller granska den i manuell import.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Titeln har inte den kvalitetsprofilen, eller så är den avstängd för titeln.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15320,6 +15396,10 @@ const sv: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Laddar ner {{version}}: {{downloaded}} av {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Packar upp {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "En ffmpeg som Scryer stoppade ({{time}}) har inte avslutats. Inga andra jobb körs på Scryers ffmpeg förrän den har avslutats.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "En ffmpeg som Scryer stoppade ({{time}}, process {{pid}}) har inte avslutats. Inga andra jobb körs på Scryers ffmpeg förrän den har avslutats.",
   "transcoding.managedFfmpeg.lastFailure":
     "Det senaste försöket misslyckades ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Uppdatera automatiskt",
@@ -15363,6 +15443,16 @@ const sv: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Installera om {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Den här versionen av Scryers ffmpeg kräver glibc {{required}} eller nyare, och den här datorn har glibc {{host}}, så inget installerades.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryers ffmpeg {{version}} laddades ned men kunde inte köras, så den installerades inte.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryers ffmpeg {{version}} laddades ned men kunde inte köras, så den används inte. {{kept}} används fortfarande.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryers ffmpeg {{version}} laddades ned men anger en äldre version än Scryer behöver, så den installerades inte.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryers ffmpeg {{version}} laddades ned men anger en äldre version än Scryer behöver, så den används inte. {{kept}} används fortfarande.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryers ffmpeg ombads att stoppa och har inte avslutats, så den här körningen avslutades utan den. Inga andra jobb körs på Scryers ffmpeg förrän den har avslutats.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunde inte installeras. Serverloggen innehåller detaljerna.",
   "transcoding.settings.addWindow": "Lägg till fönster",
@@ -15424,6 +15514,19 @@ const sv: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Skapad av",
   "transcoding.mediaInfo.kind.TRANSCODE": "Omkodning i Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Kodning gjord utanför Scryer",
+  "transcoding.queue.action": "Koda om",
+  "transcoding.queue.title": "Koda om den här filen",
+  "transcoding.queue.description":
+    "Scryer kodar filen med den profil du väljer och behåller originalet bredvid, om du inte väljer att ersätta det.",
+  "transcoding.queue.pickProfile": "Välj en profil",
+  "transcoding.queue.replace": "Ersätt originalet",
+  "transcoding.queue.replaceHelp":
+    "Originalet tas bort när kodningen finns i biblioteket, enligt inställningen för papperskorgen.",
+  "transcoding.queue.queued": "Köad för omkodning.",
+  "transcoding.queue.failed": "Omkodningen kunde inte köas.",
+  "transcoding.mediaInfo.originalReplaced": "Originalet ersatt",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Filen som kodningen gjordes från har sedan uppgraderats, ersatts eller tagits bort.",
   "transcoding.mediaInfo.sourceFile": "Källfil",
   "transcoding.mediaInfo.quality": "Kvalitet",
   "transcoding.record.button": "Omkodningsinfo",
@@ -15553,6 +15656,7 @@ const sv: LocaleDictionary = {
     "Lämna ett fält tomt för att använda kodarens standard.",
   "transcoding.help.qualityScale":
     "10 är den högsta kvaliteten och den största filen.",
+  "transcoding.help.audioOpus": "Ljudet kodas som Opus.",
   "transcoding.help.resolution":
     "Samma som källan behåller den ursprungliga bildstorleken.",
   "transcoding.help.simpleVideo":
@@ -15671,6 +15775,8 @@ const sv: LocaleDictionary = {
     "Välj om originalfilen ska behållas eller raderas.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} är inte tillgängligt på den här nivån.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} kan ännu inte utföras av någon omkodning. Välj ett annat värde eller töm fältet.",
   "transcoding.refusal.settingRequired": "{{field}} krävs.",
   "transcoding.refusal.tooManyWindows":
     "Ett schema kan innehålla högst {{max}} fönster.",
@@ -15778,8 +15884,14 @@ const sv: LocaleDictionary = {
     "Kodningen tar bort textningen som finns inbäddad i källans video ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Källans omslagsbilder förs inte över till utdata.",
-  "transcoding.notice.interlacedSource":
-    "Källvideon är sammanflätad ({{fieldOrder}}); kodningen avflätas inte.",
+  "transcoding.notice.scanUndecided":
+    "Analysen kunde inte avgöra om källvideon är sammanflätad; kodningen avflätas inte.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Av de {{pictures}} bilder som analysen läste är {{progressive}} progressiva och {{interlaced}} sammanflätade, så den kunde inte avgöra om källvideon är sammanflätad; kodningen avflätas inte.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Källans kroma är {{chroma}}; kodningen är 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Ett objektbaserat ljudspår ({{objectAudio}}) kopieras som det är i stället för att konverteras till Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-källan utelämnar en del av sin färgbeskrivning ({{missing}}); kodningen skriver bara det källan anger.",
   "transcoding.notice.hdrMasteringNotWritten":

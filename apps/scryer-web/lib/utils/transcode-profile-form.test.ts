@@ -3,10 +3,17 @@ import test from "node:test";
 
 import type { TranscodeProfile } from "../graphql/transcoding.ts";
 import {
+  FFMPEG_AUDIO_FIELDS,
+  FFMPEG_VIDEO_FIELDS,
+  TRANSCODE_SETTINGS_NOT_CARRIED_OUT,
   TranscodeDraftNumberError,
+  audioFormatsFor,
   draftFromTranscodeProfile,
   emptyTranscodeProfileDraft,
+  hdrChoicesFor,
   normalizeTranscodeProfileDraft,
+  resolutionsFor,
+  shownExpertFields,
   transcodeProfileInput,
 } from "./transcode-profile-form.ts";
 
@@ -184,4 +191,92 @@ test("content tuning is always on for Simple, a choice for Intermediate and off 
   assert.equal(send("INTERMEDIATE", true), true);
   assert.equal(send("INTERMEDIATE", false), false);
   assert.equal(send("EXPERT", true), false);
+});
+
+test("settings no transcode carries out are offered only while a profile holds them", () => {
+  for (const level of ["SIMPLE", "INTERMEDIATE", "EXPERT"] as const) {
+    assert.deepEqual(resolutionsFor(level), ["SAME_AS_SOURCE"]);
+  }
+  assert.deepEqual(resolutionsFor("EXPERT", "P1080"), [
+    "SAME_AS_SOURCE",
+    "P1080",
+  ]);
+  // Simple never takes 2160p, held or not.
+  assert.deepEqual(resolutionsFor("SIMPLE", "P2160"), ["SAME_AS_SOURCE"]);
+  assert.deepEqual(hdrChoicesFor("INTERMEDIATE"), [
+    "KEEP",
+    "KEEP_DROP_DOLBY_VISION",
+  ]);
+  assert.deepEqual(hdrChoicesFor("INTERMEDIATE", "TO_SDR"), [
+    "KEEP",
+    "KEEP_DROP_DOLBY_VISION",
+    "TO_SDR",
+  ]);
+  assert.deepEqual(audioFormatsFor(), ["OPUS"]);
+  assert.deepEqual(audioFormatsFor("AAC"), ["OPUS", "AAC"]);
+
+  const base = emptyTranscodeProfileDraft();
+  const shownVideo = shownExpertFields(
+    "video.ffmpeg",
+    FFMPEG_VIDEO_FIELDS,
+    base.video.ffmpeg,
+  );
+  const shownAudio = shownExpertFields(
+    "audio.ffmpeg",
+    FFMPEG_AUDIO_FIELDS,
+    base.audio.ffmpeg,
+  );
+  const listed = new Set<string>(TRANSCODE_SETTINGS_NOT_CARRIED_OUT);
+  assert.deepEqual(
+    [...shownVideo.map((key) => `video.ffmpeg.${key}`)].filter((path) =>
+      listed.has(path),
+    ),
+    [],
+  );
+  assert.deepEqual(
+    [...shownAudio.map((key) => `audio.ffmpeg.${key}`)].filter((path) =>
+      listed.has(path),
+    ),
+    [],
+  );
+  // The settings that work stay.
+  for (const key of ["encoder", "crf", "preset", "filmGrain"] as const) {
+    assert.ok(shownVideo.includes(key), key);
+  }
+  for (const key of ["encoder", "bitrateKbps"] as const) {
+    assert.ok(shownAudio.includes(key), key);
+  }
+  // One a saved profile holds is shown, so it can be cleared.
+  assert.ok(
+    shownExpertFields("video.ffmpeg", FFMPEG_VIDEO_FIELDS, {
+      ...base.video.ffmpeg,
+      tune: "grain",
+    }).includes("tune"),
+  );
+});
+
+test("a saved profile holding a setting no transcode carries out opens with it", () => {
+  const base = emptyTranscodeProfileDraft();
+  const draft = normalizeTranscodeProfileDraft({
+    ...base,
+    level: "INTERMEDIATE",
+    audioOn: true,
+    video: { ...base.video, resolution: "P720", hdr: "TO_SDR" },
+    audio: { ...base.audio, format: "AAC" },
+  });
+  assert.equal(draft.video.resolution, "P720");
+  assert.equal(draft.video.hdr, "TO_SDR");
+  assert.equal(draft.audio.format, "AAC");
+  // Moving off it leaves only what a transcode carries out.
+  const fixed = normalizeTranscodeProfileDraft({
+    ...draft,
+    video: { ...draft.video, resolution: "SAME_AS_SOURCE", hdr: "KEEP" },
+  });
+  assert.deepEqual(resolutionsFor(fixed.level, fixed.video.resolution), [
+    "SAME_AS_SOURCE",
+  ]);
+  assert.deepEqual(hdrChoicesFor(fixed.level, fixed.video.hdr), [
+    "KEEP",
+    "KEEP_DROP_DOLBY_VISION",
+  ]);
 });

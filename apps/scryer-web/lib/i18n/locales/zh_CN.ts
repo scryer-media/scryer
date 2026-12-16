@@ -7084,6 +7084,7 @@ const zh_CN: LocaleDictionary = {
   "activity.jobs.resume": "继续",
   "activity.jobs.cancel": "取消",
   "activity.jobs.controlFailed": "无法更改该任务。",
+  "activity.jobs.retryFailed": "无法重试该任务。",
   "activity.jobs.services.title": "后台服务",
   "activity.jobs.services.wantedWalk": "待寻巡检",
   "activity.jobs.services.titleHydration": "标题元数据",
@@ -7183,6 +7184,62 @@ const zh_CN: LocaleDictionary = {
     "无法使用 Scryer 的转码临时文件夹。",
   "transcoding.job.reason.waitingForScratchSpace":
     "正在等待 Scryer 的转码临时文件夹腾出可用空间。",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "编码多次失败：已要求 ffmpeg 停止，但它没有停止。在它结束之前，该工作节点不会接受其他编码。",
+  "transcoding.job.reason.sourceInterlaced":
+    "源视频为隔行扫描，而转码暂不进行去隔行处理，因此未启动该任务。",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "源视频为隔行扫描（{{order}}），而转码暂不进行去隔行处理，因此未启动该任务。",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "源视频为隔行扫描：读取的 {{pictures}} 帧中有 {{interlaced}} 帧为隔行。转码暂不进行去隔行处理，因此未启动该任务。",
+  "transcoding.job.reason.sourceScanUnknown":
+    "分析未读取源视频的帧，因此无法判断它们是否为隔行扫描。重新分析该文件即可确定。",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "分析未读取源 {{codec}} 视频的帧，因此无法判断它们是否为隔行扫描。重新分析该文件即可确定。",
+  "transcoding.job.fieldOrder.topFirst": "顶场优先",
+  "transcoding.job.fieldOrder.bottomFirst": "底场优先",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "正在等待 Scryer 的转码临时文件夹腾出可用空间：可用 {{available}}，需要 {{required}}。",
+  "transcoding.job.reason.notFound": "该转码任务已不存在。",
+  "transcoding.job.reason.mediaFileNotFound": "该媒体文件已不存在。",
+  "transcoding.job.reason.profileNotFound": "该转码配置已不存在。",
+  "transcoding.job.reason.alreadyQueued": "此文件已有一个尚未结束的转码。",
+  "transcoding.job.reason.queueFull": "转码队列已满。请等待队列中的任务完成。",
+  "transcoding.job.reason.queueFullMax":
+    "转码队列已满：最多容纳 {{max}} 个未结束的任务。",
+  "transcoding.job.reason.executorUnavailable":
+    "目前没有转码工作节点或主机能运行此配置。",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "该文件尚未分析，因此其流信息未知。请先分析。",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "转码无法读取此文件的容器。",
+  "transcoding.job.reason.nothingToChange":
+    "该配置复制视频和所有音轨，且文件已是 Matroska，因此转码不会带来任何变化。",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "该文件含有附件，而转码无法从此容器中带出这些附件。",
+  "transcoding.job.reason.settingUnsupported":
+    "该配置要求的设置转码暂时无法执行。",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "该配置要求的设置转码暂时无法执行：{{setting}}。",
+  "transcoding.job.reason.stateConflict": "该转码任务所处的状态不允许此操作。",
+  "transcoding.job.reason.scratchPathOutside":
+    "记录的临时路径位于 Scryer 的转码临时文件夹之外，因此未删除。",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "光盘导入的副本由其导入重新排队，而非在此处。",
+  "transcoding.job.reason.destinationTakenAt":
+    "转码结果要放入的位置 {{destination}} 已有其他文件。未覆盖任何内容。",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "有工作节点可以运行此任务，但其 ffmpeg 低于任务所需的版本。请更新该工作节点上的 ffmpeg。",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "转码结果已通过校验并保留，但媒体库所在卷暂时没有足够空间。",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "转码结果已通过校验并保留，但媒体库所在卷仅剩 {{available}}，而它需要 {{required}}。",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "转码结果已通过校验并保留，但媒体库所在卷暂时没有所需的 {{required}}。",
+  "transcoding.job.reason.placementWaiting":
+    "转码结果已通过校验并保留，但暂时无法放入媒体库。原文件保持不变。",
+  "transcoding.job.reason.placementRetryAt": "Scryer 最迟将于 {{time}} 重试。",
+  "transcoding.job.reason.placementAttempts": "目前已尝试：{{attempts}} 次。",
   "transcoding.job.reason.pausedByOperator": "已被管理员暂停。",
   "transcoding.job.reason.pausedBySchedule": "因不在转码计划时段内而暂停。",
   "transcoding.job.reason.pausedByPauseSwitch": "因转码已暂停而暂停。",
@@ -7228,6 +7285,20 @@ const zh_CN: LocaleDictionary = {
     "该文件已不再关联任何单集，因此未放置转码文件，原文件保持不变。",
   "transcoding.job.reason.diedWithScryer":
     "Scryer 在自行执行此转码时停止，因此未再次启动该转码。",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "其上一次运行因主机或连接而丢失，因此下一次运行会稍等一会。",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "其上一次运行因主机或连接而丢失（连续 {{count}} 次），因此下一次运行会稍等一会。",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "其运行不断因主机或连接而丢失，且没有完成新的分段，因此转码已停止。",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "其运行因主机或连接连续丢失 {{count}} 次，且没有完成新的分段，因此转码已停止。",
+  "transcoding.job.reason.workerAwayTooLong":
+    "其工作节点离开的时间超过 Scryer 的等待时间，因此转码已回到队列，交给其他工作节点。",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "其工作节点离开超过 {{minutes}} 分钟，因此转码已回到队列，交给其他工作节点。",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer 在其自行运行的这一步（{{phase}}）中停止了 {{count}} 次，因此未再启动转码。",
   "transcoding.job.reason.runPanicked": "转码因 Scryer 内部错误而停止。",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg 在编码过程中崩溃，因此未重试该转码，原文件保持不变。",
@@ -7242,13 +7313,13 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "光盘正片的杜比视界无法带入影片文件：其图层无法合并，或转码配置只转换音频。未生成影片文件。光盘保持不变。",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "此文件的杜比视界无法带入 AV1 编码。只有 HEVC 中的杜比视界 Profile 7 和 8 可以。请选择保留 HDR 并舍弃杜比视界的转码配置。",
+    "此文件的杜比视界无法带入此编码。HEVC 中的杜比视界 Profile 7 和 8 可以带入 AV1 或 HEVC，Profile 5 只能带入 HEVC。请选择保留 HDR 并舍弃杜比视界的转码配置。",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "此文件带有杜比视界，只有使用 SVT-AV1 或 libaom 的 10 位 AV1 编码才能保留，而转码配置的设置排除了这一点。",
+    "此文件带有杜比视界，只有 10 位软件编码才能保留（AV1 用 SVT-AV1 或 libaom，HEVC 用 x265），而转码配置的设置排除了这一点。",
   "transcoding.job.reason.dolbyVisionLost":
     "转码结果丢失了源文件的杜比视界，因此未加入媒体库。",
   "transcoding.job.reason.guardDolbyVision":
-    "编码器无法写入杜比视界：只有 SVT-AV1 和 libaom 能写入，且须为 10 位。",
+    "编码器无法写入杜比视界：只有 SVT-AV1、libaom 和 x265 能写入，且须为 10 位。",
   "transcoding.job.phase.encoding": "编码中",
   "transcoding.job.phase.assembling": "合并分段中",
   "transcoding.job.phase.placing": "正在验证并放置",
@@ -13555,7 +13626,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "此光盘的正片带有杜比视界，但 Scryer 无法判断它由哪个流承载，因此未复制光盘。请在手动导入中检查。",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "此光盘的正片带有杜比视界，而该标题的转码配置会使其丢失：它只转换音频，或以无法保留杜比视界的设置编码视频。请选择使用 SVT-AV1 或 libaom 编码 10 位 AV1 的转码配置，或只复制的转码配置，或在手动导入中检查。",
+    "此光盘的正片带有杜比视界，而此标题的转码配置会导致其丢失：它只转换音频，或以无法保留杜比视界的设置编码视频。请选择使用 SVT-AV1 或 libaom 编码 10 位 AV1、或使用 x265 编码 10 位 HEVC 的转码配置，或只复制的转码配置，或在手动导入中检查。",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "此下载的另一个标题已在为本次导入转换为影片文件。此选择未被使用：请等待该转换完成或将其取消，然后重新选择。",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -13717,6 +13788,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "正在下载 {{version}}：{{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "正在解压 {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "Scryer 停止的一个 ffmpeg（{{time}}）尚未结束。在它结束之前，Scryer 的 ffmpeg 不会运行其他任务。",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Scryer 停止的一个 ffmpeg（{{time}}，进程 {{pid}}）尚未结束。在它结束之前，Scryer 的 ffmpeg 不会运行其他任务。",
   "transcoding.managedFfmpeg.lastFailure":
     "上次尝试失败（{{time}}）：{{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自动更新",
@@ -13759,6 +13834,16 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "重新安装 {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "此 Scryer 的 ffmpeg 构建需要 glibc {{required}} 或更高版本，而本机的 glibc 为 {{host}}，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryer 的 ffmpeg {{version}} 已下载，但无法运行，因此未安装。",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryer 的 ffmpeg {{version}} 已下载，但无法运行，因此未启用。继续使用 {{kept}}。",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未安装。",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未启用。继续使用 {{kept}}。",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "已要求 Scryer 的 ffmpeg 停止，但它尚未结束，因此本次运行在没有它的情况下结束。在它结束之前，Scryer 的 ffmpeg 不会运行其他任务。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "无法安装 Scryer 的 ffmpeg。详细信息请查看服务器日志。",
   "transcoding.settings.addWindow": "添加时段",
@@ -13813,6 +13898,19 @@ const zh_CN: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "生成方式",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 转码",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "在 Scryer 之外完成的编码",
+  "transcoding.queue.action": "转码",
+  "transcoding.queue.title": "转码此文件",
+  "transcoding.queue.description":
+    "Scryer 会用你选择的配置编码此文件，并在其旁保留原文件，除非你选择替换。",
+  "transcoding.queue.pickProfile": "选择配置",
+  "transcoding.queue.replace": "替换原文件",
+  "transcoding.queue.replaceHelp":
+    "编码结果进入媒体库后，将按回收站设置删除原文件。",
+  "transcoding.queue.queued": "已加入转码队列。",
+  "transcoding.queue.failed": "无法将转码加入队列。",
+  "transcoding.mediaInfo.originalReplaced": "原文件已被替换",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "此编码所依据的文件此后已被升级、替换或删除。",
   "transcoding.mediaInfo.sourceFile": "源文件",
   "transcoding.mediaInfo.quality": "质量",
   "transcoding.record.button": "转码信息",
@@ -13935,6 +14033,7 @@ const zh_CN: LocaleDictionary = {
     "Scryer 会区分动漫、动画与真人内容，并加入编码器为该类画面提供的调校。质量、码率和速度保持你的设置不变。",
   "transcoding.help.expertBlank": "字段留空即使用编码器的默认值。",
   "transcoding.help.qualityScale": "10 为最高质量，文件也最大。",
+  "transcoding.help.audioOpus": "音频编码为 Opus。",
   "transcoding.help.resolution": "“与来源相同”会保留原始画面尺寸。",
   "transcoding.help.simpleVideo":
     "在“简单”级别下，HDR 自动处理，位深、编码强度和硬件由 Scryer 选择。",
@@ -14038,6 +14137,8 @@ const zh_CN: LocaleDictionary = {
     "此机器太小，无法在其上转码。请选择在其他机器上运行的编码器。",
   "transcoding.refusal.originalNotChosen": "请选择保留还是删除原始文件。",
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此级别不可用。",
+  "transcoding.refusal.settingNotCarriedOut":
+    "目前还没有转码能执行 {{field}}。请选择其他值或将其清空。",
   "transcoding.refusal.settingRequired": "{{field}} 为必填项。",
   "transcoding.refusal.tooManyWindows": "时间表最多可包含 {{max}} 个时段。",
   "transcoding.refusal.unnamedSetting": "某项设置",
@@ -14137,8 +14238,14 @@ const zh_CN: LocaleDictionary = {
   "transcoding.notice.losesEmbeddedCaptions":
     "编码会丢弃源视频中内嵌的隐藏式字幕（{{standards}}）。",
   "transcoding.notice.coverNotCarried": "源文件的封面图片不会带入输出文件。",
-  "transcoding.notice.interlacedSource":
-    "源视频为隔行扫描（{{fieldOrder}}）；编码不会进行去隔行处理。",
+  "transcoding.notice.scanUndecided":
+    "分析无法判断源视频是否为隔行扫描；编码不会进行去隔行处理。",
+  "transcoding.notice.scanUndecidedCounted":
+    "分析读取的 {{pictures}} 帧中，{{progressive}} 帧为逐行、{{interlaced}} 帧为隔行，因此无法判断源视频是否为隔行扫描；编码不会进行去隔行处理。",
+  "transcoding.notice.chromaSubsampledTo420":
+    "源的色度采样为 {{chroma}}；编码为 4:2:0。",
+  "transcoding.notice.objectAudioCopied":
+    "对象音频音轨（{{objectAudio}}）将原样复制，而不是转换为 Opus。",
   "transcoding.notice.hdrColourIncomplete":
     "HDR 源文件缺少部分色彩描述（{{missing}}）；编码只写入源文件给出的信息。",
   "transcoding.notice.hdrMasteringNotWritten":

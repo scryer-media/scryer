@@ -7655,6 +7655,7 @@ const es: LocaleDictionary = {
   "activity.jobs.resume": "Reanudar",
   "activity.jobs.cancel": "Cancelar",
   "activity.jobs.controlFailed": "No se pudo cambiar la tarea.",
+  "activity.jobs.retryFailed": "No se pudo reintentar la tarea.",
   "activity.jobs.services.title": "Servicios en segundo plano",
   "activity.jobs.services.wantedWalk": "Recorrido de buscados",
   "activity.jobs.services.titleHydration": "Metadatos de títulos",
@@ -7762,6 +7763,70 @@ const es: LocaleDictionary = {
     "No se pudo usar la carpeta temporal de transcodificación de Scryer.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Esperando espacio libre en la carpeta temporal de transcodificación de Scryer.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "La codificación siguió fallando: ffmpeg no se detuvo cuando se le indicó. El trabajador no acepta otra codificación hasta que termine.",
+  "transcoding.job.reason.sourceInterlaced":
+    "El vídeo de origen es entrelazado y una transcodificación aún no desentrelaza, así que la tarea no se inició.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "El vídeo de origen es entrelazado ({{order}}) y una transcodificación aún no desentrelaza, así que la tarea no se inició.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "El vídeo de origen es entrelazado: {{interlaced}} de las {{pictures}} imágenes leídas son entrelazadas. Una transcodificación aún no desentrelaza, así que la tarea no se inició.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "El análisis no leyó las imágenes del vídeo de origen, así que no puede saber si son entrelazadas. Analiza el archivo de nuevo para resolverlo.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "El análisis no leyó las imágenes del vídeo {{codec}} de origen, así que no puede saber si son entrelazadas. Analiza el archivo de nuevo para resolverlo.",
+  "transcoding.job.fieldOrder.topFirst": "campo superior primero",
+  "transcoding.job.fieldOrder.bottomFirst": "campo inferior primero",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Esperando espacio libre en la carpeta temporal de transcodificación de Scryer: {{available}} libres, se necesitan {{required}}.",
+  "transcoding.job.reason.notFound":
+    "La tarea de transcodificación ya no existe.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "El archivo multimedia ya no existe.",
+  "transcoding.job.reason.profileNotFound":
+    "El perfil de transcodificación ya no existe.",
+  "transcoding.job.reason.alreadyQueued":
+    "Este archivo ya tiene una transcodificación que no ha terminado.",
+  "transcoding.job.reason.queueFull":
+    "La cola de transcodificación está llena. Espera a que terminen las tareas en cola.",
+  "transcoding.job.reason.queueFullMax":
+    "La cola de transcodificación está llena: admite como máximo {{max}} tareas sin terminar.",
+  "transcoding.job.reason.executorUnavailable":
+    "Ningún trabajador ni host de transcodificación puede ejecutar todavía este perfil.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "El archivo aún no se ha analizado, así que sus pistas no se conocen. Analízalo primero.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Una transcodificación no puede leer el contenedor de este archivo.",
+  "transcoding.job.reason.nothingToChange":
+    "El perfil copia el vídeo y todas las pistas de audio, y el archivo ya es Matroska, así que una transcodificación no cambiaría nada.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "El archivo tiene adjuntos y una transcodificación no puede trasladarlos desde este contenedor.",
+  "transcoding.job.reason.settingUnsupported":
+    "El perfil pide un ajuste que una transcodificación todavía no puede aplicar.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "El perfil pide un ajuste que una transcodificación todavía no puede aplicar: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "La tarea de transcodificación está en un estado que no lo permite.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Una ruta temporal registrada está fuera de la carpeta temporal de transcodificación de Scryer, así que no se eliminó.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "La copia de una importación de disco la vuelve a poner en cola su importación, no esta acción.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Ya hay otro archivo en {{destination}}, donde iría la transcodificación. No se sobrescribió nada.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Un trabajador podría ejecutar esta tarea, pero su ffmpeg es anterior a la versión que necesita. Actualiza ffmpeg en el trabajador.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "La transcodificación está verificada y se conserva, pero el volumen de la biblioteca aún no tiene espacio para ella.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "La transcodificación está verificada y se conserva, pero el volumen de la biblioteca tiene {{available}} libres y necesita {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "La transcodificación está verificada y se conserva, pero el volumen de la biblioteca aún no tiene los {{required}} que necesita.",
+  "transcoding.job.reason.placementWaiting":
+    "La transcodificación está verificada y se conserva, pero aún no se pudo colocar en la biblioteca. El original no ha cambiado.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer volverá a intentarlo como tarde a las {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Intentos hasta ahora: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Pausado por un administrador.",
   "transcoding.job.reason.pausedBySchedule":
     "Pausado fuera del horario de transcodificación.",
@@ -7814,6 +7879,20 @@ const es: LocaleDictionary = {
     "El archivo ya no está vinculado a ningún episodio, así que la transcodificación no se colocó y el original quedó como estaba.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer se detuvo mientras ejecutaba esta transcodificación por sí mismo, así que no se volvió a iniciar.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Su última ejecución se perdió por el host o la conexión, así que la siguiente espera un rato.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Su última ejecución se perdió por el host o la conexión ({{count}} seguidas), así que la siguiente espera un rato.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Sus ejecuciones se siguieron perdiendo por el host o la conexión sin terminar segmentos nuevos, así que la transcodificación se detuvo.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Sus ejecuciones se perdieron por el host o la conexión {{count}} veces seguidas sin terminar segmentos nuevos, así que la transcodificación se detuvo.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Su trabajador estuvo ausente más de lo que Scryer espera, así que la transcodificación volvió a la cola para otro trabajador.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Su trabajador estuvo ausente más de {{minutes}} min, así que la transcodificación volvió a la cola para otro trabajador.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer se detuvo {{count}} veces durante este paso que ejecuta él mismo ({{phase}}), así que la transcodificación no se volvió a iniciar.",
   "transcoding.job.reason.runPanicked":
     "La transcodificación se detuvo por un error interno de Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7829,13 +7908,13 @@ const es: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "La película del disco tiene Dolby Vision que no se pudo llevar al archivo de película: sus capas no se pudieron unir o el perfil de transcodificación solo convierte el audio. No se creó ningún archivo de película. El disco quedó como estaba.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "El Dolby Vision de este archivo no se puede llevar a una codificación AV1. Solo es posible con los perfiles 7 y 8 de Dolby Vision en HEVC. Elige un perfil de transcodificación que mantenga el HDR y descarte el Dolby Vision.",
+    "El Dolby Vision de este archivo no se puede llevar a esta codificación. Los perfiles 7 y 8 de Dolby Vision en HEVC se pueden llevar a AV1 o HEVC, y el perfil 5 solo a HEVC. Elige un perfil de transcodificación que mantenga el HDR y descarte el Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Este archivo tiene Dolby Vision, que solo conserva una codificación AV1 de 10 bits con SVT-AV1 o libaom, y los ajustes del perfil de transcodificación lo impiden.",
+    "Este archivo tiene Dolby Vision, que solo conserva una codificación por software de 10 bits (SVT-AV1 o libaom para AV1, x265 para HEVC), y los ajustes del perfil de transcodificación lo impiden.",
   "transcoding.job.reason.dolbyVisionLost":
     "La transcodificación perdió el Dolby Vision del origen, así que no se añadió a la biblioteca.",
   "transcoding.job.reason.guardDolbyVision":
-    "El codificador no puede escribir Dolby Vision: solo lo escriben SVT-AV1 y libaom, a 10 bits.",
+    "El codificador no puede escribir Dolby Vision: solo lo escriben SVT-AV1, libaom y x265, a 10 bits.",
   "transcoding.job.phase.encoding": "Codificando",
   "transcoding.job.phase.assembling": "Uniendo partes",
   "transcoding.job.phase.placing": "Verificando y colocando",
@@ -15351,7 +15430,7 @@ const es: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "La película de este disco tiene Dolby Vision, pero Scryer no puede saber qué flujo lo lleva, así que el disco no se copió. Revísalo en Importar manualmente.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "La película de este disco tiene Dolby Vision y el perfil de transcodificación del título lo perdería: solo convierte el audio o codifica el vídeo con ajustes que no pueden conservar el Dolby Vision. Elige un perfil de transcodificación que codifique AV1 de 10 bits con SVT-AV1 o libaom, uno que solo copie, o revísalo en Importar manualmente.",
+    "La película de este disco tiene Dolby Vision y el perfil de transcodificación del título lo perdería: solo convierte el audio o codifica el vídeo con ajustes que no pueden llevar Dolby Vision. Elige un perfil de transcodificación que codifique AV1 de 10 bits con SVT-AV1 o libaom o HEVC de 10 bits con x265, uno que solo copie, o revísalo en Importación manual.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Otro título de esta descarga ya se está convirtiendo en un archivo de película para esta importación. Esta selección no se usó: espera a que termine esa conversión o cancélala, y vuelve a elegir.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -15527,6 +15606,10 @@ const es: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Descargando {{version}}: {{downloaded}} de {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Descomprimiendo {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "Un ffmpeg que Scryer detuvo ({{time}}) no ha terminado. Ningún otro trabajo se ejecuta en el ffmpeg de Scryer hasta que termine.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Un ffmpeg que Scryer detuvo ({{time}}, proceso {{pid}}) no ha terminado. Ningún otro trabajo se ejecuta en el ffmpeg de Scryer hasta que termine.",
   "transcoding.managedFfmpeg.lastFailure":
     "El último intento falló ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Actualizar automáticamente",
@@ -15570,6 +15653,16 @@ const es: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Reinstalar {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Esta compilación del ffmpeg de Scryer necesita glibc {{required}} o posterior y este equipo tiene glibc {{host}}, así que no se instaló nada.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "El ffmpeg {{version}} de Scryer se descargó pero no se pudo ejecutar, así que no se instaló.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "El ffmpeg {{version}} de Scryer se descargó pero no se pudo ejecutar, así que no se usa. {{kept}} sigue en uso.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "El ffmpeg {{version}} de Scryer se descargó pero indica una versión anterior a la que Scryer necesita, así que no se instaló.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "El ffmpeg {{version}} de Scryer se descargó pero indica una versión anterior a la que Scryer necesita, así que no se usa. {{kept}} sigue en uso.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Se pidió al ffmpeg de Scryer que se detuviera y no ha terminado, así que esta ejecución terminó sin él. Ningún otro trabajo se ejecuta en el ffmpeg de Scryer hasta que termine.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "No se pudo instalar el ffmpeg de Scryer. El registro del servidor tiene los detalles.",
   "transcoding.settings.addWindow": "Añadir franja",
@@ -15634,6 +15727,19 @@ const es: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodificación de Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Codificación hecha fuera de Scryer",
+  "transcoding.queue.action": "Transcodificar",
+  "transcoding.queue.title": "Transcodificar este archivo",
+  "transcoding.queue.description":
+    "Scryer codifica este archivo con el perfil que elijas y conserva el original junto a él, salvo que elijas reemplazarlo.",
+  "transcoding.queue.pickProfile": "Elige un perfil",
+  "transcoding.queue.replace": "Reemplazar el original",
+  "transcoding.queue.replaceHelp":
+    "El original se elimina cuando la codificación está en la biblioteca, según el ajuste de la papelera de reciclaje.",
+  "transcoding.queue.queued": "En cola para transcodificar.",
+  "transcoding.queue.failed": "No se pudo poner en cola la transcodificación.",
+  "transcoding.mediaInfo.originalReplaced": "Original reemplazado",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "El archivo del que se hizo esta codificación se ha mejorado, reemplazado o eliminado desde entonces.",
   "transcoding.mediaInfo.sourceFile": "Archivo de origen",
   "transcoding.mediaInfo.quality": "Calidad",
   "transcoding.record.button": "Información de transcodificación",
@@ -15766,6 +15872,7 @@ const es: LocaleDictionary = {
     "Deja un campo vacío para usar el valor predeterminado del codificador.",
   "transcoding.help.qualityScale":
     "10 es la máxima calidad y el archivo más grande.",
+  "transcoding.help.audioOpus": "El audio se codifica en Opus.",
   "transcoding.help.resolution":
     "«Igual que el origen» mantiene el tamaño de imagen original.",
   "transcoding.help.simpleVideo":
@@ -15886,6 +15993,8 @@ const es: LocaleDictionary = {
     "Elige si el archivo original se conserva o se elimina.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} no está disponible en este nivel.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "Ninguna transcodificación puede aplicar todavía {{field}}. Elige otro valor o déjalo vacío.",
   "transcoding.refusal.settingRequired": "{{field}} es obligatorio.",
   "transcoding.refusal.tooManyWindows":
     "Un horario puede tener como máximo {{max}} franjas.",
@@ -15994,8 +16103,14 @@ const es: LocaleDictionary = {
     "La codificación descarta los subtítulos ocultos incrustados en el vídeo del origen ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Las imágenes de portada del origen no se conservan en el resultado.",
-  "transcoding.notice.interlacedSource":
-    "El vídeo de origen es entrelazado ({{fieldOrder}}); la codificación no lo desentrelaza.",
+  "transcoding.notice.scanUndecided":
+    "El análisis no pudo saber si el vídeo de origen es entrelazado; la codificación no lo desentrelaza.",
+  "transcoding.notice.scanUndecidedCounted":
+    "De las {{pictures}} imágenes que leyó el análisis, {{progressive}} son progresivas y {{interlaced}} entrelazadas, así que no pudo saber si el vídeo de origen es entrelazado; la codificación no lo desentrelaza.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "El submuestreo de croma del origen es {{chroma}}; la codificación es 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Una pista de audio basada en objetos ({{objectAudio}}) se copia tal cual en lugar de convertirse a Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "El origen HDR omite parte de su descripción de color ({{missing}}); la codificación escribe solo lo que indica el origen.",
   "transcoding.notice.hdrMasteringNotWritten":

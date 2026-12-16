@@ -1199,6 +1199,7 @@ const NAMED_PASS_ENDS: &[&str] = &[
     "PASS_SOURCE_FAILED",
     "PASS_SCRATCH_LOW",
     "PASS_WORKER_PANICKED",
+    "PASS_STOP_TIMED_OUT",
     crate::transcoding::ssh_hosts::refusal::RUN_STALLED,
     crate::transcoding::ssh_hosts::refusal::RUN_SCRATCH_FULL,
 ];

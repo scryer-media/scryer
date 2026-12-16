@@ -195,6 +195,11 @@ export type MediaFileSource = {
   qualityLabel?: string | null;
   resolution?: string | null;
   videoCodecParsed?: string | null;
+  /**
+   * The encode was kept beside its original, and that original has since
+   * been upgraded, replaced or deleted.
+   */
+  originalReplaced?: boolean;
 };
 
 /** Indexer listing facts frozen when Scryer grabbed the release a file came from. */

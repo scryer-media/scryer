@@ -1004,6 +1004,16 @@ export const resumeTranscodeJobMutation = `mutation ResumeTranscodeJob($id: ID!)
   resumeTranscodeJob(id: $id)
 }`;
 
+/**
+ * Queue a failed or cancelled transcode job again, with the same file,
+ * profile, original choice and trigger.
+ */
+export const retryTranscodeJobMutation = `mutation RetryTranscodeJob($id: ID!) {
+  retryTranscodeJob(id: $id) {
+    id
+  }
+}`;
+
 export const updateSubtitleSettingsMutation = `mutation UpdateSubtitleSettings($input: UpdateSubtitleSettingsInput!) {
   updateSubtitleSettings(input: $input) {${SUBTITLE_SETTINGS_FIELDS}
   }

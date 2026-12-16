@@ -108,8 +108,14 @@ fn tar_zst(entries: &[Entry<'_>]) -> Vec<u8> {
     zstd::stream::encode_all(&tar[..], 3).expect("zstd")
 }
 
+/// A synthetic ffmpeg that passes the new binary's check: it prints its
+/// version line for `-version` and empty listings for the rest.
 fn binary_of(version: &ForkVersion) -> Vec<u8> {
-    format!("#!/bin/sh\necho synthetic ffmpeg {version}\n").into_bytes()
+    format!(
+        "#!/bin/sh\ncase \" $* \" in *' -version '*) \
+         echo 'ffmpeg version {version} Copyright (c) 2000-2026' ;; esac\nexit 0\n"
+    )
+    .into_bytes()
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -137,6 +143,17 @@ impl Release {
             Entry::File(b"scryer-ffmpeg/LICENSE", b"synthetic licence"),
         ]);
         Self::of(version, archive, &binary, "scryer-ffmpeg/bin/ffmpeg")
+    }
+
+    /// A release whose verified binary is `binary`.
+    #[cfg(unix)]
+    fn with_binary(version: &str, binary: &[u8]) -> Self {
+        let archive = tar_zst(&[
+            Entry::Dir(b"scryer-ffmpeg/"),
+            Entry::Dir(b"scryer-ffmpeg/bin/"),
+            Entry::File(b"scryer-ffmpeg/bin/ffmpeg", binary),
+        ]);
+        Self::of(v(version), archive, binary, "scryer-ffmpeg/bin/ffmpeg")
     }
 
     fn of(version: ForkVersion, archive: Vec<u8>, binary: &[u8], binary_path: &str) -> Self {
@@ -519,6 +536,73 @@ async fn a_failed_update_leaves_the_old_binary(broken: Release, code: &'static s
     );
     bench.neighbours_survive();
     // Nothing of the failed update is left: no staging file, no binary.
+    assert_eq!(names(&bench.managed), before);
+}
+
+/// A new binary that does not pass its own check is never made active: the
+/// installed one stays recorded, active and in place, the failure names both
+/// releases, and the new binary does not stay.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_update_whose_binary_fails_its_check_keeps_the_old_one() {
+    for (binary, reason) in [
+        (&b"#!/bin/sh\nexit 1\n"[..], refusal::PROBE_FAILED),
+        (
+            &b"#!/bin/sh\necho 'ffmpeg version 6.1 Copyright (c) 2000-2023'\nexit 0\n"[..],
+            refusal::FFMPEG_TOO_OLD,
+        ),
+    ] {
+        let broken = Release::with_binary("9.1-scryer.4", binary);
+        a_failed_update_leaves_the_old_binary(broken, refusal::NEW_BINARY_CHECK_FAILED).await;
+        // The failure's facts, read on a bench of their own.
+        let bench = Bench::new().await;
+        Release::good(release::DEFAULT_VERSION)
+            .publish(&bench.server)
+            .await;
+        bench.install().await;
+        let broken = Release::with_binary("9.1-scryer.4", binary);
+        answer_latest(&bench.server, &broken.version.tag()).await;
+        broken.publish(&bench.server).await;
+        bench
+            .app
+            .check_transcode_managed_ffmpeg_update(&bench.admin)
+            .await
+            .expect("checked");
+        bench
+            .app
+            .update_transcode_managed_ffmpeg(&bench.admin)
+            .await
+            .expect("update started");
+        bench.settle().await;
+        let failure = bench.status().await.last_failure.expect("failure");
+        assert_eq!(failure.code, refusal::NEW_BINARY_CHECK_FAILED);
+        assert_eq!(failure.version.as_deref(), Some("9.1-scryer.4"));
+        assert_eq!(failure.kept_version.as_deref(), Some("9.1-scryer.3"));
+        assert_eq!(failure.check_reason.as_deref(), Some(reason));
+    }
+}
+
+/// A first install whose binary fails its check leaves nothing active and
+/// nothing of its own behind.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_install_whose_binary_fails_its_check_leaves_nothing_active() {
+    let bench = Bench::new().await;
+    bench.plant_neighbours();
+    let before = names(&bench.managed);
+    Release::with_binary(release::DEFAULT_VERSION, b"#!/bin/sh\nexit 1\n")
+        .publish(&bench.server)
+        .await;
+
+    let status = bench.install().await;
+
+    let failure = status.last_failure.expect("failure");
+    assert_eq!(failure.code, refusal::NEW_BINARY_CHECK_FAILED);
+    assert_eq!(failure.kept_version, None);
+    assert_eq!(failure.check_reason.as_deref(), Some(refusal::PROBE_FAILED));
+    assert_eq!(status.installed_version, None);
+    assert_eq!(bench.active(), None);
+    bench.neighbours_survive();
     assert_eq!(names(&bench.managed), before);
 }
 

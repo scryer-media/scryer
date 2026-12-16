@@ -7259,6 +7259,7 @@ const fi: LocaleDictionary = {
   "activity.jobs.resume": "Jatka",
   "activity.jobs.cancel": "Peruuta",
   "activity.jobs.controlFailed": "Tehtävää ei voitu muuttaa.",
+  "activity.jobs.retryFailed": "Työtä ei voitu yrittää uudelleen.",
   "activity.jobs.services.title": "Taustapalvelut",
   "activity.jobs.services.wantedWalk": "Haluttujen hakukierros",
   "activity.jobs.services.titleHydration": "Nimikkeiden metatiedot",
@@ -7364,6 +7365,68 @@ const fi: LocaleDictionary = {
     "Scryerin transkoodauksen työkansiota ei voitu käyttää.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Odotetaan vapaata tilaa Scryerin transkoodauksen työkansiossa.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Koodaus epäonnistui toistuvasti: ffmpeg ei pysähtynyt pyydettäessä. Työntekijä ei ota muuta koodausta ennen kuin se päättyy.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Lähdevideo on lomitettu, eikä transkoodaus vielä poista lomitusta, joten työtä ei aloitettu.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Lähdevideo on lomitettu ({{order}}), eikä transkoodaus vielä poista lomitusta, joten työtä ei aloitettu.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Lähdevideo on lomitettu: {{interlaced}}/{{pictures}} luetuista kuvista on lomitettuja. Transkoodaus ei vielä poista lomitusta, joten työtä ei aloitettu.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analyysi ei lukenut lähdevideon kuvia, joten se ei voi päätellä, ovatko ne lomitettuja. Analysoi tiedosto uudelleen asian ratkaisemiseksi.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analyysi ei lukenut lähteen {{codec}}-videon kuvia, joten se ei voi päätellä, ovatko ne lomitettuja. Analysoi tiedosto uudelleen asian ratkaisemiseksi.",
+  "transcoding.job.fieldOrder.topFirst": "yläkenttä ensin",
+  "transcoding.job.fieldOrder.bottomFirst": "alakenttä ensin",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Odotetaan vapaata tilaa Scryerin transkoodauksen työkansiossa: vapaana {{available}}, tarvitaan {{required}}.",
+  "transcoding.job.reason.notFound": "Transkoodaustyötä ei enää ole.",
+  "transcoding.job.reason.mediaFileNotFound": "Mediatiedostoa ei enää ole.",
+  "transcoding.job.reason.profileNotFound":
+    "Transkoodausprofiilia ei enää ole.",
+  "transcoding.job.reason.alreadyQueued":
+    "Tällä tiedostolla on jo transkoodaus, joka ei ole päättynyt.",
+  "transcoding.job.reason.queueFull":
+    "Transkoodausjono on täynnä. Odota, että jonossa olevat työt valmistuvat.",
+  "transcoding.job.reason.queueFullMax":
+    "Transkoodausjono on täynnä: siihen mahtuu enintään {{max}} päättymätöntä työtä.",
+  "transcoding.job.reason.executorUnavailable":
+    "Mikään transkoodauksen työntekijä tai isäntä ei vielä voi ajaa tätä profiilia.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Tiedostoa ei ole vielä analysoitu, joten sen raitoja ei tunneta. Analysoi se ensin.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Transkoodaus ei pysty lukemaan tämän tiedoston säiliötä.",
+  "transcoding.job.reason.nothingToChange":
+    "Profiili kopioi videon ja kaikki ääniraidat, ja tiedosto on jo Matroska, joten transkoodaus ei muuttaisi mitään.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Tiedostossa on liitteitä, eikä transkoodaus voi siirtää niitä tästä säiliöstä.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profiili pyytää asetusta, jota transkoodaus ei vielä pysty toteuttamaan.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profiili pyytää asetusta, jota transkoodaus ei vielä pysty toteuttamaan: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Transkoodaustyö on tilassa, joka ei salli tätä.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Tallennettu työpolku on Scryerin transkoodauksen työkansion ulkopuolella, joten sitä ei poistettu.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Levytuonnin kopion jonottaa uudelleen sen tuonti, ei tämä toiminto.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Kohteessa {{destination}}, johon transkoodattu tiedosto sijoitettaisiin, on jo toinen tiedosto. Mitään ei korvattu.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Työntekijä voisi ajaa tämän työn, mutta sen ffmpeg on vanhempi kuin työn tarvitsema julkaisu. Päivitä ffmpeg työntekijällä.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Transkoodattu tiedosto on varmistettu ja säilytetty, mutta kirjaston taltiolla ei ole vielä tilaa sille.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Transkoodattu tiedosto on varmistettu ja säilytetty, mutta kirjaston taltiolla on vapaana {{available}} ja tiedosto tarvitsee {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Transkoodattu tiedosto on varmistettu ja säilytetty, mutta kirjaston taltiolla ei ole vielä tarvittavaa {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Transkoodattu tiedosto on varmistettu ja säilytetty, mutta sitä ei vielä voitu sijoittaa kirjastoon. Alkuperäinen on ennallaan.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer yrittää uudelleen viimeistään {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Yrityksiä tähän mennessä: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Ylläpitäjä keskeytti.",
   "transcoding.job.reason.pausedBySchedule":
     "Keskeytetty transkoodausaikataulun ulkopuolella.",
@@ -7416,6 +7479,20 @@ const fi: LocaleDictionary = {
     "Tiedosto ei ole enää linkitetty mihinkään jaksoon, joten sen transkoodattua versiota ei sijoitettu ja alkuperäinen jätettiin ennalleen.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer pysähtyi ajaessaan tätä transkoodausta itse, joten transkoodausta ei käynnistetty uudelleen.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Sen viimeisin ajo menetettiin isännän tai yhteyden takia, joten seuraava ajo odottaa hetken.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Sen viimeisin ajo menetettiin isännän tai yhteyden takia ({{count}} peräkkäin), joten seuraava ajo odottaa hetken.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Sen ajot menetettiin toistuvasti isännän tai yhteyden takia ilman uusia valmiita segmenttejä, joten transkoodaus pysähtyi.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Sen ajot menetettiin isännän tai yhteyden takia {{count}} kertaa peräkkäin ilman uusia valmiita segmenttejä, joten transkoodaus pysähtyi.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Sen työntekijä oli poissa pidempään kuin Scryer odottaa, joten transkoodaus palasi jonoon toiselle työntekijälle.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Sen työntekijä oli poissa yli {{minutes}} min, joten transkoodaus palasi jonoon toiselle työntekijälle.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer pysähtyi {{count}} kertaa tämän itse ajamansa vaiheen aikana ({{phase}}), joten transkoodausta ei käynnistetty uudelleen.",
   "transcoding.job.reason.runPanicked":
     "Transkoodaus pysähtyi Scryerin sisäiseen virheeseen.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7431,13 +7508,13 @@ const fi: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Levyn elokuvassa on Dolby Vision, jota ei voitu siirtää elokuvatiedostoon: sen kerroksia ei voitu yhdistää, tai transkoodausprofiili muuntaa vain äänen. Elokuvatiedostoa ei tehty. Levy jätettiin ennalleen.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Tämän tiedoston Dolby Visionia ei voi siirtää AV1-koodaukseen. Vain HEVC:n Dolby Vision -profiilit 7 ja 8 voi siirtää. Valitse transkoodausprofiili, joka säilyttää HDR:n ja jättää Dolby Visionin pois.",
+    "Tämän tiedoston Dolby Visionia ei voi siirtää tähän koodaukseen. HEVC:n Dolby Vision -profiilit 7 ja 8 voi siirtää AV1- tai HEVC-koodaukseen, profiilin 5 vain HEVC-koodaukseen. Valitse transkoodausprofiili, joka säilyttää HDR:n ja jättää Dolby Visionin pois.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Tässä tiedostossa on Dolby Vision, jonka vain SVT-AV1:llä tai libaomilla tehty 10-bittinen AV1-koodaus voi säilyttää, ja transkoodausprofiilin asetukset estävät sen.",
+    "Tässä tiedostossa on Dolby Vision, jonka vain 10-bittinen ohjelmistokoodaus voi säilyttää (SVT-AV1 tai libaom AV1:lle, x265 HEVC:lle), ja transkoodausprofiilin asetukset estävät sen.",
   "transcoding.job.reason.dolbyVisionLost":
     "Transkoodaus menetti lähteen Dolby Visionin, joten sitä ei lisätty kirjastoon.",
   "transcoding.job.reason.guardDolbyVision":
-    "Kooderi ei voi kirjoittaa Dolby Visionia: vain SVT-AV1 ja libaom kirjoittavat sitä, 10-bittisenä.",
+    "Kooderi ei voi kirjoittaa Dolby Visionia: vain SVT-AV1, libaom ja x265 kirjoittavat sitä, 10-bittisenä.",
   "transcoding.job.phase.encoding": "Koodataan",
   "transcoding.job.phase.assembling": "Yhdistetään osia",
   "transcoding.job.phase.placing": "Varmistetaan ja sijoitetaan",
@@ -15049,7 +15126,7 @@ const fi: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Tämän levyn elokuvassa on Dolby Vision, mutta Scryer ei pysty päättelemään, mikä virta sitä kantaa, joten levyä ei kopioitu. Tarkista se Manuaalisessa tuonnissa.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Tämän levyn elokuvassa on Dolby Vision, ja nimikkeen transkoodausprofiili menettäisi sen: se muuntaa vain äänen tai koodaa videon asetuksilla, jotka eivät voi säilyttää Dolby Visionia. Valitse transkoodausprofiili, joka koodaa 10-bittistä AV1:tä SVT-AV1:llä tai libaomilla, tai sellainen, joka vain kopioi, tai tarkista levy Manuaalisessa tuonnissa.",
+    "Tämän levyn elokuvassa on Dolby Vision, ja nimikkeen transkoodausprofiili menettäisi sen: se muuntaa vain äänen tai koodaa videon asetuksilla, jotka eivät voi säilyttää Dolby Visionia. Valitse transkoodausprofiili, joka koodaa 10-bittistä AV1:tä SVT-AV1:llä tai libaomilla tai 10-bittistä HEVC:tä x265:llä, tai sellainen, joka vain kopioi, tai tarkista se manuaalisessa tuonnissa.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tällä nimikkeellä ei ole kyseistä laatuprofiilia, tai se on kytketty pois tältä nimikkeeltä.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15225,6 +15302,10 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Ladataan {{version}}: {{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Puretaan {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "Scryerin pysäyttämä ffmpeg ({{time}}) ei ole päättynyt. Mikään muu työ ei käy Scryerin ffmpegillä ennen kuin se päättyy.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Scryerin pysäyttämä ffmpeg ({{time}}, prosessi {{pid}}) ei ole päättynyt. Mikään muu työ ei käy Scryerin ffmpegillä ennen kuin se päättyy.",
   "transcoding.managedFfmpeg.lastFailure":
     "Viimeisin yritys epäonnistui ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Päivitä automaattisesti",
@@ -15268,6 +15349,16 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Asenna {{version}} uudelleen",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Tämä Scryerin ffmpeg-koontiversio vaatii glibc:n {{required}} tai uudemman, ja tällä koneella on glibc {{host}}, joten mitään ei asennettu.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryerin ffmpeg {{version}} ladattiin, mutta se ei käynnistynyt, joten sitä ei asennettu.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryerin ffmpeg {{version}} ladattiin, mutta se ei käynnistynyt, joten sitä ei otettu käyttöön. {{kept}} pysyy käytössä.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin Scryer tarvitsee, joten sitä ei asennettu.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin Scryer tarvitsee, joten sitä ei otettu käyttöön. {{kept}} pysyy käytössä.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryerin ffmpeg käskettiin pysähtymään, mutta se ei ole päättynyt, joten tämä ajo päättyi ilman sitä. Mikään muu työ ei käy Scryerin ffmpegillä ennen kuin se päättyy.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryerin ffmpegiä ei voitu asentaa. Palvelimen lokissa on lisätiedot.",
   "transcoding.settings.addWindow": "Lisää aikaikkuna",
@@ -15331,6 +15422,19 @@ const fi: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryerin transkoodaus",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Scryerin ulkopuolella tehty koodaus",
+  "transcoding.queue.action": "Transkoodaa",
+  "transcoding.queue.title": "Transkoodaa tämä tiedosto",
+  "transcoding.queue.description":
+    "Scryer koodaa tämän tiedoston valitsemallasi profiililla ja säilyttää alkuperäisen sen vieressä, ellet valitse sen korvaamista.",
+  "transcoding.queue.pickProfile": "Valitse profiili",
+  "transcoding.queue.replace": "Korvaa alkuperäinen",
+  "transcoding.queue.replaceHelp":
+    "Alkuperäinen poistetaan, kun koodattu tiedosto on kirjastossa, roskakoriasetuksen mukaisesti.",
+  "transcoding.queue.queued": "Jonossa transkoodattavaksi.",
+  "transcoding.queue.failed": "Transkoodausta ei voitu lisätä jonoon.",
+  "transcoding.mediaInfo.originalReplaced": "Alkuperäinen korvattu",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Tiedosto, josta tämä koodaus tehtiin, on sittemmin päivitetty, korvattu tai poistettu.",
   "transcoding.mediaInfo.sourceFile": "Lähdetiedosto",
   "transcoding.mediaInfo.quality": "Laatu",
   "transcoding.record.button": "Transkoodauksen tiedot",
@@ -15461,6 +15565,7 @@ const fi: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "Jätä kenttä tyhjäksi käyttääksesi kooderin oletusta.",
   "transcoding.help.qualityScale": "10 on korkein laatu ja suurin tiedosto.",
+  "transcoding.help.audioOpus": "Ääni koodataan Opus-muotoon.",
   "transcoding.help.resolution":
     "Sama kuin lähde säilyttää alkuperäisen kuvakoon.",
   "transcoding.help.simpleVideo":
@@ -15578,6 +15683,8 @@ const fi: LocaleDictionary = {
     "Valitse, säilytetäänkö vai poistetaanko alkuperäinen tiedosto.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} ei ole käytettävissä tällä tasolla.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "Mikään transkoodaus ei vielä pysty toteuttamaan asetusta {{field}}. Valitse toinen arvo tai tyhjennä se.",
   "transcoding.refusal.settingRequired": "{{field}} vaaditaan.",
   "transcoding.refusal.tooManyWindows":
     "Aikataulussa voi olla enintään {{max}} aikaikkunaa.",
@@ -15687,8 +15794,14 @@ const fi: LocaleDictionary = {
     "Koodaus pudottaa lähteen videoon upotetut tekstitykset ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Lähteen kansikuvia ei siirretä tulosteeseen.",
-  "transcoding.notice.interlacedSource":
-    "Lähdevideo on lomitettu ({{fieldOrder}}); koodauksesta ei poisteta lomitusta.",
+  "transcoding.notice.scanUndecided":
+    "Analyysi ei voinut päätellä, onko lähdevideo lomitettu; koodauksesta ei poisteta lomitusta.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Analyysin lukemista {{pictures}} kuvasta {{progressive}} on progressiivisia ja {{interlaced}} lomitettuja, joten se ei voinut päätellä, onko lähdevideo lomitettu; koodauksesta ei poisteta lomitusta.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Lähteen värialinäytteistys on {{chroma}}; koodaus on 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Objektiääniraita ({{objectAudio}}) kopioidaan sellaisenaan sen sijaan, että se muunnettaisiin Opukseksi.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-lähteen värikuvauksesta puuttuu osa ({{missing}}); koodaus kirjoittaa vain sen, mitä lähde ilmoittaa.",
   "transcoding.notice.hdrMasteringNotWritten":

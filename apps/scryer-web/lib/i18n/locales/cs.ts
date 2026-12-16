@@ -4412,6 +4412,7 @@ const cs: LocaleDictionary = {
   "activity.jobs.resume": "Pokračovat",
   "activity.jobs.cancel": "Zrušit",
   "activity.jobs.controlFailed": "Úlohu se nepodařilo změnit.",
+  "activity.jobs.retryFailed": "Úlohu se nepodařilo zopakovat.",
   "activity.jobs.services.title": "Služby na pozadí",
   "activity.jobs.services.wantedWalk": "Procházení požadovaných",
   "activity.jobs.services.titleHydration": "Metadata titulů",
@@ -4513,6 +4514,66 @@ const cs: LocaleDictionary = {
     "Pracovní složku Scryeru pro překódování nelze použít.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Čeká se na volné místo v pracovní složce Scryeru pro překódování.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Kódování opakovaně selhávalo: ffmpeg se po pokynu nezastavil. Pracovní uzel nepřevezme jiné kódování, dokud neskončí.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Zdrojové video je prokládané a překódování zatím neodstraňuje prokládání, proto úloha nebyla spuštěna.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Zdrojové video je prokládané ({{order}}) a překódování zatím neodstraňuje prokládání, proto úloha nebyla spuštěna.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Zdrojové video je prokládané: {{interlaced}} z {{pictures}} přečtených snímků je prokládaných. Překódování zatím neodstraňuje prokládání, proto úloha nebyla spuštěna.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analýza nepřečetla snímky zdrojového videa, takže nelze určit, zda jsou prokládané. Rozhodne to nová analýza souboru.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analýza nepřečetla snímky zdrojového videa {{codec}}, takže nelze určit, zda jsou prokládané. Rozhodne to nová analýza souboru.",
+  "transcoding.job.fieldOrder.topFirst": "horní půlsnímek první",
+  "transcoding.job.fieldOrder.bottomFirst": "dolní půlsnímek první",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Čeká se na volné místo v pracovní složce Scryeru pro překódování: volno {{available}}, potřeba {{required}}.",
+  "transcoding.job.reason.notFound": "Úloha překódování už neexistuje.",
+  "transcoding.job.reason.mediaFileNotFound": "Mediální soubor už neexistuje.",
+  "transcoding.job.reason.profileNotFound": "Profil překódování už neexistuje.",
+  "transcoding.job.reason.alreadyQueued":
+    "Tento soubor už má překódování, které ještě neskončilo.",
+  "transcoding.job.reason.queueFull":
+    "Fronta překódování je plná. Počkejte, až úlohy ve frontě skončí.",
+  "transcoding.job.reason.queueFullMax":
+    "Fronta překódování je plná: pojme nejvýše {{max}} neukončených úloh.",
+  "transcoding.job.reason.executorUnavailable":
+    "Tento profil zatím nemůže spustit žádný pracovní uzel ani hostitel překódování.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Soubor zatím nebyl analyzován, takže jeho stopy nejsou známé. Nejprve ho analyzujte.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Překódování nedokáže číst kontejner tohoto souboru.",
+  "transcoding.job.reason.nothingToChange":
+    "Profil kopíruje video i všechny zvukové stopy a soubor už je ve formátu Matroska, takže překódování by nic nezměnilo.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Soubor má přílohy a překódování je z tohoto kontejneru nedokáže přenést.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profil požaduje nastavení, které překódování zatím neumí provést.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profil požaduje nastavení, které překódování zatím neumí provést: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Úloha překódování je ve stavu, který to neumožňuje.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Zaznamenaná pracovní cesta leží mimo pracovní složku Scryeru pro překódování, proto nebyla smazána.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Kopii z importu disku zařadí znovu jeho import, ne tato akce.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Na {{destination}}, kam by měl překódovaný soubor přijít, už je jiný soubor. Nic nebylo přepsáno.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Pracovní uzel by úlohu mohl spustit, ale jeho ffmpeg je starší než vydání, které úloha potřebuje. Aktualizujte ffmpeg na pracovním uzlu.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Překódovaný soubor je ověřený a zachovaný, ale svazek knihovny pro něj zatím nemá místo.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Překódovaný soubor je ověřený a zachovaný, ale svazek knihovny má volno {{available}} a soubor potřebuje {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Překódovaný soubor je ověřený a zachovaný, ale svazek knihovny zatím nemá potřebných {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Překódovaný soubor je ověřený a zachovaný, ale zatím se ho nepodařilo umístit do knihovny. Originál zůstal beze změny.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer to zkusí znovu nejpozději {{time}}.",
+  "transcoding.job.reason.placementAttempts": "Dosavadní pokusy: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Pozastaveno administrátorem.",
   "transcoding.job.reason.pausedBySchedule":
     "Pozastaveno mimo plán překódování.",
@@ -4563,6 +4624,20 @@ const cs: LocaleDictionary = {
     "Soubor už není propojen s žádnou epizodou, proto překódování nebylo umístěno a originál zůstal beze změny.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer se zastavil, zatímco toto překódování sám prováděl, proto nebylo spuštěno znovu.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Jeho poslední běh se ztratil kvůli hostiteli nebo spojení, takže další běh chvíli počká.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Jeho poslední běh se ztratil kvůli hostiteli nebo spojení ({{count}} za sebou), takže další běh chvíli počká.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Jeho běhy se opakovaně ztrácely kvůli hostiteli nebo spojení, aniž by dokončily nové segmenty, takže překódování skončilo.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Jeho běhy se {{count}}× za sebou ztratily kvůli hostiteli nebo spojení, aniž by dokončily nové segmenty, takže překódování skončilo.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Jeho pracovní uzel byl pryč déle, než Scryer čeká, takže se překódování vrátilo do fronty pro jiný uzel.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Jeho pracovní uzel byl pryč déle než {{minutes}} min, takže se překódování vrátilo do fronty pro jiný uzel.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer se {{count}}× zastavil během kroku, který provádí sám ({{phase}}), takže překódování nebylo znovu spuštěno.",
   "transcoding.job.reason.runPanicked":
     "Překódování se zastavilo kvůli vnitřní chybě Scryeru.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -4578,13 +4653,13 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Film z disku má Dolby Vision, které nebylo možné přenést do souboru filmu: jeho vrstvy nešlo spojit, nebo profil překódování převádí jen zvuk. Soubor filmu nevznikl. Disk zůstal beze změny.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Dolby Vision tohoto souboru nelze přenést do kódování AV1. Lze to jen u profilů Dolby Vision 7 a 8 v HEVC. Vyberte profil překódování, který zachová HDR a Dolby Vision vynechá.",
+    "Dolby Vision tohoto souboru nelze přenést do tohoto kódování. Profily Dolby Vision 7 a 8 v HEVC lze přenést do AV1 i HEVC, profil 5 jen do HEVC. Vyberte profil překódování, který zachová HDR a Dolby Vision vynechá.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Tento soubor má Dolby Vision, které přenese jen 10bitové kódování AV1 pomocí SVT-AV1 nebo libaom, a nastavení profilu překódování to vylučuje.",
+    "Tento soubor má Dolby Vision, které přenese jen 10bitové softwarové kódování (SVT-AV1 nebo libaom pro AV1, x265 pro HEVC), a nastavení profilu překódování to vylučuje.",
   "transcoding.job.reason.dolbyVisionLost":
     "Překódovaný soubor přišel o Dolby Vision zdroje, proto nebyl přidán do knihovny.",
   "transcoding.job.reason.guardDolbyVision":
-    "Kodér nedokáže zapsat Dolby Vision: zapisují ho jen SVT-AV1 a libaom, a to v 10 bitech.",
+    "Kodér neumí zapsat Dolby Vision: zapisují ho jen SVT-AV1, libaom a x265, a to v 10 bitech.",
   "transcoding.job.phase.encoding": "Kódování",
   "transcoding.job.phase.assembling": "Spojování částí",
   "transcoding.job.phase.placing": "Ověřování a umísťování",
@@ -14901,7 +14976,7 @@ const cs: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Film na tomto disku má Dolby Vision, ale Scryer nedokáže určit, který stream ho nese, proto disk nebyl zkopírován. Zkontrolujte jej v Ručním importu.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Film na tomto disku má Dolby Vision a profil překódování titulu by o něj přišel: převádí jen zvuk, nebo kóduje video s nastavením, které Dolby Vision nepřenese. Vyberte profil překódování, který kóduje 10bitové AV1 pomocí SVT-AV1 nebo libaom, nebo takový, který pouze kopíruje, případně disk zkontrolujte v Ručním importu.",
+    "Film na tomto disku má Dolby Vision a profil překódování titulu by ho ztratil: převádí jen zvuk, nebo kóduje video s nastavením, které Dolby Vision nepřenese. Vyberte profil překódování, který kóduje 10bitové AV1 pomocí SVT-AV1 nebo libaom nebo 10bitové HEVC pomocí x265, nebo takový, který pouze kopíruje, případně ho zkontrolujte v ručním importu.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Jiný titul z tohoto stahování se pro tento import už převádí na soubor filmu. Tento výběr nebyl použit: počkejte, až převod skončí, nebo jej zrušte, a pak vyberte znovu.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -15075,6 +15150,10 @@ const cs: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Stahuje se {{version}}: {{downloaded}} z {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Rozbaluje se {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "ffmpeg, který Scryer zastavil ({{time}}), dosud neskončil. Dokud neskončí, na ffmpeg Scryeru neběží žádná jiná úloha.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "ffmpeg, který Scryer zastavil ({{time}}, proces {{pid}}), dosud neskončil. Dokud neskončí, na ffmpeg Scryeru neběží žádná jiná úloha.",
   "transcoding.managedFfmpeg.lastFailure":
     "Poslední pokus selhal ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Aktualizovat automaticky",
@@ -15118,6 +15197,16 @@ const cs: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Znovu nainstalovat {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Toto sestavení ffmpeg Scryeru vyžaduje glibc {{required}} nebo novější, ale tento počítač má glibc {{host}}, takže nebylo nic nainstalováno.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "ffmpeg Scryeru {{version}} byl stažen, ale nespustil se, proto nebyl nainstalován.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "ffmpeg Scryeru {{version}} byl stažen, ale nespustil se, proto nebyl použit. Dál se používá {{kept}}.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "ffmpeg Scryeru {{version}} byl stažen, ale hlásí starší verzi, než Scryer potřebuje, proto nebyl nainstalován.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "ffmpeg Scryeru {{version}} byl stažen, ale hlásí starší verzi, než Scryer potřebuje, proto nebyl použit. Dál se používá {{kept}}.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "ffmpeg Scryeru dostal pokyn k ukončení a dosud neskončil, proto tento běh skončil bez něj. Dokud neskončí, na ffmpeg Scryeru neběží žádná jiná úloha.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg Scryeru se nepodařilo nainstalovat. Podrobnosti jsou v protokolu serveru.",
   "transcoding.settings.addWindow": "Přidat okno",
@@ -15179,6 +15268,19 @@ const cs: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Vytvořeno",
   "transcoding.mediaInfo.kind.TRANSCODE": "Překódování ve Scryeru",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Kódování mimo Scryer",
+  "transcoding.queue.action": "Překódovat",
+  "transcoding.queue.title": "Překódovat tento soubor",
+  "transcoding.queue.description":
+    "Scryer zakóduje tento soubor zvoleným profilem a originál ponechá vedle něj, pokud nezvolíte jeho nahrazení.",
+  "transcoding.queue.pickProfile": "Vyberte profil",
+  "transcoding.queue.replace": "Nahradit originál",
+  "transcoding.queue.replaceHelp":
+    "Originál bude odstraněn, jakmile bude zakódovaný soubor v knihovně, podle nastavení koše.",
+  "transcoding.queue.queued": "Zařazeno k překódování.",
+  "transcoding.queue.failed": "Překódování se nepodařilo zařadit.",
+  "transcoding.mediaInfo.originalReplaced": "Originál nahrazen",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Soubor, ze kterého bylo toto kódování vytvořeno, byl mezitím vylepšen, nahrazen nebo smazán.",
   "transcoding.mediaInfo.sourceFile": "Zdrojový soubor",
   "transcoding.mediaInfo.quality": "Kvalita",
   "transcoding.record.button": "Informace o překódování",
@@ -15311,6 +15413,7 @@ const cs: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "Ponechte pole prázdné, chcete-li použít výchozí hodnotu kodéru.",
   "transcoding.help.qualityScale": "10 je nejvyšší kvalita a největší soubor.",
+  "transcoding.help.audioOpus": "Zvuk se kóduje do formátu Opus.",
   "transcoding.help.resolution":
     "Volba Stejné jako zdroj zachová původní velikost obrazu.",
   "transcoding.help.simpleVideo":
@@ -15430,6 +15533,8 @@ const cs: LocaleDictionary = {
     "Zvolte, zda se původní soubor ponechá, nebo smaže.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} na této úrovni není k dispozici.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} zatím žádný převod neumí provést. Zvolte jinou hodnotu nebo nastavení vymažte.",
   "transcoding.refusal.settingRequired": "{{field}} je povinné.",
   "transcoding.refusal.tooManyWindows":
     "Rozvrh může obsahovat nejvýše {{max}} oken.",
@@ -15535,8 +15640,14 @@ const cs: LocaleDictionary = {
     "Kódování zahodí skryté titulky uložené ve videu zdroje ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Obrázky obálky zdroje se do výstupu nepřenesou.",
-  "transcoding.notice.interlacedSource":
-    "Zdrojové video je prokládané ({{fieldOrder}}); kódování neprovádí odstranění prokládání.",
+  "transcoding.notice.scanUndecided":
+    "Analýza nedokázala určit, zda je zdrojové video prokládané; kódování neprovádí odstranění prokládání.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Z {{pictures}} snímků, které analýza přečetla, je {{progressive}} progresivních a {{interlaced}} prokládaných, takže nedokázala určit, zda je zdrojové video prokládané; kódování neprovádí odstranění prokládání.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Barevné podvzorkování zdroje je {{chroma}}; kódování je 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Objektová zvuková stopa ({{objectAudio}}) se kopíruje beze změny, místo aby se převedla na Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "Zdroj HDR vynechává část popisu barev ({{missing}}); kódování zapíše jen to, co zdroj uvádí.",
   "transcoding.notice.hdrMasteringNotWritten":

@@ -506,7 +506,7 @@ export const TITLE_MEDIA_FILE_SCORE_FIELDS = `
  */
 export const TITLE_MEDIA_FILE_SOURCE_FIELDS = `
       transcoded
-      source { kind filePath sizeBytes qualityLabel resolution videoCodecParsed }`;
+      source { kind filePath sizeBytes qualityLabel resolution videoCodecParsed originalReplaced }`;
 
 const WANTED_ITEM_FIELDS = `
       id
@@ -2777,6 +2777,7 @@ export const ACTIVITY_JOB_RUN_FIELDS = `
   summaryText
   errorText
   outcomeReason
+  outcomeFacts { key value values }
   runsOn {
     worker
   }
@@ -2790,6 +2791,7 @@ export const ACTIVITY_JOB_RUN_FIELDS = `
   queue {
     position
     waitingFor
+    reasonFacts { key value values }
   }
   sourceRead {
     mode
@@ -2842,6 +2844,7 @@ export const activityWaitingTranscodeJobsQuery = `query ActivityWaitingTranscode
       id
       state
       reason
+      reasonFacts { key value values }
       waitingFor
       queuedAt
       startedBy

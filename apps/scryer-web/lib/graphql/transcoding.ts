@@ -144,6 +144,11 @@ export type TranscodeManagedFfmpeg = {
   enabled: boolean;
   /** False on a host too small to transcode itself. */
   available: boolean;
+  /**
+   * An ffmpeg a run stopped that has not ended; no other job runs on
+   * Scryer's own ffmpeg until it has.
+   */
+  lingering: { since: string; pid: number | null } | null;
 };
 
 /** The last install, update or check of Scryer's ffmpeg that failed. */
@@ -155,6 +160,12 @@ export type TranscodeManagedFfmpegFailure = {
   hostGlibc: string | null;
   /** Beside `TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`. */
   requiredGlibc: string | null;
+  /** The release the install or update was for. */
+  version: string | null;
+  /** The release that stays in use, beside `TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED`. */
+  keptVersion: string | null;
+  /** Why the new binary failed its check, beside `TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED`. */
+  checkReason: string | null;
 };
 
 export type TranscodeWorkerStatus =
@@ -551,6 +562,21 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
   }
 }`;
 
+/** The profiles a file's Transcode action picks from. */
+export const transcodeFileProfilesQuery = `query TranscodeFileProfiles {
+  transcodeProfiles { id name }
+}`;
+
+/**
+ * Queue one media file to be encoded. The Transcode action keeps the
+ * original; `DELETE` is sent only for an explicit replace choice.
+ */
+export const queueTranscodeJobMutation = `mutation QueueTranscodeJob($mediaFileId: ID!, $profileId: ID!, $original: TranscodeOriginalValue) {
+  queueTranscodeJob(mediaFileId: $mediaFileId, profileId: $profileId, original: $original) {
+    id
+  }
+}`;
+
 /** The profile names a rule's transcode action picks from. */
 export const transcodeProfileNamesQuery = `query TranscodeProfileNames {
   transcodeProfiles { name }
@@ -588,9 +614,16 @@ const MANAGED_FFMPEG_FIELDS = `
       at
       hostGlibc
       requiredGlibc
+      version
+      keptVersion
+      checkReason
     }
     enabled
-    available`;
+    available
+    lingering {
+      since
+      pid
+    }`;
 
 export const transcodeManagedFfmpegQuery = `query TranscodeManagedFfmpeg {
   transcodeManagedFfmpeg {${MANAGED_FFMPEG_FIELDS}

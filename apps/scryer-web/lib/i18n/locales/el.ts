@@ -7441,6 +7441,7 @@ const el: LocaleDictionary = {
   "activity.jobs.resume": "Συνέχιση",
   "activity.jobs.cancel": "Ακύρωση",
   "activity.jobs.controlFailed": "Δεν ήταν δυνατή η αλλαγή της εργασίας.",
+  "activity.jobs.retryFailed": "Δεν ήταν δυνατή η επανάληψη της εργασίας.",
   "activity.jobs.services.title": "Υπηρεσίες παρασκηνίου",
   "activity.jobs.services.wantedWalk": "Κύκλος ζητούμενων",
   "activity.jobs.services.titleHydration": "Μεταδεδομένα τίτλων",
@@ -7550,6 +7551,70 @@ const el: LocaleDictionary = {
     "Ο προσωρινός φάκελος διακωδικοποίησης του Scryer δεν ήταν δυνατό να χρησιμοποιηθεί.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Αναμονή για ελεύθερο χώρο στον προσωρινό φάκελο διακωδικοποίησης του Scryer.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Η κωδικοποίηση αποτύγχανε επανειλημμένα: το ffmpeg δεν σταμάτησε όταν του ζητήθηκε. Ο εργάτης δεν αναλαμβάνει άλλη κωδικοποίηση μέχρι να τερματιστεί.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Το βίντεο της πηγής είναι πεπλεγμένο και η διακωδικοποίηση δεν κάνει ακόμη αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Το βίντεο της πηγής είναι πεπλεγμένο ({{order}}) και η διακωδικοποίηση δεν κάνει ακόμη αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Το βίντεο της πηγής είναι πεπλεγμένο: {{interlaced}} από τις {{pictures}} εικόνες που διαβάστηκαν είναι πεπλεγμένες. Η διακωδικοποίηση δεν κάνει ακόμη αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Η ανάλυση δεν διάβασε τις εικόνες του βίντεο της πηγής, οπότε δεν μπορεί να κρίνει αν είναι πεπλεγμένες. Μια νέα ανάλυση του αρχείου θα το ξεκαθαρίσει.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Η ανάλυση δεν διάβασε τις εικόνες του βίντεο {{codec}} της πηγής, οπότε δεν μπορεί να κρίνει αν είναι πεπλεγμένες. Μια νέα ανάλυση του αρχείου θα το ξεκαθαρίσει.",
+  "transcoding.job.fieldOrder.topFirst": "πρώτα το πάνω πεδίο",
+  "transcoding.job.fieldOrder.bottomFirst": "πρώτα το κάτω πεδίο",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Αναμονή για ελεύθερο χώρο στον προσωρινό φάκελο διακωδικοποίησης του Scryer: {{available}} ελεύθερα, χρειάζονται {{required}}.",
+  "transcoding.job.reason.notFound":
+    "Η εργασία διακωδικοποίησης δεν υπάρχει πια.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Το αρχείο πολυμέσων δεν υπάρχει πια.",
+  "transcoding.job.reason.profileNotFound":
+    "Το προφίλ διακωδικοποίησης δεν υπάρχει πια.",
+  "transcoding.job.reason.alreadyQueued":
+    "Αυτό το αρχείο έχει ήδη μια διακωδικοποίηση που δεν έχει τελειώσει.",
+  "transcoding.job.reason.queueFull":
+    "Η ουρά διακωδικοποίησης είναι γεμάτη. Περιμένετε να τελειώσουν οι εργασίες της ουράς.",
+  "transcoding.job.reason.queueFullMax":
+    "Η ουρά διακωδικοποίησης είναι γεμάτη: χωράει έως {{max}} εργασίες που δεν έχουν τελειώσει.",
+  "transcoding.job.reason.executorUnavailable":
+    "Κανένας εργάτης ή κεντρικός υπολογιστής διακωδικοποίησης δεν μπορεί ακόμη να εκτελέσει αυτό το προφίλ.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Το αρχείο δεν έχει αναλυθεί ακόμη, οπότε οι ροές του δεν είναι γνωστές. Αναλύστε το πρώτα.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Η διακωδικοποίηση δεν μπορεί να διαβάσει το κοντέινερ αυτού του αρχείου.",
+  "transcoding.job.reason.nothingToChange":
+    "Το προφίλ αντιγράφει το βίντεο και κάθε κομμάτι ήχου, και το αρχείο είναι ήδη Matroska, οπότε η διακωδικοποίηση δεν θα άλλαζε τίποτα.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Το αρχείο έχει συνημμένα, και η διακωδικοποίηση δεν έχει τρόπο να τα μεταφέρει από αυτό το κοντέινερ.",
+  "transcoding.job.reason.settingUnsupported":
+    "Το προφίλ ζητά μια ρύθμιση που η διακωδικοποίηση δεν μπορεί ακόμη να εφαρμόσει.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Το προφίλ ζητά μια ρύθμιση που η διακωδικοποίηση δεν μπορεί ακόμη να εφαρμόσει: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Η εργασία διακωδικοποίησης βρίσκεται σε κατάσταση που δεν το επιτρέπει.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Μια καταγεγραμμένη προσωρινή διαδρομή βρίσκεται εκτός του προσωρινού φακέλου διακωδικοποίησης του Scryer, οπότε δεν διαγράφηκε.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Το αντίγραφο μιας εισαγωγής δίσκου μπαίνει ξανά στην ουρά από την εισαγωγή του, όχι από εδώ.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Υπάρχει ήδη άλλο αρχείο στο {{destination}}, όπου θα τοποθετούνταν η διακωδικοποίηση. Δεν αντικαταστάθηκε τίποτα.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Ένας εργάτης θα μπορούσε να εκτελέσει αυτή την εργασία, αλλά το ffmpeg του είναι παλαιότερο από την έκδοση που χρειάζεται η εργασία. Ενημερώστε το ffmpeg στον εργάτη.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Η διακωδικοποίηση επαληθεύτηκε και διατηρείται, αλλά ο τόμος της βιβλιοθήκης δεν έχει ακόμη χώρο για αυτήν.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Η διακωδικοποίηση επαληθεύτηκε και διατηρείται, αλλά ο τόμος της βιβλιοθήκης έχει {{available}} ελεύθερα και χρειάζεται {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Η διακωδικοποίηση επαληθεύτηκε και διατηρείται, αλλά ο τόμος της βιβλιοθήκης δεν έχει ακόμη τα {{required}} που χρειάζεται.",
+  "transcoding.job.reason.placementWaiting":
+    "Η διακωδικοποίηση επαληθεύτηκε και διατηρείται, αλλά δεν ήταν ακόμη δυνατό να τοποθετηθεί στη βιβλιοθήκη. Το πρωτότυπο είναι αμετάβλητο.",
+  "transcoding.job.reason.placementRetryAt":
+    "Το Scryer θα προσπαθήσει ξανά έως τις {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Προσπάθειες μέχρι τώρα: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Σε παύση από διαχειριστή.",
   "transcoding.job.reason.pausedBySchedule":
     "Σε παύση εκτός του χρονοπρογράμματος διακωδικοποίησης.",
@@ -7600,6 +7665,20 @@ const el: LocaleDictionary = {
     "Το αρχείο δεν συνδέεται πλέον με κανένα επεισόδιο, οπότε η διακωδικοποίησή του δεν τοποθετήθηκε και το πρωτότυπο έμεινε όπως ήταν.",
   "transcoding.job.reason.diedWithScryer":
     "Το Scryer σταμάτησε ενώ εκτελούσε το ίδιο αυτή τη διακωδικοποίηση, οπότε η διακωδικοποίηση δεν ξεκίνησε ξανά.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Η τελευταία εκτέλεσή της χάθηκε λόγω του κεντρικού υπολογιστή ή της σύνδεσης, οπότε η επόμενη εκτέλεση περιμένει λίγο.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Η τελευταία εκτέλεσή της χάθηκε λόγω του κεντρικού υπολογιστή ή της σύνδεσης ({{count}} συνεχόμενες), οπότε η επόμενη εκτέλεση περιμένει λίγο.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Οι εκτελέσεις της χάνονταν συνεχώς λόγω του κεντρικού υπολογιστή ή της σύνδεσης χωρίς να ολοκληρώνουν νέα τμήματα, οπότε η διακωδικοποίηση σταμάτησε.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Οι εκτελέσεις της χάθηκαν λόγω του κεντρικού υπολογιστή ή της σύνδεσης {{count}} φορές συνεχόμενα χωρίς να ολοκληρώσουν νέα τμήματα, οπότε η διακωδικοποίηση σταμάτησε.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Ο εργάτης της έλειπε περισσότερο απ' όσο περιμένει το Scryer, οπότε η διακωδικοποίηση επέστρεψε στην ουρά για άλλον εργάτη.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Ο εργάτης της έλειπε πάνω από {{minutes}} λεπτά, οπότε η διακωδικοποίηση επέστρεψε στην ουρά για άλλον εργάτη.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Το Scryer σταμάτησε {{count}} φορές σε αυτό το βήμα που εκτελεί το ίδιο ({{phase}}), οπότε η διακωδικοποίηση δεν ξεκίνησε ξανά.",
   "transcoding.job.reason.runPanicked":
     "Η διακωδικοποίηση σταμάτησε λόγω εσωτερικού σφάλματος στο Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7615,13 +7694,13 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Η ταινία του δίσκου έχει Dolby Vision που δεν ήταν δυνατό να μεταφερθεί στο αρχείο ταινίας: τα επίπεδά του δεν ενώθηκαν ή το προφίλ διακωδικοποίησης μετατρέπει μόνο τον ήχο. Δεν δημιουργήθηκε αρχείο ταινίας. Ο δίσκος έμεινε όπως ήταν.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Το Dolby Vision αυτού του αρχείου δεν μπορεί να μεταφερθεί σε κωδικοποίηση AV1. Μόνο τα προφίλ Dolby Vision 7 και 8 σε HEVC μπορούν. Επιλέξτε προφίλ διακωδικοποίησης που διατηρεί το HDR και αφαιρεί το Dolby Vision.",
+    "Το Dolby Vision αυτού του αρχείου δεν μπορεί να μεταφερθεί σε αυτή την κωδικοποίηση. Τα προφίλ Dolby Vision 7 και 8 σε HEVC μεταφέρονται σε AV1 ή HEVC, και το προφίλ 5 μόνο σε HEVC. Επιλέξτε προφίλ διακωδικοποίησης που διατηρεί το HDR και αφαιρεί το Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Αυτό το αρχείο έχει Dolby Vision, που μόνο μια κωδικοποίηση AV1 10 bit με SVT-AV1 ή libaom μπορεί να μεταφέρει, και οι ρυθμίσεις του προφίλ διακωδικοποίησης το αποκλείουν.",
+    "Αυτό το αρχείο έχει Dolby Vision, που μόνο μια κωδικοποίηση λογισμικού 10 bit μπορεί να μεταφέρει (SVT-AV1 ή libaom για AV1, x265 για HEVC), και οι ρυθμίσεις του προφίλ διακωδικοποίησης το αποκλείουν.",
   "transcoding.job.reason.dolbyVisionLost":
     "Η διακωδικοποίηση έχασε το Dolby Vision της πηγής, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
   "transcoding.job.reason.guardDolbyVision":
-    "Ο κωδικοποιητής δεν μπορεί να γράψει Dolby Vision: μόνο το SVT-AV1 και το libaom το γράφουν, στα 10 bit.",
+    "Ο κωδικοποιητής δεν μπορεί να γράψει Dolby Vision: μόνο το SVT-AV1, το libaom και το x265 το γράφουν, στα 10 bit.",
   "transcoding.job.phase.encoding": "Κωδικοποίηση",
   "transcoding.job.phase.assembling": "Ένωση τμημάτων",
   "transcoding.job.phase.placing": "Επαλήθευση και τοποθέτηση",
@@ -15428,7 +15507,7 @@ const el: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Η ταινία αυτού του δίσκου έχει Dolby Vision, αλλά το Scryer δεν μπορεί να καταλάβει ποια ροή το μεταφέρει, οπότε ο δίσκος δεν αντιγράφηκε. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Η ταινία αυτού του δίσκου έχει Dolby Vision και το προφίλ διακωδικοποίησης του τίτλου θα το έχανε: μετατρέπει μόνο τον ήχο ή κωδικοποιεί το βίντεο με ρυθμίσεις που δεν μπορούν να μεταφέρουν Dolby Vision. Επιλέξτε προφίλ διακωδικοποίησης που κωδικοποιεί AV1 10 bit με SVT-AV1 ή libaom, ή ένα που μόνο αντιγράφει, ή ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
+    "Η ταινία αυτού του δίσκου έχει Dolby Vision, και το προφίλ διακωδικοποίησης του τίτλου θα το έχανε: μετατρέπει μόνο τον ήχο ή κωδικοποιεί το βίντεο με ρυθμίσεις που δεν μπορούν να μεταφέρουν Dolby Vision. Επιλέξτε προφίλ διακωδικοποίησης που κωδικοποιεί AV1 10 bit με SVT-AV1 ή libaom ή HEVC 10 bit με x265, ή ένα που μόνο αντιγράφει, ή ελέγξτε τον στη χειροκίνητη εισαγωγή.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Αυτός ο τίτλος δεν έχει αυτό το προφίλ ποιότητας ή είναι απενεργοποιημένο για αυτόν τον τίτλο.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15605,6 +15684,10 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Λήψη {{version}}: {{downloaded}} από {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Αποσυμπίεση {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "Ένα ffmpeg που σταμάτησε το Scryer ({{time}}) δεν έχει τερματιστεί. Καμία άλλη εργασία δεν εκτελείται στο ffmpeg του Scryer μέχρι να τερματιστεί.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Ένα ffmpeg που σταμάτησε το Scryer ({{time}}, διεργασία {{pid}}) δεν έχει τερματιστεί. Καμία άλλη εργασία δεν εκτελείται στο ffmpeg του Scryer μέχρι να τερματιστεί.",
   "transcoding.managedFfmpeg.lastFailure":
     "Η τελευταία προσπάθεια απέτυχε ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Αυτόματη ενημέρωση",
@@ -15648,6 +15731,16 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Επανεγκατάσταση {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Αυτή η έκδοση του ffmpeg του Scryer χρειάζεται glibc {{required}} ή νεότερο, και αυτό το μηχάνημα έχει glibc {{host}}, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν εγκαταστάθηκε.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν εγκαταστάθηκε.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Το ffmpeg του Scryer κλήθηκε να σταματήσει και δεν έχει τερματιστεί, οπότε αυτή η εκτέλεση τελείωσε χωρίς αυτό. Καμία άλλη εργασία δεν εκτελείται στο ffmpeg του Scryer μέχρι να τερματιστεί.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Δεν ήταν δυνατή η εγκατάσταση του ffmpeg του Scryer. Οι λεπτομέρειες υπάρχουν στο αρχείο καταγραφής του διακομιστή.",
   "transcoding.settings.addWindow": "Προσθήκη παραθύρου",
@@ -15712,6 +15805,20 @@ const el: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Δημιουργήθηκε από",
   "transcoding.mediaInfo.kind.TRANSCODE": "Διακωδικοποίηση Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Κωδικοποίηση εκτός Scryer",
+  "transcoding.queue.action": "Διακωδικοποίηση",
+  "transcoding.queue.title": "Διακωδικοποίηση αυτού του αρχείου",
+  "transcoding.queue.description":
+    "Το Scryer κωδικοποιεί αυτό το αρχείο με το προφίλ που επιλέγετε και κρατά το πρωτότυπο δίπλα, εκτός αν επιλέξετε να το αντικαταστήσετε.",
+  "transcoding.queue.pickProfile": "Επιλέξτε προφίλ",
+  "transcoding.queue.replace": "Αντικατάσταση του πρωτοτύπου",
+  "transcoding.queue.replaceHelp":
+    "Το πρωτότυπο αφαιρείται μόλις η κωδικοποίηση μπει στη βιβλιοθήκη, σύμφωνα με τη ρύθμιση του κάδου ανακύκλωσης.",
+  "transcoding.queue.queued": "Μπήκε στην ουρά για διακωδικοποίηση.",
+  "transcoding.queue.failed":
+    "Δεν ήταν δυνατή η προσθήκη της διακωδικοποίησης στην ουρά.",
+  "transcoding.mediaInfo.originalReplaced": "Το πρωτότυπο αντικαταστάθηκε",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Το αρχείο από το οποίο φτιάχτηκε αυτή η κωδικοποίηση έχει στο μεταξύ αναβαθμιστεί, αντικατασταθεί ή διαγραφεί.",
   "transcoding.mediaInfo.sourceFile": "Αρχείο πηγής",
   "transcoding.mediaInfo.quality": "Ποιότητα",
   "transcoding.record.button": "Πληροφορίες διακωδικοποίησης",
@@ -15845,6 +15952,7 @@ const el: LocaleDictionary = {
     "Αφήστε ένα πεδίο κενό για να χρησιμοποιηθεί η προεπιλογή του κωδικοποιητή.",
   "transcoding.help.qualityScale":
     "Το 10 είναι η υψηλότερη ποιότητα και το μεγαλύτερο αρχείο.",
+  "transcoding.help.audioOpus": "Ο ήχος κωδικοποιείται σε Opus.",
   "transcoding.help.resolution":
     "Η επιλογή «Ίδιο με την πηγή» διατηρεί το αρχικό μέγεθος καρέ.",
   "transcoding.help.simpleVideo":
@@ -15964,6 +16072,8 @@ const el: LocaleDictionary = {
     "Επιλέξτε αν το πρωτότυπο αρχείο θα διατηρηθεί ή θα διαγραφεί.",
   "transcoding.refusal.settingNotAtLevel":
     "Το πεδίο {{field}} δεν είναι διαθέσιμο σε αυτό το επίπεδο.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "Το πεδίο {{field}} δεν μπορεί ακόμη να εφαρμοστεί από καμία μετατροπή. Επιλέξτε άλλη τιμή ή αφήστε το κενό.",
   "transcoding.refusal.settingRequired":
     "Το πεδίο {{field}} είναι υποχρεωτικό.",
   "transcoding.refusal.tooManyWindows":
@@ -16075,8 +16185,14 @@ const el: LocaleDictionary = {
     "Η κωδικοποίηση απορρίπτει τους κλειστούς υπότιτλους που περιέχονται στο βίντεο της πηγής ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Οι εικόνες εξωφύλλου της πηγής δεν μεταφέρονται στην έξοδο.",
-  "transcoding.notice.interlacedSource":
-    "Το βίντεο της πηγής είναι πεπλεγμένο ({{fieldOrder}})· η κωδικοποίηση δεν κάνει αποπλέξη.",
+  "transcoding.notice.scanUndecided":
+    "Η ανάλυση δεν μπόρεσε να κρίνει αν το βίντεο της πηγής είναι πεπλεγμένο· η κωδικοποίηση δεν κάνει αποπλέξη.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Από τις {{pictures}} εικόνες που διάβασε η ανάλυση, οι {{progressive}} είναι προοδευτικές και οι {{interlaced}} πεπλεγμένες, οπότε δεν μπόρεσε να κρίνει αν το βίντεο της πηγής είναι πεπλεγμένο· η κωδικοποίηση δεν κάνει αποπλέξη.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Η χρωματική υποδειγματοληψία της πηγής είναι {{chroma}}· η κωδικοποίηση είναι 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Ένα κομμάτι ήχου αντικειμένων ({{objectAudio}}) αντιγράφεται ως έχει αντί να μετατραπεί σε Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "Η πηγή HDR παραλείπει μέρος της περιγραφής χρώματός της ({{missing}})· η κωδικοποίηση γράφει μόνο ό,τι δηλώνει η πηγή.",
   "transcoding.notice.hdrMasteringNotWritten":

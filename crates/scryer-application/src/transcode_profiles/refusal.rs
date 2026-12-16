@@ -54,6 +54,9 @@ pub const RATE_CAP_NOT_HONOURED: &str = "TRANSCODE_PROFILE_RATE_CAP_NOT_HONOURED
 /// The profile names an encoder that runs on Scryer's own hardware, and
 /// this host is too small to transcode on: its transcodes run remotely.
 pub const ENCODER_NOT_AVAILABLE_ON_HOST: &str = "TRANSCODE_PROFILE_ENCODER_NOT_AVAILABLE_ON_HOST";
+/// A setting holds a value no transcode carries out yet
+/// ([`super::not_carried_out`]); the setting travels as the `field` fact.
+pub const SETTING_NOT_CARRIED_OUT: &str = "TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT";
 
 /// Every reason owned by transcode profiles.
 pub const ALL: &[&str] = &[
@@ -76,6 +79,7 @@ pub const ALL: &[&str] = &[
     BUFFER_WITHOUT_RATE_CAP,
     RATE_CAP_NOT_HONOURED,
     ENCODER_NOT_AVAILABLE_ON_HOST,
+    SETTING_NOT_CARRIED_OUT,
 ];
 
 /// The setting a refusal is about, as its path in the profile input.

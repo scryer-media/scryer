@@ -7307,6 +7307,7 @@ const hu: LocaleDictionary = {
   "activity.jobs.resume": "Folytatás",
   "activity.jobs.cancel": "Megszakítás",
   "activity.jobs.controlFailed": "Nem sikerült módosítani a feladatot.",
+  "activity.jobs.retryFailed": "A feladatot nem sikerült újrapróbálni.",
   "activity.jobs.services.title": "Háttérszolgáltatások",
   "activity.jobs.services.wantedWalk": "Keresettek bejárása",
   "activity.jobs.services.titleHydration": "Címmetaadatok",
@@ -7415,6 +7416,68 @@ const hu: LocaleDictionary = {
     "A Scryer átkódolási ideiglenes mappája nem használható.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Várakozás szabad helyre a Scryer átkódolási ideiglenes mappájában.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "A kódolás ismételten sikertelen volt: az ffmpeg nem állt le, amikor erre utasították. A feldolgozó addig nem vállal másik kódolást, amíg az be nem fejeződik.",
+  "transcoding.job.reason.sourceInterlaced":
+    "A forrásvideó váltottsoros, és az átkódolás még nem szünteti meg a váltottsorosságot, ezért a feladat nem indult el.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "A forrásvideó váltottsoros ({{order}}), és az átkódolás még nem szünteti meg a váltottsorosságot, ezért a feladat nem indult el.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "A forrásvideó váltottsoros: a beolvasott {{pictures}} képből {{interlaced}} váltottsoros. Az átkódolás még nem szünteti meg a váltottsorosságot, ezért a feladat nem indult el.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Az elemzés nem olvasta be a forrásvideó képeit, így nem tudja megállapítani, hogy váltottsorosak-e. A fájl újbóli elemzése eldönti.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Az elemzés nem olvasta be a forrás {{codec}} videójának képeit, így nem tudja megállapítani, hogy váltottsorosak-e. A fájl újbóli elemzése eldönti.",
+  "transcoding.job.fieldOrder.topFirst": "felső félkép először",
+  "transcoding.job.fieldOrder.bottomFirst": "alsó félkép először",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Várakozás szabad helyre a Scryer átkódolási ideiglenes mappájában: {{available}} szabad, {{required}} szükséges.",
+  "transcoding.job.reason.notFound": "Az átkódolási feladat már nem létezik.",
+  "transcoding.job.reason.mediaFileNotFound": "A médiafájl már nem létezik.",
+  "transcoding.job.reason.profileNotFound":
+    "Az átkódolási profil már nem létezik.",
+  "transcoding.job.reason.alreadyQueued":
+    "Ehhez a fájlhoz már van egy be nem fejezett átkódolás.",
+  "transcoding.job.reason.queueFull":
+    "Az átkódolási sor megtelt. Várja meg, amíg a sorban lévő feladatok befejeződnek.",
+  "transcoding.job.reason.queueFullMax":
+    "Az átkódolási sor megtelt: legfeljebb {{max}} be nem fejezett feladatot tartalmazhat.",
+  "transcoding.job.reason.executorUnavailable":
+    "Ezt a profilt még egyetlen átkódoló feldolgozó vagy gazdagép sem tudja futtatni.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "A fájl még nincs elemezve, így a sávjai nem ismertek. Előbb elemezze.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Az átkódolás nem tudja olvasni ennek a fájlnak a konténerét.",
+  "transcoding.job.reason.nothingToChange":
+    "A profil másolja a videót és minden hangsávot, a fájl pedig már Matroska, így az átkódolás semmit sem változtatna.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "A fájlnak mellékletei vannak, és az átkódolás ebből a konténerből nem tudja átvinni őket.",
+  "transcoding.job.reason.settingUnsupported":
+    "A profil olyan beállítást kér, amelyet az átkódolás még nem tud végrehajtani.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "A profil olyan beállítást kér, amelyet az átkódolás még nem tud végrehajtani: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Az átkódolási feladat olyan állapotban van, amely ezt nem engedi.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Egy rögzített ideiglenes útvonal a Scryer átkódolási ideiglenes mappáján kívül esik, ezért nem lett törölve.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Egy lemezimport másolatát az importja állítja újra sorba, nem ez a művelet.",
+  "transcoding.job.reason.destinationTakenAt":
+    "A(z) {{destination}} helyen, ahová az átkódolt fájl kerülne, már van egy másik fájl. Semmi sem lett felülírva.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Egy feldolgozó futtathatná ezt a feladatot, de az ffmpegje régebbi, mint amire a feladatnak szüksége van. Frissítse az ffmpeget a feldolgozón.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Az átkódolt fájl ellenőrzött és megmarad, de a könyvtár kötetén még nincs hely számára.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Az átkódolt fájl ellenőrzött és megmarad, de a könyvtár kötetén {{available}} szabad, a fájlnak pedig {{required}} kell.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Az átkódolt fájl ellenőrzött és megmarad, de a könyvtár kötetén még nincs meg a szükséges {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Az átkódolt fájl ellenőrzött és megmarad, de még nem sikerült a könyvtárba helyezni. Az eredeti változatlan.",
+  "transcoding.job.reason.placementRetryAt":
+    "A Scryer legkésőbb {{time}} időpontban újra megpróbálja.",
+  "transcoding.job.reason.placementAttempts":
+    "Eddigi próbálkozások: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator":
     "Rendszergazda által szüneteltetve.",
   "transcoding.job.reason.pausedBySchedule":
@@ -7468,6 +7531,20 @@ const hu: LocaleDictionary = {
     "A fájl már egyetlen epizódhoz sincs kapcsolva, ezért a Scryer nem helyezte el az átkódolt változatot, és az eredeti változatlan maradt.",
   "transcoding.job.reason.diedWithScryer":
     "A Scryer leállt, miközben maga futtatta ezt az átkódolást, ezért az átkódolás nem indult újra.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Az utolsó futása elveszett a gazdagép vagy a kapcsolat miatt, ezért a következő futás vár egy ideig.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Az utolsó futása elveszett a gazdagép vagy a kapcsolat miatt ({{count}} egymás után), ezért a következő futás vár egy ideig.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "A futásai ismételten elvesztek a gazdagép vagy a kapcsolat miatt anélkül, hogy új szegmenseket fejeztek volna be, ezért az átkódolás leállt.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "A futásai {{count}} alkalommal egymás után elvesztek a gazdagép vagy a kapcsolat miatt anélkül, hogy új szegmenseket fejeztek volna be, ezért az átkódolás leállt.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "A feldolgozója tovább volt távol, mint amennyit a Scryer vár, ezért az átkódolás visszakerült a sorba egy másik feldolgozó számára.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "A feldolgozója több mint {{minutes}} percig volt távol, ezért az átkódolás visszakerült a sorba egy másik feldolgozó számára.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "A Scryer {{count}} alkalommal leállt az általa futtatott lépés közben ({{phase}}), ezért az átkódolás nem indult újra.",
   "transcoding.job.reason.runPanicked":
     "Az átkódolás a Scryer belső hibája miatt leállt.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7483,13 +7560,13 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "A lemez filmje Dolby Visiont tartalmaz, amelyet nem lehetett átvinni a filmfájlba: a rétegeit nem lehetett egyesíteni, vagy az átkódolási profil csak a hangot alakítja át. Nem készült filmfájl. A lemez változatlan maradt.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Ennek a fájlnak a Dolby Visionje nem vihető át AV1 kódolásba. Csak a HEVC-ben lévő 7-es és 8-as Dolby Vision profil vihető át. Válasszon olyan átkódolási profilt, amely megtartja a HDR-t, és elhagyja a Dolby Visiont.",
+    "Ennek a fájlnak a Dolby Visionje nem vihető át ebbe a kódolásba. A HEVC-ben lévő 7-es és 8-as Dolby Vision profil AV1-be vagy HEVC-be vihető át, az 5-ös profil csak HEVC-be. Válasszon olyan átkódolási profilt, amely megtartja a HDR-t, és elhagyja a Dolby Visiont.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Ez a fájl Dolby Visiont tartalmaz, amelyet csak SVT-AV1-gyel vagy libaommal készült 10 bites AV1 kódolás képes megőrizni, az átkódolási profil beállításai pedig ezt kizárják.",
+    "Ez a fájl Dolby Visiont tartalmaz, amelyet csak 10 bites szoftveres kódolás képes megőrizni (AV1-hez SVT-AV1 vagy libaom, HEVC-hez x265), az átkódolási profil beállításai pedig ezt kizárják.",
   "transcoding.job.reason.dolbyVisionLost":
     "Az átkódolás elvesztette a forrás Dolby Visionjét, ezért nem került be a könyvtárba.",
   "transcoding.job.reason.guardDolbyVision":
-    "A kódoló nem tud Dolby Visiont írni: csak az SVT-AV1 és a libaom írja, 10 biten.",
+    "A kódoló nem tud Dolby Visiont írni: csak az SVT-AV1, a libaom és az x265 írja, 10 biten.",
   "transcoding.job.phase.encoding": "Kódolás",
   "transcoding.job.phase.assembling": "Darabok összefűzése",
   "transcoding.job.phase.placing": "Ellenőrzés és elhelyezés",
@@ -15110,7 +15187,7 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "A lemez filmje Dolby Visiont tartalmaz, de a Scryer nem tudja megállapítani, melyik stream hordozza, ezért a lemez nem lett átmásolva. Ellenőrizze a Kézi importálásban.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "A lemez filmje Dolby Visiont tartalmaz, és a cím átkódolási profilja elveszítené: csak a hangot alakítja át, vagy olyan beállításokkal kódolja a videót, amelyek nem tudják megőrizni a Dolby Visiont. Válasszon olyan átkódolási profilt, amely 10 bites AV1-et kódol SVT-AV1-gyel vagy libaommal, vagy olyat, amely csak másol, vagy ellenőrizze a Kézi importálásban.",
+    "A lemez filmje Dolby Visiont tartalmaz, és a cím átkódolási profilja elveszítené: csak a hangot alakítja át, vagy olyan beállításokkal kódolja a videót, amelyek nem tudják megőrizni a Dolby Visiont. Válasszon olyan átkódolási profilt, amely 10 bites AV1-et kódol SVT-AV1-gyel vagy libaommal, vagy 10 bites HEVC-t x265-tel, vagy olyat, amely csak másol, vagy ellenőrizze a kézi importálásban.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Ennek a címnek nincs ilyen minőségi profilja, vagy ki van kapcsolva ennél a címnél.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15288,6 +15365,10 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} letöltése: {{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} kibontása…",
+  "transcoding.managedFfmpeg.lingering":
+    "Egy ffmpeg, amelyet a Scryer leállított ({{time}}), nem állt le. Amíg le nem áll, más feladat nem fut a Scryer ffmpeg-jén.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Egy ffmpeg, amelyet a Scryer leállított ({{time}}, {{pid}}. folyamat), nem állt le. Amíg le nem áll, más feladat nem fut a Scryer ffmpeg-jén.",
   "transcoding.managedFfmpeg.lastFailure":
     "Az utolsó kísérlet sikertelen volt ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatikus frissítés",
@@ -15331,6 +15412,16 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "{{version}} újratelepítése",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "A Scryer ffmpeg-jének ez a buildje glibc {{required}} vagy újabb verziót igényel, ezen a gépen pedig glibc {{host}} van, így a Scryer semmit sem telepített.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "A Scryer ffmpeg {{version}} letöltődött, de nem indult el, ezért nem lett telepítve.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "A Scryer ffmpeg {{version}} letöltődött, de nem indult el, ezért nincs használatban. Továbbra is a(z) {{kept}} van használatban.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "A Scryer ffmpeg {{version}} letöltődött, de a Scryer által igényeltnél régebbi verziót jelez, ezért nem lett telepítve.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "A Scryer ffmpeg {{version}} letöltődött, de a Scryer által igényeltnél régebbi verziót jelez, ezért nincs használatban. Továbbra is a(z) {{kept}} van használatban.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "A Scryer ffmpeg-je leállítási utasítást kapott, de nem állt le, ezért ez a futás nélküle ért véget. Amíg le nem áll, más feladat nem fut a Scryer ffmpeg-jén.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "A Scryer ffmpeg-jét nem sikerült telepíteni. A részletek a szervernaplóban találhatók.",
   "transcoding.settings.addWindow": "Időablak hozzáadása",
@@ -15393,6 +15484,19 @@ const hu: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-átkódolás",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "A Scryeren kívül készült kódolás",
+  "transcoding.queue.action": "Átkódolás",
+  "transcoding.queue.title": "Fájl átkódolása",
+  "transcoding.queue.description":
+    "A Scryer a választott profillal kódolja ezt a fájlt, és megtartja mellette az eredetit, hacsak nem választja a cseréjét.",
+  "transcoding.queue.pickProfile": "Válasszon profilt",
+  "transcoding.queue.replace": "Az eredeti cseréje",
+  "transcoding.queue.replaceHelp":
+    "Az eredeti eltávolításra kerül, amint a kódolt fájl a könyvtárban van, a lomtár beállítása szerint.",
+  "transcoding.queue.queued": "Átkódolásra sorba állítva.",
+  "transcoding.queue.failed": "Az átkódolást nem sikerült sorba állítani.",
+  "transcoding.mediaInfo.originalReplaced": "Eredeti lecserélve",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "A fájlt, amelyből ez a kódolás készült, azóta frissítették, lecserélték vagy törölték.",
   "transcoding.mediaInfo.sourceFile": "Forrásfájl",
   "transcoding.mediaInfo.quality": "Minőség",
   "transcoding.record.button": "Átkódolási adatok",
@@ -15525,6 +15629,7 @@ const hu: LocaleDictionary = {
     "A kódoló alapértelmezésének használatához hagyja üresen a mezőt.",
   "transcoding.help.qualityScale":
     "A 10 a legjobb minőség és a legnagyobb fájl.",
+  "transcoding.help.audioOpus": "A hang Opus formátumba kódolódik.",
   "transcoding.help.resolution":
     "Az „Ugyanaz, mint a forrás” megtartja az eredeti képméretet.",
   "transcoding.help.simpleVideo":
@@ -15643,6 +15748,8 @@ const hu: LocaleDictionary = {
     "Válassza ki, hogy az eredeti fájl megmaradjon vagy törlődjön.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}}: ezen a szinten nem érhető el.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}}: ezt még egyik átkódolás sem tudja végrehajtani. Válasszon másik értéket, vagy törölje.",
   "transcoding.refusal.settingRequired": "{{field}}: kötelező.",
   "transcoding.refusal.tooManyWindows":
     "Egy ütemezés legfeljebb {{max}} időablakot tartalmazhat.",
@@ -15752,8 +15859,14 @@ const hu: LocaleDictionary = {
     "A kódolás elhagyja a forrás videójába ágyazott feliratokat ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "A forrás borítóképei nem kerülnek át a kimenetbe.",
-  "transcoding.notice.interlacedSource":
-    "A forrásvideó váltottsoros ({{fieldOrder}}); a kódolás nem szünteti meg a váltottsorosságot.",
+  "transcoding.notice.scanUndecided":
+    "Az elemzés nem tudta megállapítani, hogy a forrásvideó váltottsoros-e; a kódolás nem szünteti meg a váltottsorosságot.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Az elemzés által beolvasott {{pictures}} képből {{progressive}} progresszív és {{interlaced}} váltottsoros, így nem tudta megállapítani, hogy a forrásvideó váltottsoros-e; a kódolás nem szünteti meg a váltottsorosságot.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "A forrás színalmintavételezése {{chroma}}; a kódolás 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Egy objektumalapú hangsáv ({{objectAudio}}) változatlanul másolódik ahelyett, hogy Opusra alakulna.",
   "transcoding.notice.hdrColourIncomplete":
     "A HDR-forrás színleírásának egy része hiányzik ({{missing}}); a kódolás csak azt írja ki, amit a forrás megad.",
   "transcoding.notice.hdrMasteringNotWritten":

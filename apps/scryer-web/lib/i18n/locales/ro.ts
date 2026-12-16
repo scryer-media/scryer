@@ -7428,6 +7428,7 @@ const ro: LocaleDictionary = {
   "activity.jobs.resume": "Reia",
   "activity.jobs.cancel": "Anulează",
   "activity.jobs.controlFailed": "Sarcina nu a putut fi modificată.",
+  "activity.jobs.retryFailed": "Lucrarea nu a putut fi reîncercată.",
   "activity.jobs.services.title": "Servicii de fundal",
   "activity.jobs.services.wantedWalk": "Parcurgerea elementelor dorite",
   "activity.jobs.services.titleHydration": "Metadatele titlurilor",
@@ -7536,6 +7537,68 @@ const ro: LocaleDictionary = {
     "Folderul de lucru pentru transcodare al Scryer nu a putut fi folosit.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al Scryer.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Codificarea a eșuat în mod repetat: ffmpeg nu s-a oprit când i s-a cerut. Lucrătorul nu preia altă codificare până nu se încheie.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Video-ul sursă este întrețesut, iar transcodarea nu face încă deîntrețesere, așa că lucrarea nu a fost pornită.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Video-ul sursă este întrețesut ({{order}}), iar transcodarea nu face încă deîntrețesere, așa că lucrarea nu a fost pornită.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Video-ul sursă este întrețesut: {{interlaced}} din cele {{pictures}} imagini citite sunt întrețesute. Transcodarea nu face încă deîntrețesere, așa că lucrarea nu a fost pornită.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analiza nu a citit imaginile video-ului sursă, așa că nu poate spune dacă sunt întrețesute. Analizați din nou fișierul pentru a lămuri.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analiza nu a citit imaginile video-ului {{codec}} al sursei, așa că nu poate spune dacă sunt întrețesute. Analizați din nou fișierul pentru a lămuri.",
+  "transcoding.job.fieldOrder.topFirst": "câmpul superior primul",
+  "transcoding.job.fieldOrder.bottomFirst": "câmpul inferior primul",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al Scryer: {{available}} liberi, {{required}} necesari.",
+  "transcoding.job.reason.notFound": "Lucrarea de transcodare nu mai există.",
+  "transcoding.job.reason.mediaFileNotFound": "Fișierul media nu mai există.",
+  "transcoding.job.reason.profileNotFound":
+    "Profilul de transcodare nu mai există.",
+  "transcoding.job.reason.alreadyQueued":
+    "Acest fișier are deja o transcodare care nu s-a terminat.",
+  "transcoding.job.reason.queueFull":
+    "Coada de transcodare este plină. Așteptați să se termine lucrările din coadă.",
+  "transcoding.job.reason.queueFullMax":
+    "Coada de transcodare este plină: încap cel mult {{max}} lucrări neterminate.",
+  "transcoding.job.reason.executorUnavailable":
+    "Niciun lucrător sau gazdă de transcodare nu poate rula încă acest profil.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Fișierul nu a fost încă analizat, așa că pistele lui nu sunt cunoscute. Analizați-l mai întâi.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Transcodarea nu poate citi containerul acestui fișier.",
+  "transcoding.job.reason.nothingToChange":
+    "Profilul copiază video-ul și toate pistele audio, iar fișierul este deja Matroska, așa că transcodarea nu ar schimba nimic.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Fișierul are atașamente, iar transcodarea nu le poate prelua din acest container.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profilul cere o setare pe care transcodarea nu o poate aplica încă.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profilul cere o setare pe care transcodarea nu o poate aplica încă: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Lucrarea de transcodare este într-o stare care nu permite asta.",
+  "transcoding.job.reason.scratchPathOutside":
+    "O cale de lucru înregistrată se află în afara folderului de lucru pentru transcodare al Scryer, așa că nu a fost ștearsă.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Copia unui import de disc este pusă din nou în coadă de importul ei, nu de aici.",
+  "transcoding.job.reason.destinationTakenAt":
+    "La {{destination}}, unde ar fi plasată transcodarea, există deja alt fișier. Nu a fost suprascris nimic.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Un lucrător ar putea rula această lucrare, dar ffmpeg-ul lui este mai vechi decât versiunea de care are nevoie. Actualizați ffmpeg pe lucrător.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Transcodarea este verificată și păstrată, dar volumul bibliotecii nu are încă loc pentru ea.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Transcodarea este verificată și păstrată, dar volumul bibliotecii are {{available}} liberi, iar ea are nevoie de {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Transcodarea este verificată și păstrată, dar volumul bibliotecii nu are încă cei {{required}} de care are nevoie.",
+  "transcoding.job.reason.placementWaiting":
+    "Transcodarea este verificată și păstrată, dar nu a putut fi plasată încă în bibliotecă. Originalul este neschimbat.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer încearcă din nou cel târziu la {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Încercări până acum: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Întreruptă de un administrator.",
   "transcoding.job.reason.pausedBySchedule":
     "Întreruptă în afara programului de transcodare.",
@@ -7588,6 +7651,20 @@ const ro: LocaleDictionary = {
     "Fișierul nu mai este legat de niciun episod, așa că transcodarea lui nu a fost plasată și originalul a rămas neschimbat.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer s-a oprit în timp ce rula chiar el această transcodare, așa că transcodarea nu a fost pornită din nou.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Ultima ei rulare s-a pierdut din cauza gazdei sau a conexiunii, așa că următoarea rulare așteaptă puțin.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Ultima ei rulare s-a pierdut din cauza gazdei sau a conexiunii ({{count}} la rând), așa că următoarea rulare așteaptă puțin.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Rulările ei s-au tot pierdut din cauza gazdei sau a conexiunii fără a termina segmente noi, așa că transcodarea s-a oprit.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Rulările ei s-au pierdut din cauza gazdei sau a conexiunii de {{count}} ori la rând fără a termina segmente noi, așa că transcodarea s-a oprit.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Lucrătorul ei a lipsit mai mult decât așteaptă Scryer, așa că transcodarea s-a întors în coadă pentru alt lucrător.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Lucrătorul ei a lipsit mai mult de {{minutes}} min, așa că transcodarea s-a întors în coadă pentru alt lucrător.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer s-a oprit de {{count}} ori în timpul acestui pas pe care îl rulează singur ({{phase}}), așa că transcodarea nu a mai fost pornită.",
   "transcoding.job.reason.runPanicked":
     "Transcodarea s-a oprit din cauza unei erori interne în Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7603,13 +7680,13 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Filmul de pe disc are Dolby Vision care nu a putut fi transferat în fișierul film: straturile lui nu au putut fi unite sau profilul de transcodare convertește doar audio. Nu s-a creat niciun fișier film. Discul a rămas neschimbat.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Dolby Vision din acest fișier nu poate fi transferat într-o codificare AV1. Doar profilurile Dolby Vision 7 și 8 din HEVC pot fi transferate. Alege un profil de transcodare care păstrează HDR și renunță la Dolby Vision.",
+    "Dolby Vision din acest fișier nu poate fi transferat în această codificare. Profilurile Dolby Vision 7 și 8 din HEVC pot fi transferate în AV1 sau HEVC, iar profilul 5 doar în HEVC. Alege un profil de transcodare care păstrează HDR și renunță la Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Acest fișier are Dolby Vision, pe care îl poate păstra doar o codificare AV1 pe 10 biți cu SVT-AV1 sau libaom, iar setările profilului de transcodare exclud acest lucru.",
+    "Acest fișier are Dolby Vision, pe care îl poate păstra doar o codificare software pe 10 biți (SVT-AV1 sau libaom pentru AV1, x265 pentru HEVC), iar setările profilului de transcodare exclud acest lucru.",
   "transcoding.job.reason.dolbyVisionLost":
     "Transcodarea a pierdut Dolby Vision din sursă, așa că nu a fost adăugată în bibliotecă.",
   "transcoding.job.reason.guardDolbyVision":
-    "Codificatorul nu poate scrie Dolby Vision: doar SVT-AV1 și libaom îl scriu, pe 10 biți.",
+    "Codificatorul nu poate scrie Dolby Vision: doar SVT-AV1, libaom și x265 îl scriu, pe 10 biți.",
   "transcoding.job.phase.encoding": "Codificare",
   "transcoding.job.phase.assembling": "Unirea bucăților",
   "transcoding.job.phase.placing": "Verificare și plasare",
@@ -15398,7 +15475,7 @@ const ro: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Filmul acestui disc are Dolby Vision, dar Scryer nu poate stabili ce flux îl conține, așa că discul nu a fost copiat. Revizuiește-l în Import manual.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Filmul acestui disc are Dolby Vision, iar profilul de transcodare al titlului l-ar pierde: convertește doar audio sau codifică video cu setări care nu pot păstra Dolby Vision. Alege un profil de transcodare care codifică AV1 pe 10 biți cu SVT-AV1 sau libaom, ori unul care doar copiază, sau revizuiește-l în Import manual.",
+    "Filmul de pe acest disc are Dolby Vision, iar profilul de transcodare al titlului l-ar pierde: convertește doar sunetul sau codifică video-ul cu setări care nu pot păstra Dolby Vision. Alege un profil de transcodare care codifică AV1 pe 10 biți cu SVT-AV1 sau libaom ori HEVC pe 10 biți cu x265, ori unul care doar copiază, sau revizuiește-l în importul manual.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Acest titlu nu are acel profil de calitate sau acesta este dezactivat pentru acest titlu.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15576,6 +15653,10 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Se descarcă {{version}}: {{downloaded}} din {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Se despachetează {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "Un ffmpeg oprit de Scryer ({{time}}) nu s-a încheiat. Nicio altă sarcină nu rulează pe ffmpeg-ul Scryer până nu se încheie.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Un ffmpeg oprit de Scryer ({{time}}, procesul {{pid}}) nu s-a încheiat. Nicio altă sarcină nu rulează pe ffmpeg-ul Scryer până nu se încheie.",
   "transcoding.managedFfmpeg.lastFailure":
     "Ultima încercare a eșuat ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Actualizare automată",
@@ -15619,6 +15700,16 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Reinstalează {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Această versiune a ffmpeg-ului Scryer necesită glibc {{required}} sau mai nou, iar această mașină are glibc {{host}}, așa că nu s-a instalat nimic.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "ffmpeg-ul Scryer {{version}} a fost descărcat, dar nu a pornit, așa că nu a fost instalat.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "ffmpeg-ul Scryer {{version}} a fost descărcat, dar nu a pornit, așa că nu este folosit. {{kept}} rămâne în uz.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "ffmpeg-ul Scryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie Scryer, așa că nu a fost instalat.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "ffmpeg-ul Scryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie Scryer, așa că nu este folosit. {{kept}} rămâne în uz.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "ffmpeg-ului Scryer i s-a cerut să se oprească și nu s-a încheiat, așa că această rulare s-a încheiat fără el. Nicio altă sarcină nu rulează pe ffmpeg-ul Scryer până nu se încheie.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg-ul Scryer nu a putut fi instalat. Jurnalul serverului conține detaliile.",
   "transcoding.settings.addWindow": "Adaugă un interval",
@@ -15682,6 +15773,19 @@ const ro: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodare Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Codificare realizată în afara Scryer",
+  "transcoding.queue.action": "Transcodează",
+  "transcoding.queue.title": "Transcodează acest fișier",
+  "transcoding.queue.description":
+    "Scryer codifică acest fișier cu profilul ales și păstrează originalul alături, dacă nu alegeți să îl înlocuiți.",
+  "transcoding.queue.pickProfile": "Alegeți un profil",
+  "transcoding.queue.replace": "Înlocuiește originalul",
+  "transcoding.queue.replaceHelp":
+    "Originalul este eliminat după ce codificarea ajunge în bibliotecă, conform setării coșului de reciclare.",
+  "transcoding.queue.queued": "Pus în coadă pentru transcodare.",
+  "transcoding.queue.failed": "Transcodarea nu a putut fi pusă în coadă.",
+  "transcoding.mediaInfo.originalReplaced": "Original înlocuit",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Fișierul din care a fost făcută această codificare a fost între timp îmbunătățit, înlocuit sau șters.",
   "transcoding.mediaInfo.sourceFile": "Fișier sursă",
   "transcoding.mediaInfo.quality": "Calitate",
   "transcoding.record.button": "Informații de transcodare",
@@ -15815,6 +15919,7 @@ const ro: LocaleDictionary = {
     "Lăsați un câmp gol pentru a folosi valoarea implicită a codificatorului.",
   "transcoding.help.qualityScale":
     "10 este cea mai înaltă calitate și cel mai mare fișier.",
+  "transcoding.help.audioOpus": "Sunetul este codificat în Opus.",
   "transcoding.help.resolution":
     "„La fel ca sursa” păstrează dimensiunea originală a cadrului.",
   "transcoding.help.simpleVideo":
@@ -15934,6 +16039,8 @@ const ro: LocaleDictionary = {
     "Alegeți dacă fișierul original este păstrat sau șters.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} nu este disponibil la acest nivel.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} nu poate fi încă aplicat de nicio transcodare. Alege altă valoare sau golește câmpul.",
   "transcoding.refusal.settingRequired": "{{field}} este obligatoriu.",
   "transcoding.refusal.tooManyWindows":
     "Numărul maxim de intervale dintr-un program este {{max}}.",
@@ -16042,8 +16149,14 @@ const ro: LocaleDictionary = {
     "Codificarea renunță la subtitrările închise transportate în video-ul sursei ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Imaginile de copertă ale sursei nu sunt preluate în rezultat.",
-  "transcoding.notice.interlacedSource":
-    "Video-ul sursă este întrețesut ({{fieldOrder}}); codificarea nu este deîntrețesută.",
+  "transcoding.notice.scanUndecided":
+    "Analiza nu a putut spune dacă video-ul sursă este întrețesut; codificarea nu este deîntrețesută.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Din cele {{pictures}} imagini citite de analiză, {{progressive}} sunt progresive și {{interlaced}} întrețesute, așa că nu a putut spune dacă video-ul sursă este întrețesut; codificarea nu este deîntrețesută.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Subeșantionarea crominanței sursei este {{chroma}}; codificarea este 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "O pistă audio bazată pe obiecte ({{objectAudio}}) este copiată ca atare în loc să fie convertită în Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "Sursa HDR omite o parte din descrierea culorilor ({{missing}}); codificarea scrie doar ce declară sursa.",
   "transcoding.notice.hdrMasteringNotWritten":

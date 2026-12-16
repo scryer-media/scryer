@@ -7500,6 +7500,7 @@ const nl: LocaleDictionary = {
   "activity.jobs.resume": "Hervatten",
   "activity.jobs.cancel": "Annuleren",
   "activity.jobs.controlFailed": "De taak kon niet worden gewijzigd.",
+  "activity.jobs.retryFailed": "De taak kon niet opnieuw worden geprobeerd.",
   "activity.jobs.services.title": "Achtergronddiensten",
   "activity.jobs.services.wantedWalk": "Ronde langs gezochte items",
   "activity.jobs.services.titleHydration": "Titelmetadata",
@@ -7605,6 +7606,69 @@ const nl: LocaleDictionary = {
     "De tijdelijke transcodeermap van Scryer kon niet worden gebruikt.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Wacht op vrije ruimte in de tijdelijke transcodeermap van Scryer.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "De codering bleef mislukken: ffmpeg stopte niet toen dat werd gevraagd. De worker neemt geen andere codering aan totdat het is beëindigd.",
+  "transcoding.job.reason.sourceInterlaced":
+    "De bronvideo is geïnterlinieerd en een transcode deïnterlinieert nog niet, dus de taak is niet gestart.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "De bronvideo is geïnterlinieerd ({{order}}) en een transcode deïnterlinieert nog niet, dus de taak is niet gestart.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "De bronvideo is geïnterlinieerd: {{interlaced}} van de {{pictures}} gelezen beelden zijn geïnterlinieerd. Een transcode deïnterlinieert nog niet, dus de taak is niet gestart.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "De analyse heeft de beelden van de bronvideo niet gelezen en kan dus niet bepalen of ze geïnterlinieerd zijn. Analyseer het bestand opnieuw om dat te beslissen.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "De analyse heeft de beelden van de {{codec}}-video van de bron niet gelezen en kan dus niet bepalen of ze geïnterlinieerd zijn. Analyseer het bestand opnieuw om dat te beslissen.",
+  "transcoding.job.fieldOrder.topFirst": "bovenste veld eerst",
+  "transcoding.job.fieldOrder.bottomFirst": "onderste veld eerst",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Wacht op vrije ruimte in de tijdelijke transcodeermap van Scryer: {{available}} vrij, {{required}} nodig.",
+  "transcoding.job.reason.notFound": "De transcodeertaak bestaat niet meer.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Het mediabestand bestaat niet meer.",
+  "transcoding.job.reason.profileNotFound":
+    "Het transcodeerprofiel bestaat niet meer.",
+  "transcoding.job.reason.alreadyQueued":
+    "Dit bestand heeft al een transcode die nog niet klaar is.",
+  "transcoding.job.reason.queueFull":
+    "De transcodeerwachtrij is vol. Wacht tot taken in de wachtrij klaar zijn.",
+  "transcoding.job.reason.queueFullMax":
+    "De transcodeerwachtrij is vol: er passen hoogstens {{max}} onvoltooide taken in.",
+  "transcoding.job.reason.executorUnavailable":
+    "Nog geen transcodeer-worker of -host kan dit profiel uitvoeren.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Het bestand is nog niet geanalyseerd, dus de sporen zijn onbekend. Analyseer het eerst.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Een transcode kan de container van dit bestand niet lezen.",
+  "transcoding.job.reason.nothingToChange":
+    "Het profiel kopieert de video en elk audiospoor, en het bestand is al Matroska, dus een transcode zou niets veranderen.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Het bestand heeft bijlagen, en een transcode kan die niet uit deze container overnemen.",
+  "transcoding.job.reason.settingUnsupported":
+    "Het profiel vraagt een instelling die een transcode nog niet kan uitvoeren.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Het profiel vraagt een instelling die een transcode nog niet kan uitvoeren: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "De transcodeertaak is in een toestand die dit niet toestaat.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Een vastgelegd tijdelijk pad ligt buiten de tijdelijke transcodeermap van Scryer en is daarom niet verwijderd.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "De kopie van een schijfimport wordt door die import opnieuw in de wachtrij gezet, niet hier.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Op {{destination}}, waar de transcode zou komen, staat al een ander bestand. Er is niets overschreven.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Een worker zou deze taak kunnen uitvoeren, maar zijn ffmpeg is ouder dan de versie die de taak nodig heeft. Werk ffmpeg op de worker bij.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "De transcode is gecontroleerd en bewaard, maar het volume van de bibliotheek heeft er nog geen ruimte voor.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "De transcode is gecontroleerd en bewaard, maar het volume van de bibliotheek heeft {{available}} vrij en hij heeft {{required}} nodig.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "De transcode is gecontroleerd en bewaard, maar het volume van de bibliotheek heeft de benodigde {{required}} nog niet vrij.",
+  "transcoding.job.reason.placementWaiting":
+    "De transcode is gecontroleerd en bewaard, maar kon nog niet in de bibliotheek worden geplaatst. Het origineel is ongewijzigd.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer probeert het uiterlijk om {{time}} opnieuw.",
+  "transcoding.job.reason.placementAttempts":
+    "Pogingen tot nu toe: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Gepauzeerd door een beheerder.",
   "transcoding.job.reason.pausedBySchedule":
     "Gepauzeerd buiten het transcodeerschema.",
@@ -7656,6 +7720,20 @@ const nl: LocaleDictionary = {
     "Het bestand is aan geen enkele aflevering meer gekoppeld; de transcode is daarom niet geplaatst en het origineel is gebleven zoals het was.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer stopte terwijl het deze transcode zelf uitvoerde; de transcode is daarom niet opnieuw gestart.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "De laatste run ging verloren door de host of de verbinding, dus de volgende run wacht even.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "De laatste run ging verloren door de host of de verbinding ({{count}} op rij), dus de volgende run wacht even.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "De runs gingen steeds verloren door de host of de verbinding zonder nieuwe segmenten af te ronden, dus de transcode is gestopt.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "De runs gingen {{count}} keer op rij verloren door de host of de verbinding zonder nieuwe segmenten af te ronden, dus de transcode is gestopt.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "De worker was langer weg dan Scryer wacht, dus de transcode ging terug in de wachtrij voor een andere worker.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "De worker was meer dan {{minutes}} min weg, dus de transcode ging terug in de wachtrij voor een andere worker.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer stopte {{count}} keer tijdens deze stap die het zelf uitvoert ({{phase}}), dus de transcode is niet opnieuw gestart.",
   "transcoding.job.reason.runPanicked":
     "De transcode is gestopt door een interne fout in Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7671,13 +7749,13 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "De film op de schijf heeft Dolby Vision dat niet in het filmbestand kon worden meegenomen: de lagen konden niet worden samengevoegd, of het transcodeerprofiel zet alleen de audio om. Er is geen filmbestand gemaakt. De schijf is gebleven zoals hij was.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "De Dolby Vision van dit bestand kan niet in een AV1-codering worden meegenomen. Dat kan alleen bij Dolby Vision-profielen 7 en 8 in HEVC. Kies een transcodeerprofiel dat HDR behoudt en Dolby Vision weglaat.",
+    "De Dolby Vision van dit bestand kan niet in deze codering worden meegenomen. Dolby Vision-profielen 7 en 8 in HEVC kunnen in AV1 of HEVC worden meegenomen, profiel 5 alleen in HEVC. Kies een transcodeerprofiel dat HDR behoudt en Dolby Vision weglaat.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Dit bestand heeft Dolby Vision, dat alleen een 10-bits AV1-codering met SVT-AV1 of libaom meeneemt, en de instellingen van het transcodeerprofiel sluiten dat uit.",
+    "Dit bestand heeft Dolby Vision, dat alleen een 10-bits softwarecodering meeneemt (SVT-AV1 of libaom voor AV1, x265 voor HEVC), en de instellingen van het transcodeerprofiel sluiten dat uit.",
   "transcoding.job.reason.dolbyVisionLost":
     "De transcode is de Dolby Vision van de bron kwijtgeraakt en is daarom niet aan de bibliotheek toegevoegd.",
   "transcoding.job.reason.guardDolbyVision":
-    "De encoder kan geen Dolby Vision schrijven: alleen SVT-AV1 en libaom schrijven het, op 10 bits.",
+    "De encoder kan geen Dolby Vision schrijven: alleen SVT-AV1, libaom en x265 schrijven het, op 10 bits.",
   "transcoding.job.phase.encoding": "Coderen",
   "transcoding.job.phase.assembling": "Delen samenvoegen",
   "transcoding.job.phase.placing": "Controleren en plaatsen",
@@ -15150,7 +15228,7 @@ const nl: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "De film op deze schijf heeft Dolby Vision, maar Scryer kan niet bepalen welke stream het bevat, dus de schijf is niet gekopieerd. Controleer hem in Handmatige import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "De film op deze schijf heeft Dolby Vision, en het transcodeerprofiel van de titel zou het verliezen: het zet alleen de audio om, of het codeert de video met instellingen die Dolby Vision niet kunnen meenemen. Kies een transcodeerprofiel dat 10-bits AV1 codeert met SVT-AV1 of libaom, of een dat alleen kopieert, of controleer hem in Handmatige import.",
+    "De film op deze schijf heeft Dolby Vision, en het transcodeerprofiel van de titel zou het verliezen: het zet alleen de audio om, of het codeert de video met instellingen die Dolby Vision niet kunnen meenemen. Kies een transcodeerprofiel dat 10-bits AV1 codeert met SVT-AV1 of libaom of 10-bits HEVC met x265, of een dat alleen kopieert, of controleer het bij handmatig importeren.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "Een andere titel van deze download wordt voor deze import al omgezet in een filmbestand. Deze keuze is niet gebruikt: wacht tot die omzetting klaar is of annuleer haar, en kies daarna opnieuw.",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -15329,6 +15407,10 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} downloaden: {{downloaded}} van {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} uitpakken…",
+  "transcoding.managedFfmpeg.lingering":
+    "Een ffmpeg die Scryer stopte ({{time}}) is niet beëindigd. Er draait geen andere taak op Scryers ffmpeg tot hij beëindigd is.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Een ffmpeg die Scryer stopte ({{time}}, proces {{pid}}) is niet beëindigd. Er draait geen andere taak op Scryers ffmpeg tot hij beëindigd is.",
   "transcoding.managedFfmpeg.lastFailure":
     "De laatste poging is mislukt ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatisch bijwerken",
@@ -15372,6 +15454,16 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "{{version}} opnieuw installeren",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Deze build van Scryers ffmpeg heeft glibc {{required}} of nieuwer nodig en dit systeem heeft glibc {{host}}, dus er is niets geïnstalleerd.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryers ffmpeg {{version}} is gedownload maar startte niet, dus is niet geïnstalleerd.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryers ffmpeg {{version}} is gedownload maar startte niet, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan Scryer nodig heeft, dus is niet geïnstalleerd.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan Scryer nodig heeft, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryers ffmpeg moest stoppen maar is niet beëindigd, dus deze run is zonder hem geëindigd. Er draait geen andere taak op Scryers ffmpeg tot hij beëindigd is.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kon niet worden geïnstalleerd. Het serverlogboek bevat de details.",
   "transcoding.settings.addWindow": "Tijdvak toevoegen",
@@ -15433,6 +15525,20 @@ const nl: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Gemaakt door",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-transcodering",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Encode gemaakt buiten Scryer",
+  "transcoding.queue.action": "Transcoderen",
+  "transcoding.queue.title": "Dit bestand transcoderen",
+  "transcoding.queue.description":
+    "Scryer codeert dit bestand met het gekozen profiel en houdt het origineel ernaast, tenzij je kiest om het te vervangen.",
+  "transcoding.queue.pickProfile": "Kies een profiel",
+  "transcoding.queue.replace": "Origineel vervangen",
+  "transcoding.queue.replaceHelp":
+    "Het origineel wordt verwijderd zodra de codering in de bibliotheek staat, volgens de instelling van de prullenbak.",
+  "transcoding.queue.queued": "In de wachtrij gezet voor transcoderen.",
+  "transcoding.queue.failed":
+    "De transcode kon niet in de wachtrij worden gezet.",
+  "transcoding.mediaInfo.originalReplaced": "Origineel vervangen",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Het bestand waaruit deze codering is gemaakt, is sindsdien verbeterd, vervangen of verwijderd.",
   "transcoding.mediaInfo.sourceFile": "Bronbestand",
   "transcoding.mediaInfo.quality": "Kwaliteit",
   "transcoding.record.button": "Transcodeerinfo",
@@ -15566,6 +15672,7 @@ const nl: LocaleDictionary = {
     "Laat een veld leeg om de standaardwaarde van de encoder te gebruiken.",
   "transcoding.help.qualityScale":
     "10 is de hoogste kwaliteit en het grootste bestand.",
+  "transcoding.help.audioOpus": "Audio wordt gecodeerd als Opus.",
   "transcoding.help.resolution":
     "‘Zelfde als bron’ behoudt de oorspronkelijke beeldgrootte.",
   "transcoding.help.simpleVideo":
@@ -15684,6 +15791,8 @@ const nl: LocaleDictionary = {
     "Kies of het originele bestand behouden of verwijderd wordt.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} is op dit niveau niet beschikbaar.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} kan nog door geen enkele transcode worden uitgevoerd. Kies een andere waarde of maak het veld leeg.",
   "transcoding.refusal.settingRequired": "{{field}} is verplicht.",
   "transcoding.refusal.tooManyWindows":
     "Een schema kan maximaal {{max}} tijdvakken bevatten.",
@@ -15791,8 +15900,14 @@ const nl: LocaleDictionary = {
     "De codering laat de ondertiteling voor doven en slechthorenden in de video van de bron vallen ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "De hoesafbeeldingen van de bron worden niet meegenomen in de uitvoer.",
-  "transcoding.notice.interlacedSource":
-    "De bronvideo is geïnterlinieerd ({{fieldOrder}}); de codering deïnterlinieert niet.",
+  "transcoding.notice.scanUndecided":
+    "De analyse kon niet bepalen of de bronvideo geïnterlinieerd is; de codering deïnterlinieert niet.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Van de {{pictures}} beelden die de analyse las, zijn er {{progressive}} progressief en {{interlaced}} geïnterlinieerd, dus kon ze niet bepalen of de bronvideo geïnterlinieerd is; de codering deïnterlinieert niet.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "De chroma van de bron is {{chroma}}; de codering is 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Een objectgebaseerd audiospoor ({{objectAudio}}) wordt ongewijzigd gekopieerd in plaats van naar Opus omgezet.",
   "transcoding.notice.hdrColourIncomplete":
     "De HDR-bron laat een deel van de kleurbeschrijving weg ({{missing}}); de codering schrijft alleen wat de bron vermeldt.",
   "transcoding.notice.hdrMasteringNotWritten":

@@ -118,6 +118,9 @@ struct LocalState {
     /// this.
     next_probe_at: Option<Instant>,
     hold: Option<(HostHold, Option<Instant>)>,
+    /// An ffmpeg a run stopped that had not ended when the run did; no
+    /// other run starts until it has.
+    lingering: Option<LingeringFfmpeg>,
     /// When the dispatcher first saw the executor in this process.
     seen_since: Option<DateTime<Utc>>,
     /// The tier a test runs as, in place of the machine's.
@@ -128,9 +131,21 @@ struct LocalState {
     panic_runs: bool,
 }
 
+/// An ffmpeg a run stopped that had not ended when the run did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LingeringFfmpeg {
+    /// When the run ended without it.
+    pub since: DateTime<Utc>,
+    /// Its process id, while the system has one for it.
+    pub pid: Option<u32>,
+}
+
 impl LocalState {
     /// Whether the executor is held from new jobs now.
     fn held(&mut self) -> bool {
+        if self.lingering.is_some() {
+            return true;
+        }
         match &self.hold {
             Some((_, Some(until))) if Instant::now() >= *until => {
                 self.hold = None;
@@ -189,6 +204,28 @@ impl LocalRuns {
                 .filter(|probe| probe.ok())
                 .map(|probe| check_in_of(probe, scratch_low))
         })
+    }
+
+    /// The ffmpeg a run stopped that has not ended yet, if any.
+    pub(crate) fn lingering(&self) -> Option<LingeringFfmpeg> {
+        self.with(|state| state.lingering)
+    }
+
+    /// Keep `probe`, one that passed, as the last probe: what a passing
+    /// background probe of its ffmpeg does.
+    pub(crate) fn passed_probe(&self, probe: LocalProbe) {
+        debug_assert!(probe.ok());
+        self.with(|state| {
+            if state
+                .hold
+                .as_ref()
+                .is_some_and(|(hold, _)| hold.until_probe)
+            {
+                state.hold = None;
+            }
+            state.next_probe_at = None;
+            state.probe = Some(probe);
+        });
     }
 
     /// The tier of the host Scryer runs on, which decides whether the local
@@ -560,8 +597,11 @@ impl AppUseCase {
     ) {
         let job_id = start.job_id.clone();
         loop {
-            let (end, hold) = self.one_local_run(&start, cancelled.clone()).await;
+            let (end, hold, lingering) = self.one_local_run(&start, cancelled.clone()).await;
             let outcome = end.outcome;
+            if let Some(child) = lingering {
+                self.wait_out_lingering_ffmpeg(&job_id, child);
+            }
             if let Some(hold) = hold {
                 let until = (!hold.until_probe).then(|| Instant::now() + SCRATCH_LOW_HOLD);
                 self.transcode_queue()
@@ -604,11 +644,38 @@ impl AppUseCase {
         self.ring_transcode_queue();
     }
 
+    /// Hold the executor while `child`, an ffmpeg a run stopped, has not
+    /// ended, and free it once it has. Its wait has no bound: the system
+    /// ends it when the share it waits on answers or goes for good.
+    fn wait_out_lingering_ffmpeg(&self, job_id: &str, mut child: tokio::process::Child) {
+        let pid = child.id();
+        warn!(job_id = %job_id, pid, "a stopped local ffmpeg has not ended; no other local transcode starts until it does");
+        self.transcode_queue().local.with(|state| {
+            state.lingering = Some(LingeringFfmpeg {
+                since: Utc::now(),
+                pid,
+            });
+        });
+        let app = self.clone();
+        tokio::spawn(async move {
+            let _ = child.wait().await;
+            app.transcode_queue()
+                .local
+                .with(|state| state.lingering = None);
+            info!(pid, "a stopped local ffmpeg has ended");
+            app.ring_transcode_queue();
+        });
+    }
+
     async fn one_local_run(
         &self,
         start: &TranscodeStart,
         cancelled: watch::Receiver<bool>,
-    ) -> (TranscodePassEnd, Option<HostHold>) {
+    ) -> (
+        TranscodePassEnd,
+        Option<HostHold>,
+        Option<tokio::process::Child>,
+    ) {
         let not_held = |reason: &'static str, detail: &str, until_probe: bool| {
             (
                 TranscodePassEnd {
@@ -629,8 +696,19 @@ impl AppUseCase {
                     facts: Vec::new(),
                     until_probe,
                 }),
+                None,
             )
         };
+        if self.transcode_queue().local.lingering().is_some() {
+            // The job goes back to the queue; the executor is already held
+            // until that ffmpeg ends.
+            let (end, _, _) = not_held(
+                refusal::STOP_TIMED_OUT,
+                "an ffmpeg an earlier run stopped has not ended",
+                false,
+            );
+            return (end, None, None);
+        }
         let Some(path) = self.managed_ffmpeg() else {
             return not_held(
                 refusal::NOT_INSTALLED,
@@ -692,6 +770,6 @@ impl AppUseCase {
             cancelled,
         )
         .await;
-        (result.end, result.hold)
+        (result.end, result.hold, result.lingering)
     }
 }

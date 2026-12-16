@@ -7293,6 +7293,7 @@ const sr: LocaleDictionary = {
   "activity.jobs.resume": "Настави",
   "activity.jobs.cancel": "Откажи",
   "activity.jobs.controlFailed": "Посао није могао да се промени.",
+  "activity.jobs.retryFailed": "Задатак није могао поново да се покуша.",
   "activity.jobs.services.title": "Позадински сервиси",
   "activity.jobs.services.wantedWalk": "Обилазак тражених",
   "activity.jobs.services.titleHydration": "Метаподаци наслова",
@@ -7396,6 +7397,69 @@ const sr: LocaleDictionary = {
     "Радна фасцикла за транскодирање у Scryer-у није могла да се користи.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Чекање на слободан простор у радној фасцикли за транскодирање у Scryer-у.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Кодирање стално не успева: ffmpeg се није зауставио када му је наложено. Радник не преузима друго кодирање док се не заврши.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Изворни видео је проплетен, а транскодирање још не уклања проплитање, па задатак није покренут.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Изворни видео је проплетен ({{order}}), а транскодирање још не уклања проплитање, па задатак није покренут.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Изворни видео је проплетен: {{interlaced}} од {{pictures}} прочитаних слика је проплетено. Транскодирање још не уклања проплитање, па задатак није покренут.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Анализа није прочитала слике изворног видеа, па не може да утврди да ли су проплетене. Поновна анализа датотеке ће то решити.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Анализа није прочитала слике изворног {{codec}} видеа, па не може да утврди да ли су проплетене. Поновна анализа датотеке ће то решити.",
+  "transcoding.job.fieldOrder.topFirst": "прво горње поље",
+  "transcoding.job.fieldOrder.bottomFirst": "прво доње поље",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Чекање на слободан простор у радној фасцикли за транскодирање у Scryer-у: слободно {{available}}, потребно {{required}}.",
+  "transcoding.job.reason.notFound": "Задатак транскодирања више не постоји.",
+  "transcoding.job.reason.mediaFileNotFound":
+    "Медијска датотека више не постоји.",
+  "transcoding.job.reason.profileNotFound":
+    "Профил транскодирања више не постоји.",
+  "transcoding.job.reason.alreadyQueued":
+    "Ова датотека већ има транскодирање које није завршено.",
+  "transcoding.job.reason.queueFull":
+    "Ред за транскодирање је пун. Сачекајте да се задаци у реду заврше.",
+  "transcoding.job.reason.queueFullMax":
+    "Ред за транскодирање је пун: прима највише {{max}} незавршених задатака.",
+  "transcoding.job.reason.executorUnavailable":
+    "Ниједан радник ни хост за транскодирање још не може да покрене овај профил.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Датотека још није анализирана, па њени токови нису познати. Прво је анализирајте.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Транскодирање не може да прочита контејнер ове датотеке.",
+  "transcoding.job.reason.nothingToChange":
+    "Профил копира видео и све аудио записе, а датотека је већ Matroska, па транскодирање не би ништа променило.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Датотека има прилоге, а транскодирање не може да их пренесе из овог контејнера.",
+  "transcoding.job.reason.settingUnsupported":
+    "Профил тражи подешавање које транскодирање још не може да изврши.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Профил тражи подешавање које транскодирање још не може да изврши: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Задатак транскодирања је у стању које то не дозвољава.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Забележена радна путања је ван радне фасцикле за транскодирање у Scryer-у, па није обрисана.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Копију увоза диска поново у ред ставља њен увоз, а не ова радња.",
+  "transcoding.job.reason.destinationTakenAt":
+    "На {{destination}}, где би транскодирана датотека била смештена, већ постоји друга датотека. Ништа није преписано.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Радник би могао да покрене овај задатак, али је његов ffmpeg старији од издања које задатку треба. Ажурирајте ffmpeg на раднику.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Транскодирана датотека је проверена и задржана, али волумен библиотеке још нема места за њу.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Транскодирана датотека је проверена и задржана, али волумен библиотеке има слободно {{available}}, а потребно јој је {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Транскодирана датотека је проверена и задржана, али волумен библиотеке још нема потребних {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Транскодирана датотека је проверена и задржана, али још није могла да се смести у библиотеку. Оригинал је непромењен.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer покушава поново најкасније у {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Досадашњи покушаји: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Паузирао администратор.",
   "transcoding.job.reason.pausedBySchedule":
     "Паузирано ван распореда транскодирања.",
@@ -7446,6 +7510,20 @@ const sr: LocaleDictionary = {
     "Датотека више није повезана ни са једном епизодом, па транскодирана датотека није смештена, а оригинал је остао нетакнут.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer се зауставио док је сам извршавао ово транскодирање, па транскодирање није поново покренуто.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Његово последње покретање изгубљено је због хоста или везе, па следеће покретање мало чека.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Његово последње покретање изгубљено је због хоста или везе ({{count}} заредом), па следеће покретање мало чека.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Његова покретања су се стално губила због хоста или везе без завршених нових сегмената, па је транскодирање заустављено.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Његова покретања изгубљена су због хоста или везе {{count}} пута заредом без завршених нових сегмената, па је транскодирање заустављено.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Његов радник је био одсутан дуже него што Scryer чека, па се транскодирање вратило у ред за другог радника.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Његов радник је био одсутан дуже од {{minutes}} мин, па се транскодирање вратило у ред за другог радника.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer се зауставио {{count}} пута током овог корака који сам извршава ({{phase}}), па транскодирање није поново покренуто.",
   "transcoding.job.reason.runPanicked":
     "Транскодирање се зауставило због интерне грешке у Scryer-у.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7461,13 +7539,13 @@ const sr: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Филм са диска има Dolby Vision који није могао да се пренесе у датотеку филма: његови слојеви нису могли да се споје или профил транскодирања претвара само звук. Датотека филма није направљена. Диск је остао какав је био.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Dolby Vision ове датотеке не може да се пренесе у AV1 кодирање. То могу само Dolby Vision профили 7 и 8 у HEVC-у. Изаберите профил транскодирања који задржава HDR и одбацује Dolby Vision.",
+    "Dolby Vision ове датотеке не може да се пренесе у ово кодирање. Dolby Vision профили 7 и 8 у HEVC-у могу да се пренесу у AV1 или HEVC, а профил 5 само у HEVC. Изаберите профил транскодирања који задржава HDR и одбацује Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Ова датотека има Dolby Vision, који може да пренесе само 10-битно AV1 кодирање помоћу SVT-AV1 или libaom, а подешавања профила транскодирања то искључују.",
+    "Ова датотека има Dolby Vision, који може да пренесе само 10-битно софтверско кодирање (SVT-AV1 или libaom за AV1, x265 за HEVC), а подешавања профила транскодирања то искључују.",
   "transcoding.job.reason.dolbyVisionLost":
     "Транскодирање је изгубило Dolby Vision из извора, па није додато у библиотеку.",
   "transcoding.job.reason.guardDolbyVision":
-    "Кодер не може да пише Dolby Vision: пишу га само SVT-AV1 и libaom, у 10 бита.",
+    "Кодер не може да упише Dolby Vision: уписују га само SVT-AV1, libaom и x265, у 10 бита.",
   "transcoding.job.phase.encoding": "Кодирање",
   "transcoding.job.phase.assembling": "Спајање делова",
   "transcoding.job.phase.placing": "Провера и смештање",
@@ -15114,7 +15192,7 @@ const sr: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Филм са овог диска има Dolby Vision, али Scryer не може да утврди који ток га носи, па диск није копиран. Прегледајте га у Ручном увозу.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Филм са овог диска има Dolby Vision, а профил транскодирања наслова би га изгубио: претвара само звук или кодира видео подешавањима која не могу да пренесу Dolby Vision. Изаберите профил транскодирања који кодира 10-битни AV1 помоћу SVT-AV1 или libaom, или профил који само копира, или прегледајте диск у Ручном увозу.",
+    "Филм на овом диску има Dolby Vision, а профил транскодирања наслова би га изгубио: претвара само звук или кодира видео подешавањима која не могу да пренесу Dolby Vision. Изаберите профил транскодирања који кодира 10-битни AV1 помоћу SVT-AV1 или libaom или 10-битни HEVC помоћу x265, или профил који само копира, или прегледајте га у ручном увозу.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Овај наслов нема тај профил квалитета или је он искључен за овај наслов.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15288,6 +15366,10 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Преузимање {{version}}: {{downloaded}} од {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Распакивање {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "ffmpeg који је Scryer зауставио ({{time}}) није се завршио. Док се не заврши, ниједан други посао не ради на Scryer-овом ffmpeg-у.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "ffmpeg који је Scryer зауставио ({{time}}, процес {{pid}}) није се завршио. Док се не заврши, ниједан други посао не ради на Scryer-овом ffmpeg-у.",
   "transcoding.managedFfmpeg.lastFailure":
     "Последњи покушај није успео ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Ажурирај аутоматски",
@@ -15331,6 +15413,16 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Поново инсталирај {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Овој верзији Scryer-овог ffmpeg-а потребан је glibc {{required}} или новији, а овај рачунар има glibc {{host}}, па ништа није инсталирано.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryer-ов ffmpeg {{version}} је преузет, али није покренут, па није инсталиран.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryer-ов ffmpeg {{version}} је преузет, али није покренут, па се не користи. И даље се користи {{kept}}.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што Scryer захтева, па није инсталиран.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што Scryer захтева, па се не користи. И даље се користи {{kept}}.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryer-ов ffmpeg је добио налог да стане и није се завршио, па се ово покретање завршило без њега. Док се не заврши, ниједан други посао не ради на Scryer-овом ffmpeg-у.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer-ов ffmpeg није могао да се инсталира. Детаљи су у дневнику сервера.",
   "transcoding.settings.addWindow": "Додај прозор",
@@ -15393,6 +15485,19 @@ const sr: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer транскодирање",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Кодирање направљено ван Scryer-а",
+  "transcoding.queue.action": "Транскодирај",
+  "transcoding.queue.title": "Транскодирај ову датотеку",
+  "transcoding.queue.description":
+    "Scryer кодира ову датотеку изабраним профилом и задржава оригинал поред ње, осим ако не изаберете да га замените.",
+  "transcoding.queue.pickProfile": "Изаберите профил",
+  "transcoding.queue.replace": "Замени оригинал",
+  "transcoding.queue.replaceHelp":
+    "Оригинал се уклања када кодирана датотека буде у библиотеци, према подешавању корпе за отпатке.",
+  "transcoding.queue.queued": "Стављено у ред за транскодирање.",
+  "transcoding.queue.failed": "Транскодирање није могло да се стави у ред.",
+  "transcoding.mediaInfo.originalReplaced": "Оригинал замењен",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Датотека од које је направљено ово кодирање од тада је побољшана, замењена или обрисана.",
   "transcoding.mediaInfo.sourceFile": "Изворна датотека",
   "transcoding.mediaInfo.quality": "Квалитет",
   "transcoding.record.button": "Подаци о транскодирању",
@@ -15523,6 +15628,7 @@ const sr: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "Оставите поље празно да бисте користили подразумевану вредност кодера.",
   "transcoding.help.qualityScale": "10 је највиши квалитет и највећа датотека.",
+  "transcoding.help.audioOpus": "Звук се кодира у Opus.",
   "transcoding.help.resolution":
     "Опција „Исто као извор“ задржава оригиналну величину кадра.",
   "transcoding.help.simpleVideo":
@@ -15639,6 +15745,8 @@ const sr: LocaleDictionary = {
     "Изаберите да ли се оригинална датотека задржава или брише.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} није доступно на овом нивоу.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} још ниједно транскодирање не може да изврши. Изаберите другу вредност или испразните поље.",
   "transcoding.refusal.settingRequired": "{{field}} је обавезно.",
   "transcoding.refusal.tooManyWindows":
     "Распоред може да садржи највише прозора: {{max}}.",
@@ -15744,8 +15852,14 @@ const sr: LocaleDictionary = {
     "Кодирање избацује титлове за особе оштећеног слуха уграђене у видео извора ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Насловне слике извора се не преносе у излаз.",
-  "transcoding.notice.interlacedSource":
-    "Изворни видео је проплетен ({{fieldOrder}}); проплитање се при кодирању не уклања.",
+  "transcoding.notice.scanUndecided":
+    "Анализа није могла да утврди да ли је изворни видео проплетен; проплитање се при кодирању не уклања.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Од {{pictures}} слика које је анализа прочитала, {{progressive}} је прогресивно и {{interlaced}} проплетено, па није могла да утврди да ли је изворни видео проплетен; проплитање се при кодирању не уклања.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Поддискретизација хроме извора је {{chroma}}; кодирање је 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Објектни аудио запис ({{objectAudio}}) се копира непромењен уместо да се претвори у Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR извор изоставља део описа боја ({{missing}}); кодирање уписује само оно што извор наводи.",
   "transcoding.notice.hdrMasteringNotWritten":

@@ -7296,6 +7296,7 @@ const uk: LocaleDictionary = {
   "activity.jobs.resume": "Продовжити",
   "activity.jobs.cancel": "Скасувати",
   "activity.jobs.controlFailed": "Не вдалося змінити завдання.",
+  "activity.jobs.retryFailed": "Не вдалося повторити завдання.",
   "activity.jobs.services.title": "Фонові служби",
   "activity.jobs.services.wantedWalk": "Прохід бажаного",
   "activity.jobs.services.titleHydration": "Метадані тайтлів",
@@ -7400,6 +7401,68 @@ const uk: LocaleDictionary = {
     "Не вдалося використати тимчасову папку транскодування Scryer.",
   "transcoding.job.reason.waitingForScratchSpace":
     "Очікування вільного місця в тимчасовій папці транскодування Scryer.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Кодування постійно не вдавалося: ffmpeg не зупинився на команду. Обробник не візьме інше кодування, доки процес не завершиться.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Відео джерела черезрядкове, а транскодування поки не виконує деінтерлейсинг, тож завдання не запущено.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Відео джерела черезрядкове ({{order}}), а транскодування поки не виконує деінтерлейсинг, тож завдання не запущено.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Відео джерела черезрядкове: {{interlaced}} із {{pictures}} прочитаних кадрів черезрядкові. Транскодування поки не виконує деінтерлейсинг, тож завдання не запущено.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Аналіз не прочитав кадри відео джерела, тож не може визначити, чи вони черезрядкові. Повторний аналіз файлу це вирішить.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Аналіз не прочитав кадри відео {{codec}} джерела, тож не може визначити, чи вони черезрядкові. Повторний аналіз файлу це вирішить.",
+  "transcoding.job.fieldOrder.topFirst": "спочатку верхнє поле",
+  "transcoding.job.fieldOrder.bottomFirst": "спочатку нижнє поле",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Очікування вільного місця в тимчасовій папці транскодування Scryer: вільно {{available}}, потрібно {{required}}.",
+  "transcoding.job.reason.notFound": "Завдання транскодування більше не існує.",
+  "transcoding.job.reason.mediaFileNotFound": "Медіафайл більше не існує.",
+  "transcoding.job.reason.profileNotFound":
+    "Профіль транскодування більше не існує.",
+  "transcoding.job.reason.alreadyQueued":
+    "Цей файл уже має незавершене транскодування.",
+  "transcoding.job.reason.queueFull":
+    "Черга транскодування заповнена. Дочекайтеся завершення завдань у черзі.",
+  "transcoding.job.reason.queueFullMax":
+    "Черга транскодування заповнена: у ній не більше {{max}} незавершених завдань.",
+  "transcoding.job.reason.executorUnavailable":
+    "Жоден обробник чи хост транскодування поки не може виконати цей профіль.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Файл ще не проаналізовано, тож його доріжки невідомі. Спочатку проаналізуйте його.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Транскодування не може прочитати контейнер цього файлу.",
+  "transcoding.job.reason.nothingToChange":
+    "Профіль копіює відео й усі звукові доріжки, а файл уже в Matroska, тож транскодування нічого не змінить.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "У файлі є вкладення, і транскодування не може перенести їх із цього контейнера.",
+  "transcoding.job.reason.settingUnsupported":
+    "Профіль вимагає налаштування, яке транскодування поки не вміє застосувати.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Профіль вимагає налаштування, яке транскодування поки не вміє застосувати: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Завдання транскодування в стані, який цього не дозволяє.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Записаний тимчасовий шлях лежить поза тимчасовою папкою транскодування Scryer, тож його не видалено.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Копію імпорту диска знову ставить у чергу сам імпорт, а не ця дія.",
+  "transcoding.job.reason.destinationTakenAt":
+    "За шляхом {{destination}}, куди потрапив би транскодований файл, уже є інший файл. Нічого не перезаписано.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Обробник міг би виконати це завдання, але його ffmpeg старіший за випуск, потрібний завданню. Оновіть ffmpeg на обробнику.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Транскодований файл перевірено й збережено, але на томі бібліотеки для нього поки немає місця.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Транскодований файл перевірено й збережено, але на томі бібліотеки вільно {{available}}, а потрібно {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Транскодований файл перевірено й збережено, але на томі бібліотеки поки немає потрібних {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Транскодований файл перевірено й збережено, але його поки не вдалося розмістити в бібліотеці. Оригінал не змінено.",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer спробує знову не пізніше {{time}}.",
+  "transcoding.job.reason.placementAttempts":
+    "Спроб на цей момент: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Призупинено адміністратором.",
   "transcoding.job.reason.pausedBySchedule":
     "Призупинено поза розкладом транскодування.",
@@ -7452,6 +7515,20 @@ const uk: LocaleDictionary = {
     "Файл більше не пов'язаний із жодним епізодом, тож транскодований файл не розміщено, а оригінал залишено без змін.",
   "transcoding.job.reason.diedWithScryer":
     "Scryer зупинився, коли сам виконував це транскодування, тож транскодування не запущено знову.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Його останній запуск втрачено через хост або з'єднання, тож наступний запуск трохи зачекає.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Його останній запуск втрачено через хост або з'єднання ({{count}} поспіль), тож наступний запуск трохи зачекає.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Його запуски раз у раз втрачалися через хост або з'єднання, не завершивши нових сегментів, тож транскодування зупинено.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Його запуски втрачалися через хост або з'єднання {{count}} разів поспіль, не завершивши нових сегментів, тож транскодування зупинено.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Його обробник був відсутній довше, ніж чекає Scryer, тож транскодування повернулося в чергу для іншого обробника.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Його обробник був відсутній понад {{minutes}} хв, тож транскодування повернулося в чергу для іншого обробника.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer зупинявся {{count}} разів під час цього кроку, який виконує сам ({{phase}}), тож транскодування не запущено знову.",
   "transcoding.job.reason.runPanicked":
     "Транскодування зупинилося через внутрішню помилку в Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7467,13 +7544,13 @@ const uk: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Фільм із диска має Dolby Vision, який не вдалося перенести у файл фільму: його шари не вдалося об'єднати або профіль перекодування перетворює лише аудіо. Файл фільму не створено. Диск залишено без змін.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "Dolby Vision цього файлу не можна перенести в кодування AV1. Це можливо лише для профілів Dolby Vision 7 і 8 у HEVC. Виберіть профіль перекодування, який зберігає HDR і відкидає Dolby Vision.",
+    "Dolby Vision цього файлу не можна перенести в це кодування. Профілі Dolby Vision 7 і 8 у HEVC можна перенести в AV1 або HEVC, а профіль 5 — лише в HEVC. Виберіть профіль перекодування, який зберігає HDR і відкидає Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "Цей файл має Dolby Vision, який може перенести лише 10-бітне кодування AV1 через SVT-AV1 або libaom, а налаштування профілю перекодування це виключають.",
+    "Цей файл має Dolby Vision, який може перенести лише 10-бітне програмне кодування (SVT-AV1 або libaom для AV1, x265 для HEVC), а налаштування профілю перекодування це виключають.",
   "transcoding.job.reason.dolbyVisionLost":
     "Перекодування втратило Dolby Vision джерела, тому його не додано до бібліотеки.",
   "transcoding.job.reason.guardDolbyVision":
-    "Кодувальник не може записувати Dolby Vision: його записують лише SVT-AV1 і libaom, у 10 бітах.",
+    "Кодувальник не може записати Dolby Vision: його записують лише SVT-AV1, libaom і x265, у 10 бітах.",
   "transcoding.job.phase.encoding": "Кодування",
   "transcoding.job.phase.assembling": "Об'єднання частин",
   "transcoding.job.phase.placing": "Перевірка й розміщення",
@@ -15132,7 +15209,7 @@ const uk: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "Фільм цього диска має Dolby Vision, але Scryer не може визначити, який потік його несе, тому диск не скопійовано. Перегляньте його в Ручному імпорті.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "Фільм цього диска має Dolby Vision, і профіль перекодування тайтлу втратив би його: він перетворює лише аудіо або кодує відео з налаштуваннями, які не можуть перенести Dolby Vision. Виберіть профіль перекодування, що кодує 10-бітний AV1 через SVT-AV1 або libaom, або такий, що лише копіює, або перегляньте диск у Ручному імпорті.",
+    "Фільм на цьому диску має Dolby Vision, і профіль перекодування тайтла його втратить: він перетворює лише звук або кодує відео з налаштуваннями, які не переносять Dolby Vision. Виберіть профіль перекодування, який кодує 10-бітний AV1 через SVT-AV1 або libaom чи 10-бітний HEVC через x265, або такий, що лише копіює, або перегляньте його в ручному імпорті.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Цей тайтл не має такого профілю якості, або його для цього тайтлу вимкнено.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15306,6 +15383,10 @@ const uk: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "Завантаження {{version}}: {{downloaded}} з {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "Розпакування {{version}}…",
+  "transcoding.managedFfmpeg.lingering":
+    "ffmpeg, зупинений Scryer ({{time}}), не завершився. Доки він не завершиться, інші завдання на ffmpeg від Scryer не запускаються.",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "ffmpeg, зупинений Scryer ({{time}}, процес {{pid}}), не завершився. Доки він не завершиться, інші завдання на ffmpeg від Scryer не запускаються.",
   "transcoding.managedFfmpeg.lastFailure":
     "Остання спроба не вдалася ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Оновлювати автоматично",
@@ -15349,6 +15430,16 @@ const uk: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "Перевстановити {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Ця збірка ffmpeg від Scryer потребує glibc {{required}} або новішої, а ця машина має glibc {{host}}, тож нічого не встановлено.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "ffmpeg {{version}} від Scryer завантажено, але він не запустився, тому його не встановлено.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "ffmpeg {{version}} від Scryer завантажено, але він не запустився, тому він не використовується. Далі використовується {{kept}}.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "ffmpeg {{version}} від Scryer завантажено, але він повідомляє версію, старішу за потрібну Scryer, тому його не встановлено.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "ffmpeg {{version}} від Scryer завантажено, але він повідомляє версію, старішу за потрібну Scryer, тому він не використовується. Далі використовується {{kept}}.",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "ffmpeg від Scryer отримав команду зупинитися, але не завершився, тому цей запуск закінчився без нього. Доки він не завершиться, інші завдання на ffmpeg від Scryer не запускаються.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не вдалося встановити ffmpeg від Scryer. Подробиці — в журналі сервера.",
   "transcoding.settings.addWindow": "Додати вікно",
@@ -15412,6 +15503,19 @@ const uk: LocaleDictionary = {
   "transcoding.mediaInfo.kind.TRANSCODE": "Перекодування Scryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Кодування, зроблене поза Scryer",
+  "transcoding.queue.action": "Транскодувати",
+  "transcoding.queue.title": "Транскодувати цей файл",
+  "transcoding.queue.description":
+    "Scryer кодує цей файл вибраним профілем і залишає оригінал поруч, якщо ви не виберете його заміну.",
+  "transcoding.queue.pickProfile": "Виберіть профіль",
+  "transcoding.queue.replace": "Замінити оригінал",
+  "transcoding.queue.replaceHelp":
+    "Оригінал вилучається, щойно закодований файл опиниться в бібліотеці, згідно з налаштуванням кошика.",
+  "transcoding.queue.queued": "Поставлено в чергу на транскодування.",
+  "transcoding.queue.failed": "Не вдалося поставити транскодування в чергу.",
+  "transcoding.mediaInfo.originalReplaced": "Оригінал замінено",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Файл, з якого зроблено це кодування, відтоді покращено, замінено або видалено.",
   "transcoding.mediaInfo.sourceFile": "Вихідний файл",
   "transcoding.mediaInfo.quality": "Якість",
   "transcoding.record.button": "Відомості про перекодування",
@@ -15544,6 +15648,7 @@ const uk: LocaleDictionary = {
   "transcoding.help.expertBlank":
     "Залиште поле порожнім, щоб використати типове значення кодувальника.",
   "transcoding.help.qualityScale": "10 — найвища якість і найбільший файл.",
+  "transcoding.help.audioOpus": "Звук кодується в Opus.",
   "transcoding.help.resolution":
     "«Як у джерела» зберігає оригінальний розмір кадру.",
   "transcoding.help.simpleVideo":
@@ -15664,6 +15769,8 @@ const uk: LocaleDictionary = {
     "Виберіть, зберегти чи видалити оригінальний файл.",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} недоступне на цьому рівні.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}}: поки жодне перекодування не може це виконати. Виберіть інше значення або очистьте поле.",
   "transcoding.refusal.settingRequired": "{{field}} обов'язкове.",
   "transcoding.refusal.tooManyWindows":
     "Розклад може містити щонайбільше {{max}} вікон.",
@@ -15770,8 +15877,14 @@ const uk: LocaleDictionary = {
     "Кодування відкидає приховані субтитри, вбудовані у відео джерела ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Обкладинки джерела не переносяться до результату.",
-  "transcoding.notice.interlacedSource":
-    "Відео джерела черезрядкове ({{fieldOrder}}); деінтерлейсинг під час кодування не виконується.",
+  "transcoding.notice.scanUndecided":
+    "Аналіз не зміг визначити, чи відео джерела черезрядкове; деінтерлейсинг під час кодування не виконується.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Із {{pictures}} кадрів, прочитаних аналізом, {{progressive}} прогресивні та {{interlaced}} черезрядкові, тож він не зміг визначити, чи відео джерела черезрядкове; деінтерлейсинг під час кодування не виконується.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Субдискретизація кольоровості джерела — {{chroma}}; кодування йде у 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Об'єктна звукова доріжка ({{objectAudio}}) копіюється як є, а не перетворюється на Opus.",
   "transcoding.notice.hdrColourIncomplete":
     "HDR-джерело опускає частину опису кольору ({{missing}}); кодування записує лише те, що вказує джерело.",
   "transcoding.notice.hdrMasteringNotWritten":

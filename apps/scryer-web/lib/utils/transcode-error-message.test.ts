@@ -11,6 +11,7 @@ import {
   TRANSCODE_WORKER_PROBLEM_KEYS,
   transcodeErrorMessage,
   transcodeFieldLabel,
+  transcodeJobReasonMessage,
   transcodeManagedFfmpegFailureMessage,
   transcodeParkedReasonMessage,
   transcodePlanNoticeMessage,
@@ -23,6 +24,7 @@ import {
   transcodeWorkerHealthMessage,
   transcodeWorkerProblemMessage,
 } from "./transcode-error-message.ts";
+import { transcodeJobErrorMessage } from "./activity-jobs.ts";
 
 const dictionary = en as Record<string, string>;
 const t = (key: string, params?: Record<string, unknown>) => {
@@ -489,6 +491,125 @@ test("a plan notice is said from its code and facts, and an unknown one shown as
   );
 });
 
+test("an undecided scan notice counts the pictures when the analysis read them", () => {
+  assert.equal(
+    transcodePlanNoticeMessage(
+      "TRANSCODE_PLAN_SCAN_UNDECIDED",
+      [
+        { key: "stream", value: "0" },
+        { key: "pictures", value: "240" },
+        { key: "progressivePictures", value: "200" },
+        { key: "interlacedPictures", value: "40" },
+      ],
+      t,
+    ),
+    "Of the 240 pictures the analysis read, 200 are progressive and 40 interlaced, so it could not tell whether the source video is interlaced; the encode is not deinterlaced.",
+  );
+  assert.equal(
+    transcodePlanNoticeMessage(
+      "TRANSCODE_PLAN_SCAN_UNDECIDED",
+      [{ key: "stream", value: "0" }],
+      t,
+    ),
+    en["transcoding.notice.scanUndecided"],
+  );
+});
+
+test("a held or waiting transcode job is said from its code and facts", () => {
+  const at = (value: string) => `<${value}>`;
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_SOURCE_INTERLACED",
+      [
+        { key: "fieldOrder", value: "top_first" },
+        { key: "pictures", value: "1200" },
+        { key: "interlacedPictures", value: "1200" },
+      ],
+      t,
+      at,
+    ),
+    "The source video is interlaced: 1,200 of the 1,200 pictures read are interlaced. A transcode does not deinterlace yet, so the job was not started.",
+  );
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_SOURCE_INTERLACED",
+      [{ key: "fieldOrder", value: "bottom_first" }],
+      t,
+      at,
+    ),
+    "The source video is interlaced (bottom field first), and a transcode does not deinterlace yet, so the job was not started.",
+  );
+  // `interlaced` names no order, so the sentence leaves it out.
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_SOURCE_INTERLACED",
+      [{ key: "fieldOrder", value: "interlaced" }],
+      t,
+      at,
+    ),
+    en["transcoding.job.reason.sourceInterlaced"],
+  );
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN",
+      [{ key: "codec", value: "mpeg2video" }],
+      t,
+      at,
+    ),
+    "The analysis did not read the pictures of the source's mpeg2video video, so it cannot tell whether they are interlaced. Analyze the file again to settle it.",
+  );
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE",
+      [
+        { key: "availableBytes", value: "1073741824" },
+        { key: "requiredBytes", value: "6442450944" },
+      ],
+      t,
+      at,
+    ),
+    "Waiting for free space in Scryer's transcode scratch folder: 1.0 GiB free, 6.0 GiB needed.",
+  );
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_PLACEMENT_WAITING_FOR_SPACE",
+      [
+        { key: "availableBytes", value: "1073741824" },
+        { key: "requiredBytes", value: "2147483648" },
+        { key: "placementCause", value: "IMPORT_DISK_FULL" },
+        { key: "retryAt", value: "2026-12-15T20:00:00Z" },
+        { key: "placementAttempts", value: "3" },
+      ],
+      t,
+      at,
+    ),
+    [
+      "The transcode is verified and kept, but the library's volume has 1.0 GiB free and it needs 2.0 GiB.",
+      en["error.reason.IMPORT_DISK_FULL" as keyof typeof en],
+      "Scryer tries again by <2026-12-15T20:00:00Z>.",
+      "Attempts so far: 3.",
+    ].join(" "),
+  );
+  // A cause this client does not know adds nothing.
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_PLACEMENT_WAITING",
+      [
+        { key: "placementCause", value: "SOMETHING_NEW" },
+        { key: "retryAt", value: "2026-12-15T20:00:00Z" },
+        { key: "placementAttempts", value: "1" },
+      ],
+      t,
+      at,
+    ),
+    `${en["transcoding.job.reason.placementWaiting"]} Scryer tries again by <2026-12-15T20:00:00Z>. Attempts so far: 1.`,
+  );
+  assert.equal(
+    transcodeJobReasonMessage("TRANSCODE_JOB_SOMETHING_NEW", [], t, at),
+    null,
+  );
+});
+
 test("an SSH host that cannot open a forward says why from its facts", () => {
   const condition = (cause: string | null) => ({
     reason: "TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE",
@@ -538,7 +659,56 @@ test("a managed ffmpeg failure follows its stored code", () => {
     message: "server words",
     hostGlibc: null,
     requiredGlibc: null,
+    version: null,
+    keptVersion: null,
+    checkReason: null,
   });
+  // A new binary that failed its check names its release, and the one kept.
+  const check = {
+    ...failure("TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED"),
+    version: "9.1-scryer.4",
+    keptVersion: "9.1-scryer.3",
+    checkReason: "TRANSCODE_LOCAL_FFMPEG_PROBE_FAILED",
+  };
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(check, t),
+    en["transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept"]
+      .replace("{{version}}", "9.1-scryer.4")
+      .replace("{{kept}}", "9.1-scryer.3"),
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      { ...check, checkReason: "TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD" },
+      t,
+    ),
+    en["transcoding.refusal.managedFfmpegNewBinaryTooOldKept"]
+      .replace("{{version}}", "9.1-scryer.4")
+      .replace("{{kept}}", "9.1-scryer.3"),
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      {
+        ...check,
+        keptVersion: null,
+        checkReason: "TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD",
+      },
+      t,
+    ),
+    en["transcoding.refusal.managedFfmpegNewBinaryTooOld"].replace(
+      "{{version}}",
+      "9.1-scryer.4",
+    ),
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      { ...check, keptVersion: null, checkReason: null },
+      t,
+    ),
+    en["transcoding.refusal.managedFfmpegNewBinaryDidNotRun"].replace(
+      "{{version}}",
+      "9.1-scryer.4",
+    ),
+  );
   assert.equal(
     transcodeManagedFfmpegFailureMessage(
       failure("TRANSCODE_LOCAL_FFMPEG_ARCHIVE_UNSAFE"),
@@ -576,5 +746,72 @@ test("a managed ffmpeg failure follows its stored code", () => {
       t,
     ),
     "server words",
+  );
+});
+
+test("a chroma or object audio notice names what the facts say", () => {
+  assert.equal(
+    transcodePlanNoticeMessage(
+      "TRANSCODE_PLAN_CHROMA_SUBSAMPLED_TO_420",
+      [{ key: "chromaSubsampling", value: "4:2:2" }],
+      t,
+    ),
+    "The source's chroma is 4:2:2; the encode is 4:2:0.",
+  );
+  assert.equal(
+    transcodePlanNoticeMessage(
+      "TRANSCODE_PLAN_OBJECT_AUDIO_COPIED",
+      [
+        { key: "stream", value: "2" },
+        { key: "objectAudio", value: "dts_x" },
+      ],
+      t,
+    ),
+    "An object audio track (DTS:X) is copied as it is instead of being converted to Opus.",
+  );
+});
+
+test("a queue refusal is filled from its facts, and plain without them", () => {
+  const full = refusal("validation: the queue is full", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_JOB_QUEUE_FULL",
+    maxOpenJobs: 500,
+  });
+  assert.equal(
+    transcodeJobErrorMessage(full, t, "Could not queue"),
+    "The transcode queue is full: it holds at most 500 jobs that have not finished.",
+  );
+  const taken = refusal("validation: taken", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_JOB_DESTINATION_TAKEN",
+    destination: "/library/Film (2020)/Film (2020).enc.mkv",
+  });
+  assert.match(
+    transcodeJobErrorMessage(taken, t, "Could not queue"),
+    /^Another file is already at \/library\/Film \(2020\)\/Film \(2020\)\.enc\.mkv,/,
+  );
+  const queued = refusal("validation: already", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_JOB_ALREADY_QUEUED",
+  });
+  assert.equal(
+    transcodeJobErrorMessage(queued, t, "Could not queue"),
+    en["transcoding.job.reason.alreadyQueued"],
+  );
+  const missing = refusal("not found", {
+    code: "NOT_FOUND",
+    reason: "TRANSCODE_JOB_PROFILE_NOT_FOUND",
+  });
+  assert.equal(
+    transcodeJobErrorMessage(missing, t, "Could not queue"),
+    en["transcoding.job.reason.profileNotFound"],
+  );
+  const profile = refusal("validation: name", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_PROFILE_NAME_TAKEN",
+  });
+  assert.equal(
+    transcodeJobErrorMessage(profile, t, "Could not queue"),
+    en["transcoding.refusal.profileNameTaken"],
   );
 });

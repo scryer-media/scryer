@@ -7572,6 +7572,7 @@ const ja: LocaleDictionary = {
   "activity.jobs.resume": "再開",
   "activity.jobs.cancel": "キャンセル",
   "activity.jobs.controlFailed": "ジョブを変更できませんでした。",
+  "activity.jobs.retryFailed": "ジョブを再試行できませんでした。",
   "activity.jobs.services.title": "バックグラウンドサービス",
   "activity.jobs.services.wantedWalk": "ウォンテッドの巡回",
   "activity.jobs.services.titleHydration": "タイトルのメタデータ",
@@ -7677,6 +7678,69 @@ const ja: LocaleDictionary = {
     "Scryer のトランスコード用一時フォルダーを使用できませんでした。",
   "transcoding.job.reason.waitingForScratchSpace":
     "Scryer のトランスコード用一時フォルダーの空き容量を待っています。",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "エンコードが繰り返し失敗しました: 停止を指示しても ffmpeg が終了しませんでした。終了するまで、ワーカーは別のエンコードを受け付けません。",
+  "transcoding.job.reason.sourceInterlaced":
+    "ソース映像はインターレースで、トランスコードはまだインターレース解除を行わないため、ジョブを開始しませんでした。",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "ソース映像はインターレース ({{order}}) で、トランスコードはまだインターレース解除を行わないため、ジョブを開始しませんでした。",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "ソース映像はインターレースです: 読み取った {{pictures}} 枚のうち {{interlaced}} 枚がインターレースでした。トランスコードはまだインターレース解除を行わないため、ジョブを開始しませんでした。",
+  "transcoding.job.reason.sourceScanUnknown":
+    "解析でソース映像のピクチャを読み取っていないため、インターレースかどうか判断できません。ファイルを再解析すると判断できます。",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "解析でソースの {{codec}} 映像のピクチャを読み取っていないため、インターレースかどうか判断できません。ファイルを再解析すると判断できます。",
+  "transcoding.job.fieldOrder.topFirst": "トップフィールドファースト",
+  "transcoding.job.fieldOrder.bottomFirst": "ボトムフィールドファースト",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Scryer のトランスコード用一時フォルダーの空き容量を待っています: 空き {{available}}、必要 {{required}}。",
+  "transcoding.job.reason.notFound": "トランスコードジョブはもう存在しません。",
+  "transcoding.job.reason.mediaFileNotFound":
+    "メディアファイルはもう存在しません。",
+  "transcoding.job.reason.profileNotFound":
+    "トランスコードプロファイルはもう存在しません。",
+  "transcoding.job.reason.alreadyQueued":
+    "このファイルには、まだ終わっていないトランスコードがあります。",
+  "transcoding.job.reason.queueFull":
+    "トランスコードキューがいっぱいです。キュー内のジョブが終わるまでお待ちください。",
+  "transcoding.job.reason.queueFullMax":
+    "トランスコードキューがいっぱいです: 終わっていないジョブは最大 {{max}} 件までです。",
+  "transcoding.job.reason.executorUnavailable":
+    "このプロファイルを実行できるトランスコードのワーカーやホストはまだありません。",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "ファイルがまだ解析されていないため、ストリームがわかりません。先に解析してください。",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "トランスコードはこのファイルのコンテナーを読み取れません。",
+  "transcoding.job.reason.nothingToChange":
+    "プロファイルは映像とすべての音声トラックをコピーし、ファイルはすでに Matroska のため、トランスコードしても何も変わりません。",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "ファイルに添付ファイルがあり、このコンテナーからはトランスコードで引き継ぐ方法がありません。",
+  "transcoding.job.reason.settingUnsupported":
+    "プロファイルが、トランスコードではまだ実行できない設定を求めています。",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "プロファイルが、トランスコードではまだ実行できない設定を求めています: {{setting}}。",
+  "transcoding.job.reason.stateConflict":
+    "トランスコードジョブはこの操作を受け付けない状態です。",
+  "transcoding.job.reason.scratchPathOutside":
+    "記録された一時パスが Scryer のトランスコード用一時フォルダーの外にあるため、削除しませんでした。",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "ディスク取り込みのコピーは、ここではなくその取り込みから再度キューに入ります。",
+  "transcoding.job.reason.destinationTakenAt":
+    "トランスコード結果の配置先 {{destination}} には、すでに別のファイルがあります。何も上書きしていません。",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "このジョブを実行できるワーカーはありますが、その ffmpeg はジョブに必要なリリースより古いです。ワーカーの ffmpeg を更新してください。",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "トランスコード結果は検証済みで保持されていますが、ライブラリのボリュームにまだ空きがありません。",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "トランスコード結果は検証済みで保持されていますが、ライブラリのボリュームの空きは {{available}} で、{{required}} 必要です。",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "トランスコード結果は検証済みで保持されていますが、ライブラリのボリュームに必要な {{required}} の空きがまだありません。",
+  "transcoding.job.reason.placementWaiting":
+    "トランスコード結果は検証済みで保持されていますが、まだライブラリに配置できていません。元のファイルはそのままです。",
+  "transcoding.job.reason.placementRetryAt":
+    "Scryer は遅くとも {{time}} までに再試行します。",
+  "transcoding.job.reason.placementAttempts":
+    "これまでの試行回数: {{attempts}}。",
   "transcoding.job.reason.pausedByOperator": "管理者が一時停止しました。",
   "transcoding.job.reason.pausedBySchedule":
     "トランスコードのスケジュール外のため一時停止しました。",
@@ -7728,6 +7792,20 @@ const ja: LocaleDictionary = {
     "ファイルがどのエピソードにもリンクされていないため、トランスコードは配置されず、元のファイルはそのままです。",
   "transcoding.job.reason.diedWithScryer":
     "Scryer がこのトランスコードを自身で実行中に停止したため、トランスコードは再開されませんでした。",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "前回の実行がホストまたは接続のために失われたため、次の実行はしばらく待機します。",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "前回の実行がホストまたは接続のために失われたため ({{count}} 回連続)、次の実行はしばらく待機します。",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "新しいセグメントを完了しないまま、実行がホストまたは接続のために失われ続けたため、トランスコードを停止しました。",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "新しいセグメントを完了しないまま、実行がホストまたは接続のために {{count}} 回連続で失われたため、トランスコードを停止しました。",
+  "transcoding.job.reason.workerAwayTooLong":
+    "ワーカーが Scryer の待機時間より長く離れていたため、トランスコードは別のワーカー用にキューへ戻りました。",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "ワーカーが {{minutes}} 分を超えて離れていたため、トランスコードは別のワーカー用にキューへ戻りました。",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer 自身が実行するこの段階 ({{phase}}) の間に Scryer が {{count}} 回停止したため、トランスコードを再開しませんでした。",
   "transcoding.job.reason.runPanicked":
     "Scryer の内部エラーによりトランスコードが停止しました。",
   "transcoding.job.reason.ffmpegCrashed":
@@ -7743,13 +7821,13 @@ const ja: LocaleDictionary = {
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "ディスクの本編の Dolby Vision を動画ファイルに引き継げませんでした。レイヤーを結合できなかったか、トランスコードプロファイルが音声のみを変換します。動画ファイルは作成されませんでした。ディスクはそのままです。",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
-    "このファイルの Dolby Vision は AV1 エンコードに引き継げません。引き継げるのは HEVC の Dolby Vision プロファイル 7 と 8 だけです。HDR を保持して Dolby Vision を破棄するトランスコードプロファイルを選んでください。",
+    "このファイルの Dolby Vision はこのエンコードに引き継げません。HEVC の Dolby Vision プロファイル 7 と 8 は AV1 にも HEVC にも引き継げますが、プロファイル 5 は HEVC にのみ引き継げます。HDR を保持して Dolby Vision を破棄するトランスコードプロファイルを選んでください。",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
-    "このファイルには Dolby Vision があり、引き継げるのは SVT-AV1 または libaom による 10 ビット AV1 エンコードだけですが、トランスコードプロファイルの設定ではそれができません。",
+    "このファイルには Dolby Vision があり、引き継げるのは 10 ビットのソフトウェアエンコード (AV1 は SVT-AV1 または libaom、HEVC は x265) だけですが、トランスコードプロファイルの設定がそれを除外しています。",
   "transcoding.job.reason.dolbyVisionLost":
     "トランスコード結果でソースの Dolby Vision が失われたため、ライブラリに追加しませんでした。",
   "transcoding.job.reason.guardDolbyVision":
-    "エンコーダーは Dolby Vision を書き出せません。書き出せるのは SVT-AV1 と libaom のみで、10 ビットに限ります。",
+    "エンコーダーは Dolby Vision を書き出せません。書き出せるのは SVT-AV1、libaom、x265 のみで、10 ビットに限ります。",
   "transcoding.job.phase.encoding": "エンコード中",
   "transcoding.job.phase.assembling": "部分を結合中",
   "transcoding.job.phase.placing": "検証して配置中",
@@ -15084,7 +15162,7 @@ const ja: LocaleDictionary = {
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
     "このディスクの本編は Dolby Vision ですが、どのストリームがそれを運んでいるか Scryer が判断できないため、ディスクはコピーされませんでした。手動インポートで確認してください。",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
-    "このディスクの本編は Dolby Vision ですが、タイトルのトランスコードプロファイルでは失われます。音声のみを変換するか、Dolby Vision を引き継げない設定で映像をエンコードするためです。SVT-AV1 または libaom で 10 ビット AV1 にエンコードするトランスコードプロファイルか、コピーのみのものを選ぶか、手動インポートで確認してください。",
+    "このディスクの本編は Dolby Vision ですが、タイトルのトランスコードプロファイルでは失われます。音声のみを変換するか、Dolby Vision を引き継げない設定で映像をエンコードするためです。SVT-AV1 または libaom で 10 ビット AV1 に、または x265 で 10 ビット HEVC にエンコードするトランスコードプロファイルか、コピーのみのものを選ぶか、手動インポートで確認してください。",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
     "このダウンロードの別のタイトルが、このインポート用にすでに動画ファイルへ変換されています。この選択は使用されませんでした。その変換が終わるのを待つか取り消してから、もう一度選択してください。",
   "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
@@ -15262,6 +15340,10 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} をダウンロード中: {{total}} 中 {{downloaded}}",
   "transcoding.managedFfmpeg.phase.unpacking": "{{version}} を展開中…",
+  "transcoding.managedFfmpeg.lingering":
+    "Scryer が停止した ffmpeg（{{time}}）がまだ終了していません。終了するまで Scryer の ffmpeg で他のジョブは実行されません。",
+  "transcoding.managedFfmpeg.lingeringPid":
+    "Scryer が停止した ffmpeg（{{time}}、プロセス {{pid}}）がまだ終了していません。終了するまで Scryer の ffmpeg で他のジョブは実行されません。",
   "transcoding.managedFfmpeg.lastFailure":
     "前回の試行は失敗しました ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自動でアップデート",
@@ -15305,6 +15387,16 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.reinstall": "{{version}} を再インストール",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "この Scryer の ffmpeg ビルドには glibc {{required}} 以降が必要ですが、このマシンの glibc は {{host}} のため、何もインストールされませんでした。",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryer の ffmpeg {{version}} はダウンロードされましたが起動しなかったため、インストールされませんでした。",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryer の ffmpeg {{version}} はダウンロードされましたが起動しなかったため、使用されていません。引き続き {{kept}} を使用します。",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryer の ffmpeg {{version}} はダウンロードされましたが、Scryer が必要とするより古いバージョンを報告したため、インストールされませんでした。",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryer の ffmpeg {{version}} はダウンロードされましたが、Scryer が必要とするより古いバージョンを報告したため、使用されていません。引き続き {{kept}} を使用します。",
+  "transcoding.refusal.localFfmpegStopTimedOut":
+    "Scryer の ffmpeg に停止を指示しましたが終了していないため、この実行は ffmpeg を待たずに終了しました。終了するまで Scryer の ffmpeg で他のジョブは実行されません。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer の ffmpeg をインストールできませんでした。詳細はサーバーログを確認してください。",
   "transcoding.settings.addWindow": "時間帯を追加",
@@ -15367,6 +15459,19 @@ const ja: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "作成元",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer のトランスコード",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Scryer 外で作成したエンコード",
+  "transcoding.queue.action": "トランスコード",
+  "transcoding.queue.title": "このファイルをトランスコード",
+  "transcoding.queue.description":
+    "Scryer は選んだプロファイルでこのファイルをエンコードし、置き換えを選ばない限り元のファイルを横に残します。",
+  "transcoding.queue.pickProfile": "プロファイルを選択",
+  "transcoding.queue.replace": "元のファイルを置き換える",
+  "transcoding.queue.replaceHelp":
+    "エンコード結果がライブラリに入った時点で、ごみ箱の設定に従って元のファイルを削除します。",
+  "transcoding.queue.queued": "トランスコードのキューに入れました。",
+  "transcoding.queue.failed": "トランスコードをキューに入れられませんでした。",
+  "transcoding.mediaInfo.originalReplaced": "元のファイルは置き換え済み",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "このエンコードの元になったファイルは、その後アップグレード、置き換え、または削除されました。",
   "transcoding.mediaInfo.sourceFile": "元のファイル",
   "transcoding.mediaInfo.quality": "品質",
   "transcoding.record.button": "トランスコード情報",
@@ -15498,6 +15603,7 @@ const ja: LocaleDictionary = {
     "空欄にするとエンコーダーの既定値を使います。",
   "transcoding.help.qualityScale":
     "10 が最高品質で、ファイルも最大になります。",
+  "transcoding.help.audioOpus": "音声は Opus でエンコードされます。",
   "transcoding.help.resolution":
     "「元と同じ」を選ぶと元のフレームサイズを保ちます。",
   "transcoding.help.simpleVideo":
@@ -15613,6 +15719,8 @@ const ja: LocaleDictionary = {
     "元のファイルを残すか削除するかを選択してください。",
   "transcoding.refusal.settingNotAtLevel":
     "{{field}} はこのレベルでは使用できません。",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} はまだどのトランスコードでも実行できません。別の値を選ぶか、空にしてください。",
   "transcoding.refusal.settingRequired": "{{field}} は必須です。",
   "transcoding.refusal.tooManyWindows":
     "スケジュールに設定できる時間帯は最大 {{max}} 個です。",
@@ -15719,8 +15827,14 @@ const ja: LocaleDictionary = {
     "エンコードではソース映像に埋め込まれたクローズドキャプション ({{standards}}) が失われます。",
   "transcoding.notice.coverNotCarried":
     "ソースのカバー画像は出力に引き継がれません。",
-  "transcoding.notice.interlacedSource":
-    "ソース映像はインターレース ({{fieldOrder}}) です。エンコードではインターレース解除を行いません。",
+  "transcoding.notice.scanUndecided":
+    "解析ではソース映像がインターレースかどうか判断できませんでした。エンコードではインターレース解除を行いません。",
+  "transcoding.notice.scanUndecidedCounted":
+    "解析で読み取った {{pictures}} 枚のうち、プログレッシブが {{progressive}} 枚、インターレースが {{interlaced}} 枚で、ソース映像がインターレースかどうか判断できませんでした。エンコードではインターレース解除を行いません。",
+  "transcoding.notice.chromaSubsampledTo420":
+    "ソースのクロマは {{chroma}} です。エンコードは 4:2:0 になります。",
+  "transcoding.notice.objectAudioCopied":
+    "オブジェクトオーディオのトラック ({{objectAudio}}) は Opus に変換せず、そのままコピーします。",
   "transcoding.notice.hdrColourIncomplete":
     "HDR ソースは色情報の一部 ({{missing}}) を省いています。エンコードではソースが示す内容のみを書き込みます。",
   "transcoding.notice.hdrMasteringNotWritten":

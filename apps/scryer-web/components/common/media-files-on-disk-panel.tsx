@@ -25,6 +25,11 @@ import {
 import { MediaInfoButton } from "@/components/common/media-info-dialog";
 import { TranscodeInfoButton } from "@/components/common/transcode-info-dialog";
 import {
+  OriginalReplacedBadge,
+  TranscodeFileButton,
+} from "@/components/common/transcode-file-dialog";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
+import {
   audioStreamsForFile,
   formatMediaFileSize,
   mediaFileBaseName,
@@ -32,7 +37,9 @@ import {
 import { SubtitleSearchModal } from "@/components/views/subtitle-search-modal";
 import { useAuth } from "@/lib/hooks/use-auth";
 import {
+  APP_PERMISSIONS,
   canManageLibrarySubtitles,
+  hasAppPermission,
   canReportMediaIssue,
   hasLibraryPermission,
   hasPrivilegedLibraryAccess,
@@ -173,6 +180,10 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
   const { user } = useAuth();
   const canReport = canReportMediaIssue(user, libraryId);
   const canViewPaths = hasPrivilegedLibraryAccess(user, libraryId);
+  // Queueing a transcode needs the server's system-settings permission.
+  const canTranscode =
+    useTranscodingAvailable() &&
+    hasAppPermission(user, APP_PERMISSIONS.manageSystemSettings);
   const [reportedFile, setReportedFile] = React.useState<{
     id: string;
     label: string;
@@ -471,6 +482,16 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                     presentation="selected-title"
                   />
                 ) : null}
+                {file.source?.originalReplaced ? (
+                  <OriginalReplacedBadge
+                    id={selectorId(
+                      fileRowIdPrefix,
+                      "original-replaced",
+                      file.id,
+                    )}
+                    presentation="selected-title"
+                  />
+                ) : null}
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-1">
@@ -483,6 +504,15 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                   <TranscodeInfoButton
                     id={selectorId(`${mediaInfoIdPrefix}-transcode`, file.id)}
                     mediaFileId={file.id}
+                  />
+                ) : null}
+                {file.source?.originalReplaced ? (
+                  <OriginalReplacedBadge
+                    id={selectorId(
+                      fileRowIdPrefix,
+                      "original-replaced",
+                      file.id,
+                    )}
                   />
                 ) : null}
               </div>
@@ -520,6 +550,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
             onMakePrimaryFile ||
             onAssignFileToEpisode ||
             canMoveQualityProfile ||
+            canTranscode ||
             onDeleteFile ||
             reportAction ||
             discAnalysis ? (
@@ -594,6 +625,12 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                   />
                 ) : null}
                 {reportAction}
+                {canTranscode ? (
+                  <TranscodeFileButton
+                    id={selectorId(fileRowIdPrefix, "transcode", file.id)}
+                    mediaFileId={file.id}
+                  />
+                ) : null}
                 {onDeleteFile ? (
                   <IconButton
                     id={selectorId(deleteFileIdPrefix, file.id)}

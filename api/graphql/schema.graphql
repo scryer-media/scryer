@@ -41702,6 +41702,20 @@ enum TranscodeLevelValue {
 }
 
 """
+An ffmpeg a run stopped that has not ended.
+"""
+type TranscodeLingeringFfmpeg {
+	"""
+	When the run ended without it.
+	"""
+	since: DateTime!
+	"""
+	Its process id; null when the system gave none.
+	"""
+	pid: Int
+}
+
+"""
 Whether lossless audio tracks are kept or converted.
 """
 enum TranscodeLosslessAudioValue {
@@ -41778,6 +41792,12 @@ type TranscodeManagedFfmpeg {
 	turned on.
 	"""
 	available: Boolean!
+	"""
+	An ffmpeg a run stopped that has not ended (code
+	`TRANSCODE_LOCAL_FFMPEG_STOP_TIMED_OUT`): no other job runs on
+	Scryer's own ffmpeg until it has. Null when there is none.
+	"""
+	lingering: TranscodeLingeringFfmpeg
 }
 
 """
@@ -41805,6 +41825,23 @@ type TranscodeManagedFfmpegFailure {
 	`TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`.
 	"""
 	requiredGlibc: String
+	"""
+	The release the install or update was for; absent for a check of
+	the latest release.
+	"""
+	version: String
+	"""
+	The installed release that stays in use, beside
+	`TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED`; absent when none
+	is installed.
+	"""
+	keptVersion: String
+	"""
+	Why the new binary failed its check, beside
+	`TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED`: a
+	`TRANSCODE_LOCAL_FFMPEG_` reason code.
+	"""
+	checkReason: String
 }
 
 """
