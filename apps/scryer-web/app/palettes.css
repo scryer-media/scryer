@@ -947,21 +947,78 @@ html[data-palette="LIQUID_GLASS"]
   background: transparent !important;
 }
 
-/* The toolbar is clear: its controls float on the colour field. */
+/* The toolbar is a glass pane inset like the sidebar, drawn behind the
+   header's controls so the layout is unchanged. */
 html[data-palette="LIQUID_GLASS"] [data-slot="root-header"] {
+  isolation: isolate;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-palette="LIQUID_GLASS"] [data-slot="root-header"]::before {
+  content: "";
+  position: absolute;
+  inset: 8px 8px 0 8px;
+  z-index: -1;
+  border-radius: 22px;
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift);
+  pointer-events: none;
+}
+
+/* The sidebar is a pane inset from the window edge. The glass is drawn
+   behind the content so the sidebar keeps its width and layout. */
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="sidebar"]:not([data-mobile="true"]) {
+  isolation: isolate;
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
 
-/* The sidebar runs to the window edge as one glass column. */
 html[data-palette="LIQUID_GLASS"]
-  [data-slot="sidebar"]:not([data-mobile="true"]) {
-  background: var(--glass-tint) !important;
-  border-color: var(--glass-line) !important;
+  [data-slot="sidebar"]:not([data-mobile="true"])::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0 8px 8px;
+  z-index: -1;
+  border-radius: 24px;
+  background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-  box-shadow: inset -1px 0 0 var(--glass-rim) !important;
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift);
+  pointer-events: none;
+}
+
+/* The title panel beside the catalog (filters or title details) is the
+   same kind of pane. */
+html[data-palette="LIQUID_GLASS"] #title-context-panel {
+  border-color: transparent !important;
+  border-radius: 24px !important;
+  background: var(--glass-tint) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift) !important;
+}
+
+html[data-palette="LIQUID_GLASS"]
+  [data-slot="sidebar"]:not([data-mobile="true"])
+  [data-slot="sidebar-header"] {
+  padding-left: 22px;
 }
 
 /* The header search is a glass capsule; other palettes draw its border as an
@@ -1104,4 +1161,16 @@ html[data-palette="LIQUID_GLASS"] [data-slot="switch"][data-state="checked"] {
 html.dark[data-palette="LIQUID_GLASS"]
   [data-slot="switch"][data-state="checked"] {
   background: #30d158 !important;
+}
+
+/* Groups framed in the accent (segmented filters, view toggles) become
+   grey segmented controls, as on macOS. */
+html[data-palette="LIQUID_GLASS"]
+  [class*="border-[rgba(var(--scry-accent-rgb),0.55)]"] {
+  border-color: transparent !important;
+}
+
+html[data-palette="LIQUID_GLASS"]
+  div[class*="border-[rgba(var(--scry-accent-rgb),0.55)]"] {
+  background: var(--glass-field) !important;
 }
