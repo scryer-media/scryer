@@ -139,7 +139,7 @@ function SetupFrame({
 }) {
   const logoRef = useSetupIntroTarget<HTMLImageElement>();
   return (
-    <main className="min-h-screen bg-fixed px-6 py-16 text-foreground [background-image:var(--scry-shell-bg)]">
+    <main className="min-h-screen bg-cover bg-fixed bg-center bg-no-repeat px-6 py-16 text-foreground [background-image:var(--scry-shell-bg)]">
       <img
         ref={logoRef}
         src={publicAssetUrl("scryer-logo.svg")}
