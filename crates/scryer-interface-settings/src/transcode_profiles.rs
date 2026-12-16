@@ -883,8 +883,7 @@ impl TranscodeProfileQueries {
 /// The kind of machine a test of Expert arguments runs on.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 pub enum TranscodeTestMachineKind {
-    /// Scryer's own ffmpeg. Refused with
-    /// `TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED` for now.
+    /// Scryer's own ffmpeg, through Scryer's own worker.
     ScryerFfmpeg,
     /// An SSH host. Refused with `TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED`
     /// for now.

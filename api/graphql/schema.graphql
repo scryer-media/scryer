@@ -41621,20 +41621,6 @@ enum TranscodeLevelValue {
 }
 
 """
-An ffmpeg a run stopped that has not ended.
-"""
-type TranscodeLingeringFfmpeg {
-	"""
-	When the run ended without it.
-	"""
-	since: DateTime!
-	"""
-	Its process id; null when the system gave none.
-	"""
-	pid: Int
-}
-
-"""
 Whether lossless audio tracks are kept or converted.
 """
 enum TranscodeLosslessAudioValue {
@@ -41711,12 +41697,6 @@ type TranscodeManagedFfmpeg {
 	turned on.
 	"""
 	available: Boolean!
-	"""
-	An ffmpeg a run stopped that has not ended (code
-	`TRANSCODE_LOCAL_FFMPEG_STOP_TIMED_OUT`): no other job runs on
-	Scryer's own ffmpeg until it has. Null when there is none.
-	"""
-	lingering: TranscodeLingeringFfmpeg
 }
 
 """
@@ -42770,8 +42750,7 @@ The kind of machine a test of Expert arguments runs on.
 """
 enum TranscodeTestMachineKind {
 	"""
-	Scryer's own ffmpeg. Refused with
-	`TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED` for now.
+	Scryer's own ffmpeg, through Scryer's own worker.
 	"""
 	SCRYER_FFMPEG
 	"""

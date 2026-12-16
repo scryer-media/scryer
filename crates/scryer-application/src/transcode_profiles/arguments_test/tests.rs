@@ -57,7 +57,10 @@ async fn a_worker_is_pushed_the_checked_arguments_and_its_pass_is_the_result() {
     }));
     let result = test_arguments_on(
         &stand,
-        &expert(Some("-c:v libsvtav1 -crf 28"), Some("-c:a libopus -b:a 128k")),
+        &expert(
+            Some("-c:v libsvtav1 -crf 28"),
+            Some("-c:a libopus -b:a 128k"),
+        ),
         worker(),
     )
     .await
@@ -93,9 +96,13 @@ async fn what_ffmpeg_said_comes_back_as_it_was_said() {
         exit_code: Some(8),
         log_tail: "Unrecognized option 'crff'.\n".into(),
     }));
-    let result = test_arguments_on(&stand, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
-        .await
-        .unwrap();
+    let result = test_arguments_on(
+        &stand,
+        &expert(Some("-c:v libsvtav1 -crf 28"), None),
+        worker(),
+    )
+    .await
+    .unwrap();
     assert_eq!(
         result,
         ArgumentsTest {
@@ -112,9 +119,13 @@ async fn what_ffmpeg_said_comes_back_as_it_was_said() {
     let stand = Stand::answering(Ok(TrialEnd::TimedOut {
         log_tail: String::new(),
     }));
-    let result = test_arguments_on(&stand, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
-        .await
-        .unwrap();
+    let result = test_arguments_on(
+        &stand,
+        &expert(Some("-c:v libsvtav1 -crf 28"), None),
+        worker(),
+    )
+    .await
+    .unwrap();
     assert_eq!(result.reason.as_deref(), Some(refusal::TIMED_OUT));
     assert_eq!(result.error_output, None);
     assert!(!result.passed);
@@ -128,9 +139,13 @@ async fn arguments_the_worker_refused_carry_its_code_and_the_argument() {
         argument: Some("-vcodec".into()),
         accepted: Some("-c:v".into()),
     }));
-    let result = test_arguments_on(&stand, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
-        .await
-        .unwrap();
+    let result = test_arguments_on(
+        &stand,
+        &expert(Some("-c:v libsvtav1 -crf 28"), None),
+        worker(),
+    )
+    .await
+    .unwrap();
     assert_eq!(
         result,
         ArgumentsTest {
@@ -150,9 +165,13 @@ async fn arguments_the_worker_refused_carry_its_code_and_the_argument() {
         argument: None,
         accepted: None,
     }));
-    let result = test_arguments_on(&unable, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
-        .await
-        .unwrap();
+    let result = test_arguments_on(
+        &unable,
+        &expert(Some("-c:v libsvtav1 -crf 28"), None),
+        worker(),
+    )
+    .await
+    .unwrap();
     assert_eq!(result.reason.as_deref(), Some(refusal::MACHINE_UNABLE));
 
     let busy = Stand::answering(Ok(TrialEnd::Refused {
@@ -161,9 +180,13 @@ async fn arguments_the_worker_refused_carry_its_code_and_the_argument() {
         argument: None,
         accepted: None,
     }));
-    let error = test_arguments_on(&busy, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
-        .await
-        .unwrap_err();
+    let error = test_arguments_on(
+        &busy,
+        &expert(Some("-c:v libsvtav1 -crf 28"), None),
+        worker(),
+    )
+    .await
+    .unwrap_err();
     assert_eq!(error.validation_reason(), Some(refusal::MACHINE_BUSY));
 }
 
@@ -171,7 +194,10 @@ async fn arguments_the_worker_refused_carry_its_code_and_the_argument() {
 async fn a_worker_that_did_not_run_the_test_is_refused_with_its_own_code() {
     let cases = [
         (TrialUnavailable::UnknownWorker, refusal::MACHINE_NOT_FOUND),
-        (TrialUnavailable::NotConnected, refusal::MACHINE_NOT_CONNECTED),
+        (
+            TrialUnavailable::NotConnected,
+            refusal::MACHINE_NOT_CONNECTED,
+        ),
         (TrialUnavailable::TooOld, refusal::MACHINE_TOO_OLD),
         (TrialUnavailable::BusyWithJob, refusal::MACHINE_BUSY),
         (TrialUnavailable::BusyWithTrial, refusal::MACHINE_TESTING),
@@ -180,28 +206,56 @@ async fn a_worker_that_did_not_run_the_test_is_refused_with_its_own_code() {
     ];
     for (unavailable, reason) in cases {
         let stand = Stand::answering(Err(unavailable));
-        let error = test_arguments_on(&stand, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
-            .await
-            .unwrap_err();
+        let error = test_arguments_on(
+            &stand,
+            &expert(Some("-c:v libsvtav1 -crf 28"), None),
+            worker(),
+        )
+        .await
+        .unwrap_err();
         assert_eq!(error.validation_reason(), Some(reason), "{unavailable:?}");
     }
     let stand = Stand::answering(Ok(TrialEnd::Unknown));
-    let error = test_arguments_on(&stand, &expert(Some("-c:v libsvtav1 -crf 28"), None), worker())
-        .await
-        .unwrap_err();
+    let error = test_arguments_on(
+        &stand,
+        &expert(Some("-c:v libsvtav1 -crf 28"), None),
+        worker(),
+    )
+    .await
+    .unwrap_err();
     assert_eq!(error.validation_reason(), Some(refusal::NO_ANSWER));
+}
+
+#[tokio::test]
+async fn scryer_ffmpeg_is_tested_on_scryers_own_worker() {
+    let stand = Stand::answering(Ok(TrialEnd::Passed {
+        frames: Some(48),
+        out_time_us: Some(2_000_000),
+    }));
+    let result = test_arguments_on(
+        &stand,
+        &expert(Some("-c:v libsvtav1 -crf 28"), None),
+        TestMachine::ScryerFfmpeg,
+    )
+    .await
+    .unwrap();
+    assert!(result.passed);
+    let asked = stand.asked.lock().unwrap();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].0, "local");
 }
 
 #[tokio::test]
 async fn other_machine_kinds_and_empty_arguments_are_refused_before_any_push() {
     let stand = Stand::answering(Ok(TrialEnd::Unknown));
-    for (machine, kind) in [
-        (TestMachine::ScryerFfmpeg, "SCRYER_FFMPEG"),
-        (TestMachine::SshHost("host-1".into()), "SSH_HOST"),
-    ] {
-        let error = test_arguments_on(&stand, &expert(Some("-c:v libsvtav1 -crf 28"), None), machine)
-            .await
-            .unwrap_err();
+    for (machine, kind) in [(TestMachine::SshHost("host-1".into()), "SSH_HOST")] {
+        let error = test_arguments_on(
+            &stand,
+            &expert(Some("-c:v libsvtav1 -crf 28"), None),
+            machine,
+        )
+        .await
+        .unwrap_err();
         assert_eq!(
             error.validation_reason(),
             Some(refusal::MACHINE_KIND_NOT_SUPPORTED)
@@ -231,9 +285,13 @@ async fn other_machine_kinds_and_empty_arguments_are_refused_before_any_push() {
     .unwrap_err();
     assert_eq!(error.validation_reason(), Some(refusal::MACHINE_NOT_FOUND));
     // Arguments the guard refuses are refused as writing them is.
-    let error = test_arguments_on(&stand, &expert(Some("-c:v libx265 -i other.mkv"), None), worker())
-        .await
-        .unwrap_err();
+    let error = test_arguments_on(
+        &stand,
+        &expert(Some("-c:v libx265 -i other.mkv"), None),
+        worker(),
+    )
+    .await
+    .unwrap_err();
     assert!(error.validation_reason().is_some());
     assert!(stand.asked.lock().unwrap().is_empty());
 }
