@@ -97,6 +97,7 @@ async fn scenario_with(
         dolby_vision_profile: None,
         started_at: None,
         original: None,
+        quality_profile_id: None,
     };
     let original_digest = digest(&original_path);
     Placement {
@@ -412,10 +413,17 @@ async fn with_the_renamer_off_a_kept_transcode_takes_its_originals_stem_and_the_
     assert_eq!(transcode.role, crate::MediaFileRole::Additional);
     assert_eq!(
         PathBuf::from(&transcode.file_path),
-        placement
-            .fixture
-            .title_folder
-            .join("synthetic.placement.original.1080p.enc.mkv")
+        placement.fixture.title_folder.join(format!(
+            "synthetic.placement.original.1080p.{}.enc.mkv",
+            placement
+                .request
+                .profile_id
+                .chars()
+                .filter(char::is_ascii_alphanumeric)
+                .take(8)
+                .collect::<String>()
+                .to_ascii_lowercase()
+        ))
     );
     assert_original_kept(&placement).await;
 }
@@ -865,7 +873,11 @@ async fn a_destination_another_file_holds_is_never_overwritten() {
     ] {
         let placement = scenario(name, Some(choice)).await;
         let replaces = choice == TranscodeOriginal::Delete;
-        let dest = crate::transcoding::jobs::transcode_destination(&placement.original, replaces);
+        let dest = crate::transcoding::jobs::transcode_destination(
+            &placement.original,
+            replaces,
+            &placement.request.profile_id,
+        );
         std::fs::write(&dest, b"another file").expect("occupy the destination");
         let _probe = probe_agrees_with_the_name(1920, 1080);
 
@@ -1013,7 +1025,11 @@ async fn a_placement_cut_off_by_a_crash_before_the_file_landed_fails() {
     ] {
         let placement = scenario(name, Some(choice)).await;
         let replaces = choice == TranscodeOriginal::Delete;
-        let dest = crate::transcoding::jobs::transcode_destination(&placement.original, replaces);
+        let dest = crate::transcoding::jobs::transcode_destination(
+            &placement.original,
+            replaces,
+            &placement.request.profile_id,
+        );
         if dest != placement.original {
             std::fs::write(&dest, b"another file").expect("occupy the destination");
         }
@@ -1196,4 +1212,468 @@ async fn a_finished_placement_check_clears_its_record() {
         job.detail
     );
     assert!(!job.placement_settle);
+}
+
+/// What a transcode was made from is written with its placement: when it
+/// cannot be written, nothing is placed and the original stays, for either
+/// choice, so no placed encode is ever judged as a download.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_transcode_whose_source_cannot_be_recorded_is_not_placed() {
+    for choice in [TranscodeOriginal::Delete, TranscodeOriginal::Keep] {
+        let placement = scenario(&format!("Synthetic Unrecorded {choice:?}"), Some(choice)).await;
+        *placement
+            .fixture
+            .media_files
+            .record_media_file_source_error
+            .lock()
+            .await = Some("synthetic source write failure".to_string());
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+
+        let failure = place(&placement).await.expect_err("not placed");
+
+        assert_eq!(failure.code, job_refusal::PLACEMENT_FAILED, "{choice:?}");
+        assert_nothing_placed(&placement).await;
+    }
+}
+
+/// The placed file's row carries what it was made from as soon as it
+/// replaces its original: the first read after the swap judges the encode
+/// by the original.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_replacing_transcode_carries_its_source_from_the_swap() {
+    let placement = scenario("Synthetic Swap Source", Some(TranscodeOriginal::Delete)).await;
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+
+    let placed = place(&placement).await.expect("placed");
+
+    let files = primary_movie_files(&placement.fixture).await;
+    let row = files
+        .iter()
+        .find(|file| file.id == placed.media_file_id)
+        .expect("placed row");
+    let source = row.source.as_deref().expect("source on the row");
+    assert_eq!(source.kind, crate::MediaFileSourceKind::Transcode);
+    assert_eq!(source.file_path, placement.original.to_string_lossy());
+}
+
+/// The main quality profile of the placement's title.
+async fn quality_profile_id(placement: &Placement) -> String {
+    placement
+        .fixture
+        .app
+        .resolve_quality_profile_for_kept_file(
+            &placement.fixture.title,
+            &scryer_domain::ProfileSlot::main(),
+        )
+        .await
+        .expect("quality profile")
+        .id
+}
+
+async fn choose(placement: &Placement, original: TranscodeOriginal) {
+    placement
+        .fixture
+        .app
+        .services
+        .config
+        .transcode_profiles
+        .set_quality_profile_transcoding(QualityProfileTranscoding {
+            quality_profile_id: quality_profile_id(placement).await,
+            transcode_profile_id: placement.request.profile_id.clone(),
+            original,
+        })
+        .await
+        .expect("transcode choice");
+}
+
+/// A placement request as the quality profile's replace queued it.
+async fn queued_by_the_quality_profile(placement: &mut Placement) {
+    placement.request.original = Some(TranscodeOriginal::Delete);
+    placement.request.quality_profile_id = Some(quality_profile_id(placement).await);
+}
+
+/// A quality profile's replace removes the original only while that profile
+/// still says replace: a keep chosen while the job waited keeps it.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_quality_profiles_replace_changed_to_keep_while_queued_keeps_the_original() {
+    let mut placement = scenario("Synthetic Still Replace", Some(TranscodeOriginal::Delete)).await;
+    queued_by_the_quality_profile(&mut placement).await;
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let placed = place(&placement).await.expect("placed");
+    assert!(placed.original_removed);
+    assert!(std::fs::symlink_metadata(&placement.original).is_err());
+    drop(_probe);
+
+    let mut placement = scenario("Synthetic Now Keep", Some(TranscodeOriginal::Delete)).await;
+    queued_by_the_quality_profile(&mut placement).await;
+    choose(&placement, TranscodeOriginal::Keep).await;
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let placed = place(&placement).await.expect("placed");
+    assert!(!placed.original_removed);
+    assert_original_kept(&placement).await;
+    let name = movie_files(&placement.fixture)
+        .await
+        .into_iter()
+        .find(|file| file.id == placed.media_file_id)
+        .expect("the kept transcode's row")
+        .file_path;
+    assert!(name.ends_with(".enc.mkv"), "{name}");
+}
+
+/// With the recycle bin on or off, a replace removes the original library
+/// file and nothing else: the download's hard-linked copy, a neighbour and
+/// another file's subtitle stay as they were.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_replace_removes_only_the_original_library_file() {
+    for bin_on in [true, false] {
+        let mut placement = scenario(
+            &format!("Synthetic Replace Bin {bin_on}"),
+            Some(TranscodeOriginal::Delete),
+        )
+        .await;
+        queued_by_the_quality_profile(&mut placement).await;
+        if !bin_on {
+            switch_the_recycle_bin_off(&placement.fixture.app).await;
+        }
+        let download_copy = placement
+            .fixture
+            ._download_dir
+            .path()
+            .join("synthetic.download.copy.mp4");
+        std::fs::hard_link(&placement.original, &download_copy).expect("hard link");
+        let other_subtitle = placement
+            .fixture
+            .title_folder
+            .join("synthetic.other.file.en.srt");
+        std::fs::write(
+            &other_subtitle,
+            b"1\n00:00:01,000 --> 00:00:02,000\nother\n",
+        )
+        .expect("write subtitle");
+        let download_names = || {
+            let mut names: Vec<_> = std::fs::read_dir(placement.fixture._download_dir.path())
+                .expect("read download folder")
+                .map(|entry| entry.expect("entry").file_name())
+                .collect();
+            names.sort();
+            names
+        };
+        let downloads_before = download_names();
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+
+        let placed = place(&placement).await.expect("placed");
+
+        assert!(placed.original_removed, "bin on: {bin_on}");
+        assert!(std::fs::symlink_metadata(&placement.original).is_err());
+        assert_eq!(digest(&download_copy), placement.original_digest);
+        assert_eq!(download_names(), downloads_before);
+        assert_eq!(
+            std::fs::read(&placement.neighbour).expect("neighbour kept"),
+            b"unrelated neighbour"
+        );
+        assert!(other_subtitle.is_file(), "another file's subtitle stays");
+        if bin_on {
+            assert!(recycle_bin_beside(&placement.original).is_some());
+        } else {
+            assert_no_recycle_bin_beside(&placement.original);
+        }
+        let primaries = primary_movie_files(&placement.fixture).await;
+        assert_eq!(
+            primaries.iter().map(|file| &file.id).collect::<Vec<_>>(),
+            vec![&placed.media_file_id],
+        );
+    }
+}
+
+/// The original as the job queue reads it: a 10-bit HEVC source with stereo
+/// audio.
+async fn analyse(placement: &Placement, media_file_id: &str) {
+    use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
+    let mut video = StreamDetail {
+        kind: StreamKind::Video,
+        codec: Some("hevc".into()),
+        width: Some(1920),
+        height: Some(1080),
+        ..Default::default()
+    };
+    video.metadata.bit_depth = Some(10);
+    let details = AnalysisDetails {
+        container_format: Some("matroska".to_string()),
+        streams: vec![
+            video,
+            StreamDetail {
+                kind: StreamKind::Audio,
+                codec: Some("aac".into()),
+                channels: Some(2),
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+    let mut store = placement.fixture.media_files.store.lock().await;
+    let file = store
+        .iter_mut()
+        .find(|file| file.id == media_file_id)
+        .expect("seeded file");
+    file.analysis_details = details;
+}
+
+/// What an import that placed `paths` announces.
+fn imported(placement: &Placement, paths: &[&Path]) -> scryer_domain::ImportCompletedEventData {
+    scryer_domain::ImportCompletedEventData {
+        title: scryer_domain::TitleContextSnapshot {
+            title_name: placement.fixture.title.name.clone(),
+            facet: MediaFacet::Movie,
+            external_ids: Default::default(),
+            poster_url: None,
+            year: None,
+        },
+        media_updates: paths
+            .iter()
+            .map(|path| scryer_domain::MediaPathUpdate {
+                path: path.to_string_lossy().into_owned(),
+                update_type: scryer_domain::MediaUpdateType::Created,
+            })
+            .collect(),
+        imported_count: paths.len() as i32,
+        import_id: None,
+        source_system: Some("nzbget".to_string()),
+        source_ref: None,
+        source_title: None,
+        source_path: None,
+        dest_path: None,
+        quality: None,
+        episode_ids: Vec::new(),
+        size_bytes: None,
+        upgrade: false,
+        file_placements: Vec::new(),
+        profile_slot: scryer_domain::ProfileSlot::main(),
+    }
+}
+
+async fn open_jobs(placement: &Placement) -> Vec<crate::transcoding::jobs::TranscodeJob> {
+    placement
+        .fixture
+        .app
+        .services
+        .config
+        .transcode_jobs
+        .list_open(100)
+        .await
+        .expect("open jobs")
+}
+
+/// Every file an import brought in, a season pack's included, is queued with
+/// the quality profile's choice in one go; a file the import did not place,
+/// and the transcode Scryer itself placed, are not.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_import_queues_the_quality_profiles_replace_for_each_file_it_placed() {
+    let placement = scenario("Synthetic Pack", Some(TranscodeOriginal::Delete)).await;
+    let mut pack = vec![placement.original_id.clone()];
+    let mut paths = vec![placement.original.clone()];
+    for episode in ["e02", "e03"] {
+        let name = format!("synthetic.pack.{episode}.mkv");
+        pack.push(seed_primary_movie_file(&placement.fixture, &name, "1080p").await);
+        paths.push(placement.fixture.title_folder.join(name));
+    }
+    let untouched =
+        seed_primary_movie_file(&placement.fixture, "synthetic.earlier.file.mkv", "1080p").await;
+    for id in pack.iter().chain([&untouched]) {
+        analyse(&placement, id).await;
+    }
+    let path_refs: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
+
+    let outcome = placement
+        .fixture
+        .app
+        .queue_transcodes_for_import(
+            &placement.fixture.title.id,
+            &imported(&placement, &path_refs),
+        )
+        .await
+        .expect("queued");
+
+    let mut queued = outcome.queued.clone();
+    queued.sort();
+    let mut expected = pack.clone();
+    expected.sort();
+    assert_eq!(queued, expected, "{outcome:?}");
+    let jobs = open_jobs(&placement).await;
+    assert_eq!(jobs.len(), pack.len());
+    let quality_profile = quality_profile_id(&placement).await;
+    for job in &jobs {
+        assert_eq!(job.original, Some(TranscodeOriginal::Delete));
+        assert_eq!(
+            job.started_by,
+            Some(crate::JobTriggerSource::QualityProfile)
+        );
+        assert_eq!(
+            job.started_by_ref_id.as_deref(),
+            Some(quality_profile.as_str())
+        );
+        assert_eq!(job.profile_id, placement.request.profile_id);
+        assert_ne!(job.subject.media_file_id(), Some(untouched.as_str()));
+    }
+    // Queued, not started: nothing on disk changed.
+    assert_original_kept(&placement).await;
+
+    // Announced again, nothing more is queued: each file keeps its job.
+    let again = placement
+        .fixture
+        .app
+        .queue_transcodes_for_import(
+            &placement.fixture.title.id,
+            &imported(&placement, &path_refs),
+        )
+        .await
+        .expect("queued again");
+    assert!(again.queued.is_empty(), "{again:?}");
+    assert_eq!(open_jobs(&placement).await.len(), pack.len());
+}
+
+/// A file Scryer made by transcoding is never queued again by its quality
+/// profile when its placement is announced.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_placed_transcode_is_not_queued_by_its_quality_profile() {
+    let placement = scenario("Synthetic Placed Again", Some(TranscodeOriginal::Delete)).await;
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let placed = place(&placement).await.expect("placed");
+    drop(_probe);
+    analyse(&placement, &placed.media_file_id).await;
+    let placed_path = movie_files(&placement.fixture)
+        .await
+        .into_iter()
+        .find(|file| file.id == placed.media_file_id)
+        .expect("placed row")
+        .file_path;
+
+    let outcome = placement
+        .fixture
+        .app
+        .queue_transcodes_for_import(
+            &placement.fixture.title.id,
+            &imported(&placement, &[Path::new(&placed_path)]),
+        )
+        .await
+        .expect("read");
+
+    assert_eq!(outcome, Default::default());
+    assert!(open_jobs(&placement).await.is_empty());
+}
+
+/// No job is queued while the host turned transcoding off, nor for a
+/// quality profile with no transcode, nor for a facet turned off.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_import_queues_nothing_where_transcoding_does_not_apply() {
+    let placement = scenario("Synthetic Off", Some(TranscodeOriginal::Delete)).await;
+    analyse(&placement, &placement.original_id).await;
+    let event = imported(&placement, &[placement.original.as_path()]);
+    let off = placement
+        .fixture
+        .app
+        .with_test_overrides(|services| services.with_transcoding_disabled_by_environment(true));
+    let outcome = off
+        .queue_transcodes_for_import(&placement.fixture.title.id, &event)
+        .await
+        .expect("read");
+    assert_eq!(outcome, Default::default());
+    assert!(open_jobs(&placement).await.is_empty());
+
+    let unnamed = scenario("Synthetic Unnamed Import", None).await;
+    analyse(&unnamed, &unnamed.original_id).await;
+    let outcome = unnamed
+        .fixture
+        .app
+        .queue_transcodes_for_import(
+            &unnamed.fixture.title.id,
+            &imported(&unnamed, &[unnamed.original.as_path()]),
+        )
+        .await
+        .expect("read");
+    assert_eq!(outcome, Default::default());
+    assert!(open_jobs(&unnamed).await.is_empty());
+}
+
+/// A file the profile cannot plan for is not queued, and the refusal is
+/// shown as an ended transcode run with its code; the import is untouched.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_imported_file_the_profile_cannot_plan_for_shows_why() {
+    let placement = scenario("Synthetic Unplanned", Some(TranscodeOriginal::Delete)).await;
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let app = placement
+        .fixture
+        .app
+        .with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    // No analysis: the profile has nothing to plan from.
+    let outcome = app
+        .queue_transcodes_for_import(
+            &placement.fixture.title.id,
+            &imported(&placement, &[placement.original.as_path()]),
+        )
+        .await
+        .expect("read");
+
+    assert!(outcome.queued.is_empty());
+    let [(file, reason)] = outcome.refused.as_slice() else {
+        panic!("one refusal: {outcome:?}");
+    };
+    assert_eq!(file, &placement.original_id);
+    let runs: Vec<_> = job_runs
+        .runs
+        .lock()
+        .await
+        .iter()
+        .filter(|run| run.job_key == crate::JobKey::Transcode)
+        .cloned()
+        .collect();
+    let [run] = runs.as_slice() else {
+        panic!("one run: {runs:?}");
+    };
+    assert_eq!(run.status, crate::JobRunStatus::Failed);
+    assert_eq!(run.activity.outcome_reason.as_deref(), Some(*reason));
+    assert_eq!(
+        run.activity.subject.media_file_id.as_deref(),
+        Some(placement.original_id.as_str())
+    );
+    assert!(open_jobs(&placement).await.is_empty());
+    assert_original_kept(&placement).await;
+}
+
+/// A cancelled replace leaves the original as it was.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_cancelled_replace_leaves_the_original() {
+    let placement = scenario("Synthetic Cancelled", Some(TranscodeOriginal::Delete)).await;
+    analyse(&placement, &placement.original_id).await;
+    placement
+        .fixture
+        .app
+        .queue_transcodes_for_import(
+            &placement.fixture.title.id,
+            &imported(&placement, &[placement.original.as_path()]),
+        )
+        .await
+        .expect("queued");
+    let [job] = open_jobs(&placement).await.try_into().expect("one job");
+
+    let cancelled = placement
+        .fixture
+        .app
+        .cancel_transcode_job(&placement.fixture.user, &job.id)
+        .await
+        .expect("cancelled");
+
+    assert_eq!(
+        cancelled.state,
+        crate::transcoding::jobs::TranscodeJobState::Cancelled
+    );
+    assert_nothing_placed(&placement).await;
 }

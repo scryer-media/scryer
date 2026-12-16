@@ -232,6 +232,9 @@ impl AppUseCase {
         // of silently leaving leases dormant.
         self.maybe_activate_lifecycle_claims_for_import(stored)
             .await;
+        // The quality profile's transcode is queued for what an import
+        // brought in, once the import is stored.
+        self.maybe_queue_transcodes_for_import(stored).await;
     }
 
     pub async fn append_domain_events(
@@ -304,6 +307,7 @@ impl AppUseCase {
             self.maybe_accelerate_discovery_sync_for_scan_completion(event)
                 .await;
             self.maybe_activate_lifecycle_claims_for_import(event).await;
+            self.maybe_queue_transcodes_for_import(event).await;
         }
         Ok(stored)
     }

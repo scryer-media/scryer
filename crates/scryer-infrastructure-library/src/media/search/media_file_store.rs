@@ -238,6 +238,28 @@ fn media_file_insert_args(
     ])
 }
 
+/// Write what a claimed row was made from, from `source_args` as
+/// `media_file_source_insert_args` built them, under the row's id. A row
+/// that already has a source keeps it.
+async fn record_claimed_source_tx(
+    tx: &mut SqlTx<'_>,
+    source_args: Option<&[SqlArg]>,
+    media_file_id: &str,
+) -> AppResult<()> {
+    let Some(source_args) = source_args else {
+        return Ok(());
+    };
+    // The row's id is bound first, and last for the check that the row
+    // exists.
+    let mut source_args = source_args.to_vec();
+    source_args[0] = SqlArg::Text(media_file_id.to_string());
+    if let Some(last) = source_args.last_mut() {
+        *last = SqlArg::Text(media_file_id.to_string());
+    }
+    SqlRuntime::execute(SqlExec::Tx(tx), INSERT_MEDIA_FILE_SOURCE_SQL, &source_args).await?;
+    Ok(())
+}
+
 /// Insert or update the file row at `file_path`, returning its id and the
 /// quality profile the row is stored under.
 async fn insert_media_file_tx(
@@ -1791,6 +1813,13 @@ impl MediaFileRepository for MediaFileStore {
     ) -> AppResult<ClaimedMediaFile> {
         let id = Id::new().0;
         let args = media_file_insert_args(&self.datastore, input, &id)?;
+        // What the file was made from is written with the row, in the same
+        // transaction; the first argument is the row's id.
+        let source_args = input
+            .produced_from
+            .as_ref()
+            .map(|source| media_file_source_insert_args(&self.datastore, source))
+            .transpose()?;
         let file_path = input.file_path.clone();
         let input = input.clone();
         let associations = associations.clone();
@@ -1800,6 +1829,7 @@ impl MediaFileRepository for MediaFileStore {
             "claim_import_destination",
             move |tx| {
                 let args = args.clone();
+                let source_args = source_args.clone();
                 let file_path = file_path.clone();
                 let input = input.clone();
                 let associations = associations.clone();
@@ -1864,6 +1894,7 @@ impl MediaFileRepository for MediaFileStore {
                             )
                             .await?;
                         }
+                        record_claimed_source_tx(tx, source_args.as_deref(), &existing.media_file_id).await?;
                         return Ok(ClaimedMediaFile {
                             media_file_id: existing.media_file_id,
                             disposition: MediaFileCatalogDisposition::Reused,
@@ -1886,6 +1917,7 @@ impl MediaFileRepository for MediaFileStore {
                         )
                         .await?;
                     }
+                    record_claimed_source_tx(tx, source_args.as_deref(), &file_id).await?;
                     Ok(ClaimedMediaFile {
                         media_file_id: file_id,
                         disposition: MediaFileCatalogDisposition::Created,
@@ -4888,6 +4920,17 @@ fn media_file_source_facts_json(dialect: SqlDialect) -> String {
         ", 'transcode_profile_name', (SELECT tp.name FROM transcode_profiles tp \
          WHERE tp.id = mfs.transcode_profile_id)",
     );
+    // A kept transcode's original is still the title's while another of the
+    // title's files has the size its record holds; the title's rows come
+    // from the covering (title_id, file_path, size_bytes, id) index. Only a
+    // kept transcode is looked at.
+    pairs.push_str(
+        ", 'original_replaced', CASE WHEN mfs.kind = 'kept_transcode' THEN \
+         CASE WHEN EXISTS (SELECT 1 FROM media_files kept \
+           JOIN media_files sibling ON sibling.title_id = kept.title_id \
+          WHERE kept.id = mfs.media_file_id AND sibling.id <> kept.id \
+            AND sibling.size_bytes = mfs.size_bytes) THEN 0 ELSE 1 END END",
+    );
     match dialect {
         SqlDialect::Sqlite => format!("json_object({pairs})"),
         SqlDialect::Postgres => format!("json_build_object({pairs})::text"),
@@ -4923,6 +4966,8 @@ struct StoredMediaFileSourceFacts {
     transcode_profile_revision: Option<i64>,
     #[serde(default)]
     transcode_profile_name: Option<String>,
+    #[serde(default)]
+    original_replaced: Option<i64>,
 }
 
 /// Reads the source facts a media file read selected, `None` when the file
@@ -4985,6 +5030,7 @@ fn media_file_source_facts_from_row(
         transcode_profile_id: stored.transcode_profile_id,
         transcode_profile_revision: stored.transcode_profile_revision,
         transcode_profile_name: stored.transcode_profile_name,
+        original_replaced: stored.original_replaced == Some(1),
     }))
 }
 
@@ -5812,6 +5858,10 @@ fn missing_scope_episode_sql(
 #[cfg(test)]
 #[path = "media_file_store_profile_slot_tests.rs"]
 mod profile_slot_tests;
+
+#[cfg(test)]
+#[path = "media_file_store_source_tests.rs"]
+mod source_tests;
 
 #[cfg(test)]
 mod tests {

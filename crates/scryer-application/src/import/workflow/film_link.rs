@@ -472,6 +472,9 @@ pub(crate) fn linked_row_input(
         release_hash: source.release_hash.clone(),
         release_listing_json: source.release_listing_json.clone(),
         arr_file_evidence: source.arr_file_evidence.clone(),
+        // The same bytes are judged by the same source: an encode's link is
+        // judged by the file the encode was made from.
+        produced_from: crate::MediaFileSource::shared_with_link(source, chrono::Utc::now()),
     }
 }
 
@@ -850,6 +853,18 @@ async fn side_takes_file(
     Ok(rank(candidate) <= rank(current))
 }
 
+/// Whether `file` is a transcode Scryer placed, which never replaces the
+/// paired title's own file: it follows only into a paired title that holds
+/// no file for the film.
+fn transcode_replacement_held(file: &TitleMediaFile) -> bool {
+    file.source.as_deref().is_some_and(|source| {
+        matches!(
+            source.kind,
+            crate::MediaFileSourceKind::Transcode | crate::MediaFileSourceKind::KeptTranscode
+        )
+    })
+}
+
 /// Whether follows into `title` are skipped because its facet is turned off.
 async fn facet_frozen(app: &AppUseCase, title: &Title) -> bool {
     app.disabled_facets()
@@ -966,6 +981,10 @@ async fn follow_inner(
             "the paired title holds more than one file for the film",
         )),
         SideFile::One(current) if current.id == file.id => Ok(None),
+        SideFile::One(_) if transcode_replacement_held(file) => Err(AppError::validation_refused(
+            reason::TRANSCODE_REPLACEMENT_HELD,
+            "the paired title keeps its own file: a transcode does not replace another title's file",
+        )),
         SideFile::One(current) => {
             if side_takes_file(app, &pair, other_side, &current, file).await? {
                 let other = app.title_for_naming(pair.title(other_side)).await;

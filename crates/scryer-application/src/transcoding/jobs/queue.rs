@@ -30,6 +30,8 @@ use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
+mod imported;
+mod retry;
 mod source_watch;
 
 use super::disc::DiscStage;
@@ -1579,12 +1581,28 @@ impl AppUseCase {
             .collect())
     }
 
-    /// Queue a transcode of a media file with a profile.
+    /// Queue a transcode of a media file with a profile. The placement
+    /// follows the title's quality profile for the original.
     pub async fn queue_transcode_job(
         &self,
         actor: &User,
         media_file_id: &str,
         profile_id: &str,
+    ) -> AppResult<TranscodeJob> {
+        self.queue_transcode_job_choosing(actor, media_file_id, profile_id, None)
+            .await
+    }
+
+    /// Queue a transcode of a media file with a profile, and the person's
+    /// own choice for the original: keep it, or replace it once the
+    /// transcode is verified and placed. `None` follows the title's quality
+    /// profile, and keeps the original when it names no choice.
+    pub async fn queue_transcode_job_choosing(
+        &self,
+        actor: &User,
+        media_file_id: &str,
+        profile_id: &str,
+        original: Option<crate::transcode_profiles::TranscodeOriginal>,
     ) -> AppResult<TranscodeJob> {
         self.require_transcode_job_admin(actor).await?;
         self.queue_transcode_job_from(
@@ -1592,7 +1610,7 @@ impl AppUseCase {
             profile_id,
             TranscodeJobOrigin {
                 queued_by: Some(actor.id.clone()),
-                original: None,
+                original,
                 trigger: JobTriggerSource::Manual,
                 trigger_ref_id: None,
             },
@@ -1688,6 +1706,18 @@ impl AppUseCase {
         )?;
         plan.content = content;
         let job = new_transcode_job(&file, facet, &profile, plan, &origin, Utc::now());
+        if let Some(taken) = super::place::destination_taken_before_encode(
+            self,
+            &super::place::PlacementRequest::of(&job),
+        )
+        .await
+        {
+            return Err(AppError::validation_refused_with_facts(
+                taken.code,
+                "Another file is where the transcode would be placed, so it was not queued.",
+                taken.facts,
+            ));
+        }
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
@@ -2201,7 +2231,18 @@ impl AppUseCase {
                 Ok(mut plan) => {
                     plan.content = known.map(|(_, classification)| classification.clone());
                     let facet = known.map(|(facet, _)| facet.clone());
-                    jobs.push(new_transcode_job(file, facet, profile, plan, &origin, now));
+                    let job = new_transcode_job(file, facet, profile, plan, &origin, now);
+                    if let Some(taken) = super::place::destination_taken_for(
+                        &super::place::PlacementRequest::of(&job),
+                        &file.file_path,
+                        super::place::removes_original(origin.original),
+                    )
+                    .await
+                    {
+                        outcome.refused.push((file.id.clone(), taken.code));
+                        continue;
+                    }
+                    jobs.push(job);
                 }
                 Err(error) => match error.validation_reason() {
                     Some(reason) => outcome.refused.push((file.id.clone(), reason)),
@@ -3724,6 +3765,27 @@ impl AppUseCase {
         view: &TranscodeWorkerView,
         encoder: Option<PlannedEncoder>,
     ) -> AppResult<()> {
+        // A job that never ran checks its destination once more before
+        // anything is encoded for it.
+        if job.started_at.is_none()
+            && let Some(taken) = super::place::destination_taken_before_encode(
+                self,
+                &super::place::PlacementRequest::of(&job),
+            )
+            .await
+        {
+            return self
+                .end_transcode_job(
+                    state,
+                    &job.id,
+                    TranscodeJobState::Failed,
+                    Some(taken.code),
+                    taken.facts,
+                    None,
+                    taken.message,
+                )
+                .await;
+        }
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.state = TranscodeJobState::Running;
         job.worker_id = Some(view.worker.id.clone());

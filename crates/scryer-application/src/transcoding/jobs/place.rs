@@ -51,6 +51,10 @@ pub(crate) struct PlacementRequest {
     /// a lifecycle rule's, written when the job was queued. `None` leaves
     /// the choice to the quality profile the original is kept for.
     pub original: Option<TranscodeOriginal>,
+    /// The quality profile that queued the job, for a job its transcode
+    /// choice queued. Its delete holds only while that profile still says
+    /// delete for this transcode profile when the file is placed.
+    pub quality_profile_id: Option<String>,
 }
 
 impl PlacementRequest {
@@ -73,6 +77,9 @@ impl PlacementRequest {
             dolby_vision_profile: expected_dolby_vision(job),
             started_at: job.started_at,
             original: super::original_choice_for(job),
+            quality_profile_id: (job.started_by == Some(crate::JobTriggerSource::QualityProfile))
+                .then(|| job.started_by_ref_id.clone())
+                .flatten(),
         }
     }
 }
@@ -137,10 +144,15 @@ impl PlacementFailure {
 /// The name a transcode is placed under, in its original's folder. A
 /// transcode that replaces its original takes the original's stem with the
 /// Matroska extension, never a name the naming template renders. One kept
-/// beside it takes the original's stem with the kept-transcode mark
-/// (`<stem>.enc.mkv`); with the renamer on, the renamer then names it from
-/// its own facts and keeps the mark.
-pub(crate) fn transcode_destination(original_path: &Path, replaces_original: bool) -> PathBuf {
+/// beside it takes the original's stem, a short tag of the transcode
+/// profile and the kept-transcode mark (`<stem>.<tag>.enc.mkv`), so the
+/// kept encodes of two profiles never take the same name; with the renamer
+/// on, the renamer then names it from its own facts and keeps the mark.
+pub(crate) fn transcode_destination(
+    original_path: &Path,
+    replaces_original: bool,
+    profile_id: &str,
+) -> PathBuf {
     let stem = original_path
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
@@ -148,9 +160,25 @@ pub(crate) fn transcode_destination(original_path: &Path, replaces_original: boo
     let name = if replaces_original {
         format!("{stem}.mkv")
     } else {
-        format!("{stem}.{}.mkv", crate::library::rename::KEPT_TRANSCODE_MARK)
+        format!(
+            "{stem}.{}.{}.mkv",
+            kept_profile_tag(profile_id),
+            crate::library::rename::KEPT_TRANSCODE_MARK
+        )
     };
     original_path.with_file_name(name)
+}
+
+/// The tag a kept transcode's name carries for its profile: the first
+/// eight letters and digits of the profile's id, which does not change when
+/// the profile is renamed or edited.
+fn kept_profile_tag(profile_id: &str) -> String {
+    profile_id
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .take(8)
+        .collect::<String>()
+        .to_ascii_lowercase()
 }
 
 /// What the quality profile the original is kept for chose for originals of
@@ -307,6 +335,31 @@ async fn placement_start(
             None => return Err(failure),
         },
     };
+    let (title, quality_profile, remove) = placement_choice(app, job, &original).await?;
+    // A run that placed this file beside its original and stopped before the
+    // job was stored as placed: finish it without probing or copying again.
+    if !remove && let Some(placed) = already_kept_transcode(app, job, &title, &original).await? {
+        return Ok(PlacementStart::Placed(placed));
+    }
+    Ok(PlacementStart::ToPlace(ToPlace {
+        output,
+        output_size,
+        original,
+        title,
+        quality_profile,
+        remove,
+    }))
+}
+
+/// The title, the quality profile the original is kept for, and whether
+/// placing the transcode removes the original. The job's own choice wins: a
+/// person or rule that queued it chose keep or replace explicitly.
+/// Otherwise the quality profile's choice applies.
+async fn placement_choice(
+    app: &AppUseCase,
+    job: &PlacementRequest,
+    original: &TitleMediaFile,
+) -> Result<(scryer_domain::Title, crate::QualityProfile, bool), PlacementFailure> {
     let title = app
         .services
         .catalog
@@ -324,26 +377,82 @@ async fn placement_start(
         .resolve_quality_profile_for_kept_file(&title, &original.profile_slot)
         .await
         .map_err(PlacementFailure::placement)?;
-    // The job's own choice wins: a rule that queued it chose keep or
-    // replace explicitly. Otherwise the quality profile's choice applies.
-    let choice = match job.original {
-        Some(choice) => Some(choice),
-        None => quality_profile_original_choice(app, &quality_profile.id, job).await?,
+    let choice = match (job.original, job.quality_profile_id.as_deref()) {
+        // A quality profile's delete stands only while that profile still
+        // says delete: a keep chosen after the job was queued keeps the
+        // original.
+        (Some(TranscodeOriginal::Delete), Some(queued_by)) => {
+            match quality_profile_original_choice(app, queued_by, job).await? {
+                Some(TranscodeOriginal::Delete) => Some(TranscodeOriginal::Delete),
+                _ => Some(TranscodeOriginal::Keep),
+            }
+        }
+        (Some(choice), _) => Some(choice),
+        (None, _) => quality_profile_original_choice(app, &quality_profile.id, job).await?,
     };
-    let remove = removes_original(choice);
-    // A run that placed this file beside its original and stopped before the
-    // job was stored as placed: finish it without probing or copying again.
-    if !remove && let Some(placed) = already_kept_transcode(app, job, &title, &original).await? {
-        return Ok(PlacementStart::Placed(placed));
+    Ok((title, quality_profile, removes_original(choice)))
+}
+
+/// The refusal for a job whose transcode would be placed where another file
+/// already is, checked before anything is encoded: when the job is queued
+/// and before its first run. With no output yet, any file there is another
+/// file. `None` when the place is free, the transcode takes its original's
+/// own path, or the check could not be made; placement checks again.
+pub(crate) async fn destination_taken_before_encode(
+    app: &AppUseCase,
+    job: &PlacementRequest,
+) -> Option<PlacementFailure> {
+    let original = unchanged_original(app, job).await.ok()?;
+    let remove = match (job.original, job.quality_profile_id.as_deref()) {
+        (Some(choice), None) => removes_original(Some(choice)),
+        _ => match placement_choice(app, job, &original).await {
+            Ok((_, _, remove)) => remove,
+            Err(failure) => {
+                tracing::debug!(job_id = %job.job_id, reason = failure.code, "the transcode's destination is checked at placement");
+                return None;
+            }
+        },
+    };
+    destination_taken_for(job, &original.file_path, remove).await
+}
+
+/// [`destination_taken_before_encode`] for an original already read and a
+/// choice already made: one probe of the destination.
+pub(crate) async fn destination_taken_for(
+    job: &PlacementRequest,
+    original_file_path: &str,
+    remove: bool,
+) -> Option<PlacementFailure> {
+    let original_path = stored_path_to_path_buf(original_file_path);
+    let dest = transcode_destination(&original_path, remove, &job.profile_id);
+    if dest == original_path {
+        return None;
     }
-    Ok(PlacementStart::ToPlace(ToPlace {
-        output,
-        output_size,
-        original,
-        title,
-        quality_profile,
-        remove,
-    }))
+    let before_output = PlacementRequest {
+        output_size: None,
+        output_blake3: None,
+        ..job.clone()
+    };
+    match destination_holds(&dest, &before_output).await {
+        Ok(Destination::AnotherFile) => Some(destination_taken(&dest)),
+        Ok(_) => None,
+        Err(failure) => {
+            tracing::debug!(job_id = %job.job_id, detail = ?failure.detail, "the transcode's destination is checked at placement");
+            None
+        }
+    }
+}
+
+fn destination_taken(dest: &Path) -> PlacementFailure {
+    let mut failure = PlacementFailure::new(
+        refusal::DESTINATION_TAKEN,
+        "another file is where the transcode would be placed; nothing was overwritten and the original was left as it was",
+    );
+    failure.facts = vec![RefusalFact::new(
+        refusal::DESTINATION_FACT,
+        path_to_stored_string(dest),
+    )];
+    failure
 }
 
 /// Verify the job's joined output and place it. On success the output is in
@@ -377,7 +486,7 @@ pub(crate) async fn place_transcode_output(
     });
     let parsed = crate::release_parser::parse_release_metadata(&release_name);
     let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&title.id);
-    let prepared = crate::post_download_gate::prepare_import_candidate(
+    let mut prepared = crate::post_download_gate::prepare_import_candidate(
         app,
         &title,
         &parsed,
@@ -387,7 +496,9 @@ pub(crate) async fn place_transcode_output(
         false,
         None,
         false,
-        crate::post_download_gate::RuntimeSampleValidation::automatic(original.duration_seconds),
+        crate::post_download_gate::RuntimeSampleValidation::transcode_output(
+            original.duration_seconds,
+        ),
         None,
         &bad_files,
         &original.profile_slot,
@@ -435,7 +546,7 @@ pub(crate) async fn place_transcode_output(
         .await
         .map_err(PlacementFailure::placement)?;
     let media_root = Some(recycle_context.media_root.as_str());
-    let dest = transcode_destination(&original_path, remove);
+    let dest = transcode_destination(&original_path, remove, &job.profile_id);
     if dest != original_path {
         match destination_holds(&dest, job).await? {
             Destination::Free => {}
@@ -444,19 +555,21 @@ pub(crate) async fn place_transcode_output(
             // (and its row, when that was written) and finishes what that run
             // began, removing only what that run would have removed.
             Destination::ThisTranscode => {}
-            Destination::AnotherFile => {
-                let mut failure = PlacementFailure::new(
-                    refusal::DESTINATION_TAKEN,
-                    "another file is where the transcode would be placed; nothing was overwritten and the original was left as it was",
-                );
-                failure.facts = vec![RefusalFact::new(
-                    refusal::DESTINATION_FACT,
-                    path_to_stored_string(&dest),
-                )];
-                return Err(failure);
-            }
+            Destination::AnotherFile => return Err(destination_taken(&dest)),
         }
     }
+    // What the transcode was made from, and with: written on the new row by
+    // the placement itself, before the row replaces or sits beside the
+    // original, so a placed file is never without it.
+    let record = placed_transcode_record(app, job).await;
+    prepared.produced_from = Some(crate::MediaFileSource::transcode_of(
+        &original,
+        "",
+        job,
+        !remove,
+        Utc::now(),
+        record,
+    ));
     let scoring_log = format!("transcode of {}", original.id);
     let new_file_id = if remove {
         let actor = scryer_domain::User::system_execution_actor();
@@ -529,33 +642,6 @@ pub(crate) async fn place_transcode_output(
         .new_file_id
     };
 
-    // What the transcode was made from, and with: one row, written only
-    // when this placement inserts it. The file is placed either way; a
-    // missing source row is logged, not undone.
-    let record = placed_transcode_record(app, job, &new_file_id).await;
-    let source = crate::MediaFileSource::transcode_of(
-        &original,
-        &new_file_id,
-        job,
-        !remove,
-        Utc::now(),
-        record,
-    );
-    match app
-        .services
-        .library
-        .media_files
-        .record_media_file_source(&source)
-        .await
-    {
-        Ok(true) => {}
-        Ok(false) => {
-            tracing::info!(job_id = %job.job_id, media_file_id = %new_file_id, "a placed transcode already had a source row; it was kept as it was");
-        }
-        Err(error) => {
-            tracing::warn!(job_id = %job.job_id, media_file_id = %new_file_id, error = %error, "could not record a placed transcode's source");
-        }
-    }
     if !remove {
         name_kept_transcode(app, job, &title, &new_file_id).await;
     }
@@ -579,7 +665,6 @@ pub(crate) async fn place_transcode_output(
 async fn placed_transcode_record(
     app: &AppUseCase,
     job: &PlacementRequest,
-    media_file_id: &str,
 ) -> Option<crate::transcoding::record::TranscodeRecord> {
     let job_id = job.job_id.as_str();
     match app.services.config.transcode_jobs.record(job_id).await {
@@ -588,7 +673,6 @@ async fn placed_transcode_record(
         Ok(Some(record)) => {
             tracing::warn!(
                 job_id,
-                media_file_id,
                 record_run = record.run,
                 run = job.run,
                 "a placed transcode's record is of another run; none is kept"
@@ -597,7 +681,7 @@ async fn placed_transcode_record(
         }
         Ok(None) => None,
         Err(error) => {
-            tracing::warn!(job_id, media_file_id, error = %error, "could not read a placed transcode's record");
+            tracing::warn!(job_id, error = %error, "could not read a placed transcode's record");
             None
         }
     }
@@ -672,7 +756,11 @@ async fn already_replaced_original(
     app: &AppUseCase,
     job: &PlacementRequest,
 ) -> Result<Option<PlacedTranscode>, PlacementFailure> {
-    let dest = transcode_destination(&stored_path_to_path_buf(&job.source_path), true);
+    let dest = transcode_destination(
+        &stored_path_to_path_buf(&job.source_path),
+        true,
+        &job.profile_id,
+    );
     let Some(row) = app
         .services
         .library
@@ -737,7 +825,7 @@ async fn already_kept_transcode(
 /// With the renamer on for the title's facet, give a kept transcode the name
 /// the renamer renders from its own facts, through the renamer, keeping the
 /// kept-transcode mark. A file the renamer does not name, or a rename that is
-/// refused or fails, leaves it at `<original stem>.enc.mkv`; it is placed
+/// refused or fails, leaves it at `<original stem>.<tag>.enc.mkv`; it is placed
 /// either way.
 async fn name_kept_transcode(
     app: &AppUseCase,
@@ -867,13 +955,20 @@ mod tests {
     #[test]
     fn a_kept_original_never_shares_its_transcodes_path() {
         let original = Path::new("/library/Synthetic Film (2001)/Synthetic Film (2001).mkv");
+        let archive = "3F2A9C1E-0000-4000-8000-000000000001";
+        let small = "7b10d4aa-0000-4000-8000-000000000002";
         assert_eq!(
-            transcode_destination(original, false),
-            Path::new("/library/Synthetic Film (2001)/Synthetic Film (2001).enc.mkv")
+            transcode_destination(original, false, archive),
+            Path::new("/library/Synthetic Film (2001)/Synthetic Film (2001).3f2a9c1e.enc.mkv")
         );
-        assert_eq!(transcode_destination(original, true), original);
+        // Two profiles' kept encodes of one file take different names.
+        assert_ne!(
+            transcode_destination(original, false, archive),
+            transcode_destination(original, false, small)
+        );
+        assert_eq!(transcode_destination(original, true, archive), original);
         assert_eq!(
-            transcode_destination(Path::new("/library/Synthetic/Episode.avi"), true),
+            transcode_destination(Path::new("/library/Synthetic/Episode.avi"), true, small),
             Path::new("/library/Synthetic/Episode.mkv")
         );
     }

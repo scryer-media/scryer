@@ -476,10 +476,35 @@ impl TranscodeJobMutations {
         ctx: &Context<'_>,
         #[graphql(desc = "The media file to encode.")] media_file_id: ID,
         #[graphql(desc = "The transcode profile to encode it with.")] profile_id: ID,
+        #[graphql(
+            desc = "Keep the original beside the transcode, or delete it once the transcode is verified and placed. When not given, the title's quality profile decides, and the original is kept when it names no choice."
+        )]
+        original: Option<crate::transcode_profiles::TranscodeOriginalValue>,
     ) -> GqlResult<TranscodeJobPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        app.queue_transcode_job(&actor, media_file_id.as_str(), profile_id.as_str())
+        app.queue_transcode_job_choosing(
+            &actor,
+            media_file_id.as_str(),
+            profile_id.as_str(),
+            original.map(Into::into),
+        )
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
+    }
+
+    /// Queue a failed or cancelled transcode job again as a new job: the
+    /// same media file, transcode profile and choice for the original.
+    /// Refused when the file is gone or changed since the job was queued.
+    async fn retry_transcode_job(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The failed or cancelled job to queue again.")] id: ID,
+    ) -> GqlResult<TranscodeJobPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.retry_transcode_job(&actor, id.as_str())
             .await
             .map(Into::into)
             .map_err(to_gql_error)

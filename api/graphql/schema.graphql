@@ -19671,6 +19671,12 @@ type MediaFileSourcePayload {
 	Source duration in seconds, or null when it had no analysis.
 	"""
 	durationSeconds: Int
+	"""
+	True when this is an encode kept beside its original and that
+	original is no longer among the title's files: it was upgraded,
+	replaced or deleted since the encode was made.
+	"""
+	originalReplaced: Boolean!
 }
 
 """
@@ -25488,7 +25494,22 @@ type MutationRoot {
 		"""
 		The transcode profile to encode it with.
 		"""
-		profileId: ID!
+		profileId: ID!,
+		"""
+		Keep the original beside the transcode, or delete it once the transcode is verified and placed. When not given, the title's quality profile decides, and the original is kept when it names no choice.
+		"""
+		original: TranscodeOriginalValue
+	): TranscodeJob!
+	"""
+	Queue a failed or cancelled transcode job again as a new job: the
+	same media file, transcode profile and choice for the original.
+	Refused when the file is gone or changed since the job was queued.
+	"""
+	retryTranscodeJob(
+		"""
+		The failed or cancelled job to queue again.
+		"""
+		id: ID!
 	): TranscodeJob!
 	"""
 	Cancel a transcode job. A queued job leaves the queue; a running one

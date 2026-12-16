@@ -1525,6 +1525,10 @@ async fn prepare_replacement_before_old_removal(
         // role in the same transaction, and a file placed beside the
         // existing one stays additional.
         role: crate::MediaFileRole::Additional,
+        // What a transcode was made from goes on the row as it is written,
+        // before the row takes a role or replaces a file, so no read of it
+        // judges an encode as a download.
+        produced_from: prepared.produced_from.clone(),
         ..Default::default()
     };
     let persistence = match file_result

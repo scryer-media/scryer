@@ -2481,6 +2481,66 @@ async fn a_job_whose_source_is_renamed_is_cancelled() {
     w.assert_running_ended().await;
 }
 
+/// Move `id`'s row to `path`, as a rename by Scryer does.
+async fn move_stored_file(f: &Fixture, id: &str, path: &str) {
+    for file in f.files.store.lock().await.iter_mut() {
+        if file.id == id {
+            file.file_path = path.to_string();
+        }
+    }
+}
+
+/// A rename or move by Scryer moves the job with the file: a queued job
+/// reads the new path, and a running pass is stopped and the job queued
+/// again for the new path, keeping its runs and not counted as a failure.
+#[tokio::test]
+async fn a_job_whose_source_scryer_renamed_follows_it() {
+    let w = source_watch().await;
+    let running = stored_file(&w.f, "file-a").await;
+    let queued = stored_file(&w.f, "file-c").await;
+    let running_to = "/synthetic-library/Synthetic Film (2024) - renamed.mkv";
+    let queued_to = "/synthetic-library/moved/file-c renamed.mkv";
+    move_stored_file(&w.f, &running.id, running_to).await;
+    move_stored_file(&w.f, &queued.id, queued_to).await;
+    w.watch(vec![
+        crate::library_rename::media_file_renamed_payload(
+            &synthetic_title(),
+            &[
+                crate::activity::NotificationMediaUpdate::deleted(running.file_path.clone()),
+                crate::activity::NotificationMediaUpdate::created(running_to),
+            ],
+            Vec::new(),
+        ),
+        crate::library_rename::media_file_renamed_payload(
+            &synthetic_title(),
+            &[
+                crate::activity::NotificationMediaUpdate::deleted(queued.file_path.clone()),
+                crate::activity::NotificationMediaUpdate::created(queued_to),
+            ],
+            Vec::new(),
+        ),
+    ])
+    .await;
+
+    let job = w.f.job(&w.running.id).await;
+    assert_eq!(job.state, TranscodeJobState::Queued);
+    assert_eq!(job.source_path, running_to);
+    assert_eq!(job.reason, None);
+    assert_eq!(job.failed_runs, 0);
+    assert!(
+        w.f.link
+            .stopped
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(_, job_id)| job_id == &w.running.id),
+        "the pass reading the old path is stopped"
+    );
+    let kept = w.f.job(&w.kept.id).await;
+    assert_eq!(kept.state, TranscodeJobState::Queued);
+    assert_eq!(kept.source_path, queued_to);
+}
+
 #[tokio::test]
 async fn a_rename_onto_a_path_ends_no_job_reading_that_path() {
     let w = source_watch().await;
@@ -7369,4 +7429,120 @@ async fn started_jobs_show_why_they_wait_on_a_disabled_instance_and_can_be_cance
     }
     let left = f.job(&jobs[2].id).await;
     assert_eq!(left.state, TranscodeJobState::Running, "left as it was");
+}
+
+/// A failed or cancelled job is queued again as a new job with the same
+/// file, profile, choice for the original and rule behind it. A job still
+/// open, a file that changed and a file that is gone are refused with
+/// their reasons.
+#[tokio::test]
+async fn an_ended_job_is_queued_again_with_its_own_choice() {
+    use crate::transcode_profiles::TranscodeOriginal;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("file-a").await;
+    let job = f
+        .app
+        .queue_transcode_job_from(
+            &file,
+            &profile,
+            crate::transcoding::jobs::TranscodeJobOrigin {
+                queued_by: None,
+                original: Some(TranscodeOriginal::Delete),
+                trigger: crate::JobTriggerSource::Rule,
+                trigger_ref_id: Some("rule-synthetic".to_string()),
+            },
+        )
+        .await
+        .expect("queued by a rule");
+    let open = f
+        .app
+        .retry_transcode_job(&f.admin, &job.id)
+        .await
+        .expect_err("an open job is not queued again");
+    assert_eq!(open.validation_reason(), Some(refusal::STATE_CONFLICT));
+
+    f.app
+        .cancel_transcode_job(&f.admin, &job.id)
+        .await
+        .expect("cancelled");
+    let again = f
+        .app
+        .retry_transcode_job(&f.admin, &job.id)
+        .await
+        .expect("queued again");
+    assert_ne!(again.id, job.id);
+    assert_eq!(again.state, TranscodeJobState::Queued);
+    assert_eq!(again.subject, job.subject);
+    assert_eq!(again.profile_id, job.profile_id);
+    assert_eq!(again.original, Some(TranscodeOriginal::Delete));
+    assert_eq!(again.started_by, Some(crate::JobTriggerSource::Rule));
+    assert_eq!(again.started_by_ref_id.as_deref(), Some("rule-synthetic"));
+    assert_eq!(again.queued_by.as_deref(), Some(f.admin.id.as_str()));
+
+    f.app
+        .cancel_transcode_job(&f.admin, &again.id)
+        .await
+        .expect("cancelled");
+    for file in f.files.store.lock().await.iter_mut() {
+        file.size_bytes += 1;
+    }
+    let changed = f
+        .app
+        .retry_transcode_job(&f.admin, &again.id)
+        .await
+        .expect_err("a changed file is not queued again");
+    assert_eq!(changed.validation_reason(), Some(refusal::SOURCE_CHANGED));
+
+    f.files.store.lock().await.clear();
+    let gone = f
+        .app
+        .retry_transcode_job(&f.admin, &again.id)
+        .await
+        .expect_err("a file that is gone is not queued again");
+    assert_eq!(gone.reason(), Some(refusal::MEDIA_FILE_NOT_FOUND));
+}
+
+/// A transcode whose destination holds another file is refused when it is
+/// queued, and fails before its first run when the file appears after;
+/// nothing is encoded and the other file stays.
+#[tokio::test]
+async fn a_taken_destination_is_refused_before_anything_is_encoded() {
+    use crate::transcode_profiles::TranscodeOriginal;
+    let f = fixture();
+    let library = Scratch::new("taken");
+    let source = library.0.join("Synthetic Taken.mkv");
+    std::fs::write(&source, vec![3u8; 4096]).unwrap();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    f.map_storage(&worker, &library.0.to_string_lossy(), "/mnt/synthetic")
+        .await;
+    let file = f.media_file_at("file-taken", &source).await;
+    let dest = crate::transcoding::jobs::transcode_destination(&source, false, &profile);
+    std::fs::write(&dest, b"another file").unwrap();
+
+    let refused = f
+        .app
+        .queue_transcode_job_choosing(&f.admin, &file, &profile, Some(TranscodeOriginal::Keep))
+        .await
+        .expect_err("refused at queue time");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(refusal::DESTINATION_TAKEN)
+    );
+
+    std::fs::remove_file(&dest).unwrap();
+    let job = f
+        .app
+        .queue_transcode_job_choosing(&f.admin, &file, &profile, Some(TranscodeOriginal::Keep))
+        .await
+        .expect("queued once the place is free");
+    std::fs::write(&dest, b"another file").unwrap();
+    f.pass().await;
+
+    assert!(f.started().is_empty(), "nothing was given to the worker");
+    let ended = f.job(&job.id).await;
+    assert_eq!(ended.state, TranscodeJobState::Failed);
+    assert_eq!(ended.reason.as_deref(), Some(refusal::DESTINATION_TAKEN));
+    assert_eq!(std::fs::read(&dest).unwrap(), b"another file");
 }

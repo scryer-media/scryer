@@ -2519,3 +2519,118 @@ async fn a_series_movie_pairs_with_a_movie_in_a_second_movie_library() {
         "the default library's movie is untouched"
     );
 }
+
+/// Record the film file `file_id` as a transcode Scryer placed, made from
+/// a synthetic original elsewhere in the series folder.
+async fn mark_as_transcode(fixture: &PairFixture, file_id: &str) -> String {
+    let media_files = &fixture.app.services.library.media_files;
+    let file = media_files
+        .get_media_file_by_id(file_id)
+        .await
+        .expect("read the film")
+        .expect("the film exists");
+    let original_path = fixture
+        .series_folder
+        .join("Specials/Quillwater.Crossing.original.mp4")
+        .to_string_lossy()
+        .into_owned();
+    let mut source = crate::MediaFileSource::external_encode_of(&file, chrono::Utc::now());
+    source.facts.kind = crate::MediaFileSourceKind::Transcode;
+    source.facts.file_path = original_path.clone();
+    assert!(
+        media_files
+            .record_media_file_source(&source)
+            .await
+            .expect("record the source")
+    );
+    original_path
+}
+
+/// A transcode that follows into a paired title with no file for the film
+/// gives that title's link the same source, so the link is judged by the
+/// file the encode was made from.
+#[tokio::test]
+async fn a_transcode_that_follows_into_an_empty_paired_title_carries_its_source() {
+    let fixture = PairFixture::new().await;
+    fixture.record_linked().await;
+    let (series_id, _series_path) = fixture
+        .seed_film(
+            true,
+            "Specials/Quillwater.Crossing.mkv",
+            b"one encode",
+            "1080p",
+        )
+        .await;
+    let original_path = mark_as_transcode(&fixture, &series_id).await;
+
+    crate::import_workflow::film_link::follow_film_file_into_paired_title(
+        &fixture.app,
+        &fixture.user,
+        "film-import",
+        &fixture.series,
+        &series_id,
+    )
+    .await;
+
+    let movie_files = fixture.files(&fixture.movie).await;
+    assert_eq!(movie_files.len(), 1, "{movie_files:?}");
+    let source = movie_files[0]
+        .source
+        .as_deref()
+        .expect("the link carries the source");
+    assert_eq!(source.kind, crate::MediaFileSourceKind::Transcode);
+    assert_eq!(source.file_path, original_path);
+    assert_eq!(
+        fixture.record().await.map(|record| record.state),
+        Some(FilmFileLinkState::Linked)
+    );
+}
+
+/// A transcode never replaces the paired title's own file: that title keeps
+/// it, and the pair is marked broken with the reason.
+#[tokio::test]
+async fn a_transcode_does_not_replace_the_paired_titles_own_file() {
+    let fixture = PairFixture::new().await;
+    fixture.record_linked().await;
+    let (old_movie_id, old_movie_path) = fixture
+        .seed_film(
+            false,
+            "Quillwater.Crossing.720p.mkv",
+            b"old movie copy",
+            "720p",
+        )
+        .await;
+    let (series_id, series_path) = fixture
+        .seed_film(
+            true,
+            "Specials/Quillwater.Crossing.1080p.mkv",
+            b"better encode",
+            "1080p",
+        )
+        .await;
+    mark_as_transcode(&fixture, &series_id).await;
+
+    crate::import_workflow::film_link::follow_film_file_into_paired_title(
+        &fixture.app,
+        &fixture.user,
+        "film-import",
+        &fixture.series,
+        &series_id,
+    )
+    .await;
+
+    let movie_files = fixture.files(&fixture.movie).await;
+    assert_eq!(movie_files.len(), 1, "{movie_files:?}");
+    assert_eq!(movie_files[0].id, old_movie_id);
+    assert_eq!(
+        std::fs::read(&old_movie_path).expect("the movie keeps its file"),
+        b"old movie copy"
+    );
+    assert_eq!(std::fs::read(&series_path).expect("read"), b"better encode");
+    let record = fixture.record().await.expect("the pair is recorded");
+    assert_eq!(record.state, FilmFileLinkState::Broken);
+    assert_eq!(
+        record.reason.as_deref(),
+        Some(reason::TRANSCODE_REPLACEMENT_HELD)
+    );
+}

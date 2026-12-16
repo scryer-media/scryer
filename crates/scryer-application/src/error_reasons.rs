@@ -7048,6 +7048,8 @@ pub mod film_link {
     pub const NOT_FOUND: &str = "FILM_LINK_NOT_FOUND";
     /// The film link stopped on an unexpected failure, such as a database error.
     pub const UNEXPECTED_FAILURE: &str = "FILM_LINK_UNEXPECTED_FAILURE";
+    /// A transcode Scryer placed does not replace the other title's own file, so that title kept it.
+    pub const TRANSCODE_REPLACEMENT_HELD: &str = "FILM_LINK_TRANSCODE_REPLACEMENT_HELD";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         NOT_SAME_FILM,
@@ -7072,6 +7074,7 @@ pub mod film_link {
         PERMISSION_DENIED,
         NOT_FOUND,
         UNEXPECTED_FAILURE,
+        TRANSCODE_REPLACEMENT_HELD,
     ];
 
     /// The other title of a pair a refusal or partial result is about.
