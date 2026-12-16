@@ -290,8 +290,10 @@ export function SettingsLifecycleRulesContainer({
 
   /// Every editor opening goes through here: a rule still made by the builder
   /// opens in it, anything else opens as Rego.
+  const editorSessionsRef = useRef(0);
   const startEditorSession = useCallback(
     (next: LifecycleRuleSetDraft, baseline: LifecycleRuleSetDraft) => {
+      editorSessionsRef.current += 1;
       setRuleSetDraft(next);
       setRuleSetDraftBaseline(baseline);
       setEditorSessionKey((key) => key + 1);
@@ -342,13 +344,23 @@ export function SettingsLifecycleRulesContainer({
     [client, setGlobalStatus, t],
   );
 
+  /// Open one rule in the editor once its detail loads. With
+  /// `unlessEditorChanged`, an editor session started while the detail loaded
+  /// wins and the rule does not open. Says whether the editor opened.
   const openEditEditor = useCallback(
-    async (record: LifecycleRuleSetRecord) => {
+    async (
+      record: LifecycleRuleSetRecord,
+      unlessEditorChanged = false,
+    ): Promise<boolean> => {
+      const sessionAtStart = editorSessionsRef.current;
       const [detail, schema] = await Promise.all([
         fetchRuleSetDetail(record.id),
         whenSchemaReady(),
       ]);
-      if (!detail) return;
+      if (!detail) return false;
+      if (unlessEditorChanged && editorSessionsRef.current !== sessionAtStart) {
+        return false;
+      }
       const next = lifecycleRuleDraftFromDetail(
         detail,
         lifecycleRuleBuilder(schema),
@@ -356,6 +368,7 @@ export function SettingsLifecycleRulesContainer({
       setEditingRuleSetId(record.id);
       startEditorSession(next, next);
       setIsEditorOpen(true);
+      return true;
     },
     [startEditorSession, fetchRuleSetDetail, whenSchemaReady],
   );
@@ -479,30 +492,41 @@ export function SettingsLifecycleRulesContainer({
     }
   }, [client, setGlobalStatus, t]);
 
-  // A link to one rule opens its editor once, after the first load of the
-  // list, and brings it into view. An id the list does not hold leaves the
-  // list as it is. The editor opens after its detail loads, so the scroll
-  // waits for it.
+  // A link to one rule opens its editor once the list has loaded, and brings
+  // it into view; each link is handled once and then leaves the address. An
+  // id the list does not hold leaves the list as it is. Unsaved edits in an
+  // open editor ask before the rule replaces them, and an editor the operator
+  // opens while the rule's detail loads keeps the page.
   const [openRuleSetId, clearOpenRuleSetId] = useOpenItemParam();
-  const openedFromAddressRef = useRef(false);
+  const handledOpenIdRef = useRef<string | null>(null);
   const scrollToEditorRef = useRef(false);
   useEffect(() => {
-    if (!openRuleSetId || !ruleSetsLoaded || openedFromAddressRef.current) {
+    if (!openRuleSetId) {
+      handledOpenIdRef.current = null;
       return;
     }
-    openedFromAddressRef.current = true;
+    if (!ruleSetsLoaded || handledOpenIdRef.current === openRuleSetId) return;
+    handledOpenIdRef.current = openRuleSetId;
+    clearOpenRuleSetId();
     const record = ruleSetRecords.find(
       (candidate) => candidate.id === openRuleSetId,
     );
-    if (record && section === "rules") {
-      scrollToEditorRef.current = true;
-      void openEditEditor(record);
+    if (!record || section !== "rules") return;
+    if (isEditorOpen && isDraftDirty) {
+      requestEditRuleSet(record);
+      return;
     }
-    clearOpenRuleSetId();
+    scrollToEditorRef.current = true;
+    void openEditEditor(record, true).then((opened) => {
+      if (!opened) scrollToEditorRef.current = false;
+    });
   }, [
     clearOpenRuleSetId,
+    isDraftDirty,
+    isEditorOpen,
     openEditEditor,
     openRuleSetId,
+    requestEditRuleSet,
     ruleSetRecords,
     ruleSetsLoaded,
     section,
@@ -513,7 +537,7 @@ export function SettingsLifecycleRulesContainer({
     document
       .getElementById("settings-lifecycle-rule-editor")
       ?.scrollIntoView({ block: "start" });
-  }, [isEditorOpen]);
+  }, [editorSessionKey, isEditorOpen]);
 
   // The import run belongs to the page rather than to its dialog, so closing
   // the dialog mid-run still refreshes the list when the run ends, and
