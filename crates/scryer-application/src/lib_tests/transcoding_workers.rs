@@ -203,6 +203,22 @@ async fn a_worker_scryer_starts_is_not_renamed_revoked_or_removed_as_an_enrolled
 }
 
 #[tokio::test]
+async fn scryer_s_own_worker_takes_the_key_it_presents_and_a_host_s_keeps_its_first() {
+    use crate::transcoding::started_workers::{StartedKeyPolicy, StartedWorkerSeat};
+    let f = fixture();
+    let local = crate::transcoding::local_worker::local_worker_seat(Default::default());
+    let host = StartedWorkerSeat::new("ssh:synthetic-host".to_string(), Default::default());
+    // The first start, then a start with the first-start token in hand.
+    for _ in 0..2 {
+        let started = f.app.started_worker_seat(&local).await.expect("its record");
+        assert_eq!(started.worker_id, "local");
+        assert_eq!(started.key_policy, StartedKeyPolicy::PresentedKey);
+        let started = f.app.started_worker_seat(&host).await.expect("its record");
+        assert_eq!(started.key_policy, StartedKeyPolicy::FirstKey);
+    }
+}
+
+#[tokio::test]
 async fn revoking_ends_connections_and_drops_the_token() {
     let f = fixture();
     let registered = f

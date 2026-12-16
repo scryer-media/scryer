@@ -399,7 +399,7 @@ impl LocalWorker {
 
 /// The seat of Scryer's own worker. Its record takes the key it presents:
 /// the key lives in the local worker's scratch folder, which can be lost.
-fn local_worker_seat(threads: ExecutorThreads) -> StartedWorkerSeat {
+pub(crate) fn local_worker_seat(threads: ExecutorThreads) -> StartedWorkerSeat {
     StartedWorkerSeat::new(LOCAL_EXECUTOR_ID.to_string(), threads)
         .with_key_policy(StartedKeyPolicy::PresentedKey)
 }

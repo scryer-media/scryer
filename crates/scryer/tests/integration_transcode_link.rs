@@ -9,6 +9,11 @@
 
 mod common;
 
+/// A real disc imported through Scryer's own worker; run by hand.
+#[cfg(unix)]
+#[path = "transcode_link/disc_e2e.rs"]
+mod disc_e2e;
+
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
