@@ -30037,13 +30037,7 @@ fn tree_bytes(root: &std::path::Path) -> std::collections::BTreeMap<PathBuf, Vec
 async fn copy_discs_with_the_quality_profile(fixture: &DispositionFixture) -> String {
     discs_with_the_quality_profile(
         fixture,
-        crate::transcode_profiles::TranscodeProfileDraft {
-            name: "Copy".to_string(),
-            encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
-            level: crate::transcode_profiles::TranscodeLevel::Intermediate,
-            video: None,
-            audio: None,
-        },
+        crate::transcode_profiles::tests::remux_draft("Copy"),
     )
     .await
 }
@@ -30731,10 +30725,12 @@ async fn a_dolby_vision_disc_whose_profile_encodes_av1_is_queued() {
         &fixture,
         TranscodeProfileDraft {
             name: "Encode".to_string(),
+            kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
             encoder: TranscodeEncoder::RemoteWorker,
-            level: TranscodeLevel::Simple,
+            level: Some(TranscodeLevel::Simple),
             video: Some(simple_video()),
             audio: Some(simple_audio()),
+            expert: None,
         },
     )
     .await;
@@ -30779,16 +30775,18 @@ async fn a_dolby_vision_disc_that_would_lose_its_layer_is_held() {
     };
     let draft = |video, audio| TranscodeProfileDraft {
         name: "Convert".to_string(),
+        kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
         encoder: TranscodeEncoder::RemoteWorker,
-        level: TranscodeLevel::Simple,
+        level: Some(TranscodeLevel::Simple),
         video,
         audio,
+        expert: None,
     };
     for (case, profile, unclear, why) in [
         (
             "video encoded to HEVC on a GPU",
             TranscodeProfileDraft {
-                level: TranscodeLevel::Intermediate,
+                level: Some(TranscodeLevel::Intermediate),
                 ..draft(
                     Some(TranscodeVideo {
                         format: TranscodeVideoFormat::Hevc,
@@ -30812,7 +30810,7 @@ async fn a_dolby_vision_disc_that_would_lose_its_layer_is_held() {
         ),
         (
             "a layer path over other clips",
-            draft(None, None),
+            crate::transcode_profiles::tests::remux_draft("Convert"),
             true,
             reason::DISC_DOLBY_VISION_UNCLEAR,
         ),

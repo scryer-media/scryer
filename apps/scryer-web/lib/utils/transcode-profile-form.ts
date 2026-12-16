@@ -87,23 +87,8 @@ export const RAV1E_TUNES: readonly Rav1eTune[] = ["PSYCHOVISUAL", "PSNR"];
  * transcode_profiles/not_carried_out.rs`, whose test reads this one.
  */
 export const TRANSCODE_SETTINGS_NOT_CARRIED_OUT = [
-  "video.resolution",
   "video.hdr",
-  "video.ffmpeg.tune",
-  "video.ffmpeg.pixelFormat",
-  "video.ffmpeg.toneMap",
-  "video.ffmpeg.scaler",
-  "video.ffmpeg.deinterlace",
-  "video.ffmpeg.encoderParams",
-  "video.ffmpeg.extraArgs",
   "audio.format",
-  "audio.ffmpeg.vbr",
-  "audio.ffmpeg.frameDuration",
-  "audio.ffmpeg.application",
-  "audio.ffmpeg.downmix",
-  "audio.ffmpeg.loudness",
-  "audio.ffmpeg.trackRule",
-  "audio.ffmpeg.extraArgs",
 ] as const;
 
 /** The video formats an encoder makes. */

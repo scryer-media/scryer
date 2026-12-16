@@ -4,8 +4,8 @@ use chrono::{TimeZone, Utc};
 use scryer_application::transcode_profiles::{
     Rav1eSettings, Rav1eTune, TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels,
     TranscodeAudioFormat, TranscodeAudioLanguages, TranscodeBitDepth, TranscodeEffort,
-    TranscodeHardware, TranscodeHdr, TranscodeLosslessAudio, TranscodeResolution, TranscodeVideo,
-    TranscodeVideoFormat, refusal,
+    TranscodeExpert, TranscodeHardware, TranscodeHdr, TranscodeLosslessAudio, TranscodeResolution,
+    TranscodeVideo, TranscodeVideoFormat, refusal,
 };
 use sqlx::sqlite::SqlitePoolOptions;
 
@@ -21,11 +21,7 @@ async fn store_with_pool() -> (TranscodeProfileStore, sqlx::SqlitePool) {
         .connect("sqlite::memory:")
         .await
         .expect("in-memory sqlite should open");
-    for statement in crate::release_migration::section("transcode_profiles")
-        .split(';')
-        .map(str::trim)
-        .filter(|statement| !statement.is_empty())
-    {
+    for statement in crate::release_migration::transcode_profile_statements() {
         sqlx::query(sqlx::AssertSqlSafe(statement.to_string()))
             .execute(&pool)
             .await
@@ -43,8 +39,9 @@ fn profile(id: &str, name: &str) -> TranscodeProfile {
     TranscodeProfile {
         id: id.to_string(),
         name: name.to_string(),
+        kind: TranscodeProfileKind::Encode,
         encoder: TranscodeEncoder::InScryer,
-        level: TranscodeLevel::Expert,
+        level: Some(TranscodeLevel::Expert),
         video: Some(TranscodeVideo {
             format: TranscodeVideoFormat::Av1,
             resolution: TranscodeResolution::P1080,
@@ -55,7 +52,6 @@ fn profile(id: &str, name: &str) -> TranscodeProfile {
             effort: TranscodeEffort::Normal,
             hardware: TranscodeHardware::PreferGpu,
             by_content: false,
-            ffmpeg: None,
             rav1e: Some(Rav1eSettings {
                 speed: Some(6),
                 tune: Some(Rav1eTune::Psychovisual),
@@ -70,8 +66,8 @@ fn profile(id: &str, name: &str) -> TranscodeProfile {
             channels: TranscodeAudioChannels::Stereo,
             lossless: TranscodeLosslessAudio::Keep,
             languages: TranscodeAudioLanguages::OriginalAndUser,
-            ffmpeg: None,
         }),
+        expert: None,
         revision: 1,
         created_at: at,
         updated_at: at,
@@ -99,9 +95,30 @@ async fn a_profile_round_trips_and_names_are_unique_ignoring_case() {
     let mut audio_only = profile("tp-2", "Audio only");
     audio_only.video = None;
     store.create(audio_only.clone()).await.expect("created");
+    let mut expert = profile("tp-4", "Expert");
+    expert.encoder = TranscodeEncoder::RemoteWorker;
+    expert.video = None;
+    expert.audio = None;
+    expert.expert = Some(TranscodeExpert {
+        video_arguments: Some("-c:v libsvtav1 -crf 28".to_string()),
+        audio_arguments: None,
+    });
+    store.create(expert.clone()).await.expect("created");
+    let mut remux = profile("tp-5", "Remux");
+    remux.kind = TranscodeProfileKind::Remux;
+    remux.encoder = TranscodeEncoder::RemoteWorker;
+    remux.level = None;
+    remux.video = None;
+    remux.audio = None;
+    store.create(remux.clone()).await.expect("created");
     assert_eq!(
         store.list().await.expect("listed"),
-        vec![archive.clone(), audio_only.clone()]
+        vec![
+            archive.clone(),
+            audio_only.clone(),
+            expert.clone(),
+            remux.clone()
+        ]
     );
 
     let error = store

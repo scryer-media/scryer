@@ -67,10 +67,12 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
             profile: scryer_application::transcoding::record::ProfileSnapshot {
                 profile_id: "profile-synthetic".to_string(),
                 name: "Synthetic".to_string(),
-                level: scryer_application::transcode_profiles::TranscodeLevel::Simple,
+                kind: scryer_application::transcode_profiles::TranscodeProfileKind::Remux,
+                level: None,
                 encoder: scryer_application::transcode_profiles::TranscodeEncoder::RemoteWorker,
                 video: None,
                 audio: None,
+                expert: None,
                 revision: 2,
             },
             source_format: PlannedSourceFormat::Matroska,

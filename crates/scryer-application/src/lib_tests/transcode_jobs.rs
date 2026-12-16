@@ -415,10 +415,12 @@ impl Fixture {
                 &self.admin,
                 TranscodeProfileDraft {
                     name: name.to_string(),
+                    kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
                     encoder: TranscodeEncoder::RemoteWorker,
-                    level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+                    level: Some(crate::transcode_profiles::TranscodeLevel::Intermediate),
                     video: Some(video),
                     audio: Some(audio),
+                    expert: None,
                 },
             )
             .await
@@ -6080,23 +6082,17 @@ async fn a_rule_batch_refuses_only_the_files_of_a_facet_turned_off() {
     assert!(outcome.already_open.is_empty());
 }
 
-/// A profile that copies every track leaves a Matroska file as it is: it
-/// gets no job, by hand or by a rule, so its original-file setting never
-/// acts on it. A file in another container is still remuxed.
+/// A Remux profile applies to discs only: a media file gets no job under
+/// it, by hand or by a rule, whatever its container, so its original-file
+/// setting never acts on it.
 #[tokio::test]
-async fn a_copy_profile_queues_nothing_for_a_matroska_file() {
+async fn a_remux_profile_queues_nothing_for_any_media_file() {
     let f = fixture();
     let profile = f
         .app
         .create_transcode_profile(
             &f.admin,
-            TranscodeProfileDraft {
-                name: "Copy".to_string(),
-                encoder: TranscodeEncoder::RemoteWorker,
-                level: crate::transcode_profiles::TranscodeLevel::Intermediate,
-                video: None,
-                audio: None,
-            },
+            crate::transcode_profiles::tests::remux_draft("Remux"),
         )
         .await
         .expect("profile created");
@@ -6110,15 +6106,17 @@ async fn a_copy_profile_queues_nothing_for_a_matroska_file() {
     }
     let writes = f.jobs.writes();
 
-    let refused = f
-        .app
-        .queue_transcode_job(&f.admin, &matroska, &profile.id)
-        .await
-        .expect_err("nothing to change");
-    assert_eq!(
-        refused.validation_reason(),
-        Some(crate::transcoding::jobs::refusal::NOTHING_TO_CHANGE)
-    );
+    for file in [&matroska, &mp4] {
+        let refused = f
+            .app
+            .queue_transcode_job(&f.admin, file, &profile.id)
+            .await
+            .expect_err("nothing to change");
+        assert_eq!(
+            refused.validation_reason(),
+            Some(crate::transcoding::jobs::refusal::NOTHING_TO_CHANGE)
+        );
+    }
     assert_eq!(f.jobs.writes(), writes, "nothing is written");
 
     let files: Vec<TitleMediaFile> = f.files.store.lock().await.clone();
@@ -6136,8 +6134,12 @@ async fn a_copy_profile_queues_nothing_for_a_matroska_file() {
         )
         .await
         .expect("queued");
-    assert_eq!(outcome.queued, vec![mp4.clone()]);
-    assert_eq!(outcome.unchanged, vec![matroska.clone()]);
+    assert!(outcome.queued.is_empty(), "{:?}", outcome.queued);
+    let mut unchanged = outcome.unchanged.clone();
+    unchanged.sort();
+    let mut expected = vec![matroska.clone(), mp4.clone()];
+    expected.sort();
+    assert_eq!(unchanged, expected);
     assert!(outcome.refused.is_empty(), "{:?}", outcome.refused);
     let open = f
         .app
@@ -6147,12 +6149,8 @@ async fn a_copy_profile_queues_nothing_for_a_matroska_file() {
         .list_open(10)
         .await
         .expect("open jobs");
-    assert_eq!(
-        open.iter()
-            .map(|job| job.subject.media_file_id())
-            .collect::<Vec<_>>(),
-        [Some(mp4.as_str())]
-    );
+    assert!(open.is_empty(), "no job is opened");
+    assert_eq!(f.jobs.writes(), writes, "nothing is written");
 }
 
 /// The queued jobs of a facet turned off end in one write, however many.
@@ -6487,14 +6485,16 @@ async fn disc_fixture_using(
     f.app.services.config.transcode_scratch_floor = 0;
     let copy_profile = |name: &str, audio| TranscodeProfileDraft {
         name: name.to_string(),
+        kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
         encoder: TranscodeEncoder::RemoteWorker,
-        level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+        level: Some(crate::transcode_profiles::TranscodeLevel::Intermediate),
         video: None,
         audio,
+        expert: None,
     };
     let draft = match profile {
         DiscProfile::Encodes => None,
-        DiscProfile::CopiesOnly => Some(copy_profile("Copy", None)),
+        DiscProfile::CopiesOnly => Some(crate::transcode_profiles::tests::remux_draft("Remux")),
         DiscProfile::ConvertsAudioOnly => {
             let mut audio = simple_audio();
             audio.quality_preset = None;
@@ -8074,10 +8074,12 @@ async fn a_disabled_instance_refuses_what_starts_or_sets_up_transcoding() {
     );
     let draft = || TranscodeProfileDraft {
         name: "Synthetic".to_string(),
+        kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
         encoder: TranscodeEncoder::RemoteWorker,
-        level: crate::transcode_profiles::TranscodeLevel::Simple,
+        level: Some(crate::transcode_profiles::TranscodeLevel::Simple),
         video: Some(simple_video()),
         audio: Some(simple_audio()),
+        expert: None,
     };
     assert_disabled(
         app.create_transcode_profile(admin, draft()).await,
@@ -8608,10 +8610,12 @@ async fn paused_with_pieces(
             &f.admin,
             TranscodeProfileDraft {
                 name: "Keep and add stereo".to_string(),
+                kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
                 encoder: TranscodeEncoder::RemoteWorker,
-                level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+                level: Some(crate::transcode_profiles::TranscodeLevel::Intermediate),
                 video: Some(video),
                 audio: Some(audio),
+                expert: None,
             },
         )
         .await

@@ -738,11 +738,7 @@ mod tests {
         for ddl in PROFILE_DDL {
             sqlx::query(*ddl).execute(&pool).await.expect("profile ddl");
         }
-        for statement in crate::release_migration::section("transcode_profiles")
-            .split(';')
-            .map(str::trim)
-            .filter(|statement| !statement.is_empty())
-        {
+        for statement in crate::release_migration::transcode_profile_statements() {
             sqlx::query(sqlx::AssertSqlSafe(statement.to_string()))
                 .execute(&pool)
                 .await
@@ -883,8 +879,8 @@ mod tests {
         let (store, pool) = fixture().await;
         seed_profiles(&pool).await;
         sqlx::query(
-            "INSERT INTO transcode_profiles (id, name, encoder, level, revision, created_at, updated_at)
-             VALUES ('tp-1', 'Fixture Encode', 'in_scryer', 'simple', 1,
+            "INSERT INTO transcode_profiles (id, name, kind, encoder, level, revision, created_at, updated_at)
+             VALUES ('tp-1', 'Fixture Encode', 'encode', 'in_scryer', 'simple', 1,
                      '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
         )
         .execute(&pool)

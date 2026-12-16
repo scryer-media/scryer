@@ -6529,10 +6529,12 @@ mod tests {
             profile: ProfileSnapshot {
                 profile_id: "profile-synthetic".into(),
                 name: "Synthetic".into(),
-                level: scryer_application::transcode_profiles::TranscodeLevel::Simple,
+                kind: scryer_application::transcode_profiles::TranscodeProfileKind::Remux,
+                level: None,
                 encoder: scryer_application::transcode_profiles::TranscodeEncoder::RemoteWorker,
                 video: None,
                 audio: None,
+                expert: None,
                 revision: 1,
             },
             choices: RecordChoices::default(),

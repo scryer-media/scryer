@@ -93,7 +93,7 @@ pub(crate) struct RuleTranscodeQueueing {
     pub(crate) already_open: Vec<String>,
     /// Files the profile cannot plan for, with the refusal code.
     pub(crate) refused: Vec<(String, &'static str)>,
-    /// Files the profile would leave as they are ([`plan::changes_nothing`]):
+    /// Files the profile leaves as they are ([`plan::changes_nothing`]):
     /// no job, as for a file the profile already produced.
     pub(crate) unchanged: Vec<String>,
 }
@@ -1753,10 +1753,10 @@ impl AppUseCase {
                 .await?;
         }
         let content = signals.as_ref().map(classify_title);
-        if plan::changes_nothing(&profile, &file.analysis_details) {
+        if plan::changes_nothing(&profile) {
             return Err(AppError::validation_refused(
                 refusal::NOTHING_TO_CHANGE,
-                "The profile copies every track and the media file is already Matroska, so a transcode would change nothing.",
+                "A Remux profile copies Blu-ray discs only; it leaves a media file as it is.",
             ));
         }
         // A file made from another is planned with what its source had, so a
@@ -2296,7 +2296,7 @@ impl AppUseCase {
                 ));
                 continue;
             }
-            if plan::changes_nothing(profile, &file.analysis_details) {
+            if plan::changes_nothing(profile) {
                 outcome.unchanged.push(file.id.clone());
                 continue;
             }
@@ -5844,7 +5844,8 @@ impl AppUseCase {
             }
             Err(error) => return Err(error),
         };
-        if profile.video.is_none() && profile.audio.is_none() {
+        // A Remux profile's job is the copy alone.
+        if profile.is_remux() {
             return self.place_transcode_job(job_id, PlacementMode::Place).await;
         }
         // The import holds a Dolby Vision title whose profile copies its

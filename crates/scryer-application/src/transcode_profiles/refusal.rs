@@ -45,20 +45,39 @@ pub const QUALITY_PROFILE_NOT_SAVED: &str = "TRANSCODE_PROFILE_QUALITY_PROFILE_N
 /// A transcode profile was named for a quality profile without choosing
 /// whether the original is kept or deleted. There is no default.
 pub const ORIGINAL_NOT_CHOSEN: &str = "TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN";
-/// A rate-control buffer was given without a maximum bit rate for it to
-/// serve.
-pub const BUFFER_WITHOUT_RATE_CAP: &str = "TRANSCODE_PROFILE_BUFFER_WITHOUT_RATE_CAP";
-/// The profile's encoder cannot keep the maximum bit rate, or its buffer,
-/// as the profile sets them.
-pub const RATE_CAP_NOT_HONOURED: &str = "TRANSCODE_PROFILE_RATE_CAP_NOT_HONOURED";
 /// The profile names an encoder that runs on Scryer's own hardware, and
 /// this host is too small to transcode on: its transcodes run remotely.
 pub const ENCODER_NOT_AVAILABLE_ON_HOST: &str = "TRANSCODE_PROFILE_ENCODER_NOT_AVAILABLE_ON_HOST";
 /// A setting holds a value no transcode carries out yet
 /// ([`super::not_carried_out`]); the setting travels as the `field` fact.
 pub const SETTING_NOT_CARRIED_OUT: &str = "TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT";
+/// A setting was given that the profile's kind does not take: a Remux
+/// profile takes no level, video, audio or Expert arguments.
+pub const SETTING_NOT_FOR_KIND: &str = "TRANSCODE_PROFILE_SETTING_NOT_FOR_KIND";
+/// An Encode profile converts nothing: it copies the video and every audio
+/// track, or at Expert gives no arguments for either.
+pub const NOTHING_TO_ENCODE: &str = "TRANSCODE_PROFILE_NOTHING_TO_ENCODE";
+/// An Expert argument text is longer than one may be.
+pub const ARGUMENTS_TOO_LONG: &str = "TRANSCODE_PROFILE_ARGUMENTS_TOO_LONG";
+/// An Expert argument text leaves a quote unclosed, or ends in a lone
+/// backslash.
+pub const ARGUMENTS_UNCLOSED_QUOTE: &str = "TRANSCODE_PROFILE_ARGUMENTS_UNCLOSED_QUOTE";
+/// An Expert argument text holds a control character other than
+/// whitespace.
+pub const ARGUMENTS_INVALID_CHARACTER: &str = "TRANSCODE_PROFILE_ARGUMENTS_INVALID_CHARACTER";
+/// An Expert argument text names a second input (`-i`).
+pub const ARGUMENTS_SECOND_INPUT: &str = "TRANSCODE_PROFILE_ARGUMENTS_SECOND_INPUT";
+/// An Expert argument text names an output: an argument that is neither an
+/// option nor an option's value.
+pub const ARGUMENTS_OUTPUT_PATH: &str = "TRANSCODE_PROFILE_ARGUMENTS_OUTPUT_PATH";
+/// An Expert argument text chooses the container (`-f`).
+pub const ARGUMENTS_CONTAINER_OVERRIDE: &str = "TRANSCODE_PROFILE_ARGUMENTS_CONTAINER_OVERRIDE";
 
 /// Every reason owned by transcode profiles.
+/// The actor may not write Expert ffmpeg arguments: that takes the system
+/// settings permission as well as the catalog settings one.
+pub const EXPERT_NOT_PERMITTED: &str = "TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED";
+
 pub const ALL: &[&str] = &[
     NAME_REQUIRED,
     NAME_TOO_LONG,
@@ -76,19 +95,27 @@ pub const ALL: &[&str] = &[
     QUALITY_PROFILE_NOT_FOUND,
     QUALITY_PROFILE_NOT_SAVED,
     ORIGINAL_NOT_CHOSEN,
-    BUFFER_WITHOUT_RATE_CAP,
-    RATE_CAP_NOT_HONOURED,
     ENCODER_NOT_AVAILABLE_ON_HOST,
     SETTING_NOT_CARRIED_OUT,
+    SETTING_NOT_FOR_KIND,
+    NOTHING_TO_ENCODE,
+    ARGUMENTS_TOO_LONG,
+    ARGUMENTS_UNCLOSED_QUOTE,
+    ARGUMENTS_INVALID_CHARACTER,
+    ARGUMENTS_SECOND_INPUT,
+    ARGUMENTS_OUTPUT_PATH,
+    ARGUMENTS_CONTAINER_OVERRIDE,
 ];
 
 /// The setting a refusal is about, as its path in the profile input.
 pub const FIELD_FACT: &str = "field";
 /// The number of quality profiles that still use a transcode profile.
 pub const QUALITY_PROFILE_COUNT_FACT: &str = "qualityProfileCount";
+/// The Expert argument a refusal of argument text was made at, as split.
+pub const ARGUMENT_FACT: &str = "argument";
 
 /// Every refusal fact key this area publishes.
-pub const ALL_FACTS: &[&str] = &[FIELD_FACT, QUALITY_PROFILE_COUNT_FACT];
+pub const ALL_FACTS: &[&str] = &[FIELD_FACT, QUALITY_PROFILE_COUNT_FACT, ARGUMENT_FACT];
 
 #[cfg(test)]
 mod tests {

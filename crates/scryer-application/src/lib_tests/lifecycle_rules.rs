@@ -2058,3 +2058,67 @@ async fn a_move_target_that_does_not_exist_is_refused_with_its_position() {
     .await
     .expect("a scope of the target's kind is accepted");
 }
+
+#[tokio::test]
+async fn a_transcode_profile_is_used_by_the_rules_whose_revision_in_force_names_it() {
+    let LifecycleFixture {
+        app, user, rules, ..
+    } = lifecycle_app();
+    let archive = app
+        .create_transcode_profile(
+            &user,
+            crate::transcode_profiles::tests::simple_draft("Archive"),
+        )
+        .await
+        .expect("profile created");
+    let other = app
+        .create_transcode_profile(
+            &user,
+            crate::transcode_profiles::tests::simple_draft("Other"),
+        )
+        .await
+        .expect("profile created");
+    let detail = app
+        .create_lifecycle_rule_set(&user, draft(MONITORED_SOURCE))
+        .await
+        .expect("create rule set");
+    let mut actions = crate::lifecycle_rules::declared_actions::LifecycleDeclaredActions::none();
+    actions.transcode_profiles = vec![
+        "Archive".to_string(),
+        "Archive".to_string(),
+        "Not a profile".to_string(),
+    ];
+    rules
+        .replace_revision_in_place(LifecycleRuleRevision {
+            declared_actions_json: serde_json::to_string(&actions).expect("encode actions"),
+            ..detail.revision.clone()
+        })
+        .await;
+
+    let usage = app
+        .transcode_profile_usage(&user, &[archive.clone(), other.clone()])
+        .await
+        .expect("usage");
+    assert_eq!(
+        usage[&archive.id].rules,
+        vec![crate::transcode_profiles::TranscodeProfileUser {
+            id: detail.rule_set.id.clone(),
+            name: "Stale movies".to_string(),
+        }]
+    );
+    assert!(usage[&archive.id].quality_profiles.is_empty());
+    assert_eq!(
+        usage[&other.id],
+        crate::transcode_profiles::TranscodeProfileUsage::default()
+    );
+
+    // Rules are listed only to someone who may see them.
+    let mut catalog_only = user.clone();
+    catalog_only.authorization.app =
+        AppPermissionMask::from_permissions([AppPermission::ManageCatalogSettings]);
+    let usage = app
+        .transcode_profile_usage(&catalog_only, &[archive.clone()])
+        .await
+        .expect("usage");
+    assert!(usage[&archive.id].rules.is_empty());
+}
