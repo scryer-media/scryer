@@ -16,8 +16,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use resvg::{tiny_skia, usvg};
 use scryer_application::overlays::{
-    MAX_PUSH_SIZE_STEPS, PUSH_SIZE_STEP_PERCENT, PosterOverlayRendered, PosterOverlayVariant,
-    PushComposeSource, PushImageFormat, PushPixels, PushShape, fit_within, output_digest_of_pixels,
+    MAX_PUSH_SIZE_STEPS, OverlayTemplateShape, PUSH_SIZE_STEP_PERCENT, PosterOverlayRendered,
+    PosterOverlayVariant, PushComposeSource, PushImageFormat, PushPixels, PushShape, fit_within,
+    output_digest_of_pixels,
 };
 use scryer_application::{AppError, AppResult, TitleImageVariantSpec};
 
@@ -692,6 +693,34 @@ impl OverlayRenderer {
             None => placeholder_poster()?,
         };
         let mut canvas = Canvas::from_image(base)?;
+        self.draw(&mut canvas.pixmap, template_svg, countdown_svg, values)?;
+        encode_preview(canvas.into_image()?.view())
+    }
+}
+
+/// List thumbnails are drawn at this size: about twice what the list
+/// shows, so they stay sharp on a high-density screen.
+pub const POSTER_THUMBNAIL_WIDTH: u32 = 80;
+pub const POSTER_THUMBNAIL_HEIGHT: u32 = 120;
+pub const EPISODE_THUMBNAIL_WIDTH: u32 = 192;
+pub const EPISODE_THUMBNAIL_HEIGHT: u32 = 108;
+
+impl OverlayRenderer {
+    /// A saved template drawn small on the neutral placeholder for the
+    /// template lists, as a lossy WebP with no marker; never stored.
+    pub fn render_thumbnail(
+        &self,
+        template_svg: &str,
+        countdown_svg: &str,
+        values: &BTreeMap<&'static str, String>,
+        shape: OverlayTemplateShape,
+    ) -> AppResult<Vec<u8>> {
+        template::validate(template_svg)?;
+        let (width, height) = match shape {
+            OverlayTemplateShape::Poster => (POSTER_THUMBNAIL_WIDTH, POSTER_THUMBNAIL_HEIGHT),
+            OverlayTemplateShape::Episode => (EPISODE_THUMBNAIL_WIDTH, EPISODE_THUMBNAIL_HEIGHT),
+        };
+        let mut canvas = Canvas::from_image(placeholder(width, height)?)?;
         self.draw(&mut canvas.pixmap, template_svg, countdown_svg, values)?;
         encode_preview(canvas.into_image()?.view())
     }

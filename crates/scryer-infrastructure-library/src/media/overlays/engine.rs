@@ -54,7 +54,8 @@ use scryer_application::overlays::{
     CollectionPosterRequest, ItemArtworkKind, ItemBadgeRenderRequest, MAX_COLLECTION_LOGO_BYTES,
     OverlayFields, OverlayTemplateShape, PosterCountdownStyle, PosterOverlayEngine,
     PosterOverlayPreviewRequest, PosterOverlayRenderRequest, PosterOverlayRendered,
-    PosterOverlayVariant, PushComposeRequest, PushImageFormat, PushPixels, StoredOriginal,
+    PosterOverlayThumbnailRequest, PosterOverlayVariant, PushComposeRequest, PushImageFormat,
+    PushPixels, StoredOriginal,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -583,6 +584,32 @@ impl PosterOverlayEngine for OverlayEngine {
     async fn render_preview_still(&self, still: Vec<u8>) -> AppResult<Vec<u8>> {
         self.on_request("episode preview still", move |renderer| {
             renderer.render_episode_preview_still(&still)
+        })
+        .await
+    }
+
+    async fn render_thumbnails(
+        &self,
+        templates: Vec<PosterOverlayThumbnailRequest>,
+        poster_countdown: Arc<str>,
+    ) -> AppResult<Vec<AppResult<Vec<u8>>>> {
+        let landscape = self.landscape_countdown_template();
+        self.on_request("overlay thumbnails", move |renderer| {
+            Ok(templates
+                .iter()
+                .map(|template| {
+                    let countdown: &str = match template.shape {
+                        OverlayTemplateShape::Poster => &poster_countdown,
+                        OverlayTemplateShape::Episode => landscape,
+                    };
+                    renderer.render_thumbnail(
+                        &template.template_svg,
+                        countdown,
+                        &template.values,
+                        template.shape,
+                    )
+                })
+                .collect())
         })
         .await
     }

@@ -14244,7 +14244,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "깃발",
   "settings.overlays.countdownStyle.bookmark": "책갈피",
   "settings.overlays.countdownStyle.badge": "배지",
-  "settings.overlays.newCountdownTemplate": "새 카운트다운 템플릿",
+  "settings.overlays.customizeCountdown": "사용자 지정",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "해당 카운트다운 템플릿이 더 이상 없습니다. 다른 템플릿을 선택하세요.",
   "settings.overlays.renderingTitle": "그리기",

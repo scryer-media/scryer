@@ -14673,7 +14673,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Vlag",
   "settings.overlays.countdownStyle.bookmark": "Bladwijzer",
   "settings.overlays.countdownStyle.badge": "Badge",
-  "settings.overlays.newCountdownTemplate": "Nieuwe aftel-template",
+  "settings.overlays.customizeCountdown": "Aanpassen",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Die aftel-template bestaat niet meer. Kies een andere.",
   "settings.overlays.renderingTitle": "Weergave",

@@ -13115,7 +13115,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "旗帜",
   "settings.overlays.countdownStyle.bookmark": "书签",
   "settings.overlays.countdownStyle.badge": "徽章",
-  "settings.overlays.newCountdownTemplate": "新建倒计时模板",
+  "settings.overlays.customizeCountdown": "自定义",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "该倒计时模板已不存在。请选择其他模板。",
   "settings.overlays.renderingTitle": "绘制",

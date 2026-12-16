@@ -8575,7 +8575,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flaga",
   "settings.overlays.countdownStyle.bookmark": "Zakładka",
   "settings.overlays.countdownStyle.badge": "Znaczek",
-  "settings.overlays.newCountdownTemplate": "Nowy szablon odliczania",
+  "settings.overlays.customizeCountdown": "Dostosuj",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Ten szablon odliczania już nie istnieje. Wybierz inny.",
   "settings.overlays.renderingTitle": "Renderowanie",

@@ -8672,7 +8672,7 @@ const el: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Σημαία",
   "settings.overlays.countdownStyle.bookmark": "Σελιδοδείκτης",
   "settings.overlays.countdownStyle.badge": "Σήμα",
-  "settings.overlays.newCountdownTemplate": "Νέο πρότυπο αντίστροφης μέτρησης",
+  "settings.overlays.customizeCountdown": "Προσαρμογή",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Αυτό το πρότυπο αντίστροφης μέτρησης δεν υπάρχει πλέον. Επιλέξτε άλλο.",
   "settings.overlays.renderingTitle": "Απόδοση",

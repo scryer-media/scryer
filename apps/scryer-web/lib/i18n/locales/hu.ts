@@ -8525,7 +8525,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Zászló",
   "settings.overlays.countdownStyle.bookmark": "Könyvjelző",
   "settings.overlays.countdownStyle.badge": "Jelvény",
-  "settings.overlays.newCountdownTemplate": "Új visszaszámlálási sablon",
+  "settings.overlays.customizeCountdown": "Testreszabás",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Ez a visszaszámlálási sablon már nem létezik. Válasszon másikat.",
   "settings.overlays.renderingTitle": "Renderelés",

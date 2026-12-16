@@ -8515,7 +8515,7 @@ const sv: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flagga",
   "settings.overlays.countdownStyle.bookmark": "Bokmärke",
   "settings.overlays.countdownStyle.badge": "Märke",
-  "settings.overlays.newCountdownTemplate": "Ny nedräkningsmall",
+  "settings.overlays.customizeCountdown": "Anpassa",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Den nedräkningsmallen finns inte längre. Välj en annan.",
   "settings.overlays.renderingTitle": "Rendering",

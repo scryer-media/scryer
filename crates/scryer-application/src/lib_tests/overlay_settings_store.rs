@@ -942,6 +942,14 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
         unimplemented!("nothing is drawn in this test")
     }
 
+    async fn render_thumbnails(
+        &self,
+        _templates: Vec<PosterOverlayThumbnailRequest>,
+        _poster_countdown: std::sync::Arc<str>,
+    ) -> AppResult<Vec<AppResult<Vec<u8>>>> {
+        unimplemented!("nothing is drawn in this test")
+    }
+
     async fn store_collection_logo(
         &self,
         _subscription_id: &str,

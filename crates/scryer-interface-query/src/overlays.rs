@@ -13,9 +13,9 @@ use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::{
     OverlayDiskEstimatePayload, OverlayEpisodeMastersPayload, OverlayLimitsPayload,
     OverlayOverviewPayload, OverlayPassPayload, OverlayTemplatePayload,
-    OverlayTemplatePreviewPayload, OverlayTemplateValidationPayload, PlexCollectionListPayload,
-    PlexCollectionPosterInput, PlexCollectionPosterPreviewPayload, PosterPushTargetPayload,
-    PreviewOverlayTemplateInput,
+    OverlayTemplatePreviewPayload, OverlayTemplateThumbnailPayload, OverlayTemplateThumbnailsInput,
+    OverlayTemplateValidationPayload, PlexCollectionListPayload, PlexCollectionPosterInput,
+    PlexCollectionPosterPreviewPayload, PosterPushTargetPayload, PreviewOverlayTemplateInput,
 };
 
 /// A refusal shown inside a payload: its sentence and its reason code.
@@ -218,6 +218,46 @@ impl OverlayQueries {
                 None => Err(to_gql_error(error)),
             },
         }
+    }
+
+    /// Every saved template drawn small on a neutral background with the
+    /// sample values, for the template lists. Nothing is saved. Requires
+    /// catalog or library settings access.
+    async fn overlay_template_thumbnails(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The sample values to draw with.", default)]
+        input: OverlayTemplateThumbnailsInput,
+    ) -> GqlResult<Vec<OverlayTemplateThumbnailPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let thumbnails = app
+            .poster_overlay_template_thumbnails(&actor, &input.sample())
+            .await
+            .map_err(to_gql_error)?;
+        thumbnails
+            .into_iter()
+            .map(|thumbnail| {
+                let (image, error, error_reason) = match thumbnail.image {
+                    Ok(webp) => (
+                        Some(format!("data:image/webp;base64,{}", BASE64.encode(&webp))),
+                        None,
+                        None,
+                    ),
+                    Err(error) => match refusal(&error) {
+                        Some((message, reason)) => (None, Some(message), reason),
+                        None => return Err(to_gql_error(error)),
+                    },
+                };
+                Ok(OverlayTemplateThumbnailPayload {
+                    template_id: ID(thumbnail.template_id),
+                    content_hash: thumbnail.content_hash,
+                    image,
+                    error,
+                    error_reason,
+                })
+            })
+            .collect()
     }
 
     /// Check a template against the format without saving it.

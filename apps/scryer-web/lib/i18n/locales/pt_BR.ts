@@ -14781,8 +14781,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Bandeira",
   "settings.overlays.countdownStyle.bookmark": "Marcador",
   "settings.overlays.countdownStyle.badge": "Selo",
-  "settings.overlays.newCountdownTemplate":
-    "Novo modelo de contagem regressiva",
+  "settings.overlays.customizeCountdown": "Personalizar",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Esse modelo de contagem regressiva não existe mais. Escolha outro.",
   "settings.overlays.renderingTitle": "Desenho",

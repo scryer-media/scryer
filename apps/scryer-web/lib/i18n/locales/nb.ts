@@ -8508,7 +8508,7 @@ const nb: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flagg",
   "settings.overlays.countdownStyle.bookmark": "Bokmerke",
   "settings.overlays.countdownStyle.badge": "Merke",
-  "settings.overlays.newCountdownTemplate": "Ny mal for nedtelling",
+  "settings.overlays.customizeCountdown": "Tilpass",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Den nedtellingsmalen finnes ikke lenger. Velg en annen.",
   "settings.overlays.renderingTitle": "Gjengivelse",
