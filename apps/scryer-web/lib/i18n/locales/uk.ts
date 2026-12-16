@@ -8765,8 +8765,6 @@ const uk: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Зменшити до розміру",
   "settings.overlays.textFitWrap": "Перенос, рядків щонайбільше: {{lines}}",
   "settings.overlays.formatLogos": "Показувати логотипи форматів",
-  "settings.overlays.formatLogosHelp":
-    "Малює Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD та IMAX їхніми логотипами за розміром тексту. Інші значення залишаються текстом.",
   "settings.overlays.badgeKindCodec": "Відеокодек",
   "settings.overlays.badgeKindSource": "Джерело",
   "settings.overlays.badgeKindCountdown": "Зворотний відлік до видалення",
@@ -8777,8 +8775,6 @@ const uk: LocaleDictionary = {
   "settings.overlays.countdownInDays.few": "Вилучається через {{count}} дні",
   "settings.overlays.countdownInDays.many": "Вилучається через {{count}} днів",
   "settings.overlays.previewOn": "Попередній перегляд на постері з",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Положення й розміри задаються на сітці {{width}} x {{height}}, що масштабується до кожного зображення епізоду. Перетягніть значок у попередньому перегляді, щоб перемістити його.",
   "settings.overlays.previewOnEpisodes": "Попередній перегляд на епізоді з",
   "settings.overlays.previewEpisodePlaceholder":
     "Показано на заповнювачі. Жодного зображення епізоду з вашої бібліотеки ще не збережено.",
@@ -8832,8 +8828,6 @@ const uk: LocaleDictionary = {
   "settings.overlays.alignLeft": "Ліворуч",
   "settings.overlays.alignCenter": "По центру",
   "settings.overlays.alignRight": "Праворуч",
-  "settings.overlays.coordinatesHelp":
-    "Положення й розміри задаються на сітці {{width}} x {{height}}, що масштабується до кожного постера. Перетягніть значок у попередньому перегляді, щоб перемістити його.",
   "settings.overlays.editAsSvg": "Редагувати як SVG",
   "settings.overlays.unsupportedTemplate":
     "Цей шаблон використовує SVG, який візуальний редактор не може показати, тож його можна редагувати лише як SVG нижче.",
@@ -8849,6 +8843,8 @@ const uk: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Значення для перегляду",
   "settings.overlays.sampleChannels": "Канали",
   "settings.overlays.sampleNone": "Немає",
+  "settings.overlays.sampleShowCountdown":
+    "Показати зворотний відлік до видалення",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "Шаблон дійсний.",
   "settings.overlays.deleteTemplateTitle": "Видалити шаблон?",

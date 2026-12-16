@@ -14510,8 +14510,6 @@ const ko: LocaleDictionary = {
   "settings.overlays.textFitShrink": "맞도록 축소",
   "settings.overlays.textFitWrap": "최대 {{lines}}줄로 줄바꿈",
   "settings.overlays.formatLogos": "형식 로고 표시",
-  "settings.overlays.formatLogosHelp":
-    "Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD, IMAX를 텍스트 크기의 로고로 그립니다. 다른 값은 텍스트로 남습니다.",
   "settings.overlays.badgeKindCodec": "비디오 코덱",
   "settings.overlays.badgeKindSource": "소스",
   "settings.overlays.badgeKindCountdown": "삭제 카운트다운",
@@ -14519,8 +14517,6 @@ const ko: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "내일 삭제",
   "settings.overlays.countdownInDays": "{{count}}일 후 삭제",
   "settings.overlays.previewOn": "미리 볼 포스터",
-  "settings.overlays.episodeCoordinatesHelp":
-    "위치와 크기는 각 에피소드 이미지에 맞게 조정되는 {{width}} x {{height}} 격자 기준입니다. 미리 보기에서 배지를 끌어 옮길 수 있습니다.",
   "settings.overlays.previewOnEpisodes": "미리 볼 에피소드",
   "settings.overlays.previewEpisodePlaceholder":
     "자리 표시자에 표시합니다. 라이브러리의 에피소드 이미지가 아직 저장되지 않았습니다.",
@@ -14574,8 +14570,6 @@ const ko: LocaleDictionary = {
   "settings.overlays.alignLeft": "왼쪽",
   "settings.overlays.alignCenter": "가운데",
   "settings.overlays.alignRight": "오른쪽",
-  "settings.overlays.coordinatesHelp":
-    "위치와 크기는 각 포스터에 맞게 크기가 조정되는 {{width}} x {{height}} 격자 기준입니다. 미리 보기에서 배지를 끌어 옮길 수 있습니다.",
   "settings.overlays.editAsSvg": "SVG로 편집",
   "settings.overlays.unsupportedTemplate":
     "이 템플릿은 시각적 편집기가 표시할 수 없는 SVG를 사용하므로 아래에서 SVG로만 편집할 수 있습니다.",
@@ -14589,6 +14583,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.sampleTitle": "미리 보기 값",
   "settings.overlays.sampleChannels": "채널",
   "settings.overlays.sampleNone": "없음",
+  "settings.overlays.sampleShowCountdown": "삭제 카운트다운 표시",
   "settings.overlays.sampleEditionDefault": "감독판",
   "settings.overlays.templateValid": "템플릿이 유효합니다.",
   "settings.overlays.deleteTemplateTitle": "템플릿을 삭제할까요?",

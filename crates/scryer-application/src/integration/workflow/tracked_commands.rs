@@ -2067,15 +2067,25 @@ async fn await_snapshot_servicing_commands<T>(
     collection: impl std::future::Future<Output = T>,
 ) -> Option<T> {
     tokio::pin!(collection);
+    let mut collected = None;
     loop {
+        if let Some(result) = collected.take() {
+            return Some(result);
+        }
         tokio::select! {
             biased;
             _ = token.cancelled() => return None,
             command = command_rx.recv(), if *commands_open => {
                 match command {
-                    Some(command) => handle_tracked_download_command(
-                        app, actor, &mut runtime.tracker, &mut runtime.tracked_work_in_flight,
-                        result_tx, command,
+                    // A command writes; the collection stays polled
+                    // meanwhile, so a write of its own never waits on it.
+                    Some(command) => crate::helpers::while_polling(
+                        handle_tracked_download_command(
+                            app, actor, &mut runtime.tracker, &mut runtime.tracked_work_in_flight,
+                            result_tx, command,
+                        ),
+                        collection.as_mut(),
+                        &mut collected,
                     ).await,
                     None => *commands_open = false,
                 }

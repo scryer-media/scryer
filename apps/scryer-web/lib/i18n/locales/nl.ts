@@ -14944,8 +14944,6 @@ const nl: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Verkleinen tot het past",
   "settings.overlays.textFitWrap": "Afbreken, tot {{lines}} regels",
   "settings.overlays.formatLogos": "Formaatlogo’s tonen",
-  "settings.overlays.formatLogosHelp":
-    "Tekent Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD en IMAX als hun logo’s, op tekstgrootte. Andere waarden blijven tekst.",
   "settings.overlays.badgeKindCodec": "Videocodec",
   "settings.overlays.badgeKindSource": "Bron",
   "settings.overlays.badgeKindCountdown": "Aftelling tot verwijdering",
@@ -14953,8 +14951,6 @@ const nl: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Vertrekt morgen",
   "settings.overlays.countdownInDays": "Vertrekt over {{count}} dagen",
   "settings.overlays.previewOn": "Voorbeeld op een poster uit",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Posities en formaten liggen op een raster van {{width}} x {{height}} dat met elke afleveringsafbeelding meeschaalt. Sleep een badge in het voorbeeld om hem te verplaatsen.",
   "settings.overlays.previewOnEpisodes": "Voorbeeld op een aflevering uit",
   "settings.overlays.previewEpisodePlaceholder":
     "Getoond op een tijdelijke afbeelding. Er is nog geen afleveringsafbeelding uit je bibliotheek opgeslagen.",
@@ -15009,8 +15005,6 @@ const nl: LocaleDictionary = {
   "settings.overlays.alignLeft": "Links",
   "settings.overlays.alignCenter": "Midden",
   "settings.overlays.alignRight": "Rechts",
-  "settings.overlays.coordinatesHelp":
-    "Posities en groottes liggen op een raster van {{width}} x {{height}} dat met elke poster meeschaalt. Sleep een badge in het voorbeeld om hem te verplaatsen.",
   "settings.overlays.editAsSvg": "Bewerken als SVG",
   "settings.overlays.unsupportedTemplate":
     "Deze template gebruikt SVG die de visuele editor niet kan tonen, dus hij kan alleen hieronder als SVG worden bewerkt.",
@@ -15026,6 +15020,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Voorbeeldwaarden",
   "settings.overlays.sampleChannels": "Kanalen",
   "settings.overlays.sampleNone": "Geen",
+  "settings.overlays.sampleShowCountdown": "Verwijderaftelling tonen",
   "settings.overlays.sampleEditionDefault": "Regisseursversie",
   "settings.overlays.templateValid": "De template is geldig.",
   "settings.overlays.deleteTemplateTitle": "Template verwijderen?",

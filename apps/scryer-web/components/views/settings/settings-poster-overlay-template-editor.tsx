@@ -2,6 +2,7 @@ import * as React from "react";
 import { ChevronDown, Plus, Shuffle, Trash2 } from "lucide-react";
 
 import { ColorField } from "@/components/common/color-picker-popover";
+import { InfoHelp } from "@/components/common/info-help";
 import { LazyCodeEditor } from "@/components/common/lazy-code-editor";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { TemplateTokenInput } from "@/components/common/template-token-input";
@@ -131,7 +132,6 @@ export function SettingsPosterOverlayTemplateEditor({
 }: SettingsPosterOverlayTemplateEditorProps) {
   const t = useTranslate();
   const shape: OverlayCanvasShape = draft.shape ?? "POSTER";
-  const canvas = canvasSize(shape);
   const elements = React.useMemo(
     () => parseOverlay(draft.svg, indexKeys(), shape),
     [draft.svg, shape],
@@ -267,9 +267,15 @@ export function SettingsPosterOverlayTemplateEditor({
         </div>
         {shape === "POSTER" ? (
           <div className="w-full space-y-1.5 sm:w-[240px]">
-            <Label htmlFor="settings-poster-overlays-template-countdown">
-              {t("settings.overlays.countdownTitle")}
-            </Label>
+            <div className="flex items-center gap-1">
+              <Label htmlFor="settings-poster-overlays-template-countdown">
+                {t("settings.overlays.countdownTitle")}
+              </Label>
+              <InfoHelp
+                text={t("settings.overlays.templateCountdownHelp")}
+                ariaLabel={t("settings.overlays.countdownTitle")}
+              />
+            </div>
             <Select
               value={
                 draft.countdownStyle ?? overview.countdownStyles[0]?.style ?? ""
@@ -286,10 +292,7 @@ export function SettingsPosterOverlayTemplateEditor({
                 )
               }
             >
-              <SelectTrigger
-                id="settings-poster-overlays-template-countdown"
-                aria-describedby="settings-poster-overlays-template-countdown-help"
-              >
+              <SelectTrigger id="settings-poster-overlays-template-countdown">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -304,12 +307,6 @@ export function SettingsPosterOverlayTemplateEditor({
                 ))}
               </SelectContent>
             </Select>
-            <p
-              id="settings-poster-overlays-template-countdown-help"
-              className={`text-xs text-pretty `}
-            >
-              {t("settings.overlays.templateCountdownHelp")}
-            </p>
           </div>
         ) : null}
       </div>
@@ -414,15 +411,6 @@ export function SettingsPosterOverlayTemplateEditor({
                   onRemove={() => removeElement(selectedIndex)}
                 />
               ) : null}
-
-              <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-                {t(
-                  shape === "EPISODE"
-                    ? "settings.overlays.episodeCoordinatesHelp"
-                    : "settings.overlays.coordinatesHelp",
-                  { width: canvas.width, height: canvas.height },
-                )}
-              </p>
             </>
           ) : (
             <div
@@ -951,22 +939,15 @@ function BadgeFields({
       </div>
 
       {element.ratings ? null : (
-        <div className="space-y-1">
-          <label className="flex items-center gap-2 text-[13px] text-[var(--scry-ink2)]">
-            <Checkbox
-              id={id("logos")}
-              checked={element.logos}
-              disabled={busy}
-              onCheckedChange={(checked) =>
-                onChange({ logos: checked === true })
-              }
-            />
-            {t("settings.overlays.formatLogos")}
-          </label>
-          <p className="text-[12px] text-[var(--scry-muted3)]">
-            {t("settings.overlays.formatLogosHelp")}
-          </p>
-        </div>
+        <label className="flex items-center gap-2 text-[13px] text-[var(--scry-ink2)]">
+          <Checkbox
+            id={id("logos")}
+            checked={element.logos}
+            disabled={busy}
+            onCheckedChange={(checked) => onChange({ logos: checked === true })}
+          />
+          {t("settings.overlays.formatLogos")}
+        </label>
       )}
     </div>
   );
@@ -1109,6 +1090,8 @@ function RatingsFields({ ratings, busy, id, onChange }: RatingsFieldsProps) {
 
 /** Countdowns the preview offers; a title can be any number of days out. */
 const SAMPLE_COUNTDOWN_DAYS = [0, 1, 3, 7, 30] as const;
+/** The day the preview's countdown starts on when it is turned on. */
+const PREVIEW_COUNTDOWN_DAYS = 3;
 
 /** Radix Select forbids an empty value, so "no field" needs a token. */
 const NO_FIELD_VALUE = "__always__";
@@ -1816,23 +1799,47 @@ function PreviewPanel({
             onChange={setSampleField("source")}
           />
           {episode ? null : (
-            <SampleSelect
-              id="settings-poster-overlays-sample-countdown"
-              label={t("settings.overlays.badgeKindCountdown")}
-              value={sample.lifecycleDaysLeft}
-              options={SAMPLE_COUNTDOWN_DAYS.map((days) => ({
-                value: String(days),
-                label:
-                  days === 0
-                    ? t("settings.overlays.countdownToday")
-                    : days === 1
-                      ? t("settings.overlays.countdownTomorrow")
-                      : t("settings.overlays.countdownInDays", {
-                          count: days,
-                        }),
-              }))}
-              onChange={setSampleField("lifecycleDaysLeft")}
-            />
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-2 text-xs font-medium text-[var(--scry-ink2)]">
+                <Checkbox
+                  id="settings-poster-overlays-sample-countdown-shown"
+                  checked={sample.lifecycleDaysLeft !== ""}
+                  onCheckedChange={(checked) =>
+                    setSampleField("lifecycleDaysLeft")(
+                      checked === true ? String(PREVIEW_COUNTDOWN_DAYS) : "",
+                    )
+                  }
+                />
+                {t("settings.overlays.sampleShowCountdown")}
+              </label>
+              {sample.lifecycleDaysLeft !== "" ? (
+                <Select
+                  value={sample.lifecycleDaysLeft}
+                  onValueChange={setSampleField("lifecycleDaysLeft")}
+                >
+                  <SelectTrigger
+                    id="settings-poster-overlays-sample-countdown"
+                    aria-label={t("settings.overlays.badgeKindCountdown")}
+                    className="h-8 w-full text-xs"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SAMPLE_COUNTDOWN_DAYS.map((days) => (
+                      <SelectItem key={days} value={String(days)}>
+                        {days === 0
+                          ? t("settings.overlays.countdownToday")
+                          : days === 1
+                            ? t("settings.overlays.countdownTomorrow")
+                            : t("settings.overlays.countdownInDays", {
+                                count: days,
+                              })}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : null}
+            </div>
           )}
         </div>
         <div className="space-y-1.5">

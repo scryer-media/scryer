@@ -8929,8 +8929,6 @@ const ro: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Micșorare pentru încadrare",
   "settings.overlays.textFitWrap": "Încadrare pe rânduri, cel mult {{lines}}",
   "settings.overlays.formatLogos": "Afișează logourile formatelor",
-  "settings.overlays.formatLogosHelp":
-    "Desenează Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD și IMAX ca logouri, dimensionate după text. Celelalte valori rămân text.",
   "settings.overlays.badgeKindCodec": "Codec video",
   "settings.overlays.badgeKindSource": "Sursă",
   "settings.overlays.badgeKindCountdown":
@@ -8941,8 +8939,6 @@ const ro: LocaleDictionary = {
   "settings.overlays.countdownInDays.one": "Pleacă peste {{count}} zi",
   "settings.overlays.countdownInDays.few": "Pleacă peste {{count}} zile",
   "settings.overlays.previewOn": "Previzualizare pe un poster din",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Pozițiile și dimensiunile sunt pe o grilă {{width}} x {{height}} care se scalează la fiecare imagine de episod. Trageți o insignă în previzualizare pentru a o muta.",
   "settings.overlays.previewOnEpisodes": "Previzualizare pe un episod din",
   "settings.overlays.previewEpisodePlaceholder":
     "Afișat pe un substituent. Încă nu este stocată nicio imagine de episod din biblioteca dvs.",
@@ -8997,8 +8993,6 @@ const ro: LocaleDictionary = {
   "settings.overlays.alignLeft": "Stânga",
   "settings.overlays.alignCenter": "Centru",
   "settings.overlays.alignRight": "Dreapta",
-  "settings.overlays.coordinatesHelp":
-    "Pozițiile și dimensiunile sunt pe o grilă {{width}} x {{height}} care se scalează la fiecare poster. Trageți o insignă în previzualizare pentru a o muta.",
   "settings.overlays.editAsSvg": "Editează ca SVG",
   "settings.overlays.unsupportedTemplate":
     "Acest șablon folosește SVG pe care editorul vizual nu îl poate afișa, așa că poate fi editat doar ca SVG mai jos.",
@@ -9013,6 +9007,8 @@ const ro: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Valori de previzualizare",
   "settings.overlays.sampleChannels": "Canale",
   "settings.overlays.sampleNone": "Niciuna",
+  "settings.overlays.sampleShowCountdown":
+    "Afișează numărătoarea inversă până la ștergere",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "Șablonul este valid.",
   "settings.overlays.deleteTemplateTitle": "Ștergeți șablonul?",

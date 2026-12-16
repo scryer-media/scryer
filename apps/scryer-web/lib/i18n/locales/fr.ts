@@ -15209,8 +15209,6 @@ const fr: LocaleDictionary = {
   "settings.overlays.textFitWrap":
     "Retour à la ligne, jusqu’à {{lines}} lignes",
   "settings.overlays.formatLogos": "Afficher les logos de format",
-  "settings.overlays.formatLogosHelp":
-    "Dessine Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD et IMAX sous forme de logos, à la taille du texte. Les autres valeurs restent en texte.",
   "settings.overlays.badgeKindCodec": "Codec vidéo",
   "settings.overlays.badgeKindSource": "Source",
   "settings.overlays.badgeKindCountdown": "Compte à rebours avant suppression",
@@ -15218,8 +15216,6 @@ const fr: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Part demain",
   "settings.overlays.countdownInDays": "Part dans {{count}} jours",
   "settings.overlays.previewOn": "Aperçu sur une affiche issue de",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Les positions et les tailles sont exprimées sur une grille de {{width}} x {{height}} qui s’adapte à chaque image d’épisode. Faites glisser un badge dans l’aperçu pour le déplacer.",
   "settings.overlays.previewOnEpisodes": "Aperçu sur un épisode issu de",
   "settings.overlays.previewEpisodePlaceholder":
     "Affiché sur une image de substitution. Aucune image d’épisode de votre bibliothèque n’est encore enregistrée.",
@@ -15273,8 +15269,6 @@ const fr: LocaleDictionary = {
   "settings.overlays.alignLeft": "Gauche",
   "settings.overlays.alignCenter": "Centre",
   "settings.overlays.alignRight": "Droite",
-  "settings.overlays.coordinatesHelp":
-    "Les positions et tailles se rapportent à une grille de {{width}} x {{height}} qui s’adapte à chaque affiche. Faites glisser un badge dans l’aperçu pour le déplacer.",
   "settings.overlays.editAsSvg": "Modifier en SVG",
   "settings.overlays.unsupportedTemplate":
     "Ce modèle utilise du SVG que l’éditeur visuel ne peut pas afficher ; il ne peut donc être modifié qu’en SVG ci-dessous.",
@@ -15289,6 +15283,8 @@ const fr: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Valeurs d’aperçu",
   "settings.overlays.sampleChannels": "Canaux",
   "settings.overlays.sampleNone": "Aucun",
+  "settings.overlays.sampleShowCountdown":
+    "Afficher le compte à rebours de suppression",
   "settings.overlays.sampleEditionDefault": "Version du réalisateur",
   "settings.overlays.templateValid": "Le modèle est valide.",
   "settings.overlays.deleteTemplateTitle": "Supprimer le modèle ?",

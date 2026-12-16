@@ -8950,8 +8950,6 @@ const el: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Σμίκρυνση για προσαρμογή",
   "settings.overlays.textFitWrap": "Αναδίπλωση, έως {{lines}} γραμμές",
   "settings.overlays.formatLogos": "Εμφάνιση λογοτύπων μορφών",
-  "settings.overlays.formatLogosHelp":
-    "Σχεδιάζει τα Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD και IMAX ως λογότυπα, στο μέγεθος του κειμένου. Οι άλλες τιμές παραμένουν κείμενο.",
   "settings.overlays.badgeKindCodec": "Codec βίντεο",
   "settings.overlays.badgeKindSource": "Πηγή",
   "settings.overlays.badgeKindCountdown": "Αντίστροφη μέτρηση διαγραφής",
@@ -8959,8 +8957,6 @@ const el: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Φεύγει αύριο",
   "settings.overlays.countdownInDays": "Φεύγει σε {{count}} ημέρες",
   "settings.overlays.previewOn": "Προεπισκόπηση σε αφίσα από",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Οι θέσεις και τα μεγέθη βρίσκονται σε πλέγμα {{width}} x {{height}} που κλιμακώνεται σε κάθε εικόνα επεισοδίου. Σύρετε ένα σήμα στην προεπισκόπηση για να το μετακινήσετε.",
   "settings.overlays.previewOnEpisodes": "Προεπισκόπηση σε επεισόδιο από",
   "settings.overlays.previewEpisodePlaceholder":
     "Εμφανίζεται σε δείγμα. Δεν έχει αποθηκευτεί ακόμα εικόνα επεισοδίου από τη βιβλιοθήκη σας.",
@@ -9015,8 +9011,6 @@ const el: LocaleDictionary = {
   "settings.overlays.alignLeft": "Αριστερά",
   "settings.overlays.alignCenter": "Κέντρο",
   "settings.overlays.alignRight": "Δεξιά",
-  "settings.overlays.coordinatesHelp":
-    "Οι θέσεις και τα μεγέθη βρίσκονται σε πλέγμα {{width}} x {{height}} που κλιμακώνεται σε κάθε αφίσα. Σύρετε ένα σήμα στην προεπισκόπηση για να το μετακινήσετε.",
   "settings.overlays.editAsSvg": "Επεξεργασία ως SVG",
   "settings.overlays.unsupportedTemplate":
     "Αυτό το πρότυπο χρησιμοποιεί SVG που ο οπτικός επεξεργαστής δεν μπορεί να δείξει, οπότε η επεξεργασία του είναι δυνατή μόνο ως SVG παρακάτω.",
@@ -9032,6 +9026,8 @@ const el: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Τιμές προεπισκόπησης",
   "settings.overlays.sampleChannels": "Κανάλια",
   "settings.overlays.sampleNone": "Κανένα",
+  "settings.overlays.sampleShowCountdown":
+    "Εμφάνιση αντίστροφης μέτρησης διαγραφής",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "Το πρότυπο είναι έγκυρο.",
   "settings.overlays.deleteTemplateTitle": "Διαγραφή προτύπου;",

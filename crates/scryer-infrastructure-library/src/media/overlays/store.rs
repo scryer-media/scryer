@@ -1345,11 +1345,16 @@ impl PosterOverlayRepository for PosterOverlayStore {
         let decode = |rows: Vec<SqlRow>| {
             rows.iter()
                 .map(|row| {
-                    let local_path = row.text("poster_local_path")?;
+                    // Scryer's own copy when it has one, else the upstream
+                    // poster, as titles are shown everywhere else.
+                    let poster_url = match row.opt_text("poster_local_path")? {
+                        Some(local_path) => format!("{base_path}{local_path}"),
+                        None => row.text("poster_url")?,
+                    };
                     Ok(PosterOverlayPreviewPoster {
                         title_id: row.text("id")?,
                         name: row.text("name")?,
-                        poster_url: Some(format!("{base_path}{local_path}")),
+                        poster_url: Some(poster_url),
                     })
                 })
                 .collect::<AppResult<Vec<_>>>()
@@ -1359,9 +1364,11 @@ impl PosterOverlayRepository for PosterOverlayStore {
             let pinned = decode(
                 SqlRuntime::fetch_all(
                     self.read(),
-                    "SELECT t.id, t.name, t.poster_local_path
+                    "SELECT t.id, t.name, t.poster_local_path, t.poster_url
                        FROM titles t
-                      WHERE t.id = {} AND t.poster_local_path IS NOT NULL",
+                      WHERE t.id = {}
+                        AND (t.poster_local_path IS NOT NULL
+                             OR COALESCE(t.poster_url, '') <> '')",
                     &[SqlArg::Text(title_id.to_string())],
                 )
                 .await?,
@@ -1379,10 +1386,11 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 break;
             }
             let sql = format!(
-                "SELECT t.id, t.name, t.poster_local_path
+                "SELECT t.id, t.name, t.poster_local_path, t.poster_url
                    FROM titles t
                   WHERE t.id {side} {{}}
-                    AND t.poster_local_path IS NOT NULL
+                    AND (t.poster_local_path IS NOT NULL
+                         OR COALESCE(t.poster_url, '') <> '')
                     AND ({{}} = '' OR t.facet = {{}})
                   ORDER BY t.id
                   LIMIT {{}}"

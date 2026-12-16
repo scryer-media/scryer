@@ -8760,8 +8760,6 @@ const sr: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Смањи да стане",
   "settings.overlays.textFitWrap": "Преломи, највише редова: {{lines}}",
   "settings.overlays.formatLogos": "Прикажи логое формата",
-  "settings.overlays.formatLogosHelp":
-    "Исцртава Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD и IMAX као њихове логое, у величини текста. Остале вредности остају као текст.",
   "settings.overlays.badgeKindCodec": "Видео кодек",
   "settings.overlays.badgeKindSource": "Извор",
   "settings.overlays.badgeKindCountdown": "Одбројавање до брисања",
@@ -8771,8 +8769,6 @@ const sr: LocaleDictionary = {
   "settings.overlays.countdownInDays.one": "Одлази за {{count}} дан",
   "settings.overlays.countdownInDays.few": "Одлази за {{count}} дана",
   "settings.overlays.previewOn": "Преглед на постеру из",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Положаји и величине су на мрежи {{width}} x {{height}} која се прилагођава свакој слици епизоде. Превуците значку на прегледу да је померите.",
   "settings.overlays.previewOnEpisodes": "Преглед на епизоди из",
   "settings.overlays.previewEpisodePlaceholder":
     "Приказано на привременој слици. Још није сачувана ниједна слика епизоде из ваше библиотеке.",
@@ -8826,8 +8822,6 @@ const sr: LocaleDictionary = {
   "settings.overlays.alignLeft": "Лево",
   "settings.overlays.alignCenter": "Центар",
   "settings.overlays.alignRight": "Десно",
-  "settings.overlays.coordinatesHelp":
-    "Положаји и величине су на мрежи {{width}} x {{height}} која се прилагођава сваком постеру. Превуците значку на прегледу да је померите.",
   "settings.overlays.editAsSvg": "Уреди као SVG",
   "settings.overlays.unsupportedTemplate":
     "Овај шаблон користи SVG који визуелни уређивач не може да прикаже, па може да се уређује само као SVG испод.",
@@ -8842,6 +8836,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Вредности за преглед",
   "settings.overlays.sampleChannels": "Канали",
   "settings.overlays.sampleNone": "Ништа",
+  "settings.overlays.sampleShowCountdown": "Прикажи одбројавање до брисања",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "Шаблон је исправан.",
   "settings.overlays.deleteTemplateTitle": "Обрисати шаблон?",

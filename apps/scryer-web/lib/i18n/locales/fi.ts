@@ -8744,8 +8744,6 @@ const fi: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Pienennä mahtumaan",
   "settings.overlays.textFitWrap": "Rivitä (rivejä enintään {{lines}})",
   "settings.overlays.formatLogos": "Näytä muotojen logot",
-  "settings.overlays.formatLogosHelp":
-    "Piirtää Dolby Visionin, HDR10+:n, HDR:n, Dolby Atmosin, TrueHD:n, Digital Plusin, DTS-HD:n ja IMAXin logoina tekstin kokoisina. Muut arvot pysyvät tekstinä.",
   "settings.overlays.badgeKindCodec": "Videokoodekki",
   "settings.overlays.badgeKindSource": "Lähde",
   "settings.overlays.badgeKindCountdown": "Poiston lähtölaskenta",
@@ -8753,8 +8751,6 @@ const fi: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Poistuu huomenna",
   "settings.overlays.countdownInDays": "Poistuu {{count}} päivän kuluttua",
   "settings.overlays.previewOn": "Esikatsele julisteella kirjastosta",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Sijainnit ja koot ovat {{width}} x {{height}} -ruudukossa, joka skaalautuu kuhunkin jaksokuvaan. Siirrä merkkiä vetämällä sitä esikatselussa.",
   "settings.overlays.previewOnEpisodes": "Esikatsele jaksolla kirjastosta",
   "settings.overlays.previewEpisodePlaceholder":
     "Näytetään paikkamerkillä. Kirjastostasi ei ole vielä tallennettu yhtään jaksokuvaa.",
@@ -8808,8 +8804,6 @@ const fi: LocaleDictionary = {
   "settings.overlays.alignLeft": "Vasen",
   "settings.overlays.alignCenter": "Keskitetty",
   "settings.overlays.alignRight": "Oikea",
-  "settings.overlays.coordinatesHelp":
-    "Sijainnit ja koot ovat {{width}} x {{height}} -ruudukossa, joka skaalautuu kuhunkin julisteeseen. Siirrä merkkiä vetämällä sitä esikatselussa.",
   "settings.overlays.editAsSvg": "Muokkaa SVG:nä",
   "settings.overlays.unsupportedTemplate":
     "Tämä malli käyttää SVG:tä, jota visuaalinen editori ei pysty näyttämään, joten sitä voi muokata vain SVG:nä alla.",
@@ -8824,6 +8818,7 @@ const fi: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Esikatselun arvot",
   "settings.overlays.sampleChannels": "Kanavat",
   "settings.overlays.sampleNone": "Ei mitään",
+  "settings.overlays.sampleShowCountdown": "Näytä poiston lähtölaskenta",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "Malli on kelvollinen.",
   "settings.overlays.deleteTemplateTitle": "Poistetaanko malli?",

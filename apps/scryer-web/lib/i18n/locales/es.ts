@@ -15150,8 +15150,6 @@ const es: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Reducir para que quepa",
   "settings.overlays.textFitWrap": "Ajustar en hasta {{lines}} líneas",
   "settings.overlays.formatLogos": "Mostrar logotipos de formato",
-  "settings.overlays.formatLogosHelp":
-    "Dibuja Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD e IMAX como sus logotipos, al tamaño del texto. Los demás valores quedan como texto.",
   "settings.overlays.badgeKindCodec": "Códec de vídeo",
   "settings.overlays.badgeKindSource": "Origen",
   "settings.overlays.badgeKindCountdown": "Cuenta atrás de eliminación",
@@ -15159,8 +15157,6 @@ const es: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Se va mañana",
   "settings.overlays.countdownInDays": "Se va en {{count}} días",
   "settings.overlays.previewOn": "Vista previa en un póster de",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Las posiciones y los tamaños están en una cuadrícula de {{width}} x {{height}} que se adapta a cada imagen de episodio. Arrastra una insignia en la vista previa para moverla.",
   "settings.overlays.previewOnEpisodes": "Vista previa en un episodio de",
   "settings.overlays.previewEpisodePlaceholder":
     "Se muestra sobre un marcador de posición. Aún no hay ninguna imagen de episodio de tu biblioteca guardada.",
@@ -15215,8 +15211,6 @@ const es: LocaleDictionary = {
   "settings.overlays.alignLeft": "Izquierda",
   "settings.overlays.alignCenter": "Centro",
   "settings.overlays.alignRight": "Derecha",
-  "settings.overlays.coordinatesHelp":
-    "Las posiciones y tamaños están en una cuadrícula de {{width}} x {{height}} que se adapta a cada póster. Arrastra una insignia en la vista previa para moverla.",
   "settings.overlays.editAsSvg": "Editar como SVG",
   "settings.overlays.unsupportedTemplate":
     "Esta plantilla usa SVG que el editor visual no puede mostrar, así que solo se puede editar como SVG abajo.",
@@ -15232,6 +15226,8 @@ const es: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Valores de vista previa",
   "settings.overlays.sampleChannels": "Canales",
   "settings.overlays.sampleNone": "Ninguno",
+  "settings.overlays.sampleShowCountdown":
+    "Mostrar la cuenta atrás de eliminación",
   "settings.overlays.sampleEditionDefault": "Montaje del director",
   "settings.overlays.templateValid": "La plantilla es válida.",
   "settings.overlays.deleteTemplateTitle": "¿Eliminar la plantilla?",

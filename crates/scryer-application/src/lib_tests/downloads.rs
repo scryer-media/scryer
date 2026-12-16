@@ -31041,7 +31041,6 @@ async fn a_second_pick_of_another_title_is_refused_while_the_first_is_copied() {
 }
 
 /// An import's record and its automatic result, as stored.
-#[cfg(feature = "runtime-media-analysis")]
 async fn stored_record(
     fixture: &DispositionFixture,
     import_id: &str,

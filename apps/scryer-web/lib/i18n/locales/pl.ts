@@ -8847,8 +8847,6 @@ const pl: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Zmniejsz, aby zmieścić",
   "settings.overlays.textFitWrap": "Zawijaj (maks. wierszy: {{lines}})",
   "settings.overlays.formatLogos": "Pokazuj loga formatów",
-  "settings.overlays.formatLogosHelp":
-    "Rysuje Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD i IMAX jako ich loga, dopasowane rozmiarem do tekstu. Inne wartości pozostają tekstem.",
   "settings.overlays.badgeKindCodec": "Kodek wideo",
   "settings.overlays.badgeKindSource": "Źródło",
   "settings.overlays.badgeKindCountdown": "Odliczanie do usunięcia",
@@ -8859,8 +8857,6 @@ const pl: LocaleDictionary = {
   "settings.overlays.countdownInDays.few": "Znika za {{count}} dni",
   "settings.overlays.countdownInDays.many": "Znika za {{count}} dni",
   "settings.overlays.previewOn": "Podgląd na plakacie z",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Pozycje i rozmiary są na siatce {{width}} x {{height}}, skalowanej do każdego obrazu odcinka. Przeciągnij znaczek na podglądzie, aby go przesunąć.",
   "settings.overlays.previewOnEpisodes": "Podgląd na odcinku z",
   "settings.overlays.previewEpisodePlaceholder":
     "Pokazano na zastępczym obrazie. Nie zapisano jeszcze żadnego obrazu odcinka z twojej biblioteki.",
@@ -8914,8 +8910,6 @@ const pl: LocaleDictionary = {
   "settings.overlays.alignLeft": "Do lewej",
   "settings.overlays.alignCenter": "Do środka",
   "settings.overlays.alignRight": "Do prawej",
-  "settings.overlays.coordinatesHelp":
-    "Pozycje i rozmiary są na siatce {{width}} x {{height}}, skalowanej do każdego plakatu. Przeciągnij znaczek na podglądzie, aby go przesunąć.",
   "settings.overlays.editAsSvg": "Edytuj jako SVG",
   "settings.overlays.unsupportedTemplate":
     "Ten szablon używa SVG, którego edytor wizualny nie potrafi pokazać, więc można go edytować tylko jako SVG poniżej.",
@@ -8930,6 +8924,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Wartości podglądu",
   "settings.overlays.sampleChannels": "Kanały",
   "settings.overlays.sampleNone": "Brak",
+  "settings.overlays.sampleShowCountdown": "Pokaż odliczanie do usunięcia",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "Szablon jest prawidłowy.",
   "settings.overlays.deleteTemplateTitle": "Usunąć szablon?",

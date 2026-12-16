@@ -8768,8 +8768,6 @@ const da: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Formindsk for at passe",
   "settings.overlays.textFitWrap": "Ombryd, op til {{lines}} linjer",
   "settings.overlays.formatLogos": "Vis formatlogoer",
-  "settings.overlays.formatLogosHelp":
-    "Tegner Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD og IMAX som deres logoer, tilpasset teksten. Andre værdier forbliver tekst.",
   "settings.overlays.badgeKindCodec": "Videocodec",
   "settings.overlays.badgeKindSource": "Kilde",
   "settings.overlays.badgeKindCountdown": "Nedtælling til sletning",
@@ -8777,8 +8775,6 @@ const da: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Forsvinder i morgen",
   "settings.overlays.countdownInDays": "Forsvinder om {{count}} dage",
   "settings.overlays.previewOn": "Forhåndsvis på en plakat fra",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Placeringer og størrelser ligger på et gitter på {{width}} x {{height}}, der skaleres til hvert afsnitsbillede. Træk et mærkat i forhåndsvisningen for at flytte det.",
   "settings.overlays.previewOnEpisodes": "Forhåndsvis på et afsnit fra",
   "settings.overlays.previewEpisodePlaceholder":
     "Vist på en pladsholder. Der er endnu ikke gemt noget afsnitsbillede fra dit bibliotek.",
@@ -8832,8 +8828,6 @@ const da: LocaleDictionary = {
   "settings.overlays.alignLeft": "Venstre",
   "settings.overlays.alignCenter": "Centreret",
   "settings.overlays.alignRight": "Højre",
-  "settings.overlays.coordinatesHelp":
-    "Placeringer og størrelser ligger på et gitter på {{width}} x {{height}}, der skaleres til hver plakat. Træk et mærkat i forhåndsvisningen for at flytte det.",
   "settings.overlays.editAsSvg": "Rediger som SVG",
   "settings.overlays.unsupportedTemplate":
     "Denne skabelon bruger SVG, som den visuelle editor ikke kan vise, så den kan kun redigeres som SVG nedenfor.",
@@ -8849,6 +8843,7 @@ const da: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Forhåndsvisningsværdier",
   "settings.overlays.sampleChannels": "Kanaler",
   "settings.overlays.sampleNone": "Ingen",
+  "settings.overlays.sampleShowCountdown": "Vis nedtælling til sletning",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "Skabelonen er gyldig.",
   "settings.overlays.deleteTemplateTitle": "Slet skabelon?",

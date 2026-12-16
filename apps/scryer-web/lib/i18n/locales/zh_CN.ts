@@ -13367,8 +13367,6 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.textFitShrink": "缩小以适应",
   "settings.overlays.textFitWrap": "换行，最多 {{lines}} 行",
   "settings.overlays.formatLogos": "显示格式徽标",
-  "settings.overlays.formatLogosHelp":
-    "将 Dolby Vision、HDR10+、HDR、Dolby Atmos、TrueHD、Digital Plus、DTS-HD 和 IMAX 绘制为与文字等大的徽标。其他值仍为文字。",
   "settings.overlays.badgeKindCodec": "视频编解码器",
   "settings.overlays.badgeKindSource": "来源",
   "settings.overlays.badgeKindCountdown": "删除倒计时",
@@ -13376,8 +13374,6 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "明天删除",
   "settings.overlays.countdownInDays": "{{count}} 天后删除",
   "settings.overlays.previewOn": "预览所用海报来自",
-  "settings.overlays.episodeCoordinatesHelp":
-    "位置和尺寸基于 {{width}} x {{height}} 的网格，并会按每张单集图片缩放。在预览中拖动徽章即可移动。",
   "settings.overlays.previewOnEpisodes": "预览所用单集来自",
   "settings.overlays.previewEpisodePlaceholder":
     "显示在占位图上。尚未存储媒体库中的单集图片。",
@@ -13430,8 +13426,6 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.alignLeft": "左",
   "settings.overlays.alignCenter": "居中",
   "settings.overlays.alignRight": "右",
-  "settings.overlays.coordinatesHelp":
-    "位置和尺寸基于一个随每张海报缩放的 {{width}} x {{height}} 网格。在预览中拖动徽章即可移动它。",
   "settings.overlays.editAsSvg": "以 SVG 编辑",
   "settings.overlays.unsupportedTemplate":
     "此模板使用了可视化编辑器无法显示的 SVG，因此只能在下方以 SVG 编辑。",
@@ -13445,6 +13439,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.sampleTitle": "预览值",
   "settings.overlays.sampleChannels": "声道",
   "settings.overlays.sampleNone": "无",
+  "settings.overlays.sampleShowCountdown": "显示删除倒计时",
   "settings.overlays.sampleEditionDefault": "导演剪辑版",
   "settings.overlays.templateValid": "模板有效。",
   "settings.overlays.deleteTemplateTitle": "删除模板？",

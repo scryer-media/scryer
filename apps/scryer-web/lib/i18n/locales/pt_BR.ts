@@ -15053,8 +15053,6 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Reduzir para caber",
   "settings.overlays.textFitWrap": "Quebrar em até {{lines}} linhas",
   "settings.overlays.formatLogos": "Mostrar logotipos de formato",
-  "settings.overlays.formatLogosHelp":
-    "Desenha Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD e IMAX como seus logotipos, no tamanho do texto. Os demais valores continuam como texto.",
   "settings.overlays.badgeKindCodec": "Codec de vídeo",
   "settings.overlays.badgeKindSource": "Origem",
   "settings.overlays.badgeKindCountdown": "Contagem regressiva de exclusão",
@@ -15062,8 +15060,6 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Sai amanhã",
   "settings.overlays.countdownInDays": "Sai em {{count}} dias",
   "settings.overlays.previewOn": "Pré-visualizar em um pôster de",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Posições e tamanhos ficam em uma grade de {{width}} x {{height}} que se ajusta a cada imagem de episódio. Arraste um selo na pré-visualização para movê-lo.",
   "settings.overlays.previewOnEpisodes": "Pré-visualizar em um episódio de",
   "settings.overlays.previewEpisodePlaceholder":
     "Exibido sobre uma imagem provisória. Nenhuma imagem de episódio da sua biblioteca foi armazenada ainda.",
@@ -15117,8 +15113,6 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.alignLeft": "Esquerda",
   "settings.overlays.alignCenter": "Centro",
   "settings.overlays.alignRight": "Direita",
-  "settings.overlays.coordinatesHelp":
-    "Posições e tamanhos ficam em uma grade de {{width}} x {{height}} que se ajusta a cada pôster. Arraste um selo na pré-visualização para movê-lo.",
   "settings.overlays.editAsSvg": "Editar como SVG",
   "settings.overlays.unsupportedTemplate":
     "Este modelo usa SVG que o editor visual não consegue mostrar, então só pode ser editado como SVG abaixo.",
@@ -15134,6 +15128,8 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Valores de pré-visualização",
   "settings.overlays.sampleChannels": "Canais",
   "settings.overlays.sampleNone": "Nenhum",
+  "settings.overlays.sampleShowCountdown":
+    "Mostrar a contagem regressiva de exclusão",
   "settings.overlays.sampleEditionDefault": "Versão do diretor",
   "settings.overlays.templateValid": "O modelo é válido.",
   "settings.overlays.deleteTemplateTitle": "Excluir modelo?",

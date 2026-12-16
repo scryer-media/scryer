@@ -8607,8 +8607,6 @@ const en: LocaleDictionary = {
   "settings.overlays.textFitShrink": "Shrink to fit",
   "settings.overlays.textFitWrap": "Wrap, up to {{lines}} lines",
   "settings.overlays.formatLogos": "Show format logos",
-  "settings.overlays.formatLogosHelp":
-    "Draws Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD and IMAX as their logos, sized to the text. Other values stay as text.",
   "settings.overlays.badgeKindCodec": "Video codec",
   "settings.overlays.badgeKindSource": "Source",
   "settings.overlays.badgeKindCountdown": "Deletion countdown",
@@ -8616,8 +8614,6 @@ const en: LocaleDictionary = {
   "settings.overlays.countdownTomorrow": "Leaving tomorrow",
   "settings.overlays.countdownInDays": "Leaving in {{count}} days",
   "settings.overlays.previewOn": "Preview on a poster from",
-  "settings.overlays.episodeCoordinatesHelp":
-    "Positions and sizes are on a {{width}} x {{height}} grid that scales to each episode image. Drag a badge on the preview to move it.",
   "settings.overlays.previewOnEpisodes": "Preview on an episode from",
   "settings.overlays.previewEpisodePlaceholder":
     "Shown on a placeholder. No episode image from your library is stored yet.",
@@ -8671,8 +8667,6 @@ const en: LocaleDictionary = {
   "settings.overlays.alignLeft": "Left",
   "settings.overlays.alignCenter": "Center",
   "settings.overlays.alignRight": "Right",
-  "settings.overlays.coordinatesHelp":
-    "Positions and sizes are on a {{width}} x {{height}} grid that scales to each poster. Drag a badge on the preview to move it.",
   "settings.overlays.editAsSvg": "Edit as SVG",
   "settings.overlays.unsupportedTemplate":
     "This template uses SVG the visual editor cannot show, so it can only be edited as SVG below.",
@@ -8687,6 +8681,7 @@ const en: LocaleDictionary = {
   "settings.overlays.sampleTitle": "Preview values",
   "settings.overlays.sampleChannels": "Channels",
   "settings.overlays.sampleNone": "None",
+  "settings.overlays.sampleShowCountdown": "Show deletion countdown",
   "settings.overlays.sampleEditionDefault": "Director's Cut",
   "settings.overlays.templateValid": "The template is valid.",
   "settings.overlays.deleteTemplateTitle": "Delete template?",
