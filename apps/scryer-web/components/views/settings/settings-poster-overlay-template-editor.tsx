@@ -1799,47 +1799,10 @@ function PreviewPanel({
             onChange={setSampleField("source")}
           />
           {episode ? null : (
-            <div className="space-y-1.5">
-              <label className="flex items-center gap-2 text-xs font-medium text-[var(--scry-ink2)]">
-                <Checkbox
-                  id="settings-poster-overlays-sample-countdown-shown"
-                  checked={sample.lifecycleDaysLeft !== ""}
-                  onCheckedChange={(checked) =>
-                    setSampleField("lifecycleDaysLeft")(
-                      checked === true ? String(PREVIEW_COUNTDOWN_DAYS) : "",
-                    )
-                  }
-                />
-                {t("settings.overlays.sampleShowCountdown")}
-              </label>
-              {sample.lifecycleDaysLeft !== "" ? (
-                <Select
-                  value={sample.lifecycleDaysLeft}
-                  onValueChange={setSampleField("lifecycleDaysLeft")}
-                >
-                  <SelectTrigger
-                    id="settings-poster-overlays-sample-countdown"
-                    aria-label={t("settings.overlays.badgeKindCountdown")}
-                    className="h-8 w-full text-xs"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SAMPLE_COUNTDOWN_DAYS.map((days) => (
-                      <SelectItem key={days} value={String(days)}>
-                        {days === 0
-                          ? t("settings.overlays.countdownToday")
-                          : days === 1
-                            ? t("settings.overlays.countdownTomorrow")
-                            : t("settings.overlays.countdownInDays", {
-                                count: days,
-                              })}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : null}
-            </div>
+            <SampleCountdown
+              value={sample.lifecycleDaysLeft}
+              onChange={setSampleField("lifecycleDaysLeft")}
+            />
           )}
         </div>
         <div className="space-y-1.5">
@@ -1857,6 +1820,67 @@ function PreviewPanel({
             onChange={(event) => setSampleField("edition")(event.target.value)}
           />
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The preview's deletion countdown: a field like its neighbours, whose row
+ * holds the switch and the days left. Off keeps the days chosen for when it
+ * comes back on.
+ */
+function SampleCountdown({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const t = useTranslate();
+  const shown = value !== "";
+  const [days, setDays] = React.useState(
+    shown ? value : String(PREVIEW_COUNTDOWN_DAYS),
+  );
+  React.useEffect(() => {
+    if (value !== "") setDays(value);
+  }, [value]);
+  return (
+    <div className="space-y-1.5">
+      <Label
+        htmlFor="settings-poster-overlays-sample-countdown"
+        className="text-xs"
+      >
+        {t("settings.overlays.countdownTitle")}
+      </Label>
+      <div className="flex h-8 items-center gap-2">
+        <Checkbox
+          id="settings-poster-overlays-sample-countdown-shown"
+          size="compact"
+          aria-label={t("settings.overlays.sampleShowCountdown")}
+          title={t("settings.overlays.sampleShowCountdown")}
+          checked={shown}
+          onCheckedChange={(checked) => onChange(checked === true ? days : "")}
+        />
+        <Select value={days} disabled={!shown} onValueChange={onChange}>
+          <SelectTrigger
+            id="settings-poster-overlays-sample-countdown"
+            className="h-8 min-w-0 flex-1 text-xs"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SAMPLE_COUNTDOWN_DAYS.map((option) => (
+              <SelectItem key={option} value={String(option)}>
+                {option === 0
+                  ? t("settings.overlays.countdownToday")
+                  : option === 1
+                    ? t("settings.overlays.countdownTomorrow")
+                    : t("settings.overlays.countdownInDays", { count: option })}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
     </div>
   );
