@@ -15796,8 +15796,6 @@ const hu: LocaleDictionary = {
     "A kódolás elhagyja a forrás videójába ágyazott feliratokat ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "A forrás borítóképei nem kerülnek át a kimenetbe.",
-  "transcoding.notice.interlacedSource":
-    "A forrásvideó váltottsoros ({{fieldOrder}}); a kódolás nem szünteti meg a váltottsorosságot.",
   "transcoding.notice.scanUndecided":
     "Az elemzés nem tudta megállapítani, hogy a forrásvideó váltottsoros-e; a kódolás nem szünteti meg a váltottsorosságot.",
   "transcoding.notice.scanUndecidedCounted":

@@ -15814,8 +15814,6 @@ const uk: LocaleDictionary = {
     "Кодування відкидає приховані субтитри, вбудовані у відео джерела ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Обкладинки джерела не переносяться до результату.",
-  "transcoding.notice.interlacedSource":
-    "Відео джерела черезрядкове ({{fieldOrder}}); деінтерлейсинг під час кодування не виконується.",
   "transcoding.notice.scanUndecided":
     "Аналіз не зміг визначити, чи відео джерела черезрядкове; деінтерлейсинг під час кодування не виконується.",
   "transcoding.notice.scanUndecidedCounted":

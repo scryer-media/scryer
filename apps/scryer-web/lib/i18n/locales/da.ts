@@ -15769,8 +15769,6 @@ const da: LocaleDictionary = {
     "Kodningen udelader de undertekster for hørehæmmede, der ligger i kildens video ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Kildens forsidebilleder overføres ikke til outputtet.",
-  "transcoding.notice.interlacedSource":
-    "Kildevideoen er interlaced ({{fieldOrder}}); kodningen deinterlaces ikke.",
   "transcoding.notice.scanUndecided":
     "Analysen kunne ikke afgøre, om kildevideoen er interlaced; kodningen deinterlaces ikke.",
   "transcoding.notice.scanUndecidedCounted":

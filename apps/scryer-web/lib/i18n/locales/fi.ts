@@ -15732,8 +15732,6 @@ const fi: LocaleDictionary = {
     "Koodaus pudottaa lähteen videoon upotetut tekstitykset ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Lähteen kansikuvia ei siirretä tulosteeseen.",
-  "transcoding.notice.interlacedSource":
-    "Lähdevideo on lomitettu ({{fieldOrder}}); koodauksesta ei poisteta lomitusta.",
   "transcoding.notice.scanUndecided":
     "Analyysi ei voinut päätellä, onko lähdevideo lomitettu; koodauksesta ei poisteta lomitusta.",
   "transcoding.notice.scanUndecidedCounted":

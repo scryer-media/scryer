@@ -15822,8 +15822,6 @@ const sv: LocaleDictionary = {
     "Kodningen tar bort textningen som finns inbäddad i källans video ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Källans omslagsbilder förs inte över till utdata.",
-  "transcoding.notice.interlacedSource":
-    "Källvideon är sammanflätad ({{fieldOrder}}); kodningen avflätas inte.",
   "transcoding.notice.scanUndecided":
     "Analysen kunde inte avgöra om källvideon är sammanflätad; kodningen avflätas inte.",
   "transcoding.notice.scanUndecidedCounted":

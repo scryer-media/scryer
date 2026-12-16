@@ -14180,8 +14180,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.notice.losesEmbeddedCaptions":
     "编码会丢弃源视频中内嵌的隐藏式字幕（{{standards}}）。",
   "transcoding.notice.coverNotCarried": "源文件的封面图片不会带入输出文件。",
-  "transcoding.notice.interlacedSource":
-    "源视频为隔行扫描（{{fieldOrder}}）；编码不会进行去隔行处理。",
   "transcoding.notice.scanUndecided":
     "分析无法判断源视频是否为隔行扫描；编码不会进行去隔行处理。",
   "transcoding.notice.scanUndecidedCounted":

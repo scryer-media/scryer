@@ -712,8 +712,6 @@ export const TRANSCODE_PLAN_NOTICE_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_PLAN_LOSES_EMBEDDED_CAPTIONS:
     "transcoding.notice.losesEmbeddedCaptions",
   TRANSCODE_PLAN_COVER_NOT_CARRIED: "transcoding.notice.coverNotCarried",
-  // Kept for transcode records written before the scan check.
-  TRANSCODE_PLAN_INTERLACED_SOURCE: "transcoding.notice.interlacedSource",
   TRANSCODE_PLAN_SCAN_UNDECIDED: "transcoding.notice.scanUndecided",
   TRANSCODE_PLAN_HDR_COLOUR_INCOMPLETE:
     "transcoding.notice.hdrColourIncomplete",
@@ -751,7 +749,6 @@ export function transcodePlanNoticeMessage(
     progressive: fact("progressivePictures"),
     interlaced: fact("interlacedPictures"),
     standards: fact("captionStandards"),
-    fieldOrder: fact("fieldOrder"),
     missing: fact("missingColour"),
     encoder: fact("encoder"),
   });

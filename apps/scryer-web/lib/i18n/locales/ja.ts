@@ -15763,8 +15763,6 @@ const ja: LocaleDictionary = {
     "エンコードではソース映像に埋め込まれたクローズドキャプション ({{standards}}) が失われます。",
   "transcoding.notice.coverNotCarried":
     "ソースのカバー画像は出力に引き継がれません。",
-  "transcoding.notice.interlacedSource":
-    "ソース映像はインターレース ({{fieldOrder}}) です。エンコードではインターレース解除を行いません。",
   "transcoding.notice.scanUndecided":
     "解析ではソース映像がインターレースかどうか判断できませんでした。エンコードではインターレース解除を行いません。",
   "transcoding.notice.scanUndecidedCounted":

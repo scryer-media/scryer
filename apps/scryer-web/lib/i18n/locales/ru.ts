@@ -15932,8 +15932,6 @@ const ru: LocaleDictionary = {
     "При кодировании скрытые субтитры, встроенные в видео источника ({{standards}}), теряются.",
   "transcoding.notice.coverNotCarried":
     "Обложки источника не переносятся в результат.",
-  "transcoding.notice.interlacedSource":
-    "Исходное видео чересстрочное ({{fieldOrder}}); при кодировании чересстрочность не устраняется.",
   "transcoding.notice.scanUndecided":
     "Анализ не смог определить, чересстрочное ли исходное видео; при кодировании чересстрочность не устраняется.",
   "transcoding.notice.scanUndecidedCounted":

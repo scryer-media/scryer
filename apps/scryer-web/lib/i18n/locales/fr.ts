@@ -16102,8 +16102,6 @@ const fr: LocaleDictionary = {
     "L'encodage abandonne les sous-titres codés intégrés à la vidéo de la source ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Les images de couverture de la source ne sont pas reprises dans le fichier produit.",
-  "transcoding.notice.interlacedSource":
-    "La vidéo source est entrelacée ({{fieldOrder}}) ; l'encodage ne la désentrelace pas.",
   "transcoding.notice.scanUndecided":
     "L'analyse n'a pas pu dire si la vidéo source est entrelacée ; l'encodage ne la désentrelace pas.",
   "transcoding.notice.scanUndecidedCounted":

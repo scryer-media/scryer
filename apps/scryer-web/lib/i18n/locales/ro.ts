@@ -16086,8 +16086,6 @@ const ro: LocaleDictionary = {
     "Codificarea renunță la subtitrările închise transportate în video-ul sursei ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Imaginile de copertă ale sursei nu sunt preluate în rezultat.",
-  "transcoding.notice.interlacedSource":
-    "Video-ul sursă este întrețesut ({{fieldOrder}}); codificarea nu este deîntrețesută.",
   "transcoding.notice.scanUndecided":
     "Analiza nu a putut spune dacă video-ul sursă este întrețesut; codificarea nu este deîntrețesută.",
   "transcoding.notice.scanUndecidedCounted":

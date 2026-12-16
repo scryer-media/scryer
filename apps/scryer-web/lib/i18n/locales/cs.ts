@@ -15579,8 +15579,6 @@ const cs: LocaleDictionary = {
     "Kódování zahodí skryté titulky uložené ve videu zdroje ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Obrázky obálky zdroje se do výstupu nepřenesou.",
-  "transcoding.notice.interlacedSource":
-    "Zdrojové video je prokládané ({{fieldOrder}}); kódování neprovádí odstranění prokládání.",
   "transcoding.notice.scanUndecided":
     "Analýza nedokázala určit, zda je zdrojové video prokládané; kódování neprovádí odstranění prokládání.",
   "transcoding.notice.scanUndecidedCounted":

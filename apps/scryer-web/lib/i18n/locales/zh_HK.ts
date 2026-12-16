@@ -14200,8 +14200,6 @@ const zh_HK: LocaleDictionary = {
   "transcoding.notice.losesEmbeddedCaptions":
     "編碼會捨棄來源影片內嵌的隱藏式字幕（{{standards}}）。",
   "transcoding.notice.coverNotCarried": "來源的封面圖片不會帶入輸出檔案。",
-  "transcoding.notice.interlacedSource":
-    "來源影片為交錯掃描（{{fieldOrder}}）；編碼不會進行去交錯處理。",
   "transcoding.notice.scanUndecided":
     "分析無法判斷來源影片是否為交錯掃描；編碼不會進行去交錯處理。",
   "transcoding.notice.scanUndecidedCounted":

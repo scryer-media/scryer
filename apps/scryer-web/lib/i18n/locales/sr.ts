@@ -15788,8 +15788,6 @@ const sr: LocaleDictionary = {
     "Кодирање избацује титлове за особе оштећеног слуха уграђене у видео извора ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Насловне слике извора се не преносе у излаз.",
-  "transcoding.notice.interlacedSource":
-    "Изворни видео је проплетен ({{fieldOrder}}); проплитање се при кодирању не уклања.",
   "transcoding.notice.scanUndecided":
     "Анализа није могла да утврди да ли је изворни видео проплетен; проплитање се при кодирању не уклања.",
   "transcoding.notice.scanUndecidedCounted":

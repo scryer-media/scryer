@@ -15468,8 +15468,6 @@ const en: LocaleDictionary = {
     "The encode drops the closed captions carried inside the source's video ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "The source's cover pictures are not carried into the output.",
-  "transcoding.notice.interlacedSource":
-    "The source video is interlaced ({{fieldOrder}}); the encode is not deinterlaced.",
   "transcoding.notice.scanUndecided":
     "The analysis could not tell whether the source video is interlaced; the encode is not deinterlaced.",
   "transcoding.notice.scanUndecidedCounted":

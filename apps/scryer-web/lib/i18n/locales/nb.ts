@@ -15797,8 +15797,6 @@ const nb: LocaleDictionary = {
     "Kodingen dropper de lukkede tekstene som ligger inne i videoen i kilden ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Omslagsbildene i kilden blir ikke tatt med i resultatet.",
-  "transcoding.notice.interlacedSource":
-    "Kildevideoen er linjeflettet ({{fieldOrder}}); kodingen blir ikke avflettet.",
   "transcoding.notice.scanUndecided":
     "Analysen kunne ikke avgjøre om kildevideoen er linjeflettet; kodingen blir ikke avflettet.",
   "transcoding.notice.scanUndecidedCounted":

@@ -15523,8 +15523,6 @@ const tr: LocaleDictionary = {
     "Kodlama kaynağın videosunun içinde taşınan kapalı altyazıları atar ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Kaynağın kapak resimleri çıktıya aktarılmaz.",
-  "transcoding.notice.interlacedSource":
-    "Kaynak video geçmeli taramalı ({{fieldOrder}}); kodlamada taramasızlaştırma yapılmaz.",
   "transcoding.notice.scanUndecided":
     "Analiz kaynak videonun geçmeli taramalı olup olmadığını söyleyemedi; kodlamada taramasızlaştırma yapılmaz.",
   "transcoding.notice.scanUndecidedCounted":

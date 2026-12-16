@@ -15835,8 +15835,6 @@ const nl: LocaleDictionary = {
     "De codering laat de ondertiteling voor doven en slechthorenden in de video van de bron vallen ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "De hoesafbeeldingen van de bron worden niet meegenomen in de uitvoer.",
-  "transcoding.notice.interlacedSource":
-    "De bronvideo is geïnterlinieerd ({{fieldOrder}}); de codering deïnterlinieert niet.",
   "transcoding.notice.scanUndecided":
     "De analyse kon niet bepalen of de bronvideo geïnterlinieerd is; de codering deïnterlinieert niet.",
   "transcoding.notice.scanUndecidedCounted":

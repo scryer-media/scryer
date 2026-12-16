@@ -15906,8 +15906,6 @@ const pl: LocaleDictionary = {
     "Kodowanie pomija napisy dla niesłyszących osadzone w wideo źródła ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Okładki źródła nie są przenoszone do wyniku.",
-  "transcoding.notice.interlacedSource":
-    "Wideo źródłowe ma przeplot ({{fieldOrder}}); kodowanie nie usuwa przeplotu.",
   "transcoding.notice.scanUndecided":
     "Analiza nie mogła stwierdzić, czy wideo źródłowe ma przeplot; kodowanie nie usuwa przeplotu.",
   "transcoding.notice.scanUndecidedCounted":

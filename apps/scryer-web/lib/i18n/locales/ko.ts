@@ -15377,8 +15377,6 @@ const ko: LocaleDictionary = {
     "인코딩 시 소스 영상에 들어 있는 폐쇄 자막({{standards}})이 빠집니다.",
   "transcoding.notice.coverNotCarried":
     "소스의 커버 이미지는 출력에 포함되지 않습니다.",
-  "transcoding.notice.interlacedSource":
-    "소스 영상은 인터레이스({{fieldOrder}})입니다. 인코딩 시 디인터레이스하지 않습니다.",
   "transcoding.notice.scanUndecided":
     "분석에서 소스 영상이 인터레이스인지 판단할 수 없었습니다. 인코딩 시 디인터레이스하지 않습니다.",
   "transcoding.notice.scanUndecidedCounted":

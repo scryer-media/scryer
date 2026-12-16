@@ -16119,8 +16119,6 @@ const el: LocaleDictionary = {
     "Η κωδικοποίηση απορρίπτει τους κλειστούς υπότιτλους που περιέχονται στο βίντεο της πηγής ({{standards}}).",
   "transcoding.notice.coverNotCarried":
     "Οι εικόνες εξωφύλλου της πηγής δεν μεταφέρονται στην έξοδο.",
-  "transcoding.notice.interlacedSource":
-    "Το βίντεο της πηγής είναι πεπλεγμένο ({{fieldOrder}})· η κωδικοποίηση δεν κάνει αποπλέξη.",
   "transcoding.notice.scanUndecided":
     "Η ανάλυση δεν μπόρεσε να κρίνει αν το βίντεο της πηγής είναι πεπλεγμένο· η κωδικοποίηση δεν κάνει αποπλέξη.",
   "transcoding.notice.scanUndecidedCounted":
