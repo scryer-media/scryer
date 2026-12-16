@@ -181,12 +181,6 @@ const FACET_GRADIENTS: Record<string, string> = {
   series: "var(--scry-facet-series-grad)",
 };
 
-const FACET_GLOWS: Record<string, string> = {
-  anime: "rgba(var(--scry-facet-anime-rgb), .7)",
-  movie: "rgba(var(--scry-facet-movie-rgb), .7)",
-  series: "rgba(var(--scry-facet-series-rgb), .7)",
-};
-
 const FACET_RGB: Record<string, string> = {
   anime: "var(--scry-facet-anime-rgb)",
   movie: "var(--scry-facet-movie-rgb)",
@@ -300,7 +294,6 @@ function CalendarLibraryFacetFilters({
                 style={{
                   background: color,
                   opacity: active ? 1 : 0.35,
-                  boxShadow: active ? `0 0 7px ${FACET_GLOWS[facet]}` : "none",
                 }}
               />
               {t(FACET_LABELS[facet])}
