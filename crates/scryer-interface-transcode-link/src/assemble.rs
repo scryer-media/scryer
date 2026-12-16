@@ -18,8 +18,9 @@ use scryer_application::transcoding::jobs::output_check::{
     CHECK_CONTENT, EdgeFormat, OutputTrackTiming, SourceEdges, TrackMismatch, Verdict,
 };
 use scryer_application::transcoding::jobs::pass_spec::remux_track_outputs;
+use scryer_application::transcoding::jobs::refusal;
 use scryer_application::transcoding::jobs::resume::{
-    CutSideEnds, PieceReadFailure, SegmentTimes, TrackMark,
+    CutSideEnds, OpusGrid, PhaseAsk, PhaseMiss, PieceReadFailure, SegmentTimes, TrackMark,
 };
 use scryer_application::transcoding::jobs::{
     AssembledFile, AssemblyCheck, AssemblyFailure, AssemblyRequest, AssemblySideEnd,
@@ -107,6 +108,30 @@ impl TranscodeAssembler for MatroskaJoinAssembler {
             .await
             .unwrap_or_else(|error| {
                 Err(read_failure(None, format!("the read ended early: {error}")))
+            })
+    }
+
+    async fn audio_grid(&self, source: PathBuf, stream: u32) -> Result<OpusGrid, PieceReadFailure> {
+        tokio::task::spawn_blocking(move || audio_grid_blocking(&source, stream))
+            .await
+            .unwrap_or_else(|error| {
+                Err(read_failure(None, format!("the read ended early: {error}")))
+            })
+    }
+
+    async fn audio_phase(
+        &self,
+        source: PathBuf,
+        stream: u32,
+        ask: PhaseAsk,
+    ) -> Result<i64, PhaseMiss> {
+        tokio::task::spawn_blocking(move || audio_phase_blocking(&source, stream, ask))
+            .await
+            .unwrap_or_else(|error| {
+                Err(PhaseMiss::StartOver(read_failure(
+                    None,
+                    format!("the read ended early: {error}"),
+                )))
             })
     }
 
@@ -476,6 +501,93 @@ fn segment_times_blocking(path: &std::path::Path) -> Result<SegmentTimes, PieceR
     Ok(SegmentTimes {
         first_ts: span.first_ts,
         last_ts: span.last_ts,
+    })
+}
+
+/// The grid of a Matroska source's audio stream, read from its first
+/// packets through a bounded buffer.
+fn audio_grid_blocking(
+    source: &std::path::Path,
+    stream: u32,
+) -> Result<OpusGrid, PieceReadFailure> {
+    let file = Disk::process()
+        .open_blocking(source, Open::read())
+        .map_err(|error| {
+            read_failure(
+                Some(TRANSCODE_JOIN_INPUT_UNREADABLE),
+                format!("opening the source: {error}"),
+            )
+        })?;
+    let grid = scryer_matroska_join::audio_grid(
+        BufReader::with_capacity(1 << 20, file),
+        stream as usize,
+        &JoinLimits::default(),
+        &scryer_matroska_join::GridLimits::default(),
+    )
+    .map_err(|failure| match failure {
+        scryer_matroska_join::GridFailure::Unreadable(error) => {
+            read_failure(Some(error.reason()), error.to_string())
+        }
+        other => read_failure(Some(refusal::RESUME_OPUS_NO_GRID), format!("{other:?}")),
+    })?;
+    Ok(OpusGrid {
+        sample_rate: grid.sample_rate,
+        spacing: grid.spacing,
+        key_offset: grid.key_offset,
+        frame: grid.frame,
+        first_sample: grid.first_sample,
+    })
+}
+
+/// The key phase a resumed run's decoder of a Matroska source's audio
+/// stream starts on, read from the Cues and the packets near the seek
+/// through a bounded buffer.
+fn audio_phase_blocking(
+    source: &std::path::Path,
+    stream: u32,
+    ask: PhaseAsk,
+) -> Result<i64, PhaseMiss> {
+    let file = Disk::process()
+        .open_blocking(source, Open::read())
+        .map_err(|error| {
+            PhaseMiss::StartOver(read_failure(
+                Some(TRANSCODE_JOIN_INPUT_UNREADABLE),
+                format!("opening the source: {error}"),
+            ))
+        })?;
+    let grid = scryer_matroska_join::AudioGrid {
+        sample_rate: ask.grid.sample_rate,
+        spacing: ask.grid.spacing,
+        key_offset: ask.grid.key_offset,
+        frame: ask.grid.frame,
+        first_sample: ask.grid.first_sample,
+    };
+    scryer_matroska_join::audio_phase(
+        &mut BufReader::with_capacity(1 << 20, file),
+        &scryer_matroska_join::PhaseRequest {
+            index: stream as usize,
+            seek_ms: ask.seek_ms,
+            seam_ms: ask.seam_ms,
+            grid,
+        },
+        &JoinLimits::default(),
+        &scryer_matroska_join::PhaseLimits::default(),
+    )
+    .map_err(|failure| match failure {
+        scryer_matroska_join::PhaseFailure::SeekEarlier { before_ms } => {
+            PhaseMiss::SeekBefore(before_ms)
+        }
+        scryer_matroska_join::PhaseFailure::Unreadable(error) => {
+            PhaseMiss::StartOver(read_failure(Some(error.reason()), error.to_string()))
+        }
+        scryer_matroska_join::PhaseFailure::NoCues => PhaseMiss::StartOver(read_failure(
+            Some(refusal::RESUME_OPUS_NO_CUES),
+            "the source names no Cues".to_string(),
+        )),
+        other => PhaseMiss::StartOver(read_failure(
+            Some(refusal::RESUME_OPUS_PHASE_BREAK),
+            format!("{other:?}"),
+        )),
     })
 }
 

@@ -679,6 +679,7 @@ mod tests {
     fn copy_pass() -> TranscodePass {
         TranscodePass {
             resume: None,
+            opus: Default::default(),
             remux: None,
             source_format: crate::transcoding::jobs::plan::PlannedSourceFormat::Matroska,
             video: None,

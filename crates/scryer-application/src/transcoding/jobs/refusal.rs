@@ -251,6 +251,21 @@ pub const SOURCE_SCAN_UNKNOWN: &str = "TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN";
 pub const DOLBY_VISION_NEEDS_MASTERING_DISPLAY: &str =
     "TRANSCODE_JOB_DOLBY_VISION_NEEDS_MASTERING_DISPLAY";
 
+/// The packets of the source audio stream an Opus track is made from give
+/// no place a decoder can start, so after a stop that track alone is made
+/// again from the source's start.
+pub const RESUME_OPUS_NO_GRID: &str = "TRANSCODE_JOB_RESUME_OPUS_NO_GRID";
+
+/// The source names no Cues, so where its demuxer lands on a seek is not
+/// known, and an Opus track made from it is made again from the source's
+/// start after a stop.
+pub const RESUME_OPUS_NO_CUES: &str = "TRANSCODE_JOB_RESUME_OPUS_NO_CUES";
+
+/// Near where a run goes on, the packets of the source audio stream an
+/// Opus track is made from lie on no one phase within reach, so that
+/// track alone is made again from the source's start in that run.
+pub const RESUME_OPUS_PHASE_BREAK: &str = "TRANSCODE_JOB_RESUME_OPUS_PHASE_BREAK";
+
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
     NOT_FOUND,
@@ -321,6 +336,9 @@ pub const ALL: &[&str] = &[
     SOURCE_INTERLACED,
     SOURCE_SCAN_UNKNOWN,
     DOLBY_VISION_NEEDS_MASTERING_DISPLAY,
+    RESUME_OPUS_NO_GRID,
+    RESUME_OPUS_NO_CUES,
+    RESUME_OPUS_PHASE_BREAK,
 ];
 
 /// The job's reason for a fault an executor's ffmpeg log named (one of

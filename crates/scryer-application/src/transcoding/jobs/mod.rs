@@ -32,7 +32,7 @@ pub mod refusal;
 pub mod resume;
 pub mod served_taps;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
 use async_trait::async_trait;
@@ -301,6 +301,11 @@ pub struct TranscodeLedger {
     /// What the next run goes on from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resume: Option<resume::TranscodeResume>,
+    /// The grid of the source stream each Opus track is made from, by
+    /// index in the plan's tracks, measured once for the job; `None` until
+    /// it is. A track missing here has no measurable grid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opus_grids: Option<BTreeMap<usize, resume::OpusGrid>>,
 }
 
 /// Runs of a job lost in a row to their host or connection.
@@ -978,6 +983,35 @@ pub trait TranscodeAssembler: Send + Sync {
             code: None,
             detail: "this build cannot read transcode pieces".to_string(),
         })
+    }
+
+    /// The grid of audio stream `stream` of the Matroska source at
+    /// `source`, read from the stream's first packets.
+    async fn audio_grid(
+        &self,
+        _source: PathBuf,
+        _stream: u32,
+    ) -> Result<resume::OpusGrid, resume::PieceReadFailure> {
+        Err(resume::PieceReadFailure {
+            code: None,
+            detail: "this build cannot read a source's audio packets".to_string(),
+        })
+    }
+
+    /// The key phase the decoder of audio stream `stream` of the Matroska
+    /// source at `source` starts on, for a run that seeks as `ask` says:
+    /// the `key_offset` of a grid with `ask.grid`'s spacing and frame size,
+    /// read from the source's packets near the seek.
+    async fn audio_phase(
+        &self,
+        _source: PathBuf,
+        _stream: u32,
+        _ask: resume::PhaseAsk,
+    ) -> Result<i64, resume::PhaseMiss> {
+        Err(resume::PhaseMiss::StartOver(resume::PieceReadFailure {
+            code: None,
+            detail: "this build cannot read a source's audio packets".to_string(),
+        }))
     }
 
     /// Add a disc job's play-item piece to its title's file, and finish the

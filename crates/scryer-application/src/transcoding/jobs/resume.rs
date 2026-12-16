@@ -8,9 +8,14 @@
 //! the source again from a little before the earliest place it needs, and
 //! its side stream is joined to the kept one at those places.
 
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use async_trait::async_trait;
+
 use serde::{Deserialize, Serialize};
 
-use super::plan::{PassResume, PlannedSourceFormat, PlannedTrack, TranscodePass};
+use super::plan::{PassOpus, PassResume, PlannedSourceFormat, PlannedTrack, TranscodePass};
 
 /// How far before the earliest place a run needs it seeks the source: the
 /// demuxer lands on a key frame at or before the seek, and the copied
@@ -22,6 +27,59 @@ const MPEGTS_SEEK_MARGIN_MS: i64 = 5_000;
 /// after the last held frame's millisecond: frames are further apart than
 /// that, and a held frame's time is rounded to the millisecond.
 const TRIM_AFTER_LAST_US: u64 = 501;
+
+/// Opus packets an encoder restarted for a run puts out and drops before
+/// the first one it keeps: one second of warm-up at 20 ms a packet.
+pub const OPUS_PREROLL_PACKETS: u32 = 50;
+
+/// Where a decoder can start in the source audio stream an Opus track is
+/// made from, measured from the stream's own packets once per job and
+/// given to every run, the first included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpusGrid {
+    pub sample_rate: i64,
+    /// Key packets lie at `spacing * k + key_offset` source samples.
+    pub spacing: i64,
+    pub key_offset: i64,
+    /// Source samples per packet.
+    pub frame: i64,
+    /// The source sample the Opus track's first sample is.
+    pub first_sample: i64,
+}
+
+impl OpusGrid {
+    /// Source samples per 20 ms Opus packet.
+    pub fn per_packet(&self) -> i64 {
+        self.sample_rate / 50
+    }
+
+    /// How many of the track's Opus packets lie before the one at `ts` ms.
+    fn packets_before(&self, ts: i64) -> i64 {
+        let at = ts as i128 * self.sample_rate as i128 / 1_000 - self.first_sample as i128;
+        let per = self.per_packet().max(1) as i128;
+        ((at + per / 2).div_euclid(per)).max(0) as i64
+    }
+}
+
+/// Where a resumed run's decoder of an Opus track's source stream is read
+/// for its phase.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PhaseAsk {
+    /// Where the run seeks, in ms on the source's timeline.
+    pub seek_ms: i64,
+    /// Where the kept part of the Opus track ends, in ms.
+    pub seam_ms: i64,
+    pub grid: OpusGrid,
+}
+
+/// Why no phase was given for a resumed run's decoder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PhaseMiss {
+    /// A seek before this time, in ms, starts the decoder before a break.
+    SeekBefore(i64),
+    /// The track is made again from the source's start in this run.
+    StartOver(PieceReadFailure),
+}
 
 /// A place in one track of a side stream, in the stream's ticks of 1 ms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,19 +190,30 @@ pub struct ResumePoint {
     /// Per side track, in the plan's order: where the run starts it;
     /// `None` from its start.
     pub starts: Vec<Option<TrackMark>>,
+    /// The pass's Opus tracks by side track index: each one's grid, and
+    /// where its encoder restarts when the run goes on.
+    pub opus: BTreeMap<usize, PassOpus>,
+    /// The time, in ms on the source's timeline, that a seek of 0 lands
+    /// on, when the run seeks.
+    pub origin_ms: Option<i64>,
 }
 
-/// Whether a side track is made again from the source's start in every
-/// run, instead of going on from a held piece.
-pub fn starts_over(track: &PlannedTrack) -> bool {
-    matches!(track, PlannedTrack::Opus { .. })
+/// Whether side track `index` of `pass` is made again from the source's
+/// start in every run, instead of going on from a held piece: an Opus
+/// track whose source stream has no measured grid.
+pub fn starts_over(pass: &TranscodePass, index: usize) -> bool {
+    matches!(pass.tracks.get(index), Some(PlannedTrack::Opus { .. }))
+        && !pass.opus.contains_key(&index)
 }
 
 /// Where a run of `pass` starts, given the video segments held and the
 /// stopped runs' side streams kept, oldest first.
 ///
 /// Each copied track goes on from the end of the last kept side stream that
-/// holds any of it. The video goes on at the next segment, from the first
+/// holds any of it. An Opus track with a grid goes on there too: its
+/// encoder restarts [`OPUS_PREROLL_PACKETS`] before that packet, on the
+/// source sample that packet's place in the track names, and drops what it
+/// makes before it. The video goes on at the next segment, from the first
 /// frame after the last held one. The source is read from a little before
 /// the earliest of those places, counted from the source's start, which is
 /// taken as the earliest packet time held; it is read from the start when a
@@ -162,9 +231,40 @@ pub fn resume_point(
             }
         }
     }
-    for (slot, planned) in starts.iter_mut().zip(&pass.tracks) {
-        if starts_over(planned) {
+    for (index, slot) in starts.iter_mut().enumerate() {
+        if starts_over(pass, index) {
             *slot = None;
+        }
+    }
+    // Every run is given each Opus track's grid; a run that goes on is
+    // also given where its encoder restarts.
+    let mut opus: BTreeMap<usize, PassOpus> = pass
+        .opus
+        .iter()
+        .map(|(index, entry)| {
+            (
+                *index,
+                PassOpus {
+                    grid: entry.grid,
+                    trim_samples: None,
+                    preroll_packets: 0,
+                },
+            )
+        })
+        .collect();
+    let mut needs: Vec<Option<i64>> = starts.iter().map(|mark| mark.map(TrackMark::ts)).collect();
+    for (index, entry) in opus.iter_mut() {
+        let Some(mark) = starts.get(*index).copied().flatten() else {
+            continue;
+        };
+        let grid = entry.grid;
+        let kept = grid.packets_before(mark.ts());
+        let preroll = i64::from(OPUS_PREROLL_PACKETS).min(kept);
+        let trim = grid.first_sample + (kept - preroll) * grid.per_packet();
+        entry.trim_samples = Some(trim);
+        entry.preroll_packets = preroll as u32;
+        if let Some(need) = needs.get_mut(*index) {
+            *need = Some((trim as i128 * 1_000 / grid.sample_rate.max(1) as i128) as i64);
         }
     }
     let video = video.filter(|held| held.segments > 0);
@@ -173,9 +273,10 @@ pub fn resume_point(
         return ResumePoint {
             resume: None,
             starts,
+            opus,
+            origin_ms: None,
         };
     }
-    let mut needs: Vec<Option<i64>> = starts.iter().map(|mark| mark.map(TrackMark::ts)).collect();
     if encodes {
         needs.push(video.map(|held| held.last_ts));
     }
@@ -206,6 +307,130 @@ pub fn resume_point(
                 .map(|last| last * 1_000 + TRIM_AFTER_LAST_US),
         }),
         starts,
+        opus,
+        origin_ms: origin,
+    }
+}
+
+/// How many times a run's seek is moved earlier for its Opus tracks'
+/// decoders before the tracks that still ask are made again instead.
+const PHASE_ROUNDS: usize = 8;
+/// How far a run's seek is moved earlier at most for its Opus tracks'
+/// decoders, in ms.
+const MAX_SEEK_BACK_MS: i64 = 30_000;
+
+/// What reads the phase of a resumed run's Opus decoder from the source.
+#[async_trait]
+pub trait PhaseReader: Send + Sync {
+    async fn phase(&self, source: PathBuf, stream: u32, ask: PhaseAsk) -> Result<i64, PhaseMiss>;
+}
+
+#[async_trait]
+impl<'a> PhaseReader for &'a (dyn super::TranscodeAssembler + 'a) {
+    async fn phase(&self, source: PathBuf, stream: u32, ask: PhaseAsk) -> Result<i64, PhaseMiss> {
+        self.audio_phase(source, stream, ask).await
+    }
+}
+
+/// Where the run starts, with each resumed Opus track's decoder placed on
+/// the phase its source packets have near the seek. The seek moves earlier
+/// while a track's decoder could start on either side of a break; a track
+/// whose packets give no one phase within reach is made again from the
+/// source's start in this run, and its kept parts are left out.
+///
+/// Returns the point, and each track made again with why.
+pub async fn place_opus_tracks(
+    reader: &(dyn PhaseReader + '_),
+    source: &str,
+    pass: &mut TranscodePass,
+    video: Option<HeldVideo>,
+    cuts: &mut [CutSide],
+) -> (ResumePoint, Vec<(usize, PieceReadFailure)>) {
+    let streams: BTreeMap<usize, u32> = pass
+        .tracks
+        .iter()
+        .enumerate()
+        .filter_map(|(index, track)| match track {
+            PlannedTrack::Opus { stream, .. } => Some((index, *stream)),
+            _ => None,
+        })
+        .collect();
+    let mut point = resume_point(pass, video, cuts);
+    let first_seek = point.resume.map(|resume| resume.seek_cs);
+    let mut rounds = 0;
+    let mut started_over: Vec<(usize, PieceReadFailure)> = Vec::new();
+    loop {
+        let (Some(mut resume), Some(origin)) = (point.resume, point.origin_ms) else {
+            return (point, started_over);
+        };
+        // From the source's first packet the decoder starts where the
+        // track's own grid was measured.
+        if resume.seek_cs == 0 {
+            return (point, started_over);
+        }
+        let seek_ms = origin + i64::from(resume.seek_cs) * 10;
+        let mut earlier: Option<i64> = None;
+        let mut asking: Vec<usize> = Vec::new();
+        let mut over: Vec<(usize, PieceReadFailure)> = Vec::new();
+        for (index, entry) in point.opus.iter_mut() {
+            let (Some(_), Some(mark), Some(stream)) = (
+                entry.trim_samples,
+                point.starts.get(*index).copied().flatten(),
+                streams.get(index),
+            ) else {
+                continue;
+            };
+            let ask = PhaseAsk {
+                seek_ms,
+                seam_ms: mark.ts(),
+                grid: entry.grid,
+            };
+            match reader.phase(PathBuf::from(source), *stream, ask).await {
+                Ok(key_offset) => entry.grid.key_offset = key_offset,
+                Err(PhaseMiss::SeekBefore(before)) => {
+                    earlier = Some(earlier.map_or(before, |at| at.min(before)));
+                    asking.push(*index);
+                }
+                Err(PhaseMiss::StartOver(failure)) => over.push((*index, failure)),
+            }
+        }
+        rounds += 1;
+        if over.is_empty()
+            && let Some(before) = earlier
+        {
+            let target = (before - 1 - origin).div_euclid(10).max(0);
+            let back = first_seek.map_or(0, |cs| (i64::from(cs) - target) * 10);
+            if target < i64::from(resume.seek_cs)
+                && back <= MAX_SEEK_BACK_MS
+                && rounds < PHASE_ROUNDS
+            {
+                resume.seek_cs = u32::try_from(target).unwrap_or(0);
+                point.resume = Some(resume);
+                continue;
+            }
+            over.extend(asking.into_iter().map(|index| {
+                (
+                    index,
+                    PieceReadFailure {
+                        code: Some(super::refusal::RESUME_OPUS_PHASE_BREAK.to_string()),
+                        detail: "no seek within reach starts the decoder on one phase".to_string(),
+                    },
+                )
+            }));
+        }
+        if over.is_empty() {
+            return (point, started_over);
+        }
+        for (index, failure) in over {
+            pass.opus.remove(&index);
+            for cut in cuts.iter_mut() {
+                if let Some(end) = cut.ends.get_mut(index) {
+                    *end = None;
+                }
+            }
+            started_over.push((index, failure));
+        }
+        point = resume_point(pass, video, cuts);
     }
 }
 

@@ -1,22 +1,27 @@
 //! What a starting run keeps of its job's stopped runs, and where it
 //! starts. See [`super::super::resume`] for the shape of what is kept.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
+use async_trait::async_trait;
 use tracing::{info, warn};
 
-use super::super::plan::{PassResume, TranscodePass};
+use super::super::plan::{PassOpus, PassResume, PlannedSourceFormat, PlannedTrack, TranscodePass};
 use super::super::resume::{
-    CutSide, HeldVideo, StartedOver, TrackMark, TranscodeResume, resume_point, starts_over,
+    CutSide, CutSideEnds, HeldVideo, OpusGrid, PhaseAsk, PhaseMiss, PhaseReader, PieceReadFailure,
+    ResumePoint, SegmentTimes, StartedOver, TrackMark, TranscodeResume, place_opus_tracks,
+    starts_over,
 };
 use super::super::{
     AssemblySide, AssemblySideEnd, AssemblySideTrack, TranscodeAssembler, TranscodeJob,
     TranscodePiece, refusal,
 };
-use super::remove_scratch_file;
+use super::{TranscodeQueue, TranscodeRunAnswer, remove_scratch_file};
 use crate::disk::{Disk, Open};
 use crate::transcoding::workers::check_in::WorkerFfmpeg;
+use crate::{AppResult, AppUseCase};
 
 /// What a starting run keeps, and where it starts.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,6 +47,9 @@ pub(crate) fn resume_basis(
     let mut plain = pass.clone();
     plain.resume = None;
     plain.threads = None;
+    // Each Opus track's grid is the source's, and where it restarts is the
+    // run's own.
+    plain.opus.clear();
     let mut hasher = blake3::Hasher::new();
     hasher.update(&serde_json::to_vec(&plain).unwrap_or_default());
     hasher.update(b"\0");
@@ -60,22 +68,6 @@ pub(crate) fn resume_basis(
     hasher.finalize().to_hex().to_string()
 }
 
-/// Delete the job's recorded pieces of runs other than `keep_run`, or all
-/// of them when `keep_run` is `None`. Only the exact paths recorded are
-/// deleted, and only inside `scratch`; the dropped pieces leave the ledger
-/// either way.
-async fn discard_pieces(scratch: Option<&Path>, job: &mut TranscodeJob, keep_run: Option<u32>) {
-    let (keep, drop): (Vec<TranscodePiece>, Vec<TranscodePiece>) =
-        std::mem::take(&mut job.ledger.pieces)
-            .into_iter()
-            .partition(|piece| Some(piece.run) == keep_run);
-    for piece in drop {
-        remove_scratch_file(scratch, &job.id, &piece.path).await;
-    }
-    job.ledger.pieces = keep;
-    job.confirmed_segments = job.ledger.held_segments().len() as u32;
-}
-
 /// The path of a run's side stream upload, as every executor names it.
 fn side_part(scratch: &Path, job_id: &str, run: u32) -> PathBuf {
     scratch.join(job_id).join(format!("r{run}-side.part"))
@@ -86,8 +78,390 @@ fn cut_side_path(scratch: &Path, job_id: &str, run: u32) -> PathBuf {
     scratch.join(job_id).join(format!("r{run}-cut.mkv"))
 }
 
+/// What deciding a run's start reads, from the scratch and the source:
+/// through the assembler with the queue lock released, or not at all under
+/// it, noting that something was wanted.
+enum Reader<'a> {
+    Live(&'a dyn TranscodeAssembler),
+    Offline(AtomicBool),
+}
+
+/// What became of a stopped run's side stream upload.
+enum Kept {
+    Kept,
+    Missing,
+    Failed,
+}
+
+impl Reader<'_> {
+    fn assembler(&self) -> Option<&dyn TranscodeAssembler> {
+        match self {
+            Self::Live(assembler) => Some(*assembler),
+            Self::Offline(asked) => {
+                asked.store(true, Ordering::Relaxed);
+                None
+            }
+        }
+    }
+
+    fn asked(&self) -> bool {
+        matches!(self, Self::Offline(asked) if asked.load(Ordering::Relaxed))
+    }
+
+    fn unread() -> PieceReadFailure {
+        PieceReadFailure {
+            code: None,
+            detail: "not read under the queue lock".to_string(),
+        }
+    }
+
+    async fn grid(&self, source: PathBuf, stream: u32) -> Result<OpusGrid, PieceReadFailure> {
+        match self.assembler() {
+            Some(assembler) => assembler.audio_grid(source, stream).await,
+            None => Err(Self::unread()),
+        }
+    }
+
+    async fn phase(&self, source: PathBuf, stream: u32, ask: PhaseAsk) -> Result<i64, PhaseMiss> {
+        match self.assembler() {
+            Some(assembler) => assembler.audio_phase(source, stream, ask).await,
+            None => Err(PhaseMiss::StartOver(Self::unread())),
+        }
+    }
+
+    async fn cut_side_ends(
+        &self,
+        cut: PathBuf,
+        starts: Vec<Option<TrackMark>>,
+    ) -> Result<CutSideEnds, PieceReadFailure> {
+        match self.assembler() {
+            Some(assembler) => assembler.cut_side_ends(cut, starts).await,
+            None => Err(Self::unread()),
+        }
+    }
+
+    async fn segment_times(&self, path: PathBuf) -> Result<SegmentTimes, PieceReadFailure> {
+        match self.assembler() {
+            Some(assembler) => assembler.segment_times(path).await,
+            None => Err(Self::unread()),
+        }
+    }
+
+    /// Keep the upload at `part` under `cut`. A cut already there is one an
+    /// earlier read of the same start kept.
+    async fn keep_cut(&self, part: &Path, cut: &Path) -> Kept {
+        if self.assembler().is_none() {
+            return Kept::Missing;
+        }
+        // A process still writing the part keeps writing the file it
+        // opened, under this name; the part's own name is free again.
+        match Disk::process().move_replacing(part, cut).await {
+            Ok(_) => Kept::Kept,
+            Err(error) => {
+                if std::io::Error::from(error).kind() != std::io::ErrorKind::NotFound {
+                    return Kept::Failed;
+                }
+                match Disk::process().open(cut, Open::read()).await {
+                    Ok(_) => Kept::Kept,
+                    Err(_) => Kept::Missing,
+                }
+            }
+        }
+    }
+
+    async fn size(&self, path: &Path) -> Option<u64> {
+        self.assembler()?;
+        let file = Disk::process().open(path, Open::read()).await.ok()?;
+        file.metadata().await.map(|meta| meta.len()).ok()
+    }
+}
+
+/// A run's start decided for a job as it stood: what its ledger and pass
+/// become, and the scratch files to delete.
+#[derive(Clone, Debug)]
+pub(crate) struct ResumePlan {
+    key: String,
+    pieces: Vec<TranscodePiece>,
+    resume: Option<TranscodeResume>,
+    opus_grids: Option<BTreeMap<usize, OpusGrid>>,
+    confirmed_segments: u32,
+    pass_resume: Option<PassResume>,
+    pass_opus: BTreeMap<usize, PassOpus>,
+    start: RunStart,
+    remove: Vec<String>,
+}
+
+/// A start whose files must be read, with the queue lock released, before
+/// it is decided: the job with its run counted, and its pass.
+#[derive(Clone, Debug)]
+pub(crate) struct ResumeWanted {
+    pub job: TranscodeJob,
+    pub pass: TranscodePass,
+    pub ffmpeg: Option<WorkerFfmpeg>,
+}
+
+/// BLAKE3 of everything a start is decided from: the job and its run, what
+/// its ledger holds, and the basis.
+fn resume_key(job: &TranscodeJob, pass: &TranscodePass, ffmpeg: Option<&WorkerFfmpeg>) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(job.id.as_bytes());
+    hasher.update(&job.run.to_le_bytes());
+    hasher.update(&serde_json::to_vec(&job.ledger.pieces).unwrap_or_default());
+    hasher.update(b"\0");
+    hasher.update(&serde_json::to_vec(&job.ledger.resume).unwrap_or_default());
+    hasher.update(b"\0");
+    hasher.update(&serde_json::to_vec(&job.ledger.opus_grids).unwrap_or_default());
+    hasher.update(b"\0");
+    hasher.update(resume_basis(job, pass, ffmpeg).as_bytes());
+    hasher.finalize().to_hex().to_string()
+}
+
+impl TranscodeQueue {
+    fn keep_resume_plan(&self, job_id: &str, plan: ResumePlan) {
+        self.resume_plans
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .insert(job_id.to_string(), plan);
+    }
+
+    /// The plan read for this job, when it was read for the job as it
+    /// stands; removed either way.
+    fn take_resume_plan(&self, job_id: &str, key: &str) -> Option<ResumePlan> {
+        self.resume_plans
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .remove(job_id)
+            .filter(|plan| plan.key == key)
+    }
+
+    pub(super) fn prune_resume_plans(
+        &self,
+        open: &std::collections::HashMap<String, TranscodeJob>,
+    ) {
+        self.resume_plans
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .retain(|job_id, _| open.contains_key(job_id));
+    }
+
+    pub(super) fn want_resume(&self, wanted: ResumeWanted) {
+        self.resume_wanted
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .push(wanted);
+    }
+
+    pub(super) fn take_resume_wanted(&self) -> Vec<ResumeWanted> {
+        std::mem::take(
+            &mut *self
+                .resume_wanted
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner()),
+        )
+    }
+}
+
+impl AppUseCase {
+    /// Read what a start needs with the queue lock released, and keep the
+    /// start decided from it for the job's start under the lock.
+    pub(super) async fn prepare_transcode_resume(&self, wanted: ResumeWanted) {
+        let reader = Reader::Live(self.services.config.transcode_assembler.as_ref());
+        let plan = plan_with(
+            &reader,
+            self.transcode_scratch(),
+            &wanted.job,
+            &wanted.pass,
+            wanted.ffmpeg.as_ref(),
+        )
+        .await;
+        self.transcode_queue()
+            .keep_resume_plan(&wanted.job.id, plan);
+    }
+
+    /// Start the next run of the job `worker_id` holds at `run`, reading
+    /// what its start needs with the queue lock released first. A job that
+    /// changed meanwhile is read again; one that keeps changing goes back
+    /// to the queue, whose dispatcher reads it.
+    pub(super) async fn next_transcode_run_read(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+    ) -> AppResult<TranscodeRunAnswer> {
+        let queue = self.transcode_queue();
+        for _ in 0..3 {
+            let wanted = {
+                let mut state = queue.state.lock().await;
+                self.load_transcode_queue(&mut state).await?;
+                let Some(job) = state
+                    .job_of_worker(worker_id)
+                    .filter(|job| job.id == job_id && job.run == run)
+                    .cloned()
+                else {
+                    return Ok(TranscodeRunAnswer::Drop {
+                        job_id: job_id.to_string(),
+                    });
+                };
+                self.next_run_wanted(worker_id, job).await?
+            };
+            if let Some(wanted) = wanted {
+                self.prepare_transcode_resume(wanted).await;
+            }
+            let mut state = queue.state.lock().await;
+            self.load_transcode_queue(&mut state).await?;
+            let Some(job) = state
+                .job_of_worker(worker_id)
+                .filter(|job| job.id == job_id && job.run == run)
+                .cloned()
+            else {
+                return Ok(TranscodeRunAnswer::Drop {
+                    job_id: job_id.to_string(),
+                });
+            };
+            if self.next_run_wanted(worker_id, job).await?.is_none() {
+                return self.next_transcode_run(&mut state, worker_id, job_id).await;
+            }
+        }
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        self.next_transcode_run(&mut state, worker_id, job_id).await
+    }
+
+    /// What the next run of `job` on `worker_id` needs read before it
+    /// starts; `None` when nothing does, or what was read still holds.
+    async fn next_run_wanted(
+        &self,
+        worker_id: &str,
+        mut job: TranscodeJob,
+    ) -> AppResult<Option<ResumeWanted>> {
+        let Some((mut pass, threads, check_in)) = self.transcode_pass_for(worker_id, &job).await?
+        else {
+            return Ok(None);
+        };
+        job.run += 1;
+        super::super::plan::note_encoder(
+            &mut job.plan,
+            pass.video.as_ref().map(|video| video.encoder),
+            Some(&check_in),
+        );
+        super::give_threads(&mut pass, &mut job, threads, Some(&check_in));
+        let ffmpeg = Some(&check_in.ffmpeg);
+        let key = resume_key(&job, &pass, ffmpeg);
+        let held = self
+            .transcode_queue()
+            .resume_plans
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .get(&job.id)
+            .is_some_and(|plan| plan.key == key);
+        if held
+            || plan_offline(self.transcode_scratch(), &job, &pass, ffmpeg)
+                .await
+                .is_some()
+        {
+            return Ok(None);
+        }
+        Ok(Some(ResumeWanted {
+            job,
+            pass,
+            ffmpeg: ffmpeg.cloned(),
+        }))
+    }
+}
+
+/// Give `pass` the start of run `job.run` (already counted), from what was
+/// read for it with the queue lock released, or decided at once when it
+/// reads nothing. `Err`: the start must be read first, and `job` and
+/// `pass` are as they were.
+pub(crate) async fn start_run(
+    queue: &TranscodeQueue,
+    scratch: Option<&Path>,
+    job: &mut TranscodeJob,
+    pass: &mut TranscodePass,
+    ffmpeg: Option<&WorkerFfmpeg>,
+) -> Result<RunStart, ResumeWanted> {
+    let key = resume_key(job, pass, ffmpeg);
+    let plan = match queue.take_resume_plan(&job.id, &key) {
+        Some(plan) => plan,
+        None => match plan_offline(scratch, job, pass, ffmpeg).await {
+            Some(plan) => plan,
+            None => {
+                return Err(ResumeWanted {
+                    job: job.clone(),
+                    pass: pass.clone(),
+                    ffmpeg: ffmpeg.cloned(),
+                });
+            }
+        },
+    };
+    Ok(apply_plan(scratch, job, pass, plan).await)
+}
+
+/// The start decided without reading anything; `None` when it needs reads.
+async fn plan_offline(
+    scratch: Option<&Path>,
+    job: &TranscodeJob,
+    pass: &TranscodePass,
+    ffmpeg: Option<&WorkerFfmpeg>,
+) -> Option<ResumePlan> {
+    let reader = Reader::Offline(AtomicBool::new(false));
+    let plan = plan_with(&reader, scratch, job, pass, ffmpeg).await;
+    (!reader.asked()).then_some(plan)
+}
+
+async fn plan_with(
+    reader: &Reader<'_>,
+    scratch: Option<&Path>,
+    job: &TranscodeJob,
+    pass: &TranscodePass,
+    ffmpeg: Option<&WorkerFfmpeg>,
+) -> ResumePlan {
+    let key = resume_key(job, pass, ffmpeg);
+    let mut job = job.clone();
+    let mut pass = pass.clone();
+    let mut remove = Vec::new();
+    let start = decide(reader, scratch, &mut job, &mut pass, ffmpeg, &mut remove).await;
+    ResumePlan {
+        key,
+        pieces: job.ledger.pieces,
+        resume: job.ledger.resume,
+        opus_grids: job.ledger.opus_grids,
+        confirmed_segments: job.confirmed_segments,
+        pass_resume: pass.resume,
+        pass_opus: pass.opus,
+        start,
+        remove,
+    }
+}
+
+/// Make `plan` the job's and the pass's, and delete what it drops.
+async fn apply_plan(
+    scratch: Option<&Path>,
+    job: &mut TranscodeJob,
+    pass: &mut TranscodePass,
+    plan: ResumePlan,
+) -> RunStart {
+    for path in &plan.remove {
+        remove_scratch_file(scratch, &job.id, path).await;
+    }
+    job.ledger.pieces = plan.pieces;
+    job.ledger.resume = plan.resume;
+    job.ledger.opus_grids = plan.opus_grids;
+    job.confirmed_segments = plan.confirmed_segments;
+    pass.resume = plan.pass_resume;
+    pass.opus = plan.pass_opus;
+    plan.start
+}
+
+/// Drop every piece the job holds.
+fn drop_pieces(job: &mut TranscodeJob, remove: &mut Vec<String>) {
+    remove.extend(job.ledger.pieces.drain(..).map(|piece| piece.path));
+    job.confirmed_segments = job.ledger.video_segments(job.run).len() as u32;
+}
+
 /// Decide what run `job.run` (already counted) keeps of the job's stopped
-/// runs and where it starts, and give `pass` that start.
+/// runs and where it starts, and give `pass` that start; the files it
+/// drops go to `remove`.
 ///
 /// Kept: the video segments numbered from 0 with none missing, each from
 /// the newest run that made it, and the side stream each stopped run left,
@@ -95,12 +469,13 @@ fn cut_side_path(scratch: &Path, job_id: &str, run: u32) -> PathBuf {
 /// the job held is deleted by its recorded path. All of it is dropped, and
 /// the run starts over, when it was made with another pass, ffmpeg or
 /// source than this run's. A disc job's copy pass keeps nothing.
-pub(crate) async fn resume_run(
-    assembler: &dyn TranscodeAssembler,
+async fn decide(
+    reader: &Reader<'_>,
     scratch: Option<&Path>,
     job: &mut TranscodeJob,
     pass: &mut TranscodePass,
     ffmpeg: Option<&WorkerFfmpeg>,
+    remove: &mut Vec<String>,
 ) -> RunStart {
     let run = job.run;
     let prev = run.saturating_sub(1);
@@ -111,20 +486,45 @@ pub(crate) async fn resume_run(
         started_over: None,
     };
     pass.resume = None;
+    pass.opus.clear();
+    let basis = resume_basis(job, pass, ffmpeg);
+    if job
+        .ledger
+        .resume
+        .as_ref()
+        .is_some_and(|prior| prior.basis != basis)
+    {
+        // Another source, perhaps: its streams are measured again.
+        job.ledger.opus_grids = None;
+    }
+    if pass.remux.is_none() {
+        let grids = opus_grids(reader, job, pass).await;
+        pass.opus = grids
+            .into_iter()
+            .map(|(index, grid)| {
+                (
+                    index,
+                    PassOpus {
+                        grid,
+                        trim_samples: None,
+                        preroll_packets: 0,
+                    },
+                )
+            })
+            .collect();
+    }
     if pass.remux.is_some() {
-        discard_pieces(scratch, job, None).await;
+        drop_pieces(job, remove);
         if let Some(root) = scratch {
-            remove_scratch_file(
-                Some(root),
-                &job.id,
-                &side_part(root, &job.id, prev).to_string_lossy(),
-            )
-            .await;
+            remove.push(
+                side_part(root, &job.id, prev)
+                    .to_string_lossy()
+                    .into_owned(),
+            );
         }
         job.ledger.resume = None;
         return start;
     }
-    let basis = resume_basis(job, pass, ffmpeg);
     let tracks = pass.tracks.len();
     let prior = job.ledger.resume.take();
     let fresh = |started_over| TranscodeResume {
@@ -135,7 +535,7 @@ pub(crate) async fn resume_run(
         started_over,
     };
     let Some(root) = scratch else {
-        discard_pieces(scratch, job, None).await;
+        drop_pieces(job, remove);
         job.ledger.resume = Some(fresh(None));
         return start;
     };
@@ -145,8 +545,8 @@ pub(crate) async fn resume_run(
         .is_some_and(|prior| prior.basis == basis && prior.starts.len() == tracks);
     if !same {
         let held = !job.ledger.pieces.is_empty();
-        discard_pieces(scratch, job, None).await;
-        remove_scratch_file(scratch, &job.id, &part.to_string_lossy()).await;
+        drop_pieces(job, remove);
+        remove.push(part.to_string_lossy().into_owned());
         let started_over = (held && prior.is_some()).then(|| {
             start.started_over = Some(refusal::RESUME_SETTINGS_CHANGED);
             info!(job_id = %job.id, run, reason = refusal::RESUME_SETTINGS_CHANGED, "a transcode run starts over: what the job held was made with other settings, another ffmpeg or another source");
@@ -165,12 +565,12 @@ pub(crate) async fn resume_run(
     // The side stream the previous run left, when it stopped before its end.
     if held.run == prev && prev > 0 {
         if let Some(cut) =
-            adopt_cut_side(assembler, root, job, pass, &held.starts, prev, &part).await
+            adopt_cut_side(reader, root, job, pass, &held.starts, prev, &part, remove).await
         {
             held.cuts.push(cut);
         }
     } else {
-        remove_scratch_file(scratch, &job.id, &part.to_string_lossy()).await;
+        remove.push(part.to_string_lossy().into_owned());
     }
 
     // Video segments from 0 with none missing; any other is deleted.
@@ -183,12 +583,15 @@ pub(crate) async fn resume_run(
     }
     let mut times = None;
     while let Some(last) = chain.last() {
-        match assembler.segment_times(PathBuf::from(&last.path)).await {
+        match reader.segment_times(PathBuf::from(&last.path)).await {
             Ok(span) => {
                 times = Some(span);
                 break;
             }
             Err(failure) => {
+                if reader.asked() {
+                    break;
+                }
                 warn!(job_id = %job.id, path = %last.path, reason = failure.code.as_deref().unwrap_or_default(), detail = %failure.detail, "a held transcode segment could not be read; it is made again");
                 chain.pop();
             }
@@ -196,7 +599,7 @@ pub(crate) async fn resume_run(
     }
     let first_video_ts = match chain.first() {
         Some(_) if chain.len() == 1 => times.map(|span| span.first_ts),
-        Some(first) => assembler
+        Some(first) => reader
             .segment_times(PathBuf::from(&first.path))
             .await
             .ok()
@@ -220,9 +623,7 @@ pub(crate) async fn resume_run(
         std::mem::take(&mut job.ledger.pieces)
             .into_iter()
             .partition(|piece| kept_paths.contains(&piece.path));
-    for piece in drop {
-        remove_scratch_file(scratch, &job.id, &piece.path).await;
-    }
+    remove.extend(drop.into_iter().map(|piece| piece.path));
     job.ledger.pieces = keep;
     held.cuts.retain(|cut| {
         job.ledger
@@ -237,7 +638,13 @@ pub(crate) async fn resume_run(
         first_ts: first_video_ts.unwrap_or(span.first_ts),
         last_ts: span.last_ts,
     });
-    let point = resume_point(pass, held_video, &held.cuts);
+    let point = place_opus(reader, job, pass, held_video, &mut held.cuts).await;
+    for index in 0..pass.tracks.len() {
+        if starts_over(pass, index) && point.resume.is_some() {
+            info!(job_id = %job.id, run, track = index, "an Opus track of a transcode run is made again from the source's start");
+        }
+    }
+    pass.opus = point.opus;
     let starts = point.starts;
     let held_any = point.resume.is_some();
     pass.resume = point.resume;
@@ -252,55 +659,79 @@ pub(crate) async fn resume_run(
         cuts: held.cuts,
         started_over: held.started_over,
     });
-    if held_any {
+    if held_any && !reader.asked() {
         info!(job_id = %job.id, run, kept_segments, kept_sides = start.kept_sides, seek_cs = start.resume.map_or(0, |r| r.seek_cs), "a transcode run goes on from what earlier runs finished");
     }
     start
 }
 
+/// Where the run starts, with each resumed Opus track's decoder placed on
+/// the phase its source packets have near the seek.
+async fn place_opus(
+    reader: &Reader<'_>,
+    job: &TranscodeJob,
+    pass: &mut TranscodePass,
+    video: Option<HeldVideo>,
+    cuts: &mut [CutSide],
+) -> ResumePoint {
+    let (point, over) = place_opus_tracks(reader, &job.source_path, pass, video, cuts).await;
+    if !reader.asked() {
+        for (index, failure) in over {
+            info!(job_id = %job.id, run = job.run, track = index, reason = failure.code.as_deref().unwrap_or_default(), detail = %failure.detail, "an Opus track of a transcode run is made again from the source's start: its source packets near where the run goes on lie on no one phase");
+        }
+    }
+    point
+}
+
+#[async_trait]
+impl PhaseReader for Reader<'_> {
+    async fn phase(&self, source: PathBuf, stream: u32, ask: PhaseAsk) -> Result<i64, PhaseMiss> {
+        Reader::phase(self, source, stream, ask).await
+    }
+}
+
 /// Keep the side stream run `prev` left at `part`, as far as it can be
 /// continued, under its kept name; `None` when it holds nothing to keep.
+#[allow(clippy::too_many_arguments)]
 async fn adopt_cut_side(
-    assembler: &dyn TranscodeAssembler,
+    reader: &Reader<'_>,
     root: &Path,
     job: &mut TranscodeJob,
     pass: &TranscodePass,
     starts: &[Option<TrackMark>],
     prev: u32,
     part: &Path,
+    remove: &mut Vec<String>,
 ) -> Option<CutSide> {
     let cut = cut_side_path(root, &job.id, prev);
     let cut_text = cut.to_string_lossy().into_owned();
-    // A process still writing the part keeps writing the file it opened,
-    // under this name; the part's own name is free again.
-    if let Err(error) = Disk::process().move_replacing(part, &cut).await {
-        if std::io::Error::from(error).kind() != std::io::ErrorKind::NotFound {
+    match reader.keep_cut(part, &cut).await {
+        Kept::Kept => {}
+        Kept::Missing => return None,
+        Kept::Failed => {
             warn!(job_id = %job.id, run = prev, "could not keep a stopped transcode run's side stream");
-            remove_scratch_file(Some(root), &job.id, &part.to_string_lossy()).await;
+            remove.push(part.to_string_lossy().into_owned());
+            return None;
         }
-        return None;
     }
-    let ends = match assembler.cut_side_ends(cut.clone(), starts.to_vec()).await {
+    let ends = match reader.cut_side_ends(cut.clone(), starts.to_vec()).await {
         Ok(ends) => ends,
         Err(failure) => {
             warn!(job_id = %job.id, run = prev, reason = failure.code.as_deref().unwrap_or_default(), detail = %failure.detail, "a stopped transcode run's side stream could not be read; its tracks are made again");
-            remove_scratch_file(Some(root), &job.id, &cut_text).await;
+            remove.push(cut_text);
             return None;
         }
     };
     let mut track_ends = ends.ends;
     track_ends.resize(pass.tracks.len(), None);
-    for (track, planned) in pass.tracks.iter().enumerate() {
-        if starts_over(planned) {
-            track_ends[track] = None;
+    for (track, end) in track_ends.iter_mut().enumerate() {
+        if starts_over(pass, track) {
+            *end = None;
         }
     }
-    let size = match Disk::process().open(&cut, Open::read()).await {
-        Ok(file) => file.metadata().await.map(|meta| meta.len()).ok(),
-        Err(_) => None,
-    };
+    let size = reader.size(&cut).await;
     if track_ends.iter().all(Option::is_none) || size.is_none() {
-        remove_scratch_file(Some(root), &job.id, &cut_text).await;
+        remove.push(cut_text);
         return None;
     }
     job.ledger.pieces.retain(|piece| piece.path != cut_text);
@@ -318,6 +749,54 @@ async fn adopt_cut_side(
         ends: track_ends,
         first_ts: ends.first_ts,
     })
+}
+
+/// The grid of the source stream of each Opus track of `pass`, measured
+/// the first time a run of the job starts and kept on its ledger, so every
+/// run is placed on the same one. A track whose grid cannot be measured is
+/// left out, and is made again from the start in every run.
+async fn opus_grids(
+    reader: &Reader<'_>,
+    job: &mut TranscodeJob,
+    pass: &TranscodePass,
+) -> BTreeMap<usize, OpusGrid> {
+    if let Some(grids) = &job.ledger.opus_grids {
+        return grids.clone();
+    }
+    let opus: Vec<(usize, u32)> = pass
+        .tracks
+        .iter()
+        .enumerate()
+        .filter_map(|(index, track)| match track {
+            PlannedTrack::Opus { stream, .. } => Some((index, *stream)),
+            _ => None,
+        })
+        .collect();
+    let mut grids = BTreeMap::new();
+    if opus.is_empty() {
+        job.ledger.opus_grids = Some(grids.clone());
+        return grids;
+    }
+    if pass.source_format != PlannedSourceFormat::Matroska {
+        info!(job_id = %job.id, tracks = ?opus.iter().map(|(index, _)| *index).collect::<Vec<_>>(), "the Opus tracks of a transcode job are made again from the start after a stop: only a Matroska source's audio packets are read for where a decoder can start");
+        job.ledger.opus_grids = Some(grids.clone());
+        return grids;
+    }
+    for (index, stream) in opus {
+        match reader.grid(PathBuf::from(&job.source_path), stream).await {
+            Ok(grid) => {
+                grids.insert(index, grid);
+            }
+            Err(failure) => {
+                if reader.asked() {
+                    break;
+                }
+                info!(job_id = %job.id, track = index, stream, reason = failure.code.as_deref().unwrap_or_default(), detail = %failure.detail, "an Opus track of a transcode job is made again from the start after a stop: its source stream's packets give no place a decoder can start");
+            }
+        }
+    }
+    job.ledger.opus_grids = Some(grids.clone());
+    grids
 }
 
 /// The side streams a finished job joins, in order: each kept stopped
@@ -372,4 +851,43 @@ pub(crate) fn assembly_sides(job: &TranscodeJob) -> Vec<AssemblySide> {
         });
     }
     sides
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plan(key: &str) -> ResumePlan {
+        ResumePlan {
+            key: key.to_string(),
+            pieces: Vec::new(),
+            resume: None,
+            opus_grids: None,
+            confirmed_segments: 3,
+            pass_resume: None,
+            pass_opus: BTreeMap::new(),
+            start: RunStart {
+                kept_segments: 3,
+                kept_sides: 0,
+                resume: None,
+                started_over: None,
+            },
+            remove: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_start_read_for_a_job_as_it_stood_is_used_only_while_it_still_stands() {
+        let queue = TranscodeQueue::default();
+        queue.keep_resume_plan("job-a", plan("run-2"));
+        assert!(queue.take_resume_plan("job-a", "run-3").is_none());
+        // A plan for another start is dropped, not kept for later.
+        assert!(queue.take_resume_plan("job-a", "run-2").is_none());
+        queue.keep_resume_plan("job-a", plan("run-3"));
+        let taken = queue
+            .take_resume_plan("job-a", "run-3")
+            .expect("the plan read");
+        assert_eq!(taken.start.kept_segments, 3);
+        assert!(queue.take_resume_plan("job-a", "run-3").is_none());
+    }
 }

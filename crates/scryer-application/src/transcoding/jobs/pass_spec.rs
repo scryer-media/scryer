@@ -125,7 +125,8 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
         tracks: pass
             .tracks
             .iter()
-            .map(|track| match track {
+            .enumerate()
+            .map(|(index, track)| match track {
                 PlannedTrack::Copy {
                     stream,
                     subtitle,
@@ -134,7 +135,6 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     stream: *stream,
                     stream_id: pass.stream_ids.get(stream).copied(),
                     drop_before: None,
-                    drop_before_ms: None,
                     subtitle: subtitle.as_ref().map(|subtitle| command::Subtitle {
                         codec: subtitle.command_codec(),
                         action: match subtitle.action {
@@ -151,27 +151,34 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     bits_per_second,
                     added,
                     default,
-                } => command::SideTrack::Opus {
-                    stream: *stream,
-                    stream_id: pass.stream_ids.get(stream).copied(),
-                    channels: *channels,
-                    bits_per_second: *bits_per_second,
-                    resume: None,
-                    trim_samples: None,
-                    preroll_packets: 0,
-                    // A track added beside the source's takes no title from
-                    // the stream it is made of and is never the default.
-                    title: if *added {
-                        command::Title::Clear
-                    } else {
-                        command::Title::Keep
-                    },
-                    default: if *added {
-                        command::DefaultFlag::Off
-                    } else {
-                        default_flag(*default)
-                    },
-                },
+                } => {
+                    let opus = pass.opus.get(&index);
+                    command::SideTrack::Opus {
+                        stream: *stream,
+                        stream_id: pass.stream_ids.get(stream).copied(),
+                        channels: *channels,
+                        bits_per_second: *bits_per_second,
+                        resume: opus.map(|o| command::ResumeGrid {
+                            spacing: o.grid.spacing,
+                            frame: o.grid.frame,
+                            key_offset: o.grid.key_offset,
+                        }),
+                        trim_samples: opus.and_then(|o| o.trim_samples),
+                        preroll_packets: opus.map_or(0, |o| o.preroll_packets),
+                        // A track added beside the source's takes no title from
+                        // the stream it is made of and is never the default.
+                        title: if *added {
+                            command::Title::Clear
+                        } else {
+                            command::Title::Keep
+                        },
+                        default: if *added {
+                            command::DefaultFlag::Off
+                        } else {
+                            default_flag(*default)
+                        },
+                    }
+                }
             })
             .collect(),
         attachments: pass.attachments,
@@ -214,7 +221,6 @@ fn remux_track(track: RemuxTrack) -> command::SideTrack {
             stream: stream_id,
             stream_id: Some(stream_id),
             drop_before: None,
-            drop_before_ms: None,
             subtitle: None,
             title: command::Title::Keep,
             default: command::DefaultFlag::Keep,
@@ -335,6 +341,7 @@ pub(super) mod tests {
     pub(in crate::transcoding::jobs) fn pass(encoder: PlannedEncoder) -> TranscodePass {
         TranscodePass {
             resume: None,
+            opus: Default::default(),
             remux: None,
             source_format: PlannedSourceFormat::Mov,
             video: Some(PassVideo {
@@ -415,7 +422,6 @@ pub(super) mod tests {
                     stream: 2,
                     stream_id: None,
                     drop_before: None,
-                    drop_before_ms: None,
                     subtitle: None,
                     title: command::Title::Keep,
                     default: command::DefaultFlag::Keep,

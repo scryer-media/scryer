@@ -818,6 +818,24 @@ pub struct TranscodePass {
     /// `None` reads the source from its start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resume: Option<PassResume>,
+    /// The Opus tracks, by index in [`Self::tracks`], whose source stream
+    /// has a measured grid: each is placed on it, and restarted on it when
+    /// the run goes on from a held piece.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub opus: BTreeMap<usize, PassOpus>,
+}
+
+/// An Opus track of a pass that is placed on its source stream's grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PassOpus {
+    pub grid: super::resume::OpusGrid,
+    /// Source samples before this, on the source's timeline, are not
+    /// encoded; `None` from the start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trim_samples: Option<i64>,
+    /// Encoded packets dropped first: the restarted encoder's warm-up.
+    #[serde(default)]
+    pub preroll_packets: u32,
 }
 
 /// Where a run starts that keeps what earlier runs of its job finished.
@@ -2868,6 +2886,7 @@ fn resolve_with(
         }),
         // Set where the run is started, from what the job holds.
         resume: None,
+        opus: Default::default(),
     }
 }
 
@@ -2887,6 +2906,7 @@ pub fn remux_pass(plan: &TranscodePlan, item: &super::disc::DiscItem) -> Transco
             lpcm: plan.remux.is_some_and(|remux| remux.lpcm),
         }),
         resume: None,
+        opus: Default::default(),
     }
 }
 

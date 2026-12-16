@@ -167,6 +167,24 @@ impl<R: Read> Src<R> {
     }
 }
 
+/// The position of the Cues element a SeekHead names, from the Segment's
+/// payload; `None` when it names none or is malformed.
+fn cues_seek(seek_head: &[u8]) -> Option<u64> {
+    for seek in ebml::children(seek_head) {
+        let (eid, p) = seek.ok()?;
+        if eid != id::SEEK {
+            continue;
+        }
+        let target = ebml::child(p, id::SEEK_ID).ok()??;
+        let target = (target.len() <= 4)
+            .then(|| target.iter().fold(0u32, |v, &x| (v << 8) | u32::from(x)))?;
+        if target == id::CUES {
+            return ebml::parse_uint(ebml::child(p, id::SEEK_POSITION).ok()??);
+        }
+    }
+    None
+}
+
 /// One TrackEntry as read.
 #[derive(Debug, Clone)]
 pub(crate) struct TrackEntry {
@@ -240,6 +258,11 @@ pub(crate) struct Header {
     pub tags: Option<Vec<u8>>,
     /// The Attachments element: offset of its payload in the input, and its size.
     pub attachments: Option<(u64, u64)>,
+    /// Offset of the Segment's payload in the input.
+    pub segment_start: u64,
+    /// Offset of the Cues element in the input, from a SeekHead or a Cues
+    /// element before the first cluster.
+    pub cues_at: Option<u64>,
 }
 
 /// One block (SimpleBlock or BlockGroup).
@@ -423,6 +446,7 @@ impl<R: Read> MkvReader<R> {
                 _ => return Err(RawErr::NotMatroska),
             }
         };
+        self.header.segment_start = seg_payload.1;
         if seg_payload.0 != UNKNOWN_SIZE {
             self.seg_end = Some(seg_payload.1.checked_add(seg_payload.0).ok_or(
                 RawErr::Malformed {
@@ -517,6 +541,17 @@ impl<R: Read> MkvReader<R> {
                     if self.header.attachments.is_none() {
                         self.header.attachments = Some((self.src.pos, size));
                     }
+                    self.src.skip(size, at)?;
+                }
+                id::SEEK_HEAD if size <= lim => {
+                    let b = self.src.payload(size, lim, eid, at)?;
+                    if self.header.cues_at.is_none() {
+                        self.header.cues_at = cues_seek(&b)
+                            .and_then(|pos| self.header.segment_start.checked_add(pos));
+                    }
+                }
+                id::CUES => {
+                    self.header.cues_at.get_or_insert(at);
                     self.src.skip(size, at)?;
                 }
                 id::EBML | id::SEGMENT => return malformed(at, Malformation::SecondDocument),

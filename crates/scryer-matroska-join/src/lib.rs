@@ -258,9 +258,11 @@ mod dovi;
 mod ebml;
 mod edges;
 mod error;
+mod grid;
 mod job;
 mod join;
 mod pgs;
+mod phase;
 mod reader;
 mod scan;
 mod served;
@@ -296,6 +298,7 @@ pub use error::{
     DvLayerMalformation, DvLayerMismatch, InputRef, JoinError, Malformation, PlanFault,
     RecordFault, TrackMismatch, reasons,
 };
+pub use grid::{AudioGrid, GridFailure, GridLimits, audio_grid};
 pub use job::{
     AppendPlan, Boundary, ChapterMark, Connection, DolbyVisionLayers, InputSource, JoinJob,
     JoinLimits, MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k,
@@ -307,6 +310,7 @@ pub use join::{
 #[cfg(any(test, feature = "test-support"))]
 pub use pgs::build as pgs_build;
 pub use pgs::{PgsForcedScan, PgsMalformed, pgs_all_forced};
+pub use phase::{PhaseFailure, PhaseLimits, PhaseRequest, audio_phase};
 pub use scan::{PieceEnds, SegmentSpan, TrackEnd, segment_span, side_piece_ends};
 pub use served::{
     CopyCheck, ServedCopy, ServedOptions, ServedOutcome, ServedPackets, ServedStop, ServedTap,

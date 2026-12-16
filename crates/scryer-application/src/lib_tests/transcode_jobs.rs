@@ -8544,6 +8544,23 @@ impl crate::transcoding::jobs::TranscodeAssembler for ResumingAssembler {
         })
     }
 
+    async fn audio_grid(
+        &self,
+        _source: PathBuf,
+        _stream: u32,
+    ) -> Result<
+        crate::transcoding::jobs::resume::OpusGrid,
+        crate::transcoding::jobs::resume::PieceReadFailure,
+    > {
+        Ok(crate::transcoding::jobs::resume::OpusGrid {
+            sample_rate: 48_000,
+            spacing: 1_536,
+            key_offset: 0,
+            frame: 1_536,
+            first_sample: 0,
+        })
+    }
+
     async fn segment_times(
         &self,
         path: PathBuf,
@@ -8690,22 +8707,19 @@ async fn a_paused_job_keeps_its_pieces_and_its_next_run_goes_on_from_them() {
     let pass_resume = started.1.pass.resume.expect("the pass goes on");
     assert_eq!(pass_resume.first_segment, 2);
     assert_eq!(pass_resume.trim_us, Some(299_983_501));
-    let restarts = started
-        .1
-        .pass
-        .tracks
-        .iter()
-        .any(crate::transcoding::jobs::resume::starts_over);
-    // From a second before the earliest place a track goes on, unless a
-    // track is made again from the start.
-    assert_eq!(pass_resume.seek_cs, if restarts { 0 } else { 27_900 });
-    for (start, track) in resume.starts.iter().zip(&started.1.pass.tracks) {
-        assert_eq!(
-            start.is_some(),
-            !crate::transcoding::jobs::resume::starts_over(track),
-            "{track:?}"
-        );
-    }
+    // The copied track goes on at 280 s, and the source is read from a
+    // second before it.
+    assert_eq!(
+        resume.starts,
+        vec![Some(crate::transcoding::jobs::resume::TrackMark::KeyAt {
+            ts: 280_000
+        })]
+    );
+    assert_eq!(pass_resume.seek_cs, 27_900);
+    // The job's source streams were read for Opus grids once; it has no
+    // Opus track, so none is given.
+    assert!(started.1.pass.opus.is_empty());
+    assert_eq!(running.ledger.opus_grids, Some(Default::default()));
 }
 
 #[tokio::test]
