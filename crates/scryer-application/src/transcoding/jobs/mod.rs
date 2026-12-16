@@ -22,6 +22,7 @@
 
 pub mod disc;
 pub mod notice;
+pub mod output_check;
 pub mod pass_spec;
 mod place;
 pub mod plan;
@@ -760,6 +761,10 @@ pub struct AssembledFile {
     pub size: u64,
     /// BLAKE3, hex.
     pub blake3: String,
+    /// The joined file's tracks in order, as the join wrote them; `None`
+    /// when nothing was joined (the side stream is the whole file) and for
+    /// a disc title, whose pieces the append checks at each seam.
+    pub tracks: Option<Vec<output_check::OutputTrackTiming>>,
 }
 
 /// Why a join failed.

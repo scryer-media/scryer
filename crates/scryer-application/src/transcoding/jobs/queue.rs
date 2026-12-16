@@ -30,6 +30,8 @@ use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
+mod output_check;
+mod picture_rescan;
 mod source_watch;
 
 use super::disc::DiscStage;
@@ -1609,7 +1611,7 @@ impl AppUseCase {
         origin: TranscodeJobOrigin,
     ) -> AppResult<TranscodeJob> {
         self.ensure_transcoding_allowed()?;
-        let file = self
+        let mut file = self
             .services
             .library
             .media_files
@@ -1675,17 +1677,32 @@ impl AppUseCase {
         }
         // A file made from another is planned with what its source had, so a
         // stereo track an earlier encode added is not added again.
-        let produced_from = file
-            .source
-            .as_deref()
-            .and_then(|source| source.analysis.as_ref())
-            .map(|analysis| &analysis.details);
-        let mut plan = plan::compose_from(
-            &profile,
-            &file.analysis_details,
-            produced_from,
-            &keep_languages,
-        )?;
+        let compose = |file: &crate::TitleMediaFile| {
+            let produced_from = file
+                .source
+                .as_deref()
+                .and_then(|source| source.analysis.as_ref())
+                .map(|analysis| &analysis.details);
+            plan::compose_from(
+                &profile,
+                &file.analysis_details,
+                produced_from,
+                &keep_languages,
+            )
+        };
+        // An analysis from before the picture scan is read again once.
+        let mut plan = match compose(&file) {
+            Err(error) if error.validation_reason() == Some(refusal::SOURCE_SCAN_UNKNOWN) => {
+                match self.read_pictures_again(&file).await? {
+                    Some(read) => {
+                        file = read;
+                        compose(&file)?
+                    }
+                    None => return Err(error),
+                }
+            }
+            planned => planned?,
+        };
         plan.content = content;
         let job = new_transcode_job(&file, facet, &profile, plan, &origin, Utc::now());
         let queue = self.transcode_queue();
@@ -5079,6 +5096,19 @@ impl AppUseCase {
         };
         match result {
             Ok(file) => {
+                if let Some(facts) = output_check::output_mismatch(&job, &file) {
+                    return self
+                        .end_transcode_job(
+                            &mut state,
+                            job_id,
+                            TranscodeJobState::Failed,
+                            Some(refusal::OUTPUT_TRACK_MISMATCH),
+                            facts,
+                            None,
+                            "the joined file's tracks do not match the source",
+                        )
+                        .await;
+                }
                 // Still open: the joined file is verified and placed next.
                 // Its digest is stored before any piece is deleted, so a stop
                 // between the two leaves a job with its output recorded.

@@ -2981,6 +2981,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for JoiningAssembler {
         Ok(crate::transcoding::jobs::AssembledFile {
             size: 16,
             blake3: blake3::hash(b"synthetic joined").to_hex().to_string(),
+            tracks: None,
         })
     }
 }
@@ -5006,7 +5007,111 @@ impl crate::transcoding::jobs::TranscodeAssembler for CreateNewAssembler {
         Ok(crate::transcoding::jobs::AssembledFile {
             size: 16,
             blake3: blake3::hash(b"synthetic joined").to_hex().to_string(),
+            tracks: None,
         })
+    }
+}
+
+/// A join whose video track holds only the first `video_seconds` of a
+/// 24 fps source, with its side tracks whole.
+struct ShortVideoAssembler {
+    video_seconds: u64,
+}
+
+#[async_trait::async_trait]
+impl crate::transcoding::jobs::TranscodeAssembler for ShortVideoAssembler {
+    fn available(&self) -> bool {
+        true
+    }
+
+    async fn assemble(
+        &self,
+        request: crate::transcoding::jobs::AssemblyRequest,
+    ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
+    {
+        use crate::transcoding::jobs::output_check::OutputTrackTiming;
+        std::fs::write(&request.output, b"synthetic joined").expect("joined");
+        let frame = 41_666_667_i64;
+        let frames = self.video_seconds * 24;
+        let mut tracks = vec![OutputTrackTiming {
+            packets: frames,
+            first_ns: Some(0),
+            last_ns: Some((frames as i64 - 1) * frame),
+        }];
+        tracks.extend((0..request.side_tracks).map(|_| OutputTrackTiming {
+            packets: 3000,
+            first_ns: Some(0),
+            last_ns: Some(59_980_000_000),
+        }));
+        Ok(crate::transcoding::jobs::AssembledFile {
+            size: 16,
+            blake3: blake3::hash(b"synthetic joined").to_hex().to_string(),
+            tracks: Some(tracks),
+        })
+    }
+}
+
+/// A joined file whose video is cut short is not placed: the job fails
+/// with the track, the check and both values, and keeps no digest.
+#[tokio::test]
+async fn a_joined_file_cut_short_is_refused_before_placement() {
+    use crate::transcoding::jobs::output_check::SourceTiming;
+    use crate::transcoding::jobs::refusal;
+
+    for (video_seconds, refused) in [(60, false), (50, true)] {
+        let mut f = fixture();
+        let scratch = tempfile::tempdir().expect("scratch");
+        f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+        f.app.services.config.transcode_scratch_floor = 0;
+        let (job, _pieces) = job_with_pieces(&f, scratch.path()).await;
+        let mut ready = f.job(&job.id).await;
+        ready.state = TranscodeJobState::Assembling;
+        ready.worker_id = None;
+        ready.plan.source_timing = Some(SourceTiming {
+            duration_ns: Some(60_000_000_000),
+            frame_ns: Some(41_666_667),
+            constant_frame_rate: true,
+            ..SourceTiming::default()
+        });
+        let stream = ready.plan.video.as_ref().expect("encoded video").stream;
+        f.jobs.inner.update(&ready, None).await.expect("stored");
+
+        let mut app = f.app.clone();
+        app.services.config.transcode_queue = Arc::default();
+        app.services.config.transcode_assembler = Arc::new(ShortVideoAssembler { video_seconds });
+        let gate = Arc::new(crate::transcoding::jobs::ProofGate::default());
+        app.hold_transcode_placements(gate.clone());
+        app.transcode_dispatch_pass().await.expect("dispatch pass");
+        if !refused {
+            tokio::time::timeout(std::time::Duration::from_secs(60), gate.entered.acquire())
+                .await
+                .expect("placement began")
+                .expect("gate open")
+                .forget();
+            assert!(f.job(&job.id).await.output_blake3.is_some());
+            gate.release.add_permits(1);
+            continue;
+        }
+        let ended = wait_for("the job to fail", || async {
+            let job = f.job(&job.id).await;
+            (job.state == TranscodeJobState::Failed).then_some(job)
+        })
+        .await;
+        assert_eq!(
+            ended.reason.as_deref(),
+            Some(refusal::OUTPUT_TRACK_MISMATCH)
+        );
+        assert_eq!(
+            ended.reason_facts,
+            vec![
+                crate::RefusalFact::new(refusal::STREAM_FACT, stream.to_string()),
+                crate::RefusalFact::new(refusal::CHECK_FACT, "end"),
+                crate::RefusalFact::new(refusal::SOURCE_VALUE_FACT, "60000"),
+                crate::RefusalFact::new(refusal::OUTPUT_VALUE_FACT, "50000"),
+            ]
+        );
+        assert!(ended.output_blake3.is_none());
+        assert_eq!(gate.entered.available_permits(), 0, "nothing was placed");
     }
 }
 
@@ -5481,6 +5586,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for DiscAssembler {
         Ok(DiscAppended::Finished(AssembledFile {
             size: title.len() as u64,
             blake3: blake3::hash(&title).to_hex().to_string(),
+            tracks: None,
         }))
     }
 }
@@ -5840,6 +5946,86 @@ impl MediaAnalyzer for DiscTitleAnalyzer {
             num_chapters: None,
             container_format: Some("Matroska".to_string()),
         })))
+    }
+}
+
+/// Reads every file as an H.264 picture whose sequence allows fields, with
+/// the picture scan given.
+struct PictureScanAnalyzer {
+    scan: Option<scryer_media_types::PictureScan>,
+    calls: AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl MediaAnalyzer for PictureScanAnalyzer {
+    async fn analyze_file(&self, path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
+        self.calls.fetch_add(1, AtomicOrdering::SeqCst);
+        let MediaAnalysisOutcome::Valid(mut analysis) =
+            DiscTitleAnalyzer.analyze_file(path).await?
+        else {
+            unreachable!("the copied title reads as valid");
+        };
+        analysis.details = old_shaped_h264();
+        analysis.details.streams[0].metadata.picture_scan = self.scan;
+        if self
+            .scan
+            .is_some_and(|scan| scan.progressive == scan.pictures)
+        {
+            analysis.details.streams[0].metadata.field_order = Some("progressive".into());
+        }
+        Ok(MediaAnalysisOutcome::Valid(analysis))
+    }
+}
+
+/// An analysis from before the picture scan: an H.264 film whose sequence
+/// header allows fields, read as interlaced from that alone.
+fn old_shaped_h264() -> AnalysisDetails {
+    let mut source = analysed_source();
+    source.streams[0].codec = Some("h264".into());
+    source.streams[0].metadata.bit_depth = Some(8);
+    source.streams[0].metadata.field_order = Some("interlaced".into());
+    source
+}
+
+/// A stored analysis from before the picture scan is read again once when
+/// the plan needs the scan: progressive pictures queue the job and the new
+/// analysis is stored; a read that still gives no pictures is refused.
+#[tokio::test]
+async fn an_analysis_without_the_picture_scan_is_read_again_before_planning() {
+    use crate::transcoding::jobs::refusal;
+
+    let progressive = {
+        let mut scan = scryer_media_types::PictureScan::default();
+        scan.pictures = 16;
+        scan.progressive = 16;
+        scan
+    };
+    for (scan, queued) in [(Some(progressive), true), (None, false)] {
+        let mut f = fixture();
+        let analyzer = Arc::new(PictureScanAnalyzer {
+            scan,
+            calls: AtomicUsize::new(0),
+        });
+        f.app.services.library.media_analyzer = analyzer.clone();
+        let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+        let file = f.media_file("old-film").await;
+        f.files.store.lock().await[0].analysis_details = old_shaped_h264();
+
+        let result = f.app.queue_transcode_job(&f.admin, &file, &profile).await;
+        assert_eq!(analyzer.calls.load(AtomicOrdering::SeqCst), 1, "read once");
+        let stored = f.files.store.lock().await[0].analysis_details.clone();
+        if queued {
+            let job = result.expect("queued");
+            assert_eq!(job.plan.video.as_ref().map(|video| video.stream), Some(0));
+            assert_eq!(stored.streams[0].metadata.picture_scan, Some(progressive));
+        } else {
+            let error = result.expect_err("refused");
+            assert_eq!(
+                error.validation_reason(),
+                Some(refusal::SOURCE_SCAN_UNKNOWN)
+            );
+            assert_eq!(stored.streams[0].metadata.picture_scan, None);
+        }
     }
 }
 

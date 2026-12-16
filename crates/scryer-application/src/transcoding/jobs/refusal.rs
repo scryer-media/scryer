@@ -55,6 +55,14 @@ pub const ASSEMBLY_UNAVAILABLE: &str = "TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE";
 /// Joining the pieces into one file failed; the `joinReason` fact holds
 /// the join's own code when it gave one.
 pub const ASSEMBLY_FAILED: &str = "TRANSCODE_JOB_ASSEMBLY_FAILED";
+/// The joined file's tracks do not match the source's timing: a track ends
+/// earlier or later than its source, the video starts apart from the tracks
+/// beside it, holds other than its span's frames at its constant rate, or
+/// the file holds another number of tracks. Nothing is placed and the
+/// source is untouched. `check` names the check (`tracks`, `start`, `end`,
+/// `frames`), `stream` the source stream when one track differs, and
+/// `sourceValue` and `outputValue` the two values: milliseconds, or a count.
+pub const OUTPUT_TRACK_MISMATCH: &str = "TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH";
 /// Scryer's scratch folder for transcodes could not be used.
 pub const SCRATCH_UNAVAILABLE: &str = "TRANSCODE_JOB_SCRATCH_UNAVAILABLE";
 /// Scryer's transcode scratch has less free space than the job writes
@@ -208,6 +216,7 @@ pub const ALL: &[&str] = &[
     SOURCE_UNREADABLE,
     ASSEMBLY_UNAVAILABLE,
     ASSEMBLY_FAILED,
+    OUTPUT_TRACK_MISMATCH,
     SCRATCH_UNAVAILABLE,
     WAITING_FOR_SCRATCH_SPACE,
     PAUSED_BY_OPERATOR,
@@ -265,6 +274,12 @@ pub const MAX_OPEN_JOBS_FACT: &str = "maxOpenJobs";
 pub const STATE_FACT: &str = "state";
 /// The join's own reason code for a failed assembly.
 pub const JOIN_REASON_FACT: &str = "joinReason";
+/// Which check of the joined file failed.
+pub const CHECK_FACT: &str = "check";
+/// The source's value the joined file was checked against.
+pub const SOURCE_VALUE_FACT: &str = "sourceValue";
+/// The joined file's value.
+pub const OUTPUT_VALUE_FACT: &str = "outputValue";
 /// The source's size, in bytes, when the job was queued.
 pub const EXPECTED_SIZE_FACT: &str = "expectedSize";
 /// The source's size, in bytes, as found when it was read.
@@ -361,6 +376,9 @@ pub const ALL_FACTS: &[&str] = &[
     MAX_OPEN_JOBS_FACT,
     STATE_FACT,
     JOIN_REASON_FACT,
+    CHECK_FACT,
+    SOURCE_VALUE_FACT,
+    OUTPUT_VALUE_FACT,
     EXPECTED_SIZE_FACT,
     FOUND_SIZE_FACT,
     EXPECTED_ATTACHMENTS_FACT,

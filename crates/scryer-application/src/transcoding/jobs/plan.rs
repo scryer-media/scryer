@@ -552,6 +552,10 @@ pub struct TranscodePlan {
     /// streams ([`remux_pass`]). `None` for every other plan.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remux: Option<PlanRemux>,
+    /// The source's timing the joined file is checked against, from the
+    /// analysis the plan was composed from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_timing: Option<super::output_check::SourceTiming>,
 }
 
 /// What every copy pass of a disc job asks of the executor.
@@ -1079,6 +1083,10 @@ pub fn compose_from(
     } else {
         BTreeMap::new()
     };
+    let source_timing = super::output_check::SourceTiming::of(
+        source,
+        video.as_ref().map(|video: &PlannedVideo| video.stream),
+    );
     Ok(TranscodePlan {
         profile: crate::transcoding::record::ProfileSnapshot::of(profile),
         source_format,
@@ -1098,6 +1106,7 @@ pub fn compose_from(
         notices,
         duration_us: duration_us(source),
         remux: None,
+        source_timing: Some(source_timing),
     })
 }
 
@@ -2520,6 +2529,7 @@ pub fn compose_disc(
         notices: Vec::new(),
         duration_us: (ticks > 0).then(|| ticks.saturating_mul(1_000_000) / 45_000),
         remux: Some(PlanRemux { lpcm }),
+        source_timing: None,
     })
 }
 
@@ -2838,6 +2848,7 @@ mod tests {
         let pass = resolve(
             &TranscodePlan {
                 remux: None,
+                source_timing: None,
                 profile: super::tests_snapshot(),
                 source_format: PlannedSourceFormat::Matroska,
                 video: Some(video),
@@ -2980,6 +2991,7 @@ mod tests {
     fn keyed_plan(video: Option<PlannedVideo>) -> TranscodePlan {
         TranscodePlan {
             remux: None,
+            source_timing: None,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video,
@@ -3403,6 +3415,7 @@ mod tests {
         .unwrap();
         let plan = TranscodePlan {
             remux: None,
+            source_timing: None,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video: Some(video),
@@ -4478,6 +4491,7 @@ mod tests {
         .unwrap();
         let plan = TranscodePlan {
             remux: None,
+            source_timing: None,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video: Some(video),

@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use async_trait::async_trait;
 use scryer_application::disk::{Disk, Open};
 use scryer_application::transcoding::jobs::disc::{DiscRemux, DiscTrackKind};
+use scryer_application::transcoding::jobs::output_check::OutputTrackTiming;
 use scryer_application::transcoding::jobs::pass_spec::remux_track_outputs;
 use scryer_application::transcoding::jobs::{
     AssembledFile, AssemblyFailure, AssemblyRequest, DiscAppendFailure, DiscAppendFault,
@@ -28,8 +29,8 @@ use scryer_matroska_join::reasons::{
 };
 use scryer_matroska_join::{
     AppendPlan, Appender, ChapterMark, Connection, DolbyVisionLayers, InputSource, JoinError,
-    JoinJob, JoinLimits, MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k,
-    TrackContinuation, join_without_digests, piece_tracks,
+    JoinJob, JoinLimits, JoinReport, MetadataInput, OutputTrack, PlayItem, SeamTolerance,
+    SidePiece, Ticks45k, TrackContinuation, join_without_digests, piece_tracks,
 };
 
 /// The codec of the AC-3 core a TrueHD track's copy writes after it.
@@ -366,6 +367,24 @@ fn io_failure(code: &str, what: &str, error: &io::Error) -> AssemblyFailure {
     }
 }
 
+/// Each joined track's packets and first and last timestamps, in ns.
+fn track_timing(report: &JoinReport<()>) -> Vec<OutputTrackTiming> {
+    let scale = i64::try_from(report.timestamp_scale).unwrap_or(i64::MAX);
+    report
+        .tracks
+        .iter()
+        .map(|track| OutputTrackTiming {
+            packets: track.packets,
+            first_ns: track
+                .first_timestamp
+                .map(|ticks| ticks.saturating_mul(scale)),
+            last_ns: track
+                .last_timestamp
+                .map(|ticks| ticks.saturating_mul(scale)),
+        })
+        .collect()
+}
+
 fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
     // `create_new`: the output must not exist, so nothing else is replaced.
     // Read back through the same handle for its digest.
@@ -379,6 +398,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             )
         })?;
     let mut sink = BufWriter::with_capacity(IO_BUFFER, file);
+    let mut tracks = None;
     if request.video_segments.is_empty() {
         // The video was copied: the side stream is the whole file.
         let side = request.side.as_ref().ok_or_else(|| AssemblyFailure {
@@ -432,10 +452,11 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             }),
             limits: JoinLimits::default(),
         };
-        join_without_digests(&job, &mut sink).map_err(|error| AssemblyFailure {
+        let report = join_without_digests(&job, &mut sink).map_err(|error| AssemblyFailure {
             code: Some(error.reason().to_string()),
             detail: error.to_string(),
         })?;
+        tracks = Some(track_timing(&report));
     }
     let mut file = sink.into_inner().map_err(|error| {
         io_failure(
@@ -460,13 +481,15 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             &error,
         )
     })?;
-    digest(file).map_err(|error| {
+    let mut joined = digest(file).map_err(|error| {
         io_failure(
             TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
             "reading the joined file",
             &error,
         )
-    })
+    })?;
+    joined.tracks = tracks;
+    Ok(joined)
 }
 
 fn digest(file: File) -> io::Result<AssembledFile> {
@@ -485,6 +508,7 @@ fn digest(file: File) -> io::Result<AssembledFile> {
     Ok(AssembledFile {
         size,
         blake3: hasher.finalize().to_hex().to_string(),
+        tracks: None,
     })
 }
 
