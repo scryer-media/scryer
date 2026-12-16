@@ -22,7 +22,9 @@ use scryer_application::transcode_profiles::{
 };
 use scryer_application::transcoding::executors::ExecutorRef;
 use scryer_application::transcoding::jobs::{TranscodeJob, TranscodeJobState, TranscodeSourceMode};
-use scryer_application::transcoding::started_workers::StartedWorkerSeat;
+use scryer_application::transcoding::started_workers::{
+    StartedKeyPolicy, StartedWorkerSeat, refusal as started_refusal,
+};
 use scryer_application::transcoding::storage_mappings::StorageMappingInput;
 use scryer_application::transcoding::workers::refusal as worker_refusal;
 use scryer_application::transcoding::workers::{TranscodeWorkerView, WorkerStatus};
@@ -719,6 +721,28 @@ async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is
         Some(ErrorKind::TokenUnknown)
     );
 
+    // Started again with another key, the strict seat refuses it; the
+    // record keeps its first key.
+    let other = Identity::generate();
+    let (linked, served) = start_with(&ctx, &pin, &seat, &other).await;
+    assert_eq!(linked, Err(ErrorKind::WorkerUnknown));
+    assert_eq!(served.as_deref(), Some(started_refusal::KEY_MISMATCH));
+    assert_eq!(
+        start_with(&ctx, &pin, &seat, &me).await.0,
+        Ok(()),
+        "the first key still links"
+    );
+
+    // A seat that takes the presented key gives the record the new one.
+    let local = StartedWorkerSeat::new("ssh:synthetic-host".to_string(), Default::default())
+        .with_key_policy(StartedKeyPolicy::PresentedKey);
+    assert_eq!(start_with(&ctx, &pin, &local, &other).await.0, Ok(()));
+    assert_eq!(
+        start_with(&ctx, &pin, &seat, &me).await.0,
+        Err(ErrorKind::WorkerUnknown),
+        "the old key is no longer the record's"
+    );
+
     // An enrolled worker cannot take a started worker's name.
     for name in ["ssh:synthetic-host", "Local", "box: attic"] {
         let error = ctx
@@ -732,6 +756,47 @@ async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is
             "{name}"
         );
     }
+}
+
+/// Start a worker on `seat` presenting `key`, on a stream of its own: how
+/// its handshake ended, and the reason code serving it ended with.
+async fn start_with(
+    ctx: &TestContext,
+    pin: &CorePin,
+    seat: &StartedWorkerSeat,
+    key: &Identity,
+) -> (Result<(), ErrorKind>, Option<String>) {
+    let started = ctx.app.started_worker_seat(seat).await.expect("seat");
+    let (ours, theirs) = tokio::io::duplex(64 * 1024);
+    let served = {
+        let app = ctx.app.clone();
+        tokio::spawn(async move {
+            app.serve_started_worker(started, "synthetic stream", Box::new(ours))
+                .await
+        })
+    };
+    let facts = facts();
+    let linked = client_handshake(
+        theirs,
+        key,
+        pin,
+        ClientHello {
+            token: Some("offered"),
+            name: "synthetic-worker",
+            facts: &facts,
+        },
+        BOUND,
+    )
+    .await
+    .map(drop)
+    .map_err(|error| error.kind());
+    let served = served.await.expect("served");
+    (
+        linked,
+        served
+            .err()
+            .and_then(|error| error.validation_reason().map(str::to_string)),
+    )
 }
 
 /// A full answer: status, headers and body.

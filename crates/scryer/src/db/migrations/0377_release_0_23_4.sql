@@ -1075,15 +1075,17 @@ CREATE INDEX idx_transcode_jobs_waiting_by_user
 
 -- section: transcode_executors
 
--- SSH transcode hosts: machines Scryer runs ffmpeg on through one of its SSH
--- tunnel proxy configurations. A host names the configuration and copies
--- nothing from it; a configuration a host names cannot be deleted. A host is
--- kept until an administrator removes it.
+-- SSH transcode hosts: machines Scryer starts its transcode worker on
+-- through one of its SSH tunnel proxy configurations, at the absolute path
+-- `worker_path`. A host names the configuration and copies nothing from it;
+-- a configuration a host names cannot be deleted. A host is kept until an
+-- administrator removes it.
 CREATE TABLE transcode_ssh_hosts (
     id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL,
     proxy_config_id TEXT NOT NULL,
     ffmpeg_path TEXT NOT NULL,
+    worker_path TEXT NOT NULL,
     scratch_dir TEXT NOT NULL,
     is_enabled INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL,
@@ -1104,23 +1106,6 @@ CREATE TABLE transcode_storage_mappings (
     scryer_prefix TEXT NOT NULL,
     host_prefix TEXT NOT NULL,
     PRIMARY KEY (executor_kind, executor_id, position)
-);
-
--- section: transcode_ssh_host_probes
-
--- The last probe of each SSH transcode host: when it ran, the reason code of
--- the first check that failed (NULL when every check passed) with its
--- sentence, and what it found as one JSON document. What the host's ffmpeg
--- can do is kept apart, read only when asked for, and is NULL when ffmpeg
--- did not run. One row per host, replaced by each probe; the row goes when
--- the host is removed.
-CREATE TABLE transcode_ssh_host_probes (
-    ssh_host_id TEXT NOT NULL PRIMARY KEY REFERENCES transcode_ssh_hosts(id),
-    probed_at TEXT NOT NULL,
-    reason TEXT,
-    message TEXT,
-    probe_json TEXT NOT NULL,
-    capabilities_json TEXT
 );
 
 -- section: transcode_executor_threads

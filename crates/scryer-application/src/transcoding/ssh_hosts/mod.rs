@@ -1,32 +1,20 @@
-//! SSH transcode hosts: machines that run ffmpeg for Scryer with nothing of
-//! Scryer's installed. Scryer reaches one through an SSH tunnel proxy
+//! SSH transcode hosts: machines where the operator installed
+//! `scryer-transcode-worker`. Scryer reaches one through an SSH tunnel proxy
 //! configuration the operator already keeps under proxy settings; the host
 //! names that configuration and never copies its address, credentials or
-//! host key.
+//! host key. Scryer starts the worker there and serves it as a worker
+//! ([`crate::transcoding::ssh_workers`]).
 //!
-//! An SSH host is one executor, like a worker: it runs one job at a time,
-//! keyed by [`ExecutorRef::SshHost`]. It may hold storage mappings, so a pass
-//! reads its source from the host's own mount of Scryer's storage.
-//!
-//! [`SshTranscodeExecutor`] is the seam the executor is built behind;
-//! [`executor::ProxySshTranscodeExecutor`] implements it, and
-//! [`remote_ffmpeg::RemoteFfmpeg`] runs ffmpeg on a host.
+//! A host may hold storage mappings, so its worker reads a source from the
+//! host's own mount of Scryer's storage.
 
-pub mod dispatch;
-pub mod executor;
-pub mod host_ops;
-pub mod readiness;
 pub mod refusal;
-pub mod remote_ffmpeg;
-pub mod run;
 pub mod session;
 
-use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use tracing::info;
 
-use crate::transcoding::executors::ExecutorRef;
-use crate::transcoding::storage_mappings::{AbsolutePath, StorageMapping};
+use crate::transcoding::storage_mappings::AbsolutePath;
 use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
 
 /// The most SSH hosts an instance may hold.
@@ -231,44 +219,6 @@ pub fn check_scratch_dir_characters(dir: &str) -> AppResult<()> {
         ));
     }
     Ok(())
-}
-
-/// What an SSH pass is given: the host, and its storage mappings.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SshExecutorTarget {
-    pub host: TranscodeSshHost,
-    pub mappings: Vec<StorageMapping>,
-}
-
-/// The seam an SSH executor is built behind.
-///
-/// An implementation reaches the host through the proxy configuration the
-/// host names, with that configuration's credentials and pinned host key,
-/// and runs the host's ffmpeg there. It runs one pass per host at a time;
-/// [`ExecutorRef::SshHost`] is the key for that rule, shared with workers.
-#[async_trait]
-pub trait SshTranscodeExecutor: Send + Sync {
-    /// What a probe of the host's ffmpeg reports.
-    type Probe: Send;
-    /// One pass to run, as the job layer describes it.
-    type Pass: Send;
-    /// How a pass ended.
-    type Outcome: Send;
-
-    /// Probe this host's ffmpeg: run it, and report its version and what it
-    /// can encode with. The only thing it writes on the host is one empty
-    /// file in the scratch folder, which it removes again.
-    async fn probe_ffmpeg(&self, target: &SshExecutorTarget) -> AppResult<Self::Probe>;
-
-    /// Run one pass on this host. A pass whose source the host's mappings
-    /// cover reads it from the host's mount after checking it against the
-    /// source's content proof; otherwise it reads the source over the
-    /// connection. Output goes under the host's scratch folder.
-    async fn run_pass(
-        &self,
-        target: &SshExecutorTarget,
-        pass: Self::Pass,
-    ) -> AppResult<Self::Outcome>;
 }
 
 impl AppUseCase {
@@ -572,117 +522,6 @@ impl AppUseCase {
         info!(ssh_host_id = %id, "removed an SSH transcode host");
         self.ring_transcode_queue();
         Ok(())
-    }
-
-    /// Probe an SSH host now, with the readiness checks the dispatcher makes
-    /// before it gives the host a job, and keep the result as its last
-    /// probe. A probe that ran is kept and returned whatever it found; only
-    /// an unknown host or a proxy configuration that cannot be used is
-    /// refused. An ffmpeg an earlier Scryer left running is not touched, and
-    /// no run folder is removed. Whether the host could open a forward is
-    /// kept as its source forward, as a dispatcher probe keeps it.
-    pub async fn probe_transcode_ssh_host(
-        &self,
-        actor: &User,
-        id: &str,
-    ) -> AppResult<executor::SshFfmpegProbe> {
-        self.require_ssh_host_admin(actor).await?;
-        self.ensure_transcoding_allowed()?;
-        let host = self.transcode_ssh_host(id).await?;
-        let executor = executor::ProxySshTranscodeExecutor::new(
-            self.services.integrations.proxy_configs.clone(),
-        );
-        let queue = self.transcode_queue();
-        let floor = queue.ssh.scratch_floor();
-        let checked = readiness::check_readiness(&executor, &host, floor).await?;
-        queue.ssh.record_forward(&host.id, checked.forward);
-        // A forward that opens again lets jobs that read their source over
-        // the SSH connection go to the host.
-        self.ring_transcode_queue();
-        let probe = checked.probe;
-        self.services
-            .config
-            .transcode_executors
-            .record_ssh_host_probe(&host.id, &probe)
-            .await?;
-        info!(
-            ssh_host_id = %host.id,
-            reason = probe.ready_reason().unwrap_or("ready"),
-            "probed an SSH transcode host"
-        );
-        Ok(probe)
-    }
-
-    /// Why each listed host cannot open a forward for reading a source over
-    /// its SSH connection, while that stands. Such a host runs only jobs
-    /// whose source is mapped on it. Read from this Scryer's memory of its
-    /// last probe or run; a host absent from the map opened one, or has not
-    /// tried since Scryer started.
-    pub async fn transcode_ssh_host_forwards(
-        &self,
-        actor: &User,
-        ids: &[String],
-    ) -> AppResult<std::collections::HashMap<String, (&'static str, Vec<RefusalFact>)>> {
-        self.require_ssh_host_admin(actor).await?;
-        let queue = self.transcode_queue();
-        Ok(ids
-            .iter()
-            .filter_map(|id| {
-                let hold = queue.ssh.forward_unavailable(id)?;
-                Some((id.clone(), (hold.reason, hold.facts)))
-            })
-            .collect())
-    }
-
-    /// The last probe of each of these SSH hosts that has one, by host id.
-    /// One read serves the whole list.
-    pub async fn transcode_ssh_host_probes(
-        &self,
-        actor: &User,
-        ids: &[String],
-    ) -> AppResult<std::collections::HashMap<String, executor::SshFfmpegProbe>> {
-        self.require_ssh_host_admin(actor).await?;
-        if ids.is_empty() {
-            return Ok(std::collections::HashMap::new());
-        }
-        self.services
-            .config
-            .transcode_executors
-            .ssh_host_probes(ids)
-            .await
-    }
-
-    /// What each of these SSH hosts' ffmpeg could do at its last probe, by
-    /// host id. One read serves the whole list.
-    pub async fn transcode_ssh_host_probe_capabilities(
-        &self,
-        actor: &User,
-        ids: &[String],
-    ) -> AppResult<
-        std::collections::HashMap<
-            String,
-            crate::transcoding::workers::capabilities::WorkerCapabilities,
-        >,
-    > {
-        self.require_ssh_host_admin(actor).await?;
-        if ids.is_empty() {
-            return Ok(std::collections::HashMap::new());
-        }
-        self.services
-            .config
-            .transcode_executors
-            .ssh_host_probe_capabilities(ids)
-            .await
-    }
-
-    /// What a pass on this SSH host is given. The caller decides what a
-    /// disabled host means for it.
-    pub async fn transcode_ssh_executor_target(&self, id: &str) -> AppResult<SshExecutorTarget> {
-        let host = self.transcode_ssh_host(id).await?;
-        let mappings = self
-            .transcode_storage_mappings_for(&ExecutorRef::SshHost(host.id.clone()))
-            .await?;
-        Ok(SshExecutorTarget { host, mappings })
     }
 }
 

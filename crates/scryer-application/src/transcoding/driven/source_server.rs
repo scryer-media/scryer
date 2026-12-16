@@ -27,7 +27,6 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt
 
 use crate::transcoding::jobs::TranscodeSource;
 use crate::transcoding::jobs::read_progress::SourceReadProgress;
-use crate::transcoding::jobs::served_taps::ServedTaps;
 
 /// The path ffmpeg asks for.
 pub const SOURCE_PATH: &str = "/source.mkv";
@@ -100,18 +99,9 @@ pub struct SourceServer {
     layout: Arc<Layout>,
     size: u64,
     counters: Arc<SourceCounters>,
-    /// The job whose run's tap is handed the bytes served.
-    tap: Option<Arc<str>>,
 }
 
 impl SourceServer {
-    /// The server, handing each range it serves to the tap of `job_id`'s
-    /// run ([`ServedTaps`]).
-    pub(crate) fn tapped(mut self, job_id: &str) -> Self {
-        self.tap = Some(Arc::from(job_id));
-        self
-    }
-
     /// The server for a pass's source.
     pub(crate) fn for_source(source: &TranscodeSource) -> Result<Self, SourceExtentsError> {
         match source {
@@ -161,7 +151,6 @@ impl SourceServer {
             layout: Arc::new(layout),
             size,
             counters: Arc::new(SourceCounters::default()),
-            tap: None,
         }
     }
 
@@ -322,9 +311,6 @@ impl SourceServer {
                 Ok(read) => read,
             };
             stream.write_all(&buffer[..read]).await.map_err(|_| ())?;
-            if let Some(job) = &self.tap {
-                ServedTaps::process().feed(job, at, buffer[..read].to_vec());
-            }
             self.counters.note_written(at, read as u64, self.size);
             at += read as u64;
             left -= read as u64;

@@ -24,7 +24,6 @@ async fn stores() -> (
         crate::release_migration::section("transcode_worker_parked_jobs"),
         crate::release_migration::section("transcode_worker_capabilities"),
         crate::release_migration::section("transcode_executors"),
-        crate::release_migration::section("transcode_ssh_host_probes"),
         crate::release_migration::section("transcode_executor_threads"),
     ]
     .into_iter()
@@ -257,95 +256,6 @@ async fn mappings_are_replaced_in_order_and_removed_with_their_executor() {
         missing_worker.reason(),
         Some(scryer_application::transcoding::workers::refusal::NOT_FOUND)
     );
-}
-
-#[tokio::test]
-async fn an_ssh_host_keeps_its_last_probe_until_it_is_removed() {
-    use scryer_application::transcoding::ssh_hosts::executor::{ScratchCheck, SshProbeFacts};
-    use scryer_application::transcoding::workers::capabilities::{
-        WorkerCapabilities, WorkerFfmpegListing,
-    };
-
-    let (store, _workers, pool) = stores().await;
-    store
-        .create_ssh_host(host("probe-host-a", "Probe A", "proxy-a", true))
-        .await
-        .unwrap();
-    store
-        .create_ssh_host(host("probe-host-b", "Probe B", "proxy-a", true))
-        .await
-        .unwrap();
-    let first = SshFfmpegProbe {
-        probed_at: Utc.with_ymd_and_hms(2026, 2, 3, 4, 5, 6).unwrap(),
-        reason: Some(refusal::FFMPEG_EXITED_NON_ZERO.to_string()),
-        message: Some("ffmpeg exited with status 3".to_string()),
-        facts: SshProbeFacts {
-            exit_status: Some(3),
-            ..SshProbeFacts::default()
-        },
-    };
-    store
-        .record_ssh_host_probe("probe-host-a", &first)
-        .await
-        .unwrap();
-    let ids = vec![
-        "probe-host-a".to_string(),
-        "probe-host-b".to_string(),
-        "probe-host-gone".to_string(),
-    ];
-    let read = store.ssh_host_probes(&ids).await.unwrap();
-    assert_eq!(read.len(), 1);
-    assert_eq!(read["probe-host-a"], first);
-    // A probe that did not run ffmpeg keeps no capabilities.
-    assert!(
-        store
-            .ssh_host_probe_capabilities(&ids)
-            .await
-            .unwrap()
-            .is_empty()
-    );
-    let mut capabilities = WorkerCapabilities::default();
-    capabilities.ffmpeg.filters = vec!["synthetic_scale".to_string()];
-    capabilities.ffmpeg.unavailable = vec![WorkerFfmpegListing::Protocols];
-
-    let second = SshFfmpegProbe {
-        probed_at: Utc.with_ymd_and_hms(2026, 2, 3, 5, 0, 0).unwrap(),
-        reason: None,
-        message: None,
-        facts: SshProbeFacts {
-            ffmpeg_version: Some("ffmpeg version synthetic".to_string()),
-            scratch: ScratchCheck::Writable,
-            capabilities: Some(capabilities.clone()),
-            ..SshProbeFacts::default()
-        },
-    };
-    store
-        .record_ssh_host_probe("probe-host-a", &second)
-        .await
-        .unwrap();
-    // The probe reads back without its capabilities, which are read apart.
-    let mut without = second.clone();
-    without.facts.capabilities = None;
-    assert_eq!(
-        store.ssh_host_probes(&ids).await.unwrap()["probe-host-a"],
-        without
-    );
-    let read = store.ssh_host_probe_capabilities(&ids).await.unwrap();
-    assert_eq!(read.len(), 1);
-    assert_eq!(read["probe-host-a"], capabilities);
-
-    let unknown = store
-        .record_ssh_host_probe("probe-host-gone", &second)
-        .await
-        .unwrap_err();
-    assert_eq!(unknown.reason(), Some(refusal::NOT_FOUND));
-
-    store.remove_ssh_host("probe-host-a").await.unwrap();
-    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM transcode_ssh_host_probes")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(rows, 0);
 }
 
 #[tokio::test]

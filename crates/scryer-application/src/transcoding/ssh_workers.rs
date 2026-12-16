@@ -25,7 +25,7 @@ use crate::transcoding::driven::AbortOnDrop;
 use crate::transcoding::ssh_hosts::session::{ssh_session, tunnel_error};
 use crate::transcoding::ssh_hosts::{DEFAULT_FFMPEG_PATH, TranscodeSshHost};
 use crate::transcoding::started_workers::{
-    self, RunOnce, StartedWorkerRunner, StartedWorkerSeat, started_worker_id,
+    RunOnce, StartedWorkerExit, StartedWorkerRunner, StartedWorkerSeat, started_worker_id,
 };
 use crate::transcoding::workers::TranscodeWorkerView;
 use crate::{AppError, AppResult, AppUseCase, User};
@@ -328,6 +328,15 @@ impl std::fmt::Display for SshWorkerExit {
     }
 }
 
+impl StartedWorkerExit for SshWorkerExit {
+    fn reason(&self) -> Option<&str> {
+        match self {
+            Self::Ended => None,
+            Self::Failed(error) => error.validation_reason(),
+        }
+    }
+}
+
 /// Runs an SSH host's worker over the session Scryer opens to it.
 struct SshWorkerRunner {
     app: AppUseCase,
@@ -346,9 +355,7 @@ impl StartedWorkerRunner for SshWorkerRunner {
         match self.start_and_serve(seat, stop).await {
             Ok(false) => RunOnce::Stopped,
             Ok(true) => RunOnce::Exited(SshWorkerExit::Ended),
-            Err(error) if error.validation_reason() == Some(started_workers::refusal::REVOKED) => {
-                RunOnce::Final(SshWorkerExit::Failed(error))
-            }
+            // A revoked record's exit is final: the loop reads its reason.
             Err(error) => RunOnce::Exited(SshWorkerExit::Failed(error)),
         }
     }
@@ -469,7 +476,39 @@ async fn log_stderr(mut stderr: impl AsyncRead + Unpin, host_id: String) {
 
 #[cfg(test)]
 mod tests {
-    use super::refusal;
+    use super::*;
+
+    #[test]
+    fn the_worker_s_exit_status_becomes_a_code() {
+        let code = |status: u32| {
+            exit_refusal(&RemoteExit::Status(status))
+                .and_then(|error| error.validation_reason().map(str::to_string))
+        };
+        assert_eq!(code(0), None, "a clean end is no refusal");
+        assert_eq!(code(127).as_deref(), Some(refusal::NOT_FOUND));
+        assert_eq!(code(126).as_deref(), Some(refusal::NOT_EXECUTABLE));
+        assert_eq!(
+            code(u32::from(exit::USAGE)).as_deref(),
+            Some(refusal::USAGE)
+        );
+        assert_eq!(
+            code(u32::from(exit::STATE_UNUSABLE)).as_deref(),
+            Some(refusal::STATE_UNUSABLE)
+        );
+        assert_eq!(
+            code(u32::from(exit::SCRATCH_UNUSABLE)).as_deref(),
+            Some(refusal::SCRATCH_UNUSABLE)
+        );
+        assert_eq!(
+            code(u32::from(exit::SCRATCH_LOCKED)).as_deref(),
+            Some(refusal::SCRATCH_LOCKED)
+        );
+        assert_eq!(
+            code(u32::from(exit::FAILURE)).as_deref(),
+            Some(refusal::FAILED)
+        );
+        assert_eq!(code(255).as_deref(), Some(refusal::FAILED));
+    }
 
     #[test]
     fn reason_codes_are_distinct_and_prefixed() {

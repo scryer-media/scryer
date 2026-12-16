@@ -462,6 +462,17 @@ fn checked_name(name: &str) -> AppResult<String> {
     Ok(name)
 }
 
+/// Refuse to manage a worker Scryer starts as if it were enrolled.
+fn refuse_started_worker(id: &str) -> AppResult<()> {
+    if is_started_worker_id(id) {
+        return Err(AppError::validation_refused(
+            refusal::STARTED_BY_SCRYER,
+            "Scryer starts this worker itself; change it through its SSH host or the local worker setting.",
+        ));
+    }
+    Ok(())
+}
+
 /// The BLAKE3 hash under which an enrolment token is stored.
 pub fn enrolment_token_hash(token: &str) -> String {
     blake3::hash(token.as_bytes()).to_hex().to_string()
@@ -696,7 +707,6 @@ impl AppUseCase {
                 view
             })
             .collect();
-        views.extend(self.transcode_ssh_views_for_dispatch().await?);
         views.extend(self.transcode_local_view_for_dispatch().await?);
         Ok(views)
     }
@@ -758,6 +768,7 @@ impl AppUseCase {
         name: &str,
     ) -> AppResult<TranscodeWorkerView> {
         self.require_transcode_worker_admin(actor).await?;
+        refuse_started_worker(id)?;
         self.ensure_transcoding_allowed()?;
         let name = checked_name(name)?;
         self.services
@@ -775,6 +786,7 @@ impl AppUseCase {
         id: &str,
     ) -> AppResult<TranscodeWorkerView> {
         self.require_transcode_worker_admin(actor).await?;
+        refuse_started_worker(id)?;
         let worker = self.transcode_worker(id).await?;
         if worker.revoked_at.is_some() {
             return Err(AppError::validation_refused(
@@ -800,6 +812,7 @@ impl AppUseCase {
     /// Remove a worker's record. Its live connections end first.
     pub async fn remove_transcode_worker(&self, actor: &User, id: &str) -> AppResult<()> {
         self.require_transcode_worker_admin(actor).await?;
+        refuse_started_worker(id)?;
         self.transcode_worker(id).await?;
         self.services
             .config

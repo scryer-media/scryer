@@ -79,6 +79,21 @@ pub struct StartedWorker {
     /// the record with it. `None` afterwards, when only the record's own
     /// key is taken.
     pub token: Option<String>,
+    /// What a key other than the record's does.
+    pub key_policy: StartedKeyPolicy,
+}
+
+/// What a started worker presenting a key other than its record's does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StartedKeyPolicy {
+    /// It is refused (`TRANSCODE_STARTED_WORKER_KEY_MISMATCH`) until an
+    /// operator resets the record's key. For a worker on another machine.
+    #[default]
+    FirstKey,
+    /// The record takes the presented key. Only for a worker that is
+    /// Scryer's own child on a private pipe, whose key lives in a scratch
+    /// folder that can be lost.
+    PresentedKey,
 }
 
 /// The seat of a worker Scryer starts: its executor id, and the threads its
@@ -90,6 +105,7 @@ pub struct StartedWorkerSeat {
     pub executor_id: String,
     cpu_threads: Mutex<ExecutorThreads>,
     minted: Mutex<Option<(String, DateTime<Utc>)>>,
+    key_policy: StartedKeyPolicy,
 }
 
 impl StartedWorkerSeat {
@@ -98,7 +114,14 @@ impl StartedWorkerSeat {
             executor_id,
             cpu_threads: Mutex::new(cpu_threads),
             minted: Mutex::new(None),
+            key_policy: StartedKeyPolicy::default(),
         }
+    }
+
+    /// The seat, with what a key other than the record's does.
+    pub fn with_key_policy(mut self, key_policy: StartedKeyPolicy) -> Self {
+        self.key_policy = key_policy;
+        self
     }
 
     /// The threads the record copies.
@@ -155,24 +178,45 @@ impl AppUseCase {
                 return Ok(StartedWorker {
                     worker_id: worker.id.clone(),
                     token: None,
+                    key_policy: seat.key_policy,
                 });
             }
             if let Some(token) = seat.minted() {
                 return Ok(StartedWorker {
                     worker_id: worker.id.clone(),
                     token: Some(token),
+                    key_policy: seat.key_policy,
                 });
             }
             // A first start that never finished, whose token is no longer in
             // hand, is made again with a fresh token.
             workers.remove(&seat.executor_id).await?;
         }
+        let (token, expires) = self
+            .await_started_worker_key(&seat.executor_id, cpu_threads)
+            .await?;
+        seat.keep(token.clone(), expires);
+        Ok(StartedWorker {
+            worker_id: seat.executor_id.clone(),
+            token: Some(token),
+            key_policy: seat.key_policy,
+        })
+    }
+
+    /// Make a started worker's record anew, awaiting the key its worker
+    /// presents with the token returned. Its threads are `cpu_threads`.
+    async fn await_started_worker_key(
+        &self,
+        executor_id: &str,
+        cpu_threads: ExecutorThreads,
+    ) -> AppResult<(String, DateTime<Utc>)> {
+        let workers = &self.services.config.transcode_workers;
         let token = new_enrolment_token()?;
         let now = Utc::now();
         let expires = now + ENROLMENT_TOKEN_LIFETIME;
         let worker = TranscodeWorker {
-            id: seat.executor_id.clone(),
-            name: seat.executor_id.clone(),
+            id: executor_id.to_string(),
+            name: executor_id.to_string(),
             enrolment: WorkerEnrolment::Awaiting,
             enrolment_expires_at: Some(expires),
             public_key: None,
@@ -190,15 +234,33 @@ impl AppUseCase {
         };
         workers.create(worker, enrolment_token_hash(&token)).await?;
         if cpu_threads != ExecutorThreads::default() {
-            workers
-                .set_cpu_threads(&seat.executor_id, cpu_threads)
-                .await?;
+            workers.set_cpu_threads(executor_id, cpu_threads).await?;
         }
-        seat.keep(token.clone(), expires);
-        Ok(StartedWorker {
-            worker_id: seat.executor_id.clone(),
-            token: Some(token),
-        })
+        Ok((token, expires))
+    }
+
+    /// For a started worker whose seat takes the presented key
+    /// ([`StartedKeyPolicy::PresentedKey`]): forget its record's key and
+    /// return a token that gives the record the key its worker presents.
+    /// The record keeps its threads. Called by the link during that
+    /// worker's handshake.
+    pub async fn rekey_started_worker(&self, executor_id: &str) -> AppResult<String> {
+        let workers = &self.services.config.transcode_workers;
+        let Some(worker) = workers.get(executor_id).await? else {
+            return Err(AppError::validation_refused(
+                refusal::NOT_FOUND,
+                "There is no started worker to give a new key.",
+            ));
+        };
+        if worker.revoked_at.is_some() {
+            return Err(revoked());
+        }
+        workers.remove(executor_id).await?;
+        let (token, _) = self
+            .await_started_worker_key(executor_id, worker.cpu_threads)
+            .await?;
+        info!(worker_id = %executor_id, "a started transcode worker's record took the key it presented");
+        Ok(token)
     }
 
     /// Bring a started worker's record, if it has one, to the threads
@@ -313,9 +375,16 @@ pub enum RunOnce<E> {
     /// The worker ended, or could not be started: it is started again after
     /// a wait.
     Exited(E),
-    /// The worker ended and must not be started again (its record was
-    /// revoked): the loop returns.
+    /// The worker ended and must not be started again: the loop returns.
+    /// An exit whose reason is [`refusal::REVOKED`] is final either way.
     Final(E),
+}
+
+/// How one run of a started worker ended, as the loop reads it.
+pub trait StartedWorkerExit: std::fmt::Display + Send {
+    /// The run's reason code, when it failed with one. A run that ended
+    /// with [`refusal::REVOKED`] is never started again.
+    fn reason(&self) -> Option<&str>;
 }
 
 /// How a started worker is run: over an SSH session, as a child process, or
@@ -325,7 +394,7 @@ pub enum RunOnce<E> {
 pub trait StartedWorkerRunner: Send + Sync + 'static {
     /// How one run ended; the loop logs it once and hands it to
     /// [`Self::exited`].
-    type Exit: std::fmt::Display + Send;
+    type Exit: StartedWorkerExit;
 
     /// The threads the worker's record copies, read before each start. The
     /// record is written only when they changed. By default, the seat's.
@@ -530,11 +599,11 @@ async fn run_started_worker_loop<R: StartedWorkerRunner + ?Sized>(
         let started = tokio::time::Instant::now();
         match runner.run_once(seat, stop).await {
             RunOnce::Stopped => return,
-            RunOnce::Exited(exit) => {
+            RunOnce::Exited(exit) if exit.reason() != Some(refusal::REVOKED) => {
                 info!(worker_id = %seat.executor_id, exit = %exit, "a started transcode worker ended");
                 runner.exited(&exit);
             }
-            RunOnce::Final(exit) => {
+            RunOnce::Exited(exit) | RunOnce::Final(exit) => {
                 warn!(worker_id = %seat.executor_id, exit = %exit, "a started transcode worker ended and is not started again");
                 runner.exited(&exit);
                 return;
@@ -543,7 +612,11 @@ async fn run_started_worker_loop<R: StartedWorkerRunner + ?Sized>(
         if started.elapsed() >= STEADY_RUN {
             backoff = FIRST_BACKOFF;
         }
-        runner.waiting(chrono::TimeDelta::from_std(backoff).ok().map(|wait| Utc::now() + wait));
+        runner.waiting(
+            chrono::TimeDelta::from_std(backoff)
+                .ok()
+                .map(|wait| Utc::now() + wait),
+        );
         tokio::select! {
             () = stop.cancelled() => return,
             () = tokio::time::sleep(backoff) => {}
@@ -570,7 +643,224 @@ async fn copy_threads(
 
 #[cfg(test)]
 mod tests {
-    use super::refusal;
+    use super::*;
+
+    /// What the fake runner was told, in order, with the paused clock's
+    /// time since the test began.
+    #[derive(Debug, PartialEq, Eq)]
+    enum Seen {
+        Ran(Duration, ExecutorThreads),
+        Exited(String),
+        Waiting(Duration),
+        Waited,
+    }
+
+    /// Ends each run as `ends` says, in order; past the end of the list a
+    /// run lasts until the stop.
+    struct Fake {
+        began: tokio::time::Instant,
+        ends: Mutex<std::collections::VecDeque<RunOnce<String>>>,
+        threads: Mutex<Vec<ExecutorThreads>>,
+        seen: Mutex<Vec<Seen>>,
+    }
+
+    impl Fake {
+        fn new(ends: Vec<RunOnce<String>>, threads: Vec<ExecutorThreads>) -> Self {
+            Self {
+                began: tokio::time::Instant::now(),
+                ends: Mutex::new(ends.into()),
+                threads: Mutex::new(threads),
+                seen: Mutex::new(Vec::new()),
+            }
+        }
+
+        fn saw(&self, seen: Seen) {
+            self.seen.lock().unwrap().push(seen);
+        }
+
+        fn seen(&self) -> Vec<Seen> {
+            std::mem::take(&mut *self.seen.lock().unwrap())
+        }
+    }
+
+    impl StartedWorkerExit for String {
+        fn reason(&self) -> Option<&str> {
+            self.strip_prefix("reason:")
+        }
+    }
+
+    #[async_trait]
+    impl StartedWorkerRunner for Fake {
+        type Exit = String;
+
+        async fn cpu_threads(&self, seat: &StartedWorkerSeat) -> ExecutorThreads {
+            let mut threads = self.threads.lock().unwrap();
+            if threads.is_empty() {
+                seat.cpu_threads()
+            } else {
+                threads.remove(0)
+            }
+        }
+
+        async fn run_once(
+            &self,
+            seat: &StartedWorkerSeat,
+            stop: &CancellationToken,
+        ) -> RunOnce<String> {
+            self.saw(Seen::Ran(self.began.elapsed(), seat.cpu_threads()));
+            let end = self.ends.lock().unwrap().pop_front();
+            match end {
+                Some(end) => end,
+                None => {
+                    stop.cancelled().await;
+                    RunOnce::Stopped
+                }
+            }
+        }
+
+        fn exited(&self, exit: &String) {
+            self.saw(Seen::Exited(exit.clone()));
+        }
+
+        fn waiting(&self, until: Option<DateTime<Utc>>) {
+            self.saw(match until {
+                Some(until) => {
+                    let wait = (until - Utc::now()).to_std().unwrap_or_default();
+                    // Whole seconds: the wall clock moved a little since.
+                    Seen::Waiting(Duration::from_secs(
+                        (wait.as_millis() as u64).div_ceil(1000),
+                    ))
+                }
+                None => Seen::Waited,
+            });
+        }
+    }
+
+    fn secs(secs: u64) -> Duration {
+        Duration::from_secs(secs)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_that_keeps_ending_waits_longer_each_time_and_a_final_end_stops_it() {
+        let seat = StartedWorkerSeat::new("ssh:synthetic-host".into(), ExecutorThreads::Automatic);
+        let runner = Fake::new(
+            vec![
+                RunOnce::Exited("first".into()),
+                RunOnce::Exited("second".into()),
+                RunOnce::Final("revoked".into()),
+            ],
+            vec![
+                ExecutorThreads::Automatic,
+                ExecutorThreads::Count(2),
+                ExecutorThreads::Count(4),
+            ],
+        );
+        let stop = CancellationToken::new();
+        run_started_worker(&seat, &runner, &stop).await;
+        assert_eq!(
+            runner.seen(),
+            vec![
+                Seen::Ran(secs(0), ExecutorThreads::Automatic),
+                Seen::Exited("first".into()),
+                Seen::Waiting(secs(1)),
+                Seen::Waited,
+                // The threads are read again before each start.
+                Seen::Ran(secs(1), ExecutorThreads::Count(2)),
+                Seen::Exited("second".into()),
+                Seen::Waiting(secs(2)),
+                Seen::Waited,
+                Seen::Ran(secs(3), ExecutorThreads::Count(4)),
+                Seen::Exited("revoked".into()),
+                // A final end is not started again, and the status is
+                // cleared of any wait.
+                Seen::Waited,
+            ]
+        );
+        assert_eq!(seat.cpu_threads(), ExecutorThreads::Count(4));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_revoked_end_is_never_started_again() {
+        let seat = StartedWorkerSeat::new("ssh:synthetic-host".into(), ExecutorThreads::Automatic);
+        let revoked = format!("reason:{}", refusal::REVOKED);
+        let runner = Fake::new(vec![RunOnce::Exited(revoked.clone())], Vec::new());
+        let stop = CancellationToken::new();
+        run_started_worker(&seat, &runner, &stop).await;
+        assert_eq!(
+            runner.seen(),
+            vec![
+                Seen::Ran(secs(0), ExecutorThreads::Automatic),
+                Seen::Exited(revoked),
+                Seen::Waited,
+            ]
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_wait_doubles_up_to_a_minute() {
+        let seat = StartedWorkerSeat::new("ssh:synthetic-host".into(), ExecutorThreads::Automatic);
+        let ends = (0..8)
+            .map(|run| RunOnce::Exited(format!("run {run}")))
+            .chain([RunOnce::Final("revoked".into())])
+            .collect();
+        let runner = Fake::new(ends, Vec::new());
+        let stop = CancellationToken::new();
+        run_started_worker(&seat, &runner, &stop).await;
+        let waits = runner
+            .seen()
+            .into_iter()
+            .filter_map(|seen| match seen {
+                Seen::Waiting(wait) => Some(wait.as_secs()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        // Every run ended at once, so the wait doubles each time, up to a
+        // minute.
+        assert_eq!(waits, vec![1, 2, 4, 8, 16, 32, 60, 60]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_stop_during_a_wait_or_a_run_returns_at_once() {
+        let seat = StartedWorkerSeat::new("ssh:synthetic-host".into(), ExecutorThreads::Automatic);
+        let runner = Arc::new(Fake::new(vec![RunOnce::Exited("ended".into())], Vec::new()));
+        let stop = CancellationToken::new();
+        let task = {
+            let (runner, stop) = (runner.clone(), stop.clone());
+            tokio::spawn(async move { run_started_worker(&seat, runner.as_ref(), &stop).await })
+        };
+        // Wait for the loop to be in its wait, then stop it.
+        while !runner
+            .seen
+            .lock()
+            .unwrap()
+            .contains(&Seen::Waiting(secs(1)))
+        {
+            tokio::task::yield_now().await;
+        }
+        let at = tokio::time::Instant::now();
+        stop.cancel();
+        task.await.expect("the loop ended");
+        assert_eq!(at.elapsed(), Duration::ZERO, "no wait after the stop");
+        assert_eq!(runner.seen().last(), Some(&Seen::Waited));
+
+        let seat = StartedWorkerSeat::new("ssh:synthetic-host".into(), ExecutorThreads::Automatic);
+        let runner = Arc::new(Fake::new(Vec::new(), Vec::new()));
+        let stop = CancellationToken::new();
+        let task = {
+            let (runner, stop) = (runner.clone(), stop.clone());
+            tokio::spawn(async move { run_started_worker(&seat, runner.as_ref(), &stop).await })
+        };
+        while runner.seen.lock().unwrap().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        stop.cancel();
+        task.await.expect("the loop ended");
+        assert_eq!(
+            runner.seen(),
+            vec![Seen::Ran(secs(0), ExecutorThreads::Automatic), Seen::Waited],
+            "a stopped run is not started again and logs no exit"
+        );
+    }
 
     #[test]
     fn reason_codes_are_distinct_and_prefixed() {

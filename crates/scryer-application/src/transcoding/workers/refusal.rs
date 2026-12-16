@@ -14,6 +14,10 @@ pub const NAME_TAKEN: &str = "TRANSCODE_WORKER_NAME_TAKEN";
 /// The name is one Scryer keeps for a worker it starts itself: it holds a
 /// colon, or is `local`.
 pub const NAME_RESERVED: &str = "TRANSCODE_WORKER_NAME_RESERVED";
+/// The worker is one Scryer starts itself: it is renamed, revoked and
+/// removed through what starts it (its SSH host, or the local worker's
+/// switch), not as an enrolled worker.
+pub const STARTED_BY_SCRYER: &str = "TRANSCODE_WORKER_STARTED_BY_SCRYER";
 /// No worker has the given id.
 pub const NOT_FOUND: &str = "TRANSCODE_WORKER_NOT_FOUND";
 /// As many workers are registered as an instance may hold.
@@ -35,6 +39,7 @@ pub const ALL: &[&str] = &[
     NAME_TOO_LONG,
     NAME_TAKEN,
     NAME_RESERVED,
+    STARTED_BY_SCRYER,
     NOT_FOUND,
     LIMIT_REACHED,
     ALREADY_REVOKED,

@@ -389,10 +389,6 @@ impl PassSink for JobSink {
         self.app.transcode_scratch_room(&self.job_id).await
     }
 
-    fn scratch_floor(&self) -> Option<u64> {
-        Some(self.app.transcode_queue().ssh.scratch_floor())
-    }
-
     async fn command_built(&self, arguments: &[String]) {
         self.app
             .record_transcode_arguments(&self.job_id, self.run, arguments.to_vec())

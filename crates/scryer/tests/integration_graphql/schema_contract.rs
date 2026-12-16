@@ -884,7 +884,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "transcodeJobs",
         "transcodeJob",
         "transcodeSshHosts",
-        "transcodeSshHostProbe",
         "transcodeStorageMappings",
     ] {
         assert!(query_field_names.contains(&name), "missing query {name}");
@@ -915,8 +914,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The overlay template list shows a picture of each saved template
     // through `overlayTemplateThumbnails`: 249.
     assert!(query_field_names.contains(&"overlayTemplateThumbnails"));
+    // An SSH host runs Scryer's worker, which reports like any worker, so
+    // `transcodeSshHostProbe` goes: 248.
+    assert!(!query_field_names.contains(&"transcodeSshHostProbe"));
     assert_eq!(
-        query_field_count, 249,
+        query_field_count, 248,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1152,9 +1154,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "createTranscodeSshHost",
         "updateTranscodeSshHost",
         "setTranscodeSshHostEnabled",
-        "probeTranscodeSshHost",
         "removeTranscodeSshHost",
         "setTranscodeExecutorThreads",
+        "resetTranscodeSshHostWorkerKey",
     ] {
         assert!(
             mutation_field_names.contains(&name),
@@ -2016,9 +2018,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // and OverlayTemplateThumbnailsInput: 1315.
     // An ffmpeg a transcode run stopped that has not ended adds
     // TranscodeLingeringFfmpeg: 1316.
+    // An SSH host runs Scryer's worker, so its probe goes:
+    // TranscodeSshHostProbe, TranscodeSshHostCondition and
+    // TranscodeSshScratchCheckValue (listed with the OBJECT and ENUM counts
+    // below): 1313.
     assert_eq!(
         public_types.len(),
-        1316,
+        1313,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2082,7 +2088,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "JobRunQueuePayload",
         "JobRunSourceReadPayload",
         "TranscodeSshHost",
-        "TranscodeSshHostProbe",
         "TranscodeStorageMapping",
         "TranscodeWorkerParkedJob",
         "TranscodeWorkerCapabilities",
@@ -2095,7 +2100,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "TranscodeWorkerGpuDevice",
         "TranscodeWorkerHardwareProbe",
         "MediaDeclaredExtentPayload",
-        "TranscodeSshHostCondition",
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
@@ -2141,7 +2145,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // An ffmpeg a transcode run stopped that has not ended adds
     // TranscodeLingeringFfmpeg: 690->691.
     assert!(public_type_names.contains(&"TranscodeLingeringFfmpeg"));
-    assert_eq!(kind_count("OBJECT"), 691);
+    // An SSH host runs Scryer's worker, which reports like any worker:
+    // TranscodeSshHostProbe and TranscodeSshHostCondition go, 691->689.
+    assert!(!public_type_names.contains(&"TranscodeSshHostProbe"));
+    assert!(!public_type_names.contains(&"TranscodeSshHostCondition"));
+    assert_eq!(kind_count("OBJECT"), 689);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2202,7 +2210,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "TranscodeExecutor",
         "TranscodeExecutorKindValue",
         "JobRunSourceModeValue",
-        "TranscodeSshScratchCheckValue",
         "TranscodeWorkerMediaKind",
         "TranscodeWorkerHardwareFamily",
         "TranscodeWorkerVideoEncoder",
@@ -2237,7 +2244,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A Blu-ray folder title's audio codec and layout: 305->307.
     assert!(public_type_names.contains(&"ManualImportDiscAudioCodecValue"));
     assert!(public_type_names.contains(&"ManualImportDiscAudioLayoutValue"));
-    assert_eq!(kind_count("ENUM"), 307);
+    // The SSH host probe's scratch check goes with the probe: 307->306.
+    assert!(!public_type_names.contains(&"TranscodeSshScratchCheckValue"));
+    assert_eq!(kind_count("ENUM"), 306);
     assert!(!public_type_names.contains(&"TranscodeSshForwardCheckValue"));
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);

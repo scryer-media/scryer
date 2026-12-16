@@ -5,7 +5,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use scryer_application::AppUseCase;
-use scryer_application::transcoding::started_workers::{StartedWorker, is_started_worker_id};
+use scryer_application::transcoding::started_workers::{
+    self, StartedKeyPolicy, StartedWorker, is_started_worker_id,
+};
 use scryer_application::transcoding::workers::{WorkerEnrolOutcome, WorkerEnrolment};
 use scryer_transcode_link::ErrorKind;
 use scryer_transcode_link::handshake::{ServerPolicy, WorkerRecord};
@@ -169,6 +171,30 @@ impl StartedPolicy {
         }
     }
 
+    /// Give the seat's record the key its worker presented, in place of the
+    /// one it kept.
+    fn take_presented_key(&self, public: &[u8], name: &str) -> Result<(), ErrorKind> {
+        let token = match wait(self.inner.app.rekey_started_worker(&self.seat.worker_id)) {
+            Some(Ok(token)) => token,
+            Some(Err(error))
+                if error.validation_reason() == Some(started_workers::refusal::REVOKED) =>
+            {
+                return Err(ErrorKind::WorkerRevoked);
+            }
+            Some(Err(error)) => {
+                warn!(error = %error, worker_id = %self.seat.worker_id, "could not give a started transcode worker's record the key it presented");
+                return Err(ErrorKind::Busy);
+            }
+            None => return Err(ErrorKind::Busy),
+        };
+        self.inner.enrol(&token, public, name)?;
+        if self.is_seat(&worker_id(public))? {
+            Ok(())
+        } else {
+            Err(ErrorKind::WorkerUnknown)
+        }
+    }
+
     /// The record this fingerprint's key belongs to, if it is the seat's.
     fn is_seat(&self, fingerprint: &str) -> Result<bool, ErrorKind> {
         match wait(self.inner.app.transcode_worker_by_key(fingerprint)) {
@@ -206,6 +232,9 @@ impl ServerPolicy for StartedPolicy {
             };
         }
         if !self.is_seat(&fingerprint)? {
+            if self.seat.key_policy == StartedKeyPolicy::PresentedKey {
+                return self.take_presented_key(public, name);
+            }
             warn!(
                 worker_id = %self.seat.worker_id,
                 "a started transcode worker presented a key other than its record's"
