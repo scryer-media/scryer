@@ -1284,6 +1284,19 @@ fn encode_notices(stream: &StreamDetail, source: &AnalysisDetails) -> Vec<PlanNo
             );
         }
     }
+    // Every encode is 4:2:0. A grey picture loses nothing by it.
+    if let Some(chroma) = stream.metadata.chroma_subsampling
+        && !matches!(
+            chroma,
+            scryer_media_types::ChromaSubsampling::Yuv420
+                | scryer_media_types::ChromaSubsampling::Monochrome
+        )
+    {
+        notices.push(
+            PlanNotice::new(notice::CHROMA_SUBSAMPLED_TO_420)
+                .with(notice::CHROMA_SUBSAMPLING_FACT, chroma.as_str()),
+        );
+    }
     notices
 }
 
@@ -1463,6 +1476,26 @@ fn plan_video(
             PlannedBitDepth::Eight
         }
         TranscodeBitDepth::Eight => PlannedBitDepth::Source,
+    };
+    // Every encode is 4:2:0. At the source's depth a hardware encoder is
+    // given no pixel format and may keep a 4:2:2 or 4:4:4 source's chroma,
+    // so such a source is encoded at a stated 10 bits, which every encoder
+    // takes as 4:2:0 and which keeps the most of the source's detail. A
+    // profile that asks for 8 bits keeps them.
+    let not_420 = stream.metadata.chroma_subsampling.is_some_and(|chroma| {
+        !matches!(
+            chroma,
+            scryer_media_types::ChromaSubsampling::Yuv420
+                | scryer_media_types::ChromaSubsampling::Monochrome
+        )
+    });
+    let bit_depth = if not_420
+        && bit_depth == PlannedBitDepth::Source
+        && settings.bit_depth != TranscodeBitDepth::Eight
+    {
+        PlannedBitDepth::Ten
+    } else {
+        bit_depth
     };
     // The pass builder makes 8-bit output only of a picture it is told is
     // SDR; an HDR picture cut to 8 bits is refused there, so it is refused
@@ -4439,6 +4472,7 @@ mod tests {
         picture.metadata.hdr.hdr10 = Some(true);
         picture.metadata.color.transfer = Some(16);
         picture.metadata.field_order = Some("top_first".into());
+        picture.metadata.chroma_subsampling = Some(scryer_media_types::ChromaSubsampling::Yuv422);
         let mut with_captions = source(vec![picture, audio_stream(None)]);
         with_captions.caption_services = vec![scryer_media_types::CaptionService {
             stream_id: "0".into(),
@@ -4463,8 +4497,12 @@ mod tests {
                 notice::LOSES_EMBEDDED_CAPTIONS,
                 notice::INTERLACED_SOURCE,
                 notice::HDR_COLOUR_INCOMPLETE,
+                notice::CHROMA_SUBSAMPLED_TO_420,
             ]
         );
+        assert_eq!(plan.notices[4].facts[0].value.as_deref(), Some("4:2:2"));
+        // Held to 4:2:0 on every encoder: a stated 10 bits, not the source's.
+        assert_eq!(plan.video.as_ref().unwrap().bit_depth, PlannedBitDepth::Ten);
         assert_eq!(plan.notices[1].facts[0].values, vec!["CEA-608".to_string()]);
         assert_eq!(
             plan.notices[3].facts[0].values,

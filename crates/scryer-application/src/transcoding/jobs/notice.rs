@@ -33,6 +33,11 @@ pub const HDR_COLOUR_INCOMPLETE: &str = "TRANSCODE_PLAN_HDR_COLOUR_INCOMPLETE";
 /// display or light-level metadata; `encoder` names it.
 pub const HDR_MASTERING_NOT_WRITTEN: &str = "TRANSCODE_PLAN_HDR_MASTERING_NOT_WRITTEN";
 
+/// The source video's chroma is not 4:2:0 (4:2:2 or 4:4:4, for
+/// example); the encode is 4:2:0, so it plays everywhere, and keeps less
+/// colour detail. `chromaSubsampling` gives the source's, as `4:2:2`.
+pub const CHROMA_SUBSAMPLED_TO_420: &str = "TRANSCODE_PLAN_CHROMA_SUBSAMPLED_TO_420";
+
 /// Every notice a plan may carry.
 pub const ALL: &[&str] = &[
     LOSES_HDR10_PLUS,
@@ -41,6 +46,7 @@ pub const ALL: &[&str] = &[
     INTERLACED_SOURCE,
     HDR_COLOUR_INCOMPLETE,
     HDR_MASTERING_NOT_WRITTEN,
+    CHROMA_SUBSAMPLED_TO_420,
 ];
 
 /// The most values a list fact holds.
@@ -64,6 +70,9 @@ pub const MISSING_COLOUR_FACT: &str = "missingColour";
 /// The run's encoder, by its ffmpeg name.
 pub const ENCODER_FACT: &str = "encoder";
 
+/// The source's chroma subsampling, as `4:2:2`.
+pub const CHROMA_SUBSAMPLING_FACT: &str = "chromaSubsampling";
+
 /// Every fact key a notice publishes.
 pub const ALL_FACTS: &[&str] = &[
     CAPTION_STANDARDS_FACT,
@@ -71,6 +80,7 @@ pub const ALL_FACTS: &[&str] = &[
     FIELD_ORDER_FACT,
     MISSING_COLOUR_FACT,
     ENCODER_FACT,
+    CHROMA_SUBSAMPLING_FACT,
 ];
 
 /// One fact behind a notice: a single value or a list.
