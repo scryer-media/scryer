@@ -354,7 +354,6 @@ export function CatalogFiltersPanel({
     filters.texts.length > 0 ||
     filters.numbers.length > 0;
   const scrollRef = React.useRef<HTMLDivElement>(null);
-  const overflow = useScrollOverflow(scrollRef);
   const fileGroups = fileFilterGroups({
     t,
     filters,
@@ -665,14 +664,18 @@ export function CatalogFiltersPanel({
           onFiltersChange={onFiltersChange}
         />
       </div>
-      <ScrollEdgeFade edge="top" visible={overflow.above} />
-      <ScrollEdgeFade edge="bottom" visible={overflow.below} />
+      <ScrollEdgeFades scrollRef={scrollRef} />
     </aside>
   );
 }
 
-/** Which edges of a scroll container have content hidden past them. */
-export function useScrollOverflow(ref: React.RefObject<HTMLElement | null>) {
+/** Which edges of a scroll container have content hidden past them.
+ *
+ * Reads happen at most once per frame, and only the container and its direct
+ * children are observed, so a large list inside it adds no work. The result is
+ * also set on the container as `data-overflow-above` and `data-overflow-below`
+ * for styles to use. */
+function useScrollOverflow(ref: React.RefObject<HTMLElement | null>) {
   const [overflow, setOverflow] = React.useState({
     above: false,
     below: false,
@@ -680,34 +683,80 @@ export function useScrollOverflow(ref: React.RefObject<HTMLElement | null>) {
   React.useEffect(() => {
     const element = ref.current;
     if (!element) return;
-    const update = () => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
       const above = element.scrollTop > 1;
       const below =
         element.scrollTop + element.clientHeight < element.scrollHeight - 1;
+      element.toggleAttribute("data-overflow-above", above);
+      element.toggleAttribute("data-overflow-below", below);
       setOverflow((current) =>
         current.above === above && current.below === below
           ? current
           : { above, below },
       );
     };
-    update();
-    element.addEventListener("scroll", update, { passive: true });
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    for (const child of element.children) observer.observe(child);
-    const mutations = new MutationObserver(update);
-    mutations.observe(element, { childList: true, subtree: true });
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    const resize = new ResizeObserver(schedule);
+    const observeChildren = () => {
+      resize.disconnect();
+      resize.observe(element);
+      for (const child of element.children) resize.observe(child);
+      schedule();
+    };
+    observeChildren();
+    element.addEventListener("scroll", schedule, { passive: true });
+    const children = new MutationObserver(observeChildren);
+    children.observe(element, { childList: true });
     return () => {
-      element.removeEventListener("scroll", update);
-      observer.disconnect();
-      mutations.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      element.removeEventListener("scroll", schedule);
+      resize.disconnect();
+      children.disconnect();
+      element.removeAttribute("data-overflow-above");
+      element.removeAttribute("data-overflow-below");
     };
   }, [ref]);
   return overflow;
 }
 
+/** The top and bottom fades of a scroll container. They own the overflow
+ * state, so scrolling re-renders only them, never the panel around them. */
+export function ScrollEdgeFades({
+  scrollRef,
+  hidden = false,
+  ground,
+  className,
+}: {
+  scrollRef: React.RefObject<HTMLElement | null>;
+  hidden?: boolean;
+  ground?: string;
+  className?: string;
+}) {
+  const overflow = useScrollOverflow(scrollRef);
+  return (
+    <>
+      <ScrollEdgeFade
+        edge="top"
+        visible={!hidden && overflow.above}
+        ground={ground}
+        className={className}
+      />
+      <ScrollEdgeFade
+        edge="bottom"
+        visible={!hidden && overflow.below}
+        ground={ground}
+        className={className}
+      />
+    </>
+  );
+}
+
 /** Fades the panel's edge while more content lies past it. */
-export function ScrollEdgeFade({
+function ScrollEdgeFade({
   edge,
   visible,
   ground = "var(--scry-surfD)",

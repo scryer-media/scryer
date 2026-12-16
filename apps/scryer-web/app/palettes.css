@@ -980,7 +980,7 @@ html[data-style="GLASS"] {
   --glass-line: color-mix(in srgb, var(--palette-ink) 10%, transparent);
   --glass-hover: color-mix(in srgb, var(--palette-ink) 6%, transparent);
   --glass-select: color-mix(in srgb, var(--palette-ink) 8%, transparent);
-  --glass-blur: blur(28px) saturate(180%);
+  --glass-blur: blur(12px) saturate(170%);
   --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 20px rgba(0, 0, 0, 0.05);
   /* A quiet fall of the palette's own ground, so a fixed palette reads as
      itself under the glass. */
@@ -1142,7 +1142,7 @@ html[data-style="GLASS"]:is(
   --palette-page: #eef0f7;
   --palette-surface: #ffffff;
   --scry-muted: rgba(60, 60, 67, 0.62);
-  --glass-tint: rgba(255, 255, 255, 0.6);
+  --glass-tint: rgba(255, 255, 255, 0.42);
   --glass-tint-strong: rgba(255, 255, 255, 0.86);
   --glass-field: rgba(118, 118, 128, 0.12);
   --glass-line: rgba(29, 29, 31, 0.1);
@@ -1160,7 +1160,7 @@ html.dark[data-style="GLASS"]:is(
   --palette-page: #121215;
   --palette-surface: #1f1f23;
   --scry-muted: rgba(235, 235, 245, 0.6);
-  --glass-tint: rgba(40, 40, 44, 0.6);
+  --glass-tint: rgba(40, 40, 44, 0.34);
   --glass-tint-strong: rgba(30, 30, 34, 0.9);
   --glass-field: rgba(118, 118, 128, 0.24);
   --glass-line: rgba(255, 255, 255, 0.1);
@@ -1295,7 +1295,6 @@ html[data-style="GLASS"] {
   --card: var(--glass-tint) !important;
   --popover: var(--glass-tint-strong) !important;
   --sidebar: transparent !important;
-  --scry-sidebar-fade: var(--glass-tint-strong);
   --scry-surf: var(--glass-tint) !important;
   --scry-surfA: var(--glass-tint) !important;
   --scry-surfB: var(--glass-tint) !important;
@@ -1670,10 +1669,45 @@ html[data-style="GLASS"]
   background: var(--glass-field) !important;
 }
 
-/* Scroll hints sit on glass, so they need the solid glass tint to hide the
-   content beneath them. */
+/* On glass no solid colour matches what shows through the pane, so the
+   scrolled content itself fades out at an edge with more past it, and the
+   hint keeps only its button. */
 html[data-style="GLASS"] [data-slot="scroll-edge-fade"] {
-  --scry-surfD: var(--glass-tint-strong);
+  background: none !important;
+}
+
+html[data-style="GLASS"] :is([data-overflow-above], [data-overflow-below]) {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    var(--scroll-mask-top, black),
+    black 4rem,
+    black calc(100% - 4rem),
+    var(--scroll-mask-bottom, black)
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    var(--scroll-mask-top, black),
+    black 4rem,
+    black calc(100% - 4rem),
+    var(--scroll-mask-bottom, black)
+  );
+}
+
+html[data-style="GLASS"] [data-overflow-above] {
+  --scroll-mask-top: transparent;
+}
+
+html[data-style="GLASS"] [data-overflow-below] {
+  --scroll-mask-bottom: transparent;
+}
+
+/* A nested scroller does not inherit its parent's open edge. */
+html[data-style="GLASS"] [data-overflow-below]:not([data-overflow-above]) {
+  --scroll-mask-top: black;
+}
+
+html[data-style="GLASS"] [data-overflow-above]:not([data-overflow-below]) {
+  --scroll-mask-bottom: black;
 }
 
 html[data-style="GLASS"] [data-slot="scroll-more-hint"] {

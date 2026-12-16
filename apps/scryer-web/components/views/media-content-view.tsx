@@ -140,8 +140,7 @@ import { AddTitleForm } from "./media-content/add-title-form";
 import { PosterGrid } from "./media-content/poster-grid";
 import {
   CatalogFiltersPanel,
-  ScrollEdgeFade,
-  useScrollOverflow,
+  ScrollEdgeFades,
 } from "./media-content/catalog-filters-panel";
 import type { CatalogSavedFiltersBinding } from "./media-content/catalog-saved-filters-bar";
 import { TitleTable } from "./media-content/title-table";
@@ -738,7 +737,6 @@ function TitleContextForYouPanel({
     [discoveryGroups, t, view],
   );
   const scrollRef = React.useRef<HTMLDivElement>(null);
-  const overflow = useScrollOverflow(scrollRef);
 
   const heading = (
     <>
@@ -840,8 +838,7 @@ function TitleContextForYouPanel({
           </div>
         )}
       </div>
-      <ScrollEdgeFade edge="top" visible={!collapsed && overflow.above} />
-      <ScrollEdgeFade edge="bottom" visible={!collapsed && overflow.below} />
+      <ScrollEdgeFades scrollRef={scrollRef} hidden={collapsed} />
     </div>
   );
 }

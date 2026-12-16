@@ -118,10 +118,7 @@ import {
   canAccessSystemSection,
 } from "@/lib/utils/routes";
 import { selectorId } from "@/lib/utils/dom-ids";
-import {
-  ScrollEdgeFade,
-  useScrollOverflow,
-} from "@/components/views/media-content/catalog-filters-panel";
+import { ScrollEdgeFades } from "@/components/views/media-content/catalog-filters-panel";
 import { useLongRunningJobCount } from "@/lib/hooks/use-long-running-job-count";
 
 type NavItem = {
@@ -799,7 +796,6 @@ function RootSidebarContent({
 }: RootSidebarProps) {
   const t = useTranslate();
   const navScrollRef = React.useRef<HTMLDivElement>(null);
-  const navOverflow = useScrollOverflow(navScrollRef);
   const { apiExplorerEnabled } = useInstanceFeatures();
   const transcodingAvailable = useTranscodingAvailable();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -2030,15 +2026,8 @@ function RootSidebarContent({
               );
             })}
           </SidebarContent>
-          <ScrollEdgeFade
-            edge="top"
-            visible={navOverflow.above}
-            ground="var(--scry-sidebar-fade, var(--sidebar))"
-            className="group-data-[collapsible=icon]:hidden"
-          />
-          <ScrollEdgeFade
-            edge="bottom"
-            visible={navOverflow.below}
+          <ScrollEdgeFades
+            scrollRef={navScrollRef}
             ground="var(--scry-sidebar-fade, var(--sidebar))"
             className="group-data-[collapsible=icon]:hidden"
           />
