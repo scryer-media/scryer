@@ -142,9 +142,11 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   carries. `IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX`: the film has Dolby Vision
   and the transcode profile would lose it: it converts only the audio, or it
   keeps HDR and Dolby Vision but encodes with settings no Dolby Vision encoder
-  meets (a format other than AV1, GPU only, or 8 bits). Operator picks a
-  profile that encodes 10-bit AV1 with SVT-AV1 or libaom, a Remux profile, or
-  one set to keep HDR and drop Dolby Vision.
+  meets (a format other than AV1, GPU only, or 8 bits) or scales the picture
+  below 2160p, or it is an Expert profile whose video arguments encode the
+  video. Operator picks a profile that encodes 10-bit AV1 with SVT-AV1 or
+  libaom at the source's size, a Remux profile, or one set to keep HDR and
+  drop Dolby Vision.
   `IMPORT_DISC_DOLBY_VISION_UNCLEAR`: the film has Dolby Vision, but its
   enhancement layer is not one stream on the same packet id in every clip
   the film plays. `MEDIA_REQUESTED_DISC_TITLE_DOES_NOT_EXIST`: the title picked in
