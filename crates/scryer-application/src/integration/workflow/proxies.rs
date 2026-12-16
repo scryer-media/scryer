@@ -284,6 +284,7 @@ impl AppUseCase {
             .get_for_edit(id)
             .await?
             .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::integration::PROXY_CONFIG_NOT_FOUND, format!("proxy config '{id}' not found")))?;
+        let reached_before = crate::transcoding::ssh_workers::ssh_reach(&config);
         if let Some(name) = update.name {
             config.name = normalize_proxy_name(&name)?;
         }
@@ -444,7 +445,11 @@ impl AppUseCase {
             crate::tunnel_proxy::TunnelHostKeyLedger::shared()
                 .register(&config)
                 .map_err(AppError::Repository)?;
-            self.restart_ssh_workers_after_proxy_change(&config.id).await;
+            // Only a change to how the host is reached starts its worker
+            // again: a rename does not cut a running pass.
+            if crate::transcoding::ssh_workers::ssh_reach(&config) != reached_before {
+                self.restart_ssh_workers_after_proxy_change(&config.id).await;
+            }
         }
         Ok(config)
     }
@@ -2852,6 +2857,33 @@ mod proxy_tests {
             normalize_proxy_credential(Some(" user ".into())),
             Some("user".to_string())
         );
+    }
+
+    /// An SSH host's worker is started again when how the host is reached
+    /// changes, and not when the configuration is only renamed or saved.
+    #[test]
+    fn renaming_an_ssh_tunnel_leaves_how_its_hosts_are_reached_alone() {
+        use crate::transcoding::ssh_workers::ssh_reach;
+        let mut config = transport_config(Provider::SshTunnel, "ssh://127.0.0.1:2222");
+        config.username_encrypted = Some("operator".into());
+        config.private_key_encrypted = Some("synthetic private key".into());
+        let before = ssh_reach(&config);
+        assert!(before.is_some());
+
+        let mut renamed = config.clone();
+        renamed.name = "Renamed".into();
+        renamed.updated_at = config.updated_at + chrono::Duration::seconds(5);
+        assert!(ssh_reach(&renamed) == before);
+
+        let mut slower = config.clone();
+        slower.request_timeout_seconds = 45;
+        assert!(ssh_reach(&slower) != before);
+        let mut moved = config.clone();
+        moved.base_url = "ssh://127.0.0.1:2223".into();
+        assert!(ssh_reach(&moved) != before);
+        let mut rekeyed = config.clone();
+        rekeyed.private_key_encrypted = Some("another private key".into());
+        assert!(ssh_reach(&rekeyed) != before);
     }
 
     fn transport_config(provider_type: Provider, base_url: &str) -> scryer_domain::ProxyConfig {

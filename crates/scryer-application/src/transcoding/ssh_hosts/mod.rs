@@ -38,8 +38,7 @@ pub struct TranscodeSshHost {
     /// The ffmpeg to run: a bare program name found on the host's `PATH`, or
     /// an absolute path.
     pub ffmpeg_path: String,
-    /// The absolute path of the host's `scryer-transcode-worker`; empty for
-    /// a host saved before it was asked for, which runs nothing.
+    /// The absolute path of the host's `scryer-transcode-worker`.
     pub worker_path: String,
     /// The folder on the host a pass writes its output to before Scryer
     /// takes it.
@@ -119,8 +118,16 @@ fn checked_name(name: &str) -> AppResult<String> {
     Ok(name)
 }
 
+/// A POSIX path holding a backslash: a host whose login shell reads a
+/// backslash as an escape (fish among them) would not run the path as
+/// written, so it is refused.
+fn posix_path_with_backslash(path: &str) -> bool {
+    path.starts_with('/') && path.contains('\\')
+}
+
 /// The ffmpeg path as stored: blank becomes [`DEFAULT_FFMPEG_PATH`]; a bare
-/// program name or an absolute path is kept as written.
+/// program name or an absolute path is kept as written. It is an argument
+/// of the worker's command, so it may not start with `-`.
 pub fn checked_ffmpeg_path(path: Option<&str>) -> AppResult<String> {
     let path = path.map(str::trim).unwrap_or_default();
     if path.is_empty() {
@@ -136,7 +143,11 @@ pub fn checked_ffmpeg_path(path: Option<&str>) -> AppResult<String> {
             )],
         )
     };
-    if path.chars().count() > MAX_FFMPEG_PATH_CHARS || path.chars().any(char::is_control) {
+    if path.chars().count() > MAX_FFMPEG_PATH_CHARS
+        || path.starts_with('-')
+        || path.chars().any(char::is_control)
+        || posix_path_with_backslash(path)
+    {
         return Err(invalid());
     }
     let bare = !path.contains(['/', '\\']) && !path.contains(':') && path != "." && path != "..";
@@ -148,7 +159,8 @@ pub fn checked_ffmpeg_path(path: Option<&str>) -> AppResult<String> {
 
 /// The worker path as stored: an absolute POSIX or Windows path, written in
 /// its own style. It is the first word of the command the host runs, so it
-/// may not start with `-` or hold a control character.
+/// may not start with `-`, hold a control character, or, as a POSIX path,
+/// hold a backslash.
 pub fn checked_worker_path(path: &str) -> AppResult<String> {
     let path = path.trim();
     if path.is_empty() {
@@ -170,6 +182,7 @@ pub fn checked_worker_path(path: &str) -> AppResult<String> {
     if path.chars().count() > MAX_FFMPEG_PATH_CHARS
         || path.starts_with('-')
         || path.chars().any(char::is_control)
+        || posix_path_with_backslash(path)
     {
         return Err(invalid());
     }
@@ -179,7 +192,7 @@ pub fn checked_worker_path(path: &str) -> AppResult<String> {
 }
 
 /// The scratch folder as stored: an absolute POSIX or Windows path, written
-/// in its own style.
+/// in its own style; a POSIX path may not hold a backslash.
 pub fn checked_scratch_dir(dir: &str) -> AppResult<String> {
     let dir = dir.trim();
     if dir.is_empty() {
@@ -198,7 +211,7 @@ pub fn checked_scratch_dir(dir: &str) -> AppResult<String> {
             )],
         )
     };
-    if dir.chars().count() > MAX_SCRATCH_DIR_CHARS {
+    if dir.chars().count() > MAX_SCRATCH_DIR_CHARS || posix_path_with_backslash(dir) {
         return Err(invalid());
     }
     check_scratch_dir_characters(dir)?;
@@ -208,10 +221,10 @@ pub fn checked_scratch_dir(dir: &str) -> AppResult<String> {
 }
 
 /// Refuses a scratch folder holding a character a pass would misread: `%`
-/// (ffmpeg's segment template expands it) or a control character such as a
-/// newline (the segment list is one file name per line). Checked when the
-/// host is saved and again before anything runs in the folder.
-pub fn check_scratch_dir_characters(dir: &str) -> AppResult<()> {
+/// (the worker writes segments through an ffmpeg template under the
+/// folder, which expands it) or a control character such as a newline (the
+/// segment list is one file name per line). Checked when the host is saved.
+fn check_scratch_dir_characters(dir: &str) -> AppResult<()> {
     if dir.chars().any(|c| c == '%' || c.is_control()) {
         return Err(AppError::validation_refused(
             refusal::SCRATCH_DIR_UNSAFE,
@@ -501,9 +514,9 @@ impl AppUseCase {
             .set_ssh_host_enabled(id, enabled, now)
             .await?;
         drop(proxy_assignment);
+        // A host turned off has its worker stopped, which gives its running
+        // job back at once, with no loss counted.
         self.reconcile_ssh_workers_after_change().await;
-        // A host turned off gives its running job back at the next pass.
-        self.ring_transcode_queue();
         host.is_enabled = enabled;
         host.updated_at = now;
         self.transcode_ssh_host_view(host).await

@@ -11,7 +11,7 @@
 //! keeps the key the worker presents; every later start must present that
 //! same key, until an operator resets it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -19,7 +19,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::sync::CancellationToken;
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::transcoding::threads::ExecutorThreads;
 use crate::transcoding::workers::{
@@ -311,8 +311,10 @@ impl AppUseCase {
     }
 
     /// Forget the key a started worker's record keeps, so the next start
-    /// takes the key that worker presents then. Its live connection ends.
-    /// The caller checks the actor's permission.
+    /// takes the key that worker presents then. The caller stops the
+    /// worker, which ends its live connection; the link is not told the
+    /// worker ended, as that is for good and the record comes back under
+    /// the same id. The caller checks the actor's permission.
     pub(crate) async fn reset_started_worker_key(&self, executor_id: &str) -> AppResult<()> {
         let workers = &self.services.config.transcode_workers;
         match workers.get(executor_id).await? {
@@ -322,11 +324,6 @@ impl AppUseCase {
             )),
             Some(worker) if worker.revoked_at.is_some() => Err(revoked()),
             Some(_) => {
-                self.services
-                    .config
-                    .transcode_worker_connections
-                    .end_connections(executor_id)
-                    .await;
                 workers.remove(executor_id).await?;
                 info!(worker_id = %executor_id, "reset a started transcode worker's key");
                 self.ring_transcode_queue();
@@ -363,9 +360,14 @@ const FIRST_BACKOFF: Duration = Duration::from_secs(1);
 const MAX_BACKOFF: Duration = Duration::from_secs(60);
 /// A worker that ran at least this long starts again after the first wait.
 const STEADY_RUN: Duration = Duration::from_secs(60);
-/// How long a worker being stopped is given to end before its task is
-/// dropped.
-const STOP_WAIT: Duration = Duration::from_secs(30);
+/// How long a worker told to stop is given to end on its own: the worker's
+/// own bound for its passes to end, plus the bound each pass gives its
+/// ffmpeg. Ended sooner, a stop Scryer asked for is counted as a crash.
+pub const STOP_GRACE: Duration = scryer_transcode_link::exit::STOP_BOUND
+    .saturating_add(scryer_transcode_run::supervise::STOP_WAIT);
+/// How long past its grace a stopped worker's runner is given to end it by
+/// force before its task is dropped.
+const STOP_FORCE_WAIT: Duration = Duration::from_secs(10);
 
 /// How one run of a started worker ended.
 pub enum RunOnce<E> {
@@ -376,14 +378,16 @@ pub enum RunOnce<E> {
     /// a wait.
     Exited(E),
     /// The worker ended and must not be started again: the loop returns.
-    /// An exit whose reason is [`refusal::REVOKED`] is final either way.
+    /// An exit whose reason is [`refusal::REVOKED`] or
+    /// [`refusal::KEY_MISMATCH`] is final either way.
     Final(E),
 }
 
 /// How one run of a started worker ended, as the loop reads it.
 pub trait StartedWorkerExit: std::fmt::Display + Send {
     /// The run's reason code, when it failed with one. A run that ended
-    /// with [`refusal::REVOKED`] is never started again.
+    /// with [`refusal::REVOKED`] or [`refusal::KEY_MISMATCH`] is never
+    /// started again.
     fn reason(&self) -> Option<&str>;
 }
 
@@ -412,6 +416,12 @@ pub trait StartedWorkerRunner: Send + Sync + 'static {
         stop: &CancellationToken,
     ) -> RunOnce<Self::Exit>;
 
+    /// How long the worker is given to end on its own once told to stop,
+    /// before the runner ends it by force. By default [`STOP_GRACE`].
+    fn stop_grace(&self) -> Duration {
+        STOP_GRACE
+    }
+
     /// Told of each exit, to keep the last one for a status.
     fn exited(&self, _exit: &Self::Exit) {}
 
@@ -438,12 +448,21 @@ pub struct StartedWorkerState {
 pub struct StartedWorkers {
     running: Mutex<HashMap<String, Running>>,
     states: Mutex<HashMap<String, StartedWorkerState>>,
+    /// Workers Scryer started again with new launch settings since the last
+    /// dispatch pass: their running jobs go back without a loss.
+    restarted: Mutex<HashSet<String>>,
+    /// Held across reading the SSH hosts and bringing their workers in
+    /// line, so changes made close together are applied one at a time, in
+    /// order, each on what the store holds then.
+    pub(crate) ssh_reconcile: tokio::sync::Mutex<()>,
 }
 
 struct Running {
     /// What the launch depends on: a change starts the worker again.
     key: String,
     seat: Arc<StartedWorkerSeat>,
+    /// The runner's [`StartedWorkerRunner::stop_grace`].
+    stop_grace: Duration,
     stop: CancellationToken,
     task: tokio::task::JoinHandle<()>,
 }
@@ -454,6 +473,12 @@ impl StartedWorkers {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .remove(executor_id)
+    }
+
+    /// The workers started again with new launch settings since the last
+    /// call; the dispatch pass gives their running jobs back.
+    pub(crate) fn take_restarted(&self) -> HashSet<String> {
+        std::mem::take(&mut *self.restarted.lock().unwrap_or_else(|p| p.into_inner()))
     }
 
     /// The executor ids kept running.
@@ -506,7 +531,7 @@ impl AppUseCase {
     /// run depends on: a worker kept with the same key is left as it is,
     /// even when it ended by itself (a revoked one); one with another key is
     /// stopped and started again. The seat's threads are taken either way.
-    /// Stopping the old one can take up to the stop grace (30 seconds), so
+    /// Stopping the old one can take up to its stop grace (90 seconds), so
     /// do not await this on a dispatch pass or a request path; spawn it.
     pub async fn keep_started_worker<R: StartedWorkerRunner>(
         &self,
@@ -524,8 +549,21 @@ impl AppUseCase {
                 return;
             }
         }
+        let replacing = started
+            .running
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .contains_key(&seat.executor_id);
+        if replacing {
+            started
+                .restarted
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .insert(seat.executor_id.clone());
+        }
         self.stop_started_worker(&seat.executor_id).await;
         let seat = Arc::new(seat);
+        let stop_grace = runner.stop_grace();
         let stop = CancellationToken::new();
         let task = {
             let seat = seat.clone();
@@ -541,6 +579,7 @@ impl AppUseCase {
                 Running {
                     key,
                     seat,
+                    stop_grace,
                     stop,
                     task,
                 },
@@ -549,28 +588,54 @@ impl AppUseCase {
         if let Some(previous) = previous {
             previous.stop.cancel();
         }
+        // The dispatcher offers the worker again.
+        self.ring_transcode_queue();
     }
 
     /// Stop a started worker Scryer keeps running, and wait for it to end:
-    /// up to the stop grace (30 seconds), after which its task is dropped.
+    /// up to its stop grace (90 seconds by default) and a short wait for the runner to end it by force, after which its task is dropped.
     /// Do not await this on a dispatch pass or a request path; spawn it.
     pub async fn stop_started_worker(&self, executor_id: &str) {
-        let Some(running) = self.transcode_queue().started.take(executor_id) else {
-            return;
-        };
-        running.stop.cancel();
-        let mut task = running.task;
-        if tokio::time::timeout(STOP_WAIT, &mut task).await.is_err() {
-            warn!(worker_id = %executor_id, "a started transcode worker did not stop in time");
-            task.abort();
-        }
-        self.transcode_queue().started.forget_state(executor_id);
+        self.stop_started(vec![executor_id.to_string()]).await;
     }
 
     /// Stop every started worker Scryer keeps running: Scryer is stopping.
+    /// Every worker is told at once, and all are given one stop grace.
     pub async fn stop_started_workers(&self) {
-        for executor_id in self.transcode_queue().started.ids() {
-            self.stop_started_worker(&executor_id).await;
+        self.stop_started(self.transcode_queue().started.ids())
+            .await;
+    }
+
+    async fn stop_started(&self, executor_ids: Vec<String>) {
+        let started = &self.transcode_queue().started;
+        let stopping: Vec<(String, Running)> = executor_ids
+            .into_iter()
+            .filter_map(|id| started.take(&id).map(|running| (id, running)))
+            .collect();
+        if stopping.is_empty() {
+            return;
+        }
+        for (_, running) in &stopping {
+            running.stop.cancel();
+        }
+        // The dispatcher no longer offers them: their running jobs go back.
+        self.ring_transcode_queue();
+        // Every worker is told at once, and all are waited for under the
+        // longest grace, with time after it for a runner to end its worker
+        // by force.
+        let grace = stopping
+            .iter()
+            .map(|(_, running)| running.stop_grace)
+            .max()
+            .unwrap_or(STOP_GRACE);
+        let deadline = tokio::time::Instant::now() + grace + STOP_FORCE_WAIT;
+        for (executor_id, running) in stopping {
+            let mut task = running.task;
+            if tokio::time::timeout_at(deadline, &mut task).await.is_err() {
+                warn!(worker_id = %executor_id, "a started transcode worker did not stop in time");
+                task.abort();
+            }
+            started.forget_state(&executor_id);
         }
     }
 }
@@ -594,13 +659,21 @@ async fn run_started_worker_loop<R: StartedWorkerRunner + ?Sized>(
     stop: &CancellationToken,
 ) {
     let mut backoff = FIRST_BACKOFF;
+    // The last exit's reason: the same one again is logged at debug.
+    let mut last_reason: Option<String> = None;
     while !stop.is_cancelled() {
         seat.set_cpu_threads(runner.cpu_threads(seat).await);
         let started = tokio::time::Instant::now();
         match runner.run_once(seat, stop).await {
             RunOnce::Stopped => return,
-            RunOnce::Exited(exit) if exit.reason() != Some(refusal::REVOKED) => {
-                info!(worker_id = %seat.executor_id, exit = %exit, "a started transcode worker ended");
+            RunOnce::Exited(exit) if !exit.reason().is_some_and(is_final_reason) => {
+                let reason = exit.reason().map(str::to_string);
+                if reason.is_some() && reason == last_reason {
+                    debug!(worker_id = %seat.executor_id, exit = %exit, "a started transcode worker ended again for the same reason");
+                } else {
+                    info!(worker_id = %seat.executor_id, exit = %exit, "a started transcode worker ended");
+                }
+                last_reason = reason;
                 runner.exited(&exit);
             }
             RunOnce::Exited(exit) | RunOnce::Final(exit) => {
@@ -624,6 +697,13 @@ async fn run_started_worker_loop<R: StartedWorkerRunner + ?Sized>(
         runner.waiting(None);
         backoff = (backoff * 2).min(MAX_BACKOFF);
     }
+}
+
+/// A run that ended for this reason is never started again by the loop:
+/// the record was revoked, or it keeps another key until an administrator
+/// resets it.
+fn is_final_reason(reason: &str) -> bool {
+    reason == refusal::REVOKED || reason == refusal::KEY_MISMATCH
 }
 
 async fn copy_threads(
@@ -780,20 +860,24 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_revoked_end_is_never_started_again() {
-        let seat = StartedWorkerSeat::new("ssh:synthetic-host".into(), ExecutorThreads::Automatic);
-        let revoked = format!("reason:{}", refusal::REVOKED);
-        let runner = Fake::new(vec![RunOnce::Exited(revoked.clone())], Vec::new());
-        let stop = CancellationToken::new();
-        run_started_worker(&seat, &runner, &stop).await;
-        assert_eq!(
-            runner.seen(),
-            vec![
-                Seen::Ran(secs(0), ExecutorThreads::Automatic),
-                Seen::Exited(revoked),
-                Seen::Waited,
-            ]
-        );
+    async fn a_revoked_or_mismatched_key_end_is_never_started_again() {
+        for reason in [refusal::REVOKED, refusal::KEY_MISMATCH] {
+            let seat =
+                StartedWorkerSeat::new("ssh:synthetic-host".into(), ExecutorThreads::Automatic);
+            let end = format!("reason:{reason}");
+            let runner = Fake::new(vec![RunOnce::Exited(end.clone())], Vec::new());
+            let stop = CancellationToken::new();
+            run_started_worker(&seat, &runner, &stop).await;
+            assert_eq!(
+                runner.seen(),
+                vec![
+                    Seen::Ran(secs(0), ExecutorThreads::Automatic),
+                    Seen::Exited(end),
+                    Seen::Waited,
+                ],
+                "{reason}"
+            );
+        }
     }
 
     #[tokio::test(start_paused = true)]

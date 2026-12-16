@@ -539,6 +539,11 @@ async fn changing_an_ssh_host_wakes_the_dispatcher() {
         .expect("created")
         .host;
     assert!(queue.take_ring().await, "a new host wakes the dispatcher");
+    // Its worker, once kept running, wakes it too (it can take a job); the
+    // two rings may have been taken as one.
+    let worker = crate::transcoding::ssh_workers::executor_id(&host.id);
+    settled_ssh_workers(&f.app, vec![worker]).await;
+    let _ = queue.take_ring().await;
     assert!(!queue.take_ring().await);
 
     f.app
@@ -607,4 +612,59 @@ async fn a_disabled_ssh_host_s_worker_is_not_started_and_a_host_turned_off_stops
         started.ids().is_empty()
     })
     .await;
+}
+
+/// Wait until the SSH hosts' workers kept running are `expected`, then
+/// until every reconcile already asked for has run, and check they still
+/// are: the order lock is fair, so taking it waits for those before it.
+async fn settled_ssh_workers(app: &AppUseCase, expected: Vec<String>) {
+    let started = &app.transcode_queue().started;
+    crate::test_wait::wait_until("the hosts' workers to settle", || async {
+        started.ids() == expected
+    })
+    .await;
+    drop(started.ssh_reconcile.lock().await);
+    assert_eq!(started.ids(), expected, "a late reconcile changed them");
+}
+
+#[tokio::test(start_paused = true)]
+async fn concurrent_ssh_host_changes_end_as_the_last_one_left_them() {
+    let f = fixture().await;
+    let host = f
+        .app
+        .create_transcode_ssh_host(&f.admin, host_input("Box", "transcode-test-tunnel-a"))
+        .await
+        .expect("created")
+        .host;
+    let worker = crate::transcoding::ssh_workers::executor_id(&host.id);
+    settled_ssh_workers(&f.app, vec![worker.clone()]).await;
+
+    // Off and on in quick turns, each change reconciling on its own task:
+    // the host ends off, so nothing runs.
+    for enabled in [false, true, false, true, false] {
+        f.app
+            .set_transcode_ssh_host_enabled(&f.admin, &host.id, enabled)
+            .await
+            .expect("saved");
+    }
+    let extra = f.app.clone();
+    let reconciling = tokio::spawn(async move { extra.reconcile_ssh_workers().await });
+    settled_ssh_workers(&f.app, Vec::new()).await;
+    reconciling.await.expect("joined").expect("reconciled");
+
+    // On again, then removed while reconciles for the turn-on are still
+    // waiting: none of them starts the removed host's worker again.
+    f.app
+        .set_transcode_ssh_host_enabled(&f.admin, &host.id, true)
+        .await
+        .expect("enabled");
+    let extra = f.app.clone();
+    let reconciling = tokio::spawn(async move { extra.reconcile_ssh_workers().await });
+    f.app
+        .remove_transcode_ssh_host(&f.admin, &host.id)
+        .await
+        .expect("removed");
+    settled_ssh_workers(&f.app, Vec::new()).await;
+    reconciling.await.expect("joined").expect("reconciled");
+    assert!(f.app.transcode_queue().started.ids().is_empty());
 }

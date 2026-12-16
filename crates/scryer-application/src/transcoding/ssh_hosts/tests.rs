@@ -20,7 +20,15 @@ fn ffmpeg_path_is_a_program_name_or_an_absolute_path() {
         checked_ffmpeg_path(Some("C:\\Program Files\\ffmpeg\\ffmpeg.exe")).unwrap(),
         "C:\\Program Files\\ffmpeg\\ffmpeg.exe"
     );
-    for bad in ["bin/ffmpeg", "..", "C:ffmpeg", "ff\nmpeg", "/opt/../ffmpeg"] {
+    for bad in [
+        "bin/ffmpeg",
+        "..",
+        "C:ffmpeg",
+        "ff\nmpeg",
+        "/opt/../ffmpeg",
+        "-ffmpeg",
+        "/opt/ff\\mpeg",
+    ] {
         let error = checked_ffmpeg_path(Some(bad)).expect_err(bad);
         assert_eq!(
             error.validation_reason(),
@@ -64,4 +72,56 @@ fn a_scratch_dir_a_pass_would_misread_is_refused() {
         checked_scratch_dir("/var/tmp/scryer scratch").unwrap(),
         "/var/tmp/scryer scratch"
     );
+}
+
+#[test]
+fn worker_path_is_an_absolute_path_the_host_runs_as_written() {
+    assert_eq!(
+        checked_worker_path(" /usr/local/bin/scryer-transcode-worker ").unwrap(),
+        "/usr/local/bin/scryer-transcode-worker"
+    );
+    assert_eq!(
+        checked_worker_path("c:/Program Files/Scryer/scryer-transcode-worker.exe").unwrap(),
+        "C:\\Program Files\\Scryer\\scryer-transcode-worker.exe"
+    );
+    assert_eq!(
+        checked_worker_path("/opt/scryer worker/bin/worker").unwrap(),
+        "/opt/scryer worker/bin/worker"
+    );
+    for blank in ["", "   "] {
+        assert_eq!(
+            checked_worker_path(blank).unwrap_err().validation_reason(),
+            Some(refusal::WORKER_PATH_REQUIRED),
+            "{blank:?}"
+        );
+    }
+    let long = format!("/{}", "w".repeat(MAX_FFMPEG_PATH_CHARS));
+    for bad in [
+        "scryer-transcode-worker",
+        "bin/scryer-transcode-worker",
+        "-oProxyCommand=x",
+        "--help",
+        "/usr/bin/scryer\ntranscode",
+        "/usr/bin/scryer\\worker",
+        "/opt/../worker",
+        "C:worker.exe",
+        long.as_str(),
+    ] {
+        assert_eq!(
+            checked_worker_path(bad).unwrap_err().validation_reason(),
+            Some(refusal::WORKER_PATH_INVALID),
+            "{bad:?}"
+        );
+    }
+}
+
+#[test]
+fn a_posix_scratch_dir_with_a_backslash_is_refused() {
+    assert_eq!(
+        checked_scratch_dir("/var/tmp/a\\b")
+            .unwrap_err()
+            .validation_reason(),
+        Some(refusal::SCRATCH_DIR_INVALID)
+    );
+    assert_eq!(checked_scratch_dir("D:\\scratch").unwrap(), "D:\\scratch");
 }

@@ -30,15 +30,16 @@ pub const FFMPEG_PATH_INVALID: &str = "TRANSCODE_SSH_HOST_FFMPEG_PATH_INVALID";
 /// No worker path was given.
 pub const WORKER_PATH_REQUIRED: &str = "TRANSCODE_SSH_HOST_WORKER_PATH_REQUIRED";
 /// The worker path is too long, starts with `-`, holds a control
-/// character, or is not an absolute path.
+/// character or (as a POSIX path) a backslash, or is not an absolute path.
 pub const WORKER_PATH_INVALID: &str = "TRANSCODE_SSH_HOST_WORKER_PATH_INVALID";
 /// No scratch folder was given.
 pub const SCRATCH_DIR_REQUIRED: &str = "TRANSCODE_SSH_HOST_SCRATCH_DIR_REQUIRED";
-/// The scratch folder is too long or is not an absolute path.
+/// The scratch folder is too long, holds a backslash in a POSIX path, or
+/// is not an absolute path.
 pub const SCRATCH_DIR_INVALID: &str = "TRANSCODE_SSH_HOST_SCRATCH_DIR_INVALID";
 
-// Why talking to an SSH host, or a command run on it, failed. A probe stores
-// one of these as its result; a remote ffmpeg run ends with one.
+// Why the SSH session to a host, or the worker command started over it,
+// failed. A started worker's last exit carries one of these.
 
 /// The proxy configuration cannot be turned into an SSH session: no
 /// username, no usable private key, or an unusable address.

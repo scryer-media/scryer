@@ -22,6 +22,7 @@ use scryer_application::transcode_profiles::{
 };
 use scryer_application::transcoding::executors::ExecutorRef;
 use scryer_application::transcoding::jobs::{TranscodeJob, TranscodeJobState, TranscodeSourceMode};
+use scryer_application::transcoding::ssh_workers::refusal as ssh_worker_refusal;
 use scryer_application::transcoding::started_workers::{
     StartedKeyPolicy, StartedWorkerSeat, refusal as started_refusal,
 };
@@ -1968,64 +1969,40 @@ async fn a_source_with_an_attachment_is_joined_with_it() {
 const SSH_WORKER_ARGS_ENV: &str = "SCRYER_TEST_SSH_WORKER_ARGS";
 
 /// Not a test of its own. When this binary is started as an SSH host's
-/// worker (by the script [`ssh_host_files`] writes), it runs the real worker
-/// on standard input and descriptor 3, as `--link-stdio` does; otherwise it
-/// does nothing.
+/// worker (by the script [`ssh_host_files`] writes), it runs the worker's
+/// own command line, `scryer_transcode_worker::cli::run`, with the
+/// arguments Scryer gave, and ends the process with its exit code;
+/// otherwise it does nothing. The script moved the command's standard
+/// output to descriptor 3, as the test harness writes to standard output
+/// first; it is put back before the worker starts.
 #[test]
 fn ssh_worker_entry() {
-    use scryer_transcode_worker::config::WorkerConfig;
-    use scryer_transcode_worker::logging::Logger;
-    use scryer_transcode_worker::worker::Worker;
-
     let Ok(args) = std::env::var(SSH_WORKER_ARGS_ENV) else {
         return;
     };
-    let args: Vec<&str> = args.split(' ').collect();
-    assert!(args.contains(&"--link-stdio"), "{args:?}");
-    let value = |flag: &str| {
-        args.iter()
-            .position(|arg| *arg == flag)
-            .and_then(|at| args.get(at + 1))
-            .map(|value| value.to_string())
-            .unwrap_or_else(|| panic!("{flag} in {args:?}"))
-    };
-    let core = value("--core-fingerprint");
-    let scratch = PathBuf::from(value("--scratch"));
-    let ffmpeg = PathBuf::from(value("--ffmpeg"));
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .expect("runtime");
-    runtime.block_on(async move {
-        let mut cfg = WorkerConfig::new(scratch.join("scryer-transcode-state"), scratch, ffmpeg);
-        cfg.scratch_floor_bytes = 0;
-        cfg.nice = false;
-        let log = Logger::stderr(scryer_transcode_link::log::Level::Info);
-        let worker = Worker::new(cfg, log, CancellationToken::new())
-            .await
-            .expect("the worker starts");
-        // The worker script moved the command's standard output to
-        // descriptor 3; this process's standard output is its log.
-        let out = std::fs::OpenOptions::new()
-            .write(true)
-            .open("/dev/fd/3")
-            .expect("descriptor 3");
-        let io = tokio::io::join(tokio::io::stdin(), tokio::fs::File::from_std(out));
-        worker.run_on(io, &core).await.expect("the worker ran");
-    });
-    runtime.shutdown_timeout(Duration::from_secs(1));
-    std::process::exit(0);
+    // SAFETY: descriptors 3 and 1 are this process's own; nothing else
+    // writes to standard output from here on.
+    let moved = unsafe { libc::dup2(3, 1) };
+    assert_eq!(moved, 1, "standard output put back");
+    let code = scryer_transcode_worker::cli::run(args.split(' ').map(std::ffi::OsString::from));
+    // `ExitCode` gives no number on stable Rust: find the one it equals.
+    let status = (0..=u8::MAX)
+        .find(|n| std::process::ExitCode::from(*n) == code)
+        .map_or(1, i32::from);
+    std::process::exit(status)
 }
 
 /// A stand-in ffmpeg for the real worker: it answers the worker's probes
 /// as an ffmpeg 8.1 with libsvtav1 and libopus, and a pass (the one call
 /// naming a segment list) writes one synthetic video segment, its list and
-/// a synthetic audio side stream on standard output.
-fn ssh_host_ffmpeg(segment: &Path, side: &Path) -> String {
+/// a synthetic audio side stream on standard output. While the file `hold`
+/// exists, a pass waits before writing anything.
+fn ssh_host_ffmpeg(segment: &Path, side: &Path, hold: &Path) -> String {
     format!(
         r#"#!/bin/sh
 case "$*" in
 *-segment_list*)
+  while [ -e '{hold}' ]; do sleep 0.05; done
   cat '{segment}' > v0000.mkv
   printf 'v0000.mkv,0.0,1.6\n' >> v.csv
   cat '{side}'
@@ -2074,13 +2051,14 @@ esac
 "#,
         segment = segment.display(),
         side = side.display(),
+        hold = hold.display(),
     )
 }
 
 /// The host's side of an SSH host, in `dir`: its scratch folder, the
 /// stand-in ffmpeg, and the worker script that starts this test binary as
-/// the worker. Returns (scratch, ffmpeg, worker script).
-fn ssh_host_files(dir: &Path) -> (PathBuf, PathBuf, PathBuf) {
+/// the worker. Returns (scratch, ffmpeg, worker script, hold file).
+fn ssh_host_files(dir: &Path) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
     use std::os::unix::fs::PermissionsExt;
     let executable = |path: &Path, body: &str| {
         std::fs::write(path, body).expect("script written");
@@ -2092,18 +2070,19 @@ fn ssh_host_files(dir: &Path) -> (PathBuf, PathBuf, PathBuf) {
     std::fs::write(&segment, synthetic_video_segment()).expect("segment");
     let side = dir.join("side.mka");
     std::fs::write(&side, synthetic_side_stream()).expect("side stream");
+    let hold = dir.join("hold");
     let ffmpeg = dir.join("ffmpeg");
-    executable(&ffmpeg, &ssh_host_ffmpeg(&segment, &side));
+    executable(&ffmpeg, &ssh_host_ffmpeg(&segment, &side, &hold));
     let me = std::env::current_exe().expect("this test binary");
     let worker = dir.join("scryer-transcode-worker");
     executable(
         &worker,
         &format!(
-            "#!/bin/sh\nexec 3>&1 1>&2\n{SSH_WORKER_ARGS_ENV}=\"$*\" exec '{}' --exact ssh_worker_entry --nocapture --test-threads 1\n",
+            "#!/bin/sh\nexec 3>&1 1>&2\n{SSH_WORKER_ARGS_ENV}=\"$* --scratch-floor-gib 0 --no-nice\" exec '{}' --exact ssh_worker_entry --nocapture --test-threads 1\n",
             me.display()
         ),
     );
-    (scratch, ffmpeg, worker)
+    (scratch, ffmpeg, worker, hold)
 }
 
 /// The worker an SSH host runs, as its host shows it.
@@ -2113,9 +2092,15 @@ async fn host_worker(
     host_id: &str,
 ) -> Option<TranscodeWorkerView> {
     ctx.app
-        .transcode_ssh_host_worker(admin, host_id)
+        .transcode_ssh_host_workers(admin)
         .await
-        .expect("the host's worker")
+        .expect("the hosts' workers")
+        .remove(host_id)
+}
+
+/// The worker's scratch lock file.
+fn scratch_lock(scratch: &Path) -> PathBuf {
+    scratch.join("scryer-transcode").join(".lock")
 }
 
 /// Whether the worker's scratch folder is free: no worker process holds
@@ -2123,121 +2108,245 @@ async fn host_worker(
 fn scratch_free(scratch: &Path) -> bool {
     std::fs::OpenOptions::new()
         .write(true)
-        .open(scratch.join("scryer-transcode").join(".lock"))
+        .open(scratch_lock(scratch))
         .is_ok_and(|lock| lock.try_lock().is_ok())
+}
+
+/// An SSH host served by the in-process SSH server, with Scryer's link and
+/// dispatcher running.
+#[cfg(unix)]
+struct SshRig {
+    ctx: TestContext,
+    admin: scryer_domain::User,
+    server: scryer_tunnel::test_support::SshServerDouble,
+    proxy_id: String,
+    stop: CancellationToken,
+    dispatcher: JoinHandle<()>,
+    host_dir: tempfile::TempDir,
+    scratch: PathBuf,
+    ffmpeg: PathBuf,
+    worker_script: PathBuf,
+    hold: PathBuf,
+}
+
+#[cfg(unix)]
+impl SshRig {
+    async fn start() -> Self {
+        use scryer_application::NewProxyConfig;
+        use scryer_tunnel::test_support::{CLIENT_ED25519_PEM, SshServerDouble, SshServerOptions};
+
+        let ctx = TestContext::new().await;
+        let admin = ctx.app.find_or_create_default_user().await.expect("admin");
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let address = listener.local_addr().expect("address");
+        tokio::spawn(
+            ctx.transcode_link
+                .start_on(
+                    ctx.app.clone(),
+                    listener,
+                    address.to_string(),
+                    ServeLimits::default(),
+                )
+                .await
+                .expect("the link listens"),
+        );
+        let stop = CancellationToken::new();
+        let dispatcher = {
+            let app = ctx.app.clone();
+            let stop = stop.clone();
+            tokio::spawn(async move {
+                app.run_transcode_dispatcher(stop).await;
+            })
+        };
+        let host_dir = tempfile::tempdir().expect("host folder");
+        let (scratch, ffmpeg, worker_script, hold) = ssh_host_files(host_dir.path());
+        let server = SshServerDouble::start(SshServerOptions {
+            allow_exec: true,
+            ..SshServerOptions::default()
+        })
+        .await;
+        let proxy = ctx
+            .app
+            .create_proxy_config(
+                &admin,
+                NewProxyConfig {
+                    name: "Synthetic SSH host".to_string(),
+                    provider_type: scryer_domain::ProxyProviderType::SshTunnel,
+                    protocol: None,
+                    base_url: format!("ssh://{}", server.addr()),
+                    request_timeout_seconds: None,
+                    is_enabled: true,
+                    username: Some("operator".to_string()),
+                    password: None,
+                    remote_dns: None,
+                    private_key: Some(CLIENT_ED25519_PEM.to_string()),
+                    private_key_passphrase: None,
+                    peer_public_key: None,
+                    preshared_key: None,
+                    tunnel_addresses: None,
+                    tunnel_dns_servers: None,
+                    tunnel_mtu: None,
+                    tunnel_keepalive_seconds: None,
+                    reach_through_proxy_config_id: None,
+                },
+            )
+            .await
+            .expect("proxy config");
+        Self {
+            ctx,
+            admin,
+            server,
+            proxy_id: proxy.id,
+            stop,
+            dispatcher,
+            host_dir,
+            scratch,
+            ffmpeg,
+            worker_script,
+            hold,
+        }
+    }
+
+    /// Save an enabled host whose worker is at `worker_path`.
+    async fn host(&self, worker_path: &Path) -> String {
+        use scryer_application::transcoding::ssh_hosts::TranscodeSshHostInput;
+        self.ctx
+            .app
+            .create_transcode_ssh_host(
+                &self.admin,
+                TranscodeSshHostInput {
+                    name: "Synthetic SSH host".to_string(),
+                    proxy_config_id: self.proxy_id.clone(),
+                    ffmpeg_path: Some(self.ffmpeg.to_string_lossy().into_owned()),
+                    worker_path: worker_path.to_string_lossy().into_owned(),
+                    scratch_dir: self.scratch.to_string_lossy().into_owned(),
+                    is_enabled: true,
+                },
+            )
+            .await
+            .expect("ssh host")
+            .host
+            .id
+    }
+
+    /// Save an enabled host running the real worker, and wait for it to
+    /// check in.
+    async fn running_host(&self) -> String {
+        let host = self.host(&self.worker_script.clone()).await;
+        wait_until("the started worker to check in", || async {
+            host_worker(&self.ctx, &self.admin, &host)
+                .await
+                .is_some_and(|view| view.connected && view.status == WorkerStatus::Seen)
+        })
+        .await;
+        host
+    }
+
+    /// How many times a worker was started on the host.
+    fn starts(&self) -> usize {
+        self.server
+            .remote_records()
+            .exec_commands
+            .iter()
+            .filter(|command| command.contains("--link-stdio"))
+            .count()
+    }
+
+    /// Wait until `count` worker runs have ended on the host.
+    async fn ended(&self, count: usize) {
+        self.server
+            .wait_for_remote(|records| {
+                (records
+                    .finished
+                    .iter()
+                    .filter(|finished| finished.command.contains("--link-stdio"))
+                    .count()
+                    >= count)
+                    .then_some(())
+            })
+            .await;
+    }
+
+    /// A job queued for a synthetic source, running on the host's worker
+    /// and held in its pass until the hold file goes.
+    async fn held_job(&self, host: &str) -> String {
+        std::fs::write(&self.hold, b"").expect("hold");
+        let library = self.host_dir.path().join("library");
+        std::fs::create_dir_all(&library).expect("library");
+        let profile = seed_profile(&self.ctx, &self.admin).await;
+        let source = source_bytes(2 * UNIT as usize + 1000, 7);
+        let file = seed_source(&self.ctx, &library, "SSH held", &source).await;
+        let job_id = self
+            .ctx
+            .app
+            .queue_transcode_job(&self.admin, &file, &profile)
+            .await
+            .expect("queued")
+            .id;
+        let worker = scryer_application::transcoding::ssh_workers::executor_id(host);
+        wait_until("the job to run on the host's worker", || async {
+            let job = job(&self.ctx, &self.admin, &job_id).await;
+            job.state == TranscodeJobState::Running && job.worker_id.as_deref() == Some(&worker)
+        })
+        .await;
+        job_id
+    }
+
+    /// Wait until the job is back in the queue or running again, off the
+    /// worker it was on, and return it.
+    async fn given_back(&self, job_id: &str, worker: &str) -> TranscodeJob {
+        wait_until("the job to be given back", || async {
+            let job = job(&self.ctx, &self.admin, job_id).await;
+            job.worker_id.as_deref() != Some(worker) || job.state != TranscodeJobState::Running
+        })
+        .await;
+        job(&self.ctx, &self.admin, job_id).await
+    }
+
+    async fn finish(self) {
+        let _ = std::fs::remove_file(&self.hold);
+        self.stop.cancel();
+        self.dispatcher.await.expect("the dispatcher stops");
+    }
 }
 
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_session_ends() {
-    use scryer_application::NewProxyConfig;
-    use scryer_application::transcoding::ssh_hosts::TranscodeSshHostInput;
-    use scryer_tunnel::test_support::{CLIENT_ED25519_PEM, SshServerDouble, SshServerOptions};
-
-    let ctx = TestContext::new().await;
-    let admin = ctx.app.find_or_create_default_user().await.expect("admin");
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(
-        ctx.transcode_link
-            .start_on(
-                ctx.app.clone(),
-                listener,
-                address.to_string(),
-                ServeLimits::default(),
-            )
-            .await
-            .expect("the link listens"),
-    );
-    let stop = CancellationToken::new();
-    let dispatcher = {
-        let app = ctx.app.clone();
-        let stop = stop.clone();
-        tokio::spawn(async move { app.run_transcode_dispatcher(stop).await })
-    };
-    let host_dir = tempfile::tempdir().expect("host folder");
-    let (scratch, ffmpeg, worker_script) = ssh_host_files(host_dir.path());
-    let server = SshServerDouble::start(SshServerOptions {
-        allow_exec: true,
-        ..SshServerOptions::default()
-    })
-    .await;
-    let proxy = ctx
-        .app
-        .create_proxy_config(
-            &admin,
-            NewProxyConfig {
-                name: "Synthetic SSH host".to_string(),
-                provider_type: scryer_domain::ProxyProviderType::SshTunnel,
-                protocol: None,
-                base_url: format!("ssh://{}", server.addr()),
-                request_timeout_seconds: None,
-                is_enabled: true,
-                username: Some("operator".to_string()),
-                password: None,
-                remote_dns: None,
-                private_key: Some(CLIENT_ED25519_PEM.to_string()),
-                private_key_passphrase: None,
-                peer_public_key: None,
-                preshared_key: None,
-                tunnel_addresses: None,
-                tunnel_dns_servers: None,
-                tunnel_mtu: None,
-                tunnel_keepalive_seconds: None,
-                reach_through_proxy_config_id: None,
-            },
-        )
-        .await
-        .expect("proxy config");
-    // Saving an enabled host starts its worker.
-    let host = ctx
-        .app
-        .create_transcode_ssh_host(
-            &admin,
-            TranscodeSshHostInput {
-                name: "Synthetic SSH host".to_string(),
-                proxy_config_id: proxy.id.clone(),
-                ffmpeg_path: Some(ffmpeg.to_string_lossy().into_owned()),
-                worker_path: worker_script.to_string_lossy().into_owned(),
-                scratch_dir: scratch.to_string_lossy().into_owned(),
-                is_enabled: true,
-            },
-        )
-        .await
-        .expect("ssh host")
-        .host;
-    // The started worker checks in as the host's own worker record.
-    wait_until("the started worker to check in", || async {
-        host_worker(&ctx, &admin, &host.id)
-            .await
-            .is_some_and(|view| view.connected && view.status == WorkerStatus::Seen)
-    })
-    .await;
+    let rig = SshRig::start().await;
+    let (ctx, admin) = (&rig.ctx, &rig.admin);
+    // Saving an enabled host starts its worker, which checks in as the
+    // host's own worker record.
+    let host = rig.running_host().await;
     assert!(
-        !scratch_free(&scratch),
+        scratch_lock(&rig.scratch).exists(),
+        "the running worker made its scratch lock"
+    );
+    assert!(
+        !scratch_free(&rig.scratch),
         "the running worker holds its scratch"
     );
 
     // A job runs on it to the end: read over the link, pieces uploaded,
     // joined and placed.
     let library = tempfile::tempdir().expect("library folder");
-    let profile = seed_profile(&ctx, &admin).await;
+    let profile = seed_profile(ctx, admin).await;
     let source = source_bytes(2 * UNIT as usize + 1000, 7);
-    let file = seed_source(&ctx, library.path(), "SSH", &source).await;
+    let file = seed_source(ctx, library.path(), "SSH", &source).await;
     let job_id = ctx
         .app
-        .queue_transcode_job(&admin, &file, &profile)
+        .queue_transcode_job(admin, &file, &profile)
         .await
         .expect("queued")
         .id;
-    let ended = joined_and_ended(&ctx, &admin, &job_id, "the SSH host's job to end").await;
+    let ended = joined_and_ended(ctx, admin, &job_id, "the SSH host's job to end").await;
     let (copy, _) = ctx.transcode_joined_copy(&ended.id);
     let joined = std::fs::read(&copy).expect("joined file");
     assert_eq!(ended.output_size, Some(joined.len() as u64));
     // The host's worker is shown with the host, not among enrolled workers.
     let workers: Vec<String> = ctx
         .app
-        .list_transcode_workers(&admin)
+        .list_transcode_workers(admin)
         .await
         .expect("listed")
         .workers
@@ -2248,34 +2357,22 @@ async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_
 
     // A session that ends is opened again, and the host's worker started
     // again presents the same key.
-    let first_key = host_worker(&ctx, &admin, &host.id)
+    let first_key = host_worker(ctx, admin, &host)
         .await
         .expect("the host's worker")
         .worker
         .public_key;
     assert!(first_key.is_some());
-    server.drop_connections();
-    let started = |count: usize| {
-        let server = &server;
-        let ctx = &ctx;
-        let admin = &admin;
-        let host_id = host.id.clone();
-        async move {
-            server
-                .remote_records()
-                .exec_commands
-                .iter()
-                .filter(|command| command.contains("--link-stdio"))
-                .count()
-                == count
-                && host_worker(ctx, admin, &host_id)
-                    .await
-                    .is_some_and(|view| view.connected)
-        }
-    };
-    wait_until("the worker to be started again", || started(2)).await;
+    rig.server.drop_connections();
+    wait_until("the worker to be started again", || async {
+        rig.starts() == 2
+            && host_worker(ctx, admin, &host)
+                .await
+                .is_some_and(|view| view.connected)
+    })
+    .await;
     assert_eq!(
-        host_worker(&ctx, &admin, &host.id)
+        host_worker(ctx, admin, &host)
             .await
             .expect("the host's worker")
             .worker
@@ -2283,35 +2380,226 @@ async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_
         first_key
     );
 
-    // Turning the host off stops its worker: the channel closes, which ends
+    // Turning the host off stops its worker: its input closes, which ends
     // the worker and frees its scratch folder.
     ctx.app
-        .set_transcode_ssh_host_enabled(&admin, &host.id, false)
+        .set_transcode_ssh_host_enabled(admin, &host, false)
         .await
         .expect("host turned off");
-    server
-        .wait_for_remote(|records| {
-            (records
-                .finished
-                .iter()
-                .filter(|finished| finished.command.contains("--link-stdio"))
-                .count()
-                == 2)
-                .then_some(())
-        })
-        .await;
+    rig.ended(2).await;
     wait_until("the scratch folder to be free", || async {
-        scratch_free(&scratch)
+        scratch_free(&rig.scratch)
     })
     .await;
     wait_until("the worker to be disconnected", || async {
-        !host_worker(&ctx, &admin, &host.id)
+        !host_worker(ctx, admin, &host)
             .await
             .expect("the host's worker")
             .connected
     })
     .await;
+    rig.finish().await;
+}
 
-    stop.cancel();
-    dispatcher.await.expect("the dispatcher stops");
+/// Turning a host off, or removing it, while its worker runs a job gives
+/// the job back at once, with no loss counted.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_job_on_a_host_turned_off_or_removed_goes_back_without_a_loss() {
+    let rig = SshRig::start().await;
+    let (ctx, admin) = (&rig.ctx, &rig.admin);
+    let host = rig.running_host().await;
+    let worker = scryer_application::transcoding::ssh_workers::executor_id(&host);
+    let job_id = rig.held_job(&host).await;
+
+    ctx.app
+        .set_transcode_ssh_host_enabled(admin, &host, false)
+        .await
+        .expect("host turned off");
+    let back = rig.given_back(&job_id, &worker).await;
+    assert_eq!(back.state, TranscodeJobState::Queued);
+    assert!(back.ledger.lost.is_none(), "{:?}", back.ledger.lost);
+
+    // On again, the job runs there again; removing the host gives it back
+    // the same way and removes the host's worker record.
+    ctx.app
+        .set_transcode_ssh_host_enabled(admin, &host, true)
+        .await
+        .expect("host turned on");
+    wait_until("the job to run on the host again", || async {
+        let job = job(ctx, admin, &job_id).await;
+        job.state == TranscodeJobState::Running && job.worker_id.as_deref() == Some(&worker)
+    })
+    .await;
+    ctx.app
+        .remove_transcode_ssh_host(admin, &host)
+        .await
+        .expect("host removed");
+    let back = rig.given_back(&job_id, &worker).await;
+    assert_eq!(back.state, TranscodeJobState::Queued);
+    assert!(back.ledger.lost.is_none(), "{:?}", back.ledger.lost);
+    wait_until("the host's worker record to go", || async {
+        host_worker(ctx, admin, &host).await.is_none()
+    })
+    .await;
+    rig.finish().await;
+}
+
+/// A session that drops in the middle of a pass loses that run: the worker
+/// is started again and the job runs again to a joined output.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_dropped_mid_pass_loses_the_run_and_the_job_runs_again() {
+    let rig = SshRig::start().await;
+    let (ctx, admin) = (&rig.ctx, &rig.admin);
+    let host = rig.running_host().await;
+    let job_id = rig.held_job(&host).await;
+    let first_run = job(ctx, admin, &job_id).await.run;
+
+    rig.server.drop_connections();
+    std::fs::remove_file(&rig.hold).expect("hold released");
+    wait_until("the job to be joined after running again", || async {
+        job(ctx, admin, &job_id).await.output_blake3.is_some()
+    })
+    .await;
+    let ended = job(ctx, admin, &job_id).await;
+    assert!(ended.run > first_run, "it ran again");
+    assert!(rig.starts() >= 2, "the worker was started again");
+    rig.finish().await;
+}
+
+/// A worker that presents another key (its state folder was lost) is not
+/// started again until its key is reset; then it links with the new key.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_worker_with_a_new_key_waits_for_a_reset_and_then_links() {
+    let rig = SshRig::start().await;
+    let (ctx, admin) = (&rig.ctx, &rig.admin);
+    let host = rig.running_host().await;
+    let first_key = host_worker(ctx, admin, &host)
+        .await
+        .expect("the host's worker")
+        .worker
+        .public_key;
+
+    // The worker's state folder goes; its next start presents a new key.
+    std::fs::remove_dir_all(rig.scratch.join("scryer-transcode-state")).expect("state removed");
+    rig.server.drop_connections();
+    wait_until("the new key to be refused", || async {
+        ctx.app
+            .transcode_ssh_host_worker_state(&host)
+            .last_exit_reason
+            .as_deref()
+            == Some(started_refusal::KEY_MISMATCH)
+    })
+    .await;
+    let starts = rig.starts();
+    assert_eq!(starts, 2);
+    assert_eq!(
+        ctx.app
+            .transcode_ssh_host_worker_state(&host)
+            .starting_again_at,
+        None,
+        "it is not started again by itself"
+    );
+
+    ctx.app
+        .reset_transcode_ssh_host_worker_key(admin, &host)
+        .await
+        .expect("key reset");
+    wait_until("the worker to link with its new key", || async {
+        host_worker(ctx, admin, &host)
+            .await
+            .is_some_and(|view| view.connected && view.worker.public_key.is_some())
+    })
+    .await;
+    assert_eq!(rig.starts(), 3);
+    assert_ne!(
+        host_worker(ctx, admin, &host)
+            .await
+            .expect("the host's worker")
+            .worker
+            .public_key,
+        first_key
+    );
+    rig.finish().await;
+}
+
+/// A change to how a host is reached starts its worker again. (A rename
+/// does not: see the proxy workflow's tests.)
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_change_to_how_the_host_is_reached_starts_its_worker_again() {
+    use scryer_application::ProxyConfigUpdate;
+    let rig = SshRig::start().await;
+    let (ctx, admin) = (&rig.ctx, &rig.admin);
+    let host = rig.running_host().await;
+
+    ctx.app
+        .update_proxy_config(
+            admin,
+            ProxyConfigUpdate {
+                id: rig.proxy_id.clone(),
+                request_timeout_seconds: Some(45),
+                ..ProxyConfigUpdate::default()
+            },
+        )
+        .await
+        .expect("timeout changed");
+    wait_until("the worker to be started again", || async {
+        rig.starts() == 2
+            && host_worker(ctx, admin, &host)
+                .await
+                .is_some_and(|view| view.connected)
+    })
+    .await;
+    rig.finish().await;
+}
+
+/// A worker path the host cannot run ends with the code for why.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_worker_the_host_cannot_run_ends_with_why() {
+    let rig = SshRig::start().await;
+    let (ctx, admin) = (&rig.ctx, &rig.admin);
+    let missing = rig.host_dir.path().join("no-such-worker");
+    // Shells differ on `exec` of a missing file: dash and bash end with
+    // 127, macOS's /bin/sh with 126. The code follows the host's status.
+    let shell_status = std::process::Command::new("/bin/sh")
+        .arg("-c")
+        .arg(format!("exec '{}' 2>/dev/null", missing.display()))
+        .status()
+        .expect("the shell runs")
+        .code();
+    let expected = match shell_status {
+        Some(127) => ssh_worker_refusal::NOT_FOUND,
+        Some(126) => ssh_worker_refusal::NOT_EXECUTABLE,
+        other => panic!("unexpected shell status {other:?}"),
+    };
+    let host = rig.host(&missing).await;
+    wait_until("the missing worker to be reported", || async {
+        ctx.app
+            .transcode_ssh_host_worker_state(&host)
+            .last_exit_reason
+            .as_deref()
+            == Some(expected)
+    })
+    .await;
+    ctx.app
+        .remove_transcode_ssh_host(admin, &host)
+        .await
+        .expect("host removed");
+
+    let not_executable = rig.host_dir.path().join("not-executable");
+    std::fs::write(&not_executable, b"#!/bin/sh\n").expect("written");
+    let host = rig.host(&not_executable).await;
+    wait_until("the unrunnable worker to be reported", || async {
+        ctx.app
+            .transcode_ssh_host_worker_state(&host)
+            .last_exit_reason
+            .as_deref()
+            == Some(ssh_worker_refusal::NOT_EXECUTABLE)
+    })
+    .await;
+    rig.finish().await;
 }

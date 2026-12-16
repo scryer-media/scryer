@@ -10,7 +10,7 @@
 //! host's worker is a started worker ([`crate::transcoding::started_workers`])
 //! under the executor id `ssh:<host id>`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -35,10 +35,12 @@ use scryer_domain::AppPermission;
 pub mod refusal {
     /// The started command gave no standard input or output to link over.
     pub const STREAMS_MISSING: &str = "TRANSCODE_SSH_WORKER_STREAMS_MISSING";
-    /// The host's shell found no worker at the path (exit 127).
+    /// The host's shell found no worker at the path (exit 127, or 9009
+    /// from Windows `cmd.exe`).
     pub const NOT_FOUND: &str = "TRANSCODE_SSH_WORKER_NOT_FOUND";
-    /// The path is not executable on the host, or is built for another
-    /// architecture (exit 126).
+    /// The worker at the path was not found or is not executable on the
+    /// host, or is built for another architecture (exit 126; macOS's
+    /// `/bin/sh` also gives 126 for a path that does not exist).
     pub const NOT_EXECUTABLE: &str = "TRANSCODE_SSH_WORKER_NOT_EXECUTABLE";
     /// The worker did not accept its command line: it is a build that does
     /// not run over standard streams.
@@ -51,6 +53,10 @@ pub mod refusal {
     pub const SCRATCH_LOCKED: &str = "TRANSCODE_SSH_WORKER_SCRATCH_LOCKED";
     /// The worker ended with another failure.
     pub const FAILED: &str = "TRANSCODE_SSH_WORKER_FAILED";
+    /// Something on the host wrote to the command's output before the
+    /// worker started, usually a shell start-up file, so the link could
+    /// not be read.
+    pub const STREAM_NOT_CLEAN: &str = "TRANSCODE_SSH_WORKER_STREAM_NOT_CLEAN";
 
     pub const ALL: &[&str] = &[
         STREAMS_MISSING,
@@ -61,6 +67,7 @@ pub mod refusal {
         SCRATCH_UNUSABLE,
         SCRATCH_LOCKED,
         FAILED,
+        STREAM_NOT_CLEAN,
     ];
 }
 
@@ -119,10 +126,11 @@ fn exit_refusal(exit: &RemoteExit) -> Option<AppError> {
     };
     let (reason, message) = match *status {
         0 => return None,
-        127 => (refusal::NOT_FOUND, "The host found no worker at that path."),
+        // 9009: Windows `cmd.exe` found no such program.
+        127 | 9009 => (refusal::NOT_FOUND, "The host found no worker at that path."),
         126 => (
             refusal::NOT_EXECUTABLE,
-            "The worker at that path cannot run on the host: it is not executable or is built for another architecture.",
+            "The worker at that path cannot run on the host: it was not found or is not executable, or is built for another architecture.",
         ),
         s if s == u32::from(exit::USAGE) => (
             refusal::USAGE,
@@ -146,26 +154,24 @@ fn exit_refusal(exit: &RemoteExit) -> Option<AppError> {
 }
 
 impl AppUseCase {
-    /// The worker an SSH host runs, once it has started there.
-    pub async fn transcode_ssh_host_worker(
+    /// The workers the SSH hosts run, once started there, by host id: one
+    /// read of the workers and one of their parked-job counts for every
+    /// host.
+    pub async fn transcode_ssh_host_workers(
         &self,
         actor: &User,
-        host_id: &str,
-    ) -> AppResult<Option<TranscodeWorkerView>> {
+    ) -> AppResult<HashMap<String, TranscodeWorkerView>> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
-        let executor = executor_id(host_id);
-        if self
-            .services
-            .config
-            .transcode_workers
-            .get(&executor)
+        Ok(self
+            .transcode_worker_views_where(true, |id| host_of(id).is_some())
             .await?
-            .is_none()
-        {
-            return Ok(None);
-        }
-        self.transcode_worker_view(&executor).await.map(Some)
+            .into_iter()
+            .filter_map(|view| {
+                let host = host_of(&view.worker.id)?.to_string();
+                Some((host, view))
+            })
+            .collect())
     }
 
     /// What Scryer knows of an SSH host's worker beyond its record: why its
@@ -197,17 +203,35 @@ impl AppUseCase {
             .ok_or_else(|| crate::transcoding::ssh_hosts::not_found(host_id))?;
         self.reset_started_worker_key(&executor_id(host_id)).await?;
         info!(ssh_host_id = %host_id, user_id = %actor.id, "reset the key of an SSH host's transcode worker");
+        // A worker that ended on the old key is not started again by its
+        // loop: stop it and start it afresh.
+        let app = self.clone();
+        let worker = executor_id(host_id);
+        tokio::spawn(async move {
+            let queue = app.transcode_queue();
+            let _order = queue.started.ssh_reconcile.lock().await;
+            app.stop_started_worker(&worker).await;
+            if let Err(error) = app.reconcile_ssh_workers_locked().await {
+                tracing::warn!(error = %error, "could not bring the SSH hosts' transcode workers in line");
+            }
+        });
         Ok(())
     }
 
     /// Bring the SSH hosts' workers in line with the hosts: each enabled
-    /// host with a worker path has its worker kept running, and every other
-    /// is stopped. A host whose launch settings changed has its worker
+    /// host has its worker kept running, and every other is stopped. A host whose launch settings changed has its worker
     /// started again; a thread change reaches its record without a
     /// restart. Nothing runs while transcoding is off. Called
     /// when Scryer starts and after every change to a host or the proxy it
     /// is reached through; it does nothing between.
     pub async fn reconcile_ssh_workers(&self) -> AppResult<()> {
+        let queue = self.transcode_queue();
+        let _order = queue.started.ssh_reconcile.lock().await;
+        self.reconcile_ssh_workers_locked().await
+    }
+
+    /// [`Self::reconcile_ssh_workers`], for a caller holding the order lock.
+    async fn reconcile_ssh_workers_locked(&self) -> AppResult<()> {
         let hosts: Vec<TranscodeSshHost> = if self.transcoding_disabled_by_environment() {
             Vec::new()
         } else {
@@ -217,18 +241,29 @@ impl AppUseCase {
                 .list_ssh_hosts()
                 .await?
                 .into_iter()
-                .filter(|host| host.is_enabled && !host.worker_path.is_empty())
+                .filter(|host| host.is_enabled)
                 .collect()
         };
+        let started = &self.transcode_queue().started;
         let wanted: HashSet<String> = hosts.iter().map(|host| executor_id(&host.id)).collect();
-        for kept in self.transcode_queue().started.ids() {
-            if host_of(&kept).is_some() && !wanted.contains(&kept) {
-                self.stop_started_worker(&kept).await;
-            }
+        let unwanted: Vec<String> = started
+            .ids()
+            .into_iter()
+            .filter(|kept| host_of(kept).is_some() && !wanted.contains(kept))
+            .collect();
+        for kept in unwanted {
+            self.stop_started_worker(&kept).await;
         }
         for host in hosts {
-            self.sync_started_worker(&executor_id(&host.id), host.cpu_threads)
-                .await?;
+            let id = executor_id(&host.id);
+            // The record's threads are read only when the kept seat's
+            // differ from the host's.
+            if started
+                .seat(&id)
+                .is_none_or(|seat| seat.cpu_threads() != host.cpu_threads)
+            {
+                self.sync_started_worker(&id, host.cpu_threads).await?;
+            }
             let key = launch_key(&host);
             let runner = Arc::new(SshWorkerRunner {
                 app: self.clone(),
@@ -242,7 +277,9 @@ impl AppUseCase {
 
     /// [`Self::reconcile_ssh_workers`] after an operator's change, on its
     /// own task: stopping a worker can take a while, and the change stands
-    /// whether or not the workers could be brought in line.
+    /// whether or not the workers could be brought in line. Reconciles run
+    /// one at a time, each reading the hosts as they are when it runs, so
+    /// the last one leaves the workers matching the last change.
     pub(crate) async fn reconcile_ssh_workers_after_change(&self) {
         let app = self.clone();
         tokio::spawn(async move {
@@ -270,6 +307,8 @@ impl AppUseCase {
         let app = self.clone();
         let worker = executor_id(host_id);
         tokio::spawn(async move {
+            let queue = app.transcode_queue();
+            let _order = queue.started.ssh_reconcile.lock().await;
             app.stop_started_worker(&worker).await;
             if let Err(error) = app.remove_started_worker(&worker).await {
                 tracing::warn!(error = %error, worker_id = %worker, "could not remove a removed SSH host's transcode worker");
@@ -280,6 +319,8 @@ impl AppUseCase {
     /// Start again the workers of the SSH hosts reached through this proxy
     /// configuration, after it changed.
     pub async fn restart_ssh_workers_using_proxy(&self, proxy_config_id: &str) -> AppResult<()> {
+        let queue = self.transcode_queue();
+        let _order = queue.started.ssh_reconcile.lock().await;
         let hosts = self
             .services
             .config
@@ -292,8 +333,39 @@ impl AppUseCase {
         {
             self.stop_started_worker(&executor_id(&host.id)).await;
         }
-        self.reconcile_ssh_workers().await
+        self.reconcile_ssh_workers_locked().await
     }
+}
+
+/// What reaching an SSH host through a proxy configuration depends on: its
+/// address, login, key, pinned host key, timeout and whether it is on. Its
+/// name and revision are left out, so renaming it starts no worker again.
+/// `None` when the configuration is no usable SSH tunnel.
+pub(crate) fn ssh_reach(config: &scryer_domain::ProxyConfig) -> Option<SshReach> {
+    let spec = crate::tunnel_proxy::tunnel_spec(config).ok()?;
+    Some(SshReach {
+        is_enabled: config.is_enabled,
+        host: spec.host,
+        port: spec.port,
+        username: spec.username,
+        private_key_pem: spec.private_key_pem,
+        private_key_passphrase: spec.private_key_passphrase,
+        pinned_host_key: spec.pinned_host_key,
+        request_timeout: spec.request_timeout,
+    })
+}
+
+/// See [`ssh_reach`]. Holds key material: never logged or shown.
+#[derive(PartialEq, Eq)]
+pub(crate) struct SshReach {
+    is_enabled: bool,
+    host: String,
+    port: u16,
+    username: String,
+    private_key_pem: String,
+    private_key_passphrase: Option<String>,
+    pinned_host_key: Option<String>,
+    request_timeout: Duration,
 }
 
 /// What starting a host's worker depends on; a change starts it again.
@@ -419,24 +491,135 @@ impl SshWorkerRunner {
             .map(|stderr| AbortOnDrop::spawn(log_stderr(stderr, host.id.clone())));
         info!(ssh_host_id = %host.id, "started the transcode worker over SSH");
         let peer = format!("SSH host {}", host.name);
+        let stdout = LinkStart::new(stdout);
+        let clean = stdout.verdict();
         let io = Box::new(tokio::io::join(stdout, stdin));
         let served = tokio::select! {
             () = stop.cancelled() => None,
             served = app.serve_started_worker(started, &peer, io) => Some(served),
         };
-        // The worker's standard input is closed by now, which ends it; its
-        // exit is waited for a while, and the channel and session are closed
-        // after, which ends it by force.
-        let exit = tokio::time::timeout(EXIT_WAIT, command.wait())
-            .await
-            .ok()
-            .and_then(Result::ok);
+        // The worker's standard input is closed by now, which ends it, and
+        // its exit is waited for: a worker told to stop for its whole stop
+        // grace, as its passes end and are kept; one whose link ended for a
+        // short while. Closing the channel alone sends no signal to a
+        // command without a terminal, so one that has not ended by then is
+        // sent TERM before the channel is closed.
+        let wait = if served.is_none() {
+            crate::transcoding::started_workers::STOP_GRACE
+        } else {
+            EXIT_WAIT
+        };
+        let exit = match tokio::time::timeout(wait, command.wait()).await {
+            Ok(exit) => exit.ok(),
+            Err(_) => {
+                debug!(ssh_host_id = %host.id, "the transcode worker did not end with its link; ending it");
+                let _ = command.terminate().await;
+                None
+            }
+        };
         match served {
             None => Ok(false),
             Some(Ok(())) => Ok(true),
-            // How the worker exited says more than its link did.
-            Some(Err(error)) => Err(exit.as_ref().and_then(exit_refusal).unwrap_or(error)),
+            // A start-up exit code says more than the link did, and output
+            // that never was a link says more than the handshake's failure.
+            // A plain failure exit says less than a link refusal with a
+            // code, such as a key that does not match.
+            Some(Err(error)) => {
+                let exited = exit.as_ref().and_then(exit_refusal);
+                let plain = exited
+                    .as_ref()
+                    .is_some_and(|e| e.validation_reason() == Some(refusal::FAILED));
+                Err(match exited {
+                    Some(exited) if !plain => exited,
+                    _ if clean.get() == Some(&false) => stream_not_clean(),
+                    _ if error.validation_reason().is_some() => error,
+                    Some(exited) => exited,
+                    None => error,
+                })
+            }
         }
+    }
+}
+
+fn stream_not_clean() -> AppError {
+    AppError::validation_refused(
+        refusal::STREAM_NOT_CLEAN,
+        "Something on the host printed before the worker started, usually a shell start-up file; the link could not be read.",
+    )
+}
+
+/// The bytes a link's first frame holds after its 4-byte length: the length
+/// of the protocol tag, then the tag.
+fn link_start() -> Vec<u8> {
+    let tag = scryer_transcode_link::handshake::PROTO.as_bytes();
+    let mut start = u32::try_from(tag.len())
+        .unwrap_or(u32::MAX)
+        .to_be_bytes()
+        .to_vec();
+    start.extend_from_slice(tag);
+    start
+}
+
+/// The worker's standard output, passed through as it is, with its first
+/// bytes compared with how a link starts: `Some(false)` once they differ,
+/// `Some(true)` once they all match, `None` before enough have arrived.
+struct LinkStart<R> {
+    inner: R,
+    expected: Vec<u8>,
+    /// How many bytes have been compared, counting the frame length.
+    seen: usize,
+    verdict: Arc<std::sync::OnceLock<bool>>,
+}
+
+/// The 4-byte frame length that comes before [`link_start`].
+const FRAME_LENGTH_BYTES: usize = 4;
+
+impl<R> LinkStart<R> {
+    fn new(inner: R) -> Self {
+        Self {
+            inner,
+            expected: link_start(),
+            seen: 0,
+            verdict: Arc::new(std::sync::OnceLock::new()),
+        }
+    }
+
+    fn verdict(&self) -> Arc<std::sync::OnceLock<bool>> {
+        self.verdict.clone()
+    }
+
+    fn compare(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            if self.verdict.get().is_some() {
+                return;
+            }
+            if let Some(at) = self.seen.checked_sub(FRAME_LENGTH_BYTES) {
+                if self.expected[at] != byte {
+                    let _ = self.verdict.set(false);
+                    return;
+                }
+                if at + 1 == self.expected.len() {
+                    let _ = self.verdict.set(true);
+                }
+            }
+            self.seen += 1;
+        }
+    }
+}
+
+impl<R: AsyncRead + Unpin> AsyncRead for LinkStart<R> {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        let before = buf.filled().len();
+        let poll = std::pin::Pin::new(&mut self.inner).poll_read(cx, buf);
+        if poll.is_ready() && self.verdict.get().is_none() {
+            let read = buf.filled()[before..].to_vec();
+            self.compare(&read);
+        }
+        poll
     }
 }
 
@@ -508,6 +691,36 @@ mod tests {
             Some(refusal::FAILED)
         );
         assert_eq!(code(255).as_deref(), Some(refusal::FAILED));
+    }
+
+    #[test]
+    fn windows_program_not_found_is_not_found() {
+        let error = exit_refusal(&RemoteExit::Status(9009)).expect("a refusal");
+        assert_eq!(error.validation_reason(), Some(refusal::NOT_FOUND));
+    }
+
+    async fn verdict_of(output: &[u8]) -> Option<bool> {
+        let mut stream = LinkStart::new(output);
+        let verdict = stream.verdict();
+        let mut sink = Vec::new();
+        tokio::io::AsyncReadExt::read_to_end(&mut stream, &mut sink)
+            .await
+            .unwrap();
+        assert_eq!(sink, output, "the output passes through as it is");
+        verdict.get().copied()
+    }
+
+    #[tokio::test]
+    async fn output_before_the_link_is_told_apart_from_a_link() {
+        let mut link = vec![0, 0, 1, 0];
+        link.extend(link_start());
+        link.extend(b"rest of the hello");
+        assert_eq!(verdict_of(&link).await, Some(true));
+        assert_eq!(
+            verdict_of(b"Welcome to the host!\n\0\0\0\0").await,
+            Some(false)
+        );
+        assert_eq!(verdict_of(&link[..6]).await, None, "too short to tell");
     }
 
     #[test]
