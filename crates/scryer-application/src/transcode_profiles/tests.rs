@@ -284,34 +284,42 @@ fn expert_on_a_worker_takes_arguments_only() {
 }
 
 #[test]
-fn expert_arguments_are_refused_by_their_side_and_argument() {
+fn expert_arguments_are_refused_by_the_command_guard_with_their_side_and_argument() {
+    use scryer_transcode_command::codes;
     let cases: Vec<(Option<&str>, Option<&str>, &str, &str, Option<&str>)> = vec![
         (
             Some("-c:v libsvtav1 -i other.mkv"),
             None,
-            refusal::ARGUMENTS_SECOND_INPUT,
+            codes::EXPERT_OPTION,
             "expert.videoArguments",
             Some("-i"),
         ),
         (
+            Some("-c:v libsvtav1 -xerror /tmp/out.mkv"),
+            None,
+            codes::EXPERT_OPTION,
+            "expert.videoArguments",
+            Some("-xerror"),
+        ),
+        (
             None,
             Some("-c:a libopus out.mkv"),
-            refusal::ARGUMENTS_OUTPUT_PATH,
+            codes::EXPERT_WORD,
             "expert.audioArguments",
             Some("out.mkv"),
         ),
         (
             Some("-c:v libsvtav1 -f mp4"),
             None,
-            refusal::ARGUMENTS_CONTAINER_OVERRIDE,
+            codes::EXPERT_OPTION,
             "expert.videoArguments",
             Some("-f"),
         ),
         (
-            Some("-c:v libsvtav1"),
-            Some("-metadata 'title=open"),
-            refusal::ARGUMENTS_UNCLOSED_QUOTE,
-            "expert.audioArguments",
+            Some("-crf 20"),
+            None,
+            codes::EXPERT_ENCODER,
+            "expert.videoArguments",
             None,
         ),
     ];
@@ -319,22 +327,39 @@ fn expert_arguments_are_refused_by_their_side_and_argument() {
         let error = expert_arguments_draft(video, audio)
             .validate()
             .expect_err("refused");
-        assert_eq!(error.validation_reason(), Some(reason), "{field}");
+        assert_eq!(
+            error.validation_reason(),
+            Some(reason),
+            "{video:?} {audio:?}"
+        );
         assert_eq!(fact_of(&error, refusal::FIELD_FACT).as_deref(), Some(field));
         assert_eq!(
             fact_of(&error, refusal::ARGUMENT_FACT).as_deref(),
             argument,
-            "{reason}"
+            "{video:?} {audio:?}"
         );
     }
+    let unclosed = expert_arguments_draft(Some("-c:v libsvtav1"), Some("-metadata 'title=open"))
+        .validate()
+        .expect_err("refused");
+    assert_eq!(
+        fact_of(&unclosed, refusal::FIELD_FACT).as_deref(),
+        Some("expert.audioArguments")
+    );
+    assert!(
+        unclosed
+            .validation_reason()
+            .is_some_and(|reason| reason.starts_with("GUARD_EXPERT_")),
+        "{unclosed:?}"
+    );
     let too_long = format!(
         "-c:v libsvtav1 -metadata title={}",
-        "x".repeat(arguments::ARGUMENTS_MAX_CHARS)
+        "x".repeat(scryer_transcode_command::expert::MAX_TEXT_BYTES)
     );
     assert_eq!(
         refusal_of(&expert_arguments_draft(Some(&too_long), None)),
         (
-            refusal::ARGUMENTS_TOO_LONG,
+            codes::EXPERT_TOO_LONG,
             Some("expert.videoArguments".to_string())
         )
     );

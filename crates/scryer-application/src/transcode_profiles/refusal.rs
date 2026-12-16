@@ -57,27 +57,12 @@ pub const SETTING_NOT_FOR_KIND: &str = "TRANSCODE_PROFILE_SETTING_NOT_FOR_KIND";
 /// An Encode profile converts nothing: it copies the video and every audio
 /// track, or at Expert gives no arguments for either.
 pub const NOTHING_TO_ENCODE: &str = "TRANSCODE_PROFILE_NOTHING_TO_ENCODE";
-/// An Expert argument text is longer than one may be.
-pub const ARGUMENTS_TOO_LONG: &str = "TRANSCODE_PROFILE_ARGUMENTS_TOO_LONG";
-/// An Expert argument text leaves a quote unclosed, or ends in a lone
-/// backslash.
-pub const ARGUMENTS_UNCLOSED_QUOTE: &str = "TRANSCODE_PROFILE_ARGUMENTS_UNCLOSED_QUOTE";
-/// An Expert argument text holds a control character other than
-/// whitespace.
-pub const ARGUMENTS_INVALID_CHARACTER: &str = "TRANSCODE_PROFILE_ARGUMENTS_INVALID_CHARACTER";
-/// An Expert argument text names a second input (`-i`).
-pub const ARGUMENTS_SECOND_INPUT: &str = "TRANSCODE_PROFILE_ARGUMENTS_SECOND_INPUT";
-/// An Expert argument text names an output: an argument that is neither an
-/// option nor an option's value.
-pub const ARGUMENTS_OUTPUT_PATH: &str = "TRANSCODE_PROFILE_ARGUMENTS_OUTPUT_PATH";
-/// An Expert argument text chooses the container (`-f`).
-pub const ARGUMENTS_CONTAINER_OVERRIDE: &str = "TRANSCODE_PROFILE_ARGUMENTS_CONTAINER_OVERRIDE";
-
-/// Every reason owned by transcode profiles.
 /// The actor may not write Expert ffmpeg arguments: that takes the system
 /// settings permission as well as the catalog settings one.
 pub const EXPERT_NOT_PERMITTED: &str = "TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED";
 
+/// Every reason owned by transcode profiles. Expert argument text is
+/// refused with the transcode command's own `GUARD_EXPERT_*` codes.
 pub const ALL: &[&str] = &[
     NAME_REQUIRED,
     NAME_TOO_LONG,
@@ -99,23 +84,26 @@ pub const ALL: &[&str] = &[
     SETTING_NOT_CARRIED_OUT,
     SETTING_NOT_FOR_KIND,
     NOTHING_TO_ENCODE,
-    ARGUMENTS_TOO_LONG,
-    ARGUMENTS_UNCLOSED_QUOTE,
-    ARGUMENTS_INVALID_CHARACTER,
-    ARGUMENTS_SECOND_INPUT,
-    ARGUMENTS_OUTPUT_PATH,
-    ARGUMENTS_CONTAINER_OVERRIDE,
+    EXPERT_NOT_PERMITTED,
 ];
 
 /// The setting a refusal is about, as its path in the profile input.
 pub const FIELD_FACT: &str = "field";
 /// The number of quality profiles that still use a transcode profile.
 pub const QUALITY_PROFILE_COUNT_FACT: &str = "qualityProfileCount";
-/// The Expert argument a refusal of argument text was made at, as split.
+/// The Expert argument a refusal of argument text was made at, as written.
 pub const ARGUMENT_FACT: &str = "argument";
+/// With a spelling refusal of Expert argument text: the spelling the
+/// arguments must use.
+pub const ACCEPTED_FACT: &str = "accepted";
 
 /// Every refusal fact key this area publishes.
-pub const ALL_FACTS: &[&str] = &[FIELD_FACT, QUALITY_PROFILE_COUNT_FACT, ARGUMENT_FACT];
+pub const ALL_FACTS: &[&str] = &[
+    FIELD_FACT,
+    QUALITY_PROFILE_COUNT_FACT,
+    ARGUMENT_FACT,
+    ACCEPTED_FACT,
+];
 
 #[cfg(test)]
 mod tests {

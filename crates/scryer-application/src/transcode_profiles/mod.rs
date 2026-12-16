@@ -9,7 +9,6 @@
 //! original. This module stores and validates both; nothing here runs an
 //! encode, and the keep-or-delete choice is a stored setting only.
 
-pub mod arguments;
 pub mod not_carried_out;
 pub mod refusal;
 
@@ -17,6 +16,8 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_transcode_command::codes::Refusal as GuardRefusal;
+use scryer_transcode_command::expert;
 use serde::{Deserialize, Serialize};
 
 use crate::host_tier::HostTier;
@@ -288,7 +289,7 @@ pub struct Rav1eSettings {
 }
 
 /// An Expert profile's own ffmpeg arguments, one text for the video and one
-/// for the audio, split and checked by [`arguments::expert_arguments`]. A
+/// for the audio, split and checked by [`check_expert_side`]. A
 /// side left out copies that side's streams.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -307,13 +308,21 @@ impl TranscodeExpert {
     /// The video arguments, split and checked; empty when the video is
     /// copied.
     pub fn video(&self) -> AppResult<Vec<String>> {
-        expert_side(self.video_arguments.as_deref(), Self::VIDEO_FIELD)
+        check_expert_side(
+            self.video_arguments.as_deref(),
+            expert::Side::Video,
+            Self::VIDEO_FIELD,
+        )
     }
 
     /// The audio arguments, split and checked; empty when every audio
     /// track is copied.
     pub fn audio(&self) -> AppResult<Vec<String>> {
-        expert_side(self.audio_arguments.as_deref(), Self::AUDIO_FIELD)
+        check_expert_side(
+            self.audio_arguments.as_deref(),
+            expert::Side::Audio,
+            Self::AUDIO_FIELD,
+        )
     }
 
     fn is_empty(&self) -> bool {
@@ -321,38 +330,40 @@ impl TranscodeExpert {
     }
 }
 
-/// One side's argument text read through [`arguments::expert_arguments`],
-/// a refusal naming `field` and the argument it was refused at.
-fn expert_side(text: Option<&str>, field: &'static str) -> AppResult<Vec<String>> {
+/// One side's Expert argument text split and checked by the transcode
+/// command's own guard ([`expert::split`], [`expert::check`]): the same
+/// check every pass makes before it runs. Empty when the text is absent
+/// (the side is copied). A refusal carries the guard's `GUARD_EXPERT_*`
+/// code, with `field`, and the `argument` and `accepted` facts when the
+/// guard names them.
+pub fn check_expert_side(
+    text: Option<&str>,
+    side: expert::Side,
+    field: &'static str,
+) -> AppResult<Vec<String>> {
     let Some(text) = text else {
         return Ok(Vec::new());
     };
-    arguments::expert_arguments(text).map_err(|refused| {
-        let mut facts = vec![RefusalFact::new(refusal::FIELD_FACT, field)];
-        if let Some(argument) = refused.argument.as_deref() {
-            facts.push(RefusalFact::new(refusal::ARGUMENT_FACT, argument));
-        }
-        let message = match refused.reason {
-            refusal::ARGUMENTS_TOO_LONG => format!(
-                "ffmpeg arguments are at most {} characters.",
-                arguments::ARGUMENTS_MAX_CHARS
-            ),
-            refusal::ARGUMENTS_UNCLOSED_QUOTE => {
-                "The ffmpeg arguments leave a quote unclosed.".to_string()
-            }
-            refusal::ARGUMENTS_INVALID_CHARACTER => {
-                "The ffmpeg arguments hold a control character.".to_string()
-            }
-            refusal::ARGUMENTS_SECOND_INPUT => {
-                "Scryer gives ffmpeg its input; the arguments may not add one.".to_string()
-            }
-            refusal::ARGUMENTS_CONTAINER_OVERRIDE => {
-                "Scryer writes Matroska; the arguments may not choose a container.".to_string()
-            }
-            _ => "Scryer gives ffmpeg its output; the arguments may not name one.".to_string(),
-        };
-        AppError::validation_refused_with_facts(refused.reason, message, facts)
-    })
+    let arguments = expert::split(text).map_err(|refused| expert_refusal(refused, field))?;
+    expert::check(&arguments, side).map_err(|refused| expert_refusal(refused, field))?;
+    Ok(arguments)
+}
+
+/// The guard's refusal of Expert argument text as an application refusal
+/// naming the profile field it was written in.
+pub fn expert_refusal(refused: GuardRefusal, field: &'static str) -> AppError {
+    let mut facts = vec![RefusalFact::new(refusal::FIELD_FACT, field)];
+    if let Some(argument) = refused.argument.as_deref() {
+        facts.push(RefusalFact::new(refusal::ARGUMENT_FACT, argument));
+    }
+    if let Some(accepted) = refused.accepted {
+        facts.push(RefusalFact::new(refusal::ACCEPTED_FACT, accepted));
+    }
+    AppError::validation_refused_with_facts(
+        refused.code,
+        format!("The ffmpeg arguments are refused: {}.", refused.detail),
+        facts,
+    )
 }
 
 /// How a profile converts video.
@@ -977,7 +988,7 @@ impl AppUseCase {
         {
             return Ok(());
         }
-        Err(AppError::validation_refused(
+        Err(AppError::unauthorized_reason(
             refusal::EXPERT_NOT_PERMITTED,
             "Writing Expert ffmpeg arguments takes the system settings permission.",
         ))

@@ -365,10 +365,7 @@ async fn expert_arguments_take_the_system_settings_permission() {
         .create_transcode_profile(&catalog_only, expert())
         .await
         .expect_err("catalog settings alone may not write Expert");
-    assert_eq!(
-        error.validation_reason(),
-        Some(refusal::EXPERT_NOT_PERMITTED)
-    );
+    assert_eq!(error.reason(), Some(refusal::EXPERT_NOT_PERMITTED));
     let created = app
         .create_transcode_profile(&admin, expert())
         .await
@@ -380,10 +377,7 @@ async fn expert_arguments_take_the_system_settings_permission() {
         .update_transcode_profile(&catalog_only, &created.id, renamed)
         .await
         .expect_err("still Expert");
-    assert_eq!(
-        error.validation_reason(),
-        Some(refusal::EXPERT_NOT_PERMITTED)
-    );
+    assert_eq!(error.reason(), Some(refusal::EXPERT_NOT_PERMITTED));
 
     // Lowering it to Simple, then deleting it, takes catalog settings only.
     let lowered = app
