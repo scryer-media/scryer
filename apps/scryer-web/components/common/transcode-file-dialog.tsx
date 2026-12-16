@@ -32,7 +32,6 @@ import {
 import { transcodeJobErrorMessage } from "@/lib/utils/activity-jobs";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
-import { transcodeProfileOptionLabel } from "@/lib/utils/transcode-profile-form";
 
 type FileProfileOption = Pick<TranscodeProfile, "id" | "name" | "kind">;
 
@@ -137,7 +136,10 @@ function TranscodeFileDialog({
           { level: "ERROR" },
         );
       }
-      const loaded = data?.transcodeProfiles ?? [];
+      // Remux applies to Blu-ray discs only, never to a library file.
+      const loaded = (data?.transcodeProfiles ?? []).filter(
+        (profile) => profile.kind !== "REMUX",
+      );
       setProfiles(loaded);
       if (loaded.length === 1) setProfileId(loaded[0].id);
     })();
@@ -145,9 +147,6 @@ function TranscodeFileDialog({
       cancelled = true;
     };
   }, [client, setGlobalStatus, t]);
-
-  const pickedRemux =
-    profiles?.find((profile) => profile.id === profileId)?.kind === "REMUX";
 
   const queue = async () => {
     setQueueing(true);
@@ -213,19 +212,11 @@ function TranscodeFileDialog({
                     id={selectorId(id, "profile-option", profile.id)}
                     value={profile.id}
                   >
-                    {transcodeProfileOptionLabel(profile, t)}
+                    {profile.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {pickedRemux ? (
-              <p
-                id={selectorId(id, "profile-remux-help")}
-                className="text-xs text-muted-foreground"
-              >
-                {t("transcoding.profile.kindHelp.REMUX")}
-              </p>
-            ) : null}
           </div>
         )}
         {profiles !== null && profiles.length > 0 ? (
