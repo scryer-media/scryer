@@ -7907,6 +7907,14 @@ const fr: LocaleDictionary = {
     "Un encodage vidéo Expert a besoin de la durée du fichier, et l’analyse ne l’a pas donnée. Analysez de nouveau le fichier.",
   "transcoding.job.reason.expertOutputFormat":
     "L’encodage Expert n’a pas produit de vidéo AV1 ou HEVC en Matroska ; il n’a donc pas été ajouté à la bibliothèque. L’original a été conservé.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Les parties faites jusqu'ici utilisaient une autre passe, un autre ffmpeg ou une autre source, cette exécution a donc repris depuis le début.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "L'audio source n'offre à l'encodeur Opus aucun point de reprise, cette piste a donc été refaite depuis le début.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "La source n'a pas d'index de recherche (Cues), sa piste Opus a donc été refaite depuis le début.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Aucun point proche de l'endroit où l'exécution a repris ne s'aligne sur l'audio source, sa piste Opus a donc été refaite depuis le début.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "L’encodage Expert a produit du {{codec}} en {{container}}, et non de la vidéo AV1 ou HEVC en Matroska ; il n’a donc pas été ajouté à la bibliothèque. L’original a été conservé.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -16287,6 +16295,10 @@ const fr: LocaleDictionary = {
   "transcoding.refusal.workerAlreadyRevoked": "Ce worker est déjà révoqué.",
   "transcoding.refusal.workerLimitReached":
     "Vous pouvez enregistrer au plus {{max}} workers.",
+  "transcoding.refusal.workerNameReserved":
+    "Ce nom est réservé aux workers que Scryer démarre lui-même. Choisissez un nom sans deux-points, autre que local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Scryer démarre ce worker lui-même. Modifiez-le depuis son hôte SSH ou le réglage du worker local.",
   "transcoding.refusal.workerNameTaken":
     "Un worker portant ce nom existe déjà.",
   "transcoding.refusal.workerNotFound": "Ce worker n’existe plus.",
@@ -16533,6 +16545,39 @@ const fr: LocaleDictionary = {
     "Saisissez un dossier de l'hôte pour la sortie de l'encodage.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Le dossier de travail doit être un chemin complet sur l'hôte, d'au plus {{max}} caractères.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "La liaison des workers de Scryer ne fonctionne pas, le worker qu'il a démarré ne peut donc pas se connecter.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Ce worker a été révoqué, il n'est donc pas démarré.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Le worker a présenté une clé différente de celle que Scryer conserve pour lui.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Le worker utilise une version de liaison que ce Scryer ne prend pas en charge. Installez un scryer-transcode-worker correspondant.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "L'établissement de la liaison avec le worker a échoué.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer n'exécute pas ce worker.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "L'hôte a démarré le worker sans connecter son entrée et sa sortie.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "L'hôte n'a trouvé aucun worker à ce chemin.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Le worker à ce chemin ne peut pas s'exécuter sur l'hôte : il n'est pas exécutable ou il est compilé pour une autre architecture.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Le worker n'a pas accepté la ligne de commande de Scryer. Il est peut-être trop ancien pour fonctionner via SSH.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Le worker n'a pas pu utiliser son dossier d'état dans le dossier de travail.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Le worker n'a pas pu utiliser le dossier de travail.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Un autre worker utilise le dossier de travail.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Quelque chose sur l’hôte a affiché du texte avant le démarrage du worker, généralement un fichier de démarrage du shell. Faites en sorte qu’il n’affiche rien sans terminal.",
+  "transcoding.refusal.sshWorkerFailed": "Le worker s'est arrêté sur un échec.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Saisissez le chemin complet de scryer-transcode-worker sur l'hôte.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Le chemin du worker doit être un chemin complet sur l'hôte, d'au plus {{max}} caractères.",
   "transcoding.refusal.sshHostProxyUnusable":
     "Il manque au proxy de cet hôte un réglage dont Scryer a besoin pour se connecter. Vérifiez le proxy.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16663,6 +16708,9 @@ const fr: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "Chemin de ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Un nom de programme présent dans le PATH de l'hôte, ou un chemin complet. Laissez vide pour ffmpeg.",
+  "transcoding.sshHosts.workerPath": "Chemin du worker",
+  "transcoding.sshHosts.workerPathHelp":
+    "Le chemin complet de l'exécutable scryer-transcode-worker sur l'hôte, par exemple /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Dossier de travail",
   "transcoding.sshHosts.scratchDirHelp":
     "Un dossier de l'hôte où les encodages écrivent leur sortie.",

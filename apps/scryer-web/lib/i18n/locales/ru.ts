@@ -2257,6 +2257,14 @@ const ru: LocaleDictionary = {
     "Экспертному кодированию видео нужна длительность файла, а анализ её не дал. Проанализируйте файл повторно.",
   "transcoding.job.reason.expertOutputFormat":
     "Экспертное кодирование не создало видео AV1 или HEVC в Matroska, поэтому результат не добавлен в библиотеку. Оригинал сохранён.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Уже созданные части были сделаны другим проходом, другим ffmpeg или из другого источника, поэтому этот запуск начался с начала.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "В исходном звуке нет точки, с которой кодировщик Opus мог бы продолжить, поэтому дорожка создана заново с начала.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "У источника нет индекса перемотки (Cues), поэтому его дорожка Opus создана заново с начала.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Ни одна точка рядом с местом, где продолжился запуск, не совпадает с исходным звуком, поэтому его дорожка Opus создана заново с начала.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "Экспертное кодирование создало {{codec}} в {{container}}, а не видео AV1 или HEVC в Matroska, поэтому результат не добавлен в библиотеку. Оригинал сохранён.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -16113,6 +16121,10 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.workerAlreadyRevoked": "Этот обработчик уже отозван.",
   "transcoding.refusal.workerLimitReached":
     "Можно зарегистрировать не более {{max}} обработчиков.",
+  "transcoding.refusal.workerNameReserved":
+    "Это имя зарезервировано для обработчиков, которые Scryer запускает сам. Выберите имя без двоеточия, отличное от local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Scryer запускает этот обработчик сам. Измените его через его SSH-хост или настройку локального обработчика.",
   "transcoding.refusal.workerNameTaken":
     "Обработчик с таким именем уже существует.",
   "transcoding.refusal.workerNotFound": "Этот обработчик больше не существует.",
@@ -16358,6 +16370,39 @@ const ru: LocaleDictionary = {
     "Укажи папку на хосте для результата кодирования.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Рабочая папка должна быть полным путём на хосте длиной не больше {{max}} символов.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Связь Scryer с обработчиками не работает, поэтому запущенный обработчик не может подключиться.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Этот обработчик отозван, поэтому он не запускается.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Обработчик предъявил другой ключ, а не тот, что Scryer хранит для него.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Обработчик использует версию связи, которую этот Scryer не поддерживает. Установите подходящий scryer-transcode-worker.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "Не удалось установить связь с обработчиком.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer не запускает этот обработчик.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "Хост запустил обработчик, не подключив его ввод и вывод.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "Хост не нашёл обработчик по этому пути.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Обработчик по этому пути нельзя запустить на хосте: он не исполняемый или собран для другой архитектуры.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Обработчик не принял командную строку Scryer. Возможно, он слишком старый для работы через SSH.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Обработчик не смог использовать свою папку состояния в рабочей папке.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Обработчик не смог использовать рабочую папку.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Рабочую папку использует другой обработчик.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Что-то на хосте вывело текст до запуска обработчика, обычно файл запуска оболочки. Сделайте так, чтобы без терминала он ничего не выводил.",
+  "transcoding.refusal.sshWorkerFailed": "Обработчик завершился с ошибкой.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Введите полный путь к scryer-transcode-worker на хосте.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Путь к обработчику должен быть полным путём на хосте длиной не больше {{max}} символов.",
   "transcoding.refusal.sshHostProxyUnusable":
     "В прокси этого хоста не хватает настройки, нужной Scryer для подключения. Проверь прокси.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16484,6 +16529,9 @@ const ru: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "Путь к ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Имя программы из PATH хоста или полный путь. Оставь пустым для ffmpeg.",
+  "transcoding.sshHosts.workerPath": "Путь к обработчику",
+  "transcoding.sshHosts.workerPathHelp":
+    "Полный путь к исполняемому файлу scryer-transcode-worker на хосте, например /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Рабочая папка",
   "transcoding.sshHosts.scratchDirHelp":
     "Папка на хосте, куда кодирование записывает результат.",

@@ -7580,6 +7580,14 @@ const pl: LocaleDictionary = {
     "Eksperckie kodowanie wideo wymaga długości pliku, a analiza jej nie podała. Przeanalizuj plik ponownie.",
   "transcoding.job.reason.expertOutputFormat":
     "Eksperckie kodowanie nie utworzyło wideo AV1 ani HEVC w kontenerze Matroska, więc nie zostało dodane do biblioteki. Oryginał został zachowany.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Dotychczas utworzone części użyły innego przebiegu, innego ffmpeg lub innego źródła, więc ten przebieg zaczął się od początku.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "Dźwięk źródłowy nie daje koderowi Opus żadnego miejsca do wznowienia, więc ta ścieżka została utworzona od nowa od początku.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "Źródło nie ma indeksu wyszukiwania (Cues), więc jego ścieżka Opus została utworzona od nowa od początku.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Żaden punkt w pobliżu miejsca, w którym przebieg był kontynuowany, nie pasuje do dźwięku źródłowego, więc jego ścieżka Opus została utworzona od nowa od początku.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "Eksperckie kodowanie utworzyło {{codec}} w {{container}}, a nie wideo AV1 ani HEVC w kontenerze Matroska, więc nie zostało dodane do biblioteki. Oryginał został zachowany.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -16084,6 +16092,10 @@ const pl: LocaleDictionary = {
     "Ten proces roboczy jest już unieważniony.",
   "transcoding.refusal.workerLimitReached":
     "Możesz zarejestrować najwyżej tyle procesów roboczych: {{max}}.",
+  "transcoding.refusal.workerNameReserved":
+    "Ta nazwa jest zarezerwowana dla procesów roboczych uruchamianych przez sam Scryer. Wybierz nazwę bez dwukropka, inną niż local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Scryer sam uruchamia ten proces roboczy. Zmień go przez jego host SSH lub ustawienie lokalnego procesu roboczego.",
   "transcoding.refusal.workerNameTaken":
     "Proces roboczy o tej nazwie już istnieje.",
   "transcoding.refusal.workerNotFound": "Ten proces roboczy już nie istnieje.",
@@ -16327,6 +16339,39 @@ const pl: LocaleDictionary = {
     "Podaj folder na hoście na wynik kodowania.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Folder roboczy musi być pełną ścieżką na hoście, o długości najwyżej {{max}} znaków.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Połączenie procesów roboczych Scryera nie działa, więc uruchomiony proces roboczy nie może się połączyć.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Ten proces roboczy został unieważniony, więc nie jest uruchamiany.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Proces roboczy przedstawił inny klucz niż ten, który Scryer dla niego przechowuje.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Proces roboczy używa wersji połączenia, której ten Scryer nie obsługuje. Zainstaluj pasujący scryer-transcode-worker.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "Uzgadnianie połączenia z procesem roboczym nie powiodło się.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer nie uruchamia tego procesu roboczego.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "Host uruchomił proces roboczy bez podłączenia jego wejścia i wyjścia.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "Host nie znalazł procesu roboczego pod tą ścieżką.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Procesu roboczego pod tą ścieżką nie można uruchomić na hoście: nie jest wykonywalny albo został zbudowany dla innej architektury.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Proces roboczy nie przyjął wiersza poleceń Scryera. Może być zbyt stary, aby działać przez SSH.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Proces roboczy nie mógł użyć swojego folderu stanu w folderze roboczym.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Proces roboczy nie mógł użyć folderu roboczego.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Inny proces roboczy używa folderu roboczego.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Coś na hoście wypisało tekst, zanim proces roboczy się uruchomił, zwykle plik startowy powłoki. Spraw, aby bez terminala niczego nie wypisywał.",
+  "transcoding.refusal.sshWorkerFailed": "Proces roboczy zakończył się błędem.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Podaj pełną ścieżkę do scryer-transcode-worker na hoście.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Ścieżka procesu roboczego musi być pełną ścieżką na hoście, o długości najwyżej {{max}} znaków.",
   "transcoding.refusal.sshHostProxyUnusable":
     "W proxy tego hosta brakuje ustawienia, którego Scryer potrzebuje do połączenia. Sprawdź proxy.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16454,6 +16499,9 @@ const pl: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "Ścieżka ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Nazwa programu w PATH hosta lub pełna ścieżka. Pozostaw puste, aby użyć ffmpeg.",
+  "transcoding.sshHosts.workerPath": "Ścieżka procesu roboczego",
+  "transcoding.sshHosts.workerPathHelp":
+    "Pełna ścieżka do pliku wykonywalnego scryer-transcode-worker na hoście, na przykład /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Folder roboczy",
   "transcoding.sshHosts.scratchDirHelp":
     "Folder na hoście, w którym kodowania zapisują wynik.",

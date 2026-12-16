@@ -7498,6 +7498,14 @@ const da: LocaleDictionary = {
     "En ekspert-videokodning kræver filens længde, og analysen angav den ikke. Analysér filen igen.",
   "transcoding.job.reason.expertOutputFormat":
     "Ekspertkodningen lavede ikke AV1- eller HEVC-video i Matroska, så den blev ikke føjet til biblioteket. Originalen blev beholdt.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "De dele, der var lavet indtil nu, brugte et andet gennemløb, en anden ffmpeg eller en anden kilde, så denne kørsel startede forfra.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "Kildelyden giver ikke Opus-koderen noget sted at fortsætte fra, så sporet blev lavet igen fra begyndelsen.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "Kilden har intet søgeindeks (Cues), så dens Opus-spor blev lavet igen fra begyndelsen.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Intet punkt nær det sted, hvor kørslen fortsatte, passer med kildelyden, så dens Opus-spor blev lavet igen fra begyndelsen.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "Ekspertkodningen lavede {{codec}} i {{container}}, ikke AV1- eller HEVC-video i Matroska, så den blev ikke føjet til biblioteket. Originalen blev beholdt.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -15947,6 +15955,10 @@ const da: LocaleDictionary = {
     "Denne worker er allerede tilbagekaldt.",
   "transcoding.refusal.workerLimitReached":
     "Du kan højst registrere {{max}} workers.",
+  "transcoding.refusal.workerNameReserved":
+    "Dette navn er forbeholdt workers, som Scryer selv starter. Vælg et navn uden kolon, som ikke er local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Scryer starter selv denne worker. Ændr den via dens SSH-vært eller indstillingen for den lokale worker.",
   "transcoding.refusal.workerNameTaken":
     "Der findes allerede en worker med dette navn.",
   "transcoding.refusal.workerNotFound": "Denne worker findes ikke længere.",
@@ -16190,6 +16202,39 @@ const da: LocaleDictionary = {
     "Angiv en mappe på værten til kodningsoutput.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Arbejdsmappen skal være en fuld sti på værten, højst {{max}} tegn.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Scryers worker-forbindelse kører ikke, så den worker, den startede, kan ikke forbinde.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Denne worker er tilbagekaldt og startes derfor ikke.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Workeren viste en anden nøgle end den, Scryer har gemt for den.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Workeren bruger en forbindelsesversion, som denne Scryer ikke understøtter. Installer en matchende scryer-transcode-worker.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "Workerens forbindelseshåndtryk mislykkedes.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer kører ikke denne worker.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "Værten startede workeren uden at forbinde dens input og output.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "Værten fandt ingen worker på den sti.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Workeren på den sti kan ikke køre på værten: den er ikke eksekverbar, eller den er bygget til en anden arkitektur.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Workeren accepterede ikke Scryers kommandolinje. Den er måske for gammel til at køre over SSH.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Workeren kunne ikke bruge sin tilstandsmappe i arbejdsmappen.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Workeren kunne ikke bruge arbejdsmappen.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "En anden worker bruger arbejdsmappen.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Noget på værten skrev tekst ud, før workeren startede, som regel en opstartsfil til shellen. Sørg for, at den ikke skriver noget, når der ikke er en terminal.",
+  "transcoding.refusal.sshWorkerFailed": "Workeren stoppede med en fejl.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Angiv den fulde sti til scryer-transcode-worker på værten.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Worker-stien skal være en fuld sti på værten, højst {{max}} tegn.",
   "transcoding.refusal.sshHostProxyUnusable":
     "Denne værts proxy mangler en indstilling, Scryer skal bruge for at oprette forbindelse. Kontrollér proxyen.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16319,6 +16364,9 @@ const da: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-sti",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Et programnavn på værtens PATH eller en fuld sti. Lad være tom for ffmpeg.",
+  "transcoding.sshHosts.workerPath": "Worker-sti",
+  "transcoding.sshHosts.workerPathHelp":
+    "Den fulde sti til programmet scryer-transcode-worker på værten, f.eks. /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Arbejdsmappe",
   "transcoding.sshHosts.scratchDirHelp":
     "En mappe på værten, hvor kodninger skriver deres output.",

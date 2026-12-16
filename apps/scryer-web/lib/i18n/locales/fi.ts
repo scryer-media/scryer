@@ -7478,6 +7478,14 @@ const fi: LocaleDictionary = {
     "Asiantuntijan videokoodaus tarvitsee tiedoston keston, eikä analyysi antanut sitä. Analysoi tiedosto uudelleen.",
   "transcoding.job.reason.expertOutputFormat":
     "Asiantuntijakoodaus ei tuottanut AV1- tai HEVC-videota Matroskassa, joten sitä ei lisätty kirjastoon. Alkuperäinen säilytettiin.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Tähän mennessä tehdyt osat käyttivät toista ajokertaa, toista ffmpegiä tai toista lähdettä, joten tämä ajo alkoi alusta.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "Lähteen ääni ei anna Opus-kooderille kohtaa, josta jatkaa, joten raita tehtiin uudelleen alusta.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "Lähteessä ei ole hakuhakemistoa (Cues), joten sen Opus-raita tehtiin uudelleen alusta.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Mikään kohta lähellä ajon jatkumiskohtaa ei osu yksiin lähteen äänen kanssa, joten sen Opus-raita tehtiin uudelleen alusta.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "Asiantuntijakoodaus tuotti {{codec}} säiliössä {{container}} eikä AV1- tai HEVC-videota Matroskassa, joten sitä ei lisätty kirjastoon. Alkuperäinen säilytettiin.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -15909,6 +15917,10 @@ const fi: LocaleDictionary = {
     "Tämä työntekijä on jo peruutettu.",
   "transcoding.refusal.workerLimitReached":
     "Voit rekisteröidä enintään {{max}} työntekijää.",
+  "transcoding.refusal.workerNameReserved":
+    "Tämä nimi on varattu työntekijöille, jotka Scryer käynnistää itse. Valitse nimi ilman kaksoispistettä, joka ei ole local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Scryer käynnistää tämän työntekijän itse. Muuta sitä sen SSH-isännän tai paikallisen työntekijän asetuksen kautta.",
   "transcoding.refusal.workerNameTaken":
     "Tämänniminen työntekijä on jo olemassa.",
   "transcoding.refusal.workerNotFound":
@@ -16156,6 +16168,39 @@ const fi: LocaleDictionary = {
     "Anna isännän kansio koodausten tulosteelle.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Työkansion on oltava koko polku isännällä, enintään {{max}} merkkiä.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Scryerin työntekijäyhteys ei ole käynnissä, joten sen käynnistämä työntekijä ei voi muodostaa yhteyttä.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Tämä työntekijä on peruttu, joten sitä ei käynnistetä.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Työntekijä esitti eri avaimen kuin sen, jonka Scryer on tallentanut sille.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Työntekijä käyttää yhteysversiota, jota tämä Scryer ei tue. Asenna vastaava scryer-transcode-worker.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "Työntekijän yhteyden kättely epäonnistui.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer ei aja tätä työntekijää.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "Isäntä käynnisti työntekijän yhdistämättä sen syötettä ja tulostetta.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "Isäntä ei löytänyt työntekijää tästä polusta.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Tämän polun työntekijää ei voi ajaa isännällä: se ei ole suoritettava tai se on käännetty toiselle arkkitehtuurille.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Työntekijä ei hyväksynyt Scryerin komentoriviä. Se voi olla liian vanha ajettavaksi SSH:n yli.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Työntekijä ei voinut käyttää tilakansiotaan työkansiossa.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Työntekijä ei voinut käyttää työkansiota.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Toinen työntekijä käyttää työkansiota.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Jokin isännällä tulosti tekstiä ennen kuin työntekijä käynnistyi, yleensä komentotulkin käynnistystiedosto. Varmista, ettei se tulosta mitään ilman päätettä.",
+  "transcoding.refusal.sshWorkerFailed": "Työntekijä päättyi virheeseen.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Anna ohjelman scryer-transcode-worker koko polku isännällä.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Työntekijän polun on oltava koko polku isännällä, enintään {{max}} merkkiä.",
   "transcoding.refusal.sshHostProxyUnusable":
     "Tämän isännän välityspalvelimelta puuttuu asetus, jota Scryer tarvitsee yhdistämiseen. Tarkista välityspalvelin.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16286,6 +16331,9 @@ const fi: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-polku",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Ohjelman nimi isännän PATH-muuttujassa tai koko polku. Jätä tyhjäksi, niin käytetään ffmpegiä.",
+  "transcoding.sshHosts.workerPath": "Työntekijän polku",
+  "transcoding.sshHosts.workerPathHelp":
+    "Ohjelman scryer-transcode-worker koko polku isännällä, esimerkiksi /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Työkansio",
   "transcoding.sshHosts.scratchDirHelp":
     "Isännän kansio, johon koodaukset kirjoittavat tulosteensa.",

@@ -7514,6 +7514,14 @@ const uk: LocaleDictionary = {
     "Експертному кодуванню відео потрібна тривалість файлу, а аналіз її не дав. Проаналізуйте файл повторно.",
   "transcoding.job.reason.expertOutputFormat":
     "Експертне кодування не створило відео AV1 або HEVC у Matroska, тому результат не додано до бібліотеки. Оригінал збережено.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Уже створені частини були зроблені іншим проходом, іншим ffmpeg або з іншого джерела, тому цей запуск почався з початку.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "Вихідний звук не дає кодувальнику Opus точки, з якої можна продовжити, тому доріжку створено заново з початку.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "Джерело не має індексу перемотування (Cues), тому його доріжку Opus створено заново з початку.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Жодна точка поблизу місця, де продовжився запуск, не збігається з вихідним звуком, тому його доріжку Opus створено заново з початку.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "Експертне кодування створило {{codec}} у {{container}}, а не відео AV1 або HEVC у Matroska, тому результат не додано до бібліотеки. Оригінал збережено.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -15992,6 +16000,10 @@ const uk: LocaleDictionary = {
   "transcoding.refusal.workerAlreadyRevoked": "Цей обробник уже відкликано.",
   "transcoding.refusal.workerLimitReached":
     "Можна зареєструвати щонайбільше {{max}} обробників.",
+  "transcoding.refusal.workerNameReserved":
+    "Ця назва зарезервована для обробників, яких Scryer запускає сам. Виберіть назву без двокрапки, відмінну від local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Scryer запускає цей обробник сам. Змініть його через його SSH-хост або налаштування локального обробника.",
   "transcoding.refusal.workerNameTaken": "Обробник із такою назвою вже існує.",
   "transcoding.refusal.workerNotFound": "Цього обробника більше не існує.",
   "transcoding.health.scratchNotWritable":
@@ -16233,6 +16245,39 @@ const uk: LocaleDictionary = {
     "Введіть папку на хості для результатів кодування.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Тимчасова папка має бути повним шляхом на хості, щонайбільше {{max}} символів.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Зв'язок Scryer з обробниками не працює, тому запущений обробник не може під'єднатися.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Цей обробник відкликано, тому він не запускається.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Обробник надав інший ключ, ніж той, що Scryer зберігає для нього.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Обробник використовує версію зв'язку, яку цей Scryer не підтримує. Установіть відповідний scryer-transcode-worker.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "Не вдалося встановити зв'язок з обробником.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer не запускає цього обробника.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "Хост запустив обробника, не під'єднавши його ввід і вивід.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "Хост не знайшов обробника за цим шляхом.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Обробника за цим шляхом неможливо запустити на хості: він не виконуваний або зібраний для іншої архітектури.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Обробник не прийняв командний рядок Scryer. Можливо, він застарий для роботи через SSH.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Обробник не зміг використати свою папку стану в тимчасовій папці.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Обробник не зміг використати тимчасову папку.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Тимчасову папку використовує інший обробник.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Щось на хості вивело текст до запуску обробника, зазвичай файл запуску оболонки. Зробіть так, щоб без термінала він нічого не виводив.",
+  "transcoding.refusal.sshWorkerFailed": "Обробник завершився з помилкою.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Введіть повний шлях до scryer-transcode-worker на хості.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Шлях до обробника має бути повним шляхом на хості, щонайбільше {{max}} символів.",
   "transcoding.refusal.sshHostProxyUnusable":
     "У проксі цього хоста бракує налаштування, потрібного Scryer для підключення. Перевірте проксі.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16360,6 +16405,9 @@ const uk: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "Шлях до ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Назва програми в PATH хоста або повний шлях. Залиште порожнім для ffmpeg.",
+  "transcoding.sshHosts.workerPath": "Шлях до обробника",
+  "transcoding.sshHosts.workerPathHelp":
+    "Повний шлях до виконуваного файлу scryer-transcode-worker на хості, наприклад /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Тимчасова папка",
   "transcoding.sshHosts.scratchDirHelp":
     "Папка на хості, куди кодування записують свої результати.",

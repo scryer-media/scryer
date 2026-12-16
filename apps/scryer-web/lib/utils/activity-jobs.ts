@@ -736,6 +736,12 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
     "transcoding.job.reason.expertDurationUnknown",
   TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT:
     "transcoding.job.reason.expertOutputFormat",
+  TRANSCODE_JOB_RESUME_SETTINGS_CHANGED:
+    "transcoding.job.reason.resumeSettingsChanged",
+  TRANSCODE_JOB_RESUME_OPUS_NO_GRID: "transcoding.job.reason.resumeOpusNoGrid",
+  TRANSCODE_JOB_RESUME_OPUS_NO_CUES: "transcoding.job.reason.resumeOpusNoCues",
+  TRANSCODE_JOB_RESUME_OPUS_PHASE_BREAK:
+    "transcoding.job.reason.resumeOpusPhaseBreak",
   // A queued job whose facet was turned off for the instance.
   SETTINGS_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
 };

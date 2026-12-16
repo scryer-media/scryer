@@ -7511,6 +7511,14 @@ const sr: LocaleDictionary = {
     "Стручном кодирању видеа потребна је дужина датотеке, а анализа је није дала. Поново анализирајте датотеку.",
   "transcoding.job.reason.expertOutputFormat":
     "Стручно кодирање није направило AV1 или HEVC видео у Matroska формату, па није додато у библиотеку. Оригинал је задржан.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Досад направљени делови користили су други пролаз, други ffmpeg или други извор, па је ово покретање почело од почетка.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "Изворни звук не даје Opus кодеру место од ког би наставио, па је та нумера поново направљена од почетка.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "Извор нема индекс за премотавање (Cues), па је његова Opus нумера поново направљена од почетка.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Ниједна тачка близу места где је покретање настављено не поклапа се са изворним звуком, па је његова Opus нумера поново направљена од почетка.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "Стручно кодирање је направило {{codec}} у {{container}}, а не AV1 или HEVC видео у Matroska формату, па није додато у библиотеку. Оригинал је задржан.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -15966,6 +15974,10 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.workerAlreadyRevoked": "Овај радник је већ опозван.",
   "transcoding.refusal.workerLimitReached":
     "Можете да региструјете највише радника: {{max}}.",
+  "transcoding.refusal.workerNameReserved":
+    "Ово име је резервисано за раднике које Scryer сам покреће. Изаберите име без двотачке које није local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Scryer сам покреће овог радника. Промените га преко његовог SSH хоста или подешавања локалног радника.",
   "transcoding.refusal.workerNameTaken": "Радник са овим именом већ постоји.",
   "transcoding.refusal.workerNotFound": "Овај радник више не постоји.",
   "transcoding.health.scratchNotWritable":
@@ -16207,6 +16219,39 @@ const sr: LocaleDictionary = {
     "Унесите фасциклу на хосту за излаз кодирања.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Радна фасцикла мора бити пуна путања на хосту, од највише {{max}} знакова.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Веза Scryer-а са радницима не ради, па радник који је покренуо не може да се повеже.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Овај радник је опозван, па се не покреће.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Радник је показао другачији кључ од оног који Scryer чува за њега.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Радник користи верзију везе коју овај Scryer не подржава. Инсталирајте одговарајући scryer-transcode-worker.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "Успостављање везе са радником није успело.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer не покреће овог радника.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "Хост је покренуо радника без повезивања његовог улаза и излаза.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "Хост није пронашао радника на тој путањи.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Радник на тој путањи не може да се покрене на хосту: није извршан или је направљен за другу архитектуру.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Радник није прихватио командну линију Scryer-а. Можда је превише стар да би радио преко SSH-а.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Радник није могао да користи своју фасциклу стања у радној фасцикли.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Радник није могао да користи радну фасциклу.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Други радник користи радну фасциклу.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Нешто на хосту је исписало текст пре него што је радник покренут, обично датотека за покретање љуске. Подесите је да ништа не исписује када нема терминала.",
+  "transcoding.refusal.sshWorkerFailed": "Радник је завршио са грешком.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Унесите пуну путању до scryer-transcode-worker на хосту.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Путања радника мора бити пуна путања на хосту, од највише {{max}} знакова.",
   "transcoding.refusal.sshHostProxyUnusable":
     "Проксију овог хоста недостаје подешавање потребно Scryer-у за повезивање. Проверите прокси.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16333,6 +16378,9 @@ const sr: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "Путања до ffmpeg-а",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Име програма на PATH-у хоста или пуна путања. Оставите празно за ffmpeg.",
+  "transcoding.sshHosts.workerPath": "Путања радника",
+  "transcoding.sshHosts.workerPathHelp":
+    "Пуна путања до извршне датотеке scryer-transcode-worker на хосту, на пример /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Радна фасцикла",
   "transcoding.sshHosts.scratchDirHelp":
     "Фасцикла на хосту у коју кодирања уписују свој излаз.",

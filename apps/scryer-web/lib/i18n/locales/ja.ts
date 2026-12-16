@@ -7793,6 +7793,14 @@ const ja: LocaleDictionary = {
     "エキスパートの映像エンコードにはファイルの長さが必要ですが、解析で取得できませんでした。ファイルを再解析してください。",
   "transcoding.job.reason.expertOutputFormat":
     "エキスパートのエンコード結果が Matroska 内の AV1 または HEVC 映像ではなかったため、ライブラリに追加しませんでした。元のファイルは残しています。",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "これまでに作られた部分は別のパス、別の ffmpeg、または別のソースを使っていたため、この実行は最初からやり直しました。",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "ソースの音声には Opus エンコーダーが再開できる位置がないため、そのトラックは最初から作り直されました。",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "ソースにシーク用のインデックス (Cues) がないため、その Opus トラックは最初から作り直されました。",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "実行を再開した位置の近くに、ソースの音声と揃う位置がないため、その Opus トラックは最初から作り直されました。",
   "transcoding.job.reason.expertOutputFormatNamed":
     "エキスパートのエンコード結果は {{container}} 内の {{codec}} で、Matroska 内の AV1 または HEVC 映像ではなかったため、ライブラリに追加しませんでした。元のファイルは残しています。",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -15946,6 +15954,10 @@ const ja: LocaleDictionary = {
     "このワーカーは既に失効しています。",
   "transcoding.refusal.workerLimitReached":
     "登録できるワーカーは最大 {{max}} 台です。",
+  "transcoding.refusal.workerNameReserved":
+    "この名前は Scryer が自分で起動するワーカー用に予約されています。コロンを含まず、local 以外の名前を選んでください。",
+  "transcoding.refusal.workerStartedByScryer":
+    "このワーカーは Scryer が自動で起動します。SSH ホストまたはローカルワーカーの設定から変更してください。",
   "transcoding.refusal.workerNameTaken": "この名前のワーカーは既にあります。",
   "transcoding.refusal.workerNotFound": "このワーカーはもう存在しません。",
   "transcoding.health.scratchNotWritable":
@@ -16188,6 +16200,39 @@ const ja: LocaleDictionary = {
     "エンコード出力用のホスト上のフォルダーを入力してください。",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "作業フォルダーはホスト上の完全なパスで、{{max}} 文字以内にしてください。",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Scryer のワーカー接続が動いていないため、起動したワーカーは接続できません。",
+  "transcoding.refusal.startedWorkerRevoked":
+    "このワーカーは取り消されているため、起動しません。",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "ワーカーが、Scryer が保存しているものとは別の鍵を提示しました。",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "ワーカーは、この Scryer が対応していない接続バージョンを使っています。対応する scryer-transcode-worker をインストールしてください。",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "ワーカーとの接続のハンドシェイクに失敗しました。",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer はこのワーカーを実行していません。",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "ホストは入力と出力をつながずにワーカーを起動しました。",
+  "transcoding.refusal.sshWorkerNotFound":
+    "ホストはそのパスにワーカーを見つけられませんでした。",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "そのパスのワーカーはホストで実行できません。実行可能ではないか、別のアーキテクチャ向けにビルドされています。",
+  "transcoding.refusal.sshWorkerUsage":
+    "ワーカーは Scryer のコマンドラインを受け付けませんでした。SSH 経由で動かすには古すぎる可能性があります。",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "ワーカーは作業フォルダー内の状態フォルダーを使えませんでした。",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "ワーカーは作業フォルダーを使えませんでした。",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "別のワーカーが作業フォルダーを使っています。",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "ワーカーの起動前にホスト上の何かがテキストを出力しました。通常はシェルの起動ファイルです。端末がないときは何も出力しないようにしてください。",
+  "transcoding.refusal.sshWorkerFailed": "ワーカーは失敗して終了しました。",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "ホスト上の scryer-transcode-worker の完全なパスを入力してください。",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "ワーカーのパスはホスト上の完全なパスで、{{max}} 文字以内にしてください。",
   "transcoding.refusal.sshHostProxyUnusable":
     "このホストのプロキシに、Scryer が接続に必要な設定がありません。プロキシを確認してください。",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16317,6 +16362,9 @@ const ja: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "ffmpeg のパス",
   "transcoding.sshHosts.ffmpegPathHelp":
     "ホストの PATH にあるプログラム名、または完全なパス。ffmpeg を使う場合は空のままにします。",
+  "transcoding.sshHosts.workerPath": "ワーカーのパス",
+  "transcoding.sshHosts.workerPathHelp":
+    "ホスト上の実行ファイル scryer-transcode-worker の完全なパス。例: /usr/local/bin/scryer-transcode-worker",
   "transcoding.sshHosts.scratchDir": "作業フォルダー",
   "transcoding.sshHosts.scratchDirHelp":
     "エンコードが出力を書き込むホスト上のフォルダー。",

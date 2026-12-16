@@ -7650,6 +7650,14 @@ const ro: LocaleDictionary = {
     "O codare video Expert are nevoie de durata fișierului, iar analiza nu a dat-o. Analizați din nou fișierul.",
   "transcoding.job.reason.expertOutputFormat":
     "Codarea Expert nu a produs video AV1 sau HEVC în Matroska, așa că nu a fost adăugată în bibliotecă. Originalul a fost păstrat.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Părțile făcute până acum au folosit altă trecere, alt ffmpeg sau altă sursă, așa că această rulare a pornit de la început.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "Sunetul sursei nu oferă codorului Opus niciun punct de reluare, așa că pista a fost refăcută de la început.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "Sursa nu are index de căutare (Cues), așa că pista ei Opus a fost refăcută de la început.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Niciun punct din apropierea locului în care rularea a continuat nu se aliniază cu sunetul sursei, așa că pista ei Opus a fost refăcută de la început.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "Codarea Expert a produs {{codec}} în {{container}}, nu video AV1 sau HEVC în Matroska, așa că nu a fost adăugată în bibliotecă. Originalul a fost păstrat.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -16266,6 +16274,10 @@ const ro: LocaleDictionary = {
     "Acest lucrător este deja revocat.",
   "transcoding.refusal.workerLimitReached":
     "Numărul maxim de lucrători înregistrați este {{max}}.",
+  "transcoding.refusal.workerNameReserved":
+    "Acest nume este rezervat lucrătorilor pe care Scryer îi pornește singur. Alegeți un nume fără două puncte, diferit de local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Scryer pornește singur acest lucrător. Modificați-l prin gazda SSH a lui sau prin setarea lucrătorului local.",
   "transcoding.refusal.workerNameTaken":
     "Există deja un lucrător cu acest nume.",
   "transcoding.refusal.workerNotFound": "Acest lucrător nu mai există.",
@@ -16514,6 +16526,39 @@ const ro: LocaleDictionary = {
     "Introduceți un folder de pe gazdă pentru rezultatul codificării.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Folderul de lucru trebuie să fie o cale completă pe gazdă. Lungime maximă (caractere): {{max}}.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Legătura Scryer cu lucrătorii nu rulează, așa că lucrătorul pornit nu se poate conecta.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Acest lucrător a fost revocat, așa că nu este pornit.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Lucrătorul a prezentat o altă cheie decât cea pe care Scryer o păstrează pentru el.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Lucrătorul folosește o versiune de legătură pe care acest Scryer nu o acceptă. Instalați un scryer-transcode-worker potrivit.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "Stabilirea legăturii cu lucrătorul a eșuat.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer nu rulează acest lucrător.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "Gazda a pornit lucrătorul fără să-i conecteze intrarea și ieșirea.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "Gazda nu a găsit niciun lucrător la acea cale.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Lucrătorul de la acea cale nu poate rula pe gazdă: nu este executabil sau este compilat pentru altă arhitectură.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Lucrătorul nu a acceptat linia de comandă a Scryer. Poate este prea vechi pentru a rula prin SSH.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Lucrătorul nu și-a putut folosi folderul de stare din folderul de lucru.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Lucrătorul nu a putut folosi folderul de lucru.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Alt lucrător folosește folderul de lucru.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Ceva de pe gazdă a afișat text înainte de pornirea lucrătorului, de obicei un fișier de pornire al shell-ului. Faceți-l să nu afișeze nimic când nu există un terminal.",
+  "transcoding.refusal.sshWorkerFailed": "Lucrătorul s-a încheiat cu o eroare.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Introduceți calea completă a scryer-transcode-worker pe gazdă.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Calea lucrătorului trebuie să fie o cale completă pe gazdă. Lungime maximă (caractere): {{max}}.",
   "transcoding.refusal.sshHostProxyUnusable":
     "Proxy-ului acestei gazde îi lipsește o setare de care Scryer are nevoie pentru conectare. Verificați proxy-ul.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16645,6 +16690,9 @@ const ro: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "Cale ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Un nume de program din PATH-ul gazdei sau o cale completă. Lăsați gol pentru ffmpeg.",
+  "transcoding.sshHosts.workerPath": "Calea lucrătorului",
+  "transcoding.sshHosts.workerPathHelp":
+    "Calea completă către executabilul scryer-transcode-worker pe gazdă, de exemplu /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Folder de lucru",
   "transcoding.sshHosts.scratchDirHelp":
     "Un folder de pe gazdă în care codificările își scriu rezultatul.",

@@ -304,6 +304,49 @@ test("SSH host refusals follow their reason and limits", () => {
       "4096",
     ),
   );
+  const workerPath = refusal("validation: x", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_SSH_HOST_WORKER_PATH_INVALID",
+    maxPathChars: "512",
+  });
+  assert.equal(
+    transcodeErrorMessage(workerPath, t, "Save failed"),
+    en["transcoding.refusal.sshHostWorkerPathInvalid"].replace(
+      "{{max}}",
+      "512",
+    ),
+  );
+});
+
+test("a started or SSH worker's refusal follows its reason", () => {
+  for (const [reason, key] of [
+    [
+      "TRANSCODE_WORKER_NAME_RESERVED",
+      "transcoding.refusal.workerNameReserved",
+    ],
+    [
+      "TRANSCODE_STARTED_WORKER_KEY_MISMATCH",
+      "transcoding.refusal.startedWorkerKeyMismatch",
+    ],
+    [
+      "TRANSCODE_SSH_WORKER_SCRATCH_LOCKED",
+      "transcoding.refusal.sshWorkerScratchLocked",
+    ],
+    [
+      "TRANSCODE_WORKER_STARTED_BY_SCRYER",
+      "transcoding.refusal.workerStartedByScryer",
+    ],
+    [
+      "TRANSCODE_SSH_WORKER_STREAM_NOT_CLEAN",
+      "transcoding.refusal.sshWorkerStreamNotClean",
+    ],
+  ] as const) {
+    const error = refusal("validation: x", {
+      code: "VALIDATION_ERROR",
+      reason,
+    });
+    assert.equal(transcodeErrorMessage(error, t, "Save failed"), en[key]);
+  }
 });
 
 const passedProbe = {

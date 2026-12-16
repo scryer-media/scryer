@@ -4332,6 +4332,14 @@ const zh_TW: LocaleDictionary = {
     "專家視訊編碼需要檔案長度，但分析未提供。請重新分析該檔案。",
   "transcoding.job.reason.expertOutputFormat":
     "專家編碼的結果並非 Matroska 中的 AV1 或 HEVC 視訊，因此未加入媒體庫。已保留原始檔案。",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "目前已產生的部分使用了其他處理階段、其他 ffmpeg 或其他來源，因此本次執行從頭開始。",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "來源音訊沒有可供 Opus 編碼器接續的位置，因此該音軌已從頭重新產生。",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "來源檔案沒有定位索引 (Cues)，因此其 Opus 音軌已從頭重新產生。",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "執行繼續處附近沒有與來源音訊對齊的位置，因此其 Opus 音軌已從頭重新產生。",
   "transcoding.job.reason.expertOutputFormatNamed":
     "專家編碼產生的是 {{container}} 中的 {{codec}}，而非 Matroska 中的 AV1 或 HEVC 視訊，因此未加入媒體庫。已保留原始檔案。",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -14372,6 +14380,10 @@ const zh_TW: LocaleDictionary = {
   "transcoding.refusal.windowWithoutDays": "時段 {{window}} 未選擇任何日期。",
   "transcoding.refusal.workerAlreadyRevoked": "此工作節點已被撤銷。",
   "transcoding.refusal.workerLimitReached": "最多可註冊 {{max}} 個工作節點。",
+  "transcoding.refusal.workerNameReserved":
+    "此名稱保留給 Scryer 自行啟動的工作節點。請選擇不含冒號且不是 local 的名稱。",
+  "transcoding.refusal.workerStartedByScryer":
+    "此工作節點由 Scryer 自行啟動。請透過其 SSH 主機或本機工作節點設定進行變更。",
   "transcoding.refusal.workerNameTaken": "已存在同名的工作節點。",
   "transcoding.refusal.workerNotFound": "此工作節點已不存在。",
   "transcoding.health.scratchNotWritable": "暫存工作資料夾未通過寫入測試。",
@@ -14600,6 +14612,37 @@ const zh_TW: LocaleDictionary = {
     "請輸入主機上用於編碼輸出的資料夾。",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "暫存資料夾必須是主機上的完整路徑，且不超過 {{max}} 個字元。",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Scryer 的工作節點連線未在運作，因此它啟動的工作節點無法連線。",
+  "transcoding.refusal.startedWorkerRevoked":
+    "此工作節點已被撤銷，因此不會啟動。",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "工作節點出示的金鑰與 Scryer 為其儲存的金鑰不同。",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "工作節點使用的連線版本此 Scryer 不支援。請安裝相符的 scryer-transcode-worker。",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "與工作節點的連線交握失敗。",
+  "transcoding.refusal.startedWorkerNotFound": "Scryer 沒有在執行此工作節點。",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "主機啟動了工作節點，但沒有連接其輸入和輸出。",
+  "transcoding.refusal.sshWorkerNotFound": "主機在該路徑上找不到工作節點。",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "該路徑上的工作節點無法在主機上執行：它不可執行，或是為其他架構建置的。",
+  "transcoding.refusal.sshWorkerUsage":
+    "工作節點不接受 Scryer 的命令列。它可能太舊，無法透過 SSH 執行。",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "工作節點無法使用暫存資料夾中的狀態資料夾。",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "工作節點無法使用暫存資料夾。",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "另一個工作節點正在使用暫存資料夾。",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "工作節點啟動前，主機上的某些內容輸出了文字，通常是 shell 啟動檔。請讓它在沒有終端機時不輸出任何內容。",
+  "transcoding.refusal.sshWorkerFailed": "工作節點因失敗而結束。",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "請輸入主機上 scryer-transcode-worker 的完整路徑。",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "工作節點路徑必須是主機上的完整路徑，且不超過 {{max}} 個字元。",
   "transcoding.refusal.sshHostProxyUnusable":
     "此主機的代理缺少 Scryer 連線所需的設定。請檢查代理。",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -14715,6 +14758,9 @@ const zh_TW: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "ffmpeg 路徑",
   "transcoding.sshHosts.ffmpegPathHelp":
     "主機 PATH 中的程式名稱，或完整路徑。留空則使用 ffmpeg。",
+  "transcoding.sshHosts.workerPath": "工作節點路徑",
+  "transcoding.sshHosts.workerPathHelp":
+    "主機上 scryer-transcode-worker 執行檔的完整路徑，例如 /usr/local/bin/scryer-transcode-worker。",
   "transcoding.sshHosts.scratchDir": "暫存資料夾",
   "transcoding.sshHosts.scratchDirHelp": "主機上供編碼寫入輸出的資料夾。",
   "transcoding.sshHosts.removeTitle": "移除 {{name}}？",

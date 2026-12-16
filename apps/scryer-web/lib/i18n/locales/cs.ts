@@ -4626,6 +4626,14 @@ const cs: LocaleDictionary = {
     "Expertní kódování videa potřebuje délku souboru a analýza ji neuvedla. Analyzujte soubor znovu.",
   "transcoding.job.reason.expertOutputFormat":
     "Expertní kódování nevytvořilo video AV1 nebo HEVC v kontejneru Matroska, proto nebylo přidáno do knihovny. Originál zůstal zachován.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Dosud vytvořené části použily jiný průchod, jiný ffmpeg nebo jiný zdroj, a tak tento běh začal od začátku.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "Zdrojový zvuk nedává kodéru Opus žádné místo, odkud navázat, a tak byla tato stopa vytvořena znovu od začátku.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "Zdroj nemá index pro přetáčení (Cues), a tak byla jeho stopa Opus vytvořena znovu od začátku.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Žádné místo poblíž bodu, kde běh pokračoval, neodpovídá zdrojovému zvuku, a tak byla jeho stopa Opus vytvořena znovu od začátku.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "Expertní kódování vytvořilo {{codec}} v {{container}}, nikoli video AV1 nebo HEVC v kontejneru Matroska, proto nebylo přidáno do knihovny. Originál zůstal zachován.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -15754,6 +15762,10 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.workerAlreadyRevoked": "Tento worker je již odvolán.",
   "transcoding.refusal.workerLimitReached":
     "Můžete zaregistrovat nejvýše {{max}} workerů.",
+  "transcoding.refusal.workerNameReserved":
+    "Tento název je vyhrazen pro workery, které Scryer spouští sám. Zvolte název bez dvojtečky, který není local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Tento worker spouští Scryer sám. Změňte ho přes jeho SSH hostitele nebo nastavení místního workeru.",
   "transcoding.refusal.workerNameTaken": "Worker s tímto názvem již existuje.",
   "transcoding.refusal.workerNotFound": "Tento worker již neexistuje.",
   "transcoding.health.scratchNotWritable":
@@ -15992,6 +16004,39 @@ const cs: LocaleDictionary = {
     "Zadejte složku na hostiteli pro výstup kódování.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Pracovní složka musí být úplná cesta na hostiteli o nejvýše {{max}} znacích.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Spojení Scryeru s workery neběží, a tak se spuštěný worker nemůže připojit.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Tento worker byl odvolán, a proto se nespouští.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Worker předložil jiný klíč, než jaký pro něj Scryer uchovává.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Worker používá verzi spojení, kterou tento Scryer nepodporuje. Nainstalujte odpovídající scryer-transcode-worker.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "Navázání spojení s workerem selhalo.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer tohoto workera nespouští.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "Hostitel spustil workera bez připojení jeho vstupu a výstupu.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "Hostitel na této cestě nenašel žádného workera.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Worker na této cestě nelze na hostiteli spustit: není spustitelný, nebo je sestaven pro jinou architekturu.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Worker nepřijal příkazový řádek Scryeru. Možná je příliš starý na běh přes SSH.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Worker nemohl použít svou složku stavu v pracovní složce.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Worker nemohl použít pracovní složku.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Pracovní složku používá jiný worker.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Něco na hostiteli vypsalo text dřív, než se worker spustil, obvykle spouštěcí soubor shellu. Zařiďte, aby bez terminálu nic nevypisoval.",
+  "transcoding.refusal.sshWorkerFailed": "Worker skončil chybou.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Zadejte úplnou cestu k scryer-transcode-worker na hostiteli.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Cesta k workeru musí být úplná cesta na hostiteli o nejvýše {{max}} znacích.",
   "transcoding.refusal.sshHostProxyUnusable":
     "Proxy tohoto hostitele postrádá nastavení, které Scryer potřebuje k připojení. Zkontrolujte proxy.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16120,6 +16165,9 @@ const cs: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "Cesta k ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Název programu v PATH hostitele, nebo úplná cesta. Pro ffmpeg nechte prázdné.",
+  "transcoding.sshHosts.workerPath": "Cesta k workeru",
+  "transcoding.sshHosts.workerPathHelp":
+    "Úplná cesta ke spustitelnému souboru scryer-transcode-worker na hostiteli, například /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Pracovní složka",
   "transcoding.sshHosts.scratchDirHelp":
     "Složka na hostiteli, do které kódování zapisuje výstup.",

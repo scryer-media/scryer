@@ -7374,6 +7374,14 @@ const en: LocaleDictionary = {
     "An Expert video encode needs the file's length, and the analysis did not give it. Analyze the file again.",
   "transcoding.job.reason.expertOutputFormat":
     "The Expert encode did not make AV1 or HEVC video in Matroska, so it was not added to the library. The original was kept.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "The parts made so far used another pass, another ffmpeg or another source, so this run started from the beginning.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "The source audio gives the Opus encoder no point to pick up from, so that track was made again from the start.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "The source has no seek index (Cues), so its Opus track was made again from the start.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "No point near where the run went on lines up with the source audio, so its Opus track was made again from the start.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "The Expert encode made {{codec}} in {{container}}, not AV1 or HEVC video in Matroska, so it was not added to the library. The original was kept.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -15646,6 +15654,10 @@ const en: LocaleDictionary = {
   "transcoding.refusal.workerAlreadyRevoked": "This worker is already revoked.",
   "transcoding.refusal.workerLimitReached":
     "You can register at most {{max}} workers.",
+  "transcoding.refusal.workerNameReserved":
+    "This name is kept for workers Scryer starts itself. Choose one with no colon, and not local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Scryer starts this worker itself. Change it through its SSH host or the local worker setting.",
   "transcoding.refusal.workerNameTaken":
     "A worker with this name already exists.",
   "transcoding.refusal.workerNotFound": "This worker no longer exists.",
@@ -15885,6 +15897,39 @@ const en: LocaleDictionary = {
     "Enter a folder on the host for encode output.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "The scratch folder must be a full path on the host, at most {{max}} characters.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Scryer's worker link is not running, so the worker it started cannot connect.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "This worker was revoked, so it is not started.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "The worker presented a different key from the one Scryer keeps for it.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "The worker uses a link version this Scryer does not. Install a matching scryer-transcode-worker.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "The worker's link handshake failed.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer is not running this worker.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "The host started the worker without connecting its input and output.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "The host found no worker at that path.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "The worker at that path cannot run on the host: it is not executable, or it is built for another architecture.",
+  "transcoding.refusal.sshWorkerUsage":
+    "The worker did not accept Scryer's command line. It may be too old to run over SSH.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "The worker could not use its state folder in the scratch folder.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "The worker could not use the scratch folder.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Another worker is using the scratch folder.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Something on the host printed text before the worker started, usually a shell start-up file. Make it print nothing when there is no terminal.",
+  "transcoding.refusal.sshWorkerFailed": "The worker ended with a failure.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Enter the full path of scryer-transcode-worker on the host.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "The worker path must be a full path on the host, at most {{max}} characters.",
   "transcoding.refusal.sshHostProxyUnusable":
     "This host's proxy is missing a setting Scryer needs to connect. Check the proxy.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16015,6 +16060,9 @@ const en: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "ffmpeg path",
   "transcoding.sshHosts.ffmpegPathHelp":
     "A program name on the host's PATH, or a full path. Leave empty for ffmpeg.",
+  "transcoding.sshHosts.workerPath": "Worker path",
+  "transcoding.sshHosts.workerPathHelp":
+    "The full path to the scryer-transcode-worker executable on the host, such as /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Scratch folder",
   "transcoding.sshHosts.scratchDirHelp":
     "A folder on the host where encodes write their output.",

@@ -7632,6 +7632,14 @@ const ko: LocaleDictionary = {
     "전문가 비디오 인코딩에는 파일 길이가 필요하지만 분석에서 얻지 못했습니다. 파일을 다시 분석하세요.",
   "transcoding.job.reason.expertOutputFormat":
     "전문가 인코딩 결과가 Matroska의 AV1 또는 HEVC 비디오가 아니어서 라이브러리에 추가하지 않았습니다. 원본은 유지했습니다.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "지금까지 만든 부분이 다른 패스, 다른 ffmpeg 또는 다른 원본을 사용해 이번 실행은 처음부터 시작했습니다.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "원본 오디오에 Opus 인코더가 이어서 시작할 지점이 없어 해당 트랙을 처음부터 다시 만들었습니다.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "원본에 탐색 색인(Cues)이 없어 Opus 트랙을 처음부터 다시 만들었습니다.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "실행이 이어진 위치 근처에 원본 오디오와 맞는 지점이 없어 Opus 트랙을 처음부터 다시 만들었습니다.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "전문가 인코딩 결과가 {{container}}의 {{codec}}(으)로, Matroska의 AV1 또는 HEVC 비디오가 아니어서 라이브러리에 추가하지 않았습니다. 원본은 유지했습니다.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -15555,6 +15563,10 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.workerAlreadyRevoked": "이 워커는 이미 해지되었습니다.",
   "transcoding.refusal.workerLimitReached":
     "워커는 최대 {{max}}개까지 등록할 수 있습니다.",
+  "transcoding.refusal.workerNameReserved":
+    "이 이름은 Scryer가 직접 시작하는 워커용으로 예약되어 있습니다. 콜론이 없고 local이 아닌 이름을 고르세요.",
+  "transcoding.refusal.workerStartedByScryer":
+    "이 워커는 Scryer가 직접 시작합니다. 해당 SSH 호스트나 로컬 워커 설정에서 변경하세요.",
   "transcoding.refusal.workerNameTaken": "이 이름의 워커가 이미 있습니다.",
   "transcoding.refusal.workerNotFound": "이 워커는 더 이상 존재하지 않습니다.",
   "transcoding.health.scratchNotWritable":
@@ -15794,6 +15806,39 @@ const ko: LocaleDictionary = {
     "인코딩 출력을 저장할 호스트의 폴더를 입력하세요.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "작업 폴더는 호스트의 전체 경로여야 하며 최대 {{max}}자입니다.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Scryer의 워커 연결이 실행 중이 아니어서 시작한 워커가 연결할 수 없습니다.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "이 워커는 취소되어 시작하지 않습니다.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "워커가 Scryer에 저장된 키와 다른 키를 제시했습니다.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "워커가 이 Scryer가 지원하지 않는 연결 버전을 사용합니다. 맞는 scryer-transcode-worker를 설치하세요.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "워커와의 연결 핸드셰이크에 실패했습니다.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer가 이 워커를 실행하고 있지 않습니다.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "호스트가 입력과 출력을 연결하지 않은 채 워커를 시작했습니다.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "호스트가 해당 경로에서 워커를 찾지 못했습니다.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "해당 경로의 워커를 호스트에서 실행할 수 없습니다. 실행 파일이 아니거나 다른 아키텍처용으로 빌드되었습니다.",
+  "transcoding.refusal.sshWorkerUsage":
+    "워커가 Scryer의 명령줄을 받아들이지 않았습니다. SSH로 실행하기에는 너무 오래된 버전일 수 있습니다.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "워커가 작업 폴더 안의 상태 폴더를 사용할 수 없었습니다.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "워커가 작업 폴더를 사용할 수 없었습니다.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "다른 워커가 작업 폴더를 사용하고 있습니다.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "워커가 시작되기 전에 호스트의 무언가가 텍스트를 출력했습니다. 보통 셸 시작 파일입니다. 터미널이 없을 때는 아무것도 출력하지 않도록 하세요.",
+  "transcoding.refusal.sshWorkerFailed": "워커가 실패로 종료되었습니다.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "호스트에 있는 scryer-transcode-worker의 전체 경로를 입력하세요.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "워커 경로는 호스트의 전체 경로여야 하며 최대 {{max}}자입니다.",
   "transcoding.refusal.sshHostProxyUnusable":
     "이 호스트의 프록시에 Scryer가 연결하는 데 필요한 설정이 없습니다. 프록시를 확인하세요.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -15924,6 +15969,9 @@ const ko: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "ffmpeg 경로",
   "transcoding.sshHosts.ffmpegPathHelp":
     "호스트 PATH에 있는 프로그램 이름 또는 전체 경로입니다. ffmpeg를 쓰려면 비워 두세요.",
+  "transcoding.sshHosts.workerPath": "워커 경로",
+  "transcoding.sshHosts.workerPathHelp":
+    "호스트에 있는 scryer-transcode-worker 실행 파일의 전체 경로입니다. 예: /usr/local/bin/scryer-transcode-worker",
   "transcoding.sshHosts.scratchDir": "작업 폴더",
   "transcoding.sshHosts.scratchDirHelp":
     "인코딩이 출력을 쓰는 호스트의 폴더입니다.",

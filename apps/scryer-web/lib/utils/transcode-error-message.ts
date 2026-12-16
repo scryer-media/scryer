@@ -108,6 +108,9 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_WORKER_NAME_REQUIRED: "transcoding.refusal.nameRequired",
   TRANSCODE_WORKER_NAME_TOO_LONG: "transcoding.refusal.nameTooLong",
   TRANSCODE_WORKER_NAME_TAKEN: "transcoding.refusal.workerNameTaken",
+  TRANSCODE_WORKER_NAME_RESERVED: "transcoding.refusal.workerNameReserved",
+  TRANSCODE_WORKER_STARTED_BY_SCRYER:
+    "transcoding.refusal.workerStartedByScryer",
   TRANSCODE_WORKER_NOT_FOUND: "transcoding.refusal.workerNotFound",
   TRANSCODE_WORKER_ALREADY_REVOKED: "transcoding.refusal.workerAlreadyRevoked",
   TRANSCODE_WORKER_LIMIT_REACHED: "transcoding.refusal.workerLimitReached",
@@ -151,6 +154,10 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_SSH_HOST_PROXY_DISABLED: "transcoding.refusal.sshHostProxyDisabled",
   TRANSCODE_SSH_HOST_FFMPEG_PATH_INVALID:
     "transcoding.refusal.sshHostFfmpegPathInvalid",
+  TRANSCODE_SSH_HOST_WORKER_PATH_REQUIRED:
+    "transcoding.refusal.sshHostWorkerPathRequired",
+  TRANSCODE_SSH_HOST_WORKER_PATH_INVALID:
+    "transcoding.refusal.sshHostWorkerPathInvalid",
   TRANSCODE_SSH_HOST_SCRATCH_DIR_REQUIRED:
     "transcoding.refusal.sshHostScratchDirRequired",
   TRANSCODE_SSH_HOST_SCRATCH_DIR_INVALID:
@@ -195,6 +202,34 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_SSH_HOST_SHELL_UNSUPPORTED:
     "transcoding.refusal.sshHostShellUnsupported",
   TRANSCODE_SSH_HOST_OS_UNSUPPORTED: "transcoding.refusal.sshHostOsUnsupported",
+  // Serving a worker Scryer started (`transcoding/started_workers.rs`).
+  TRANSCODE_STARTED_WORKER_LINK_DOWN:
+    "transcoding.refusal.startedWorkerLinkDown",
+  TRANSCODE_STARTED_WORKER_REVOKED: "transcoding.refusal.startedWorkerRevoked",
+  TRANSCODE_STARTED_WORKER_KEY_MISMATCH:
+    "transcoding.refusal.startedWorkerKeyMismatch",
+  TRANSCODE_STARTED_WORKER_PROTOCOL_MISMATCH:
+    "transcoding.refusal.startedWorkerProtocolMismatch",
+  TRANSCODE_STARTED_WORKER_HANDSHAKE_FAILED:
+    "transcoding.refusal.startedWorkerHandshakeFailed",
+  TRANSCODE_STARTED_WORKER_NOT_FOUND:
+    "transcoding.refusal.startedWorkerNotFound",
+  // Starting an SSH host's worker (`transcoding/ssh_workers.rs`).
+  TRANSCODE_SSH_WORKER_STREAMS_MISSING:
+    "transcoding.refusal.sshWorkerStreamsMissing",
+  TRANSCODE_SSH_WORKER_NOT_FOUND: "transcoding.refusal.sshWorkerNotFound",
+  TRANSCODE_SSH_WORKER_NOT_EXECUTABLE:
+    "transcoding.refusal.sshWorkerNotExecutable",
+  TRANSCODE_SSH_WORKER_USAGE: "transcoding.refusal.sshWorkerUsage",
+  TRANSCODE_SSH_WORKER_STATE_UNUSABLE:
+    "transcoding.refusal.sshWorkerStateUnusable",
+  TRANSCODE_SSH_WORKER_SCRATCH_UNUSABLE:
+    "transcoding.refusal.sshWorkerScratchUnusable",
+  TRANSCODE_SSH_WORKER_SCRATCH_LOCKED:
+    "transcoding.refusal.sshWorkerScratchLocked",
+  TRANSCODE_SSH_WORKER_STREAM_NOT_CLEAN:
+    "transcoding.refusal.sshWorkerStreamNotClean",
+  TRANSCODE_SSH_WORKER_FAILED: "transcoding.refusal.sshWorkerFailed",
   // Running a pass on an SSH host.
   TRANSCODE_SSH_HOST_RUN_SIDE_WRITE_FAILED:
     "transcoding.refusal.sshHostRunSideWriteFailed",
@@ -506,12 +541,13 @@ function transcodeExecutorRefusalMessage(
   }
   if (
     reason === "TRANSCODE_SSH_HOST_FFMPEG_PATH_INVALID" ||
+    reason === "TRANSCODE_SSH_HOST_WORKER_PATH_INVALID" ||
     reason === "TRANSCODE_SSH_HOST_SCRATCH_DIR_INVALID"
   ) {
     return t(key, {
       max: numberFact(
         maxPathChars,
-        reason === "TRANSCODE_SSH_HOST_FFMPEG_PATH_INVALID" ? 1024 : 4096,
+        reason === "TRANSCODE_SSH_HOST_SCRATCH_DIR_INVALID" ? 4096 : 1024,
       ),
     });
   }

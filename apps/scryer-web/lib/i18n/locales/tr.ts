@@ -7370,6 +7370,14 @@ const tr: LocaleDictionary = {
     "Uzman video kodlaması dosyanın süresine ihtiyaç duyar ve analiz bunu vermedi. Dosyayı yeniden analiz edin.",
   "transcoding.job.reason.expertOutputFormat":
     "Uzman kodlama Matroska içinde AV1 veya HEVC video üretmedi, bu yüzden kitaplığa eklenmedi. Orijinal korundu.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Şimdiye kadar yapılan parçalar başka bir geçiş, başka bir ffmpeg veya başka bir kaynak kullandığı için bu çalışma baştan başladı.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "Kaynak ses, Opus kodlayıcıya devam edebileceği bir nokta sunmuyor, bu yüzden parça baştan yeniden oluşturuldu.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "Kaynağın arama dizini (Cues) yok, bu yüzden Opus parçası baştan yeniden oluşturuldu.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Çalışmanın devam ettiği yerin yakınındaki hiçbir nokta kaynak sesle örtüşmüyor, bu yüzden Opus parçası baştan yeniden oluşturuldu.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "Uzman kodlama {{container}} içinde {{codec}} üretti, Matroska içinde AV1 veya HEVC video değil, bu yüzden kitaplığa eklenmedi. Orijinal korundu.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -15699,6 +15707,10 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.workerAlreadyRevoked": "Bu çalışan zaten iptal edildi.",
   "transcoding.refusal.workerLimitReached":
     "En fazla {{max}} çalışan kaydedebilirsiniz.",
+  "transcoding.refusal.workerNameReserved":
+    "Bu ad, Scryer'ın kendi başlattığı çalışanlara ayrılmıştır. İki nokta içermeyen ve local olmayan bir ad seçin.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Bu çalışanı Scryer kendisi başlatır. Onu SSH ana bilgisayarı veya yerel çalışan ayarı üzerinden değiştirin.",
   "transcoding.refusal.workerNameTaken": "Bu adda bir çalışan zaten var.",
   "transcoding.refusal.workerNotFound": "Bu çalışan artık yok.",
   "transcoding.health.scratchNotWritable":
@@ -15938,6 +15950,39 @@ const tr: LocaleDictionary = {
     "Ana makinede kodlama çıktısı için bir klasör girin.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Geçici klasör ana makinede en fazla {{max}} karakterlik tam bir yol olmalıdır.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Scryer'ın çalışan bağlantısı çalışmıyor, bu yüzden başlattığı çalışan bağlanamıyor.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Bu çalışan iptal edildi, bu yüzden başlatılmıyor.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Çalışan, Scryer'ın onun için sakladığı anahtardan farklı bir anahtar sundu.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Çalışan, bu Scryer'ın desteklemediği bir bağlantı sürümü kullanıyor. Uyumlu bir scryer-transcode-worker kurun.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "Çalışanla bağlantı el sıkışması başarısız oldu.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer bu çalışanı çalıştırmıyor.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "Ana makine çalışanı, girişini ve çıkışını bağlamadan başlattı.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "Ana makine o yolda bir çalışan bulamadı.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "O yoldaki çalışan ana makinede çalışamıyor: yürütülebilir değil ya da başka bir mimari için derlenmiş.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Çalışan, Scryer'ın komut satırını kabul etmedi. SSH üzerinden çalışmak için fazla eski olabilir.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Çalışan, geçici klasördeki durum klasörünü kullanamadı.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Çalışan geçici klasörü kullanamadı.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Geçici klasörü başka bir çalışan kullanıyor.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Çalışan başlamadan önce ana bilgisayardaki bir şey metin yazdırdı, genellikle bir kabuk başlangıç dosyası. Terminal yokken hiçbir şey yazdırmamasını sağlayın.",
+  "transcoding.refusal.sshWorkerFailed": "Çalışan bir hatayla sona erdi.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Ana makinedeki scryer-transcode-worker için tam yolu girin.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Çalışan yolu, ana makinede en fazla {{max}} karakterlik tam bir yol olmalıdır.",
   "transcoding.refusal.sshHostProxyUnusable":
     "Bu ana makinenin proksisinde Scryer'ın bağlanmak için ihtiyaç duyduğu bir ayar eksik. Proksiyi denetleyin.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16067,6 +16112,9 @@ const tr: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "ffmpeg yolu",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Ana makinenin PATH'indeki bir program adı veya tam bir yol. ffmpeg için boş bırakın.",
+  "transcoding.sshHosts.workerPath": "Çalışan yolu",
+  "transcoding.sshHosts.workerPathHelp":
+    "Ana makinedeki scryer-transcode-worker yürütülebilir dosyasının tam yolu, örneğin /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Geçici klasör",
   "transcoding.sshHosts.scratchDirHelp":
     "Ana makinede kodlamaların çıktılarını yazdığı klasör.",

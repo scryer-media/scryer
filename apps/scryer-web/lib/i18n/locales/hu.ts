@@ -7530,6 +7530,14 @@ const hu: LocaleDictionary = {
     "A szakértői videókódoláshoz kell a fájl hossza, és az elemzés nem adta meg. Elemezze újra a fájlt.",
   "transcoding.job.reason.expertOutputFormat":
     "A szakértői kódolás nem AV1 vagy HEVC videót készített Matroskában, ezért nem került be a könyvtárba. Az eredeti megmaradt.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Az eddig elkészült részek másik menetet, másik ffmpeget vagy másik forrást használtak, ezért ez a futás az elejéről indult.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "A forrás hangja nem ad az Opus-kódolónak folytatási pontot, ezért a sáv újra elkészült az elejétől.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "A forrásnak nincs keresési indexe (Cues), ezért az Opus-sávja újra elkészült az elejétől.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "A futás folytatási helyéhez közeli egyik pont sem illeszkedik a forrás hangjához, ezért az Opus-sávja újra elkészült az elejétől.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "A szakértői kódolás {{codec}} formátumot készített {{container}} tárolóban, nem AV1 vagy HEVC videót Matroskában, ezért nem került be a könyvtárba. Az eredeti megmaradt.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -15977,6 +15985,10 @@ const hu: LocaleDictionary = {
     "Ez a feldolgozó már vissza van vonva.",
   "transcoding.refusal.workerLimitReached":
     "Legfeljebb {{max}} feldolgozót regisztrálhat.",
+  "transcoding.refusal.workerNameReserved":
+    "Ez a név a Scryer által saját maga indított feldolgozóknak van fenntartva. Válasszon kettőspont nélküli nevet, amely nem local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Ezt a feldolgozót maga a Scryer indítja. Az SSH-gazdagépén vagy a helyi feldolgozó beállításán keresztül módosíthatja.",
   "transcoding.refusal.workerNameTaken": "Már létezik ilyen nevű feldolgozó.",
   "transcoding.refusal.workerNotFound": "Ez a feldolgozó már nem létezik.",
   "transcoding.health.scratchNotWritable":
@@ -16222,6 +16234,39 @@ const hu: LocaleDictionary = {
     "Adjon meg egy mappát a gazdagépen a kódolás kimenetéhez.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "A munkamappának teljes útvonalnak kell lennie a gazdagépen, legfeljebb {{max}} karakterrel.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "A Scryer feldolgozókapcsolata nem fut, ezért az általa indított feldolgozó nem tud csatlakozni.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Ezt a feldolgozót visszavonták, ezért nem indul el.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "A feldolgozó más kulcsot mutatott be, mint amelyet a Scryer tárol hozzá.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "A feldolgozó olyan kapcsolatverziót használ, amelyet ez a Scryer nem támogat. Telepítsen hozzá illő scryer-transcode-worker programot.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "A feldolgozó kapcsolatfelvétele sikertelen volt.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "A Scryer nem futtatja ezt a feldolgozót.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "A gazdagép úgy indította el a feldolgozót, hogy nem kapcsolta össze a bemenetét és a kimenetét.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "A gazdagép nem talált feldolgozót ezen az útvonalon.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Az ezen az útvonalon lévő feldolgozó nem futtatható a gazdagépen: nem végrehajtható, vagy más architektúrára készült.",
+  "transcoding.refusal.sshWorkerUsage":
+    "A feldolgozó nem fogadta el a Scryer parancssorát. Lehet, hogy túl régi ahhoz, hogy SSH-n keresztül fusson.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "A feldolgozó nem tudta használni az állapotmappáját a munkamappában.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "A feldolgozó nem tudta használni a munkamappát.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Egy másik feldolgozó használja a munkamappát.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Valami a gazdagépen szöveget írt ki, mielőtt a feldolgozó elindult, általában egy shell indítófájl. Gondoskodjon róla, hogy terminál nélkül ne írjon ki semmit.",
+  "transcoding.refusal.sshWorkerFailed": "A feldolgozó hibával leállt.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Adja meg a(z) scryer-transcode-worker teljes útvonalát a gazdagépen.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "A feldolgozó útvonalának teljes útvonalnak kell lennie a gazdagépen, legfeljebb {{max}} karakterrel.",
   "transcoding.refusal.sshHostProxyUnusable":
     "A gazdagép proxyjából hiányzik egy beállítás, amely a Scryernek a csatlakozáshoz kell. Ellenőrizze a proxyt.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16353,6 +16398,9 @@ const hu: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "ffmpeg útvonala",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Programnév a gazdagép PATH-ján, vagy teljes útvonal. Az ffmpeg használatához hagyja üresen.",
+  "transcoding.sshHosts.workerPath": "Feldolgozó útvonala",
+  "transcoding.sshHosts.workerPathHelp":
+    "A(z) scryer-transcode-worker futtatható fájl teljes útvonala a gazdagépen, például /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Munkamappa",
   "transcoding.sshHosts.scratchDirHelp":
     "Mappa a gazdagépen, ahová a kódolások a kimenetüket írják.",

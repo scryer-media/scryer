@@ -7504,6 +7504,14 @@ const sv: LocaleDictionary = {
     "En expert-videokodning behöver filens längd, och analysen gav den inte. Analysera filen igen.",
   "transcoding.job.reason.expertOutputFormat":
     "Expertkodningen gav inte AV1- eller HEVC-video i Matroska, så den lades inte till i biblioteket. Originalet behölls.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Delarna som gjorts hittills använde ett annat pass, en annan ffmpeg eller en annan källa, så den här körningen började om från början.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "Källjudet ger inte Opus-kodaren någon punkt att fortsätta från, så spåret gjordes om från början.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "Källan har inget sökindex (Cues), så dess Opus-spår gjordes om från början.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Ingen punkt nära där körningen fortsatte stämmer med källjudet, så dess Opus-spår gjordes om från början.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "Expertkodningen gav {{codec}} i {{container}}, inte AV1- eller HEVC-video i Matroska, så den lades inte till i biblioteket. Originalet behölls.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -15997,6 +16005,10 @@ const sv: LocaleDictionary = {
   "transcoding.refusal.workerAlreadyRevoked": "Arbetaren är redan återkallad.",
   "transcoding.refusal.workerLimitReached":
     "Du kan registrera högst {{max}} arbetare.",
+  "transcoding.refusal.workerNameReserved":
+    "Det här namnet är reserverat för arbetare som Scryer startar själv. Välj ett namn utan kolon som inte är local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Scryer startar den här arbetaren själv. Ändra den via dess SSH-värd eller inställningen för den lokala arbetaren.",
   "transcoding.refusal.workerNameTaken":
     "Det finns redan en arbetare med det här namnet.",
   "transcoding.refusal.workerNotFound": "Arbetaren finns inte längre.",
@@ -16238,6 +16250,39 @@ const sv: LocaleDictionary = {
     "Ange en mapp på värden för kodningsutdata.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Arbetsmappen måste vara en fullständig sökväg på värden, högst {{max}} tecken.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Scryers arbetaranslutning körs inte, så arbetaren den startade kan inte ansluta.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Den här arbetaren har återkallats och startas därför inte.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Arbetaren visade en annan nyckel än den Scryer har sparat för den.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Arbetaren använder en anslutningsversion som den här Scryer inte stöder. Installera en matchande scryer-transcode-worker.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "Handskakningen för arbetarens anslutning misslyckades.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer kör inte den här arbetaren.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "Värden startade arbetaren utan att ansluta dess in- och utdata.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "Värden hittade ingen arbetare på den sökvägen.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Arbetaren på den sökvägen kan inte köras på värden: den är inte körbar eller byggd för en annan arkitektur.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Arbetaren godtog inte Scryers kommandorad. Den kan vara för gammal för att köras över SSH.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Arbetaren kunde inte använda sin tillståndsmapp i arbetsmappen.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Arbetaren kunde inte använda arbetsmappen.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "En annan arbetare använder arbetsmappen.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Något på värden skrev ut text innan arbetaren startade, oftast en startfil för skalet. Se till att den inte skriver ut något när det inte finns någon terminal.",
+  "transcoding.refusal.sshWorkerFailed": "Arbetaren avslutades med ett fel.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Ange den fullständiga sökvägen till scryer-transcode-worker på värden.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Arbetarsökvägen måste vara en fullständig sökväg på värden, högst {{max}} tecken.",
   "transcoding.refusal.sshHostProxyUnusable":
     "Värdens proxy saknar en inställning som Scryer behöver för att ansluta. Kontrollera proxyn.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16367,6 +16412,9 @@ const sv: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-sökväg",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Ett programnamn i värdens PATH, eller en fullständig sökväg. Lämna tomt för ffmpeg.",
+  "transcoding.sshHosts.workerPath": "Arbetarsökväg",
+  "transcoding.sshHosts.workerPathHelp":
+    "Den fullständiga sökvägen till programmet scryer-transcode-worker på värden, till exempel /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Arbetsmapp",
   "transcoding.sshHosts.scratchDirHelp":
     "En mapp på värden där kodningar skriver sina utdata.",

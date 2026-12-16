@@ -7668,6 +7668,14 @@ const el: LocaleDictionary = {
     "Μια κωδικοποίηση βίντεο για ειδικούς χρειάζεται τη διάρκεια του αρχείου, και η ανάλυση δεν την έδωσε. Αναλύστε ξανά το αρχείο.",
   "transcoding.job.reason.expertOutputFormat":
     "Η κωδικοποίηση για ειδικούς δεν παρήγαγε βίντεο AV1 ή HEVC σε Matroska, οπότε δεν προστέθηκε στη βιβλιοθήκη. Το πρωτότυπο διατηρήθηκε.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Τα τμήματα που είχαν φτιαχτεί ως τώρα χρησιμοποίησαν άλλο πέρασμα, άλλο ffmpeg ή άλλη πηγή, οπότε αυτή η εκτέλεση ξεκίνησε από την αρχή.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "Ο ήχος της πηγής δεν δίνει στον κωδικοποιητή Opus σημείο για να συνεχίσει, οπότε το κομμάτι φτιάχτηκε ξανά από την αρχή.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "Η πηγή δεν έχει ευρετήριο αναζήτησης (Cues), οπότε το κομμάτι Opus φτιάχτηκε ξανά από την αρχή.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Κανένα σημείο κοντά εκεί που συνέχισε η εκτέλεση δεν ταιριάζει με τον ήχο της πηγής, οπότε το κομμάτι Opus φτιάχτηκε ξανά από την αρχή.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "Η κωδικοποίηση για ειδικούς παρήγαγε {{codec}} σε {{container}}, όχι βίντεο AV1 ή HEVC σε Matroska, οπότε δεν προστέθηκε στη βιβλιοθήκη. Το πρωτότυπο διατηρήθηκε.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -16307,6 +16315,10 @@ const el: LocaleDictionary = {
     "Αυτός ο εργάτης έχει ήδη ανακληθεί.",
   "transcoding.refusal.workerLimitReached":
     "Μπορείτε να καταχωρίσετε έως {{max}} εργάτες.",
+  "transcoding.refusal.workerNameReserved":
+    "Αυτό το όνομα κρατιέται για εργάτες που ξεκινά το ίδιο το Scryer. Επιλέξτε όνομα χωρίς άνω και κάτω τελεία, που να μην είναι local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Το Scryer ξεκινά αυτόν τον εργάτη μόνο του. Αλλάξτε τον μέσω του κεντρικού υπολογιστή SSH του ή της ρύθμισης του τοπικού εργάτη.",
   "transcoding.refusal.workerNameTaken":
     "Υπάρχει ήδη εργάτης με αυτό το όνομα.",
   "transcoding.refusal.workerNotFound": "Αυτός ο εργάτης δεν υπάρχει πλέον.",
@@ -16556,6 +16568,39 @@ const el: LocaleDictionary = {
     "Εισαγάγετε φάκελο στον κεντρικό υπολογιστή για την έξοδο κωδικοποίησης.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Ο προσωρινός φάκελος πρέπει να είναι πλήρης διαδρομή στον κεντρικό υπολογιστή, έως {{max}} χαρακτήρες.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Η σύνδεση εργατών του Scryer δεν λειτουργεί, οπότε ο εργάτης που ξεκίνησε δεν μπορεί να συνδεθεί.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Αυτός ο εργάτης ανακλήθηκε, οπότε δεν ξεκινά.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Ο εργάτης παρουσίασε διαφορετικό κλειδί από αυτό που κρατά το Scryer γι' αυτόν.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Ο εργάτης χρησιμοποιεί έκδοση σύνδεσης που αυτό το Scryer δεν υποστηρίζει. Εγκαταστήστε το αντίστοιχο scryer-transcode-worker.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "Η χειραψία σύνδεσης του εργάτη απέτυχε.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Το Scryer δεν εκτελεί αυτόν τον εργάτη.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "Ο κεντρικός υπολογιστής ξεκίνησε τον εργάτη χωρίς να συνδέσει την είσοδο και την έξοδό του.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "Ο κεντρικός υπολογιστής δεν βρήκε εργάτη σε αυτή τη διαδρομή.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Ο εργάτης σε αυτή τη διαδρομή δεν μπορεί να εκτελεστεί στον κεντρικό υπολογιστή: δεν είναι εκτελέσιμος ή είναι φτιαγμένος για άλλη αρχιτεκτονική.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Ο εργάτης δεν δέχτηκε τη γραμμή εντολών του Scryer. Ίσως είναι πολύ παλιός για να τρέξει μέσω SSH.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Ο εργάτης δεν μπόρεσε να χρησιμοποιήσει τον φάκελο κατάστασής του μέσα στον προσωρινό φάκελο.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Ο εργάτης δεν μπόρεσε να χρησιμοποιήσει τον προσωρινό φάκελο.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Άλλος εργάτης χρησιμοποιεί τον προσωρινό φάκελο.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Κάτι στον κεντρικό υπολογιστή εμφάνισε κείμενο πριν ξεκινήσει ο εργάτης, συνήθως ένα αρχείο εκκίνησης του shell. Φροντίστε να μην εμφανίζει τίποτα όταν δεν υπάρχει τερματικό.",
+  "transcoding.refusal.sshWorkerFailed": "Ο εργάτης τερματίστηκε με σφάλμα.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Εισαγάγετε την πλήρη διαδρομή του scryer-transcode-worker στον κεντρικό υπολογιστή.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Η διαδρομή του εργάτη πρέπει να είναι πλήρης διαδρομή στον κεντρικό υπολογιστή, έως {{max}} χαρακτήρες.",
   "transcoding.refusal.sshHostProxyUnusable":
     "Στο proxy αυτού του κεντρικού υπολογιστή λείπει μια ρύθμιση που χρειάζεται το Scryer για να συνδεθεί. Ελέγξτε το proxy.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16686,6 +16731,9 @@ const el: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "Διαδρομή ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Όνομα προγράμματος στο PATH του κεντρικού υπολογιστή ή πλήρης διαδρομή. Αφήστε κενό για ffmpeg.",
+  "transcoding.sshHosts.workerPath": "Διαδρομή εργάτη",
+  "transcoding.sshHosts.workerPathHelp":
+    "Η πλήρης διαδρομή του εκτελέσιμου scryer-transcode-worker στον κεντρικό υπολογιστή, για παράδειγμα /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Προσωρινός φάκελος",
   "transcoding.sshHosts.scratchDirHelp":
     "Φάκελος στον κεντρικό υπολογιστή όπου οι κωδικοποιήσεις γράφουν την έξοδό τους.",

@@ -7721,6 +7721,14 @@ const nl: LocaleDictionary = {
     "Een Expert-videocodering heeft de lengte van het bestand nodig, en de analyse gaf die niet. Analyseer het bestand opnieuw.",
   "transcoding.job.reason.expertOutputFormat":
     "De Expert-codering maakte geen AV1- of HEVC-video in Matroska en is daarom niet aan de bibliotheek toegevoegd. Het origineel is behouden.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "De tot nu toe gemaakte delen gebruikten een andere pass, een andere ffmpeg of een andere bron, dus deze run is opnieuw vanaf het begin gestart.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "De bronaudio biedt de Opus-encoder geen punt om verder te gaan, dus dat spoor is opnieuw vanaf het begin gemaakt.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "De bron heeft geen zoekindex (Cues), dus het Opus-spoor is opnieuw vanaf het begin gemaakt.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Geen punt in de buurt van waar de run verderging, sluit aan op de bronaudio, dus het Opus-spoor is opnieuw vanaf het begin gemaakt.",
   "transcoding.job.reason.expertOutputFormatNamed":
     "De Expert-codering maakte {{codec}} in {{container}}, geen AV1- of HEVC-video in Matroska, en is daarom niet aan de bibliotheek toegevoegd. Het origineel is behouden.",
   "transcoding.job.reason.attachmentsWithoutSideTrack":
@@ -16019,6 +16027,10 @@ const nl: LocaleDictionary = {
   "transcoding.refusal.workerAlreadyRevoked": "Deze worker is al ingetrokken.",
   "transcoding.refusal.workerLimitReached":
     "Je kunt maximaal {{max}} workers registreren.",
+  "transcoding.refusal.workerNameReserved":
+    "Deze naam is gereserveerd voor workers die Scryer zelf start. Kies een naam zonder dubbele punt die niet local is.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Scryer start deze worker zelf. Wijzig hem via zijn SSH-host of de instelling voor de lokale worker.",
   "transcoding.refusal.workerNameTaken":
     "Er bestaat al een worker met deze naam.",
   "transcoding.refusal.workerNotFound": "Deze worker bestaat niet meer.",
@@ -16261,6 +16273,39 @@ const nl: LocaleDictionary = {
     "Voer een map op de host in voor de uitvoer van de codering.",
   "transcoding.refusal.sshHostScratchDirInvalid":
     "De werkmap moet een volledig pad op de host zijn van hoogstens {{max}} tekens.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "De workerverbinding van Scryer draait niet, dus de gestarte worker kan geen verbinding maken.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Deze worker is ingetrokken en wordt dus niet gestart.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "De worker toonde een andere sleutel dan de sleutel die Scryer voor hem bewaart.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "De worker gebruikt een verbindingsversie die deze Scryer niet ondersteunt. Installeer een passende scryer-transcode-worker.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "De verbindingshandshake met de worker is mislukt.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "Scryer voert deze worker niet uit.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "De host heeft de worker gestart zonder zijn invoer en uitvoer te verbinden.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "De host heeft op dat pad geen worker gevonden.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "De worker op dat pad kan niet op de host draaien: hij is niet uitvoerbaar of gebouwd voor een andere architectuur.",
+  "transcoding.refusal.sshWorkerUsage":
+    "De worker accepteerde de opdrachtregel van Scryer niet. Hij is misschien te oud om via SSH te draaien.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "De worker kon zijn statusmap in de werkmap niet gebruiken.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "De worker kon de werkmap niet gebruiken.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Een andere worker gebruikt de werkmap.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Iets op de host gaf tekst weer voordat de worker startte, meestal een opstartbestand van de shell. Zorg dat het niets weergeeft als er geen terminal is.",
+  "transcoding.refusal.sshWorkerFailed": "De worker is met een fout gestopt.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Voer het volledige pad van scryer-transcode-worker op de host in.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Het workerpad moet een volledig pad op de host zijn van hoogstens {{max}} tekens.",
   "transcoding.refusal.sshHostProxyUnusable":
     "De proxy van deze host mist een instelling die Scryer nodig heeft om te verbinden. Controleer de proxy.",
   "transcoding.refusal.sshHostKeyMismatch":
@@ -16390,6 +16435,9 @@ const nl: LocaleDictionary = {
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-pad",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Een programmanaam in het PATH van de host, of een volledig pad. Laat leeg voor ffmpeg.",
+  "transcoding.sshHosts.workerPath": "Workerpad",
+  "transcoding.sshHosts.workerPathHelp":
+    "Het volledige pad naar het programma scryer-transcode-worker op de host, bijvoorbeeld /usr/local/bin/scryer-transcode-worker.",
   "transcoding.sshHosts.scratchDir": "Werkmap",
   "transcoding.sshHosts.scratchDirHelp":
     "Een map op de host waarin coderingen hun uitvoer schrijven.",
