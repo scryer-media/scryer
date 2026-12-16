@@ -32,6 +32,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  SECTION_FOOTER_CLASS,
+  SECTION_FRAME_CLASS,
   SECTION_TABLE_DETAIL_ROW_CLASS,
   SECTION_TABLE_ROW_CLASS,
   STATUS_TONE_CLASS,
@@ -874,28 +876,36 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
               {t("transcoding.workers.linkNotListening")}
             </p>
           ) : null}
-          <div className="flex gap-2">
-            <Input
-              id={TOKEN_FIELD_ID}
-              readOnly
-              value={issuedToken?.token ?? ""}
-              className="font-mono text-xs"
-              onFocus={() => selectFieldById(TOKEN_FIELD_ID)}
-            />
-            <Button
-              id="settings-transcoding-token-copy"
-              type="button"
-              variant="outline"
-              onClick={async () => {
-                if (!issuedToken) return;
-                const copied = await copyText(issuedToken.token);
-                if (copied) setTokenCopied(true);
-                else selectFieldById(TOKEN_FIELD_ID);
-              }}
-            >
-              <Copy className="h-4 w-4" />
-              {tokenCopied ? t("label.copied") : t("label.copy")}
-            </Button>
+          <div className={SECTION_FRAME_CLASS}>
+            <div className="p-3">
+              <Input
+                id={TOKEN_FIELD_ID}
+                readOnly
+                aria-label={t("transcoding.workers.tokenTitle", {
+                  name: issuedToken?.name ?? "",
+                })}
+                value={issuedToken?.token ?? ""}
+                className="font-mono text-xs"
+                onFocus={() => selectFieldById(TOKEN_FIELD_ID)}
+              />
+            </div>
+            <div className={cn(SECTION_FOOTER_CLASS, "flex justify-end")}>
+              <Button
+                id="settings-transcoding-token-copy"
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  if (!issuedToken) return;
+                  const copied = await copyText(issuedToken.token);
+                  if (copied) setTokenCopied(true);
+                  else selectFieldById(TOKEN_FIELD_ID);
+                }}
+              >
+                <Copy className="h-4 w-4" />
+                {tokenCopied ? t("label.copied") : t("label.copy")}
+              </Button>
+            </div>
           </div>
           <DialogFooter>
             <Button
