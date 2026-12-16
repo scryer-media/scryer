@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useClient } from "urql";
 import { InfoHelp } from "@/components/common/info-help";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -47,6 +47,10 @@ import {
 
 /** The most windows a schedule holds; the server refuses more. */
 const MAX_WINDOWS = 28;
+/** The longest delay a browser timer holds, about 24.8 days. */
+const MAX_TIMER_MS = 2_147_483_647;
+/** How long after the status's change time to read it again. */
+const STATUS_CHANGE_GRACE_MS = 1_000;
 /** The hours the week chart's axis marks. */
 const AXIS_HOURS = [0, 6, 12, 18, 24] as const;
 
@@ -166,6 +170,57 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
     void load();
   }, [load]);
 
+  // The saved windows, for a status refresh to tell an unsaved draft apart.
+  const savedWindowsRef = useRef<TranscodeWindow[]>([]);
+  useEffect(() => {
+    savedWindowsRef.current = settings?.windows ?? [];
+  }, [settings]);
+
+  // Read the status again once, when it says it changes. A hidden tab reads it
+  // when it is shown again; nothing polls.
+  const changesAt = settings?.changesAt ?? null;
+  useEffect(() => {
+    if (!changesAt) return;
+    const at = Date.parse(changesAt);
+    if (!Number.isFinite(at)) return;
+    const delay = Math.max(0, at - Date.now()) + STATUS_CHANGE_GRACE_MS;
+    if (delay > MAX_TIMER_MS) return;
+    let due = false;
+    const refresh = async () => {
+      const { data, error } = await client
+        .query<SettingsResult>(
+          transcodeSettingsQuery,
+          {},
+          { requestPolicy: "network-only" },
+        )
+        .toPromise();
+      const next = data?.transcodeSettings;
+      if (error || !next) return;
+      setSettings(next);
+      setWindows((current) =>
+        windowsAfterSave(current, savedWindowsRef.current, next.windows),
+      );
+    };
+    const onDue = () => {
+      if (document.hidden) {
+        due = true;
+        return;
+      }
+      void refresh();
+    };
+    const onVisible = () => {
+      if (!due || document.hidden) return;
+      due = false;
+      void refresh();
+    };
+    const timer = window.setTimeout(onDue, delay);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [changesAt, client]);
+
   const save = useCallback(
     async (paused: boolean, nextWindows: TranscodeWindow[]) => {
       setSaving(true);
@@ -214,17 +269,17 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
 
   const disabled = !canManage || saving;
   const dirty = !sameWeekWindows(windows, settings.windows);
-  const changesAt = settings.changesAt
-    ? formatUiDateTime(settings.changesAt, dateTimeFormat)
+  const changesAtLabel = changesAt
+    ? formatUiDateTime(changesAt, dateTimeFormat)
     : null;
   const status = settings.allowedNow
-    ? changesAt
-      ? t("transcoding.settings.allowedUntil", { time: changesAt })
+    ? changesAtLabel
+      ? t("transcoding.settings.allowedUntil", { time: changesAtLabel })
       : t("transcoding.settings.allowedAlways")
     : settings.blockedBy === "PAUSED"
       ? t("transcoding.settings.blockedPaused")
-      : changesAt
-        ? t("transcoding.settings.blockedUntil", { time: changesAt })
+      : changesAtLabel
+        ? t("transcoding.settings.blockedUntil", { time: changesAtLabel })
         : t("transcoding.settings.blockedOutsideWindow");
 
   const updateWindow = (index: number, patch: Partial<TranscodeWindow>) =>
