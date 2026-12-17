@@ -21,6 +21,7 @@ import {
 import { RenderBooleanIcon } from "@/components/common/boolean-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { IconButton } from "@/components/ui/icon-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -809,15 +810,16 @@ export function SettingsMediaServersSection({
                   <div className="space-y-3">
                     {draft.provider === "EMBY" ? (
                       <>
-                        <div className="inline-flex rounded-md border border-border p-1">
-                          <Button
+                        <ToggleGroup
+                          type="single"
+                          variant="outline"
+                          size="sm"
+                          value={draft.embyConnectionMode}
+                        >
+                          <ToggleGroupItem
                             id="settings-emby-mode-local"
-                            type="button"
-                            variant={
-                              draft.embyConnectionMode === "LOCAL"
-                                ? "default"
-                                : "ghost"
-                            }
+                            value="LOCAL"
+                            variant="outline"
                             size="sm"
                             onClick={() =>
                               setDraft((previous) => ({
@@ -831,15 +833,11 @@ export function SettingsMediaServersSection({
                             }
                           >
                             {t("uiText.local")}
-                          </Button>
-                          <Button
+                          </ToggleGroupItem>
+                          <ToggleGroupItem
                             id="settings-emby-mode-connect"
-                            type="button"
-                            variant={
-                              draft.embyConnectionMode === "CONNECT"
-                                ? "default"
-                                : "ghost"
-                            }
+                            value="CONNECT"
+                            variant="outline"
                             size="sm"
                             onClick={() =>
                               setDraft((previous) => ({
@@ -853,19 +851,20 @@ export function SettingsMediaServersSection({
                             }
                           >
                             {t("auth.embyConnectMode")}
-                          </Button>
-                        </div>
+                          </ToggleGroupItem>
+                        </ToggleGroup>
 
                         {draft.embyConnectionMode === "LOCAL" ? (
-                          <div className="inline-flex rounded-md border border-border p-1">
-                            <Button
+                          <ToggleGroup
+                            type="single"
+                            variant="outline"
+                            size="sm"
+                            value={draft.embyLocalSetupMethod}
+                          >
+                            <ToggleGroupItem
                               id="settings-emby-setup-api-key"
-                              type="button"
-                              variant={
-                                draft.embyLocalSetupMethod === "API_KEY"
-                                  ? "default"
-                                  : "ghost"
-                              }
+                              value="API_KEY"
+                              variant="outline"
                               size="sm"
                               onClick={() =>
                                 setDraft((previous) => ({
@@ -877,16 +876,11 @@ export function SettingsMediaServersSection({
                               }
                             >
                               {t("settings.setupViaApiKey")}
-                            </Button>
-                            <Button
+                            </ToggleGroupItem>
+                            <ToggleGroupItem
                               id="settings-emby-setup-admin-credentials"
-                              type="button"
-                              variant={
-                                draft.embyLocalSetupMethod ===
-                                "ADMIN_CREDENTIALS"
-                                  ? "default"
-                                  : "ghost"
-                              }
+                              value="ADMIN_CREDENTIALS"
+                              variant="outline"
                               size="sm"
                               onClick={() =>
                                 setDraft((previous) => ({
@@ -898,8 +892,8 @@ export function SettingsMediaServersSection({
                               }
                             >
                               {t("settings.loginAsAdmin")}
-                            </Button>
-                          </div>
+                            </ToggleGroupItem>
+                          </ToggleGroup>
                         ) : (
                           <div className="space-y-3 rounded border border-border bg-background/40 p-3">
                             <p className="text-xs text-muted-foreground">
@@ -1041,15 +1035,16 @@ export function SettingsMediaServersSection({
                     ) : null}
 
                     {draft.provider === "JELLYFIN" ? (
-                      <div className="inline-flex rounded-md border border-border p-1">
-                        <Button
+                      <ToggleGroup
+                        type="single"
+                        variant="outline"
+                        size="sm"
+                        value={draft.jellyfinCredentialMode}
+                      >
+                        <ToggleGroupItem
                           id="settings-media-server-credential-admin-login"
-                          type="button"
-                          variant={
-                            draft.jellyfinCredentialMode === "adminLogin"
-                              ? "default"
-                              : "ghost"
-                          }
+                          value="adminLogin"
+                          variant="outline"
                           size="sm"
                           onClick={() =>
                             setDraft((previous) => ({
@@ -1061,15 +1056,11 @@ export function SettingsMediaServersSection({
                           }
                         >
                           {t("settings.loginAsAdmin")}
-                        </Button>
-                        <Button
+                        </ToggleGroupItem>
+                        <ToggleGroupItem
                           id="settings-media-server-credential-api-key"
-                          type="button"
-                          variant={
-                            draft.jellyfinCredentialMode === "apiKey"
-                              ? "default"
-                              : "ghost"
-                          }
+                          value="apiKey"
+                          variant="outline"
                           size="sm"
                           onClick={() =>
                             setDraft((previous) => ({
@@ -1081,8 +1072,8 @@ export function SettingsMediaServersSection({
                           }
                         >
                           {t("settings.setupViaApiKey")}
-                        </Button>
-                      </div>
+                        </ToggleGroupItem>
+                      </ToggleGroup>
                     ) : null}
                     <div className="grid gap-3 md:grid-cols-2">
                       {(draft.provider === "JELLYFIN" &&
