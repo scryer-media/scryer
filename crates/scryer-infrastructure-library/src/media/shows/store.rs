@@ -530,6 +530,10 @@ impl ShowRepository for ShowStore {
         list_episodes_for_title_query(self.read_target(), title_id).await
     }
 
+    async fn list_unmonitored_episode_ids(&self, title_id: &str) -> AppResult<Vec<String>> {
+        list_unmonitored_episode_ids_query(self.read_target(), title_id).await
+    }
+
     async fn list_episodes_for_titles(&self, title_ids: &[String]) -> AppResult<Vec<Episode>> {
         list_episodes_for_titles_query(self.read_target(), title_ids).await
     }
@@ -1862,6 +1866,21 @@ async fn list_episodes_for_titles_query(
         }
     }
     Ok(episodes)
+}
+
+async fn list_unmonitored_episode_ids_query(
+    target: SqlTarget<'_>,
+    title_id: &str,
+) -> AppResult<Vec<String>> {
+    SqlRuntime::fetch_all(
+        SqlExec::Target(target),
+        "SELECT id FROM episodes WHERE title_id = {} AND monitored = {}",
+        &[SqlArg::Text(title_id.to_string()), SqlArg::Bool(false)],
+    )
+    .await?
+    .iter()
+    .map(|row| row.text("id"))
+    .collect()
 }
 
 async fn list_episodes_for_title_query(
@@ -3391,6 +3410,27 @@ mod tests {
         .await
         .expect("list calendar range");
         assert!(episodes.is_empty());
+    }
+
+    #[tokio::test]
+    async fn unmonitored_episode_ids_are_the_titles_own() {
+        let pool = calendar_range_pool().await;
+        sqlx::query("UPDATE episodes SET monitored = 0 WHERE id IN ('ep-on-start', 'ep-inside')")
+            .execute(&pool)
+            .await
+            .expect("unmonitor episodes");
+        for (title, expected) in [
+            ("series-shown", vec!["ep-on-start"]),
+            ("anime-shown", vec!["ep-inside"]),
+            ("series-other-library", vec![]),
+        ] {
+            assert_eq!(
+                super::list_unmonitored_episode_ids_query(SqlTarget::Sqlite(&pool), title)
+                    .await
+                    .unwrap(),
+                expected
+            );
+        }
     }
 
     #[test]

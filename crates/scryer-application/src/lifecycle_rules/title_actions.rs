@@ -271,6 +271,7 @@ impl AppUseCase {
                 self.clone(),
                 title.id.clone(),
                 file.id.clone(),
+                crate::SubtitleFileSearchTrigger::LifecycleRule,
             );
         }
         Ok(files.len())

@@ -1477,7 +1477,7 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             scope: SETTINGS_SCOPE_SYSTEM,
             key_name: "subtitles.sync_threshold_series",
             data_type: "number",
-            default_value_json: "90",
+            default_value_json: "99",
             is_sensitive: false,
         },
         ServiceSettingSeed {
@@ -1485,7 +1485,7 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             scope: SETTINGS_SCOPE_SYSTEM,
             key_name: "subtitles.sync_threshold_movie",
             data_type: "number",
-            default_value_json: "70",
+            default_value_json: "98",
             is_sensitive: false,
         },
         ServiceSettingSeed {

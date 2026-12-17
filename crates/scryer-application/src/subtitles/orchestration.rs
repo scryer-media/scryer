@@ -1254,8 +1254,13 @@ impl AppUseCase {
             forced,
             hearing_impaired,
             crate::subtitles::download::SubtitleDownloadSelection {
+                season: episode_context.season,
                 episode: episode_context.episode,
                 absolute_episode: episode_context.absolute_episode,
+                community_season: episode_context
+                    .community_entry
+                    .as_ref()
+                    .map(|entry| entry.season),
                 community_episode: episode_context
                     .community_entry
                     .as_ref()
@@ -1453,9 +1458,26 @@ pub async fn start_background_subtitle_poller(
     }
 }
 
-/// Spawn a fire-and-forget subtitle search for a newly imported file.
-/// Called from import code when `subtitles.auto_download_on_import` is true.
-pub fn spawn_subtitle_search_for_file(app: AppUseCase, title_id: String, media_file_id: String) {
+/// What started a subtitle search for one file without an operator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SubtitleFileSearchTrigger {
+    /// An import, when `subtitles.auto_download_on_import` is on. It follows
+    /// the scheduled search: disabled facets and unmonitored items are left
+    /// alone.
+    Import,
+    /// A lifecycle rule whose action asks for subtitles. The rule chose the
+    /// files, so monitoring does not narrow them. A disabled facet is still
+    /// left alone.
+    LifecycleRule,
+}
+
+/// Spawn a fire-and-forget subtitle search for one file.
+pub fn spawn_subtitle_search_for_file(
+    app: AppUseCase,
+    title_id: String,
+    media_file_id: String,
+    trigger: SubtitleFileSearchTrigger,
+) {
     app.restore_coordinator().clone().spawn_task(async move {
         let permit = match Arc::clone(&ON_IMPORT_SUBTITLE_SEARCH_LIMIT)
             .acquire_owned()
@@ -1468,8 +1490,10 @@ pub fn spawn_subtitle_search_for_file(app: AppUseCase, title_id: String, media_f
             }
         };
         let _permit = permit;
-        if let Err(err) = run_subtitle_search_for_file(&app, &title_id, &media_file_id).await {
-            warn!(error = %err, title_id, media_file_id, "on-import subtitle search failed");
+        if let Err(err) =
+            run_subtitle_search_for_file(&app, &title_id, &media_file_id, trigger).await
+        {
+            warn!(error = %err, title_id, media_file_id, ?trigger, "subtitle search for file failed");
         }
     });
 }
@@ -1711,9 +1735,16 @@ async fn maybe_sync_downloaded_subtitle(
             .iter()
             .any(|provider_type| provider_type == "enhanced-subtitle-sync")
     });
-    let reference_subtitle_path =
-        reference_subtitle_path_for_sync(app, media_file_id, subtitle_path, download_id).await;
-    let media_metadata = subtitle_sync_media_metadata(app, media_file_id).await;
+    // Read only for a sync that is going to run.
+    let runs = subtitle_sync_client.is_some() && sync::policy_skip_reason(policy).is_none();
+    let (reference_subtitle_path, media_metadata) = if runs {
+        (
+            reference_subtitle_path_for_sync(app, media_file_id, subtitle_path, download_id).await,
+            subtitle_sync_media_metadata(app, media_file_id).await,
+        )
+    } else {
+        (None, None)
+    };
 
     match sync::sync_subtitle_with_policy_and_plugin_sync(
         video_path,
@@ -2249,10 +2280,11 @@ fn embedded_subtitle_streams(
         .collect()
 }
 
-async fn run_subtitle_search_for_file(
+pub(crate) async fn run_subtitle_search_for_file(
     app: &AppUseCase,
     title_id: &str,
     media_file_id: &str,
+    trigger: SubtitleFileSearchTrigger,
 ) -> AppResult<()> {
     // Short delay to let the media file be fully committed
     tokio::time::sleep(std::time::Duration::from_secs(5)).await;
@@ -2279,6 +2311,13 @@ async fn run_subtitle_search_for_file(
                 "title not found",
             )
         })?;
+    let monitored_only = trigger == SubtitleFileSearchTrigger::Import;
+    if monitored_only && !title.monitored {
+        return Ok(());
+    }
+    if app.disabled_facets().await?.contains(&title.facet) {
+        return Ok(());
+    }
     let mf = app
         .services
         .library
@@ -2292,9 +2331,75 @@ async fn run_subtitle_search_for_file(
             )
         })?;
 
+    if monitored_only && carries_only_unmonitored_episodes(app, &mf).await? {
+        return Ok(());
+    }
     let mut search = AutomaticSubtitleSearch::default();
     search_automatic_subtitles_for_file(app, &title, &mf, None, &mut search).await?;
     Ok(())
+}
+
+/// Whether every episode an imported file carries is unmonitored. A file with
+/// no episode, such as a movie's, follows its title.
+async fn carries_only_unmonitored_episodes(
+    app: &AppUseCase,
+    media_file: &TitleMediaFile,
+) -> AppResult<bool> {
+    let episode_ids = app
+        .services
+        .library
+        .media_files
+        .score_evaluation_episode_ids(media_file)
+        .await?;
+    if episode_ids.is_empty() {
+        return Ok(false);
+    }
+    let unmonitored: HashSet<String> = app
+        .services
+        .catalog
+        .shows
+        .list_unmonitored_episode_ids(&media_file.title_id)
+        .await?
+        .into_iter()
+        .collect();
+    Ok(episode_ids.iter().all(|id| unmonitored.contains(id)))
+}
+
+/// The files of one title whose episodes are all unmonitored, from its file
+/// rows, which hold one row for each episode a file carries.
+async fn files_with_only_unmonitored_episodes(
+    app: &AppUseCase,
+    rows: &[TitleMediaFile],
+) -> AppResult<HashSet<String>> {
+    let Some(title_id) = rows
+        .iter()
+        .find(|row| row.episode_id.is_some())
+        .map(|row| row.title_id.as_str())
+    else {
+        return Ok(HashSet::new());
+    };
+    let unmonitored: HashSet<String> = app
+        .services
+        .catalog
+        .shows
+        .list_unmonitored_episode_ids(title_id)
+        .await?
+        .into_iter()
+        .collect();
+    let searched: HashSet<&str> = rows
+        .iter()
+        .filter(|row| {
+            row.episode_id
+                .as_ref()
+                .is_none_or(|id| !unmonitored.contains(id))
+        })
+        .map(|row| row.id.as_str())
+        .collect();
+    Ok(rows
+        .iter()
+        .filter(|row| !searched.contains(row.id.as_str()))
+        .map(|row| row.id.clone())
+        .collect())
 }
 
 #[path = "batch.rs"]
@@ -2391,6 +2496,7 @@ fn subtitle_sync_warning(result: Option<&sync::SyncResult>) -> Option<&'static s
                 sync::SyncSkipReason::Disabled
                 | sync::SyncSkipReason::ForcedSubtitle
                 | sync::SyncSkipReason::ScoreAboveThreshold
+                | sync::SyncSkipReason::SubtitleSyncPluginNotInstalled
                 | sync::SyncSkipReason::OffsetTooSmall,
             ) => None,
             Some(reason) => Some(reason.label()),
@@ -2695,8 +2801,10 @@ async fn search_automatic_subtitles_for_file(
             best.forced,
             best.hearing_impaired,
             crate::subtitles::download::SubtitleDownloadSelection {
+                season: query.season,
                 episode: query.episode,
                 absolute_episode: query.absolute_episode,
+                community_season: query.community_entry.as_ref().map(|entry| entry.season),
                 community_episode: query.community_entry.as_ref().map(|entry| entry.episode),
                 archive_provider: app
                     .services
@@ -2944,10 +3052,14 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
             .media_files
             .list_media_files_for_title(&title.id)
             .await?;
+        let unmonitored = files_with_only_unmonitored_episodes(app, &media_files).await?;
         search
             .backoffs
             .start_title(media_files.iter().map(|file| file.id.clone()).collect());
-        for mf in &media_files {
+        for mf in media_files
+            .iter()
+            .filter(|file| !unmonitored.contains(&file.id))
+        {
             if app.restore_coordinator().shutdown_workers.is_cancelled() {
                 return Ok(());
             }

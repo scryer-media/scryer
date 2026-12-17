@@ -37,6 +37,9 @@ pub enum SyncSkipReason {
     Disabled,
     ForcedSubtitle,
     ScoreAboveThreshold,
+    /// The optional sync plugin is not installed.
+    SubtitleSyncPluginNotInstalled,
+    /// The installed sync plugin is too old to use.
     SubtitleSyncPluginRequired,
     UnsupportedSubtitleFormat,
     AudioDecodeFailed,
@@ -53,6 +56,7 @@ impl SyncSkipReason {
             Self::Disabled => "disabled",
             Self::ForcedSubtitle => "forced_subtitle",
             Self::ScoreAboveThreshold => "score_above_threshold",
+            Self::SubtitleSyncPluginNotInstalled => "subtitle_sync_plugin_not_installed",
             Self::SubtitleSyncPluginRequired => "subtitle_sync_plugin_required",
             Self::UnsupportedSubtitleFormat => "unsupported_subtitle_format",
             Self::AudioDecodeFailed => "audio_decode_failed",
@@ -152,7 +156,7 @@ pub async fn sync_subtitle(
     .await
 }
 
-fn policy_skip_reason(policy: SyncPolicy) -> Option<SyncSkipReason> {
+pub(crate) fn policy_skip_reason(policy: SyncPolicy) -> Option<SyncSkipReason> {
     if !policy.enabled {
         return Some(SyncSkipReason::Disabled);
     }

@@ -882,6 +882,16 @@ impl DiskBackend for SystemBackend {
                 error
             }
         })?;
+        // The umask narrows the mode a file is created with, and `Like` asks
+        // for the other file's permissions as they are. Best effort: a share
+        // that keeps no permissions still takes the file.
+        #[cfg(unix)]
+        if let (OpenMode::CreateNew, Access::Like(_), Some(mode)) =
+            (open.mode, open.access, open.access.mode())
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = file.set_permissions(std::fs::Permissions::from_mode(mode));
+        }
         #[cfg(target_os = "linux")]
         if open.sequential {
             use std::os::fd::AsRawFd;

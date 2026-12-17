@@ -3412,7 +3412,7 @@ mod system {
         let disk = real(temp.path());
         let original = temp.path().join("invented-original.log");
         std::fs::write(&original, b"o").unwrap();
-        std::fs::set_permissions(&original, std::fs::Permissions::from_mode(0o640)).unwrap();
+        std::fs::set_permissions(&original, std::fs::Permissions::from_mode(0o664)).unwrap();
         let access = Access::like(&std::fs::metadata(&original).unwrap().permissions());
 
         let opened = temp.path().join("invented-opened.log");
@@ -3420,12 +3420,12 @@ mod system {
             .open_blocking(&opened, Open::create_new().with_access(access))
             .unwrap();
         disk.finish_blocking(&opened, file).unwrap();
-        assert_eq!(mode(&opened), 0o640);
+        assert_eq!(mode(&opened), 0o664);
 
         let written = temp.path().join("invented-written.log");
         disk.write_blocking(&written, b"w", Replace::Never, access)
             .unwrap();
-        assert_eq!(mode(&written), 0o640);
+        assert_eq!(mode(&written), 0o664);
     }
 
     #[test]
