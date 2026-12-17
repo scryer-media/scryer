@@ -53,6 +53,12 @@ import {
   type SeedingProfileField,
 } from "@/lib/utils/seeding-profiles";
 import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 type SettingsSeedingProfilesSectionProps = {
   loading: boolean;
@@ -75,13 +81,6 @@ type SettingsSeedingProfilesSectionProps = {
   startCreateProfile: () => void;
 };
 
-const SEEDING_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const SEEDING_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const SEEDING_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const SEEDING_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const SEEDING_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 const SEEDING_TABLE_HEADER_CELL_CLASS =
   "text-center font-semibold text-[var(--scry-muted3)]";
@@ -303,15 +302,13 @@ export function SettingsSeedingProfilesSection({
         </div>
       ) : null}
 
-      <section className={SEEDING_PANEL_CLASS}>
-        <div className={SEEDING_PANEL_HEADER_CLASS}>
-          <h2 className={SEEDING_PANEL_TITLE_CLASS}>
+      <section className={PANEL_CLASS}>
+        <div className={PANEL_HEADER_CLASS}>
+          <h2 className={PANEL_TITLE_CLASS}>
             {t("settings.seedingProfileDefaultTitle")}
           </h2>
         </div>
-        <div
-          className={`${SEEDING_PANEL_BODY_CLASS} grid gap-4 sm:grid-cols-2`}
-        >
+        <div className={`${PANEL_BODY_CLASS} grid gap-4 sm:grid-cols-2`}>
           <div className="space-y-1.5">
             <FieldLabel
               htmlFor="settings-seeding-profile-default"
@@ -382,23 +379,23 @@ export function SettingsSeedingProfilesSection({
         </div>
       </section>
 
-      <section className={SEEDING_PANEL_CLASS}>
-        <div className={SEEDING_PANEL_HEADER_CLASS}>
-          <h2 className={SEEDING_PANEL_TITLE_CLASS}>
+      <section className={PANEL_CLASS}>
+        <div className={PANEL_HEADER_CLASS}>
+          <h2 className={PANEL_TITLE_CLASS}>
             {t("settings.seedingProfileExisting")}
           </h2>
         </div>
         <div>
           {loading ? (
             <p
-              className={`${SEEDING_PANEL_BODY_CLASS} text-sm ${SEEDING_MUTED_TEXT_CLASS}`}
+              className={`${PANEL_BODY_CLASS} text-sm ${SEEDING_MUTED_TEXT_CLASS}`}
             >
               {t("label.loading")}
             </p>
           ) : profiles.length === 0 ? (
             <p
               id="settings-seeding-profiles-empty"
-              className={`${SEEDING_PANEL_BODY_CLASS} text-sm ${SEEDING_MUTED_TEXT_CLASS}`}
+              className={`${PANEL_BODY_CLASS} text-sm ${SEEDING_MUTED_TEXT_CLASS}`}
             >
               {t("settings.seedingProfileNone")}
             </p>
@@ -548,15 +545,15 @@ export function SettingsSeedingProfilesSection({
 
       {isEditorOpen ? (
         <>
-          <section className={SEEDING_PANEL_CLASS}>
-            <div className={SEEDING_PANEL_HEADER_CLASS}>
-              <h2 className={SEEDING_PANEL_TITLE_CLASS}>
+          <section className={PANEL_CLASS}>
+            <div className={PANEL_HEADER_CLASS}>
+              <h2 className={PANEL_TITLE_CLASS}>
                 {isEditing
                   ? t("settings.seedingProfileEdit")
                   : t("settings.seedingProfileCreate")}
               </h2>
             </div>
-            <div className={SEEDING_PANEL_BODY_CLASS}>
+            <div className={PANEL_BODY_CLASS}>
               <form
                 id="settings-seeding-profile-form"
                 onSubmit={(event) => {

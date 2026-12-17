@@ -25,6 +25,7 @@ import {
   SetupStepHeader,
 } from "./setup-chrome";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 interface SetupPluginsViewProps {
   t: (
@@ -309,7 +310,7 @@ function SetupPluginCard({
   return (
     <div
       id={selectorId("setup-plugin-card", plugin.name)}
-      className="min-w-0 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3"
+      className={`${PANEL_INSET_CLASS} min-w-0 p-3`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-start gap-2">

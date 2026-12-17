@@ -6194,6 +6194,7 @@ const ko: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "수집 임시 데이터에 대한 운영 정리는 계속 실행되며, 이 설정은 SABnzbd, NZBGet, Weaver가 보존하는 기록에는 적용되지 않습니다.",
   "settings.featuresHeader": "기능",
+  "settings.languageAndFormatTitle": "언어 및 형식",
   "settings.apiExplorerLabel": "API 탐색기 사용",
   "settings.apiExplorerHelp":
     "시스템 설정 관리 권한이 있는 사용자의 API 탐색 항목에 GraphiQL을 추가합니다. 요청은 API 키 또는 OAuth 라이브러리 권한으로 실행됩니다.",

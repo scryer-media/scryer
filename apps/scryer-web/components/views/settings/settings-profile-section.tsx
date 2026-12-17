@@ -68,6 +68,11 @@ import {
 } from "@/lib/facets/visibility";
 import { useInstanceDisabledFacets } from "@/lib/facets/use-facets";
 import type { UiSettingsFacet } from "@/lib/types/settings";
+import {
+  PANEL_CLASS,
+  PANEL_INSET_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 const TOTP_CODE_LENGTH = 6;
 
@@ -215,13 +220,9 @@ function ServerAccountUsernameSelect({
   );
 }
 
-const PROFILE_CARD_CLASS =
-  "space-y-4 rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const PROFILE_CARD_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
+const PROFILE_CARD_CLASS = `${PANEL_CLASS} space-y-4 p-5`;
 const PROFILE_MUTED_TEXT_CLASS = "text-sm text-[var(--scry-muted3)]";
-const PROFILE_ROW_CARD_CLASS =
-  "flex flex-col gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:flex-row md:items-center md:justify-between";
+const PROFILE_ROW_CARD_CLASS = `${PANEL_INSET_CLASS} flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between`;
 
 export function SettingsProfileCard({
   id,
@@ -237,7 +238,7 @@ export function SettingsProfileCard({
   return (
     <section id={id} className={PROFILE_CARD_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className={PROFILE_CARD_TITLE_CLASS}>{title}</h3>
+        <h3 className={PANEL_TITLE_CLASS}>{title}</h3>
         {action}
       </div>
       {children}
@@ -439,9 +440,7 @@ export function SettingsProfileSection({
 
       <div className={PROFILE_CARD_CLASS}>
         <div className="space-y-1">
-          <h3 className={PROFILE_CARD_TITLE_CLASS}>
-            {t("profile.appearance")}
-          </h3>
+          <h3 className={PANEL_TITLE_CLASS}>{t("profile.appearance")}</h3>
           <p className={PROFILE_MUTED_TEXT_CLASS}>
             {t("profile.appearanceDescription")}
           </p>
@@ -573,9 +572,7 @@ export function SettingsProfileSection({
       {canChangePassword ? (
         <div className={PROFILE_CARD_CLASS}>
           <div className="space-y-4">
-            <h3 className={PROFILE_CARD_TITLE_CLASS}>
-              {t("profile.changePassword")}
-            </h3>
+            <h3 className={PANEL_TITLE_CLASS}>{t("profile.changePassword")}</h3>
             <div className="grid max-w-sm gap-3">
               {requiresCurrentPassword ? (
                 <div className="space-y-1.5">
@@ -640,9 +637,7 @@ export function SettingsProfileSection({
           <div className={PROFILE_CARD_CLASS}>
             <div className="space-y-4">
               <div className="flex items-center gap-1.5">
-                <h3 className={PROFILE_CARD_TITLE_CLASS}>
-                  {t("profile.passkeys")}
-                </h3>
+                <h3 className={PANEL_TITLE_CLASS}>{t("profile.passkeys")}</h3>
                 <InfoHelp
                   ariaLabel={t("profile.passkeys")}
                   text={t("profile.passkeysDescription")}
@@ -716,7 +711,7 @@ export function SettingsProfileSection({
 
         <div className={PROFILE_CARD_CLASS}>
           <div className="flex items-center gap-1.5">
-            <h3 className={PROFILE_CARD_TITLE_CLASS}>{t("profile.totp")}</h3>
+            <h3 className={PANEL_TITLE_CLASS}>{t("profile.totp")}</h3>
             <InfoHelp
               ariaLabel={t("profile.totp")}
               text={t("profile.totpDescription")}
@@ -729,7 +724,7 @@ export function SettingsProfileSection({
               <span>{t("label.loading")}</span>
             </div>
           ) : totpStatus?.enabled ? (
-            <div className="space-y-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4">
+            <div className={`${PANEL_INSET_CLASS} space-y-3 p-4`}>
               <div className="grid gap-2 text-sm text-[var(--scry-muted3)] sm:grid-cols-3">
                 <div>
                   <span className="text-[var(--scry-ink2)]">
@@ -851,7 +846,7 @@ export function SettingsProfileSection({
               </Dialog>
             </div>
           ) : totpEnrollment ? (
-            <div className="space-y-4 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4">
+            <div className={`${PANEL_INSET_CLASS} space-y-4 p-4`}>
               <div className="flex flex-col gap-4 sm:flex-row">
                 <TotpQrCode
                   id={selectorId("settings-profile-totp-qr-code")}
@@ -924,9 +919,7 @@ export function SettingsProfileSection({
 
       <div className={PROFILE_CARD_CLASS}>
         <div className="space-y-1">
-          <h3 className={PROFILE_CARD_TITLE_CLASS}>
-            {t("uiText.connectedApps")}
-          </h3>
+          <h3 className={PANEL_TITLE_CLASS}>{t("uiText.connectedApps")}</h3>
           <p className={PROFILE_MUTED_TEXT_CLASS}>
             {t("uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou")}
           </p>
@@ -1001,7 +994,7 @@ export function SettingsProfileSection({
       <div className={PROFILE_CARD_CLASS}>
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
-            <h3 className={PROFILE_CARD_TITLE_CLASS}>
+            <h3 className={PANEL_TITLE_CLASS}>
               {t("profile.mediaServerAccounts")}
             </h3>
           </div>
@@ -1053,7 +1046,7 @@ export function SettingsProfileSection({
 
         {linkingProvider === "JELLYFIN" ? (
           <form
-            className="grid gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:max-w-xl"
+            className={`${PANEL_INSET_CLASS} grid gap-3 p-4 md:max-w-xl`}
             onSubmit={onSubmitJellyfinLink}
           >
             <div className="space-y-1.5">
@@ -1179,7 +1172,7 @@ export function SettingsProfileSection({
 
         {linkingProvider === "EMBY" ? (
           <form
-            className="grid gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:max-w-xl"
+            className={`${PANEL_INSET_CLASS} grid gap-3 p-4 md:max-w-xl`}
             onSubmit={onSubmitEmbyLink}
           >
             <div className="space-y-1.5">
@@ -1317,7 +1310,7 @@ export function SettingsProfileSection({
         {isVisibleExternalAccountProvider("PLEX") &&
         linkingProvider === "PLEX" ? (
           <form
-            className="grid gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:max-w-xl"
+            className={`${PANEL_INSET_CLASS} grid gap-3 p-4 md:max-w-xl`}
             onSubmit={onSubmitPlexLink}
           >
             <div className="space-y-1.5">

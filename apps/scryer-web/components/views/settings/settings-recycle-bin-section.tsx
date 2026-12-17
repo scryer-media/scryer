@@ -24,6 +24,12 @@ import {
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 import { buildCalendarEventHref } from "@/lib/utils/calendar-event-href";
 import type { LibraryRecord } from "@/lib/types";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
@@ -172,7 +178,6 @@ function RecycleBinLocationForm({
   return (
     <form
       id="settings-recycle-bin-location"
-      className="space-y-3 border-b border-border pb-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (parsedRetention !== null && dirty) {
@@ -461,454 +466,503 @@ export function SettingsRecycleBinSection({
       id="settings-recycle-bin-section"
       className="@container/recycle min-w-0 space-y-4"
     >
-      <div className="flex flex-col gap-3 border-b border-border pb-4 @[40rem]/recycle:flex-row @[40rem]/recycle:items-center @[40rem]/recycle:justify-between">
-        <div className="space-y-1">
-          <Label htmlFor="settings-recycle-bin-enabled-toggle">
-            {t("settings.recycleBinEnabled")}
-          </Label>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              canManageConfig
-                ? "settings.recycleBinEnabledHelp"
-                : "settings.recycleBinEnabledReadonly",
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {settingsSaving ? (
-            <LoadingMark className="h-4 w-4 text-muted-foreground" />
-          ) : null}
-          <SettingsToggleSwitch
-            id="settings-recycle-bin-enabled-toggle"
-            checked={enabled}
-            disabled={!canManageConfig || settingsSaving}
-            ariaLabel={t("settings.recycleBinEnabled")}
-            onChange={onEnabledChange}
-          />
-        </div>
-      </div>
-
-      <RecycleBinLocationForm
-        key={JSON.stringify([path, retentionDays])}
-        enabled={enabled}
-        path={path}
-        retentionDays={retentionDays}
-        effectivePaths={effectivePaths}
-        validationError={validationError}
-        canManageConfig={canManageConfig}
-        saving={settingsSaving}
-        onSave={onLocationSave}
-      />
-
-      {relocation ? (
-        <RecycleBinRelocationNotice relocation={relocation} />
-      ) : null}
-
-      {!enabled ? null : !canManageItems ? (
-        <p className="py-2 text-sm text-muted-foreground">
-          {t("settings.recycleBinNoManageableLibraries")}
-        </p>
-      ) : (
-        <>
-          <div className="flex flex-col gap-3 @[40rem]/recycle:flex-row @[40rem]/recycle:items-end @[40rem]/recycle:justify-between">
-            <div className="min-w-0 space-y-1">
-              <Label>{t("settings.recycleBinLibraryFilter")}</Label>
-              <LibraryMultiSelect
-                libraries={libraries}
-                selectedLibraryIds={selectedLibraryIds}
-                onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
-                disabled={librariesLoading || isBusy}
-                triggerId="settings-recycle-bin-library-filter-trigger"
-                allLibrariesButtonId="settings-recycle-bin-library-filter-all"
-                triggerClassName="w-full min-w-0 @[40rem]/recycle:w-72"
-              />
-            </div>
-            <Button
-              id="settings-recycle-bin-empty-all"
-              variant="outline"
-              size="sm"
-              disabled={
-                totalCount === 0 ||
-                isBusy ||
-                librariesLoading ||
-                pendingItemIds.size > 0
-              }
-              onClick={onEmptyAll}
-              className="text-[var(--scry-danger-text-soft)] hover:text-[var(--scry-danger-text)]"
+      <section className={PANEL_CLASS}>
+        <div
+          className={`${PANEL_HEADER_CLASS} flex items-center justify-between gap-4`}
+        >
+          <div className="min-w-0 space-y-1">
+            <Label
+              htmlFor="settings-recycle-bin-enabled-toggle"
+              className={PANEL_TITLE_CLASS}
             >
-              <Trash2 className="mr-2 h-4 w-4" />
-              {t("settings.recycleBinEmptyAll")}
-            </Button>
+              {t("settings.recycleBinEnabled")}
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              {t(
+                canManageConfig
+                  ? "settings.recycleBinEnabledHelp"
+                  : "settings.recycleBinEnabledReadonly",
+              )}
+            </p>
           </div>
-
-          <div className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-muted/30 p-3 @[56rem]/recycle:flex-row @[56rem]/recycle:items-center @[56rem]/recycle:justify-between">
-            <Input
-              id="settings-recycle-bin-filter"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder={t("settings.recycleBinFilterPlaceholder")}
-              aria-label={t("settings.recycleBinFilterAria")}
-              className="min-w-0 @[56rem]/recycle:max-w-md @[56rem]/recycle:flex-1"
-            />
-            {selectedItems.length > 0 ? (
-              <div className="flex min-w-0 flex-wrap items-center gap-2 @max-[40rem]/recycle:[&>button]:h-auto @max-[40rem]/recycle:[&>button]:min-h-10 @max-[40rem]/recycle:[&>button]:w-full @max-[40rem]/recycle:[&>button]:whitespace-normal">
-                <span className="text-sm text-muted-foreground @max-[40rem]/recycle:w-full">
-                  {t("settings.recycleBinSelectedCount", {
-                    count: selectedItems.length,
-                  })}
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={selectedActionableItems.length === 0 || isBusy}
-                  id="settings-recycle-bin-restore-selected"
-                  onClick={() => onRestoreItems(selectedActionableItems)}
-                >
-                  <Undo2 className="mr-2 h-4 w-4" />
-                  {t("settings.recycleBinRestoreSelected")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={selectedActionableItems.length === 0 || isBusy}
-                  id="settings-recycle-bin-delete-selected"
-                  onClick={() => onDeleteItems(selectedActionableItems)}
-                  className="text-[var(--scry-danger-text-soft)] hover:text-[var(--scry-danger-text)]"
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  {t("settings.recycleBinDeleteSelected")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={selectedItems.length === 0 || isBusy}
-                  id="settings-recycle-bin-clear-selection"
-                  onClick={() => onSelectedItemIdsChange([])}
-                >
-                  {t("settings.recycleBinClearSelection")}
-                </Button>
-              </div>
+          <div className="flex items-center gap-2">
+            {settingsSaving ? (
+              <LoadingMark className="h-4 w-4 text-muted-foreground" />
             ) : null}
+            <SettingsToggleSwitch
+              id="settings-recycle-bin-enabled-toggle"
+              checked={enabled}
+              disabled={!canManageConfig || settingsSaving}
+              ariaLabel={t("settings.recycleBinEnabled")}
+              onChange={onEnabledChange}
+            />
           </div>
+        </div>
 
-          <p className="text-sm text-muted-foreground">
-            {t("settings.recycleBinSection")}
-          </p>
+        <div className={`${PANEL_BODY_CLASS} space-y-4`}>
+          <RecycleBinLocationForm
+            key={JSON.stringify([path, retentionDays])}
+            enabled={enabled}
+            path={path}
+            retentionDays={retentionDays}
+            effectivePaths={effectivePaths}
+            validationError={validationError}
+            canManageConfig={canManageConfig}
+            saving={settingsSaving}
+            onSave={onLocationSave}
+          />
 
-          {loading || librariesLoading ? (
-            <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-              <LoadingMark className="h-4 w-4" />
-              {t("label.loading")}
-            </div>
-          ) : items.length === 0 ? (
-            <p className="py-4 text-sm text-muted-foreground">
-              {t("settings.recycleBinEmpty")}
-            </p>
-          ) : groups.length === 0 ? (
-            <p className="py-4 text-sm text-muted-foreground">
-              {t("settings.recycleBinNoFilterMatches")}
-            </p>
-          ) : (
-            <Table
-              aria-label={t("settings.recycleBinSection")}
-              wrapperClassName="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
-              className="@max-[72rem]/recycle:block"
-            >
-              <TableHeader className="@max-[72rem]/recycle:block">
-                <TableRow className="@max-[72rem]/recycle:grid @max-[72rem]/recycle:grid-cols-[3rem_minmax(0,1fr)]">
-                  <TableCheckboxHead className="@max-[72rem]/recycle:flex @max-[72rem]/recycle:h-auto @max-[72rem]/recycle:min-h-11 @max-[72rem]/recycle:items-center @max-[72rem]/recycle:justify-center">
-                    <Checkbox
-                      id="settings-recycle-bin-select-all"
-                      size="table"
-                      className="@max-[72rem]/recycle:size-6"
-                      checked={selectAllState}
-                      disabled={visibleSelectableItems.length === 0 || isBusy}
-                      aria-label={t("settings.recycleBinSelectAllFiltered")}
-                      onCheckedChange={(checked) =>
-                        toggleItems(visibleSelectableItems, checked === true)
-                      }
+          {relocation ? (
+            <RecycleBinRelocationNotice relocation={relocation} />
+          ) : null}
+        </div>
+      </section>
+
+      {!enabled ? null : (
+        <section className={PANEL_CLASS}>
+          <div className={PANEL_HEADER_CLASS}>
+            <h2 className={PANEL_TITLE_CLASS}>
+              {t("settings.recycleBinSection")}
+            </h2>
+          </div>
+          <div className={`${PANEL_BODY_CLASS} space-y-4`}>
+            {!canManageItems ? (
+              <p className="text-sm text-muted-foreground">
+                {t("settings.recycleBinNoManageableLibraries")}
+              </p>
+            ) : (
+              <>
+                <div className="flex flex-col gap-3 @[40rem]/recycle:flex-row @[40rem]/recycle:items-end @[40rem]/recycle:justify-between">
+                  <div className="min-w-0 space-y-1">
+                    <Label>{t("settings.recycleBinLibraryFilter")}</Label>
+                    <LibraryMultiSelect
+                      libraries={libraries}
+                      selectedLibraryIds={selectedLibraryIds}
+                      onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
+                      disabled={librariesLoading || isBusy}
+                      triggerId="settings-recycle-bin-library-filter-trigger"
+                      allLibrariesButtonId="settings-recycle-bin-library-filter-all"
+                      triggerClassName="w-full min-w-0 @[40rem]/recycle:w-72"
                     />
-                  </TableCheckboxHead>
-                  <TableHead className="@max-[72rem]/recycle:flex @max-[72rem]/recycle:h-auto @max-[72rem]/recycle:min-h-11 @max-[72rem]/recycle:items-center @max-[72rem]/recycle:py-2">
-                    <span className="@max-[72rem]/recycle:hidden">
-                      {t("label.name")}
-                    </span>
-                    <Label
-                      htmlFor="settings-recycle-bin-select-all"
-                      className="hidden cursor-pointer @max-[72rem]/recycle:block"
-                    >
-                      {t("settings.recycleBinSelectAllFiltered")}
-                    </Label>
-                  </TableHead>
-                  <TableHead className="@max-[72rem]/recycle:hidden">
-                    {t("nav.library")}
-                  </TableHead>
-                  <TableHead className="@max-[72rem]/recycle:hidden">
-                    {t("settings.recycleBinReason")}
-                  </TableHead>
-                  <TableHead className="@max-[72rem]/recycle:hidden">
-                    {t("settings.recycleBinSize")}
-                  </TableHead>
-                  <TableHead className="@max-[72rem]/recycle:hidden">
-                    {t("settings.recycleBinRecycled")}
-                  </TableHead>
-                  <TableHead className="@max-[72rem]/recycle:hidden">
-                    {t("settings.recycleBinScheduledDeletion")}
-                  </TableHead>
-                  <TableHead className="text-right @max-[72rem]/recycle:hidden">
-                    {t("label.actions")}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody className="@max-[72rem]/recycle:block">
-                {groups.flatMap((group) => {
-                  const groupSelectableItems = group.items.filter(
-                    (item) => !pendingItemIds.has(item.id),
-                  );
-                  const groupSelectedCount = groupSelectableItems.filter(
-                    (item) => selectedItemIds.has(item.id),
-                  ).length;
-                  const groupChecked =
-                    groupSelectedCount === 0
-                      ? false
-                      : groupSelectedCount === groupSelectableItems.length
-                        ? true
-                        : "indeterminate";
-                  return [
-                    <TableRow
-                      key={`${group.id}:heading`}
-                      className="bg-muted/40 hover:bg-muted/40 @max-[72rem]/recycle:grid @max-[72rem]/recycle:grid-cols-[3rem_minmax(0,1fr)] @max-[72rem]/recycle:items-center"
-                    >
-                      <TableCheckboxCell>
-                        <Checkbox
-                          id={selectorId(
-                            "settings-recycle-bin-group",
-                            group.id,
-                          )}
-                          size="table"
-                          checked={groupChecked}
-                          className="@max-[72rem]/recycle:size-6"
-                          disabled={groupSelectableItems.length === 0 || isBusy}
-                          aria-label={t("settings.recycleBinSelectTitle", {
-                            title: group.titleName,
-                          })}
-                          onCheckedChange={(checked) =>
-                            toggleItems(groupSelectableItems, checked === true)
-                          }
-                        />
-                      </TableCheckboxCell>
-                      <TableCell colSpan={7} className="min-w-0">
-                        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                          <span className="font-medium [overflow-wrap:anywhere]">
-                            {group.titleName}
-                          </span>
-                          <span className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                            {group.libraryName} ·{" "}
-                            {t(
-                              group.items.length === 1
-                                ? "settings.recycleBinFileCountOne"
-                                : "settings.recycleBinFileCountOther",
-                              { count: group.items.length },
+                  </div>
+                  <Button
+                    id="settings-recycle-bin-empty-all"
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      totalCount === 0 ||
+                      isBusy ||
+                      librariesLoading ||
+                      pendingItemIds.size > 0
+                    }
+                    onClick={onEmptyAll}
+                    className="text-[var(--scry-danger-text-soft)] hover:text-[var(--scry-danger-text)]"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    {t("settings.recycleBinEmptyAll")}
+                  </Button>
+                </div>
+
+                <div className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-muted/30 p-3 @[56rem]/recycle:flex-row @[56rem]/recycle:items-center @[56rem]/recycle:justify-between">
+                  <Input
+                    id="settings-recycle-bin-filter"
+                    value={filter}
+                    onChange={(event) => setFilter(event.target.value)}
+                    placeholder={t("settings.recycleBinFilterPlaceholder")}
+                    aria-label={t("settings.recycleBinFilterAria")}
+                    className="min-w-0 @[56rem]/recycle:max-w-md @[56rem]/recycle:flex-1"
+                  />
+                  {selectedItems.length > 0 ? (
+                    <div className="flex min-w-0 flex-wrap items-center gap-2 @max-[40rem]/recycle:[&>button]:h-auto @max-[40rem]/recycle:[&>button]:min-h-10 @max-[40rem]/recycle:[&>button]:w-full @max-[40rem]/recycle:[&>button]:whitespace-normal">
+                      <span className="text-sm text-muted-foreground @max-[40rem]/recycle:w-full">
+                        {t("settings.recycleBinSelectedCount", {
+                          count: selectedItems.length,
+                        })}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={
+                          selectedActionableItems.length === 0 || isBusy
+                        }
+                        id="settings-recycle-bin-restore-selected"
+                        onClick={() => onRestoreItems(selectedActionableItems)}
+                      >
+                        <Undo2 className="mr-2 h-4 w-4" />
+                        {t("settings.recycleBinRestoreSelected")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={
+                          selectedActionableItems.length === 0 || isBusy
+                        }
+                        id="settings-recycle-bin-delete-selected"
+                        onClick={() => onDeleteItems(selectedActionableItems)}
+                        className="text-[var(--scry-danger-text-soft)] hover:text-[var(--scry-danger-text)]"
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        {t("settings.recycleBinDeleteSelected")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={selectedItems.length === 0 || isBusy}
+                        id="settings-recycle-bin-clear-selection"
+                        onClick={() => onSelectedItemIdsChange([])}
+                      >
+                        {t("settings.recycleBinClearSelection")}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+
+                {loading || librariesLoading ? (
+                  <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+                    <LoadingMark className="h-4 w-4" />
+                    {t("label.loading")}
+                  </div>
+                ) : items.length === 0 ? (
+                  <p className="py-4 text-sm text-muted-foreground">
+                    {t("settings.recycleBinEmpty")}
+                  </p>
+                ) : groups.length === 0 ? (
+                  <p className="py-4 text-sm text-muted-foreground">
+                    {t("settings.recycleBinNoFilterMatches")}
+                  </p>
+                ) : (
+                  <Table
+                    aria-label={t("settings.recycleBinSection")}
+                    wrapperClassName="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
+                    className="@max-[72rem]/recycle:block"
+                  >
+                    <TableHeader className="@max-[72rem]/recycle:block">
+                      <TableRow className="@max-[72rem]/recycle:grid @max-[72rem]/recycle:grid-cols-[3rem_minmax(0,1fr)]">
+                        <TableCheckboxHead className="@max-[72rem]/recycle:flex @max-[72rem]/recycle:h-auto @max-[72rem]/recycle:min-h-11 @max-[72rem]/recycle:items-center @max-[72rem]/recycle:justify-center">
+                          <Checkbox
+                            id="settings-recycle-bin-select-all"
+                            size="table"
+                            className="@max-[72rem]/recycle:size-6"
+                            checked={selectAllState}
+                            disabled={
+                              visibleSelectableItems.length === 0 || isBusy
+                            }
+                            aria-label={t(
+                              "settings.recycleBinSelectAllFiltered",
                             )}
+                            onCheckedChange={(checked) =>
+                              toggleItems(
+                                visibleSelectableItems,
+                                checked === true,
+                              )
+                            }
+                          />
+                        </TableCheckboxHead>
+                        <TableHead className="@max-[72rem]/recycle:flex @max-[72rem]/recycle:h-auto @max-[72rem]/recycle:min-h-11 @max-[72rem]/recycle:items-center @max-[72rem]/recycle:py-2">
+                          <span className="@max-[72rem]/recycle:hidden">
+                            {t("label.name")}
                           </span>
-                        </div>
-                      </TableCell>
-                    </TableRow>,
-                    ...group.items.map((item) => {
-                      const isHistoryExpanded = historyItemId === item.id;
-                      const itemHref = buildCalendarEventHref({
-                        id: item.episodeId ?? "",
-                        titleId: item.titleId ?? "",
-                        titleFacet: item.titleFacet ?? "",
-                      });
-                      const rowBusy =
-                        pendingItemIds.has(item.id) ||
-                        mutatingId === "__empty__";
-                      return (
-                        <Fragment key={item.id}>
-                          <TableRow
-                            id={selectorId("settings-recycle-bin-row", item.id)}
-                            data-ui="settings-table-row"
-                            className="scroll-mt-24 cursor-pointer @max-[72rem]/recycle:relative @max-[72rem]/recycle:grid @max-[72rem]/recycle:grid-cols-2 @max-[72rem]/recycle:gap-x-4 @max-[72rem]/recycle:gap-y-3 @max-[72rem]/recycle:p-3 @[40rem]/recycle:grid-cols-3 @max-[72rem]/recycle:[&>td]:min-w-0 @max-[72rem]/recycle:[&>td]:p-0 @max-[72rem]/recycle:[&>td]:[overflow-wrap:anywhere]"
-                            onClick={(event) => {
-                              if (
-                                event.target instanceof Element &&
-                                event.target.closest(
-                                  "button, a, input, select, textarea, [role='button'], [role='checkbox']",
-                                )
-                              ) {
-                                return;
-                              }
-                              toggleHistory(item.id);
-                            }}
+                          <Label
+                            htmlFor="settings-recycle-bin-select-all"
+                            className="hidden cursor-pointer @max-[72rem]/recycle:block"
                           >
-                            <TableCheckboxCell className="@max-[72rem]/recycle:absolute @max-[72rem]/recycle:left-3 @max-[72rem]/recycle:top-3 @max-[72rem]/recycle:w-6">
+                            {t("settings.recycleBinSelectAllFiltered")}
+                          </Label>
+                        </TableHead>
+                        <TableHead className="@max-[72rem]/recycle:hidden">
+                          {t("nav.library")}
+                        </TableHead>
+                        <TableHead className="@max-[72rem]/recycle:hidden">
+                          {t("settings.recycleBinReason")}
+                        </TableHead>
+                        <TableHead className="@max-[72rem]/recycle:hidden">
+                          {t("settings.recycleBinSize")}
+                        </TableHead>
+                        <TableHead className="@max-[72rem]/recycle:hidden">
+                          {t("settings.recycleBinRecycled")}
+                        </TableHead>
+                        <TableHead className="@max-[72rem]/recycle:hidden">
+                          {t("settings.recycleBinScheduledDeletion")}
+                        </TableHead>
+                        <TableHead className="text-right @max-[72rem]/recycle:hidden">
+                          {t("label.actions")}
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody className="@max-[72rem]/recycle:block">
+                      {groups.flatMap((group) => {
+                        const groupSelectableItems = group.items.filter(
+                          (item) => !pendingItemIds.has(item.id),
+                        );
+                        const groupSelectedCount = groupSelectableItems.filter(
+                          (item) => selectedItemIds.has(item.id),
+                        ).length;
+                        const groupChecked =
+                          groupSelectedCount === 0
+                            ? false
+                            : groupSelectedCount === groupSelectableItems.length
+                              ? true
+                              : "indeterminate";
+                        return [
+                          <TableRow
+                            key={`${group.id}:heading`}
+                            className="bg-muted/40 hover:bg-muted/40 @max-[72rem]/recycle:grid @max-[72rem]/recycle:grid-cols-[3rem_minmax(0,1fr)] @max-[72rem]/recycle:items-center"
+                          >
+                            <TableCheckboxCell>
                               <Checkbox
                                 id={selectorId(
-                                  "settings-recycle-bin-select",
-                                  item.id,
+                                  "settings-recycle-bin-group",
+                                  group.id,
                                 )}
                                 size="table"
-                                checked={selectedItemIds.has(item.id)}
+                                checked={groupChecked}
                                 className="@max-[72rem]/recycle:size-6"
-                                disabled={rowBusy || isBusy}
-                                aria-label={t("settings.recycleBinSelectFile", {
-                                  name: item.fileName,
-                                })}
+                                disabled={
+                                  groupSelectableItems.length === 0 || isBusy
+                                }
+                                aria-label={t(
+                                  "settings.recycleBinSelectTitle",
+                                  {
+                                    title: group.titleName,
+                                  },
+                                )}
                                 onCheckedChange={(checked) =>
-                                  toggleItem(item, checked === true)
+                                  toggleItems(
+                                    groupSelectableItems,
+                                    checked === true,
+                                  )
                                 }
                               />
                             </TableCheckboxCell>
-                            <TableCell className="w-full min-w-64 max-w-0 @max-[72rem]/recycle:col-span-full @max-[72rem]/recycle:w-auto @max-[72rem]/recycle:min-w-0 @max-[72rem]/recycle:max-w-none @max-[72rem]/recycle:pl-8!">
-                              <div className="flex items-center gap-3 @max-[72rem]/recycle:items-start">
-                                <TableDisclosureButton
+                            <TableCell colSpan={7} className="min-w-0">
+                              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                                <span className="font-medium [overflow-wrap:anywhere]">
+                                  {group.titleName}
+                                </span>
+                                <span className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                                  {group.libraryName} ·{" "}
+                                  {t(
+                                    group.items.length === 1
+                                      ? "settings.recycleBinFileCountOne"
+                                      : "settings.recycleBinFileCountOther",
+                                    { count: group.items.length },
+                                  )}
+                                </span>
+                              </div>
+                            </TableCell>
+                          </TableRow>,
+                          ...group.items.map((item) => {
+                            const isHistoryExpanded = historyItemId === item.id;
+                            const itemHref = buildCalendarEventHref({
+                              id: item.episodeId ?? "",
+                              titleId: item.titleId ?? "",
+                              titleFacet: item.titleFacet ?? "",
+                            });
+                            const rowBusy =
+                              pendingItemIds.has(item.id) ||
+                              mutatingId === "__empty__";
+                            return (
+                              <Fragment key={item.id}>
+                                <TableRow
                                   id={selectorId(
-                                    "settings-recycle-bin-history",
+                                    "settings-recycle-bin-row",
                                     item.id,
                                   )}
-                                  className="@max-[72rem]/recycle:h-11 @max-[72rem]/recycle:w-11"
-                                  aria-label={t(
-                                    "settings.recycleBinHistoryFor",
-                                    {
-                                      name: item.fileName,
-                                    },
-                                  )}
-                                  expanded={isHistoryExpanded}
-                                  aria-controls={selectorId(
-                                    "settings-recycle-bin-history-detail",
-                                    item.id,
-                                  )}
-                                  onClick={() => toggleHistory(item.id)}
-                                />
-                                <div className="min-w-0">
-                                  {itemHref ? (
-                                    <Link
+                                  data-ui="settings-table-row"
+                                  className="scroll-mt-24 cursor-pointer @max-[72rem]/recycle:relative @max-[72rem]/recycle:grid @max-[72rem]/recycle:grid-cols-2 @max-[72rem]/recycle:gap-x-4 @max-[72rem]/recycle:gap-y-3 @max-[72rem]/recycle:p-3 @[40rem]/recycle:grid-cols-3 @max-[72rem]/recycle:[&>td]:min-w-0 @max-[72rem]/recycle:[&>td]:p-0 @max-[72rem]/recycle:[&>td]:[overflow-wrap:anywhere]"
+                                  onClick={(event) => {
+                                    if (
+                                      event.target instanceof Element &&
+                                      event.target.closest(
+                                        "button, a, input, select, textarea, [role='button'], [role='checkbox']",
+                                      )
+                                    ) {
+                                      return;
+                                    }
+                                    toggleHistory(item.id);
+                                  }}
+                                >
+                                  <TableCheckboxCell className="@max-[72rem]/recycle:absolute @max-[72rem]/recycle:left-3 @max-[72rem]/recycle:top-3 @max-[72rem]/recycle:w-6">
+                                    <Checkbox
                                       id={selectorId(
-                                        "settings-recycle-bin-item-link",
+                                        "settings-recycle-bin-select",
                                         item.id,
                                       )}
-                                      to={itemHref}
-                                      className="block truncate font-medium text-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @max-[72rem]/recycle:whitespace-normal"
-                                      title={item.fileName}
-                                    >
-                                      {item.fileName}
-                                    </Link>
-                                  ) : (
-                                    <div
-                                      className="truncate font-medium @max-[72rem]/recycle:whitespace-normal"
-                                      title={item.fileName}
-                                    >
-                                      {item.fileName}
+                                      size="table"
+                                      checked={selectedItemIds.has(item.id)}
+                                      className="@max-[72rem]/recycle:size-6"
+                                      disabled={rowBusy || isBusy}
+                                      aria-label={t(
+                                        "settings.recycleBinSelectFile",
+                                        {
+                                          name: item.fileName,
+                                        },
+                                      )}
+                                      onCheckedChange={(checked) =>
+                                        toggleItem(item, checked === true)
+                                      }
+                                    />
+                                  </TableCheckboxCell>
+                                  <TableCell className="w-full min-w-64 max-w-0 @max-[72rem]/recycle:col-span-full @max-[72rem]/recycle:w-auto @max-[72rem]/recycle:min-w-0 @max-[72rem]/recycle:max-w-none @max-[72rem]/recycle:pl-8!">
+                                    <div className="flex items-center gap-3 @max-[72rem]/recycle:items-start">
+                                      <TableDisclosureButton
+                                        id={selectorId(
+                                          "settings-recycle-bin-history",
+                                          item.id,
+                                        )}
+                                        className="@max-[72rem]/recycle:h-11 @max-[72rem]/recycle:w-11"
+                                        aria-label={t(
+                                          "settings.recycleBinHistoryFor",
+                                          {
+                                            name: item.fileName,
+                                          },
+                                        )}
+                                        expanded={isHistoryExpanded}
+                                        aria-controls={selectorId(
+                                          "settings-recycle-bin-history-detail",
+                                          item.id,
+                                        )}
+                                        onClick={() => toggleHistory(item.id)}
+                                      />
+                                      <div className="min-w-0">
+                                        {itemHref ? (
+                                          <Link
+                                            id={selectorId(
+                                              "settings-recycle-bin-item-link",
+                                              item.id,
+                                            )}
+                                            to={itemHref}
+                                            className="block truncate font-medium text-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @max-[72rem]/recycle:whitespace-normal"
+                                            title={item.fileName}
+                                          >
+                                            {item.fileName}
+                                          </Link>
+                                        ) : (
+                                          <div
+                                            className="truncate font-medium @max-[72rem]/recycle:whitespace-normal"
+                                            title={item.fileName}
+                                          >
+                                            {item.fileName}
+                                          </div>
+                                        )}
+                                        <div
+                                          className="truncate font-[family-name:var(--font-code)] text-xs text-muted-foreground @max-[72rem]/recycle:whitespace-normal"
+                                          title={item.originalPath}
+                                        >
+                                          {item.originalPath}
+                                        </div>
+                                      </div>
                                     </div>
-                                  )}
-                                  <div
-                                    className="truncate font-[family-name:var(--font-code)] text-xs text-muted-foreground @max-[72rem]/recycle:whitespace-normal"
-                                    title={item.originalPath}
+                                  </TableCell>
+                                  <TableCell className="text-sm text-muted-foreground">
+                                    <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
+                                      {t("nav.library")}
+                                    </span>
+                                    <span className="block w-28 [overflow-wrap:anywhere] @max-[72rem]/recycle:w-auto">
+                                      {item.libraryName}
+                                    </span>
+                                  </TableCell>
+                                  <TableCell>
+                                    <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
+                                      {t("settings.recycleBinReason")}
+                                    </span>
+                                    <ReasonBadge reason={item.reason} />
+                                  </TableCell>
+                                  <TableCell className="whitespace-nowrap font-[family-name:var(--font-code)] text-sm text-muted-foreground @max-[72rem]/recycle:whitespace-normal">
+                                    <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
+                                      {t("settings.recycleBinSize")}
+                                    </span>
+                                    {formatSize(item.sizeBytes)}
+                                  </TableCell>
+                                  <TableCell className="text-sm text-muted-foreground whitespace-nowrap @max-[72rem]/recycle:whitespace-normal">
+                                    <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
+                                      {t("settings.recycleBinRecycled")}
+                                    </span>
+                                    <time dateTime={item.recycledAt}>
+                                      {formatDate(
+                                        item.recycledAt,
+                                        dateTimeFormat,
+                                      )}
+                                    </time>
+                                  </TableCell>
+                                  <TableCell className="text-sm text-muted-foreground whitespace-nowrap @max-[72rem]/recycle:whitespace-normal">
+                                    <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
+                                      {t(
+                                        "settings.recycleBinScheduledDeletion",
+                                      )}
+                                    </span>
+                                    <time dateTime={item.scheduledDeletionAt}>
+                                      {formatDate(
+                                        item.scheduledDeletionAt,
+                                        dateTimeFormat,
+                                      )}
+                                    </time>
+                                  </TableCell>
+                                  <TableCell className="text-right @max-[72rem]/recycle:self-end">
+                                    <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
+                                      {t("label.actions")}
+                                    </span>
+                                    <div className="flex items-center justify-end gap-1">
+                                      <IconButton
+                                        id={selectorId(
+                                          "settings-recycle-bin-restore",
+                                          item.id,
+                                        )}
+                                        label={t("settings.recycleBinRestore")}
+                                        className="@max-[72rem]/recycle:h-11 @max-[72rem]/recycle:w-11"
+                                        tone="enabled"
+                                        disabled={rowBusy || isBusy}
+                                        onClick={() => onRestoreItems([item])}
+                                      >
+                                        <Undo2 className="h-4 w-4" />
+                                      </IconButton>
+                                      <IconButton
+                                        id={selectorId(
+                                          "settings-recycle-bin-delete",
+                                          item.id,
+                                        )}
+                                        label={t("settings.recycleBinDelete")}
+                                        className="@max-[72rem]/recycle:h-11 @max-[72rem]/recycle:w-11"
+                                        tone="delete"
+                                        disabled={rowBusy || isBusy}
+                                        onClick={() => onDeleteItems([item])}
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </IconButton>
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                                {isHistoryExpanded ? (
+                                  <TableRow
+                                    id={selectorId(
+                                      "settings-recycle-bin-history-detail",
+                                      item.id,
+                                    )}
+                                    className="@max-[72rem]/recycle:block"
                                   >
-                                    {item.originalPath}
-                                  </div>
-                                </div>
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-sm text-muted-foreground">
-                              <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
-                                {t("nav.library")}
-                              </span>
-                              <span className="block w-28 [overflow-wrap:anywhere] @max-[72rem]/recycle:w-auto">
-                                {item.libraryName}
-                              </span>
-                            </TableCell>
-                            <TableCell>
-                              <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
-                                {t("settings.recycleBinReason")}
-                              </span>
-                              <ReasonBadge reason={item.reason} />
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap font-[family-name:var(--font-code)] text-sm text-muted-foreground @max-[72rem]/recycle:whitespace-normal">
-                              <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
-                                {t("settings.recycleBinSize")}
-                              </span>
-                              {formatSize(item.sizeBytes)}
-                            </TableCell>
-                            <TableCell className="text-sm text-muted-foreground whitespace-nowrap @max-[72rem]/recycle:whitespace-normal">
-                              <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
-                                {t("settings.recycleBinRecycled")}
-                              </span>
-                              <time dateTime={item.recycledAt}>
-                                {formatDate(item.recycledAt, dateTimeFormat)}
-                              </time>
-                            </TableCell>
-                            <TableCell className="text-sm text-muted-foreground whitespace-nowrap @max-[72rem]/recycle:whitespace-normal">
-                              <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
-                                {t("settings.recycleBinScheduledDeletion")}
-                              </span>
-                              <time dateTime={item.scheduledDeletionAt}>
-                                {formatDate(
-                                  item.scheduledDeletionAt,
-                                  dateTimeFormat,
-                                )}
-                              </time>
-                            </TableCell>
-                            <TableCell className="text-right @max-[72rem]/recycle:self-end">
-                              <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
-                                {t("label.actions")}
-                              </span>
-                              <div className="flex items-center justify-end gap-1">
-                                <IconButton
-                                  id={selectorId(
-                                    "settings-recycle-bin-restore",
-                                    item.id,
-                                  )}
-                                  label={t("settings.recycleBinRestore")}
-                                  className="@max-[72rem]/recycle:h-11 @max-[72rem]/recycle:w-11"
-                                  tone="enabled"
-                                  disabled={rowBusy || isBusy}
-                                  onClick={() => onRestoreItems([item])}
-                                >
-                                  <Undo2 className="h-4 w-4" />
-                                </IconButton>
-                                <IconButton
-                                  id={selectorId(
-                                    "settings-recycle-bin-delete",
-                                    item.id,
-                                  )}
-                                  label={t("settings.recycleBinDelete")}
-                                  className="@max-[72rem]/recycle:h-11 @max-[72rem]/recycle:w-11"
-                                  tone="delete"
-                                  disabled={rowBusy || isBusy}
-                                  onClick={() => onDeleteItems([item])}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </IconButton>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                          {isHistoryExpanded ? (
-                            <TableRow
-                              id={selectorId(
-                                "settings-recycle-bin-history-detail",
-                                item.id,
-                              )}
-                              className="@max-[72rem]/recycle:block"
-                            >
-                              <TableCell
-                                colSpan={8}
-                                className="max-w-0 bg-muted/20 p-0 @max-[72rem]/recycle:block @max-[72rem]/recycle:w-full @max-[72rem]/recycle:max-w-none"
-                              >
-                                <RecycleBinHistory key={item.id} id={item.id} />
-                              </TableCell>
-                            </TableRow>
-                          ) : null}
-                        </Fragment>
-                      );
-                    }),
-                  ];
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </>
+                                    <TableCell
+                                      colSpan={8}
+                                      className="max-w-0 bg-muted/20 p-0 @max-[72rem]/recycle:block @max-[72rem]/recycle:w-full @max-[72rem]/recycle:max-w-none"
+                                    >
+                                      <RecycleBinHistory
+                                        key={item.id}
+                                        id={item.id}
+                                      />
+                                    </TableCell>
+                                  </TableRow>
+                                ) : null}
+                              </Fragment>
+                            );
+                          }),
+                        ];
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </>
+            )}
+          </div>
+        </section>
       )}
     </div>
   );

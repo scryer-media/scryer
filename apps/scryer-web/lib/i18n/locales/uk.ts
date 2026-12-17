@@ -6486,6 +6486,7 @@ const uk: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Робоче очищення тимчасових даних отримання все одно виконується, і цей параметр не керує історією, яку зберігають SABnzbd, NZBGet чи Weaver.",
   "settings.featuresHeader": "Функції",
+  "settings.languageAndFormatTitle": "Мова та формат",
   "settings.apiExplorerLabel": "Увімкнути оглядач API",
   "settings.apiExplorerHelp":
     "Додає GraphiQL до пункту навігації API для користувачів із дозволом «Керування системними налаштуваннями». Запити виконуються з дозволами бібліотеки ключа API або OAuth.",

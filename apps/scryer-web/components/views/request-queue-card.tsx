@@ -9,6 +9,7 @@ import {
   selectBackdropVariantUrl,
   selectPosterVariantUrl,
 } from "@/lib/utils/poster-images";
+import { PANEL_CLASS } from "@/lib/utils/panel-styles";
 
 type QueueCardProps = ComponentPropsWithoutRef<"article"> & {
   title: string;
@@ -29,10 +30,7 @@ export function RequestQueueCard({
     selectBackdropVariantUrl(background, "w1280") ?? posterUrl;
 
   return (
-    <article
-      {...article}
-      className="relative overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]"
-    >
+    <article {...article} className={`${PANEL_CLASS} relative`}>
       {backgroundArtUrl ? (
         <div
           aria-hidden="true"

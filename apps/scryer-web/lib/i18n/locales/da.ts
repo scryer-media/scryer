@@ -6458,6 +6458,7 @@ const da: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Driftsoprydning af anskaffelsens midlertidige data kører stadig, og dette styrer ikke historik, der opbevares af SABnzbd, NZBGet eller Weaver.",
   "settings.featuresHeader": "Funktioner",
+  "settings.languageAndFormatTitle": "Sprog og format",
   "settings.apiExplorerLabel": "Aktivér API-stifinder",
   "settings.apiExplorerHelp":
     "Tilføjer GraphiQL til navigationspunktet API for brugere med »Administrer systemindstillinger«. Anmodninger kører med API-nøglens eller OAuth-bibliotekstilladelserne.",

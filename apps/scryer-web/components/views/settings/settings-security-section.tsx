@@ -12,15 +12,13 @@ import { Label } from "@/components/ui/label";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { SecuritySettings } from "@/lib/types/settings";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_INSET_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
-const SECURITY_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const SECURITY_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const SECURITY_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const SECURITY_INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 const SECURITY_INSET_HEADER_CLASS =
   "-mx-4 -mt-4 mb-4 border-b border-[var(--scry-line2)] px-4 py-3";
 const SECURITY_INSET_TITLE_CLASS =
@@ -127,11 +125,11 @@ export function SettingsSecuritySection({
   return (
     <>
       <div id="settings-security-section" className="space-y-4 text-sm">
-        <div className={SECURITY_PANEL_CLASS}>
-          <div className={SECURITY_PANEL_HEADER_CLASS}>
+        <div className={PANEL_CLASS}>
+          <div className={PANEL_HEADER_CLASS}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
-                <h3 className={SECURITY_PANEL_TITLE_CLASS}>
+                <h3 className={PANEL_TITLE_CLASS}>
                   {t("settings.securityLoginSettings")}
                 </h3>
               </div>
@@ -152,7 +150,7 @@ export function SettingsSecuritySection({
             </div>
           </div>
           <div className="grid gap-4 p-4 lg:grid-cols-2">
-            <section className={`${SECURITY_INSET_CLASS} p-4 lg:col-span-2`}>
+            <section className={`${PANEL_INSET_CLASS} p-4 lg:col-span-2`}>
               <div className={SECURITY_INSET_HEADER_CLASS}>
                 <h4 className={SECURITY_INSET_TITLE_CLASS}>
                   {t("settings.securityAccessControl")}
@@ -307,7 +305,7 @@ export function SettingsSecuritySection({
 
             <section
               id="security-local-trust"
-              className={`${SECURITY_INSET_CLASS} p-4 lg:col-span-2`}
+              className={`${PANEL_INSET_CLASS} p-4 lg:col-span-2`}
             >
               <div className={SECURITY_INSET_HEADER_CLASS}>
                 <h4 className={SECURITY_INSET_TITLE_CLASS}>
@@ -370,7 +368,7 @@ export function SettingsSecuritySection({
               </div>
             </section>
 
-            <section className={`${SECURITY_INSET_CLASS} p-4 lg:col-span-2`}>
+            <section className={`${PANEL_INSET_CLASS} p-4 lg:col-span-2`}>
               <div className={SECURITY_INSET_HEADER_CLASS}>
                 <h4 className={SECURITY_INSET_TITLE_CLASS}>
                   {t("uiText.multiFactorAuthentication")}
@@ -464,7 +462,7 @@ export function SettingsSecuritySection({
               ) : null}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className={`${SECURITY_INSET_CLASS} p-3`}>
+              <div className={`${PANEL_INSET_CLASS} p-3`}>
                 <div className="text-xs uppercase tracking-wide text-[var(--scry-muted3)]">
                   {t("settings.securitySavedPreference")}
                 </div>
@@ -474,7 +472,7 @@ export function SettingsSecuritySection({
                     : t("settings.securityModeDisabled")}
                 </div>
               </div>
-              <div className={`${SECURITY_INSET_CLASS} p-3`}>
+              <div className={`${PANEL_INSET_CLASS} p-3`}>
                 <div className="text-xs uppercase tracking-wide text-[var(--scry-muted3)]">
                   {t("settings.securityEffectiveMode")}
                 </div>

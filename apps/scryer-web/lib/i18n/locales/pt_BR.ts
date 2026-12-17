@@ -6355,6 +6355,7 @@ const pt_BR: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "A limpeza operacional dos dados temporários de aquisição continua sendo executada, e isso não controla o histórico mantido por SABnzbd, NZBGet ou Weaver.",
   "settings.featuresHeader": "Recursos",
+  "settings.languageAndFormatTitle": "Idioma e formato",
   "settings.apiExplorerLabel": "Ativar o explorador de API",
   "settings.apiExplorerHelp":
     "Adiciona o GraphiQL ao item de navegação da API para usuários com Gerenciar configurações do sistema. As solicitações são executadas com as permissões de biblioteca da chave de API ou do OAuth.",

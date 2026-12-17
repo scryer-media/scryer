@@ -6610,6 +6610,7 @@ const el: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Ο λειτουργικός καθαρισμός των προσωρινών δεδομένων απόκτησης εξακολουθεί να εκτελείται, και αυτό δεν ελέγχει το ιστορικό που διατηρούν το SABnzbd, το NZBGet ή το Weaver.",
   "settings.featuresHeader": "Λειτουργίες",
+  "settings.languageAndFormatTitle": "Γλώσσα και μορφή",
   "settings.apiExplorerLabel": "Ενεργοποίηση εξερευνητή API",
   "settings.apiExplorerHelp":
     "Προσθέτει το GraphiQL στο στοιχείο πλοήγησης API για χρήστες με το δικαίωμα Διαχείριση ρυθμίσεων συστήματος. Τα αιτήματα εκτελούνται με τα δικαιώματα βιβλιοθήκης του κλειδιού API ή του OAuth.",

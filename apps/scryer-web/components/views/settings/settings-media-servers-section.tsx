@@ -23,7 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { IconButton } from "@/components/ui/icon-button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel } from "@/components/common/panel";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -379,9 +379,10 @@ export function SettingsMediaServersSection({
 
   return (
     <div id="settings-media-servers-section" className="space-y-4 text-sm">
-      <div
+      <Panel
         id="settings-media-servers-table-card"
-        className="rounded border border-border"
+        title={t("settings.mediaServers")}
+        flush
       >
         <div className="overflow-x-auto">
           <Table id="settings-media-servers-table">
@@ -580,870 +581,867 @@ export function SettingsMediaServersSection({
             </TableBody>
           </Table>
         </div>
-      </div>
+      </Panel>
 
       {isEditorOpen ? (
         <>
-          <Card>
-            <CardHeader className="flex items-center justify-between gap-3">
-              <CardTitle
-                id="settings-media-server-editor"
-                className="text-base"
-              >
+          <Panel
+            title={
+              <span id="settings-media-server-editor">
                 {isEditing
                   ? t("settings.mediaServerUpdate")
                   : t("settings.mediaServerCreate")}
-              </CardTitle>
-              <label className="flex shrink-0 items-center gap-3">
-                <Checkbox
-                  id="settings-media-server-enabled"
-                  size="large"
-                  checked={draft.enabled}
-                  onCheckedChange={(checked) =>
-                    setDraft((previous) => ({
-                      ...previous,
-                      enabled: checked === true,
-                    }))
-                  }
-                />
-                <span className="text-sm font-medium">
-                  {t("label.enabled")}
-                </span>
-              </label>
-            </CardHeader>
-            <CardContent>
-              <form
-                id="settings-media-server-form"
-                className="space-y-4"
-                onSubmit={submitConnection}
-              >
-                <div className="grid gap-3 md:grid-cols-3">
-                  <label>
-                    <Label
-                      className="mb-2 block"
-                      htmlFor="settings-media-server-provider"
+              </span>
+            }
+            actions={
+              <>
+                <label className="flex shrink-0 items-center gap-3">
+                  <Checkbox
+                    id="settings-media-server-enabled"
+                    size="large"
+                    checked={draft.enabled}
+                    onCheckedChange={(checked) =>
+                      setDraft((previous) => ({
+                        ...previous,
+                        enabled: checked === true,
+                      }))
+                    }
+                  />
+                  <span className="text-sm font-medium">
+                    {t("label.enabled")}
+                  </span>
+                </label>
+              </>
+            }
+          >
+            <form
+              id="settings-media-server-form"
+              className="space-y-4"
+              onSubmit={submitConnection}
+            >
+              <div className="grid gap-3 md:grid-cols-3">
+                <label>
+                  <Label
+                    className="mb-2 block"
+                    htmlFor="settings-media-server-provider"
+                  >
+                    {t("settings.provider")}
+                  </Label>
+                  <Select
+                    value={draft.provider}
+                    onValueChange={(value) =>
+                      handleProviderChange(value as MediaServerProvider)
+                    }
+                  >
+                    <SelectTrigger
+                      id="settings-media-server-provider"
+                      className="w-full"
                     >
-                      {t("settings.provider")}
-                    </Label>
-                    <Select
-                      value={draft.provider}
-                      onValueChange={(value) =>
-                        handleProviderChange(value as MediaServerProvider)
-                      }
-                    >
-                      <SelectTrigger
-                        id="settings-media-server-provider"
-                        className="w-full"
-                      >
-                        <SelectValue aria-label={selectedProviderLabel} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {PROVIDERS.map((provider) => (
-                          <SelectItem
-                            id={selectorId(
-                              "settings-media-server-provider",
-                              provider.value,
-                            )}
-                            key={provider.value}
-                            value={provider.value}
-                          >
-                            <span className="flex items-center gap-2">
-                              <MediaServerProviderLogo
-                                provider={provider.value}
-                              />
-                              {provider.label}
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </label>
-                  <label>
-                    <Label
-                      className="mb-2 block"
-                      htmlFor="settings-media-server-name"
-                    >
-                      {t("label.name")}
-                    </Label>
-                    <Input
-                      id="settings-media-server-name"
-                      value={draft.displayName}
-                      onChange={(event) =>
-                        setDraft((previous) => ({
-                          ...previous,
-                          displayName: event.target.value,
-                        }))
-                      }
-                      required
-                      placeholder={selectedProviderLabel}
-                    />
-                  </label>
-                  <label>
-                    <Label
-                      className="mb-2 block"
-                      htmlFor={
-                        draft.provider === "EMBY" &&
-                        draft.embyConnectionMode === "CONNECT"
-                          ? "settings-emby-connect-base-url"
-                          : "settings-media-server-base-url"
-                      }
-                    >
-                      {t("settings.baseUrl")}
-                    </Label>
-                    <Input
-                      id={
-                        draft.provider === "EMBY" &&
-                        draft.embyConnectionMode === "CONNECT"
-                          ? "settings-emby-connect-base-url"
-                          : "settings-media-server-base-url"
-                      }
-                      value={draft.baseUrl}
-                      onChange={(event) =>
-                        setDraft((previous) => ({
-                          ...previous,
-                          baseUrl: event.target.value,
-                        }))
-                      }
-                      required={draft.provider !== "PLEX"}
-                      placeholder={
-                        draft.provider === "PLEX"
-                          ? "https://plex.tv"
-                          : `https://${draft.provider}.example.test`
-                      }
-                    />
-                  </label>
-                </div>
-
-                {draft.provider !== "PLEX" ? (
-                  <label className="block">
-                    <Label
-                      className="mb-2 block"
-                      htmlFor="settings-media-server-external-url"
-                    >
-                      {t("settings.externalUrl")}
-                    </Label>
-                    <Input
-                      id="settings-media-server-external-url"
-                      value={draft.externalUrl}
-                      onChange={(event) =>
-                        setDraft((previous) => ({
-                          ...previous,
-                          externalUrl: event.target.value,
-                        }))
-                      }
-                      placeholder={`https://${draft.provider}.example.test`}
-                    />
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {t("settings.externalUrlHint")}
-                    </p>
-                  </label>
-                ) : null}
-
-                {draft.provider === "PLEX" ? (
-                  <div className="space-y-3 rounded border border-border bg-background/40 p-3">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <Button
-                        id="settings-media-server-discover-plex"
-                        type="button"
-                        variant="outline"
-                        onClick={() => void discoverPlexServers()}
-                        disabled={plexDiscoveryBusy}
-                      >
-                        {plexDiscoveryBusy ? (
-                          <LoadingMark className="h-4 w-4" />
-                        ) : (
-                          <Server className="h-4 w-4" />
-                        )}
-                        {t("settings.discoverPlexServers")}
-                      </Button>
-                      {draft.machineIdPresent && !draft.plexServerId ? (
-                        <span className="inline-flex items-center gap-1 text-sm text-[var(--scry-success-text)]">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          {t("settings.plexServerSelected")}
-                        </span>
-                      ) : null}
-                    </div>
-                    {plexServerOptions.length > 0 ? (
-                      <label className="block">
-                        <Label
-                          className="mb-2 block"
-                          htmlFor="settings-media-server-plex-server"
+                      <SelectValue aria-label={selectedProviderLabel} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PROVIDERS.map((provider) => (
+                        <SelectItem
+                          id={selectorId(
+                            "settings-media-server-provider",
+                            provider.value,
+                          )}
+                          key={provider.value}
+                          value={provider.value}
                         >
-                          {t("settings.plexServer")}
-                        </Label>
-                        <Select
-                          value={draft.plexServerId}
-                          onValueChange={(value) =>
-                            setDraft((previous) => ({
-                              ...previous,
-                              plexServerId: value,
-                            }))
-                          }
-                        >
-                          <SelectTrigger
-                            id="settings-media-server-plex-server"
-                            className="w-full"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {plexServerOptions.map((server) => (
-                              <SelectItem
-                                id={selectorId(
-                                  "settings-media-server-plex-server-option",
-                                  server.id,
-                                )}
-                                key={server.id}
-                                value={server.id}
-                              >
-                                {server.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </label>
+                          <span className="flex items-center gap-2">
+                            <MediaServerProviderLogo
+                              provider={provider.value}
+                            />
+                            {provider.label}
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </label>
+                <label>
+                  <Label
+                    className="mb-2 block"
+                    htmlFor="settings-media-server-name"
+                  >
+                    {t("label.name")}
+                  </Label>
+                  <Input
+                    id="settings-media-server-name"
+                    value={draft.displayName}
+                    onChange={(event) =>
+                      setDraft((previous) => ({
+                        ...previous,
+                        displayName: event.target.value,
+                      }))
+                    }
+                    required
+                    placeholder={selectedProviderLabel}
+                  />
+                </label>
+                <label>
+                  <Label
+                    className="mb-2 block"
+                    htmlFor={
+                      draft.provider === "EMBY" &&
+                      draft.embyConnectionMode === "CONNECT"
+                        ? "settings-emby-connect-base-url"
+                        : "settings-media-server-base-url"
+                    }
+                  >
+                    {t("settings.baseUrl")}
+                  </Label>
+                  <Input
+                    id={
+                      draft.provider === "EMBY" &&
+                      draft.embyConnectionMode === "CONNECT"
+                        ? "settings-emby-connect-base-url"
+                        : "settings-media-server-base-url"
+                    }
+                    value={draft.baseUrl}
+                    onChange={(event) =>
+                      setDraft((previous) => ({
+                        ...previous,
+                        baseUrl: event.target.value,
+                      }))
+                    }
+                    required={draft.provider !== "PLEX"}
+                    placeholder={
+                      draft.provider === "PLEX"
+                        ? "https://plex.tv"
+                        : `https://${draft.provider}.example.test`
+                    }
+                  />
+                </label>
+              </div>
+
+              {draft.provider !== "PLEX" ? (
+                <label className="block">
+                  <Label
+                    className="mb-2 block"
+                    htmlFor="settings-media-server-external-url"
+                  >
+                    {t("settings.externalUrl")}
+                  </Label>
+                  <Input
+                    id="settings-media-server-external-url"
+                    value={draft.externalUrl}
+                    onChange={(event) =>
+                      setDraft((previous) => ({
+                        ...previous,
+                        externalUrl: event.target.value,
+                      }))
+                    }
+                    placeholder={`https://${draft.provider}.example.test`}
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("settings.externalUrlHint")}
+                  </p>
+                </label>
+              ) : null}
+
+              {draft.provider === "PLEX" ? (
+                <div className="space-y-3 rounded border border-border bg-background/40 p-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                      id="settings-media-server-discover-plex"
+                      type="button"
+                      variant="outline"
+                      onClick={() => void discoverPlexServers()}
+                      disabled={plexDiscoveryBusy}
+                    >
+                      {plexDiscoveryBusy ? (
+                        <LoadingMark className="h-4 w-4" />
+                      ) : (
+                        <Server className="h-4 w-4" />
+                      )}
+                      {t("settings.discoverPlexServers")}
+                    </Button>
+                    {draft.machineIdPresent && !draft.plexServerId ? (
+                      <span className="inline-flex items-center gap-1 text-sm text-[var(--scry-success-text)]">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {t("settings.plexServerSelected")}
+                      </span>
                     ) : null}
                   </div>
-                ) : null}
-
-                {draft.provider === "JELLYFIN" || draft.provider === "EMBY" ? (
-                  <div className="space-y-3">
-                    {draft.provider === "EMBY" ? (
-                      <>
-                        <ToggleGroup
-                          type="single"
-                          variant="outline"
-                          size="sm"
-                          value={draft.embyConnectionMode}
+                  {plexServerOptions.length > 0 ? (
+                    <label className="block">
+                      <Label
+                        className="mb-2 block"
+                        htmlFor="settings-media-server-plex-server"
+                      >
+                        {t("settings.plexServer")}
+                      </Label>
+                      <Select
+                        value={draft.plexServerId}
+                        onValueChange={(value) =>
+                          setDraft((previous) => ({
+                            ...previous,
+                            plexServerId: value,
+                          }))
+                        }
+                      >
+                        <SelectTrigger
+                          id="settings-media-server-plex-server"
+                          className="w-full"
                         >
-                          <ToggleGroupItem
-                            id="settings-emby-mode-local"
-                            value="LOCAL"
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              setDraft((previous) => ({
-                                ...previous,
-                                embyConnectionMode: "LOCAL",
-                                embyConnectUsernameOrEmail: "",
-                                embyConnectPassword: "",
-                                embyConnectServerId: "",
-                                embyDiscoveredServers: [],
-                              }))
-                            }
-                          >
-                            {t("uiText.local")}
-                          </ToggleGroupItem>
-                          <ToggleGroupItem
-                            id="settings-emby-mode-connect"
-                            value="CONNECT"
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              setDraft((previous) => ({
-                                ...previous,
-                                embyConnectionMode: "CONNECT",
-                                embyConnectEnabled: true,
-                                apiKey: "",
-                                adminUsername: "",
-                                adminPassword: "",
-                              }))
-                            }
-                          >
-                            {t("auth.embyConnectMode")}
-                          </ToggleGroupItem>
-                        </ToggleGroup>
-
-                        {draft.embyConnectionMode === "LOCAL" ? (
-                          <ToggleGroup
-                            type="single"
-                            variant="outline"
-                            size="sm"
-                            value={draft.embyLocalSetupMethod}
-                          >
-                            <ToggleGroupItem
-                              id="settings-emby-setup-api-key"
-                              value="API_KEY"
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                setDraft((previous) => ({
-                                  ...previous,
-                                  embyLocalSetupMethod: "API_KEY",
-                                  adminUsername: "",
-                                  adminPassword: "",
-                                }))
-                              }
-                            >
-                              {t("settings.setupViaApiKey")}
-                            </ToggleGroupItem>
-                            <ToggleGroupItem
-                              id="settings-emby-setup-admin-credentials"
-                              value="ADMIN_CREDENTIALS"
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                setDraft((previous) => ({
-                                  ...previous,
-                                  embyLocalSetupMethod: "ADMIN_CREDENTIALS",
-                                  apiKey: "",
-                                  clearApiKey: false,
-                                }))
-                              }
-                            >
-                              {t("settings.loginAsAdmin")}
-                            </ToggleGroupItem>
-                          </ToggleGroup>
-                        ) : (
-                          <div className="space-y-3 rounded border border-border bg-background/40 p-3">
-                            <p className="text-xs text-muted-foreground">
-                              {t(
-                                "uiText.theSelectedEmbyConnectUserMustBeALocalAdministratorForSetup",
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {plexServerOptions.map((server) => (
+                            <SelectItem
+                              id={selectorId(
+                                "settings-media-server-plex-server-option",
+                                server.id,
                               )}
-                            </p>
-                            <div className="grid gap-3 md:grid-cols-2">
-                              <label>
-                                <Label
-                                  className="mb-2 block"
-                                  htmlFor="settings-emby-connect-username"
-                                >
-                                  {t("uiText.embyConnectUsernameOrEmail")}
-                                </Label>
-                                <Input
-                                  id="settings-emby-connect-username"
-                                  value={draft.embyConnectUsernameOrEmail}
-                                  onChange={(event) =>
-                                    setDraft((previous) => ({
-                                      ...previous,
-                                      embyConnectUsernameOrEmail:
-                                        event.target.value,
-                                    }))
-                                  }
-                                  autoComplete="off"
-                                />
-                              </label>
-                              <label>
-                                <Label
-                                  className="mb-2 block"
-                                  htmlFor="settings-emby-connect-password"
-                                >
-                                  {t("settings.securityConfirmPassword")}
-                                </Label>
-                                <Input
-                                  id="settings-emby-connect-password"
-                                  value={draft.embyConnectPassword}
-                                  onChange={(event) =>
-                                    setDraft((previous) => ({
-                                      ...previous,
-                                      embyConnectPassword: event.target.value,
-                                    }))
-                                  }
-                                  type="password"
-                                  autoComplete="off"
-                                  ignorePasswordManagers
-                                />
-                              </label>
-                            </div>
-                            <Button
-                              id="settings-emby-connect-discover"
-                              type="button"
-                              variant="outline"
-                              disabled={embyConnectBusy}
-                              onClick={() => void discoverEmbyConnectServers()}
+                              key={server.id}
+                              value={server.id}
                             >
-                              {embyConnectBusy
-                                ? "Discovering…"
-                                : "Discover servers"}
-                            </Button>
-                            {draft.embyDiscoveredServers.length > 0 ? (
-                              <label>
-                                <Label
-                                  className="mb-2 block"
-                                  htmlFor="settings-emby-connect-server"
-                                >
-                                  {t("uiText.embyServer")}
-                                </Label>
-                                <Select
-                                  value={draft.embyConnectServerId}
-                                  onValueChange={(value) => {
-                                    const selected =
-                                      draft.embyDiscoveredServers.find(
-                                        (server) => server.serverId === value,
-                                      );
-                                    setDraft((previous) => ({
-                                      ...previous,
-                                      embyConnectServerId: value,
-                                      baseUrl:
-                                        selected?.suggestedBaseUrl ??
-                                        previous.baseUrl,
-                                    }));
-                                  }}
-                                >
-                                  <SelectTrigger id="settings-emby-connect-server">
-                                    <SelectValue
-                                      placeholder={t("uiAttr.Select_a_server")}
-                                    />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {draft.embyDiscoveredServers.map(
-                                      (server) => (
-                                        <SelectItem
-                                          key={server.serverId}
-                                          value={server.serverId}
-                                        >
-                                          {server.name} {t("uiText.local")}{" "}
-                                          {server.localStatus.toLowerCase()}{" "}
-                                          {t("uiText.remote")}{" "}
-                                          {server.remoteStatus.toLowerCase()}
-                                        </SelectItem>
-                                      ),
-                                    )}
-                                  </SelectContent>
-                                </Select>
-                              </label>
-                            ) : null}
-                          </div>
-                        )}
+                              {server.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </label>
+                  ) : null}
+                </div>
+              ) : null}
 
-                        <label className="flex items-center gap-3 rounded border border-border bg-background/40 p-3">
-                          <Checkbox
-                            id="settings-emby-connect-enabled"
-                            checked={draft.embyConnectEnabled}
-                            onCheckedChange={(checked) =>
-                              setDraft((previous) => ({
-                                ...previous,
-                                embyConnectEnabled: checked === true,
-                              }))
-                            }
-                          />
-                          <span>
-                            {t("uiText.allowUsersToSignInThroughEmbyConnect")}
-                          </span>
-                        </label>
-                        {editingConnectionId && draft.embyConnectEnabled ? (
-                          <Button
-                            id="settings-emby-test-connect"
-                            type="button"
-                            variant="outline"
-                            disabled={embyConnectBusy}
-                            onClick={() => void testSavedEmbyConnect()}
-                          >
-                            {t("uiText.testConnect")}
-                          </Button>
-                        ) : null}
-                      </>
-                    ) : null}
-
-                    {draft.provider === "JELLYFIN" ? (
+              {draft.provider === "JELLYFIN" || draft.provider === "EMBY" ? (
+                <div className="space-y-3">
+                  {draft.provider === "EMBY" ? (
+                    <>
                       <ToggleGroup
                         type="single"
                         variant="outline"
                         size="sm"
-                        value={draft.jellyfinCredentialMode}
+                        value={draft.embyConnectionMode}
                       >
                         <ToggleGroupItem
-                          id="settings-media-server-credential-admin-login"
-                          value="adminLogin"
+                          id="settings-emby-mode-local"
+                          value="LOCAL"
                           variant="outline"
                           size="sm"
                           onClick={() =>
                             setDraft((previous) => ({
                               ...previous,
-                              jellyfinCredentialMode: "adminLogin",
-                              apiKey: "",
-                              clearApiKey: false,
+                              embyConnectionMode: "LOCAL",
+                              embyConnectUsernameOrEmail: "",
+                              embyConnectPassword: "",
+                              embyConnectServerId: "",
+                              embyDiscoveredServers: [],
                             }))
                           }
                         >
-                          {t("settings.loginAsAdmin")}
+                          {t("uiText.local")}
                         </ToggleGroupItem>
                         <ToggleGroupItem
-                          id="settings-media-server-credential-api-key"
-                          value="apiKey"
+                          id="settings-emby-mode-connect"
+                          value="CONNECT"
                           variant="outline"
                           size="sm"
                           onClick={() =>
                             setDraft((previous) => ({
                               ...previous,
-                              jellyfinCredentialMode: "apiKey",
+                              embyConnectionMode: "CONNECT",
+                              embyConnectEnabled: true,
+                              apiKey: "",
                               adminUsername: "",
                               adminPassword: "",
                             }))
                           }
                         >
-                          {t("settings.setupViaApiKey")}
+                          {t("auth.embyConnectMode")}
                         </ToggleGroupItem>
                       </ToggleGroup>
-                    ) : null}
-                    <div className="grid gap-3 md:grid-cols-2">
-                      {(draft.provider === "JELLYFIN" &&
-                        draft.jellyfinCredentialMode === "apiKey") ||
-                      (draft.provider === "EMBY" &&
-                        draft.embyConnectionMode === "LOCAL" &&
-                        draft.embyLocalSetupMethod === "API_KEY") ? (
-                        <>
-                          <label>
-                            <Label
-                              className="mb-2 block"
-                              htmlFor={
-                                draft.provider === "EMBY"
-                                  ? "settings-emby-api-key"
-                                  : "settings-media-server-api-key"
-                              }
-                            >
-                              {t("settings.apiKey")}
-                            </Label>
-                            <Input
-                              id={
-                                draft.provider === "EMBY"
-                                  ? "settings-emby-api-key"
-                                  : "settings-media-server-api-key"
-                              }
-                              value={draft.apiKey}
-                              onChange={(event) =>
-                                setDraft((previous) => ({
-                                  ...previous,
-                                  apiKey: event.target.value,
-                                  clearApiKey: false,
-                                }))
-                              }
-                              type="password"
-                              placeholder={t("form.apiKeyInputPlaceholder")}
-                              ignorePasswordManagers
-                            />
-                          </label>
-                          {editingConnectionId &&
-                          draft.provider === "JELLYFIN" ? (
-                            <label className="flex items-end gap-2 pb-2">
-                              <Checkbox
-                                checked={draft.clearApiKey}
-                                onCheckedChange={(checked) =>
+
+                      {draft.embyConnectionMode === "LOCAL" ? (
+                        <ToggleGroup
+                          type="single"
+                          variant="outline"
+                          size="sm"
+                          value={draft.embyLocalSetupMethod}
+                        >
+                          <ToggleGroupItem
+                            id="settings-emby-setup-api-key"
+                            value="API_KEY"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              setDraft((previous) => ({
+                                ...previous,
+                                embyLocalSetupMethod: "API_KEY",
+                                adminUsername: "",
+                                adminPassword: "",
+                              }))
+                            }
+                          >
+                            {t("settings.setupViaApiKey")}
+                          </ToggleGroupItem>
+                          <ToggleGroupItem
+                            id="settings-emby-setup-admin-credentials"
+                            value="ADMIN_CREDENTIALS"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              setDraft((previous) => ({
+                                ...previous,
+                                embyLocalSetupMethod: "ADMIN_CREDENTIALS",
+                                apiKey: "",
+                                clearApiKey: false,
+                              }))
+                            }
+                          >
+                            {t("settings.loginAsAdmin")}
+                          </ToggleGroupItem>
+                        </ToggleGroup>
+                      ) : (
+                        <div className="space-y-3 rounded border border-border bg-background/40 p-3">
+                          <p className="text-xs text-muted-foreground">
+                            {t(
+                              "uiText.theSelectedEmbyConnectUserMustBeALocalAdministratorForSetup",
+                            )}
+                          </p>
+                          <div className="grid gap-3 md:grid-cols-2">
+                            <label>
+                              <Label
+                                className="mb-2 block"
+                                htmlFor="settings-emby-connect-username"
+                              >
+                                {t("uiText.embyConnectUsernameOrEmail")}
+                              </Label>
+                              <Input
+                                id="settings-emby-connect-username"
+                                value={draft.embyConnectUsernameOrEmail}
+                                onChange={(event) =>
                                   setDraft((previous) => ({
                                     ...previous,
-                                    clearApiKey: checked === true,
+                                    embyConnectUsernameOrEmail:
+                                      event.target.value,
                                   }))
                                 }
+                                autoComplete="off"
                               />
-                              <span className="text-sm">
-                                {t("settings.clearSavedApiKey")}
-                              </span>
+                            </label>
+                            <label>
+                              <Label
+                                className="mb-2 block"
+                                htmlFor="settings-emby-connect-password"
+                              >
+                                {t("settings.securityConfirmPassword")}
+                              </Label>
+                              <Input
+                                id="settings-emby-connect-password"
+                                value={draft.embyConnectPassword}
+                                onChange={(event) =>
+                                  setDraft((previous) => ({
+                                    ...previous,
+                                    embyConnectPassword: event.target.value,
+                                  }))
+                                }
+                                type="password"
+                                autoComplete="off"
+                                ignorePasswordManagers
+                              />
+                            </label>
+                          </div>
+                          <Button
+                            id="settings-emby-connect-discover"
+                            type="button"
+                            variant="outline"
+                            disabled={embyConnectBusy}
+                            onClick={() => void discoverEmbyConnectServers()}
+                          >
+                            {embyConnectBusy
+                              ? "Discovering…"
+                              : "Discover servers"}
+                          </Button>
+                          {draft.embyDiscoveredServers.length > 0 ? (
+                            <label>
+                              <Label
+                                className="mb-2 block"
+                                htmlFor="settings-emby-connect-server"
+                              >
+                                {t("uiText.embyServer")}
+                              </Label>
+                              <Select
+                                value={draft.embyConnectServerId}
+                                onValueChange={(value) => {
+                                  const selected =
+                                    draft.embyDiscoveredServers.find(
+                                      (server) => server.serverId === value,
+                                    );
+                                  setDraft((previous) => ({
+                                    ...previous,
+                                    embyConnectServerId: value,
+                                    baseUrl:
+                                      selected?.suggestedBaseUrl ??
+                                      previous.baseUrl,
+                                  }));
+                                }}
+                              >
+                                <SelectTrigger id="settings-emby-connect-server">
+                                  <SelectValue
+                                    placeholder={t("uiAttr.Select_a_server")}
+                                  />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {draft.embyDiscoveredServers.map((server) => (
+                                    <SelectItem
+                                      key={server.serverId}
+                                      value={server.serverId}
+                                    >
+                                      {server.name} {t("uiText.local")}{" "}
+                                      {server.localStatus.toLowerCase()}{" "}
+                                      {t("uiText.remote")}{" "}
+                                      {server.remoteStatus.toLowerCase()}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
                             </label>
                           ) : null}
-                        </>
-                      ) : draft.provider === "JELLYFIN" ||
-                        (draft.provider === "EMBY" &&
-                          draft.embyConnectionMode === "LOCAL" &&
-                          draft.embyLocalSetupMethod ===
-                            "ADMIN_CREDENTIALS") ? (
-                        <>
-                          <label>
-                            <Label
-                              className="mb-2 block"
-                              htmlFor={
-                                draft.provider === "EMBY"
-                                  ? "settings-emby-admin-username"
-                                  : "settings-media-server-admin-username"
-                              }
-                            >
-                              {t("settings.adminUsername")}
-                            </Label>
-                            <Input
-                              id={
-                                draft.provider === "EMBY"
-                                  ? "settings-emby-admin-username"
-                                  : "settings-media-server-admin-username"
-                              }
-                              value={draft.adminUsername}
-                              onChange={(event) =>
-                                setDraft((previous) => ({
-                                  ...previous,
-                                  adminUsername: event.target.value,
-                                }))
-                              }
-                              autoComplete="off"
-                              placeholder={t("form.usernamePlaceholder")}
-                            />
-                          </label>
-                          <label>
-                            <Label
-                              className="mb-2 block"
-                              htmlFor={
-                                draft.provider === "EMBY"
-                                  ? "settings-emby-admin-password"
-                                  : "settings-media-server-admin-password"
-                              }
-                            >
-                              {t("settings.adminPassword")}
-                            </Label>
-                            <Input
-                              id={
-                                draft.provider === "EMBY"
-                                  ? "settings-emby-admin-password"
-                                  : "settings-media-server-admin-password"
-                              }
-                              value={draft.adminPassword}
-                              onChange={(event) =>
-                                setDraft((previous) => ({
-                                  ...previous,
-                                  adminPassword: event.target.value,
-                                }))
-                              }
-                              type="password"
-                              autoComplete="off"
-                              placeholder={t("form.passwordPlaceholder")}
-                              ignorePasswordManagers
-                            />
-                          </label>
-                        </>
-                      ) : null}
-                    </div>
-                    {draft.provider === "JELLYFIN" ? (
-                      <label className="block">
-                        <span className="mb-2 flex items-center gap-2">
-                          <Label htmlFor="settings-media-server-silo-api-url">
-                            {t("settings.mediaServerSiloApiUrl")}
-                          </Label>
-                          {connections.some(
-                            (connection) =>
-                              connection.id === editingConnectionId &&
-                              connection.siloDetected &&
-                              connection.siloApiUrl === draft.siloApiUrl.trim(),
-                          ) ? (
-                            <Badge
-                              id="settings-media-server-silo-detected"
-                              tone="positive"
-                            >
-                              {t("settings.mediaServerSiloDetected")}
-                            </Badge>
-                          ) : null}
-                        </span>
-                        <Input
-                          id="settings-media-server-silo-api-url"
-                          type="url"
-                          value={draft.siloApiUrl}
-                          onChange={(event) =>
+                        </div>
+                      )}
+
+                      <label className="flex items-center gap-3 rounded border border-border bg-background/40 p-3">
+                        <Checkbox
+                          id="settings-emby-connect-enabled"
+                          checked={draft.embyConnectEnabled}
+                          onCheckedChange={(checked) =>
                             setDraft((previous) => ({
                               ...previous,
-                              siloApiUrl: event.target.value,
+                              embyConnectEnabled: checked === true,
                             }))
                           }
-                          autoComplete="off"
-                          placeholder="http://silo:8090"
                         />
-                        <span className="mt-1 block text-xs text-muted-foreground">
-                          {t("settings.mediaServerSiloApiUrlHelp")}
+                        <span>
+                          {t("uiText.allowUsersToSignInThroughEmbyConnect")}
                         </span>
                       </label>
-                    ) : null}
-                    <div>
-                      <LocalRemotePathMappingsField
-                        fieldKey="path_mappings"
-                        label={t("settings.mediaServerPathMappings")}
-                        value={draft.pathMappingsText}
-                        helpText={t("settings.mediaServerPathMappingsHelp")}
-                        direction="remote-to-local"
-                        localPathStyle={localPathStyle}
-                        onValidityChange={onPathMappingsValidityChange}
-                        onChange={(_, value) =>
+                      {editingConnectionId && draft.embyConnectEnabled ? (
+                        <Button
+                          id="settings-emby-test-connect"
+                          type="button"
+                          variant="outline"
+                          disabled={embyConnectBusy}
+                          onClick={() => void testSavedEmbyConnect()}
+                        >
+                          {t("uiText.testConnect")}
+                        </Button>
+                      ) : null}
+                    </>
+                  ) : null}
+
+                  {draft.provider === "JELLYFIN" ? (
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      size="sm"
+                      value={draft.jellyfinCredentialMode}
+                    >
+                      <ToggleGroupItem
+                        id="settings-media-server-credential-admin-login"
+                        value="adminLogin"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
                           setDraft((previous) => ({
                             ...previous,
-                            pathMappingsText: value,
+                            jellyfinCredentialMode: "adminLogin",
+                            apiKey: "",
+                            clearApiKey: false,
+                          }))
+                        }
+                      >
+                        {t("settings.loginAsAdmin")}
+                      </ToggleGroupItem>
+                      <ToggleGroupItem
+                        id="settings-media-server-credential-api-key"
+                        value="apiKey"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setDraft((previous) => ({
+                            ...previous,
+                            jellyfinCredentialMode: "apiKey",
+                            adminUsername: "",
+                            adminPassword: "",
+                          }))
+                        }
+                      >
+                        {t("settings.setupViaApiKey")}
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                  ) : null}
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {(draft.provider === "JELLYFIN" &&
+                      draft.jellyfinCredentialMode === "apiKey") ||
+                    (draft.provider === "EMBY" &&
+                      draft.embyConnectionMode === "LOCAL" &&
+                      draft.embyLocalSetupMethod === "API_KEY") ? (
+                      <>
+                        <label>
+                          <Label
+                            className="mb-2 block"
+                            htmlFor={
+                              draft.provider === "EMBY"
+                                ? "settings-emby-api-key"
+                                : "settings-media-server-api-key"
+                            }
+                          >
+                            {t("settings.apiKey")}
+                          </Label>
+                          <Input
+                            id={
+                              draft.provider === "EMBY"
+                                ? "settings-emby-api-key"
+                                : "settings-media-server-api-key"
+                            }
+                            value={draft.apiKey}
+                            onChange={(event) =>
+                              setDraft((previous) => ({
+                                ...previous,
+                                apiKey: event.target.value,
+                                clearApiKey: false,
+                              }))
+                            }
+                            type="password"
+                            placeholder={t("form.apiKeyInputPlaceholder")}
+                            ignorePasswordManagers
+                          />
+                        </label>
+                        {editingConnectionId &&
+                        draft.provider === "JELLYFIN" ? (
+                          <label className="flex items-end gap-2 pb-2">
+                            <Checkbox
+                              checked={draft.clearApiKey}
+                              onCheckedChange={(checked) =>
+                                setDraft((previous) => ({
+                                  ...previous,
+                                  clearApiKey: checked === true,
+                                }))
+                              }
+                            />
+                            <span className="text-sm">
+                              {t("settings.clearSavedApiKey")}
+                            </span>
+                          </label>
+                        ) : null}
+                      </>
+                    ) : draft.provider === "JELLYFIN" ||
+                      (draft.provider === "EMBY" &&
+                        draft.embyConnectionMode === "LOCAL" &&
+                        draft.embyLocalSetupMethod === "ADMIN_CREDENTIALS") ? (
+                      <>
+                        <label>
+                          <Label
+                            className="mb-2 block"
+                            htmlFor={
+                              draft.provider === "EMBY"
+                                ? "settings-emby-admin-username"
+                                : "settings-media-server-admin-username"
+                            }
+                          >
+                            {t("settings.adminUsername")}
+                          </Label>
+                          <Input
+                            id={
+                              draft.provider === "EMBY"
+                                ? "settings-emby-admin-username"
+                                : "settings-media-server-admin-username"
+                            }
+                            value={draft.adminUsername}
+                            onChange={(event) =>
+                              setDraft((previous) => ({
+                                ...previous,
+                                adminUsername: event.target.value,
+                              }))
+                            }
+                            autoComplete="off"
+                            placeholder={t("form.usernamePlaceholder")}
+                          />
+                        </label>
+                        <label>
+                          <Label
+                            className="mb-2 block"
+                            htmlFor={
+                              draft.provider === "EMBY"
+                                ? "settings-emby-admin-password"
+                                : "settings-media-server-admin-password"
+                            }
+                          >
+                            {t("settings.adminPassword")}
+                          </Label>
+                          <Input
+                            id={
+                              draft.provider === "EMBY"
+                                ? "settings-emby-admin-password"
+                                : "settings-media-server-admin-password"
+                            }
+                            value={draft.adminPassword}
+                            onChange={(event) =>
+                              setDraft((previous) => ({
+                                ...previous,
+                                adminPassword: event.target.value,
+                              }))
+                            }
+                            type="password"
+                            autoComplete="off"
+                            placeholder={t("form.passwordPlaceholder")}
+                            ignorePasswordManagers
+                          />
+                        </label>
+                      </>
+                    ) : null}
+                  </div>
+                  {draft.provider === "JELLYFIN" ? (
+                    <label className="block">
+                      <span className="mb-2 flex items-center gap-2">
+                        <Label htmlFor="settings-media-server-silo-api-url">
+                          {t("settings.mediaServerSiloApiUrl")}
+                        </Label>
+                        {connections.some(
+                          (connection) =>
+                            connection.id === editingConnectionId &&
+                            connection.siloDetected &&
+                            connection.siloApiUrl === draft.siloApiUrl.trim(),
+                        ) ? (
+                          <Badge
+                            id="settings-media-server-silo-detected"
+                            tone="positive"
+                          >
+                            {t("settings.mediaServerSiloDetected")}
+                          </Badge>
+                        ) : null}
+                      </span>
+                      <Input
+                        id="settings-media-server-silo-api-url"
+                        type="url"
+                        value={draft.siloApiUrl}
+                        onChange={(event) =>
+                          setDraft((previous) => ({
+                            ...previous,
+                            siloApiUrl: event.target.value,
+                          }))
+                        }
+                        autoComplete="off"
+                        placeholder="http://silo:8090"
+                      />
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {t("settings.mediaServerSiloApiUrlHelp")}
+                      </span>
+                    </label>
+                  ) : null}
+                  <div>
+                    <LocalRemotePathMappingsField
+                      fieldKey="path_mappings"
+                      label={t("settings.mediaServerPathMappings")}
+                      value={draft.pathMappingsText}
+                      helpText={t("settings.mediaServerPathMappingsHelp")}
+                      direction="remote-to-local"
+                      localPathStyle={localPathStyle}
+                      onValidityChange={onPathMappingsValidityChange}
+                      onChange={(_, value) =>
+                        setDraft((previous) => ({
+                          ...previous,
+                          pathMappingsText: value,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {supportsAuth ? (
+                <div className="space-y-3 rounded border border-border bg-background/40 p-3">
+                  <div className="font-medium">
+                    {t("settings.mediaServerAuthCapabilities")}
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-3">
+                    <label
+                      className={cn(
+                        "flex items-center gap-3",
+                        !effectiveFormLoginEnabled && "text-muted-foreground",
+                      )}
+                    >
+                      <Checkbox
+                        id="settings-media-server-login-enabled"
+                        size="large"
+                        checked={
+                          effectiveFormLoginEnabled && draft.loginEnabled
+                        }
+                        disabled={!effectiveFormLoginEnabled}
+                        onCheckedChange={(checked) =>
+                          setDraft((previous) => ({
+                            ...previous,
+                            loginEnabled:
+                              effectiveFormLoginEnabled && checked === true,
+                          }))
+                        }
+                      />
+                      <span>{t("settings.externalAuthLoginEnabled")}</span>
+                    </label>
+                    <label className="flex items-center gap-3">
+                      <Checkbox
+                        id="settings-media-server-linking-enabled"
+                        size="large"
+                        checked={draft.linkingEnabled}
+                        onCheckedChange={(checked) =>
+                          setDraft((previous) => ({
+                            ...previous,
+                            linkingEnabled: checked === true,
+                          }))
+                        }
+                      />
+                      <span>{t("settings.externalAuthLinkingEnabled")}</span>
+                    </label>
+                    <label className="flex items-center gap-3">
+                      <Checkbox
+                        id="settings-media-server-auto-add-enabled"
+                        size="large"
+                        checked={draft.autoAddEnabled}
+                        onCheckedChange={(checked) =>
+                          setDraft((previous) => ({
+                            ...previous,
+                            autoAddEnabled: checked === true,
+                          }))
+                        }
+                      />
+                      <span>{t("settings.mediaServerAutoAddEnabled")}</span>
+                    </label>
+                  </div>
+
+                  {!effectiveFormLoginEnabled ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t("settings.mediaServerLoginRequiresFormLogin")}{" "}
+                      <Link
+                        to={formLoginSettingsPath}
+                        className="font-medium text-primary underline-offset-4 hover:underline"
+                      >
+                        {t("settings.openSecuritySettings")}
+                      </Link>
+                    </p>
+                  ) : null}
+
+                  {draft.autoAddEnabled && canManagePermissions ? (
+                    <div className="rounded border border-border bg-card/50 p-3">
+                      <Label className="mb-2 block">
+                        {t("uiText.defaultPermissions")}
+                      </Label>
+                      <PermissionDropdowns
+                        libraries={libraries}
+                        idPrefix="settings-media-server-default-permissions"
+                        selectedAppPermissions={draft.defaultAppPermissions}
+                        selectedLibraryPermissions={
+                          Object.fromEntries(
+                            draft.defaultLibraryGrants.map((grant) => [
+                              grant.libraryId,
+                              grant.permissions,
+                            ]),
+                          ) as LibraryPermissionDrafts
+                        }
+                        onAppChange={(nextPermissions) =>
+                          setDraft((previous) => ({
+                            ...previous,
+                            defaultAppPermissions: nextPermissions,
+                          }))
+                        }
+                        onLibraryChange={(changes) =>
+                          setDraft((previous) => ({
+                            ...previous,
+                            defaultLibraryGrants: Object.entries(
+                              changes,
+                            ).reduce(
+                              (grants, [libraryId, permissions]) =>
+                                updateLibraryGrant(
+                                  grants,
+                                  libraryId,
+                                  permissions,
+                                ),
+                              previous.defaultLibraryGrants,
+                            ),
                           }))
                         }
                       />
                     </div>
-                  </div>
-                ) : null}
-
-                {supportsAuth ? (
-                  <div className="space-y-3 rounded border border-border bg-background/40 p-3">
-                    <div className="font-medium">
-                      {t("settings.mediaServerAuthCapabilities")}
-                    </div>
-                    <div className="grid gap-3 md:grid-cols-3">
-                      <label
-                        className={cn(
-                          "flex items-center gap-3",
-                          !effectiveFormLoginEnabled && "text-muted-foreground",
-                        )}
-                      >
-                        <Checkbox
-                          id="settings-media-server-login-enabled"
-                          size="large"
-                          checked={
-                            effectiveFormLoginEnabled && draft.loginEnabled
-                          }
-                          disabled={!effectiveFormLoginEnabled}
-                          onCheckedChange={(checked) =>
-                            setDraft((previous) => ({
-                              ...previous,
-                              loginEnabled:
-                                effectiveFormLoginEnabled && checked === true,
-                            }))
-                          }
-                        />
-                        <span>{t("settings.externalAuthLoginEnabled")}</span>
-                      </label>
-                      <label className="flex items-center gap-3">
-                        <Checkbox
-                          id="settings-media-server-linking-enabled"
-                          size="large"
-                          checked={draft.linkingEnabled}
-                          onCheckedChange={(checked) =>
-                            setDraft((previous) => ({
-                              ...previous,
-                              linkingEnabled: checked === true,
-                            }))
-                          }
-                        />
-                        <span>{t("settings.externalAuthLinkingEnabled")}</span>
-                      </label>
-                      <label className="flex items-center gap-3">
-                        <Checkbox
-                          id="settings-media-server-auto-add-enabled"
-                          size="large"
-                          checked={draft.autoAddEnabled}
-                          onCheckedChange={(checked) =>
-                            setDraft((previous) => ({
-                              ...previous,
-                              autoAddEnabled: checked === true,
-                            }))
-                          }
-                        />
-                        <span>{t("settings.mediaServerAutoAddEnabled")}</span>
-                      </label>
-                    </div>
-
-                    {!effectiveFormLoginEnabled ? (
-                      <p className="text-xs text-muted-foreground">
-                        {t("settings.mediaServerLoginRequiresFormLogin")}{" "}
-                        <Link
-                          to={formLoginSettingsPath}
-                          className="font-medium text-primary underline-offset-4 hover:underline"
-                        >
-                          {t("settings.openSecuritySettings")}
-                        </Link>
-                      </p>
-                    ) : null}
-
-                    {draft.autoAddEnabled && canManagePermissions ? (
-                      <div className="rounded border border-border bg-card/50 p-3">
-                        <Label className="mb-2 block">
-                          {t("uiText.defaultPermissions")}
-                        </Label>
-                        <PermissionDropdowns
-                          libraries={libraries}
-                          idPrefix="settings-media-server-default-permissions"
-                          selectedAppPermissions={draft.defaultAppPermissions}
-                          selectedLibraryPermissions={
-                            Object.fromEntries(
-                              draft.defaultLibraryGrants.map((grant) => [
-                                grant.libraryId,
-                                grant.permissions,
-                              ]),
-                            ) as LibraryPermissionDrafts
-                          }
-                          onAppChange={(nextPermissions) =>
-                            setDraft((previous) => ({
-                              ...previous,
-                              defaultAppPermissions: nextPermissions,
-                            }))
-                          }
-                          onLibraryChange={(changes) =>
-                            setDraft((previous) => ({
-                              ...previous,
-                              defaultLibraryGrants: Object.entries(
-                                changes,
-                              ).reduce(
-                                (grants, [libraryId, permissions]) =>
-                                  updateLibraryGrant(
-                                    grants,
-                                    libraryId,
-                                    permissions,
-                                  ),
-                                previous.defaultLibraryGrants,
-                              ),
-                            }))
-                          }
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {!isEditing && refreshOffer?.kind === "available" ? (
-                  <div className="space-y-1 rounded border border-border bg-background/40 p-3">
-                    <label className="flex items-center gap-3">
-                      <Checkbox
-                        id="settings-media-server-subscribe-refreshes"
-                        size="large"
-                        checked={subscribeRefreshes}
-                        onCheckedChange={(checked) =>
-                          setSubscribeRefreshes(checked === true)
-                        }
-                      />
-                      <span>{t("settings.mediaServerRefreshOffer")}</span>
-                    </label>
-                    <p className="text-xs text-muted-foreground">
-                      {t("settings.mediaServerRefreshOfferHelp", {
-                        events: refreshOffer.eventTypes
-                          .map((eventType) =>
-                            notificationEventLabel(eventType, t),
-                          )
-                          .join(", "),
-                      })}
-                    </p>
-                  </div>
-                ) : null}
-
-                {!isEditing && refreshOffer?.kind === "plugin_missing" ? (
-                  <p
-                    id="settings-media-server-refresh-plugin-missing"
-                    className="rounded border border-border bg-background/40 p-3 text-xs text-muted-foreground"
-                  >
-                    {t("settings.mediaServerRefreshPluginMissing")}{" "}
-                    <Link
-                      to="/settings/plugins"
-                      className="font-medium text-primary underline-offset-4 hover:underline"
-                    >
-                      {t("settings.plugins")}
-                    </Link>
-                  </p>
-                ) : null}
-
-                {editorError ? (
-                  <div
-                    role="alert"
-                    className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                  >
-                    {editorError}
-                  </div>
-                ) : null}
-
-                <div className="flex gap-2">
-                  <Button
-                    id="settings-media-server-save"
-                    type="submit"
-                    disabled={isSavingEditor || !pathMappingsValid}
-                  >
-                    {isSavingEditor
-                      ? t("label.saving")
-                      : isEditing
-                        ? t("settings.mediaServerUpdate")
-                        : t("settings.mediaServerCreate")}
-                  </Button>
-                  <Button
-                    id="settings-media-server-cancel"
-                    type="button"
-                    variant="outline"
-                    onClick={resetDraft}
-                  >
-                    {t("label.cancel")}
-                  </Button>
+                  ) : null}
                 </div>
-              </form>
-            </CardContent>
-          </Card>
+              ) : null}
+
+              {!isEditing && refreshOffer?.kind === "available" ? (
+                <div className="space-y-1 rounded border border-border bg-background/40 p-3">
+                  <label className="flex items-center gap-3">
+                    <Checkbox
+                      id="settings-media-server-subscribe-refreshes"
+                      size="large"
+                      checked={subscribeRefreshes}
+                      onCheckedChange={(checked) =>
+                        setSubscribeRefreshes(checked === true)
+                      }
+                    />
+                    <span>{t("settings.mediaServerRefreshOffer")}</span>
+                  </label>
+                  <p className="text-xs text-muted-foreground">
+                    {t("settings.mediaServerRefreshOfferHelp", {
+                      events: refreshOffer.eventTypes
+                        .map((eventType) =>
+                          notificationEventLabel(eventType, t),
+                        )
+                        .join(", "),
+                    })}
+                  </p>
+                </div>
+              ) : null}
+
+              {!isEditing && refreshOffer?.kind === "plugin_missing" ? (
+                <p
+                  id="settings-media-server-refresh-plugin-missing"
+                  className="rounded border border-border bg-background/40 p-3 text-xs text-muted-foreground"
+                >
+                  {t("settings.mediaServerRefreshPluginMissing")}{" "}
+                  <Link
+                    to="/settings/plugins"
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {t("settings.plugins")}
+                  </Link>
+                </p>
+              ) : null}
+
+              {editorError ? (
+                <div
+                  role="alert"
+                  className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                >
+                  {editorError}
+                </div>
+              ) : null}
+
+              <div className="flex gap-2">
+                <Button
+                  id="settings-media-server-save"
+                  type="submit"
+                  disabled={isSavingEditor || !pathMappingsValid}
+                >
+                  {isSavingEditor
+                    ? t("label.saving")
+                    : isEditing
+                      ? t("settings.mediaServerUpdate")
+                      : t("settings.mediaServerCreate")}
+                </Button>
+                <Button
+                  id="settings-media-server-cancel"
+                  type="button"
+                  variant="outline"
+                  onClick={resetDraft}
+                >
+                  {t("label.cancel")}
+                </Button>
+              </div>
+            </form>
+          </Panel>
           {isEditing ? (
             <div className="flex justify-center">
               <AddNewButton

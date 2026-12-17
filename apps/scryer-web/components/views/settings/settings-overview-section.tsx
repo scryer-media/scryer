@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router";
 import { InfoHelp } from "@/components/common/info-help";
+import { Panel } from "@/components/common/panel";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -186,79 +187,79 @@ export function SettingsOverviewSection({
   }, [applyTrustedCertificateEntries]);
 
   return (
-    <div className="space-y-6 text-sm">
-      <div>
-        <p>{t("settings.generalText")}</p>
-        <p>{t("settings.generalPlaceholder")}</p>
-      </div>
-
-      <SingleSelectField
-        label={t("label.language")}
-        value={uiLanguage}
-        onValueChange={onSelectLanguage}
-        placeholder={t("label.language")}
-        triggerClassName="w-56"
-        options={availableLanguages.map((language) => ({
-          value: language.code,
-          label: language.label,
-        }))}
-      />
-      {metadataLanguageMismatch ? (
-        <div
-          className="flex flex-wrap items-center gap-3"
-          data-testid="settings-metadata-language-mismatch"
-        >
-          <p className="text-muted-foreground">
-            {t("settings.metadataLanguageMismatch", {
-              current: metadataLanguageMismatch.current,
-            })}
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            onClick={onApplyMetadataLanguage}
+    <div className="space-y-4 text-sm">
+      <Panel
+        title={t("settings.languageAndFormatTitle")}
+        description={
+          <>
+            <p>{t("settings.generalText")}</p>
+            <p>{t("settings.generalPlaceholder")}</p>
+          </>
+        }
+        bodyClassName="space-y-6"
+      >
+        <SingleSelectField
+          label={t("label.language")}
+          value={uiLanguage}
+          onValueChange={onSelectLanguage}
+          placeholder={t("label.language")}
+          triggerClassName="w-56"
+          options={availableLanguages.map((language) => ({
+            value: language.code,
+            label: language.label,
+          }))}
+        />
+        {metadataLanguageMismatch ? (
+          <div
+            className="flex flex-wrap items-center gap-3"
+            data-testid="settings-metadata-language-mismatch"
           >
-            {t("settings.metadataLanguageApply", {
-              language: metadataLanguageMismatch.target,
-            })}
-          </Button>
-        </div>
-      ) : null}
+            <p className="text-muted-foreground">
+              {t("settings.metadataLanguageMismatch", {
+                current: metadataLanguageMismatch.current,
+              })}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={onApplyMetadataLanguage}
+            >
+              {t("settings.metadataLanguageApply", {
+                language: metadataLanguageMismatch.target,
+              })}
+            </Button>
+          </div>
+        ) : null}
 
-      <SingleSelectField
-        id="settings-ui-date-time-format"
-        label={t("settings.dateTimeFormatLabel")}
-        value={dateTimeFormat}
-        disabled={dateTimeFormatLoading || dateTimeFormatSaving}
-        onValueChange={(value) => {
-          const format = parseUiDateTimeFormat(value);
-          if (format) {
-            onDateTimeFormatChange(format);
-          }
-        }}
-        placeholder={t("settings.dateTimeFormatLabel")}
-        description={t("settings.dateTimeFormatHelp")}
-        triggerClassName="w-64"
-        options={[
-          {
-            value: "LOCALE",
-            label: t("settings.dateTimeFormatLocale"),
-          },
-          {
-            value: "ISO24H",
-            label: t("settings.dateTimeFormatIso24h"),
-          },
-        ]}
-      />
+        <SingleSelectField
+          id="settings-ui-date-time-format"
+          label={t("settings.dateTimeFormatLabel")}
+          value={dateTimeFormat}
+          disabled={dateTimeFormatLoading || dateTimeFormatSaving}
+          onValueChange={(value) => {
+            const format = parseUiDateTimeFormat(value);
+            if (format) {
+              onDateTimeFormatChange(format);
+            }
+          }}
+          placeholder={t("settings.dateTimeFormatLabel")}
+          description={t("settings.dateTimeFormatHelp")}
+          triggerClassName="w-64"
+          options={[
+            {
+              value: "LOCALE",
+              label: t("settings.dateTimeFormatLocale"),
+            },
+            {
+              value: "ISO24H",
+              label: t("settings.dateTimeFormatIso24h"),
+            },
+          ]}
+        />
+      </Panel>
 
-      <div className="space-y-4 border-t border-border pt-6">
-        <div className="space-y-1">
-          <h3 className="text-sm font-semibold">
-            {t("settings.featuresHeader")}
-          </h3>
-        </div>
-
+      <Panel title={t("settings.featuresHeader")} bodyClassName="space-y-4">
         {generalLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoadingMark className="h-4 w-4" />
@@ -412,21 +413,18 @@ export function SettingsOverviewSection({
             </div>
           </>
         )}
-      </div>
+      </Panel>
 
-      <div className="space-y-4 border-t border-border pt-6">
-        <div className="space-y-1">
-          <h3 className="text-sm font-semibold">
-            {t("settings.historyRetentionTitle")}
-          </h3>
-          <p className="text-muted-foreground">
-            {t("settings.historyRetentionHelp")}
-          </p>
-          <p className="text-muted-foreground">
-            {t("settings.historyRetentionExternalHelp")}
-          </p>
-        </div>
-
+      <Panel
+        title={t("settings.historyRetentionTitle")}
+        description={
+          <>
+            <p>{t("settings.historyRetentionHelp")}</p>
+            <p>{t("settings.historyRetentionExternalHelp")}</p>
+          </>
+        }
+        bodyClassName="space-y-4"
+      >
         {generalLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoadingMark className="h-4 w-4" />
@@ -533,23 +531,18 @@ export function SettingsOverviewSection({
             </div>
           </>
         )}
-      </div>
+      </Panel>
 
-      <div
+      <Panel
         id="settings-general-verification-depth-section"
-        className="space-y-4 border-t border-border pt-6"
+        title={t("settings.copyVerificationTitle")}
+        description={
+          <>
+            <p>{t("settings.verificationDepthHelp")}</p>
+            <p>{t("settings.copyVerificationScope")}</p>
+          </>
+        }
       >
-        <div className="space-y-1">
-          <h3 className="text-sm font-semibold">
-            {t("settings.copyVerificationTitle")}
-          </h3>
-          <p className="text-muted-foreground">
-            {t("settings.verificationDepthHelp")}
-          </p>
-          <p className="text-muted-foreground">
-            {t("settings.copyVerificationScope")}
-          </p>
-        </div>
         <SingleSelectField
           id="settings-general-verification-depth"
           label={t("settings.verificationDepthLabel")}
@@ -579,12 +572,9 @@ export function SettingsOverviewSection({
             },
           ]}
         />
-      </div>
+      </Panel>
 
-      <div
-        id="settings-general-plugin-http-trust-section"
-        className="space-y-4 border-t border-border pt-6"
-      >
+      <Panel id="settings-general-plugin-http-trust-section">
         <Collapsible
           open={advancedTrustOpen}
           onOpenChange={setAdvancedTrustOpen}
@@ -728,9 +718,9 @@ export function SettingsOverviewSection({
             </div>
           </CollapsibleContent>
         </Collapsible>
-      </div>
+      </Panel>
 
-      <div className="border-t border-border pt-6">
+      <div className="pt-2">
         <Button asChild variant="primary" className="gap-2">
           <Link to={{ pathname: "/setup", search: "?reentry=1" }}>
             <Rocket className="h-4 w-4" />

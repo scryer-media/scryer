@@ -6202,6 +6202,7 @@ const nl: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Operationele opschoning van acquisitie-tijdelijke data blijft lopen, en dit regelt niet de geschiedenis die SABnzbd, NZBGet of Weaver bewaren.",
   "settings.featuresHeader": "Functies",
+  "settings.languageAndFormatTitle": "Taal en notatie",
   "settings.apiExplorerLabel": "API-verkenner inschakelen",
   "settings.apiExplorerHelp":
     "Voegt GraphiQL toe aan het navigatie-item API voor gebruikers met Systeeminstellingen beheren. Aanvragen worden uitgevoerd met de bibliotheekrechten van de API-sleutel of OAuth.",

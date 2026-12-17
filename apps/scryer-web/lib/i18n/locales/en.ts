@@ -6385,6 +6385,7 @@ const en: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Operational cleanup for acquisition scratch data still runs, and this does not control history retained by SABnzbd, NZBGet, or Weaver.",
   "settings.featuresHeader": "Features",
+  "settings.languageAndFormatTitle": "Language and format",
   "settings.apiExplorerLabel": "Enable API explorer",
   "settings.apiExplorerHelp":
     "Adds GraphiQL to the API navigation item for users with Manage System Settings. Requests run with API-key or OAuth library permissions.",

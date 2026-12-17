@@ -6486,6 +6486,7 @@ const sr: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Оперативно чишћење привремених података прибављања и даље ради, а ово не контролише историју коју чувају SABnzbd, NZBGet или Weaver.",
   "settings.featuresHeader": "Функције",
+  "settings.languageAndFormatTitle": "Језик и формат",
   "settings.apiExplorerLabel": "Укључи API истраживач",
   "settings.apiExplorerHelp":
     "Додаје GraphiQL у ставку навигације API за кориснике са дозволом за управљање системским подешавањима. Захтеви се извршавају са дозволама за библиотеку из API кључа или OAuth-а.",

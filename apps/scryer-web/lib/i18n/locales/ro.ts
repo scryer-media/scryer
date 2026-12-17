@@ -6606,6 +6606,7 @@ const ro: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Curățarea operațională a datelor temporare de obținere rulează în continuare, iar aceasta nu controlează istoricul păstrat de SABnzbd, NZBGet sau Weaver.",
   "settings.featuresHeader": "Funcții",
+  "settings.languageAndFormatTitle": "Limbă și format",
   "settings.apiExplorerLabel": "Activează exploratorul API",
   "settings.apiExplorerHelp":
     "Adaugă GraphiQL la elementul de navigare API pentru utilizatorii cu Administrarea setărilor de sistem. Cererile rulează cu permisiunile de bibliotecă ale cheii API sau ale OAuth.",
