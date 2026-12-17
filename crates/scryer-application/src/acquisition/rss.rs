@@ -3549,7 +3549,9 @@ impl AppUseCase {
         budget: std::time::Duration,
     ) -> AppResult<RssSyncReport> {
         let _priority = self.runtime.acquisition.walk_priority.begin_rss();
-        let now = Utc::now();
+        // The same clock the tick pre-flight asks, so a parked release's
+        // eligible time is judged alike by both.
+        let now = self.runtime.environment.now();
         let sync_start = std::time::Instant::now();
         let deadline = sync_start + budget;
 
@@ -5711,6 +5713,22 @@ impl AppUseCase {
             } else if route_key
                 .as_ref()
                 .is_some_and(|route| pass.grabbed_urls.contains(route))
+                || pending_scopes.iter().any(|(pending, scope)| {
+                    // Still waiting out the backoff of an earlier refusal:
+                    // not submitted again, so its artifact is not fetched.
+                    rss_pending_is_active(pending.status)
+                        && rss_pending_matches_candidate(
+                            pending,
+                            scope,
+                            candidate,
+                            candidate_scope,
+                            &catalog_episodes,
+                        )
+                        && crate::acquisition::pending::pending_release_client_backoff_until(
+                            pending, now,
+                        )
+                        .is_some()
+                })
             {
                 ReleaseAutoDecisionCode::DownloadClientUnavailable
             } else {
@@ -5931,6 +5949,25 @@ impl AppUseCase {
                             )
                         })
                         .unwrap_or(*now)
+                    } else if matches!(
+                        decision_code,
+                        ReleaseAutoDecisionCode::DownloadClientUnavailable
+                    ) {
+                        // A replay inside the backoff keeps its retry time, so
+                        // the row still comes due; a fresh refusal backs off by
+                        // the release's age.
+                        existing_pending
+                            .and_then(|pending| {
+                                crate::acquisition::pending::pending_release_client_backoff_until(
+                                    pending, now,
+                                )
+                            })
+                            .unwrap_or_else(|| {
+                                crate::acquisition::pending::download_client_unavailable_retry_at(
+                                    first_seen_at,
+                                    *now,
+                                )
+                            })
                     } else {
                         delay
                             .and_then(|decision| decision.eligible_at)
@@ -6496,7 +6533,7 @@ impl AppUseCase {
                 if err.is_download_source_gone() {
                     debug!(
                         release = best.title.as_str(),
-                        "RSS download source gone; leaving it unblocked"
+                        "RSS download source gone; leaving it unblocked and retiring its pending row"
                     );
                 }
                 let _ = self
@@ -6546,28 +6583,18 @@ impl AppUseCase {
                 if defer {
                     return;
                 }
-                if err.is_download_source_gone() {
-                    // A vanished artifact is not a verdict about the release
-                    // itself. Continue this ranked pass with the next viable
-                    // candidate, rather than waiting for another RSS interval.
-                    Box::pin(self.try_grab_rss_release(
-                        reads,
-                        title,
-                        &wanted,
-                        &scored[best_index + 1..],
-                        _category,
-                        scope_override,
-                        dl_snapshot,
-                        queue,
-                        delay_profiles,
-                        pass,
-                        report,
-                        now,
-                    ))
-                    .await;
-                    return;
-                }
-                if let Some(release_name) = source_title_for_attempt
+                // A vanished artifact is not a verdict about the release
+                // itself, so it is not blocklisted. Its pending row is retired
+                // all the same: the indexer will not serve it again, and a row
+                // left waiting would fetch the missing artifact every cycle.
+                let source_gone = err.is_download_source_gone();
+                let expiry_code = if source_gone {
+                    ReleaseAutoDecisionCode::DownloadSourceGone
+                } else {
+                    ReleaseAutoDecisionCode::DbBlocklisted
+                };
+                if !source_gone
+                    && let Some(release_name) = source_title_for_attempt
                     && let Err(error) = self
                         .services
                         .workflow
@@ -6603,17 +6630,15 @@ impl AppUseCase {
                         .services
                         .workflow
                         .pending_releases
-                        .expire_pending_release(
-                            &pending.id,
-                            ReleaseAutoDecisionCode::DbBlocklisted.as_str(),
-                        )
+                        .expire_pending_release(&pending.id, expiry_code.as_str())
                         .await
                     {
                         warn!(
                             error = %error,
                             pending_id = pending.id.as_str(),
                             release = best.title.as_str(),
-                            "RSS sync: failed to expire pending release after definitive grab failure"
+                            decision = expiry_code.as_str(),
+                            "RSS sync: failed to expire pending release after grab failure"
                         );
                     }
                 }
