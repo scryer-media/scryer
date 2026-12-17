@@ -718,6 +718,13 @@ struct QueueState {
     /// shutdown does not mark them, so a later start never places them in
     /// full.
     settling: HashSet<String>,
+    /// Clean-shutdown marks a load took from the store and did not finish
+    /// with: the store no longer holds them, so they are kept here, with
+    /// later takes added, until a load succeeds.
+    held_clean_stops: HashSet<String>,
+    /// Jobs whose death under a part Scryer runs itself a load wrote before
+    /// it failed later on: the next load does not count that death again.
+    counted_deaths: HashSet<String>,
     /// Open jobs that are not queued: running, paused or waiting for a join.
     /// The dispatcher's first walk and the worker lookups read only these.
     active: HashSet<String>,
@@ -1162,6 +1169,25 @@ struct RequeueReason {
     code: String,
     facts: Vec<RefusalFact>,
     detail: Option<String>,
+}
+
+/// Put a job taken off its worker back in the queue, with `why` its run did
+/// not hold when there is one. Returns the worker it was on.
+fn prepare_transcode_requeue(job: &mut TranscodeJob, why: Option<RequeueReason>) -> Option<String> {
+    let worker = job.worker_id.take();
+    job.state = TranscodeJobState::Queued;
+    match why {
+        Some(why) => {
+            job.reason = Some(why.code);
+            job.reason_facts = why.facts;
+            job.detail = why.detail;
+        }
+        None => {
+            job.reason = None;
+            job.reason_facts.clear();
+        }
+    }
+    worker
 }
 
 fn held_by_allowance(reason: Option<&str>) -> bool {
@@ -2455,7 +2481,10 @@ impl AppUseCase {
     /// that showed it before the restart; a job that has not has none, and
     /// nothing is written for it. Every read and write comes first and the
     /// queue is filled only once they all landed, so a load that fails
-    /// leaves nothing behind and the next one starts clean.
+    /// leaves nothing behind and the next one starts clean. What such a load
+    /// already changed in the store is carried to the next: the clean-stop
+    /// marks it took, and the deaths it counted and wrote, which are not
+    /// counted again.
     ///
     /// A job Scryer was running part of itself when it stopped (see
     /// [`in_process_phase`]) is taken up as it was when a clean shutdown
@@ -2504,7 +2533,11 @@ impl AppUseCase {
             return Ok(());
         }
         let mut jobs = store.list_open(MAX_OPEN_JOBS).await?;
-        let clean_stops = store.take_clean_stops().await?;
+        // Taking the marks clears them in the store, so they are held until
+        // a load succeeds: one that fails after this still finds them.
+        let taken = store.take_clean_stops().await?;
+        state.held_clean_stops.extend(taken);
+        let clean_stops = &state.held_clean_stops;
         let mut endings = Vec::new();
         let mut dying = Vec::new();
         let mut settle = HashSet::new();
@@ -2513,6 +2546,14 @@ impl AppUseCase {
         let mut retaken = Vec::new();
         for (index, job) in jobs.iter_mut().enumerate() {
             let phase = in_process_phase(job);
+            // An earlier load of this process counted and wrote this death
+            // before it failed: the job is taken up as that load left it.
+            if state.counted_deaths.contains(&job.id) {
+                if phase == Some(refusal::PHASE_PLACEMENT) && job.placement_settle {
+                    settle.insert(job.id.clone());
+                }
+                continue;
+            }
             // A check of whether a placement landed began at an earlier start
             // and never finished: the check may be what took Scryer down, so
             // it counts as a death under the placement, clean-stop mark or
@@ -2609,6 +2650,9 @@ impl AppUseCase {
                 .chain(retaken.iter().map(|index| jobs[*index].clone()))
                 .collect();
             store.update_many(&written).await?;
+            state
+                .counted_deaths
+                .extend(written.into_iter().map(|job| job.id));
         }
         let runs = self.take_back_transcode_runs(&mut jobs).await?;
         let assembler = self.services.config.transcode_assembler.clone();
@@ -2634,6 +2678,8 @@ impl AppUseCase {
         }
         state.runs.extend(runs);
         state.loaded = true;
+        state.held_clean_stops.clear();
+        state.counted_deaths.clear();
         state.placing.extend(settle.iter().cloned());
         state.settling.extend(settle.iter().cloned());
         for job_id in settle {
@@ -2974,25 +3020,29 @@ impl AppUseCase {
         let Some(mut job) = state.jobs.get(job_id).cloned() else {
             return Ok(());
         };
-        super::served_taps::ServedTaps::process().drop_job(job_id);
-        let worker = job.worker_id.take();
-        if tell_worker && let Some(worker) = &worker {
-            self.stop_transcode_job_on(worker, &job.id);
-        }
-        job.state = TranscodeJobState::Queued;
-        match why {
-            Some(why) => {
-                job.reason = Some(why.code);
-                job.reason_facts = why.facts;
-                job.detail = why.detail;
-            }
-            None => {
-                job.reason = None;
-                job.reason_facts.clear();
-            }
-        }
+        let worker = prepare_transcode_requeue(&mut job, why);
         self.store_transcode_job(state, job).await?;
-        Self::transcode_worker_freed(state, worker.as_deref());
+        self.finish_transcode_requeue(state, job_id, worker.as_deref(), tell_worker)
+            .await;
+        self.transcode_queue().ring();
+        Ok(())
+    }
+
+    /// What follows a requeued job's write: its served taps go, its worker is
+    /// told to stop it when `tell_worker` says, the worker is freed, and its
+    /// run shows it queued on Scryer again. The caller rings the dispatcher.
+    async fn finish_transcode_requeue(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+        worker: Option<&str>,
+        tell_worker: bool,
+    ) {
+        super::served_taps::ServedTaps::process().drop_job(job_id);
+        if tell_worker && let Some(worker) = worker {
+            self.stop_transcode_job_on(worker, job_id);
+        }
+        Self::transcode_worker_freed(state, worker);
         self.set_transcode_run_status(state, job_id, JobRunStatus::Queued)
             .await;
         if let Some(run) = state.runs.get_mut(job_id) {
@@ -3002,8 +3052,6 @@ impl AppUseCase {
             })
             .await;
         }
-        self.transcode_queue().ring();
-        Ok(())
     }
 
     /// End an open job as failed, refused or cancelled: its pieces go, the
@@ -5234,17 +5282,20 @@ impl AppUseCase {
                 // Held through the write, so nothing changes state between
                 // what is read and what is marked.
                 let state = queue.state.lock().await;
-                if !state.loaded {
-                    return;
-                }
-                let mut ids: Vec<String> = state
-                    .jobs
-                    .values()
-                    .filter(|job| {
-                        in_process_phase(job).is_some() && !state.settling.contains(&job.id)
-                    })
-                    .map(|job| job.id.clone())
-                    .collect();
+                // Before a load succeeded nothing ran here: only the marks a
+                // failed load took from the store are put back.
+                let mut ids: Vec<String> = if state.loaded {
+                    state
+                        .jobs
+                        .values()
+                        .filter(|job| {
+                            in_process_phase(job).is_some() && !state.settling.contains(&job.id)
+                        })
+                        .map(|job| job.id.clone())
+                        .collect()
+                } else {
+                    state.held_clean_stops.iter().cloned().collect()
+                };
                 if ids.is_empty() {
                     return;
                 }

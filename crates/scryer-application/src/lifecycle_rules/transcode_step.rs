@@ -137,22 +137,37 @@ fn made_by_scryer(file: &TitleMediaFile) -> bool {
     })
 }
 
-/// The originals `profile` already made a kept encode of, among `siblings`,
-/// by the original's path and by its size: a kept encode's record holds its
-/// original's path at the time it was made, and the size still names the
-/// original after Scryer renames it.
+/// The originals `profile` already made a kept encode of, among `siblings`:
+/// the paths of the originals still where their encode's record says, and
+/// the sizes of those Scryer renamed since. A record names a file only by
+/// its size: a file upgraded in place keeps the path, not the size. When a
+/// file of the recorded size is still at the recorded path, the encode
+/// stands for that file alone; only when none is does the size name it. A
+/// record whose original was replaced stands for no file.
 fn kept_encode_originals<'a>(
     siblings: &'a [TitleMediaFile],
     profile: &TranscodeProfile,
 ) -> (HashSet<&'a str>, HashSet<i64>) {
+    let size_at: HashMap<&str, i64> = siblings
+        .iter()
+        .map(|file| (file.file_path.as_str(), file.size_bytes))
+        .collect();
     let mut paths = HashSet::new();
     let mut sizes = HashSet::new();
     for source in siblings.iter().filter_map(|file| file.source.as_deref()) {
-        if source.kind == crate::MediaFileSourceKind::KeptTranscode
-            && source.transcode_profile_id.as_deref() == Some(profile.id.as_str())
+        if source.kind != crate::MediaFileSourceKind::KeptTranscode
+            || source.original_replaced
+            || source.transcode_profile_id.as_deref() != Some(profile.id.as_str())
         {
-            paths.insert(source.file_path.as_str());
-            sizes.insert(source.size_bytes);
+            continue;
+        }
+        match size_at.get_key_value(source.file_path.as_str()) {
+            Some((path, size)) if *size == source.size_bytes => {
+                paths.insert(*path);
+            }
+            _ => {
+                sizes.insert(source.size_bytes);
+            }
         }
     }
     (paths, sizes)
@@ -423,27 +438,32 @@ mod tests {
         assert_eq!(selection.already_produced, ["f-done", "f-old", "f-other"]);
     }
 
-    #[test]
-    fn an_original_with_a_kept_encode_of_the_profile_is_not_queued_again() {
-        let sized = |id: &str, path: &str, size: i64| TitleMediaFile {
+    fn sized(id: &str, path: &str, size: i64) -> TitleMediaFile {
+        TitleMediaFile {
             id: id.to_string(),
             file_path: path.to_string(),
             size_bytes: size,
             ..TitleMediaFile::default()
-        };
-        let kept_of = |id: &str, original: &TitleMediaFile, profile: &str| {
-            let mut source = crate::MediaFileSourceFacts::of(
-                original,
-                crate::MediaFileSourceKind::KeptTranscode,
-            );
-            source.transcode_profile_id = Some(profile.to_string());
-            source.transcode_profile_revision = Some(1);
-            TitleMediaFile {
-                id: id.to_string(),
-                source: Some(Box::new(source)),
-                ..TitleMediaFile::default()
-            }
-        };
+        }
+    }
+
+    /// A kept encode `profile` made of `original` as it was then.
+    fn kept_of(id: &str, original: &TitleMediaFile, profile: &str) -> TitleMediaFile {
+        let mut source =
+            crate::MediaFileSourceFacts::of(original, crate::MediaFileSourceKind::KeptTranscode);
+        source.transcode_profile_id = Some(profile.to_string());
+        source.transcode_profile_revision = Some(1);
+        TitleMediaFile {
+            id: id.to_string(),
+            file_path: format!("/synthetic/{id}.enc.mkv"),
+            size_bytes: 1_000,
+            source: Some(Box::new(source)),
+            ..TitleMediaFile::default()
+        }
+    }
+
+    #[test]
+    fn an_original_with_a_kept_encode_of_the_profile_is_not_queued_again() {
         let kept = sized("f-kept", "/synthetic/kept.mkv", 7_000);
         let renamed = sized("f-renamed", "/synthetic/renamed.mkv", 8_000);
         let other = sized("f-other", "/synthetic/other.mkv", 9_000);
@@ -471,6 +491,46 @@ mod tests {
             .collect();
         assert_eq!(queued, ["f-other", "f-fresh"]);
         assert_eq!(selection.already_produced, ["f-kept", "f-renamed"]);
+    }
+
+    /// A kept encode stands for the file of its recorded size: at its
+    /// recorded path when one is there, by size alone only when none is.
+    #[test]
+    fn a_kept_encode_stands_only_for_the_original_it_was_made_of() {
+        // Upgraded in place: the path stayed, the size did not.
+        let upgraded = sized("f-upgraded", "/synthetic/upgraded.mkv", 12_000);
+        let upgraded_before = sized("f-upgraded", "/synthetic/upgraded.mkv", 7_000);
+        let unchanged = sized("f-unchanged", "/synthetic/unchanged.mkv", 8_000);
+        // Another file of the title with the unchanged original's size.
+        let same_size = sized("f-same-size", "/synthetic/same-size.mkv", 8_000);
+        let renamed = sized("f-renamed", "/synthetic/renamed.mkv", 9_000);
+        let renamed_before = sized("f-renamed", "/synthetic/renamed-before.mkv", 9_000);
+        // A record whose original was replaced names no file, even by size.
+        let gone = sized("f-gone", "/synthetic/gone.mkv", 11_000);
+        let mut replaced = kept_of("e-replaced", &gone, "p-arch");
+        replaced.source.as_mut().unwrap().original_replaced = true;
+        let gone_size = sized("f-gone-size", "/synthetic/gone-size.mkv", 11_000);
+        let originals = [upgraded, unchanged.clone(), same_size, renamed, gone_size];
+        let mut siblings = originals.to_vec();
+        siblings.push(kept_of("e-upgraded", &upgraded_before, "p-arch"));
+        siblings.push(kept_of("e-unchanged", &unchanged, "p-arch"));
+        siblings.push(kept_of("e-renamed", &renamed_before, "p-arch"));
+        siblings.push(replaced);
+        let selection = files_to_transcode(
+            &originals,
+            &siblings,
+            &profile("p-arch", 1),
+            TranscodeOriginal::Keep,
+            &[],
+        )
+        .unwrap();
+        let queued: Vec<&str> = selection
+            .queue
+            .iter()
+            .map(|file| file.id.as_str())
+            .collect();
+        assert_eq!(queued, ["f-upgraded", "f-same-size", "f-gone-size"]);
+        assert_eq!(selection.already_produced, ["f-unchanged", "f-renamed"]);
     }
 
     #[test]
