@@ -1476,8 +1476,13 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
         packets.iter().filter(|packet| packet.track == 2).count(),
         50
     );
-    assert!(!pieces_a.join("r1-v0.mkv").exists());
-    assert!(!pieces_a.join("r1-side.mkv").exists());
+    // The pieces are removed after the join is recorded, with the queue's
+    // lock released, so the job can show as ended before they are gone.
+    wait_until("job A's joined pieces are deleted", || {
+        let pieces = [pieces_a.join("r1-v0.mkv"), pieces_a.join("r1-side.mkv")];
+        async move { pieces.iter().all(|piece| !piece.exists()) }
+    })
+    .await;
 
     // A second job goes to the freed worker; cancelling it pushes a cancel
     // and deletes only the upload file that job created.
