@@ -86,6 +86,7 @@ export function ConfirmDialog({
             <section
               ref={contentRef}
               id={contentId}
+              data-slot="dialog-content"
               aria-modal="true"
               aria-label={title}
               {...(description ? {} : { "aria-describedby": undefined })}
