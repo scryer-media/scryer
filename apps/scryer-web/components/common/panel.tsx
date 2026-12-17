@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import {
   PANEL_BODY_CLASS,
   PANEL_CLASS,
+  PANEL_FLUSH_BODY_CLASS,
   PANEL_HEADER_CLASS,
   PANEL_TITLE_CLASS,
 } from "@/lib/utils/panel-styles";
@@ -62,7 +63,12 @@ export function Panel({
         </div>
       ) : null}
       {children != null ? (
-        <div className={cn(!flush && PANEL_BODY_CLASS, bodyClassName)}>
+        <div
+          className={cn(
+            flush ? PANEL_FLUSH_BODY_CLASS : PANEL_BODY_CLASS,
+            bodyClassName,
+          )}
+        >
           {children}
         </div>
       ) : null}

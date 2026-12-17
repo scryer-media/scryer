@@ -669,7 +669,10 @@ export function GrabDialog({
                     : "grabDialog.assign.suggested",
                 )}
               </h3>
-              <div className="flex items-center gap-2 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3">
+              <div
+                data-slot="input-group"
+                className="flex items-center gap-2 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3"
+              >
                 <Search className="h-3.5 w-3.5 shrink-0 text-[var(--scry-faint)]" />
                 <Input
                   id="grab-dialog-title-query"

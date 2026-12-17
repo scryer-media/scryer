@@ -1106,6 +1106,17 @@ export function SettingsIndexerClientsContainer() {
                           </TableRow>
                         );
                       })}
+                      {sources.length === 0 ? (
+                        <TableRow>
+                          <TableCell
+                            id="indexer-client-grants-empty"
+                            colSpan={5}
+                            className="py-3 text-[var(--scry-muted3)]"
+                          >
+                            {t("settings.noIndexersFound")}
+                          </TableCell>
+                        </TableRow>
+                      ) : null}
                     </TableBody>
                   </Table>
                 </div>

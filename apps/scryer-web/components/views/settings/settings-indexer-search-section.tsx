@@ -289,7 +289,10 @@ function AdvancedField({
       >
         {t(labelKey)}
       </label>
-      <div className="flex h-[38px] items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3">
+      <div
+        data-slot="input-group"
+        className="flex h-[38px] items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3"
+      >
         <Input
           id={id}
           type="number"
@@ -1278,7 +1281,7 @@ export function SettingsIndexerSearchSection(
                     >
                       <button
                         type="button"
-                        className="hover:text-foreground"
+                        className="uppercase hover:text-foreground"
                         onClick={() =>
                           onSortChange(
                             `${column}-${active && !descending ? "desc" : "asc"}`,

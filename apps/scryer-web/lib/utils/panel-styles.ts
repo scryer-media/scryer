@@ -6,6 +6,19 @@ export const PANEL_HEADER_CLASS =
 export const PANEL_TITLE_CLASS =
   "text-[15px] font-semibold text-[var(--scry-ink2)]";
 export const PANEL_BODY_CLASS = "p-4 sm:p-5";
+/**
+ * A flush body's table lines its outer columns up with the header's 16px
+ * inset. Card-style rows on narrow screens (cells with a data-label) keep
+ * their own padding.
+ */
+export const PANEL_FLUSH_BODY_CLASS = [
+  "[&_[data-slot=table-head]:first-child]:ps-4",
+  "[&_[data-slot=table-head]:last-child]:pe-4",
+  "min-[1280px]:[&_[data-slot=table-cell]:first-child]:ps-4",
+  "min-[1280px]:[&_[data-slot=table-cell]:last-child]:pe-4",
+  "max-[1279px]:[&_[data-slot=table-cell]:not([data-label]):first-child]:ps-4",
+  "max-[1279px]:[&_[data-slot=table-cell]:not([data-label]):last-child]:pe-4",
+].join(" ");
 /** A boxed group inside a panel body. */
 export const PANEL_INSET_CLASS =
   "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";

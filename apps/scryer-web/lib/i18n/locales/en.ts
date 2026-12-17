@@ -4929,7 +4929,7 @@ const en: LocaleDictionary = {
   "label.status": "Status",
   "label.duration": "Duration",
   "label.output": "Output",
-  "label.testConnection": "Test Connection",
+  "label.testConnection": "Test connection",
   "external.openOn": "Open on {{site}}",
   "label.unknown": "Unknown",
   "label.multiEpisodePack": "Multi-episode pack",
@@ -5880,7 +5880,7 @@ const en: LocaleDictionary = {
   "settings.delayProfileExisting": "Existing delay profiles",
   "settings.delayProfileNone":
     "No delay profiles configured. Releases will be grabbed immediately.",
-  "settings.delayProfileCreate": "Create Profile",
+  "settings.delayProfileCreate": "Create profile",
   "settings.delayProfileCreateNew": "Create new delay profile",
   "settings.delayProfileEdit": "Edit Profile",
   "settings.delayProfileConfirmDiscardTitle":
@@ -5938,7 +5938,7 @@ const en: LocaleDictionary = {
   "settings.seedingProfileExisting": "Existing seeding profiles",
   "settings.seedingProfileNone":
     "No seeding profiles configured. Torrents are grabbed without Scryer seed goals and follow your download client's own limits.",
-  "settings.seedingProfileCreate": "Create Profile",
+  "settings.seedingProfileCreate": "Create profile",
   "settings.seedingProfileCreateNew": "Create new seeding profile",
   "settings.seedingProfileEdit": "Edit Profile",
   "settings.seedingProfileConfirmDiscardTitle":
@@ -7851,7 +7851,7 @@ const en: LocaleDictionary = {
   "settings.temporaryPasswordResetTitle": "Set a temporary password?",
   "settings.temporaryPasswordResetDescription":
     "This revokes {{name}}’s active sessions and requires them to choose a new password after local sign-in.",
-  "settings.apiKey": "API Key",
+  "settings.apiKey": "API key",
   "settings.existingIndexers": "Existing indexers",
   "settings.indexerProvider": "Provider",
   "settings.indexerInteractiveSearch": "Interactive",
@@ -7875,7 +7875,7 @@ const en: LocaleDictionary = {
     "Your current indexer edits will be lost.",
   "settings.indexerFilterPlaceholder": "Filter by provider type",
   "settings.noIndexersFound": "No indexers found.",
-  "settings.indexerConfig": "Provider Configuration",
+  "settings.indexerConfig": "Provider configuration",
   "settings.indexerDynamicFieldsLoading":
     "Loading the fields for this selection…",
   "settings.indexerDynamicFieldsError":
@@ -7949,7 +7949,7 @@ const en: LocaleDictionary = {
     "Score-only packs derived from TRaSH Guides. Select a pack to apply its predefined locale policy.",
   "settings.trashPackFrenchConflict":
     "“{{name}}” is already enabled. Disable it before enabling another French pack.",
-  "settings.ruleCreate": "Create Rule",
+  "settings.ruleCreate": "Create rule",
   "settings.ruleCreateNew": "Create new rule",
   "settings.ruleCopyAsCustom": "Copy as custom rule",
   "settings.ruleUpdate": "Update Rule",
@@ -8942,7 +8942,7 @@ const en: LocaleDictionary = {
     "Max requests per month must be a whole number of at least 1, or empty for no limit.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Max grabs per month must be a whole number of at least 1, or empty for no limit.",
-  "form.providerTypePlaceholder": "Provider Type",
+  "form.providerTypePlaceholder": "Provider type",
   "form.subtitleProviderValidation": "Name and provider type are required.",
   "form.subtitleProviderFacetsRequired":
     "Select at least one content type. Scryer never searches a provider that has none.",
@@ -9948,7 +9948,7 @@ const en: LocaleDictionary = {
   "settings.notificationTest": "Test",
   "settings.notificationTestSuccess": "Test notification sent successfully.",
   "settings.notificationTestFailed": "Test notification failed.",
-  "settings.notificationProviderType": "Provider Type",
+  "settings.notificationProviderType": "Provider type",
   "settings.notificationNoProviders":
     "No notification plugins installed. Install a notification plugin from the Plugins page first.",
   "settings.notificationJellyfinSubscriptionHint":
@@ -14431,7 +14431,7 @@ const en: LocaleDictionary = {
     "Encode pending artwork. Run now overrides the nightly window. Waiting for pending artwork.",
   "providerConfig.Known_provider": "Known provider",
   "providerConfig.Base_URL": "Base URL",
-  "providerConfig.API_Key": "API Key",
+  "providerConfig.API_Key": "API key",
   "providerConfig.API_key": "API key",
   "providerConfig.API_Path": "API Path",
   "providerConfig.API_path": "API path",
