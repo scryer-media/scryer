@@ -9,6 +9,7 @@ base64 = { workspace = true }
 jsonwebtoken = { workspace = true }
 reqwest = { version = "0.13", default-features = false }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
+serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }

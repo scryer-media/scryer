@@ -50,6 +50,14 @@ pub fn jws(header: &Value, claims: &Value, sign: impl Fn(&[u8]) -> Vec<u8>) -> S
     format!("{input}.{}", b64(&signature))
 }
 
+/// A compact JWS from raw header and claims JSON text, for members a
+/// `serde_json::Value` cannot hold twice.
+pub fn jws_raw(header: &str, claims: &str, sign: impl Fn(&[u8]) -> Vec<u8>) -> String {
+    let input = format!("{}.{}", b64(header.as_bytes()), b64(claims.as_bytes()));
+    let signature = sign(input.as_bytes());
+    format!("{input}.{}", b64(&signature))
+}
+
 /// A P-256 signing key with a key id.
 pub struct EcKey {
     pub kid: String,

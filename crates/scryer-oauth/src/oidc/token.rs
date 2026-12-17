@@ -46,9 +46,7 @@ pub(crate) fn read_header(token: &str, allowed: &[SigningAlgorithm]) -> Result<H
     let raw = URL_SAFE_NO_PAD
         .decode(segments[0])
         .map_err(|_| OAuthError::TokenMalformed)?;
-    let Ok(serde_json::Value::Object(header)) = serde_json::from_slice(&raw) else {
-        return Err(OAuthError::TokenMalformed);
-    };
+    let header = parse_strict_object(&raw).ok_or(OAuthError::TokenMalformed)?;
     let Some(alg) = header.get("alg").and_then(serde_json::Value::as_str) else {
         return Err(OAuthError::TokenMalformed);
     };
@@ -102,9 +100,55 @@ pub(crate) fn verify_signature(
             break;
         }
     }
-    match outcome? {
-        serde_json::Value::Object(claims) => Ok(claims),
-        _ => Err(OAuthError::TokenMalformed),
+    outcome?;
+    // The claims are read again, refusing duplicate member names that the
+    // decoder above would settle silently (RFC 7519 section 4).
+    let payload = token
+        .split('.')
+        .nth(1)
+        .and_then(|segment| URL_SAFE_NO_PAD.decode(segment).ok())
+        .ok_or(OAuthError::TokenMalformed)?;
+    parse_strict_object(&payload).ok_or(OAuthError::TokenMalformed)
+}
+
+/// Parses a JSON object, refusing one that repeats a member name, so a
+/// header or claim cannot be read one way here and another way elsewhere.
+pub(crate) fn parse_strict_object(bytes: &[u8]) -> Option<Object> {
+    serde_json::from_slice::<StrictObject>(bytes)
+        .ok()
+        .map(|object| object.0)
+}
+
+struct StrictObject(Object);
+
+impl<'de> serde::Deserialize<'de> for StrictObject {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ObjectVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
+            type Value = StrictObject;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a JSON object without repeated member names")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<StrictObject, A::Error> {
+                let mut object = Object::new();
+                while let Some(name) = map.next_key::<String>()? {
+                    if object.contains_key(&name) {
+                        return Err(serde::de::Error::custom("repeated member name"));
+                    }
+                    let value: serde_json::Value = map.next_value()?;
+                    object.insert(name, value);
+                }
+                Ok(StrictObject(object))
+            }
+        }
+
+        deserializer.deserialize_map(ObjectVisitor)
     }
 }
 

@@ -617,3 +617,33 @@ async fn an_oversized_key_set_is_refused() {
         }
     );
 }
+
+#[tokio::test]
+async fn repeated_header_or_claim_members_are_refused() {
+    let (idp, key) = ready().await;
+    let provider = idp.provider();
+    let claims = idp.id_claims(NONCE).to_string();
+    let header = r#"{"alg":"ES256","kid":"key-1","kid":"key-1"}"#;
+    let token = jws_raw(header, &claims, |input| key.raw_sign(input));
+    assert_eq!(
+        verify(&provider, &token).await.unwrap_err(),
+        OAuthError::TokenMalformed
+    );
+    // A second sub after the first: a lenient reader would take the last.
+    let repeated = format!(
+        "{},\"sub\":\"someone-else\"}}",
+        claims.trim_end_matches('}')
+    );
+    let token = jws_raw(r#"{"alg":"ES256","kid":"key-1"}"#, &repeated, |input| {
+        key.raw_sign(input)
+    });
+    assert_eq!(
+        verify(&provider, &token).await.unwrap_err(),
+        OAuthError::TokenMalformed
+    );
+    // The same text without the repeat verifies.
+    let token = jws_raw(r#"{"alg":"ES256","kid":"key-1"}"#, &claims, |input| {
+        key.raw_sign(input)
+    });
+    verify(&provider, &token).await.unwrap();
+}
