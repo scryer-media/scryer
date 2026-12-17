@@ -8055,6 +8055,13 @@ const ja: LocaleDictionary = {
   "queue.manualImportSelectMatching": "一致する項目を選択",
   "queue.manualImportSelectMatchingLabel": "ファイル名に含む…",
   "queue.manualImportSelectedCount": "{{count}} 件選択中",
+  "queue.manualImportQueueFiles": "{{count}} 件のファイルをキューに追加",
+  "queue.manualImportQueueSelectedFiles":
+    "選択した {{count}} 件のファイルをキューに追加",
+  "queue.manualImportQueueFiles.one": "{{count}} 件のファイルをキューに追加",
+  "queue.manualImportQueueSelectedFiles.one":
+    "選択した {{count}} 件のファイルをキューに追加",
+  "queue.manualImportSelectedOnlyHint": "選択した行だけがキューに追加されます",
   "queue.manualImportSkipSelected": "選択項目をスキップ",
   "queue.manualImportAssignSelected": "選択項目に対象を割り当て…",
   "queue.manualImportVerdict.UPGRADE": "アップグレード",

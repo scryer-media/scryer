@@ -7987,6 +7987,14 @@ const nl: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Overeenkomende selecteren",
   "queue.manualImportSelectMatchingLabel": "Bestandsnaam bevat…",
   "queue.manualImportSelectedCount": "{{count}} geselecteerd",
+  "queue.manualImportQueueFiles": "{{count}} bestanden in wachtrij zetten",
+  "queue.manualImportQueueFiles.one": "{{count}} bestand in wachtrij zetten",
+  "queue.manualImportQueueSelectedFiles":
+    "{{count}} geselecteerde bestanden in wachtrij zetten",
+  "queue.manualImportQueueSelectedFiles.one":
+    "{{count}} geselecteerd bestand in wachtrij zetten",
+  "queue.manualImportSelectedOnlyHint":
+    "Alleen geselecteerde rijen worden in de wachtrij gezet",
   "queue.manualImportSkipSelected": "Selectie overslaan",
   "queue.manualImportAssignSelected": "Doel toewijzen aan selectie…",
   "queue.manualImportVerdict.UPGRADE": "Upgrade",

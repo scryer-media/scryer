@@ -7780,6 +7780,13 @@ const uk: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Вибрати відповідні",
   "queue.manualImportSelectMatchingLabel": "Назва файлу містить…",
   "queue.manualImportSelectedCount": "Вибрано: {{count}}",
+  "queue.manualImportQueueFiles": "Поставити в чергу файли: {{count}}",
+  "queue.manualImportQueueSelectedFiles":
+    "Поставити в чергу вибрані файли: {{count}}",
+  "queue.manualImportQueueFiles.one": "Поставити в чергу файли: {{count}}",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Поставити в чергу вибрані файли: {{count}}",
+  "queue.manualImportSelectedOnlyHint": "У чергу ставляться лише вибрані рядки",
   "queue.manualImportSkipSelected": "Пропустити вибрані",
   "queue.manualImportAssignSelected": "Призначити ціль вибраним…",
   "queue.removeFailed": "Вилучити невдалі",

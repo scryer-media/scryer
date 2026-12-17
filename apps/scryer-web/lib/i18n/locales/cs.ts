@@ -4882,6 +4882,13 @@ const cs: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Vybrat odpovídající",
   "queue.manualImportSelectMatchingLabel": "Název souboru obsahuje…",
   "queue.manualImportSelectedCount": "Vybráno: {{count}}",
+  "queue.manualImportQueueFiles": "Zařadit do fronty soubory: {{count}}",
+  "queue.manualImportQueueSelectedFiles":
+    "Zařadit do fronty vybrané soubory: {{count}}",
+  "queue.manualImportQueueFiles.one": "Zařadit do fronty soubory: {{count}}",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Zařadit do fronty vybrané soubory: {{count}}",
+  "queue.manualImportSelectedOnlyHint": "Do fronty se zařadí jen vybrané řádky",
   "queue.manualImportSkipSelected": "Přeskočit vybrané",
   "queue.manualImportAssignSelected": "Přiřadit cíl vybraným…",
   "queue.manualImportVerdict.UPGRADE": "Vylepšení",

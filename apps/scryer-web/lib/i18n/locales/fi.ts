@@ -7747,6 +7747,13 @@ const fi: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Valitse vastaavat",
   "queue.manualImportSelectMatchingLabel": "Tiedostonimi sisältää…",
   "queue.manualImportSelectedCount": "{{count}} valittu",
+  "queue.manualImportQueueFiles": "Lisää jonoon {{count}} tiedostoa",
+  "queue.manualImportQueueFiles.one": "Lisää jonoon {{count}} tiedosto",
+  "queue.manualImportQueueSelectedFiles":
+    "Lisää jonoon {{count}} valittua tiedostoa",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Lisää jonoon {{count}} valittu tiedosto",
+  "queue.manualImportSelectedOnlyHint": "Vain valitut rivit lisätään jonoon",
   "queue.manualImportSkipSelected": "Ohita valitut",
   "queue.manualImportAssignSelected": "Määritä kohde valituille…",
   "queue.removeFailed": "Poista epäonnistuneet",

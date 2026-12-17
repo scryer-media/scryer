@@ -2487,6 +2487,14 @@ const ru: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Выбрать совпадающие",
   "queue.manualImportSelectMatchingLabel": "Имя файла содержит…",
   "queue.manualImportSelectedCount": "Выбрано: {{count}}",
+  "queue.manualImportQueueFiles": "Добавить в очередь файлы: {{count}}",
+  "queue.manualImportQueueSelectedFiles":
+    "Добавить в очередь выбранные файлы: {{count}}",
+  "queue.manualImportQueueFiles.one": "Добавить в очередь файлы: {{count}}",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Добавить в очередь выбранные файлы: {{count}}",
+  "queue.manualImportSelectedOnlyHint":
+    "В очередь добавляются только выбранные строки",
   "queue.manualImportSkipSelected": "Пропустить выбранные",
   "queue.manualImportAssignSelected": "Назначить цель выбранным…",
   "queue.manualImportVerdict.UPGRADE": "Улучшение",

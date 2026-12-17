@@ -7797,6 +7797,13 @@ const hu: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Egyezők kijelölése",
   "queue.manualImportSelectMatchingLabel": "A fájlnév tartalmazza…",
   "queue.manualImportSelectedCount": "{{count}} kijelölve",
+  "queue.manualImportQueueFiles": "{{count}} fájl sorba állítása",
+  "queue.manualImportQueueSelectedFiles":
+    "{{count}} kijelölt fájl sorba állítása",
+  "queue.manualImportQueueFiles.one": "{{count}} fájl sorba állítása",
+  "queue.manualImportQueueSelectedFiles.one":
+    "{{count}} kijelölt fájl sorba állítása",
+  "queue.manualImportSelectedOnlyHint": "Csak a kijelölt sorok kerülnek sorba",
   "queue.manualImportSkipSelected": "Kijelöltek kihagyása",
   "queue.manualImportAssignSelected": "Cél hozzárendelése a kijelöltekhez…",
   "queue.removeFailed": "Sikertelenek eltávolítása",

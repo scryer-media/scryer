@@ -8119,6 +8119,14 @@ const pt_BR: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Selecionar correspondentes",
   "queue.manualImportSelectMatchingLabel": "O nome do arquivo contém…",
   "queue.manualImportSelectedCount": "{{count}} selecionados",
+  "queue.manualImportQueueFiles": "Adicionar {{count}} arquivos à fila",
+  "queue.manualImportQueueFiles.one": "Adicionar {{count}} arquivo à fila",
+  "queue.manualImportQueueSelectedFiles":
+    "Adicionar {{count}} arquivos selecionados à fila",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Adicionar {{count}} arquivo selecionado à fila",
+  "queue.manualImportSelectedOnlyHint":
+    "Somente as linhas selecionadas são adicionadas à fila",
   "queue.manualImportSkipSelected": "Ignorar selecionados",
   "queue.manualImportAssignSelected": "Atribuir destino aos selecionados…",
   "queue.manualImportVerdict.UPGRADE": "Melhoria",

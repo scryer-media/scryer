@@ -8174,6 +8174,15 @@ const fr: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Sélectionner les correspondances",
   "queue.manualImportSelectMatchingLabel": "Le nom du fichier contient…",
   "queue.manualImportSelectedCount": "{{count}} sélectionné(s)",
+  "queue.manualImportQueueFiles": "Mettre {{count}} fichiers en file d'attente",
+  "queue.manualImportQueueFiles.one":
+    "Mettre {{count}} fichier en file d'attente",
+  "queue.manualImportQueueSelectedFiles":
+    "Mettre {{count}} fichiers sélectionnés en file d'attente",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Mettre {{count}} fichier sélectionné en file d'attente",
+  "queue.manualImportSelectedOnlyHint":
+    "Seules les lignes sélectionnées sont mises en file d'attente",
   "queue.manualImportSkipSelected": "Ignorer la sélection",
   "queue.manualImportAssignSelected": "Attribuer une cible à la sélection…",
   "queue.manualImportVerdict.UPGRADE": "Amélioration",

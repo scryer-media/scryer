@@ -7889,6 +7889,13 @@ const ko: LocaleDictionary = {
   "queue.manualImportSelectMatching": "일치 항목 선택",
   "queue.manualImportSelectMatchingLabel": "파일 이름에 포함…",
   "queue.manualImportSelectedCount": "{{count}}개 선택됨",
+  "queue.manualImportQueueFiles": "파일 {{count}}개를 대기열에 추가",
+  "queue.manualImportQueueSelectedFiles":
+    "선택한 파일 {{count}}개를 대기열에 추가",
+  "queue.manualImportQueueFiles.one": "파일 {{count}}개를 대기열에 추가",
+  "queue.manualImportQueueSelectedFiles.one":
+    "선택한 파일 {{count}}개를 대기열에 추가",
+  "queue.manualImportSelectedOnlyHint": "선택한 행만 대기열에 추가됩니다",
   "queue.manualImportSkipSelected": "선택 항목 건너뛰기",
   "queue.manualImportAssignSelected": "선택 항목에 대상 지정…",
   "queue.manualImportVerdict.UPGRADE": "업그레이드",

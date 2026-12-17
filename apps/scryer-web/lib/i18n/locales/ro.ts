@@ -7916,6 +7916,14 @@ const ro: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Selectează potrivirile",
   "queue.manualImportSelectMatchingLabel": "Numele fișierului conține…",
   "queue.manualImportSelectedCount": "Selectate: {{count}}",
+  "queue.manualImportQueueFiles": "Pune în coadă fișiere: {{count}}",
+  "queue.manualImportQueueSelectedFiles":
+    "Pune în coadă fișierele selectate: {{count}}",
+  "queue.manualImportQueueFiles.one": "Pune în coadă fișiere: {{count}}",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Pune în coadă fișierele selectate: {{count}}",
+  "queue.manualImportSelectedOnlyHint":
+    "Doar rândurile selectate sunt puse în coadă",
   "queue.manualImportSkipSelected": "Omite selectatele",
   "queue.manualImportAssignSelected": "Atribuie ținta celor selectate…",
   "queue.removeFailed": "Elimină eșuatele",

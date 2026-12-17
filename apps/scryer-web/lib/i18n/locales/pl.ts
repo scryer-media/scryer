@@ -7849,6 +7849,14 @@ const pl: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Zaznacz pasujące",
   "queue.manualImportSelectMatchingLabel": "Nazwa pliku zawiera…",
   "queue.manualImportSelectedCount": "Zaznaczone: {{count}}",
+  "queue.manualImportQueueFiles": "Dodaj do kolejki pliki: {{count}}",
+  "queue.manualImportQueueSelectedFiles":
+    "Dodaj do kolejki zaznaczone pliki: {{count}}",
+  "queue.manualImportQueueFiles.one": "Dodaj do kolejki pliki: {{count}}",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Dodaj do kolejki zaznaczone pliki: {{count}}",
+  "queue.manualImportSelectedOnlyHint":
+    "Do kolejki trafiają tylko zaznaczone wiersze",
   "queue.manualImportSkipSelected": "Pomiń zaznaczone",
   "queue.manualImportAssignSelected": "Przypisz cel do zaznaczonych…",
   "queue.removeFailed": "Usuń nieudane",

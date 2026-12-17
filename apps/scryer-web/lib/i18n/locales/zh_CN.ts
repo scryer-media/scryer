@@ -7526,6 +7526,12 @@ const zh_CN: LocaleDictionary = {
   "queue.manualImportSelectMatching": "选择匹配项",
   "queue.manualImportSelectMatchingLabel": "文件名包含…",
   "queue.manualImportSelectedCount": "已选择 {{count}} 项",
+  "queue.manualImportQueueFiles": "将 {{count}} 个文件加入队列",
+  "queue.manualImportQueueSelectedFiles": "将所选的 {{count}} 个文件加入队列",
+  "queue.manualImportQueueFiles.one": "将 {{count}} 个文件加入队列",
+  "queue.manualImportQueueSelectedFiles.one":
+    "将所选的 {{count}} 个文件加入队列",
+  "queue.manualImportSelectedOnlyHint": "只有所选的行会加入队列",
   "queue.manualImportSkipSelected": "跳过所选项",
   "queue.manualImportAssignSelected": "为所选项指定目标…",
   "queue.manualImportVerdict.UPGRADE": "升级",

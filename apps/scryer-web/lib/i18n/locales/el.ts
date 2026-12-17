@@ -7935,6 +7935,14 @@ const el: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Επιλογή αντίστοιχων",
   "queue.manualImportSelectMatchingLabel": "Το όνομα αρχείου περιέχει…",
   "queue.manualImportSelectedCount": "Επιλεγμένα: {{count}}",
+  "queue.manualImportQueueFiles": "Προσθήκη {{count}} αρχείων στην ουρά",
+  "queue.manualImportQueueFiles.one": "Προσθήκη {{count}} αρχείου στην ουρά",
+  "queue.manualImportQueueSelectedFiles":
+    "Προσθήκη {{count}} επιλεγμένων αρχείων στην ουρά",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Προσθήκη {{count}} επιλεγμένου αρχείου στην ουρά",
+  "queue.manualImportSelectedOnlyHint":
+    "Μόνο οι επιλεγμένες γραμμές μπαίνουν στην ουρά",
   "queue.manualImportSkipSelected": "Παράλειψη επιλεγμένων",
   "queue.manualImportAssignSelected": "Ανάθεση προορισμού στα επιλεγμένα…",
   "queue.removeFailed": "Αφαίρεση αποτυχημένων",

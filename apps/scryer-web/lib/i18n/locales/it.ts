@@ -8120,6 +8120,13 @@ const it: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Seleziona corrispondenti",
   "queue.manualImportSelectMatchingLabel": "Il nome del file contiene…",
   "queue.manualImportSelectedCount": "{{count}} selezionati",
+  "queue.manualImportQueueFiles": "Accoda {{count}} file",
+  "queue.manualImportQueueSelectedFiles": "Accoda {{count}} file selezionati",
+  "queue.manualImportQueueFiles.one": "Accoda {{count}} file",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Accoda {{count}} file selezionato",
+  "queue.manualImportSelectedOnlyHint":
+    "Vengono accodate solo le righe selezionate",
   "queue.manualImportSkipSelected": "Salta selezionati",
   "queue.manualImportAssignSelected": "Assegna destinazione ai selezionati…",
   "queue.manualImportVerdict.UPGRADE": "Miglioramento",

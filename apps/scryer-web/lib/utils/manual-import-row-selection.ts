@@ -1,7 +1,8 @@
 /**
  * Row selection in the Manual Import dialog: which files a bulk action works
- * on. Selection never decides what is queued; a row is queued when it has a
- * target, as before.
+ * on, and which files the Queue button sends. With no row selected every row
+ * that has a target is queued; with rows selected only those of them that
+ * have a target are.
  */
 
 /** The dialog's rows, in list order. */
@@ -94,4 +95,21 @@ export function withRowTargets<Row extends { candidateId: string }>(
     next[row.candidateId] = target;
   }
   return next ?? (mappings as Record<string, string>);
+}
+
+/**
+ * The `[candidateId, target]` pairs the Queue button sends: every row with a
+ * target when no row is selected, otherwise only the selected rows with one.
+ * `unassigned` is the target value of a row that is skipped.
+ */
+export function mappingsToQueue(
+  mappings: Readonly<Record<string, string>>,
+  selected: ReadonlySet<string>,
+  unassigned: string,
+): [string, string][] {
+  return Object.entries(mappings).filter(
+    ([candidateId, target]) =>
+      target !== unassigned &&
+      (selected.size === 0 || selected.has(candidateId)),
+  );
 }

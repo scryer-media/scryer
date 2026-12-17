@@ -8144,6 +8144,14 @@ const es: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Seleccionar coincidencias",
   "queue.manualImportSelectMatchingLabel": "El nombre de archivo contiene…",
   "queue.manualImportSelectedCount": "{{count}} seleccionados",
+  "queue.manualImportQueueFiles": "Poner en cola {{count}} archivos",
+  "queue.manualImportQueueFiles.one": "Poner en cola {{count}} archivo",
+  "queue.manualImportQueueSelectedFiles":
+    "Poner en cola {{count}} archivos seleccionados",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Poner en cola {{count}} archivo seleccionado",
+  "queue.manualImportSelectedOnlyHint":
+    "Solo se ponen en cola las filas seleccionadas",
   "queue.manualImportSkipSelected": "Omitir selección",
   "queue.manualImportAssignSelected": "Asignar destino a la selección…",
   "queue.manualImportVerdict.UPGRADE": "Mejora",

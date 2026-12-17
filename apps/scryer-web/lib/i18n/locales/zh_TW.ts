@@ -4587,6 +4587,12 @@ const zh_TW: LocaleDictionary = {
   "queue.manualImportSelectMatching": "選取相符項目",
   "queue.manualImportSelectMatchingLabel": "檔名包含…",
   "queue.manualImportSelectedCount": "已選取 {{count}} 項",
+  "queue.manualImportQueueFiles": "將 {{count}} 個檔案加入佇列",
+  "queue.manualImportQueueSelectedFiles": "將所選的 {{count}} 個檔案加入佇列",
+  "queue.manualImportQueueFiles.one": "將 {{count}} 個檔案加入佇列",
+  "queue.manualImportQueueSelectedFiles.one":
+    "將所選的 {{count}} 個檔案加入佇列",
+  "queue.manualImportSelectedOnlyHint": "只有所選的列會加入佇列",
   "queue.manualImportSkipSelected": "略過所選項目",
   "queue.manualImportAssignSelected": "為所選項目指定目標…",
   "queue.manualImportVerdict.UPGRADE": "升級",

@@ -7635,6 +7635,13 @@ const tr: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Eşleşenleri seç",
   "queue.manualImportSelectMatchingLabel": "Dosya adı şunu içerir…",
   "queue.manualImportSelectedCount": "{{count}} seçili",
+  "queue.manualImportQueueFiles": "{{count}} dosyayı kuyruğa al",
+  "queue.manualImportQueueSelectedFiles": "Seçili {{count}} dosyayı kuyruğa al",
+  "queue.manualImportQueueFiles.one": "{{count}} dosyayı kuyruğa al",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Seçili {{count}} dosyayı kuyruğa al",
+  "queue.manualImportSelectedOnlyHint":
+    "Yalnızca seçili satırlar kuyruğa alınır",
   "queue.manualImportSkipSelected": "Seçilileri atla",
   "queue.manualImportAssignSelected": "Seçililere hedef ata…",
   "queue.removeFailed": "Başarısız olanları kaldır",

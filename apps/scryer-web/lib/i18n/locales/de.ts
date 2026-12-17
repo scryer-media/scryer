@@ -8115,6 +8115,14 @@ const de: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Passende auswählen",
   "queue.manualImportSelectMatchingLabel": "Dateiname enthält…",
   "queue.manualImportSelectedCount": "{{count}} ausgewählt",
+  "queue.manualImportQueueFiles": "{{count}} Dateien einreihen",
+  "queue.manualImportQueueFiles.one": "{{count}} Datei einreihen",
+  "queue.manualImportQueueSelectedFiles":
+    "{{count}} ausgewählte Dateien einreihen",
+  "queue.manualImportQueueSelectedFiles.one":
+    "{{count}} ausgewählte Datei einreihen",
+  "queue.manualImportSelectedOnlyHint":
+    "Nur ausgewählte Zeilen werden eingereiht",
   "queue.manualImportSkipSelected": "Auswahl überspringen",
   "queue.manualImportAssignSelected": "Ziel für Auswahl festlegen…",
   "queue.manualImportVerdict.UPGRADE": "Upgrade",

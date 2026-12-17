@@ -7771,6 +7771,14 @@ const sr: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Изабери подударне",
   "queue.manualImportSelectMatchingLabel": "Име датотеке садржи…",
   "queue.manualImportSelectedCount": "Изабрано: {{count}}",
+  "queue.manualImportQueueFiles": "Стави у ред датотеке: {{count}}",
+  "queue.manualImportQueueSelectedFiles":
+    "Стави у ред изабране датотеке: {{count}}",
+  "queue.manualImportQueueFiles.one": "Стави у ред датотеке: {{count}}",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Стави у ред изабране датотеке: {{count}}",
+  "queue.manualImportSelectedOnlyHint":
+    "У ред се стављају само изабрани редови",
   "queue.manualImportSkipSelected": "Прескочи изабрано",
   "queue.manualImportAssignSelected": "Додели циљ изабраним…",
   "queue.removeFailed": "Уклони неуспела",
