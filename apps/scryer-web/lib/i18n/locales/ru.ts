@@ -13511,6 +13511,10 @@ const ru: LocaleDictionary = {
   "script.editor.interpreter": "Интерпретатор",
   "script.editor.interpreterHelp":
     "Интерпретатор для запуска скрипта. Укажите пути к интерпретаторам в разделе «Настройки > Скрипты».",
+  "script.editor.interpreterNotFound":
+    "{{command}} не найден на этом хосте, поэтому этот скрипт не может выполняться. Установите его или укажите путь в разделе «Настройки > Скрипты».",
+  "script.editor.interpreterUnsupported":
+    "Скрипты {{language}} не могут выполняться в этой операционной системе.",
   "script.editor.format": "Форматировать отступы",
   "script.editor.formatHelp":
     "Переформатировать отступы скрипта с учётом выбранного языка (Shift+Alt+F).",
@@ -13615,6 +13619,17 @@ const ru: LocaleDictionary = {
     "В образе контейнера Scryer нет интерпретаторов. Установите нужные и укажите здесь пути к ним.",
   "settings.scriptInterpreters.powershellHelp":
     "Скрипты PowerShell запускаются через pwsh — это PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Найдено в {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "{{command}} не найден на этом хосте. Скрипты на этом языке не могут выполняться.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Недоступно в этой операционной системе.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Добавление Python в контейнер",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Соберите образ на основе образа Scryer, который устанавливает Python, и запускайте его вместо стандартного:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "После этого Python будет найден без указания пути здесь. Пакеты, которые импортируют ваши скрипты, должны быть установлены в том же образе.",
   "settings.scriptInterpreters.saved": "Пути к интерпретаторам сохранены",
   "title.episodeCountOne.one": "{{count}} серия",
   "title.episodeCountOne.few": "{{count}} серии",

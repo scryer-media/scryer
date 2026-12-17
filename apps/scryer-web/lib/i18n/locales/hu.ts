@@ -13897,6 +13897,10 @@ const hu: LocaleDictionary = {
   "script.editor.interpreter": "Értelmező",
   "script.editor.interpreterHelp":
     "A szkriptet futtató értelmező. Az értelmezők útvonalait a Beállítások > Szkriptek alatt adhatja meg.",
+  "script.editor.interpreterNotFound":
+    "A(z) {{command}} nem található ezen a gazdagépen, ezért ez a szkript nem futtatható. Telepítse, vagy adja meg az útvonalát a Beállítások > Szkriptek menüben.",
+  "script.editor.interpreterUnsupported":
+    "A(z) {{language}} szkriptek nem futtathatók ezen az operációs rendszeren.",
   "script.editor.format": "Behúzás formázása",
   "script.editor.formatHelp":
     "A szkript újrabehúzása a kiválasztott nyelv szerint (Shift+Alt+F).",
@@ -13988,6 +13992,17 @@ const hu: LocaleDictionary = {
     "A Scryer konténerképe nem tartalmaz értelmezőket. Telepítse a szükségeseket, és állítsa ezeket az útvonalakat rájuk.",
   "settings.scriptInterpreters.powershellHelp":
     "A PowerShell-szkriptek pwsh-val, azaz PowerShell 7-tel futnak.",
+  "settings.scriptInterpreters.statusAvailable": "Megtalálva itt: {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "A(z) {{command}} nem található ezen a gazdagépen. Az ezen a nyelven írt szkriptek nem futtathatók.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Ezen az operációs rendszeren nem érhető el.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Python hozzáadása a konténerhez",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Készítsen a Scryer lemezképére épülő lemezképet, amely telepíti a Pythont, és azt futtassa az eredeti helyett:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "A Python ezután útvonal megadása nélkül is megtalálható. A szkriptek által importált csomagokat ugyanabba a lemezképbe kell telepíteni.",
   "settings.scriptInterpreters.saved": "Értelmezőútvonalak mentve",
   "episodeAssign.action": "Átsorolás",
   "episodeAssign.dialogTitle": "Hozzárendelés epizódhoz",

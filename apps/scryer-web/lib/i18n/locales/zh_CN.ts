@@ -12064,6 +12064,10 @@ const zh_CN: LocaleDictionary = {
   "script.editor.interpreter": "解释器",
   "script.editor.interpreterHelp":
     "执行脚本的解释器。请在“设置 > 脚本”中设置解释器路径。",
+  "script.editor.interpreterNotFound":
+    "在此主机上未找到 {{command}}，因此此脚本无法运行。请安装它，或在“设置 > 脚本”中设置其路径。",
+  "script.editor.interpreterUnsupported":
+    "{{language}} 脚本无法在此操作系统上运行。",
   "script.editor.format": "格式化缩排",
   "script.editor.formatHelp": "使用所选语言重新缩排脚本（Shift+Alt+F）。",
   "script.editor.assistanceHint":
@@ -12149,6 +12153,15 @@ const zh_CN: LocaleDictionary = {
     "Scryer 容器镜像未附带任何解释器。请安装您需要的解释器，并将这些路径指向它们。",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell 脚本以 pwsh（即 PowerShell 7）执行。",
+  "settings.scriptInterpreters.statusAvailable": "位于 {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "在此主机上未找到 {{command}}。无法运行此语言的脚本。",
+  "settings.scriptInterpreters.statusUnsupported": "在此操作系统上不可用。",
+  "settings.scriptInterpreters.containerPythonTitle": "向容器添加 Python",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "基于 Scryer 镜像构建一个安装了 Python 的镜像，并用它替代原始镜像运行：",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "之后无需在此设置路径即可找到 Python。脚本导入的任何软件包都必须安装在同一镜像中。",
   "settings.scriptInterpreters.saved": "已保存解释器路径",
   "lists.tab.personal": "个人",
   "lists.accounts.heading": "你的账户",

@@ -61,6 +61,23 @@ export type ScriptInterpreterSettings = {
   go: string | null;
 };
 
+export type ScriptInterpreterStatusValue =
+  "AVAILABLE" | "NOT_FOUND" | "UNSUPPORTED_PLATFORM";
+
+/** One script language's interpreter as the server's host sees it. */
+export type ScriptInterpreterAvailability = {
+  language: ScriptLanguageValue;
+  command: string;
+  status: ScriptInterpreterStatusValue;
+  resolvedPath: string | null;
+};
+
+/** Which script languages the server's host can run. */
+export type ScriptInterpreterAvailabilityReport = {
+  containerized: boolean;
+  interpreters: ScriptInterpreterAvailability[];
+};
+
 export type PostProcessingScript = {
   id: string;
   name: string;

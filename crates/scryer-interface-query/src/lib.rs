@@ -5387,6 +5387,20 @@ impl AcquisitionQueries {
         Ok(crate::mappers::from_script_interpreter_config(settings))
     }
 
+    /// Which script languages this host can run, and whether Scryer runs from its container image.
+    async fn script_interpreter_availability(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<ScriptInterpreterAvailabilityPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let report = app
+            .script_interpreter_availability(&actor)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::mappers::from_script_interpreter_report(report))
+    }
+
     // ── Plugins ──────────────────────────────────────────────────────────
 
     /// Read the installed plugin's settings declaration and redacted values.

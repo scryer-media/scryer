@@ -13909,6 +13909,10 @@ const sr: LocaleDictionary = {
   "script.editor.interpreter": "Интерпретер",
   "script.editor.interpreterHelp":
     "Интерпретер који покреће скрипту. Путање интерпретера подесите у Подешавања > Скрипте.",
+  "script.editor.interpreterNotFound":
+    "{{command}} није пронађен на овом хосту, па ова скрипта не може да се покрене. Инсталирајте га или подесите путању у Подешавања > Скрипте.",
+  "script.editor.interpreterUnsupported":
+    "{{language}} скрипте не могу да се покрену на овом оперативном систему.",
   "script.editor.format": "Форматирај увлачење",
   "script.editor.formatHelp":
     "Поново увлачи скрипту према изабраном језику (Shift+Alt+F).",
@@ -14007,6 +14011,17 @@ const sr: LocaleDictionary = {
     "Scryer слика контејнера не садржи интерпретере. Инсталирајте оне које вам требају и усмерите ове путање на њих.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell скрипте се покрећу помоћу pwsh, што је PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Пронађено на {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "{{command}} није пронађен на овом хосту. Скрипте на овом језику не могу да се покрену.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Није доступно на овом оперативном систему.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Додавање Python-а у контејнер",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Направите слику засновану на Scryer слици која инсталира Python и покрећите њу уместо подразумеване:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python се тада проналази без подешавања путање овде. Пакети које ваше скрипте увозе морају бити инсталирани у истој слици.",
   "settings.scriptInterpreters.saved": "Путање интерпретера су сачуване",
   "episodeAssign.action": "Додели поново",
   "episodeAssign.dialogTitle": "Додели епизоди",

@@ -13946,6 +13946,10 @@ const sv: LocaleDictionary = {
   "script.editor.interpreter": "Tolk",
   "script.editor.interpreterHelp":
     "Tolken som kör skriptet. Ange sökvägar till tolkar under Inställningar > Skript.",
+  "script.editor.interpreterNotFound":
+    "{{command}} hittades inte på den här värden, så det här skriptet kan inte köras. Installera det eller ange sökvägen i Inställningar > Skript.",
+  "script.editor.interpreterUnsupported":
+    "{{language}}-skript kan inte köras på det här operativsystemet.",
   "script.editor.format": "Formatera indrag",
   "script.editor.formatHelp":
     "Gör om indraget i skriptet enligt det valda språket (Shift+Alt+F).",
@@ -14040,6 +14044,17 @@ const sv: LocaleDictionary = {
     "Scryers containeravbildning innehåller inga tolkar. Installera dem du behöver och peka de här sökvägarna mot dem.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell-skript körs med pwsh, som är PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Hittades på {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "{{command}} hittades inte på den här värden. Skript i det här språket kan inte köras.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Inte tillgängligt på det här operativsystemet.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Lägga till Python i containern",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Bygg en avbild ovanpå Scryers som installerar Python och kör den i stället för standardavbilden:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python hittas sedan utan att en sökväg anges här. Paket som dina skript importerar måste installeras i samma avbild.",
   "settings.scriptInterpreters.saved": "Sökvägarna till tolkar har sparats",
   "episodeAssign.action": "Tilldela om",
   "episodeAssign.dialogTitle": "Tilldela till avsnitt",

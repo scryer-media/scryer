@@ -13653,6 +13653,10 @@ const tr: LocaleDictionary = {
   "script.editor.interpreter": "Yorumlayıcı",
   "script.editor.interpreterHelp":
     "Betiği çalıştıran yorumlayıcı. Yorumlayıcı yollarını Ayarlar > Betikler bölümünde ayarlayın.",
+  "script.editor.interpreterNotFound":
+    "{{command}} bu ana makinede bulunamadığı için bu betik çalıştırılamaz. Kurun veya yolunu Ayarlar > Betikler bölümünde belirtin.",
+  "script.editor.interpreterUnsupported":
+    "{{language}} betikleri bu işletim sisteminde çalıştırılamaz.",
   "script.editor.format": "Girintiyi biçimlendir",
   "script.editor.formatHelp":
     "Betiği seçili dile göre yeniden girintile (Shift+Alt+F).",
@@ -13745,6 +13749,17 @@ const tr: LocaleDictionary = {
     "Scryer kapsayıcı görüntüsü yorumlayıcı içermez. İhtiyacınız olanları kurun ve bu yolları onlara yönlendirin.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell betikleri PowerShell 7 olan pwsh ile çalışır.",
+  "settings.scriptInterpreters.statusAvailable": "{{path}} konumunda bulundu",
+  "settings.scriptInterpreters.statusNotFound":
+    "{{command}} bu ana makinede bulunamadı. Bu dildeki betikler çalıştırılamaz.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Bu işletim sisteminde kullanılamaz.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Kapsayıcıya Python ekleme",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Scryer imajının üzerine Python kuran bir imaj oluşturun ve varsayılan imaj yerine onu çalıştırın:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python bundan sonra burada bir yol ayarlamadan bulunur. Betiklerinizin içe aktardığı paketler aynı imaja kurulmalıdır.",
   "settings.scriptInterpreters.saved": "Yorumlayıcı yolları kaydedildi",
   "episodeAssign.action": "Yeniden ata",
   "episodeAssign.dialogTitle": "Bölüme ata",

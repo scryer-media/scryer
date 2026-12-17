@@ -13614,6 +13614,10 @@ const en: LocaleDictionary = {
   "script.editor.interpreter": "Interpreter",
   "script.editor.interpreterHelp":
     "The interpreter that runs the script. Set interpreter paths in Settings > Scripts.",
+  "script.editor.interpreterNotFound":
+    "{{command}} was not found on this host, so this script cannot run. Install it, or set its path in Settings > Scripts.",
+  "script.editor.interpreterUnsupported":
+    "{{language}} scripts cannot run on this operating system.",
   "script.editor.format": "Format indentation",
   "script.editor.formatHelp":
     "Reindent the script using the selected language (Shift+Alt+F).",
@@ -13703,6 +13707,17 @@ const en: LocaleDictionary = {
     "The Scryer container image ships no interpreters. Install the ones you need and point these paths at them.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell scripts run with pwsh, which is PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Found at {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "{{command}} was not found on this host. Scripts in this language cannot run.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Not available on this operating system.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Adding Python to the container",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Build an image on top of Scryer's that installs Python, and run that image in place of the stock one:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python is then found without setting a path here. Any packages your scripts import must be installed in the same image.",
   "settings.scriptInterpreters.saved": "Interpreter paths saved",
   "episodeAssign.action": "Reassign",
   "episodeAssign.dialogTitle": "Assign to episode",

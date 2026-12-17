@@ -5599,6 +5599,19 @@ export const scriptInterpreterSettingsQuery = `query ScriptInterpreterSettings {
   scriptInterpreterSettings {${SCRIPT_INTERPRETER_SETTINGS_FIELDS}  }
 }`;
 
+/** Which script languages the host can run, for the settings page and the script editor. */
+export const scriptInterpreterAvailabilityQuery = `query ScriptInterpreterAvailability {
+  scriptInterpreterAvailability {
+    containerized
+    interpreters {
+      language
+      command
+      status
+      resolvedPath
+    }
+  }
+}`;
+
 export const postProcessingScriptRunsQuery = `query PostProcessingScriptRuns($scriptId: ID!, $limit: Int) {
   postProcessingScriptRuns(scriptId: $scriptId, limit: $limit) {
     id

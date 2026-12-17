@@ -3870,6 +3870,10 @@ const zh_TW: LocaleDictionary = {
   "script.editor.interpreter": "直譯器",
   "script.editor.interpreterHelp":
     "執行指令碼的直譯器。請在「設定 > 指令碼」中設定直譯器路徑。",
+  "script.editor.interpreterNotFound":
+    "在此主機上找不到 {{command}}，因此無法執行此指令碼。請安裝它，或在「設定 > 指令碼」中設定其路徑。",
+  "script.editor.interpreterUnsupported":
+    "{{language}} 指令碼無法在此作業系統上執行。",
   "script.editor.format": "格式化縮排",
   "script.editor.formatHelp": "使用所選語言重新縮排指令碼（Shift+Alt+F）。",
   "script.editor.assistanceHint":
@@ -3955,6 +3959,15 @@ const zh_TW: LocaleDictionary = {
     "Scryer 容器映像檔未附帶任何直譯器。請安裝您需要的直譯器，並將這些路徑指向它們。",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell 指令碼以 pwsh（即 PowerShell 7）執行。",
+  "settings.scriptInterpreters.statusAvailable": "位於 {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "在此主機上找不到 {{command}}。無法執行此語言的指令碼。",
+  "settings.scriptInterpreters.statusUnsupported": "此作業系統無法使用。",
+  "settings.scriptInterpreters.containerPythonTitle": "將 Python 加入容器",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "以 Scryer 映像檔為基礎，建置一個安裝了 Python 的映像檔，並用它取代原本的映像檔執行：",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "之後不需在此設定路徑即可找到 Python。指令碼匯入的任何套件都必須安裝在同一個映像檔中。",
   "settings.scriptInterpreters.saved": "已儲存直譯器路徑",
   "requests.requestedAudioLanguages": "已請求的音訊語言",
   "requests.requestedRequiredAudio": "必要：{{languages}}",

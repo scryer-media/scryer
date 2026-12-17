@@ -11119,6 +11119,10 @@ const cs: LocaleDictionary = {
   "script.editor.interpreter": "Interpret",
   "script.editor.interpreterHelp":
     "Interpret, který skript spouští. Cesty k interpretům nastavte v Nastavení > Skripty.",
+  "script.editor.interpreterNotFound":
+    "Příkaz {{command}} nebyl na tomto hostiteli nalezen, takže tento skript nelze spustit. Nainstalujte jej nebo nastavte jeho cestu v Nastavení > Skripty.",
+  "script.editor.interpreterUnsupported":
+    "Skripty v jazyce {{language}} nelze na tomto operačním systému spustit.",
   "script.editor.format": "Formátovat odsazení",
   "script.editor.formatHelp":
     "Přeodsadí skript podle zvoleného jazyka (Shift+Alt+F).",
@@ -11216,6 +11220,17 @@ const cs: LocaleDictionary = {
     "Obraz kontejneru Scryer neobsahuje žádné interprety. Nainstalujte ty, které potřebujete, a nasměrujte na ně tyto cesty.",
   "settings.scriptInterpreters.powershellHelp":
     "Skripty PowerShellu se spouští přes pwsh, což je PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Nalezeno v {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "Příkaz {{command}} nebyl na tomto hostiteli nalezen. Skripty v tomto jazyce nelze spustit.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Na tomto operačním systému není k dispozici.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Přidání Pythonu do kontejneru",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Sestavte obraz založený na obrazu Scryer, který nainstaluje Python, a spouštějte jej místo původního:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python se pak najde i bez nastavení cesty. Balíčky, které vaše skripty importují, musí být nainstalovány ve stejném obrazu.",
   "settings.scriptInterpreters.saved": "Cesty k interpretům uloženy",
   "episodeAssign.action": "Přiřadit znovu",
   "episodeAssign.dialogTitle": "Přiřadit k epizodě",

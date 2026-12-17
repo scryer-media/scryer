@@ -13748,6 +13748,10 @@ const fr: LocaleDictionary = {
   "script.editor.interpreter": "Interpréteur",
   "script.editor.interpreterHelp":
     "L'interpréteur qui exécute le script. Définissez les chemins des interpréteurs dans Paramètres > Scripts.",
+  "script.editor.interpreterNotFound":
+    "{{command}} est introuvable sur cet hôte, ce script ne peut donc pas s'exécuter. Installez-le ou définissez son chemin dans Paramètres > Scripts.",
+  "script.editor.interpreterUnsupported":
+    "Les scripts {{language}} ne peuvent pas s'exécuter sur ce système d'exploitation.",
   "script.editor.format": "Formater l'indentation",
   "script.editor.formatHelp":
     "Réindente le script selon le langage sélectionné (Maj+Alt+F).",
@@ -13843,6 +13847,17 @@ const fr: LocaleDictionary = {
     "L'image de conteneur Scryer ne contient aucun interpréteur. Installez ceux dont vous avez besoin et faites pointer ces chemins vers eux.",
   "settings.scriptInterpreters.powershellHelp":
     "Les scripts PowerShell s'exécutent avec pwsh, c'est-à-dire PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Trouvé à {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "{{command}} est introuvable sur cet hôte. Les scripts dans ce langage ne peuvent pas s'exécuter.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Non disponible sur ce système d'exploitation.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Ajouter Python au conteneur",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Créez une image basée sur celle de Scryer qui installe Python, et utilisez-la à la place de l'image d'origine :",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python est alors trouvé sans définir de chemin ici. Les paquets importés par vos scripts doivent être installés dans la même image.",
   "settings.scriptInterpreters.saved": "Chemins des interpréteurs enregistrés",
   "lists.tab.personal": "Personnel",
   "lists.accounts.heading": "Vos comptes",

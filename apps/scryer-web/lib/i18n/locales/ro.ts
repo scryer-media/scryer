@@ -14169,6 +14169,10 @@ const ro: LocaleDictionary = {
   "script.editor.interpreter": "Interpretor",
   "script.editor.interpreterHelp":
     "Interpretorul care rulează scriptul. Setați căile interpretoarelor în Setări > Scripturi.",
+  "script.editor.interpreterNotFound":
+    "{{command}} nu a fost găsit pe această gazdă, așa că acest script nu poate rula. Instalează-l sau setează calea în Setări > Scripturi.",
+  "script.editor.interpreterUnsupported":
+    "Scripturile {{language}} nu pot rula pe acest sistem de operare.",
   "script.editor.format": "Formatează indentarea",
   "script.editor.formatHelp":
     "Reindentați scriptul folosind limbajul selectat (Shift+Alt+F).",
@@ -14271,6 +14275,17 @@ const ro: LocaleDictionary = {
     "Imaginea de container Scryer nu include niciun interpretor. Instalați-le pe cele de care aveți nevoie și îndreptați aceste căi spre ele.",
   "settings.scriptInterpreters.powershellHelp":
     "Scripturile PowerShell rulează cu pwsh, adică PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Găsit la {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "{{command}} nu a fost găsit pe această gazdă. Scripturile în acest limbaj nu pot rula.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Indisponibil pe acest sistem de operare.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Adăugarea Python în container",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Construiește o imagine bazată pe cea Scryer care instalează Python și rulează-o în locul celei implicite:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python este apoi găsit fără a seta o cale aici. Pachetele importate de scripturile tale trebuie instalate în aceeași imagine.",
   "settings.scriptInterpreters.saved": "Căile interpretoarelor au fost salvate",
   "episodeAssign.action": "Reatribuie",
   "episodeAssign.dialogTitle": "Atribuie unui episod",

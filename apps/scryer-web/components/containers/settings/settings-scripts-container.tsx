@@ -7,6 +7,7 @@ import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { updateScriptInterpreterSettingsMutation } from "@/lib/graphql/mutations";
 import { scriptInterpreterSettingsQuery } from "@/lib/graphql/queries";
+import { useScriptInterpreterAvailability } from "@/lib/hooks/use-script-interpreter-availability";
 import type { ScriptInterpreterSettings } from "@/lib/types/scripts";
 
 export type ScriptInterpreterDraft = Record<
@@ -61,7 +62,7 @@ function interpreterInput(
   };
 }
 
-function useScriptInterpreterSettings() {
+function useScriptInterpreterSettings(onSaved: () => void) {
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
@@ -122,6 +123,7 @@ function useScriptInterpreterSettings() {
           : interpreterDraftFrom(interpreterInput(draft));
       setDraft(saved);
       setBaseline(saved);
+      onSaved();
       setGlobalStatus(t("settings.scriptInterpreters.saved"), {
         level: "SUCCESS",
       });
@@ -133,10 +135,11 @@ function useScriptInterpreterSettings() {
     } finally {
       setIsSaving(false);
     }
-  }, [client, draft, setGlobalStatus, t]);
+  }, [client, draft, onSaved, setGlobalStatus, t]);
 
   return {
     draft,
+    baseline,
     setDraft,
     isDirty: !sameInterpreters(draft, baseline),
     isSaving,
@@ -145,11 +148,14 @@ function useScriptInterpreterSettings() {
 }
 
 export function SettingsScriptsContainer() {
-  const interpreters = useScriptInterpreterSettings();
+  const availability = useScriptInterpreterAvailability();
+  const interpreters = useScriptInterpreterSettings(availability.reload);
 
   return (
     <SettingsScriptInterpretersSection
       draft={interpreters.draft}
+      baseline={interpreters.baseline}
+      availability={availability.report}
       setDraft={interpreters.setDraft}
       isDirty={interpreters.isDirty}
       isSaving={interpreters.isSaving}

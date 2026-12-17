@@ -31630,6 +31630,10 @@ type QueryRoot {
 	"""
 	scriptInterpreterSettings: ScriptInterpreterSettingsPayload!
 	"""
+	Which script languages this host can run, and whether Scryer runs from its container image.
+	"""
+	scriptInterpreterAvailability: ScriptInterpreterAvailabilityPayload!
+	"""
 	Read the installed plugin's settings declaration and redacted values.
 	"""
 	installedPluginSettings(
@@ -35449,6 +35453,47 @@ enum ScoringPersonaValue {
 }
 
 """
+One script language's interpreter as this host sees it.
+"""
+type ScriptInterpreterAvailability {
+	"""
+	The script language.
+	"""
+	language: ScriptLanguageValue!
+	"""
+	What Scryer launches: the pinned path, or the default command.
+	"""
+	command: String!
+	"""
+	Whether `command` is a pinned interpreter rather than the default.
+	"""
+	pinned: Boolean!
+	"""
+	Whether the interpreter can be launched.
+	"""
+	status: ScriptInterpreterStatusValue!
+	"""
+	The file `command` resolved to; null unless `status` is `AVAILABLE`.
+	"""
+	resolvedPath: String
+}
+
+"""
+Which script languages this host can run.
+"""
+type ScriptInterpreterAvailabilityPayload {
+	"""
+	Whether Scryer runs from its container image, which ships a POSIX
+	shell and no other interpreter.
+	"""
+	containerized: Boolean!
+	"""
+	One entry per script language.
+	"""
+	interpreters: [ScriptInterpreterAvailability!]!
+}
+
+"""
 Interpreter pin changes for operator scripts. An omitted field keeps the
 current pin; null or an empty string clears it.
 """
@@ -35491,6 +35536,24 @@ type ScriptInterpreterSettingsPayload {
 	Go toolchain path or command, or null to use `go`.
 	"""
 	go: String
+}
+
+"""
+Whether a script language's interpreter can be launched on this host.
+"""
+enum ScriptInterpreterStatusValue {
+	"""
+	The command resolves to a file on this host.
+	"""
+	AVAILABLE
+	"""
+	The command resolves to nothing: not installed, or not on `PATH`.
+	"""
+	NOT_FOUND
+	"""
+	The language cannot run on this operating system.
+	"""
+	UNSUPPORTED_PLATFORM
 }
 
 """

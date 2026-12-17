@@ -13700,6 +13700,10 @@ const es: LocaleDictionary = {
   "script.editor.interpreter": "Intérprete",
   "script.editor.interpreterHelp":
     "El intérprete que ejecuta el script. Define las rutas de los intérpretes en Ajustes > Scripts.",
+  "script.editor.interpreterNotFound":
+    "No se encontró {{command}} en este host, por lo que este script no puede ejecutarse. Instálalo o indica su ruta en Ajustes > Scripts.",
+  "script.editor.interpreterUnsupported":
+    "Los scripts de {{language}} no pueden ejecutarse en este sistema operativo.",
   "script.editor.format": "Formatear sangría",
   "script.editor.formatHelp":
     "Vuelve a sangrar el script según el lenguaje seleccionado (Mayús+Alt+F).",
@@ -13795,6 +13799,17 @@ const es: LocaleDictionary = {
     "La imagen de contenedor de Scryer no incluye intérpretes. Instala los que necesites y apunta estas rutas a ellos.",
   "settings.scriptInterpreters.powershellHelp":
     "Los scripts de PowerShell se ejecutan con pwsh, que es PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Encontrado en {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "No se encontró {{command}} en este host. Los scripts en este lenguaje no pueden ejecutarse.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "No disponible en este sistema operativo.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Añadir Python al contenedor",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Crea una imagen basada en la de Scryer que instale Python y ejecútala en lugar de la original:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python se encontrará entonces sin indicar una ruta aquí. Los paquetes que importen tus scripts deben instalarse en la misma imagen.",
   "settings.scriptInterpreters.saved": "Rutas de intérpretes guardadas",
   "lists.tab.personal": "Personal",
   "lists.accounts.heading": "Tus cuentas",

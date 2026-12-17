@@ -13645,6 +13645,10 @@ const it: LocaleDictionary = {
   "script.editor.interpreter": "Interprete",
   "script.editor.interpreterHelp":
     "L'interprete che esegue lo script. Imposta i percorsi degli interpreti in Impostazioni > Script.",
+  "script.editor.interpreterNotFound":
+    "{{command}} non è stato trovato su questo host, quindi questo script non può essere eseguito. Installalo o impostane il percorso in Impostazioni > Script.",
+  "script.editor.interpreterUnsupported":
+    "Gli script {{language}} non possono essere eseguiti su questo sistema operativo.",
   "script.editor.format": "Formatta l'indentazione",
   "script.editor.formatHelp":
     "Reindenta lo script secondo il linguaggio selezionato (Shift+Alt+F).",
@@ -13740,6 +13744,17 @@ const it: LocaleDictionary = {
     "L'immagine container di Scryer non include interpreti. Installa quelli che ti servono e indica qui i loro percorsi.",
   "settings.scriptInterpreters.powershellHelp":
     "Gli script PowerShell vengono eseguiti con pwsh, cioè PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Trovato in {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "{{command}} non è stato trovato su questo host. Gli script in questo linguaggio non possono essere eseguiti.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Non disponibile su questo sistema operativo.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Aggiungere Python al container",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Crea un'immagine basata su quella di Scryer che installi Python ed eseguila al posto di quella originale:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python viene quindi trovato senza impostare un percorso qui. I pacchetti importati dai tuoi script devono essere installati nella stessa immagine.",
   "settings.scriptInterpreters.saved": "Percorsi degli interpreti salvati",
   "lists.tab.personal": "Personali",
   "lists.accounts.heading": "I tuoi account",

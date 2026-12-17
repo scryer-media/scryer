@@ -13915,6 +13915,10 @@ const nb: LocaleDictionary = {
   "script.editor.interpreter": "Tolk",
   "script.editor.interpreterHelp":
     "Tolken som kjører skriptet. Angi tolkestier under Innstillinger > Skript.",
+  "script.editor.interpreterNotFound":
+    "{{command}} ble ikke funnet på denne verten, så dette skriptet kan ikke kjøres. Installer det, eller angi stien i Innstillinger > Skript.",
+  "script.editor.interpreterUnsupported":
+    "{{language}}-skript kan ikke kjøres på dette operativsystemet.",
   "script.editor.format": "Formater innrykk",
   "script.editor.formatHelp":
     "Rykk inn skriptet på nytt etter valgt språk (Shift+Alt+F).",
@@ -14007,6 +14011,17 @@ const nb: LocaleDictionary = {
     "Scryer-containeravbildningen leveres uten tolker. Installer de du trenger, og pek disse stiene mot dem.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell-skript kjøres med pwsh, som er PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Funnet i {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "{{command}} ble ikke funnet på denne verten. Skript i dette språket kan ikke kjøres.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Ikke tilgjengelig på dette operativsystemet.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Legge til Python i containeren",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Bygg et image oppå Scryers som installerer Python, og kjør det i stedet for standardimaget:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python blir da funnet uten at du angir en sti her. Pakker som skriptene dine importerer, må installeres i samme image.",
   "settings.scriptInterpreters.saved": "Tolkestiene er lagret",
   "episodeAssign.action": "Tilordne på nytt",
   "episodeAssign.dialogTitle": "Tilordne til episode",

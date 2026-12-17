@@ -13853,6 +13853,10 @@ const fi: LocaleDictionary = {
   "script.editor.interpreter": "Tulkki",
   "script.editor.interpreterHelp":
     "Tulkki, joka ajaa skriptin. Aseta tulkkien polut kohdassa Asetukset > Skriptit.",
+  "script.editor.interpreterNotFound":
+    "Komentoa {{command}} ei löytynyt tältä isännältä, joten tätä skriptiä ei voi suorittaa. Asenna se tai aseta sen polku kohdassa Asetukset > Skriptit.",
+  "script.editor.interpreterUnsupported":
+    "{{language}}-skriptejä ei voi suorittaa tässä käyttöjärjestelmässä.",
   "script.editor.format": "Muotoile sisennys",
   "script.editor.formatHelp":
     "Sisennä skripti uudelleen valitun kielen mukaan (Shift+Alt+F).",
@@ -13941,6 +13945,17 @@ const fi: LocaleDictionary = {
     "Scryerin konttikuvassa ei ole tulkkeja. Asenna tarvitsemasi ja osoita nämä polut niihin.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell-skriptit ajetaan pwsh-ohjelmalla, joka on PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Löytyi polusta {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "Komentoa {{command}} ei löytynyt tältä isännältä. Tämän kielen skriptejä ei voi suorittaa.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Ei käytettävissä tässä käyttöjärjestelmässä.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Pythonin lisääminen konttiin",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Rakenna Scryerin levykuvan päälle levykuva, joka asentaa Pythonin, ja käytä sitä vakiolevykuvan sijaan:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python löytyy sen jälkeen ilman, että polkua asetetaan tässä. Skriptiesi tuomat paketit on asennettava samaan levykuvaan.",
   "settings.scriptInterpreters.saved": "Tulkkien polut tallennettu",
   "episodeAssign.action": "Määritä uudelleen",
   "episodeAssign.dialogTitle": "Määritä jaksoon",

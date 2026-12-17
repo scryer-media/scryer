@@ -14004,6 +14004,10 @@ const pl: LocaleDictionary = {
   "script.editor.interpreter": "Interpreter",
   "script.editor.interpreterHelp":
     "Interpreter, który uruchamia skrypt. Ścieżki interpreterów ustawisz w „Ustawienia > Skrypty”.",
+  "script.editor.interpreterNotFound":
+    "Nie znaleziono {{command}} na tym hoście, więc tego skryptu nie można uruchomić. Zainstaluj go lub ustaw ścieżkę w Ustawienia > Skrypty.",
+  "script.editor.interpreterUnsupported":
+    "Skryptów {{language}} nie można uruchomić w tym systemie operacyjnym.",
   "script.editor.format": "Formatuj wcięcia",
   "script.editor.formatHelp":
     "Popraw wcięcia skryptu według wybranego języka (Shift+Alt+F).",
@@ -14110,6 +14114,17 @@ const pl: LocaleDictionary = {
     "Obraz kontenera Scryera nie zawiera interpreterów. Zainstaluj potrzebne i wskaż je w tych ścieżkach.",
   "settings.scriptInterpreters.powershellHelp":
     "Skrypty PowerShell są uruchamiane przez pwsh, czyli PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Znaleziono w {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "Nie znaleziono {{command}} na tym hoście. Skryptów w tym języku nie można uruchomić.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Niedostępne w tym systemie operacyjnym.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Dodawanie Pythona do kontenera",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Zbuduj obraz na bazie obrazu Scryer, który instaluje Pythona, i uruchamiaj go zamiast standardowego:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python zostanie wtedy znaleziony bez ustawiania ścieżki w tym miejscu. Pakiety importowane przez skrypty muszą być zainstalowane w tym samym obrazie.",
   "settings.scriptInterpreters.saved": "Zapisano ścieżki interpreterów",
   "episodeAssign.action": "Przypisz ponownie",
   "episodeAssign.dialogTitle": "Przypisz do odcinka",

@@ -13466,6 +13466,10 @@ const ja: LocaleDictionary = {
   "script.editor.interpreter": "インタープリター",
   "script.editor.interpreterHelp":
     "スクリプトを実行するインタープリターです。インタープリターのパスは設定 > スクリプトで設定します。",
+  "script.editor.interpreterNotFound":
+    "{{command}} がこのホストに見つからないため、このスクリプトは実行できません。インストールするか、設定 > スクリプトでパスを指定してください。",
+  "script.editor.interpreterUnsupported":
+    "{{language}} スクリプトはこのオペレーティングシステムでは実行できません。",
   "script.editor.format": "インデントを整形",
   "script.editor.formatHelp":
     "選択した言語でスクリプトのインデントを整え直します（Shift+Alt+F）。",
@@ -13558,6 +13562,17 @@ const ja: LocaleDictionary = {
     "Scryer のコンテナイメージにはインタープリターが含まれていません。必要なものをインストールし、これらのパスで指定してください。",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell スクリプトは pwsh（PowerShell 7）で実行されます。",
+  "settings.scriptInterpreters.statusAvailable": "{{path}} に見つかりました",
+  "settings.scriptInterpreters.statusNotFound":
+    "{{command}} はこのホストに見つかりません。この言語のスクリプトは実行できません。",
+  "settings.scriptInterpreters.statusUnsupported":
+    "このオペレーティングシステムでは利用できません。",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "コンテナに Python を追加する",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Scryer のイメージをベースに Python をインストールするイメージをビルドし、標準のイメージの代わりに実行します:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "これで、ここでパスを設定しなくても Python が見つかります。スクリプトがインポートするパッケージは同じイメージにインストールする必要があります。",
   "settings.scriptInterpreters.saved": "インタープリターのパスを保存しました",
   "lists.tab.personal": "個人",
   "lists.accounts.heading": "自分のアカウント",

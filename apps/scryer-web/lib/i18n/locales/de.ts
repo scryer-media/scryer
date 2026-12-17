@@ -13654,6 +13654,10 @@ const de: LocaleDictionary = {
   "script.editor.interpreter": "Interpreter",
   "script.editor.interpreterHelp":
     "Der Interpreter, der das Skript ausführt. Lege Interpreterpfade unter Einstellungen > Skripte fest.",
+  "script.editor.interpreterNotFound":
+    "{{command}} wurde auf diesem Host nicht gefunden, daher kann dieses Skript nicht ausgeführt werden. Installiere es oder lege den Pfad unter Einstellungen > Skripte fest.",
+  "script.editor.interpreterUnsupported":
+    "{{language}}-Skripte können auf diesem Betriebssystem nicht ausgeführt werden.",
   "script.editor.format": "Einrückung formatieren",
   "script.editor.formatHelp":
     "Das Skript mit der gewählten Sprache neu einrücken (Shift+Alt+F).",
@@ -13747,6 +13751,17 @@ const de: LocaleDictionary = {
     "Das Scryer-Container-Image enthält keine Interpreter. Installiere die benötigten und lass diese Pfade auf sie zeigen.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell-Skripte laufen mit pwsh, also PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Gefunden unter {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "{{command}} wurde auf diesem Host nicht gefunden. Skripte in dieser Sprache können nicht ausgeführt werden.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Auf diesem Betriebssystem nicht verfügbar.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Python zum Container hinzufügen",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Erstelle ein Image auf Basis des Scryer-Images, das Python installiert, und verwende es anstelle des Standard-Images:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python wird dann gefunden, ohne hier einen Pfad anzugeben. Pakete, die deine Skripte importieren, müssen im selben Image installiert sein.",
   "settings.scriptInterpreters.saved": "Interpreterpfade gespeichert",
   "lists.tab.personal": "Persönlich",
   "lists.accounts.heading": "Deine Konten",

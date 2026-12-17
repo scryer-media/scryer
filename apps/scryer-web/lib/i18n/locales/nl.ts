@@ -13328,6 +13328,10 @@ const nl: LocaleDictionary = {
   "script.editor.interpreter": "Interpreter",
   "script.editor.interpreterHelp":
     "De interpreter die het script uitvoert. Stel interpreterpaden in bij Instellingen > Scripts.",
+  "script.editor.interpreterNotFound":
+    "{{command}} is niet gevonden op deze host, dus dit script kan niet worden uitgevoerd. Installeer het of stel het pad in via Instellingen > Scripts.",
+  "script.editor.interpreterUnsupported":
+    "{{language}}-scripts kunnen niet worden uitgevoerd op dit besturingssysteem.",
   "script.editor.format": "Inspringing opmaken",
   "script.editor.formatHelp":
     "Het script opnieuw laten inspringen volgens de geselecteerde taal (Shift+Alt+F).",
@@ -13421,6 +13425,17 @@ const nl: LocaleDictionary = {
     "De containerimage van Scryer bevat geen interpreters. Installeer de interpreters die je nodig hebt en laat deze paden ernaar wijzen.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell-scripts worden uitgevoerd met pwsh, oftewel PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Gevonden op {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "{{command}} is niet gevonden op deze host. Scripts in deze taal kunnen niet worden uitgevoerd.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Niet beschikbaar op dit besturingssysteem.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Python aan de container toevoegen",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Bouw een image boven op dat van Scryer dat Python installeert en gebruik dat in plaats van het standaardimage:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python wordt dan gevonden zonder hier een pad in te stellen. Pakketten die je scripts importeren, moeten in hetzelfde image worden geïnstalleerd.",
   "settings.scriptInterpreters.saved": "Interpreterpaden opgeslagen",
   "grabDialog.error.additionalScope":
     "{{name}} omvat meer dan één aflevering en kan daarom niet als extra bestand in de wachtrij worden gezet. Dat kan alleen met een film of één aflevering.",

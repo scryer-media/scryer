@@ -14201,6 +14201,10 @@ const el: LocaleDictionary = {
   "script.editor.interpreter": "Διερμηνέας",
   "script.editor.interpreterHelp":
     "Ο διερμηνέας που εκτελεί το σενάριο. Ορίστε τις διαδρομές διερμηνέων στις Ρυθμίσεις > Σενάρια.",
+  "script.editor.interpreterNotFound":
+    "Το {{command}} δεν βρέθηκε σε αυτόν τον κεντρικό υπολογιστή, οπότε αυτό το σενάριο δεν μπορεί να εκτελεστεί. Εγκαταστήστε το ή ορίστε τη διαδρομή του στις Ρυθμίσεις > Σενάρια.",
+  "script.editor.interpreterUnsupported":
+    "Τα σενάρια {{language}} δεν μπορούν να εκτελεστούν σε αυτό το λειτουργικό σύστημα.",
   "script.editor.format": "Μορφοποίηση εσοχών",
   "script.editor.formatHelp":
     "Νέες εσοχές στο σενάριο με βάση την επιλεγμένη γλώσσα (Shift+Alt+F).",
@@ -14296,6 +14300,17 @@ const el: LocaleDictionary = {
     "Η εικόνα κοντέινερ του Scryer δεν περιλαμβάνει διερμηνείς. Εγκαταστήστε όσους χρειάζεστε και ορίστε αυτές τις διαδρομές ώστε να δείχνουν σε αυτούς.",
   "settings.scriptInterpreters.powershellHelp":
     "Τα σενάρια PowerShell εκτελούνται με pwsh, δηλαδή PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Βρέθηκε στο {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "Το {{command}} δεν βρέθηκε σε αυτόν τον κεντρικό υπολογιστή. Τα σενάρια σε αυτή τη γλώσσα δεν μπορούν να εκτελεστούν.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Δεν διατίθεται σε αυτό το λειτουργικό σύστημα.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Προσθήκη της Python στο container",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Δημιουργήστε μια εικόνα πάνω στην εικόνα του Scryer που εγκαθιστά την Python και εκτελέστε την αντί για την προεπιλεγμένη:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Η Python εντοπίζεται τότε χωρίς να οριστεί διαδρομή εδώ. Τα πακέτα που εισάγουν τα σενάριά σας πρέπει να εγκατασταθούν στην ίδια εικόνα.",
   "settings.scriptInterpreters.saved": "Οι διαδρομές διερμηνέων αποθηκεύτηκαν",
   "episodeAssign.action": "Επανανάθεση",
   "episodeAssign.dialogTitle": "Ανάθεση σε επεισόδιο",

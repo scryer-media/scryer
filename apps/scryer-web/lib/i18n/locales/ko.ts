@@ -13127,6 +13127,10 @@ const ko: LocaleDictionary = {
   "script.editor.interpreter": "인터프리터",
   "script.editor.interpreterHelp":
     "스크립트를 실행하는 인터프리터입니다. 인터프리터 경로는 설정 > 스크립트에서 지정하세요.",
+  "script.editor.interpreterNotFound":
+    "이 호스트에서 {{command}}을(를) 찾을 수 없어 이 스크립트를 실행할 수 없습니다. 설치하거나 설정 > 스크립트에서 경로를 지정하세요.",
+  "script.editor.interpreterUnsupported":
+    "{{language}} 스크립트는 이 운영 체제에서 실행할 수 없습니다.",
   "script.editor.format": "들여쓰기 정리",
   "script.editor.formatHelp":
     "선택한 언어로 스크립트 들여쓰기를 다시 정리합니다(Shift+Alt+F).",
@@ -13214,6 +13218,16 @@ const ko: LocaleDictionary = {
     "Scryer 컨테이너 이미지에는 인터프리터가 포함되어 있지 않습니다. 필요한 인터프리터를 설치하고 이 경로가 해당 인터프리터를 가리키도록 설정하세요.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell 스크립트는 PowerShell 7인 pwsh로 실행됩니다.",
+  "settings.scriptInterpreters.statusAvailable": "{{path}}에서 찾음",
+  "settings.scriptInterpreters.statusNotFound":
+    "이 호스트에서 {{command}}을(를) 찾을 수 없습니다. 이 언어의 스크립트는 실행할 수 없습니다.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "이 운영 체제에서는 사용할 수 없습니다.",
+  "settings.scriptInterpreters.containerPythonTitle": "컨테이너에 Python 추가",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Scryer 이미지를 기반으로 Python을 설치하는 이미지를 빌드하고 기본 이미지 대신 실행하세요:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "그러면 여기에서 경로를 설정하지 않아도 Python을 찾습니다. 스크립트가 가져오는 패키지는 같은 이미지에 설치해야 합니다.",
   "settings.scriptInterpreters.saved": "인터프리터 경로를 저장했습니다",
   "lists.tab.personal": "개인",
   "lists.accounts.heading": "내 계정",

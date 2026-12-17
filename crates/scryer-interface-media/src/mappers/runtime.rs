@@ -789,6 +789,32 @@ pub fn from_script_interpreter_config(
     }
 }
 
+pub fn from_script_interpreter_report(
+    report: scryer_application::scripts::interpreters::ScriptInterpreterReport,
+) -> ScriptInterpreterAvailabilityPayload {
+    use scryer_application::scripts::interpreters::ScriptInterpreterStatus;
+    ScriptInterpreterAvailabilityPayload {
+        containerized: report.containerized,
+        interpreters: report
+            .interpreters
+            .into_iter()
+            .map(|entry| ScriptInterpreterAvailability {
+                language: entry.language.into(),
+                command: entry.command,
+                pinned: entry.pinned,
+                status: match entry.status {
+                    ScriptInterpreterStatus::Available => ScriptInterpreterStatusValue::Available,
+                    ScriptInterpreterStatus::NotFound => ScriptInterpreterStatusValue::NotFound,
+                    ScriptInterpreterStatus::UnsupportedPlatform => {
+                        ScriptInterpreterStatusValue::UnsupportedPlatform
+                    }
+                },
+                resolved_path: entry.resolved_path,
+            })
+            .collect(),
+    }
+}
+
 pub fn to_rule_import_source(
     source: ExternalRuleImportSource,
 ) -> scryer_application::rule_import::RuleImportSource {
