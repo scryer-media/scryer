@@ -60,7 +60,7 @@ export function ConfirmDialog({
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 px-4">
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[82] flex items-center justify-center bg-black/50 px-4">
           <DialogPrimitive.Content
             asChild
             onOpenAutoFocus={(event) => {

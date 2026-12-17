@@ -22,6 +22,11 @@ import {
 import { isDarkTheme } from "@/lib/theme";
 import { LoadingMark } from "@/components/common/loading-mark";
 
+// Toasts sit above a modal's dimmed backdrop (`z-[80]`) and under the modal
+// itself (`z-[82]`): a toast never covers a dialog's buttons, and the part
+// beside the dialog stays readable and clickable.
+const TOAST_LAYER = 81;
+
 // Sonner's phone offset ignores the notch and home indicator.
 const MOBILE_TOAST_OFFSET = {
   top: "calc(env(safe-area-inset-top) + 16px)",
@@ -111,7 +116,16 @@ const Toaster = ({ style, toastOptions, ...props }: ToasterProps) => {
         error: <OctagonXIcon className="size-4" />,
         loading: <LoadingMark className="size-4" />,
       }}
-      style={{ ...themeStyle, ...style } as React.CSSProperties}
+      style={
+        {
+          ...themeStyle,
+          zIndex: TOAST_LAYER,
+          // An open modal turns pointer events off on the page; toasts stay
+          // clickable, and `ignoringToasts` keeps the click from closing it.
+          pointerEvents: "auto",
+          ...style,
+        } as React.CSSProperties
+      }
       {...props}
     />
   );
