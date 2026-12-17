@@ -41,7 +41,7 @@ function Checkbox({ className, size = "default", ...props }: CheckboxProps) {
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        "peer shrink-0 border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] outline-none transition-colors focus-visible:border-[var(--scry-accent)] focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-[var(--scry-danger)] aria-invalid:ring-2 aria-invalid:ring-[var(--scry-danger-border)] data-[state=checked]:border-[var(--scry-accent)] data-[state=checked]:bg-[var(--scry-accent)] data-[state=checked]:text-white data-[state=indeterminate]:border-[var(--scry-accent)] data-[state=indeterminate]:bg-[var(--scry-accent)] data-[state=indeterminate]:text-white",
+        "peer shrink-0 border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] outline-none transition-colors focus-visible:border-[var(--scry-accent)] focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-[var(--scry-danger)] aria-invalid:ring-2 aria-invalid:ring-[var(--scry-danger-border)] data-[state=checked]:border-[var(--scry-accent)] data-[state=checked]:bg-[var(--scry-accent)] data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-[var(--scry-accent)] data-[state=indeterminate]:bg-[var(--scry-accent)] data-[state=indeterminate]:text-primary-foreground",
         CHECKBOX_SIZE_CLASS[size],
         className,
       )}

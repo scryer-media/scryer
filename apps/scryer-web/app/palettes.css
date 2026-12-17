@@ -1055,6 +1055,8 @@ html.dark[data-palette="DUNE"] {
   --palette-surface: #241d17;
   --palette-ink: #f6efe6;
   --scry-accent: #ff9f0a;
+  /* The accent is too light for white text. */
+  --palette-on-accent: #16120e;
   --scry-accent-rgb: 255, 159, 10;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
@@ -1078,6 +1080,8 @@ html.dark[data-palette="SEQUOIA"] {
   --palette-surface: #18241c;
   --palette-ink: #eef5ef;
   --scry-accent: #30d158;
+  /* The accent is too light for white text. */
+  --palette-on-accent: #0d1510;
   --scry-accent-rgb: 48, 209, 88;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
@@ -1124,6 +1128,8 @@ html.dark[data-palette="LAGOON"] {
   --palette-surface: #142322;
   --palette-ink: #ecf6f5;
   --scry-accent: #40c8e0;
+  /* The accent is too light for white text. */
+  --palette-on-accent: #0b1616;
   --scry-accent-rgb: 64, 200, 224;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
