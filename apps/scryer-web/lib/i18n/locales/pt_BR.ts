@@ -10689,6 +10689,12 @@ const pt_BR: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Excluir permanentemente {{count}} itens na visualização atual da lixeira? Isto não pode ser desfeito.",
   "settings.recycleBinReason": "Motivo",
+  "settings.recycleBinReasonUpgrade": "Atualização",
+  "settings.recycleBinReasonReplaced": "Substituído",
+  "settings.recycleBinReasonDeleted": "Excluído",
+  "settings.recycleBinReasonInvalid": "Inválido",
+  "settings.recycleBinReasonLanguage": "Idioma",
+  "settings.recycleBinReasonRuleBlocked": "Bloqueado por regra",
   "settings.recycleBinSize": "Tamanho",
   "settings.recycleBinRecycled": "Reciclado",
   "settings.recycleBinScheduledDeletion": "Exclusão agendada",

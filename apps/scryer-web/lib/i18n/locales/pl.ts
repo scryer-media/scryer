@@ -10908,6 +10908,12 @@ const pl: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Trwale usunąć elementy w bieżącym widoku kosza ({{count}})? Tej operacji nie można cofnąć.",
   "settings.recycleBinReason": "Przyczyna",
+  "settings.recycleBinReasonUpgrade": "Ulepszenie",
+  "settings.recycleBinReasonReplaced": "Zastąpiony",
+  "settings.recycleBinReasonDeleted": "Usunięty",
+  "settings.recycleBinReasonInvalid": "Nieprawidłowy",
+  "settings.recycleBinReasonLanguage": "Język",
+  "settings.recycleBinReasonRuleBlocked": "Zablokowany przez regułę",
   "settings.recycleBinSize": "Rozmiar",
   "settings.recycleBinRecycled": "Przeniesiono do kosza",
   "settings.recycleBinScheduledDeletion": "Zaplanowane usunięcie",

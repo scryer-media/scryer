@@ -10707,6 +10707,12 @@ const de: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "{{count}} Elemente in der aktuellen Papierkorbansicht dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.",
   "settings.recycleBinReason": "Grund",
+  "settings.recycleBinReasonUpgrade": "Upgrade",
+  "settings.recycleBinReasonReplaced": "Ersetzt",
+  "settings.recycleBinReasonDeleted": "Gelöscht",
+  "settings.recycleBinReasonInvalid": "Ungültig",
+  "settings.recycleBinReasonLanguage": "Sprache",
+  "settings.recycleBinReasonRuleBlocked": "Durch Regel blockiert",
   "settings.recycleBinSize": "Größe",
   "settings.recycleBinRecycled": "Recycelt",
   "settings.recycleBinScheduledDeletion": "Geplante Löschung",

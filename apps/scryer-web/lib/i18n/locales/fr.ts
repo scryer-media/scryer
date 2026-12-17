@@ -10797,6 +10797,12 @@ const fr: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Supprimer définitivement {{count}} éléments de la vue actuelle de la corbeille ? Cela ne peut pas être annulé.",
   "settings.recycleBinReason": "Raison",
+  "settings.recycleBinReasonUpgrade": "Mise à niveau",
+  "settings.recycleBinReasonReplaced": "Remplacé",
+  "settings.recycleBinReasonDeleted": "Supprimé",
+  "settings.recycleBinReasonInvalid": "Invalide",
+  "settings.recycleBinReasonLanguage": "Langue",
+  "settings.recycleBinReasonRuleBlocked": "Bloqué par une règle",
   "settings.recycleBinSize": "Taille",
   "settings.recycleBinRecycled": "Recyclé",
   "settings.recycleBinScheduledDeletion": "Suppression planifiée",

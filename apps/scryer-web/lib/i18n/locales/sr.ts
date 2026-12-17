@@ -10782,6 +10782,12 @@ const sr: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Трајно обрисати ставке у тренутном приказу корпе за отпатке ({{count}})? Ово не може да се опозове.",
   "settings.recycleBinReason": "Разлог",
+  "settings.recycleBinReasonUpgrade": "Надоградња",
+  "settings.recycleBinReasonReplaced": "Замењено",
+  "settings.recycleBinReasonDeleted": "Обрисано",
+  "settings.recycleBinReasonInvalid": "Неважеће",
+  "settings.recycleBinReasonLanguage": "Језик",
+  "settings.recycleBinReasonRuleBlocked": "Блокирано правилом",
   "settings.recycleBinSize": "Величина",
   "settings.recycleBinRecycled": "Премештено у корпу",
   "settings.recycleBinScheduledDeletion": "Заказано брисање",

@@ -7186,6 +7186,12 @@ const zh_TW: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "永久刪除當前資源回收筒檢視中的 {{count}} 個專案？此操作無法撤消。",
   "settings.recycleBinReason": "原因",
+  "settings.recycleBinReasonUpgrade": "升級",
+  "settings.recycleBinReasonReplaced": "已取代",
+  "settings.recycleBinReasonDeleted": "已刪除",
+  "settings.recycleBinReasonInvalid": "無效",
+  "settings.recycleBinReasonLanguage": "語言",
+  "settings.recycleBinReasonRuleBlocked": "被規則封鎖",
   "settings.recycleBinSize": "大小",
   "settings.recycleBinRecycled": "回收時間",
   "settings.recycleBinScheduledDeletion": "排程刪除",

@@ -10582,6 +10582,12 @@ const en: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Permanently delete {{count}} items in the current recycle bin view? This cannot be undone.",
   "settings.recycleBinReason": "Reason",
+  "settings.recycleBinReasonUpgrade": "Upgrade",
+  "settings.recycleBinReasonReplaced": "Replaced",
+  "settings.recycleBinReasonDeleted": "Deleted",
+  "settings.recycleBinReasonInvalid": "Invalid",
+  "settings.recycleBinReasonLanguage": "Language",
+  "settings.recycleBinReasonRuleBlocked": "Rule blocked",
   "settings.recycleBinSize": "Size",
   "settings.recycleBinRecycled": "Recycled",
   "settings.recycleBinScheduledDeletion": "Scheduled deletion",

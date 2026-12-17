@@ -10349,6 +10349,12 @@ const ko: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "현재 휴지통 보기의 {{count}}개 항목을 영구적으로 삭제하시겠습니까? 이 작업은 취소할 수 없습니다.",
   "settings.recycleBinReason": "이유",
+  "settings.recycleBinReasonUpgrade": "업그레이드",
+  "settings.recycleBinReasonReplaced": "교체됨",
+  "settings.recycleBinReasonDeleted": "삭제됨",
+  "settings.recycleBinReasonInvalid": "잘못됨",
+  "settings.recycleBinReasonLanguage": "언어",
+  "settings.recycleBinReasonRuleBlocked": "규칙으로 차단됨",
   "settings.recycleBinSize": "크기",
   "settings.recycleBinRecycled": "휴지통 이동 시간",
   "settings.recycleBinScheduledDeletion": "예약된 삭제",

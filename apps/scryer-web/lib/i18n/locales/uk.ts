@@ -10820,6 +10820,12 @@ const uk: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Остаточно видалити елементи в поточному поданні кошика ({{count}})? Цю дію неможливо скасувати.",
   "settings.recycleBinReason": "Причина",
+  "settings.recycleBinReasonUpgrade": "Покращення",
+  "settings.recycleBinReasonReplaced": "Замінено",
+  "settings.recycleBinReasonDeleted": "Видалено",
+  "settings.recycleBinReasonInvalid": "Недійсний",
+  "settings.recycleBinReasonLanguage": "Мова",
+  "settings.recycleBinReasonRuleBlocked": "Заблоковано правилом",
   "settings.recycleBinSize": "Розмір",
   "settings.recycleBinRecycled": "Переміщено в кошик",
   "settings.recycleBinScheduledDeletion": "Заплановане видалення",

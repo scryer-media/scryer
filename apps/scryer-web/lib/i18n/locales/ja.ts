@@ -10609,6 +10609,12 @@ const ja: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "現在のごみ箱ビューにある {{count}} アイテムを完全に削除しますか?これを元に戻すことはできません。",
   "settings.recycleBinReason": "理由",
+  "settings.recycleBinReasonUpgrade": "アップグレード",
+  "settings.recycleBinReasonReplaced": "置き換え済み",
+  "settings.recycleBinReasonDeleted": "削除済み",
+  "settings.recycleBinReasonInvalid": "無効",
+  "settings.recycleBinReasonLanguage": "言語",
+  "settings.recycleBinReasonRuleBlocked": "ルールでブロック",
   "settings.recycleBinSize": "サイズ",
   "settings.recycleBinRecycled": "リサイクル日時",
   "settings.recycleBinScheduledDeletion": "削除予定日時",

@@ -7750,6 +7750,12 @@ const cs: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Trvale smazat všechny položky v aktuálním zobrazení koše ({{count}})? Tuto akci nelze vrátit zpět.",
   "settings.recycleBinReason": "Důvod",
+  "settings.recycleBinReasonUpgrade": "Vylepšení",
+  "settings.recycleBinReasonReplaced": "Nahrazeno",
+  "settings.recycleBinReasonDeleted": "Smazáno",
+  "settings.recycleBinReasonInvalid": "Neplatné",
+  "settings.recycleBinReasonLanguage": "Jazyk",
+  "settings.recycleBinReasonRuleBlocked": "Blokováno pravidlem",
   "settings.recycleBinSize": "Velikost",
   "settings.recycleBinRecycled": "Přesunuto do koše",
   "settings.recycleBinScheduledDeletion": "Plánované smazání",

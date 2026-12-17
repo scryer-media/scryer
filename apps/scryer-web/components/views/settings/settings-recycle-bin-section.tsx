@@ -1,4 +1,11 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import { Panel } from "@/components/common/panel";
 import { Link } from "react-router";
 import { Trash2, Undo2 } from "lucide-react";
@@ -6,6 +13,7 @@ import { RecycleBinHistory } from "./recycle-bin-history";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { PathPickerButton } from "@/components/common/path-picker-button";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
@@ -100,45 +108,42 @@ function formatDate(iso: string, dateTimeFormat: UiDateTimeFormat): string {
   return formatUiDateTime(iso, dateTimeFormat, { fallback: iso });
 }
 
-const REASON_LABELS: Record<string, { label: string; className: string }> = {
+type BadgeTone = NonNullable<ComponentProps<typeof Badge>["tone"]>;
+
+const REASON_BADGES: Record<string, { labelKey: string; tone: BadgeTone }> = {
   upgrade_replaced: {
-    label: "Upgrade",
-    className: "bg-[var(--scry-info-bg-strong)] text-[var(--scry-info-text)]",
+    labelKey: "settings.recycleBinReasonUpgrade",
+    tone: "info",
   },
   restore_replaced: {
-    label: "Replaced",
-    className: "bg-[var(--scry-info-bg-strong)] text-[var(--scry-info-text)]",
+    labelKey: "settings.recycleBinReasonReplaced",
+    tone: "info",
   },
   file_deleted: {
-    label: "Deleted",
-    className: "bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
+    labelKey: "settings.recycleBinReasonDeleted",
+    tone: "negative",
   },
   invalid_file: {
-    label: "Invalid",
-    className:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
+    labelKey: "settings.recycleBinReasonInvalid",
+    tone: "warning",
   },
   language_mismatch: {
-    label: "Language",
-    className:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
+    labelKey: "settings.recycleBinReasonLanguage",
+    tone: "warning",
   },
   post_download_rule_blocked: {
-    label: "Rule blocked",
-    className:
-      "bg-[rgba(var(--scry-accent-rgb),0.2)] text-[var(--scry-accent-text)]",
+    labelKey: "settings.recycleBinReasonRuleBlocked",
+    tone: "accent",
   },
 };
 
 function ReasonBadge({ reason }: { reason: string }) {
-  const info = REASON_LABELS[reason] ?? {
-    label: reason,
-    className: "bg-muted text-muted-foreground",
-  };
+  const t = useTranslate();
+  const info = REASON_BADGES[reason];
   return (
-    <span className={`rounded px-1.5 py-0.5 text-xs ${info.className}`}>
-      {info.label}
-    </span>
+    <Badge tone={info?.tone ?? "neutral"}>
+      {info ? t(info.labelKey) : reason}
+    </Badge>
   );
 }
 

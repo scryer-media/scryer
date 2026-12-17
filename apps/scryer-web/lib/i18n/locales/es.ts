@@ -10766,6 +10766,12 @@ const es: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "¿Eliminar permanentemente {{count}} elementos de la vista actual de la papelera? Esto no se puede deshacer.",
   "settings.recycleBinReason": "Motivo",
+  "settings.recycleBinReasonUpgrade": "Mejora",
+  "settings.recycleBinReasonReplaced": "Reemplazado",
+  "settings.recycleBinReasonDeleted": "Eliminado",
+  "settings.recycleBinReasonInvalid": "No válido",
+  "settings.recycleBinReasonLanguage": "Idioma",
+  "settings.recycleBinReasonRuleBlocked": "Bloqueado por regla",
   "settings.recycleBinSize": "Tamaño",
   "settings.recycleBinRecycled": "Reciclado",
   "settings.recycleBinScheduledDeletion": "Eliminación programada",

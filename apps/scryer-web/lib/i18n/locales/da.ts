@@ -10821,6 +10821,12 @@ const da: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm.one":
     "Slet permanent {{count}} element i den aktuelle visning af papirkurven? Det kan ikke fortrydes.",
   "settings.recycleBinReason": "Årsag",
+  "settings.recycleBinReasonUpgrade": "Opgradering",
+  "settings.recycleBinReasonReplaced": "Erstattet",
+  "settings.recycleBinReasonDeleted": "Slettet",
+  "settings.recycleBinReasonInvalid": "Ugyldig",
+  "settings.recycleBinReasonLanguage": "Sprog",
+  "settings.recycleBinReasonRuleBlocked": "Blokeret af regel",
   "settings.recycleBinSize": "Størrelse",
   "settings.recycleBinRecycled": "Flyttet til papirkurven",
   "settings.recycleBinScheduledDeletion": "Planlagt sletning",

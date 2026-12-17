@@ -10835,6 +10835,12 @@ const sv: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Radera permanent {{count}} objekt i den aktuella vyn av papperskorgen? Det går inte att ångra.",
   "settings.recycleBinReason": "Orsak",
+  "settings.recycleBinReasonUpgrade": "Uppgradering",
+  "settings.recycleBinReasonReplaced": "Ersatt",
+  "settings.recycleBinReasonDeleted": "Raderad",
+  "settings.recycleBinReasonInvalid": "Ogiltig",
+  "settings.recycleBinReasonLanguage": "Språk",
+  "settings.recycleBinReasonRuleBlocked": "Blockerad av regel",
   "settings.recycleBinSize": "Storlek",
   "settings.recycleBinRecycled": "Kastad",
   "settings.recycleBinScheduledDeletion": "Schemalagd radering",

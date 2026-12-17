@@ -11032,6 +11032,12 @@ const el: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Οριστική διαγραφή των στοιχείων της τρέχουσας προβολής του κάδου ανακύκλωσης ({{count}}); Αυτό δεν αναιρείται.",
   "settings.recycleBinReason": "Αιτία",
+  "settings.recycleBinReasonUpgrade": "Αναβάθμιση",
+  "settings.recycleBinReasonReplaced": "Αντικαταστάθηκε",
+  "settings.recycleBinReasonDeleted": "Διαγράφηκε",
+  "settings.recycleBinReasonInvalid": "Μη έγκυρο",
+  "settings.recycleBinReasonLanguage": "Γλώσσα",
+  "settings.recycleBinReasonRuleBlocked": "Αποκλείστηκε από κανόνα",
   "settings.recycleBinSize": "Μέγεθος",
   "settings.recycleBinRecycled": "Στον κάδο από",
   "settings.recycleBinScheduledDeletion": "Προγραμματισμένη διαγραφή",

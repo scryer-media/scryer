@@ -4540,6 +4540,12 @@ const ru: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Безвозвратно удалить {{count}} элементов из текущего представления корзины? Это действие нельзя отменить.",
   "settings.recycleBinReason": "Причина",
+  "settings.recycleBinReasonUpgrade": "Улучшение качества",
+  "settings.recycleBinReasonReplaced": "Заменён",
+  "settings.recycleBinReasonDeleted": "Удалён",
+  "settings.recycleBinReasonInvalid": "Недопустимый",
+  "settings.recycleBinReasonLanguage": "Язык",
+  "settings.recycleBinReasonRuleBlocked": "Заблокирован правилом",
   "settings.recycleBinSize": "Размер",
   "settings.recycleBinRecycled": "Перемещено в корзину",
   "settings.recycleBinFilterPlaceholder": "Фильтр по имени файла или названию",

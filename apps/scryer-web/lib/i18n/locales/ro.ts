@@ -10998,6 +10998,12 @@ const ro: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Ștergeți definitiv elementele din vizualizarea curentă a coșului de reciclare ({{count}})? Acțiunea nu poate fi anulată.",
   "settings.recycleBinReason": "Motiv",
+  "settings.recycleBinReasonUpgrade": "Îmbunătățire",
+  "settings.recycleBinReasonReplaced": "Înlocuit",
+  "settings.recycleBinReasonDeleted": "Șters",
+  "settings.recycleBinReasonInvalid": "Invalid",
+  "settings.recycleBinReasonLanguage": "Limbă",
+  "settings.recycleBinReasonRuleBlocked": "Blocat de regulă",
   "settings.recycleBinSize": "Dimensiune",
   "settings.recycleBinRecycled": "Reciclat",
   "settings.recycleBinScheduledDeletion": "Ștergere programată",

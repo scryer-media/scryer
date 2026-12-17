@@ -10612,6 +10612,12 @@ const tr: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Geçerli geri dönüşüm kutusu görünümündeki {{count}} öğe kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
   "settings.recycleBinReason": "Neden",
+  "settings.recycleBinReasonUpgrade": "Yükseltme",
+  "settings.recycleBinReasonReplaced": "Değiştirildi",
+  "settings.recycleBinReasonDeleted": "Silindi",
+  "settings.recycleBinReasonInvalid": "Geçersiz",
+  "settings.recycleBinReasonLanguage": "Dil",
+  "settings.recycleBinReasonRuleBlocked": "Kural tarafından engellendi",
   "settings.recycleBinSize": "Boyut",
   "settings.recycleBinRecycled": "Geri dönüşüme taşınma",
   "settings.recycleBinScheduledDeletion": "Zamanlanmış silme",

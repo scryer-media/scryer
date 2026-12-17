@@ -9459,6 +9459,12 @@ const zh_CN: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "永久删除当前回收站视图中的 {{count}} 个项目？此操作无法撤消。",
   "settings.recycleBinReason": "原因",
+  "settings.recycleBinReasonUpgrade": "升级",
+  "settings.recycleBinReasonReplaced": "已替换",
+  "settings.recycleBinReasonDeleted": "已删除",
+  "settings.recycleBinReasonInvalid": "无效",
+  "settings.recycleBinReasonLanguage": "语言",
+  "settings.recycleBinReasonRuleBlocked": "被规则阻止",
   "settings.recycleBinSize": "大小",
   "settings.recycleBinRecycled": "回收时间",
   "settings.recycleBinScheduledDeletion": "计划删除",

@@ -10816,6 +10816,12 @@ const nb: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm.one":
     "Slette {{count}} element i gjeldende visning av papirkurven permanent? Dette kan ikke angres.",
   "settings.recycleBinReason": "Årsak",
+  "settings.recycleBinReasonUpgrade": "Oppgradering",
+  "settings.recycleBinReasonReplaced": "Erstattet",
+  "settings.recycleBinReasonDeleted": "Slettet",
+  "settings.recycleBinReasonInvalid": "Ugyldig",
+  "settings.recycleBinReasonLanguage": "Språk",
+  "settings.recycleBinReasonRuleBlocked": "Blokkert av regel",
   "settings.recycleBinSize": "Størrelse",
   "settings.recycleBinRecycled": "Lagt i papirkurven",
   "settings.recycleBinScheduledDeletion": "Planlagt sletting",

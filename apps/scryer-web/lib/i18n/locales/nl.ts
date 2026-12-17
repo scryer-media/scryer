@@ -10678,6 +10678,12 @@ const nl: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "{{count}} items in de huidige prullenbakweergave definitief verwijderen? Dit kan niet ongedaan worden gemaakt.",
   "settings.recycleBinReason": "Reden",
+  "settings.recycleBinReasonUpgrade": "Upgrade",
+  "settings.recycleBinReasonReplaced": "Vervangen",
+  "settings.recycleBinReasonDeleted": "Verwijderd",
+  "settings.recycleBinReasonInvalid": "Ongeldig",
+  "settings.recycleBinReasonLanguage": "Taal",
+  "settings.recycleBinReasonRuleBlocked": "Geblokkeerd door regel",
   "settings.recycleBinSize": "Grootte",
   "settings.recycleBinRecycled": "Gerecycled",
   "settings.recycleBinScheduledDeletion": "Geplande verwijdering",

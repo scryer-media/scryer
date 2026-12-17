@@ -10713,6 +10713,12 @@ const it: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Eliminare definitivamente {{count}} elementi nella vista corrente del cestino? Questa operazione non può essere annullata.",
   "settings.recycleBinReason": "Motivo",
+  "settings.recycleBinReasonUpgrade": "Aggiornamento",
+  "settings.recycleBinReasonReplaced": "Sostituito",
+  "settings.recycleBinReasonDeleted": "Eliminato",
+  "settings.recycleBinReasonInvalid": "Non valido",
+  "settings.recycleBinReasonLanguage": "Lingua",
+  "settings.recycleBinReasonRuleBlocked": "Bloccato da regola",
   "settings.recycleBinSize": "Dimensione",
   "settings.recycleBinRecycled": "Spostato nel cestino",
   "settings.recycleBinScheduledDeletion": "Eliminazione pianificata",

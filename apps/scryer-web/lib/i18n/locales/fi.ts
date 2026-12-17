@@ -10756,6 +10756,12 @@ const fi: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Poistetaanko pysyvästi roskakorin nykyisen näkymän kohteet ({{count}} kpl)? Tätä ei voi kumota.",
   "settings.recycleBinReason": "Syy",
+  "settings.recycleBinReasonUpgrade": "Parannus",
+  "settings.recycleBinReasonReplaced": "Korvattu",
+  "settings.recycleBinReasonDeleted": "Poistettu",
+  "settings.recycleBinReasonInvalid": "Virheellinen",
+  "settings.recycleBinReasonLanguage": "Kieli",
+  "settings.recycleBinReasonRuleBlocked": "Säännön estämä",
   "settings.recycleBinSize": "Koko",
   "settings.recycleBinRecycled": "Siirretty roskakoriin",
   "settings.recycleBinScheduledDeletion": "Ajoitettu poisto",

@@ -10821,6 +10821,12 @@ const hu: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Véglegesen törli a lomtár jelenlegi nézetében lévő {{count}} elemet? Ez nem vonható vissza.",
   "settings.recycleBinReason": "Ok",
+  "settings.recycleBinReasonUpgrade": "Minőségjavítás",
+  "settings.recycleBinReasonReplaced": "Lecserélve",
+  "settings.recycleBinReasonDeleted": "Törölve",
+  "settings.recycleBinReasonInvalid": "Érvénytelen",
+  "settings.recycleBinReasonLanguage": "Nyelv",
+  "settings.recycleBinReasonRuleBlocked": "Szabály letiltotta",
   "settings.recycleBinSize": "Méret",
   "settings.recycleBinRecycled": "Lomtárba helyezve",
   "settings.recycleBinScheduledDeletion": "Ütemezett törlés",
