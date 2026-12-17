@@ -7807,6 +7807,10 @@ const el: LocaleDictionary = {
     "Αυτό το αρχείο έχει Dolby Vision, που μόνο μια κωδικοποίηση λογισμικού 10 bit μπορεί να μεταφέρει (SVT-AV1 ή libaom για AV1, x265 για HEVC), και οι ρυθμίσεις του προφίλ διακωδικοποίησης το αποκλείουν.",
   "transcoding.job.reason.dolbyVisionLost":
     "Η διακωδικοποίηση έχασε το Dolby Vision της πηγής, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "Η πηγή είναι Dolby Vision προφίλ 5, που δεν έχει εικόνα HDR10 για μετατροπή σε SDR.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "Η πηγή είναι HDR, αλλά η ανάλυσή της δεν λέει αν είναι PQ ή HLG, οπότε δεν μπορεί να μετατραπεί σε SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "Το x265 γράφει το Dolby Vision αυτού του αρχείου μόνο με οθόνη mastering HDR10, και η πηγή δεν έχει. Το πρωτότυπο διατηρήθηκε. Επιλέξτε για αυτόν τον τίτλο προφίλ διακωδικοποίησης που διατηρεί το HDR και αφαιρεί το Dolby Vision, ή ένα που κωδικοποιεί AV1.",
   "transcoding.job.reason.guardDolbyVision":
@@ -15904,6 +15908,8 @@ const el: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "Διαγραφή {{name}};",
   "transcoding.profile.empty": "Δεν υπάρχουν ακόμα προφίλ διακωδικοποίησης.",
   "transcoding.profile.reportedBy": "Αναφέρθηκε από: {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "Κανένα μηχάνημα δεν έχει αναφέρει ακόμη ότι μπορεί να μετατρέψει HDR σε SDR· οι πηγές HDR περιμένουν μέχρι να μπορεί κάποιο.",
   "transcoding.profile.new": "Νέο προφίλ",
   "transcoding.profile.saved": "Το προφίλ διακωδικοποίησης αποθηκεύτηκε.",
   "transcoding.profile.video": "Βίντεο",
@@ -16045,6 +16051,7 @@ const el: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "Το HDR διατηρήθηκε",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "Το HDR διατηρήθηκε, χωρίς τα μεταδεδομένα mastering",
+  "transcoding.record.hdr.TONE_MAPPED": "Το HDR μετατράπηκε σε SDR",
   "transcoding.record.bitDepth.SOURCE": "Ίδιο με την πηγή",
   "transcoding.record.sourceBitDepth": "Βάθος bit πηγής",
   "transcoding.record.bits": "{{count}} bit",
@@ -16146,7 +16153,9 @@ const el: LocaleDictionary = {
   "transcoding.help.resolution":
     "Η επιλογή «Ίδιο με την πηγή» διατηρεί το αρχικό μέγεθος καρέ.",
   "transcoding.help.simpleVideo":
-    "Στο Απλό, το HDR χειρίζεται αυτόματα και το Scryer επιλέγει βάθος bit και προσπάθεια.",
+    "Στο Απλό, το Scryer επιλέγει βάθος bit και προσπάθεια.",
+  "transcoding.help.hdr":
+    "Η Μετατροπή σε SDR μετατρέπει μια πηγή HDR σε SDR και απορρίπτει το Dolby Vision της· μια πηγή SDR κωδικοποιείται όπως είναι. Το H.264 είναι πάντα SDR 8 bit.",
   "transcoding.level.SIMPLE": "Απλό",
   "transcoding.level.INTERMEDIATE": "Ενδιάμεσο",
   "transcoding.level.EXPERT": "Για ειδικούς",
@@ -16157,6 +16166,7 @@ const el: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "Γράψτε μόνοι σας τα ορίσματα του ffmpeg.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "Ίδιο με την πηγή",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -16286,6 +16296,7 @@ const el: LocaleDictionary = {
     "Το πεδίο {{field}} δεν είναι διαθέσιμο σε αυτό το επίπεδο.",
   "transcoding.refusal.settingNotCarriedOut":
     "Το πεδίο {{field}} δεν μπορεί ακόμη να εφαρμοστεί από καμία μετατροπή. Επιλέξτε άλλη τιμή ή αφήστε το κενό.",
+  "transcoding.refusal.sdrOnlyFormat": "Το H.264 είναι πάντα SDR 8 bit.",
   "transcoding.refusal.settingRequired":
     "Το πεδίο {{field}} είναι υποχρεωτικό.",
   "transcoding.refusal.settingNotForKind":

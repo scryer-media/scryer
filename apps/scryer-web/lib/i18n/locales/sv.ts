@@ -7643,6 +7643,10 @@ const sv: LocaleDictionary = {
     "Den här filen har Dolby Vision, som bara en 10-bitars programvarukodning kan bära (SVT-AV1 eller libaom för AV1, x265 för HEVC), och omkodningsprofilens inställningar utesluter det.",
   "transcoding.job.reason.dolbyVisionLost":
     "Omkodningen förlorade källans Dolby Vision, så den lades inte till i biblioteket.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "Källan är Dolby Vision profil 5, som saknar en HDR10-bild att konvertera till SDR.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "Källan är HDR, men analysen säger inte om den är PQ eller HLG, så den kan inte konverteras till SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 skriver bara den här filens Dolby Vision med en HDR10-masteringskärm, och källan har ingen. Originalet behölls. Välj för den här titeln en omkodningsprofil som behåller HDR och tar bort Dolby Vision, eller en som kodar AV1.",
   "transcoding.job.reason.guardDolbyVision":
@@ -15613,6 +15617,8 @@ const sv: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "Ta bort {{name}}?",
   "transcoding.profile.empty": "Inga omkodningsprofiler än.",
   "transcoding.profile.reportedBy": "Rapporterat av {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "Ingen maskin har ännu rapporterat att den kan konvertera HDR till SDR; HDR-källor väntar tills en kan.",
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.saved": "Omkodningsprofilen har sparats.",
   "transcoding.profile.video": "Video",
@@ -15742,6 +15748,7 @@ const sv: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "HDR behållen",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR behållen, utan masteringmetadata",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR konverterat till SDR",
   "transcoding.record.bitDepth.SOURCE": "Samma som källan",
   "transcoding.record.sourceBitDepth": "Källans bitdjup",
   "transcoding.record.bits": "{{count}} bitar",
@@ -15842,7 +15849,9 @@ const sv: LocaleDictionary = {
   "transcoding.help.resolution":
     "Samma som källan behåller den ursprungliga bildstorleken.",
   "transcoding.help.simpleVideo":
-    "På Enkel hanteras HDR automatiskt, och Scryer väljer bitdjup och ansträngning.",
+    "På Enkel väljer Scryer bitdjup och ansträngning.",
+  "transcoding.help.hdr":
+    "Konvertera till SDR gör en HDR-källa till SDR och tar bort dess Dolby Vision; en SDR-källa kodas som den är. H.264 är alltid 8-bitars SDR.",
   "transcoding.level.SIMPLE": "Enkel",
   "transcoding.level.INTERMEDIATE": "Mellannivå",
   "transcoding.level.EXPERT": "Expert",
@@ -15853,6 +15862,7 @@ const sv: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "Skriv ffmpeg-argumenten själv.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "Samma som källan",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -15980,6 +15990,7 @@ const sv: LocaleDictionary = {
     "{{field}} är inte tillgängligt på den här nivån.",
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} kan ännu inte utföras av någon omkodning. Välj ett annat värde eller töm fältet.",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 är alltid 8-bitars SDR.",
   "transcoding.refusal.settingRequired": "{{field}} krävs.",
   "transcoding.refusal.settingNotForKind":
     "{{field}} gäller inte för en Remux-profil.",

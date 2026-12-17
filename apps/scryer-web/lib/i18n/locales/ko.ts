@@ -7773,6 +7773,10 @@ const ko: LocaleDictionary = {
     "이 파일에는 Dolby Vision이 있으며, 10비트 소프트웨어 인코딩(AV1은 SVT-AV1 또는 libaom, HEVC는 x265)만 이를 옮길 수 있는데 트랜스코딩 프로필 설정이 이를 허용하지 않습니다.",
   "transcoding.job.reason.dolbyVisionLost":
     "트랜스코딩 결과에서 소스의 Dolby Vision이 사라져 라이브러리에 추가하지 않았습니다.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "소스가 Dolby Vision 프로필 5라서 SDR로 변환할 HDR10 영상이 없습니다.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "소스가 HDR이지만 분석 결과에 PQ인지 HLG인지 나와 있지 않아 SDR로 변환할 수 없습니다.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265는 HDR10 마스터링 디스플레이 정보가 있을 때만 이 파일의 Dolby Vision을 쓸 수 있는데, 소스에는 없습니다. 원본은 그대로 두었습니다. 이 타이틀에는 HDR은 유지하고 Dolby Vision은 버리는 트랜스코딩 프로필이나 AV1로 인코딩하는 프로필을 선택하세요.",
   "transcoding.job.reason.guardDolbyVision":
@@ -15170,6 +15174,8 @@ const ko: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "{{name}}을(를) 삭제할까요?",
   "transcoding.profile.empty": "아직 트랜스코딩 프로필이 없습니다.",
   "transcoding.profile.reportedBy": "보고한 곳: {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "HDR을 SDR로 변환할 수 있다고 보고한 머신이 아직 없습니다. HDR 소스는 변환할 수 있는 머신이 생길 때까지 기다립니다.",
   "transcoding.profile.new": "새 프로필",
   "transcoding.profile.saved": "트랜스코딩 프로필을 저장했습니다.",
   "transcoding.profile.video": "비디오",
@@ -15303,6 +15309,7 @@ const ko: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "HDR 유지",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR 유지, 마스터링 메타데이터 없음",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR을 SDR로 변환함",
   "transcoding.record.bitDepth.SOURCE": "원본과 동일",
   "transcoding.record.sourceBitDepth": "원본 비트 심도",
   "transcoding.record.bits": "{{count}}비트",
@@ -15402,7 +15409,9 @@ const ko: LocaleDictionary = {
   "transcoding.help.resolution":
     "‘원본과 동일’은 원래 프레임 크기를 유지합니다.",
   "transcoding.help.simpleVideo":
-    "간단에서는 HDR이 자동으로 처리되고, 비트 심도와 처리 강도는 Scryer가 고릅니다.",
+    "간단에서는 비트 심도와 처리 강도를 Scryer가 고릅니다.",
+  "transcoding.help.hdr":
+    "SDR로 변환은 HDR 소스를 SDR로 바꾸고 Dolby Vision을 버립니다. SDR 소스는 그대로 인코딩됩니다. H.264는 항상 8비트 SDR입니다.",
   "transcoding.level.SIMPLE": "간단",
   "transcoding.level.INTERMEDIATE": "중급",
   "transcoding.level.EXPERT": "전문가",
@@ -15413,6 +15422,7 @@ const ko: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "ffmpeg 인수를 직접 작성합니다.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "원본과 동일",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -15537,6 +15547,7 @@ const ko: LocaleDictionary = {
     "{{field}}은(는) 이 수준에서 사용할 수 없습니다.",
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}}은(는) 아직 어떤 트랜스코딩에서도 적용할 수 없습니다. 다른 값을 선택하거나 비워 두세요.",
+  "transcoding.refusal.sdrOnlyFormat": "H.264는 항상 8비트 SDR입니다.",
   "transcoding.refusal.settingRequired": "{{field}}은(는) 필수입니다.",
   "transcoding.refusal.settingNotForKind":
     "{{field}}은(는) 리먹스 프로필에 적용되지 않습니다.",

@@ -4764,6 +4764,10 @@ const cs: LocaleDictionary = {
     "Tento soubor má Dolby Vision, které přenese jen 10bitové softwarové kódování (SVT-AV1 nebo libaom pro AV1, x265 pro HEVC), a nastavení profilu překódování to vylučuje.",
   "transcoding.job.reason.dolbyVisionLost":
     "Překódovaný soubor přišel o Dolby Vision zdroje, proto nebyl přidán do knihovny.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "Zdroj je Dolby Vision profil 5, který nemá obraz HDR10, jejž by šlo převést na SDR.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "Zdroj je HDR, ale jeho analýza neuvádí, zda jde o PQ, nebo HLG, takže jej nelze převést na SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 zapíše Dolby Vision tohoto souboru jen s údaji o masteringovém displeji HDR10, a zdroj je nemá. Originál zůstal zachován. Vyberte pro tento titul profil překódování, který zachová HDR a Dolby Vision vynechá, nebo profil, který kóduje AV1.",
   "transcoding.job.reason.guardDolbyVision":
@@ -15364,6 +15368,8 @@ const cs: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "Smazat {{name}}?",
   "transcoding.profile.empty": "Zatím žádné profily překódování.",
   "transcoding.profile.reportedBy": "Hlásí: {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "Zatím žádný stroj nenahlásil, že umí převést HDR na SDR; zdroje HDR počkají, až to některý zvládne.",
   "transcoding.profile.new": "Nový profil",
   "transcoding.profile.saved": "Profil překódování byl uložen.",
   "transcoding.profile.video": "Video",
@@ -15494,6 +15500,7 @@ const cs: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "HDR zachováno",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR zachováno, bez metadat masteringu",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR převedeno na SDR",
   "transcoding.record.bitDepth.SOURCE": "Stejná jako zdroj",
   "transcoding.record.sourceBitDepth": "Bitová hloubka zdroje",
   "transcoding.record.bits": "{{count}} bitů",
@@ -15596,7 +15603,9 @@ const cs: LocaleDictionary = {
   "transcoding.help.resolution":
     "Volba Stejné jako zdroj zachová původní velikost obrazu.",
   "transcoding.help.simpleVideo":
-    "Na úrovni Jednoduchá se HDR řeší automaticky a Scryer zvolí bitovou hloubku a úsilí.",
+    "Na úrovni Jednoduchá zvolí Scryer bitovou hloubku a úsilí.",
+  "transcoding.help.hdr":
+    "Převést na SDR změní zdroj HDR na SDR a zahodí jeho Dolby Vision; zdroj SDR se kóduje beze změny. H.264 je vždy 8bitové SDR.",
   "transcoding.level.SIMPLE": "Jednoduchá",
   "transcoding.level.INTERMEDIATE": "Pokročilá",
   "transcoding.level.EXPERT": "Expertní",
@@ -15607,6 +15616,7 @@ const cs: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "Argumenty ffmpeg napište sami.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "Stejné jako zdroj",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -15733,6 +15743,7 @@ const cs: LocaleDictionary = {
     "{{field}} na této úrovni není k dispozici.",
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} zatím žádný převod neumí provést. Zvolte jinou hodnotu nebo nastavení vymažte.",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 je vždy 8bitové SDR.",
   "transcoding.refusal.settingRequired": "{{field}} je povinné.",
   "transcoding.refusal.settingNotForKind":
     "{{field}} se u profilu Remux nepoužívá.",

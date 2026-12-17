@@ -7791,6 +7791,10 @@ const ro: LocaleDictionary = {
     "Acest fișier are Dolby Vision, pe care îl poate păstra doar o codificare software pe 10 biți (SVT-AV1 sau libaom pentru AV1, x265 pentru HEVC), iar setările profilului de transcodare exclud acest lucru.",
   "transcoding.job.reason.dolbyVisionLost":
     "Transcodarea a pierdut Dolby Vision din sursă, așa că nu a fost adăugată în bibliotecă.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "Sursa este Dolby Vision profilul 5, care nu are o imagine HDR10 de convertit în SDR.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "Sursa este HDR, dar analiza ei nu spune dacă este PQ sau HLG, așa că nu poate fi convertită în SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 scrie Dolby Vision din acest fișier doar cu un afișaj de mastering HDR10, iar sursa nu are. Originalul a fost păstrat. Alege pentru acest titlu un profil de transcodare care păstrează HDR și renunță la Dolby Vision, sau unul care codifică AV1.",
   "transcoding.job.reason.guardDolbyVision":
@@ -15870,6 +15874,8 @@ const ro: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "Ștergeți {{name}}?",
   "transcoding.profile.empty": "Încă niciun profil de transcodare.",
   "transcoding.profile.reportedBy": "Raportat de {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "Nicio mașină nu a raportat încă că poate converti HDR în SDR; sursele HDR așteaptă până când una poate.",
   "transcoding.profile.new": "Profil nou",
   "transcoding.profile.saved": "Profilul de transcodare a fost salvat.",
   "transcoding.profile.video": "Video",
@@ -16004,6 +16010,7 @@ const ro: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "HDR păstrat",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR păstrat, fără metadatele de mastering",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR convertit în SDR",
   "transcoding.record.bitDepth.SOURCE": "La fel ca sursa",
   "transcoding.record.sourceBitDepth": "Adâncimea de biți a sursei",
   "transcoding.record.bits": "{{count}} de biți",
@@ -16107,7 +16114,9 @@ const ro: LocaleDictionary = {
   "transcoding.help.resolution":
     "„La fel ca sursa” păstrează dimensiunea originală a cadrului.",
   "transcoding.help.simpleVideo":
-    "La Simplu, HDR este gestionat automat, iar Scryer alege adâncimea de biți și efortul.",
+    "La Simplu, Scryer alege adâncimea de biți și efortul.",
+  "transcoding.help.hdr":
+    "Convertește în SDR transformă o sursă HDR în SDR și renunță la Dolby Vision; o sursă SDR este codată așa cum este. H.264 este întotdeauna SDR pe 8 biți.",
   "transcoding.level.SIMPLE": "Simplu",
   "transcoding.level.INTERMEDIATE": "Intermediar",
   "transcoding.level.EXPERT": "Expert",
@@ -16118,6 +16127,7 @@ const ro: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "Scrie singur argumentele ffmpeg.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "La fel ca sursa",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -16246,6 +16256,7 @@ const ro: LocaleDictionary = {
     "{{field}} nu este disponibil la acest nivel.",
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} nu poate fi încă aplicat de nicio transcodare. Alege altă valoare sau golește câmpul.",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 este întotdeauna SDR pe 8 biți.",
   "transcoding.refusal.settingRequired": "{{field}} este obligatoriu.",
   "transcoding.refusal.settingNotForKind":
     "{{field}} nu se aplică unui profil Remux.",

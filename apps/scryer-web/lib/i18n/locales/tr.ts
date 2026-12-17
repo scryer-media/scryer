@@ -7512,6 +7512,10 @@ const tr: LocaleDictionary = {
     "Bu dosyada yalnızca 10 bit yazılım kodlamasının (AV1 için SVT-AV1 veya libaom, HEVC için x265) taşıyabildiği Dolby Vision var ve dönüştürme profilinin ayarları bunu dışarıda bırakıyor.",
   "transcoding.job.reason.dolbyVisionLost":
     "Dönüştürme kaynağın Dolby Vision'ını kaybetti, bu yüzden kitaplığa eklenmedi.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "Kaynak Dolby Vision profil 5; SDR'ye dönüştürülecek bir HDR10 görüntüsü yok.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "Kaynak HDR, ancak analizi PQ mi HLG mi olduğunu söylemiyor; bu yüzden SDR'ye dönüştürülemez.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 bu dosyanın Dolby Vision'ını yalnızca HDR10 mastering ekranı bilgisiyle yazar ve kaynakta bu bilgi yok. Özgün dosya korundu. Bu başlık için HDR'yi koruyup Dolby Vision'ı bırakan ya da AV1 kodlayan bir dönüştürme profili seçin.",
   "transcoding.job.reason.guardDolbyVision":
@@ -15312,6 +15316,8 @@ const tr: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "Silinsin mi: {{name}}?",
   "transcoding.profile.empty": "Henüz dönüştürme profili yok.",
   "transcoding.profile.reportedBy": "Bildiren: {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "Henüz hiçbir makine HDR'yi SDR'ye dönüştürebildiğini bildirmedi; HDR kaynaklar biri dönüştürebilene kadar bekler.",
   "transcoding.profile.new": "Yeni profil",
   "transcoding.profile.saved": "Dönüştürme profili kaydedildi.",
   "transcoding.profile.video": "Video",
@@ -15445,6 +15451,7 @@ const tr: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "HDR korundu",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR korundu, mastering üst verisi olmadan",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR, SDR'ye dönüştürüldü",
   "transcoding.record.bitDepth.SOURCE": "Kaynakla aynı",
   "transcoding.record.sourceBitDepth": "Kaynak bit derinliği",
   "transcoding.record.bits": "{{count}} bit",
@@ -15545,7 +15552,9 @@ const tr: LocaleDictionary = {
   "transcoding.help.resolution":
     "Kaynakla aynı seçeneği özgün kare boyutunu korur.",
   "transcoding.help.simpleVideo":
-    "Basit düzeyde HDR otomatik işlenir; bit derinliğini ve eforu Scryer seçer.",
+    "Basit düzeyde bit derinliğini ve eforu Scryer seçer.",
+  "transcoding.help.hdr":
+    "SDR'ye dönüştür, HDR kaynağı SDR'ye çevirir ve Dolby Vision'ını atar; SDR kaynak olduğu gibi kodlanır. H.264 her zaman 8 bit SDR'dir.",
   "transcoding.level.SIMPLE": "Basit",
   "transcoding.level.INTERMEDIATE": "Orta",
   "transcoding.level.EXPERT": "Uzman",
@@ -15556,6 +15565,7 @@ const tr: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "ffmpeg argümanlarını kendiniz yazın.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "Kaynakla aynı",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -15679,6 +15689,7 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.settingNotAtLevel": "{{field}} bu düzeyde kullanılamaz.",
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} henüz hiçbir dönüştürme tarafından uygulanamıyor. Başka bir değer seçin veya alanı boşaltın.",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 her zaman 8 bit SDR'dir.",
   "transcoding.refusal.settingRequired": "{{field}} gereklidir.",
   "transcoding.refusal.settingNotForKind":
     "{{field}}, Remux profili için geçerli değil.",

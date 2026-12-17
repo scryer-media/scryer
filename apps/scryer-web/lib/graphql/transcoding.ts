@@ -2,7 +2,7 @@ import type { ScheduleWeekdayValue } from "../types/scripts.ts";
 
 /** How many of a profile's settings the editor offers. */
 export type TranscodeLevel = "SIMPLE" | "INTERMEDIATE" | "EXPERT";
-export type TranscodeVideoFormat = "AV_1" | "HEVC";
+export type TranscodeVideoFormat = "AV_1" | "HEVC" | "H264";
 export type TranscodeResolution =
   "SAME_AS_SOURCE" | "P2160" | "P1080" | "P720" | "P480";
 export type TranscodeQualityPreset = "HIGH" | "BALANCED" | "SMALL_FILE";
@@ -416,6 +416,8 @@ export type TranscodeVideoChoices = {
     hardwareMachineIds: string[];
     hardwareEncoders: string[];
   }>;
+  /** The machines that convert HDR to SDR. */
+  toneMappingMachineIds: string[];
 };
 
 export const transcodeProfilesQuery = `query TranscodeProfiles {
@@ -428,6 +430,7 @@ export const transcodeProfilesQuery = `query TranscodeProfiles {
   transcodeProfileVideoChoices {
     machines { id name }
     formats { format softwareMachineIds hardwareMachineIds hardwareEncoders }
+    toneMappingMachineIds
   }
 }`;
 
@@ -464,7 +467,8 @@ export type TranscodeRecordQualityKind = "PRESET" | "SCALE" | "FACTOR";
 /** `QUALITY` is a hardware encoder's own constant-quality setting. */
 export type TranscodeRecordRateKind = "CRF" | "CQ" | "QUALITY" | "BITRATE";
 export type TranscodeRecordPresetSource = "PROFILE" | "EFFORT_DEFAULT";
-export type TranscodeRecordHdr = "SDR" | "KEPT" | "KEPT_WITHOUT_METADATA";
+export type TranscodeRecordHdr =
+  "SDR" | "KEPT" | "KEPT_WITHOUT_METADATA" | "TONE_MAPPED";
 export type TranscodeRecordBitDepth = "SOURCE" | "EIGHT" | "TEN";
 export type TranscodeRecordArgumentsOrigin =
   "RUN_BY_SCRYER" | "AWAITING_REPORT" | "REPORTED_BY_WORKER" | "NOT_REPORTED";

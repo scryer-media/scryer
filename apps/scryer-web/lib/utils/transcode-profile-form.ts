@@ -79,20 +79,37 @@ export const TRANSCODE_AUDIO_LANGUAGES: readonly TranscodeAudioLanguages[] = [
  * Settings no transcode carries out yet, by their path in the profile input:
  * the server refuses to save a profile that sets one
  * (`TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT`), and the editor does not
- * offer them. `video.hdr` covers `TO_SDR` and `audio.format` covers `AAC`.
+ * offer them. `audio.format` covers `AAC`.
  * The list is `crates/scryer-application/src/transcode_profiles/
  * not_carried_out.rs`, whose test reads this one.
  */
-export const TRANSCODE_SETTINGS_NOT_CARRIED_OUT = [
-  "video.hdr",
-  "audio.format",
-] as const;
+export const TRANSCODE_SETTINGS_NOT_CARRIED_OUT = ["audio.format"] as const;
 
 /** The video formats a transcode makes. */
 export const TRANSCODE_VIDEO_FORMATS: readonly TranscodeVideoFormat[] = [
   "AV_1",
   "HEVC",
+  "H264",
 ];
+
+/**
+ * Whether a format is written as 8-bit SDR only: H.264. Its dynamic range
+ * is SDR and its bit depth 8 bits, and an HDR source is tone mapped.
+ */
+export function sdrOnlyFormat(format: TranscodeVideoFormat): boolean {
+  return format === "H264";
+}
+
+/**
+ * The machines that can convert an HDR source to SDR, for a profile that
+ * writes SDR; `null` while no machine has reported.
+ */
+export function toneMappingMachines(
+  choices: TranscodeVideoChoices | null,
+): readonly string[] | null {
+  if (!choices?.machines.length) return null;
+  return choices.toneMappingMachineIds;
+}
 
 /**
  * The video formats a profile is offered: those some machine of this
@@ -169,19 +186,24 @@ export function resolutionsFor(
 }
 
 /**
- * The HDR handling to offer; Simple decides it automatically. No transcode
- * tone maps to SDR yet (`video.hdr`).
+ * The dynamic range to offer: Simple keeps HDR automatically or converts to
+ * SDR, Intermediate also chooses whether Dolby Vision is kept. H.264 is SDR
+ * only.
  */
 export function hdrChoicesFor(
   level: TranscodeLevel,
-  current?: TranscodeHdr,
+  format: TranscodeVideoFormat,
 ): readonly TranscodeHdr[] {
-  if (level === "SIMPLE") return ["AUTOMATIC"];
-  return offered<TranscodeHdr>(
-    ["KEEP", "KEEP_DROP_DOLBY_VISION", "TO_SDR"],
-    ["KEEP", "KEEP_DROP_DOLBY_VISION"],
-    current,
-  );
+  if (sdrOnlyFormat(format)) return ["TO_SDR"];
+  if (level === "SIMPLE") return ["AUTOMATIC", "TO_SDR"];
+  return ["KEEP", "KEEP_DROP_DOLBY_VISION", "TO_SDR"];
+}
+
+/** The bit depths to offer: H.264 is 8-bit only. */
+export function bitDepthsFor(
+  format: TranscodeVideoFormat,
+): readonly TranscodeBitDepth[] {
+  return sdrOnlyFormat(format) ? ["EIGHT"] : TRANSCODE_BIT_DEPTHS;
 }
 
 /** The audio formats to offer. No transcode encodes AAC yet (`audio.format`). */
@@ -219,7 +241,7 @@ export type TranscodeGpuRule = {
 
 /**
  * What the planner does differently on a GPU. Only the software encoders
- * (SVT-AV1, libaom, x265) make 8-bit output or write Dolby Vision, only
+ * (SVT-AV1, libaom, x265) make 8-bit AV1 or HEVC or write Dolby Vision, only
  * SVT-AV1 and x265 are tuned by content type, and of the hardware encoders
  * only NVENC is given a speed by effort.
  */
@@ -269,14 +291,28 @@ function gpuRule(
   );
 }
 
+/**
+ * The GPU rule for a setting, or one choice of it, in `format`. A GPU
+ * writes 8-bit H.264, so the 8-bit rule is AV1's and HEVC's.
+ */
+function gpuRuleIn(
+  format: TranscodeVideoFormat,
+  setting: TranscodeGpuSetting,
+  choice: string | null,
+): TranscodeGpuRule | undefined {
+  if (setting === "bitDepth" && sdrOnlyFormat(format)) return undefined;
+  return gpuRule(setting, choice);
+}
+
 /** Whether the form offers a setting, or one choice of it, with this hardware. */
 export function offeredOnHardware(
   hardware: TranscodeHardware,
   setting: TranscodeGpuSetting,
   choice: string | null = null,
+  format: TranscodeVideoFormat = "AV_1",
 ): boolean {
   if (hardware !== "GPU_ONLY") return true;
-  return gpuRule(setting, choice)?.requireGpu.offered ?? true;
+  return gpuRuleIn(format, setting, choice)?.requireGpu.offered ?? true;
 }
 
 /**
@@ -288,10 +324,12 @@ export function choicesOnHardware<T extends string>(
   setting: TranscodeGpuSetting,
   choices: readonly T[],
   current: T,
+  format: TranscodeVideoFormat = "AV_1",
 ): readonly T[] {
   return choices.filter(
     (choice) =>
-      choice === current || offeredOnHardware(hardware, setting, choice),
+      choice === current ||
+      offeredOnHardware(hardware, setting, choice, format),
   );
 }
 
@@ -303,21 +341,21 @@ export function gpuNoteKey(
   hardware: TranscodeHardware,
   setting: TranscodeGpuSetting,
   choice: string | null = null,
+  format: TranscodeVideoFormat = "AV_1",
 ): string | null {
   if (hardware === "CPU_ONLY") return null;
-  const rule = gpuRule(setting, choice);
+  const rule = gpuRuleIn(format, setting, choice);
   if (rule === undefined) return null;
   return hardware === "PREFER_GPU" ? rule.preferGpu : rule.requireGpu.note;
 }
 
 /**
  * The notes on Simple's fixed settings with this hardware, for the hardware
- * field: Simple keeps Dolby Vision, chooses by content type and runs at Slow
- * effort without showing those settings.
+ * field: Simple chooses by content type and runs at Slow effort without
+ * showing those settings. Its dynamic range carries its own notes.
  */
 export function simpleGpuNoteKeys(hardware: TranscodeHardware): string[] {
   return [
-    gpuNoteKey(hardware, "hdr", "AUTOMATIC"),
     gpuNoteKey(hardware, "byContent"),
     gpuNoteKey(hardware, "effort"),
   ].filter((key): key is string => key !== null);
@@ -544,13 +582,18 @@ export function effectiveTranscodeProfileDraft(
 ): TranscodeProfileDraft {
   const { level } = draft;
   const simple = level === "SIMPLE";
+  const format = pick(draft.video.format, TRANSCODE_VIDEO_FORMATS);
   const video: VideoDraft = {
     ...draft.video,
-    format: pick(draft.video.format, TRANSCODE_VIDEO_FORMATS),
+    format,
     resolution: pick(draft.video.resolution, resolutionsFor(level)),
-    hdr: pick(draft.video.hdr, hdrChoicesFor(level, draft.video.hdr)),
+    hdr: pick(draft.video.hdr, hdrChoicesFor(level, format)),
     hardware: pick(draft.video.hardware, TRANSCODE_HARDWARE_CHOICES),
-    bitDepth: simple ? "TEN" : draft.video.bitDepth,
+    bitDepth: sdrOnlyFormat(format)
+      ? "EIGHT"
+      : simple
+        ? "TEN"
+        : draft.video.bitDepth,
     effort: simple ? "SLOW" : draft.video.effort,
     byContent: simple || draft.video.byContent,
   };
@@ -710,6 +753,10 @@ export function transcodeVideoSummary(
   const parts = [t(`transcoding.videoFormat.${video.format}`)];
   if (video.resolution !== "SAME_AS_SOURCE") {
     parts.push(t(`transcoding.resolution.${video.resolution}`));
+  }
+  // H.264 is SDR by its name.
+  if (video.hdr === "TO_SDR" && !sdrOnlyFormat(video.format)) {
+    parts.push(t("transcoding.hdr.TO_SDR"));
   }
   if (profile.level === "SIMPLE" && video.qualityPreset) {
     parts.push(t(`transcoding.qualityPreset.${video.qualityPreset}`));
