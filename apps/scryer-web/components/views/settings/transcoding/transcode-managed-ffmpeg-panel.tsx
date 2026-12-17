@@ -1,7 +1,9 @@
 import { Download, RefreshCw } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
+import { InfoHelp } from "@/components/common/info-help";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Button } from "@/components/ui/button";
 import { TranscodeLocalWorkerStatus } from "@/components/views/settings/transcoding/transcode-local-worker-status";
 import {
@@ -261,7 +263,28 @@ export function TranscodeManagedFfmpegPanel() {
             </p>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="flex items-center gap-2 text-sm font-medium leading-none">
+            <label htmlFor="settings-transcoding-managed-ffmpeg-auto-update">
+              {t("transcoding.managedFfmpeg.autoUpdate")}
+            </label>
+            <InfoHelp
+              text={t("transcoding.managedFfmpeg.autoUpdateHelp")}
+              ariaLabel={t("transcoding.managedFfmpeg.autoUpdate")}
+            />
+            <SettingsToggleSwitch
+              id="settings-transcoding-managed-ffmpeg-auto-update"
+              checked={state.autoUpdate}
+              disabled={busy}
+              onChange={(enabled) =>
+                void run(
+                  "setTranscodeManagedFfmpegAutoUpdate",
+                  { enabled },
+                  null,
+                )
+              }
+            />
+          </span>
           {state.installedVersion ? (
             <>
               <Button
@@ -383,16 +406,6 @@ export function TranscodeManagedFfmpegPanel() {
       {localSwitch.shown && localSwitch.checked ? (
         <TranscodeLocalWorkerStatus />
       ) : null}
-      <SwitchRow
-        id="settings-transcoding-managed-ffmpeg-auto-update"
-        label={t("transcoding.managedFfmpeg.autoUpdate")}
-        help={t("transcoding.managedFfmpeg.autoUpdateHelp")}
-        checked={state.autoUpdate}
-        disabled={busy}
-        onChange={(enabled) =>
-          void run("setTranscodeManagedFfmpegAutoUpdate", { enabled }, null)
-        }
-      />
     </>,
   );
 }
