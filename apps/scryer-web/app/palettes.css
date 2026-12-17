@@ -1501,17 +1501,29 @@ html[data-style="GLASS"]
     [data-ui="settings-user-actions-head"],
     [data-ui="settings-user-actions-cell"]
   ) {
+  --users-pin-lift: color-mix(in srgb, var(--palette-ink) 4%, transparent);
   --users-pin-ground:
-    linear-gradient(
-      color-mix(in srgb, var(--palette-ink) 4%, transparent),
-      color-mix(in srgb, var(--palette-ink) 4%, transparent)
-    ),
+    linear-gradient(var(--users-pin-lift), var(--users-pin-lift)),
     linear-gradient(var(--glass-tint), var(--glass-tint)), var(--scry-shell-bg);
   background: var(--users-pin-ground) !important;
   background-size: cover !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
   background-attachment: fixed !important;
+}
+
+/* In light the frame's blur also saturates the wallpaper, so the lift leans
+   toward the accent rather than the ink. */
+html:not(.dark)[data-style="GLASS"]
+  :is(
+    [data-ui="settings-user-actions-head"],
+    [data-ui="settings-user-actions-cell"]
+  ) {
+  --users-pin-lift: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--scry-accent) 10%, var(--palette-page)) 40%,
+    transparent
+  );
 }
 
 /* The head lays the header row's band and the header cells' fill over it,
