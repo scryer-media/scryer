@@ -14230,6 +14230,9 @@ const it: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Nessun elemento in coda corrisponde a questi filtri.",
   "requests.myTitle": "Le mie richieste",
+  "requests.myCopy":
+    "Segui i titoli che hai chiesto a Scryer di recuperare. Riceverai una notifica quando saranno disponibili.",
+  "requests.facetFilter.label": "Tipi di media",
   "requests.status.dismissed": "Archiviata",
   "label.movie": "Film",
   "label.all": "Tutti",

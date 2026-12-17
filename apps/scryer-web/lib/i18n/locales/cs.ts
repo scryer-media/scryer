@@ -6800,6 +6800,9 @@ const cs: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Žádné položky ve frontě neodpovídají filtrům.",
   "requests.myTitle": "Moje požadavky",
+  "requests.myCopy":
+    "Sledujte tituly, o které jste Scryer požádali. Až budou dostupné, dostanete oznámení.",
+  "requests.facetFilter.label": "Typy médií",
   "requests.status.dismissed": "Zamítnuto",
   "label.movie": "Film",
   "label.all": "Vše",

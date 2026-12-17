@@ -15,6 +15,8 @@ const toggleGroupVariants = cva(
       size: {
         default: "h-12",
         sm: "h-8",
+        // Matches the 40px selects and buttons of a filter row.
+        md: "h-10",
         lg: "h-12",
       },
     },
@@ -38,6 +40,7 @@ const toggleGroupItemVariants = cva(
       size: {
         default: "h-10 px-4 text-sm",
         sm: "h-6 px-2.5 text-xs",
+        md: "h-8 px-3 text-[13px]",
         lg: "h-10 px-6 text-sm",
       },
     },

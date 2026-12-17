@@ -14469,6 +14469,9 @@ const sv: LocaleDictionary = {
   "requests.loadOlderReports": "Läs in äldre rapporter",
   "requests.noMatchingQueueItems": "Inga köobjekt matchar de här filtren.",
   "requests.myTitle": "Mina förfrågningar",
+  "requests.myCopy":
+    "Följ titlarna du har bett Scryer att hämta. Du får ett meddelande när de är tillgängliga.",
+  "requests.facetFilter.label": "Medietyper",
   "requests.status.dismissed": "Avfärdad",
   "label.movie": "Film",
   "label.all": "Alla",

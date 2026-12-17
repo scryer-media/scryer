@@ -14422,6 +14422,9 @@ const hu: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Egyetlen sorelem sem felel meg ezeknek a szűrőknek.",
   "requests.myTitle": "Saját kérések",
+  "requests.myCopy":
+    "Kövesse nyomon a Scryertől kért címeket. Értesítést kap, amikor elérhetővé válnak.",
+  "requests.facetFilter.label": "Médiatípusok",
   "requests.status.dismissed": "Elvetve",
   "label.movie": "Film",
   "label.all": "Mind",

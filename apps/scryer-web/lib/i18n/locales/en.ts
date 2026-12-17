@@ -14122,6 +14122,9 @@ const en: LocaleDictionary = {
   "requests.loadOlderReports": "Load older reports",
   "requests.noMatchingQueueItems": "No queue items match these filters.",
   "requests.myTitle": "My Requests",
+  "requests.myCopy":
+    "Track the titles you've asked Scryer to grab. You'll be notified when they're available.",
+  "requests.facetFilter.label": "Media types",
   "requests.status.dismissed": "Dismissed",
   "label.movie": "Movie",
   "label.all": "All",

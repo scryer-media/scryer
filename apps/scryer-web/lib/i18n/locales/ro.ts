@@ -14704,6 +14704,9 @@ const ro: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Niciun element din coadă nu corespunde acestor filtre.",
   "requests.myTitle": "Cererile mele",
+  "requests.myCopy":
+    "Urmăriți titlurile pe care le-ați cerut lui Scryer. Veți fi anunțat când sunt disponibile.",
+  "requests.facetFilter.label": "Tipuri de media",
   "requests.status.dismissed": "Respinsă",
   "label.movie": "Film",
   "label.all": "Toate",

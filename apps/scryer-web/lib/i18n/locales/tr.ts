@@ -14169,6 +14169,9 @@ const tr: LocaleDictionary = {
   "requests.loadOlderReports": "Daha eski bildirimleri yükle",
   "requests.noMatchingQueueItems": "Bu filtrelerle eşleşen kuyruk öğesi yok.",
   "requests.myTitle": "İsteklerim",
+  "requests.myCopy":
+    "Scryer'dan istediğiniz başlıkları takip edin. Kullanılabilir olduklarında bildirim alırsınız.",
+  "requests.facetFilter.label": "Medya türleri",
   "requests.status.dismissed": "Kapatıldı",
   "label.movie": "Film",
   "label.all": "Tümü",

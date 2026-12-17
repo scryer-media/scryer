@@ -14290,6 +14290,9 @@ const es: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "No hay elementos en la cola que coincidan con estos filtros.",
   "requests.myTitle": "Mis solicitudes",
+  "requests.myCopy":
+    "Sigue los títulos que has pedido a Scryer. Recibirás un aviso cuando estén disponibles.",
+  "requests.facetFilter.label": "Tipos de contenido",
   "requests.status.dismissed": "Descartada",
   "label.movie": "Película",
   "label.all": "Todo",

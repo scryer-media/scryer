@@ -14368,6 +14368,9 @@ const fi: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Mikään jonon kohde ei vastaa näitä suodattimia.",
   "requests.myTitle": "Omat pyynnöt",
+  "requests.myCopy":
+    "Seuraa nimikkeitä, joita olet pyytänyt Scryeria hakemaan. Saat ilmoituksen, kun ne ovat saatavilla.",
+  "requests.facetFilter.label": "Mediatyypit",
   "requests.status.dismissed": "Ohitettu",
   "label.movie": "Elokuva",
   "label.all": "Kaikki",

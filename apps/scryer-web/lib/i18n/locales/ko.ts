@@ -13692,6 +13692,9 @@ const ko: LocaleDictionary = {
   "requests.loadOlderReports": "이전 신고 불러오기",
   "requests.noMatchingQueueItems": "이 필터와 일치하는 대기열 항목이 없습니다.",
   "requests.myTitle": "내 요청",
+  "requests.myCopy":
+    "Scryer에 요청한 타이틀을 확인하세요. 이용할 수 있게 되면 알림을 받습니다.",
+  "requests.facetFilter.label": "미디어 유형",
   "requests.status.dismissed": "닫힘",
   "label.movie": "영화",
   "label.all": "전체",
