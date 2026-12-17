@@ -1625,11 +1625,12 @@ html[data-style="GLASS"] [data-slot="root-main-scroll"] :is(h1, h1 + p) {
     0 1px 14px var(--palette-page);
 }
 
-/* Scroll areas inside the page fade their content out at the top and
-   bottom edges instead of cutting it off in a straight line. */
+/* The poster grid fades its tiles out at the top and bottom edges instead
+   of cutting them off in a straight line. Scrollers holding frosted panes
+   take no mask: a mask cuts the panes' blur off from the wallpaper, which
+   then shows through them sharp. */
 @media (min-width: 640px) {
-  html[data-style="GLASS"]
-    :is(.poster-grid-container, [data-slot="facet-settings-scroll"]) {
+  html[data-style="GLASS"] .poster-grid-container {
     -webkit-mask-image: linear-gradient(
       to bottom,
       transparent,
