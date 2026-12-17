@@ -2177,6 +2177,17 @@ async fn step_runs_and_completion_reads(
         .evaluation
         .fail_subject_completion_lists
         .store(fail_chunk_reads, std::sync::atomic::Ordering::SeqCst);
+    // A transcode step queues with the profile its rule names.
+    if step.starts_with("transcode_") {
+        fixture
+            .app()
+            .create_transcode_profile(
+                &fixture.execution.user,
+                crate::transcode_profiles::tests::simple_draft(TRANSCODE_PROFILE),
+            )
+            .await
+            .expect("transcode profile");
+    }
     let mut files: std::collections::HashMap<&str, String> = std::collections::HashMap::new();
     let mut rule_set_id: Option<String> = None;
     for entry in history {
@@ -2380,6 +2391,40 @@ async fn a_whole_title_match_without_its_own_actions_ends_its_finished_step() {
             Pass,
         ],
         "unmonitor",
+        2,
+    )
+    .await;
+}
+
+/// The transcode profile the transcode rules below name.
+const TRANSCODE_PROFILE: &str = "Synthetic Compact";
+
+/// Main's finished transcode is released when main's evaluation confirms
+/// it no longer holds, so it runs again when it holds again, as it does on
+/// a main-only title.
+#[tokio::test]
+async fn mains_finished_transcode_runs_again_after_a_confirmed_non_match() {
+    use History::*;
+    assert_runs_as_main_only(
+        "Synthetic Encoded Harbor",
+        &format!(
+            "package rules\nimport rego.v1\n\n\
+             transcode_keep := \"{TRANSCODE_PROFILE}\" if {{\n\tinput.quality_profile.main\n\tinput.facts.file_count >= 1\n}}\n"
+        ),
+        false,
+        &[
+            AddProfile,
+            File("a", false),
+            File("c", true),
+            Pass,
+            Drop("a"),
+            Drop("c"),
+            Pass,
+            File("d", false),
+            Pass,
+            Pass,
+        ],
+        "transcode_keep",
         2,
     )
     .await;
