@@ -7251,6 +7251,19 @@ const cs: LocaleDictionary = {
   "setup.appearanceTitle": "Zvolte si vzhled",
   "setup.appearanceDescription":
     "Vyberte styl a barvy pro svůj účet. Kdykoli je můžete změnit ve svém profilu.",
+  "setup.stepPrivacy": "Soukromí",
+  "setup.privacyTitle": "Vaše soukromí",
+  "setup.privacyDescription":
+    "Vaše mediální soubory zůstávají na vašem serveru. Tyto dvě volby určují, co Scryer posílá jiným službám. Obě možnosti můžete později změnit v Nastavení.",
+  "setup.privacyPolicyLink": "Přečtěte si zásady ochrany soukromí Scryer",
+  "setup.privacyDiscoveryIs":
+    "Posílá do brány metadat Scryer pouze identifikátory metadat (TMDB, TVDB, AniDB a podobné) titulů ve vašich knihovnách, aby mohlo Objevování doporučovat tituly podobné těm, které máte.",
+  "setup.privacyDiscoveryIsNot":
+    "Data se zpracovávají anonymně a neukládají se. Brána je drží jen po dobu, kdy sestavuje vaše doporučení, a potom je smaže. Nikdy neobsahují osobní identifikační údaje.",
+  "setup.privacySrrdbIs":
+    "Když má stahování ze SABnzbd nebo NZBGet zamaskované názvy souborů, Scryer pošle kontrolní součet a velikost každého video souboru na srrdb.com, aby zjistil jeho skutečný název.",
+  "setup.privacySrrdbIsNot":
+    "Neposílá názvy souborů, cesty ani nic dalšího o vaší knihovně a vaše soubory nikdy nepřejmenovává.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediální cesty",
   "setup.stepPlugins": "Pluginy",

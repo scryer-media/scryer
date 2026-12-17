@@ -10254,6 +10254,19 @@ const da: LocaleDictionary = {
   "setup.appearanceTitle": "Vælg dit udseende",
   "setup.appearanceDescription":
     "Vælg en stil og farver til din konto. Du kan altid ændre dem i din profil.",
+  "setup.stepPrivacy": "Privatliv",
+  "setup.privacyTitle": "Dit privatliv",
+  "setup.privacyDescription":
+    "Dine mediefiler bliver på din server. Disse to valg bestemmer, hvad Scryer sender til andre tjenester. Begge indstillinger kan ændres senere under Indstillinger.",
+  "setup.privacyPolicyLink": "Læs Scryers privatlivspolitik",
+  "setup.privacyDiscoveryIs":
+    "Sender kun metadata-id'er (TMDB, TVDB, AniDB og lignende) for titlerne i dine biblioteker til Scryers metadatagateway, så Opdagelse kan anbefale titler, der minder om dem, du har.",
+  "setup.privacyDiscoveryIsNot":
+    "Dataene behandles anonymt og gemmes ikke. Gatewayen beholder dem kun, mens den laver dine anbefalinger, og sletter dem derefter. De indeholder aldrig personhenførbare oplysninger.",
+  "setup.privacySrrdbIs":
+    "Når en download fra SABnzbd eller NZBGet har slørede filnavne, sender Scryer hver videofils kontrolsum og størrelse til srrdb.com for at finde dens rigtige navn.",
+  "setup.privacySrrdbIsNot":
+    "Den sender ikke filnavne, stier eller andet om dit bibliotek, og den omdøber aldrig dine filer.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediestier",
   "setup.stepPlugins": "Plugins",

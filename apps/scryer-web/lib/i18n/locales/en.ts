@@ -10037,6 +10037,19 @@ const en: LocaleDictionary = {
   "setup.appearanceTitle": "Choose your look",
   "setup.appearanceDescription":
     "Pick a style and colors for your account. You can change them any time in your profile.",
+  "setup.stepPrivacy": "Privacy",
+  "setup.privacyTitle": "Your privacy",
+  "setup.privacyDescription":
+    "Your media files stay on your server. These two choices control what Scryer sends to other services. Both options can be changed later in Settings.",
+  "setup.privacyPolicyLink": "Read the Scryer privacy policy",
+  "setup.privacyDiscoveryIs":
+    "Only sends metadata IDs (TMDB, TVDB, AniDB and similar) for the titles in your libraries to the Scryer metadata gateway, so Discovery can recommend titles like the ones you have.",
+  "setup.privacyDiscoveryIsNot":
+    "The data is processed anonymously and is not kept. The gateway holds it only while it builds your recommendations, then deletes it. It never includes personally identifying information.",
+  "setup.privacySrrdbIs":
+    "When a SABnzbd or NZBGet download has scrambled file names, Scryer sends each video file's checksum and size to srrdb.com to find its real name.",
+  "setup.privacySrrdbIsNot":
+    "It does not send file names, paths or anything else about your library, and it never renames your files.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Media Paths",
   "setup.stepPlugins": "Plugins",

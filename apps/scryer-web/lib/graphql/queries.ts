@@ -3632,6 +3632,13 @@ export const libraryAnimeMonitorSpecialsQuery = `query LibraryAnimeMonitorSpecia
   }
 }`;
 
+export const setupPrivacySettingsQuery = `query SetupPrivacySettings {
+  generalSettings {
+    personalizedDiscoveryEnabled
+    srrdbFilenameRecoveryEnabled
+  }
+}`;
+
 export const generalSettingsQuery = `query GeneralSettings {
   generalSettings {
     disabledFacets

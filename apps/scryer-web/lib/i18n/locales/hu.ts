@@ -10261,6 +10261,19 @@ const hu: LocaleDictionary = {
   "setup.appearanceTitle": "Válassza ki a megjelenést",
   "setup.appearanceDescription":
     "Válasszon stílust és színeket a fiókjához. Bármikor módosíthatja őket a profiljában.",
+  "setup.stepPrivacy": "Adatvédelem",
+  "setup.privacyTitle": "Az Ön adatainak védelme",
+  "setup.privacyDescription":
+    "A médiafájljai a szerverén maradnak. Ez a két beállítás határozza meg, mit küld a Scryer más szolgáltatásoknak. Mindkettő később módosítható a Beállításokban.",
+  "setup.privacyPolicyLink": "A Scryer adatvédelmi irányelveinek elolvasása",
+  "setup.privacyDiscoveryIs":
+    "Csak a könyvtáraiban lévő címek metaadat-azonosítóit (TMDB, TVDB, AniDB és hasonlók) küldi el a Scryer metaadat-átjárójának, hogy a Felfedezés a meglévőkhöz hasonló címeket ajánlhasson.",
+  "setup.privacyDiscoveryIsNot":
+    "Az adatok feldolgozása névtelenül történik, és nem tárolódnak. Az átjáró csak addig őrzi őket, amíg elkészíti az ajánlásait, utána törli őket. Soha nem tartalmaznak személyazonosításra alkalmas adatot.",
+  "setup.privacySrrdbIs":
+    "Ha egy SABnzbd- vagy NZBGet-letöltés fájlnevei álcázottak, a Scryer minden videofájl ellenőrzőösszegét és méretét elküldi az srrdb.com-nak, hogy megtalálja a valódi nevét.",
+  "setup.privacySrrdbIsNot":
+    "Nem küld fájlneveket, elérési utakat vagy bármi mást a könyvtáráról, és soha nem nevezi át a fájljait.",
   "setup.stepPersona": "Perszóna",
   "setup.stepMediaPaths": "Médiaútvonalak",
   "setup.stepPlugins": "Bővítmények",

@@ -62,6 +62,7 @@ import { cn } from "@/lib/utils";
 import { SetupProgressBar } from "./setup-progress-bar";
 import { SetupWelcomeView } from "./setup-welcome-view";
 import { SetupAppearanceView } from "./setup-appearance-view";
+import { SetupPrivacyView } from "./setup-privacy-view";
 import { SetupPersonaView } from "./setup-persona-view";
 import { SetupMediaPathsView } from "./setup-media-paths-view";
 import { SetupDownloadClientView } from "./setup-download-client-view";
@@ -150,12 +151,12 @@ export function SetupWizardContainer({
   );
 
   // The import wizard numbers its own steps from Connect (1). The container
-  // shows Appearance first, so its steps sit one later, and the wizard's
-  // "back to 0" returns to Appearance. The path parameter is widened because
+  // shows Appearance and Privacy first, so its steps sit two later, and the
+  // wizard's "back to 0" returns to Privacy. The path parameter is widened because
   // the wizard only ever passes "import" or undefined.
   const goToImportStep = useCallback(
     (step: number, path?: string) =>
-      goToStep(step + 1, path as "fresh" | "import" | "restore" | undefined),
+      goToStep(step + 2, path as "fresh" | "import" | "restore" | undefined),
     [goToStep],
   );
 
@@ -210,7 +211,7 @@ export function SetupWizardContainer({
     wizardPath,
   ]);
 
-  // ── Step 2 (fresh) / Step 4 (import): Quality Preferences ─────────
+  // ── Step 3 (fresh) / Step 5 (import): Quality Preferences ─────────
   const [facetPrefs, setFacetPrefs] = useState<
     Record<ViewCategoryId, FacetQualityPrefs>
   >({
@@ -220,7 +221,7 @@ export function SetupWizardContainer({
   });
   const [personaSaving, setPersonaSaving] = useState(false);
 
-  // ── Step 3 (fresh): Media Paths ─────────────────────────────────────
+  // ── Step 4 (fresh): Media Paths ─────────────────────────────────────
   const [mediaRoots, setMediaRoots] = useState<SetupMediaRoots>(
     bootstrapSetupMediaRoots,
   );
@@ -267,7 +268,7 @@ export function SetupWizardContainer({
     };
   }, [loadMediaLibraries, wizardPath]);
 
-  // ── Step 5 (fresh): Download Client ─────────────────────────────────
+  // ── Step 6 (fresh): Download Client ─────────────────────────────────
   const {
     dcDraft,
     dcLocalPathStyle,
@@ -286,7 +287,7 @@ export function SetupWizardContainer({
     handleDcTestAndSave,
   } = useDownloadClientSetup({ client, t });
 
-  // ── Step 6 (fresh): Indexer ─────────────────────────────────────────
+  // ── Step 7 (fresh): Indexer ─────────────────────────────────────────
   const {
     idxName,
     idxProviderType,
@@ -370,7 +371,7 @@ export function SetupWizardContainer({
   const { rulePacks, rulePacksLoading, setRulePackEnabled } = useSetupRulePacks(
     {
       client,
-      active: wizardPath === "fresh" && currentStep === 4,
+      active: wizardPath === "fresh" && currentStep === 5,
       t,
     },
   );
@@ -380,6 +381,7 @@ export function SetupWizardContainer({
     wizardPath === "import"
       ? [
           t("setup.stepAppearance"),
+          t("setup.stepPrivacy"),
           t("setup.stepConnect"),
           t("setup.stepLibraries"),
           t("setup.stepQuality"),
@@ -390,6 +392,7 @@ export function SetupWizardContainer({
         ? [t("setup.stepRestore")]
         : [
             t("setup.stepAppearance"),
+            t("setup.stepPrivacy"),
             t("setup.stepPersona"),
             t("setup.stepMediaPaths"),
             t("setup.stepPlugins"),
@@ -541,7 +544,7 @@ export function SetupWizardContainer({
           } else if (unavailable) {
             toast.warning(t("setup.mediaPathsVerificationUnavailable"));
           }
-          goToStep(4);
+          goToStep(5);
         },
       });
     } catch (err) {
@@ -595,16 +598,16 @@ export function SetupWizardContainer({
   const progressStep = currentStep > 0 ? currentStep - 1 : -1;
   const isWideImportStep =
     currentStep === 0 ||
-    (wizardPath === "import" && (currentStep === 2 || currentStep === 3));
+    (wizardPath === "import" && (currentStep === 3 || currentStep === 4));
   // Quality (3) and Sources (4) are dense, multi-column tables — the narrow
   // shell crushes the library identity column. Give them a comfortable
   // mid-width so names and facet pills aren't truncated.
   const isMediumImportStep =
-    wizardPath === "import" && (currentStep === 4 || currentStep === 5);
+    wizardPath === "import" && (currentStep === 5 || currentStep === 6);
   const isAppearanceStep =
     (wizardPath === "fresh" || wizardPath === "import") && currentStep === 1;
-  const isPersonaStep = wizardPath === "fresh" && currentStep === 2;
-  const isPluginsStep = wizardPath === "fresh" && currentStep === 4;
+  const isPersonaStep = wizardPath === "fresh" && currentStep === 3;
+  const isPluginsStep = wizardPath === "fresh" && currentStep === 5;
   const shellMaxWidth = isWideImportStep
     ? "max-w-6xl"
     : isMediumImportStep
@@ -666,21 +669,30 @@ export function SetupWizardContainer({
           />
         )}
 
-      {currentStep === 2 && wizardPath === "fresh" && (
+      {currentStep === 2 &&
+        (wizardPath === "fresh" || wizardPath === "import") && (
+          <SetupPrivacyView
+            t={t}
+            onNext={() => goToStep(3)}
+            onBack={() => goToStep(1)}
+          />
+        )}
+
+      {currentStep === 3 && wizardPath === "fresh" && (
         <SetupPersonaView
           t={t}
           facetPrefs={facetPrefs}
           onFacetPrefsChange={(facet, prefs) =>
             setFacetPrefs((prev) => ({ ...prev, [facet]: prefs }))
           }
-          onNext={() => saveFacetQualityPrefs(3)}
-          onBack={() => goToStep(1)}
-          onSkip={() => goToStep(3)}
+          onNext={() => saveFacetQualityPrefs(4)}
+          onBack={() => goToStep(2)}
+          onSkip={() => goToStep(4)}
           saving={personaSaving}
         />
       )}
 
-      {currentStep === 3 && wizardPath === "fresh" && (
+      {currentStep === 4 && wizardPath === "fresh" && (
         <SetupMediaPathsView
           t={t}
           roots={mediaRoots}
@@ -699,8 +711,8 @@ export function SetupWizardContainer({
             editMediaRoots(field, (roots) => setDefaultSetupRoot(roots, index))
           }
           onNext={saveMediaPaths}
-          onBack={() => goToStep(2)}
-          onSkip={() => goToStep(4)}
+          onBack={() => goToStep(3)}
+          onSkip={() => goToStep(5)}
           saving={mediaPathsSaving}
           error={mediaPathsError}
           invalidPaths={invalidMediaPaths}
@@ -708,7 +720,7 @@ export function SetupWizardContainer({
         />
       )}
 
-      {currentStep === 4 && wizardPath === "fresh" && (
+      {currentStep === 5 && wizardPath === "fresh" && (
         <SetupPluginsView
           t={t}
           plugins={plugins}
@@ -726,12 +738,12 @@ export function SetupWizardContainer({
           onSetRulePackEnabled={(packId, enabled) =>
             void setRulePackEnabled(packId, enabled)
           }
-          onNext={() => goToStep(5)}
-          onBack={() => goToStep(3)}
+          onNext={() => goToStep(6)}
+          onBack={() => goToStep(4)}
         />
       )}
 
-      {currentStep === 5 && wizardPath === "fresh" && (
+      {currentStep === 6 && wizardPath === "fresh" && (
         <SetupDownloadClientView
           t={t}
           draft={dcDraft}
@@ -740,9 +752,9 @@ export function SetupWizardContainer({
           localPathStyle={dcLocalPathStyle}
           onDraftChange={handleDcDraftChange}
           onTestConnection={dcSaved ? testDownloadClient : handleDcTestAndSave}
-          onNext={() => goToStep(6)}
-          onBack={() => goToStep(4)}
-          onSkip={() => goToStep(6)}
+          onNext={() => goToStep(7)}
+          onBack={() => goToStep(5)}
+          onSkip={() => goToStep(7)}
           testing={dcTesting}
           testResult={dcTestResult}
           saving={dcSaving}
@@ -751,7 +763,7 @@ export function SetupWizardContainer({
         />
       )}
 
-      {currentStep === 6 && wizardPath === "fresh" && (
+      {currentStep === 7 && wizardPath === "fresh" && (
         <SetupIndexerView
           t={t}
           name={idxName}
@@ -762,9 +774,9 @@ export function SetupWizardContainer({
           onProviderTypeChange={handleIdxProviderTypeChange}
           onConfigValueChange={handleIdxConfigValueChange}
           onTestConnection={idxSaved ? testIndexer : handleIdxTestAndSave}
-          onNext={() => goToStep(7)}
-          onBack={() => goToStep(5)}
-          onSkip={() => goToStep(7)}
+          onNext={() => goToStep(8)}
+          onBack={() => goToStep(6)}
+          onSkip={() => goToStep(8)}
           testing={idxTesting}
           testResult={idxTestResult}
           saving={idxSaving}
@@ -773,7 +785,7 @@ export function SetupWizardContainer({
         />
       )}
 
-      {currentStep === 7 && wizardPath === "fresh" && (
+      {currentStep === 8 && wizardPath === "fresh" && (
         <SetupSummaryView
           t={t}
           facetPrefs={facetPrefs}
@@ -785,7 +797,7 @@ export function SetupWizardContainer({
           }
           indexerName={idxName || idxProviderType}
           onFinish={finishSetup}
-          onBack={() => goToStep(6)}
+          onBack={() => goToStep(7)}
           finishing={finishing}
           finishingAction={finishingAction}
         />
@@ -799,11 +811,11 @@ export function SetupWizardContainer({
         <SetupRestoreView t={t} onBack={() => goToStep(0)} />
       )}
 
-      {wizardPath === "import" && currentStep >= 2 && (
+      {wizardPath === "import" && currentStep >= 3 && (
         <SetupImportWizard
           client={client}
           t={tImport}
-          currentStep={currentStep - 1}
+          currentStep={currentStep - 2}
           goToStep={goToImportStep}
           onExit={navigateAfterSetup}
         />

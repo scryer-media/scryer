@@ -1063,6 +1063,13 @@ export const updateMovieAvailabilitySettingsMutation = `mutation UpdateMovieAvai
   }
 }`;
 
+export const updateSetupPrivacySettingsMutation = `mutation UpdateSetupPrivacySettings($input: UpdateGeneralSettingsInput!) {
+  updateGeneralSettings(input: $input) {
+    personalizedDiscoveryEnabled
+    srrdbFilenameRecoveryEnabled
+  }
+}`;
+
 export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
   updateGeneralSettings(input: $input) {
     disabledFacets

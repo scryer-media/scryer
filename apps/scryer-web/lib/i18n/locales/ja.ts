@@ -10137,6 +10137,19 @@ const ja: LocaleDictionary = {
   "setup.appearanceTitle": "外観を選択",
   "setup.appearanceDescription":
     "アカウントのスタイルと色を選択します。プロフィールからいつでも変更できます。",
+  "setup.stepPrivacy": "プライバシー",
+  "setup.privacyTitle": "プライバシー",
+  "setup.privacyDescription":
+    "メディアファイルはサーバー上に残ります。この 2 つの設定で、Scryer が他のサービスに送信する内容が決まります。どちらも後から設定で変更できます。",
+  "setup.privacyPolicyLink": "Scryer のプライバシーポリシーを読む",
+  "setup.privacyDiscoveryIs":
+    "ライブラリ内のタイトルのメタデータ ID（TMDB、TVDB、AniDB など）のみを Scryer のメタデータゲートウェイに送信し、ディスカバリーが所有作品に似たタイトルを推薦できるようにします。",
+  "setup.privacyDiscoveryIsNot":
+    "データは匿名で処理され、保存されません。ゲートウェイは推薦を作成する間だけデータを保持し、その後削除します。個人を特定できる情報は一切含まれません。",
+  "setup.privacySrrdbIs":
+    "SABnzbd または NZBGet のダウンロードのファイル名が難読化されている場合、Scryer は各動画ファイルのチェックサムとサイズを srrdb.com に送信して本来の名前を調べます。",
+  "setup.privacySrrdbIsNot":
+    "ファイル名やパス、その他ライブラリに関する情報は送信されず、ファイル名が変更されることもありません。",
   "setup.stepPersona": "ペルソナ",
   "setup.stepMediaPaths": "メディアパス",
   "setup.stepPlugins": "プラグイン",

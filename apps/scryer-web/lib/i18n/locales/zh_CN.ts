@@ -9015,6 +9015,19 @@ const zh_CN: LocaleDictionary = {
   "setup.appearanceTitle": "选择外观",
   "setup.appearanceDescription":
     "为您的账号选择样式和颜色。您可以随时在个人资料中更改。",
+  "setup.stepPrivacy": "隐私",
+  "setup.privacyTitle": "您的隐私",
+  "setup.privacyDescription":
+    "您的媒体文件始终保留在您的服务器上。这两个选项决定 Scryer 会向其他服务发送什么。两个选项之后都可以在设置中更改。",
+  "setup.privacyPolicyLink": "阅读 Scryer 隐私政策",
+  "setup.privacyDiscoveryIs":
+    "仅将您媒体库中条目的元数据 ID（TMDB、TVDB、AniDB 等）发送到 Scryer 元数据网关，让发现页可以推荐与您拥有的内容相似的条目。",
+  "setup.privacyDiscoveryIsNot":
+    "这些数据以匿名方式处理，不会被保存。网关只在生成推荐期间保留数据，之后即删除。数据绝不包含个人身份信息。",
+  "setup.privacySrrdbIs":
+    "当来自 SABnzbd 或 NZBGet 的下载文件名被混淆时，Scryer 会将每个视频文件的校验和与大小发送到 srrdb.com，以查找其真实名称。",
+  "setup.privacySrrdbIsNot":
+    "不会发送文件名、路径或有关您媒体库的任何其他信息，也绝不会重命名您的文件。",
   "setup.stepPersona": "人格",
   "setup.stepMediaPaths": "媒体路径",
   "setup.stepPlugins": "插件",

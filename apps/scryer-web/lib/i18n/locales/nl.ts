@@ -10167,6 +10167,19 @@ const nl: LocaleDictionary = {
   "setup.appearanceTitle": "Kies je weergave",
   "setup.appearanceDescription":
     "Kies een stijl en kleuren voor je account. Je kunt ze altijd wijzigen in je profiel.",
+  "setup.stepPrivacy": "Privacy",
+  "setup.privacyTitle": "Je privacy",
+  "setup.privacyDescription":
+    "Je mediabestanden blijven op je server. Deze twee keuzes bepalen wat Scryer naar andere diensten stuurt. Beide opties kun je later wijzigen in Instellingen.",
+  "setup.privacyPolicyLink": "Lees het privacybeleid van Scryer",
+  "setup.privacyDiscoveryIs":
+    "Stuurt alleen metadata-ID's (TMDB, TVDB, AniDB en vergelijkbare) van de titels in je bibliotheken naar de metadatagateway van Scryer, zodat Ontdekken titels kan aanbevelen die lijken op wat je hebt.",
+  "setup.privacyDiscoveryIsNot":
+    "De gegevens worden anoniem verwerkt en niet bewaard. De gateway houdt ze alleen vast terwijl hij je aanbevelingen maakt en verwijdert ze daarna. Ze bevatten nooit persoonlijk identificeerbare informatie.",
+  "setup.privacySrrdbIs":
+    "Als een download uit SABnzbd of NZBGet versluierde bestandsnamen heeft, stuurt Scryer de controlesom en grootte van elk videobestand naar srrdb.com om de echte naam te vinden.",
+  "setup.privacySrrdbIsNot":
+    "Er worden geen bestandsnamen, paden of andere gegevens over je bibliotheek verstuurd, en je bestanden worden nooit hernoemd.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediapaden",
   "setup.stepPlugins": "Plugins",

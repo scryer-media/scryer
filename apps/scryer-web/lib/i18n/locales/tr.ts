@@ -10062,6 +10062,19 @@ const tr: LocaleDictionary = {
   "setup.appearanceTitle": "Görünümünüzü seçin",
   "setup.appearanceDescription":
     "Hesabınız için bir stil ve renkler seçin. Bunları istediğiniz zaman profilinizden değiştirebilirsiniz.",
+  "setup.stepPrivacy": "Gizlilik",
+  "setup.privacyTitle": "Gizliliğiniz",
+  "setup.privacyDescription":
+    "Medya dosyalarınız sunucunuzda kalır. Bu iki seçim, Scryer'ın diğer hizmetlere ne gönderdiğini belirler. Her iki seçenek de daha sonra Ayarlar'dan değiştirilebilir.",
+  "setup.privacyPolicyLink": "Scryer gizlilik politikasını okuyun",
+  "setup.privacyDiscoveryIs":
+    "Keşif'in sahip olduklarınıza benzer yapımlar önerebilmesi için Scryer üst veri ağ geçidine yalnızca kitaplıklarınızdaki yapımların üst veri kimliklerini (TMDB, TVDB, AniDB ve benzerleri) gönderir.",
+  "setup.privacyDiscoveryIsNot":
+    "Veriler anonim olarak işlenir ve saklanmaz. Ağ geçidi verileri yalnızca önerilerinizi hazırlarken tutar, ardından siler. Veriler hiçbir zaman kişisel olarak tanımlayıcı bilgi içermez.",
+  "setup.privacySrrdbIs":
+    "SABnzbd veya NZBGet'ten gelen bir indirmenin dosya adları gizlenmişse Scryer, gerçek adını bulmak için her video dosyasının sağlama toplamını ve boyutunu srrdb.com'a gönderir.",
+  "setup.privacySrrdbIsNot":
+    "Dosya adlarını, yolları veya kitaplığınızla ilgili başka hiçbir şeyi göndermez ve dosyalarınızı asla yeniden adlandırmaz.",
   "setup.stepPersona": "Kişilik",
   "setup.stepMediaPaths": "Medya yolları",
   "setup.stepPlugins": "Eklentiler",

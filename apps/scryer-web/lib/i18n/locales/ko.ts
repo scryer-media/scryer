@@ -9886,6 +9886,19 @@ const ko: LocaleDictionary = {
   "setup.appearanceTitle": "모양 선택",
   "setup.appearanceDescription":
     "계정의 스타일과 색상을 선택하세요. 프로필에서 언제든지 변경할 수 있습니다.",
+  "setup.stepPrivacy": "개인정보",
+  "setup.privacyTitle": "개인정보 보호",
+  "setup.privacyDescription":
+    "미디어 파일은 서버에 그대로 남아 있습니다. 이 두 가지 선택으로 Scryer가 다른 서비스에 보내는 내용이 정해집니다. 두 옵션 모두 나중에 설정에서 바꿀 수 있습니다.",
+  "setup.privacyPolicyLink": "Scryer 개인정보 처리방침 읽기",
+  "setup.privacyDiscoveryIs":
+    "라이브러리에 있는 타이틀의 메타데이터 ID(TMDB, TVDB, AniDB 등)만 Scryer 메타데이터 게이트웨이로 보내, 발견이 보유한 작품과 비슷한 타이틀을 추천할 수 있게 합니다.",
+  "setup.privacyDiscoveryIsNot":
+    "데이터는 익명으로 처리되며 보관되지 않습니다. 게이트웨이는 추천을 만드는 동안에만 데이터를 보관한 뒤 삭제합니다. 개인을 식별할 수 있는 정보는 절대 포함되지 않습니다.",
+  "setup.privacySrrdbIs":
+    "SABnzbd 또는 NZBGet 다운로드의 파일 이름이 난독화되어 있으면, Scryer는 각 동영상 파일의 체크섬과 크기를 srrdb.com으로 보내 원래 이름을 찾습니다.",
+  "setup.privacySrrdbIsNot":
+    "파일 이름, 경로 또는 라이브러리에 관한 다른 정보는 보내지 않으며, 파일 이름을 바꾸지도 않습니다.",
   "setup.stepPersona": "페르소나",
   "setup.stepMediaPaths": "미디어 경로",
   "setup.stepPlugins": "플러그인",

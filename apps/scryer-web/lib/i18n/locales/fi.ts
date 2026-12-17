@@ -10200,6 +10200,19 @@ const fi: LocaleDictionary = {
   "setup.appearanceTitle": "Valitse ulkoasu",
   "setup.appearanceDescription":
     "Valitse tilillesi tyyli ja värit. Voit vaihtaa ne milloin tahansa profiilissasi.",
+  "setup.stepPrivacy": "Yksityisyys",
+  "setup.privacyTitle": "Yksityisyytesi",
+  "setup.privacyDescription":
+    "Mediatiedostosi pysyvät palvelimellasi. Nämä kaksi valintaa määräävät, mitä Scryer lähettää muille palveluille. Voit muuttaa kumpaakin myöhemmin Asetuksissa.",
+  "setup.privacyPolicyLink": "Lue Scryerin tietosuojakäytäntö",
+  "setup.privacyDiscoveryIs":
+    "Lähettää Scryerin metatietoyhdyskäytävään vain kirjastojesi nimikkeiden metatietotunnisteet (TMDB, TVDB, AniDB ja vastaavat), jotta Löydä voi suositella nimikkeitä, jotka muistuttavat omiasi.",
+  "setup.privacyDiscoveryIsNot":
+    "Tiedot käsitellään anonyymisti eikä niitä säilytetä. Yhdyskäytävä pitää niitä vain suositusten laatimisen ajan ja poistaa ne sitten. Ne eivät koskaan sisällä henkilön tunnistavia tietoja.",
+  "setup.privacySrrdbIs":
+    "Kun SABnzbd- tai NZBGet-latauksen tiedostonimet on hämärretty, Scryer lähettää jokaisen videotiedoston tarkistussumman ja koon srrdb.comiin löytääkseen sen oikean nimen.",
+  "setup.privacySrrdbIsNot":
+    "Se ei lähetä tiedostonimiä, polkuja tai mitään muuta kirjastostasi, eikä se koskaan nimeä tiedostojasi uudelleen.",
   "setup.stepPersona": "Persoona",
   "setup.stepMediaPaths": "Mediapolut",
   "setup.stepPlugins": "Liitännäiset",
