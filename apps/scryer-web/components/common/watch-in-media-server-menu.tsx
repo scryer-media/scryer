@@ -77,7 +77,7 @@ export function WatchInMediaServerMenu({
             size="sm"
             chrome="toolbar"
             aria-label={t("label.watchIn")}
-            className="h-8 shrink-0 gap-1.5 border-[var(--scry-border2)] bg-[var(--scry-inset)] px-2.5 text-[11px] font-semibold text-[#dbe4fb]"
+            className="h-8 shrink-0 gap-1.5 border-[var(--scry-border2)] bg-[var(--scry-inset)] px-2.5 text-[11px] font-semibold text-[var(--scry-ink2)]"
             onClick={stopParentNavigation}
             onPointerDown={stopParentNavigation}
           >
@@ -136,7 +136,7 @@ export function WatchInMediaServerMenu({
             className={cn(
               "shrink-0 rounded-[9px] [&_img]:transition-transform [&:hover_img]:scale-105",
               showLabel
-                ? "h-8 w-auto gap-2 px-2.5 text-[11px] font-semibold text-[#dbe4fb]"
+                ? "h-8 w-auto gap-2 px-2.5 text-[11px] font-semibold text-[var(--scry-ink2)]"
                 : compact
                   ? "h-7 w-7"
                   : "h-9 w-9",
