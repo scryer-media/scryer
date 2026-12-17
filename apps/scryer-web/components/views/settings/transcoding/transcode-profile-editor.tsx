@@ -708,7 +708,7 @@ function VideoFields({
   );
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
         <ChoiceField
           id={id("format")}
           label={t("transcoding.field.format")}
@@ -769,7 +769,7 @@ function VideoFields({
             label={qualityLabel}
             help={t("transcoding.help.qualityScale")}
           >
-            <div className="flex h-10 items-center gap-3">
+            <div className="flex h-10 w-64 max-w-full items-center gap-3">
               <Slider
                 id={id("quality-scale")}
                 ariaLabel={qualityLabel}
@@ -826,7 +826,7 @@ function VideoFields({
         )}
         {simple ||
         !offeredOnHardware(hardware, "byContent", null, format) ? null : (
-          <div className="col-span-full flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 basis-full items-center gap-3">
             <Checkbox
               id={id("by-content")}
               checked={video.byContent}
@@ -870,7 +870,7 @@ function AudioFields({
   const t = useTranslate();
   const id = (name: string) => selectorId(EDITOR_ID, name);
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
       <ChoiceField
         id={id("audio-action")}
         label={t("transcoding.field.audioAction")}
