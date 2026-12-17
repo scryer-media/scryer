@@ -16,6 +16,9 @@ export type HoneycombScheme = {
   ground: readonly [string, string];
   /** The neon colours cells and traces are drawn in. */
   neon: readonly string[];
+  /** How often each neon colour lights a cell, in proportion. Without
+   *  weights the first colour leads and the rest follow. */
+  weights?: readonly number[];
 };
 
 export const HONEYCOMB_SCHEMES: Record<
@@ -27,18 +30,8 @@ export const HONEYCOMB_SCHEMES: Record<
     dark: {
       ground: ["#030a03", "#06201e"],
       // Yellow and green lead, teal and blue follow, pink is a rare spark.
-      neon: [
-        "#f9e900",
-        "#64ff33",
-        "#2ee6c0",
-        "#f9e900",
-        "#64ff33",
-        "#14c8f5",
-        "#f9e900",
-        "#64ff33",
-        "#2ee6c0",
-        "#ff2e88",
-      ],
+      neon: ["#f9e900", "#64ff33", "#2ee6c0", "#14c8f5", "#ff2e88"],
+      weights: [32, 32, 20, 10, 6],
     },
   },
   NEON: {
@@ -69,6 +62,22 @@ export function honeycombScheme(
       : null;
   if (!schemes) return null;
   return dark ? schemes.dark : (schemes.light ?? schemes.dark);
+}
+
+/** The neon colour for a cell's tone, a roll from 0 to 1. */
+export function neonAt(scheme: HoneycombScheme, tone: number): string {
+  const { neon, weights } = scheme;
+  if (!weights) {
+    const index = tone < 0.45 ? 0 : tone < 0.75 ? 1 : 2;
+    return neon[index % neon.length];
+  }
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let edge = 0;
+  for (let index = 0; index < neon.length; index++) {
+    edge += (weights[index] ?? 0) / total;
+    if (tone < edge) return neon[index];
+  }
+  return neon[neon.length - 1];
 }
 
 export const FRAME_WIDTH = 1600;
@@ -127,7 +136,7 @@ export type CellKind = "outline" | "fill" | "hot" | "inner";
 export type HoneycombCell = {
   x: number;
   y: number;
-  /** Index into the scheme's neon colours, before wrapping. */
+  /** A roll from 0 to 1 that picks the cell's neon colour; see neonAt. */
   tone: number;
   /** How deep inside an island the cell must be to light. */
   threshold: number;
@@ -172,7 +181,7 @@ export function honeycombCells(): HoneycombCell[] {
       cells.push({
         x,
         y,
-        tone: toneRoll < 0.45 ? 0 : toneRoll < 0.75 ? 1 : 2,
+        tone: toneRoll,
         threshold: 0.05 + random() * 0.45,
         ripple,
         kind:

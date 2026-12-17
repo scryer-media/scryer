@@ -7,6 +7,7 @@ import {
   honeycombCells,
   honeycombScheme,
   islandsAt,
+  neonAt,
   routeLength,
   routeUpTo,
   traceRoute,
@@ -65,4 +66,30 @@ test("a trace runs level or along the 60 degree grain, and stops where the dot i
   assert.ok(
     Math.abs(routeLength(routeUpTo(route, length / 2)) - length / 2) < 1e-6,
   );
+});
+
+test("weighted schemes light every colour in proportion", () => {
+  const scheme = honeycombScheme("PSYCHOSIS", true)!;
+  const counts = new Map<string, number>();
+  for (const cell of honeycombCells()) {
+    const colour = neonAt(scheme, cell.tone);
+    counts.set(colour, (counts.get(colour) ?? 0) + 1);
+  }
+  const total = honeycombCells().length;
+  const totalWeight = scheme.weights!.reduce((sum, w) => sum + w, 0);
+  scheme.neon.forEach((colour, index) => {
+    const share = (counts.get(colour) ?? 0) / total;
+    const expected = scheme.weights![index] / totalWeight;
+    assert.ok(
+      Math.abs(share - expected) < 0.05,
+      `${colour}: ${share} vs ${expected}`,
+    );
+  });
+});
+
+test("unweighted schemes keep the leading colour first", () => {
+  const scheme = honeycombScheme("NEON", true)!;
+  assert.equal(neonAt(scheme, 0.1), scheme.neon[0]);
+  assert.equal(neonAt(scheme, 0.6), scheme.neon[1]);
+  assert.equal(neonAt(scheme, 0.9), scheme.neon[0]);
 });

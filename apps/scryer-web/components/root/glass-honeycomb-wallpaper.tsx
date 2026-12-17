@@ -14,6 +14,7 @@ import {
   honeycombScheme,
   islandAt,
   islandsAt,
+  neonAt,
   routeLength,
   routeUpTo,
   traceRoute,
@@ -111,7 +112,7 @@ function drawFrame(
   for (const { cell, outline, inner } of cells) {
     const { depth, light } = cellLight(cell, islands);
     if (light < 0.01) continue;
-    const colour = scheme.neon[cell.tone % scheme.neon.length];
+    const colour = neonAt(scheme, cell.tone);
     const strength = light * (0.25 + 0.6 * depth);
     context.strokeStyle = colour;
     context.fillStyle = colour;
@@ -313,7 +314,9 @@ function startTrace(scheme: HoneycombScheme, now: number): Trace {
   return {
     route,
     length: routeLength(route),
-    colour: scheme.neon[Math.floor(Math.random() * scheme.neon.length)],
+    colour: scheme.weights
+      ? neonAt(scheme, Math.random())
+      : scheme.neon[Math.floor(Math.random() * scheme.neon.length)],
     startedAt: now,
   };
 }
