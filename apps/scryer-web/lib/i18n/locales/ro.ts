@@ -5340,6 +5340,8 @@ const ro: LocaleDictionary = {
     "Solicită MFA pentru autentificarea Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
     "Când este activat, autentificarea cu parola Jellyfin transmisă necesită cheia de acces Scryer înregistrată a utilizatorului sau factorul din aplicația de autentificare.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Când este activat, autentificarea prin Emby, cu un cont Emby local sau prin Emby Connect, necesită cheia de acces sau factorul de autentificare Scryer înregistrat al utilizatorului.",
   "settings.securitySavedPreference": "Preferință salvată",
   "settings.securityEffectiveMode": "Modul efectiv la rulare",
   "settings.securityOverrideTitle": "Suprascriere activă din implementare",

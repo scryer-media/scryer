@@ -5259,6 +5259,8 @@ const da: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Kræv MFA ved Jellyfin-login",
   "settings.securityTotpJellyfinLoginHelp":
     "Når det er slået til, kræver login med videresendt Jellyfin-adgangskode brugerens tilmeldte Scryer-adgangsnøgle eller godkendelsesfaktor.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Når det er slået til, kræver Emby-login, med en lokal Emby-konto eller Emby Connect, brugerens registrerede Scryer-passkey eller godkendelsesfaktor.",
   "settings.securitySavedPreference": "Gemt præference",
   "settings.securityEffectiveMode": "Gældende kørselstilstand",
   "settings.securityOverrideTitle": "Tilsidesættelse fra udrulningen er aktiv",

@@ -5034,6 +5034,8 @@ const es: LocaleDictionary = {
     "Exigir MFA para el inicio de sesión con Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
     "Si está activado, el inicio de sesión con contraseña transferida a Jellyfin requiere la llave de acceso o el factor de autenticador de Scryer registrados por el usuario.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Si está activado, el inicio de sesión con Emby, con una cuenta local de Emby o con Emby Connect, requiere la llave de acceso o el factor de autenticación del usuario registrados en Scryer.",
   "settings.securitySavedPreference": "Preferencia guardada",
   "settings.securityEffectiveMode": "Modo de ejecución efectivo",
   "settings.securityOverrideTitle": "Anulación de despliegue activa",

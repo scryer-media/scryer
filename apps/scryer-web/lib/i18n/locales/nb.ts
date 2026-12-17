@@ -5269,6 +5269,8 @@ const nb: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Krev MFA for Jellyfin-pålogging",
   "settings.securityTotpJellyfinLoginHelp":
     "Når dette er aktivert, krever pålogging med videresendt Jellyfin-passord brukerens registrerte tilgangsnøkkel eller autentiseringsfaktor i Scryer.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Når dette er på, krever Emby-pålogging, med en lokal Emby-konto eller Emby Connect, brukerens registrerte Scryer-passnøkkel eller autentiseringsfaktor.",
   "settings.securitySavedPreference": "Lagret innstilling",
   "settings.securityEffectiveMode": "Gjeldende kjøremodus",
   "settings.securityOverrideTitle": "Overstyring fra distribusjonen er aktiv",

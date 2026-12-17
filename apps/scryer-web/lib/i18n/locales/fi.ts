@@ -5265,6 +5265,8 @@ const fi: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Vaadi MFA Jellyfin-kirjautumiseen",
   "settings.securityTotpJellyfinLoginHelp":
     "Kun tämä on käytössä, Jellyfin-salasanan läpivientikirjautuminen vaatii käyttäjän käyttöön ottaman Scryer-pääsyavaimen tai todennussovellustekijän.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Kun asetus on käytössä, Emby-kirjautuminen, paikallisella Emby-tilillä tai Emby Connectin kautta, vaatii käyttäjän Scryeriin rekisteröidyn pääsyavaimen tai todennustekijän.",
   "settings.securitySavedPreference": "Tallennettu valinta",
   "settings.securityEffectiveMode": "Voimassa oleva tila",
   "settings.securityOverrideTitle": "Käyttöönoton ohitus voimassa",

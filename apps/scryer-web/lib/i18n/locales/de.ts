@@ -5033,6 +5033,8 @@ const de: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "MFA für Jellyfin-Anmeldung verlangen",
   "settings.securityTotpJellyfinLoginHelp":
     "Wenn aktiviert, erfordert die Anmeldung mit durchgereichtem Jellyfin-Passwort den registrierten Scryer-Passkey oder Authenticator-Faktor des Benutzers.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Wenn aktiviert, erfordert die Emby-Anmeldung, mit lokalem Emby-Konto oder über Emby Connect, den registrierten Scryer-Passkey oder Authenticator-Faktor des Benutzers.",
   "settings.securitySavedPreference": "Gespeicherte Einstellung",
   "settings.securityEffectiveMode": "Wirksamer Laufzeitmodus",
   "settings.securityOverrideTitle": "Bereitstellungsüberschreibung aktiv",

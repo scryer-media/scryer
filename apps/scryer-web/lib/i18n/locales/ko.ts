@@ -4935,6 +4935,8 @@ const ko: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Jellyfin 로그인 시 MFA 요구",
   "settings.securityTotpJellyfinLoginHelp":
     "사용하면 Jellyfin 비밀번호 전달 로그인에 사용자가 등록한 Scryer 패스키 또는 인증 앱 요소가 필요합니다.",
+  "settings.securityTotpEmbyLoginHelp":
+    "사용하면 로컬 Emby 계정이나 Emby Connect를 통한 Emby 로그인에 사용자가 등록한 Scryer 패스키 또는 인증 앱 요소가 필요합니다.",
   "settings.securitySavedPreference": "저장된 기본 설정",
   "settings.securityEffectiveMode": "적용 중인 런타임 모드",
   "settings.securityOverrideTitle": "배포 재정의 활성",

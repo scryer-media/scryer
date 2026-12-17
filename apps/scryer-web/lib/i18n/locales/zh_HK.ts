@@ -1817,6 +1817,8 @@ const zh_HK: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Jellyfin 登入需要 MFA",
   "settings.securityTotpJellyfinLoginHelp":
     "啟用後，Jellyfin 密碼穿透登入需要用戶已註冊的 Scryer 通行密鑰或驗證器要素。",
+  "settings.securityTotpEmbyLoginHelp":
+    "啟用後，透過本機 Emby 帳戶或 Emby Connect 登入 Emby 時，需要使用者已註冊的 Scryer 密碼匙或驗證器要素。",
   "settings.securitySavedPreference": "已儲存的偏好設定",
   "settings.securityEffectiveMode": "實際執行模式",
   "settings.securityOverrideTitle": "部署覆寫生效中",

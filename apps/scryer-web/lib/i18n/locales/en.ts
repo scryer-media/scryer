@@ -5211,6 +5211,8 @@ const en: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Require MFA for Jellyfin login",
   "settings.securityTotpJellyfinLoginHelp":
     "When enabled, Jellyfin password passthrough sign-in requires the user's enrolled Scryer passkey or authenticator factor.",
+  "settings.securityTotpEmbyLoginHelp":
+    "When enabled, Emby sign-in, through a local Emby account or Emby Connect, requires the user's enrolled Scryer passkey or authenticator factor.",
   "settings.securitySavedPreference": "Saved preference",
   "settings.securityEffectiveMode": "Effective runtime mode",
   "settings.securityOverrideTitle": "Deployment override active",

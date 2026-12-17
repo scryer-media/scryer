@@ -5268,6 +5268,8 @@ const uk: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Вимагати MFA для входу через Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
     "Якщо ввімкнено, вхід через пароль Jellyfin потребує зареєстрованого в Scryer ключа доступу або автентифікатора користувача.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Якщо параметр увімкнено, вхід через Emby, з локальним обліковим записом Emby або через Emby Connect, вимагатиме зареєстрований у Scryer ключ доступу або фактор автентифікації користувача.",
   "settings.securitySavedPreference": "Збережений вибір",
   "settings.securityEffectiveMode": "Чинний режим роботи",
   "settings.securityOverrideTitle": "Діє перевизначення розгортання",

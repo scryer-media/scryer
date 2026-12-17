@@ -2168,6 +2168,8 @@ const cs: LocaleDictionary = {
     "Vyžadovat vícefaktorové ověření pro přihlášení přes Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
     "Je-li zapnuto, přihlášení přes přeposlané heslo Jellyfin vyžaduje uživatelův zaregistrovaný přístupový klíč Scryer nebo faktor autentikátoru.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Je-li zapnuto, přihlášení přes Emby, místním účtem Emby nebo přes Emby Connect, vyžaduje registrovaný klíč passkey nebo ověřovací faktor uživatele ve Scryeru.",
   "settings.securitySavedPreference": "Uložená volba",
   "settings.securityEffectiveMode": "Aktuálně platný režim",
   "settings.securityOverrideTitle": "Je aktivní přepsání nasazením",

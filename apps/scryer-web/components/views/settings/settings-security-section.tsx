@@ -362,7 +362,7 @@ export function SettingsSecuritySection({
                         )}
                       />
                     }
-                    className="max-w-full rounded-[10px] bg-[var(--scry-inset)] px-3 py-3"
+                    className="w-full items-center py-3"
                   />
                 </div>
               </div>
@@ -374,7 +374,7 @@ export function SettingsSecuritySection({
                   {t("uiText.multiFactorAuthentication")}
                 </h4>
               </div>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid divide-y divide-[var(--scry-line2)] sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0 sm:[&>*:nth-child(-n+2)]:border-b sm:[&>*:nth-child(-n+2)]:border-[var(--scry-line2)]">
                 <CheckboxField
                   id="security-mfa-config-step-up"
                   checked={settings.mfaRequireConfigStepUp}
@@ -389,7 +389,7 @@ export function SettingsSecuritySection({
                       text={t("settings.securityMfaConfigStepUpHelp")}
                     />
                   }
-                  className="max-w-full rounded-[10px] bg-[var(--scry-inset)] px-3 py-3"
+                  className="w-full items-center py-3"
                 />
                 <CheckboxField
                   id="security-mfa-password-login"
@@ -405,7 +405,7 @@ export function SettingsSecuritySection({
                       text={t("settings.securityMfaPasswordLoginHelp")}
                     />
                   }
-                  className="max-w-full rounded-[10px] bg-[var(--scry-inset)] px-3 py-3"
+                  className="w-full items-center py-3"
                 />
                 <CheckboxField
                   id="security-mfa-jellyfin-login"
@@ -421,7 +421,7 @@ export function SettingsSecuritySection({
                       text={t("settings.securityTotpJellyfinLoginHelp")}
                     />
                   }
-                  className="max-w-full rounded-[10px] bg-[var(--scry-inset)] px-3 py-3"
+                  className="w-full items-center py-3"
                 />
                 <CheckboxField
                   id="security-mfa-emby-login"
@@ -434,10 +434,10 @@ export function SettingsSecuritySection({
                   labelAccessory={
                     <InfoHelp
                       ariaLabel={t("uiAttr.Require_MFA_for_Emby_login")}
-                      text="Require an enrolled Scryer passkey or authenticator factor after either Local or Connect Emby authentication."
+                      text={t("settings.securityTotpEmbyLoginHelp")}
                     />
                   }
-                  className="max-w-full rounded-[10px] bg-[var(--scry-inset)] px-3 py-3"
+                  className="w-full items-center py-3"
                 />
               </div>
             </section>

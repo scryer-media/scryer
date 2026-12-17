@@ -5316,6 +5316,8 @@ const pl: LocaleDictionary = {
     "Wymagaj MFA przy logowaniu przez Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
     "Po włączeniu logowanie hasłem Jellyfin wymaga zarejestrowanego w Scryerze klucza dostępu lub aplikacji uwierzytelniającej użytkownika.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Po włączeniu logowanie przez Emby, kontem lokalnym Emby lub przez Emby Connect, wymaga zarejestrowanego w Scryer klucza dostępu lub składnika uwierzytelniania użytkownika.",
   "settings.securitySavedPreference": "Zapisana preferencja",
   "settings.securityEffectiveMode": "Obowiązujący tryb działania",
   "settings.securityOverrideTitle": "Aktywne nadpisanie wdrożenia",

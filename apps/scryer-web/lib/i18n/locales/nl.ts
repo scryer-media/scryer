@@ -5005,6 +5005,8 @@ const nl: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "MFA vereisen voor Jellyfin-login",
   "settings.securityTotpJellyfinLoginHelp":
     "Wanneer ingeschakeld, vereist Jellyfin-wachtwoord-passthrough een ingeschreven Scryer-passkey of authenticatorfactor van de gebruiker.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Als dit aan staat, vereist aanmelden via Emby, met een lokaal Emby-account of via Emby Connect, de geregistreerde Scryer-passkey of authenticatorfactor van de gebruiker.",
   "settings.securitySavedPreference": "Opgeslagen voorkeur",
   "settings.securityEffectiveMode": "Effectieve runtimemodus",
   "settings.securityOverrideTitle": "Deployment-override actief",

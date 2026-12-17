@@ -500,6 +500,8 @@ const ru: LocaleDictionary = {
     "Требовать MFA для входа через Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
     "Если параметр включён, вход через передачу пароля Jellyfin потребует MFA-код пользователя Scryer.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Если параметр включён, вход через Emby, с локальной учётной записью Emby или через Emby Connect, потребует зарегистрированный в Scryer ключ доступа или фактор аутентификации пользователя.",
   "settings.securitySavedPreference": "Сохранённый параметр",
   "settings.securityEffectiveMode": "Текущий режим работы",
   "settings.securityOverrideTitle": "Переопределение конфигурации активно",

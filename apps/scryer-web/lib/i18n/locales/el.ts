@@ -5361,6 +5361,8 @@ const el: LocaleDictionary = {
     "Απαίτηση MFA για σύνδεση μέσω Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
     "Όταν είναι ενεργό, η σύνδεση με διαβίβαση κωδικού πρόσβασης Jellyfin απαιτεί το καταχωρισμένο κλειδί πρόσβασης Scryer ή την εφαρμογή ελέγχου ταυτότητας του χρήστη.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Όταν είναι ενεργό, η σύνδεση μέσω Emby, με τοπικό λογαριασμό Emby ή μέσω Emby Connect, απαιτεί το καταχωρισμένο κλειδί πρόσβασης ή τον παράγοντα επαλήθευσης του χρήστη στο Scryer.",
   "settings.securitySavedPreference": "Αποθηκευμένη προτίμηση",
   "settings.securityEffectiveMode": "Ισχύουσα λειτουργία εκτέλεσης",
   "settings.securityOverrideTitle": "Ενεργή παράκαμψη ανάπτυξης",

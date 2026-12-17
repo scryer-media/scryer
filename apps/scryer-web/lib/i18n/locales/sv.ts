@@ -5260,6 +5260,8 @@ const sv: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Kräv MFA för inloggning med Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
     "När det här är aktiverat kräver inloggning med Jellyfin-lösenord användarens registrerade Scryer-nyckel eller autentiseringsfaktor.",
+  "settings.securityTotpEmbyLoginHelp":
+    "När det är på kräver Emby-inloggning, med ett lokalt Emby-konto eller Emby Connect, användarens registrerade Scryer-nyckel eller autentiseringsfaktor.",
   "settings.securitySavedPreference": "Sparat val",
   "settings.securityEffectiveMode": "Gällande körläge",
   "settings.securityOverrideTitle": "Driftsättningens åsidosättning är aktiv",

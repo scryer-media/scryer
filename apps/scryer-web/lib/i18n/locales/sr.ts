@@ -5268,6 +5268,8 @@ const sr: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Захтевај MFA за Jellyfin пријаву",
   "settings.securityTotpJellyfinLoginHelp":
     "Када је укључено, пријава прослеђивањем Jellyfin лозинке захтева корисников регистровани Scryer приступни кључ или фактор апликације за аутентификацију.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Када је укључено, пријава преко Emby-ја, локалним Emby налогом или преко Emby Connect-а, захтева кључ за приступ или фактор потврде идентитета корисника регистрован у Scryer-у.",
   "settings.securitySavedPreference": "Сачувани избор",
   "settings.securityEffectiveMode": "Важећи режим рада",
   "settings.securityOverrideTitle": "Активно је надјачавање из окружења",

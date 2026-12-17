@@ -5017,6 +5017,8 @@ const ja: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Jellyfin ログインに MFA を必須にする",
   "settings.securityTotpJellyfinLoginHelp":
     "有効にすると、Jellyfin のパスワードをそのまま使うサインインに、ユーザーが登録した Scryer のパスキーまたは認証アプリが必要になります。",
+  "settings.securityTotpEmbyLoginHelp":
+    "有効にすると、Emby でのサインイン (ローカルの Emby アカウントまたは Emby Connect) に、ユーザーが登録した Scryer のパスキーまたは認証アプリが必要になります。",
   "settings.securitySavedPreference": "保存済みの設定",
   "settings.securityEffectiveMode": "実際の実行モード",
   "settings.securityOverrideTitle": "デプロイ設定による上書きが有効",

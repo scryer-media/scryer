@@ -5292,6 +5292,8 @@ const hu: LocaleDictionary = {
     "MFA megkövetelése Jellyfin-bejelentkezéshez",
   "settings.securityTotpJellyfinLoginHelp":
     "Ha engedélyezve van, a Jellyfin-jelszó továbbításával történő bejelentkezéshez a felhasználó regisztrált Scryer-jelkulcsa vagy hitelesítő tényezője szükséges.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Ha be van kapcsolva, az Emby-bejelentkezéshez, helyi Emby-fiókkal vagy Emby Connecttel, szükség van a felhasználó Scryerben regisztrált hozzáférési kulcsára vagy hitelesítő tényezőjére.",
   "settings.securitySavedPreference": "Mentett beállítás",
   "settings.securityEffectiveMode": "Tényleges futási mód",
   "settings.securityOverrideTitle": "Telepítési felülírás aktív",

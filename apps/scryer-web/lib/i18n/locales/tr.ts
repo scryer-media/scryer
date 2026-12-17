@@ -5177,6 +5177,8 @@ const tr: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Jellyfin ile oturum açmada MFA iste",
   "settings.securityTotpJellyfinLoginHelp":
     "Etkinleştirildiğinde Jellyfin parolasının aktarıldığı oturum açma, kullanıcının kayıtlı Scryer geçiş anahtarını veya kimlik doğrulayıcı faktörünü gerektirir.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Etkinleştirildiğinde, yerel bir Emby hesabıyla veya Emby Connect ile yapılan Emby oturum açma işlemi, kullanıcının Scryer'a kayıtlı geçiş anahtarını veya kimlik doğrulama faktörünü gerektirir.",
   "settings.securitySavedPreference": "Kayıtlı tercih",
   "settings.securityEffectiveMode": "Geçerli çalışma modu",
   "settings.securityOverrideTitle": "Dağıtım geçersiz kılması etkin",

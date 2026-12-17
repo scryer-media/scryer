@@ -5035,6 +5035,8 @@ const fr: LocaleDictionary = {
     "Exiger la MFA pour la connexion Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
     "Lorsque cette option est activée, la connexion par transmission du mot de passe Jellyfin nécessite la clé d'accès Scryer ou le facteur d'authentificateur enregistré de l'utilisateur.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Lorsque cette option est activée, la connexion Emby, avec un compte Emby local ou via Emby Connect, exige la clé d'accès ou le facteur d'authentification Scryer enregistré par l'utilisateur.",
   "settings.securitySavedPreference": "Préférence enregistrée",
   "settings.securityEffectiveMode": "Mode d'exécution effectif",
   "settings.securityOverrideTitle": "Remplacement par le déploiement actif",
