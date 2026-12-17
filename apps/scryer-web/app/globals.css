@@ -1304,6 +1304,32 @@ body {
       "Source Code Pro", Menlo, Consolas, monospace;
   }
 
+  /* Every disclosure gets the app's chevron instead of the browser's
+     triangle, turned down while the section is open. */
+  summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::before {
+    content: "";
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 0.375em;
+    vertical-align: -0.15em;
+    flex: none;
+    background-color: var(--scry-muted3);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: transform 150ms ease;
+  }
+  details[open] > summary::before {
+    transform: rotate(90deg);
+  }
+
   h1,
   h2,
   h3,

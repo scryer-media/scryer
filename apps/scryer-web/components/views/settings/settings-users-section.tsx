@@ -1,7 +1,6 @@
 import * as React from "react";
 import {
   Check,
-  ChevronRight,
   KeyRound,
   Plus,
   Power,
@@ -112,8 +111,7 @@ function CollapsiblePermissionSection({
       id={id}
       className="group rounded-[10px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-2.5"
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-[var(--scry-ink2)] [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="h-4 w-4 text-[var(--scry-muted3)] transition-transform group-open:rotate-90" />
+      <summary className="flex items-center text-sm font-medium text-[var(--scry-ink2)]">
         <span>{title}</span>
       </summary>
       <div className="mt-2">{children}</div>
