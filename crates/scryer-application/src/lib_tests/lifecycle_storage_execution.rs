@@ -2206,8 +2206,7 @@ async fn a_tracked_subtitle_outside_every_root_holds_the_manifest_before_video_d
 #[tokio::test]
 async fn a_subtitle_in_the_subs_folder_stays_when_its_video_is_deleted() {
     let _probe =
-        install_lifecycle_storage_capacity_probe_for_test(Arc::new(|_| Some(capacity(100))))
-            .await;
+        install_lifecycle_storage_capacity_probe_for_test(Arc::new(|_| Some(capacity(100)))).await;
     let mut fixture = title_fixture("Subs Folder", MediaFacet::Movie).await;
     let subtitles = Arc::new(TrackedSubtitleRepo::default());
     fixture.execution.app = fixture

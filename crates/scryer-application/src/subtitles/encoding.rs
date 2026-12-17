@@ -155,8 +155,7 @@ pub(crate) fn utf8_subtitle_content(format: &str, language: &str, bytes: &[u8]) 
 /// breaks. Their presence means the bytes were binary or the decode was wrong.
 fn is_clean_text(text: &str) -> bool {
     !text.chars().any(|ch| {
-        (ch.is_control() && !matches!(ch, '\t' | '\n' | '\r'))
-            || ch == char::REPLACEMENT_CHARACTER
+        (ch.is_control() && !matches!(ch, '\t' | '\n' | '\r')) || ch == char::REPLACEMENT_CHARACTER
     })
 }
 
@@ -230,7 +229,9 @@ mod tests {
 
     #[test]
     fn binary_and_image_formats_keep_original_bytes() {
-        let vobsub = [0x00, 0x00, 0x01, 0xBA, 0x44, 0x00, 0x04, 0x00, 0xFF, 0xFE, 0x80];
+        let vobsub = [
+            0x00, 0x00, 0x01, 0xBA, 0x44, 0x00, 0x04, 0x00, 0xFF, 0xFE, 0x80,
+        ];
         assert_eq!(utf8_subtitle_content("sub", "eng", &vobsub), None);
         let bytes = encode(encoding_rs::WINDOWS_1251, RUSSIAN);
         assert_eq!(utf8_subtitle_content("idx", "rus", &bytes), None);

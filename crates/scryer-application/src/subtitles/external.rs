@@ -980,7 +980,12 @@ mod tests {
         for path in [&first_video, &second_video] {
             fs::write(path, b"video").expect("video");
         }
-        for path in [&named, &in_episode_folder, &forced_in_episode_folder, &language_only] {
+        for path in [
+            &named,
+            &in_episode_folder,
+            &forced_in_episode_folder,
+            &language_only,
+        ] {
             fs::write(path, b"subtitle").expect("subtitle");
         }
 
@@ -1000,13 +1005,17 @@ mod tests {
         assert_eq!(second[0].file_path, in_episode_folder.to_string_lossy());
         assert_eq!(second[0].language.as_deref(), Some("eng"));
         assert!(!second[0].forced);
-        assert_eq!(second[1].file_path, forced_in_episode_folder.to_string_lossy());
+        assert_eq!(
+            second[1].file_path,
+            forced_in_episode_folder.to_string_lossy()
+        );
         assert_eq!(second[1].language.as_deref(), Some("fra"));
         assert!(second[1].forced);
         assert!(
-            first.iter().chain(&second).all(|subtitle| !subtitle
-                .file_path
-                .ends_with("4_German.srt")),
+            first
+                .iter()
+                .chain(&second)
+                .all(|subtitle| !subtitle.file_path.ends_with("4_German.srt")),
             "a language-only name is not given to either of two videos"
         );
     }
@@ -1028,7 +1037,10 @@ mod tests {
             "/elsewhere/Subs/Fixture.Show.S01E01.eng.srt",
             "/library/Fixture Show/Season 01/Subtitles/Fixture.Show.S01E01.eng.srt",
         ] {
-            assert!(!is_in_subtitle_folder(video, Path::new(outside)), "{outside}");
+            assert!(
+                !is_in_subtitle_folder(video, Path::new(outside)),
+                "{outside}"
+            );
         }
     }
 
@@ -1075,10 +1087,16 @@ mod tests {
         let linked_video = library.join("Fixture.Show.S01E01.mkv");
         let regular_video = library.join("Fixture.Show.S01E02.mkv");
         std::os::unix::fs::symlink(&stored_video, &linked_video).expect("video link");
-        std::os::unix::fs::symlink(&stored_subtitle, library.join("Fixture.Show.S01E01.eng.srt"))
-            .expect("subtitle link");
-        std::os::unix::fs::symlink(&stored_subtitle, library.join("Fixture.Show.S01E02.eng.srt"))
-            .expect("subtitle link");
+        std::os::unix::fs::symlink(
+            &stored_subtitle,
+            library.join("Fixture.Show.S01E01.eng.srt"),
+        )
+        .expect("subtitle link");
+        std::os::unix::fs::symlink(
+            &stored_subtitle,
+            library.join("Fixture.Show.S01E02.eng.srt"),
+        )
+        .expect("subtitle link");
         fs::write(&regular_video, b"video").expect("regular video");
 
         let linked = discover_external_subtitles_for_video(&linked_video)

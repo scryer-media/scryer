@@ -2871,27 +2871,26 @@ async fn search_automatic_subtitles_for_file(
         };
 
         // Download and save
-        let download_provider =
-            match runtime_subtitle_provider_for_download(
-                app,
-                &settings,
-                &best.provider,
-                best.provider_config_id.as_deref(),
-            )
-            .await
-            {
-                Ok(provider) => provider,
-                Err(err) => {
-                    warn!(
-                        error = %err,
-                        title = %title.name,
-                        provider = %best.provider,
-                        "subtitle provider unavailable for download"
-                    );
-                    outcome.record_error(&err);
-                    continue;
-                }
-            };
+        let download_provider = match runtime_subtitle_provider_for_download(
+            app,
+            &settings,
+            &best.provider,
+            best.provider_config_id.as_deref(),
+        )
+        .await
+        {
+            Ok(provider) => provider,
+            Err(err) => {
+                warn!(
+                    error = %err,
+                    title = %title.name,
+                    provider = %best.provider,
+                    "subtitle provider unavailable for download"
+                );
+                outcome.record_error(&err);
+                continue;
+            }
+        };
         if circuit.is_open(&download_provider.config_id) {
             outcome.failed += 1;
             continue;

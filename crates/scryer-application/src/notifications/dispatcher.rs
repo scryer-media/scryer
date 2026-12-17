@@ -4169,13 +4169,15 @@ mod tests {
             Some("/library/Fixture Show/S01E01.eng.srt")
         );
         assert_eq!(file.media_updates.len(), 1);
-        assert_eq!(file.media_updates[0].path, "/library/Fixture Show/S01E01.eng.srt");
+        assert_eq!(
+            file.media_updates[0].path,
+            "/library/Fixture Show/S01E01.eng.srt"
+        );
         assert!(matches!(
             file.media_updates[0].update_type,
             NotificationMediaUpdateTypePayload::Created
         ));
     }
-
 }
 
 #[cfg(test)]

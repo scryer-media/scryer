@@ -199,7 +199,10 @@ pub fn compute_missing_subtitles_from_streams(
 }
 
 /// Whether an embedded stream can stand in for a downloaded subtitle at all.
-fn embedded_stream_counts(stream: &crate::SubtitleStreamDetail, policy: EmbeddedSubtitlePolicy) -> bool {
+fn embedded_stream_counts(
+    stream: &crate::SubtitleStreamDetail,
+    policy: EmbeddedSubtitlePolicy,
+) -> bool {
     if stream.commentary || stream_name_is_commentary(stream.name.as_deref()) {
         return false;
     }
@@ -439,7 +442,10 @@ mod tests {
         let downloads = vec![make_download("eng", false, false)];
         let missing = compute_missing_subtitles(&wanted, &downloads, &[]);
         assert_eq!(missing.len(), 1);
-        assert_eq!(missing[0].hearing_impaired, SubtitleHearingImpaired::Require);
+        assert_eq!(
+            missing[0].hearing_impaired,
+            SubtitleHearingImpaired::Require
+        );
     }
 
     #[test]
@@ -465,7 +471,10 @@ mod tests {
         let downloads = vec![make_download("eng", false, true)];
         let missing = compute_missing_subtitles(&wanted, &downloads, &[]);
         assert_eq!(missing.len(), 1);
-        assert_eq!(missing[0].hearing_impaired, SubtitleHearingImpaired::Exclude);
+        assert_eq!(
+            missing[0].hearing_impaired,
+            SubtitleHearingImpaired::Exclude
+        );
     }
 
     // ── Forced wanted, non-forced embedded ──────────────────────────
@@ -666,7 +675,11 @@ mod tests {
         assert!(missing.is_empty());
     }
 
-    fn want(code: &str, hearing_impaired: SubtitleHearingImpaired, forced: bool) -> SubtitleLanguagePref {
+    fn want(
+        code: &str,
+        hearing_impaired: SubtitleHearingImpaired,
+        forced: bool,
+    ) -> SubtitleLanguagePref {
         SubtitleLanguagePref {
             code: code.into(),
             hearing_impaired,

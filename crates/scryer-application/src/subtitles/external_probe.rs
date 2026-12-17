@@ -352,9 +352,9 @@ async fn collect_fingerprint(
         .map_err(|error| AppError::Repository(format!("cannot stat subtitle file: {error}")))?;
     let linked = links_accepted && metadata.file_type().is_symlink();
     if linked {
-        metadata = fs::metadata(path).await.map_err(|error| {
-            AppError::Repository(format!("cannot stat subtitle file: {error}"))
-        })?;
+        metadata = fs::metadata(path)
+            .await
+            .map_err(|error| AppError::Repository(format!("cannot stat subtitle file: {error}")))?;
     }
     validate_regular_subtitle_sidecar(&metadata)?;
     let size_bytes = i64::try_from(metadata.len())
@@ -834,9 +834,10 @@ mod tests {
         let symlink = tempdir.path().join("linked.srt");
         std::os::unix::fs::symlink(&target, &symlink).expect("symlink");
 
-        let error = resolve_external_subtitle("media-1", &symlink, "srt", None, false, false, false, None)
-            .await
-            .expect_err("symlink should be rejected");
+        let error =
+            resolve_external_subtitle("media-1", &symlink, "srt", None, false, false, false, None)
+                .await
+                .expect_err("symlink should be rejected");
         assert!(error.to_string().contains("must not be a symlink"));
     }
 
@@ -851,7 +852,14 @@ mod tests {
         std::os::unix::fs::symlink(&target, &link).expect("symlink");
 
         let refused = resolve_external_subtitle(
-            "media-1", &link, "srt", Some("eng"), false, false, false, None,
+            "media-1",
+            &link,
+            "srt",
+            Some("eng"),
+            false,
+            false,
+            false,
+            None,
         )
         .await
         .expect_err("a link beside a regular video is refused");
@@ -861,7 +869,14 @@ mod tests {
         );
 
         let resolved = resolve_external_subtitle(
-            "media-1", &link, "srt", Some("eng"), false, false, true, None,
+            "media-1",
+            &link,
+            "srt",
+            Some("eng"),
+            false,
+            false,
+            true,
+            None,
         )
         .await
         .expect("a link beside a linked video is read");
@@ -870,7 +885,12 @@ mod tests {
             resolved.cache_entry.size_bytes,
             fs::metadata(&target).expect("target").len() as i64
         );
-        assert!(fs::symlink_metadata(&link).expect("link").file_type().is_symlink());
+        assert!(
+            fs::symlink_metadata(&link)
+                .expect("link")
+                .file_type()
+                .is_symlink()
+        );
         assert!(target.exists(), "the link's target is left in place");
     }
 
@@ -884,7 +904,14 @@ mod tests {
         std::os::unix::fs::symlink(&folder, &link).expect("symlink");
 
         let refused = resolve_external_subtitle(
-            "media-1", &link, "srt", Some("eng"), false, false, true, None,
+            "media-1",
+            &link,
+            "srt",
+            Some("eng"),
+            false,
+            false,
+            true,
+            None,
         )
         .await
         .expect_err("a link to a folder is refused");
@@ -988,10 +1015,18 @@ mod tests {
         )
         .expect("subtitle");
 
-        let resolved =
-            resolve_external_subtitle("media-1", &subtitle, "srt", Some("eng"), false, false, false, None)
-                .await
-                .expect("resolve");
+        let resolved = resolve_external_subtitle(
+            "media-1",
+            &subtitle,
+            "srt",
+            Some("eng"),
+            false,
+            false,
+            false,
+            None,
+        )
+        .await
+        .expect("resolve");
 
         assert!(resolved.hearing_impaired);
         assert_eq!(
@@ -1010,10 +1045,18 @@ mod tests {
         )
         .expect("subtitle");
 
-        let resolved =
-            resolve_external_subtitle("media-1", &subtitle, "srt", Some("ara"), false, false, false, None)
-                .await
-                .expect("resolve");
+        let resolved = resolve_external_subtitle(
+            "media-1",
+            &subtitle,
+            "srt",
+            Some("ara"),
+            false,
+            false,
+            false,
+            None,
+        )
+        .await
+        .expect("resolve");
 
         assert!(!resolved.hearing_impaired);
     }
