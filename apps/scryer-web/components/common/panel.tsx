@@ -13,6 +13,8 @@ type PanelProps = Omit<ComponentProps<"section">, "title"> & {
   description?: ReactNode;
   /** Controls at the right of the header. */
   actions?: ReactNode;
+  /** No body padding, for a table that runs edge to edge under the header. */
+  flush?: boolean;
   bodyClassName?: string;
 };
 
@@ -22,6 +24,7 @@ export function Panel({
   description,
   actions,
   className,
+  flush = false,
   bodyClassName,
   children,
   ...props
@@ -54,7 +57,9 @@ export function Panel({
         </div>
       ) : null}
       {children != null ? (
-        <div className={cn(PANEL_BODY_CLASS, bodyClassName)}>{children}</div>
+        <div className={cn(!flush && PANEL_BODY_CLASS, bodyClassName)}>
+          {children}
+        </div>
       ) : null}
     </section>
   );
