@@ -832,6 +832,29 @@ function parseRatings(
   return null;
 }
 
+/**
+ * `text` with its XML comments removed, or null when a comment is left
+ * unterminated or the removal leaves a `<!--` behind.
+ */
+function withoutComments(text: string): string | null {
+  let kept = "";
+  let from = 0;
+  for (;;) {
+    const open = text.indexOf("<!--", from);
+    if (open < 0) {
+      kept += text.slice(from);
+      break;
+    }
+    const close = text.indexOf("-->", open + 4);
+    if (close < 0) {
+      return null;
+    }
+    kept += text.slice(from, open);
+    from = close + 3;
+  }
+  return kept.includes("<!--") ? null : kept;
+}
+
 const ROOT_PATTERN =
   /^\s*(?:<\?xml[^>]*\?>\s*)?<svg\b([^>]*)>([\s\S]*)<\/svg>\s*$/;
 
@@ -862,7 +885,11 @@ export function parseOverlay(
   ) {
     return null;
   }
-  let body = (root[2] ?? "").replace(/<!--[\s\S]*?-->/g, "").trim();
+  const uncommented = withoutComments(root[2] ?? "");
+  if (uncommented === null) {
+    return null;
+  }
+  let body = uncommented.trim();
   const elements: OverlayElement[] = [];
   while (body.length > 0) {
     const stack = STACK_PATTERN.exec(body);

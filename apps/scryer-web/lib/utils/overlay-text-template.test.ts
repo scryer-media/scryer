@@ -12,7 +12,11 @@ const known = new Set(["audio_label", "audio_channels", "edition_label"]);
 /** Splits `text|more` into the text and its cursor. */
 function at(marked: string) {
   const cursor = marked.indexOf("|");
-  const text = marked.replace("|", "");
+  assert.ok(
+    cursor >= 0 && marked.indexOf("|", cursor + 1) < 0,
+    `exactly one cursor marker in ${marked}`,
+  );
+  const text = marked.slice(0, cursor) + marked.slice(cursor + 1);
   const found = overlayFieldAtCursor(text, cursor);
   return (
     found && {
