@@ -20,16 +20,13 @@ export type HoneycombScheme = {
 
 export const HONEYCOMB_SCHEMES: Record<
   HoneycombPaletteId,
-  { dark: HoneycombScheme; light: HoneycombScheme }
+  /** A palette with no light scheme is shown dark only. */
+  { dark: HoneycombScheme; light?: HoneycombScheme }
 > = {
   PSYCHOSIS: {
     dark: {
       ground: ["#07040f", "#1a0a2c"],
       neon: ["#f9e900", "#19e3f0", "#ff2e88"],
-    },
-    light: {
-      ground: ["#f6f3ee", "#ece3f1"],
-      neon: ["#a38f00", "#0093a3", "#d0136a"],
     },
   },
   NEON: {
@@ -59,7 +56,7 @@ export function honeycombScheme(
       ? HONEYCOMB_SCHEMES[palette as HoneycombPaletteId]
       : null;
   if (!schemes) return null;
-  return dark ? schemes.dark : schemes.light;
+  return dark ? schemes.dark : (schemes.light ?? schemes.dark);
 }
 
 export const FRAME_WIDTH = 1600;
