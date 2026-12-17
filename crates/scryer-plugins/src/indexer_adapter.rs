@@ -1938,6 +1938,10 @@ fn response_attribute_id(value: &serde_json::Value) -> Option<String> {
 /// Categories from both the SDK-typed field and the provider-specific list, in
 /// indexer order, deduped — a dual-categorized item keeps every value so the
 /// set-level rule can find the compatible one.
+/// The result's categories, then its site categories. A standard Newznab
+/// category given by name (`Audio/Lossless`) becomes its id (`3040`), so a
+/// client can request it by the standard id; site categories stay as the
+/// site gives them.
 fn response_attribute_categories(
     extra: &std::collections::HashMap<String, serde_json::Value>,
 ) -> Vec<String> {
@@ -1947,6 +1951,12 @@ fn response_attribute_categories(
             continue;
         };
         for category in values.iter().filter_map(response_attribute_text) {
+            let category = if key == "categories" {
+                scryer_domain::newznab_categories::newznab_standard_category_id(&category)
+                    .map_or(category, |id| id.to_string())
+            } else {
+                category
+            };
             if !categories.contains(&category) {
                 categories.push(category);
             }
@@ -4455,6 +4465,26 @@ mod tests {
         assert_eq!(attributes.tmdb_id.as_deref(), Some("111110"));
         assert_eq!(attributes.imdb_id.as_deref(), Some("tt14688458"));
         assert_eq!(attributes.categories, vec!["5000", "TV > Anime"]);
+    }
+
+    #[test]
+    fn standard_category_names_become_ids_and_site_categories_stay() {
+        // A Cardigann result: mapped standard names, then the site's own ids.
+        let result = scryer_plugin_sdk::PluginSearchResult {
+            categories: vec![
+                "Audio/Lossless".to_string(),
+                "audio".to_string(),
+                "Site Special".to_string(),
+            ],
+            provider_categories: vec!["104".to_string(), "Music".to_string(), "3040".to_string()],
+            ..scryer_plugin_sdk::PluginSearchResult::default()
+        };
+
+        let attributes = response_attributes(&merge_result_extra(&result));
+        assert_eq!(
+            attributes.categories,
+            vec!["3040", "3000", "Site Special", "104", "Music"]
+        );
     }
 
     #[test]
