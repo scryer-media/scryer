@@ -5179,3 +5179,164 @@ async fn a_rename_apply_that_leaves_a_laid_out_file_behind_keeps_the_rename_pend
     );
     assert!(!layout_applied(&ctx, &title_id).await);
 }
+
+/// A rename takes the subtitles discovery finds in the `Subs` folder: those
+/// named after the file, those named by language alone (the file is the only
+/// one in its folder and the folder changes), and those in the folder named
+/// after the file. Anything else in `Subs` stays where it is.
+#[tokio::test]
+async fn apply_media_rename_moves_subtitles_in_the_subs_folder() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let media_root = tempfile::tempdir().expect("media root tempdir");
+    configure_default_library_root(&ctx, MediaFacet::Movie, media_root.path()).await;
+    let title = create_catalog_title(
+        &ctx,
+        "Copper Estuary",
+        MediaFacet::Movie,
+        vec![ExternalId::new("tvdb".to_string(), "94131".to_string())],
+        vec![],
+        true,
+    )
+    .await;
+
+    let old_dir = media_root.path().join("Copper Estuary");
+    let source_stem = "Copper.Estuary.2024.1080p.WEB-DL";
+    let subs = old_dir.join("Subs");
+    std::fs::create_dir_all(subs.join(source_stem)).expect("create subs folders");
+    set_title_folder_path(&ctx, &title.id, &old_dir).await;
+    let source_path = old_dir.join(format!("{source_stem}.mkv"));
+    std::fs::write(&source_path, b"copper-estuary").expect("write movie file");
+    std::fs::write(subs.join(format!("{source_stem}.eng.srt")), b"named").expect("write");
+    std::fs::write(subs.join("2_English.srt"), b"language").expect("write");
+    std::fs::write(subs.join(source_stem).join("3_French.srt"), b"own folder").expect("write");
+    std::fs::write(subs.join("readme.txt"), b"unrelated").expect("write");
+    seed_movie_file(&ctx, &title, &source_path).await;
+
+    let actor = ctx
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("default user");
+    let preview = ctx
+        .app
+        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+        .await
+        .expect("preview rename plan");
+    assert_eq!(
+        preview
+            .items
+            .iter()
+            .filter(|item| item.companion_of.is_some())
+            .count(),
+        3,
+        "{:?}",
+        preview.items
+    );
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &preview.fingerprint)
+        .await
+        .expect("apply rename");
+    assert_eq!(result.failed, 0);
+    assert_eq!(result.applied, 4);
+
+    let new_subs = media_root.path().join("Copper Estuary (2024)").join("Subs");
+    let new_stem = "Copper Estuary (2024) - 1080p";
+    assert_eq!(
+        std::fs::read(new_subs.join(format!("{new_stem}.eng.srt"))).unwrap(),
+        b"named"
+    );
+    assert_eq!(
+        std::fs::read(new_subs.join("2_English.srt")).unwrap(),
+        b"language"
+    );
+    assert_eq!(
+        std::fs::read(new_subs.join(new_stem).join("3_French.srt")).unwrap(),
+        b"own folder"
+    );
+    assert_eq!(
+        std::fs::read(subs.join("readme.txt")).unwrap(),
+        b"unrelated"
+    );
+    assert!(
+        !subs.join(source_stem).exists(),
+        "the emptied folder named after the file is removed"
+    );
+}
+
+/// Beside a linked file, a linked subtitle is renamed as a link with it, and
+/// neither link's target is touched.
+#[cfg(unix)]
+#[tokio::test]
+async fn apply_media_rename_moves_a_linked_subtitle_beside_a_linked_file() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let media_root = tempfile::tempdir().expect("media root tempdir");
+    let store = tempfile::tempdir().expect("store tempdir");
+    configure_default_library_root(&ctx, MediaFacet::Movie, media_root.path()).await;
+    let title = create_catalog_title(
+        &ctx,
+        "Slate Harbour",
+        MediaFacet::Movie,
+        vec![ExternalId::new("tvdb".to_string(), "94132".to_string())],
+        vec![],
+        true,
+    )
+    .await;
+
+    let folder = media_root.path().join("Slate Harbour (2024)");
+    std::fs::create_dir_all(&folder).expect("create movie dir");
+    set_title_folder_path(&ctx, &title.id, &folder).await;
+    let source_stem = "Slate.Harbour.2024.1080p.WEB-DL";
+    let video_target = store.path().join(format!("{source_stem}.mkv"));
+    let subtitle_target = store.path().join(format!("{source_stem}.en.srt"));
+    std::fs::write(&video_target, b"slate-harbour").expect("write store video");
+    std::fs::write(&subtitle_target, b"linked subs").expect("write store subtitle");
+    let source_path = folder.join(format!("{source_stem}.mkv"));
+    std::os::unix::fs::symlink(&video_target, &source_path).expect("link video");
+    std::os::unix::fs::symlink(
+        &subtitle_target,
+        folder.join(format!("{source_stem}.en.srt")),
+    )
+    .expect("link subtitle");
+    seed_movie_file(&ctx, &title, &source_path).await;
+
+    let actor = ctx
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("default user");
+    let preview = ctx
+        .app
+        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+        .await
+        .expect("preview rename plan");
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &preview.fingerprint)
+        .await
+        .expect("apply rename");
+    assert_eq!(result.failed, 0);
+    assert_eq!(result.applied, 2, "{:?}", preview.items);
+
+    let new_stem = "Slate Harbour (2024) - 1080p";
+    assert_eq!(
+        std::fs::read_link(folder.join(format!("{new_stem}.mkv"))).unwrap(),
+        video_target
+    );
+    assert_eq!(
+        std::fs::read_link(folder.join(format!("{new_stem}.en.srt"))).unwrap(),
+        subtitle_target
+    );
+    assert_eq!(std::fs::read(&video_target).unwrap(), b"slate-harbour");
+    assert_eq!(std::fs::read(&subtitle_target).unwrap(), b"linked subs");
+}
