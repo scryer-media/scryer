@@ -226,6 +226,17 @@ impl Idp {
     }
 }
 
+/// `claims` with every time claim moved by `offset` seconds, so a token
+/// built for [`now`] is valid at `at(offset)`.
+pub fn shifted(mut claims: Value, offset: i64) -> Value {
+    for name in ["iat", "exp", "nbf", "auth_time"] {
+        if let Some(value) = claims.get(name).and_then(Value::as_i64) {
+            claims[name] = (value + offset).into();
+        }
+    }
+    claims
+}
+
 pub fn http() -> HttpClient {
     HttpClient::new(None, Duration::from_secs(10)).unwrap()
 }

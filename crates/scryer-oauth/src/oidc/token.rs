@@ -70,11 +70,12 @@ pub(crate) fn read_header(token: &str, allowed: &[SigningAlgorithm]) -> Result<H
     })
 }
 
-/// Verifies the signature with `key` and returns the claims. Every claim
-/// check is done by the caller, against a clock it passes in.
+/// Verifies the signature with the first of `keys` that accepts it and
+/// returns the claims. Every claim check is done by the caller, against a
+/// clock it passes in.
 pub(crate) fn verify_signature(
     token: &str,
-    key: &DecodingKey,
+    keys: &[DecodingKey],
     alg: SigningAlgorithm,
 ) -> Result<Object, OAuthError> {
     let mut validation = jsonwebtoken::Validation::new(alg.jwt());
@@ -82,19 +83,26 @@ pub(crate) fn verify_signature(
     validation.validate_exp = false;
     validation.validate_nbf = false;
     validation.validate_aud = false;
-    let data =
-        jsonwebtoken::decode::<serde_json::Value>(token, key, &validation).map_err(|error| {
-            use jsonwebtoken::errors::ErrorKind;
-            match error.kind() {
-                ErrorKind::InvalidToken
-                | ErrorKind::Base64(_)
-                | ErrorKind::Json(_)
-                | ErrorKind::Utf8(_) => OAuthError::TokenMalformed,
-                ErrorKind::InvalidAlgorithm => OAuthError::TokenAlgorithmRejected,
-                _ => OAuthError::TokenSignatureInvalid,
-            }
-        })?;
-    match data.claims {
+    let mut outcome = Err(OAuthError::KeyUnknown);
+    for key in keys {
+        outcome = jsonwebtoken::decode::<serde_json::Value>(token, key, &validation)
+            .map(|data| data.claims)
+            .map_err(|error| {
+                use jsonwebtoken::errors::ErrorKind;
+                match error.kind() {
+                    ErrorKind::InvalidToken
+                    | ErrorKind::Base64(_)
+                    | ErrorKind::Json(_)
+                    | ErrorKind::Utf8(_) => OAuthError::TokenMalformed,
+                    ErrorKind::InvalidAlgorithm => OAuthError::TokenAlgorithmRejected,
+                    _ => OAuthError::TokenSignatureInvalid,
+                }
+            });
+        if !matches!(outcome, Err(OAuthError::TokenSignatureInvalid)) {
+            break;
+        }
+    }
+    match outcome? {
         serde_json::Value::Object(claims) => Ok(claims),
         _ => Err(OAuthError::TokenMalformed),
     }

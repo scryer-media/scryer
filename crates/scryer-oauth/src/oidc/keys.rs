@@ -153,21 +153,24 @@ impl KeySet {
         Ok(Self { keys })
     }
 
-    /// The key for a token signed with `alg` under `kid`. Without a `kid`,
-    /// only a set with exactly one key of the right kind answers.
-    pub(crate) fn select(&self, kid: Option<&str>, alg: SigningAlgorithm) -> Option<&DecodingKey> {
-        let mut compatible = self
+    /// The keys a token signed with `alg` under `kid` may be checked
+    /// against: every compatible key with that `kid`, since a provider can
+    /// publish several under one id. Without a `kid`, only a set with
+    /// exactly one compatible key answers.
+    pub(crate) fn candidates(&self, kid: Option<&str>, alg: SigningAlgorithm) -> Vec<DecodingKey> {
+        let compatible: Vec<&VerificationKey> = self
             .keys
             .iter()
-            .filter(|key| key.kind == alg.key_kind() && key.alg.is_none_or(|own| own == alg));
+            .filter(|key| key.kind == alg.key_kind() && key.alg.is_none_or(|own| own == alg))
+            .collect();
         match kid {
             Some(kid) => compatible
-                .find(|key| key.kid.as_deref() == Some(kid))
-                .map(|key| &key.key),
-            None => {
-                let first = compatible.next()?;
-                compatible.next().is_none().then_some(&first.key)
-            }
+                .into_iter()
+                .filter(|key| key.kid.as_deref() == Some(kid))
+                .map(|key| key.key.clone())
+                .collect(),
+            None if compatible.len() == 1 => vec![compatible[0].key.clone()],
+            None => Vec::new(),
         }
     }
 }
@@ -282,19 +285,39 @@ mod tests {
     fn selection_by_kid_and_kind() {
         let body = serde_json::json!({"keys": [ec_key("a"), ec_key("b")]});
         let set = KeySet::parse(body.to_string().as_bytes()).unwrap();
-        assert!(set.select(Some("a"), SigningAlgorithm::ES256).is_some());
-        assert!(set.select(Some("c"), SigningAlgorithm::ES256).is_none());
-        assert!(set.select(Some("a"), SigningAlgorithm::RS256).is_none());
-        assert!(set.select(Some("a"), SigningAlgorithm::ES384).is_none());
+        assert_eq!(set.candidates(Some("a"), SigningAlgorithm::ES256).len(), 1);
+        assert!(
+            set.candidates(Some("c"), SigningAlgorithm::ES256)
+                .is_empty()
+        );
+        assert!(
+            set.candidates(Some("a"), SigningAlgorithm::RS256)
+                .is_empty()
+        );
+        assert!(
+            set.candidates(Some("a"), SigningAlgorithm::ES384)
+                .is_empty()
+        );
         // Two candidates and no kid: refuse rather than guess.
-        assert!(set.select(None, SigningAlgorithm::ES256).is_none());
+        assert!(set.candidates(None, SigningAlgorithm::ES256).is_empty());
         let single = KeySet::parse(
             serde_json::json!({"keys": [ec_key("a")]})
                 .to_string()
                 .as_bytes(),
         )
         .unwrap();
-        assert!(single.select(None, SigningAlgorithm::ES256).is_some());
+        assert_eq!(single.candidates(None, SigningAlgorithm::ES256).len(), 1);
+        // Several keys under one kid are all candidates.
+        let shared = KeySet::parse(
+            serde_json::json!({"keys": [ec_key("a"), ec_key("a"), ec_key("b")]})
+                .to_string()
+                .as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(
+            shared.candidates(Some("a"), SigningAlgorithm::ES256).len(),
+            2
+        );
     }
 
     #[test]

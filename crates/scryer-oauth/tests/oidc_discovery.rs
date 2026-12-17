@@ -114,27 +114,25 @@ async fn a_failed_fetch_is_not_cached_and_a_good_one_is() {
             status: 503
         }
     );
-    provider.metadata(now()).await.unwrap();
-    provider.metadata(at(3599)).await.unwrap();
+    let discovery = "/app/.well-known/openid-configuration";
+    // For a short wait after the failure, no request is made.
     assert_eq!(
-        idp.requests_to("/app/.well-known/openid-configuration")
-            .await,
-        2
+        provider.metadata(at(4)).await.unwrap_err(),
+        OAuthError::ProviderUnavailable {
+            endpoint: Endpoint::Discovery
+        }
     );
+    assert_eq!(idp.requests_to(discovery).await, 1);
+    // After it, a real fetch, and the good answer is kept.
+    provider.metadata(at(5)).await.unwrap();
+    provider.metadata(at(3604)).await.unwrap();
+    assert_eq!(idp.requests_to(discovery).await, 2);
     // Past its lifetime the document is fetched again.
-    provider.metadata(at(3600)).await.unwrap();
-    assert_eq!(
-        idp.requests_to("/app/.well-known/openid-configuration")
-            .await,
-        3
-    );
+    provider.metadata(at(3605)).await.unwrap();
+    assert_eq!(idp.requests_to(discovery).await, 3);
     // A clock that went backwards does not keep a document forever.
     provider.metadata(at(-10)).await.unwrap();
-    assert_eq!(
-        idp.requests_to("/app/.well-known/openid-configuration")
-            .await,
-        4
-    );
+    assert_eq!(idp.requests_to(discovery).await, 4);
 }
 
 #[tokio::test]

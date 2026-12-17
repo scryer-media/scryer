@@ -33,6 +33,14 @@ pub const JWKS_TTL_SECS: i64 = 60 * 60;
 /// The shortest time between two key set fetches made because a token named
 /// an unknown key, in seconds.
 pub const JWKS_MIN_REFRESH_SECS: i64 = 60;
+/// After a failed discovery or key set fetch, how long no new fetch of that
+/// document is made, in seconds. Callers in that window get
+/// [`OAuthError::ProviderUnavailable`] without a request.
+pub const FETCH_RETRY_AFTER_SECS: i64 = 5;
+/// How long past its fetch a key set is still used while refreshing it
+/// fails, in seconds, so an outage does not stop tokens signed with keys
+/// already held from verifying.
+pub const JWKS_MAX_STALE_SECS: i64 = 24 * 60 * 60;
 /// The largest UserInfo answer accepted; sized so a groups claim at the
 /// count limit fits.
 pub const USERINFO_LIMIT: usize = 2 * 1024 * 1024;
@@ -128,10 +136,33 @@ impl<T> Cached<T> {
     }
 }
 
+/// Whether a fetch that failed at `failed_at` still holds off a new one.
+fn backing_off(failed_at: Option<i64>, now: i64) -> bool {
+    failed_at.is_some_and(|failed| now >= failed && now - failed < FETCH_RETRY_AFTER_SECS)
+}
+
+#[derive(Default)]
+struct MetadataCache {
+    entry: Option<Cached<Arc<ProviderMetadata>>>,
+    failed_at: Option<i64>,
+}
+
 #[derive(Default)]
 struct KeyCache {
     set: Option<Cached<(Url, Arc<KeySet>)>>,
+    /// When the last fetch that returned (with keys or an error) was made.
     last_fetch: Option<i64>,
+    failed_at: Option<i64>,
+}
+
+impl KeyCache {
+    /// The held set for `jwks_uri` if it is no older than `max_age`.
+    fn held(&self, jwks_uri: &Url, now: i64, max_age: i64) -> Option<Arc<KeySet>> {
+        self.set
+            .as_ref()
+            .filter(|entry| entry.fresh(now, max_age) && entry.value.0 == *jwks_uri)
+            .map(|entry| Arc::clone(&entry.value.1))
+    }
 }
 
 /// One OpenID Connect provider.
@@ -141,7 +172,7 @@ pub struct OidcProvider {
     extra_scopes: Vec<String>,
     groups_claim: GroupsClaimName,
     http: HttpClient,
-    metadata: Mutex<Option<Cached<Arc<ProviderMetadata>>>>,
+    metadata: Mutex<MetadataCache>,
     keys: Mutex<KeyCache>,
 }
 
@@ -171,41 +202,67 @@ impl OidcProvider {
             extra_scopes: settings.extra_scopes,
             groups_claim: settings.groups_claim,
             http,
-            metadata: Mutex::new(None),
+            metadata: Mutex::new(MetadataCache::default()),
             keys: Mutex::new(KeyCache::default()),
         })
     }
 
     /// The provider's metadata, from the cache while it is fresh. Concurrent
-    /// callers share one fetch; a failed fetch leaves nothing behind.
+    /// callers share one fetch. A failed fetch is never kept as a result; for
+    /// [`FETCH_RETRY_AFTER_SECS`] after it, callers get
+    /// [`OAuthError::ProviderUnavailable`] without a request.
     pub async fn metadata(&self, now: SystemTime) -> Result<Arc<ProviderMetadata>, OAuthError> {
         let now = unix(now);
-        let mut cached = self.metadata.lock().await;
-        if let Some(entry) = cached.as_ref()
+        let mut cache = self.metadata.lock().await;
+        if let Some(entry) = cache.entry.as_ref()
             && entry.fresh(now, METADATA_TTL_SECS)
         {
             return Ok(Arc::clone(&entry.value));
         }
-        let fetched = Arc::new(self.fetch_metadata().await?);
-        *cached = Some(Cached {
-            fetched_at: now,
-            value: Arc::clone(&fetched),
-        });
-        Ok(fetched)
+        if backing_off(cache.failed_at, now) {
+            return Err(OAuthError::ProviderUnavailable {
+                endpoint: Endpoint::Discovery,
+            });
+        }
+        self.refresh_metadata(now, &mut cache).await
     }
 
-    /// Fetches discovery and the key set afresh, for a settings check. The
-    /// error names the failing step through [`OAuthError::endpoint`].
+    /// Fetches discovery and the key set afresh, for a settings check, even
+    /// inside a retry wait. The error names the failing step through
+    /// [`OAuthError::endpoint`].
     pub async fn check(&self, now: SystemTime) -> Result<Arc<ProviderMetadata>, OAuthError> {
         let at = unix(now);
-        let fetched = Arc::new(self.fetch_metadata().await?);
-        *self.metadata.lock().await = Some(Cached {
-            fetched_at: at,
-            value: Arc::clone(&fetched),
-        });
+        let fetched = {
+            let mut cache = self.metadata.lock().await;
+            self.refresh_metadata(at, &mut cache).await?
+        };
         let mut keys = self.keys.lock().await;
         self.fetch_keys(&fetched.jwks_uri, at, &mut keys).await?;
         Ok(fetched)
+    }
+
+    /// Fetches discovery into `cache`. The outcome is recorded only once the
+    /// fetch returns, so a dropped request records nothing.
+    async fn refresh_metadata(
+        &self,
+        now: i64,
+        cache: &mut MetadataCache,
+    ) -> Result<Arc<ProviderMetadata>, OAuthError> {
+        match self.fetch_metadata().await {
+            Ok(fetched) => {
+                let fetched = Arc::new(fetched);
+                cache.entry = Some(Cached {
+                    fetched_at: now,
+                    value: Arc::clone(&fetched),
+                });
+                cache.failed_at = None;
+                Ok(fetched)
+            }
+            Err(error) => {
+                cache.failed_at = Some(now);
+                Err(error)
+            }
+        }
     }
 
     /// The scopes a sign-in asks for: `openid profile email`, `groups` when
@@ -319,10 +376,10 @@ impl OidcProvider {
     ) -> Result<IdTokenClaims, OAuthError> {
         let metadata = self.metadata(now).await?;
         let header = token::read_header(id_token, &metadata.signing_algorithms)?;
-        let key = self
-            .key_for(&metadata, header.kid.as_deref(), header.alg, now)
+        let keys = self
+            .keys_for(&metadata, header.kid.as_deref(), header.alg, now)
             .await?;
-        let claims = token::verify_signature(id_token, &key, header.alg)?;
+        let claims = token::verify_signature(id_token, &keys, header.alg)?;
         token::check_id_token(
             &header,
             claims,
@@ -343,10 +400,10 @@ impl OidcProvider {
     ) -> Result<BackChannelLogout, OAuthError> {
         let metadata = self.metadata(now).await?;
         let header = token::read_header(logout_token, &metadata.signing_algorithms)?;
-        let key = self
-            .key_for(&metadata, header.kid.as_deref(), header.alg, now)
+        let keys = self
+            .keys_for(&metadata, header.kid.as_deref(), header.alg, now)
             .await?;
-        let claims = token::verify_signature(logout_token, &key, header.alg)?;
+        let claims = token::verify_signature(logout_token, &keys, header.alg)?;
         token::check_logout_token(
             &header,
             &claims,
@@ -402,13 +459,35 @@ impl OidcProvider {
         metadata::parse_metadata(&self.issuer, &response.json_object(Endpoint::Discovery)?)
     }
 
+    /// Fetches the key set into `cache`. The attempt is recorded only once
+    /// the fetch returns, with keys or an error, so a dropped request does
+    /// not hold off the next refresh. A failure never replaces held keys.
     async fn fetch_keys(
         &self,
         jwks_uri: &Url,
         now: i64,
         cache: &mut KeyCache,
     ) -> Result<Arc<KeySet>, OAuthError> {
+        let fetched = self.download_keys(jwks_uri).await;
         cache.last_fetch = Some(now);
+        match fetched {
+            Ok(set) => {
+                let set = Arc::new(set);
+                cache.set = Some(Cached {
+                    fetched_at: now,
+                    value: (jwks_uri.clone(), Arc::clone(&set)),
+                });
+                cache.failed_at = None;
+                Ok(set)
+            }
+            Err(error) => {
+                cache.failed_at = Some(now);
+                Err(error)
+            }
+        }
+    }
+
+    async fn download_keys(&self, jwks_uri: &Url) -> Result<KeySet, OAuthError> {
         let response = self
             .http
             .get(jwks_uri, Endpoint::Jwks, JWKS_LIMIT, None)
@@ -419,37 +498,44 @@ impl OidcProvider {
                 status: response.status,
             });
         }
-        let set = Arc::new(KeySet::parse(&response.body)?);
-        cache.set = Some(Cached {
-            fetched_at: now,
-            value: (jwks_uri.clone(), Arc::clone(&set)),
-        });
-        Ok(set)
+        KeySet::parse(&response.body)
     }
 
-    /// The key for a token. A stale or missing set is fetched; an unknown
-    /// key fetches the set again at most once per
-    /// [`JWKS_MIN_REFRESH_SECS`], so a stream of bad tokens cannot hammer
-    /// the provider. Concurrent callers share one fetch.
-    async fn key_for(
+    /// The keys a token may be checked against. A set past its lifetime is
+    /// refetched; while that fails it is still used, up to
+    /// [`JWKS_MAX_STALE_SECS`] after its fetch. An unknown key fetches the
+    /// set again at most once per [`JWKS_MIN_REFRESH_SECS`], so a stream of
+    /// bad tokens cannot hammer the provider. Concurrent callers share one
+    /// fetch.
+    async fn keys_for(
         &self,
         metadata: &ProviderMetadata,
         kid: Option<&str>,
         alg: SigningAlgorithm,
         now: SystemTime,
-    ) -> Result<DecodingKey, OAuthError> {
+    ) -> Result<Vec<DecodingKey>, OAuthError> {
         let now = unix(now);
+        let jwks_uri = &metadata.jwks_uri;
         let mut cache = self.keys.lock().await;
-        let current = match cache.set.as_ref() {
-            Some(entry)
-                if entry.fresh(now, JWKS_TTL_SECS) && entry.value.0 == metadata.jwks_uri =>
-            {
-                Arc::clone(&entry.value.1)
+        let current = match cache.held(jwks_uri, now, JWKS_TTL_SECS) {
+            Some(set) => set,
+            None => {
+                let stale = cache.held(jwks_uri, now, JWKS_MAX_STALE_SECS);
+                if backing_off(cache.failed_at, now) {
+                    stale.ok_or(OAuthError::ProviderUnavailable {
+                        endpoint: Endpoint::Jwks,
+                    })?
+                } else {
+                    match self.fetch_keys(jwks_uri, now, &mut cache).await {
+                        Ok(set) => set,
+                        Err(error) => stale.ok_or(error)?,
+                    }
+                }
             }
-            _ => self.fetch_keys(&metadata.jwks_uri, now, &mut cache).await?,
         };
-        if let Some(key) = current.select(kid, alg) {
-            return Ok(key.clone());
+        let candidates = current.candidates(kid, alg);
+        if !candidates.is_empty() {
+            return Ok(candidates);
         }
         let may_refresh = cache
             .last_fetch
@@ -457,11 +543,17 @@ impl OidcProvider {
         if !may_refresh {
             return Err(OAuthError::KeyUnknown);
         }
-        let refreshed = self.fetch_keys(&metadata.jwks_uri, now, &mut cache).await?;
-        refreshed
-            .select(kid, alg)
-            .cloned()
-            .ok_or(OAuthError::KeyUnknown)
+        if backing_off(cache.failed_at, now) {
+            return Err(OAuthError::ProviderUnavailable {
+                endpoint: Endpoint::Jwks,
+            });
+        }
+        let refreshed = self.fetch_keys(jwks_uri, now, &mut cache).await?;
+        let candidates = refreshed.candidates(kid, alg);
+        if candidates.is_empty() {
+            return Err(OAuthError::KeyUnknown);
+        }
+        Ok(candidates)
     }
 
     async fn userinfo(

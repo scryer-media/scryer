@@ -42,6 +42,9 @@ pub mod reason {
     pub const PROVIDER_UNREACHABLE: &str = "OAUTH_PROVIDER_UNREACHABLE";
     /// The provider did not answer in time.
     pub const PROVIDER_TIMEOUT: &str = "OAUTH_PROVIDER_TIMEOUT";
+    /// A fetch from this endpoint failed moments ago; no new request is
+    /// made until a short wait has passed.
+    pub const PROVIDER_UNAVAILABLE: &str = "OAUTH_PROVIDER_UNAVAILABLE";
     /// The provider answered with an unexpected HTTP status.
     pub const PROVIDER_HTTP_STATUS: &str = "OAUTH_PROVIDER_HTTP_STATUS";
     /// The provider's answer is larger than the limit for that endpoint.
@@ -139,6 +142,7 @@ pub mod reason {
         CA_CERTIFICATE_INVALID,
         PROVIDER_UNREACHABLE,
         PROVIDER_TIMEOUT,
+        PROVIDER_UNAVAILABLE,
         PROVIDER_HTTP_STATUS,
         RESPONSE_TOO_LARGE,
         RESPONSE_MALFORMED,
@@ -331,6 +335,8 @@ pub enum OAuthError {
     ProviderUnreachable { endpoint: Endpoint },
     #[error("the provider's {endpoint} endpoint did not answer in time")]
     ProviderTimeout { endpoint: Endpoint },
+    #[error("the provider's {endpoint} endpoint failed moments ago; retry shortly")]
+    ProviderUnavailable { endpoint: Endpoint },
     #[error("the provider's {endpoint} endpoint answered with HTTP status {status}")]
     ProviderHttpStatus { endpoint: Endpoint, status: u16 },
     #[error("the provider's {endpoint} answer is larger than {limit} bytes")]
@@ -437,6 +443,7 @@ impl OAuthError {
             Self::CaCertificateInvalid => r::CA_CERTIFICATE_INVALID,
             Self::ProviderUnreachable { .. } => r::PROVIDER_UNREACHABLE,
             Self::ProviderTimeout { .. } => r::PROVIDER_TIMEOUT,
+            Self::ProviderUnavailable { .. } => r::PROVIDER_UNAVAILABLE,
             Self::ProviderHttpStatus { .. } => r::PROVIDER_HTTP_STATUS,
             Self::ResponseTooLarge { .. } => r::RESPONSE_TOO_LARGE,
             Self::ResponseMalformed { .. } => r::RESPONSE_MALFORMED,
@@ -485,6 +492,7 @@ impl OAuthError {
         match self {
             Self::ProviderUnreachable { endpoint }
             | Self::ProviderTimeout { endpoint }
+            | Self::ProviderUnavailable { endpoint }
             | Self::ProviderHttpStatus { endpoint, .. }
             | Self::ResponseTooLarge { endpoint, .. }
             | Self::ResponseMalformed { endpoint } => Some(*endpoint),
