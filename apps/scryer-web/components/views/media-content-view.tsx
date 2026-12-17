@@ -1820,7 +1820,6 @@ function TitleContextPanel({
           ) : null}
 
           <TitleFilesOnDiskRail
-            variant="workspace"
             action={
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                 <TitleManualImportButton
@@ -1923,12 +1922,9 @@ function TitleContextPanel({
           />
 
           <HorizontalRailScrollGroup>
-            <TitleCastStrip
-              credits={titleCastOriginalCredits(title.credits)}
-              variant="workspace"
-            />
+            <TitleCastStrip credits={titleCastOriginalCredits(title.credits)} />
 
-            <TitleDubCastStrip credits={title.credits} variant="workspace" />
+            <TitleDubCastStrip credits={title.credits} />
           </HorizontalRailScrollGroup>
 
           <TitleBlockedReleasesSection
