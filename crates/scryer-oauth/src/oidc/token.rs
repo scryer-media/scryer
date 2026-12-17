@@ -204,7 +204,13 @@ pub(crate) fn check_id_token(
     expected: &IdTokenExpectations<'_>,
     now: i64,
 ) -> Result<IdTokenClaims, OAuthError> {
-    if header.typ.as_deref().is_some_and(|typ| is_logout_type(typ)) {
+    // An ID token is untyped or a plain JWT; any other type is another
+    // kind of token.
+    if header
+        .typ
+        .as_deref()
+        .is_some_and(|typ| !typ.eq_ignore_ascii_case("JWT"))
+    {
         return Err(OAuthError::TokenTypeRejected);
     }
     let registered = check_registered(&claims, issuer, client_id, now)?;

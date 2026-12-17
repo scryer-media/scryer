@@ -349,6 +349,22 @@ async fn header_rules_typ_and_crit() {
         verify(&provider, &critical).await.unwrap_err(),
         OAuthError::TokenHeaderUnsupported
     );
+    for typ in ["at+jwt", "JOSE", "application/jwt", "secevent+jwt", ""] {
+        let typed = key.sign_with_header(
+            &json!({"alg": "ES256", "kid": "key-1", "typ": typ}),
+            &claims,
+        );
+        assert_eq!(
+            verify(&provider, &typed).await.unwrap_err(),
+            OAuthError::TokenTypeRejected,
+            "{typ}"
+        );
+    }
+    let lower = key.sign_with_header(
+        &json!({"alg": "ES256", "kid": "key-1", "typ": "jwt"}),
+        &claims,
+    );
+    verify(&provider, &lower).await.unwrap();
     let untyped = key.sign_with_header(&json!({"alg": "ES256", "kid": "key-1"}), &claims);
     verify(&provider, &untyped).await.unwrap();
 }
