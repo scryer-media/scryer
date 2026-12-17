@@ -544,7 +544,7 @@ function TitleArtworkTile({
       className={cn(
         "group relative flex min-w-0 flex-col overflow-hidden rounded-[10px] border bg-[var(--scry-inset)] text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--scry-card2)] disabled:cursor-not-allowed",
         state.selected
-          ? "border-[var(--scry-accent)] ring-2 ring-[var(--scry-accent)]"
+          ? "border-[var(--scry-accent)] after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[9px] after:shadow-[inset_0_0_0_2px_var(--scry-accent)] after:content-['']"
           : "border-[var(--scry-border2)]",
         state.selectable
           ? "cursor-pointer hover:border-[var(--scry-baccent)]"
