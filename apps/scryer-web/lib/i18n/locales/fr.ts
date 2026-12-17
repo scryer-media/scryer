@@ -15968,6 +15968,42 @@ const fr: LocaleDictionary = {
     "Le worker n'a pas pu exécuter le test : son ffmpeg ou son dossier de travail est inutilisable.",
   "transcoding.refusal.testTimedOut":
     "Le test ne s'est pas terminé dans le temps imparti.",
+  "transcoding.compare.action": "Comparer avec la source",
+  "transcoding.compare.title": "Comparer avec la source",
+  "transcoding.compare.description":
+    "La machine copie 30 secondes de la vidéo d'un fichier et encode cette copie avec ce profil tel qu'il est enregistré. Les deux sont lus ici ensemble.",
+  "transcoding.compare.caveat":
+    "Cela ne fonctionne qu'avec certains formats et n'est pas garanti avec tous.",
+  "transcoding.compare.titleField": "Titre",
+  "transcoding.compare.file": "Fichier",
+  "transcoding.compare.noFiles": "Ce titre n'a aucun fichier.",
+  "transcoding.compare.start": "Début",
+  "transcoding.compare.run": "Comparer",
+  "transcoding.compare.running": "Copie et encodage de l'extrait…",
+  "transcoding.compare.failed": "La comparaison n'a pas abouti.",
+  "transcoding.compare.source": "Source",
+  "transcoding.compare.encode": "Encodage",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Lire",
+  "transcoding.compare.pause": "Pause",
+  "transcoding.compare.position": "Position",
+  "transcoding.compare.sideBySide": "Côte à côte",
+  "transcoding.compare.dividerMode": "Séparateur",
+  "transcoding.compare.cannotPlay":
+    "Votre navigateur ne peut pas lire ce fichier.",
+  "transcoding.compare.loadFailed": "Ce fichier n'a pas pu être chargé.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Ce profil n'encode pas la vidéo, il n'y a donc rien à comparer.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Une comparaison ne peut pas afficher une vidéo source en {{codec}}.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Une comparaison ne peut pas afficher le Dolby Vision profil {{profile}}.",
+  "transcoding.refusal.testStartOutOfRange":
+    "Le début doit se situer dans le fichier, qui dure {{seconds}} secondes.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Cette machine n'a pas d'encodeur pour la vidéo de ce profil.",
+  "transcoding.refusal.testSourceChanged":
+    "Le fichier a changé pendant que la machine le lisait.",
   "transcoding.qualityProfile.help":
     "Convertit avec un profil de transcodage les fichiers obtenus par ce profil de qualité.",
   "transcoding.qualityProfile.noProfiles":

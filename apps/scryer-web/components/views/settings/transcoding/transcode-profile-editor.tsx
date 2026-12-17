@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { Columns2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { InfoHelp } from "@/components/common/info-help";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,7 @@ import {
   type TranscodeProfileDraft,
   type VideoDraft,
 } from "@/lib/utils/transcode-profile-form";
+import { TranscodeCompareDialog } from "./transcode-compare-dialog";
 import { TranscodeExpertCommand } from "./transcode-expert-command";
 import {
   SECTION_FOOTER_CLASS,
@@ -352,6 +354,7 @@ export function TranscodeProfileEditor({
   const expertAccess = transcodeExpertAccess(draft, canManageSystem);
   // An Expert profile the viewer may not edit: only its level can change.
   const disabled = editorDisabled || expertAccess.readOnly;
+  const [comparing, setComparing] = useState(false);
 
   return (
     <TranscodeSectionCard
@@ -625,6 +628,19 @@ export function TranscodeProfileEditor({
         ) : null}
       </div>
       <div className={cn(SECTION_FOOTER_CLASS, "flex justify-end gap-2")}>
+        {encode && draft.id && canManageSystem ? (
+          <Button
+            id={id("compare")}
+            type="button"
+            variant="outline"
+            className="mr-auto"
+            disabled={saving}
+            onClick={() => setComparing(true)}
+          >
+            <Columns2 className="h-4 w-4" />
+            {t("transcoding.compare.action")}
+          </Button>
+        ) : null}
         <Button
           id={id("cancel")}
           type="button"
@@ -643,6 +659,13 @@ export function TranscodeProfileEditor({
           {t("label.save")}
         </Button>
       </div>
+      {comparing && draft.id ? (
+        <TranscodeCompareDialog
+          id={id("compare-dialog")}
+          profileId={draft.id}
+          onOpenChange={setComparing}
+        />
+      ) : null}
     </TranscodeSectionCard>
   );
 }

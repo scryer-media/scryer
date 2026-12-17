@@ -93,6 +93,21 @@ export type TranscodeArgumentsTest = {
   accepted: string | null;
 };
 
+export type TranscodeComparisonState = "RUNNING" | "READY" | "FAILED";
+
+/** A comparison of a profile's encode with a stretch of its source. */
+export type TranscodeComparison = {
+  id: string;
+  state: TranscodeComparisonState;
+  startSeconds: number;
+  lengthSeconds: number;
+  sourceBytes: number | null;
+  encodeBytes: number | null;
+  /** Why it failed: a `TRANSCODE_TEST_*` reason or the machine's code. */
+  reason: string | null;
+  errorOutput: string | null;
+};
+
 /** A quality profile's choice of transcode profile. */
 export type QualityProfileTranscoding = {
   qualityProfileId: string;
@@ -460,6 +475,36 @@ export const testTranscodeArgumentsMutation = `mutation TestTranscodeArguments($
     reason
     argument
     accepted
+  }
+}`;
+
+const TRANSCODE_COMPARISON_FIELDS = `
+    id
+    state
+    startSeconds
+    lengthSeconds
+    sourceBytes
+    encodeBytes
+    reason
+    errorOutput`;
+
+/** The viewer's comparison, if they have one. */
+export const transcodeComparisonQuery = `query TranscodeComparison {
+  transcodeComparison {${TRANSCODE_COMPARISON_FIELDS}
+  }
+}`;
+
+/** Compare a saved profile's encode with 30 seconds of a library file. */
+export const startTranscodeComparisonMutation = `mutation StartTranscodeComparison($input: TranscodeComparisonInput!) {
+  startTranscodeComparison(input: $input) {${TRANSCODE_COMPARISON_FIELDS}
+  }
+}`;
+
+/** A title's files, as the comparison's file choice shows them. */
+export const transcodeComparisonFilesQuery = `query TranscodeComparisonFiles($id: ID!) {
+  title(id: $id) {
+    id
+    mediaFiles { id filePath durationSeconds }
   }
 }`;
 

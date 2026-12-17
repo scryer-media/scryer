@@ -15439,6 +15439,42 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.testMachineUnable":
     "Worker nemohl test spustit: jeho ffmpeg nebo pracovní složka nejsou použitelné.",
   "transcoding.refusal.testTimedOut": "Test neskončil v časovém limitu.",
+  "transcoding.compare.action": "Porovnat se zdrojem",
+  "transcoding.compare.title": "Porovnání se zdrojem",
+  "transcoding.compare.description":
+    "Stroj zkopíruje 30 sekund videa ze souboru a tuto kopii zakóduje tímto profilem v uloženém stavu. Obojí se zde přehraje současně.",
+  "transcoding.compare.caveat":
+    "Funguje to jen s některými formáty a není zaručeno, že bude fungovat se všemi.",
+  "transcoding.compare.titleField": "Titul",
+  "transcoding.compare.file": "Soubor",
+  "transcoding.compare.noFiles": "Tento titul nemá žádné soubory.",
+  "transcoding.compare.start": "Začátek",
+  "transcoding.compare.run": "Porovnat",
+  "transcoding.compare.running": "Kopíruje a kóduje se úsek…",
+  "transcoding.compare.failed": "Porovnání nebylo dokončeno.",
+  "transcoding.compare.source": "Zdroj",
+  "transcoding.compare.encode": "Kódování",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Přehrát",
+  "transcoding.compare.pause": "Pozastavit",
+  "transcoding.compare.position": "Pozice",
+  "transcoding.compare.sideBySide": "Vedle sebe",
+  "transcoding.compare.dividerMode": "Dělicí čára",
+  "transcoding.compare.cannotPlay":
+    "Váš prohlížeč tento soubor nedokáže přehrát.",
+  "transcoding.compare.loadFailed": "Tento soubor se nepodařilo načíst.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Tento profil nekóduje video, takže není co porovnávat.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Porovnání nedokáže zobrazit zdrojové video ve formátu {{codec}}.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Porovnání nedokáže zobrazit Dolby Vision profilu {{profile}}.",
+  "transcoding.refusal.testStartOutOfRange":
+    "Začátek musí ležet uvnitř souboru, který trvá {{seconds}} s.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Tento stroj nemá kodér pro video tohoto profilu.",
+  "transcoding.refusal.testSourceChanged":
+    "Soubor se změnil, zatímco ho stroj četl.",
   "transcoding.qualityProfile.help":
     "Převádět soubory získané tímto profilem kvality pomocí profilu překódování.",
   "transcoding.qualityProfile.noProfiles":

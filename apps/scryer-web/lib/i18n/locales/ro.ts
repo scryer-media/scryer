@@ -15948,6 +15948,41 @@ const ro: LocaleDictionary = {
     "Lucrătorul nu a putut rula testul: ffmpeg-ul sau folderul său de lucru nu poate fi folosit.",
   "transcoding.refusal.testTimedOut":
     "Testul nu s-a terminat în limita de timp.",
+  "transcoding.compare.action": "Compară cu sursa",
+  "transcoding.compare.title": "Comparare cu sursa",
+  "transcoding.compare.description":
+    "Mașina copiază 30 de secunde din videoclipul unui fișier și codifică acea copie cu acest profil așa cum este salvat. Ambele sunt redate aici împreună.",
+  "transcoding.compare.caveat":
+    "Funcționează doar cu unele formate și nu este garantat că funcționează cu toate.",
+  "transcoding.compare.titleField": "Titlu",
+  "transcoding.compare.file": "Fișier",
+  "transcoding.compare.noFiles": "Acest titlu nu are fișiere.",
+  "transcoding.compare.start": "Început",
+  "transcoding.compare.run": "Compară",
+  "transcoding.compare.running": "Se copiază și se codifică fragmentul…",
+  "transcoding.compare.failed": "Compararea nu s-a încheiat.",
+  "transcoding.compare.source": "Sursă",
+  "transcoding.compare.encode": "Codificare",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Redă",
+  "transcoding.compare.pause": "Pauză",
+  "transcoding.compare.position": "Poziție",
+  "transcoding.compare.sideBySide": "Alăturate",
+  "transcoding.compare.dividerMode": "Separator",
+  "transcoding.compare.cannotPlay": "Browserul tău nu poate reda acest fișier.",
+  "transcoding.compare.loadFailed": "Acest fișier nu a putut fi încărcat.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Acest profil nu codifică videoclipul, deci nu este nimic de comparat.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "O comparare nu poate afișa video sursă în {{codec}}.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "O comparare nu poate afișa Dolby Vision profil {{profile}}.",
+  "transcoding.refusal.testStartOutOfRange":
+    "Începutul trebuie să fie în interiorul fișierului, care durează {{seconds}} secunde.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Acea mașină nu are un encoder pentru videoclipul acestui profil.",
+  "transcoding.refusal.testSourceChanged":
+    "Fișierul s-a schimbat în timp ce mașina îl citea.",
   "transcoding.qualityProfile.help":
     "Convertiți cu un profil de transcodare fișierele aduse de acest profil de calitate.",
   "transcoding.qualityProfile.noProfiles":

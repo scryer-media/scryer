@@ -15767,6 +15767,42 @@ const pl: LocaleDictionary = {
   "transcoding.refusal.testMachineUnable":
     "Proces roboczy nie mógł uruchomić testu: jego ffmpeg lub folder roboczy nie nadaje się do użycia.",
   "transcoding.refusal.testTimedOut": "Test nie zakończył się w limicie czasu.",
+  "transcoding.compare.action": "Porównaj ze źródłem",
+  "transcoding.compare.title": "Porównanie ze źródłem",
+  "transcoding.compare.description":
+    "Maszyna kopiuje 30 sekund wideo z pliku i koduje tę kopię tym profilem w zapisanej postaci. Oba odtwarzają się tutaj jednocześnie.",
+  "transcoding.compare.caveat":
+    "Działa to tylko z niektórymi formatami i nie ma gwarancji, że zadziała ze wszystkimi.",
+  "transcoding.compare.titleField": "Tytuł",
+  "transcoding.compare.file": "Plik",
+  "transcoding.compare.noFiles": "Ten tytuł nie ma plików.",
+  "transcoding.compare.start": "Początek",
+  "transcoding.compare.run": "Porównaj",
+  "transcoding.compare.running": "Kopiowanie i kodowanie fragmentu…",
+  "transcoding.compare.failed": "Porównanie nie zostało ukończone.",
+  "transcoding.compare.source": "Źródło",
+  "transcoding.compare.encode": "Kodowanie",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Odtwórz",
+  "transcoding.compare.pause": "Wstrzymaj",
+  "transcoding.compare.position": "Pozycja",
+  "transcoding.compare.sideBySide": "Obok siebie",
+  "transcoding.compare.dividerMode": "Linia podziału",
+  "transcoding.compare.cannotPlay":
+    "Twoja przeglądarka nie może odtworzyć tego pliku.",
+  "transcoding.compare.loadFailed": "Nie udało się wczytać tego pliku.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Ten profil nie koduje wideo, więc nie ma czego porównywać.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Porównanie nie może pokazać wideo źródłowego w {{codec}}.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Porównanie nie może pokazać Dolby Vision w profilu {{profile}}.",
+  "transcoding.refusal.testStartOutOfRange":
+    "Początek musi leżeć wewnątrz pliku, który trwa {{seconds}} s.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Ta maszyna nie ma kodera dla wideo tego profilu.",
+  "transcoding.refusal.testSourceChanged":
+    "Plik zmienił się, gdy maszyna go odczytywała.",
   "transcoding.qualityProfile.help":
     "Konwertuj pliki pozyskane przez ten profil jakości za pomocą profilu transkodowania.",
   "transcoding.qualityProfile.noProfiles":

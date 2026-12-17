@@ -797,6 +797,92 @@ impl TranscodeProfileQueries {
             .map(Into::into)
             .collect())
     }
+
+    /// The viewer's comparison of a profile's encode with its source, if
+    /// they have one. Its two files are served at
+    /// `/api/transcode-comparisons/{id}/source` and `.../encode` once it is
+    /// `READY`.
+    async fn transcode_comparison(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<TranscodeComparisonPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.transcode_comparison(&actor)
+            .await
+            .map(|comparison| comparison.map(Into::into))
+            .map_err(to_gql_error)
+    }
+}
+
+/// Where a comparison of a profile's encode with its source stands.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+pub enum TranscodeComparisonState {
+    /// The machine copies and encodes the stretch.
+    Running,
+    /// Both files can be fetched.
+    Ready,
+    /// It ended without both files; `reason` says why.
+    Failed,
+}
+
+/// A comparison of a profile's encode with its source: a stretch of a
+/// file's video copied as it is, and that copy encoded with the profile.
+#[derive(SimpleObject)]
+pub struct TranscodeComparisonPayload {
+    /// Names the comparison in its files' paths.
+    id: ID,
+    /// Where it stands.
+    state: TranscodeComparisonState,
+    /// Where the stretch was asked to start, in seconds. The copy starts on
+    /// the key frame at or before it.
+    start_seconds: f64,
+    /// How long the stretch is, in seconds.
+    length_seconds: f64,
+    /// The copied stretch's size, once it arrived.
+    source_bytes: Option<Long>,
+    /// The encode's size, once it arrived.
+    encode_bytes: Option<Long>,
+    /// Why a comparison failed: a `TRANSCODE_TEST_*` reason, the machine's
+    /// guard code for a pass it refused, or its pass end code.
+    reason: Option<String>,
+    /// What the machine said of a failure, for people.
+    error_output: Option<String>,
+}
+
+impl From<transcoding::compare::TranscodeComparison> for TranscodeComparisonPayload {
+    fn from(value: transcoding::compare::TranscodeComparison) -> Self {
+        use transcoding::compare::ComparisonState;
+        let bytes =
+            |bytes: Option<u64>| bytes.map(|bytes| Long(i64::try_from(bytes).unwrap_or(i64::MAX)));
+        Self {
+            id: ID(value.id),
+            state: match value.state {
+                ComparisonState::Running => TranscodeComparisonState::Running,
+                ComparisonState::Ready => TranscodeComparisonState::Ready,
+                ComparisonState::Failed => TranscodeComparisonState::Failed,
+            },
+            start_seconds: value.start_seconds,
+            length_seconds: value.length_seconds,
+            source_bytes: bytes(value.source_bytes),
+            encode_bytes: bytes(value.encode_bytes),
+            reason: value.reason,
+            error_output: value.error_output,
+        }
+    }
+}
+
+/// What to compare: a library file, a profile, and where to start.
+#[derive(InputObject)]
+pub struct TranscodeComparisonInput {
+    /// The library file whose video is compared.
+    media_file_id: ID,
+    /// The profile whose encode is compared.
+    profile_id: ID,
+    /// Where the stretch starts, in seconds from the file's start.
+    start_seconds: f64,
+    /// Where the copy and the encode run.
+    machine: TranscodeTestMachineInput,
 }
 
 /// The kind of machine a test of Expert arguments runs on.
@@ -945,6 +1031,34 @@ impl TranscodeProfileMutations {
             .await
             .map(Into::into)
             .map_err(to_gql_error)
+    }
+
+    /// Compare a profile's encode with its source: the machine copies 30
+    /// seconds of the file's video from the key frame at or before the
+    /// start, and encodes that copy with the profile as a job would. Replaces
+    /// the viewer's last comparison. Returns once the machine has it; read
+    /// its end with `transcodeComparison`. A comparison the machine cannot
+    /// take now, or a file or profile it cannot show, is refused with a
+    /// `TRANSCODE_TEST_*` reason.
+    async fn start_transcode_comparison(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "What to compare.")] input: TranscodeComparisonInput,
+    ) -> GqlResult<TranscodeComparisonPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.start_transcode_comparison(
+            &actor,
+            transcoding::compare::ComparisonRequest {
+                media_file_id: input.media_file_id.0,
+                profile_id: input.profile_id.0,
+                start_seconds: input.start_seconds,
+                machine: input.machine.into(),
+            },
+        )
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
     }
 
     /// Delete a transcode profile no quality profile names.

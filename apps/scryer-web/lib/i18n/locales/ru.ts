@@ -15800,6 +15800,42 @@ const ru: LocaleDictionary = {
     "Обработчик не смог выполнить проверку: его ffmpeg или рабочая папка непригодны.",
   "transcoding.refusal.testTimedOut":
     "Проверка не завершилась за отведённое время.",
+  "transcoding.compare.action": "Сравнить с исходником",
+  "transcoding.compare.title": "Сравнение с исходником",
+  "transcoding.compare.description":
+    "Машина копирует 30 секунд видео из файла и кодирует эту копию этим профилем в сохранённом виде. Оба воспроизводятся здесь одновременно.",
+  "transcoding.compare.caveat":
+    "Это работает только с некоторыми форматами и не гарантированно работает со всеми.",
+  "transcoding.compare.titleField": "Тайтл",
+  "transcoding.compare.file": "Файл",
+  "transcoding.compare.noFiles": "У этого тайтла нет файлов.",
+  "transcoding.compare.start": "Начало",
+  "transcoding.compare.run": "Сравнить",
+  "transcoding.compare.running": "Фрагмент копируется и кодируется…",
+  "transcoding.compare.failed": "Сравнение не завершилось.",
+  "transcoding.compare.source": "Исходник",
+  "transcoding.compare.encode": "Кодирование",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Воспроизвести",
+  "transcoding.compare.pause": "Пауза",
+  "transcoding.compare.position": "Позиция",
+  "transcoding.compare.sideBySide": "Рядом",
+  "transcoding.compare.dividerMode": "Разделитель",
+  "transcoding.compare.cannotPlay":
+    "Ваш браузер не может воспроизвести этот файл.",
+  "transcoding.compare.loadFailed": "Не удалось загрузить этот файл.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Этот профиль не кодирует видео, поэтому сравнивать нечего.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Сравнение не может показать исходное видео в {{codec}}.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Сравнение не может показать Dolby Vision профиля {{profile}}.",
+  "transcoding.refusal.testStartOutOfRange":
+    "Начало должно быть внутри файла, длительность которого {{seconds}} с.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "У этой машины нет кодировщика для видео этого профиля.",
+  "transcoding.refusal.testSourceChanged":
+    "Файл изменился, пока машина его читала.",
   "transcoding.qualityProfile.help":
     "Преобразовывать файлы, полученные по этому профилю качества, с помощью профиля перекодирования.",
   "transcoding.qualityProfile.noProfiles":

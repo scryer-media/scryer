@@ -2836,6 +2836,189 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
     dispatcher.await.expect("the dispatcher stops");
 }
 
+/// A comparison runs on Scryer's own worker: the worker copies the stretch
+/// and encodes the copy, both reach Scryer's scratch under the names Scryer
+/// builds, and the user's next comparison replaces it and its files.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() {
+    use scryer_application::transcode_profiles::arguments_test::{TestMachine, refusal};
+    use scryer_application::transcoding::compare::{
+        CompareHalf, ComparisonRequest, ComparisonState,
+    };
+    use scryer_application::transcoding::local_ffmpeg::ManagedFfmpeg;
+
+    let ctx = TestContext::new().await;
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![
+            scryer_infrastructure_sql::types::SettingDefinitionSeed {
+                category: "transcoding".into(),
+                scope: "system".into(),
+                key_name: scryer_application::transcoding::local_ffmpeg::LOCAL_FFMPEG_ENABLED_KEY
+                    .into(),
+                data_type: "boolean".into(),
+                default_value_json: "false".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+        ])
+        .await
+        .expect("the switch is defined");
+    let admin = ctx.app.find_or_create_default_user().await.expect("admin");
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let address = listener.local_addr().expect("address");
+    tokio::spawn(
+        ctx.transcode_link
+            .start_on(
+                ctx.app.clone(),
+                listener,
+                address.to_string(),
+                ServeLimits::default(),
+            )
+            .await
+            .expect("the link listens"),
+    );
+    let stop = CancellationToken::new();
+    let dispatcher = {
+        let app = ctx.app.clone();
+        let stop = stop.clone();
+        tokio::spawn(async move { app.run_transcode_dispatcher(stop).await })
+    };
+    // The stand-in lists the mp4 muxer, and writes a comparison's commands
+    // (each writes MP4) into the file each names last.
+    let tools = tempfile::tempdir().expect("tools folder");
+    let (_, ffmpeg, _, _) = ssh_host_files(tools.path());
+    let body = std::fs::read_to_string(&ffmpeg)
+        .expect("stand-in")
+        .replace(
+            "case \"$*\" in\n",
+            "case \"$*\" in\n*\"-f mp4 \"*)\n  for last; do :; done\n  printf '%s\\n' \"$@\" > \"$last\"\n  exit 0 ;;\n",
+        )
+        .replace(
+            "  E  matroska        Matroska\\n",
+            "  E  matroska        Matroska\\n  E  mp4             MP4\\n",
+        );
+    std::fs::write(&ffmpeg, body).expect("stand-in written");
+    ctx.managed_ffmpeg.set_active_ffmpeg(Some(ffmpeg.clone()));
+    ctx.app
+        .set_transcode_local_ffmpeg_enabled(&admin, true)
+        .await
+        .expect("switched on");
+    wait_for_local_ffmpeg(&ctx, &admin, "8.1.1").await;
+
+    let library = tempfile::tempdir().expect("library folder");
+    let profile = seed_profile(&ctx, &admin).await;
+    let source = source_bytes(2 * UNIT as usize + 1000, 23);
+    let file = seed_source(&ctx, library.path(), "Compare", &source).await;
+    let request = ComparisonRequest {
+        media_file_id: file.clone(),
+        profile_id: profile.clone(),
+        start_seconds: 12.5,
+        machine: TestMachine::ScryerFfmpeg,
+    };
+
+    let first = ctx
+        .app
+        .start_transcode_comparison(&admin, request.clone())
+        .await
+        .expect("the comparison starts");
+    assert_eq!(first.state, ComparisonState::Running);
+    let ended = |id: String| {
+        let ctx = &ctx;
+        let admin = &admin;
+        async move {
+            wait_until("the comparison to end", || async {
+                ctx.app
+                    .transcode_comparison(admin)
+                    .await
+                    .expect("read")
+                    .is_some_and(|c| c.id == id && c.state != ComparisonState::Running)
+            })
+            .await;
+            ctx.app
+                .transcode_comparison(admin)
+                .await
+                .expect("read")
+                .expect("kept")
+        }
+    };
+    let done = ended(first.id.clone()).await;
+    assert_eq!(done.state, ComparisonState::Ready, "{done:?}");
+    assert_eq!(done.length_seconds, 30.0);
+    let mut halves = Vec::new();
+    for half in [CompareHalf::Source, CompareHalf::Encode] {
+        let (path, size) = ctx
+            .app
+            .transcode_comparison_file(&admin, &first.id, half)
+            .await
+            .expect("read")
+            .expect("served once ready");
+        assert_eq!(path, scratch(&ctx).join(&first.id).join(half.file_name()));
+        let written = std::fs::read_to_string(&path).expect("the half arrived");
+        assert_eq!(written.len() as u64, size);
+        halves.push(written);
+    }
+    // The copy starts at the asked second and copies the video as it is.
+    let copy: Vec<&str> = halves[0].lines().collect();
+    assert!(copy.windows(2).any(|w| w == ["-ss", "12.50"]), "{copy:?}");
+    assert!(copy.windows(2).any(|w| w == ["-c:v", "copy"]), "{copy:?}");
+    // The encode is the profile's.
+    assert!(
+        halves[1].lines().any(|line| line == "libsvtav1"),
+        "{}",
+        halves[1]
+    );
+
+    // The next comparison replaces it, and its files go.
+    let second = ctx
+        .app
+        .start_transcode_comparison(&admin, request.clone())
+        .await
+        .expect("the next comparison starts");
+    assert!(
+        !scratch(&ctx).join(&first.id).exists(),
+        "the last one's files go"
+    );
+    assert!(
+        ctx.app
+            .transcode_comparison_file(&admin, &first.id, CompareHalf::Source)
+            .await
+            .expect("read")
+            .is_none()
+    );
+    assert_eq!(ended(second.id.clone()).await.state, ComparisonState::Ready);
+
+    // A start past the source's end is refused before any machine is asked.
+    let refused = ctx
+        .app
+        .start_transcode_comparison(
+            &admin,
+            ComparisonRequest {
+                start_seconds: -1.0,
+                ..request
+            },
+        )
+        .await
+        .expect_err("refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(refusal::START_OUT_OF_RANGE)
+    );
+    assert_eq!(
+        ctx.app
+            .transcode_comparison(&admin)
+            .await
+            .expect("read")
+            .map(|c| c.id),
+        Some(second.id),
+        "a refused comparison replaces nothing"
+    );
+
+    ctx.app.stop_transcoding_for_shutdown().await;
+    stop.cancel();
+    dispatcher.await.expect("the dispatcher stops");
+}
+
 /// Wait until Scryer's own worker is connected and takes jobs with an
 /// ffmpeg whose version names `version`.
 async fn wait_for_local_ffmpeg(ctx: &TestContext, admin: &scryer_domain::User, version: &str) {

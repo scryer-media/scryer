@@ -25215,6 +25215,21 @@ type MutationRoot {
 		machine: TranscodeTestMachineInput!
 	): TranscodeArgumentsTestPayload!
 	"""
+	Compare a profile's encode with its source: the machine copies 30
+	seconds of the file's video from the key frame at or before the
+	start, and encodes that copy with the profile as a job would. Replaces
+	the viewer's last comparison. Returns once the machine has it; read
+	its end with `transcodeComparison`. A comparison the machine cannot
+	take now, or a file or profile it cannot show, is refused with a
+	`TRANSCODE_TEST_*` reason.
+	"""
+	startTranscodeComparison(
+		"""
+		What to compare.
+		"""
+		input: TranscodeComparisonInput!
+	): TranscodeComparisonPayload!
+	"""
 	Delete a transcode profile no quality profile names.
 	"""
 	deleteTranscodeProfile(
@@ -30979,6 +30994,13 @@ type QueryRoot {
 	Each quality profile's choice of transcode profile.
 	"""
 	qualityProfileTranscodings: [QualityProfileTranscodingPayload!]!
+	"""
+	The viewer's comparison of a profile's encode with its source, if
+	they have one. Its two files are served at
+	`/api/transcode-comparisons/{id}/source` and `.../encode` once it is
+	`READY`.
+	"""
+	transcodeComparison: TranscodeComparisonPayload
 	"""
 	Every registered transcode worker and the newest release, as last looked up.
 	"""
@@ -41128,6 +41150,87 @@ type TranscodeCommandSegment {
 	The command's own text, which the profile's arguments cannot change.
 	"""
 	fixed: Boolean!
+}
+
+"""
+What to compare: a library file, a profile, and where to start.
+"""
+input TranscodeComparisonInput {
+	"""
+	The library file whose video is compared.
+	"""
+	mediaFileId: ID!
+	"""
+	The profile whose encode is compared.
+	"""
+	profileId: ID!
+	"""
+	Where the stretch starts, in seconds from the file's start.
+	"""
+	startSeconds: Float!
+	"""
+	Where the copy and the encode run.
+	"""
+	machine: TranscodeTestMachineInput!
+}
+
+"""
+A comparison of a profile's encode with its source: a stretch of a
+file's video copied as it is, and that copy encoded with the profile.
+"""
+type TranscodeComparisonPayload {
+	"""
+	Names the comparison in its files' paths.
+	"""
+	id: ID!
+	"""
+	Where it stands.
+	"""
+	state: TranscodeComparisonState!
+	"""
+	Where the stretch was asked to start, in seconds. The copy starts on
+	the key frame at or before it.
+	"""
+	startSeconds: Float!
+	"""
+	How long the stretch is, in seconds.
+	"""
+	lengthSeconds: Float!
+	"""
+	The copied stretch's size, once it arrived.
+	"""
+	sourceBytes: Long
+	"""
+	The encode's size, once it arrived.
+	"""
+	encodeBytes: Long
+	"""
+	Why a comparison failed: a `TRANSCODE_TEST_*` reason, the machine's
+	guard code for a pass it refused, or its pass end code.
+	"""
+	reason: String
+	"""
+	What the machine said of a failure, for people.
+	"""
+	errorOutput: String
+}
+
+"""
+Where a comparison of a profile's encode with its source stands.
+"""
+enum TranscodeComparisonState {
+	"""
+	The machine copies and encodes the stretch.
+	"""
+	RUNNING
+	"""
+	Both files can be fetched.
+	"""
+	READY
+	"""
+	It ended without both files; `reason` says why.
+	"""
+	FAILED
 }
 
 """

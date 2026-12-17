@@ -15389,6 +15389,40 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.testMachineUnable":
     "Çalışan testi çalıştıramadı: ffmpeg'i veya çalışma klasörü kullanılamıyor.",
   "transcoding.refusal.testTimedOut": "Test süre sınırı içinde bitmedi.",
+  "transcoding.compare.action": "Kaynakla karşılaştır",
+  "transcoding.compare.title": "Kaynakla karşılaştırma",
+  "transcoding.compare.description":
+    "Makine bir dosyanın videosundan 30 saniye kopyalar ve bu kopyayı bu profilin kayıtlı hâliyle kodlar. İkisi de burada birlikte oynatılır.",
+  "transcoding.compare.caveat":
+    "Bu yalnızca bazı biçimlerle çalışır ve hepsiyle çalışacağı garanti edilmez.",
+  "transcoding.compare.titleField": "Başlık",
+  "transcoding.compare.file": "Dosya",
+  "transcoding.compare.noFiles": "Bu başlığın dosyası yok.",
+  "transcoding.compare.start": "Başlangıç",
+  "transcoding.compare.run": "Karşılaştır",
+  "transcoding.compare.running": "Bölüm kopyalanıyor ve kodlanıyor…",
+  "transcoding.compare.failed": "Karşılaştırma tamamlanmadı.",
+  "transcoding.compare.source": "Kaynak",
+  "transcoding.compare.encode": "Kodlama",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Oynat",
+  "transcoding.compare.pause": "Duraklat",
+  "transcoding.compare.position": "Konum",
+  "transcoding.compare.sideBySide": "Yan yana",
+  "transcoding.compare.dividerMode": "Ayırıcı",
+  "transcoding.compare.cannotPlay": "Tarayıcınız bu dosyayı oynatamıyor.",
+  "transcoding.compare.loadFailed": "Bu dosya yüklenemedi.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Bu profil videoyu kodlamıyor, bu yüzden karşılaştırılacak bir şey yok.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Karşılaştırma {{codec}} biçimindeki kaynak videoyu gösteremez.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Karşılaştırma Dolby Vision profil {{profile}} gösteremez.",
+  "transcoding.refusal.testStartOutOfRange":
+    "Başlangıç, {{seconds}} saniye süren dosyanın içinde olmalıdır.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Bu makinede bu profilin videosu için kodlayıcı yok.",
+  "transcoding.refusal.testSourceChanged": "Makine okurken dosya değişti.",
   "transcoding.qualityProfile.help":
     "Bu kalite profilinin getirdiği dosyaları bir dönüştürme profiliyle dönüştürün.",
   "transcoding.qualityProfile.noProfiles":

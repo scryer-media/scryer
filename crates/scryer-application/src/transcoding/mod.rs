@@ -2,6 +2,7 @@
 //! allowed to run in, the remote workers, and the transcode jobs.
 
 pub mod availability;
+pub mod compare;
 pub mod content;
 pub mod driven;
 pub mod jobs;

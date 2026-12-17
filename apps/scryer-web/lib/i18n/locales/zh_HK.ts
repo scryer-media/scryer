@@ -14072,6 +14072,39 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.testMachineUnable":
     "工作節點無法執行測試：其 ffmpeg 或暫存資料夾無法使用。",
   "transcoding.refusal.testTimedOut": "測試未在時限內完成。",
+  "transcoding.compare.action": "與來源檔案比較",
+  "transcoding.compare.title": "與來源檔案比較",
+  "transcoding.compare.description":
+    "機器會複製檔案影片中的 30 秒，並以此設定檔（按已儲存的設定）編碼該副本。兩者會在此同時播放。",
+  "transcoding.compare.caveat": "這只適用於部分格式，不保證適用於所有格式。",
+  "transcoding.compare.titleField": "作品",
+  "transcoding.compare.file": "檔案",
+  "transcoding.compare.noFiles": "此作品沒有檔案。",
+  "transcoding.compare.start": "開始位置",
+  "transcoding.compare.run": "比較",
+  "transcoding.compare.running": "正在複製及編碼該片段…",
+  "transcoding.compare.failed": "比較未完成。",
+  "transcoding.compare.source": "來源檔案",
+  "transcoding.compare.encode": "編碼結果",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "播放",
+  "transcoding.compare.pause": "暫停",
+  "transcoding.compare.position": "播放位置",
+  "transcoding.compare.sideBySide": "並排",
+  "transcoding.compare.dividerMode": "分隔線",
+  "transcoding.compare.cannotPlay": "你的瀏覽器無法播放此檔案。",
+  "transcoding.compare.loadFailed": "無法載入此檔案。",
+  "transcoding.refusal.testNoVideoEncode":
+    "此設定檔不會編碼影片，因此沒有可比較的內容。",
+  "transcoding.refusal.testSourceNotPlayable":
+    "比較無法顯示 {{codec}} 格式的來源影片。",
+  "transcoding.refusal.testSourceDolbyVision":
+    "比較無法顯示 Dolby Vision 設定 {{profile}}。",
+  "transcoding.refusal.testStartOutOfRange":
+    "開始位置必須在檔案範圍內，此檔案長 {{seconds}} 秒。",
+  "transcoding.refusal.testMachineCannotEncode":
+    "該機器沒有適用於此設定檔影片的編碼器。",
+  "transcoding.refusal.testSourceChanged": "機器讀取檔案期間，檔案出現了變更。",
   "transcoding.qualityProfile.help": "用轉碼配置轉換此質素配置取得的檔案。",
   "transcoding.qualityProfile.noProfiles":
     "還沒有轉碼配置。請在「自動化」的「轉碼」中建立。",

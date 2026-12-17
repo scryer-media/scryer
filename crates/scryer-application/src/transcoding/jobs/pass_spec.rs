@@ -405,12 +405,12 @@ fn x265_speed(value: X265Preset) -> command::X265Speed {
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
     use super::super::plan::{PassVideo, PlannedColour, PlannedHdr, PlannedRateCap};
 
     use super::*;
 
-    pub(in crate::transcoding::jobs) fn pass(encoder: PlannedEncoder) -> TranscodePass {
+    pub(crate) fn pass(encoder: PlannedEncoder) -> TranscodePass {
         TranscodePass {
             resume: None,
             opus: Default::default(),

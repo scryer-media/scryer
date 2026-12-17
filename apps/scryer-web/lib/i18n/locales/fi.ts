@@ -15594,6 +15594,42 @@ const fi: LocaleDictionary = {
     "Työntekijä ei voinut ajaa testiä: sen ffmpeg tai työkansio ei ole käytettävissä.",
   "transcoding.refusal.testTimedOut":
     "Testi ei valmistunut aikarajansa sisällä.",
+  "transcoding.compare.action": "Vertaa lähteeseen",
+  "transcoding.compare.title": "Vertaa lähteeseen",
+  "transcoding.compare.description":
+    "Kone kopioi 30 sekuntia tiedoston videosta ja koodaa kopion tällä profiililla sellaisena kuin se on tallennettu. Molemmat toistetaan täällä yhdessä.",
+  "transcoding.compare.caveat":
+    "Tämä toimii vain joillakin formaateilla, eikä sen toimivuutta kaikilla taata.",
+  "transcoding.compare.titleField": "Nimike",
+  "transcoding.compare.file": "Tiedosto",
+  "transcoding.compare.noFiles": "Tällä nimikkeellä ei ole tiedostoja.",
+  "transcoding.compare.start": "Alku",
+  "transcoding.compare.run": "Vertaa",
+  "transcoding.compare.running": "Pätkää kopioidaan ja koodataan…",
+  "transcoding.compare.failed": "Vertailu ei valmistunut.",
+  "transcoding.compare.source": "Lähde",
+  "transcoding.compare.encode": "Koodaus",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Toista",
+  "transcoding.compare.pause": "Tauko",
+  "transcoding.compare.position": "Sijainti",
+  "transcoding.compare.sideBySide": "Rinnakkain",
+  "transcoding.compare.dividerMode": "Jakoviiva",
+  "transcoding.compare.cannotPlay":
+    "Selaimesi ei pysty toistamaan tätä tiedostoa.",
+  "transcoding.compare.loadFailed": "Tiedostoa ei voitu ladata.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Tämä profiili ei koodaa videota, joten vertailtavaa ei ole.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Vertailu ei pysty näyttämään lähdevideota muodossa {{codec}}.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Vertailu ei pysty näyttämään Dolby Vision -profiilia {{profile}}.",
+  "transcoding.refusal.testStartOutOfRange":
+    "Alun on oltava tiedoston sisällä; tiedoston kesto on {{seconds}} sekuntia.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Tällä koneella ei ole kooderia tämän profiilin videolle.",
+  "transcoding.refusal.testSourceChanged":
+    "Tiedosto muuttui, kun kone luki sitä.",
   "transcoding.qualityProfile.help":
     "Muunna tämän laatuprofiilin tuomat tiedostot transkoodausprofiililla.",
   "transcoding.qualityProfile.noProfiles":

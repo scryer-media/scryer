@@ -15846,6 +15846,42 @@ const it: LocaleDictionary = {
     "Il worker non ha potuto eseguire il test: il suo ffmpeg o la sua cartella di lavoro non sono utilizzabili.",
   "transcoding.refusal.testTimedOut":
     "Il test non è terminato entro il limite di tempo.",
+  "transcoding.compare.action": "Confronta con la sorgente",
+  "transcoding.compare.title": "Confronta con la sorgente",
+  "transcoding.compare.description":
+    "La macchina copia 30 secondi del video di un file e codifica quella copia con questo profilo così come è salvato. Entrambi vengono riprodotti qui insieme.",
+  "transcoding.compare.caveat":
+    "Funziona solo con alcuni formati e non è garantito che funzioni con tutti.",
+  "transcoding.compare.titleField": "Titolo",
+  "transcoding.compare.file": "File",
+  "transcoding.compare.noFiles": "Questo titolo non ha file.",
+  "transcoding.compare.start": "Inizio",
+  "transcoding.compare.run": "Confronta",
+  "transcoding.compare.running": "Copia e codifica del tratto in corso…",
+  "transcoding.compare.failed": "Il confronto non è terminato.",
+  "transcoding.compare.source": "Sorgente",
+  "transcoding.compare.encode": "Codifica",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Riproduci",
+  "transcoding.compare.pause": "Pausa",
+  "transcoding.compare.position": "Posizione",
+  "transcoding.compare.sideBySide": "Affiancati",
+  "transcoding.compare.dividerMode": "Divisore",
+  "transcoding.compare.cannotPlay":
+    "Il tuo browser non può riprodurre questo file.",
+  "transcoding.compare.loadFailed": "Impossibile caricare questo file.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Questo profilo non codifica il video, quindi non c'è nulla da confrontare.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Un confronto non può mostrare video sorgente in {{codec}}.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Un confronto non può mostrare Dolby Vision profilo {{profile}}.",
+  "transcoding.refusal.testStartOutOfRange":
+    "L'inizio deve cadere all'interno del file, che dura {{seconds}} secondi.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Quella macchina non ha un encoder per il video di questo profilo.",
+  "transcoding.refusal.testSourceChanged":
+    "Il file è cambiato mentre la macchina lo leggeva.",
   "transcoding.qualityProfile.help":
     "Converti con un profilo di transcodifica i file ottenuti da questo profilo qualità.",
   "transcoding.qualityProfile.noProfiles":
