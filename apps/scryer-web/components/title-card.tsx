@@ -270,7 +270,7 @@ function TitleCardImpl({
       ) : null}
 
       {/* Top-left: optional selection control, facet badge + optional monitored
-          indicator (always visible) */}
+          indicator */}
       <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex items-center gap-1.5">
         {selectionControl ? (
           <span
@@ -301,7 +301,15 @@ function TitleCardImpl({
           </span>
         ) : null}
         {monitored != null ? (
-          <span className="flex h-[25px] w-[25px] items-center justify-center rounded-[7px] border border-white/10 bg-[rgba(4,6,12,0.82)]">
+          <span
+            className={cn(
+              "flex h-[25px] w-[25px] items-center justify-center rounded-[7px] border border-white/10 bg-[rgba(4,6,12,0.82)]",
+              // A poster may carry its own overlay badges in this corner, so
+              // over art the state shows on hover and focus, like the title.
+              revealBaseTextOnHover &&
+                "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:opacity-100",
+            )}
+          >
             {monitored ? (
               <Eye className="h-3.5 w-3.5 text-[var(--scry-success-text-soft)]" />
             ) : (
