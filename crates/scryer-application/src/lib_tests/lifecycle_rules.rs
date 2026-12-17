@@ -2117,7 +2117,7 @@ async fn a_transcode_profile_is_used_by_the_rules_whose_revision_in_force_names_
     catalog_only.authorization.app =
         AppPermissionMask::from_permissions([AppPermission::ManageCatalogSettings]);
     let usage = app
-        .transcode_profile_usage(&catalog_only, &[archive.clone()])
+        .transcode_profile_usage(&catalog_only, std::slice::from_ref(&archive))
         .await
         .expect("usage");
     assert!(usage[&archive.id].rules.is_empty());

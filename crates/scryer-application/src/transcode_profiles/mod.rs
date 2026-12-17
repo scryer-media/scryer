@@ -1319,10 +1319,8 @@ impl AppUseCase {
         for entry in usage.values_mut() {
             entry
                 .quality_profiles
-                .sort_by(|left, right| left.name.to_lowercase().cmp(&right.name.to_lowercase()));
-            entry
-                .rules
-                .sort_by(|left, right| left.name.to_lowercase().cmp(&right.name.to_lowercase()));
+                .sort_by_key(|profile| profile.name.to_lowercase());
+            entry.rules.sort_by_key(|rule| rule.name.to_lowercase());
         }
         Ok(usage)
     }

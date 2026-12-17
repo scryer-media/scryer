@@ -1149,11 +1149,15 @@ mod tests {
     fn an_expert_output_must_be_av1_or_hevc_in_matroska() {
         use scryer_media_types::{AnalysisDetails, Codec, StreamDetail, StreamKind};
         let output = |container: &str, codec: Codec| {
-            let mut details = AnalysisDetails::default();
-            details.container_format = Some(container.into());
-            let mut stream = StreamDetail::default();
-            stream.kind = StreamKind::Video;
-            stream.codec = Some(codec);
+            let stream = StreamDetail {
+                kind: StreamKind::Video,
+                codec: Some(codec),
+                ..Default::default()
+            };
+            let mut details = AnalysisDetails {
+                container_format: Some(container.into()),
+                ..Default::default()
+            };
             details.streams.push(stream);
             details
         };

@@ -1431,10 +1431,9 @@ fn clear_ended_job_runs_blocking(dir: &Path) {
     let listed = disk.visit_blocking(dir, |entry| {
         if let Ok(entry) = entry
             && let Some(name) = entry.path().file_name().and_then(|name| name.to_str())
+            && is_run_piece_name(name)
         {
-            if is_run_piece_name(name) {
-                pieces.push(name.into());
-            }
+            pieces.push(name.into());
         }
         std::ops::ControlFlow::Continue(())
     });

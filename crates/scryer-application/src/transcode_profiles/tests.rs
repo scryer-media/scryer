@@ -252,7 +252,14 @@ fn expert_on_a_worker_takes_arguments_only() {
 #[test]
 fn expert_arguments_are_refused_by_the_command_guard_with_their_side_and_argument() {
     use scryer_transcode_command::codes;
-    let cases: Vec<(Option<&str>, Option<&str>, &str, &str, Option<&str>)> = vec![
+    type Case<'a> = (
+        Option<&'a str>,
+        Option<&'a str>,
+        &'a str,
+        &'a str,
+        Option<&'a str>,
+    );
+    let cases: Vec<Case<'_>> = vec![
         (
             Some("-c:v libsvtav1 -i other.mkv"),
             None,

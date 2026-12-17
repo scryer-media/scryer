@@ -414,7 +414,7 @@ fn validate_events(
                         attribute.map_err(|error| invalid(format!("bad attribute: {error}")))?;
                     let key = attribute.key.0;
                     if key == IF_ATTR || key == UNLESS_ATTR {
-                        evaluate_condition(&attribute.value, &values)?;
+                        evaluate_condition(&attribute.value, values)?;
                         check_condition_values(&attribute.value)?;
                     } else if key == STACK_ATTR
                         || key == STEP_ATTR
@@ -424,12 +424,12 @@ fn validate_events(
                     {
                         // Checked together below.
                     } else {
-                        substitute(&attribute.value, &values)?;
+                        substitute(&attribute.value, values)?;
                     }
                 }
             }
             Event::Text(text) => {
-                substitute(&text, &values)?;
+                substitute(&text, values)?;
             }
             _ => {}
         }

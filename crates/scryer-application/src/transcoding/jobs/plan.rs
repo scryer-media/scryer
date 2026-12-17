@@ -2653,7 +2653,7 @@ pub fn scales_a_disc(resolution: TranscodeResolution) -> bool {
 /// `numerator / denominator` rounded to the nearest even number, at least 2.
 fn nearest_even(numerator: u64, denominator: u64) -> u32 {
     let halves = (numerator + denominator) / (2 * denominator);
-    u32::try_from(halves.max(1) * 2).unwrap_or(u32::MAX & !1)
+    u32::try_from(halves.max(1) * 2).unwrap_or(!1)
 }
 
 /// The size a profile's resolution scales the stored picture down to: the
@@ -5053,8 +5053,10 @@ mod tests {
             choose_encoder_for(Some(&needs), &check_in, Some(&lacking.with_tone_maps())),
             Some(Some(PlannedEncoder::SvtAv1))
         );
-        let mut capabilities = WorkerFfmpegCapabilities::default();
-        capabilities.filters = vec!["zscale".into(), "tonemap".into()];
+        let mut capabilities = WorkerFfmpegCapabilities {
+            filters: vec!["zscale".into(), "tonemap".into()],
+            ..Default::default()
+        };
         assert!(!lists_tone_map_filters(&capabilities));
         capabilities.filters.push("sidedata".into());
         assert!(lists_tone_map_filters(&capabilities));

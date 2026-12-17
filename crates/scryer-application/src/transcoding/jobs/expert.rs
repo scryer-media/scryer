@@ -144,14 +144,11 @@ mod tests {
             video_encoder(&words("-c:v libx264 -crf 20")).unwrap(),
             PlannedEncoder::X264
         );
-        for text in ["-c:v mpeg2video"] {
-            let error = video_encoder(&words(text)).unwrap_err();
-            assert_eq!(
-                error.validation_reason(),
-                Some(refusal::EXPERT_ENCODER_UNKNOWN),
-                "{text}"
-            );
-        }
+        let error = video_encoder(&words("-c:v mpeg2video")).unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::EXPERT_ENCODER_UNKNOWN)
+        );
     }
 
     #[test]
