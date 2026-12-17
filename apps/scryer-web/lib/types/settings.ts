@@ -165,7 +165,7 @@ export type UiSettingsFacet = "MOVIES" | "SERIES" | "ANIME";
 export type UiSettings = {
   palette: UiPalette;
   style: UiStyle;
-  theme: "LIGHT" | "DARK" | "PRIDE" | "SYSTEM";
+  theme: "LIGHT" | "DARK" | "SYSTEM";
   dateTimeFormat: UiDateTimeFormat;
   highlightColor: string | null;
   secondaryColor: string | null;

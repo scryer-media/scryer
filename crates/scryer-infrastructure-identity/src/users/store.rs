@@ -2496,6 +2496,10 @@ mod tests {
             ui_style,
             include_str!("../../../scryer/src/db/postgres/migrations/0382_ui_style.sql")
         );
+        sqlx::query("UPDATE user_ui_settings SET theme = 'pride'")
+            .execute(&pool)
+            .await
+            .expect("seed retired theme");
         sqlx::raw_sql(ui_style)
             .execute(&pool)
             .await
@@ -2506,7 +2510,7 @@ mod tests {
         assert_eq!(
             row,
             (
-                "system".into(),
+                "dark".into(),
                 "#123456".into(),
                 "TERMINAL".into(),
                 "STANDARD".into()
@@ -3118,25 +3122,6 @@ mod tests {
         assert_eq!(stored.table_columns[1].column_id, "episodes");
         assert_eq!(stored.table_columns[1].device_class, UiDeviceClass::Mobile);
         assert_eq!(stored.language.as_deref(), Some("fra"));
-
-        // Existing databases can retain the retired value until the next save.
-        let StoreDatastore::Sqlite { pool, .. } = &store.datastore else {
-            panic!("expected SQLite test store");
-        };
-        sqlx::query("UPDATE user_ui_settings SET theme = 'pride' WHERE user_id = ?")
-            .bind(&user.id)
-            .execute(pool)
-            .await
-            .expect("seed legacy theme");
-        let legacy = UserUiSettingsRepository::get_by_user_id(&store, &user.id)
-            .await
-            .expect("load legacy UI settings")
-            .expect("UI settings exist");
-        assert_eq!(legacy.theme, UiTheme::Dark);
-        assert_eq!(legacy.palette, UiPalette::Papyrus);
-        assert_eq!(legacy.theme.as_str(), "dark");
-        assert_eq!(legacy.table_columns, stored.table_columns);
-        assert_eq!(legacy.highlight_color, stored.highlight_color);
 
         let replaced = UserUiSettingsRepository::upsert(
             &store,

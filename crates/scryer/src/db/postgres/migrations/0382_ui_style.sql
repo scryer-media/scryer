@@ -5,3 +5,4 @@ UPDATE user_ui_settings SET palette = previous_palette;
 ALTER TABLE user_ui_settings DROP COLUMN previous_palette;
 ALTER TABLE user_ui_settings ADD COLUMN style TEXT NOT NULL DEFAULT 'STANDARD'
     CHECK (style IN ('STANDARD', 'SQUARE', 'GLASS'));
+UPDATE user_ui_settings SET theme = 'dark' WHERE theme = 'pride';
