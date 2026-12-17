@@ -53,6 +53,7 @@ pub(crate) use queue::DiscImportJob;
 #[cfg(test)]
 pub(crate) use queue::ProofGate;
 pub(crate) use queue::TranscodeJobOrigin;
+pub(crate) use queue::executor_ref;
 #[cfg(test)]
 pub(crate) use queue::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
 pub use queue::{

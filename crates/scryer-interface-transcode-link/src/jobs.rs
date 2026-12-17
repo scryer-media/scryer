@@ -34,6 +34,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use async_trait::async_trait;
 use bytes::Bytes;
 use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
+use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeSource,
@@ -91,6 +92,19 @@ pub trait JobSink: Send + Sync {
     async fn source_changed(&self, worker_id: &str, job_id: &str, found: Option<u64>);
     /// Whether Scryer's scratch has room for a new upload of the job.
     async fn scratch_room(&self, job_id: &str) -> bool;
+    /// A half of a comparison arrived at `path`. Returns false when the
+    /// comparison no longer wants it.
+    fn comparison_half(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        half: CompareHalf,
+        path: &Path,
+        size: u64,
+    ) -> bool {
+        let _ = (worker_id, job_id, half, path, size);
+        false
+    }
 }
 
 #[async_trait]
@@ -125,6 +139,17 @@ impl JobSink for AppUseCase {
 
     async fn scratch_room(&self, job_id: &str) -> bool {
         self.transcode_scratch_room(job_id).await
+    }
+
+    fn comparison_half(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        half: CompareHalf,
+        path: &Path,
+        size: u64,
+    ) -> bool {
+        self.record_comparison_half(worker_id, job_id, half, path, size)
     }
 }
 
@@ -480,6 +505,17 @@ impl LinkJobs {
     /// Lease the job to the worker and return the push that gives it. The
     /// same job and source again keeps what the lease holds.
     pub fn grant(&self, worker_id: &str, job_id: &str, source: &TranscodeSource) -> Push {
+        self.grant_with(worker_id, job_id, source, output_budget(source.size()))
+    }
+
+    /// [`Self::grant`] with its uploads bounded by `budget`.
+    fn grant_with(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        source: &TranscodeSource,
+        budget: u64,
+    ) -> Push {
         let handle = source_handle_of(job_id, source);
         let size = source.size();
         self.leases.grant(
@@ -488,7 +524,7 @@ impl LinkJobs {
                 job: job_id.to_string(),
                 handle: handle.clone(),
                 size,
-                output_budget: output_budget(size),
+                output_budget: budget,
             },
         );
         let replaced = {
@@ -654,6 +690,29 @@ impl LinkJobs {
             mapped: start.mapped.as_ref().map(mapped_source),
         };
         self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass)
+    }
+
+    /// Give a worker a comparison: the comparison as a job, then its pass.
+    /// Returns whether its control stream took them. Nothing it reads is
+    /// tapped: it joins nothing.
+    pub fn start_compare(&self, worker_id: &str, start: &CompareStart) -> bool {
+        if self.scratch.is_none() {
+            return false;
+        }
+        let job = self.grant_with(worker_id, &start.job_id, &start.source, start.output_budget);
+        self.leases.allow_run(worker_id, &start.job_id, COMPARE_RUN);
+        let pass = Push::Pass {
+            job: start.job_id.clone(),
+            run: COMPARE_RUN,
+            spec: Box::new(start.spec.clone()),
+            keep_from: Some(KEEP_FROM),
+            mapped: start.mapped.as_ref().map(mapped_source),
+        };
+        let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
+        if !given {
+            self.end(worker_id, &start.job_id);
+        }
+        given
     }
 
     /// Stop the worker's job and end its lease.
@@ -1106,7 +1165,10 @@ impl LinkJobs {
                 .map_err(|error| io_error("sync an upload file", &error))
         })
         .await?;
-        let piece_path = part.path.with_extension("mkv");
+        let half = CompareHalf::of_target(target);
+        let piece_path = part
+            .path
+            .with_extension(if half.is_some() { "mp4" } else { "mkv" });
         // The file is closed before it is renamed.
         {
             let mut inner = self.lock();
@@ -1137,7 +1199,7 @@ impl LinkJobs {
             item: None,
             segment: match target {
                 Target::Video { index, .. } => Some(index),
-                Target::Side { .. } => None,
+                _ => None,
             },
             path: piece_path.to_string_lossy().into_owned(),
             size,
@@ -1166,10 +1228,20 @@ impl LinkJobs {
         upload: &UploadLease,
         piece: TranscodePiece,
     ) -> Result<u64, LinkError> {
-        match sink
-            .record_piece(worker_id, upload.job(), piece.clone())
-            .await
-        {
+        let recorded = match CompareHalf::of_target(upload.target()) {
+            Some(half) => Ok(sink.comparison_half(
+                worker_id,
+                upload.job(),
+                half,
+                Path::new(&piece.path),
+                piece.size,
+            )),
+            None => {
+                sink.record_piece(worker_id, upload.job(), piece.clone())
+                    .await
+            }
+        };
+        match recorded {
             Ok(true) => Ok(KEEP_FROM),
             Ok(false) => {
                 if let Some(served) = self

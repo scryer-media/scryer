@@ -199,6 +199,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
         covers: pass.covers,
         audio_arguments: pass.audio_arguments.clone(),
         length_us: pass.length_us,
+        compare: None,
     }
 }
 
@@ -258,6 +259,7 @@ fn remux_spec(tracks: &[RemuxTrack], threads: Option<u16>) -> command::PassSpec 
         covers: false,
         audio_arguments: Vec::new(),
         length_us: None,
+        compare: None,
     }
 }
 
@@ -385,12 +387,12 @@ fn x265_speed(value: X265Preset) -> command::X265Speed {
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
     use super::super::plan::{PassVideo, PlannedColour, PlannedHdr, PlannedRateCap};
 
     use super::*;
 
-    pub(in crate::transcoding::jobs) fn pass(encoder: PlannedEncoder) -> TranscodePass {
+    pub(crate) fn pass(encoder: PlannedEncoder) -> TranscodePass {
         TranscodePass {
             resume: None,
             opus: Default::default(),

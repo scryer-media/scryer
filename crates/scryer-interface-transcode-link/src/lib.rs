@@ -241,6 +241,14 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.jobs.stop(worker_id, job_id);
     }
 
+    fn start_transcode_compare(
+        &self,
+        worker_id: &str,
+        start: &scryer_application::transcoding::compare::CompareStart,
+    ) -> bool {
+        self.jobs.start_compare(worker_id, start)
+    }
+
     fn core_fingerprint(&self) -> Option<String> {
         self.serving
             .get()

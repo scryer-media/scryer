@@ -381,6 +381,17 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         false
     }
 
+    /// Give the worker a comparison, if it is connected. Returns whether a
+    /// connection took it; a comparison is never given again later.
+    fn start_transcode_compare(
+        &self,
+        worker_id: &str,
+        start: &crate::transcoding::compare::CompareStart,
+    ) -> bool {
+        let _ = (worker_id, start);
+        false
+    }
+
     /// Tell the worker, if it is connected, to stop and drop a job, and end
     /// the job's lease.
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
