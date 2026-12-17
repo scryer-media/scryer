@@ -104,6 +104,7 @@ export function TitleWorkspaceActionGrid({
   return (
     <div
       id={id}
+      data-slot="title-action-grid"
       className={cn(
         "mb-3 grid grid-cols-12 overflow-hidden rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-border)] [gap:1px]",
         columns === 6

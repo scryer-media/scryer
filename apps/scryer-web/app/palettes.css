@@ -1383,6 +1383,75 @@ html[data-style="GLASS"]
   background: transparent !important;
 }
 
+/* The title action bar is one glass pane; its buttons are clear cells. */
+html[data-style="GLASS"] [data-slot="title-action-grid"] {
+  border-color: transparent;
+  border-radius: 20px;
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift);
+  gap: 0 !important;
+}
+
+html[data-style="GLASS"] [data-slot="title-action-grid"] > button {
+  background: transparent;
+}
+
+html[data-style="GLASS"]
+  [data-slot="title-action-grid"]
+  > button:hover:not(:disabled) {
+  background: var(--glass-hover);
+}
+
+html[data-style="GLASS"]
+  [data-slot="title-action-grid"]
+  > button[aria-pressed="true"] {
+  background: var(--glass-select);
+}
+
+/* Seasons are outlined groups on the pane: a quiet filled header and clear
+   episode rows, instead of the page-coloured slabs of other styles. */
+html[data-style="GLASS"]
+  [data-ui="title-overview"]
+  [data-timeline-kind="collection"] {
+  border-color: var(--glass-line);
+  border-radius: 14px;
+}
+
+html[data-style="GLASS"]
+  [data-ui="title-overview"]
+  [data-timeline-kind="collection"]
+  > [role="button"] {
+  background: var(--glass-field) !important;
+}
+
+html[data-style="GLASS"]
+  [data-ui="title-overview"]
+  [data-timeline-kind="collection"]
+  > [role="button"]:hover {
+  background: var(--glass-select) !important;
+}
+
+html[data-style="GLASS"]
+  [data-ui="title-overview"]
+  [data-timeline-kind="collection"]
+  [data-episode-id] {
+  border-color: transparent;
+  border-radius: 10px;
+  background: transparent;
+}
+
+html[data-style="GLASS"]
+  [data-ui="title-overview"]
+  [data-timeline-kind="collection"]
+  [data-episode-id]:hover {
+  background: var(--glass-hover);
+}
+
 /* Tables sit on a glass pane: posters can float on the wallpaper, rows of
    text cannot. The header row carries more tint so rows pass under it
    cleanly. */
@@ -1645,6 +1714,7 @@ html[data-style="GLASS"]
     [data-variant="ghost"]
   ) {
   --scry-border2: transparent;
+  --scry-chip: var(--glass-field);
   --scry-soft: var(--glass-field);
   --scry-inset: var(--glass-field);
   --scry-hover: var(--glass-select);
