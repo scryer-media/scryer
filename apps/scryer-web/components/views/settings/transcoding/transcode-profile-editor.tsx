@@ -23,6 +23,7 @@ import {
   type TranscodeVideoChoices,
 } from "@/lib/graphql/transcoding";
 import { cn } from "@/lib/utils";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   TRANSCODE_AUDIO_ACTIONS,
@@ -87,8 +88,6 @@ function reportedByNote(
 /** The Expert side refused at Save for being on with no arguments. */
 export type BlankArguments = "video" | "audio" | null;
 
-const PANEL_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 const FIELD_LABEL_CLASS = "mb-2 flex h-5 items-center gap-2";
 const ARGUMENTS_CLASS = "min-h-0 resize-y font-mono text-sm leading-[1.7]";
 
@@ -264,7 +263,7 @@ function SwitchPanel({
   children: ReactNode;
 }) {
   return (
-    <div id={id} className={`${PANEL_CLASS} overflow-hidden`}>
+    <div id={id} className={`${PANEL_INSET_CLASS} overflow-hidden`}>
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--scry-ink2)]">
           {title}
@@ -297,7 +296,7 @@ function FactsBlock({
   facts: readonly (readonly [string, string])[];
 }) {
   return (
-    <div id={id} className={`${PANEL_CLASS} overflow-hidden`}>
+    <div id={id} className={`${PANEL_INSET_CLASS} overflow-hidden`}>
       <div className="px-4 py-3 text-sm font-semibold text-[var(--scry-ink2)]">
         {title}
       </div>
@@ -366,7 +365,7 @@ export function TranscodeProfileEditor({
       }
     >
       <div className="space-y-4 p-4 sm:p-5">
-        <div className={`${PANEL_CLASS} p-4`}>
+        <div>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field id={id("name")} label={nameLabel}>
               <Input
@@ -448,8 +447,8 @@ export function TranscodeProfileEditor({
         </div>
 
         {encode ? (
-          <div className="overflow-hidden rounded-[12px] border border-[var(--scry-line2)]">
-            <div className="flex justify-center px-4 pt-4">
+          <div className="space-y-4 border-t border-[var(--scry-border3)] pt-4">
+            <div className="flex justify-center">
               <ToggleGroup
                 id={id("level")}
                 label={t("transcoding.field.level")}
@@ -468,7 +467,7 @@ export function TranscodeProfileEditor({
                 onChange={(next) => onChange({ level: next })}
               />
             </div>
-            <div className="space-y-4 p-4">
+            <div className="space-y-4">
               <SwitchPanel
                 id={id("video")}
                 title={t("transcoding.profile.video")}

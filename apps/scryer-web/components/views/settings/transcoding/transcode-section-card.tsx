@@ -3,6 +3,11 @@ import { InfoHelp } from "@/components/common/info-help";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { TableHead, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import {
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 /** The header row of a table inside a section card. */
 export const SECTION_TABLE_HEAD_ROW_CLASS =
@@ -46,17 +51,14 @@ export function TranscodeSectionCard({
   children: ReactNode;
 }) {
   return (
-    <section
-      id={id}
-      className="overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]"
-    >
+    <section id={id} className={PANEL_CLASS}>
       <div
         className={cn(
-          "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3",
+          PANEL_HEADER_CLASS,
           aside ? "flex flex-wrap items-center justify-between gap-3" : null,
         )}
       >
-        <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--scry-ink2)]">
+        <h2 className={cn("inline-flex items-center gap-2", PANEL_TITLE_CLASS)}>
           {title}
           {help ? <InfoHelp text={help} ariaLabel={title} /> : null}
         </h2>
