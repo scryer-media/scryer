@@ -15635,6 +15635,42 @@ const hu: LocaleDictionary = {
     "A feldolgozó nem tudta futtatni a tesztet: az ffmpeg-je vagy a munkamappája nem használható.",
   "transcoding.refusal.testTimedOut":
     "A teszt nem fejeződött be az időkorláton belül.",
+  "transcoding.compare.action": "Összehasonlítás a forrással",
+  "transcoding.compare.title": "Összehasonlítás a forrással",
+  "transcoding.compare.description":
+    "A gép egy fájl videójából 30 másodpercet lemásol, és a másolatot ezzel a profillal kódolja a mentett állapotában. Itt mindkettő együtt játszódik le.",
+  "transcoding.compare.caveat":
+    "Ez csak egyes formátumokkal működik, és nem garantált, hogy mindegyikkel működik.",
+  "transcoding.compare.titleField": "Cím",
+  "transcoding.compare.file": "Fájl",
+  "transcoding.compare.noFiles": "Ennek a címnek nincsenek fájljai.",
+  "transcoding.compare.start": "Kezdés",
+  "transcoding.compare.run": "Összehasonlítás",
+  "transcoding.compare.running": "A szakasz másolása és kódolása…",
+  "transcoding.compare.failed": "Az összehasonlítás nem fejeződött be.",
+  "transcoding.compare.source": "Forrás",
+  "transcoding.compare.encode": "Kódolás",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Lejátszás",
+  "transcoding.compare.pause": "Szünet",
+  "transcoding.compare.position": "Pozíció",
+  "transcoding.compare.sideBySide": "Egymás mellett",
+  "transcoding.compare.dividerMode": "Elválasztó",
+  "transcoding.compare.cannotPlay":
+    "A böngésződ nem tudja lejátszani ezt a fájlt.",
+  "transcoding.compare.loadFailed": "Ezt a fájlt nem sikerült betölteni.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Ez a profil nem kódolja a videót, így nincs mit összehasonlítani.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Az összehasonlítás nem tud {{codec}} forrásvideót megjeleníteni.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Az összehasonlítás nem tud {{profile}}. profilú Dolby Visiont megjeleníteni.",
+  "transcoding.refusal.testStartOutOfRange":
+    "A kezdésnek a fájlon belül kell lennie, amely {{seconds}} másodperc hosszú.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Ennek a gépnek nincs kódolója a profil videójához.",
+  "transcoding.refusal.testSourceChanged":
+    "A fájl megváltozott, miközben a gép olvasta.",
   "transcoding.qualityProfile.help":
     "Az ezzel a minőségi profillal beérkező fájlok konvertálása egy átkódolási profillal.",
   "transcoding.qualityProfile.noProfiles":

@@ -37,7 +37,7 @@ import {
 /** How long typing has to pause before the command line is asked for again. */
 const PREVIEW_DEBOUNCE_MS = 400;
 
-type TestMachine = {
+export type TestMachine = {
   value: string;
   kind: TranscodeTestMachineKind;
   id: string | null;
@@ -70,6 +70,69 @@ type TestOutcome = { sentWith: TranscodeExpert; machine: string } & (
 );
 
 /**
+ * The machines a test or a comparison can run on: Scryer's own ffmpeg when
+ * it is on, enabled SSH hosts and connected workers. Read once on mount.
+ */
+export function useTranscodeTestMachines(): {
+  machines: TestMachine[] | null;
+  failed: boolean;
+} {
+  const t = useTranslate();
+  const client = useClient();
+  const [machines, setMachines] = useState<TestMachine[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void client
+      .query<MachinesResult>(
+        transcodeTestMachinesQuery,
+        {},
+        { requestPolicy: "network-only" },
+      )
+      .toPromise()
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error || !data) {
+          setFailed(true);
+          return;
+        }
+        const found: TestMachine[] = [];
+        if (data.transcodeManagedFfmpeg?.enabled) {
+          found.push({
+            value: "SCRYER_FFMPEG",
+            kind: "SCRYER_FFMPEG",
+            id: null,
+            name: t("transcoding.expert.scryerFfmpeg"),
+          });
+        }
+        for (const host of data.transcodeSshHosts ?? []) {
+          if (!host.isEnabled) continue;
+          found.push({
+            value: `SSH_HOST:${host.id}`,
+            kind: "SSH_HOST",
+            id: host.id,
+            name: host.name,
+          });
+        }
+        for (const worker of data.transcodeWorkers?.workers ?? []) {
+          if (!worker.connected) continue;
+          found.push({
+            value: `REMOTE_WORKER:${worker.id}`,
+            kind: "REMOTE_WORKER",
+            id: worker.id,
+            name: worker.name,
+          });
+        }
+        setMachines(found);
+      });
+    return () => {
+      live = false;
+    };
+  }, [client, t]);
+  return { machines, failed };
+}
+
+/**
  * The command line Scryer would run for an Expert profile's arguments, with
  * Scryer's own parts muted, and a short test encode on a chosen machine.
  */
@@ -90,8 +153,7 @@ export function TranscodeExpertCommand({
     message: null,
   });
   const [previewRun, setPreviewRun] = useState(0);
-  const [machines, setMachines] = useState<TestMachine[] | null>(null);
-  const [machinesFailed, setMachinesFailed] = useState(false);
+  const { machines, failed: machinesFailed } = useTranscodeTestMachines();
   const [machine, setMachine] = useState<string>("");
   const [test, setTest] = useState<TestOutcome | null>(null);
   const { videoArguments, audioArguments } = expert;
@@ -156,58 +218,13 @@ export function TranscodeExpertCommand({
   }, [client, t, videoArguments, audioArguments, previewRun]);
 
   useEffect(() => {
-    let live = true;
-    void client
-      .query<MachinesResult>(
-        transcodeTestMachinesQuery,
-        {},
-        { requestPolicy: "network-only" },
-      )
-      .toPromise()
-      .then(({ data, error }) => {
-        if (!live) return;
-        if (error || !data) {
-          setMachinesFailed(true);
-          return;
-        }
-        const found: TestMachine[] = [];
-        if (data.transcodeManagedFfmpeg?.enabled) {
-          found.push({
-            value: "SCRYER_FFMPEG",
-            kind: "SCRYER_FFMPEG",
-            id: null,
-            name: t("transcoding.expert.scryerFfmpeg"),
-          });
-        }
-        for (const host of data.transcodeSshHosts ?? []) {
-          if (!host.isEnabled) continue;
-          found.push({
-            value: `SSH_HOST:${host.id}`,
-            kind: "SSH_HOST",
-            id: host.id,
-            name: host.name,
-          });
-        }
-        for (const worker of data.transcodeWorkers?.workers ?? []) {
-          if (!worker.connected) continue;
-          found.push({
-            value: `REMOTE_WORKER:${worker.id}`,
-            kind: "REMOTE_WORKER",
-            id: worker.id,
-            name: worker.name,
-          });
-        }
-        setMachines(found);
-        setMachine((chosen) =>
-          found.some((entry) => entry.value === chosen)
-            ? chosen
-            : (found[0]?.value ?? ""),
-        );
-      });
-    return () => {
-      live = false;
-    };
-  }, [client, t]);
+    if (!machines) return;
+    setMachine((chosen) =>
+      machines.some((entry) => entry.value === chosen)
+        ? chosen
+        : (machines[0]?.value ?? ""),
+    );
+  }, [machines]);
 
   const runTest = async () => {
     const chosen = machines?.find((entry) => entry.value === machine);

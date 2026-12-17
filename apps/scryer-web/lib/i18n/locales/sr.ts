@@ -15631,6 +15631,42 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.testMachineUnable":
     "Радник није могао да покрене тест: његов ffmpeg или радна фасцикла нису употребљиви.",
   "transcoding.refusal.testTimedOut": "Тест се није завршио у задатом времену.",
+  "transcoding.compare.action": "Uporedi sa izvorom",
+  "transcoding.compare.title": "Poređenje sa izvorom",
+  "transcoding.compare.description":
+    "Mašina kopira 30 sekundi videa iz datoteke i kodira tu kopiju ovim profilom onako kako je sačuvan. Oba se ovde puštaju zajedno.",
+  "transcoding.compare.caveat":
+    "Ovo radi samo sa nekim formatima i nije zagarantovano da radi sa svima.",
+  "transcoding.compare.titleField": "Naslov",
+  "transcoding.compare.file": "Datoteka",
+  "transcoding.compare.noFiles": "Ovaj naslov nema datoteke.",
+  "transcoding.compare.start": "Početak",
+  "transcoding.compare.run": "Uporedi",
+  "transcoding.compare.running": "Kopira se i kodira odsečak…",
+  "transcoding.compare.failed": "Poređenje nije završeno.",
+  "transcoding.compare.source": "Izvor",
+  "transcoding.compare.encode": "Kodiranje",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Pusti",
+  "transcoding.compare.pause": "Pauza",
+  "transcoding.compare.position": "Pozicija",
+  "transcoding.compare.sideBySide": "Jedno pored drugog",
+  "transcoding.compare.dividerMode": "Razdelnik",
+  "transcoding.compare.cannotPlay":
+    "Vaš pregledač ne može da pusti ovu datoteku.",
+  "transcoding.compare.loadFailed": "Ova datoteka nije mogla da se učita.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Ovaj profil ne kodira video, pa nema šta da se uporedi.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Poređenje ne može da prikaže izvorni video u {{codec}}.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Poređenje ne može da prikaže Dolby Vision profila {{profile}}.",
+  "transcoding.refusal.testStartOutOfRange":
+    "Početak mora biti unutar datoteke, koja traje {{seconds}} sekundi.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Ta mašina nema enkoder za video ovog profila.",
+  "transcoding.refusal.testSourceChanged":
+    "Datoteka se promenila dok ju je mašina čitala.",
   "transcoding.qualityProfile.help":
     "Конвертујте датотеке које овај профил квалитета доноси помоћу профила транскодирања.",
   "transcoding.qualityProfile.noProfiles":

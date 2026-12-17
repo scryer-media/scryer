@@ -14032,6 +14032,39 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.testMachineUnable":
     "工作节点无法运行测试：其 ffmpeg 或临时文件夹不可用。",
   "transcoding.refusal.testTimedOut": "测试未在时间限制内完成。",
+  "transcoding.compare.action": "与源文件比较",
+  "transcoding.compare.title": "与源文件比较",
+  "transcoding.compare.description":
+    "机器复制文件视频中的 30 秒，并用此配置文件（按已保存的设置）编码该副本。两者在此同时播放。",
+  "transcoding.compare.caveat": "这仅适用于部分格式，不保证适用于所有格式。",
+  "transcoding.compare.titleField": "作品",
+  "transcoding.compare.file": "文件",
+  "transcoding.compare.noFiles": "此作品没有文件。",
+  "transcoding.compare.start": "开始位置",
+  "transcoding.compare.run": "比较",
+  "transcoding.compare.running": "正在复制并编码该片段…",
+  "transcoding.compare.failed": "比较未完成。",
+  "transcoding.compare.source": "源文件",
+  "transcoding.compare.encode": "编码结果",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "播放",
+  "transcoding.compare.pause": "暂停",
+  "transcoding.compare.position": "播放位置",
+  "transcoding.compare.sideBySide": "并排",
+  "transcoding.compare.dividerMode": "分割线",
+  "transcoding.compare.cannotPlay": "您的浏览器无法播放此文件。",
+  "transcoding.compare.loadFailed": "无法加载此文件。",
+  "transcoding.refusal.testNoVideoEncode":
+    "此配置文件不编码视频，因此没有可比较的内容。",
+  "transcoding.refusal.testSourceNotPlayable":
+    "比较无法显示 {{codec}} 格式的源视频。",
+  "transcoding.refusal.testSourceDolbyVision":
+    "比较无法显示 Dolby Vision 配置 {{profile}}。",
+  "transcoding.refusal.testStartOutOfRange":
+    "开始位置必须在文件范围内，该文件时长 {{seconds}} 秒。",
+  "transcoding.refusal.testMachineCannotEncode":
+    "该机器没有适用于此配置文件视频的编码器。",
+  "transcoding.refusal.testSourceChanged": "机器读取文件时文件发生了变化。",
   "transcoding.qualityProfile.help": "用转码配置转换此质量配置获取的文件。",
   "transcoding.qualityProfile.noProfiles":
     "还没有转码配置。请在“自动化”的“转码”中创建。",

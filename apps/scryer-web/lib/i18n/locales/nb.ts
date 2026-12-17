@@ -15637,6 +15637,42 @@ const nb: LocaleDictionary = {
     "Arbeideren kunne ikke kjøre testen: ffmpeg eller arbeidsmappen kan ikke brukes.",
   "transcoding.refusal.testTimedOut":
     "Testen ble ikke ferdig innen tidsgrensen.",
+  "transcoding.compare.action": "Sammenlign med kilden",
+  "transcoding.compare.title": "Sammenlign med kilden",
+  "transcoding.compare.description":
+    "Maskinen kopierer 30 sekunder av videoen i en fil og koder kopien med denne profilen slik den er lagret. Begge spilles av her samtidig.",
+  "transcoding.compare.caveat":
+    "Dette fungerer bare med noen formater og er ikke garantert å fungere med alle.",
+  "transcoding.compare.titleField": "Tittel",
+  "transcoding.compare.file": "Fil",
+  "transcoding.compare.noFiles": "Denne tittelen har ingen filer.",
+  "transcoding.compare.start": "Start",
+  "transcoding.compare.run": "Sammenlign",
+  "transcoding.compare.running": "Kopierer og koder utsnittet…",
+  "transcoding.compare.failed": "Sammenligningen ble ikke fullført.",
+  "transcoding.compare.source": "Kilde",
+  "transcoding.compare.encode": "Koding",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Spill av",
+  "transcoding.compare.pause": "Pause",
+  "transcoding.compare.position": "Posisjon",
+  "transcoding.compare.sideBySide": "Side om side",
+  "transcoding.compare.dividerMode": "Skillelinje",
+  "transcoding.compare.cannotPlay":
+    "Nettleseren din kan ikke spille av denne filen.",
+  "transcoding.compare.loadFailed": "Filen kunne ikke lastes inn.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Denne profilen koder ikke videoen, så det er ingenting å sammenligne.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "En sammenligning kan ikke vise kildevideo i {{codec}}.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "En sammenligning kan ikke vise Dolby Vision-profil {{profile}}.",
+  "transcoding.refusal.testStartOutOfRange":
+    "Starten må ligge innenfor filen, som varer {{seconds}} sekunder.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Den maskinen har ingen koder for videoen i denne profilen.",
+  "transcoding.refusal.testSourceChanged":
+    "Filen endret seg mens maskinen leste den.",
   "transcoding.qualityProfile.help":
     "Konverter filene denne kvalitetsprofilen henter inn, med en omkodingsprofil.",
   "transcoding.qualityProfile.noProfiles":

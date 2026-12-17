@@ -237,6 +237,15 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_TEST_NO_ANSWER: "transcoding.refusal.testNoAnswer",
   TRANSCODE_TEST_MACHINE_UNABLE: "transcoding.refusal.testMachineUnable",
   TRANSCODE_TEST_TIMED_OUT: "transcoding.refusal.testTimedOut",
+  TRANSCODE_TEST_NO_VIDEO_ENCODE: "transcoding.refusal.testNoVideoEncode",
+  TRANSCODE_TEST_SOURCE_NOT_PLAYABLE:
+    "transcoding.refusal.testSourceNotPlayable",
+  TRANSCODE_TEST_SOURCE_DOLBY_VISION:
+    "transcoding.refusal.testSourceDolbyVision",
+  TRANSCODE_TEST_START_OUT_OF_RANGE: "transcoding.refusal.testStartOutOfRange",
+  TRANSCODE_TEST_MACHINE_CANNOT_ENCODE:
+    "transcoding.refusal.testMachineCannotEncode",
+  TRANSCODE_TEST_SOURCE_CHANGED: "transcoding.refusal.testSourceChanged",
 };
 
 /** Storage mapping refusals whose copy names the mapping and its side. */
@@ -398,6 +407,15 @@ export function transcodeErrorMessage(
   }
   if (refusal.reason === "TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED") {
     return t(key, { permission: t("permissions.MANAGE_SYSTEM_SETTINGS") });
+  }
+  if (refusal.reason === "TRANSCODE_TEST_SOURCE_NOT_PLAYABLE") {
+    return t(key, { codec: String(refusal.facts.codec ?? "?") });
+  }
+  if (refusal.reason === "TRANSCODE_TEST_SOURCE_DOLBY_VISION") {
+    return t(key, { profile: String(refusal.facts.profile ?? "?") });
+  }
+  if (refusal.reason === "TRANSCODE_TEST_START_OUT_OF_RANGE") {
+    return t(key, { seconds: Number(refusal.facts.durationSeconds) || 0 });
   }
   if (refusal.reason === "TRANSCODE_SCHEDULE_TOO_MANY_WINDOWS") {
     return t(key, { max: Number(maxWindows) || 28 });
