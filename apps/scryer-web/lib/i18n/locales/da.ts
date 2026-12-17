@@ -14329,6 +14329,8 @@ const da: LocaleDictionary = {
   "uiText.liveServiceOutput": "Live-output fra tjenesten",
   "uiText.buffered": "i buffer",
   "uiText.line": "Linje",
+  "uiText.streamLive": "Live",
+  "uiText.streamDisconnected": "Afbrudt",
   "uiText.shown": "vist ·",
   "uiText.matching": "matchende",
   "uiText.noLogsAvailableYet": "Ingen logfiler endnu.",

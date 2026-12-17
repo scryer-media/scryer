@@ -14040,6 +14040,8 @@ const en: LocaleDictionary = {
   "uiText.liveServiceOutput": "Live service output",
   "uiText.buffered": "buffered",
   "uiText.line": "Line",
+  "uiText.streamLive": "Live",
+  "uiText.streamDisconnected": "Disconnected",
   "uiText.shown": "shown ·",
   "uiText.matching": "matching",
   "uiText.noLogsAvailableYet": "No logs available yet.",

@@ -13612,6 +13612,8 @@ const ko: LocaleDictionary = {
   "uiText.liveServiceOutput": "실시간 서비스 출력",
   "uiText.buffered": "버퍼됨",
   "uiText.line": "줄",
+  "uiText.streamLive": "실시간",
+  "uiText.streamDisconnected": "연결 끊김",
   "uiText.shown": "표시됨 ·",
   "uiText.matching": "일치",
   "uiText.noLogsAvailableYet": "아직 로그가 없습니다.",

@@ -12885,6 +12885,8 @@ const zh_TW: LocaleDictionary = {
   "uiText.liveServiceOutput": "即時服務輸出",
   "uiText.buffered": "已緩衝",
   "uiText.line": "行",
+  "uiText.streamLive": "即時",
+  "uiText.streamDisconnected": "已中斷連線",
   "uiText.shown": "已顯示 ·",
   "uiText.matching": "符合",
   "uiText.noLogsAvailableYet": "尚無可用的記錄。",

@@ -14645,6 +14645,8 @@ const el: LocaleDictionary = {
   "uiText.liveServiceOutput": "Ζωντανή έξοδος υπηρεσίας",
   "uiText.buffered": "στην προσωρινή μνήμη",
   "uiText.line": "Γραμμή",
+  "uiText.streamLive": "Ζωντανά",
+  "uiText.streamDisconnected": "Αποσυνδέθηκε",
   "uiText.shown": "εμφανίζονται ·",
   "uiText.matching": "ταιριάζουν",
   "uiText.noLogsAvailableYet":

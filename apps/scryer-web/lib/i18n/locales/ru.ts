@@ -13809,6 +13809,8 @@ const ru: LocaleDictionary = {
   "uiText.liveServiceOutput": "Вывод сервиса в реальном времени",
   "uiText.buffered": "в буфере",
   "uiText.line": "Строка",
+  "uiText.streamLive": "В реальном времени",
+  "uiText.streamDisconnected": "Отключено",
   "uiText.shown": "показано ·",
   "uiText.matching": "соответствует фильтру",
   "uiText.noLogsAvailableYet": "Журналы пока недоступны.",

@@ -13980,6 +13980,8 @@ const nl: LocaleDictionary = {
   "uiText.liveServiceOutput": "Live uitvoer van de service",
   "uiText.buffered": "gebufferd",
   "uiText.line": "Regel",
+  "uiText.streamLive": "Live",
+  "uiText.streamDisconnected": "Verbinding verbroken",
   "uiText.shown": "getoond ·",
   "uiText.matching": "overeenkomend",
   "uiText.noLogsAvailableYet": "Nog geen logs beschikbaar.",

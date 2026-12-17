@@ -14088,6 +14088,8 @@ const tr: LocaleDictionary = {
   "uiText.liveServiceOutput": "Canlı hizmet çıktısı",
   "uiText.buffered": "arabellekte",
   "uiText.line": "Satır",
+  "uiText.streamLive": "Canlı",
+  "uiText.streamDisconnected": "Bağlantı kesildi",
   "uiText.shown": "gösteriliyor ·",
   "uiText.matching": "eşleşiyor",
   "uiText.noLogsAvailableYet": "Henüz günlük yok.",

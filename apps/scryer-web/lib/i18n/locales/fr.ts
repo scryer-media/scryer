@@ -14253,6 +14253,8 @@ const fr: LocaleDictionary = {
   "uiText.liveServiceOutput": "Sortie du service en direct",
   "uiText.buffered": "en mémoire tampon",
   "uiText.line": "Ligne",
+  "uiText.streamLive": "En direct",
+  "uiText.streamDisconnected": "Déconnecté",
   "uiText.shown": "affichées ·",
   "uiText.matching": "correspondantes",
   "uiText.noLogsAvailableYet": "Aucun journal disponible pour le moment.",

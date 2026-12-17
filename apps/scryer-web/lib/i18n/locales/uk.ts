@@ -14362,6 +14362,8 @@ const uk: LocaleDictionary = {
   "uiText.liveServiceOutput": "Вивід служби наживо",
   "uiText.buffered": "у буфері",
   "uiText.line": "Рядок",
+  "uiText.streamLive": "Наживо",
+  "uiText.streamDisconnected": "Відключено",
   "uiText.shown": "показано ·",
   "uiText.matching": "збігаються",
   "uiText.noLogsAvailableYet": "Журналів ще немає.",

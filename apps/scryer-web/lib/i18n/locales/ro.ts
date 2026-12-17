@@ -14619,6 +14619,8 @@ const ro: LocaleDictionary = {
   "uiText.liveServiceOutput": "Ieșirea serviciului în timp real",
   "uiText.buffered": "în buffer",
   "uiText.line": "Linie",
+  "uiText.streamLive": "În direct",
+  "uiText.streamDisconnected": "Deconectat",
   "uiText.shown": "afișate ·",
   "uiText.matching": "potrivite",
   "uiText.noLogsAvailableYet": "Încă nu există jurnale disponibile.",

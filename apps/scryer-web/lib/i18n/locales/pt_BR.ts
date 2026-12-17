@@ -14117,6 +14117,8 @@ const pt_BR: LocaleDictionary = {
   "uiText.liveServiceOutput": "Saída do serviço ao vivo",
   "uiText.buffered": "em buffer",
   "uiText.line": "Linha",
+  "uiText.streamLive": "Ao vivo",
+  "uiText.streamDisconnected": "Desconectado",
   "uiText.shown": "exibidas ·",
   "uiText.matching": "correspondentes",
   "uiText.noLogsAvailableYet": "Nenhum log disponível ainda.",

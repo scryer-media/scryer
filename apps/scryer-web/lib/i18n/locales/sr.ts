@@ -14353,6 +14353,8 @@ const sr: LocaleDictionary = {
   "uiText.liveServiceOutput": "Излаз услуге уживо",
   "uiText.buffered": "у баферу",
   "uiText.line": "Ред",
+  "uiText.streamLive": "Уживо",
+  "uiText.streamDisconnected": "Веза прекинута",
   "uiText.shown": "приказано ·",
   "uiText.matching": "подудара се",
   "uiText.noLogsAvailableYet": "Још нема доступних дневника.",

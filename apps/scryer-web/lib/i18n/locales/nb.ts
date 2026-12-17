@@ -14352,6 +14352,8 @@ const nb: LocaleDictionary = {
   "uiText.liveServiceOutput": "Direkte utdata fra tjenesten",
   "uiText.buffered": "i buffer",
   "uiText.line": "Linje",
+  "uiText.streamLive": "Direkte",
+  "uiText.streamDisconnected": "Frakoblet",
   "uiText.shown": "vist ·",
   "uiText.matching": "samsvarende",
   "uiText.noLogsAvailableYet": "Ingen logger tilgjengelig ennå.",

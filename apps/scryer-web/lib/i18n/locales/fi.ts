@@ -14283,6 +14283,8 @@ const fi: LocaleDictionary = {
   "uiText.liveServiceOutput": "Palvelun reaaliaikainen tuloste",
   "uiText.buffered": "puskuroitu",
   "uiText.line": "Rivi",
+  "uiText.streamLive": "Live",
+  "uiText.streamDisconnected": "Yhteys katkennut",
   "uiText.shown": "näytetty ·",
   "uiText.matching": "vastaavaa",
   "uiText.noLogsAvailableYet": "Lokeja ei ole vielä saatavilla.",

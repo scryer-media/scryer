@@ -14386,6 +14386,8 @@ const sv: LocaleDictionary = {
   "uiText.liveServiceOutput": "Tjänstens utdata i realtid",
   "uiText.buffered": "i bufferten",
   "uiText.line": "Rad",
+  "uiText.streamLive": "Live",
+  "uiText.streamDisconnected": "Frånkopplad",
   "uiText.shown": "visas ·",
   "uiText.matching": "matchar",
   "uiText.noLogsAvailableYet": "Inga loggar tillgängliga än.",

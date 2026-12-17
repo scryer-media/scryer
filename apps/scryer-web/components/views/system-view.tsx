@@ -643,7 +643,9 @@ function LogViewer() {
             <span
               className={`size-2 rounded-full ${connected ? "bg-[var(--scry-success-solid)]" : "bg-[var(--scry-danger-solid)]"}`}
             />
-            {connected ? "Live" : "Disconnected"}
+            {connected
+              ? t("uiText.streamLive")
+              : t("uiText.streamDisconnected")}
           </span>
           {paused ? (
             <span className="rounded-full border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] px-2.5 py-1 text-[var(--scry-warning-text)]">

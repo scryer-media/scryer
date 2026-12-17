@@ -14145,6 +14145,8 @@ const it: LocaleDictionary = {
   "uiText.liveServiceOutput": "Output del servizio in tempo reale",
   "uiText.buffered": "nel buffer",
   "uiText.line": "Riga",
+  "uiText.streamLive": "In diretta",
+  "uiText.streamDisconnected": "Disconnesso",
   "uiText.shown": "mostrate ·",
   "uiText.matching": "corrispondenti",
   "uiText.noLogsAvailableYet": "Ancora nessun log disponibile.",

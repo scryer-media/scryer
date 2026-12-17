@@ -13966,6 +13966,8 @@ const ja: LocaleDictionary = {
   "uiText.liveServiceOutput": "サービスのライブ出力",
   "uiText.buffered": "件をバッファー済み",
   "uiText.line": "行",
+  "uiText.streamLive": "ライブ",
+  "uiText.streamDisconnected": "切断",
   "uiText.shown": "件を表示 ·",
   "uiText.matching": "件が一致",
   "uiText.noLogsAvailableYet": "ログはまだありません。",

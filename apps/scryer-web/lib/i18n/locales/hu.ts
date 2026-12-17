@@ -14336,6 +14336,8 @@ const hu: LocaleDictionary = {
   "uiText.liveServiceOutput": "A szolgáltatás élő kimenete",
   "uiText.buffered": "pufferelve",
   "uiText.line": "Sor",
+  "uiText.streamLive": "Élő",
+  "uiText.streamDisconnected": "Kapcsolat megszakadt",
   "uiText.shown": "látható ·",
   "uiText.matching": "egyező",
   "uiText.noLogsAvailableYet": "Még nincsenek naplók.",

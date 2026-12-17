@@ -12525,6 +12525,8 @@ const zh_CN: LocaleDictionary = {
   "uiText.liveServiceOutput": "即时服务输出",
   "uiText.buffered": "已缓冲",
   "uiText.line": "行",
+  "uiText.streamLive": "实时",
+  "uiText.streamDisconnected": "已断开",
   "uiText.shown": "已显示 ·",
   "uiText.matching": "符合",
   "uiText.noLogsAvailableYet": "尚无可用的记录。",

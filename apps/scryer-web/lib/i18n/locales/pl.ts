@@ -14454,6 +14454,8 @@ const pl: LocaleDictionary = {
   "uiText.liveServiceOutput": "Bieżące wyjście usługi",
   "uiText.buffered": "w buforze",
   "uiText.line": "Wiersz",
+  "uiText.streamLive": "Na żywo",
+  "uiText.streamDisconnected": "Rozłączono",
   "uiText.shown": "wyświetlanych ·",
   "uiText.matching": "pasujących",
   "uiText.noLogsAvailableYet": "Brak dostępnych dzienników.",

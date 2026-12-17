@@ -14145,6 +14145,8 @@ const cs: LocaleDictionary = {
   "uiText.liveServiceOutput": "Živý výstup služby",
   "uiText.buffered": "ve vyrovnávací paměti",
   "uiText.line": "Řádek",
+  "uiText.streamLive": "Živě",
+  "uiText.streamDisconnected": "Odpojeno",
   "uiText.shown": "zobrazeno ·",
   "uiText.matching": "odpovídajících",
   "uiText.noLogsAvailableYet": "Zatím nejsou k dispozici žádné protokoly.",
