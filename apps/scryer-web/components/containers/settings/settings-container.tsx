@@ -272,7 +272,6 @@ function IndexerSettingsTabs({
             selected={activeTab === tab}
             icon={<item.icon className="h-4 w-4" />}
             label={t(item.labelKey)}
-            badge={item.beta ? t("settings.pluginBeta") : undefined}
           />
         );
       })}
