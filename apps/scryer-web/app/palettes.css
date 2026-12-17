@@ -1344,6 +1344,14 @@ html[data-style="GLASS"]:is(
     var(--honeycomb-ground-to)
   );
   background: var(--glass-wallpaper) fixed;
+  /* The bright cells need a heavier frost to stay quiet behind the panes. */
+  --glass-blur: blur(20px) saturate(170%);
+  --glass-tint: color-mix(in srgb, var(--palette-surface) 70%, transparent);
+  --glass-tint-strong: color-mix(
+    in srgb,
+    var(--palette-surface) 92%,
+    transparent
+  );
 }
 
 html[data-style="GLASS"]:is(
