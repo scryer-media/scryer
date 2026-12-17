@@ -26,6 +26,7 @@ import {
 } from "@/lib/hooks/use-saved-filters";
 import type { SavedFilterRecord, SavedFilterScope } from "@/lib/types/settings";
 import { cn } from "@/lib/utils";
+import { profileSavedFilterId } from "@/lib/utils/dom-ids";
 import { savedFilterConditionCount } from "@/lib/utils/saved-filter-conditions";
 import { PANEL_CLASS, PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
@@ -169,6 +170,7 @@ export function SavedFiltersProfileCard() {
       </div>
       <label className="flex items-start gap-2.5 text-sm text-[var(--scry-body)]">
         <Checkbox
+          id="settings-profile-saved-filters-restore-last"
           checked={uiSettings.restoreLastCatalogFilters}
           disabled={!uiSettingsLoaded || savingRestore}
           onCheckedChange={(value) => void changeRestore(value === true)}
@@ -203,11 +205,13 @@ export function SavedFiltersProfileCard() {
               return (
                 <div
                   key={item.id}
+                  id={profileSavedFilterId(item.id)}
                   className={`${PANEL_INSET_CLASS} flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between`}
                 >
                   <div className="min-w-0 space-y-1">
                     {renaming === item.id ? (
                       <Input
+                        id={profileSavedFilterId(item.id, "name")}
                         autoFocus
                         value={draft}
                         maxLength={MAX_SAVED_FILTER_NAME_CHARS}
@@ -246,6 +250,7 @@ export function SavedFiltersProfileCard() {
                         return (
                           <button
                             key={scope}
+                            id={profileSavedFilterId(item.id, "default", scope)}
                             type="button"
                             aria-pressed={on}
                             disabled={busy}
@@ -271,6 +276,7 @@ export function SavedFiltersProfileCard() {
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
                     <Button
+                      id={profileSavedFilterId(item.id, "rename")}
                       type="button"
                       variant="outline"
                       size="sm"
@@ -282,6 +288,7 @@ export function SavedFiltersProfileCard() {
                     {confirmingDelete === item.id ? (
                       <>
                         <Button
+                          id={profileSavedFilterId(item.id, "delete-confirm")}
                           type="button"
                           variant="destructive"
                           size="sm"
@@ -291,6 +298,7 @@ export function SavedFiltersProfileCard() {
                           {t("savedFilters.confirmDelete")}
                         </Button>
                         <Button
+                          id={profileSavedFilterId(item.id, "delete-cancel")}
                           type="button"
                           variant="outline"
                           size="sm"
@@ -301,6 +309,7 @@ export function SavedFiltersProfileCard() {
                       </>
                     ) : (
                       <Button
+                        id={profileSavedFilterId(item.id, "delete")}
                         type="button"
                         variant="destructive"
                         size="sm"

@@ -47,6 +47,27 @@ export function globalSearchMetadataResultId(
   );
 }
 
+/** The saved filters bar of one page, or a control in it. */
+export function savedFiltersBarId(
+  scope: string,
+  ...parts: Array<string | number>
+): string {
+  return selectorId("saved-filters", scope, ...parts);
+}
+
+/** One saved filter's row on Settings > Profile, or a control in it. */
+export function profileSavedFilterId(
+  savedFilterId: string,
+  ...parts: Array<string | number>
+): string {
+  return selectorId("settings-profile-saved-filter", savedFilterId, ...parts);
+}
+
+/** A toggle in the catalog's filter panel, such as `unmonitored`. */
+export function catalogFilterToggleId(filter: string): string {
+  return selectorId("catalog-filter", filter);
+}
+
 export function titleOverviewRowId(titleId: string): string {
   return selectorId("title-overview-row", titleId);
 }

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { TitleRecord } from "@/lib/types";
+import { catalogFilterToggleId } from "@/lib/utils/dom-ids";
 
 export type TitleQuickFilters = {
   monitored: boolean;
@@ -233,6 +234,7 @@ export function TitleQuickFilterBar({
             <div className="col-span-2 flex w-full justify-center">
               <div className={SPLIT_FILTER_GROUP_CLASS_NAME}>
                 <UnderlineFilterButton
+                  id={catalogFilterToggleId("monitored")}
                   selected={filters.monitored}
                   onClick={() => onToggleMonitoring("monitored")}
                   icon={<Eye className="h-3.5 w-3.5" />}
@@ -242,6 +244,7 @@ export function TitleQuickFilterBar({
                   className={splitFilterSegmentClassName(filters.monitored)}
                 />
                 <UnderlineFilterButton
+                  id={catalogFilterToggleId("unmonitored")}
                   selected={filters.unmonitored}
                   onClick={() => onToggleMonitoring("unmonitored")}
                   icon={<EyeOff className="h-3.5 w-3.5" />}

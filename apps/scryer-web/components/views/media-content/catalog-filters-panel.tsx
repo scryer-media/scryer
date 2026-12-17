@@ -46,6 +46,7 @@ import {
   type TitleCatalogPresence,
 } from "@/lib/utils/title-catalog-query";
 import { cn } from "@/lib/utils";
+import { catalogFilterToggleId } from "@/lib/utils/dom-ids";
 
 import { CatalogConditionSections } from "./catalog-condition-sections";
 import {
@@ -445,6 +446,7 @@ export function CatalogFiltersPanel({
             {fileGroups.incomplete.map((option, index) => (
               <UnderlineFilterButton
                 key={option.key}
+                id={catalogFilterToggleId(option.key)}
                 selected={option.selected}
                 onClick={option.toggle}
                 icon={option.icon}
@@ -467,6 +469,7 @@ export function CatalogFiltersPanel({
             {fileGroups.onDisk.map((option, index) => (
               <UnderlineFilterButton
                 key={option.key}
+                id={catalogFilterToggleId(option.key)}
                 selected={option.selected}
                 onClick={option.toggle}
                 icon={option.icon}

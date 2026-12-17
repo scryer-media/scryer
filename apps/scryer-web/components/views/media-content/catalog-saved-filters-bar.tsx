@@ -23,6 +23,7 @@ import {
 } from "@/lib/hooks/use-saved-filters";
 import type { SavedFilterRecord, SavedFilterScope } from "@/lib/types/settings";
 import { cn } from "@/lib/utils";
+import { savedFiltersBarId } from "@/lib/utils/dom-ids";
 
 /** Longest name the server accepts for a saved filter. */
 const MAX_SAVED_FILTER_NAME_CHARS = 120;
@@ -177,7 +178,11 @@ export function CatalogSavedFiltersBar({
   };
 
   return (
-    <div className="mb-4" data-testid="catalog-saved-filters">
+    <div
+      id={savedFiltersBarId(scope)}
+      className="mb-4"
+      data-testid="catalog-saved-filters"
+    >
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
           {t("savedFilters.mine")}
@@ -199,6 +204,7 @@ export function CatalogSavedFiltersBar({
       ) : null}
       <div className="flex flex-wrap gap-1.5">
         <button
+          id={savedFiltersBarId(scope, "none")}
           type="button"
           aria-pressed={snapshot.activeId === null}
           onClick={() => {
@@ -220,6 +226,7 @@ export function CatalogSavedFiltersBar({
           return (
             <button
               key={item.id}
+              id={savedFiltersBarId(scope, "item", item.id)}
               type="button"
               aria-pressed={snapshot.activeId === item.id}
               disabled={unreadable || unusable}
@@ -258,6 +265,7 @@ export function CatalogSavedFiltersBar({
         <Popover open={saveOpen} onOpenChange={setSaveOpen}>
           <PopoverTrigger asChild>
             <button
+              id={savedFiltersBarId(scope, "save-open")}
               type="button"
               className={cn(
                 CHIP_CLASS,
@@ -282,6 +290,7 @@ export function CatalogSavedFiltersBar({
               </p>
             </div>
             <Input
+              id={savedFiltersBarId(scope, "name")}
               autoFocus
               value={name}
               maxLength={MAX_SAVED_FILTER_NAME_CHARS}
@@ -294,6 +303,7 @@ export function CatalogSavedFiltersBar({
             />
             <label className="flex items-start gap-2.5 text-xs text-[var(--scry-body)]">
               <Checkbox
+                id={savedFiltersBarId(scope, "default")}
                 checked={asDefault}
                 onCheckedChange={(value) => setAsDefault(value === true)}
               />
@@ -302,6 +312,7 @@ export function CatalogSavedFiltersBar({
             {view ? (
               <label className="flex items-start gap-2.5 text-xs text-[var(--scry-body)]">
                 <Checkbox
+                  id={savedFiltersBarId(scope, "keep-view")}
                   checked={keepView}
                   onCheckedChange={(value) => setKeepView(value === true)}
                 />
@@ -310,6 +321,7 @@ export function CatalogSavedFiltersBar({
             ) : null}
             <div className="flex justify-end gap-2">
               <Button
+                id={savedFiltersBarId(scope, "cancel")}
                 type="button"
                 variant="outline"
                 size="sm"
@@ -318,6 +330,7 @@ export function CatalogSavedFiltersBar({
                 {t("label.cancel")}
               </Button>
               <Button
+                id={savedFiltersBarId(scope, "save")}
                 type="button"
                 size="sm"
                 disabled={!name.trim() || busy}
@@ -339,6 +352,7 @@ export function CatalogSavedFiltersBar({
           <span className="min-w-0 flex-1">{t("savedFilters.unsaved")}</span>
           {updatable ? (
             <button
+              id={savedFiltersBarId(scope, "update")}
               type="button"
               className={LINK_CLASS}
               disabled={busy}
@@ -348,6 +362,7 @@ export function CatalogSavedFiltersBar({
             </button>
           ) : null}
           <button
+            id={savedFiltersBarId(scope, "save-as-new")}
             type="button"
             className={LINK_CLASS}
             onClick={() => setSaveOpen(true)}
@@ -355,6 +370,7 @@ export function CatalogSavedFiltersBar({
             {t("savedFilters.saveAsNew")}
           </button>
           <button
+            id={savedFiltersBarId(scope, "revert")}
             type="button"
             className="text-xs font-semibold text-[var(--scry-text2)] hover:underline"
             onClick={() => apply(active)}
