@@ -440,9 +440,13 @@ function PluginUpdateStrip({
 
 // ── Stats ───────────────────────────────────────────────────────────────────
 
+// Two across puts the library tile on a row of its own, so the other two
+// share the next row instead of one sitting alone.
+const TWO_STATS_COLUMNS = "grid-cols-2 [&>:first-child]:col-span-2";
+
 const STATS_COLUMNS: Record<DashboardTier, string> = {
   compact: "grid-cols-1",
-  regular: "grid-cols-2",
+  regular: TWO_STATS_COLUMNS,
   expanded: "grid-cols-[1.25fr_1fr_1fr]",
 };
 
@@ -450,8 +454,7 @@ const STATS_COLUMNS: Record<DashboardTier, string> = {
  * The full-width panel at SM (701 to 1240px) keeps the old dashboard's extra
  * step: two tiles across, then all three from a 1081px viewport.
  */
-const SM_FULL_WIDTH_STATS_COLUMNS =
-  "grid-cols-2 min-[1081px]:grid-cols-[1.25fr_1fr_1fr]";
+const SM_FULL_WIDTH_STATS_COLUMNS = `${TWO_STATS_COLUMNS} min-[1081px]:grid-cols-[1.25fr_1fr_1fr] min-[1081px]:[&>:first-child]:col-span-1`;
 
 /**
  * The three stat tiles as one panel. How many sit side by side follows the
