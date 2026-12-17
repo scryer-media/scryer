@@ -1411,12 +1411,6 @@ html.dark[data-palette="SYNTHWAVE"] {
   --honeycomb-ground-to: #150b30;
 }
 
-/* Synthwave's violet surface stacks too purple when an inset card sits on a
-   pane, so under Glass its inset cards take a greyer violet. */
-html.dark[data-style="GLASS"][data-palette="SYNTHWAVE"] {
-  --scry-card2: color-mix(in srgb, #1c1a29 70%, transparent) !important;
-}
-
 /* High contrast: black and white with strong borders and a bold accent,
    light or dark. !important: the shared palette rule is more specific. */
 html[data-palette="HIGH_CONTRAST"] {
@@ -1872,6 +1866,28 @@ html[data-style="GLASS"]
   box-shadow:
     inset 0 1px 0 var(--glass-edge),
     inset 0 0 0 1px var(--glass-rim);
+}
+
+/* A pane inside another pane (a block, not a control) does not tint again: two tints stack into a
+   heavy block of the surface colour. It lifts its parent a little instead,
+   and has nothing of the wallpaper left to blur. */
+html[data-style="GLASS"]
+  [data-slot="root-main-scroll"]
+  :is(
+    [class*="bg-[var(--scry-surf"],
+    [class*="bg-[var(--scry-card"]
+  )[class*="rounded"]:not([class*="aspect-"])
+  :is(section, div, details, article, aside):is(
+    [class*="bg-[var(--scry-surf"],
+    [class*="bg-[var(--scry-card"]
+  )[class*="rounded"]:not([class*="aspect-"]) {
+  background-color: color-mix(
+    in srgb,
+    var(--palette-ink) 4%,
+    transparent
+  ) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* A table or a divided list in a plain framed box gets the same pane, like
