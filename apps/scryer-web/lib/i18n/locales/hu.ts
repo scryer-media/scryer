@@ -7673,6 +7673,10 @@ const hu: LocaleDictionary = {
     "Ez a fájl Dolby Visiont tartalmaz, amelyet csak 10 bites szoftveres kódolás képes megőrizni (AV1-hez SVT-AV1 vagy libaom, HEVC-hez x265), az átkódolási profil beállításai pedig ezt kizárják.",
   "transcoding.job.reason.dolbyVisionLost":
     "Az átkódolás elvesztette a forrás Dolby Visionjét, ezért nem került be a könyvtárba.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "A forrás Dolby Vision 5-ös profil, amelyben nincs SDR-re konvertálható HDR10 kép.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "A forrás HDR, de az elemzése nem mondja meg, hogy PQ vagy HLG, ezért nem konvertálható SDR-re.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "Az x265 csak HDR10 mastering kijelző adataival írja ennek a fájlnak a Dolby Visionjét, a forrásban pedig nincs ilyen. Az eredeti megmaradt. Válasszon ehhez a címhez olyan átkódolási profilt, amely megtartja a HDR-t és elhagyja a Dolby Visiont, vagy olyat, amely AV1-et kódol.",
   "transcoding.job.reason.guardDolbyVision":
@@ -15597,6 +15601,8 @@ const hu: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "Törli: {{name}}?",
   "transcoding.profile.empty": "Még nincsenek átkódolási profilok.",
   "transcoding.profile.reportedBy": "Jelentette: {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "Még egy gép sem jelezte, hogy képes HDR-t SDR-re konvertálni; a HDR források addig várnak, amíg valamelyik képes lesz rá.",
   "transcoding.profile.new": "Új profil",
   "transcoding.profile.saved": "Átkódolási profil mentve.",
   "transcoding.profile.video": "Videó",
@@ -15768,6 +15774,7 @@ const hu: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "HDR megtartva",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR megtartva, a mastering-metaadatok nélkül",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR SDR-re konvertálva",
   "transcoding.record.bitDepth.SOURCE": "Ugyanaz, mint a forrás",
   "transcoding.record.sourceBitDepth": "Forrás bitmélysége",
   "transcoding.record.bits": "{{count}} bit",
@@ -15869,7 +15876,9 @@ const hu: LocaleDictionary = {
   "transcoding.help.resolution":
     "Az „Ugyanaz, mint a forrás” megtartja az eredeti képméretet.",
   "transcoding.help.simpleVideo":
-    "Az Egyszerű szinten a HDR kezelése automatikus, a bitmélységet és a ráfordítást a Scryer választja.",
+    "Az Egyszerű szinten a bitmélységet és a ráfordítást a Scryer választja.",
+  "transcoding.help.hdr":
+    "A Konvertálás SDR-re a HDR forrást SDR-ré alakítja, és elveti a Dolby Visiont; az SDR forrás változatlanul kódolódik. A H.264 mindig 8 bites SDR.",
   "transcoding.level.SIMPLE": "Egyszerű",
   "transcoding.level.INTERMEDIATE": "Középhaladó",
   "transcoding.level.EXPERT": "Szakértő",
@@ -15881,6 +15890,7 @@ const hu: LocaleDictionary = {
     "Írja meg saját maga az ffmpeg-argumentumokat.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "Ugyanaz, mint a forrás",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -16009,6 +16019,7 @@ const hu: LocaleDictionary = {
     "{{field}}: ezen a szinten nem érhető el.",
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}}: ezt még egyik átkódolás sem tudja végrehajtani. Válasszon másik értéket, vagy törölje.",
+  "transcoding.refusal.sdrOnlyFormat": "A H.264 mindig 8 bites SDR.",
   "transcoding.refusal.settingRequired": "{{field}}: kötelező.",
   "transcoding.refusal.settingNotForKind":
     "A(z) {{field}} nem vonatkozik Remux-profilra.",

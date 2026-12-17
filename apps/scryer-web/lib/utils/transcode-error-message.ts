@@ -72,6 +72,7 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_PROFILE_SETTING_REQUIRED: "transcoding.refusal.settingRequired",
   TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT:
     "transcoding.refusal.settingNotCarriedOut",
+  TRANSCODE_PROFILE_SDR_ONLY_FORMAT: "transcoding.refusal.sdrOnlyFormat",
   TRANSCODE_PROFILE_QUALITY_OUT_OF_RANGE:
     "transcoding.refusal.qualityOutOfRange",
   TRANSCODE_PROFILE_AUDIO_BITRATE_NOT_OFFERED:

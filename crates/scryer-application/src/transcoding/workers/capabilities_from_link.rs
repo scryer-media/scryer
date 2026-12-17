@@ -130,16 +130,14 @@ fn video_encoder(value: scryer_transcode_command::VideoEncoder) -> WorkerVideoEn
         E::HevcVulkan => WorkerVideoEncoder::HevcVulkan,
         E::Av1Amf => WorkerVideoEncoder::Av1Amf,
         E::HevcAmf => WorkerVideoEncoder::HevcAmf,
-        // Profiles encode AV1 or HEVC; an H.264 encoder is not one a
-        // profile is offered.
-        E::X264
-        | E::H264Vaapi
-        | E::H264Qsv
-        | E::H264Nvenc
-        | E::H264Videotoolbox
-        | E::H264Vulkan
-        | E::H264Amf
-        | E::Unknown => WorkerVideoEncoder::Unknown,
+        E::X264 => WorkerVideoEncoder::X264,
+        E::H264Vaapi => WorkerVideoEncoder::H264Vaapi,
+        E::H264Qsv => WorkerVideoEncoder::H264Qsv,
+        E::H264Nvenc => WorkerVideoEncoder::H264Nvenc,
+        E::H264Videotoolbox => WorkerVideoEncoder::H264Videotoolbox,
+        E::H264Vulkan => WorkerVideoEncoder::H264Vulkan,
+        E::H264Amf => WorkerVideoEncoder::H264Amf,
+        E::Unknown => WorkerVideoEncoder::Unknown,
     }
 }
 

@@ -29,7 +29,6 @@ import {
   TRANSCODE_AUDIO_BITRATES_PER_CHANNEL_KBPS,
   TRANSCODE_AUDIO_CHANNELS,
   TRANSCODE_AUDIO_LANGUAGES,
-  TRANSCODE_BIT_DEPTHS,
   TRANSCODE_EFFORTS,
   TRANSCODE_LEVELS,
   TRANSCODE_LOSSLESS_AUDIO,
@@ -39,6 +38,7 @@ import {
   TRANSCODE_QUALITY_SCALE_MAX,
   TRANSCODE_QUALITY_SCALE_MIN,
   audioFormatsFor,
+  bitDepthsFor,
   choicesOnHardware,
   gpuNoteKey,
   hdrChoicesFor,
@@ -48,6 +48,7 @@ import {
   reportedVideoFormats,
   resolutionsFor,
   simpleGpuNoteKeys,
+  toneMappingMachines,
   transcodeExpertAccess,
   transcodeExpertInput,
   type AudioDraft,
@@ -685,11 +686,27 @@ function VideoFields({
   const { video, level } = draft;
   const simple = level === "SIMPLE";
   const qualityLabel = t("transcoding.field.qualityScale");
-  const { hardware } = video;
+  const { hardware, format } = video;
   const note = (setting: TranscodeGpuSetting, choice: string | null = null) => {
-    const key = gpuNoteKey(hardware, setting, choice);
+    const key = gpuNoteKey(hardware, setting, choice, format);
     return key ? t(key) : null;
   };
+  // Converting to SDR names the machines that can tone map an HDR source,
+  // or says none can yet.
+  const toneMappers = toneMappingMachines(videoChoices);
+  const sdrNote = () =>
+    toneMappers === null
+      ? null
+      : toneMappers.length === 0
+        ? t("transcoding.profile.noToneMappingMachine")
+        : reportedByNote(videoChoices, toneMappers, t);
+  const hdrOptions = choicesOnHardware(
+    hardware,
+    "hdr",
+    hdrChoicesFor(level, format),
+    video.hdr,
+    format,
+  );
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -720,6 +737,21 @@ function VideoFields({
           optionLabel={(value) => t(`transcoding.resolution.${value}`)}
           disabled={disabled}
           onChange={(resolution) => onChangeVideo({ resolution })}
+        />
+        <ChoiceField
+          id={id("hdr")}
+          label={t("transcoding.field.hdr")}
+          help={t("transcoding.help.hdr")}
+          value={video.hdr}
+          options={hdrOptions}
+          optionLabel={(value) => t(`transcoding.hdr.${value}`)}
+          optionNote={(value) =>
+            [note("hdr", value), value === "TO_SDR" ? sdrNote() : null]
+              .filter(Boolean)
+              .join(" ") || null
+          }
+          disabled={disabled || hdrOptions.length < 2}
+          onChange={(hdr) => onChangeVideo({ hdr })}
         />
         {simple ? (
           <ChoiceField
@@ -766,33 +798,19 @@ function VideoFields({
         {simple ? null : (
           <>
             <ChoiceField
-              id={id("hdr")}
-              label={t("transcoding.field.hdr")}
-              value={video.hdr}
-              options={choicesOnHardware(
-                hardware,
-                "hdr",
-                hdrChoicesFor(level, video.hdr),
-                video.hdr,
-              )}
-              optionLabel={(value) => t(`transcoding.hdr.${value}`)}
-              optionNote={(value) => note("hdr", value)}
-              disabled={disabled}
-              onChange={(hdr) => onChangeVideo({ hdr })}
-            />
-            <ChoiceField
               id={id("bit-depth")}
               label={t("transcoding.field.bitDepth")}
               value={video.bitDepth}
               options={choicesOnHardware(
                 hardware,
                 "bitDepth",
-                TRANSCODE_BIT_DEPTHS,
+                bitDepthsFor(format),
                 video.bitDepth,
+                format,
               )}
               optionLabel={(value) => t(`transcoding.bitDepth.${value}`)}
               optionNote={(value) => note("bitDepth", value)}
-              disabled={disabled}
+              disabled={disabled || bitDepthsFor(format).length < 2}
               onChange={(bitDepth) => onChangeVideo({ bitDepth })}
             />
             <ChoiceField
@@ -807,7 +825,8 @@ function VideoFields({
             />
           </>
         )}
-        {simple || !offeredOnHardware(hardware, "byContent") ? null : (
+        {simple ||
+        !offeredOnHardware(hardware, "byContent", null, format) ? null : (
           <div className="col-span-full flex min-w-0 items-center gap-3">
             <Checkbox
               id={id("by-content")}

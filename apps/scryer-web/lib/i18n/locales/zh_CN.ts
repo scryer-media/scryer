@@ -7418,6 +7418,10 @@ const zh_CN: LocaleDictionary = {
     "此文件带有杜比视界，只有 10 位软件编码才能保留（AV1 用 SVT-AV1 或 libaom，HEVC 用 x265），而转码配置的设置排除了这一点。",
   "transcoding.job.reason.dolbyVisionLost":
     "转码结果丢失了源文件的杜比视界，因此未加入媒体库。",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "源为 Dolby Vision 配置文件 5，没有可转换为 SDR 的 HDR10 画面。",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "源为 HDR，但其分析未说明是 PQ 还是 HLG，因此无法转换为 SDR。",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 只有在具备 HDR10 母版显示器信息时才能写入此文件的杜比视界，而源文件没有。已保留原文件。请为此标题选择保留 HDR 并舍弃杜比视界的转码配置，或编码 AV1 的转码配置。",
   "transcoding.job.reason.guardDolbyVision":
@@ -14001,6 +14005,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "删除 {{name}}？",
   "transcoding.profile.empty": "还没有转码配置。",
   "transcoding.profile.reportedBy": "报告者：{{machines}}。",
+  "transcoding.profile.noToneMappingMachine":
+    "尚无机器报告能将 HDR 转换为 SDR；HDR 源会等待，直到有机器可以转换。",
   "transcoding.profile.new": "新建配置",
   "transcoding.profile.saved": "转码配置已保存。",
   "transcoding.profile.video": "视频",
@@ -14153,6 +14159,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.hdr.SDR": "非 HDR",
   "transcoding.record.hdr.KEPT": "保留 HDR",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "保留 HDR，但不含母版元数据",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR 已转换为 SDR",
   "transcoding.record.bitDepth.SOURCE": "与源相同",
   "transcoding.record.sourceBitDepth": "源位深",
   "transcoding.record.bits": "{{count}} 位",
@@ -14246,8 +14253,9 @@ const zh_CN: LocaleDictionary = {
     "Scryer 会区分动漫、动画与真人内容，并加入编码器为该类画面提供的调校。质量、码率和速度保持你的设置不变。",
   "transcoding.help.qualityScale": "10 为最高质量，文件也最大。",
   "transcoding.help.resolution": "“与来源相同”会保留原始画面尺寸。",
-  "transcoding.help.simpleVideo":
-    "在简单级别，HDR 会自动处理，位深和编码强度由 Scryer 选择。",
+  "transcoding.help.simpleVideo": "在简单级别，位深和编码强度由 Scryer 选择。",
+  "transcoding.help.hdr":
+    "转换为 SDR 会把 HDR 源转为 SDR，并丢弃其 Dolby Vision；SDR 源按原样编码。H.264 始终是 8 位 SDR。",
   "transcoding.level.SIMPLE": "简单",
   "transcoding.level.INTERMEDIATE": "中级",
   "transcoding.level.EXPERT": "专家",
@@ -14257,6 +14265,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "自行编写 ffmpeg 参数。",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "与来源相同",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -14371,6 +14380,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此级别不可用。",
   "transcoding.refusal.settingNotCarriedOut":
     "目前还没有转码能执行 {{field}}。请选择其他值或将其清空。",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 始终是 8 位 SDR。",
   "transcoding.refusal.settingRequired": "{{field}} 为必填项。",
   "transcoding.refusal.settingNotForKind": "{{field}} 不适用于重新封装配置。",
   "transcoding.refusal.nothingToEncode":

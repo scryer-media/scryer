@@ -71,6 +71,9 @@ mirrored_enum!(
         Av1,
         /// HEVC (H.265). Remote workers only.
         Hevc,
+        /// H.264, always 8-bit SDR: an HDR source is tone mapped.
+        #[graphql(name = "H264")]
+        H264,
     }
 );
 mirrored_enum!(
@@ -1128,6 +1131,9 @@ pub struct TranscodeVideoChoicesPayload {
     machines: Vec<TranscodeEncodingMachinePayload>,
     /// Every video format Scryer encodes, with the machines that can.
     formats: Vec<TranscodeVideoFormatChoicePayload>,
+    /// Ids of the machines that convert HDR to SDR, which an SDR profile
+    /// needs for an HDR source.
+    tone_mapping_machine_ids: Vec<ID>,
 }
 
 impl From<domain::TranscodeVideoChoices> for TranscodeVideoChoicesPayload {
@@ -1155,6 +1161,7 @@ impl From<domain::TranscodeVideoChoices> for TranscodeVideoChoicesPayload {
                         .collect(),
                 })
                 .collect(),
+            tone_mapping_machine_ids: value.tone_mapping.into_iter().map(ID).collect(),
         }
     }
 }

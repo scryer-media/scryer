@@ -8050,6 +8050,10 @@ const fr: LocaleDictionary = {
     "Ce fichier est en Dolby Vision, que seul un encodage logiciel 10 bits conserve (SVT-AV1 ou libaom pour l'AV1, x265 pour le HEVC), et les réglages du profil de transcodage l'excluent.",
   "transcoding.job.reason.dolbyVisionLost":
     "Le transcodage a perdu le Dolby Vision de la source ; il n'a donc pas été ajouté à la bibliothèque.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "La source est en Dolby Vision profil 5, qui n’a pas d’image HDR10 à convertir en SDR.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "La source est en HDR, mais son analyse ne dit pas si elle est en PQ ou en HLG ; elle ne peut donc pas être convertie en SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 n'écrit le Dolby Vision de ce fichier qu'avec un écran de mastering HDR10, et la source n'en a pas. L'original a été conservé. Choisissez pour ce titre un profil de transcodage qui garde le HDR et abandonne le Dolby Vision, ou un profil qui encode en AV1.",
   "transcoding.job.reason.guardDolbyVision":
@@ -15904,6 +15908,8 @@ const fr: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "Supprimer {{name}} ?",
   "transcoding.profile.empty": "Aucun profil de transcodage pour l’instant.",
   "transcoding.profile.reportedBy": "Signalé par {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "Aucune machine n’a encore indiqué pouvoir convertir le HDR en SDR ; les sources HDR attendent qu’une le puisse.",
   "transcoding.profile.new": "Nouveau profil",
   "transcoding.profile.saved": "Profil de transcodage enregistré.",
   "transcoding.profile.video": "Vidéo",
@@ -16076,6 +16082,7 @@ const fr: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "HDR conservé",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR conservé, sans les métadonnées de mastering",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR converti en SDR",
   "transcoding.record.bitDepth.SOURCE": "Identique à la source",
   "transcoding.record.sourceBitDepth": "Profondeur de bits de la source",
   "transcoding.record.bits": "{{count}} bits",
@@ -16178,7 +16185,9 @@ const fr: LocaleDictionary = {
   "transcoding.help.resolution":
     "« Identique à la source » conserve la taille d’image d’origine.",
   "transcoding.help.simpleVideo":
-    "En Simple, le HDR est géré automatiquement, et Scryer choisit la profondeur de bits et l’effort.",
+    "En Simple, Scryer choisit la profondeur de bits et l’effort.",
+  "transcoding.help.hdr":
+    "Convertir en SDR transforme une source HDR en SDR et abandonne son Dolby Vision ; une source SDR est encodée telle quelle. Le H.264 est toujours en SDR 8 bits.",
   "transcoding.level.SIMPLE": "Simple",
   "transcoding.level.INTERMEDIATE": "Intermédiaire",
   "transcoding.level.EXPERT": "Expert",
@@ -16189,6 +16198,7 @@ const fr: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "Écrivez vous-même les arguments ffmpeg.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "Identique à la source",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -16318,6 +16328,7 @@ const fr: LocaleDictionary = {
     "{{field}} n’est pas disponible à ce niveau.",
   "transcoding.refusal.settingNotCarriedOut":
     "Aucun transcodage ne peut encore appliquer {{field}}. Choisissez une autre valeur ou videz le champ.",
+  "transcoding.refusal.sdrOnlyFormat": "Le H.264 est toujours en SDR 8 bits.",
   "transcoding.refusal.settingRequired": "{{field}} est obligatoire.",
   "transcoding.refusal.settingNotForKind":
     "{{field}} ne s’applique pas à un profil Remux.",

@@ -7651,6 +7651,10 @@ const sr: LocaleDictionary = {
     "Ова датотека има Dolby Vision, који може да пренесе само 10-битно софтверско кодирање (SVT-AV1 или libaom за AV1, x265 за HEVC), а подешавања профила транскодирања то искључују.",
   "transcoding.job.reason.dolbyVisionLost":
     "Транскодирање је изгубило Dolby Vision из извора, па није додато у библиотеку.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "Извор је Dolby Vision профил 5, који нема HDR10 слику за конвертовање у SDR.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "Извор је HDR, али његова анализа не каже да ли је PQ или HLG, па не може да се конвертује у SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 уписује Dolby Vision ове датотеке само са HDR10 мастеринг екраном, а извор га нема. Оригинал је задржан. За овај наслов изаберите профил транскодирања који задржава HDR и одбацује Dolby Vision, или профил који кодира AV1.",
   "transcoding.job.reason.guardDolbyVision":
@@ -15598,6 +15602,8 @@ const sr: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "Обрисати {{name}}?",
   "transcoding.profile.empty": "Још нема профила транскодирања.",
   "transcoding.profile.reportedBy": "Пријавили: {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "Ниједна машина још није пријавила да може да конвертује HDR у SDR; HDR извори чекају док нека не буде могла.",
   "transcoding.profile.new": "Нови профил",
   "transcoding.profile.saved": "Профил транскодирања је сачуван.",
   "transcoding.profile.video": "Видео",
@@ -15765,6 +15771,7 @@ const sr: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "HDR задржан",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR задржан, без метаподатака мастеринга",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR конвертован у SDR",
   "transcoding.record.bitDepth.SOURCE": "Исто као извор",
   "transcoding.record.sourceBitDepth": "Битска дубина извора",
   "transcoding.record.bits": "{{count}} бита",
@@ -15865,7 +15872,9 @@ const sr: LocaleDictionary = {
   "transcoding.help.resolution":
     "Опција „Исто као извор“ задржава оригиналну величину кадра.",
   "transcoding.help.simpleVideo":
-    "На нивоу Једноставно HDR се обрађује аутоматски, а Scryer бира битску дубину и труд.",
+    "На нивоу Једноставно Scryer бира битску дубину и труд.",
+  "transcoding.help.hdr":
+    "Конвертуј у SDR претвара HDR извор у SDR и одбацује његов Dolby Vision; SDR извор се кодира какав јесте. H.264 је увек 8-битни SDR.",
   "transcoding.level.SIMPLE": "Једноставно",
   "transcoding.level.INTERMEDIATE": "Средње",
   "transcoding.level.EXPERT": "Стручно",
@@ -15876,6 +15885,7 @@ const sr: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "Сами напишите ffmpeg аргументе.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "Исто као извор",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -16000,6 +16010,7 @@ const sr: LocaleDictionary = {
     "{{field}} није доступно на овом нивоу.",
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} још ниједно транскодирање не може да изврши. Изаберите другу вредност или испразните поље.",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 је увек 8-битни SDR.",
   "transcoding.refusal.settingRequired": "{{field}} је обавезно.",
   "transcoding.refusal.settingNotForKind":
     "{{field}} се не односи на Remux профил.",

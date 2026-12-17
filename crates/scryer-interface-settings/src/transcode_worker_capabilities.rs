@@ -93,6 +93,27 @@ pub enum TranscodeWorkerVideoEncoderValue {
     Av1Amf,
     /// HEVC through AMF.
     HevcAmf,
+    /// x264, H.264 in software.
+    #[graphql(name = "X264")]
+    X264,
+    /// H.264 through VA-API.
+    #[graphql(name = "H264_VAAPI")]
+    H264Vaapi,
+    /// H.264 through Quick Sync Video.
+    #[graphql(name = "H264_QSV")]
+    H264Qsv,
+    /// H.264 through NVENC.
+    #[graphql(name = "H264_NVENC")]
+    H264Nvenc,
+    /// H.264 through VideoToolbox.
+    #[graphql(name = "H264_VIDEOTOOLBOX")]
+    H264Videotoolbox,
+    /// H.264 through Vulkan video.
+    #[graphql(name = "H264_VULKAN")]
+    H264Vulkan,
+    /// H.264 through AMF.
+    #[graphql(name = "H264_AMF")]
+    H264Amf,
     /// An encoder this Scryer does not know.
     Unknown,
 }

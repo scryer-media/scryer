@@ -172,6 +172,9 @@ pub enum TranscodeRecordHdr {
     /// The HDR picture is kept; the encoder does not write the source's
     /// mastering metadata.
     KeptWithoutMetadata,
+    /// The HDR picture is converted to SDR; its Dolby Vision and HDR
+    /// metadata are dropped.
+    ToneMapped,
 }
 
 impl From<HdrOutcome> for TranscodeRecordHdr {
@@ -180,6 +183,7 @@ impl From<HdrOutcome> for TranscodeRecordHdr {
             HdrOutcome::Sdr => Self::Sdr,
             HdrOutcome::Kept => Self::Kept,
             HdrOutcome::KeptWithoutMetadata => Self::KeptWithoutMetadata,
+            HdrOutcome::ToneMapped => Self::ToneMapped,
         }
     }
 }
@@ -336,7 +340,7 @@ fn preset_words(preset: PassPreset) -> String {
         PassPreset::SvtAv1 { level } => level.to_string(),
         PassPreset::Aom { cpu_used } => cpu_used.to_string(),
         PassPreset::Nvenc { level } => format!("p{level}"),
-        PassPreset::X265 { speed } => serde_json::to_value(speed)
+        PassPreset::X265 { speed } | PassPreset::X264 { speed } => serde_json::to_value(speed)
             .ok()
             .and_then(|value| value.as_str().map(str::to_string))
             .unwrap_or_default(),

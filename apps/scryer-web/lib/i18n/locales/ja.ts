@@ -7934,6 +7934,10 @@ const ja: LocaleDictionary = {
     "このファイルには Dolby Vision があり、引き継げるのは 10 ビットのソフトウェアエンコード (AV1 は SVT-AV1 または libaom、HEVC は x265) だけですが、トランスコードプロファイルの設定がそれを除外しています。",
   "transcoding.job.reason.dolbyVisionLost":
     "トランスコード結果でソースの Dolby Vision が失われたため、ライブラリに追加しませんでした。",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "ソースは Dolby Vision プロファイル 5 で、SDR に変換できる HDR10 の映像がありません。",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "ソースは HDR ですが、解析結果から PQ か HLG かがわからないため、SDR に変換できません。",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 はこのファイルの Dolby Vision を HDR10 のマスタリングディスプレイ情報がある場合にのみ書き出せますが、ソースにはありません。元のファイルは残しました。このタイトルには、HDR を保持して Dolby Vision を破棄するトランスコードプロファイルか、AV1 にエンコードするものを選んでください。",
   "transcoding.job.reason.guardDolbyVision":
@@ -15573,6 +15577,8 @@ const ja: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "{{name}} を削除しますか？",
   "transcoding.profile.empty": "トランスコードプロファイルはまだありません。",
   "transcoding.profile.reportedBy": "報告元: {{machines}}。",
+  "transcoding.profile.noToneMappingMachine":
+    "HDR を SDR に変換できると報告したマシンはまだありません。HDR のソースは、変換できるマシンが現れるまで待機します。",
   "transcoding.profile.new": "新しいプロファイル",
   "transcoding.profile.saved": "トランスコードプロファイルを保存しました。",
   "transcoding.profile.video": "映像",
@@ -15742,6 +15748,7 @@ const ja: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "HDR を維持",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR を維持（マスタリングメタデータなし）",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR を SDR に変換",
   "transcoding.record.bitDepth.SOURCE": "ソースと同じ",
   "transcoding.record.sourceBitDepth": "ソースのビット深度",
   "transcoding.record.bits": "{{count}} ビット",
@@ -15843,7 +15850,9 @@ const ja: LocaleDictionary = {
   "transcoding.help.resolution":
     "「元と同じ」を選ぶと元のフレームサイズを保ちます。",
   "transcoding.help.simpleVideo":
-    "シンプルでは HDR は自動で処理され、ビット深度と処理負荷は Scryer が選びます。",
+    "シンプルでは、ビット深度と処理負荷は Scryer が選びます。",
+  "transcoding.help.hdr":
+    "SDR に変換は HDR のソースを SDR にし、Dolby Vision を破棄します。SDR のソースはそのままエンコードされます。H.264 は常に 8 ビットの SDR です。",
   "transcoding.level.SIMPLE": "シンプル",
   "transcoding.level.INTERMEDIATE": "中級",
   "transcoding.level.EXPERT": "エキスパート",
@@ -15854,6 +15863,7 @@ const ja: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "ffmpeg の引数を自分で書きます。",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "元と同じ",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -15980,6 +15990,7 @@ const ja: LocaleDictionary = {
     "{{field}} はこのレベルでは使用できません。",
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} はまだどのトランスコードでも実行できません。別の値を選ぶか、空にしてください。",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 は常に 8 ビットの SDR です。",
   "transcoding.refusal.settingRequired": "{{field}} は必須です。",
   "transcoding.refusal.settingNotForKind":
     "{{field}} はリマックスプロファイルには適用されません。",

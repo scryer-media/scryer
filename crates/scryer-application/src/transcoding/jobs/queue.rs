@@ -3737,12 +3737,29 @@ impl AppUseCase {
                         .iter()
                         .filter_map(|view| {
                             let check_in = view.worker.check_in.as_ref()?;
-                            let depths = depths_by_id.get(view.worker.id.as_str());
-                            let encoder = plan::choose_encoder(
-                                &job.plan,
-                                check_in,
-                                Some(depths.map_or(&no_depths, |depths| depths.as_ref())),
-                            )?;
+                            let depths = depths_by_id
+                                .get(view.worker.id.as_str())
+                                .map_or(&no_depths, |depths| depths.as_ref());
+                            // A tone map needs an ffmpeg that lists its
+                            // filters; a worker that could run the job but
+                            // for them waits for a newer build.
+                            let lacks_tone_map = !depths.tone_maps()
+                                && job
+                                    .plan
+                                    .video
+                                    .as_ref()
+                                    .is_some_and(|video| video.tonemap.is_some());
+                            let encoder = if lacks_tone_map {
+                                plan::choose_encoder(
+                                    &job.plan,
+                                    check_in,
+                                    Some(&depths.with_tone_maps()),
+                                )?;
+                                lacks_only_fix_level = true;
+                                return None;
+                            } else {
+                                plan::choose_encoder(&job.plan, check_in, Some(depths))?
+                            };
                             if !fix_level::reached_by(
                                 plan::FixNeeds::of(&job.plan),
                                 encoder,

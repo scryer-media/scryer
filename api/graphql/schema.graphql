@@ -42245,6 +42245,11 @@ enum TranscodeRecordHdr {
 	mastering metadata.
 	"""
 	KEPT_WITHOUT_METADATA
+	"""
+	The HDR picture is converted to SDR; its Dolby Vision and HDR
+	metadata are dropped.
+	"""
+	TONE_MAPPED
 }
 
 """
@@ -42721,6 +42726,11 @@ type TranscodeVideoChoices {
 	Every video format Scryer encodes, with the machines that can.
 	"""
 	formats: [TranscodeVideoFormatChoice!]!
+	"""
+	Ids of the machines that convert HDR to SDR, which an SDR profile
+	needs for an HDR source.
+	"""
+	toneMappingMachineIds: [ID!]!
 }
 
 """
@@ -42758,6 +42768,10 @@ enum TranscodeVideoFormatValue {
 	HEVC (H.265). Remote workers only.
 	"""
 	HEVC
+	"""
+	H.264, always 8-bit SDR: an HDR source is tone mapped.
+	"""
+	H264
 }
 
 """
@@ -43823,6 +43837,34 @@ enum TranscodeWorkerVideoEncoder {
 	HEVC through AMF.
 	"""
 	HEVC_AMF
+	"""
+	x264, H.264 in software.
+	"""
+	X264
+	"""
+	H.264 through VA-API.
+	"""
+	H264_VAAPI
+	"""
+	H.264 through Quick Sync Video.
+	"""
+	H264_QSV
+	"""
+	H.264 through NVENC.
+	"""
+	H264_NVENC
+	"""
+	H.264 through VideoToolbox.
+	"""
+	H264_VIDEOTOOLBOX
+	"""
+	H.264 through Vulkan video.
+	"""
+	H264_VULKAN
+	"""
+	H.264 through AMF.
+	"""
+	H264_AMF
 	"""
 	An encoder this Scryer does not know.
 	"""

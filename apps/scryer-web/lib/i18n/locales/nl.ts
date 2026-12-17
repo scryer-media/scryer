@@ -7862,6 +7862,10 @@ const nl: LocaleDictionary = {
     "Dit bestand heeft Dolby Vision, dat alleen een 10-bits softwarecodering meeneemt (SVT-AV1 of libaom voor AV1, x265 voor HEVC), en de instellingen van het transcodeerprofiel sluiten dat uit.",
   "transcoding.job.reason.dolbyVisionLost":
     "De transcode is de Dolby Vision van de bron kwijtgeraakt en is daarom niet aan de bibliotheek toegevoegd.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "De bron is Dolby Vision profiel 5, dat geen HDR10-beeld heeft om naar SDR om te zetten.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "De bron is HDR, maar de analyse zegt niet of het PQ of HLG is, dus hij kan niet naar SDR worden omgezet.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 schrijft de Dolby Vision van dit bestand alleen met een HDR10-masteringdisplay, en de bron heeft er geen. Het origineel is behouden. Kies voor deze titel een transcodeerprofiel dat HDR behoudt en Dolby Vision weglaat, of een dat AV1 codeert.",
   "transcoding.job.reason.guardDolbyVision":
@@ -15640,6 +15644,8 @@ const nl: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "{{name}} verwijderen?",
   "transcoding.profile.empty": "Nog geen transcodeerprofielen.",
   "transcoding.profile.reportedBy": "Gemeld door {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "Nog geen machine heeft gemeld dat hij HDR naar SDR kan omzetten; HDR-bronnen wachten tot er een dat kan.",
   "transcoding.profile.new": "Nieuw profiel",
   "transcoding.profile.saved": "Transcodeerprofiel opgeslagen.",
   "transcoding.profile.video": "Video",
@@ -15812,6 +15818,7 @@ const nl: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "HDR behouden",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR behouden, zonder masteringmetadata",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR omgezet naar SDR",
   "transcoding.record.bitDepth.SOURCE": "Zelfde als bron",
   "transcoding.record.sourceBitDepth": "Bitdiepte van de bron",
   "transcoding.record.bits": "{{count}} bits",
@@ -15914,7 +15921,9 @@ const nl: LocaleDictionary = {
   "transcoding.help.resolution":
     "‘Zelfde als bron’ behoudt de oorspronkelijke beeldgrootte.",
   "transcoding.help.simpleVideo":
-    "Bij Eenvoudig wordt HDR automatisch afgehandeld en kiest Scryer de bitdiepte en inspanning.",
+    "Bij Eenvoudig kiest Scryer de bitdiepte en inspanning.",
+  "transcoding.help.hdr":
+    "Omzetten naar SDR maakt van een HDR-bron SDR en laat de Dolby Vision vallen; een SDR-bron wordt gecodeerd zoals hij is. H.264 is altijd 8-bits SDR.",
   "transcoding.level.SIMPLE": "Eenvoudig",
   "transcoding.level.INTERMEDIATE": "Gemiddeld",
   "transcoding.level.EXPERT": "Expert",
@@ -15925,6 +15934,7 @@ const nl: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "Schrijf de ffmpeg-argumenten zelf.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "Zelfde als bron",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -16052,6 +16062,7 @@ const nl: LocaleDictionary = {
     "{{field}} is op dit niveau niet beschikbaar.",
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}} kan nog door geen enkele transcode worden uitgevoerd. Kies een andere waarde of maak het veld leeg.",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 is altijd 8-bits SDR.",
   "transcoding.refusal.settingRequired": "{{field}} is verplicht.",
   "transcoding.refusal.settingNotForKind":
     "{{field}} geldt niet voor een Remux-profiel.",

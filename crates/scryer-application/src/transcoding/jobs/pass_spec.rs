@@ -8,8 +8,8 @@ use super::TranscodePass;
 use super::disc::RemuxTrack;
 use super::plan::{
     PassPreset, PassRate, PlannedBitDepth, PlannedEncoder, PlannedMatrix, PlannedPrimaries,
-    PlannedRange, PlannedSourceFormat, PlannedSubtitleAction, PlannedTrack, PlannedTransfer,
-    X265Preset,
+    PlannedRange, PlannedSourceFormat, PlannedSubtitleAction, PlannedTonemapSource, PlannedTrack,
+    PlannedTransfer, X265Preset,
 };
 use crate::transcoding::tuning::{SvtAv1TuneValue, TunedSetting, X265TuneValue};
 
@@ -69,6 +69,9 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                         speed: x265_speed(speed),
                     },
                     PassPreset::Nvenc { level } => command::Preset::Nvenc { level },
+                    PassPreset::X264 { speed } => command::Preset::X264 {
+                        speed: x265_speed(speed),
+                    },
                 }),
                 tune: video_tune(&video.tuning),
                 tuning: encoder_tuning(&video.tuning),
@@ -120,7 +123,13 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     width: scale.width,
                     height: scale.height,
                 }),
-                tonemap: None,
+                tonemap: video.tonemap.map(|tonemap| command::Tonemap {
+                    source: match tonemap.source {
+                        PlannedTonemapSource::Pq => command::TonemapSource::Pq,
+                        PlannedTonemapSource::Hlg => command::TonemapSource::Hlg,
+                    },
+                    peak_nits: tonemap.peak_nits,
+                }),
                 dolby_vision: video.dolby_vision,
                 dolby_vision_dual_layer: video.dolby_vision_dual_layer,
                 trim_us: pass.resume.and_then(|resume| resume.trim_us),
@@ -370,6 +379,13 @@ pub(crate) fn pass_encoder(value: PlannedEncoder) -> command::VideoEncoder {
         PlannedEncoder::HevcVulkan => command::VideoEncoder::HevcVulkan,
         PlannedEncoder::Av1Amf => command::VideoEncoder::Av1Amf,
         PlannedEncoder::HevcAmf => command::VideoEncoder::HevcAmf,
+        PlannedEncoder::X264 => command::VideoEncoder::X264,
+        PlannedEncoder::H264Vaapi => command::VideoEncoder::H264Vaapi,
+        PlannedEncoder::H264Qsv => command::VideoEncoder::H264Qsv,
+        PlannedEncoder::H264Nvenc => command::VideoEncoder::H264Nvenc,
+        PlannedEncoder::H264Videotoolbox => command::VideoEncoder::H264Videotoolbox,
+        PlannedEncoder::H264Vulkan => command::VideoEncoder::H264Vulkan,
+        PlannedEncoder::H264Amf => command::VideoEncoder::H264Amf,
     }
 }
 
@@ -421,6 +437,7 @@ pub(crate) mod tests {
                 rate_cap: None,
                 crop_even: false,
                 scale: None,
+                tonemap: None,
                 dolby_vision: false,
                 dolby_vision_dual_layer: false,
                 tuning: Vec::new(),
@@ -446,17 +463,55 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn every_planned_encoder_is_an_av1_or_hevc_encoder_the_worker_knows() {
+    fn every_planned_encoder_is_an_encoder_of_its_format_the_worker_knows() {
         for encoder in PlannedEncoder::ALL {
             let mapped = pass_encoder(encoder);
             assert_eq!(mapped.is_software(), encoder.is_software(), "{encoder:?}");
             let codec = mapped.codec().expect("a known encoder has a codec");
             let expected = match encoder.format() {
                 crate::transcode_profiles::TranscodeVideoFormat::Av1 => command::Codec::Av1,
-                _ => command::Codec::Hevc,
+                crate::transcode_profiles::TranscodeVideoFormat::Hevc => command::Codec::Hevc,
+                crate::transcode_profiles::TranscodeVideoFormat::H264 => command::Codec::H264,
             };
             assert_eq!(codec, expected, "{encoder:?}");
         }
+    }
+
+    #[test]
+    fn a_tone_mapped_x264_pass_becomes_a_spec_the_worker_accepts() {
+        let mut pass = pass(PlannedEncoder::X264);
+        let video = pass.video.as_mut().expect("an encoded video");
+        video.rate = PassRate::Crf { value: 20 };
+        video.preset = Some(PassPreset::X264 {
+            speed: X265Preset::Slow,
+        });
+        video.colour = None;
+        video.hdr = None;
+        video.bit_depth = PlannedBitDepth::Source;
+        video.film_grain = None;
+        video.tonemap = Some(super::super::plan::PlannedTonemap {
+            source: PlannedTonemapSource::Pq,
+            peak_nits: Some(4000),
+        });
+        let spec = pass_spec(&pass);
+        spec.validate().expect("the spec is valid");
+        let video = spec.video.as_ref().expect("an encoded video");
+        assert_eq!(video.encoder, command::VideoEncoder::X264);
+        assert_eq!(
+            video.preset,
+            Some(command::Preset::X264 {
+                speed: command::X265Speed::Slow
+            })
+        );
+        assert_eq!(
+            video.tonemap,
+            Some(command::Tonemap {
+                source: command::TonemapSource::Pq,
+                peak_nits: Some(4000),
+            })
+        );
+        assert!(spec.fields_used().contains(&command::fields::TONEMAP));
+        assert!(spec.fields_used().contains(&command::fields::H264));
     }
 
     #[test]
@@ -585,6 +640,14 @@ pub(crate) mod tests {
             });
         }
         passes.push(scaled);
+        let mut tone_mapped = pass(PlannedEncoder::H264Nvenc);
+        if let Some(video) = &mut tone_mapped.video {
+            video.tonemap = Some(super::super::plan::PlannedTonemap {
+                source: PlannedTonemapSource::Hlg,
+                peak_nits: None,
+            });
+        }
+        passes.push(tone_mapped);
         for pass in passes {
             let mut planned = pass.fields_used();
             let mut named = pass_spec(&pass).fields_used();

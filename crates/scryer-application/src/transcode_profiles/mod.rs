@@ -114,25 +114,38 @@ pub struct VideoFormatChoice {
 pub struct TranscodeVideoChoices {
     pub machines: Vec<EncodingMachine>,
     pub formats: Vec<VideoFormatChoice>,
+    /// Machines that convert HDR to SDR: they read a pass's tone map and
+    /// their ffmpeg lists the filters it runs.
+    pub tone_mapping: Vec<String>,
 }
 
-/// Build the video choices from the workers' records.
+/// Build the video choices from the workers' records. `tone_maps` holds
+/// the ids of the workers whose ffmpeg lists the tone map's filters.
 pub fn video_choices(
     workers: &[crate::transcoding::workers::TranscodeWorker],
+    tone_maps: &std::collections::HashSet<String>,
 ) -> TranscodeVideoChoices {
-    use crate::transcoding::jobs::plan::{PlannedEncoder, worker_offers};
+    use crate::transcoding::jobs::plan::{PlannedEncoder, reads_field as reads, worker_offers};
+    use scryer_transcode_command::fields;
     let reporting: Vec<_> = workers
         .iter()
         .filter(|worker| worker.revoked_at.is_none())
         .filter_map(|worker| worker.check_in.as_ref().map(|check_in| (worker, check_in)))
         .collect();
-    let formats = [TranscodeVideoFormat::Av1, TranscodeVideoFormat::Hevc]
+    let formats = TranscodeVideoFormat::ALL
         .into_iter()
         .map(|format| {
             let encoders = || {
                 PlannedEncoder::ALL
                     .into_iter()
                     .filter(move |encoder| encoder.format() == format)
+            };
+            // A machine runs H.264 only when it reads the field that names
+            // it.
+            let worker_offers = |check_in: &crate::transcoding::workers::WorkerCheckIn,
+                                 encoder: PlannedEncoder| {
+                (format != TranscodeVideoFormat::H264 || reads(check_in, fields::H264))
+                    && worker_offers(check_in, encoder)
             };
             let machines_with = |software: bool| -> Vec<String> {
                 reporting
@@ -170,6 +183,13 @@ pub fn video_choices(
             })
             .collect(),
         formats,
+        tone_mapping: reporting
+            .iter()
+            .filter(|(worker, check_in)| {
+                tone_maps.contains(&worker.id) && reads(check_in, fields::TONEMAP)
+            })
+            .map(|(worker, _)| worker.id.clone())
+            .collect(),
     }
 }
 stored_tokens!(TranscodeLevel {
@@ -185,6 +205,17 @@ stored_tokens!(TranscodeOriginal { Keep => "keep", Delete => "delete" });
 pub enum TranscodeVideoFormat {
     Av1,
     Hevc,
+    /// H.264, always 8-bit SDR: an HDR source is tone mapped.
+    H264,
+}
+
+impl TranscodeVideoFormat {
+    pub const ALL: [Self; 3] = [Self::Av1, Self::Hevc, Self::H264];
+
+    /// Whether the format is written as 8-bit SDR only.
+    pub fn sdr_only(self) -> bool {
+        self == Self::H264
+    }
 }
 
 /// The picture size an encode produces. It never scales up.
@@ -213,6 +244,8 @@ pub enum TranscodeQualityPreset {
 pub enum TranscodeHdr {
     /// Simple's rule: converted to SDR when scaled below 2160p, kept otherwise.
     Automatic,
+    /// An HDR source is tone mapped to SDR, and its Dolby Vision and HDR
+    /// metadata dropped. An SDR source is encoded as it is.
     ToSdr,
     Keep,
     KeepDropDolbyVision,
@@ -532,6 +565,7 @@ impl TranscodeProfileDraft {
             return Err(nothing_to_encode("video"));
         }
         if let Some(video) = &self.video {
+            validate_sdr_only(video)?;
             self.validate_video(level, video)?;
         }
         if let Some(audio) = &self.audio {
@@ -598,8 +632,16 @@ impl TranscodeProfileDraft {
             )?;
             not_at_level(video.quality_scale.is_some(), "video.qualityScale")?;
             required(video.quality_preset.is_some(), "video.qualityPreset")?;
-            not_at_level(video.hdr != TranscodeHdr::Automatic, "video.hdr")?;
-            not_at_level(video.bit_depth != TranscodeBitDepth::Ten, "video.bitDepth")?;
+            not_at_level(
+                !matches!(video.hdr, TranscodeHdr::Automatic | TranscodeHdr::ToSdr),
+                "video.hdr",
+            )?;
+            let depth = if video.format.sdr_only() {
+                TranscodeBitDepth::Eight
+            } else {
+                TranscodeBitDepth::Ten
+            };
+            not_at_level(video.bit_depth != depth, "video.bitDepth")?;
             not_at_level(video.effort != TranscodeEffort::Slow, "video.effort")?;
             not_at_level(!video.by_content, "video.byContent")?;
         } else {
@@ -654,6 +696,30 @@ impl TranscodeProfileDraft {
         }
         Ok(())
     }
+}
+
+/// An 8-bit SDR format ([`TranscodeVideoFormat::sdr_only`]) is saved with
+/// the dynamic range and the bit depth it writes, at every level.
+fn validate_sdr_only(video: &TranscodeVideo) -> AppResult<()> {
+    if !video.format.sdr_only() {
+        return Ok(());
+    }
+    for (holds, field) in [
+        (video.hdr == TranscodeHdr::ToSdr, "video.hdr"),
+        (
+            video.bit_depth == TranscodeBitDepth::Eight,
+            "video.bitDepth",
+        ),
+    ] {
+        if !holds {
+            return Err(refused(
+                refusal::SDR_ONLY_FORMAT,
+                field,
+                "H.264 is written as 8-bit SDR: its dynamic range is SDR and its bit depth 8 bits.",
+            ));
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn trim_optional(value: &mut Option<String>) {
@@ -892,7 +958,37 @@ impl AppUseCase {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
         let workers = self.services.config.transcode_workers.list().await?;
-        Ok(video_choices(&workers))
+        let ids: Vec<String> = workers
+            .iter()
+            .filter(|worker| worker.revoked_at.is_none() && worker.check_in.is_some())
+            .map(|worker| worker.id.clone())
+            .collect();
+        let stored = if ids.is_empty() {
+            HashMap::new()
+        } else {
+            self.services
+                .config
+                .transcode_workers
+                .capabilities_for(&ids)
+                .await?
+        };
+        let tone_maps = tokio::task::spawn_blocking(move || {
+            stored
+                .into_iter()
+                .filter_map(|(id, json)| {
+                    crate::transcoding::workers::capabilities::WorkerCapabilities::from_stored(
+                        &json,
+                    )
+                    .filter(|caps| {
+                        crate::transcoding::jobs::plan::lists_tone_map_filters(&caps.ffmpeg)
+                    })
+                    .map(|_| id)
+                })
+                .collect()
+        })
+        .await
+        .map_err(|error| AppError::Repository(format!("capabilities decode task: {error}")))?;
+        Ok(video_choices(&workers, &tone_maps))
     }
 
     /// Refuse an actor who may not write Expert ffmpeg arguments: they run

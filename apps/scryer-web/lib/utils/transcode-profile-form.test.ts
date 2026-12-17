@@ -8,7 +8,10 @@ import type {
 import {
   TRANSCODE_GPU_RULES,
   TRANSCODE_HARDWARE_CHOICES,
+  TRANSCODE_SETTINGS_NOT_CARRIED_OUT,
   audioFormatsFor,
+  bitDepthsFor,
+  toneMappingMachines,
   choicesOnHardware,
   draftFromTranscodeProfile,
   emptyTranscodeProfileDraft,
@@ -194,14 +197,17 @@ test("every hardware choice is offered at Simple and Intermediate", () => {
 test("Simple's hidden settings carry their GPU notes on the hardware choice", () => {
   assert.deepEqual(simpleGpuNoteKeys("CPU_ONLY"), []);
   assert.deepEqual(simpleGpuNoteKeys("PREFER_GPU"), [
-    "transcoding.gpu.dolbyVisionOnCpu",
     "transcoding.gpu.byContentOnCpu",
     "transcoding.gpu.effortNvencOnly",
   ]);
   assert.deepEqual(simpleGpuNoteKeys("GPU_ONLY"), [
-    "transcoding.gpu.dolbyVisionRefusedAutomatic",
     "transcoding.gpu.effortNvencOnly",
   ]);
+  // Simple's dynamic range carries its own note.
+  assert.equal(
+    gpuNoteKey("GPU_ONLY", "hdr", "AUTOMATIC"),
+    "transcoding.gpu.dolbyVisionRefusedAutomatic",
+  );
 });
 
 test("switching to Simple and back keeps the Intermediate settings", () => {
@@ -396,7 +402,7 @@ test("Simple reads as its fixed settings", () => {
     level: "SIMPLE",
     video: {
       ...base.video,
-      hdr: "TO_SDR",
+      hdr: "KEEP",
       bitDepth: "EIGHT",
       effort: "FAST",
     },
@@ -467,17 +473,49 @@ test("content tuning is always on for Simple and a choice for Intermediate", () 
 });
 
 test("settings no transcode carries out are offered only while a profile holds them", () => {
-  assert.deepEqual(hdrChoicesFor("INTERMEDIATE"), [
-    "KEEP",
-    "KEEP_DROP_DOLBY_VISION",
-  ]);
-  assert.deepEqual(hdrChoicesFor("INTERMEDIATE", "TO_SDR"), [
+  assert.deepEqual(TRANSCODE_SETTINGS_NOT_CARRIED_OUT, ["audio.format"]);
+  assert.deepEqual(audioFormatsFor(), ["OPUS"]);
+  assert.deepEqual(audioFormatsFor("AAC"), ["OPUS", "AAC"]);
+});
+
+test("every level offers SDR, and H.264 is 8-bit SDR only", () => {
+  assert.deepEqual(hdrChoicesFor("SIMPLE", "AV_1"), ["AUTOMATIC", "TO_SDR"]);
+  assert.deepEqual(hdrChoicesFor("INTERMEDIATE", "HEVC"), [
     "KEEP",
     "KEEP_DROP_DOLBY_VISION",
     "TO_SDR",
   ]);
-  assert.deepEqual(audioFormatsFor(), ["OPUS"]);
-  assert.deepEqual(audioFormatsFor("AAC"), ["OPUS", "AAC"]);
+  assert.deepEqual(hdrChoicesFor("SIMPLE", "H264"), ["TO_SDR"]);
+  assert.deepEqual(hdrChoicesFor("INTERMEDIATE", "H264"), ["TO_SDR"]);
+  assert.deepEqual(bitDepthsFor("H264"), ["EIGHT"]);
+  const base = emptyTranscodeProfileDraft();
+  for (const level of ["SIMPLE", "INTERMEDIATE"] as const) {
+    const sentVideo = sent(
+      transcodeProfileInput({
+        ...base,
+        name: "Lantern",
+        level,
+        video: { ...base.video, format: "H264", hdr: "KEEP", bitDepth: "TEN" },
+      }),
+    ).video as Record<string, unknown>;
+    assert.equal(sentVideo.format, "H264");
+    assert.equal(sentVideo.hdr, "TO_SDR");
+    assert.equal(sentVideo.bitDepth, "EIGHT");
+  }
+  // Simple keeps an SDR choice for AV1 and HEVC.
+  const simpleSdr = effectiveTranscodeProfileDraft({
+    ...base,
+    video: { ...base.video, hdr: "TO_SDR" },
+  });
+  assert.equal(simpleSdr.video.hdr, "TO_SDR");
+  assert.equal(simpleSdr.video.bitDepth, "TEN");
+  // A GPU writes 8-bit H.264, so its 8-bit note is AV1's and HEVC's.
+  assert.equal(gpuNoteKey("GPU_ONLY", "bitDepth", "EIGHT", "H264"), null);
+  assert.equal(
+    gpuNoteKey("GPU_ONLY", "bitDepth", "EIGHT", "HEVC"),
+    "transcoding.gpu.eightBitRefused",
+  );
+  assert.deepEqual(toneMappingMachines(REPORTED), ["gpu"]);
 });
 
 test("the table summarises each kind and level", () => {
@@ -597,6 +635,7 @@ const REPORTED: TranscodeVideoChoices = {
       hardwareEncoders: ["hevc_nvenc"],
     },
   ],
+  toneMappingMachineIds: ["gpu"],
 };
 
 test("a profile is offered what the machines reported", () => {
@@ -627,8 +666,17 @@ test("a picker keeps the saved choice no machine reports", () => {
 });
 
 test("with no machine reported every choice is offered", () => {
-  const none: TranscodeVideoChoices = { machines: [], formats: [] };
-  assert.deepEqual(reportedVideoFormats(none, "AV_1"), ["AV_1", "HEVC"]);
+  const none: TranscodeVideoChoices = {
+    machines: [],
+    formats: [],
+    toneMappingMachineIds: [],
+  };
+  assert.deepEqual(reportedVideoFormats(none, "AV_1"), [
+    "AV_1",
+    "HEVC",
+    "H264",
+  ]);
+  assert.equal(toneMappingMachines(none), null);
   assert.deepEqual(reportedHardware(null, "HEVC", "CPU_ONLY"), [
     "CPU_ONLY",
     "PREFER_GPU",

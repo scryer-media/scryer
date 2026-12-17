@@ -47,6 +47,9 @@ pub const NOTHING_TO_ENCODE: &str = "TRANSCODE_PROFILE_NOTHING_TO_ENCODE";
 /// The actor may not write Expert ffmpeg arguments: that takes the system
 /// settings permission as well as the catalog settings one.
 pub const EXPERT_NOT_PERMITTED: &str = "TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED";
+/// The video format writes 8-bit SDR only (H.264), and the profile asks
+/// for another dynamic range or bit depth; `field` names the setting.
+pub const SDR_ONLY_FORMAT: &str = "TRANSCODE_PROFILE_SDR_ONLY_FORMAT";
 
 /// Every reason owned by transcode profiles. Expert argument text is
 /// refused with the transcode command's own `GUARD_EXPERT_*` codes.
@@ -67,6 +70,7 @@ pub const ALL: &[&str] = &[
     SETTING_NOT_FOR_KIND,
     NOTHING_TO_ENCODE,
     EXPERT_NOT_PERMITTED,
+    SDR_ONLY_FORMAT,
 ];
 
 /// The setting a refusal is about, as its path in the profile input.

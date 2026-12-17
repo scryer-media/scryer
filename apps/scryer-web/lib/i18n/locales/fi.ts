@@ -7620,6 +7620,10 @@ const fi: LocaleDictionary = {
     "Tässä tiedostossa on Dolby Vision, jonka vain 10-bittinen ohjelmistokoodaus voi säilyttää (SVT-AV1 tai libaom AV1:lle, x265 HEVC:lle), ja transkoodausprofiilin asetukset estävät sen.",
   "transcoding.job.reason.dolbyVisionLost":
     "Transkoodaus menetti lähteen Dolby Visionin, joten sitä ei lisätty kirjastoon.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "Lähde on Dolby Vision -profiili 5, jossa ei ole HDR10-kuvaa muunnettavaksi SDR:ksi.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "Lähde on HDR:ää, mutta sen analyysi ei kerro, onko se PQ vai HLG, joten sitä ei voi muuntaa SDR:ksi.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 kirjoittaa tämän tiedoston Dolby Visionin vain HDR10-masterointinäytön tiedoilla, eikä lähteessä ole niitä. Alkuperäinen säilytettiin. Valitse tälle nimikkeelle transkoodausprofiili, joka säilyttää HDR:n ja jättää Dolby Visionin pois, tai profiili, joka koodaa AV1:tä.",
   "transcoding.job.reason.guardDolbyVision":
@@ -15531,6 +15535,8 @@ const fi: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "Poistetaanko {{name}}?",
   "transcoding.profile.empty": "Transkoodausprofiileja ei vielä ole.",
   "transcoding.profile.reportedBy": "Ilmoittanut: {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "Mikään kone ei ole vielä ilmoittanut osaavansa muuntaa HDR:n SDR:ksi; HDR-lähteet odottavat, kunnes jokin osaa.",
   "transcoding.profile.new": "Uusi profiili",
   "transcoding.profile.saved": "Transkoodausprofiili tallennettu.",
   "transcoding.profile.video": "Video",
@@ -15702,6 +15708,7 @@ const fi: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "HDR säilytetty",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR säilytetty ilman masterointimetatietoja",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR muunnettu SDR:ksi",
   "transcoding.record.bitDepth.SOURCE": "Sama kuin lähde",
   "transcoding.record.sourceBitDepth": "Lähteen bittisyvyys",
   "transcoding.record.bits": "{{count}} bittiä",
@@ -15802,7 +15809,9 @@ const fi: LocaleDictionary = {
   "transcoding.help.resolution":
     "Sama kuin lähde säilyttää alkuperäisen kuvakoon.",
   "transcoding.help.simpleVideo":
-    "Yksinkertaisessa HDR käsitellään automaattisesti, ja Scryer valitsee bittisyvyyden ja työmäärän.",
+    "Yksinkertaisessa Scryer valitsee bittisyvyyden ja työmäärän.",
+  "transcoding.help.hdr":
+    "Muunna SDR:ksi muuttaa HDR-lähteen SDR:ksi ja poistaa sen Dolby Visionin; SDR-lähde koodataan sellaisenaan. H.264 on aina 8-bittistä SDR:ää.",
   "transcoding.level.SIMPLE": "Yksinkertainen",
   "transcoding.level.INTERMEDIATE": "Keskitaso",
   "transcoding.level.EXPERT": "Asiantuntija",
@@ -15813,6 +15822,7 @@ const fi: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "Kirjoita ffmpeg-argumentit itse.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "Sama kuin lähde",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -15939,6 +15949,7 @@ const fi: LocaleDictionary = {
     "{{field}} ei ole käytettävissä tällä tasolla.",
   "transcoding.refusal.settingNotCarriedOut":
     "Mikään transkoodaus ei vielä pysty toteuttamaan asetusta {{field}}. Valitse toinen arvo tai tyhjennä se.",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 on aina 8-bittistä SDR:ää.",
   "transcoding.refusal.settingRequired": "{{field}} vaaditaan.",
   "transcoding.refusal.settingNotForKind":
     "{{field}} ei koske Remux-profiilia.",

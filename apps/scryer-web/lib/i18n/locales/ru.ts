@@ -2389,6 +2389,10 @@ const ru: LocaleDictionary = {
     "В этом файле есть Dolby Vision, который переносит только 10-битное программное кодирование (SVT-AV1 или libaom для AV1, x265 для HEVC), а настройки профиля перекодирования это исключают.",
   "transcoding.job.reason.dolbyVisionLost":
     "Перекодированный файл потерял Dolby Vision источника, поэтому он не добавлен в библиотеку.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "Источник — Dolby Vision профиль 5, в нём нет изображения HDR10 для преобразования в SDR.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "Источник в HDR, но его анализ не говорит, PQ это или HLG, поэтому преобразовать его в SDR нельзя.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 записывает Dolby Vision этого файла только с данными мастеринг-дисплея HDR10, а в источнике их нет. Оригинал сохранён. Выберите для этого тайтла профиль перекодирования, который сохраняет HDR и отбрасывает Dolby Vision, или профиль, который кодирует AV1.",
   "transcoding.job.reason.guardDolbyVision":
@@ -15737,6 +15741,8 @@ const ru: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "Удалить {{name}}?",
   "transcoding.profile.empty": "Профилей перекодирования пока нет.",
   "transcoding.profile.reportedBy": "Сообщили: {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "Ни одна машина пока не сообщила, что умеет преобразовывать HDR в SDR; HDR-источники ждут, пока какая-нибудь сможет.",
   "transcoding.profile.new": "Новый профиль",
   "transcoding.profile.saved": "Профиль перекодирования сохранён.",
   "transcoding.profile.video": "Видео",
@@ -15907,6 +15913,7 @@ const ru: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "HDR сохранён",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR сохранён, без метаданных мастеринга",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR преобразован в SDR",
   "transcoding.record.bitDepth.SOURCE": "Как у источника",
   "transcoding.record.sourceBitDepth": "Разрядность источника",
   "transcoding.record.bits": "{{count}} бит",
@@ -16009,7 +16016,9 @@ const ru: LocaleDictionary = {
   "transcoding.help.resolution":
     "«Как в источнике» сохраняет исходный размер кадра.",
   "transcoding.help.simpleVideo":
-    "На уровне Простой HDR обрабатывается автоматически, а глубину цвета и усилие выбирает Scryer.",
+    "На уровне Простой глубину цвета и усилие выбирает Scryer.",
+  "transcoding.help.hdr":
+    "Преобразовать в SDR переводит HDR-источник в SDR и отбрасывает его Dolby Vision; SDR-источник кодируется как есть. H.264 всегда 8-битный SDR.",
   "transcoding.level.SIMPLE": "Простой",
   "transcoding.level.INTERMEDIATE": "Средний",
   "transcoding.level.EXPERT": "Эксперт",
@@ -16020,6 +16029,7 @@ const ru: LocaleDictionary = {
   "transcoding.levelHelp.EXPERT": "Напишите аргументы ffmpeg сами.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
   "transcoding.resolution.SAME_AS_SOURCE": "Как в источнике",
   "transcoding.resolution.P2160": "2160p (4K)",
   "transcoding.resolution.P1080": "1080p",
@@ -16147,6 +16157,7 @@ const ru: LocaleDictionary = {
     "{{field}}: недоступно на этом уровне.",
   "transcoding.refusal.settingNotCarriedOut":
     "{{field}}: пока ни одно перекодирование не может это выполнить. Выберите другое значение или очистите поле.",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 всегда 8-битный SDR.",
   "transcoding.refusal.settingRequired": "{{field}}: обязательный параметр.",
   "transcoding.refusal.settingNotForKind":
     "{{field}} не применяется к профилю «Ремукс».",

@@ -91,6 +91,9 @@ pub enum HdrOutcome {
     /// The HDR picture is kept, but the chosen encoder does not write the
     /// source's mastering metadata.
     KeptWithoutMetadata,
+    /// The HDR picture is tone mapped to SDR, and its Dolby Vision and HDR
+    /// metadata dropped.
+    ToneMapped,
 }
 
 /// The choices Scryer made that the profile did not spell out.
@@ -492,7 +495,9 @@ impl TranscodeRecord {
                             PlannedTransfer::Smpte2084 | PlannedTransfer::AribStdB67
                         )
                     });
-            choices.hdr = Some(if !source_hdr {
+            choices.hdr = Some(if video.tonemap.is_some() {
+                HdrOutcome::ToneMapped
+            } else if !source_hdr {
                 HdrOutcome::Sdr
             } else if planned.hdr.is_some() && video.hdr.is_none() {
                 HdrOutcome::KeptWithoutMetadata
