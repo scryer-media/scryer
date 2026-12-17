@@ -1304,6 +1304,15 @@ body {
       "Source Code Pro", Menlo, Consolas, monospace;
   }
 
+  /* A label that stacks a caption over its control is a block, so the
+     spacing of the form around it applies. Inline, it ignores vertical
+     margins and sits flush against its neighbours. A layout utility on the
+     label (flex, grid) still wins. */
+  label[class*="space-y-"],
+  [class*="space-y-"] > label:has(> :is(div, label, button, p)) {
+    display: block;
+  }
+
   /* Every disclosure gets the app's chevron instead of the browser's
      triangle, turned down while the section is open. */
   summary {
