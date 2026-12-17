@@ -1138,8 +1138,8 @@ html.dark[data-palette="LAGOON"] {
 /* The honeycomb palettes, made for Glass: neon cells drift over a dark or
    pale ground (components/root/glass-honeycomb-wallpaper.tsx draws them). */
 
-/* Psychosis: yellow and green, with cyan and hot pink sparks, on a green
-   night; dark only. */
+/* Psychosis: yellow and green, with teal, blue and hot pink sparks, on a
+   green night; dark only. */
 html.dark[data-palette="PSYCHOSIS"] {
   --palette-page: #07110a;
   --palette-surface: #11210f;
@@ -1371,7 +1371,7 @@ html[data-style="GLASS"]:is(
 
 html.dark[data-palette="PSYCHOSIS"] {
   --honeycomb-ground-from: #030a03;
-  --honeycomb-ground-to: #0c1f0a;
+  --honeycomb-ground-to: #06201e;
 }
 
 html[data-palette="NEON"] {

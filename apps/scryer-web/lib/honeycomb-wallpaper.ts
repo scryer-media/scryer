@@ -25,16 +25,18 @@ export const HONEYCOMB_SCHEMES: Record<
 > = {
   PSYCHOSIS: {
     dark: {
-      ground: ["#030a03", "#0c1f0a"],
-      // Yellow and green lead; cyan and pink are the rare sparks.
+      ground: ["#030a03", "#06201e"],
+      // Yellow and green lead, teal and blue follow, pink is a rare spark.
       neon: [
         "#f9e900",
         "#64ff33",
+        "#2ee6c0",
         "#f9e900",
         "#64ff33",
-        "#19e3f0",
+        "#14c8f5",
         "#f9e900",
         "#64ff33",
+        "#2ee6c0",
         "#ff2e88",
       ],
     },

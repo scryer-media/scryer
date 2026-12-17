@@ -154,7 +154,7 @@ export const PALETTES = [
     surface: "#11210f",
     accent: "#f9e900",
     ink: "#eefcf3",
-    honeycomb: ["#030a03", "#f9e900", "#64ff33", "#19e3f0", "#ff2e88"],
+    honeycomb: ["#030a03", "#f9e900", "#64ff33", "#2ee6c0", "#14c8f5"],
     glassOnly: true,
   },
   {
