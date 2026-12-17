@@ -325,7 +325,10 @@ async fn a_librarys_added_quality_profiles_are_listed_changed_and_removed() {
     let fixture = ProfilesFixture::new(&ctx).await;
     let library_id = movie_library_id();
 
-    // The default file name template cannot keep two files of one title apart.
+    // A template without the token cannot keep two files of one title apart.
+    fixture
+        .set_movie_template("{title} ({year}) - {quality}.{ext}")
+        .await;
     let refused = fixture
         .run(
             SET_LIBRARY_PROFILE,

@@ -2700,9 +2700,16 @@ async fn adding_a_same_folder_quality_profile_waits_for_a_template_that_names_it
         )
     };
 
-    let error = add()
-        .await
-        .expect_err("the default template does not name it");
+    update_rename_settings(
+        &ctx,
+        &app,
+        MediaFacet::Movie,
+        None,
+        Some("{title} ({year}) - {quality}.{ext}"),
+    )
+    .await
+    .expect("a template without the token, while no profile is added");
+    let error = add().await.expect_err("the template does not name it");
     assert_eq!(
         error.validation_reason(),
         Some(

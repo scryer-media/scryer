@@ -87,9 +87,9 @@ jq -c '{standardEpisodeFormat, animeEpisodeFormat, seriesFolderFormat, seasonFol
 
 Scryer default `renameTemplate` per scope (often close enough to keep):
 
-- MOVIE: `{title} ({year}) - {quality}.{ext}`
-- SERIES: `{title} - S{season:2}E{episode:2} - {quality}.{ext}`
-- ANIME: `{title} - S{season_order:2}E{episode:2}{?absolute_episode: ({absolute_episode})}{?episode_title: - {episode_title|truncate:64}} - {quality}.{ext}`
+- MOVIE: `{title} ({year}) - {quality}{?quality_profile: - {quality_profile}}.{ext}`
+- SERIES: `{title} - S{season:2}E{episode:2} - {quality}{?quality_profile: - {quality_profile}}.{ext}`
+- ANIME: `{title} - S{season_order:2}E{episode:2}{?absolute_episode: ({absolute_episode})}{?episode_title: - {episode_title|truncate:64}} - {quality}{?quality_profile: - {quality_profile}}.{ext}`
 
 Folders: `folderTemplate` `{title} ({year})`, `seasonFolderTemplate`
 `Season {season}`, `specialsFolderTemplate` `Specials`.

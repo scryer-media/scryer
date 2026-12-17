@@ -393,12 +393,33 @@ async fn a_quality_profile_an_added_profile_uses_cannot_be_deleted() {
         .expect("an unused quality profile is deleted");
 }
 
+/// A movie template that cannot tell a title's quality profiles apart.
+const BARE_MOVIE_TEMPLATE: &str = "{title} ({year}) - {quality}.{ext}";
+
+/// The default movie template names an added quality profile, so a library
+/// adds a same-folder profile without editing it.
+#[tokio::test]
+async fn the_default_template_allows_a_same_folder_quality_profile() {
+    let (app, user, slots, _) = profile_slot_app_with_movie_template(None).await;
+    app.set_library_profile_slot(&user, &movie_library_id(), slot_input(None, "p1080"))
+        .await
+        .expect("the default template names the profile");
+    assert_eq!(
+        slots
+            .list_library_profile_slots(&movie_library_id())
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
 /// A library cannot keep an added quality profile's files beside the main
 /// profile's while the facet's file name template cannot tell them apart.
 #[tokio::test]
 async fn a_same_folder_quality_profile_needs_a_template_that_names_it() {
     let after_dot = "{title} ({year}) - {quality}{?quality_profile:.{quality_profile}}.{ext}";
-    for template in [None, Some(after_dot)] {
+    for template in [Some(BARE_MOVIE_TEMPLATE), Some(after_dot)] {
         let (app, user, slots, _) = profile_slot_app_with_movie_template(template).await;
         assert_eq!(
             refusal(
@@ -425,7 +446,8 @@ async fn a_same_folder_quality_profile_needs_a_template_that_names_it() {
 /// still switch one off.
 #[tokio::test]
 async fn a_title_cannot_switch_on_a_same_folder_quality_profile_without_the_token() {
-    let (app, user, slots, _) = profile_slot_app_with_movie_template(None).await;
+    let (app, user, slots, _) =
+        profile_slot_app_with_movie_template(Some(BARE_MOVIE_TEMPLATE)).await;
     let title = app
         .add_title(
             &user,
