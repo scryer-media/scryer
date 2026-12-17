@@ -677,7 +677,7 @@ export function TitleOptionsSettingsGrid({
                 : effectivePreferredAudioLanguages
             }
           >
-            <div className="space-y-2">
+            <div className="ml-auto w-[70%] space-y-1">
               <PreferredAudioLanguageList
                 value={preferredAudioLanguages}
                 onChange={(codes) =>
@@ -686,17 +686,25 @@ export function TitleOptionsSettingsGrid({
                 disabled={saving}
                 triggerId={selectorId(idPrefix, "preferred-audio-languages")}
               />
-              <Button
-                id={selectorId(idPrefix, "preferred-audio-languages-inherit")}
-                variant="ghost"
-                size="sm"
-                disabled={saving || inheritsPreferredAudioLanguages}
-                onClick={() =>
-                  void saveTitleOptions({ preferredAudioLanguages: null })
-                }
-              >
-                {t("title.inheritDefault")}
-              </Button>
+              {/* Offered only while the title overrides the default. */}
+              {inheritsPreferredAudioLanguages ? null : (
+                <div className="flex justify-end">
+                  <Button
+                    id={selectorId(
+                      idPrefix,
+                      "preferred-audio-languages-inherit",
+                    )}
+                    variant="ghost"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() =>
+                      void saveTitleOptions({ preferredAudioLanguages: null })
+                    }
+                  >
+                    {t("title.inheritDefault")}
+                  </Button>
+                </div>
+              )}
             </div>
           </SettingsRow>
 
@@ -710,7 +718,7 @@ export function TitleOptionsSettingsGrid({
                 : formatSearchLanguageLabels(searchLanguages)
             }
           >
-            <div className="space-y-2">
+            <div className="ml-auto w-[70%] space-y-1">
               <SearchLanguagePicker
                 value={searchLanguages}
                 onChange={(codes) =>
@@ -718,14 +726,20 @@ export function TitleOptionsSettingsGrid({
                 }
                 disabled={saving}
               />
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={saving || inheritsSearchLanguages}
-                onClick={() => void saveTitleOptions({ searchLanguages: null })}
-              >
-                {t("title.inheritDefault")}
-              </Button>
+              {inheritsSearchLanguages ? null : (
+                <div className="flex justify-end">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() =>
+                      void saveTitleOptions({ searchLanguages: null })
+                    }
+                  >
+                    {t("title.inheritDefault")}
+                  </Button>
+                </div>
+              )}
             </div>
           </SettingsRow>
           <SettingsRow
@@ -736,6 +750,7 @@ export function TitleOptionsSettingsGrid({
             <Input
               key={searchAliases.join("\n")}
               defaultValue={searchAliases.join("; ")}
+              className="ml-auto block h-9 w-[70%]"
               disabled={saving}
               aria-label={t("settings.searchAliases")}
               placeholder={t("settings.searchAliasesHelp")}
