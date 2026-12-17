@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Panel } from "@/components/common/panel";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
   ChevronRight,
@@ -1475,24 +1476,24 @@ export function SettingsIndexersSection({
     <div id="settings-indexers-section" className="flex flex-col gap-4 text-sm">
       {showIndexers ? (
         <>
-          <div
+          <Panel
             id="settings-indexers-table-card"
-            className="rounded border border-border"
+            title={t("settings.existingIndexers")}
+            actions={
+              <>
+                <Input
+                  id="settings-indexers-filter"
+                  value={settingsIndexerFilter}
+                  onChange={(event) =>
+                    setSettingsIndexerFilter(event.target.value)
+                  }
+                  placeholder={t("settings.indexerFilterPlaceholder")}
+                  className="max-w-64"
+                />
+              </>
+            }
+            flush
           >
-            <div className="flex items-center justify-between border-b border-border px-3 py-2">
-              <CardTitle className="text-base">
-                {t("settings.existingIndexers")}
-              </CardTitle>
-              <Input
-                id="settings-indexers-filter"
-                value={settingsIndexerFilter}
-                onChange={(event) =>
-                  setSettingsIndexerFilter(event.target.value)
-                }
-                placeholder={t("settings.indexerFilterPlaceholder")}
-                className="max-w-64"
-              />
-            </div>
             <div className="min-w-0">
               <Table
                 id="settings-indexers-table"
@@ -1951,7 +1952,7 @@ export function SettingsIndexersSection({
                 </TableBody>
               </Table>
             </div>
-          </div>
+          </Panel>
 
           {isEditorOpen ? (
             <>
