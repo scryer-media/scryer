@@ -187,7 +187,11 @@ async fn the_disk_estimate_is_the_baked_average_times_the_library_size() {
         .await
         .expect_err("an unknown library has no estimate");
     assert!(
-        matches!(missing, crate::AppError::NotFound(_)),
+        matches!(
+            missing,
+            crate::AppError::NotFoundReason { reason, .. }
+                if reason == crate::overlays::reasons::LIBRARY_NOT_FOUND
+        ),
         "{missing:?}"
     );
 }
@@ -396,12 +400,41 @@ async fn a_library_chooses_an_episode_template_of_the_episode_shape_and_it_is_dr
     );
     assert_eq!(stored(&store, "films").episode_template_id, None);
 
-    // Null returns the library to the built-in template.
+    // Null returns the library to the default episode template.
     app.set_poster_overlay_library(&user, "shows", true, None, None, Some(None))
         .await
-        .expect("back to the built-in");
+        .expect("back to the default");
     assert_eq!(stored(&store, "shows").episode_template_id, None);
     assert!(renders_asked());
+
+    // Naming the default episode template is the same choice as null: the
+    // library row names none, and nothing is drawn again.
+    app.set_poster_overlay_library(
+        &user,
+        "shows",
+        true,
+        None,
+        None,
+        Some(Some(crate::overlays::DEFAULT_EPISODE_TEMPLATE_ID)),
+    )
+    .await
+    .expect("the default by name");
+    assert_eq!(stored(&store, "shows").episode_template_id, None);
+    assert!(!renders_asked());
+    app.set_poster_overlay_library(&user, "shows", true, None, None, Some(Some("episode-look")))
+        .await
+        .expect("an episode template is chosen");
+    app.set_poster_overlay_library(
+        &user,
+        "shows",
+        true,
+        None,
+        None,
+        Some(Some(crate::overlays::DEFAULT_EPISODE_TEMPLATE_ID)),
+    )
+    .await
+    .expect("the default by name");
+    assert_eq!(stored(&store, "shows").episode_template_id, None);
 }
 
 fn disabled_facets(facets: Vec<MediaFacet>) -> crate::UpdateGeneralSettings {

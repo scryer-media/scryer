@@ -72,6 +72,17 @@ pub const EPISODE_MASTER_UNAVAILABLE: &str = "OVERLAY_EPISODE_MASTER_UNAVAILABLE
 /// A poster template was chosen where an episode template belongs, or the
 /// other way round, or a template was saved as a shape it does not have.
 pub const TEMPLATE_SHAPE_MISMATCH: &str = "OVERLAY_TEMPLATE_SHAPE_MISMATCH";
+/// A default poster or episode template was asked to be deleted. It can be
+/// edited and started again from the shipped one, but always exists.
+pub const TEMPLATE_DEFAULT_UNDELETABLE: &str = "OVERLAY_TEMPLATE_DEFAULT_UNDELETABLE";
+/// The library named for overlays does not exist.
+pub const LIBRARY_NOT_FOUND: &str = "OVERLAY_LIBRARY_NOT_FOUND";
+/// The overlay template named does not exist.
+pub const TEMPLATE_NOT_FOUND: &str = "OVERLAY_TEMPLATE_NOT_FOUND";
+/// The media server connection named for poster push does not exist.
+pub const PUSH_CONNECTION_NOT_FOUND: &str = "OVERLAY_PUSH_CONNECTION_NOT_FOUND";
+/// The list named for a Plex collection does not exist.
+pub const COLLECTION_LIST_NOT_FOUND: &str = "OVERLAY_COLLECTION_LIST_NOT_FOUND";
 
 /// Every reason owned by this area.
 pub const ALL: &[&str] = &[
@@ -103,7 +114,33 @@ pub const ALL: &[&str] = &[
     EPISODE_STILL_FETCH_FAILED,
     EPISODE_MASTER_UNAVAILABLE,
     TEMPLATE_SHAPE_MISMATCH,
+    TEMPLATE_DEFAULT_UNDELETABLE,
+    LIBRARY_NOT_FOUND,
+    TEMPLATE_NOT_FOUND,
+    PUSH_CONNECTION_NOT_FOUND,
+    COLLECTION_LIST_NOT_FOUND,
 ];
+
+/// Where a template or preview sample went wrong, carried beside
+/// [`TEMPLATE_INVALID`] and [`PREVIEW_SAMPLE_INVALID`] as their own
+/// extensions. Each is present only when the refusal knows it.
+pub mod facts {
+    /// The 1-based line in the template SVG.
+    pub const LINE: &str = "line";
+    /// The 1-based column in the template SVG.
+    pub const COLUMN: &str = "column";
+    /// The element the problem is on, without angle brackets.
+    pub const ELEMENT: &str = "element";
+    /// The attribute the problem is on.
+    pub const ATTRIBUTE: &str = "attribute";
+    /// The value that was refused, as written.
+    pub const VALUE: &str = "value";
+    /// The template field, or preview sample field, the problem is about.
+    pub const FIELD: &str = "field";
+
+    /// Every fact key.
+    pub const ALL: &[&str] = &[LINE, COLUMN, ELEMENT, ATTRIBUTE, VALUE, FIELD];
+}
 
 #[cfg(test)]
 mod tests {

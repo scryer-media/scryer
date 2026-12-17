@@ -4064,6 +4064,16 @@ const de: LocaleDictionary = {
   "palette.graphite": "Graphit",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
+  "palette.arctic": "Arktis",
+  "palette.highContrast": "Hoher Kontrast",
+  "palette.dune": "Düne",
+  "palette.sequoia": "Mammutbaum",
+  "palette.dusk": "Dämmerung",
+  "palette.lagoon": "Lagune",
+  "palette.style": "Stil",
+  "palette.styleStandard": "Standard",
+  "palette.styleSquare": "Eckig",
+  "palette.styleGlass": "Glas",
   "palette.choose": "Farbpalette wählen",
   "palette.saveFailed":
     "Dein Erscheinungsbild konnte nicht gespeichert werden. Deine vorherige Auswahl wurde wiederhergestellt.",
@@ -15036,11 +15046,7 @@ const de: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "Die Episoden konnten nicht gezählt werden.",
   "settings.overlays.turnOn": "Einschalten",
-  "settings.overlays.builtinTemplate": "Integriert",
   "settings.overlays.countdownTitle": "Lösch-Countdown",
-  "settings.overlays.builtinCountdown": "Countdown der integrierten Vorlage",
-  "settings.overlays.builtinCountdownHelp":
-    "Eigene Postervorlagen legen ihren eigenen fest. Episodenkarten behalten das integrierte einzeilige Abzeichen.",
   "settings.overlays.templateCountdownHelp":
     "Erscheint auf Titeln, die eine Lebenszyklus-Regel bald löscht, sofern die Vorlage nicht selbst ein Lebenszyklus-Feld zeigt.",
   "settings.overlays.countdownStyle.cornerRibbon": "Eckband oben rechts",
@@ -15048,6 +15054,9 @@ const de: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Fahne",
   "settings.overlays.countdownStyle.bookmark": "Lesezeichen",
   "settings.overlays.countdownStyle.badge": "Plakette",
+  "settings.overlays.episodeCountdownStyle.band": "Band am unteren Rand",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Eckband unten links",
   "settings.overlays.renderingTitle": "Darstellung",
   "settings.overlays.reconcileHours": "Sicherheitsprüfung (Stunden)",
   "settings.overlays.reconcileHelp":
@@ -15057,8 +15066,6 @@ const de: LocaleDictionary = {
     "Gib für beide Einstellungen eine Zahl ein.",
   "settings.overlays.templatesTitle": "Vorlagen",
   "settings.overlays.newTemplate": "Neue Vorlage",
-  "settings.overlays.noTemplates":
-    "Keine eigenen Vorlagen. Bibliotheken verwenden die integrierte Vorlage.",
   "settings.overlays.templateName": "Name",
   "settings.overlays.templateNameRequired": "Gib der Vorlage einen Namen.",
   "settings.overlays.templateSvg": "SVG",
@@ -15105,17 +15112,26 @@ const de: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Auf einem Platzhalter gezeigt. Aus deiner Bibliothek ist noch kein Episodenbild gespeichert.",
   "settings.overlays.episodeTemplatesTitle": "Episodenvorlagen",
+  "settings.overlays.defaultTemplateBadge": "Standard",
   "settings.overlays.newEpisodeTemplate": "Neue Episodenvorlage",
-  "settings.overlays.noEpisodeTemplates":
-    "Keine eigenen Episodenvorlagen. Bibliotheken verwenden die integrierte Episodenvorlage.",
   "settings.overlays.episodeTemplate": "Episodenvorlage",
   "settings.overlays.episodeTemplateFor": "Episodenvorlage für {{library}}",
   "settings.overlays.duplicateTemplate": "Duplizieren",
   "settings.overlays.templateCopyName": "{{name}} (Kopie)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Bibliotheken, die „{{name}}“ verwenden, wechseln zur integrierten Episodenvorlage, und ihre Episodenbilder werden neu gezeichnet.",
+    "Bibliotheken, die „{{name}}“ verwenden, wechseln zur Standard-Episodenvorlage, und ihre Episodenbilder werden neu gezeichnet.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Diese Vorlage ist für eine andere Bildform gedacht. Verwende eine Postervorlage für Poster und eine Episodenvorlage für Episoden.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Eine Standardvorlage kann nicht gelöscht werden. Bearbeite sie stattdessen oder beginne sie neu.",
+  "settings.overlays.refusal.libraryNotFound":
+    "Diese Bibliothek existiert nicht mehr.",
+  "settings.overlays.refusal.templateNotFound":
+    "Diese Vorlage existiert nicht mehr.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Diese Medienserver-Verbindung existiert nicht mehr.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Diese Liste existiert nicht mehr.",
   "settings.overlays.previewOnMovies": "Filme",
   "settings.overlays.previewOnSeries": "Serien",
   "settings.overlays.previewOnAnime": "Anime",
@@ -15157,8 +15173,8 @@ const de: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Als SVG bearbeiten",
   "settings.overlays.unsupportedTemplate":
     "Diese Vorlage verwendet SVG, das der visuelle Editor nicht darstellen kann, daher lässt sie sich nur unten als SVG bearbeiten.",
-  "settings.overlays.resetToBuiltin":
-    "Neu mit der integrierten Vorlage beginnen",
+  "settings.overlays.resetToShipped":
+    "Neu mit dem mitgelieferten Standard beginnen",
   "settings.overlays.preview": "Vorschau",
   "settings.overlays.previewRendering": "Vorschau wird gezeichnet",
   "settings.overlays.previewLibraryPoster":
@@ -15175,7 +15191,7 @@ const de: LocaleDictionary = {
   "settings.overlays.templateValid": "Die Vorlage ist gültig.",
   "settings.overlays.deleteTemplateTitle": "Vorlage löschen?",
   "settings.overlays.deleteTemplateConfirm":
-    "Bibliotheken, die „{{name}}“ verwenden, wechseln zur integrierten Vorlage, und ihre Poster werden neu erstellt.",
+    "Bibliotheken, die „{{name}}“ verwenden, wechseln zur Standard-Postervorlage, und ihre Poster werden neu erstellt.",
   "lists.plexCollection.heading": "Plex-Sammlung",
   "lists.plexCollection.toggle": "Diese Liste in Plex als Sammlung anzeigen",
   "lists.plexCollection.help":

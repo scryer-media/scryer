@@ -4604,6 +4604,16 @@ const hu: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirusz",
   "palette.terminal": "Terminál",
+  "palette.arctic": "Sarkvidék",
+  "palette.highContrast": "Nagy kontraszt",
+  "palette.dune": "Dűne",
+  "palette.sequoia": "Mamutfenyő",
+  "palette.dusk": "Alkonyat",
+  "palette.lagoon": "Lagúna",
+  "palette.style": "Stílus",
+  "palette.styleStandard": "Normál",
+  "palette.styleSquare": "Szögletes",
+  "palette.styleGlass": "Üveg",
   "palette.choose": "Színpaletta kiválasztása",
   "palette.saveFailed":
     "Nem sikerült menteni a megjelenést. Az előző választás visszaállt.",
@@ -8744,11 +8754,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "Nem sikerült megszámlálni az epizódokat.",
   "settings.overlays.turnOn": "Bekapcsolás",
-  "settings.overlays.builtinTemplate": "Beépített",
   "settings.overlays.countdownTitle": "Törlési visszaszámlálás",
-  "settings.overlays.builtinCountdown": "A beépített sablon visszaszámlálása",
-  "settings.overlays.builtinCountdownHelp":
-    "A saját posztersablonok a sajátjukat használják. Az epizód-címkártyák a beépített egysoros jelvényt tartják meg.",
   "settings.overlays.templateCountdownHelp":
     "Azokon a címeken jelenik meg, amelyeket egy életciklus-szabály hamarosan töröl, hacsak a sablon maga nem mutat életciklus-mezőt.",
   "settings.overlays.countdownStyle.cornerRibbon": "Sarokszalag, jobbra fent",
@@ -8757,6 +8763,9 @@ const hu: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Zászló",
   "settings.overlays.countdownStyle.bookmark": "Könyvjelző",
   "settings.overlays.countdownStyle.badge": "Jelvény",
+  "settings.overlays.episodeCountdownStyle.band": "Sáv az alsó szélen",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Sarokszalag, balra lent",
   "settings.overlays.renderingTitle": "Renderelés",
   "settings.overlays.reconcileHours": "Biztonsági ellenőrzés (óra)",
   "settings.overlays.reconcileHelp":
@@ -8766,8 +8775,6 @@ const hu: LocaleDictionary = {
     "Mindkét beállításhoz adjon meg egy számot.",
   "settings.overlays.templatesTitle": "Sablonok",
   "settings.overlays.newTemplate": "Új sablon",
-  "settings.overlays.noTemplates":
-    "Nincsenek egyéni sablonok. A könyvtárak a beépített sablont használják.",
   "settings.overlays.templateName": "Név",
   "settings.overlays.templateNameRequired": "Adjon nevet a sablonnak.",
   "settings.overlays.templateSvg": "SVG",
@@ -8815,17 +8822,24 @@ const hu: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Helyőrzőn látható. A könyvtárából még nincs tárolt epizódkép.",
   "settings.overlays.episodeTemplatesTitle": "Epizódsablonok",
+  "settings.overlays.defaultTemplateBadge": "Alapértelmezett",
   "settings.overlays.newEpisodeTemplate": "Új epizódsablon",
-  "settings.overlays.noEpisodeTemplates":
-    "Nincsenek egyéni epizódsablonok. A könyvtárak a beépített epizódsablont használják.",
   "settings.overlays.episodeTemplate": "Epizódsablon",
   "settings.overlays.episodeTemplateFor": "Epizódsablon: {{library}}",
   "settings.overlays.duplicateTemplate": "Duplikálás",
   "settings.overlays.templateCopyName": "{{name}} (másolat)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "A(z) „{{name}}” sablont használó könyvtárak a beépített epizódsablonra váltanak, és az epizódképeik újrarajzolódnak.",
+    "A(z) „{{name}}” sablont használó könyvtárak az alapértelmezett epizódsablonra váltanak, és az epizódképeik újrarajzolódnak.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Ez a sablon más képformához készült. Poszterekhez posztersablont, epizódokhoz epizódsablont használjon.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Alapértelmezett sablon nem törölhető. Szerkessze, vagy kezdje újra.",
+  "settings.overlays.refusal.libraryNotFound": "Ez a könyvtár már nem létezik.",
+  "settings.overlays.refusal.templateNotFound": "Ez a sablon már nem létezik.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Ez a médiaszerver-kapcsolat már nem létezik.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Ez a lista már nem létezik.",
   "settings.overlays.previewOnMovies": "Filmek",
   "settings.overlays.previewOnSeries": "Sorozatok",
   "settings.overlays.previewOnAnime": "Anime",
@@ -8866,7 +8880,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Szerkesztés SVG-ként",
   "settings.overlays.unsupportedTemplate":
     "Ez a sablon olyan SVG-t használ, amelyet a vizuális szerkesztő nem tud megjeleníteni, ezért csak alább, SVG-ként szerkeszthető.",
-  "settings.overlays.resetToBuiltin": "Újrakezdés a beépített sablonból",
+  "settings.overlays.resetToShipped": "Újrakezdés a gyári alapértelmezettből",
   "settings.overlays.preview": "Előnézet",
   "settings.overlays.previewRendering": "Előnézet renderelése",
   "settings.overlays.previewLibraryPoster":
@@ -8883,7 +8897,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.templateValid": "A sablon érvényes.",
   "settings.overlays.deleteTemplateTitle": "Törli a sablont?",
   "settings.overlays.deleteTemplateConfirm":
-    "A(z) „{{name}}” sablont használó könyvtárak a beépített sablonra váltanak, és a postereik újraépülnek.",
+    "A(z) „{{name}}” sablont használó könyvtárak az alapértelmezett posztersablonra váltanak, és a postereik újraépülnek.",
   "settings.subtitlesDescription":
     "Feliratnyelvek, egyeztetési küszöbök, szinkronizálási viselkedés és szolgáltatói kapcsolatok beállítása.",
   "settings.existingSubtitleProviders": "Beállított feliratszolgáltatók",

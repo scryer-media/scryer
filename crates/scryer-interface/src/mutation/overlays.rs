@@ -45,9 +45,8 @@ impl OverlayMutations {
         Ok(true)
     }
 
-    /// Change the safety-net reconcile interval, whether lifecycle deletion
-    /// dates show on posters, and the countdown the built-in template
-    /// draws.
+    /// Change the safety-net reconcile interval and whether lifecycle
+    /// deletion dates show on posters.
     async fn update_overlay_settings(
         &self,
         ctx: &Context<'_>,
@@ -57,12 +56,7 @@ impl OverlayMutations {
         let actor = actor_from_ctx(ctx)?;
         let interval = u64::try_from(input.reconcile_interval_seconds).unwrap_or(0);
         let settings = app
-            .update_poster_overlay_settings(
-                &actor,
-                interval,
-                input.show_deletion_dates,
-                input.countdown_style.map(Into::into),
-            )
+            .update_poster_overlay_settings(&actor, interval, input.show_deletion_dates)
             .await
             .map_err(to_gql_error)?;
         Ok(settings.into())
@@ -108,8 +102,9 @@ impl OverlayMutations {
         Ok(template.into())
     }
 
-    /// Delete a template. Libraries using it fall back to the built-in
-    /// poster or episode template.
+    /// Delete a template. Libraries using it fall back to the default
+    /// template of its shape. A default template itself is refused with
+    /// `OVERLAY_TEMPLATE_DEFAULT_UNDELETABLE`.
     async fn delete_overlay_template(
         &self,
         ctx: &Context<'_>,

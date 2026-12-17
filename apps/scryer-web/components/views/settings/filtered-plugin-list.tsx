@@ -281,6 +281,7 @@ export function FilteredPluginList({
               return (
                 <div
                   key={plugin.id}
+                  data-slot="plugin-card"
                   className="min-w-0 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3"
                 >
                   <div className="flex items-center justify-between gap-2">

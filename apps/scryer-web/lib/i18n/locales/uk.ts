@@ -4577,6 +4577,16 @@ const uk: LocaleDictionary = {
   "palette.graphite": "Графіт",
   "palette.papyrus": "Папірус",
   "palette.terminal": "Термінал",
+  "palette.arctic": "Арктика",
+  "palette.highContrast": "Висока контрастність",
+  "palette.dune": "Дюна",
+  "palette.sequoia": "Секвоя",
+  "palette.dusk": "Сутінки",
+  "palette.lagoon": "Лагуна",
+  "palette.style": "Стиль",
+  "palette.styleStandard": "Стандартний",
+  "palette.styleSquare": "Квадратний",
+  "palette.styleGlass": "Скло",
   "palette.choose": "Вибрати палітру кольорів",
   "palette.saveFailed":
     "Не вдалося зберегти оформлення. Попередній вибір відновлено.",
@@ -8710,11 +8720,7 @@ const uk: LocaleDictionary = {
     "Не вдалося завантажити прогрес кадрів епізодів.",
   "settings.overlays.episodeStillsCountError": "Не вдалося порахувати епізоди.",
   "settings.overlays.turnOn": "Увімкнути",
-  "settings.overlays.builtinTemplate": "Вбудований",
   "settings.overlays.countdownTitle": "Зворотний відлік до видалення",
-  "settings.overlays.builtinCountdown": "Зворотний відлік вбудованого шаблону",
-  "settings.overlays.builtinCountdownHelp":
-    "Власні шаблони постерів задають свій. Картки епізодів зберігають вбудований однорядковий значок.",
   "settings.overlays.templateCountdownHelp":
     "Показується на тайтлах, які правило життєвого циклу незабаром видалить, якщо шаблон сам не показує поле життєвого циклу.",
   "settings.overlays.countdownStyle.cornerRibbon":
@@ -8724,6 +8730,9 @@ const uk: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Прапорець",
   "settings.overlays.countdownStyle.bookmark": "Закладка",
   "settings.overlays.countdownStyle.badge": "Значок",
+  "settings.overlays.episodeCountdownStyle.band": "Смуга вздовж нижнього краю",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Кутова стрічка, внизу ліворуч",
   "settings.overlays.renderingTitle": "Рендеринг",
   "settings.overlays.reconcileHours": "Страхувальна перевірка (години)",
   "settings.overlays.reconcileHelp":
@@ -8732,8 +8741,6 @@ const uk: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "Введіть число для обох налаштувань.",
   "settings.overlays.templatesTitle": "Шаблони",
   "settings.overlays.newTemplate": "Новий шаблон",
-  "settings.overlays.noTemplates":
-    "Власних шаблонів немає. Бібліотеки використовують вбудований шаблон.",
   "settings.overlays.templateName": "Назва",
   "settings.overlays.templateNameRequired": "Дайте шаблону назву.",
   "settings.overlays.templateSvg": "SVG",
@@ -8783,17 +8790,24 @@ const uk: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Показано на заповнювачі. Жодного зображення епізоду з вашої бібліотеки ще не збережено.",
   "settings.overlays.episodeTemplatesTitle": "Шаблони епізодів",
+  "settings.overlays.defaultTemplateBadge": "Типовий",
   "settings.overlays.newEpisodeTemplate": "Новий шаблон епізоду",
-  "settings.overlays.noEpisodeTemplates":
-    "Власних шаблонів епізодів немає. Бібліотеки використовують вбудований шаблон епізоду.",
   "settings.overlays.episodeTemplate": "Шаблон епізоду",
   "settings.overlays.episodeTemplateFor": "Шаблон епізоду для {{library}}",
   "settings.overlays.duplicateTemplate": "Дублювати",
   "settings.overlays.templateCopyName": "{{name}} (копія)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Бібліотеки, що використовують «{{name}}», перейдуть на вбудований шаблон епізоду, а їхні зображення епізодів буде перемальовано.",
+    "Бібліотеки, що використовують «{{name}}», перейдуть на типовий шаблон епізоду, а їхні зображення епізодів буде перемальовано.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Цей шаблон призначений для зображення іншої форми. Використовуйте шаблон постера для постерів і шаблон епізоду для епізодів.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Типовий шаблон не можна видалити. Відредагуйте його або почніть знову.",
+  "settings.overlays.refusal.libraryNotFound": "Ця бібліотека більше не існує.",
+  "settings.overlays.refusal.templateNotFound": "Цей шаблон більше не існує.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Це підключення до медіасервера більше не існує.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Цей список більше не існує.",
   "settings.overlays.previewOnMovies": "Фільми",
   "settings.overlays.previewOnSeries": "Серіали",
   "settings.overlays.previewOnAnime": "Аніме",
@@ -8835,7 +8849,8 @@ const uk: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Редагувати як SVG",
   "settings.overlays.unsupportedTemplate":
     "Цей шаблон використовує SVG, який візуальний редактор не може показати, тож його можна редагувати лише як SVG нижче.",
-  "settings.overlays.resetToBuiltin": "Почати знову з вбудованого шаблону",
+  "settings.overlays.resetToShipped":
+    "Почати знову з початкового типового шаблону",
   "settings.overlays.preview": "Попередній перегляд",
   "settings.overlays.previewRendering": "Рендеринг попереднього перегляду",
   "settings.overlays.previewLibraryPoster":
@@ -8853,7 +8868,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.templateValid": "Шаблон дійсний.",
   "settings.overlays.deleteTemplateTitle": "Видалити шаблон?",
   "settings.overlays.deleteTemplateConfirm":
-    "Бібліотеки, що використовують «{{name}}», перейдуть на вбудований шаблон, а їхні постери буде перебудовано.",
+    "Бібліотеки, що використовують «{{name}}», перейдуть на типовий шаблон постерів, а їхні постери буде перебудовано.",
   "settings.subtitlesDescription":
     "Налаштуйте мови субтитрів, пороги збігу, поведінку синхронізації та з'єднання з постачальниками.",
   "settings.existingSubtitleProviders": "Налаштовані постачальники субтитрів",

@@ -3659,6 +3659,7 @@ export const myUiSettingsQuery = `query MyUiSettings {
   myUiSettings {
     theme
     palette
+    style
     dateTimeFormat
     highlightColor
     secondaryColor
@@ -6905,7 +6906,12 @@ export const overlayEpisodeMasterCountsQuery = `query OverlayEpisodeMasterCounts
 
 /** One template with its SVG, when it is opened for editing. */
 export const overlayTemplateQuery = `query OverlayTemplate($id: ID!) {
-  overlayTemplate(id: $id) { id name svg shape countdownStyle }
+  overlayTemplate(id: $id) { id name svg shape countdownStyle isDefault }
+}`;
+
+/** A shape's default template as Scryer ships it, read when a template is started from it. */
+export const overlayShippedTemplateQuery = `query OverlayShippedTemplate($shape: OverlayTemplateShape!) {
+  overlayShippedTemplate(shape: $shape) { svg countdownStyle }
 }`;
 
 export const plexCollectionListsQuery = `query PlexCollectionLists {
@@ -6933,14 +6939,12 @@ export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPost
 
 export const overlaysQuery = `query Overlays {
   overlays {
-    settings { reconcileIntervalSeconds showDeletionDates countdownStyle }
+    settings { reconcileIntervalSeconds showDeletionDates }
     libraries { libraryId libraryName facet enabled episodesEnabled episodesOffered templateId episodeTemplateId }
-    templates { id name shape contentHash }
+    templates { id name shape contentHash isDefault }
     counts {${OVERLAY_COUNTS_FIELDS}}
     pass {${OVERLAY_PASS_FIELDS}}
-    builtinTemplate
-    builtinEpisodeTemplate
-    countdownStyles { style svg }
+    countdownStyles { style }
     templateSpecVersion
     templateFields
     sampleOptions {

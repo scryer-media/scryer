@@ -138,9 +138,8 @@ html[data-palette="GRAPHITE"] {
   --scry-muted: #a09d96;
 }
 
-/* Black and terminal green with square corners, after Weaver's terminal look. */
+/* Black and terminal green, after Weaver's terminal look. */
 html[data-palette="TERMINAL"] {
-  --radius: 0px;
   --palette-page: #000000;
   --palette-surface: #0a0a0a;
   --palette-ink: #ffffff;
@@ -152,13 +151,219 @@ html[data-palette="TERMINAL"] {
   --scry-muted: #b2b2b2;
 }
 
-html[data-palette="TERMINAL"] :is(*, *::before, *::after) {
+/* Square: square corners and flat surfaces, after Weaver. */
+html[data-style="SQUARE"] {
+  --radius: 0px;
+}
+
+/* :is() cannot match pseudo-elements, so they are listed on their own. */
+html[data-style="SQUARE"] *,
+html[data-style="SQUARE"] *::before,
+html[data-style="SQUARE"] *::after {
   border-radius: 0 !important;
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+/* Square surfaces are flat: no drop shadows, glows, glass or sheen.
+   Focus rings stay, because Tailwind draws them through --tw-ring-shadow. */
+html[data-style="SQUARE"] *,
+html[data-style="SQUARE"] *::before,
+html[data-style="SQUARE"] *::after {
+  --tw-shadow: 0 0 #0000 !important;
+  --tw-inset-shadow: 0 0 #0000 !important;
+  text-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Charts that are round by meaning keep their shape. */
+html[data-style="SQUARE"] [data-shape="round"] {
+  border-radius: 9999px !important;
+}
+
+/* !important: the shared palette rule is more specific, and the highlight
+   colour picker writes --scry-accent-grad inline on the root element. */
+html[data-style="SQUARE"] {
+  --palette-chrome-bg: var(--palette-chrome-surface) !important;
+  --scry-shell-bg: var(--palette-page) !important;
+  --scry-shell-side-bg: var(--palette-chrome-surface) !important;
+  --scry-search-panel-bg: var(--palette-surface) !important;
+  --scry-search-overlay-bg: rgba(0, 0, 0, 0.8) !important;
+  --scry-mobile-search-bg: var(--palette-page) !important;
+  --scry-search-sticky-bg: var(--palette-page) !important;
+  --scry-accent-grad: linear-gradient(
+    var(--scry-accent),
+    var(--scry-accent)
+  ) !important;
+  --scry-facet-movie-grad: linear-gradient(
+    var(--scry-facet-movie),
+    var(--scry-facet-movie)
+  );
+  --scry-facet-series-grad: linear-gradient(
+    var(--scry-facet-series),
+    var(--scry-facet-series)
+  );
+  --scry-facet-anime-grad: linear-gradient(
+    var(--scry-facet-anime),
+    var(--scry-facet-anime)
+  );
+}
+
+/* Gradient fills written as Tailwind classes in components, flattened. */
+html[data-style="SQUARE"]
+  :is(
+    [class*="bg-[linear-gradient(180deg,rgba(255,255,255,0.0"],
+    [class*="bg-[radial-gradient(circle_at_50%_18%"]
   ) {
+  background-image: none !important;
+}
+
+html[data-style="SQUARE"]
+  :is(
+    [class*="bg-[linear-gradient(180deg,var(--scry-soft),"],
+    [class*="bg-[linear-gradient(180deg,var(--scry-surfC),"]
+  ) {
+  background: var(--popover) !important;
+}
+
+/* Page and panel icon tiles mix the accent with a fixed violet. */
+html[data-style="SQUARE"]
+  :is([class*="rgba(123,91,255,0.22))]"], [class*="rgba(155,91,255,0.2))]"]) {
+  background: rgba(var(--scry-accent-rgb), 0.16) !important;
+}
+
+html[data-style="SQUARE"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-facet-movie-rgb),0.96)"] {
+  background: rgb(var(--scry-facet-movie-rgb)) !important;
+}
+
+html[data-style="SQUARE"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-facet-series-rgb),0.96)"] {
+  background: rgb(var(--scry-facet-series-rgb)) !important;
+}
+
+html[data-style="SQUARE"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-facet-anime-rgb),0.96)"] {
+  background: rgb(var(--scry-facet-anime-rgb)) !important;
+}
+
+html[data-style="SQUARE"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-danger-rgb),0.96)"] {
+  background: rgb(var(--scry-danger-rgb)) !important;
+}
+
+html[data-style="SQUARE"]
+  :is(
+    [class*="bg-[linear-gradient(135deg,var(--scry-accent),var(--scry-accent2))]"],
+    [class*="from-[var(--scry-accent)]"][class*="to-[var(--scry-accent-ring)]"]
+  ) {
+  background: var(--scry-accent) !important;
+}
+
+html[data-style="SQUARE"]
+  [class*="bg-[linear-gradient(90deg,rgba(var(--scry-accent-rgb),0.26)"] {
+  background: rgba(var(--scry-accent-rgb), 0.16) !important;
+}
+
+html[data-style="SQUARE"]
+  [class*="bg-[linear-gradient(90deg,transparent,rgba(var(--scry-accent-rgb),0.34),transparent)]"] {
+  background: rgba(var(--scry-accent-rgb), 0.34) !important;
+}
+
+html[data-style="SQUARE"]
+  [class*="bg-[radial-gradient(circle_at_center,rgba(var(--scry-accent-rgb),0.3)"] {
+  display: none;
+}
+
+/* The header search draws its border as a gradient behind an inset fill. */
+html[data-style="SQUARE"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"] {
+  background: var(--field) !important;
+  border: 1px solid var(--scry-accent) !important;
+}
+
+html[data-style="SQUARE"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"]::before {
+  content: none !important;
+}
+
+/* The account badge colours come inline from the user id. */
+html[data-style="SQUARE"]
+  [aria-controls="account-menu-content"]
+  > span:first-child {
+  background: rgba(var(--scry-accent-rgb), 0.16) !important;
+  box-shadow: inset 0 0 0 1px var(--scry-accent) !important;
+  color: var(--scry-accent-text) !important;
+}
+
+html[data-style="SQUARE"] [data-slot="global-search-panel"] {
+  background: var(--scry-search-panel-bg) !important;
+}
+
+/* Calendar */
+html[data-style="SQUARE"] .fc-scryer .fc-scryer-button.is-selected {
+  background: var(--scry-accent);
+  box-shadow: none;
+}
+
+html[data-style="SQUARE"] .fc-scryer .fc-scryer-event {
+  background: rgba(var(--scryer-event-rgb), 0.16);
+  box-shadow: none;
+}
+
+html[data-style="SQUARE"]
+  :is(
+    [data-slot="card"]:not(.bg-transparent),
+    [data-slot="dialog-content"],
+    [data-slot="sheet-content"],
+    [data-slot="select-content"],
+    [data-slot="popover-content"],
+    [data-slot="dropdown-menu-content"]
+  ) {
+  background: var(--popover) !important;
+}
+
+html[data-style="SQUARE"] [data-slot="card"]:not(.bg-transparent)::before {
+  content: none;
+}
+
+html[data-style="SQUARE"]
+  :is(
+    [data-slot="table-head"],
+    [data-slot="table-checkbox-head"],
+    [data-slot="table-actions-head"]
+  ) {
+  background: var(--palette-surface) !important;
+}
+
+/* The pinned actions head keeps its divider shadow. */
+html[data-style="SQUARE"]
+  :is([data-slot="table-head"], [data-slot="table-checkbox-head"]) {
+  box-shadow: none !important;
+}
+
+html[data-style="SQUARE"] [data-ui="calendar-facet-dot"] {
+  box-shadow: none !important;
+}
+
+html[data-style="SQUARE"] [data-slot="root-header"],
+html[data-style="SQUARE"] [data-slot="sidebar"] > * {
+  box-shadow: none;
+}
+
+html[data-style="SQUARE"]
+  :is(
+    [data-slot="sidebar-menu-button"],
+    [data-slot="sidebar-menu-sub-button"]
+  )[data-active="true"] {
+  background: rgba(var(--scry-accent-rgb), 0.16) !important;
+}
+
+html:is(
+  [data-style="SQUARE"],
+  [data-style="GLASS"],
+  [data-palette]:not([data-palette="CLASSIC"]):not(
+      [data-palette="SCRYER_DEFAULT"]
+    )
+) {
   --scry-page1: color-mix(in srgb, var(--palette-page) 98%, var(--palette-ink));
   --scry-page2: var(--palette-page);
   --scry-page3: color-mix(in srgb, var(--palette-page) 97%, black);
@@ -264,8 +469,12 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
   --sidebar: var(--palette-chrome-surface);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="card"]:not(.bg-transparent) {
   background:
@@ -278,15 +487,23 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
     );
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="card"]:not(.bg-transparent)::before {
   background: none;
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   :is(
     [data-slot="sidebar-inner"],
@@ -299,8 +516,12 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
 }
 
 /* Keep the header and navigation on one continuous surface around the page. */
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="root-header"] {
   background: var(--palette-chrome-bg);
@@ -308,62 +529,110 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
   box-shadow: none;
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="root-header"],
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="card"]:not(.bg-transparent),
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="dialog-content"],
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="sheet-content"],
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="select-content"],
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="global-search-panel"],
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="card-header"] {
   border-color: var(--border-color);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="global-search-overlay"] {
   background: var(--scry-search-overlay-bg);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   ::selection {
   background: rgba(var(--scry-accent-rgb), 0.3);
   color: var(--foreground);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="dialog-content"],
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="sheet-content"],
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="select-content"] {
   background:
@@ -376,49 +645,81 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
     );
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-ui="global-search"] {
   background: var(--field);
   border-color: var(--input);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="global-search-panel"] {
   background: var(--scry-search-panel-bg);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="mobile-global-search-overlay"] {
   background: var(--scry-mobile-search-bg);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="mobile-global-search-header"],
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="mobile-global-search-tabs"] {
   background: var(--scry-search-sticky-bg);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="table-head"],
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="table-checkbox-head"],
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="table-actions-head"] {
   background: linear-gradient(
@@ -429,15 +730,23 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
   border-bottom-color: var(--border-color);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
-  ) {
+html:is(
+  [data-style="SQUARE"],
+  [data-style="GLASS"],
+  [data-palette]:not([data-palette="CLASSIC"]):not(
+      [data-palette="SCRYER_DEFAULT"]
+    )
+) {
   --scry-table-hover-bg: var(--scry-hover);
 }
 
 /* The pinned users-table actions cell repeats the solid row hover fill. */
-html.dark[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html.dark:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-ui="settings-user-table-row"]:hover
   > [data-slot="table-actions-cell"][data-ui="settings-user-actions-cell"] {
@@ -445,8 +754,12 @@ html.dark[data-palette]:not([data-palette="CLASSIC"]):not(
 }
 
 /* Catalog rows sit on the page ground; the header keeps the raised surface. */
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="title-list-scroll"] {
   background: var(--palette-page);
@@ -458,16 +771,24 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
   --scry-rowHover: var(--scry-table-hover-bg);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="title-list-scroll"]
   :is([data-ui="title-table-row"], [data-ui="compact-title-table-row"]):hover {
   background: var(--scry-table-hover-bg);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="title-list-scroll"]
   :is(
@@ -478,15 +799,23 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
 }
 
 /* Overview panels retain the layered grounds of Classic within each palette. */
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-slot="title-context-scroll"] {
   background: var(--palette-page);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-ui="title-overview"] {
   --scry-card2: color-mix(
@@ -518,8 +847,12 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
   );
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-ui="title-overview"]
   [data-slot="card"]:not([data-ui="title-overview-hero"]) {
@@ -533,24 +866,36 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
     );
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-ui="title-overview"]
   [data-ui="title-overview-hero"][data-full-bleed] {
   background: var(--palette-page);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-ui="title-overview"]
   [data-timeline-kind="collection"] {
   background: var(--palette-page);
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-ui="title-overview"]
   [data-timeline-kind="collection"]
@@ -562,11 +907,1032 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
   );
 }
 
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
+html:is(
+    [data-style="SQUARE"],
+    [data-style="GLASS"],
+    [data-palette]:not([data-palette="CLASSIC"]):not(
+        [data-palette="SCRYER_DEFAULT"]
+      )
   )
   [data-ui="title-overview"]
   [data-timeline-kind="collection"]
   > [role="button"]:hover {
   background: var(--scry-hover);
+}
+
+/* Floating layers (popovers, menus, selects, tooltips, dialogs, sheets and the
+   search panel) lift off the page with one shadow per theme. Square keeps
+   its flat surfaces but still separates layers, without the inner sheen. */
+:root {
+  --scry-float-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.dark {
+  --scry-float-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.5), 0 4px 14px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+html[data-style="SQUARE"] {
+  --scry-float-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.72), 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+html:root
+  :is(
+    [data-radix-popper-content-wrapper]
+      > :not([data-slot="social-menu-bridge"]),
+    [data-slot="popover-content"],
+    [data-slot="select-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="tooltip-content"],
+    [data-slot="dialog-content"],
+    [data-slot="sheet-content"],
+    [data-slot="global-search-panel"],
+    [data-slot="floating-panel"],
+    .fc-scryer-hover-card
+  ) {
+  box-shadow: var(--scry-float-shadow) !important;
+}
+
+/* Glass: translucent, blurred panels over a colour field, with a bright
+   specular edge, large radii and capsule controls, in any palette. The glass
+   is mixed from the palette's surface and ink. !important: the shared
+   palette rule is more specific, and the highlight colour picker writes
+   accent variables inline on the root element. */
+html[data-style="GLASS"] {
+  --radius: 1rem;
+  --font-inter:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    system-ui, sans-serif;
+  --font-space-grotesk:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue",
+    system-ui, sans-serif;
+  --glass-tint: color-mix(in srgb, var(--palette-surface) 60%, transparent);
+  --glass-tint-strong: color-mix(
+    in srgb,
+    var(--palette-surface) 88%,
+    transparent
+  );
+  --glass-field: color-mix(in srgb, var(--palette-ink) 9%, transparent);
+  --glass-edge: rgba(255, 255, 255, 0.85);
+  --glass-rim: rgba(255, 255, 255, 0.6);
+  --glass-line: color-mix(in srgb, var(--palette-ink) 10%, transparent);
+  --glass-hover: color-mix(in srgb, var(--palette-ink) 6%, transparent);
+  --glass-select: color-mix(in srgb, var(--palette-ink) 8%, transparent);
+  --glass-blur: blur(12px) saturate(170%);
+  --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 20px rgba(0, 0, 0, 0.05);
+  /* A quiet fall of the palette's own ground, so a fixed palette reads as
+     itself under the glass. */
+  --glass-wallpaper: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--palette-page) 90%, var(--palette-surface)),
+    var(--palette-page) 45%,
+    color-mix(in srgb, var(--palette-page) 86%, black)
+  );
+}
+
+html.dark[data-style="GLASS"] {
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --glass-rim: rgba(255, 255, 255, 0.07);
+  --glass-line: color-mix(in srgb, var(--palette-ink) 11%, transparent);
+  --glass-hover: color-mix(in srgb, var(--palette-ink) 8%, transparent);
+  --glass-select: color-mix(in srgb, var(--palette-ink) 13%, transparent);
+  --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+
+/* Classic has no palette variables of its own; Square and Glass read them. */
+html:is([data-palette="CLASSIC"], [data-palette="SCRYER_DEFAULT"]) {
+  --palette-page: #f4f6fb;
+  --palette-surface: #ffffff;
+  --palette-ink: #16203a;
+}
+
+html.dark:is([data-palette="CLASSIC"], [data-palette="SCRYER_DEFAULT"]) {
+  --palette-page: #070d1c;
+  --palette-surface: #0a1120;
+  --palette-ink: #dbe5ff;
+}
+
+/* Arctic: ice grey and steel blue, light or dark. */
+html[data-palette="ARCTIC"] {
+  --palette-page: #e4ebf2;
+  --palette-surface: #f7f9fb;
+  --palette-ink: #1d1d1f;
+  --scry-accent: #0071e3;
+  --scry-accent-rgb: 0, 113, 227;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
+  --scry-muted: rgba(60, 60, 67, 0.7);
+}
+
+html.dark[data-palette="ARCTIC"] {
+  --palette-page: #0e141c;
+  --palette-surface: #172231;
+  --palette-ink: #f5f5f7;
+  --scry-accent: #0a84ff;
+  --scry-accent-rgb: 10, 132, 255;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
+  --scry-muted: rgba(235, 235, 245, 0.62);
+}
+
+/* Dune: a wave palette, light or dark. */
+html[data-palette="DUNE"] {
+  --palette-page: #f3ede4;
+  --palette-surface: #fbf8f3;
+  --palette-ink: #2a2118;
+  --scry-accent: #b05a17;
+  --scry-accent-rgb: 176, 90, 23;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 68%, transparent);
+}
+
+html.dark[data-palette="DUNE"] {
+  --palette-page: #16120e;
+  --palette-surface: #241d17;
+  --palette-ink: #f6efe6;
+  --scry-accent: #ff9f0a;
+  --scry-accent-rgb: 255, 159, 10;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
+}
+
+/* Sequoia: a wave palette, light or dark. */
+html[data-palette="SEQUOIA"] {
+  --palette-page: #e8eee8;
+  --palette-surface: #f7faf7;
+  --palette-ink: #18231b;
+  --scry-accent: #248a3d;
+  --scry-accent-rgb: 36, 138, 61;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 68%, transparent);
+}
+
+html.dark[data-palette="SEQUOIA"] {
+  --palette-page: #0d1510;
+  --palette-surface: #18241c;
+  --palette-ink: #eef5ef;
+  --scry-accent: #30d158;
+  --scry-accent-rgb: 48, 209, 88;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
+}
+
+/* Dusk: a wave palette, light or dark. */
+html[data-palette="DUSK"] {
+  --palette-page: #eeeaf3;
+  --palette-surface: #f9f7fb;
+  --palette-ink: #221d2b;
+  --scry-accent: #8944ab;
+  --scry-accent-rgb: 137, 68, 171;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 68%, transparent);
+}
+
+html.dark[data-palette="DUSK"] {
+  --palette-page: #131119;
+  --palette-surface: #211c2b;
+  --palette-ink: #f3eff8;
+  --scry-accent: #bf5af2;
+  --scry-accent-rgb: 191, 90, 242;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
+}
+
+/* Lagoon: a wave palette, light or dark. */
+html[data-palette="LAGOON"] {
+  --palette-page: #e5f0ef;
+  --palette-surface: #f6fafa;
+  --palette-ink: #142424;
+  --scry-accent: #00808a;
+  --scry-accent-rgb: 0, 128, 138;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 68%, transparent);
+}
+
+html.dark[data-palette="LAGOON"] {
+  --palette-page: #0b1616;
+  --palette-surface: #142322;
+  --palette-ink: #ecf6f5;
+  --scry-accent: #40c8e0;
+  --scry-accent-rgb: 64, 200, 224;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
+}
+
+/* Under Glass, the wave palettes are neutral glass over layered bands in
+   their own tones, with hard edges and no glow, so the glass has shapes to
+   blur. */
+html[data-style="GLASS"]:is(
+    [data-palette="ARCTIC"],
+    [data-palette="DUNE"],
+    [data-palette="SEQUOIA"],
+    [data-palette="DUSK"],
+    [data-palette="LAGOON"]
+  ) {
+  --palette-page: #eef0f7;
+  --palette-surface: #ffffff;
+  --scry-muted: rgba(60, 60, 67, 0.62);
+  --glass-tint: rgba(255, 255, 255, 0.42);
+  --glass-tint-strong: rgba(255, 255, 255, 0.5);
+  --glass-field: rgba(118, 118, 128, 0.12);
+  --glass-line: rgba(29, 29, 31, 0.1);
+  --glass-hover: rgba(29, 29, 31, 0.06);
+  --glass-select: rgba(0, 0, 0, 0.08);
+}
+
+html.dark[data-style="GLASS"]:is(
+    [data-palette="ARCTIC"],
+    [data-palette="DUNE"],
+    [data-palette="SEQUOIA"],
+    [data-palette="DUSK"],
+    [data-palette="LAGOON"]
+  ) {
+  --palette-page: #121215;
+  --palette-surface: #1f1f23;
+  --scry-muted: rgba(235, 235, 245, 0.6);
+  --glass-tint: rgba(40, 40, 44, 0.34);
+  --glass-tint-strong: rgba(30, 30, 34, 0.42);
+  --glass-field: rgba(118, 118, 128, 0.24);
+  --glass-line: rgba(255, 255, 255, 0.1);
+  --glass-hover: rgba(255, 255, 255, 0.07);
+  --glass-select: rgba(255, 255, 255, 0.12);
+}
+
+html[data-style="GLASS"][data-palette="ARCTIC"] {
+  --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%23e4ebf2'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%23d3dee9'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%23c3d1df'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%23b3c3d4'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%23a2b4c7'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
+}
+
+html.dark[data-style="GLASS"][data-palette="ARCTIC"] {
+  --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%230e141c'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%23172231'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%231f2f42'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%232c3d52'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%233d4c5e'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
+}
+
+html[data-style="GLASS"][data-palette="DUNE"] {
+  --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%23f3ede4'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%23e8dccb'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%23dccab2'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%23cfb798'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%23c1a37f'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
+}
+
+html.dark[data-style="GLASS"][data-palette="DUNE"] {
+  --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%2316120e'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%23221b14'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%232f251b'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%233d3023'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%234c3c2c'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
+}
+
+html[data-style="GLASS"][data-palette="SEQUOIA"] {
+  --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%23e8eee8'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%23d5e2d6'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%23c1d4c3'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%23adc5b0'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%2398b59c'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
+}
+
+html.dark[data-style="GLASS"][data-palette="SEQUOIA"] {
+  --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%230d1510'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%23142019'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%231b2c21'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%2325392b'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%23304736'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
+}
+
+html[data-style="GLASS"][data-palette="DUSK"] {
+  --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%23eeeaf3'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%23e0d8ea'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%23d2c6df'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%23c3b3d3'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%23b3a0c6'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
+}
+
+html.dark[data-style="GLASS"][data-palette="DUSK"] {
+  --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%23131119'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%231c1825'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%23262032'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%23312a41'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%233d3450'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
+}
+
+html[data-style="GLASS"][data-palette="LAGOON"] {
+  --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%23e5f0ef'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%23d0e4e1'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%23bad7d3'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%23a4cac5'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%238dbcb6'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
+}
+
+html.dark[data-style="GLASS"][data-palette="LAGOON"] {
+  --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%230b1616'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%23112121'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%23182d2c'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%23203a39'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%232a4847'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
+}
+
+/* High contrast: black and white with strong borders and a bold accent,
+   light or dark. !important: the shared palette rule is more specific. */
+html[data-palette="HIGH_CONTRAST"] {
+  --palette-page: #ffffff;
+  --palette-surface: #ffffff;
+  --palette-ink: #000000;
+  --palette-on-accent: #ffffff;
+  --scry-accent: #0040c0;
+  --scry-accent-rgb: 0, 64, 192;
+  --scry-accent2: #002f8f;
+  --scry-accent-text: #0035a0;
+  --scry-muted: #333333;
+  --scry-border: color-mix(
+    in srgb,
+    var(--palette-ink) 70%,
+    var(--palette-surface)
+  ) !important;
+  --scry-binput: var(--palette-ink) !important;
+  --scry-hover: color-mix(
+    in srgb,
+    var(--palette-ink) 12%,
+    var(--palette-surface)
+  ) !important;
+  --scry-float-shadow: 0 0 0 2px var(--palette-ink) !important;
+}
+
+html.dark[data-palette="HIGH_CONTRAST"] {
+  --palette-page: #000000;
+  --palette-surface: #000000;
+  --palette-ink: #ffffff;
+  --palette-on-accent: #000000;
+  --scry-accent: #ffd400;
+  --scry-accent-rgb: 255, 212, 0;
+  --scry-accent2: #ffe14d;
+  --scry-accent-text: #ffd400;
+  --scry-muted: #e0e0e0;
+}
+
+html[data-palette="HIGH_CONTRAST"] [data-ui="title-overview"] {
+  --scry-border: color-mix(
+    in srgb,
+    var(--palette-ink) 70%,
+    var(--palette-surface)
+  ) !important;
+}
+
+html[data-palette="HIGH_CONTRAST"] :focus-visible {
+  outline: 3px solid var(--scry-accent) !important;
+  outline-offset: 2px;
+}
+
+/* High contrast keeps Glass's shape but drops the transparency: panels are
+   opaque and edged, and nothing is blurred or grained. */
+html[data-style="GLASS"][data-palette="HIGH_CONTRAST"] {
+  --glass-tint: var(--palette-surface);
+  --glass-tint-strong: var(--palette-surface);
+  --glass-field: var(--palette-surface);
+  --glass-line: color-mix(in srgb, var(--palette-ink) 70%, transparent);
+  --glass-hover: color-mix(in srgb, var(--palette-ink) 12%, transparent);
+  --glass-select: color-mix(in srgb, var(--palette-ink) 18%, transparent);
+  --glass-edge: transparent;
+  --glass-rim: var(--glass-line);
+  --glass-blur: none;
+  --glass-wallpaper: linear-gradient(var(--palette-page), var(--palette-page));
+}
+
+html[data-style="GLASS"][data-palette="HIGH_CONTRAST"] body::after {
+  content: none;
+}
+
+html[data-style="GLASS"] {
+  --scry-shell-bg: var(--glass-wallpaper) !important;
+  --scry-shell-side-bg: var(--glass-tint) !important;
+  --palette-chrome-bg: var(--glass-tint) !important;
+  --palette-sheen: transparent !important;
+  --scry-search-panel-bg: var(--glass-tint-strong) !important;
+  --scry-search-overlay-bg: rgba(0, 0, 0, 0.18) !important;
+  --scry-mobile-search-bg: var(--glass-wallpaper) !important;
+  --scry-search-sticky-bg: var(--glass-tint-strong) !important;
+  --scry-accent-grad: linear-gradient(
+    var(--scry-accent),
+    var(--scry-accent)
+  ) !important;
+  --scry-card2: var(--glass-tint) !important;
+  --card: var(--glass-tint) !important;
+  --popover: var(--glass-tint-strong) !important;
+  --sidebar: transparent !important;
+  --scry-surf: var(--glass-tint) !important;
+  --scry-surfA: var(--glass-tint) !important;
+  --scry-surfB: var(--glass-tint) !important;
+  --scry-surfC: var(--glass-tint) !important;
+  --scry-surfD: var(--glass-tint) !important;
+  --scry-surfE: var(--glass-tint) !important;
+  --scry-surfF: var(--glass-tint) !important;
+  --scry-pp1: var(--glass-tint) !important;
+  --scry-pp2: var(--glass-tint) !important;
+  --scry-side1: var(--glass-tint) !important;
+  --scry-side2: var(--glass-tint) !important;
+  --scry-border: var(--glass-line) !important;
+  --border-color: var(--glass-line) !important;
+  --scry-hover: var(--glass-hover) !important;
+  --scry-table-hover-bg: var(--glass-hover) !important;
+  --scry-inset: var(--glass-field) !important;
+  --field: var(--glass-field) !important;
+  --scry-float-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.22), 0 4px 16px rgba(0, 0, 0, 0.1),
+    inset 0 1px 0 var(--glass-edge), inset 0 0 0 1px var(--glass-rim);
+}
+
+/* Panels resting on the colour field. */
+html[data-style="GLASS"]
+  :is(
+    [data-slot="card"]:not(.bg-transparent),
+    [data-slot="glass-pane"],
+    [data-slot="settings-subnav-scroll"],
+    [data-slot="facet-settings-subnav"],
+    [data-slot="facet-secondary-nav"],
+    [data-slot="provider-rail"]
+  ) {
+  background: var(--glass-tint) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift) !important;
+}
+
+html[data-style="GLASS"]
+  :is([data-slot="card"]:not(.bg-transparent), [data-slot="glass-pane"]) {
+  border-color: transparent;
+}
+
+/* Bordered table boxes become panes with the cards' corners. */
+html[data-style="GLASS"] [data-slot="glass-pane"] {
+  border-radius: 16px;
+}
+
+/* The lists provider column stands on its pane like a sidebar. */
+html[data-style="GLASS"] [data-slot="provider-rail"] {
+  align-self: start;
+  border-radius: 16px;
+  padding: 6px;
+}
+
+/* Floating layers carry more tint so their text stays readable. */
+html[data-style="GLASS"]
+  :is(
+    [data-slot="popover-content"],
+    [data-slot="select-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dialog-content"],
+    [data-slot="sheet-content"],
+    [data-slot="global-search-panel"],
+    [data-slot="floating-panel"],
+    .fc-scryer-hover-card
+  ) {
+  background: var(--glass-tint-strong) !important;
+  border-color: transparent !important;
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+  backdrop-filter: blur(40px) saturate(200%);
+}
+
+/* Grounds that other palettes paint solid let the colour field through. */
+html[data-style="GLASS"]
+  :is(
+    [data-slot="title-list-scroll"]:not(:has(table)),
+    [data-slot="title-context-scroll"],
+    [data-ui="title-overview-hero"][data-full-bleed],
+    [data-timeline-kind="collection"]
+  ) {
+  background: transparent !important;
+}
+
+/* The title action bar is one glass pane; its buttons are clear cells. */
+html[data-style="GLASS"] [data-slot="title-action-grid"] {
+  border-color: transparent;
+  border-radius: 20px;
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift);
+  gap: 0 !important;
+}
+
+html[data-style="GLASS"] [data-slot="title-action-grid"] > button {
+  background: transparent;
+}
+
+html[data-style="GLASS"]
+  [data-slot="title-action-grid"]
+  > button:hover:not(:disabled) {
+  background: var(--glass-hover);
+}
+
+html[data-style="GLASS"]
+  [data-slot="title-action-grid"]
+  > button[aria-pressed="true"] {
+  background: var(--glass-select);
+}
+
+/* Seasons are outlined groups on the pane: a quiet filled header and clear
+   episode rows, instead of the page-coloured slabs of other styles. */
+html[data-style="GLASS"]
+  [data-ui="title-overview"]
+  [data-timeline-kind="collection"] {
+  border-color: var(--glass-line);
+  border-radius: 14px;
+}
+
+html[data-style="GLASS"]
+  [data-ui="title-overview"]
+  [data-timeline-kind="collection"]
+  > [role="button"] {
+  background: var(--glass-field) !important;
+}
+
+html[data-style="GLASS"]
+  [data-ui="title-overview"]
+  [data-timeline-kind="collection"]
+  > [role="button"]:hover {
+  background: var(--glass-select) !important;
+}
+
+html[data-style="GLASS"]
+  [data-ui="title-overview"]
+  [data-timeline-kind="collection"]
+  [data-episode-id] {
+  border-color: transparent;
+  border-radius: 10px;
+  background: transparent;
+}
+
+html[data-style="GLASS"]
+  [data-ui="title-overview"]
+  [data-timeline-kind="collection"]
+  [data-episode-id]:hover {
+  background: var(--glass-hover);
+}
+
+/* Tables sit on a glass pane: posters can float on the wallpaper, rows of
+   text cannot. The header row carries more tint so rows pass under it
+   cleanly. */
+html[data-style="GLASS"] [data-slot="title-list-scroll"]:has(table) {
+  border-color: transparent !important;
+  border-radius: 20px !important;
+  background: var(--glass-tint) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift) !important;
+  --scry-table-hover-bg: var(--glass-hover) !important;
+  --scry-rowHover: var(--glass-hover) !important;
+}
+
+html[data-style="GLASS"]
+  [data-slot="title-list-scroll"]
+  [data-slot="table-header"]
+  th {
+  background: var(--glass-tint-strong) !important;
+}
+
+/* Panels painted with a surface colour are translucent here, so they also
+   blur what lies behind them; without the blur the wallpaper's edges would
+   show through sharp. Poster tiles are covered by their art and skip it. */
+html[data-style="GLASS"]
+  [data-slot="root-main-scroll"]
+  :is(
+    [class*="bg-[var(--scry-surf"],
+    [class*="bg-[var(--scry-card"]
+  )[class*="rounded"]:not([class*="aspect-"]) {
+  border-color: transparent !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim);
+}
+
+/* A table or a divided list in a plain framed box gets the same pane, like
+   a grouped list. */
+html[data-style="GLASS"]
+  [data-slot="root-main-scroll"]
+  :is(
+    [class*="rounded"]:has(> [data-slot="table-wrapper"]),
+    [data-slot="table-wrapper"][class*="rounded"],
+    [class*="rounded"][class*="divide-y"][class*="border"]
+  ) {
+  border-color: transparent !important;
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift);
+}
+
+/* Grounds painted with the page colour would be solid slabs. */
+html[data-style="GLASS"] [data-slot="root-main-scroll"] .bg-background {
+  background: var(--glass-tint) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* The wallpaper fills the window and stays put while the page scrolls. */
+html[data-style="GLASS"] :is(body, [data-slot="root-app-frame"]) {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* A fine grain over the window. Blurred glass over a dark, low-contrast
+   wallpaper turns into long smooth gradients, and a screen's 8-bit colour
+   shows those as visible steps; the grain dithers the steps away. */
+html[data-style="GLASS"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1.6 -0.3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  opacity: 0.05;
+}
+
+html.dark[data-style="GLASS"] body::after {
+  opacity: 0.07;
+}
+
+/* The toolbar is clear: its controls float on the page. */
+html[data-style="GLASS"] [data-slot="root-header"] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* The sidebar is a pane inset from the window edge. The glass is drawn
+   behind the content so the sidebar keeps its width and layout. */
+html[data-style="GLASS"] [data-slot="sidebar"]:not([data-mobile="true"]) {
+  isolation: isolate;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-style="GLASS"]
+  [data-slot="sidebar"]:not([data-mobile="true"])::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0 8px 8px;
+  z-index: -1;
+  border-radius: 24px;
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift);
+  pointer-events: none;
+}
+
+/* The title panel beside the catalog (filters or title details) is the
+   same kind of pane. */
+html[data-style="GLASS"] [id^="title-context-panel"] {
+  border-color: transparent !important;
+  border-radius: 24px !important;
+  background: var(--glass-tint) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-lift) !important;
+}
+
+html[data-style="GLASS"]
+  [data-slot="sidebar"]:not([data-mobile="true"])
+  [data-slot="sidebar-header"] {
+  padding-left: 22px;
+}
+
+/* The header search is a glass capsule; other palettes draw its border as an
+   accent gradient behind an inset fill. */
+html[data-style="GLASS"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"] {
+  border-radius: 9999px !important;
+  background: var(--glass-field) !important;
+  border: 1px solid var(--glass-rim) !important;
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    var(--glass-lift) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+html[data-style="GLASS"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"]::before {
+  content: none !important;
+}
+
+/* Controls are capsules, unless they are joined to a neighbour. */
+html[data-style="GLASS"]
+  :is([data-slot="button"], [data-slot="badge"]):not(
+    [class*="rounded-none"]
+  ):not([class*="rounded-l-none"]):not([class*="rounded-r-none"]):not(
+    [class*="rounded-s-none"]
+  ):not([class*="rounded-e-none"]) {
+  border-radius: 9999px;
+}
+
+/* Glass stacked on glass would darken into a solid fill, so a surface inside
+   another surface lets the outer pane show through. */
+html[data-style="GLASS"]
+  :is(
+    [class*="bg-[var(--scry-surf"],
+    [class*="bg-[var(--scry-card"],
+    [class*="bg-card"]
+  )
+  :is(
+    [class*="bg-[var(--scry-surf"],
+    [class*="bg-[var(--scry-card"],
+    [class*="bg-card"]
+  ) {
+  background-color: transparent;
+}
+
+/* Header controls are neutral glass, without the accent halo other palettes
+   give them. */
+html[data-style="GLASS"] [aria-controls="account-menu-content"] {
+  border-color: var(--glass-rim) !important;
+  background: var(--glass-field) !important;
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    var(--glass-lift) !important;
+}
+
+html[data-style="GLASS"]
+  [class*="bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),"]
+  kbd {
+  border-color: var(--glass-line);
+  background: var(--glass-hover);
+  color: var(--scry-muted);
+}
+
+/* Headings use the display cut with the tight tracking of Apple's titles. */
+html[data-style="GLASS"] :is(h1, h2, h3) {
+  letter-spacing: -0.015em;
+}
+
+/* Sidebar: coloured icons, a neutral rounded selection with no edge bar,
+   Title Case section labels and plain counts. */
+html[data-style="GLASS"]
+  :is(
+    [data-slot="sidebar-menu-button"],
+    [data-slot="sidebar-menu-sub-button"]
+  ) {
+  border-radius: 10px;
+}
+
+html[data-style="GLASS"] [data-slot="sidebar-menu-button"] svg {
+  color: var(--scry-accent);
+}
+
+html[data-style="GLASS"]
+  :is(
+    [data-slot="sidebar-menu-button"],
+    [data-slot="sidebar-menu-sub-button"]
+  )[data-active="true"] {
+  background: var(--glass-select) !important;
+  box-shadow: none !important;
+  font-weight: 600;
+}
+
+html[data-style="GLASS"] [data-slot="sidebar-group-label"] {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--scry-muted) !important;
+}
+
+html[data-style="GLASS"]
+  [data-slot="sidebar-menu-button"]
+  .bg-primary.tabular-nums {
+  background: transparent !important;
+  color: var(--scry-muted) !important;
+}
+
+/* Secondary buttons and fields are borderless fills. The variant colours are
+   redefined, not overridden, so a button with its own fill keeps it. */
+html[data-style="GLASS"]
+  [data-slot="button"]:is(
+    [data-variant="outline"],
+    [data-variant="secondary"],
+    [data-variant="ghost"]
+  ) {
+  --scry-border2: transparent;
+  --scry-chip: var(--glass-field);
+  --scry-soft: var(--glass-field);
+  --scry-inset: var(--glass-field);
+  --scry-hover: var(--glass-select);
+}
+
+/* Buttons are flat: the inset top highlight of other styles shows as a
+   sliver inside a rounded tinted fill. The focus ring is kept. */
+html[data-style="GLASS"] [data-slot="button"]:not(:focus-visible) {
+  box-shadow: none !important;
+}
+
+html[data-style="GLASS"]
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"]
+  ) {
+  border-color: transparent !important;
+  background: var(--glass-field) !important;
+}
+
+/* Switches fill with the accent when on. */
+html[data-style="GLASS"] [data-slot="switch"][data-state="checked"] {
+  background: var(--scry-accent) !important;
+  border-color: transparent !important;
+}
+
+/* Groups framed in the accent (segmented filters, view toggles) become
+   grey segmented controls, as on macOS. */
+html[data-style="GLASS"] [class*="border-[rgba(var(--scry-accent-rgb),0.55)]"] {
+  border-color: transparent !important;
+}
+
+html[data-style="GLASS"]
+  div[class*="border-[rgba(var(--scry-accent-rgb),0.55)]"] {
+  background: var(--glass-field) !important;
+}
+
+/* On glass no solid colour matches what shows through the pane, so the
+   scrolled content itself fades out at an edge with more past it, and the
+   hint keeps only its button. */
+html[data-style="GLASS"] [data-slot="scroll-edge-fade"] {
+  background: none !important;
+}
+
+html[data-style="GLASS"] :is([data-overflow-above], [data-overflow-below]) {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    var(--scroll-mask-top, black),
+    black 4rem,
+    black calc(100% - 4rem),
+    var(--scroll-mask-bottom, black)
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    var(--scroll-mask-top, black),
+    black 4rem,
+    black calc(100% - 4rem),
+    var(--scroll-mask-bottom, black)
+  );
+}
+
+html[data-style="GLASS"] [data-overflow-above] {
+  --scroll-mask-top: transparent;
+}
+
+html[data-style="GLASS"] [data-overflow-below] {
+  --scroll-mask-bottom: transparent;
+}
+
+/* A nested scroller does not inherit its parent's open edge. */
+html[data-style="GLASS"] [data-overflow-below]:not([data-overflow-above]) {
+  --scroll-mask-top: black;
+}
+
+html[data-style="GLASS"] [data-overflow-above]:not([data-overflow-below]) {
+  --scroll-mask-bottom: black;
+}
+
+html[data-style="GLASS"] [data-slot="scroll-more-hint"] {
+  background: var(--glass-tint-strong) !important;
+  border-color: var(--glass-line) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* Side trays float as inset glass panes, like the sidebar: the gutter panel
+   draws its pane on the scroll area, inside a margin of the page. */
+html[data-style="GLASS"] [data-slot="gutter-panel"] {
+  padding: 8px;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  --scry-bg: transparent;
+}
+
+html[data-style="GLASS"] [data-slot="gutter-panel-scroll"] {
+  border-radius: 24px;
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+  backdrop-filter: blur(40px) saturate(200%);
+  box-shadow: var(--scry-float-shadow);
+}
+
+/* A header pinned in the pane frosts what scrolls beneath it. */
+html[data-style="GLASS"] [data-slot="gutter-panel-scroll"] .sticky {
+  background-color: var(--glass-tint) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+
+html[data-style="GLASS"] [data-slot="gutter-panel-fade"] {
+  inset: auto 8px 8px;
+  border-radius: 0 0 24px 24px;
+}
+
+/* Sheets are the same pane, inset from the edge they slide in from. */
+html[data-style="GLASS"] [data-slot="sheet-content"] {
+  border-radius: 24px;
+  background: var(--glass-tint) !important;
+}
+
+html[data-style="GLASS"] [data-slot="sheet-content"]:is(.right-0, .left-0) {
+  top: 8px;
+  bottom: 8px;
+  height: auto;
+}
+
+/* On a phone a full-width sheet keeps the same margin on both sides. */
+@media (width < 40rem) {
+  html[data-style="GLASS"] [data-slot="sheet-content"]:is(.right-0, .left-0) {
+    max-width: calc(100vw - 16px);
+  }
+}
+
+html[data-style="GLASS"] [data-slot="sheet-content"].right-0 {
+  right: 8px;
+}
+
+html[data-style="GLASS"] [data-slot="sheet-content"].left-0 {
+  left: 8px;
+}
+
+html[data-style="GLASS"] [data-slot="sheet-content"]:is(.top-0, .bottom-0) {
+  left: 8px;
+  right: 8px;
+}
+
+html[data-style="GLASS"] [data-slot="sheet-content"].top-0 {
+  top: 8px;
+}
+
+html[data-style="GLASS"] [data-slot="sheet-content"].bottom-0 {
+  bottom: 8px;
+}
+
+/* Rows inside a tray are borderless fills, the way grouped lists sit in a
+   macOS inspector. */
+html[data-style="GLASS"] [data-slot="plugin-card"] {
+  border-color: transparent !important;
+  background: var(--glass-field) !important;
+  border-radius: 16px !important;
+}
+
+html[data-style="GLASS"] [data-slot="gutter-panel-more"] {
+  bottom: 20px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: var(--glass-tint-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--scry-float-shadow);
+}
+
+html[data-style="GLASS"] [data-slot="gutter-panel-more"] svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.5;
+}
+
+/* Dialogs are large glass sheets: round, with a light dimming behind them
+   and a round close button, the way macOS alerts and sheets look. */
+html[data-style="GLASS"] [data-slot="dialog-overlay"] {
+  background: rgba(0, 0, 0, 0.22);
+  -webkit-backdrop-filter: blur(6px) saturate(120%);
+  backdrop-filter: blur(6px) saturate(120%);
+}
+
+html.dark[data-style="GLASS"] [data-slot="dialog-overlay"] {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+html[data-style="GLASS"] [data-slot="dialog-content"] {
+  border-radius: 28px !important;
+}
+
+html[data-style="GLASS"] [data-slot="dialog-close"] {
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--glass-field);
+  opacity: 1;
+  color: var(--scry-muted);
+}
+
+html[data-style="GLASS"] [data-slot="dialog-close"]:hover {
+  background: var(--glass-select);
+  color: var(--scry-ink);
+}
+
+html[data-style="GLASS"] [data-slot="dialog-close"] svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
 }

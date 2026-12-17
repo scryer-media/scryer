@@ -869,9 +869,8 @@ impl AppPosterOverlayServices {
             })
             .collect::<HashMap<_, _>>();
         // What each item should carry, and the rows recorded for it.
-        #[allow(clippy::type_complexity)]
-        let mut wanted_by_item: BTreeMap<&str, Vec<(&MemberKey, &(String, String))>> =
-            BTreeMap::new();
+        type Wanted<'a> = (&'a MemberKey, &'a (String, String));
+        let mut wanted_by_item: BTreeMap<&str, Vec<Wanted<'_>>> = BTreeMap::new();
         for entry in desired {
             wanted_by_item
                 .entry(entry.0.1.as_str())
@@ -1339,7 +1338,10 @@ impl AppUseCase {
             .subscriptions
             .get_by_id(subscription_id)
             .await?
-            .ok_or_else(|| AppError::NotFound("list".into()))?;
+            .ok_or_else(|| AppError::NotFoundReason {
+                message: "list".into(),
+                reason: super::reasons::COLLECTION_LIST_NOT_FOUND,
+            })?;
         if subscription.scope != ListScope::Public {
             return Err(AppError::validation_refused(
                 super::reasons::COLLECTION_LIST_NOT_PUBLIC,

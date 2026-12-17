@@ -62,13 +62,17 @@ export function StorageUsageRing({
   return (
     <span
       aria-hidden="true"
+      data-shape="round"
       className={cn(
         "relative inline-block h-8 w-8 shrink-0 rounded-full",
         className,
       )}
       style={{ background }}
     >
-      <span className="absolute inset-[5px] rounded-full bg-[var(--scry-surf)]" />
+      <span
+        data-shape="round"
+        className="absolute inset-[5px] rounded-full bg-[var(--scry-surf)]"
+      />
     </span>
   );
 }

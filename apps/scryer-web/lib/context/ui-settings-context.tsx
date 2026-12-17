@@ -18,12 +18,17 @@ import {
   isDarkTheme,
   toUiThemeValue,
 } from "@/lib/theme";
-import { effectiveTheme, normalizePalette } from "@/lib/palettes";
+import {
+  effectiveTheme,
+  normalizePalette,
+  normalizeStyle,
+} from "@/lib/palettes";
 import type { SetMyUiSettingsInput, UiSettings } from "@/lib/types/settings";
 
 export const DEFAULT_UI_SETTINGS: UiSettings = {
   theme: "DARK",
   palette: "CLASSIC",
+  style: "STANDARD",
   dateTimeFormat: "LOCALE",
   highlightColor: null,
   secondaryColor: null,
@@ -52,6 +57,7 @@ function normalizeUiSettings(
     ...settings,
     theme: toUiThemeValue(fromUiThemeValue(settings?.theme)),
     palette: normalizePalette(settings?.palette),
+    style: normalizeStyle(settings?.style),
     hiddenFacets: settings?.hiddenFacets ?? [],
     restoreLastCatalogFilters: settings?.restoreLastCatalogFilters ?? true,
     language: settings?.language ?? null,
@@ -92,6 +98,7 @@ export function uiSettingsInputFromSettings(
     ...(language === undefined ? {} : { language }),
     theme: toUiThemeValue(fromUiThemeValue(settings.theme)),
     palette: settings.palette,
+    style: settings.style,
     dateTimeFormat: settings.dateTimeFormat,
     highlightColor: settings.highlightColor,
     secondaryColor: settings.secondaryColor,
@@ -294,8 +301,9 @@ export function UiSettingsProvider({
     document.documentElement.dataset.palette = normalizePalette(
       uiSettings.palette,
     );
+    document.documentElement.dataset.style = normalizeStyle(uiSettings.style);
     if (theme !== activeTheme) setTheme(activeTheme);
-  }, [uiSettings.palette, activeTheme, theme, setTheme]);
+  }, [uiSettings.palette, uiSettings.style, activeTheme, theme, setTheme]);
 
   // Apply the user's highlight color to the accent CSS variables on bootstrap,
   // whenever it changes (live), and when the active theme flips (so on-accent
@@ -328,6 +336,7 @@ export function UiSettingsProvider({
         setUiSettings({
           ...settings,
           palette: latest.palette,
+          style: latest.style,
           theme: latest.theme,
           highlightColor: latest.highlightColor,
         });

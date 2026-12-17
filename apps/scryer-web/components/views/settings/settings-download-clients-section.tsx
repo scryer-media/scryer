@@ -782,7 +782,8 @@ export function SettingsDownloadClientsSection({
     <div id="settings-download-clients-section" className="space-y-4 text-sm">
       <div
         id="settings-download-clients-table-card"
-        className="rounded border border-border"
+        data-slot="glass-pane"
+        className="overflow-hidden rounded border border-border bg-card"
       >
         <div className="overflow-x-auto">
           <Table id="settings-download-clients-table">

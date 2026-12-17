@@ -190,6 +190,9 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
     services.register(ServiceKey::PosterOverlays);
 
     let settings = repository.get_settings().await.unwrap_or_default();
+    if let Err(error) = overlays.ensure_default_templates().await {
+        tracing::warn!(%error, "failed to store the default overlay templates");
+    }
     if let Err(error) = overlays.refresh_enabled_flag().await {
         tracing::warn!(%error, "failed to read poster overlay libraries");
     }

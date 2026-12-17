@@ -5,9 +5,9 @@ use scryer_application::{
     SortDirection, UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate,
     UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat,
     UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet,
-    UiSettingsUpdate, UiSidebarMode, UiTableColumnSetting, UiTableViewMode, UiTheme, UiTourOutcome,
-    UiTourProgress, UserExternalAccountRepository, UserLoginSnapshot, UserRepository,
-    UserUiSettingsRepository,
+    UiSettingsUpdate, UiSidebarMode, UiStyle, UiTableColumnSetting, UiTableViewMode, UiTheme,
+    UiTourOutcome, UiTourProgress, UserExternalAccountRepository, UserLoginSnapshot,
+    UserRepository, UserUiSettingsRepository,
 };
 use scryer_domain::{
     AppPermissionMask, ExternalAccountProvider, ExternalAccountStatus, LibraryGrant, User,
@@ -1753,7 +1753,7 @@ fn row_to_user(row: &SqlRow) -> AppResult<User> {
 // The language lives on the user's own row; the rest of the interface
 // preferences live in user_ui_settings.
 const UI_SETTINGS_SELECT: &str =
-    "SELECT user_id, theme, palette, date_time_format, highlight_color, secondary_color, high_contrast_mode,
+    "SELECT user_id, theme, palette, style, date_time_format, highlight_color, secondary_color, high_contrast_mode,
             reduce_motion, hide_sponsor_button, discovery_grid_hide_owned,
             discovery_grid_hide_requested, restore_last_catalog_filters, density, sidebar_mode,
             default_landing_view, hidden_facets,
@@ -1853,15 +1853,16 @@ async fn upsert_ui_settings_tx(
     let now = Utc::now();
     tx.execute(
         "INSERT INTO user_ui_settings (
-             user_id, theme, palette, date_time_format, highlight_color, secondary_color, high_contrast_mode, reduce_motion,
+             user_id, theme, palette, style, date_time_format, highlight_color, secondary_color, high_contrast_mode, reduce_motion,
              hide_sponsor_button, discovery_grid_hide_owned, discovery_grid_hide_requested,
              restore_last_catalog_filters, density, sidebar_mode, default_landing_view, hidden_facets,
              created_at, updated_at
          )
-         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
          ON CONFLICT(user_id) DO UPDATE SET
              theme = excluded.theme,
              palette = excluded.palette,
+             style = excluded.style,
              date_time_format = excluded.date_time_format,
              highlight_color = excluded.highlight_color,
              secondary_color = excluded.secondary_color,
@@ -1880,6 +1881,7 @@ async fn upsert_ui_settings_tx(
             SqlArg::Text(user_id.to_string()),
             SqlArg::Text(settings.theme.as_str().to_string()),
             SqlArg::Text(settings.palette.as_str().to_string()),
+            SqlArg::Text(settings.style.as_str().to_string()),
             SqlArg::Text(settings.date_time_format.as_str().to_string()),
             SqlArg::OptText(settings.highlight_color.clone()),
             SqlArg::OptText(settings.secondary_color.clone()),
@@ -1979,6 +1981,8 @@ fn row_to_ui_settings(row: &SqlRow) -> AppResult<UiSettings> {
         theme: parse_ui_theme(row.text("theme")?)?,
         palette: UiPalette::parse(&row.text("palette")?)
             .ok_or_else(|| AppError::Repository("invalid UI palette".into()))?,
+        style: UiStyle::parse(&row.text("style")?)
+            .ok_or_else(|| AppError::Repository("invalid UI style".into()))?,
         date_time_format: parse_ui_date_time_format(row.text("date_time_format")?)?,
         highlight_color: row.opt_text("highlight_color")?,
         secondary_color: row.opt_text("secondary_color")?,
@@ -2487,6 +2491,60 @@ mod tests {
             .execute(&pool)
             .await
             .expect("terminal accepted");
+        let ui_style = include_str!("../../../scryer/src/db/migrations/0380_ui_style.sql");
+        assert_eq!(
+            ui_style,
+            include_str!("../../../scryer/src/db/postgres/migrations/0380_ui_style.sql")
+        );
+        sqlx::raw_sql(ui_style)
+            .execute(&pool)
+            .await
+            .expect("ui style migration");
+        let row: (String, String, String, String) = sqlx::query_as(
+            "SELECT theme, highlight_color, palette, style FROM user_ui_settings WHERE user_id = 'existing'")
+            .fetch_one(&pool).await.expect("preserved terminal preference");
+        assert_eq!(
+            row,
+            (
+                "system".into(),
+                "#123456".into(),
+                "TERMINAL".into(),
+                "STANDARD".into()
+            )
+        );
+        for palette in [
+            "ARCTIC",
+            "HIGH_CONTRAST",
+            "DUNE",
+            "SEQUOIA",
+            "DUSK",
+            "LAGOON",
+        ] {
+            sqlx::query("UPDATE user_ui_settings SET palette = ?")
+                .bind(palette)
+                .execute(&pool)
+                .await
+                .expect("new palette accepted");
+        }
+        for style in ["SQUARE", "GLASS", "STANDARD"] {
+            sqlx::query("UPDATE user_ui_settings SET style = ?")
+                .bind(style)
+                .execute(&pool)
+                .await
+                .expect("style accepted");
+        }
+        assert!(
+            sqlx::query("UPDATE user_ui_settings SET style = 'ROUND'")
+                .execute(&pool)
+                .await
+                .is_err()
+        );
+        assert!(
+            sqlx::query("UPDATE user_ui_settings SET palette = 'LIQUID_GLASS'")
+                .execute(&pool)
+                .await
+                .is_err()
+        );
         assert!(
             sqlx::query("UPDATE user_ui_settings SET palette = 'CUSTOM'")
                 .execute(&pool)
@@ -2555,6 +2613,7 @@ mod tests {
                 user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 theme TEXT NOT NULL DEFAULT 'dark',
                 palette TEXT NOT NULL DEFAULT 'CLASSIC',
+                style TEXT NOT NULL DEFAULT 'STANDARD',
                 date_time_format TEXT NOT NULL DEFAULT 'locale',
                 highlight_color TEXT,
                 secondary_color TEXT,
@@ -3007,6 +3066,7 @@ mod tests {
             UiSettingsUpdate {
                 theme: UiTheme::Dark,
                 palette: UiPalette::Papyrus,
+                style: UiStyle::Square,
                 date_time_format: UiDateTimeFormat::Iso24h,
                 highlight_color: Some("#ff3366".to_string()),
                 secondary_color: Some("#2277aa".to_string()),
@@ -3046,6 +3106,7 @@ mod tests {
         assert_eq!(stored.user_id, user.id);
         assert_eq!(stored.theme, UiTheme::Dark);
         assert_eq!(stored.palette, UiPalette::Papyrus);
+        assert_eq!(stored.style, UiStyle::Square);
         assert_eq!(stored.date_time_format, UiDateTimeFormat::Iso24h);
         assert!(stored.hide_sponsor_button);
         assert!(!stored.discovery_grid_hide_owned);
@@ -3083,6 +3144,7 @@ mod tests {
             UiSettingsUpdate {
                 theme: UiTheme::System,
                 palette: UiPalette::Classic,
+                style: UiStyle::Standard,
                 date_time_format: UiDateTimeFormat::Locale,
                 highlight_color: None,
                 secondary_color: None,
@@ -3252,6 +3314,7 @@ mod tests {
         let update = UiSettingsUpdate {
             theme: loaded.theme,
             palette: loaded.palette,
+            style: loaded.style,
             date_time_format: loaded.date_time_format,
             highlight_color: None,
             secondary_color: None,
@@ -4061,6 +4124,7 @@ mod tests {
         let mut update = UiSettingsUpdate {
             theme: UiTheme::Light,
             palette: UiPalette::Forest,
+            style: UiStyle::Glass,
             date_time_format: current.date_time_format,
             highlight_color: None,
             secondary_color: None,

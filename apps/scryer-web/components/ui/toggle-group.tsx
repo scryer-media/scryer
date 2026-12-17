@@ -10,7 +10,7 @@ const toggleGroupVariants = cva(
     variants: {
       variant: {
         default: "",
-        outline: "border border-border bg-transparent p-0",
+        outline: "gap-0.5 border border-border bg-transparent p-[3px]",
       },
       size: {
         default: "h-12",
@@ -33,7 +33,7 @@ const toggleGroupItemVariants = cva(
         default:
           "bg-card/40 text-card-foreground hover:bg-accent/90 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border data-[state=on]:border-primary/60 data-[state=on]:shadow-[0_0_0_2px_rgba(132,204,22,0.4)]",
         outline:
-          "px-2.5 data-[state=on]:bg-accent/70 data-[state=on]:text-foreground",
+          "rounded-[9px] px-2.5 data-[state=on]:bg-accent/70 data-[state=on]:text-foreground",
       },
       size: {
         default: "h-10 px-4 text-sm",

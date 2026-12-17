@@ -36,6 +36,7 @@ async fn graphql_anonymous_ui_settings_round_trip_is_shared() {
           setMyUiSettings(input: $input) {
             theme
             palette
+            style
             dateTimeFormat
             highlightColor
             secondaryColor
@@ -59,6 +60,7 @@ async fn graphql_anonymous_ui_settings_round_trip_is_shared() {
             "input": {
                 "theme": "PRIDE",
                 "palette": "OCEAN",
+                "style": "SQUARE",
                 "dateTimeFormat": "ISO24H",
                 "highlightColor": "#ff3366",
                 "secondaryColor": "#2277aa",
@@ -97,6 +99,7 @@ async fn graphql_anonymous_ui_settings_round_trip_is_shared() {
           myUiSettings {
             theme
             palette
+            style
             dateTimeFormat
             highlightColor
             secondaryColor
@@ -125,6 +128,7 @@ async fn graphql_anonymous_ui_settings_round_trip_is_shared() {
     // Retired theme inputs remain accepted and normalize to the supported dark theme.
     assert_eq!(settings["theme"], json!("DARK"));
     assert_eq!(settings["palette"], json!("OCEAN"));
+    assert_eq!(settings["style"], json!("SQUARE"));
     assert_eq!(settings["dateTimeFormat"], json!("ISO24H"));
     assert_eq!(settings["highlightColor"], json!("#ff3366"));
     assert_eq!(settings["secondaryColor"], json!("#2277aa"));

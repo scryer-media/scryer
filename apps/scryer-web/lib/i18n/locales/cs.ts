@@ -1493,6 +1493,16 @@ const cs: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminál",
+  "palette.arctic": "Arktida",
+  "palette.highContrast": "Vysoký kontrast",
+  "palette.dune": "Duna",
+  "palette.sequoia": "Sekvoje",
+  "palette.dusk": "Soumrak",
+  "palette.lagoon": "Laguna",
+  "palette.style": "Styl",
+  "palette.styleStandard": "Standardní",
+  "palette.styleSquare": "Hranatý",
+  "palette.styleGlass": "Sklo",
   "palette.choose": "Zvolit barevnou paletu",
   "palette.saveFailed":
     "Vzhled se nepodařilo uložit. Byl obnoven předchozí výběr.",
@@ -14647,11 +14657,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "Epizody se nepodařilo spočítat.",
   "settings.overlays.turnOn": "Zapnout",
-  "settings.overlays.builtinTemplate": "Vestavěná",
   "settings.overlays.countdownTitle": "Odpočet smazání",
-  "settings.overlays.builtinCountdown": "Odpočet vestavěné šablony",
-  "settings.overlays.builtinCountdownHelp":
-    "Vlastní šablony plakátů si nastavují vlastní. Karty epizod si ponechávají vestavěný jednořádkový odznak.",
   "settings.overlays.templateCountdownHelp":
     "Zobrazuje se u titulů, které pravidlo životního cyklu brzy smaže, pokud šablona sama nezobrazuje pole životního cyklu.",
   "settings.overlays.countdownStyle.cornerRibbon": "Rohová stuha vpravo nahoře",
@@ -14660,6 +14666,9 @@ const cs: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Vlajka",
   "settings.overlays.countdownStyle.bookmark": "Záložka",
   "settings.overlays.countdownStyle.badge": "Štítek",
+  "settings.overlays.episodeCountdownStyle.band": "Pruh podél spodního okraje",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Rohová stuha vlevo dole",
   "settings.overlays.renderingTitle": "Vykreslování",
   "settings.overlays.reconcileHours": "Pojistná kontrola (hodiny)",
   "settings.overlays.reconcileHelp":
@@ -14668,8 +14677,6 @@ const cs: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "Zadejte číslo do obou nastavení.",
   "settings.overlays.templatesTitle": "Šablony",
   "settings.overlays.newTemplate": "Nová šablona",
-  "settings.overlays.noTemplates":
-    "Žádné vlastní šablony. Knihovny používají vestavěnou šablonu.",
   "settings.overlays.templateName": "Název",
   "settings.overlays.templateNameRequired": "Pojmenujte šablonu.",
   "settings.overlays.templateSvg": "SVG",
@@ -14715,17 +14722,24 @@ const cs: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Zobrazeno na zástupném obrázku. Z vaší knihovny zatím není uložen žádný obrázek epizody.",
   "settings.overlays.episodeTemplatesTitle": "Šablony epizod",
+  "settings.overlays.defaultTemplateBadge": "Výchozí",
   "settings.overlays.newEpisodeTemplate": "Nová šablona epizod",
-  "settings.overlays.noEpisodeTemplates":
-    "Žádné vlastní šablony epizod. Knihovny používají vestavěnou šablonu epizod.",
   "settings.overlays.episodeTemplate": "Šablona epizod",
   "settings.overlays.episodeTemplateFor": "Šablona epizod pro {{library}}",
   "settings.overlays.duplicateTemplate": "Duplikovat",
   "settings.overlays.templateCopyName": "{{name}} (kopie)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Knihovny používající „{{name}}“ přejdou na vestavěnou šablonu epizod a jejich obrázky epizod se znovu vykreslí.",
+    "Knihovny používající „{{name}}“ přejdou na výchozí šablonu epizod a jejich obrázky epizod se znovu vykreslí.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Tato šablona je pro jiný tvar obrázku. Pro plakáty použijte šablonu plakátu a pro epizody šablonu epizod.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Výchozí šablonu nelze smazat. Můžete ji upravit nebo začít znovu.",
+  "settings.overlays.refusal.libraryNotFound": "Tato knihovna už neexistuje.",
+  "settings.overlays.refusal.templateNotFound": "Tato šablona už neexistuje.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Toto připojení k mediálnímu serveru už neexistuje.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Tento seznam už neexistuje.",
   "settings.overlays.previewOnMovies": "Filmy",
   "settings.overlays.previewOnSeries": "Seriály",
   "settings.overlays.previewOnAnime": "Anime",
@@ -14767,7 +14781,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Upravit jako SVG",
   "settings.overlays.unsupportedTemplate":
     "Tato šablona používá SVG, které vizuální editor neumí zobrazit, takže ji lze upravit jen jako SVG níže.",
-  "settings.overlays.resetToBuiltin": "Začít znovu od vestavěné šablony",
+  "settings.overlays.resetToShipped": "Začít znovu od dodané výchozí šablony",
   "settings.overlays.preview": "Náhled",
   "settings.overlays.previewRendering": "Vykreslování náhledu",
   "settings.overlays.previewLibraryPoster":
@@ -14783,7 +14797,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.templateValid": "Šablona je platná.",
   "settings.overlays.deleteTemplateTitle": "Smazat šablonu?",
   "settings.overlays.deleteTemplateConfirm":
-    "Knihovny používající „{{name}}“ přejdou na vestavěnou šablonu a jejich plakáty se znovu sestaví.",
+    "Knihovny používající „{{name}}“ přejdou na výchozí šablonu plakátu a jejich plakáty se znovu sestaví.",
   "lists.plexCollection.heading": "Kolekce v Plexu",
   "lists.plexCollection.toggle": "Zobrazit tento seznam v Plexu jako kolekci",
   "lists.plexCollection.help":

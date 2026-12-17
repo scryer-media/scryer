@@ -4626,6 +4626,16 @@ const pl: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirus",
   "palette.terminal": "Terminal",
+  "palette.arctic": "Arktyka",
+  "palette.highContrast": "Wysoki kontrast",
+  "palette.dune": "Wydma",
+  "palette.sequoia": "Sekwoja",
+  "palette.dusk": "Zmierzch",
+  "palette.lagoon": "Laguna",
+  "palette.style": "Styl",
+  "palette.styleStandard": "Standardowy",
+  "palette.styleSquare": "Kanciasty",
+  "palette.styleGlass": "Szkło",
   "palette.choose": "Wybierz paletę kolorów",
   "palette.saveFailed":
     "Nie udało się zapisać wyglądu. Przywrócono poprzedni wybór.",
@@ -8792,11 +8802,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "Nie udało się policzyć odcinków.",
   "settings.overlays.turnOn": "Włącz",
-  "settings.overlays.builtinTemplate": "Wbudowany",
   "settings.overlays.countdownTitle": "Odliczanie do usunięcia",
-  "settings.overlays.builtinCountdown": "Odliczanie wbudowanego szablonu",
-  "settings.overlays.builtinCountdownHelp":
-    "Własne szablony plakatów mają własne ustawienie. Karty tytułowe odcinków zachowują wbudowany jednowierszowy znaczek.",
   "settings.overlays.templateCountdownHelp":
     "Pojawia się na tytułach, które reguła cyklu życia wkrótce usunie, chyba że szablon sam pokazuje pole cyklu życia.",
   "settings.overlays.countdownStyle.cornerRibbon":
@@ -8806,6 +8812,10 @@ const pl: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flaga",
   "settings.overlays.countdownStyle.bookmark": "Zakładka",
   "settings.overlays.countdownStyle.badge": "Znaczek",
+  "settings.overlays.episodeCountdownStyle.band":
+    "Pasek wzdłuż dolnej krawędzi",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Wstęga narożna, lewy dolny róg",
   "settings.overlays.renderingTitle": "Renderowanie",
   "settings.overlays.reconcileHours": "Kontrola zabezpieczająca (godziny)",
   "settings.overlays.reconcileHelp":
@@ -8814,8 +8824,6 @@ const pl: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "Wpisz liczbę w obu ustawieniach.",
   "settings.overlays.templatesTitle": "Szablony",
   "settings.overlays.newTemplate": "Nowy szablon",
-  "settings.overlays.noTemplates":
-    "Brak własnych szablonów. Biblioteki używają szablonu wbudowanego.",
   "settings.overlays.templateName": "Nazwa",
   "settings.overlays.templateNameRequired": "Nadaj szablonowi nazwę.",
   "settings.overlays.templateSvg": "SVG",
@@ -8865,17 +8873,25 @@ const pl: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Pokazano na zastępczym obrazie. Nie zapisano jeszcze żadnego obrazu odcinka z twojej biblioteki.",
   "settings.overlays.episodeTemplatesTitle": "Szablony odcinków",
+  "settings.overlays.defaultTemplateBadge": "Domyślny",
   "settings.overlays.newEpisodeTemplate": "Nowy szablon odcinka",
-  "settings.overlays.noEpisodeTemplates":
-    "Brak własnych szablonów odcinków. Biblioteki używają wbudowanego szablonu odcinka.",
   "settings.overlays.episodeTemplate": "Szablon odcinka",
   "settings.overlays.episodeTemplateFor": "Szablon odcinka dla {{library}}",
   "settings.overlays.duplicateTemplate": "Duplikuj",
   "settings.overlays.templateCopyName": "{{name}} (kopia)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Biblioteki używające „{{name}}” przełączą się na wbudowany szablon odcinka, a ich obrazy odcinków zostaną narysowane ponownie.",
+    "Biblioteki używające „{{name}}” przełączą się na domyślny szablon odcinka, a ich obrazy odcinków zostaną narysowane ponownie.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Ten szablon jest dla obrazu o innym kształcie. Użyj szablonu plakatu dla plakatów i szablonu odcinka dla odcinków.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Nie można usunąć szablonu domyślnego. Zamiast tego edytuj go lub zacznij od nowa.",
+  "settings.overlays.refusal.libraryNotFound":
+    "Ta biblioteka już nie istnieje.",
+  "settings.overlays.refusal.templateNotFound": "Ten szablon już nie istnieje.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "To połączenie z serwerem multimediów już nie istnieje.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Ta lista już nie istnieje.",
   "settings.overlays.previewOnMovies": "Filmy",
   "settings.overlays.previewOnSeries": "Seriale",
   "settings.overlays.previewOnAnime": "Anime",
@@ -8917,7 +8933,8 @@ const pl: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Edytuj jako SVG",
   "settings.overlays.unsupportedTemplate":
     "Ten szablon używa SVG, którego edytor wizualny nie potrafi pokazać, więc można go edytować tylko jako SVG poniżej.",
-  "settings.overlays.resetToBuiltin": "Zacznij od nowa od szablonu wbudowanego",
+  "settings.overlays.resetToShipped":
+    "Zacznij od nowa od dostarczonego domyślnego",
   "settings.overlays.preview": "Podgląd",
   "settings.overlays.previewRendering": "Renderowanie podglądu",
   "settings.overlays.previewLibraryPoster":
@@ -8933,7 +8950,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.templateValid": "Szablon jest prawidłowy.",
   "settings.overlays.deleteTemplateTitle": "Usunąć szablon?",
   "settings.overlays.deleteTemplateConfirm":
-    "Biblioteki używające „{{name}}” przełączą się na szablon wbudowany, a ich plakaty zostaną odbudowane.",
+    "Biblioteki używające „{{name}}” przełączą się na domyślny szablon plakatu, a ich plakaty zostaną odbudowane.",
   "settings.subtitlesDescription":
     "Skonfiguruj języki napisów, progi dopasowania, synchronizację i połączenia z dostawcami.",
   "settings.existingSubtitleProviders": "Skonfigurowani dostawcy napisów",

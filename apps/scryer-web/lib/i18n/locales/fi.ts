@@ -4585,6 +4585,16 @@ const fi: LocaleDictionary = {
   "palette.graphite": "Grafiitti",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Pääte",
+  "palette.arctic": "Arktinen",
+  "palette.highContrast": "Suuri kontrasti",
+  "palette.dune": "Dyyni",
+  "palette.sequoia": "Punapuu",
+  "palette.dusk": "Hämärä",
+  "palette.lagoon": "Laguuni",
+  "palette.style": "Tyyli",
+  "palette.styleStandard": "Vakio",
+  "palette.styleSquare": "Kulmikas",
+  "palette.styleGlass": "Lasi",
   "palette.choose": "Valitse väripaletti",
   "palette.saveFailed":
     "Ulkoasua ei voitu tallentaa. Edellinen valintasi on palautettu.",
@@ -8692,11 +8702,7 @@ const fi: LocaleDictionary = {
     "Jaksojen pysäytyskuvien edistymistä ei voitu ladata.",
   "settings.overlays.episodeStillsCountError": "Jaksoja ei voitu laskea.",
   "settings.overlays.turnOn": "Ota käyttöön",
-  "settings.overlays.builtinTemplate": "Sisäänrakennettu",
   "settings.overlays.countdownTitle": "Poiston lähtölaskenta",
-  "settings.overlays.builtinCountdown": "Sisäänrakennetun mallin lähtölaskenta",
-  "settings.overlays.builtinCountdownHelp":
-    "Omat julistemallit valitsevat omansa. Jaksojen nimikortit säilyttävät sisäänrakennetun yksirivisen merkin.",
   "settings.overlays.templateCountdownHelp":
     "Näkyy nimikkeissä, jotka elinkaarisääntö on poistamassa, ellei malli itse näytä elinkaarikenttää.",
   "settings.overlays.countdownStyle.cornerRibbon": "Kulmanauha, oikea yläkulma",
@@ -8705,6 +8711,9 @@ const fi: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Lippu",
   "settings.overlays.countdownStyle.bookmark": "Kirjanmerkki",
   "settings.overlays.countdownStyle.badge": "Merkki",
+  "settings.overlays.episodeCountdownStyle.band": "Nauha alareunassa",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Kulmanauha, vasen alakulma",
   "settings.overlays.renderingTitle": "Piirtäminen",
   "settings.overlays.reconcileHours": "Varmistustarkistus (tuntia)",
   "settings.overlays.reconcileHelp": "Tarkistukset ajetaan vain yöllä klo 3–9.",
@@ -8712,8 +8721,6 @@ const fi: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "Anna luku molempiin asetuksiin.",
   "settings.overlays.templatesTitle": "Mallit",
   "settings.overlays.newTemplate": "Uusi malli",
-  "settings.overlays.noTemplates":
-    "Ei mukautettuja malleja. Kirjastot käyttävät sisäänrakennettua mallia.",
   "settings.overlays.templateName": "Nimi",
   "settings.overlays.templateNameRequired": "Anna mallille nimi.",
   "settings.overlays.templateSvg": "SVG",
@@ -8759,17 +8766,24 @@ const fi: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Näytetään paikkamerkillä. Kirjastostasi ei ole vielä tallennettu yhtään jaksokuvaa.",
   "settings.overlays.episodeTemplatesTitle": "Jaksojen mallit",
+  "settings.overlays.defaultTemplateBadge": "Oletus",
   "settings.overlays.newEpisodeTemplate": "Uusi jaksomalli",
-  "settings.overlays.noEpisodeTemplates":
-    "Ei mukautettuja jaksomalleja. Kirjastot käyttävät sisäänrakennettua jaksomallia.",
   "settings.overlays.episodeTemplate": "Jaksomalli",
   "settings.overlays.episodeTemplateFor": "Jaksomalli: {{library}}",
   "settings.overlays.duplicateTemplate": "Monista",
   "settings.overlays.templateCopyName": "{{name}} (kopio)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Mallia ”{{name}}” käyttävät kirjastot siirtyvät sisäänrakennettuun jaksomalliin, ja niiden jaksokuvat piirretään uudelleen.",
+    "Mallia ”{{name}}” käyttävät kirjastot siirtyvät oletusjaksomalliin, ja niiden jaksokuvat piirretään uudelleen.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Tämä malli on eri kuvamuodolle. Käytä julisteille julistemallia ja jaksoille jaksomallia.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Oletusmallia ei voi poistaa. Muokkaa sitä tai aloita se alusta.",
+  "settings.overlays.refusal.libraryNotFound": "Tätä kirjastoa ei enää ole.",
+  "settings.overlays.refusal.templateNotFound": "Tätä mallia ei enää ole.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Tätä mediapalvelinyhteyttä ei enää ole.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Tätä listaa ei enää ole.",
   "settings.overlays.previewOnMovies": "Elokuvat",
   "settings.overlays.previewOnSeries": "Sarjat",
   "settings.overlays.previewOnAnime": "Anime",
@@ -8811,8 +8825,7 @@ const fi: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Muokkaa SVG:nä",
   "settings.overlays.unsupportedTemplate":
     "Tämä malli käyttää SVG:tä, jota visuaalinen editori ei pysty näyttämään, joten sitä voi muokata vain SVG:nä alla.",
-  "settings.overlays.resetToBuiltin":
-    "Aloita alusta sisäänrakennetusta mallista",
+  "settings.overlays.resetToShipped": "Aloita alusta toimitetusta oletuksesta",
   "settings.overlays.preview": "Esikatselu",
   "settings.overlays.previewRendering": "Piirretään esikatselua",
   "settings.overlays.previewLibraryPoster": "Näytetään kirjastosi julisteella.",
@@ -8827,7 +8840,7 @@ const fi: LocaleDictionary = {
   "settings.overlays.templateValid": "Malli on kelvollinen.",
   "settings.overlays.deleteTemplateTitle": "Poistetaanko malli?",
   "settings.overlays.deleteTemplateConfirm":
-    "Mallia ”{{name}}” käyttävät kirjastot siirtyvät sisäänrakennettuun malliin, ja niiden julisteet rakennetaan uudelleen.",
+    "Mallia ”{{name}}” käyttävät kirjastot siirtyvät oletusjulistemalliin, ja niiden julisteet rakennetaan uudelleen.",
   "settings.subtitlesDescription":
     "Määritä tekstitysten kielet, vastaavuuskynnykset, synkronointi ja palveluntarjoajien yhteydet.",
   "settings.existingSubtitleProviders": "Määritetyt tekstityspalvelut",

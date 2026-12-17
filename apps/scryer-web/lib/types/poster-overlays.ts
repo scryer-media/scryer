@@ -2,8 +2,6 @@ export type OverlaySettings = {
   reconcileIntervalSeconds: number;
   /** Titles a lifecycle rule is about to delete show a "leaving in N days" badge. */
   showDeletionDates: boolean;
-  /** The countdown the built-in template draws; a custom poster template carries its own. */
-  countdownStyle: PosterCountdownStyle;
 };
 
 /** Limits the server enforces on overlay and collection poster input. */
@@ -19,7 +17,6 @@ export type PosterCountdownStyle =
 /** A built-in countdown style and its SVG. */
 export type PosterCountdownStyleOption = {
   style: PosterCountdownStyle;
-  svg: string;
 };
 
 /** A media-server connection posters can be pushed to, with its switch and totals. */
@@ -58,9 +55,9 @@ export type OverlayLibrary = {
   episodesEnabled: boolean;
   /** Whether the library can take episode overlays (series and anime). */
   episodesOffered: boolean;
-  /** Null when the library uses the built-in template. */
+  /** Null when the library uses the default poster template. */
   templateId: string | null;
-  /** The episode template; null when the library uses the built-in one. */
+  /** The episode template; null when the library uses the default one. */
   episodeTemplateId: string | null;
 };
 
@@ -110,6 +107,11 @@ export type OverlayTemplate = {
   shape: OverlayTemplateShape;
   /** Changes whenever the template's SVG does. */
   contentHash: string;
+  /**
+   * The default episode template, which libraries that choose none use. It
+   * can be edited and started again, but not deleted.
+   */
+  isDefault: boolean;
 };
 
 export type OverlayCounts = {
@@ -135,9 +137,6 @@ export type OverlayOverview = {
   templates: OverlayTemplate[];
   counts: OverlayCounts;
   pass: OverlayPass;
-  builtinTemplate: string;
-  /** The built-in episode template. */
-  builtinEpisodeTemplate: string;
   /** Every built-in countdown style, the default first, with its SVG. */
   countdownStyles: PosterCountdownStyleOption[];
   templateSpecVersion: number;
@@ -199,10 +198,19 @@ export type OverlayTemplateDraft = {
   svg: string;
   /** `POSTER` when unset. */
   shape?: OverlayTemplateShape;
-  /** The countdown a poster template draws; the default style when unset. */
+  /**
+   * The countdown the template draws, in its landscape form on an episode
+   * template; the default style when unset.
+   */
   countdownStyle?: PosterCountdownStyle;
-  /** What "start again" restores; the built-in poster template when unset. */
-  startSvg?: string;
+  /** Whether this is its shape's default template. */
+  isDefault?: boolean;
+};
+
+/** A shape's default template as Scryer ships it, which starting it again restores. */
+export type OverlayShippedTemplate = {
+  svg: string;
+  countdownStyle: PosterCountdownStyle;
 };
 
 export type OverlayTemplateValidation = {

@@ -447,7 +447,6 @@ export function SettingsProfileSection({
           </p>
         </div>
         <div className="space-y-3">
-          <div className="font-medium">{t("palette.title")}</div>
           <p className={PROFILE_MUTED_TEXT_CLASS}>{t("palette.description")}</p>
           <PalettePicker idPrefix="profile-palette" />
         </div>

@@ -10,11 +10,12 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Days, Local, NaiveDate, TimeZone, Utc};
 
-use crate::TitleExternalRating;
+use super::reasons;
 use crate::helpers::{
     HashDomain, blake3_identity_hex, blake3_identity_hex_of_bytes, blake3_identity_hex_of_parts,
 };
 use crate::lifecycle_rules::poster_badges::lifecycle_badge_days_left_in;
+use crate::{AppError, AppResult, RefusalFact, TitleExternalRating};
 
 /// Probe and parse facts for one media file, as stored on `media_files`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -1104,21 +1105,37 @@ pub struct OverlaySampleValues {
 impl OverlayFields {
     /// Fields for a preview. Unknown tokens are rejected rather than ignored
     /// so the preview never silently differs from what a title would show.
-    pub fn from_sample(sample: &OverlaySampleValues) -> Result<Self, String> {
+    ///
+    /// A refused sample is `PREVIEW_SAMPLE_INVALID`, naming the sample field
+    /// and, for an unknown token or an out-of-range number, the value.
+    pub fn from_sample(sample: &OverlaySampleValues) -> AppResult<Self> {
         fn present(value: &Option<String>) -> Option<&str> {
             value
                 .as_deref()
                 .map(str::trim)
                 .filter(|value| !value.is_empty())
         }
+        fn refused(message: String, field: &str, value: Option<&str>) -> AppError {
+            let mut facts = vec![RefusalFact::new(reasons::facts::FIELD, field)];
+            if let Some(value) = value {
+                facts.push(RefusalFact::new(reasons::facts::VALUE, value));
+            }
+            AppError::validation_refused_with_facts(
+                reasons::PREVIEW_SAMPLE_INVALID,
+                format!("preview sample: {message}"),
+                facts,
+            )
+        }
         fn parse<T>(
             value: &Option<String>,
             field: &str,
             from_token: fn(&str) -> Option<T>,
-        ) -> Result<Option<T>, String> {
+        ) -> AppResult<Option<T>> {
             present(value)
                 .map(|token| {
-                    from_token(token).ok_or_else(|| format!("unknown {field} \"{token}\""))
+                    from_token(token).ok_or_else(|| {
+                        refused(format!("unknown {field} \"{token}\""), field, Some(token))
+                    })
                 })
                 .transpose()
         }
@@ -1127,14 +1144,22 @@ impl OverlayFields {
                 CHANNEL_LAYOUTS
                     .contains(&layout)
                     .then(|| layout.to_string())
-                    .ok_or_else(|| format!("unknown audio_channels \"{layout}\""))
+                    .ok_or_else(|| {
+                        refused(
+                            format!("unknown audio_channels \"{layout}\""),
+                            "audio_channels",
+                            Some(layout),
+                        )
+                    })
             })
             .transpose()?;
         let edition = present(&sample.edition)
             .map(|edition| {
                 if edition.chars().count() > MAX_SAMPLE_EDITION_CHARS {
-                    Err(format!(
-                        "edition must be at most {MAX_SAMPLE_EDITION_CHARS} characters"
+                    Err(refused(
+                        format!("edition must be at most {MAX_SAMPLE_EDITION_CHARS} characters"),
+                        "edition",
+                        None,
                     ))
                 } else {
                     Ok(edition.to_string())
@@ -1176,8 +1201,10 @@ impl OverlayFields {
                 .lifecycle_days_left
                 .map(|days| {
                     if days > MAX_COUNTDOWN_DAYS {
-                        return Err(format!(
-                            "lifecycle_days_left must be at most {MAX_COUNTDOWN_DAYS}"
+                        return Err(refused(
+                            format!("lifecycle_days_left must be at most {MAX_COUNTDOWN_DAYS}"),
+                            "lifecycle_days_left",
+                            Some(&days.to_string()),
                         ));
                     }
                     let today = Local::now().date_naive();

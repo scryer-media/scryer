@@ -87,14 +87,16 @@ pub(crate) struct PushConnection {
 /// image of about 6 MB.
 const MAX_HELD_COMPOSITES: usize = 4;
 
+/// A held copy is known by its change key and the format it is encoded in.
+type HeldCopyKey = (String, PushImageFormat);
+
 /// Copies encoded for the current chunk of titles, by change key and
 /// format, oldest dropped first once [`MAX_HELD_COPIES`] are held, and the
 /// composed posters they are encoded from, so another format or another
 /// server does not decode and compose the poster again.
 #[derive(Default)]
 struct PushCopies {
-    #[allow(clippy::type_complexity)]
-    held: VecDeque<((String, PushImageFormat), Arc<Vec<u8>>)>,
+    held: VecDeque<(HeldCopyKey, Arc<Vec<u8>>)>,
     composed: VecDeque<(String, PushPixels)>,
 }
 

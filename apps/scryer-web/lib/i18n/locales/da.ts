@@ -4582,6 +4582,16 @@ const da: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
+  "palette.arctic": "Arktisk",
+  "palette.highContrast": "Høj kontrast",
+  "palette.dune": "Klit",
+  "palette.sequoia": "Sequoia",
+  "palette.dusk": "Skumring",
+  "palette.lagoon": "Lagune",
+  "palette.style": "Stil",
+  "palette.styleStandard": "Standard",
+  "palette.styleSquare": "Firkantet",
+  "palette.styleGlass": "Glas",
   "palette.choose": "Vælg farvepalet",
   "palette.saveFailed":
     "Dit udseende kunne ikke gemmes. Dit tidligere valg er gendannet.",
@@ -8712,12 +8722,7 @@ const da: LocaleDictionary = {
     "Fremskridt for stillbilleder fra afsnit kunne ikke indlæses.",
   "settings.overlays.episodeStillsCountError": "Afsnittene kunne ikke tælles.",
   "settings.overlays.turnOn": "Slå til",
-  "settings.overlays.builtinTemplate": "Indbygget",
   "settings.overlays.countdownTitle": "Nedtælling til sletning",
-  "settings.overlays.builtinCountdown":
-    "Nedtælling for den indbyggede skabelon",
-  "settings.overlays.builtinCountdownHelp":
-    "Egne plakatskabeloner vælger deres egen. Titelkort for afsnit beholder det indbyggede mærkat på én linje.",
   "settings.overlays.templateCountdownHelp":
     "Vises på titler, som en livscyklusregel snart sletter, medmindre skabelonen selv viser et livscyklusfelt.",
   "settings.overlays.countdownStyle.cornerRibbon":
@@ -8727,6 +8732,9 @@ const da: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flag",
   "settings.overlays.countdownStyle.bookmark": "Bogmærke",
   "settings.overlays.countdownStyle.badge": "Mærkat",
+  "settings.overlays.episodeCountdownStyle.band": "Bånd langs bunden",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Hjørnebånd, nederst til venstre",
   "settings.overlays.renderingTitle": "Gengivelse",
   "settings.overlays.reconcileHours": "Sikkerhedskontrol (timer)",
   "settings.overlays.reconcileHelp":
@@ -8735,8 +8743,6 @@ const da: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "Angiv et tal for begge indstillinger.",
   "settings.overlays.templatesTitle": "Skabeloner",
   "settings.overlays.newTemplate": "Ny skabelon",
-  "settings.overlays.noTemplates":
-    "Ingen brugerdefinerede skabeloner. Biblioteker bruger den indbyggede skabelon.",
   "settings.overlays.templateName": "Navn",
   "settings.overlays.templateNameRequired": "Giv skabelonen et navn.",
   "settings.overlays.templateSvg": "SVG",
@@ -8783,17 +8789,26 @@ const da: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Vist på en pladsholder. Der er endnu ikke gemt noget afsnitsbillede fra dit bibliotek.",
   "settings.overlays.episodeTemplatesTitle": "Afsnitsskabeloner",
+  "settings.overlays.defaultTemplateBadge": "Standard",
   "settings.overlays.newEpisodeTemplate": "Ny afsnitsskabelon",
-  "settings.overlays.noEpisodeTemplates":
-    "Ingen brugerdefinerede afsnitsskabeloner. Biblioteker bruger den indbyggede afsnitsskabelon.",
   "settings.overlays.episodeTemplate": "Afsnitsskabelon",
   "settings.overlays.episodeTemplateFor": "Afsnitsskabelon for {{library}}",
   "settings.overlays.duplicateTemplate": "Dupliker",
   "settings.overlays.templateCopyName": "{{name}} (kopi)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Biblioteker, der bruger »{{name}}«, skifter til den indbyggede afsnitsskabelon, og deres afsnitsbilleder tegnes igen.",
+    "Biblioteker, der bruger »{{name}}«, skifter til standardafsnitsskabelonen, og deres afsnitsbilleder tegnes igen.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Denne skabelon er til en anden billedform. Brug en plakatskabelon til plakater og en afsnitsskabelon til afsnit.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "En standardskabelon kan ikke slettes. Rediger den, eller start den forfra i stedet.",
+  "settings.overlays.refusal.libraryNotFound":
+    "Dette bibliotek findes ikke længere.",
+  "settings.overlays.refusal.templateNotFound":
+    "Denne skabelon findes ikke længere.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Denne forbindelse til medieserveren findes ikke længere.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Denne liste findes ikke længere.",
   "settings.overlays.previewOnMovies": "Film",
   "settings.overlays.previewOnSeries": "Serier",
   "settings.overlays.previewOnAnime": "Anime",
@@ -8835,8 +8850,8 @@ const da: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Rediger som SVG",
   "settings.overlays.unsupportedTemplate":
     "Denne skabelon bruger SVG, som den visuelle editor ikke kan vise, så den kan kun redigeres som SVG nedenfor.",
-  "settings.overlays.resetToBuiltin":
-    "Start forfra fra den indbyggede skabelon",
+  "settings.overlays.resetToShipped":
+    "Start forfra fra den medfølgende standard",
   "settings.overlays.preview": "Forhåndsvisning",
   "settings.overlays.previewRendering": "Gengiver forhåndsvisning",
   "settings.overlays.previewLibraryPoster":
@@ -8852,7 +8867,7 @@ const da: LocaleDictionary = {
   "settings.overlays.templateValid": "Skabelonen er gyldig.",
   "settings.overlays.deleteTemplateTitle": "Slet skabelon?",
   "settings.overlays.deleteTemplateConfirm":
-    "Biblioteker, der bruger »{{name}}«, skifter til den indbyggede skabelon, og deres plakater genopbygges.",
+    "Biblioteker, der bruger »{{name}}«, skifter til standardplakatskabelonen, og deres plakater genopbygges.",
   "settings.subtitlesDescription":
     "Konfigurer undertekstsprog, matchtærskler, synkronisering og udbyderforbindelser.",
   "settings.existingSubtitleProviders": "Konfigurerede undertekstudbydere",

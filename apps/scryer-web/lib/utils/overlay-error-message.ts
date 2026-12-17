@@ -47,6 +47,14 @@ export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "settings.overlays.refusal.episodeStillFetchFailed",
   OVERLAY_TEMPLATE_SHAPE_MISMATCH:
     "settings.overlays.refusal.templateShapeMismatch",
+  OVERLAY_TEMPLATE_DEFAULT_UNDELETABLE:
+    "settings.overlays.refusal.templateDefaultUndeletable",
+  OVERLAY_LIBRARY_NOT_FOUND: "settings.overlays.refusal.libraryNotFound",
+  OVERLAY_TEMPLATE_NOT_FOUND: "settings.overlays.refusal.templateNotFound",
+  OVERLAY_PUSH_CONNECTION_NOT_FOUND:
+    "settings.overlays.refusal.pushConnectionNotFound",
+  OVERLAY_COLLECTION_LIST_NOT_FOUND:
+    "settings.overlays.refusal.collectionListNotFound",
 };
 
 /**
