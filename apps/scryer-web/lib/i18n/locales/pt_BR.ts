@@ -7171,6 +7171,18 @@ const pt_BR: LocaleDictionary = {
     "O arquivo de mídia não foi encontrado.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Nenhum provedor de legendas ativado está configurado.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "O limite deve ser um dos idiomas do perfil.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "O perfil de legendas padrão não pode ser excluído.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Este perfil de legendas ainda está atribuído a uma biblioteca ou título.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Um perfil de legendas precisa de um nome.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Outro perfil de legendas já tem este nome.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND":
+    "Perfil de legendas não encontrado.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "O arquivo de legenda auxiliar não pode ser um link simbólico.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -9006,6 +9018,29 @@ const pt_BR: LocaleDictionary = {
   "settings.sub.forcedRow": "Forçadas",
   "settings.sub.addForcedRow": "Querer também forçadas",
   "settings.sub.addFullRow": "Querer também completas",
+  "settings.sub.profilesTitle": "Perfis de idioma",
+  "settings.sub.profilesDescription":
+    "Quais idiomas de legenda cada biblioteca quer. Bibliotecas sem perfil usam o padrão.",
+  "settings.sub.profileNew": "Novo perfil",
+  "settings.sub.profileEdit": "Editar perfil",
+  "settings.sub.profileDefaultBadge": "Padrão",
+  "settings.sub.profileNoLanguages": "Nenhum idioma",
+  "settings.sub.libraryProfiles": "Perfis das bibliotecas",
+  "settings.sub.libraryProfileLabel": "Perfil para {{library}}",
+  "settings.sub.profileAudioCondition": "Condição de áudio",
+  "settings.sub.profileAudioAny": "Sempre",
+  "settings.sub.profileAudioSkip": "Ignorar quando o áudio está neste idioma",
+  "settings.sub.profileAudioOnly": "Somente quando o áudio está neste idioma",
+  "settings.sub.profileCutoff": "Limite",
+  "settings.sub.profileCutoffHelp":
+    "Parar de buscar quando isto for encontrado.",
+  "settings.sub.profileCutoffNone": "Querer todos os idiomas",
+  "settings.sub.profileCutoffAny": "Qualquer um idioma",
+  "settings.sub.profileSaved": "Perfil {{name}} salvo.",
+  "settings.sub.profileDeleted": "Perfil {{name}} excluído.",
+  "settings.sub.profileDeleteConfirm": "Excluir o perfil de legendas {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Perfil de legendas de {{library}} atualizado.",
   "settings.sub.removeLanguageRow": "Remover esta linha",
   "settings.sub.countImageSubtitles": "Contar legendas de imagem embutidas",
   "settings.sub.countImageSubtitlesHelp":

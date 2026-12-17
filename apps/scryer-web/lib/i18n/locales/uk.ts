@@ -4120,6 +4120,17 @@ const uk: LocaleDictionary = {
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Медіафайл не знайдено.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Не налаштовано жодного ввімкненого постачальника субтитрів.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Поріг має бути однією з мов профілю.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Типовий профіль субтитрів не можна видалити.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Цей профіль субтитрів досі призначено бібліотеці або тайтлу.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Профіль субтитрів повинен мати назву.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Інший профіль субтитрів уже має цю назву.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "Профіль субтитрів не знайдено.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Супровідний файл субтитрів не може бути символьним посиланням.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -8932,6 +8943,28 @@ const uk: LocaleDictionary = {
   "settings.sub.forcedRow": "Примусові",
   "settings.sub.addForcedRow": "Потрібні й примусові",
   "settings.sub.addFullRow": "Потрібні й повні",
+  "settings.sub.profilesTitle": "Мовні профілі",
+  "settings.sub.profilesDescription":
+    "Які мови субтитрів потрібні кожній бібліотеці. Бібліотеки без профілю використовують типовий.",
+  "settings.sub.profileNew": "Новий профіль",
+  "settings.sub.profileEdit": "Редагувати профіль",
+  "settings.sub.profileDefaultBadge": "Типовий",
+  "settings.sub.profileNoLanguages": "Немає мов",
+  "settings.sub.libraryProfiles": "Профілі бібліотек",
+  "settings.sub.libraryProfileLabel": "Профіль для {{library}}",
+  "settings.sub.profileAudioCondition": "Умова звуку",
+  "settings.sub.profileAudioAny": "Завжди",
+  "settings.sub.profileAudioSkip": "Пропускати, якщо звук цією мовою",
+  "settings.sub.profileAudioOnly": "Лише якщо звук цією мовою",
+  "settings.sub.profileCutoff": "Поріг",
+  "settings.sub.profileCutoffHelp": "Припинити пошук, коли це знайдено.",
+  "settings.sub.profileCutoffNone": "Усі мови",
+  "settings.sub.profileCutoffAny": "Будь-яка одна мова",
+  "settings.sub.profileSaved": "Профіль {{name}} збережено.",
+  "settings.sub.profileDeleted": "Профіль {{name}} видалено.",
+  "settings.sub.profileDeleteConfirm": "Видалити профіль субтитрів {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Профіль субтитрів для {{library}} оновлено.",
   "settings.sub.removeLanguageRow": "Видалити цей рядок",
   "settings.sub.countImageSubtitles": "Враховувати вбудовані графічні субтитри",
   "settings.sub.countImageSubtitlesHelp":

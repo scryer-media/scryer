@@ -4147,6 +4147,17 @@ const cs: LocaleDictionary = {
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Soubor média nebyl nalezen.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Nejsou nastaveni žádní zapnutí poskytovatelé titulků.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Mez musí být jedním z jazyků profilu.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Výchozí profil titulků nelze smazat.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Tento profil titulků je stále přiřazen ke knihovně nebo titulu.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Profil titulků musí mít název.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Jiný profil titulků už tento název má.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "Profil titulků nebyl nalezen.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Doprovodný soubor titulků nesmí být symbolický odkaz.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -5769,6 +5780,28 @@ const cs: LocaleDictionary = {
   "settings.sub.forcedRow": "Vynucené",
   "settings.sub.addForcedRow": "Chci i vynucené",
   "settings.sub.addFullRow": "Chci i úplné",
+  "settings.sub.profilesTitle": "Jazykové profily",
+  "settings.sub.profilesDescription":
+    "Jaké jazyky titulků chce každá knihovna. Knihovny bez profilu používají výchozí.",
+  "settings.sub.profileNew": "Nový profil",
+  "settings.sub.profileEdit": "Upravit profil",
+  "settings.sub.profileDefaultBadge": "Výchozí",
+  "settings.sub.profileNoLanguages": "Žádné jazyky",
+  "settings.sub.libraryProfiles": "Profily knihoven",
+  "settings.sub.libraryProfileLabel": "Profil pro {{library}}",
+  "settings.sub.profileAudioCondition": "Podmínka zvuku",
+  "settings.sub.profileAudioAny": "Vždy",
+  "settings.sub.profileAudioSkip": "Přeskočit, když je zvuk v tomto jazyce",
+  "settings.sub.profileAudioOnly": "Jen když je zvuk v tomto jazyce",
+  "settings.sub.profileCutoff": "Mez",
+  "settings.sub.profileCutoffHelp": "Po nalezení tohoto přestat hledat.",
+  "settings.sub.profileCutoffNone": "Chtít všechny jazyky",
+  "settings.sub.profileCutoffAny": "Kterýkoli jeden jazyk",
+  "settings.sub.profileSaved": "Profil {{name}} uložen.",
+  "settings.sub.profileDeleted": "Profil {{name}} smazán.",
+  "settings.sub.profileDeleteConfirm": "Smazat profil titulků {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Profil titulků pro {{library}} byl aktualizován.",
   "settings.sub.removeLanguageRow": "Odebrat tento řádek",
   "settings.sub.countImageSubtitles": "Započítat vložené obrázkové titulky",
   "settings.sub.countImageSubtitlesHelp":

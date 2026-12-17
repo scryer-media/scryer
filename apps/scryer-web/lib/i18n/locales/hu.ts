@@ -4145,6 +4145,17 @@ const hu: LocaleDictionary = {
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "A médiafájl nem található.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Nincs beállítva engedélyezett feliratszolgáltató.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "A határnak a profil egyik nyelvének kell lennie.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Az alapértelmezett feliratprofil nem törölhető.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Ez a feliratprofil még hozzá van rendelve egy könyvtárhoz vagy címhez.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "A feliratprofilnak nevet kell adni.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Egy másik feliratprofil már ezt a nevet használja.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "A feliratprofil nem található.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "A feliratfájl nem lehet szimbolikus hivatkozás.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -8959,6 +8970,28 @@ const hu: LocaleDictionary = {
   "settings.sub.forcedRow": "Kényszerített",
   "settings.sub.addForcedRow": "Kényszerített is kell",
   "settings.sub.addFullRow": "Teljes is kell",
+  "settings.sub.profilesTitle": "Nyelvi profilok",
+  "settings.sub.profilesDescription":
+    "Mely feliratnyelveket kér az egyes könyvtárak. A profil nélküli könyvtárak az alapértelmezettet használják.",
+  "settings.sub.profileNew": "Új profil",
+  "settings.sub.profileEdit": "Profil szerkesztése",
+  "settings.sub.profileDefaultBadge": "Alapértelmezett",
+  "settings.sub.profileNoLanguages": "Nincs nyelv",
+  "settings.sub.libraryProfiles": "Könyvtárprofilok",
+  "settings.sub.libraryProfileLabel": "Profil ehhez: {{library}}",
+  "settings.sub.profileAudioCondition": "Hangfeltétel",
+  "settings.sub.profileAudioAny": "Mindig",
+  "settings.sub.profileAudioSkip": "Kihagyás, ha a hang ezen a nyelven van",
+  "settings.sub.profileAudioOnly": "Csak ha a hang ezen a nyelven van",
+  "settings.sub.profileCutoff": "Határ",
+  "settings.sub.profileCutoffHelp": "A keresés leáll, ha ez megvan.",
+  "settings.sub.profileCutoffNone": "Minden nyelv kell",
+  "settings.sub.profileCutoffAny": "Bármelyik nyelv",
+  "settings.sub.profileSaved": "A(z) {{name}} profil mentve.",
+  "settings.sub.profileDeleted": "A(z) {{name}} profil törölve.",
+  "settings.sub.profileDeleteConfirm": "Törli a(z) {{name}} feliratprofilt?",
+  "settings.sub.libraryProfileSaved":
+    "A(z) {{library}} feliratprofilja frissítve.",
   "settings.sub.removeLanguageRow": "Sor eltávolítása",
   "settings.sub.countImageSubtitles": "Beágyazott képfeliratok beszámítása",
   "settings.sub.countImageSubtitlesHelp":

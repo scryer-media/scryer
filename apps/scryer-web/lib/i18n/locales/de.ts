@@ -7156,6 +7156,18 @@ const de: LocaleDictionary = {
     "Die Mediendatei wurde nicht gefunden.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Es sind keine aktivierten Untertitelanbieter konfiguriert.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Die Grenze muss eine der Sprachen des Profils sein.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Das Standard-Untertitelprofil kann nicht gelöscht werden.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Dieses Untertitelprofil ist noch einer Bibliothek oder einem Titel zugewiesen.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Ein Untertitelprofil braucht einen Namen.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Ein anderes Untertitelprofil hat bereits diesen Namen.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND":
+    "Das Untertitelprofil wurde nicht gefunden.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Die Untertitel-Begleitdatei darf kein symbolischer Link sein.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -9001,6 +9013,29 @@ const de: LocaleDictionary = {
   "settings.sub.forcedRow": "Erzwungen",
   "settings.sub.addForcedRow": "Auch erzwungene",
   "settings.sub.addFullRow": "Auch vollständige",
+  "settings.sub.profilesTitle": "Sprachprofile",
+  "settings.sub.profilesDescription":
+    "Welche Untertitelsprachen jede Bibliothek möchte. Bibliotheken ohne Profil verwenden das Standardprofil.",
+  "settings.sub.profileNew": "Neues Profil",
+  "settings.sub.profileEdit": "Profil bearbeiten",
+  "settings.sub.profileDefaultBadge": "Standard",
+  "settings.sub.profileNoLanguages": "Keine Sprachen",
+  "settings.sub.libraryProfiles": "Bibliotheksprofile",
+  "settings.sub.libraryProfileLabel": "Profil für {{library}}",
+  "settings.sub.profileAudioCondition": "Audiobedingung",
+  "settings.sub.profileAudioAny": "Immer",
+  "settings.sub.profileAudioSkip":
+    "Überspringen, wenn die Tonspur in dieser Sprache ist",
+  "settings.sub.profileAudioOnly": "Nur wenn die Tonspur in dieser Sprache ist",
+  "settings.sub.profileCutoff": "Grenze",
+  "settings.sub.profileCutoffHelp": "Suche beenden, sobald dies gefunden ist.",
+  "settings.sub.profileCutoffNone": "Alle Sprachen wünschen",
+  "settings.sub.profileCutoffAny": "Eine beliebige Sprache",
+  "settings.sub.profileSaved": "Profil {{name}} gespeichert.",
+  "settings.sub.profileDeleted": "Profil {{name}} gelöscht.",
+  "settings.sub.profileDeleteConfirm": "Untertitelprofil {{name}} löschen?",
+  "settings.sub.libraryProfileSaved":
+    "Untertitelprofil für {{library}} aktualisiert.",
   "settings.sub.removeLanguageRow": "Diese Zeile entfernen",
   "settings.sub.countImageSubtitles": "Eingebettete Bilduntertitel zählen",
   "settings.sub.countImageSubtitlesHelp":

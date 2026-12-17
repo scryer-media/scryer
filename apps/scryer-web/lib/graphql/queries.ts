@@ -3891,6 +3891,32 @@ export const subtitleSettingsQuery = `query SubtitleSettings {
   }
 }`;
 
+export const SUBTITLE_LANGUAGE_PROFILE_FIELDS = `
+    id
+    name
+    isDefault
+    items {
+      language {
+        code
+        hearingImpairedMode
+        forced
+      }
+      audioCondition
+    }
+    cutoff
+    cutoffPosition
+    libraryIds`;
+
+export const subtitleLanguageProfilesQuery = `query SubtitleLanguageProfiles {
+  subtitleLanguageProfiles {${SUBTITLE_LANGUAGE_PROFILE_FIELDS}
+  }
+  libraries {
+    id
+    name
+    facet
+  }
+}`;
+
 export const subtitleProviderTypesQuery = `query SubtitleProviderTypes {
   subtitleProviderTypes {${PROVIDER_TYPE_FIELDS}
   }

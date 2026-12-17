@@ -4130,6 +4130,17 @@ const nb: LocaleDictionary = {
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Mediefilen ble ikke funnet.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Ingen aktiverte undertekstleverandører er konfigurert.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Grensen må være ett av profilens språk.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Standardprofilen for undertekster kan ikke slettes.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Denne undertekstprofilen er fortsatt tildelt et bibliotek eller en tittel.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "En undertekstprofil må ha et navn.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "En annen undertekstprofil har allerede dette navnet.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "Fant ikke undertekstprofilen.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Undertekstfilen ved siden av mediene kan ikke være en symbolsk lenke.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -8941,6 +8952,28 @@ const nb: LocaleDictionary = {
   "settings.sub.forcedRow": "Tvungne",
   "settings.sub.addForcedRow": "Ønsk også tvungne",
   "settings.sub.addFullRow": "Ønsk også fullstendige",
+  "settings.sub.profilesTitle": "Språkprofiler",
+  "settings.sub.profilesDescription":
+    "Hvilke undertekstspråk hvert bibliotek vil ha. Biblioteker uten profil bruker standardprofilen.",
+  "settings.sub.profileNew": "Ny profil",
+  "settings.sub.profileEdit": "Rediger profil",
+  "settings.sub.profileDefaultBadge": "Standard",
+  "settings.sub.profileNoLanguages": "Ingen språk",
+  "settings.sub.libraryProfiles": "Bibliotekprofiler",
+  "settings.sub.libraryProfileLabel": "Profil for {{library}}",
+  "settings.sub.profileAudioCondition": "Lydbetingelse",
+  "settings.sub.profileAudioAny": "Alltid",
+  "settings.sub.profileAudioSkip": "Hopp over når lyden er på dette språket",
+  "settings.sub.profileAudioOnly": "Bare når lyden er på dette språket",
+  "settings.sub.profileCutoff": "Grense",
+  "settings.sub.profileCutoffHelp": "Stopp søket når dette er funnet.",
+  "settings.sub.profileCutoffNone": "Vil ha alle språk",
+  "settings.sub.profileCutoffAny": "Et hvilket som helst språk",
+  "settings.sub.profileSaved": "Profilen {{name}} er lagret.",
+  "settings.sub.profileDeleted": "Profilen {{name}} er slettet.",
+  "settings.sub.profileDeleteConfirm": "Slette undertekstprofilen {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Undertekstprofilen for {{library}} er oppdatert.",
   "settings.sub.removeLanguageRow": "Fjern denne raden",
   "settings.sub.countImageSubtitles": "Tell innebygde bildeundertekster",
   "settings.sub.countImageSubtitlesHelp":

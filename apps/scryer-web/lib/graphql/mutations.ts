@@ -1019,6 +1019,28 @@ export const updateSubtitleSettingsMutation = `mutation UpdateSubtitleSettings($
   }
 }`;
 
+export const createSubtitleLanguageProfileMutation = `mutation CreateSubtitleLanguageProfile($input: SubtitleLanguageProfileInput!) {
+  createSubtitleLanguageProfile(input: $input) {
+    id
+  }
+}`;
+
+export const updateSubtitleLanguageProfileMutation = `mutation UpdateSubtitleLanguageProfile($id: ID!, $input: SubtitleLanguageProfileInput!) {
+  updateSubtitleLanguageProfile(id: $id, input: $input) {
+    id
+  }
+}`;
+
+export const deleteSubtitleLanguageProfileMutation = `mutation DeleteSubtitleLanguageProfile($id: ID!) {
+  deleteSubtitleLanguageProfile(id: $id)
+}`;
+
+export const setLibrarySubtitleLanguageProfileMutation = `mutation SetLibrarySubtitleLanguageProfile($libraryId: ID!, $profileId: ID) {
+  setLibrarySubtitleLanguageProfile(libraryId: $libraryId, profileId: $profileId) {
+    id
+  }
+}`;
+
 export const createSubtitleProviderConfigMutation = `mutation CreateSubtitleProviderConfig($input: CreateSubtitleProviderConfigInput!) {
   createSubtitleProviderConfig(input: $input) {${SUBTITLE_PROVIDER_CONFIG_FIELDS}
   }

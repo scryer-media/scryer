@@ -4054,6 +4054,17 @@ const tr: LocaleDictionary = {
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Medya dosyası bulunamadı.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Yapılandırılmış etkin altyazı sağlayıcısı yok.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Sınır, profilin dillerinden biri olmalıdır.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Varsayılan altyazı profili silinemez.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Bu altyazı profili hâlâ bir kitaplığa veya başlığa atanmış.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Bir altyazı profilinin adı olmalıdır.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Başka bir altyazı profili bu adı zaten kullanıyor.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "Altyazı profili bulunamadı.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Altyazı eşlik dosyası sembolik bağlantı olmamalıdır.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -8774,6 +8785,28 @@ const tr: LocaleDictionary = {
   "settings.sub.forcedRow": "Zorunlu",
   "settings.sub.addForcedRow": "Zorunlu olanı da iste",
   "settings.sub.addFullRow": "Tam olanı da iste",
+  "settings.sub.profilesTitle": "Dil profilleri",
+  "settings.sub.profilesDescription":
+    "Her kitaplığın istediği altyazı dilleri. Profili olmayan kitaplıklar varsayılanı kullanır.",
+  "settings.sub.profileNew": "Yeni profil",
+  "settings.sub.profileEdit": "Profili düzenle",
+  "settings.sub.profileDefaultBadge": "Varsayılan",
+  "settings.sub.profileNoLanguages": "Dil yok",
+  "settings.sub.libraryProfiles": "Kitaplık profilleri",
+  "settings.sub.libraryProfileLabel": "{{library}} için profil",
+  "settings.sub.profileAudioCondition": "Ses koşulu",
+  "settings.sub.profileAudioAny": "Her zaman",
+  "settings.sub.profileAudioSkip": "Ses bu dildeyse atla",
+  "settings.sub.profileAudioOnly": "Yalnızca ses bu dildeyse",
+  "settings.sub.profileCutoff": "Sınır",
+  "settings.sub.profileCutoffHelp": "Bu bulunduğunda aramayı durdur.",
+  "settings.sub.profileCutoffNone": "Tüm dilleri iste",
+  "settings.sub.profileCutoffAny": "Herhangi bir dil",
+  "settings.sub.profileSaved": "{{name}} profili kaydedildi.",
+  "settings.sub.profileDeleted": "{{name}} profili silindi.",
+  "settings.sub.profileDeleteConfirm": "{{name}} altyazı profili silinsin mi?",
+  "settings.sub.libraryProfileSaved":
+    "{{library}} için altyazı profili güncellendi.",
   "settings.sub.removeLanguageRow": "Bu satırı kaldır",
   "settings.sub.countImageSubtitles": "Gömülü görüntü altyazılarını say",
   "settings.sub.countImageSubtitlesHelp":

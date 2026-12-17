@@ -4183,6 +4183,18 @@ const ro: LocaleDictionary = {
     "Fișierul media nu a fost găsit.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Nu este configurat niciun furnizor de subtitrări activat.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Pragul trebuie să fie una dintre limbile profilului.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Profilul de subtitrări implicit nu poate fi șters.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Acest profil de subtitrări este încă atribuit unei biblioteci sau unui titlu.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Un profil de subtitrări are nevoie de un nume.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Alt profil de subtitrări are deja acest nume.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND":
+    "Profilul de subtitrări nu a fost găsit.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Fișierul de subtitrare însoțitor nu trebuie să fie o legătură simbolică.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -9097,6 +9109,30 @@ const ro: LocaleDictionary = {
   "settings.sub.forcedRow": "Forțate",
   "settings.sub.addForcedRow": "Vreau și forțate",
   "settings.sub.addFullRow": "Vreau și complete",
+  "settings.sub.profilesTitle": "Profiluri de limbă",
+  "settings.sub.profilesDescription":
+    "Ce limbi de subtitrare vrea fiecare bibliotecă. Bibliotecile fără profil folosesc profilul implicit.",
+  "settings.sub.profileNew": "Profil nou",
+  "settings.sub.profileEdit": "Editează profilul",
+  "settings.sub.profileDefaultBadge": "Implicit",
+  "settings.sub.profileNoLanguages": "Nicio limbă",
+  "settings.sub.libraryProfiles": "Profilurile bibliotecilor",
+  "settings.sub.libraryProfileLabel": "Profil pentru {{library}}",
+  "settings.sub.profileAudioCondition": "Condiție audio",
+  "settings.sub.profileAudioAny": "Întotdeauna",
+  "settings.sub.profileAudioSkip": "Omite când sunetul este în această limbă",
+  "settings.sub.profileAudioOnly": "Doar când sunetul este în această limbă",
+  "settings.sub.profileCutoff": "Prag",
+  "settings.sub.profileCutoffHelp":
+    "Oprește căutarea după ce acesta este găsit.",
+  "settings.sub.profileCutoffNone": "Toate limbile",
+  "settings.sub.profileCutoffAny": "Oricare limbă",
+  "settings.sub.profileSaved": "Profilul {{name}} a fost salvat.",
+  "settings.sub.profileDeleted": "Profilul {{name}} a fost șters.",
+  "settings.sub.profileDeleteConfirm":
+    "Ștergi profilul de subtitrări {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Profilul de subtitrări pentru {{library}} a fost actualizat.",
   "settings.sub.removeLanguageRow": "Elimină acest rând",
   "settings.sub.countImageSubtitles": "Numără subtitrările imagine încorporate",
   "settings.sub.countImageSubtitlesHelp":

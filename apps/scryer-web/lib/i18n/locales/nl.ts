@@ -7054,6 +7054,18 @@ const nl: LocaleDictionary = {
     "Het mediabestand is niet gevonden.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Er zijn geen ingeschakelde ondertitelproviders geconfigureerd.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "De grens moet een van de talen van het profiel zijn.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Het standaard ondertitelprofiel kan niet worden verwijderd.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Dit ondertitelprofiel is nog toegewezen aan een bibliotheek of titel.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Een ondertitelprofiel heeft een naam nodig.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Een ander ondertitelprofiel heeft al deze naam.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND":
+    "Ondertitelprofiel niet gevonden.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Een begeleidend ondertitelbestand mag geen symlink zijn.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -8890,6 +8902,29 @@ const nl: LocaleDictionary = {
   "settings.sub.forcedRow": "Geforceerd",
   "settings.sub.addForcedRow": "Ook geforceerd",
   "settings.sub.addFullRow": "Ook volledig",
+  "settings.sub.profilesTitle": "Taalprofielen",
+  "settings.sub.profilesDescription":
+    "Welke ondertiteltalen elke bibliotheek wil. Bibliotheken zonder profiel gebruiken het standaardprofiel.",
+  "settings.sub.profileNew": "Nieuw profiel",
+  "settings.sub.profileEdit": "Profiel bewerken",
+  "settings.sub.profileDefaultBadge": "Standaard",
+  "settings.sub.profileNoLanguages": "Geen talen",
+  "settings.sub.libraryProfiles": "Bibliotheekprofielen",
+  "settings.sub.libraryProfileLabel": "Profiel voor {{library}}",
+  "settings.sub.profileAudioCondition": "Audiovoorwaarde",
+  "settings.sub.profileAudioAny": "Altijd",
+  "settings.sub.profileAudioSkip": "Overslaan als de audio in deze taal is",
+  "settings.sub.profileAudioOnly": "Alleen als de audio in deze taal is",
+  "settings.sub.profileCutoff": "Grens",
+  "settings.sub.profileCutoffHelp": "Stop met zoeken zodra dit gevonden is.",
+  "settings.sub.profileCutoffNone": "Alle talen willen",
+  "settings.sub.profileCutoffAny": "Eén willekeurige taal",
+  "settings.sub.profileSaved": "Profiel {{name}} opgeslagen.",
+  "settings.sub.profileDeleted": "Profiel {{name}} verwijderd.",
+  "settings.sub.profileDeleteConfirm":
+    "Ondertitelprofiel {{name}} verwijderen?",
+  "settings.sub.libraryProfileSaved":
+    "Ondertitelprofiel voor {{library}} bijgewerkt.",
   "settings.sub.removeLanguageRow": "Deze rij verwijderen",
   "settings.sub.countImageSubtitles": "Ingesloten beeldondertitels meetellen",
   "settings.sub.countImageSubtitlesHelp":

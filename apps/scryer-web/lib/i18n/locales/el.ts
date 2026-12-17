@@ -4198,6 +4198,18 @@ const el: LocaleDictionary = {
     "Δεν βρέθηκε το αρχείο πολυμέσων.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Δεν έχουν ρυθμιστεί ενεργοί πάροχοι υποτίτλων.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Το όριο πρέπει να είναι μία από τις γλώσσες του προφίλ.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Το προεπιλεγμένο προφίλ υποτίτλων δεν μπορεί να διαγραφεί.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Αυτό το προφίλ υποτίτλων είναι ακόμη ανατεθειμένο σε βιβλιοθήκη ή τίτλο.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Ένα προφίλ υποτίτλων χρειάζεται όνομα.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Ένα άλλο προφίλ υποτίτλων έχει ήδη αυτό το όνομα.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND":
+    "Το προφίλ υποτίτλων δεν βρέθηκε.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Το συνοδευτικό αρχείο υποτίτλων δεν πρέπει να είναι συμβολικός σύνδεσμος.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -9114,6 +9126,30 @@ const el: LocaleDictionary = {
   "settings.sub.forcedRow": "Υποχρεωτικοί",
   "settings.sub.addForcedRow": "Και υποχρεωτικοί",
   "settings.sub.addFullRow": "Και πλήρεις",
+  "settings.sub.profilesTitle": "Προφίλ γλωσσών",
+  "settings.sub.profilesDescription":
+    "Ποιες γλώσσες υποτίτλων θέλει κάθε βιβλιοθήκη. Οι βιβλιοθήκες χωρίς προφίλ χρησιμοποιούν το προεπιλεγμένο.",
+  "settings.sub.profileNew": "Νέο προφίλ",
+  "settings.sub.profileEdit": "Επεξεργασία προφίλ",
+  "settings.sub.profileDefaultBadge": "Προεπιλογή",
+  "settings.sub.profileNoLanguages": "Καμία γλώσσα",
+  "settings.sub.libraryProfiles": "Προφίλ βιβλιοθηκών",
+  "settings.sub.libraryProfileLabel": "Προφίλ για {{library}}",
+  "settings.sub.profileAudioCondition": "Συνθήκη ήχου",
+  "settings.sub.profileAudioAny": "Πάντα",
+  "settings.sub.profileAudioSkip":
+    "Παράλειψη όταν ο ήχος είναι σε αυτή τη γλώσσα",
+  "settings.sub.profileAudioOnly": "Μόνο όταν ο ήχος είναι σε αυτή τη γλώσσα",
+  "settings.sub.profileCutoff": "Όριο",
+  "settings.sub.profileCutoffHelp": "Διακοπή αναζήτησης μόλις βρεθεί αυτό.",
+  "settings.sub.profileCutoffNone": "Όλες οι γλώσσες",
+  "settings.sub.profileCutoffAny": "Οποιαδήποτε μία γλώσσα",
+  "settings.sub.profileSaved": "Το προφίλ {{name}} αποθηκεύτηκε.",
+  "settings.sub.profileDeleted": "Το προφίλ {{name}} διαγράφηκε.",
+  "settings.sub.profileDeleteConfirm":
+    "Διαγραφή του προφίλ υποτίτλων {{name}};",
+  "settings.sub.libraryProfileSaved":
+    "Το προφίλ υποτίτλων για {{library}} ενημερώθηκε.",
   "settings.sub.removeLanguageRow": "Αφαίρεση αυτής της γραμμής",
   "settings.sub.countImageSubtitles": "Μέτρηση ενσωματωμένων υποτίτλων εικόνας",
   "settings.sub.countImageSubtitlesHelp":

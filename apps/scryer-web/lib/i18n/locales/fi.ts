@@ -4128,6 +4128,17 @@ const fi: LocaleDictionary = {
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Mediatiedostoa ei löytynyt.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Käytössä olevia tekstityspalveluja ei ole määritetty.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Rajan on oltava yksi profiilin kielistä.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Oletustekstitysprofiilia ei voi poistaa.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Tämä tekstitysprofiili on yhä määritetty kirjastolle tai nimikkeelle.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Tekstitysprofiililla on oltava nimi.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Toisella tekstitysprofiililla on jo tämä nimi.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "Tekstitysprofiilia ei löytynyt.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Tekstityksen oheistiedosto ei saa olla symbolinen linkki.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -8904,6 +8915,29 @@ const fi: LocaleDictionary = {
   "settings.sub.forcedRow": "Pakotetut",
   "settings.sub.addForcedRow": "Halua myös pakotetut",
   "settings.sub.addFullRow": "Halua myös täydet",
+  "settings.sub.profilesTitle": "Kieliprofiilit",
+  "settings.sub.profilesDescription":
+    "Mitä tekstityskieliä kukin kirjasto haluaa. Kirjastot ilman profiilia käyttävät oletusprofiilia.",
+  "settings.sub.profileNew": "Uusi profiili",
+  "settings.sub.profileEdit": "Muokkaa profiilia",
+  "settings.sub.profileDefaultBadge": "Oletus",
+  "settings.sub.profileNoLanguages": "Ei kieliä",
+  "settings.sub.libraryProfiles": "Kirjastojen profiilit",
+  "settings.sub.libraryProfileLabel": "Profiili kirjastolle {{library}}",
+  "settings.sub.profileAudioCondition": "Ääniehto",
+  "settings.sub.profileAudioAny": "Aina",
+  "settings.sub.profileAudioSkip": "Ohita, kun ääni on tällä kielellä",
+  "settings.sub.profileAudioOnly": "Vain kun ääni on tällä kielellä",
+  "settings.sub.profileCutoff": "Raja",
+  "settings.sub.profileCutoffHelp": "Lopeta haku, kun tämä löytyy.",
+  "settings.sub.profileCutoffNone": "Halua kaikki kielet",
+  "settings.sub.profileCutoffAny": "Mikä tahansa yksi kieli",
+  "settings.sub.profileSaved": "Profiili {{name}} tallennettu.",
+  "settings.sub.profileDeleted": "Profiili {{name}} poistettu.",
+  "settings.sub.profileDeleteConfirm":
+    "Poistetaanko tekstitysprofiili {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Kirjaston {{library}} tekstitysprofiili päivitetty.",
   "settings.sub.removeLanguageRow": "Poista tämä rivi",
   "settings.sub.countImageSubtitles": "Laske upotetut kuvatekstitykset",
   "settings.sub.countImageSubtitlesHelp":

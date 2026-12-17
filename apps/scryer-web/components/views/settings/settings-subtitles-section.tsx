@@ -115,18 +115,20 @@ function BlurIntegerInput({
   );
 }
 
-const HEARING_IMPAIRED_MODES: readonly SubtitleHearingImpairedMode[] = [
+export const HEARING_IMPAIRED_MODES: readonly SubtitleHearingImpairedMode[] = [
   "EXCLUDE",
   "ACCEPT",
   "REQUIRE",
 ];
 
-const HEARING_IMPAIRED_MODE_KEYS: Record<SubtitleHearingImpairedMode, string> =
-  {
-    EXCLUDE: "settings.sub.hiExclude",
-    ACCEPT: "settings.sub.hiAccept",
-    REQUIRE: "settings.sub.hiRequire",
-  };
+export const HEARING_IMPAIRED_MODE_KEYS: Record<
+  SubtitleHearingImpairedMode,
+  string
+> = {
+  EXCLUDE: "settings.sub.hiExclude",
+  ACCEPT: "settings.sub.hiAccept",
+  REQUIRE: "settings.sub.hiRequire",
+};
 
 /** One wanted subtitle: a language, full or forced. */
 function languageRowKey(language: SubtitleLanguagePreference): string {

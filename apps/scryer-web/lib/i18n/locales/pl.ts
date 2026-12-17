@@ -4169,6 +4169,17 @@ const pl: LocaleDictionary = {
     "Nie znaleziono pliku multimedialnego.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Nie skonfigurowano żadnych włączonych dostawców napisów.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Próg musi być jednym z języków profilu.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Nie można usunąć domyślnego profilu napisów.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Ten profil napisów jest nadal przypisany do biblioteki lub tytułu.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Profil napisów musi mieć nazwę.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Inny profil napisów ma już tę nazwę.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "Nie znaleziono profilu napisów.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Plik towarzyszący napisów nie może być dowiązaniem symbolicznym.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -9013,6 +9024,29 @@ const pl: LocaleDictionary = {
   "settings.sub.forcedRow": "Wymuszone",
   "settings.sub.addForcedRow": "Chcę też wymuszone",
   "settings.sub.addFullRow": "Chcę też pełne",
+  "settings.sub.profilesTitle": "Profile językowe",
+  "settings.sub.profilesDescription":
+    "Jakich języków napisów chce każda biblioteka. Biblioteki bez profilu używają domyślnego.",
+  "settings.sub.profileNew": "Nowy profil",
+  "settings.sub.profileEdit": "Edytuj profil",
+  "settings.sub.profileDefaultBadge": "Domyślny",
+  "settings.sub.profileNoLanguages": "Brak języków",
+  "settings.sub.libraryProfiles": "Profile bibliotek",
+  "settings.sub.libraryProfileLabel": "Profil dla {{library}}",
+  "settings.sub.profileAudioCondition": "Warunek dźwięku",
+  "settings.sub.profileAudioAny": "Zawsze",
+  "settings.sub.profileAudioSkip": "Pomiń, gdy dźwięk jest w tym języku",
+  "settings.sub.profileAudioOnly": "Tylko gdy dźwięk jest w tym języku",
+  "settings.sub.profileCutoff": "Próg",
+  "settings.sub.profileCutoffHelp":
+    "Przestań szukać, gdy to zostanie znalezione.",
+  "settings.sub.profileCutoffNone": "Wszystkie języki",
+  "settings.sub.profileCutoffAny": "Dowolny jeden język",
+  "settings.sub.profileSaved": "Zapisano profil {{name}}.",
+  "settings.sub.profileDeleted": "Usunięto profil {{name}}.",
+  "settings.sub.profileDeleteConfirm": "Usunąć profil napisów {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Zaktualizowano profil napisów dla {{library}}.",
   "settings.sub.removeLanguageRow": "Usuń ten wiersz",
   "settings.sub.countImageSubtitles": "Licz osadzone napisy obrazkowe",
   "settings.sub.countImageSubtitlesHelp":

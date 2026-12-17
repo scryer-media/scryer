@@ -9,6 +9,28 @@ export type SubtitleLanguagePreference = {
   forced: boolean;
 };
 
+/** When a profile's language is wanted, given the file's audio. */
+export type SubtitleAudioCondition =
+  "ANY" | "SKIP_WHEN_AUDIO_MATCHES" | "ONLY_WHEN_AUDIO_MATCHES";
+
+/** Where a profile stops wanting further languages. */
+export type SubtitleProfileCutoff = "NONE" | "ANY" | "ITEM";
+
+export type SubtitleProfileItem = {
+  language: SubtitleLanguagePreference;
+  audioCondition: SubtitleAudioCondition;
+};
+
+export type SubtitleLanguageProfile = {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  items: SubtitleProfileItem[];
+  cutoff: SubtitleProfileCutoff;
+  cutoffPosition: number | null;
+  libraryIds: string[];
+};
+
 export type SubtitleSettings = {
   enabled: boolean;
   languages: SubtitleLanguagePreference[];

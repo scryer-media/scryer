@@ -6673,6 +6673,15 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "找不到媒体文件。",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "没有设置任何已启用的字幕提供方。",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "截止项必须是配置中的语言之一。",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "无法删除默认字幕配置。",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "此字幕配置仍分配给某个媒体库或作品。",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED": "字幕配置需要名称。",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN": "已有其他字幕配置使用此名称。",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "未找到字幕配置。",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "字幕附属文件不得为符号链接。",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -7936,6 +7945,27 @@ const zh_CN: LocaleDictionary = {
   "settings.sub.forcedRow": "强制",
   "settings.sub.addForcedRow": "也需要强制字幕",
   "settings.sub.addFullRow": "也需要完整字幕",
+  "settings.sub.profilesTitle": "语言配置",
+  "settings.sub.profilesDescription":
+    "每个媒体库需要的字幕语言。没有配置的媒体库使用默认配置。",
+  "settings.sub.profileNew": "新建配置",
+  "settings.sub.profileEdit": "编辑配置",
+  "settings.sub.profileDefaultBadge": "默认",
+  "settings.sub.profileNoLanguages": "无语言",
+  "settings.sub.libraryProfiles": "媒体库配置",
+  "settings.sub.libraryProfileLabel": "{{library}} 的配置",
+  "settings.sub.profileAudioCondition": "音频条件",
+  "settings.sub.profileAudioAny": "始终",
+  "settings.sub.profileAudioSkip": "音频为此语言时跳过",
+  "settings.sub.profileAudioOnly": "仅当音频为此语言时",
+  "settings.sub.profileCutoff": "截止",
+  "settings.sub.profileCutoffHelp": "找到此项后停止搜索。",
+  "settings.sub.profileCutoffNone": "需要所有语言",
+  "settings.sub.profileCutoffAny": "任意一种语言",
+  "settings.sub.profileSaved": "已保存配置 {{name}}。",
+  "settings.sub.profileDeleted": "已删除配置 {{name}}。",
+  "settings.sub.profileDeleteConfirm": "删除字幕配置 {{name}}?",
+  "settings.sub.libraryProfileSaved": "已更新 {{library}} 的字幕配置。",
   "settings.sub.removeLanguageRow": "移除此行",
   "settings.sub.countImageSubtitles": "计入内嵌图形字幕",
   "settings.sub.countImageSubtitlesHelp":

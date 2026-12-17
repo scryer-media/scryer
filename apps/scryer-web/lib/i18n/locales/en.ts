@@ -4085,6 +4085,17 @@ const en: LocaleDictionary = {
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Media file was not found.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "No enabled subtitle providers are configured.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "The cutoff must be one of the profile's languages.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "The default subtitle profile cannot be deleted.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "This subtitle profile is still assigned to a library or title.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "A subtitle profile needs a name.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Another subtitle profile already has this name.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "Subtitle profile was not found.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Subtitle sidecar must not be a symlink.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -8768,6 +8779,28 @@ const en: LocaleDictionary = {
   "settings.sub.forcedRow": "Forced",
   "settings.sub.addForcedRow": "Also want forced",
   "settings.sub.addFullRow": "Also want full",
+  "settings.sub.profilesTitle": "Language profiles",
+  "settings.sub.profilesDescription":
+    "Which subtitle languages each library wants. Libraries without a profile use the default.",
+  "settings.sub.profileNew": "New profile",
+  "settings.sub.profileEdit": "Edit profile",
+  "settings.sub.profileDefaultBadge": "Default",
+  "settings.sub.profileNoLanguages": "No languages",
+  "settings.sub.libraryProfiles": "Library profiles",
+  "settings.sub.libraryProfileLabel": "Profile for {{library}}",
+  "settings.sub.profileAudioCondition": "Audio condition",
+  "settings.sub.profileAudioAny": "Always",
+  "settings.sub.profileAudioSkip": "Skip when the audio is in this language",
+  "settings.sub.profileAudioOnly": "Only when the audio is in this language",
+  "settings.sub.profileCutoff": "Cutoff",
+  "settings.sub.profileCutoffHelp": "Stop searching once this is found.",
+  "settings.sub.profileCutoffNone": "Want every language",
+  "settings.sub.profileCutoffAny": "Any one language",
+  "settings.sub.profileSaved": "Saved profile {{name}}.",
+  "settings.sub.profileDeleted": "Deleted profile {{name}}.",
+  "settings.sub.profileDeleteConfirm": "Delete the subtitle profile {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Updated the subtitle profile for {{library}}.",
   "settings.sub.removeLanguageRow": "Remove this row",
   "settings.sub.countImageSubtitles": "Count embedded image subtitles",
   "settings.sub.countImageSubtitlesHelp":

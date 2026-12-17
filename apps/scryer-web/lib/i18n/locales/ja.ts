@@ -7108,6 +7108,18 @@ const ja: LocaleDictionary = {
     "メディアファイルが見つかりませんでした。",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "有効な字幕プロバイダーが設定されていません。",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "カットオフはプロファイルの言語のいずれかである必要があります。",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "既定の字幕プロファイルは削除できません。",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "この字幕プロファイルはまだライブラリまたはタイトルに割り当てられています。",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "字幕プロファイルには名前が必要です。",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "この名前は別の字幕プロファイルで使われています。",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND":
+    "字幕プロファイルが見つかりませんでした。",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "字幕のサイドカーをシンボリックリンクにすることはできません。",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -8923,6 +8935,29 @@ const ja: LocaleDictionary = {
   "settings.sub.forcedRow": "強制",
   "settings.sub.addForcedRow": "強制字幕も必要",
   "settings.sub.addFullRow": "通常字幕も必要",
+  "settings.sub.profilesTitle": "言語プロファイル",
+  "settings.sub.profilesDescription":
+    "各ライブラリが必要とする字幕言語です。プロファイルのないライブラリは既定のプロファイルを使います。",
+  "settings.sub.profileNew": "新しいプロファイル",
+  "settings.sub.profileEdit": "プロファイルを編集",
+  "settings.sub.profileDefaultBadge": "既定",
+  "settings.sub.profileNoLanguages": "言語なし",
+  "settings.sub.libraryProfiles": "ライブラリのプロファイル",
+  "settings.sub.libraryProfileLabel": "{{library}} のプロファイル",
+  "settings.sub.profileAudioCondition": "音声の条件",
+  "settings.sub.profileAudioAny": "常に",
+  "settings.sub.profileAudioSkip": "音声がこの言語の場合はスキップ",
+  "settings.sub.profileAudioOnly": "音声がこの言語の場合のみ",
+  "settings.sub.profileCutoff": "カットオフ",
+  "settings.sub.profileCutoffHelp": "これが見つかったら検索を止めます。",
+  "settings.sub.profileCutoffNone": "すべての言語",
+  "settings.sub.profileCutoffAny": "いずれか 1 つの言語",
+  "settings.sub.profileSaved": "プロファイル {{name}} を保存しました。",
+  "settings.sub.profileDeleted": "プロファイル {{name}} を削除しました。",
+  "settings.sub.profileDeleteConfirm":
+    "字幕プロファイル {{name}} を削除しますか?",
+  "settings.sub.libraryProfileSaved":
+    "{{library}} の字幕プロファイルを更新しました。",
   "settings.sub.removeLanguageRow": "この行を削除",
   "settings.sub.countImageSubtitles": "埋め込み画像字幕を数える",
   "settings.sub.countImageSubtitlesHelp":

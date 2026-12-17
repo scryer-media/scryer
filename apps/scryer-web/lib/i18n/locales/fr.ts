@@ -7208,6 +7208,18 @@ const fr: LocaleDictionary = {
     "Le fichier multimédia est introuvable.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Aucun fournisseur de sous-titres activé n'est configuré.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Le seuil doit être l'une des langues du profil.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Le profil de sous-titres par défaut ne peut pas être supprimé.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Ce profil de sous-titres est encore attribué à une bibliothèque ou à un titre.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Un profil de sous-titres doit avoir un nom.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Un autre profil de sous-titres porte déjà ce nom.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND":
+    "Profil de sous-titres introuvable.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Le fichier annexe de sous-titres ne doit pas être un lien symbolique.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -9069,6 +9081,32 @@ const fr: LocaleDictionary = {
   "settings.sub.forcedRow": "Forcés",
   "settings.sub.addForcedRow": "Vouloir aussi les forcés",
   "settings.sub.addFullRow": "Vouloir aussi les complets",
+  "settings.sub.profilesTitle": "Profils de langue",
+  "settings.sub.profilesDescription":
+    "Les langues de sous-titres voulues par chaque bibliothèque. Les bibliothèques sans profil utilisent le profil par défaut.",
+  "settings.sub.profileNew": "Nouveau profil",
+  "settings.sub.profileEdit": "Modifier le profil",
+  "settings.sub.profileDefaultBadge": "Par défaut",
+  "settings.sub.profileNoLanguages": "Aucune langue",
+  "settings.sub.libraryProfiles": "Profils des bibliothèques",
+  "settings.sub.libraryProfileLabel": "Profil pour {{library}}",
+  "settings.sub.profileAudioCondition": "Condition audio",
+  "settings.sub.profileAudioAny": "Toujours",
+  "settings.sub.profileAudioSkip":
+    "Ignorer quand l'audio est dans cette langue",
+  "settings.sub.profileAudioOnly":
+    "Seulement quand l'audio est dans cette langue",
+  "settings.sub.profileCutoff": "Seuil",
+  "settings.sub.profileCutoffHelp":
+    "Arrêter la recherche une fois ceci trouvé.",
+  "settings.sub.profileCutoffNone": "Vouloir toutes les langues",
+  "settings.sub.profileCutoffAny": "N'importe quelle langue",
+  "settings.sub.profileSaved": "Profil {{name}} enregistré.",
+  "settings.sub.profileDeleted": "Profil {{name}} supprimé.",
+  "settings.sub.profileDeleteConfirm":
+    "Supprimer le profil de sous-titres {{name}} ?",
+  "settings.sub.libraryProfileSaved":
+    "Profil de sous-titres de {{library}} mis à jour.",
   "settings.sub.removeLanguageRow": "Retirer cette ligne",
   "settings.sub.countImageSubtitles": "Compter les sous-titres image intégrés",
   "settings.sub.countImageSubtitlesHelp":

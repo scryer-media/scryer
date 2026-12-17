@@ -7156,6 +7156,18 @@ const it: LocaleDictionary = {
     "File multimediale non trovato.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Non è configurato alcun provider di sottotitoli attivo.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "La soglia deve essere una delle lingue del profilo.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Il profilo sottotitoli predefinito non può essere eliminato.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Questo profilo sottotitoli è ancora assegnato a una libreria o a un titolo.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Un profilo sottotitoli richiede un nome.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Un altro profilo sottotitoli ha già questo nome.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND":
+    "Profilo sottotitoli non trovato.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Il file di sottotitoli affiancato non deve essere un collegamento simbolico.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -9010,6 +9022,29 @@ const it: LocaleDictionary = {
   "settings.sub.forcedRow": "Forzati",
   "settings.sub.addForcedRow": "Voglio anche i forzati",
   "settings.sub.addFullRow": "Voglio anche i completi",
+  "settings.sub.profilesTitle": "Profili lingua",
+  "settings.sub.profilesDescription":
+    "Quali lingue dei sottotitoli vuole ogni libreria. Le librerie senza profilo usano quello predefinito.",
+  "settings.sub.profileNew": "Nuovo profilo",
+  "settings.sub.profileEdit": "Modifica profilo",
+  "settings.sub.profileDefaultBadge": "Predefinito",
+  "settings.sub.profileNoLanguages": "Nessuna lingua",
+  "settings.sub.libraryProfiles": "Profili delle librerie",
+  "settings.sub.libraryProfileLabel": "Profilo per {{library}}",
+  "settings.sub.profileAudioCondition": "Condizione audio",
+  "settings.sub.profileAudioAny": "Sempre",
+  "settings.sub.profileAudioSkip": "Salta quando l'audio è in questa lingua",
+  "settings.sub.profileAudioOnly": "Solo quando l'audio è in questa lingua",
+  "settings.sub.profileCutoff": "Soglia",
+  "settings.sub.profileCutoffHelp": "Interrompi la ricerca una volta trovato.",
+  "settings.sub.profileCutoffNone": "Tutte le lingue",
+  "settings.sub.profileCutoffAny": "Una lingua qualsiasi",
+  "settings.sub.profileSaved": "Profilo {{name}} salvato.",
+  "settings.sub.profileDeleted": "Profilo {{name}} eliminato.",
+  "settings.sub.profileDeleteConfirm":
+    "Eliminare il profilo sottotitoli {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Profilo sottotitoli di {{library}} aggiornato.",
   "settings.sub.removeLanguageRow": "Rimuovi questa riga",
   "settings.sub.countImageSubtitles":
     "Conta i sottotitoli immagine incorporati",

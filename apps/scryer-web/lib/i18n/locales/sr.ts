@@ -4122,6 +4122,17 @@ const sr: LocaleDictionary = {
     "Медијска датотека није пронађена.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Није подешен ниједан укључен провајдер титлова.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Праг мора бити један од језика профила.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Подразумевани профил титлова не може да се обрише.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Овај профил титлова је и даље додељен библиотеци или наслову.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Профил титлова мора имати назив.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Други профил титлова већ има овај назив.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "Профил титлова није пронађен.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Пратећа датотека титла не сме бити симболичка веза.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -8923,6 +8934,28 @@ const sr: LocaleDictionary = {
   "settings.sub.forcedRow": "Принудни",
   "settings.sub.addForcedRow": "Желим и принудне",
   "settings.sub.addFullRow": "Желим и пуне",
+  "settings.sub.profilesTitle": "Језички профили",
+  "settings.sub.profilesDescription":
+    "Које језике титлова жели свака библиотека. Библиотеке без профила користе подразумевани.",
+  "settings.sub.profileNew": "Нови профил",
+  "settings.sub.profileEdit": "Уреди профил",
+  "settings.sub.profileDefaultBadge": "Подразумевани",
+  "settings.sub.profileNoLanguages": "Нема језика",
+  "settings.sub.libraryProfiles": "Профили библиотека",
+  "settings.sub.libraryProfileLabel": "Профил за {{library}}",
+  "settings.sub.profileAudioCondition": "Услов звука",
+  "settings.sub.profileAudioAny": "Увек",
+  "settings.sub.profileAudioSkip": "Прескочи када је звук на овом језику",
+  "settings.sub.profileAudioOnly": "Само када је звук на овом језику",
+  "settings.sub.profileCutoff": "Праг",
+  "settings.sub.profileCutoffHelp": "Заустави претрагу када се ово пронађе.",
+  "settings.sub.profileCutoffNone": "Сви језици",
+  "settings.sub.profileCutoffAny": "Било који један језик",
+  "settings.sub.profileSaved": "Профил {{name}} је сачуван.",
+  "settings.sub.profileDeleted": "Профил {{name}} је обрисан.",
+  "settings.sub.profileDeleteConfirm": "Обрисати профил титлова {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Профил титлова за {{library}} је ажуриран.",
   "settings.sub.removeLanguageRow": "Уклони овај ред",
   "settings.sub.countImageSubtitles": "Рачунај уграђене сликовне титлове",
   "settings.sub.countImageSubtitlesHelp":

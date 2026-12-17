@@ -3118,6 +3118,28 @@ const ru: LocaleDictionary = {
   "settings.sub.forcedRow": "Принудительные",
   "settings.sub.addForcedRow": "Нужны и принудительные",
   "settings.sub.addFullRow": "Нужны и полные",
+  "settings.sub.profilesTitle": "Языковые профили",
+  "settings.sub.profilesDescription":
+    "Какие языки субтитров нужны каждой библиотеке. Библиотеки без профиля используют профиль по умолчанию.",
+  "settings.sub.profileNew": "Новый профиль",
+  "settings.sub.profileEdit": "Изменить профиль",
+  "settings.sub.profileDefaultBadge": "По умолчанию",
+  "settings.sub.profileNoLanguages": "Нет языков",
+  "settings.sub.libraryProfiles": "Профили библиотек",
+  "settings.sub.libraryProfileLabel": "Профиль для {{library}}",
+  "settings.sub.profileAudioCondition": "Условие по звуку",
+  "settings.sub.profileAudioAny": "Всегда",
+  "settings.sub.profileAudioSkip": "Пропускать, если звук на этом языке",
+  "settings.sub.profileAudioOnly": "Только если звук на этом языке",
+  "settings.sub.profileCutoff": "Порог",
+  "settings.sub.profileCutoffHelp": "Прекратить поиск, когда это найдено.",
+  "settings.sub.profileCutoffNone": "Все языки",
+  "settings.sub.profileCutoffAny": "Любой один язык",
+  "settings.sub.profileSaved": "Профиль {{name}} сохранён.",
+  "settings.sub.profileDeleted": "Профиль {{name}} удалён.",
+  "settings.sub.profileDeleteConfirm": "Удалить профиль субтитров {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Профиль субтитров для {{library}} обновлён.",
   "settings.sub.removeLanguageRow": "Удалить эту строку",
   "settings.sub.countImageSubtitles":
     "Учитывать встроенные графические субтитры",
@@ -11231,6 +11253,17 @@ const ru: LocaleDictionary = {
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Медиафайл не найден.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Не настроено ни одного включённого провайдера субтитров.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Порог должен быть одним из языков профиля.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Профиль субтитров по умолчанию нельзя удалить.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Этот профиль субтитров всё ещё назначен библиотеке или тайтлу.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "У профиля субтитров должно быть имя.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Другой профиль субтитров уже использует это имя.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "Профиль субтитров не найден.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Сопутствующий файл субтитров не должен быть символической ссылкой.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":

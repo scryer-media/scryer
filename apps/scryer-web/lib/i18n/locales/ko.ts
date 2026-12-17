@@ -6969,6 +6969,17 @@ const ko: LocaleDictionary = {
     "미디어 파일을 찾을 수 없습니다.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "활성화된 자막 제공자가 구성되어 있지 않습니다.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "컷오프는 프로필의 언어 중 하나여야 합니다.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "기본 자막 프로필은 삭제할 수 없습니다.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "이 자막 프로필은 아직 라이브러리나 타이틀에 할당되어 있습니다.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "자막 프로필에는 이름이 필요합니다.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "다른 자막 프로필이 이미 이 이름을 사용합니다.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "자막 프로필을 찾을 수 없습니다.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "자막 사이드카 파일은 심볼릭 링크일 수 없습니다.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -8717,6 +8728,28 @@ const ko: LocaleDictionary = {
   "settings.sub.forcedRow": "강제",
   "settings.sub.addForcedRow": "강제 자막도 받기",
   "settings.sub.addFullRow": "전체 자막도 받기",
+  "settings.sub.profilesTitle": "언어 프로필",
+  "settings.sub.profilesDescription":
+    "각 라이브러리가 원하는 자막 언어입니다. 프로필이 없는 라이브러리는 기본 프로필을 사용합니다.",
+  "settings.sub.profileNew": "새 프로필",
+  "settings.sub.profileEdit": "프로필 편집",
+  "settings.sub.profileDefaultBadge": "기본",
+  "settings.sub.profileNoLanguages": "언어 없음",
+  "settings.sub.libraryProfiles": "라이브러리 프로필",
+  "settings.sub.libraryProfileLabel": "{{library}} 프로필",
+  "settings.sub.profileAudioCondition": "오디오 조건",
+  "settings.sub.profileAudioAny": "항상",
+  "settings.sub.profileAudioSkip": "오디오가 이 언어이면 건너뛰기",
+  "settings.sub.profileAudioOnly": "오디오가 이 언어일 때만",
+  "settings.sub.profileCutoff": "컷오프",
+  "settings.sub.profileCutoffHelp": "이것을 찾으면 검색을 멈춥니다.",
+  "settings.sub.profileCutoffNone": "모든 언어",
+  "settings.sub.profileCutoffAny": "아무 언어 하나",
+  "settings.sub.profileSaved": "프로필 {{name}}을(를) 저장했습니다.",
+  "settings.sub.profileDeleted": "프로필 {{name}}을(를) 삭제했습니다.",
+  "settings.sub.profileDeleteConfirm": "자막 프로필 {{name}}을(를) 삭제할까요?",
+  "settings.sub.libraryProfileSaved":
+    "{{library}}의 자막 프로필을 업데이트했습니다.",
   "settings.sub.removeLanguageRow": "이 행 제거",
   "settings.sub.countImageSubtitles": "내장 이미지 자막 포함",
   "settings.sub.countImageSubtitlesHelp":
