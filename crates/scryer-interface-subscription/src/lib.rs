@@ -851,6 +851,32 @@ impl SubscriptionRoot {
         guard_subscription_stream(ctx, Box::pin(stream))
     }
 
+    /// A count that goes up whenever `transcodeWorkers` or
+    /// `transcodeSshHosts` may answer differently: a worker connected,
+    /// disconnected, checked in or reported a new status, an SSH host's
+    /// worker ended or waits to start again, or a worker or host was
+    /// changed. Carries nothing else.
+    async fn transcode_workers_changed(&self, ctx: &Context<'_>) -> BoxStream<'static, Long> {
+        let app = match app_from_ctx(ctx) {
+            Ok(app) => app,
+            Err(error) => {
+                tracing::warn!("transcode_workers_changed: app_from_ctx failed: {error:?}");
+                return empty_box_stream();
+            }
+        };
+        if let Err(error) = actor_from_ctx(ctx) {
+            tracing::warn!("transcode_workers_changed: actor_from_ctx failed: {error:?}");
+            return empty_box_stream();
+        }
+        let receiver = app.subscribe_transcode_workers();
+        let stream = unfold(receiver, |mut receiver| async move {
+            receiver.changed().await.ok()?;
+            let version = *receiver.borrow_and_update();
+            Some((Long(i64::try_from(version).unwrap_or(i64::MAX)), receiver))
+        });
+        guard_subscription_stream(ctx, Box::pin(stream))
+    }
+
     /// Each background service's status as it changes, starting with every
     /// service's current status. Carries nothing for callers without the
     /// system-settings permission.

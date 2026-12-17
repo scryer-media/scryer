@@ -7,7 +7,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useRef, useState } from "react";
 import { useClient } from "urql";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -58,10 +58,12 @@ import {
   removeTranscodeWorkerMutation,
   renameTranscodeWorkerMutation,
   revokeTranscodeWorkerMutation,
+  transcodeWorkersChangedSubscription,
   transcodeWorkersQuery,
   type TranscodeWorker,
   type TranscodeWorkers,
 } from "@/lib/graphql/transcoding";
+import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
 import { cn } from "@/lib/utils";
 import { copyText, selectFieldById } from "@/lib/utils/clipboard";
 import { formatUiDateTime } from "@/lib/utils/date-format";
@@ -135,8 +137,9 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
   const threadsWorker =
     workers?.workers.find((worker) => worker.id === threadsWorkerId) ?? null;
 
+  const shown = useRef(false);
+
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const { data, error } = await client
         .query<WorkersResult>(
@@ -147,7 +150,10 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
         .toPromise();
       if (error) throw error;
       setWorkers(data?.transcodeWorkers ?? null);
+      shown.current = true;
     } catch (error) {
+      // The list on screen stays, and the next change reads it again.
+      if (shown.current) return;
       setGlobalStatus(
         transcodeErrorMessage(error, t, t("status.failedToLoad")),
         {
@@ -159,9 +165,11 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
     }
   }, [client, setGlobalStatus, t]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useRefreshOnChange({
+    subscription: transcodeWorkersChangedSubscription,
+    requestKey: "transcodeWorkersChanged.workers",
+    refresh: load,
+  });
 
   const replaceWorker = (worker: TranscodeWorker) =>
     setWorkers((current) =>
@@ -198,9 +206,13 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
           current
             ? {
                 ...current,
-                workers: [...current.workers, result.worker].sort((a, b) =>
-                  a.name.localeCompare(b.name),
-                ),
+                // The list may have been read again with the worker in it.
+                workers: [
+                  ...current.workers.filter(
+                    (worker) => worker.id !== result.worker.id,
+                  ),
+                  result.worker,
+                ].sort((a, b) => a.name.localeCompare(b.name)),
               }
             : current,
         );

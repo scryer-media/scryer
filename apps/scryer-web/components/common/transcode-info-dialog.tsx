@@ -578,7 +578,11 @@ function toolRows(
   const rows: Row[] = [
     {
       label: t("transcoding.record.executor"),
-      value: t(`transcoding.record.executor.${tool.executor}`),
+      // Scryer's own worker has no name of its own to add.
+      value:
+        tool.workerName && tool.executor !== "SCRYER_FFMPEG"
+          ? `${t(`transcoding.record.executor.${tool.executor}`)} · ${tool.workerName}`
+          : t(`transcoding.record.executor.${tool.executor}`),
     },
     {
       label: t("transcoding.record.distribution"),

@@ -334,7 +334,8 @@ impl AppUseCase {
         worker_id: &str,
         mut job: TranscodeJob,
     ) -> AppResult<Option<ResumeWanted>> {
-        let Some((mut pass, threads, check_in)) = self.transcode_pass_for(worker_id, &job).await?
+        let Some((mut pass, threads, check_in, _)) =
+            self.transcode_pass_for(worker_id, &job).await?
         else {
             return Ok(None);
         };

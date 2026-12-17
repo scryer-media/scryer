@@ -499,6 +499,12 @@ impl From<FfmpegDistribution> for TranscodeRecordFfmpegDistribution {
 pub struct TranscodeRecordToolPayload {
     /// The kind of executor.
     executor: TranscodeRecordExecutor,
+    /// The id of the worker that ran it, which may since have been removed.
+    /// Null for a run from before Scryer kept it.
+    worker_id: Option<ID>,
+    /// The worker's name when it ran it. Null for a run from before Scryer
+    /// kept it.
+    worker_name: Option<String>,
     /// ffmpeg's name for the video encoder library, as `libsvtav1`.
     encoder_library: Option<String>,
     /// ffmpeg's version line as the executor reported it.
@@ -515,8 +521,14 @@ pub struct TranscodeRecordToolPayload {
 
 impl From<ToolIdentity> for TranscodeRecordToolPayload {
     fn from(value: ToolIdentity) -> Self {
+        let (worker_id, worker_name) = value
+            .worker
+            .map(|worker| (ID(worker.id), worker.name))
+            .unzip();
         Self {
             executor: value.executor.into(),
+            worker_id,
+            worker_name,
             encoder_library: value.encoder_library,
             ffmpeg_version: value.ffmpeg_version,
             ffmpeg_release: value

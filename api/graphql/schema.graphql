@@ -37662,6 +37662,14 @@ type SubscriptionRoot {
 	"""
 	localTranscodeWorkerChanged: Long!
 	"""
+	A count that goes up whenever `transcodeWorkers` or
+	`transcodeSshHosts` may answer differently: a worker connected,
+	disconnected, checked in or reported a new status, an SSH host's
+	worker ended or waits to start again, or a worker or host was
+	changed. Carries nothing else.
+	"""
+	transcodeWorkersChanged: Long!
+	"""
 	Each background service's status as it changes, starting with every
 	service's current status. Carries nothing for callers without the
 	system-settings permission.
@@ -42713,6 +42721,16 @@ type TranscodeRecordTool {
 	The kind of executor.
 	"""
 	executor: TranscodeRecordExecutor!
+	"""
+	The id of the worker that ran it, which may since have been removed.
+	Null for a run from before Scryer kept it.
+	"""
+	workerId: ID
+	"""
+	The worker's name when it ran it. Null for a run from before Scryer
+	kept it.
+	"""
+	workerName: String
 	"""
 	ffmpeg's name for the video encoder library, as `libsvtav1`.
 	"""

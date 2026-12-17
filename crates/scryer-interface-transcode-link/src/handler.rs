@@ -135,6 +135,7 @@ impl Handler for LinkHandler {
             None => debug!(peer = %peer, "closed a connection from a revoked transcode worker"),
         }
         set_connected_workers(self.registry.connected_workers());
+        self.app.transcode_workers_changed();
     }
 
     fn request(
@@ -217,6 +218,7 @@ impl Handler for LinkHandler {
     fn closed(&self, accepted: &Accepted) {
         let closed = self.registry.close(connection_id(accepted));
         set_connected_workers(self.registry.connected_workers());
+        self.app.transcode_workers_changed();
         let Some((worker_id, last_seen)) = closed else {
             return;
         };
@@ -262,6 +264,7 @@ impl LinkHandler {
                 .check_in(id, digest, status, check_in.trials, Utc::now())
         else {
             return if self.registry.worker(id).is_some() {
+                self.app.transcode_workers_changed();
                 self.reconcile_parked(id, &check_in.status).await;
                 self.settle(&worker.worker_id, &check_in.status).await;
                 Ok(())
@@ -308,7 +311,9 @@ impl LinkHandler {
         let heartbeat = Heartbeat::decode(&bytes)?;
         let now = Utc::now();
         let status = convert::live_status(&heartbeat.status);
-        self.registry.heartbeat(id, status, now);
+        if self.registry.heartbeat(id, status, now) {
+            self.app.transcode_workers_changed();
+        }
         if self.registry.worker(id).is_none() {
             return Err(ended());
         }

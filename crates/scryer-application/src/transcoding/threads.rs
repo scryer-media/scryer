@@ -132,6 +132,7 @@ impl AppUseCase {
             }
             ExecutorRef::LocalFfmpeg => self.store_local_ffmpeg_threads(actor, threads).await?,
         }
+        self.transcode_queue().note_workers_changed();
         tracing::info!(
             executor_kind = executor.kind_str(),
             executor_id = executor.id(),

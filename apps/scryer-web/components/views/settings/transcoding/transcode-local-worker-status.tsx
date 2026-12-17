@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useClient } from "urql";
 import { Button } from "@/components/ui/button";
 import { STATUS_TONE_CLASS } from "@/components/views/settings/transcoding/transcode-section-card";
@@ -16,18 +16,12 @@ import {
   type TranscodeLocalWorker,
   type TranscodeWorker,
 } from "@/lib/graphql/transcoding";
-import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
+import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
 import { cn } from "@/lib/utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { transcodeLocalWorkerExitMessage } from "@/lib/utils/transcode-error-message";
 
 const ID = "settings-transcoding-local-worker";
-
-function pageVisible(): boolean {
-  return (
-    typeof document === "undefined" || document.visibilityState === "visible"
-  );
-}
 
 /**
  * Scryer's own worker, shown with the worker detail every worker has. It is
@@ -39,39 +33,23 @@ export function TranscodeLocalWorkerStatus() {
   const client = useClient();
   const dateTimeFormat = useUiDateTimeFormat();
   const [status, setStatus] = useState<TranscodeLocalWorker | null>(null);
-  const [visible, setVisible] = useState(pageVisible);
   const [dialog, setDialog] = useState<"capabilities" | "parked" | null>(null);
 
-  useEffect(() => {
-    const onVisibility = () => setVisible(pageVisible());
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, []);
-
-  const refresh = useCallback(() => {
-    void client
+  const refresh = useCallback(async () => {
+    const { data } = await client
       .query<{ transcodeLocalWorker?: TranscodeLocalWorker | null }>(
         transcodeLocalWorkerQuery,
         {},
         { requestPolicy: "network-only" },
       )
-      .toPromise()
-      .then(({ data }) => {
-        if (data?.transcodeLocalWorker) setStatus(data.transcodeLocalWorker);
-      });
+      .toPromise();
+    if (data?.transcodeLocalWorker) setStatus(data.transcodeLocalWorker);
   }, [client]);
 
-  // Starting the subscription reads once, so a return to the tab reads too.
-  useDeferredWsSubscription<unknown>({
-    enabled: visible,
+  useRefreshOnChange({
+    subscription: localTranscodeWorkerChangedSubscription,
     requestKey: "localTranscodeWorkerChanged.settings",
-    request: { query: localTranscodeWorkerChangedSubscription },
-    startDelayMs: 0,
-    onStart: refresh,
-    onNext: refresh,
-    onError(error) {
-      console.error("[local-worker] subscription error:", error);
-    },
+    refresh,
   });
 
   if (!status) return null;
