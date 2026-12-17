@@ -1,3 +1,4 @@
+pub mod groups_store;
 pub mod store;
 pub mod totp_store;
 pub mod webauthn_store;

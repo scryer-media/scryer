@@ -4764,3 +4764,20 @@ kind = "sql"
 file = "postgres/migrations/0383_subtitle_sync_threshold_default.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 384
+description = "permission groups"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0384_permission_groups.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0384_permission_groups.sql"
+engine = "postgres"
+scope = "all"

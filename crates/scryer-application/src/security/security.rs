@@ -426,19 +426,7 @@ impl AppUseCase {
     /// stranded account fails closed with an explicit reason instead of being
     /// silently unable to authenticate.
     pub(crate) fn validate_password_hash(&self, password_hash: &str) -> AppResult<()> {
-        if let Some(phc_string) = password_hash.strip_prefix("v2$") {
-            PasswordHash::new(phc_string).map(|_| ()).map_err(|err| {
-                AppError::validation_refused(
-                    crate::error_reasons::security::V2_PASSWORD_HASH_INVALID,
-                    format!("invalid v2 password hash: {err}"),
-                )
-            })
-        } else {
-            Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSWORD_HASH_VERSION_UNSUPPORTED,
-                "unsupported password hash version",
-            ))
-        }
+        validate_password_hash_format(password_hash)
     }
 
     fn canonical_app_permission_claims(user: &User) -> Vec<String> {
@@ -1898,4 +1886,22 @@ pub(crate) struct VerifiedReleaseCandidate {
     pub listing: Option<ReleaseListingSnapshot>,
     /// The HTTP-family release the offered result carried, when any.
     pub http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
+}
+
+/// Whether a stored password hash is one Scryer can verify a password
+/// against.
+pub(crate) fn validate_password_hash_format(password_hash: &str) -> AppResult<()> {
+    if let Some(phc_string) = password_hash.strip_prefix("v2$") {
+        PasswordHash::new(phc_string).map(|_| ()).map_err(|err| {
+            AppError::validation_refused(
+                crate::error_reasons::security::V2_PASSWORD_HASH_INVALID,
+                format!("invalid v2 password hash: {err}"),
+            )
+        })
+    } else {
+        Err(AppError::validation_refused(
+            crate::error_reasons::security::PASSWORD_HASH_VERSION_UNSUPPORTED,
+            "unsupported password hash version",
+        ))
+    }
 }

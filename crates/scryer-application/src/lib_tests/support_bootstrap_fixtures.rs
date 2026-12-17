@@ -283,6 +283,10 @@ fn bootstrap_with_services(
         .expect("new fixture store")
         .insert(admin.id.clone(), admin.authorization.app);
     let linked_libraries = titles.share_library_roots(libraries);
+    let access = Arc::new(InMemoryAccessRepo::new(
+        users.clone(),
+        linked_libraries.clone(),
+    ));
 
     let mut services_builder = AppServices::builder(
         titles.clone(),
@@ -298,7 +302,8 @@ fn bootstrap_with_services(
         String::new(),
     )
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
-    .with_libraries(linked_libraries);
+    .with_libraries(linked_libraries)
+    .with_permission_group_store(access);
     if let Some(indexer_stats) = indexer_stats {
         services_builder = services_builder.with_indexer_stats(indexer_stats);
     }

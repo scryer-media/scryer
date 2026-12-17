@@ -49,6 +49,7 @@ mod media_request_staged_metadata;
 mod media_server_signals;
 mod migrations;
 mod oauth;
+mod permission_groups;
 mod permissions_users_shows;
 mod plugins;
 mod request_rules;

@@ -608,35 +608,37 @@ impl AppUseCase {
     }
 
     pub async fn usable_admin_login_exists(&self) -> AppResult<bool> {
-        self.usable_admin_login_exists_excluding(None).await
+        Ok(self
+            .services
+            .identity
+            .groups
+            .admin_census()
+            .await?
+            .has_usable_full_admin())
     }
 
-    async fn usable_admin_login_exists_excluding(
-        &self,
-        excluded_user_id: Option<&str>,
-    ) -> AppResult<bool> {
-        let required_permissions = Self::required_startup_admin_app_permissions();
-        for user in self.services.identity.users.list_all().await? {
-            if excluded_user_id == Some(user.id.as_str()) || !user.login_status().is_enabled() {
-                continue;
-            }
-            let Some(password_hash) = user.password_hash.as_deref() else {
-                continue;
-            };
-            if !user.account_kind.allows_local_credentials() {
-                continue;
-            }
-            if self.validate_password_hash(password_hash).is_err() {
-                continue;
-            }
-
-            let user = self.attach_user_authorization(user).await?;
-            if user.authorization.app.contains(required_permissions) {
-                return Ok(true);
-            }
-        }
-
-        Ok(false)
+    /// The guard for a change an administrator makes to one user's access,
+    /// raising the user-management refusals.
+    fn user_access_guard(
+        actor: Option<&User>,
+        form_login_enabled: bool,
+        last_admin: (&'static str, &'static str),
+    ) -> crate::groups::AccessGuard {
+        crate::groups::admin_guard(
+            actor.map(|actor| actor.id.clone()),
+            form_login_enabled,
+            crate::groups::GuardRefusals {
+                last_admin,
+                last_usable_admin: (
+                    crate::error_reasons::security::CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR,
+                    "cannot disable the last usable full administrator",
+                ),
+                own_access: (
+                    crate::error_reasons::security::CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS,
+                    "cannot remove your own user-management or permission-management access",
+                ),
+            },
+        )
     }
 
     pub async fn recover_reserved_admin_access(&self, password: &str) -> AppResult<User> {
@@ -1316,14 +1318,27 @@ impl AppUseCase {
                 )
             })?;
 
-        if user.id == actor.id {
-            self.reject_self_lockout(&user, permissions).await?;
-        }
-
+        // The editor saves the user's own permissions; their groups are
+        // untouched. The guard checks the effective result: the acting
+        // administrator keeps user and permission management, and someone
+        // still holds every app permission.
         self.services
-            .catalog
-            .libraries
-            .set_app_permission_mask_for_user(user_id, permissions)
+            .identity
+            .groups
+            .apply_access_change(
+                crate::groups::AccessChange::SetUserAppPermissions {
+                    user_id: user.id.clone(),
+                    permissions,
+                },
+                Self::user_access_guard(
+                    Some(actor),
+                    false,
+                    (
+                        crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR,
+                        "cannot demote the last full administrator",
+                    ),
+                ),
+            )
             .await?;
         self.evict_cached_jwt_signing_key(user_id).await;
         self.refresh_cached_jwt_signing_key(&user).await?;
@@ -1336,51 +1351,6 @@ impl AppUseCase {
         .await;
 
         Ok(user)
-    }
-
-    /// Administrators may edit their own app permissions, but never into a
-    /// state they cannot recover from: the user- and permission-management
-    /// pair that gates this mutation must survive, and the last full
-    /// administrator cannot demote themselves.
-    async fn reject_self_lockout(
-        &self,
-        actor: &User,
-        next_permissions: scryer_domain::AppPermissionMask,
-    ) -> AppResult<()> {
-        let management_permissions = scryer_domain::AppPermissionMask::from_permissions([
-            scryer_domain::AppPermission::ManageUsers,
-            scryer_domain::AppPermission::ManagePermissions,
-        ]);
-        if !next_permissions.contains(management_permissions) {
-            return Err(AppError::validation_refused(crate::error_reasons::security::CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS, "cannot remove your own user-management or permission-management access"));
-        }
-
-        let full_admin_permissions = Self::required_startup_admin_app_permissions();
-        if next_permissions.contains(full_admin_permissions) {
-            return Ok(());
-        }
-        let actor_is_full_admin = self
-            .attach_user_authorization(actor.clone())
-            .await?
-            .authorization
-            .app
-            .contains(full_admin_permissions);
-        if !actor_is_full_admin {
-            return Ok(());
-        }
-        for candidate in self.services.identity.users.list_all().await? {
-            if candidate.id == actor.id {
-                continue;
-            }
-            let candidate = self.attach_user_authorization(candidate).await?;
-            if candidate.authorization.app.contains(full_admin_permissions) {
-                return Ok(());
-            }
-        }
-        Err(AppError::validation_refused(
-            crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR,
-            "cannot demote the last full administrator",
-        ))
     }
 
     pub async fn set_user_library_permissions(
@@ -1507,37 +1477,43 @@ impl AppUseCase {
             return Ok(user);
         }
 
-        if !enabled
-            && (effective_form_login_enabled
-                || self.load_security_settings().await?.form_login_enabled)
-        {
-            let full_admin_permissions = Self::required_startup_admin_app_permissions();
-            let target_is_usable_full_admin = user.login_status().is_enabled()
-                && user.account_kind.allows_local_credentials()
-                && user
-                    .password_hash
-                    .as_deref()
-                    .is_some_and(|hash| self.validate_password_hash(hash).is_ok())
-                && user.authorization.app.contains(full_admin_permissions);
-            if target_is_usable_full_admin
-                && !self
-                    .usable_admin_login_exists_excluding(Some(user_id))
-                    .await?
-            {
-                return Err(AppError::validation_refused(
-                    crate::error_reasons::security::CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR,
-                    "cannot disable the last usable full administrator",
-                ));
-            }
-        }
-
         let auth_session_version = Id::new().0;
-        let mut updated = self
-            .services
-            .identity
-            .users
-            .update_login_status_and_rotate_session(user_id, status, &auth_session_version)
-            .await?;
+        let mut updated = if enabled {
+            self.services
+                .identity
+                .users
+                .update_login_status_and_rotate_session(user_id, status, &auth_session_version)
+                .await?
+        } else {
+            // With form login on, disabling must leave a full administrator
+            // who can still sign in with a password; the check runs inside
+            // the write, against effective permissions.
+            let form_login_enabled = effective_form_login_enabled
+                || self.load_security_settings().await?.form_login_enabled;
+            let usable_admin_refusal = (
+                crate::error_reasons::security::CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR,
+                "cannot disable the last usable full administrator",
+            );
+            self.services
+                .identity
+                .groups
+                .apply_access_change(
+                    crate::groups::AccessChange::SetUserLoginStatus {
+                        user_id: user_id.to_string(),
+                        status,
+                        auth_session_version: auth_session_version.clone(),
+                    },
+                    Self::user_access_guard(actor, form_login_enabled, usable_admin_refusal),
+                )
+                .await?
+                .user
+                .ok_or_else(|| {
+                    AppError::not_found_reason(
+                        crate::error_reasons::security::USER_NOT_FOUND,
+                        format!("user {user_id}"),
+                    )
+                })?
+        };
         updated.authorization = user.authorization;
         updated.set_login_status(status);
         if let Err(error) = self.refresh_cached_jwt_signing_key(&updated).await {
@@ -1594,36 +1570,27 @@ impl AppUseCase {
             ));
         }
 
-        let full_admin_permissions = Self::required_startup_admin_app_permissions();
-        let target_is_full_admin = self
-            .attach_user_authorization(user.clone())
-            .await?
-            .authorization
-            .app
-            .contains(full_admin_permissions);
-        if target_is_full_admin {
-            let mut replacement_full_admin_exists = false;
-            for candidate in self.services.identity.users.list_all().await? {
-                if candidate.id == user.id {
-                    continue;
-                }
-                let candidate = self.attach_user_authorization(candidate).await?;
-                if candidate.authorization.app.contains(full_admin_permissions) {
-                    replacement_full_admin_exists = true;
-                    break;
-                }
-            }
-            if !replacement_full_admin_exists {
-                return Err(AppError::validation_refused(
-                    crate::error_reasons::security::CANNOT_DELETE_LAST_FULL_ADMINISTRATOR,
-                    "cannot delete the last full administrator",
-                ));
-            }
-        }
-
+        // Someone must still hold every app permission afterwards, counting
+        // what groups grant; the check runs inside the delete.
+        self.services
+            .identity
+            .groups
+            .apply_access_change(
+                crate::groups::AccessChange::DeleteUser {
+                    user_id: user.id.clone(),
+                },
+                Self::user_access_guard(
+                    Some(actor),
+                    false,
+                    (
+                        crate::error_reasons::security::CANNOT_DELETE_LAST_FULL_ADMINISTRATOR,
+                        "cannot delete the last full administrator",
+                    ),
+                ),
+            )
+            .await?;
         self.revoke_oauth_refresh_grants_for_user(user_id, "user_deleted")
             .await?;
-        self.services.identity.users.delete(user_id).await?;
         self.evict_cached_jwt_signing_key(user_id).await;
         self.emit_configuration_changed_event(
             actor,

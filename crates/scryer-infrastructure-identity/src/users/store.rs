@@ -21,7 +21,7 @@ const MONITOR_SELECTION_OWNER_MEDIA_REQUEST: &str = "media_request";
 
 #[derive(Clone)]
 pub struct UserStore {
-    datastore: StoreDatastore,
+    pub(crate) datastore: StoreDatastore,
 }
 
 impl UserStore {
@@ -505,30 +505,9 @@ impl UserRepository for UserStore {
             let id = id.clone();
             let status = status.clone();
             let auth_session_version = auth_session_version.clone();
-            Box::pin(async move {
-                let rows = tx
-                    .execute(
-                        "UPDATE users SET status = {}, auth_session_version = {} WHERE id = {}",
-                        &[
-                            SqlArg::Text(status),
-                            SqlArg::Text(auth_session_version),
-                            SqlArg::Text(id.clone()),
-                        ],
-                    )
-                    .await?;
-                if rows == 0 {
-                    return Err(AppError::not_found_reason(
-                        crate::error_reasons::IDENTITY_USER_NOT_FOUND,
-                        format!("user {id}"),
-                    ));
-                }
-                load_user_by_id_tx(tx, &id).await?.ok_or_else(|| {
-                    AppError::not_found_reason(
-                        crate::error_reasons::IDENTITY_USER_NOT_FOUND,
-                        format!("user {id}"),
-                    )
-                })
-            })
+            Box::pin(
+                async move { update_login_status_tx(tx, &id, status, auth_session_version).await },
+            )
         })
         .await
     }
@@ -537,40 +516,74 @@ impl UserRepository for UserStore {
         let id = id.to_string();
         SqlRuntime::run_in_transaction(&self.datastore, "delete_user", move |tx| {
             let id = id.clone();
-            Box::pin(async move {
-                // The user's media requests go with the user by cascade, but
-                // their monitor selections have no foreign key to the request,
-                // so they are cleared first: exactly the rows of the requests
-                // the cascade is about to remove.
-                tx.execute(
-                    "DELETE FROM monitor_selections
-                      WHERE owner_kind = {}
-                        AND owner_id IN (
-                            SELECT id FROM media_requests WHERE created_by_user_id = {}
-                        )",
-                    &[
-                        SqlArg::Text(MONITOR_SELECTION_OWNER_MEDIA_REQUEST.to_string()),
-                        SqlArg::Text(id.clone()),
-                    ],
-                )
-                .await?;
-                let rows = tx
-                    .execute(
-                        "DELETE FROM users WHERE id = {}",
-                        &[SqlArg::Text(id.clone())],
-                    )
-                    .await?;
-                if rows == 0 {
-                    return Err(AppError::not_found_reason(
-                        crate::error_reasons::IDENTITY_USER_NOT_FOUND,
-                        format!("user {id}"),
-                    ));
-                }
-                Ok(())
-            })
+            Box::pin(async move { delete_user_tx(tx, &id).await })
         })
         .await
     }
+}
+
+/// Set a user's login status and start a new session version, in `tx`.
+pub(crate) async fn update_login_status_tx(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    status: String,
+    auth_session_version: String,
+) -> AppResult<User> {
+    let rows = tx
+        .execute(
+            "UPDATE users SET status = {}, auth_session_version = {} WHERE id = {}",
+            &[
+                SqlArg::Text(status),
+                SqlArg::Text(auth_session_version),
+                SqlArg::Text(id.to_string()),
+            ],
+        )
+        .await?;
+    if rows == 0 {
+        return Err(AppError::not_found_reason(
+            crate::error_reasons::IDENTITY_USER_NOT_FOUND,
+            format!("user {id}"),
+        ));
+    }
+    load_user_by_id_tx(tx, id).await?.ok_or_else(|| {
+        AppError::not_found_reason(
+            crate::error_reasons::IDENTITY_USER_NOT_FOUND,
+            format!("user {id}"),
+        )
+    })
+}
+
+/// Delete a user, in `tx`.
+pub(crate) async fn delete_user_tx(tx: &mut SqlTx<'_>, id: &str) -> AppResult<()> {
+    // The user's media requests go with the user by cascade, but their
+    // monitor selections have no foreign key to the request, so they are
+    // cleared first: exactly the rows of the requests the cascade is about
+    // to remove.
+    tx.execute(
+        "DELETE FROM monitor_selections
+          WHERE owner_kind = {}
+            AND owner_id IN (
+                SELECT id FROM media_requests WHERE created_by_user_id = {}
+            )",
+        &[
+            SqlArg::Text(MONITOR_SELECTION_OWNER_MEDIA_REQUEST.to_string()),
+            SqlArg::Text(id.to_string()),
+        ],
+    )
+    .await?;
+    let rows = tx
+        .execute(
+            "DELETE FROM users WHERE id = {}",
+            &[SqlArg::Text(id.to_string())],
+        )
+        .await?;
+    if rows == 0 {
+        return Err(AppError::not_found_reason(
+            crate::error_reasons::IDENTITY_USER_NOT_FOUND,
+            format!("user {id}"),
+        ));
+    }
+    Ok(())
 }
 
 #[async_trait]
@@ -1677,7 +1690,7 @@ async fn insert_user_tx(tx: &mut SqlTx<'_>, user: &User) -> AppResult<()> {
     Ok(())
 }
 
-async fn upsert_app_permission_mask_tx(
+pub(crate) async fn upsert_app_permission_mask_tx(
     tx: &mut SqlTx<'_>,
     user_id: &str,
     permissions: AppPermissionMask,

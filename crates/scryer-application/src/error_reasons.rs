@@ -7186,6 +7186,7 @@ mod tests {
             ("REQUEST_RULE_", request_rules::ALL),
             ("QUALITY_", quality::ALL),
             ("LIST_", lists::ALL),
+            ("GROUP_", crate::groups::refusal::ALL),
             ("MEDIA_SERVER_", media_servers::ALL),
             ("INTEGRATION_", integration::ALL),
             ("DISCOVERY_", discovery::ALL),

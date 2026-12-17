@@ -79,12 +79,18 @@ mod folder_ownership;
 pub mod fs_integrity;
 pub mod fs_safety;
 pub mod grabbed_file_names;
+pub mod groups;
 pub mod nzb_text;
 pub mod rule_import;
 pub mod rule_import_arr;
 pub mod rule_import_maintainerr;
 pub mod source_import;
 pub use grabbed_file_names::GrabbedFileName;
+pub use groups::{
+    AccessChange, AccessChangeOutcome, AccessGuard, AdminCensus, GroupMember, GroupMemberPage,
+    GroupPage, GroupWrite, NullPermissionGroupRepository, PermissionGroupRepository,
+    UserGroupMembership,
+};
 mod health;
 mod helpers;
 pub mod host_memory;

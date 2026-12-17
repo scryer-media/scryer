@@ -929,6 +929,95 @@ impl UserAuthorization {
     }
 }
 
+/// Where a user's membership of a group comes from.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum GroupMembershipSource {
+    /// Set by hand, by someone who manages users and permissions.
+    Manual,
+    /// Set by a single sign-on provider when the user signs in.
+    Oidc { provider_id: String },
+}
+
+impl GroupMembershipSource {
+    pub const MANUAL_KIND: &'static str = "manual";
+    pub const OIDC_KIND: &'static str = "oidc";
+
+    /// The stored `source_kind`.
+    pub fn kind_str(&self) -> &'static str {
+        match self {
+            Self::Manual => Self::MANUAL_KIND,
+            Self::Oidc { .. } => Self::OIDC_KIND,
+        }
+    }
+
+    /// The stored `source_id`: the provider's id, or empty for a manual
+    /// membership.
+    pub fn source_id(&self) -> &str {
+        match self {
+            Self::Manual => "",
+            Self::Oidc { provider_id } => provider_id,
+        }
+    }
+
+    pub fn from_storage(kind: &str, source_id: &str) -> Option<Self> {
+        match kind {
+            Self::MANUAL_KIND => Some(Self::Manual),
+            Self::OIDC_KIND => Some(Self::Oidc {
+                provider_id: source_id.to_string(),
+            }),
+            _ => None,
+        }
+    }
+}
+
+/// A named set of permissions its members hold on top of their own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PermissionGroup {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub app_permissions: AppPermissionMask,
+    /// Held on every library, including libraries created later.
+    pub all_libraries_permissions: LibraryPermissionMask,
+    /// Held on each chosen library, as stored.
+    pub library_permissions: BTreeMap<String, LibraryPermissionMask>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+/// What a user's groups grant together, every mask expanded with
+/// [`LibraryPermissionMask::with_request_shadowing`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GroupGrants {
+    pub app: AppPermissionMask,
+    pub all_libraries: LibraryPermissionMask,
+    pub libraries: HashMap<String, LibraryPermissionMask>,
+}
+
+impl GroupGrants {
+    /// Add one group's app and all-libraries masks.
+    pub fn add_group(&mut self, app: AppPermissionMask, all_libraries: LibraryPermissionMask) {
+        self.app.insert(app);
+        self.all_libraries
+            .insert(all_libraries.with_request_shadowing());
+    }
+
+    /// Add one group's mask for one library.
+    pub fn add_library(&mut self, library_id: String, permissions: LibraryPermissionMask) {
+        self.libraries
+            .entry(library_id)
+            .or_default()
+            .insert(permissions.with_request_shadowing());
+    }
+
+    /// Whether the groups grant nothing at all.
+    pub fn is_empty(&self) -> bool {
+        self.app.is_empty()
+            && self.all_libraries.is_empty()
+            && self.libraries.values().all(|mask| mask.is_empty())
+    }
+}
+
 /// One external identity for a title.
 ///
 /// `kind` is the entity kind the id names at its source: the same provider

@@ -2657,3 +2657,160 @@ impl MockMediaFileRepo {
         Ok(candidates)
     }
 }
+
+/// Access changes over the in-memory user and permission stores, with the
+/// administrator guard checked against the stores before and after the
+/// change and the change undone when the guard refuses. Users here belong
+/// to no group.
+pub(super) struct InMemoryAccessRepo {
+    users: Arc<MockUserRepo>,
+    libraries: Arc<MockLibraryRepo>,
+    writer: Mutex<()>,
+}
+
+impl InMemoryAccessRepo {
+    pub(super) fn new(users: Arc<MockUserRepo>, libraries: Arc<MockLibraryRepo>) -> Self {
+        Self {
+            users,
+            libraries,
+            writer: Mutex::new(()),
+        }
+    }
+
+    async fn census(&self) -> crate::groups::AdminCensus {
+        let users = self.users.store.lock().await.clone();
+        let masks = self.libraries.app_permissions.lock().await.clone();
+        let mut census = crate::groups::AdminCensus::default();
+        for user in users {
+            let app = masks
+                .get(&user.id)
+                .copied()
+                .unwrap_or(AppPermissionMask::NONE);
+            if app.is_empty() {
+                continue;
+            }
+            census.add(
+                user.id.clone(),
+                user.login_status().is_enabled(),
+                user.account_kind.allows_local_credentials(),
+                user.password_hash.clone(),
+                app,
+            );
+        }
+        census
+    }
+
+    async fn apply(
+        &self,
+        change: &crate::groups::AccessChange,
+    ) -> AppResult<crate::groups::AccessChangeOutcome> {
+        use crate::groups::{AccessChange, AccessChangeOutcome};
+        match change {
+            AccessChange::SetUserAppPermissions {
+                user_id,
+                permissions,
+            } => {
+                self.libraries
+                    .set_app_permission_mask_for_user(user_id, *permissions)
+                    .await?;
+                Ok(AccessChangeOutcome {
+                    affected_user_ids: vec![user_id.clone()],
+                    user: None,
+                })
+            }
+            AccessChange::SetUserLoginStatus {
+                user_id,
+                status,
+                auth_session_version,
+            } => {
+                let user = self
+                    .users
+                    .update_login_status_and_rotate_session(user_id, *status, auth_session_version)
+                    .await?;
+                Ok(AccessChangeOutcome {
+                    affected_user_ids: vec![user_id.clone()],
+                    user: Some(user),
+                })
+            }
+            AccessChange::DeleteUser { user_id } => {
+                self.users.delete(user_id).await?;
+                Ok(AccessChangeOutcome {
+                    affected_user_ids: vec![user_id.clone()],
+                    user: None,
+                })
+            }
+            _ => Err(AppError::Repository(
+                "groups are not stored by the in-memory test stores".into(),
+            )),
+        }
+    }
+}
+
+#[async_trait]
+impl crate::groups::PermissionGroupRepository for InMemoryAccessRepo {
+    async fn group_grants_for_users(
+        &self,
+        _user_ids: &[String],
+    ) -> AppResult<HashMap<String, scryer_domain::GroupGrants>> {
+        Ok(HashMap::new())
+    }
+
+    async fn list_groups(&self, _limit: usize, _offset: usize) -> AppResult<crate::GroupPage> {
+        Ok(crate::GroupPage::default())
+    }
+
+    async fn get_group(
+        &self,
+        _group_id: &str,
+    ) -> AppResult<Option<scryer_domain::PermissionGroup>> {
+        Ok(None)
+    }
+
+    async fn groups_by_ids(
+        &self,
+        _group_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::PermissionGroup>> {
+        Ok(Vec::new())
+    }
+
+    async fn list_group_members(
+        &self,
+        _group_id: &str,
+        _limit: usize,
+        _offset: usize,
+    ) -> AppResult<crate::GroupMemberPage> {
+        Ok(crate::GroupMemberPage::default())
+    }
+
+    async fn group_memberships_for_users(
+        &self,
+        _user_ids: &[String],
+    ) -> AppResult<HashMap<String, Vec<crate::UserGroupMembership>>> {
+        Ok(HashMap::new())
+    }
+
+    async fn admin_census(&self) -> AppResult<crate::groups::AdminCensus> {
+        Ok(self.census().await)
+    }
+
+    async fn apply_access_change(
+        &self,
+        change: crate::groups::AccessChange,
+        guard: crate::groups::AccessGuard,
+    ) -> AppResult<crate::groups::AccessChangeOutcome> {
+        let _writer = self.writer.lock().await;
+        let users_before = self.users.store.lock().await.clone();
+        let sessions_before = self.users.auth_session_versions.lock().await.clone();
+        let masks_before = self.libraries.app_permissions.lock().await.clone();
+        let before = self.census().await;
+        let outcome = self.apply(&change).await?;
+        let after = self.census().await;
+        if let Err(error) = guard(&before, &after) {
+            *self.users.store.lock().await = users_before;
+            *self.users.auth_session_versions.lock().await = sessions_before;
+            *self.libraries.app_permissions.lock().await = masks_before;
+            return Err(error);
+        }
+        Ok(outcome)
+    }
+}
