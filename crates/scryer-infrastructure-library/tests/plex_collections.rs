@@ -989,6 +989,20 @@ async fn collections_sort_where_scryer_orders_them(
         store.list_plex_collection_lists().await.unwrap()[0].position,
         Some(3)
     );
+    // A batch of positions lands in one write; an empty batch changes nothing.
+    store
+        .set_plex_collection_list_positions(&[(LIST.to_string(), 7)])
+        .await
+        .unwrap();
+    store.set_plex_collection_list_positions(&[]).await.unwrap();
+    assert_eq!(
+        store.list_plex_collection_lists().await.unwrap()[0].position,
+        Some(7)
+    );
+    store
+        .set_plex_collection_list_positions(&[(LIST.to_string(), 3)])
+        .await
+        .unwrap();
 
     // The collection gets its sort title once, and not again while unchanged.
     let name = "IMDB Top 250 Movies";

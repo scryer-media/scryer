@@ -990,6 +990,13 @@ pub trait PosterOverlayRepository: Send + Sync {
         subscription_id: &str,
         position: Option<i64>,
     ) -> AppResult<()>;
+    /// Give each `(subscription id, position)` its place in one transaction,
+    /// so a list order is stored whole or not at all. Nothing is written
+    /// when the list is empty.
+    async fn set_plex_collection_list_positions(
+        &self,
+        positions: &[(String, i64)],
+    ) -> AppResult<()>;
     /// Each provider's block of sort numbers, as `(provider, slot)`.
     async fn list_plex_collection_slots(&self) -> AppResult<Vec<(String, i64)>>;
     /// Replace every provider's block at once, so two can trade places.
