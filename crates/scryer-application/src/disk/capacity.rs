@@ -56,6 +56,23 @@ pub(crate) use scryer_disk::capacity::CapacityProbeReading;
 /// a library root does not.
 pub const STORAGE_CAPACITY_SAMPLE_INTERVAL: std::time::Duration = std::time::Duration::from_mins(5);
 
+/// [`STORAGE_CAPACITY_SAMPLE_INTERVAL`], or the interval the e2e harness asks
+/// for.
+///
+/// The `SCRYER_STORAGE_CAPACITY_SAMPLE_INTERVAL_SECS` environment variable
+/// exists solely so the e2e harness can shrink the interval; production leaves
+/// it unset. Resolved once and cached for the process lifetime.
+fn storage_capacity_sample_interval() -> std::time::Duration {
+    static CACHED: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
+    *CACHED.get_or_init(|| {
+        let raw = std::env::var("SCRYER_STORAGE_CAPACITY_SAMPLE_INTERVAL_SECS").ok();
+        crate::app_usecase_integration::parse_poll_secs(
+            raw.as_deref(),
+            STORAGE_CAPACITY_SAMPLE_INTERVAL,
+        )
+    })
+}
+
 /// How old a sample may be and still be read: two sampling intervals, as in
 /// Weaver, so one late or failed pass does not make every root unknown while a
 /// stopped sampler makes them unknown within one more interval.
@@ -790,7 +807,7 @@ pub async fn start_storage_capacity_sampler(
                 info!("storage capacity sampler shutting down");
                 return;
             }
-            _ = tokio::time::sleep(STORAGE_CAPACITY_SAMPLE_INTERVAL) => {}
+            _ = tokio::time::sleep(storage_capacity_sample_interval()) => {}
         }
     }
 }

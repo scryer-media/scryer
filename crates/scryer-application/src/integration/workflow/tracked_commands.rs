@@ -26,7 +26,7 @@ fn download_queue_poll_interval() -> Duration {
 /// Returns `default` when `raw` is unset, blank, unparsable, or zero so that a
 /// missing or malformed override never alters production timing; the minimum
 /// honored override is one second.
-fn parse_poll_secs(raw: Option<&str>, default: Duration) -> Duration {
+pub(crate) fn parse_poll_secs(raw: Option<&str>, default: Duration) -> Duration {
     raw.map(str::trim)
         .filter(|value| !value.is_empty())
         .and_then(|value| value.parse::<u64>().ok())
