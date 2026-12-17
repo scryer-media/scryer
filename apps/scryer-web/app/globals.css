@@ -1530,6 +1530,7 @@ body {
   background: linear-gradient(135deg, var(--scry-accent), var(--scry-accent2));
   border-color: transparent;
   box-shadow: none;
+  color: var(--primary-foreground);
 }
 .fc-scryer .fc-scryer-daygrid {
   border: 1px solid var(--fc-scryer-grid-line);
