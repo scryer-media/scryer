@@ -842,10 +842,10 @@ export function SystemView({
   const { systemHealth } = state;
   const healthPlaceholder = "\u2014";
   const statusReady = systemHealth?.serviceReady === true;
-  const facetStats: Array<[string, number | string]> = [
-    [t("nav.movies"), systemHealth?.titlesMovie ?? healthPlaceholder],
-    [t("nav.series"), systemHealth?.titlesSeries ?? healthPlaceholder],
-    [t("nav.anime"), systemHealth?.titlesAnime ?? healthPlaceholder],
+  const facetStats: Array<[string, string]> = [
+    [t("nav.movies"), systemHealth?.titlesMovie.toLocaleString() ?? healthPlaceholder],
+    [t("nav.series"), systemHealth?.titlesSeries.toLocaleString() ?? healthPlaceholder],
+    [t("nav.anime"), systemHealth?.titlesAnime.toLocaleString() ?? healthPlaceholder],
   ];
   const recentEventPreview = systemHealth?.recentEventPreview ?? [];
   const indexerStats = systemHealth?.indexerStats ?? null;
@@ -905,13 +905,13 @@ export function SystemView({
                       {t("system.totalTitlesLabel")}
                     </p>
                     <p className="text-base font-semibold text-[var(--scry-ink2)]">
-                      {systemHealth?.totalTitles ?? healthPlaceholder}
+                      {systemHealth?.totalTitles.toLocaleString() ?? healthPlaceholder}
                     </p>
                   </div>
                 </div>
                 <p className={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
                   {t("system.monitoredTitlesLabel")}:{" "}
-                  {systemHealth?.monitoredTitles ?? healthPlaceholder}
+                  {systemHealth?.monitoredTitles.toLocaleString() ?? healthPlaceholder}
                 </p>
               </div>
 
@@ -927,7 +927,7 @@ export function SystemView({
                       {t("system.usersLabel")}
                     </p>
                     <p className="text-base font-semibold text-[var(--scry-ink2)]">
-                      {systemHealth?.totalUsers ?? healthPlaceholder}
+                      {systemHealth?.totalUsers.toLocaleString() ?? healthPlaceholder}
                     </p>
                   </div>
                 </div>
