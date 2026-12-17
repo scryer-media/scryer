@@ -941,7 +941,8 @@ html[data-style="SQUARE"] {
 
 html:root
   :is(
-    [data-radix-popper-content-wrapper] > *,
+    [data-radix-popper-content-wrapper]
+      > :not([data-slot="social-menu-bridge"]),
     [data-slot="popover-content"],
     [data-slot="select-content"],
     [data-slot="dropdown-menu-content"],
