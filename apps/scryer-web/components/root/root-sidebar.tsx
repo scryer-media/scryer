@@ -46,9 +46,11 @@ import {
   Download,
   FileText,
   FolderCog,
+  FolderInput,
   Gauge,
   Heart,
   Inbox,
+  LayoutGrid,
   ListChecks,
   Layers,
   MessagesSquare,
@@ -1989,7 +1991,13 @@ function RootSidebarContent({
                                               );
                                             }}
                                           >
-                                            {getMediaOverviewLabel(item.id, t)}
+                                            <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="min-w-0 flex-1 truncate">
+                                              {getMediaOverviewLabel(
+                                                item.id,
+                                                t,
+                                              )}
+                                            </span>
                                           </SidebarMenuSubButton>
                                         </SidebarMenuSubItem>
                                       ) : null}
@@ -2017,7 +2025,10 @@ function RootSidebarContent({
                                               );
                                             }}
                                           >
-                                            {t("nav.import")}
+                                            <FolderInput className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="min-w-0 flex-1 truncate">
+                                              {t("nav.import")}
+                                            </span>
                                             <LeafNavBadge
                                               count={mediaFacetImportBadgeCount}
                                             />
@@ -2048,7 +2059,13 @@ function RootSidebarContent({
                                               );
                                             }}
                                           >
-                                            {getMediaSettingsLabel(item.id, t)}
+                                            <Settings2 className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="min-w-0 flex-1 truncate">
+                                              {getMediaSettingsLabel(
+                                                item.id,
+                                                t,
+                                              )}
+                                            </span>
                                           </SidebarMenuSubButton>
                                         </SidebarMenuSubItem>
                                       ) : null}
