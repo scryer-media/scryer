@@ -5889,6 +5889,7 @@ dependencies = [
  "objc2-web-kit",
  "open",
  "percent-encoding",
+ "proxy-tunnels",
  "reqwest",
  "rmcp",
  "rustls",
@@ -5913,6 +5914,7 @@ dependencies = [
  "scryer-plugins",
  "scryer-rules",
  "scryer-runtime-info",
+ "scryer-transcode-worker",
  "scryer-webauthn",
  "serde",
  "serde_json",
@@ -6720,7 +6722,7 @@ version = "0.23.3"
 [[package]]
 name = "scryer-transcode-command"
 version = "0.1.2"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4#4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=61fed304b088635a1a29afb02bb2654ae00604d8#61fed304b088635a1a29afb02bb2654ae00604d8"
 dependencies = [
  "serde",
 ]
@@ -6728,7 +6730,7 @@ dependencies = [
 [[package]]
 name = "scryer-transcode-link"
 version = "0.1.2"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4#4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=61fed304b088635a1a29afb02bb2654ae00604d8#61fed304b088635a1a29afb02bb2654ae00604d8"
 dependencies = [
  "aes-gcm",
  "blake3",
@@ -6749,13 +6751,35 @@ dependencies = [
 [[package]]
 name = "scryer-transcode-run"
 version = "0.1.2"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4#4c62d91019eebcdae91d4a50dbdc5aea6e4f47a4"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=61fed304b088635a1a29afb02bb2654ae00604d8#61fed304b088635a1a29afb02bb2654ae00604d8"
 dependencies = [
  "anyhow",
  "crc-turbo",
  "libc",
  "scryer-transcode-command",
  "scryer-transcode-link",
+ "tokio",
+ "tokio-util",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "scryer-transcode-worker"
+version = "0.1.2"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=61fed304b088635a1a29afb02bb2654ae00604d8#61fed304b088635a1a29afb02bb2654ae00604d8"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "bytes",
+ "crc-turbo",
+ "h2",
+ "http",
+ "libc",
+ "scryer-transcode-command",
+ "scryer-transcode-link",
+ "scryer-transcode-run",
+ "serde",
+ "serde_json",
  "tokio",
  "tokio-util",
  "windows-sys 0.61.2",
