@@ -1143,7 +1143,7 @@ html[data-style="GLASS"]:is(
   --palette-surface: #ffffff;
   --scry-muted: rgba(60, 60, 67, 0.62);
   --glass-tint: rgba(255, 255, 255, 0.42);
-  --glass-tint-strong: rgba(255, 255, 255, 0.86);
+  --glass-tint-strong: rgba(255, 255, 255, 0.5);
   --glass-field: rgba(118, 118, 128, 0.12);
   --glass-line: rgba(29, 29, 31, 0.1);
   --glass-hover: rgba(29, 29, 31, 0.06);
@@ -1161,7 +1161,7 @@ html.dark[data-style="GLASS"]:is(
   --palette-surface: #1f1f23;
   --scry-muted: rgba(235, 235, 245, 0.6);
   --glass-tint: rgba(40, 40, 44, 0.34);
-  --glass-tint-strong: rgba(30, 30, 34, 0.9);
+  --glass-tint-strong: rgba(30, 30, 34, 0.42);
   --glass-field: rgba(118, 118, 128, 0.24);
   --glass-line: rgba(255, 255, 255, 0.1);
   --glass-hover: rgba(255, 255, 255, 0.07);
@@ -1321,6 +1321,7 @@ html[data-style="GLASS"] {
 html[data-style="GLASS"]
   :is(
     [data-slot="card"]:not(.bg-transparent),
+    [data-slot="glass-pane"],
     [data-slot="settings-subnav-scroll"],
     [data-slot="facet-settings-subnav"],
     [data-slot="facet-secondary-nav"],
@@ -1335,8 +1336,14 @@ html[data-style="GLASS"]
     var(--glass-lift) !important;
 }
 
-html[data-style="GLASS"] [data-slot="card"]:not(.bg-transparent) {
+html[data-style="GLASS"]
+  :is([data-slot="card"]:not(.bg-transparent), [data-slot="glass-pane"]) {
   border-color: transparent;
+}
+
+/* Bordered table boxes become panes with the cards' corners. */
+html[data-style="GLASS"] [data-slot="glass-pane"] {
+  border-radius: 16px;
 }
 
 /* The lists provider column stands on its pane like a sidebar. */

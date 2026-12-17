@@ -94,7 +94,10 @@ export const SettingsPostProcessingSection = React.memo(
           <div className="min-w-0 flex-1">
             <div className="mx-auto w-full max-w-[1280px] space-y-4">
               {/* Scripts Table */}
-              <div className="rounded border border-border">
+              <div
+                data-slot="glass-pane"
+                className="overflow-hidden rounded border border-border bg-card"
+              >
                 <div className="flex items-center justify-between border-b border-border px-3 py-2">
                   <div>
                     <CardTitle className="text-base">

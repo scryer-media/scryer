@@ -2137,20 +2137,20 @@ function RootSidebarContent({
                     if (socialOpenedByPointerRef.current)
                       event.preventDefault();
                   }}
-                  className="z-[90] w-40 max-w-[var(--radix-popover-content-available-width)] border-0 bg-transparent p-0 pl-1.5 shadow-none"
+                  className="z-[90] w-40 max-w-[var(--radix-popover-content-available-width)] border-0 bg-transparent p-0 pl-2.5 shadow-none"
                 >
                   <div
                     role="menu"
                     aria-label={t("uiAttr.Social_links")}
                     data-slot="floating-panel"
-                    className="space-y-0.5 rounded-xl border border-[var(--scry-border2)] bg-[var(--scry-bg)] p-1 shadow-xl"
+                    className="space-y-0.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] p-1.5 shadow-xl"
                   >
                     <a
                       href="https://www.reddit.com/r/scryer_media/"
                       target="_blank"
                       rel="noopener noreferrer"
                       role="menuitem"
-                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
+                      className="flex items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
                     >
                       <img
                         src={publicAssetUrl("social/reddit.svg")}
@@ -2165,7 +2165,7 @@ function RootSidebarContent({
                       target="_blank"
                       rel="noopener noreferrer"
                       role="menuitem"
-                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
+                      className="flex items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
                     >
                       <img
                         src={publicAssetUrl("social/discord.svg")}
