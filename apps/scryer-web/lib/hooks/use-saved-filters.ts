@@ -63,14 +63,12 @@ let inFlight: Promise<void> | null = null;
 const activeIds = new Map<SavedFilterScope, string | null>();
 const openedScopes = new Set<SavedFilterScope>();
 const listeners = new Set<() => void>();
-let snapshotVersion = 0;
 let sessionGeneration = 0;
 let sessionListenerInstalled = false;
 
 const ACTIVE_STORAGE_PREFIX = "scryer:catalog-saved-filter:v1:";
 
 function emit() {
-  snapshotVersion += 1;
   for (const listener of listeners) listener();
 }
 
@@ -339,19 +337,25 @@ export type SavedFiltersSnapshot = {
 /** Every saved filter, and the one `scope` shows; loaded on first use. */
 export function useSavedFilters(scope: SavedFilterScope): SavedFiltersSnapshot {
   const all = useAllSavedFilters();
-  return { ...all, activeId: activeIdFor(scope) };
+  const activeId = React.useSyncExternalStore(
+    subscribe,
+    () => activeIdFor(scope),
+    () => null,
+  );
+  return { ...all, activeId };
 }
 
 /** Every saved filter, for the profile page. */
 export function useAllSavedFilters(): Omit<SavedFiltersSnapshot, "activeId"> {
   const client = useClient();
-  React.useSyncExternalStore(
+  // Return the subscribed snapshot so compiled renders track every store change.
+  const snapshot = React.useSyncExternalStore(
     subscribe,
-    () => snapshotVersion,
-    () => 0,
+    () => store,
+    () => IDLE,
   );
   React.useEffect(() => {
-    void loadSavedFilters(client);
-  }, [client]);
-  return { status: store.status, items: store.items, error: store.error };
+    if (snapshot.status === "idle") void loadSavedFilters(client);
+  }, [client, snapshot.status]);
+  return snapshot;
 }
