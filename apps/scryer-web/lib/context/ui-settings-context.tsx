@@ -24,6 +24,11 @@ import {
   normalizeStyle,
 } from "@/lib/palettes";
 import type { SetMyUiSettingsInput, UiSettings } from "@/lib/types/settings";
+import {
+  appearanceHintFromSettings,
+  readAppearanceHint,
+  writeAppearanceHint,
+} from "@/lib/appearance-hint";
 
 export const DEFAULT_UI_SETTINGS: UiSettings = {
   theme: "DARK",
@@ -81,6 +86,19 @@ export function isSignedOutLoginSurface(): boolean {
   return window.location.pathname.startsWith(loginPath);
 }
 
+/**
+ * The settings shown until the profile loads: the defaults, in the
+ * appearance of the last profile loaded in this browser. The signed-out
+ * login page has no profile, so it keeps the defaults.
+ */
+function fallbackUiSettings(): UiSettings {
+  if (typeof window === "undefined" || isSignedOutLoginSurface()) {
+    return DEFAULT_UI_SETTINGS;
+  }
+  const hint = readAppearanceHint();
+  return hint ? { ...DEFAULT_UI_SETTINGS, ...hint } : DEFAULT_UI_SETTINGS;
+}
+
 function uiSettingsErrorMessage(error: unknown): string {
   return userFacingGraphQlErrorMessage(error, "Failed to load UI settings");
 }
@@ -119,7 +137,7 @@ export function UiSettingsProvider({
   const client = useClient();
   const { resolvedTheme, theme, setTheme } = useTheme();
   const [storedSettings, setUiSettingsState] =
-    React.useState<UiSettings>(DEFAULT_UI_SETTINGS);
+    React.useState<UiSettings>(fallbackUiSettings);
   const [appearancePreview, setAppearancePreview] =
     React.useState<AppearanceChange | null>(null);
   const appearancePendingRef = React.useRef(false);
@@ -129,7 +147,7 @@ export function UiSettingsProvider({
   );
   // The settings as last set, ahead of the render that shows them, so a
   // queued save builds its input from every change made before it ran.
-  const latestUiSettingsRef = React.useRef<UiSettings>(DEFAULT_UI_SETTINGS);
+  const latestUiSettingsRef = React.useRef<UiSettings>(storedSettings);
   const setUiSettings = React.useCallback((settings: UiSettings) => {
     latestUiSettingsRef.current = settings;
     setUiSettingsState(settings);
@@ -150,7 +168,7 @@ export function UiSettingsProvider({
 
       if (options?.resetToFallback) {
         sessionSequenceRef.current += 1;
-        setUiSettings(DEFAULT_UI_SETTINGS);
+        setUiSettings(fallbackUiSettings());
         setAppearancePreview(null);
         appearancePendingRef.current = false;
       }
@@ -181,7 +199,7 @@ export function UiSettingsProvider({
         setUiSettingsLoaded(true);
       } catch (error) {
         if (requestSequenceRef.current !== requestId) return;
-        setUiSettings(DEFAULT_UI_SETTINGS);
+        setUiSettings(fallbackUiSettings());
         setUiSettingsLoaded(false);
         setUiSettingsLoadError(uiSettingsErrorMessage(error));
       } finally {
@@ -295,6 +313,14 @@ export function UiSettingsProvider({
       );
     };
   }, [loadUiSettings]);
+
+  // Saved appearance changes reach storedSettings too, so the hint follows
+  // them; previews never do.
+  React.useEffect(() => {
+    if (uiSettingsLoaded) {
+      writeAppearanceHint(appearanceHintFromSettings(storedSettings));
+    }
+  }, [uiSettingsLoaded, storedSettings]);
 
   const activeTheme = effectiveTheme(uiSettings);
   React.useLayoutEffect(() => {
