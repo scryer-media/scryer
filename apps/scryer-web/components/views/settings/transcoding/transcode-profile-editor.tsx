@@ -611,10 +611,6 @@ export function TranscodeProfileEditor({
                 : t("transcoding.profile.discThenRemux"),
             ],
             [
-              t("transcoding.profile.discAlwaysKept"),
-              t("transcoding.profile.discAlwaysKeptValue"),
-            ],
-            [
               t("transcoding.profile.discLpcm"),
               t("transcoding.profile.discLpcmValue"),
             ],

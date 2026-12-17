@@ -15249,8 +15249,6 @@ const ko: LocaleDictionary = {
   "transcoding.profile.discThen": "그다음",
   "transcoding.profile.discThenEncode": "위 설정으로 인코딩",
   "transcoding.profile.discThenRemux": "복사한 그대로 원래 코덱으로 유지",
-  "transcoding.profile.discAlwaysKept": "항상 유지",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD, DTS-HD",
   "transcoding.profile.discLpcm": "LPCM 오디오",
   "transcoding.profile.discLpcmValue": "FLAC으로 저장",
   "transcoding.field.output": "출력",

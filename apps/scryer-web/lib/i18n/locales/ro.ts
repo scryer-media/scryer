@@ -15950,8 +15950,6 @@ const ro: LocaleDictionary = {
   "transcoding.profile.discThenEncode": "Codificat cu setările de mai sus",
   "transcoding.profile.discThenRemux":
     "Păstrat așa cum a fost copiat, în codecul original",
-  "transcoding.profile.discAlwaysKept": "Păstrate mereu",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD și DTS-HD",
   "transcoding.profile.discLpcm": "Audio LPCM",
   "transcoding.profile.discLpcmValue": "Stocat ca FLAC",
   "transcoding.field.output": "Ieșire",

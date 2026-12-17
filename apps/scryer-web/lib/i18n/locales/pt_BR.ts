@@ -15810,8 +15810,6 @@ const pt_BR: LocaleDictionary = {
   "transcoding.profile.discThenEncode": "Codificado com as configurações acima",
   "transcoding.profile.discThenRemux":
     "Mantido como copiado, no codec original",
-  "transcoding.profile.discAlwaysKept": "Sempre mantidos",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD e DTS-HD",
   "transcoding.profile.discLpcm": "Áudio LPCM",
   "transcoding.profile.discLpcmValue": "Armazenado como FLAC",
   "transcoding.field.output": "Saída",

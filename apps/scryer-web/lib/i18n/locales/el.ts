@@ -15985,8 +15985,6 @@ const el: LocaleDictionary = {
     "Κωδικοποιείται με τις παραπάνω ρυθμίσεις",
   "transcoding.profile.discThenRemux":
     "Μένει όπως αντιγράφηκε, στον αρχικό του κωδικοποιητή",
-  "transcoding.profile.discAlwaysKept": "Διατηρούνται πάντα",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD και DTS-HD",
   "transcoding.profile.discLpcm": "Ήχος LPCM",
   "transcoding.profile.discLpcmValue": "Αποθηκεύεται ως FLAC",
   "transcoding.field.output": "Έξοδος",

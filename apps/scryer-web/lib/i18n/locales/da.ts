@@ -15637,8 +15637,6 @@ const da: LocaleDictionary = {
   "transcoding.profile.discThenEncode": "Kodet med indstillingerne ovenfor",
   "transcoding.profile.discThenRemux":
     "Beholdt som kopieret, i det oprindelige codec",
-  "transcoding.profile.discAlwaysKept": "Bevares altid",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD og DTS-HD",
   "transcoding.profile.discLpcm": "LPCM-lyd",
   "transcoding.profile.discLpcmValue": "Gemt som FLAC",
   "transcoding.field.output": "Output",

@@ -15678,8 +15678,6 @@ const uk: LocaleDictionary = {
   "transcoding.profile.discThenEncode": "Кодується з налаштуваннями вище",
   "transcoding.profile.discThenRemux":
     "Лишається як скопійовано, в оригінальному кодеку",
-  "transcoding.profile.discAlwaysKept": "Завжди зберігаються",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD і DTS-HD",
   "transcoding.profile.discLpcm": "Аудіо LPCM",
   "transcoding.profile.discLpcmValue": "Зберігається як FLAC",
   "transcoding.field.output": "Результат",

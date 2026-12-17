@@ -15443,8 +15443,6 @@ const cs: LocaleDictionary = {
   "transcoding.profile.discThenEncode": "Zakódováno podle nastavení výše",
   "transcoding.profile.discThenRemux":
     "Ponecháno, jak bylo zkopírováno, v původním kodeku",
-  "transcoding.profile.discAlwaysKept": "Vždy zachováno",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD a DTS-HD",
   "transcoding.profile.discLpcm": "Zvuk LPCM",
   "transcoding.profile.discLpcmValue": "Uloženo jako FLAC",
   "transcoding.field.output": "Výstup",

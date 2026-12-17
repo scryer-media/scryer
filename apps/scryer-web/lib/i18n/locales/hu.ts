@@ -15660,8 +15660,6 @@ const hu: LocaleDictionary = {
   "transcoding.profile.discThenEncode": "A fenti beállításokkal kódolva",
   "transcoding.profile.discThenRemux":
     "Másolt formában marad, az eredeti kodekben",
-  "transcoding.profile.discAlwaysKept": "Mindig megmarad",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD és DTS-HD",
   "transcoding.profile.discLpcm": "LPCM hang",
   "transcoding.profile.discLpcmValue": "FLAC-ként tárolva",
   "transcoding.field.output": "Kimenet",

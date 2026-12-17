@@ -15392,8 +15392,6 @@ const tr: LocaleDictionary = {
   "transcoding.profile.discThenEncode": "Yukarıdaki ayarlarla kodlanır",
   "transcoding.profile.discThenRemux":
     "Kopyalandığı gibi, özgün kodeğinde tutulur",
-  "transcoding.profile.discAlwaysKept": "Her zaman korunur",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD ve DTS-HD",
   "transcoding.profile.discLpcm": "LPCM ses",
   "transcoding.profile.discLpcmValue": "FLAC olarak saklanır",
   "transcoding.field.output": "Çıktı",

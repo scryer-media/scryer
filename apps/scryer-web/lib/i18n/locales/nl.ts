@@ -15707,8 +15707,6 @@ const nl: LocaleDictionary = {
     "Gecodeerd met de instellingen hierboven",
   "transcoding.profile.discThenRemux":
     "Behouden zoals gekopieerd, in de oorspronkelijke codec",
-  "transcoding.profile.discAlwaysKept": "Altijd behouden",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD en DTS-HD",
   "transcoding.profile.discLpcm": "LPCM-audio",
   "transcoding.profile.discLpcmValue": "Opgeslagen als FLAC",
   "transcoding.field.output": "Uitvoer",

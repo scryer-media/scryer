@@ -15801,8 +15801,6 @@ const ru: LocaleDictionary = {
   "transcoding.profile.discThenEncode": "Кодируется с настройками выше",
   "transcoding.profile.discThenRemux":
     "Остаётся как скопирован, в исходном кодеке",
-  "transcoding.profile.discAlwaysKept": "Сохраняются всегда",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD и DTS-HD",
   "transcoding.profile.discLpcm": "Аудио LPCM",
   "transcoding.profile.discLpcmValue": "Хранится как FLAC",
   "transcoding.field.output": "Результат",

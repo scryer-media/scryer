@@ -14063,8 +14063,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.profile.discThen": "然后",
   "transcoding.profile.discThenEncode": "按上面的设置编码",
   "transcoding.profile.discThenRemux": "保持复制时的样子，使用原始编解码器",
-  "transcoding.profile.discAlwaysKept": "始终保留",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision、TrueHD 和 DTS-HD",
   "transcoding.profile.discLpcm": "LPCM 音频",
   "transcoding.profile.discLpcmValue": "存储为 FLAC",
   "transcoding.field.output": "输出",

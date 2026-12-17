@@ -15637,8 +15637,6 @@ const ja: LocaleDictionary = {
   "transcoding.profile.discThen": "次に",
   "transcoding.profile.discThenEncode": "上の設定でエンコード",
   "transcoding.profile.discThenRemux": "コピーしたまま、元のコーデックで保持",
-  "transcoding.profile.discAlwaysKept": "常に保持",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision、TrueHD、DTS-HD",
   "transcoding.profile.discLpcm": "LPCM 音声",
   "transcoding.profile.discLpcmValue": "FLAC として保存",
   "transcoding.field.output": "出力",

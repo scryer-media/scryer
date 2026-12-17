@@ -15660,8 +15660,6 @@ const sr: LocaleDictionary = {
   "transcoding.profile.discThenEncode": "Кодирано подешавањима изнад",
   "transcoding.profile.discThenRemux":
     "Задржано како је копирано, у изворном кодеку",
-  "transcoding.profile.discAlwaysKept": "Увек се задржава",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD и DTS-HD",
   "transcoding.profile.discLpcm": "LPCM звук",
   "transcoding.profile.discLpcmValue": "Чува се као FLAC",
   "transcoding.field.output": "Излаз",

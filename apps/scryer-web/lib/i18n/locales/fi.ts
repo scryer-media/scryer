@@ -15595,8 +15595,6 @@ const fi: LocaleDictionary = {
   "transcoding.profile.discThenEncode": "Koodataan yllä olevilla asetuksilla",
   "transcoding.profile.discThenRemux":
     "Pidetään kopioituna alkuperäisessä koodekissa",
-  "transcoding.profile.discAlwaysKept": "Säilytetään aina",
-  "transcoding.profile.discAlwaysKeptValue": "Dolby Vision, TrueHD ja DTS-HD",
   "transcoding.profile.discLpcm": "LPCM-ääni",
   "transcoding.profile.discLpcmValue": "Tallennetaan FLAC-muodossa",
   "transcoding.field.output": "Tuloste",
