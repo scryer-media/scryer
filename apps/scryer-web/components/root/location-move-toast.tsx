@@ -373,7 +373,7 @@ export function LocationMoveToast({
           </div>
           <div className="min-w-0 flex-1">
             <div
-              className="truncate text-sm font-bold text-white"
+              className="truncate text-sm font-bold text-foreground"
               style={{ letterSpacing: "-0.01em" }}
             >
               {titleText}
