@@ -10884,6 +10884,8 @@ async fn expired_pending_release_submit_unavailable_stays_waiting_and_retries() 
         2024,
     )
     .await;
+    let start = Utc::now();
+    app.runtime.environment.set_fixed_now_for_tests(Some(start));
     let pending = pending_movie_release(
         &wanted_id,
         &title,
@@ -10902,14 +10904,23 @@ async fn expired_pending_release_submit_unavailable_stays_waiting_and_retries() 
         .expect("process expired pending releases");
 
     assert_eq!(grabbed, 0);
+    let waiting = pending_releases
+        .get_pending_release(&pending_id)
+        .await
+        .expect("load pending release")
+        .expect("pending release exists");
+    assert_eq!(waiting.status, PendingReleaseStatus::Waiting);
     assert_eq!(
-        pending_releases
-            .get_pending_release(&pending_id)
-            .await
-            .expect("load pending release")
-            .expect("pending release exists")
-            .status,
-        PendingReleaseStatus::Waiting
+        waiting.last_decision_code.as_deref(),
+        Some(
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadClientUnavailable
+                .as_str()
+        )
+    );
+    assert_eq!(
+        waiting.delay_until,
+        (start + chrono::Duration::minutes(15)).to_rfc3339(),
+        "the refused row waits out the shortest backoff before it is retried"
     );
     assert!(download_submissions.store.lock().await.is_empty());
     let attempts = release_attempts.attempts.lock().await.clone();
@@ -10933,6 +10944,9 @@ async fn expired_pending_release_submit_unavailable_stays_waiting_and_retries() 
     assert!(failed.is_empty());
 
     download_client.set_submit_error(None).await;
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(start + chrono::Duration::minutes(16)));
     let grabbed = app
         .process_expired_pending_releases()
         .await
@@ -10955,6 +10969,432 @@ async fn expired_pending_release_submit_unavailable_stays_waiting_and_retries() 
             .await
             .iter()
             .any(|submission| submission.source_title.as_deref() == Some(release_title))
+    );
+}
+
+#[tokio::test]
+async fn expired_pending_release_client_backoff_grows_with_age_and_is_capped() {
+    let release_title = "Backoff.Expired.Movie.2024.1080p.WEB-DL-GRP";
+    let download_client = Arc::new(StubDownloadClient::default());
+    download_client
+        .set_submit_error(Some(StubSubmitError::SubmitUnavailable(
+            "download client unavailable".to_string(),
+        )))
+        .await;
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user) = bootstrap_with_acquisition_tracking(
+        download_client.clone(),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        pending_releases.clone(),
+        wanted_items.clone(),
+    );
+    let (title, wanted_id) = seed_movie_wanted_for_acquisition(
+        &app,
+        &user,
+        &wanted_items,
+        "Backoff Expired Movie",
+        2024,
+    )
+    .await;
+    let start = Utc::now();
+    let mut pending = pending_movie_release(
+        &wanted_id,
+        &title,
+        release_title,
+        PendingReleaseStatus::Waiting,
+    );
+    pending.added_at = start.to_rfc3339();
+    pending.delay_until = start.to_rfc3339();
+    let pending_id = pending.id.clone();
+    pending_releases
+        .insert_pending_release(&pending)
+        .await
+        .expect("seed pending release");
+    let submits = || async { download_client.submitted_release_titles.lock().await.len() };
+    let delay_until = || async {
+        pending_releases
+            .get_pending_release(&pending_id)
+            .await
+            .expect("load pending release")
+            .expect("pending release exists")
+            .delay_until
+    };
+
+    // First refusal: the row is 40 minutes old, so it waits 40 minutes.
+    let first_try = start + chrono::Duration::minutes(40);
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(first_try));
+    assert_eq!(app.process_expired_pending_releases().await.unwrap(), 0);
+    assert_eq!(submits().await, 1);
+    let first_retry = first_try + chrono::Duration::minutes(40);
+    assert_eq!(delay_until().await, first_retry.to_rfc3339());
+
+    // Inside the backoff nothing is listed, so nothing is submitted.
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(first_retry - chrono::Duration::minutes(1)));
+    assert_eq!(app.process_expired_pending_releases().await.unwrap(), 0);
+    assert_eq!(submits().await, 1, "no retry inside the backoff");
+
+    // Refused again after 80 minutes: the wait doubles.
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(first_retry));
+    assert_eq!(app.process_expired_pending_releases().await.unwrap(), 0);
+    assert_eq!(submits().await, 2);
+    assert_eq!(
+        delay_until().await,
+        (first_retry + chrono::Duration::minutes(80)).to_rfc3339()
+    );
+
+    // Much later the wait stops growing at six hours.
+    let late_try = start + chrono::Duration::hours(30);
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(late_try));
+    assert_eq!(app.process_expired_pending_releases().await.unwrap(), 0);
+    assert_eq!(submits().await, 3);
+    assert_eq!(
+        delay_until().await,
+        (late_try + chrono::Duration::hours(6)).to_rfc3339()
+    );
+}
+
+#[tokio::test]
+async fn expired_pending_release_with_a_gone_source_expires_and_tries_the_next_row() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    download_client
+        .set_submit_errors([StubSubmitError::SourceGone("HTTP 404: gone".to_string())])
+        .await;
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user) = bootstrap_with_acquisition_tracking(
+        download_client.clone(),
+        download_submissions.clone(),
+        pending_releases.clone(),
+        wanted_items.clone(),
+    );
+    let (title, wanted_id) =
+        seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Expired Gone Movie", 2024)
+            .await;
+    let better = pending_movie_release(
+        &wanted_id,
+        &title,
+        "Expired.Gone.Movie.2024.1080p.WEB-DL-GRP",
+        PendingReleaseStatus::Waiting,
+    );
+    let worse = pending_movie_release(
+        &wanted_id,
+        &title,
+        "Expired.Gone.Movie.2024.720p.WEB-DL-GRP",
+        PendingReleaseStatus::Waiting,
+    );
+    for release in [&better, &worse] {
+        pending_releases
+            .insert_pending_release(release)
+            .await
+            .expect("seed pending release");
+    }
+
+    assert_eq!(app.process_expired_pending_releases().await.unwrap(), 1);
+
+    let gone = pending_releases
+        .get_pending_release(&better.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(gone.status, PendingReleaseStatus::Expired);
+    assert_eq!(
+        gone.last_decision_code.as_deref(),
+        Some(
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadSourceGone.as_str()
+        )
+    );
+    assert_eq!(
+        pending_releases
+            .get_pending_release(&worse.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .status,
+        PendingReleaseStatus::Grabbed,
+        "the next row is tried in the same pass"
+    );
+    assert!(
+        title_blocklist_entries(&app, &title.id).await.is_empty(),
+        "a gone source is never blocklisted"
+    );
+}
+
+/// Counts artifact fetches. Each resolves to a magnet, so the submission goes
+/// on to the download client.
+struct CountingArtifactResolver(std::sync::atomic::AtomicUsize);
+
+impl CountingArtifactResolver {
+    fn fetches(&self) -> usize {
+        self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::IndexerArtifactResolver for CountingArtifactResolver {
+    async fn resolve_artifact(
+        &self,
+        _request: &crate::IndexerArtifactResolutionRequest,
+    ) -> AppResult<crate::PreparedIndexerArtifact> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(crate::PreparedIndexerArtifact::Resolved(
+            crate::ResolvedDownloadArtifact::Magnet {
+                uri: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567".into(),
+                info_hash_hint: None,
+            },
+        ))
+    }
+}
+
+struct RssBackoffFixture {
+    app: AppUseCase,
+    title: Title,
+    download_client: Arc<StubDownloadClient>,
+    pending_releases: Arc<TrackingPendingReleaseRepo>,
+    resolver: Arc<CountingArtifactResolver>,
+    start: DateTime<Utc>,
+}
+
+impl RssBackoffFixture {
+    async fn new(release_title: &str, title_name: &str) -> Self {
+        let download_client = Arc::new(StubDownloadClient::default());
+        download_client
+            .set_submit_error(Some(StubSubmitError::SubmitUnavailable(
+                "download client unavailable".to_string(),
+            )))
+            .await;
+        let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+        let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+        let (app, user, _) = bootstrap_with_acquisition_tracking_and_indexer_and_release_attempts(
+            download_client.clone(),
+            Arc::new(TrackingDownloadSubmissionRepo::default()),
+            pending_releases.clone(),
+            wanted_items.clone(),
+            Arc::new(FixedReleaseIndexerClient::new(release_title)),
+        );
+        let resolver = Arc::new(CountingArtifactResolver(
+            std::sync::atomic::AtomicUsize::new(0),
+        ));
+        let app = app.with_test_overrides(|services| {
+            services.with_indexer_artifact_resolver(Some(resolver.clone()))
+        });
+        let start = Utc::now();
+        app.runtime.environment.set_fixed_now_for_tests(Some(start));
+        let title = add_rss_target_movie(&app, &user, &wanted_items, title_name).await;
+        Self {
+            app,
+            title,
+            download_client,
+            pending_releases,
+            resolver,
+            start,
+        }
+    }
+
+    fn at(&self, offset: chrono::Duration) -> DateTime<Utc> {
+        let now = self.start + offset;
+        self.app
+            .runtime
+            .environment
+            .set_fixed_now_for_tests(Some(now));
+        now
+    }
+
+    async fn submits(&self) -> usize {
+        self.download_client
+            .submitted_release_titles
+            .lock()
+            .await
+            .len()
+    }
+
+    async fn only_row(&self) -> PendingRelease {
+        let rows = self.pending_releases.store.lock().await.clone();
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        rows.into_iter().next().unwrap()
+    }
+
+    async fn has_expired_rows(&self, now: DateTime<Utc>) -> bool {
+        self.pending_releases
+            .has_expired_pending_releases(&now.to_rfc3339())
+            .await
+            .unwrap()
+    }
+}
+
+#[tokio::test]
+async fn rss_client_refusal_backs_off_before_fetching_the_artifact_again() {
+    let fixture = RssBackoffFixture::new(
+        "Rss.Backoff.Movie.2024.1080p.WEB-DL-GRP",
+        "Rss Backoff Movie",
+    )
+    .await;
+    let unavailable =
+        crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadClientUnavailable
+            .as_str();
+
+    fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(fixture.resolver.fetches(), 1);
+    assert_eq!(fixture.submits().await, 1);
+    let parked = fixture.only_row().await;
+    assert_eq!(parked.status, PendingReleaseStatus::Waiting);
+    assert_eq!(parked.last_decision_code.as_deref(), Some(unavailable));
+    let first_retry = fixture.start + chrono::Duration::minutes(15);
+    assert_eq!(parked.delay_until, first_retry.to_rfc3339());
+    assert!(
+        !fixture.has_expired_rows(fixture.start).await,
+        "the tick pre-flight has no work while the backoff runs"
+    );
+
+    // Cycles inside the backoff replay the row without submitting it, and
+    // keep its retry time.
+    for minutes in [1, 7, 14] {
+        let now = fixture.at(chrono::Duration::minutes(minutes));
+        fixture.app.run_scheduled_rss_sync().await.unwrap();
+        assert_eq!(fixture.resolver.fetches(), 1, "at {minutes} minutes");
+        assert_eq!(fixture.submits().await, 1, "at {minutes} minutes");
+        let row = fixture.only_row().await;
+        assert_eq!(row.status, PendingReleaseStatus::Waiting);
+        assert_eq!(row.last_decision_code.as_deref(), Some(unavailable));
+        assert_eq!(row.delay_until, first_retry.to_rfc3339());
+        assert!(!fixture.has_expired_rows(now).await);
+    }
+
+    // Once due it is tried exactly once more; refused again, it waits for as
+    // long as it has been known.
+    let now = fixture.at(chrono::Duration::minutes(16));
+    assert!(fixture.has_expired_rows(now).await);
+    fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(fixture.resolver.fetches(), 2);
+    assert_eq!(fixture.submits().await, 2);
+    let row = fixture.only_row().await;
+    assert_eq!(row.added_at, fixture.start.to_rfc3339());
+    assert_eq!(
+        row.delay_until,
+        (now + chrono::Duration::minutes(16)).to_rfc3339()
+    );
+    assert!(!fixture.has_expired_rows(now).await);
+
+    // A day later the wait stops growing at six hours.
+    let now = fixture.at(chrono::Duration::hours(24));
+    fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(fixture.resolver.fetches(), 3);
+    assert_eq!(fixture.submits().await, 3);
+    assert_eq!(
+        fixture.only_row().await.delay_until,
+        (now + chrono::Duration::hours(6)).to_rfc3339()
+    );
+}
+
+#[tokio::test]
+async fn rss_client_refusal_grabs_normally_once_the_client_returns() {
+    let release_title = "Rss.Backoff.Return.Movie.2024.1080p.WEB-DL-GRP";
+    let fixture = RssBackoffFixture::new(release_title, "Rss Backoff Return Movie").await;
+
+    fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(fixture.submits().await, 1);
+
+    fixture.download_client.set_submit_error(None).await;
+    fixture.at(chrono::Duration::minutes(5));
+    fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(
+        fixture.submits().await,
+        1,
+        "a returned client is not asked before the backoff ends"
+    );
+
+    fixture.at(chrono::Duration::minutes(16));
+    let report = fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(report.releases_grabbed, 1, "{report:?}");
+    assert_eq!(fixture.resolver.fetches(), 2);
+    assert_eq!(
+        fixture.only_row().await.status,
+        PendingReleaseStatus::Grabbed
+    );
+    assert_eq!(
+        fixture
+            .download_client
+            .submitted_release_titles
+            .lock()
+            .await
+            .last()
+            .map(String::as_str),
+        Some(release_title)
+    );
+    assert!(
+        title_blocklist_entries(&fixture.app, &fixture.title.id)
+            .await
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn rss_gone_source_expires_its_pending_row_and_tries_the_next_release() {
+    let pending_title = "Rss.Gone.Movie.2024.1080p.WEB-DL-GRP";
+    let feed_title = "Rss.Gone.Movie.2024.720p.WEB-DL-GRP";
+    let download_client = Arc::new(StubDownloadClient::default());
+    download_client
+        .set_submit_errors([StubSubmitError::SourceGone("HTTP 404: gone".to_string())])
+        .await;
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user, _) = bootstrap_with_acquisition_tracking_and_indexer_and_release_attempts(
+        download_client.clone(),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        pending_releases.clone(),
+        wanted_items.clone(),
+        Arc::new(FixedReleaseIndexerClient::new(feed_title)),
+    );
+    let (title, wanted_id) =
+        seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Rss Gone Movie", 2024).await;
+    let mut pending = pending_movie_release(
+        &wanted_id,
+        &title,
+        pending_title,
+        PendingReleaseStatus::Waiting,
+    );
+    pending.indexer_source = Some("nzbgeek".to_string());
+    pending_releases
+        .insert_pending_release(&pending)
+        .await
+        .expect("seed pending release");
+
+    let report = app.run_scheduled_rss_sync().await.expect("run RSS sync");
+
+    assert_eq!(
+        download_client
+            .submitted_release_titles
+            .lock()
+            .await
+            .clone(),
+        vec![pending_title.to_string(), feed_title.to_string()],
+        "the gone release is tried first, then the next one in the same pass"
+    );
+    assert_eq!(report.releases_grabbed, 1, "{report:?}");
+    let gone = pending_releases
+        .get_pending_release(&pending.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(gone.status, PendingReleaseStatus::Expired);
+    assert_eq!(
+        gone.last_decision_code.as_deref(),
+        Some(
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadSourceGone.as_str()
+        )
+    );
+    assert!(
+        title_blocklist_entries(&app, &title.id).await.is_empty(),
+        "a gone source is never blocklisted"
     );
 }
 

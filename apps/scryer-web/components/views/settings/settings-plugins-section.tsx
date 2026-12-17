@@ -376,24 +376,19 @@ function PluginTable({
   emptyMessage: string;
 }) {
   const t = useTranslate();
-  const nameColumnClass =
-    showActions === "installed"
-      ? "min-w-[360px] w-[34%]"
-      : "min-w-[420px] w-[42%]";
-  const typeColumnClass = "min-w-[150px] text-center";
-  const versionColumnClass = "min-w-[150px] text-center";
-  const sizeColumnClass = "w-28 min-w-[112px] text-center";
-  const statusColumnClass =
-    showActions === "installed"
-      ? "min-w-[180px] text-center"
-      : "min-w-[200px] text-center";
-  const enabledColumnClass = "w-24 min-w-[96px] text-center";
+  // Type and size fold into the name cell when the panel is too narrow for
+  // every column, so the table fits the panel instead of running off it.
+  const nameColumnClass = "min-w-[220px] w-[38%]";
+  const wideOnlyClass = "hidden @[58rem]/plugin-table:table-cell";
+  const typeColumnClass = cn("min-w-[110px] text-center", wideOnlyClass);
+  const versionColumnClass = "min-w-[110px] text-center";
+  const sizeColumnClass = cn("w-24 min-w-[88px] text-center", wideOnlyClass);
+  const statusColumnClass = "min-w-[120px] text-center";
+  const enabledColumnClass = "w-20 min-w-[72px] text-center";
   const actionsColumnClass =
     showActions === "installed"
-      ? "w-40 min-w-[160px] text-center"
-      : "w-28 min-w-[112px] text-center";
-  const tableMinWidthClass =
-    showActions === "installed" ? "min-w-[1220px]" : "min-w-[1140px]";
+      ? "w-32 min-w-[120px] text-center"
+      : "w-28 min-w-[104px] text-center";
 
   if (plugins.length === 0) {
     return (
@@ -414,7 +409,7 @@ function PluginTable({
       overflow="auto"
       layout="auto"
       density="dense"
-      className={tableMinWidthClass}
+      wrapperClassName="@container/plugin-table"
     >
       <TableHeader>
         <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
@@ -518,6 +513,13 @@ function PluginTable({
                       className={`whitespace-normal break-words text-xs ${PLUGIN_MUTED_TEXT_CLASS}`}
                     >
                       {plugin.description}
+                    </div>
+                    <div
+                      className={`mt-1 text-xs @[58rem]/plugin-table:hidden ${PLUGIN_MUTED_TEXT_CLASS}`}
+                    >
+                      {[categoryLabel(plugin.pluginType, t), bytesLabel]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </div>
                     {plugin.isInstalled && (
                       <PluginSettingsPanel

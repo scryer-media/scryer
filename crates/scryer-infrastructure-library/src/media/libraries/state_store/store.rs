@@ -3382,6 +3382,29 @@ impl PendingReleaseRepository for PendingReleaseStore {
         Ok(())
     }
 
+    async fn defer_waiting_pending_release(
+        &self,
+        id: &str,
+        delay_until: &str,
+        decision_code: &str,
+    ) -> AppResult<()> {
+        execute_datastore_write(
+            &self.datastore,
+            "defer_waiting_pending_release",
+            "UPDATE pending_releases
+                SET delay_until = {}, last_decision_code = {}
+              WHERE id = {}
+                AND status = 'waiting'",
+            vec![
+                self.datastore.timestamp_text_arg(delay_until)?,
+                SqlArg::Text(decision_code.to_string()),
+                SqlArg::Text(id.to_string()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn list_standby_pending_releases_for_wanted_item(
         &self,
         wanted_item_id: &str,

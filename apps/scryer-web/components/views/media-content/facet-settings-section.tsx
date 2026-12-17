@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
+import { PageHeader } from "@/components/common/page-header";
 import { Link, useNavigate } from "react-router";
 import {
-  ChevronRight,
   FileType,
   Library,
   Route,
@@ -113,53 +113,29 @@ export function FacetSettingsSection({
   const showSubnav = availableSections.length > 1;
   const pageContent = (
     <div className="@container/facet-page min-w-0">
-      <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
-        <span>{facetLabel}</span>
-        <ChevronRight className="h-3.5 w-3.5" />
-        <span>{t("nav.settings")}</span>
-        <ChevronRight className="h-3.5 w-3.5" />
-        <span
-          className={cn(
-            "font-semibold",
-            trailingCrumb
-              ? "text-[var(--scry-muted)]"
-              : "text-[var(--scry-accent-text)]",
-          )}
-        >
-          {sectionLabel}
-        </span>
-        {trailingCrumb ? (
-          <>
-            <ChevronRight className="h-3.5 w-3.5" />
-            <span className="font-semibold text-[var(--scry-accent-text)]">
-              {trailingCrumb}
-            </span>
-          </>
-        ) : null}
-      </div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-4">
-          <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
-            <Icon className="h-[23px] w-[23px]" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-[25px] font-bold leading-none tracking-normal text-[var(--scry-ink2)]">
-              {sectionLabel}
-            </h1>
-          </div>
-        </div>
-        {headerStatus || showSecondaryNav ? (
-          <div className="ml-auto flex shrink-0 items-center gap-2.5">
-            {headerStatus}
-            {showSecondaryNav ? (
-              <div
-                id={LIBRARY_HEADER_ACTIONS_SLOT_ID}
-                className="flex items-center gap-2.5"
-              />
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      <PageHeader
+        trail={[
+          facetLabel,
+          t("nav.settings"),
+          ...(trailingCrumb ? [sectionLabel] : []),
+        ]}
+        crumb={trailingCrumb || undefined}
+        icon={Icon}
+        title={sectionLabel}
+        actions={
+          headerStatus || showSecondaryNav ? (
+            <>
+              {headerStatus}
+              {showSecondaryNav ? (
+                <div
+                  id={LIBRARY_HEADER_ACTIONS_SLOT_ID}
+                  className="flex items-center gap-2.5"
+                />
+              ) : null}
+            </>
+          ) : undefined
+        }
+      />
       {children}
     </div>
   );

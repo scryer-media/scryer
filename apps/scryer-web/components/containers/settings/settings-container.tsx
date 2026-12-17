@@ -1,4 +1,5 @@
 import { LifecycleRulesIcon } from "@/components/common/lifecycle-rules-icon";
+import { PageHeader } from "@/components/common/page-header";
 import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
 
 import {
@@ -18,7 +19,6 @@ import {
   Bell,
   Captions,
   Repeat2,
-  ChevronRight,
   Database,
   Download,
   FolderCog,
@@ -668,100 +668,80 @@ export const SettingsContainer = memo(function SettingsContainer({
         >
           <div className="contents">
             <div className={showReferenceRail ? "min-w-0" : "contents"}>
-              <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
-                <span>{breadcrumbRootLabel}</span>
-                <ChevronRight className="h-3.5 w-3.5" />
-                {posterOverlayTab ? (
+              <PageHeader
+                trail={[
+                  breadcrumbRootLabel,
+                  ...(posterOverlayTab ? [settingsSectionLabel] : []),
+                ]}
+                icon={PageIcon}
+                title={pageLabel}
+                badges={
                   <>
-                    <span>{settingsSectionLabel}</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </>
-                ) : null}
-                <span className="font-semibold text-[var(--scry-accent-text)]">
-                  {pageLabel}
-                </span>
-              </div>
-              <div
-                className={cn(
-                  "mb-6 flex gap-3",
-                  // The plugins button is small enough to share the title's row
-                  // on any screen; other header actions stack below it on phones.
-                  showReferenceRail
-                    ? "flex-row items-center justify-between"
-                    : "flex-col sm:flex-row sm:items-center sm:justify-between",
-                )}
-              >
-                <div className="flex min-w-0 items-center gap-4">
-                  <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
-                    <PageIcon className="h-[23px] w-[23px]" />
-                  </div>
-                  <div className="min-w-0">
-                    <h1 className="flex flex-wrap items-center gap-2.5 text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
-                      {pageLabel}
-                      {isRulesSection &&
-                      BETA_RULES_SECTIONS.has(
-                        rulesSectionFromPath(pathname),
-                      ) ? (
-                        <Badge
-                          id="settings-rules-beta"
-                          tone="warning"
-                          className="text-[11px]"
-                        >
-                          {t("settings.pluginBeta")}
-                        </Badge>
-                      ) : null}
-                      {settingsSection === "transcoding" ? (
-                        <Badge
-                          id="settings-transcoding-beta"
-                          tone="warning"
-                          className="text-[11px]"
-                        >
-                          {t("settings.pluginBeta")}
-                        </Badge>
-                      ) : null}
-                    </h1>
-                    {!usesAutomationHeader &&
-                    !usesIntegrationsHeader &&
-                    !usesSystemHeader &&
-                    settingsSection !== "profile" &&
-                    settingsSection !== "general" &&
-                    settingsSection !== "acquisition" &&
-                    settingsSection !== "qualityProfiles" &&
-                    settingsSection !== "delayProfiles" &&
-                    settingsSection !== "titleTags" &&
-                    settingsSection !== "plugins" &&
-                    settingsSection !== "scripts" ? (
-                      <p className="mt-1 max-w-[640px] text-[13.5px] text-[var(--scry-muted)]">
-                        {t("settings.sectionTitle", {
-                          section: settingsSectionLabel,
-                        })}
-                      </p>
+                    {isRulesSection &&
+                    BETA_RULES_SECTIONS.has(rulesSectionFromPath(pathname)) ? (
+                      <Badge
+                        id="settings-rules-beta"
+                        tone="warning"
+                        className="text-[11px]"
+                      >
+                        {t("settings.pluginBeta")}
+                      </Badge>
                     ) : null}
-                  </div>
-                </div>
-                {showReferenceRail ? (
-                  <GutterPanelButton
-                    panelId={SETTINGS_PLUGINS_PANEL_ID}
-                    label={t("settings.plugins")}
-                    icon={<Puzzle className="h-4 w-4" />}
-                    open={referencePanel.open}
-                    onOpenChange={setReferencePanelOpen}
-                  />
-                ) : settingsSection === "plugins" ? (
-                  <div
-                    id={SETTINGS_HEADER_ACTIONS_SLOT_ID}
-                    className="flex min-h-10 shrink-0 flex-wrap items-center justify-end gap-2 sm:min-w-[29rem]"
-                  />
-                ) : showPluginsShortcut ? (
-                  <Button
-                    asChild
-                    variant="primary"
-                    className="h-10 shrink-0 rounded-[10px] px-3 text-[13px]"
-                  >
-                    <Link to="/settings/plugins">{t("settings.plugins")}</Link>
-                  </Button>
-                ) : null}
-              </div>
+                    {settingsSection === "transcoding" ? (
+                      <Badge
+                        id="settings-transcoding-beta"
+                        tone="warning"
+                        className="text-[11px]"
+                      >
+                        {t("settings.pluginBeta")}
+                      </Badge>
+                    ) : null}
+                  </>
+                }
+                description={
+                  !usesAutomationHeader &&
+                  !usesIntegrationsHeader &&
+                  !usesSystemHeader &&
+                  settingsSection !== "profile" &&
+                  settingsSection !== "general" &&
+                  settingsSection !== "acquisition" &&
+                  settingsSection !== "qualityProfiles" &&
+                  settingsSection !== "delayProfiles" &&
+                  settingsSection !== "titleTags" &&
+                  settingsSection !== "plugins" &&
+                  settingsSection !== "scripts"
+                    ? t("settings.sectionTitle", {
+                        section: settingsSectionLabel,
+                      })
+                    : undefined
+                }
+                actions={
+                  showReferenceRail ? (
+                    <GutterPanelButton
+                      panelId={SETTINGS_PLUGINS_PANEL_ID}
+                      label={t("settings.plugins")}
+                      icon={<Puzzle className="h-4 w-4" />}
+                      open={referencePanel.open}
+                      onOpenChange={setReferencePanelOpen}
+                    />
+                  ) : settingsSection === "plugins" ? (
+                    <div
+                      id={SETTINGS_HEADER_ACTIONS_SLOT_ID}
+                      className="flex min-h-10 shrink-0 flex-wrap items-center justify-end gap-2 sm:min-w-[29rem]"
+                    />
+                  ) : showPluginsShortcut ? (
+                    <Button
+                      asChild
+                      variant="primary"
+                      className="h-10 shrink-0 rounded-[10px] px-3 text-[13px]"
+                    >
+                      <Link to="/settings/plugins">
+                        {t("settings.plugins")}
+                      </Link>
+                    </Button>
+                  ) : null
+                }
+              />
               {settingsSection === "indexers" ? (
                 <IndexerSettingsTabs activeTab={indexerSettingsTab} t={t} />
               ) : null}
