@@ -1545,12 +1545,39 @@ html[data-style="GLASS"]
     border-color: transparent;
     border-radius: 20px;
   }
+
+  /* The menu floats beside the page rather than pushing it: the form keeps
+     the centre of the page while there is room for a matching gutter on the
+     right, and gives that gutter up first as the page narrows. */
+  html[data-style="GLASS"] [data-slot="facet-settings-subnav"] + div {
+    padding-right: clamp(0px, calc(100cqw - 1168px), 248px);
+  }
 }
 
-/* The facet settings save bar floats as a pane under the page too. */
+/* The facet settings save bar floats as a pane across the bottom of the
+   form only, lined up with the form's edges. */
 html[data-style="GLASS"] [data-slot="facet-footer"] > div {
-  margin: 0 12px 12px;
+  padding: 0 16px 12px;
   border-color: transparent;
+  background: transparent;
+}
+
+@media (min-width: 640px) {
+  html[data-style="GLASS"] [data-slot="facet-footer"] > div {
+    padding-inline: 24px;
+  }
+}
+
+@media (min-width: 768px) {
+  html[data-style="GLASS"] [data-slot="facet-footer"] > div {
+    padding-inline: 30px;
+  }
+}
+
+html[data-style="GLASS"] [data-slot="facet-footer"] > div > div {
+  max-width: 860px;
+  padding-inline: 14px;
+  padding-bottom: 0.875rem;
   border-radius: 16px;
   background: var(--glass-tint-strong);
   -webkit-backdrop-filter: var(--glass-blur);
