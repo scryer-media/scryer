@@ -1,6 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { FileText, Folder, Save } from "lucide-react";
+import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { Translate } from "@/components/root/types";
 import { Button } from "@/components/ui/button";
@@ -753,6 +754,10 @@ function RenameTokenReferenceList({
   onFolderTokenClick: (token: string) => void;
   t: Translate;
 }) {
+  const applicabilityIcons: Record<TokenApplicability, typeof Folder> = {
+    files: FileText,
+    folders: Folder,
+  };
   const applicabilityLabels: Record<TokenApplicability, string> = {
     files: t("settings.renameReferenceFiles"),
     folders: t("settings.renameReferenceFolders"),
@@ -785,16 +790,24 @@ function RenameTokenReferenceList({
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-              {item.appliesTo.map((scope) => (
-                <button
-                  key={`${item.token}-${scope}`}
-                  type="button"
-                  className="rounded-full border border-border bg-background/70 px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground transition-colors hover:border-[var(--scry-accent)] hover:bg-accent hover:text-foreground"
-                  onClick={() => applicabilityActions[scope](item.token)}
-                >
-                  {applicabilityLabels[scope]}
-                </button>
-              ))}
+              {item.appliesTo.map((scope) => {
+                const Icon = applicabilityIcons[scope];
+                return (
+                  <ActionTooltip
+                    key={`${item.token}-${scope}`}
+                    content={applicabilityLabels[scope]}
+                  >
+                    <button
+                      type="button"
+                      aria-label={applicabilityLabels[scope]}
+                      className="inline-flex size-7 items-center justify-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors hover:border-[var(--scry-accent)] hover:bg-accent hover:text-foreground"
+                      onClick={() => applicabilityActions[scope](item.token)}
+                    >
+                      <Icon className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </ActionTooltip>
+                );
+              })}
             </div>
           </div>
         ))}
