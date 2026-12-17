@@ -213,7 +213,10 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
         </div>
 
         <div className={AUDIT_PANEL_BODY_CLASS}>
-          <div className="overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-bg)]">
+          <div
+            data-slot="glass-pane"
+            className="overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-bg)]"
+          >
             <Table overflow="clip" layout="fixed" density="dense">
               <TableHeader>
                 <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
@@ -357,7 +360,7 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
                             className="bg-[var(--scry-card2)] p-3"
                           >
                             <pre
-                              className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-bg)] p-4 text-xs text-[var(--scry-ink2)]"
+                              className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-[10px] border border-[var(--scry-border3)] bg-well p-4 text-xs text-[var(--scry-ink2)]"
                               style={{ fontFamily: CODE_FONT }}
                             >
                               {payloadText(event.payloadJson)}

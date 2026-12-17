@@ -331,7 +331,7 @@ export function SettingsSecuritySection({
                     onChange={(event) =>
                       onAllowedHostsDraftChange(event.target.value)
                     }
-                    className="w-full rounded-md border border-[var(--scry-border)] bg-[var(--scry-bg)] p-3 font-mono text-sm disabled:opacity-50"
+                    className="w-full rounded-md border border-[var(--scry-border)] bg-well p-3 font-mono text-sm disabled:opacity-50"
                   />
                   <p className="text-xs text-[var(--scry-muted3)]">
                     {t("settings.securityLocalTrustAllowedHostsHelp")}

@@ -301,7 +301,7 @@ export function PublicUrlPanel() {
           setDraft(event.target.value);
           setSaved(false);
         }}
-        className="w-full rounded-md border border-[var(--scry-border)] bg-[var(--scry-bg)] p-3 font-mono text-sm disabled:opacity-50"
+        className="w-full rounded-md border border-[var(--scry-border)] bg-well p-3 font-mono text-sm disabled:opacity-50"
       />
       {settings && !editable ? (
         <p className="text-sm text-[var(--scry-muted)]">

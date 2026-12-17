@@ -18,7 +18,11 @@ import {
 } from "@/lib/utils/title-ratings";
 import { cn } from "@/lib/utils";
 
-export type TitleRatingsDisplayVariant = "default" | "hero";
+/**
+ * `hero` is the larger strip in a title's header, drawn on the theme's
+ * colours. `overlay` is the same strip over dark artwork, in every theme.
+ */
+export type TitleRatingsDisplayVariant = "default" | "hero" | "overlay";
 
 type TitleRatingsDisplayProps = {
   externalRatings?: TitleExternalRating[];
@@ -70,7 +74,7 @@ function RatingSourceLogo({
       aria-hidden="true"
       className={cn(
         "shrink-0 object-contain",
-        variant === "hero" ? "h-4 w-4" : "h-3.5 w-3.5",
+        variant === "default" ? "h-3.5 w-3.5" : "h-4 w-4",
       )}
       loading="lazy"
     />
@@ -90,9 +94,13 @@ function RatingPill({
 }) {
   const className = cn(
     "inline-flex items-center gap-1.5 rounded border",
-    variant === "hero"
-      ? "border-white/15 bg-black/35 px-2.5 py-1.5 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm"
-      : "border-border/70 bg-background/45 px-2 py-1 text-xs",
+    variant === "default"
+      ? "border-border/70 bg-background/45 px-2 py-1 text-xs"
+      : "px-2.5 py-1.5 text-sm backdrop-blur-sm",
+    variant === "hero" &&
+      "border-border/70 bg-background/55 dark:border-white/15 dark:bg-black/35 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+    variant === "overlay" &&
+      "border-white/15 bg-black/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
   );
 
   return (
@@ -118,7 +126,11 @@ function RatingValue({
     <span
       className={cn(
         "font-[family-name:var(--font-code)]",
-        variant === "hero" ? "text-white" : "text-card-foreground",
+        variant === "overlay"
+          ? "text-white"
+          : variant === "hero"
+            ? "text-card-foreground dark:text-white"
+            : "text-card-foreground",
       )}
     >
       {value}
@@ -330,7 +342,11 @@ function renderMetacriticPill(
               <span
                 aria-hidden="true"
                 className={
-                  variant === "hero" ? "text-white/55" : "text-muted-foreground"
+                  variant === "overlay"
+                    ? "text-white/55"
+                    : variant === "hero"
+                      ? "text-muted-foreground dark:text-white/55"
+                      : "text-muted-foreground"
                 }
               >
                 |

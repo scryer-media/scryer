@@ -726,7 +726,7 @@ export function LibraryScanToast({
         data-ui="library-scan-dismiss"
         onClick={onDismiss}
         className={cn(
-          "relative flex h-9 items-center justify-center gap-[7px] overflow-hidden rounded-[9px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:brightness-110",
+          "relative flex h-9 items-center justify-center gap-[7px] overflow-hidden rounded-[9px] border border-[var(--scry-border2)] bg-well text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:brightness-110",
           fullWidth ? "flex-1" : "w-28",
         )}
       >
@@ -768,7 +768,7 @@ export function LibraryScanToast({
             type="button"
             onClick={onRunInBackground}
             disabled={cancelPending}
-            className="flex h-9 flex-1 items-center justify-center gap-[7px] rounded-[9px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:brightness-110 disabled:opacity-60"
+            className="flex h-9 flex-1 items-center justify-center gap-[7px] rounded-[9px] border border-[var(--scry-border2)] bg-well text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:brightness-110 disabled:opacity-60"
           >
             <PictureInPicture2 className="h-3.5 w-3.5" aria-hidden="true" />
             {t("settings.libraryScanRunInBackground")}
@@ -869,7 +869,7 @@ export function LibraryScanToast({
           </div>
           <div className="min-w-0 flex-1">
             <div
-              className="truncate text-sm font-bold text-white"
+              className="truncate text-sm font-bold text-foreground"
               style={{ letterSpacing: "-0.01em" }}
             >
               {titleText}

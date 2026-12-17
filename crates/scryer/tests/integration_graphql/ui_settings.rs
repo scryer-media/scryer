@@ -58,7 +58,7 @@ async fn graphql_anonymous_ui_settings_round_trip_is_shared() {
         "#,
         json!({
             "input": {
-                "theme": "PRIDE",
+                "theme": "DARK",
                 "palette": "OCEAN",
                 "style": "SQUARE",
                 "dateTimeFormat": "ISO24H",

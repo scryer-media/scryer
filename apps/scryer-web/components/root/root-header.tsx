@@ -1391,13 +1391,13 @@ export const RootHeader = React.memo(function RootHeader({
             : null,
         )}
       >
-        <div className="flex w-full items-center gap-3 px-[15px] py-[11px] sm:gap-[18px] sm:px-[26px] sm:py-3.5 min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,660px)_minmax(0,1fr)]">
+        <div className="flex w-full items-center gap-3 px-[15px] py-[11px] sm:gap-[18px] sm:px-[26px] sm:py-3.5 min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,660px)_minmax(0,1fr)_max(0px,calc(var(--sidebar-width,0px)_-_18px))]">
           {mobileNavigation ? (
             <div className="shrink-0 min-[1024px]:hidden">
               {mobileNavigation}
             </div>
           ) : null}
-          <div className="relative flex min-w-0 flex-1 items-center gap-3 min-[1024px]:col-start-2 min-[1024px]:w-full min-[1024px]:-translate-x-[calc(var(--sidebar-width,0px)/2)]">
+          <div className="relative flex min-w-0 flex-1 items-center gap-3 min-[1024px]:col-start-2 min-[1024px]:w-full">
             <div ref={searchShellRef} className="relative w-full max-w-[660px]">
               {isMobile ? (
                 <button
@@ -1468,7 +1468,7 @@ export const RootHeader = React.memo(function RootHeader({
                       >
                         <TourSearchInvitation />
                         <div className="flex items-center gap-[13px] border-b border-[var(--scry-border)] px-[18px] py-4">
-                          <div className="relative flex h-12 min-w-0 flex-1 items-center gap-3 rounded-[14px] border-2 border-primary/70 bg-[var(--scry-bg)] px-4 shadow-none dark:shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.10)]">
+                          <div className="relative flex h-12 min-w-0 flex-1 items-center gap-3 rounded-[14px] border-2 border-primary/70 bg-well px-4 shadow-none dark:shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.10)]">
                             <Search className="h-[22px] w-[22px] shrink-0 text-primary" />
                             <input
                               type="text"
@@ -1819,7 +1819,7 @@ export const RootHeader = React.memo(function RootHeader({
             </div>
           </div>
           {user ? (
-            <div className="flex shrink-0 items-center gap-2 min-[1024px]:col-start-3 min-[1024px]:justify-self-end">
+            <div className="flex shrink-0 items-center gap-2 min-[1024px]:col-span-2 min-[1024px]:col-start-3 min-[1024px]:justify-self-end">
               <NotificationCenterButton />
               <Popover open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
                 <PopoverTrigger asChild>

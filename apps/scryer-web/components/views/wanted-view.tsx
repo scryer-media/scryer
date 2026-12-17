@@ -1625,7 +1625,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                         {formatDate(item.addedAt, dateTimeFormat)}
                       </p>
                       {expanded ? (
-                        <div className="mt-3 grid gap-2 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-bg)] p-3 text-xs">
+                        <div className="mt-3 grid gap-2 rounded-[10px] border border-[var(--scry-border3)] bg-well p-3 text-xs">
                           <div>
                             <span className="block text-muted-foreground">
                               {t(

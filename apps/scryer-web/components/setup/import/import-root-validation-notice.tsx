@@ -64,7 +64,7 @@ export function ImportRootValidationNotice({
                 name: root.name,
                 path: root.path,
               })}
-              className="inline-flex h-8 min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-bg)] px-2.5 text-xs text-[var(--scry-warning-text)]"
+              className="inline-flex h-8 min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-lg border border-[var(--scry-warning-border)] bg-well px-2.5 text-xs text-[var(--scry-warning-text)]"
             >
               <strong className="shrink-0">{root.name}</strong>
               <span

@@ -103,7 +103,7 @@ function underlineTabClassName(selected: boolean, large: boolean) {
       ? "h-12 rounded-t-[10px] px-4 py-3 text-[15.5px]"
       : "h-10 px-3.5 py-2.5 text-[13.5px]",
     selected
-      ? cn("text-white", large && "bg-[rgba(var(--scry-accent-rgb),0.14)]")
+      ? cn("text-foreground", large && "bg-[rgba(var(--scry-accent-rgb),0.14)]")
       : cn(
           "text-[var(--scry-muted)] hover:text-[var(--scry-ink2)]",
           large && "hover:bg-[var(--scry-hover)]",

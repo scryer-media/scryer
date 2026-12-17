@@ -1476,6 +1476,20 @@ html[data-style="GLASS"]
   background: var(--glass-tint-strong) !important;
 }
 
+/* A pinned column has cells scrolling under it, and a dashboard panel's edit
+   bar covers that panel's header. The surface colours are translucent here, so
+   these frost what lies beneath instead of letting it show through. */
+html[data-style="GLASS"]
+  :is(
+    [data-ui="settings-user-actions-head"],
+    [data-ui="settings-user-actions-cell"],
+    .scry-dashboard-grid .scry-dashboard-drag-bar
+  ) {
+  background: var(--glass-tint-strong) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
 /* Panels painted with a surface colour are translucent here, so they also
    blur what lies behind them; without the blur the wallpaper's edges would
    show through sharp. Poster tiles are covered by their art and skip it. */
@@ -1722,6 +1736,11 @@ html[data-style="GLASS"]
 
 /* Buttons are flat: the inset top highlight of other styles shows as a
    sliver inside a rounded tinted fill. The focus ring is kept. */
+/* Wells (chips, rows and inset boxes inside a pane) take the field fill. */
+html[data-style="GLASS"] {
+  --scry-well: var(--glass-field);
+}
+
 html[data-style="GLASS"] [data-slot="button"]:not(:focus-visible) {
   box-shadow: none !important;
 }

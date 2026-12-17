@@ -1356,7 +1356,7 @@ function SeriesOverviewViewImpl({
               <div
                 id="title-overview-backdrop"
                 data-backdrop-url={overviewBackdropUrl}
-                className="absolute -inset-1 scale-[1.03] bg-cover bg-no-repeat blur-[2px] brightness-[0.82] saturate-[0.9]"
+                className="absolute -inset-1 scale-[1.03] bg-cover bg-no-repeat blur-[2px] saturate-[0.9] dark:brightness-[0.82]"
                 style={{
                   backgroundImage: `url(${overviewBackdropUrl})`,
                   backgroundPosition: "center top",
@@ -1367,9 +1367,9 @@ function SeriesOverviewViewImpl({
                 style={{
                   background: `linear-gradient(to top, ${
                     fullBleedHero
-                      ? `color-mix(in srgb, ${overviewBackdropGround} 70%, transparent)`
+                      ? `color-mix(in srgb, ${overviewBackdropGround} var(--scry-hero-scrim-strong), transparent)`
                       : `${overviewBackdropGround} 0%, ${overviewBackdropGround} 5%, color-mix(in srgb, ${overviewBackdropGround} 82%, transparent)`
-                  }, color-mix(in srgb, ${overviewBackdropGround} 52%, transparent)), linear-gradient(135deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.012) 40%, transparent 100%)`,
+                  }, color-mix(in srgb, ${overviewBackdropGround} var(--scry-hero-scrim), transparent)), linear-gradient(135deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.012) 40%, transparent 100%)`,
                 }}
               />
               {fullBleedHero ? (

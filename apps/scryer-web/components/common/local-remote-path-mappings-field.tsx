@@ -318,12 +318,11 @@ export function LocalRemotePathMappingsField({
         <IconButton
           id={selectorId("path-mapping", fieldKey, "add")}
           label={t("label.add")}
-          tone="install"
-          className="h-10 w-10"
+          tone="accent"
           onClick={addRow}
           disabled={rows.length >= maxRows}
         >
-          <Plus className="h-5 w-5" />
+          <Plus className="h-4 w-4" />
         </IconButton>
 
         {helpText ? (

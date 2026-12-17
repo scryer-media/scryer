@@ -235,12 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn retired_ui_theme_inputs_normalize_to_dark() {
-        assert_eq!(
-            to_app_ui_theme(UiThemeValue::Pride),
-            scryer_application::UiTheme::Dark
-        );
-        assert!(from_ui_theme(to_app_ui_theme(UiThemeValue::Pride)) == UiThemeValue::Dark);
+    fn ui_theme_values_round_trip() {
         for theme in [
             UiThemeValue::Light,
             UiThemeValue::Dark,
@@ -440,7 +435,7 @@ fn from_ui_theme(theme: scryer_application::UiTheme) -> UiThemeValue {
 fn to_app_ui_theme(theme: UiThemeValue) -> scryer_application::UiTheme {
     match theme {
         UiThemeValue::Light => scryer_application::UiTheme::Light,
-        UiThemeValue::Dark | UiThemeValue::Pride => scryer_application::UiTheme::Dark,
+        UiThemeValue::Dark => scryer_application::UiTheme::Dark,
         UiThemeValue::System => scryer_application::UiTheme::System,
     }
 }

@@ -5392,8 +5392,7 @@ impl UiTheme {
     pub fn parse(value: &str) -> Option<Self> {
         match value.trim() {
             "light" => Some(Self::Light),
-            // Normalize the retired theme when reading existing preferences.
-            "dark" | "pride" => Some(Self::Dark),
+            "dark" => Some(Self::Dark),
             "system" => Some(Self::System),
             _ => None,
         }

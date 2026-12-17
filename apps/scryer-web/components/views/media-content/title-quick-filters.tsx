@@ -160,7 +160,7 @@ export function splitFilterSegmentClassName(
     "h-11 min-w-0 flex-1 justify-center rounded-none border-0 px-3",
     divider ? "border-l !border-l-[rgba(var(--scry-accent-rgb),0.35)]" : "",
     selected
-      ? "bg-[rgba(var(--scry-accent-rgb),0.38)] text-white [&>span:last-child]:hidden"
+      ? "bg-[rgba(var(--scry-accent-rgb),0.38)] text-foreground [&>span:last-child]:hidden"
       : "bg-[var(--scry-inset)] hover:bg-[var(--scry-surface2)]",
   ].join(" ");
 }

@@ -255,7 +255,7 @@ export function QualitySettingsPanel({
               {traits.map((traitKey) => (
                 <li
                   key={traitKey}
-                  className="rounded-[9px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] px-3 py-2 text-xs leading-relaxed text-[var(--scry-text2)]"
+                  className="rounded-[9px] border border-[var(--scry-border2)] bg-well px-3 py-2 text-xs leading-relaxed text-[var(--scry-text2)]"
                 >
                   {t(traitKey)}
                 </li>

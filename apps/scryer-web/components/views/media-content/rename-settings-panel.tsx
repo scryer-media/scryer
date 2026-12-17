@@ -994,7 +994,7 @@ function TemplateExample({
           </p>
         </div>
       ) : (
-        <div className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-bg)] px-3.5 py-2.5">
+        <div className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-well px-3.5 py-2.5">
           <p className="text-[13px] text-[var(--scry-faint)]">&mdash;</p>
         </div>
       )}
