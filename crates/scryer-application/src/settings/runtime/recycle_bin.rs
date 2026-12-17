@@ -13,6 +13,7 @@ impl AppUseCase {
         visible_library_ids: Option<&HashSet<String>>,
     ) -> AppResult<RecycleBinSettings> {
         let (enabled, path, retention_days) = self.recycle_bin_config_values().await;
+        let free_space = self.recycle_bin_free_space_clearing().await;
         let roots = self.all_library_root_folders().await?;
         let visible_roots = roots
             .iter()
@@ -48,6 +49,7 @@ impl AppUseCase {
             enabled,
             path,
             retention_days,
+            free_space,
             effective_paths,
             validation_error,
             relocation: None,
@@ -92,6 +94,27 @@ impl AppUseCase {
             .unwrap_or(7);
 
         (enabled, custom_path, retention_days)
+    }
+
+    /// The free-space clearing choice as stored. It is one value, so its
+    /// switch, unit and amount always come from the same save. A value that
+    /// cannot be read or understood, or an amount outside what its unit
+    /// allows, reads as off: nothing is purged early on a setting that could
+    /// not be understood.
+    pub(crate) async fn recycle_bin_free_space_clearing(&self) -> RecycleBinFreeSpaceClearing {
+        let stored = self
+            .read_setting_string_value_for_scope(
+                SETTINGS_SCOPE_MEDIA,
+                RECYCLE_BIN_FREE_SPACE_CLEARING_KEY,
+                None,
+            )
+            .await
+            .ok()
+            .flatten();
+        stored
+            .as_deref()
+            .and_then(RecycleBinFreeSpaceClearing::from_stored)
+            .unwrap_or_default()
     }
 }
 impl AppUseCase {
@@ -543,6 +566,18 @@ impl AppUseCase {
             ),
             None => None,
         };
+        if let Some(free_space) = input.free_space
+            && !(1..=free_space.unit.max_value()).contains(&free_space.value)
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE,
+                format!(
+                    "recycle bin free space threshold must be between 1 and {} {}",
+                    free_space.unit.max_value(),
+                    free_space.unit.as_str()
+                ),
+            ));
+        }
 
         let path = input.path.map(|path| {
             path.as_deref()
@@ -591,6 +626,15 @@ impl AppUseCase {
             )
             .await?;
             changed_keys.push(RECYCLE_BIN_RETENTION_DAYS_KEY.to_string());
+        }
+        if let Some(free_space) = input.free_space {
+            self.upsert_media_setting_json(
+                RECYCLE_BIN_FREE_SPACE_CLEARING_KEY,
+                &free_space.to_stored(),
+                updated_by.clone(),
+            )
+            .await?;
+            changed_keys.push(RECYCLE_BIN_FREE_SPACE_CLEARING_KEY.to_string());
         }
         if let Some(path) = path {
             // A JSON null reads back as unset, restoring the per-root default.

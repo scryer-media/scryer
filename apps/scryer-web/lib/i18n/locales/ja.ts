@@ -7039,6 +7039,8 @@ const ja: LocaleDictionary = {
     "品質プロファイルが見つかりませんでした。",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "不明な品質プロファイルです。",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "ごみ箱の空き容量のしきい値が範囲外です。",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "ごみ箱のパスが安全ではないか、管理対象のメディアと重なっています。",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10715,6 +10717,16 @@ const ja: LocaleDictionary = {
     "ごみ箱のファイルはこの日数が過ぎると完全に削除されます。",
   "settings.recycleBinRetentionDaysInvalid":
     "{{min}}～{{max}} の整数の日数を入力してください。",
+  "settings.recycleBinFreeSpaceEnabled":
+    "空き容量が少なくなったら最も古いファイルを削除する",
+  "settings.recycleBinFreeSpaceHelp":
+    "ごみ箱のディスクの空き容量がこの値を下回っている間、ごみ箱のファイルは古いものから順に、十分な空きが戻るまで完全に削除されます。アップグレードで置き換えられたファイルは、ライブラリに置き換え後のファイルが残っている場合にのみ削除されます。",
+  "settings.recycleBinFreeSpaceThreshold": "確保する空き容量",
+  "settings.recycleBinFreeSpaceUnit": "単位",
+  "settings.recycleBinFreeSpaceUnitPercent": "ディスクの %",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "1 から {{max}} までの整数を入力してください。",
   "settings.recycleBinEffectivePaths": "削除したファイルの現在の移動先:",
   "settings.recycleBinNoEffectivePaths":
     "ライブラリのルートはまだ設定されていません。",

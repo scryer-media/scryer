@@ -4114,6 +4114,8 @@ const ro: LocaleDictionary = {
     "Profilul de calitate nu a fost găsit.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "Profilul de calitate este necunoscut.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Pragul de spațiu liber al coșului de reciclare este în afara intervalului permis.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Calea coșului de reciclare nu este sigură sau se suprapune cu fișiere media administrate.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -11009,6 +11011,16 @@ const ro: LocaleDictionary = {
     "Fișierele reciclate sunt șterse definitiv după acest număr de zile.",
   "settings.recycleBinRetentionDaysInvalid":
     "Introduceți un număr întreg de zile între {{min}} și {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Șterge cele mai vechi fișiere când spațiul liber este pe terminate",
+  "settings.recycleBinFreeSpaceHelp":
+    "Cât timp discul coșului de reciclare are mai puțin spațiu liber decât această valoare, fișierele reciclate sunt șterse definitiv, începând cu cele mai vechi, până când există din nou suficient. Un fișier înlocuit de un upgrade este șters doar cât timp biblioteca mai are înlocuitorul lui.",
+  "settings.recycleBinFreeSpaceThreshold": "Păstrează liber",
+  "settings.recycleBinFreeSpaceUnit": "Unitate",
+  "settings.recycleBinFreeSpaceUnitPercent": "% din disc",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Introdu un număr întreg de la 1 la {{max}}.",
   "settings.recycleBinEffectivePaths": "Fișierele șterse ajung momentan în:",
   "settings.recycleBinNoEffectivePaths":
     "Încă nu este configurată nicio rădăcină de bibliotecă.",

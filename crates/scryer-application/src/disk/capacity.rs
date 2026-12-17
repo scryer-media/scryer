@@ -512,6 +512,33 @@ impl StorageCapacity {
         )
     }
 
+    /// `path`'s figures and what identifies its disk, from its own newest
+    /// current sample and the cache alone. `None` when that sample is
+    /// missing, stale or could not read the filesystem; an ancestor's figure
+    /// is never used, since it can be another disk's.
+    pub(crate) fn current_bin_space(
+        &self,
+        path: &str,
+    ) -> Option<crate::jobs::housekeeping::free_space::BinSpace> {
+        let now = self.inner.clock.now();
+        let StorageCapacityReading::Known {
+            available_bytes,
+            total_bytes,
+            ..
+        } = self.reading(path, now)
+        else {
+            return None;
+        };
+        Some(crate::jobs::housekeeping::free_space::BinSpace {
+            total_bytes: total_bytes as u64,
+            available_bytes: available_bytes as u64,
+            filesystem: self
+                .sample(&key_of(Path::new(path)))
+                .as_ref()
+                .and_then(Sample::group),
+        })
+    }
+
     /// Make `roots` the library roots the sampler keeps current. A root no
     /// longer listed becomes an ordinary cached path, dropped when the cache
     /// needs room.
@@ -732,12 +759,26 @@ pub async fn start_storage_capacity_sampler(
     let capacity = app.runtime.health.storage_capacity.clone();
     let services = app.runtime.jobs.service_tracker.clone();
     services.register(crate::ServiceKey::StorageCapacity);
+    let free_space_clearing = Arc::new(tokio::sync::Mutex::new(
+        crate::jobs::housekeeping::free_space::FreeSpaceClearState::default(),
+    ));
     loop {
         match app.storage_capacity_roots().await {
             Ok(roots) => {
                 capacity.set_roots(&roots);
                 capacity.sample_roots().await;
                 services.idle(crate::ServiceKey::StorageCapacity, None);
+                // The figures just taken are what clearing the recycle bin
+                // for free space decides on. It does nothing while that
+                // setting is off or every disk is above its threshold. It
+                // runs beside the sampler so a long purge never delays the
+                // next sample, and never beside itself.
+                if let Ok(mut state) = free_space_clearing.clone().try_lock_owned() {
+                    let app = app.clone();
+                    tokio::spawn(async move {
+                        app.clear_recycle_bins_for_free_space(&mut state).await;
+                    });
+                }
             }
             Err(error) => {
                 warn!(error = %error, "storage capacity sampler could not read library roots");

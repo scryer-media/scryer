@@ -153,6 +153,10 @@ pub const LIFECYCLE_GATE_DESTRUCTIVE_EFFECTS_KEY: &str = "lifecycle.gate.destruc
 pub const RECYCLE_BIN_ENABLED_KEY: &str = "recycle_bin.enabled";
 pub const RECYCLE_BIN_PATH_KEY: &str = "recycle_bin.path";
 pub const RECYCLE_BIN_RETENTION_DAYS_KEY: &str = "recycle_bin.retention_days";
+/// Whether, and below how much free space, the oldest recycled items are
+/// purged early. One JSON value, so the switch, unit and amount can never be
+/// read from two different saves.
+pub const RECYCLE_BIN_FREE_SPACE_CLEARING_KEY: &str = "recycle_bin.free_space_clearing";
 pub const VERIFICATION_DEPTH_KEY: &str = "verification.depth";
 /// Where the full-hash backfill job resumes (FR-047). Internal bookkeeping, not
 /// an operator-facing preference: it holds the media-file id the last run

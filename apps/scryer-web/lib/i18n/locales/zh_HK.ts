@@ -3558,6 +3558,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.SETTINGS_QUALITY_PROFILE_ID_REQUIRED": "質素設定檔 ID 為必填。",
   "error.reason.SETTINGS_QUALITY_PROFILE_NOT_FOUND": "找不到質素設定檔。",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN": "質素設定檔不明。",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "回收筒的可用空間門檻超出範圍。",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "垃圾桶路徑不安全，或與受管理的媒體重疊。",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -7207,6 +7209,15 @@ const zh_HK: LocaleDictionary = {
   "settings.recycleBinRetentionDaysHelp": "回收的檔案會在這麼多天後永久刪除。",
   "settings.recycleBinRetentionDaysInvalid":
     "請輸入 {{min}} 至 {{max}} 之間的整數天數。",
+  "settings.recycleBinFreeSpaceEnabled": "可用空間不足時清除最舊的檔案",
+  "settings.recycleBinFreeSpaceHelp":
+    "當回收筒所在磁碟的可用空間低於此數值時，回收筒內的檔案會由最舊的開始被永久刪除，直至空間再次足夠。被升級取代的檔案，只有在媒體庫仍保留其取代檔案時才會被刪除。",
+  "settings.recycleBinFreeSpaceThreshold": "保留的可用空間",
+  "settings.recycleBinFreeSpaceUnit": "單位",
+  "settings.recycleBinFreeSpaceUnitPercent": "磁碟的 %",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "請輸入 1 至 {{max}} 之間的整數。",
   "settings.recycleBinEffectivePaths": "刪除的檔案目前會移至：",
   "settings.recycleBinNoEffectivePaths": "尚未設定任何媒體庫根目錄。",
   "settings.recycleBinValidationError":

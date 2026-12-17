@@ -4100,6 +4100,8 @@ const pl: LocaleDictionary = {
     "Nie znaleziono profilu jakości.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "Profil jakości jest nieznany.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Próg wolnego miejsca kosza jest poza dozwolonym zakresem.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Ścieżka kosza jest niebezpieczna lub nakłada się na zarządzane media.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10918,6 +10920,16 @@ const pl: LocaleDictionary = {
     "Pliki w koszu są trwale usuwane po tej liczbie dni.",
   "settings.recycleBinRetentionDaysInvalid":
     "Wpisz całkowitą liczbę dni od {{min}} do {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Usuwaj najstarsze pliki, gdy kończy się wolne miejsce",
+  "settings.recycleBinFreeSpaceHelp":
+    "Dopóki dysk kosza ma mniej wolnego miejsca niż ta wartość, pliki w koszu są trwale usuwane, od najstarszych, aż znów będzie go wystarczająco dużo. Plik zastąpiony przez ulepszenie jest usuwany tylko wtedy, gdy biblioteka nadal zawiera jego zamiennik.",
+  "settings.recycleBinFreeSpaceThreshold": "Zachowaj tyle wolnego miejsca",
+  "settings.recycleBinFreeSpaceUnit": "Jednostka",
+  "settings.recycleBinFreeSpaceUnitPercent": "% dysku",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Wpisz liczbę całkowitą od 1 do {{max}}.",
   "settings.recycleBinEffectivePaths": "Usunięte pliki trafiają obecnie do:",
   "settings.recycleBinNoEffectivePaths":
     "Nie skonfigurowano jeszcze folderów głównych bibliotek.",

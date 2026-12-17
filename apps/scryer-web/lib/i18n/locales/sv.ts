@@ -4056,6 +4056,8 @@ const sv: LocaleDictionary = {
     "Kvalitetsprofilen hittades inte.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "Kvalitetsprofilen är okänd.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Papperskorgens gräns för ledigt utrymme ligger utanför tillåtet intervall.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Papperskorgens sökväg är osäker eller överlappar hanterade medier.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10845,6 +10847,16 @@ const sv: LocaleDictionary = {
     "Filer i papperskorgen raderas permanent efter så här många dagar.",
   "settings.recycleBinRetentionDaysInvalid":
     "Ange ett helt antal dagar från {{min}} till {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Rensa de äldsta filerna när det lediga utrymmet tar slut",
+  "settings.recycleBinFreeSpaceHelp":
+    "Så länge papperskorgens disk har mindre ledigt utrymme än detta raderas filer i papperskorgen permanent, de äldsta först, tills det åter finns tillräckligt. En fil som en uppgradering har ersatt raderas bara medan biblioteket fortfarande har ersättaren.",
+  "settings.recycleBinFreeSpaceThreshold": "Håll så mycket ledigt",
+  "settings.recycleBinFreeSpaceUnit": "Enhet",
+  "settings.recycleBinFreeSpaceUnitPercent": "% av disken",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Ange ett heltal från 1 till {{max}}.",
   "settings.recycleBinEffectivePaths":
     "Raderade filer hamnar för närvarande i:",
   "settings.recycleBinNoEffectivePaths":

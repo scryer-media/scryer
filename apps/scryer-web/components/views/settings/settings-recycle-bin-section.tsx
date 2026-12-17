@@ -19,6 +19,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { TableDisclosureButton } from "@/components/ui/table-disclosure-button";
 import {
   Table,
@@ -40,11 +47,15 @@ import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
+  RECYCLE_BIN_FREE_SPACE_MAX,
   RECYCLE_BIN_MAX_RETENTION_DAYS,
   RECYCLE_BIN_MIN_RETENTION_DAYS,
   groupRecycleBinItems,
+  parseRecycleBinFreeSpaceValue,
   parseRecycleBinRetentionDays,
   recycleBinLocationChanges,
+  type RecycleBinFreeSpaceClearing,
+  type RecycleBinFreeSpaceUnit,
   type RecycleBinRelocation,
   type RecycleBinSettingsChanges,
 } from "@/lib/utils/recycle-bin";
@@ -72,6 +83,7 @@ type Props = {
   enabled: boolean;
   path: string | null;
   retentionDays: number;
+  freeSpace: RecycleBinFreeSpaceClearing;
   effectivePaths: string[];
   validationError: string | null;
   relocation: RecycleBinRelocation | null;
@@ -303,6 +315,147 @@ function RecycleBinLocationForm({
   );
 }
 
+const FREE_SPACE_UNITS: readonly {
+  unit: RecycleBinFreeSpaceUnit;
+  labelKey: string;
+}[] = [
+  { unit: "PERCENT", labelKey: "settings.recycleBinFreeSpaceUnitPercent" },
+  { unit: "GIGABYTES", labelKey: "settings.recycleBinFreeSpaceUnitGigabytes" },
+];
+
+/**
+ * Purging the oldest recycled files early when the bin's disk runs low. The
+ * switch, unit and amount are saved together, and only by the Save button.
+ */
+function RecycleBinFreeSpaceForm({
+  freeSpace,
+  canManageConfig,
+  saving,
+  onSave,
+}: {
+  freeSpace: RecycleBinFreeSpaceClearing;
+  canManageConfig: boolean;
+  saving: boolean;
+  onSave: (changes: RecycleBinSettingsChanges) => void;
+}) {
+  const t = useTranslate();
+  const [enabledDraft, setEnabledDraft] = useState(freeSpace.enabled);
+  const [unitDraft, setUnitDraft] = useState(freeSpace.unit);
+  const [valueDraft, setValueDraft] = useState(String(freeSpace.value));
+  const parsedValue = parseRecycleBinFreeSpaceValue(valueDraft, unitDraft);
+  const dirty =
+    enabledDraft !== freeSpace.enabled ||
+    unitDraft !== freeSpace.unit ||
+    parsedValue !== freeSpace.value;
+  const disabled = !canManageConfig || saving;
+
+  return (
+    <form
+      id="settings-recycle-bin-free-space"
+      className="space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (parsedValue !== null && dirty) {
+          onSave({
+            freeSpace: {
+              enabled: enabledDraft,
+              unit: unitDraft,
+              value: parsedValue,
+            },
+          });
+        }
+      }}
+    >
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id="settings-recycle-bin-free-space-enabled"
+          checked={enabledDraft}
+          disabled={disabled}
+          onCheckedChange={(checked) => setEnabledDraft(checked === true)}
+        />
+        <div className="space-y-1">
+          <Label htmlFor="settings-recycle-bin-free-space-enabled">
+            {t("settings.recycleBinFreeSpaceEnabled")}
+          </Label>
+          <p className="text-xs text-muted-foreground">
+            {t("settings.recycleBinFreeSpaceHelp")}
+          </p>
+        </div>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="settings-recycle-bin-free-space-value">
+          {t("settings.recycleBinFreeSpaceThreshold")}
+        </Label>
+        <div className="flex items-center gap-2">
+          <Input
+            id="settings-recycle-bin-free-space-value"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={RECYCLE_BIN_FREE_SPACE_MAX[unitDraft]}
+            step={1}
+            value={valueDraft}
+            onChange={(event) => setValueDraft(event.target.value)}
+            disabled={disabled}
+            aria-invalid={parsedValue === null}
+            className="w-32"
+          />
+          <Select
+            value={unitDraft}
+            onValueChange={(unit) => {
+              if (unit === unitDraft) return;
+              setUnitDraft(unit as RecycleBinFreeSpaceUnit);
+              // A number chosen for one unit means something else in the
+              // other, so it is typed again and never carried over.
+              setValueDraft("");
+            }}
+            disabled={disabled}
+          >
+            <SelectTrigger
+              id="settings-recycle-bin-free-space-unit"
+              aria-label={t("settings.recycleBinFreeSpaceUnit")}
+              className="w-40"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {FREE_SPACE_UNITS.map(({ unit, labelKey }) => (
+                <SelectItem
+                  id={selectorId(
+                    "settings-recycle-bin-free-space-unit-option",
+                    unit,
+                  )}
+                  key={unit}
+                  value={unit}
+                >
+                  {t(labelKey)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {parsedValue === null ? (
+          <p className="text-xs text-[var(--scry-danger-text)]">
+            {t("settings.recycleBinFreeSpaceThresholdInvalid", {
+              max: RECYCLE_BIN_FREE_SPACE_MAX[unitDraft],
+            })}
+          </p>
+        ) : null}
+      </div>
+      {canManageConfig ? (
+        <Button
+          id="settings-recycle-bin-free-space-save"
+          type="submit"
+          size="sm"
+          disabled={disabled || !dirty || parsedValue === null}
+        >
+          {saving ? t("label.saving") : t("label.save")}
+        </Button>
+      ) : null}
+    </form>
+  );
+}
+
 function RecycleBinRelocationNotice({
   relocation,
 }: {
@@ -354,6 +507,7 @@ export function SettingsRecycleBinSection({
   enabled,
   path,
   retentionDays,
+  freeSpace,
   effectivePaths,
   validationError,
   relocation,
@@ -508,6 +662,16 @@ export function SettingsRecycleBinSection({
           saving={settingsSaving}
           onSave={onLocationSave}
         />
+
+        {enabled ? (
+          <RecycleBinFreeSpaceForm
+            key={JSON.stringify(freeSpace)}
+            freeSpace={freeSpace}
+            canManageConfig={canManageConfig}
+            saving={settingsSaving}
+            onSave={onLocationSave}
+          />
+        ) : null}
 
         {relocation ? (
           <RecycleBinRelocationNotice relocation={relocation} />

@@ -6986,6 +6986,8 @@ const nl: LocaleDictionary = {
     "Het kwaliteitsprofiel is niet gevonden.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "Het kwaliteitsprofiel is onbekend.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "De drempel voor vrije ruimte van de prullenbak valt buiten het toegestane bereik.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Het pad van de prullenbak is onveilig of overlapt met beheerde media.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10786,6 +10788,16 @@ const nl: LocaleDictionary = {
     "Bestanden in de prullenbak worden na dit aantal dagen definitief verwijderd.",
   "settings.recycleBinRetentionDaysInvalid":
     "Voer een geheel aantal dagen in van {{min}} tot {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Oudste bestanden wissen wanneer de vrije ruimte opraakt",
+  "settings.recycleBinFreeSpaceHelp":
+    "Zolang de schijf van de prullenbak minder vrije ruimte heeft dan dit, worden bestanden in de prullenbak definitief verwijderd, de oudste eerst, tot er weer genoeg is. Een bestand dat door een upgrade is vervangen, wordt alleen verwijderd zolang de bibliotheek de vervanger nog heeft.",
+  "settings.recycleBinFreeSpaceThreshold": "Zoveel vrijhouden",
+  "settings.recycleBinFreeSpaceUnit": "Eenheid",
+  "settings.recycleBinFreeSpaceUnitPercent": "% van de schijf",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Voer een geheel getal in van 1 tot {{max}}.",
   "settings.recycleBinEffectivePaths": "Verwijderde bestanden gaan nu naar:",
   "settings.recycleBinNoEffectivePaths":
     "Er zijn nog geen hoofdmappen voor bibliotheken geconfigureerd.",

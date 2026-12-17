@@ -7124,6 +7124,8 @@ const es: LocaleDictionary = {
     "No se encontró el perfil de calidad.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "El perfil de calidad es desconocido.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "El umbral de espacio libre de la papelera está fuera del rango permitido.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "La ruta de la papelera de reciclaje no es segura o se solapa con medios gestionados.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10875,6 +10877,16 @@ const es: LocaleDictionary = {
     "Los archivos de la papelera se eliminan de forma permanente tras este número de días.",
   "settings.recycleBinRetentionDaysInvalid":
     "Introduce un número entero de días entre {{min}} y {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Vaciar los archivos más antiguos cuando quede poco espacio libre",
+  "settings.recycleBinFreeSpaceHelp":
+    "Mientras el disco de la papelera tenga menos espacio libre que este, los archivos de la papelera se eliminan de forma permanente, empezando por los más antiguos, hasta que vuelva a haber suficiente. Un archivo reemplazado por una mejora solo se elimina mientras la biblioteca conserve su reemplazo.",
+  "settings.recycleBinFreeSpaceThreshold": "Mantener libre",
+  "settings.recycleBinFreeSpaceUnit": "Unidad",
+  "settings.recycleBinFreeSpaceUnitPercent": "% del disco",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Introduce un número entero del 1 al {{max}}.",
   "settings.recycleBinEffectivePaths": "Los archivos eliminados van ahora a:",
   "settings.recycleBinNoEffectivePaths":
     "Aún no hay raíces de biblioteca configuradas.",

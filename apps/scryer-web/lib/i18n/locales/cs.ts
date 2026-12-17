@@ -4079,6 +4079,8 @@ const cs: LocaleDictionary = {
   "error.reason.SETTINGS_QUALITY_PROFILE_NOT_FOUND":
     "Profil kvality nebyl nalezen.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN": "Profil kvality je neznámý.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Práh volného místa koše je mimo povolený rozsah.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Cesta ke koši není bezpečná nebo se překrývá se spravovanými médii.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -7760,6 +7762,16 @@ const cs: LocaleDictionary = {
     "Soubory v koši jsou po tomto počtu dní trvale smazány.",
   "settings.recycleBinRetentionDaysInvalid":
     "Zadejte celé číslo dní od {{min}} do {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Mazat nejstarší soubory, když dochází volné místo",
+  "settings.recycleBinFreeSpaceHelp":
+    "Dokud má disk koše méně volného místa, než je zde nastaveno, soubory v koši se trvale mažou od nejstaršího, dokud ho nebude opět dost. Soubor nahrazený upgradem se smaže jen tehdy, když knihovna stále obsahuje jeho náhradu.",
+  "settings.recycleBinFreeSpaceThreshold": "Ponechat volné",
+  "settings.recycleBinFreeSpaceUnit": "Jednotka",
+  "settings.recycleBinFreeSpaceUnitPercent": "% disku",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Zadejte celé číslo od 1 do {{max}}.",
   "settings.recycleBinEffectivePaths": "Smazané soubory aktuálně míří do:",
   "settings.recycleBinNoEffectivePaths":
     "Zatím nejsou nastaveny žádné kořeny knihoven.",

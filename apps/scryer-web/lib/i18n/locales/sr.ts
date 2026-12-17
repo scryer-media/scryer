@@ -4053,6 +4053,8 @@ const sr: LocaleDictionary = {
     "Профил квалитета није пронађен.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "Профил квалитета је непознат.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Праг слободног простора корпе је ван дозвољеног опсега.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Путања корпе за отпатке није безбедна или се преклапа са управљаним медијима.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10793,6 +10795,16 @@ const sr: LocaleDictionary = {
     "Датотеке у корпи се трајно бришу после оволико дана.",
   "settings.recycleBinRetentionDaysInvalid":
     "Унесите цео број дана од {{min}} до {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Бриши најстарије датотеке када понестаје слободног простора",
+  "settings.recycleBinFreeSpaceHelp":
+    "Док диск корпе има мање слободног простора од овога, датотеке у корпи се трајно бришу, од најстарије, док га поново не буде довољно. Датотека коју је заменила надоградња брише се само док библиотека још има њену замену.",
+  "settings.recycleBinFreeSpaceThreshold": "Остави слободно",
+  "settings.recycleBinFreeSpaceUnit": "Јединица",
+  "settings.recycleBinFreeSpaceUnitPercent": "% диска",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Унесите цео број од 1 до {{max}}.",
   "settings.recycleBinEffectivePaths": "Обрисане датотеке тренутно иду у:",
   "settings.recycleBinNoEffectivePaths": "Још нису подешени корени библиотека.",
   "settings.recycleBinValidationError":

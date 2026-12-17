@@ -212,6 +212,7 @@ async fn set_recycle_bin(app: &scryer_application::AppUseCase, operator: &User, 
             enabled: Some(enabled),
             path: None,
             retention_days: None,
+            free_space: None,
         },
     )
     .await

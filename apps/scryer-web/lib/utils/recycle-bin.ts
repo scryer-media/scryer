@@ -76,17 +76,56 @@ export type RecycleBinRelocation = {
   failures: Array<{ entryId: string; fromPath: string; reason: string }>;
 };
 
+export type RecycleBinFreeSpaceUnit = "PERCENT" | "GIGABYTES";
+
+/**
+ * Purging the oldest recycled files early when the bin's disk runs low:
+ * whether it is on, and how much of the disk is kept free.
+ */
+export type RecycleBinFreeSpaceClearing = {
+  enabled: boolean;
+  unit: RecycleBinFreeSpaceUnit;
+  value: number;
+};
+
+/** The largest free-space threshold the server accepts for each unit. */
+export const RECYCLE_BIN_FREE_SPACE_MAX: Record<
+  RecycleBinFreeSpaceUnit,
+  number
+> = {
+  PERCENT: 95,
+  GIGABYTES: 10_000_000,
+};
+
+/**
+ * Parses the free-space threshold field for `unit`. Returns null for anything
+ * the server would reject, so the form can refuse to save it.
+ */
+export function parseRecycleBinFreeSpaceValue(
+  value: string,
+  unit: RecycleBinFreeSpaceUnit,
+): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const amount = Number(trimmed);
+  return amount >= 1 && amount <= RECYCLE_BIN_FREE_SPACE_MAX[unit]
+    ? amount
+    : null;
+}
+
 /** Fields to change; an omitted field keeps the stored value on the server. */
 export type RecycleBinSettingsChanges = {
   enabled?: boolean;
   path?: string | null;
   retentionDays?: number;
+  freeSpace?: RecycleBinFreeSpaceClearing;
 };
 
 export type RecycleBinSettingsInput = {
   enabled?: boolean;
   path?: string | null;
   retentionDays?: number;
+  freeSpace?: RecycleBinFreeSpaceClearing;
 };
 
 /**
@@ -138,5 +177,11 @@ export function buildRecycleBinSettingsInput(
   }
   if (changes.retentionDays !== undefined)
     input.retentionDays = changes.retentionDays;
+  if (changes.freeSpace !== undefined)
+    input.freeSpace = {
+      enabled: changes.freeSpace.enabled,
+      unit: changes.freeSpace.unit,
+      value: changes.freeSpace.value,
+    };
   return input;
 }
