@@ -1142,7 +1142,7 @@ html.dark[data-palette="LAGOON"] {
    green night; dark only. */
 html.dark[data-palette="PSYCHOSIS"] {
   --palette-page: #07110a;
-  --palette-surface: #11210f;
+  --palette-surface: #0e3c46;
   --palette-ink: #eefcf3;
   --scry-accent: #f9e900;
   /* The accent is too light for white text. */

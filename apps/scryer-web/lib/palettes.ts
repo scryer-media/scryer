@@ -151,7 +151,7 @@ export const PALETTES = [
     labelKey: "palette.psychosis",
     mode: "dark",
     background: "#07110a",
-    surface: "#11210f",
+    surface: "#0e3c46",
     accent: "#f9e900",
     ink: "#eefcf3",
     honeycomb: ["#030a03", "#f9e900", "#64ff33", "#2ee6c0", "#14c8f5"],
