@@ -33,6 +33,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import {
+  Activity,
   Archive,
   Bell,
   BookOpen,
@@ -49,6 +50,7 @@ import {
   FolderInput,
   Gauge,
   Heart,
+  History,
   Inbox,
   LayoutGrid,
   ListChecks,
@@ -576,19 +578,25 @@ const MEDIA_SETTINGS_SUB_PAGES: Array<{
   { id: "routing", labelKey: "facetSettings.routing" },
 ];
 
-const SYSTEM_SUB_PAGES: Array<{ id: SystemSection; labelKey: string }> = [
-  { id: "overview", labelKey: "system.title" },
-];
+const SYSTEM_SUB_PAGES: Array<{
+  id: SystemSection;
+  labelKey: string;
+  icon: LucideIcon;
+}> = [{ id: "overview", labelKey: "system.title", icon: Gauge }];
 
 const LOGS_SUB_PAGES: Array<{ id: LogsSection; labelKey: string }> = [
   { id: "logs", labelKey: "nav.serviceLogs" },
   { id: "audit", labelKey: "nav.auditLogs" },
 ];
 
-const ACTIVITY_SUB_PAGES: Array<{ id: ActivitySection; labelKey: string }> = [
-  { id: "import", labelKey: "activity.import" },
-  { id: "activity", labelKey: "activity.activity" },
-  { id: "history", labelKey: "activity.history" },
+const ACTIVITY_SUB_PAGES: Array<{
+  id: ActivitySection;
+  labelKey: string;
+  icon: LucideIcon;
+}> = [
+  { id: "import", labelKey: "activity.import", icon: FolderInput },
+  { id: "activity", labelKey: "activity.activity", icon: Activity },
+  { id: "history", labelKey: "activity.history", icon: History },
 ];
 
 const WANTED_SUB_PAGES: Array<{
@@ -1921,7 +1929,8 @@ function RootSidebarContent({
                                             );
                                           }}
                                         >
-                                          {t(entry.labelKey)}
+                                          <entry.icon className="h-3.5 w-3.5 shrink-0" />
+                                          <span>{t(entry.labelKey)}</span>
                                         </SidebarMenuSubButton>
                                       </SidebarMenuSubItem>
                                     ))
@@ -1950,7 +1959,10 @@ function RootSidebarContent({
                                             );
                                           }}
                                         >
-                                          {t(entry.labelKey)}
+                                          <entry.icon className="h-3.5 w-3.5 shrink-0" />
+                                          <span className="min-w-0 flex-1 truncate">
+                                            {t(entry.labelKey)}
+                                          </span>
                                           {entry.id === "import" &&
                                           hasActivityImportBadge ? (
                                             <span
