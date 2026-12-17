@@ -1,4 +1,5 @@
 import * as React from "react";
+import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import {
   RefreshScoresButton,
   useScoreRefreshUpdates,
@@ -740,7 +741,7 @@ function TitleContextForYouPanel({
 
   const heading = (
     <>
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.32),rgba(155,91,255,0.2))] text-[var(--scry-accent-text)]">
+      <div className={`flex size-9 rounded-[10px] ${PANEL_ICON_TILE_CLASS}`}>
         <Sparkles className="h-[18px] w-[18px]" />
       </div>
       <span className="min-w-0 flex-1 text-[16px] font-semibold text-[var(--scry-ink2)]">

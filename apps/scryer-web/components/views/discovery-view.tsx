@@ -1,4 +1,5 @@
 import * as React from "react";
+import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import type { CSSProperties } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router";
@@ -1142,7 +1143,9 @@ function DiscoveryFilters({
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.32),rgba(155,91,255,0.2))] text-[var(--scry-accent-text)]">
+          <div
+            className={`flex size-9 rounded-[10px] ${PANEL_ICON_TILE_CLASS}`}
+          >
             <SlidersHorizontal className="h-[18px] w-[18px]" />
           </div>
           <span className="text-[16px] font-semibold text-[var(--scry-ink2)]">

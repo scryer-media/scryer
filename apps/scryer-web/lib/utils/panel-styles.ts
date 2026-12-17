@@ -9,3 +9,9 @@ export const PANEL_BODY_CLASS = "p-4 sm:p-5";
 /** A boxed group inside a panel body. */
 export const PANEL_INSET_CLASS =
   "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+/**
+ * The tinted square behind a page's or a panel's icon: the accent fading into
+ * the palette's second accent. Callers add the size and corner radius.
+ */
+export const PANEL_ICON_TILE_CLASS =
+  "shrink-0 items-center justify-center border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),color-mix(in_srgb,var(--scry-accent2)_22%,transparent))] text-[var(--scry-accent-text)]";

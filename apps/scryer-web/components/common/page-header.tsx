@@ -1,4 +1,5 @@
 import { Fragment, type ComponentType, type ReactNode } from "react";
+import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,9 @@ export function PageHeader({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-4">
-          <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
+          <div
+            className={`flex h-[46px] w-[46px] rounded-[13px] ${PANEL_ICON_TILE_CLASS}`}
+          >
             <Icon className="h-[23px] w-[23px]" />
           </div>
           <div className="min-w-0">

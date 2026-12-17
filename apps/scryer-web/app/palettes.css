@@ -224,9 +224,8 @@ html[data-style="SQUARE"]
   background: var(--popover) !important;
 }
 
-/* Page and panel icon tiles mix the accent with a fixed violet. */
-html[data-style="SQUARE"]
-  :is([class*="rgba(123,91,255,0.22))]"], [class*="rgba(155,91,255,0.2))]"]) {
+/* Page and panel icon tiles fade the accent into the second accent. */
+html[data-style="SQUARE"] [class*="var(--scry-accent2)_22%,transparent))]"] {
   background: rgba(var(--scry-accent-rgb), 0.16) !important;
 }
 
