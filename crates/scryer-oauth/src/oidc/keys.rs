@@ -282,6 +282,51 @@ mod tests {
     }
 
     #[test]
+    fn a_key_must_allow_verification() {
+        let mut sign_only = ec_key("sign-only");
+        sign_only["key_ops"] = serde_json::json!(["sign"]);
+        let mut not_a_list = ec_key("not-a-list");
+        not_a_list["key_ops"] = "verify".into();
+        let mut verifies = ec_key("verifies");
+        verifies["key_ops"] = serde_json::json!(["sign", "verify"]);
+        let body = serde_json::json!({"keys": [sign_only, not_a_list, verifies]});
+        let set = KeySet::parse(body.to_string().as_bytes()).unwrap();
+        assert!(
+            set.candidates(Some("sign-only"), SigningAlgorithm::ES256)
+                .is_empty()
+        );
+        assert!(
+            set.candidates(Some("not-a-list"), SigningAlgorithm::ES256)
+                .is_empty()
+        );
+        assert_eq!(
+            set.candidates(Some("verifies"), SigningAlgorithm::ES256)
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn only_the_first_keys_of_a_set_are_read() {
+        let junk = || serde_json::json!({"kty": "oct", "k": "c2VjcmV0"});
+        let mut past_cap: Vec<serde_json::Value> = (0..MAX_KEYS).map(|_| junk()).collect();
+        past_cap.push(ec_key("late"));
+        assert_eq!(
+            KeySet::parse(serde_json::json!({"keys": past_cap}).to_string().as_bytes())
+                .unwrap_err(),
+            OAuthError::JwksInvalid
+        );
+        let mut at_cap: Vec<serde_json::Value> = (0..MAX_KEYS - 1).map(|_| junk()).collect();
+        at_cap.push(ec_key("last"));
+        let set =
+            KeySet::parse(serde_json::json!({"keys": at_cap}).to_string().as_bytes()).unwrap();
+        assert_eq!(
+            set.candidates(Some("last"), SigningAlgorithm::ES256).len(),
+            1
+        );
+    }
+
+    #[test]
     fn selection_by_kid_and_kind() {
         let body = serde_json::json!({"keys": [ec_key("a"), ec_key("b")]});
         let set = KeySet::parse(body.to_string().as_bytes()).unwrap();

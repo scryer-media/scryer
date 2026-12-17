@@ -647,3 +647,43 @@ async fn repeated_header_or_claim_members_are_refused() {
     });
     verify(&provider, &token).await.unwrap();
 }
+
+#[tokio::test]
+async fn an_empty_expected_nonce_matches_nothing() {
+    let (idp, key) = ready().await;
+    let empty = Secret::new("");
+    let token = key.sign(&idp.id_claims(""));
+    assert_eq!(
+        idp.provider()
+            .verify_id_token(
+                &token,
+                &IdTokenExpectations {
+                    nonce: &empty,
+                    access_token: None,
+                    max_age: None,
+                    min_auth_time: None,
+                },
+                now(),
+            )
+            .await
+            .unwrap_err(),
+        OAuthError::NonceMismatch
+    );
+}
+
+#[tokio::test]
+async fn an_at_hash_that_is_not_a_string_is_refused() {
+    let (idp, key) = ready().await;
+    let access = Secret::new("access-token-0001");
+    for value in [json!(7), json!(null), json!(["x"])] {
+        let claims = with(idp.id_claims(NONCE), |c| {
+            c.insert("at_hash".into(), value);
+        });
+        assert_eq!(
+            verify_at(&idp.provider(), &key.sign(&claims), 0, Some(&access), None)
+                .await
+                .unwrap_err(),
+            OAuthError::TokenClaimInvalid { claim: "at_hash" }
+        );
+    }
+}

@@ -491,6 +491,27 @@ mod tests {
                 false,
                 OAuthError::CallbackMalformed,
             ),
+            // A repeated code, iss or error could be read one way here and
+            // another way by whatever else sees the address.
+            (
+                vec![("code", "c"), ("code", "d"), ("state", "st")],
+                false,
+                OAuthError::CallbackMalformed,
+            ),
+            (
+                vec![("code", "c"), ("state", "st"), iss, iss],
+                true,
+                OAuthError::CallbackMalformed,
+            ),
+            (
+                vec![
+                    ("state", "st"),
+                    ("error", "access_denied"),
+                    ("error", "server_error"),
+                ],
+                false,
+                OAuthError::CallbackMalformed,
+            ),
             (
                 vec![("code", "c"), ("state", "other")],
                 false,
