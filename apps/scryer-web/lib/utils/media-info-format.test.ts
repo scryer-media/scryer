@@ -12,6 +12,7 @@ import {
   audioTrackRows,
   chapterRows,
   formatDurationSeconds,
+  formatLanguage,
   formatListingExtraValue,
   formatMediaFileSize,
   mediaFileBaseName,
@@ -582,4 +583,15 @@ test("an encode shows what it was made from, by file name", () => {
     ),
     false,
   );
+});
+
+test("formatLanguage names the codes media tools write that Intl does not know", () => {
+  const names = new Intl.DisplayNames(undefined, { type: "language" });
+  assert.equal(formatLanguage("pob"), names.of("pt-BR"));
+  assert.equal(formatLanguage("zht"), names.of("zh-Hant"));
+  assert.equal(formatLanguage("zhs"), names.of("zh-Hans"));
+  assert.equal(formatLanguage("tib"), names.of("bo"));
+  assert.equal(formatLanguage("ger"), names.of("ger"));
+  assert.equal(formatLanguage("und"), "?");
+  assert.equal(formatLanguage(null), "?");
 });

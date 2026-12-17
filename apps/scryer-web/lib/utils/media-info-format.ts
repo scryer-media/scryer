@@ -195,13 +195,23 @@ export function resolveAudioChannels(
 
 let displayNamesCache: Intl.DisplayNames | null = null;
 
+/** Codes media tools write that Intl.DisplayNames does not name, mapped to
+ * tags it does. */
+const DISPLAY_LANGUAGE_ALIASES: Record<string, string> = {
+  pob: "pt-BR",
+  zhs: "zh-Hans",
+  zht: "zh-Hant",
+  tib: "bo",
+};
+
 export function formatLanguage(code: string | null): string {
-  if (!code) return "?";
+  if (!code || code.toLowerCase() === "und") return "?";
   try {
     displayNamesCache ??= new Intl.DisplayNames(undefined, {
       type: "language",
     });
-    return displayNamesCache.of(code) ?? code;
+    const tag = DISPLAY_LANGUAGE_ALIASES[code.toLowerCase()] ?? code;
+    return displayNamesCache.of(tag) ?? code;
   } catch {
     return code;
   }
@@ -460,6 +470,10 @@ export type MediaInfoLabels = {
   listingAgeAtGrab?: string | null;
   /** How the file was made from its source, already translated. */
   sourceKind?: string | null;
+  /** The file's scan status, already translated; the raw code otherwise. */
+  scanStatus?: string | null;
+  /** The file's role, already translated; the raw code otherwise. */
+  role?: string | null;
   yes: string;
   no: string;
 };
@@ -503,8 +517,8 @@ export function mediaInfoFileSection(
       ),
     ),
     row("mediaInfo.chapterCount", chapters ? String(chapters) : null),
-    row("mediaInfo.scanStatus", file.scanStatus),
-    row("mediaInfo.role", file.role),
+    row("mediaInfo.scanStatus", labels.scanStatus ?? file.scanStatus),
+    row("mediaInfo.role", labels.role ?? file.role),
     row("mediaInfo.added", labels.added),
     row("mediaInfo.originalPath", file.originalFilePath),
     row("mediaInfo.releaseHash", file.releaseHash),
