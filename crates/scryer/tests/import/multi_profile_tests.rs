@@ -2923,6 +2923,154 @@ async fn moving_a_primary_movie_file_promotes_nothing_in_the_profile_it_left() {
     assert_nothing_recycled(&ctx, &app).await;
 }
 
+/// Settings double whose reads of the renaming switch fail while
+/// `fail_rename_switch` is set; everything else goes to `inner`.
+struct RenameSwitchFailingSettings {
+    inner: Arc<dyn scryer_application::SettingsRepository>,
+    fail_rename_switch: std::sync::atomic::AtomicBool,
+}
+
+impl RenameSwitchFailingSettings {
+    fn check(&self, key_name: &str) -> scryer_application::AppResult<()> {
+        if key_name == "rename.enabled"
+            && self
+                .fail_rename_switch
+                .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(scryer_application::AppError::Repository(
+                "synthetic settings read failure".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[async_trait::async_trait]
+impl scryer_application::SettingsRepository for RenameSwitchFailingSettings {
+    fn invalidate_cache(&self) {
+        self.inner.invalidate_cache();
+    }
+
+    async fn get_setting_json(
+        &self,
+        scope: &str,
+        key_name: &str,
+        scope_id: Option<String>,
+    ) -> scryer_application::AppResult<Option<String>> {
+        self.check(key_name)?;
+        self.inner.get_setting_json(scope, key_name, scope_id).await
+    }
+
+    async fn get_setting_json_explicit(
+        &self,
+        scope: &str,
+        key_name: &str,
+        scope_id: Option<String>,
+    ) -> scryer_application::AppResult<Option<String>> {
+        self.check(key_name)?;
+        self.inner
+            .get_setting_json_explicit(scope, key_name, scope_id)
+            .await
+    }
+
+    async fn upsert_setting_json(
+        &self,
+        scope: &str,
+        key_name: &str,
+        scope_id: Option<String>,
+        value_json: String,
+        source: &str,
+        updated_by_user_id: Option<String>,
+    ) -> scryer_application::AppResult<()> {
+        self.inner
+            .upsert_setting_json(
+                scope,
+                key_name,
+                scope_id,
+                value_json,
+                source,
+                updated_by_user_id,
+            )
+            .await
+    }
+
+    async fn delete_setting_value(
+        &self,
+        scope: &str,
+        key_name: &str,
+        scope_id: Option<String>,
+    ) -> scryer_application::AppResult<()> {
+        self.inner
+            .delete_setting_value(scope, key_name, scope_id)
+            .await
+    }
+
+    async fn delete_values_for_scope_id(
+        &self,
+        scope_id: &str,
+    ) -> scryer_application::AppResult<u32> {
+        self.inner.delete_values_for_scope_id(scope_id).await
+    }
+}
+
+/// A failed read of the renaming switch refuses the move before anything
+/// changes: the file keeps its quality profile and role, and the same move
+/// goes through once the switch can be read.
+#[tokio::test]
+async fn a_failed_renaming_switch_read_moves_nothing() {
+    let ctx = TestContext::new().await;
+    let user = ctx.app.find_or_create_default_user().await.unwrap();
+    let dest_root = tempfile::tempdir().expect("dest tempdir");
+    let title = add_movie_title(
+        &ctx,
+        "title-profile-move-settings-failure",
+        "Unread Movie",
+        dest_root.path().to_str().unwrap(),
+    )
+    .await;
+    let (app, added) = app_with_added_profile(&ctx, &movie_library_id()).await;
+    disable_rename(&ctx, MediaFacet::Movie).await;
+    let settings = Arc::new(RenameSwitchFailingSettings {
+        inner: ctx.settings_store.clone(),
+        fail_rename_switch: std::sync::atomic::AtomicBool::new(true),
+    });
+    let app = app.with_test_overrides({
+        let settings = settings.clone();
+        |builder| builder.with_settings(settings)
+    });
+    let folder = dest_root.path().join("Unread Movie (2024)");
+    let main_primary = seed_profile_file(
+        &ctx,
+        &title,
+        &folder.join("Main Copy.mkv"),
+        1080,
+        scryer_application::MediaFileRole::Primary,
+        &ProfileSlot::main(),
+        None,
+    )
+    .await;
+    let kept = keep_file(&ctx, &title, &main_primary).await;
+
+    app.move_media_file_to_quality_profile(&user, &main_primary, added.clone())
+        .await
+        .expect_err("the renaming switch cannot be read");
+    let files = title_files(&ctx, &title).await;
+    let row = file_by_id(&files, &main_primary);
+    assert!(row.profile_slot.is_main(), "{row:#?}");
+    assert_eq!(row.role, scryer_application::MediaFileRole::Primary);
+    assert_kept(&ctx, &app, &title, &main_primary, &kept).await;
+
+    settings
+        .fail_rename_switch
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    let moved = app
+        .move_media_file_to_quality_profile(&user, &main_primary, added.clone())
+        .await
+        .expect("the move goes through once the switch reads");
+    assert_eq!(moved.file.profile_slot, added);
+    assert_nothing_recycled(&ctx, &app).await;
+}
+
 /// With the renamer on, the moved file takes the name its new quality
 /// profile renders. When another file already holds that name, the move is
 /// refused and the file, its row and the other file stay as they were.
