@@ -1486,13 +1486,53 @@ html[data-style="GLASS"]
    dashboard panel's edit bar covers that panel's header. The surface colours
    are translucent here, so these take the palette's solid surface instead. */
 html[data-style="GLASS"]
-  :is(
-    :is(tr, th).sticky,
-    [data-ui="settings-user-actions-head"],
-    [data-ui="settings-user-actions-cell"],
-    .scry-dashboard-grid .scry-dashboard-drag-bar
-  ) {
+  :is(:is(tr, th).sticky, .scry-dashboard-grid .scry-dashboard-drag-bar) {
   background: var(--palette-surface) !important;
+}
+
+/* The users table's pinned actions column covers the row end while the
+   other columns scroll under it. Glass cannot blur inside the scroller, so
+   the column paints what the table frame shows instead: the panel's tint
+   over the wallpaper, which stays put like the window's own, lifted a little
+   as the frame's blur lifts it. It is solid, so the cells beneath stay
+   hidden. */
+html[data-style="GLASS"]
+  :is(
+    [data-ui="settings-user-actions-head"],
+    [data-ui="settings-user-actions-cell"]
+  ) {
+  --users-pin-ground:
+    linear-gradient(
+      color-mix(in srgb, var(--palette-ink) 4%, transparent),
+      color-mix(in srgb, var(--palette-ink) 4%, transparent)
+    ),
+    linear-gradient(var(--glass-tint), var(--glass-tint)), var(--scry-shell-bg);
+  background: var(--users-pin-ground) !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+
+/* The head lays the header row's band and the header cells' fill over it,
+   as the other header cells show. */
+html[data-style="GLASS"] [data-ui="settings-user-actions-head"] {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--card) 96%, var(--palette-ink)),
+      color-mix(in srgb, var(--card) 85%, var(--palette-page))
+    ),
+    linear-gradient(var(--scry-inset), var(--scry-inset)),
+    var(--users-pin-ground) !important;
+}
+
+html[data-style="GLASS"]
+  [data-ui="settings-user-table-row"]:hover
+  > [data-ui="settings-user-actions-cell"] {
+  background:
+    linear-gradient(var(--glass-hover), var(--glass-hover)),
+    var(--users-pin-ground) !important;
 }
 
 /* Panels painted with a surface colour are translucent here, so they also
