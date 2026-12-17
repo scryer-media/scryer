@@ -132,11 +132,19 @@ export function SetupWizardContainer({
   const goToStep = useCallback(
     (step: number, path?: "fresh" | "import" | "restore") => {
       const p = path ?? wizardPath;
-      if (step === 0) {
-        setSearchParams({});
-      } else {
-        setSearchParams({ path: p, step: String(step) });
-      }
+      // Only the wizard position changes; reentry, language and any other
+      // parameter the page was opened with stay.
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        if (step === 0) {
+          next.delete("path");
+          next.delete("step");
+        } else {
+          next.set("path", p);
+          next.set("step", String(step));
+        }
+        return next;
+      });
     },
     [wizardPath, setSearchParams],
   );
@@ -186,14 +194,17 @@ export function SetupWizardContainer({
       return;
     }
 
-    const nextSearchParams = new URLSearchParams();
-    if (isReentry) {
-      nextSearchParams.set("reentry", "1");
-    }
-    setSearchParams(nextSearchParams, { replace: true });
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("path");
+        next.delete("step");
+        return next;
+      },
+      { replace: true },
+    );
   }, [
     canRestoreSetup,
-    isReentry,
     restoreAvailabilityChecked,
     setSearchParams,
     wizardPath,
