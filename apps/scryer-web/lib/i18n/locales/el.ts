@@ -10961,6 +10961,7 @@ const el: LocaleDictionary = {
     "Τα νέα αντίγραφα ασφαλείας θα αποθηκεύονται στο {{path}}. Τα υπάρχοντα μένουν εκεί που είναι και είναι κρυφά μέχρι να επιστρέψετε.",
   "settings.backupLocationPickerTitle": "Επιλογή φακέλου αντιγράφων ασφαλείας",
   "settings.backupLocationSaved": "Η θέση αντιγράφων ασφαλείας αποθηκεύτηκε.",
+  "settings.backupsSavedTitle": "Αποθηκευμένα αντίγραφα ασφαλείας",
   "settings.backupsEmpty": "Δεν έχουν δημιουργηθεί ακόμα αντίγραφα ασφαλείας.",
   "settings.backupsCreate": "Δημιουργία αντιγράφου ασφαλείας",
   "settings.backupsCreateTitle": "Δημιουργία πακέτου αντιγράφου ασφαλείας",

@@ -7684,6 +7684,7 @@ const cs: LocaleDictionary = {
     "Nové zálohy se budou ukládat do {{path}}. Existující zálohy zůstanou, kde jsou, a budou skryté, dokud se nepřepnete zpět.",
   "settings.backupLocationPickerTitle": "Vybrat záložní složku",
   "settings.backupLocationSaved": "Umístění záloh uloženo.",
+  "settings.backupsSavedTitle": "Uložené zálohy",
   "settings.backupsEmpty": "Zatím nebyly vytvořeny žádné zálohy.",
   "settings.backupsCreate": "Vytvořit zálohu",
   "settings.backupsCreateTitle": "Vytvořit záložní balíček",

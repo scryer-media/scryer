@@ -10745,6 +10745,7 @@ const da: LocaleDictionary = {
     "Nye sikkerhedskopier gemmes i {{path}}. Eksisterende sikkerhedskopier bliver, hvor de er, og er skjult, indtil du skifter tilbage.",
   "settings.backupLocationPickerTitle": "Vælg mappe til sikkerhedskopier",
   "settings.backupLocationSaved": "Placering af sikkerhedskopier gemt.",
+  "settings.backupsSavedTitle": "Gemte sikkerhedskopier",
   "settings.backupsEmpty": "Der er endnu ikke oprettet nogen sikkerhedskopier.",
   "settings.backupsCreate": "Opret sikkerhedskopi",
   "settings.backupsCreateTitle": "Opret sikkerhedskopipakke",

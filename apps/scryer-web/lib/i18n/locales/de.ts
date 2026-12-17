@@ -10650,6 +10650,7 @@ const de: LocaleDictionary = {
     "Neue Sicherungen werden unter {{path}} gespeichert. Vorhandene Sicherungen bleiben, wo sie sind, und werden ausgeblendet, bis du zurückwechselst.",
   "settings.backupLocationPickerTitle": "Sicherungsordner auswählen",
   "settings.backupLocationSaved": "Sicherungsort gespeichert.",
+  "settings.backupsSavedTitle": "Gespeicherte Sicherungen",
   "settings.backupsEmpty": "Noch keine Sicherungen erstellt.",
   "settings.backupsCreate": "Sicherung erstellen",
   "settings.backupsCreateTitle": "Sicherungspaket erstellen",

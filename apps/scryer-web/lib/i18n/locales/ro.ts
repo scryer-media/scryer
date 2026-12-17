@@ -10930,6 +10930,7 @@ const ro: LocaleDictionary = {
   "settings.backupLocationPickerTitle":
     "Selectează folderul copiilor de rezervă",
   "settings.backupLocationSaved": "Locația copiilor de rezervă a fost salvată.",
+  "settings.backupsSavedTitle": "Copii de rezervă salvate",
   "settings.backupsEmpty": "Încă nu a fost creată nicio copie de rezervă.",
   "settings.backupsCreate": "Creează o copie de rezervă",
   "settings.backupsCreateTitle": "Creează un pachet de copie de rezervă",

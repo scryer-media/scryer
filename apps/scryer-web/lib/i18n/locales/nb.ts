@@ -10744,6 +10744,7 @@ const nb: LocaleDictionary = {
   "settings.backupLocationPickerTitle": "Velg mappe for sikkerhetskopier",
   "settings.backupLocationSaved":
     "Plasseringen for sikkerhetskopier er lagret.",
+  "settings.backupsSavedTitle": "Lagrede sikkerhetskopier",
   "settings.backupsEmpty": "Ingen sikkerhetskopier er opprettet ennå.",
   "settings.backupsCreate": "Opprett sikkerhetskopi",
   "settings.backupsCreateTitle": "Opprett sikkerhetskopipakke",

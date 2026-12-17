@@ -10752,6 +10752,7 @@ const uk: LocaleDictionary = {
     "Нові резервні копії зберігатимуться в {{path}}. Наявні резервні копії залишаються на місці й приховані, доки ви не повернетеся назад.",
   "settings.backupLocationPickerTitle": "Вибрати папку резервних копій",
   "settings.backupLocationSaved": "Розташування резервних копій збережено.",
+  "settings.backupsSavedTitle": "Збережені резервні копії",
   "settings.backupsEmpty": "Резервних копій ще не створено.",
   "settings.backupsCreate": "Створити резервну копію",
   "settings.backupsCreateTitle": "Створити пакет резервної копії",

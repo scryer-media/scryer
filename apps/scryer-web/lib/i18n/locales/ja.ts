@@ -10553,6 +10553,7 @@ const ja: LocaleDictionary = {
     "新しいバックアップは {{path}} に保存されます。既存のバックアップはその場所に残り、元に戻すまで表示されません。",
   "settings.backupLocationPickerTitle": "バックアップフォルダーを選択",
   "settings.backupLocationSaved": "バックアップの保存先を保存しました。",
+  "settings.backupsSavedTitle": "保存済みのバックアップ",
   "settings.backupsEmpty": "バックアップはまだ作成されていません。",
   "settings.backupsCreate": "バックアップを作成",
   "settings.backupsCreateTitle": "バックアップバンドルを作成",

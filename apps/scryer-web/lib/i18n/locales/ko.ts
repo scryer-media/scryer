@@ -10295,6 +10295,7 @@ const ko: LocaleDictionary = {
     "새 백업은 {{path}}에 저장됩니다. 기존 백업은 그대로 남으며, 다시 전환할 때까지 숨겨집니다.",
   "settings.backupLocationPickerTitle": "백업 폴더 선택",
   "settings.backupLocationSaved": "백업 위치를 저장했습니다.",
+  "settings.backupsSavedTitle": "저장된 백업",
   "settings.backupsEmpty": "아직 만든 백업이 없습니다.",
   "settings.backupsCreate": "백업 만들기",
   "settings.backupsCreateTitle": "백업 번들 만들기",

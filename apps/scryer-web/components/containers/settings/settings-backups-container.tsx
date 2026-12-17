@@ -1084,6 +1084,7 @@ export function SettingsBackupsContainer() {
         </Panel>
 
         <Panel
+          title={t("settings.backupsSavedTitle")}
           actions={
             <>
               {selectedBackups.length > 0 ? (
@@ -1116,7 +1117,6 @@ export function SettingsBackupsContainer() {
           }
           flush
         >
-          {" "}
           {backups.length === 0 ? (
             <div className={PANEL_BODY_CLASS}>
               <div

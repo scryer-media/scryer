@@ -10753,6 +10753,7 @@ const hu: LocaleDictionary = {
     "Az új mentések ide kerülnek: {{path}}. A meglévő mentések a helyükön maradnak, és rejtve maradnak, amíg vissza nem vált.",
   "settings.backupLocationPickerTitle": "Mentési mappa kiválasztása",
   "settings.backupLocationSaved": "A biztonsági mentések helye mentve.",
+  "settings.backupsSavedTitle": "Meglévő biztonsági mentések",
   "settings.backupsEmpty": "Még nem készült biztonsági mentés.",
   "settings.backupsCreate": "Biztonsági mentés készítése",
   "settings.backupsCreateTitle": "Biztonságimentés-csomag készítése",

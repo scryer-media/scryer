@@ -10741,6 +10741,7 @@ const fr: LocaleDictionary = {
     "Les nouvelles sauvegardes seront enregistrées dans {{path}}. Les sauvegardes existantes restent où elles sont et sont masquées tant que vous ne revenez pas à l'ancien emplacement.",
   "settings.backupLocationPickerTitle": "Sélectionner le dossier de sauvegarde",
   "settings.backupLocationSaved": "Emplacement des sauvegardes enregistré.",
+  "settings.backupsSavedTitle": "Sauvegardes enregistrées",
   "settings.backupsEmpty": "Aucune sauvegarde créée pour l'instant.",
   "settings.backupsCreate": "Créer une sauvegarde",
   "settings.backupsCreateTitle": "Créer une archive de sauvegarde",

@@ -10634,6 +10634,7 @@ const pt_BR: LocaleDictionary = {
     "Os novos backups serão salvos em {{path}}. Os backups existentes permanecem onde estão e ficam ocultos até você voltar a essa pasta.",
   "settings.backupLocationPickerTitle": "Selecionar pasta de backup",
   "settings.backupLocationSaved": "Local dos backups salvo.",
+  "settings.backupsSavedTitle": "Backups salvos",
   "settings.backupsEmpty": "Nenhum backup criado ainda.",
   "settings.backupsCreate": "Criar backup",
   "settings.backupsCreateTitle": "Criar pacote de backup",

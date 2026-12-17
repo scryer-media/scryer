@@ -10687,6 +10687,7 @@ const fi: LocaleDictionary = {
     "Uudet varmuuskopiot tallennetaan kohteeseen {{path}}. Nykyiset varmuuskopiot pysyvät paikallaan ja ovat piilossa, kunnes vaihdat takaisin.",
   "settings.backupLocationPickerTitle": "Valitse varmuuskopiokansio",
   "settings.backupLocationSaved": "Varmuuskopioiden sijainti tallennettu.",
+  "settings.backupsSavedTitle": "Tallennetut varmuuskopiot",
   "settings.backupsEmpty": "Varmuuskopioita ei ole vielä luotu.",
   "settings.backupsCreate": "Luo varmuuskopio",
   "settings.backupsCreateTitle": "Luo varmuuskopiopaketti",

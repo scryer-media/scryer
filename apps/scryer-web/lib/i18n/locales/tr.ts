@@ -10545,6 +10545,7 @@ const tr: LocaleDictionary = {
     "Yeni yedekler şuraya kaydedilecek: {{path}}. Mevcut yedekler oldukları yerde kalır ve geri geçene kadar gizlenir.",
   "settings.backupLocationPickerTitle": "Yedek klasörünü seç",
   "settings.backupLocationSaved": "Yedek konumu kaydedildi.",
+  "settings.backupsSavedTitle": "Kayıtlı yedekler",
   "settings.backupsEmpty": "Henüz yedek oluşturulmadı.",
   "settings.backupsCreate": "Yedek oluştur",
   "settings.backupsCreateTitle": "Yedek paketi oluştur",

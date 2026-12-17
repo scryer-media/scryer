@@ -10708,6 +10708,7 @@ const es: LocaleDictionary = {
     "Seleccionar carpeta de copias de seguridad",
   "settings.backupLocationSaved":
     "Ubicación de las copias de seguridad guardada.",
+  "settings.backupsSavedTitle": "Copias de seguridad guardadas",
   "settings.backupsEmpty": "Aún no se han creado copias de seguridad.",
   "settings.backupsCreate": "Crear copia de seguridad",
   "settings.backupsCreateTitle": "Crear paquete de copia de seguridad",

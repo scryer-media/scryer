@@ -10840,6 +10840,7 @@ const pl: LocaleDictionary = {
     "Nowe kopie zapasowe będą zapisywane w {{path}}. Istniejące kopie pozostaną na miejscu i będą ukryte, dopóki nie przełączysz się z powrotem.",
   "settings.backupLocationPickerTitle": "Wybierz folder kopii zapasowych",
   "settings.backupLocationSaved": "Zapisano lokalizację kopii zapasowych.",
+  "settings.backupsSavedTitle": "Zapisane kopie zapasowe",
   "settings.backupsEmpty": "Nie utworzono jeszcze kopii zapasowych.",
   "settings.backupsCreate": "Utwórz kopię zapasową",
   "settings.backupsCreateTitle": "Utwórz pakiet kopii zapasowej",

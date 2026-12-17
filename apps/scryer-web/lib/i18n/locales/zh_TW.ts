@@ -7123,6 +7123,7 @@ const zh_TW: LocaleDictionary = {
     "新備份將儲存到 {{path}}。現有備份會留在原處，並在您切換回來之前隱藏。",
   "settings.backupLocationPickerTitle": "選取備份資料夾",
   "settings.backupLocationSaved": "已儲存備份存放位置。",
+  "settings.backupsSavedTitle": "已儲存的備份",
   "settings.backupsEmpty": "尚未建立任何備份。",
   "settings.backupsCreate": "建立備份",
   "settings.backupsCreateTitle": "建立備份套件",

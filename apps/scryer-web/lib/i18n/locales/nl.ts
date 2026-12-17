@@ -10623,6 +10623,7 @@ const nl: LocaleDictionary = {
     "Nieuwe back-ups worden opgeslagen in {{path}}. Bestaande back-ups blijven waar ze zijn en zijn verborgen tot je terugschakelt.",
   "settings.backupLocationPickerTitle": "Backupmap selecteren",
   "settings.backupLocationSaved": "Backuplocatie opgeslagen.",
+  "settings.backupsSavedTitle": "Opgeslagen backups",
   "settings.backupsEmpty": "Nog geen backups gemaakt.",
   "settings.backupsCreate": "Backup maken",
   "settings.backupsCreateTitle": "Backupbundle maken",

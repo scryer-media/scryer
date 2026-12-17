@@ -10658,6 +10658,7 @@ const it: LocaleDictionary = {
     "I nuovi backup verranno salvati in {{path}}. I backup esistenti restano dove sono e sono nascosti finché non torni indietro.",
   "settings.backupLocationPickerTitle": "Seleziona la cartella dei backup",
   "settings.backupLocationSaved": "Posizione dei backup salvata.",
+  "settings.backupsSavedTitle": "Backup salvati",
   "settings.backupsEmpty": "Nessun backup ancora creato.",
   "settings.backupsCreate": "Crea backup",
   "settings.backupsCreateTitle": "Crea pacchetto di backup",

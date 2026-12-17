@@ -4498,6 +4498,7 @@ const ru: LocaleDictionary = {
   "settings.backupLocationReset": "Использовать значение по умолчанию",
   "settings.backupLocationPickerTitle": "Выберите папку для резервных копий",
   "settings.backupLocationSaved": "Расположение резервных копий сохранено.",
+  "settings.backupsSavedTitle": "Сохранённые резервные копии",
   "settings.backupsEmpty": "Резервные копии ещё не созданы.",
   "settings.backupsCreate": "Создать резервную копию",
   "settings.backupsCreateTitle": "Создать архив резервной копии",

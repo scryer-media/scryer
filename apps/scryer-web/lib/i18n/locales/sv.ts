@@ -10763,6 +10763,7 @@ const sv: LocaleDictionary = {
     "Nya säkerhetskopior sparas i {{path}}. Befintliga säkerhetskopior ligger kvar där de är och döljs tills du byter tillbaka.",
   "settings.backupLocationPickerTitle": "Välj mapp för säkerhetskopior",
   "settings.backupLocationSaved": "Platsen för säkerhetskopior har sparats.",
+  "settings.backupsSavedTitle": "Sparade säkerhetskopior",
   "settings.backupsEmpty": "Inga säkerhetskopior har skapats än.",
   "settings.backupsCreate": "Skapa säkerhetskopia",
   "settings.backupsCreateTitle": "Skapa säkerhetskopieringspaket",

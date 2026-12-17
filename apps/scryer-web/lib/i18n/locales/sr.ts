@@ -10715,6 +10715,7 @@ const sr: LocaleDictionary = {
     "Нове резервне копије ће се чувати у {{path}}. Постојеће резервне копије остају где јесу и сакривене су док се не вратите.",
   "settings.backupLocationPickerTitle": "Изаберите фасциклу резервних копија",
   "settings.backupLocationSaved": "Локација резервних копија је сачувана.",
+  "settings.backupsSavedTitle": "Сачуване резервне копије",
   "settings.backupsEmpty": "Још нису направљене резервне копије.",
   "settings.backupsCreate": "Направи резервну копију",
   "settings.backupsCreateTitle": "Направи пакет резервне копије",
