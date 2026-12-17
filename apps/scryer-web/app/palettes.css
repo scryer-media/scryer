@@ -1135,6 +1135,134 @@ html.dark[data-palette="LAGOON"] {
   --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
 }
 
+/* The honeycomb palettes, made for Glass: neon cells drift over a dark or
+   pale ground (components/root/glass-honeycomb-wallpaper.tsx draws them). */
+
+/* Psychosis: yellow, cyan and hot pink on a night violet. */
+html[data-palette="PSYCHOSIS"] {
+  --palette-page: #f6f3ee;
+  --palette-surface: #fdfbf7;
+  --palette-ink: #241a2e;
+  --scry-accent: #d0136a;
+  --scry-accent-rgb: 208, 19, 106;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 66%, transparent);
+}
+
+html.dark[data-palette="PSYCHOSIS"] {
+  --palette-page: #0d0717;
+  --palette-surface: #1a1027;
+  --palette-ink: #f4eefc;
+  --scry-accent: #f9e900;
+  /* The accent is too light for white text. */
+  --palette-on-accent: #0d0717;
+  --scry-accent-rgb: 249, 233, 0;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 60%, white);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
+}
+
+/* Neon: cyan and magenta. */
+html[data-palette="NEON"] {
+  --palette-page: #eef3f8;
+  --palette-surface: #fbfdff;
+  --palette-ink: #152030;
+  --scry-accent: #0089a6;
+  --scry-accent-rgb: 0, 137, 166;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 66%, transparent);
+}
+
+html.dark[data-palette="NEON"] {
+  --palette-page: #070a12;
+  --palette-surface: #111827;
+  --palette-ink: #eaf6fb;
+  --scry-accent: #22e5ff;
+  /* The accent is too light for white text. */
+  --palette-on-accent: #070a12;
+  --scry-accent-rgb: 34, 229, 255;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 60%, white);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
+}
+
+/* Reactor: amber and red. */
+html[data-palette="REACTOR"] {
+  --palette-page: #f8f2ea;
+  --palette-surface: #fefbf6;
+  --palette-ink: #2b1f12;
+  --scry-accent: #b86e00;
+  --scry-accent-rgb: 184, 110, 0;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 66%, transparent);
+}
+
+html.dark[data-palette="REACTOR"] {
+  --palette-page: #0d0805;
+  --palette-surface: #1d130b;
+  --palette-ink: #fbf1e6;
+  --scry-accent: #ffb020;
+  /* The accent is too light for white text. */
+  --palette-on-accent: #0d0805;
+  --scry-accent-rgb: 255, 176, 32;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 60%, white);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
+}
+
+/* Acid: acid green and teal. */
+html[data-palette="ACID"] {
+  --palette-page: #eef6f0;
+  --palette-surface: #fbfefc;
+  --palette-ink: #14241a;
+  --scry-accent: #2f8a0a;
+  --scry-accent-rgb: 47, 138, 10;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 66%, transparent);
+}
+
+html.dark[data-palette="ACID"] {
+  --palette-page: #050c09;
+  --palette-surface: #0e1d17;
+  --palette-ink: #ebf8ef;
+  --scry-accent: #7dff3a;
+  /* The accent is too light for white text. */
+  --palette-on-accent: #050c09;
+  --scry-accent-rgb: 125, 255, 58;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 60%, white);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
+}
+
+/* Synthwave: violet and pink. */
+html[data-palette="SYNTHWAVE"] {
+  --palette-page: #f2eefa;
+  --palette-surface: #fcfbff;
+  --palette-ink: #1f1736;
+  --scry-accent: #6a3ed0;
+  --scry-accent-rgb: 106, 62, 208;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 66%, transparent);
+}
+
+html.dark[data-palette="SYNTHWAVE"] {
+  --palette-page: #0b0720;
+  --palette-surface: #181033;
+  --palette-ink: #f2ecff;
+  --scry-accent: #b07bff;
+  /* The accent is too light for white text. */
+  --palette-on-accent: #0b0720;
+  --scry-accent-rgb: 176, 123, 255;
+  --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
+  --scry-accent-text: color-mix(in srgb, var(--scry-accent) 60%, white);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
+}
+
 /* Under Glass, the wave palettes are neutral glass over layered bands in
    their own tones, with hard edges and no glow, so the glass has shapes to
    blur. */
@@ -1212,6 +1340,91 @@ html[data-style="GLASS"][data-palette="LAGOON"] {
 
 html.dark[data-style="GLASS"][data-palette="LAGOON"] {
   --glass-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%230b1616'/%3E%3Cpath d='M0 360 C 260 300 520 420 820 380 S 1360 260 1600 330 L1600 1000 L0 1000 Z' fill='%23112121'/%3E%3Cpath d='M0 540 C 300 470 560 610 900 560 S 1380 470 1600 520 L1600 1000 L0 1000 Z' fill='%23182d2c'/%3E%3Cpath d='M0 700 C 240 650 620 770 960 720 S 1400 640 1600 690 L1600 1000 L0 1000 Z' fill='%23203a39'/%3E%3Cpath d='M0 860 C 320 800 700 900 1040 860 S 1440 800 1600 840 L1600 1000 L0 1000 Z' fill='%232a4847'/%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3C/svg%3E");
+}
+
+/* Under the honeycomb palettes the window itself shows a still ground with
+   faint scanlines, and the body and app frame stay clear, so the honeycomb
+   canvas (fixed, below the app) shows between the ground and the app. */
+html[data-style="GLASS"]:is(
+    [data-palette="PSYCHOSIS"],
+    [data-palette="NEON"],
+    [data-palette="REACTOR"],
+    [data-palette="ACID"],
+    [data-palette="SYNTHWAVE"]
+  ) {
+  --glass-wallpaper:
+    repeating-linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--palette-ink) 4%, transparent) 0 1px,
+      transparent 1px 6px
+    ),
+    linear-gradient(
+      135deg,
+      var(--honeycomb-ground-from),
+      var(--honeycomb-ground-to)
+    );
+  background: var(--glass-wallpaper) fixed;
+}
+
+html[data-style="GLASS"]:is(
+    [data-palette="PSYCHOSIS"],
+    [data-palette="NEON"],
+    [data-palette="REACTOR"],
+    [data-palette="ACID"],
+    [data-palette="SYNTHWAVE"]
+  )
+  :is(body, [data-slot="root-app-frame"]) {
+  background: transparent;
+}
+
+html[data-palette="PSYCHOSIS"] {
+  --honeycomb-ground-from: #f6f3ee;
+  --honeycomb-ground-to: #ece3f1;
+}
+
+html.dark[data-palette="PSYCHOSIS"] {
+  --honeycomb-ground-from: #07040f;
+  --honeycomb-ground-to: #1a0a2c;
+}
+
+html[data-palette="NEON"] {
+  --honeycomb-ground-from: #eef3f8;
+  --honeycomb-ground-to: #dfe7f1;
+}
+
+html.dark[data-palette="NEON"] {
+  --honeycomb-ground-from: #05070d;
+  --honeycomb-ground-to: #0b1020;
+}
+
+html[data-palette="REACTOR"] {
+  --honeycomb-ground-from: #f8f2ea;
+  --honeycomb-ground-to: #efe2d2;
+}
+
+html.dark[data-palette="REACTOR"] {
+  --honeycomb-ground-from: #0a0604;
+  --honeycomb-ground-to: #1a0d06;
+}
+
+html[data-palette="ACID"] {
+  --honeycomb-ground-from: #eef6f0;
+  --honeycomb-ground-to: #dcebe2;
+}
+
+html.dark[data-palette="ACID"] {
+  --honeycomb-ground-from: #030a07;
+  --honeycomb-ground-to: #081a14;
+}
+
+html[data-palette="SYNTHWAVE"] {
+  --honeycomb-ground-from: #f2eefa;
+  --honeycomb-ground-to: #e3dcf3;
+}
+
+html.dark[data-palette="SYNTHWAVE"] {
+  --honeycomb-ground-from: #08051a;
+  --honeycomb-ground-to: #150b30;
 }
 
 /* High contrast: black and white with strong borders and a bold accent,

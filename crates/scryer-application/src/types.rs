@@ -5758,6 +5758,11 @@ pub enum UiPalette {
     Sequoia,
     Dusk,
     Lagoon,
+    Psychosis,
+    Neon,
+    Reactor,
+    Acid,
+    Synthwave,
 }
 
 impl UiPalette {
@@ -5779,6 +5784,11 @@ impl UiPalette {
             Self::Sequoia => "SEQUOIA",
             Self::Dusk => "DUSK",
             Self::Lagoon => "LAGOON",
+            Self::Psychosis => "PSYCHOSIS",
+            Self::Neon => "NEON",
+            Self::Reactor => "REACTOR",
+            Self::Acid => "ACID",
+            Self::Synthwave => "SYNTHWAVE",
         }
     }
 
@@ -5800,6 +5810,11 @@ impl UiPalette {
             "SEQUOIA" => Some(Self::Sequoia),
             "DUSK" => Some(Self::Dusk),
             "LAGOON" => Some(Self::Lagoon),
+            "PSYCHOSIS" => Some(Self::Psychosis),
+            "NEON" => Some(Self::Neon),
+            "REACTOR" => Some(Self::Reactor),
+            "ACID" => Some(Self::Acid),
+            "SYNTHWAVE" => Some(Self::Synthwave),
             _ => None,
         }
     }

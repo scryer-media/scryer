@@ -146,6 +146,61 @@ export const PALETTES = [
     wave: ["#e5f0ef", "#d0e4e1", "#bad7d3", "#a4cac5", "#8dbcb6"],
     glassOnly: true,
   },
+  {
+    id: "PSYCHOSIS",
+    labelKey: "palette.psychosis",
+    mode: null,
+    background: "#f6f3ee",
+    surface: "#fdfbf7",
+    accent: "#d0136a",
+    ink: "#241a2e",
+    honeycomb: ["#07040f", "#f9e900", "#19e3f0", "#ff2e88"],
+    glassOnly: true,
+  },
+  {
+    id: "NEON",
+    labelKey: "palette.neon",
+    mode: null,
+    background: "#eef3f8",
+    surface: "#fbfdff",
+    accent: "#0089a6",
+    ink: "#152030",
+    honeycomb: ["#05070d", "#22e5ff", "#ff2fb4"],
+    glassOnly: true,
+  },
+  {
+    id: "REACTOR",
+    labelKey: "palette.reactor",
+    mode: null,
+    background: "#f8f2ea",
+    surface: "#fefbf6",
+    accent: "#b86e00",
+    ink: "#2b1f12",
+    honeycomb: ["#0a0604", "#ffb020", "#ff3b30"],
+    glassOnly: true,
+  },
+  {
+    id: "ACID",
+    labelKey: "palette.acid",
+    mode: null,
+    background: "#eef6f0",
+    surface: "#fbfefc",
+    accent: "#2f8a0a",
+    ink: "#14241a",
+    honeycomb: ["#030a07", "#7dff3a", "#18e0c0"],
+    glassOnly: true,
+  },
+  {
+    id: "SYNTHWAVE",
+    labelKey: "palette.synthwave",
+    mode: null,
+    background: "#f2eefa",
+    surface: "#fcfbff",
+    accent: "#6a3ed0",
+    ink: "#1f1736",
+    honeycomb: ["#08051a", "#b07bff", "#ff4fd8"],
+    glassOnly: true,
+  },
 ] as const;
 
 /** Layered wave colours, page first, drawn behind the Glass style. */
@@ -155,7 +210,14 @@ export function paletteWave(
   return "wave" in palette ? palette.wave : null;
 }
 
-/** Wave palettes made for Glass, offered only while Glass is chosen. */
+/** The ground and neon colours of a honeycomb palette, ground first. */
+export function paletteHoneycomb(
+  palette: (typeof PALETTES)[number],
+): readonly string[] | null {
+  return "honeycomb" in palette ? palette.honeycomb : null;
+}
+
+/** Palettes made for Glass, offered only while Glass is chosen. */
 export function isGlassOnlyPalette(
   palette: (typeof PALETTES)[number],
 ): boolean {

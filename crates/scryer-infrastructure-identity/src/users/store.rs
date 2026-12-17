@@ -2530,6 +2530,33 @@ mod tests {
                 .await
                 .expect("new palette accepted");
         }
+        let honeycomb =
+            include_str!("../../../scryer/src/db/migrations/0381_honeycomb_palettes.sql");
+        assert_eq!(
+            honeycomb,
+            include_str!("../../../scryer/src/db/postgres/migrations/0381_honeycomb_palettes.sql")
+        );
+        sqlx::query("UPDATE user_ui_settings SET palette = 'DUSK'")
+            .execute(&pool)
+            .await
+            .expect("seed dusk");
+        sqlx::raw_sql(honeycomb)
+            .execute(&pool)
+            .await
+            .expect("honeycomb palette migration");
+        let palette: (String,) =
+            sqlx::query_as("SELECT palette FROM user_ui_settings WHERE user_id = 'existing'")
+                .fetch_one(&pool)
+                .await
+                .expect("preserved dusk preference");
+        assert_eq!(palette.0, "DUSK");
+        for palette in ["PSYCHOSIS", "NEON", "REACTOR", "ACID", "SYNTHWAVE"] {
+            sqlx::query("UPDATE user_ui_settings SET palette = ?")
+                .bind(palette)
+                .execute(&pool)
+                .await
+                .expect("honeycomb palette accepted");
+        }
         for style in ["SQUARE", "GLASS", "STANDARD"] {
             sqlx::query("UPDATE user_ui_settings SET style = ?")
                 .bind(style)

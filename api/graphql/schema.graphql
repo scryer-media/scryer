@@ -44355,6 +44355,26 @@ enum UiPaletteValue {
 	Sea teal, light or dark; layered waves in the Glass style.
 	"""
 	LAGOON
+	"""
+	Yellow, cyan and hot pink on a night violet; a drifting neon honeycomb in the Glass style.
+	"""
+	PSYCHOSIS
+	"""
+	Cyan and magenta; a drifting neon honeycomb in the Glass style.
+	"""
+	NEON
+	"""
+	Amber and red; a drifting neon honeycomb in the Glass style.
+	"""
+	REACTOR
+	"""
+	Acid green and teal; a drifting neon honeycomb in the Glass style.
+	"""
+	ACID
+	"""
+	Violet and pink; a drifting neon honeycomb in the Glass style.
+	"""
+	SYNTHWAVE
 }
 
 """

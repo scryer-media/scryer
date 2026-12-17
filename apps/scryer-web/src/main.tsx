@@ -8,6 +8,7 @@ import { SELECTABLE_THEMES } from "@/lib/theme";
 import { UiSettingsProvider } from "@/lib/context/ui-settings-context";
 import { InstanceFeaturesProvider } from "@/lib/context/instance-features-context";
 import { PageShellFallback } from "@/components/root/page-shell-fallback";
+import { GlassHoneycombWallpaper } from "@/components/root/glass-honeycomb-wallpaper";
 import { URL_PARAM_LANGUAGE } from "@/lib/constants/settings";
 import { loadLocaleDictionary } from "@/lib/i18n";
 import { readStoredLanguageCode } from "@/lib/hooks/use-language";
@@ -66,6 +67,7 @@ async function bootstrap() {
         enableSystem
         themes={[...SELECTABLE_THEMES]}
       >
+        <GlassHoneycombWallpaper />
         <UrqlProvider value={backendClient}>
           <UiSettingsProvider>
             <InstanceFeaturesProvider>

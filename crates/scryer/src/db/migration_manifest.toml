@@ -4713,3 +4713,20 @@ kind = "sql"
 file = "postgres/migrations/0380_ui_style.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 381
+description = "honeycomb palettes"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0381_honeycomb_palettes.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0381_honeycomb_palettes.sql"
+engine = "postgres"
+scope = "all"

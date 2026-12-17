@@ -6,6 +6,7 @@ import {
   getPalette,
   isGlassOnlyPalette,
   normalizePalette,
+  paletteHoneycomb,
   paletteWave,
   normalizeStyle,
   PALETTES,
@@ -101,7 +102,9 @@ export function PalettePicker({ idPrefix }: { idPrefix: string }) {
                   : "border-border hover:bg-muted",
               )}
             >
-              {glass && paletteWave(palette) ? (
+              {glass && paletteHoneycomb(palette) ? (
+                <HoneycombPreview colours={paletteHoneycomb(palette)!} />
+              ) : glass && paletteWave(palette) ? (
                 <WavePreview
                   bands={paletteWave(palette)!}
                   accent={palette.accent}
@@ -245,6 +248,64 @@ const WAVE_PATHS = [
   "M0 34 C 15 31 38 38 60 35 S 88 31 100 33 L100 48 L0 48 Z",
   "M0 42 C 20 39 44 44 64 42 S 90 39 100 41 L100 48 L0 48 Z",
 ];
+
+const HONEYCOMB_PREVIEW_CELLS = [
+  [58, 12],
+  [72, 12],
+  [65, 24],
+  [79, 24],
+  [86, 12],
+  [72, 36],
+  [93, 24],
+  [20, 40],
+  [34, 40],
+  [27, 52],
+];
+
+function previewHexagon(x: number, y: number) {
+  const r = 7;
+  return [0, 1, 2, 3, 4, 5]
+    .map((k) => {
+      const angle = ((-90 + 60 * k) * Math.PI) / 180;
+      return `${(x + r * Math.cos(angle)).toFixed(1)},${(y + r * Math.sin(angle)).toFixed(1)}`;
+    })
+    .join(" ");
+}
+
+/** A few neon cells on the palette's dark ground, under a small glass panel. */
+function HoneycombPreview({ colours }: { colours: readonly string[] }) {
+  const [ground, ...neon] = colours;
+  return (
+    <span
+      aria-hidden="true"
+      className="relative mb-1.5 flex h-12 overflow-hidden rounded border border-black/10"
+      style={{ background: ground }}
+    >
+      <svg
+        viewBox="0 0 100 48"
+        preserveAspectRatio="xMidYMid slice"
+        className="absolute inset-0 h-full w-full"
+      >
+        {HONEYCOMB_PREVIEW_CELLS.map(([x, y], index) => (
+          <polygon
+            key={`${x}-${y}`}
+            points={previewHexagon(x, y)}
+            fill={index === 2 ? neon[index % neon.length] : "none"}
+            stroke={neon[index % neon.length]}
+            strokeWidth="1.2"
+          />
+        ))}
+      </svg>
+      <span className="relative m-1.5 flex w-1/2 flex-col justify-between rounded-md border border-white/15 bg-white/10 p-1 backdrop-blur-sm">
+        <span className="h-1 w-2/3 rounded bg-white/50" />
+        <span
+          className="h-1.5 w-1/2 rounded-full"
+          style={{ background: neon[0] }}
+        />
+      </span>
+    </span>
+  );
+}
 
 /** The palette's wave bands under a small glass panel. */
 function WavePreview({

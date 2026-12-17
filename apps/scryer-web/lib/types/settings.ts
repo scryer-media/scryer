@@ -154,7 +154,12 @@ export type UiPalette =
   | "DUNE"
   | "SEQUOIA"
   | "DUSK"
-  | "LAGOON";
+  | "LAGOON"
+  | "PSYCHOSIS"
+  | "NEON"
+  | "REACTOR"
+  | "ACID"
+  | "SYNTHWAVE";
 
 /** Shape and material of the interface, apart from its colours. */
 export type UiStyle = "STANDARD" | "SQUARE" | "GLASS";

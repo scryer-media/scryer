@@ -420,6 +420,16 @@ pub enum UiPaletteValue {
     Dusk,
     /// Sea teal, light or dark; layered waves in the Glass style.
     Lagoon,
+    /// Yellow, cyan and hot pink on a night violet; a drifting neon honeycomb in the Glass style.
+    Psychosis,
+    /// Cyan and magenta; a drifting neon honeycomb in the Glass style.
+    Neon,
+    /// Amber and red; a drifting neon honeycomb in the Glass style.
+    Reactor,
+    /// Acid green and teal; a drifting neon honeycomb in the Glass style.
+    Acid,
+    /// Violet and pink; a drifting neon honeycomb in the Glass style.
+    Synthwave,
 }
 
 /// Shape and material of the interface, chosen apart from its colours.

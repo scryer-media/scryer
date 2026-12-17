@@ -209,6 +209,11 @@ mod tests {
             UiPaletteValue::Sequoia,
             UiPaletteValue::Dusk,
             UiPaletteValue::Lagoon,
+            UiPaletteValue::Psychosis,
+            UiPaletteValue::Neon,
+            UiPaletteValue::Reactor,
+            UiPaletteValue::Acid,
+            UiPaletteValue::Synthwave,
         ] {
             let app = to_app_ui_palette(palette);
             assert!(from_ui_palette(app) == palette);
@@ -614,6 +619,11 @@ fn from_ui_palette(value: scryer_application::UiPalette) -> UiPaletteValue {
         scryer_application::UiPalette::Sequoia => UiPaletteValue::Sequoia,
         scryer_application::UiPalette::Dusk => UiPaletteValue::Dusk,
         scryer_application::UiPalette::Lagoon => UiPaletteValue::Lagoon,
+        scryer_application::UiPalette::Psychosis => UiPaletteValue::Psychosis,
+        scryer_application::UiPalette::Neon => UiPaletteValue::Neon,
+        scryer_application::UiPalette::Reactor => UiPaletteValue::Reactor,
+        scryer_application::UiPalette::Acid => UiPaletteValue::Acid,
+        scryer_application::UiPalette::Synthwave => UiPaletteValue::Synthwave,
     }
 }
 
@@ -635,6 +645,11 @@ fn to_app_ui_palette(value: UiPaletteValue) -> scryer_application::UiPalette {
         UiPaletteValue::Sequoia => scryer_application::UiPalette::Sequoia,
         UiPaletteValue::Dusk => scryer_application::UiPalette::Dusk,
         UiPaletteValue::Lagoon => scryer_application::UiPalette::Lagoon,
+        UiPaletteValue::Psychosis => scryer_application::UiPalette::Psychosis,
+        UiPaletteValue::Neon => scryer_application::UiPalette::Neon,
+        UiPaletteValue::Reactor => scryer_application::UiPalette::Reactor,
+        UiPaletteValue::Acid => scryer_application::UiPalette::Acid,
+        UiPaletteValue::Synthwave => scryer_application::UiPalette::Synthwave,
     }
 }
 
