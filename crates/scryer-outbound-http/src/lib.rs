@@ -2416,6 +2416,19 @@ pub fn no_redirect_reqwest_client() -> Client {
     CLIENT.clone()
 }
 
+/// Client that never follows a redirect and trusts the operator's private CA
+/// bundle on top of the platform roots. An empty bundle gives the platform
+/// roots alone. For services the operator names, such as an identity
+/// provider, where a redirect is a protocol error rather than a hop to take.
+pub fn no_redirect_reqwest_client_with_extra_ca(
+    extra_ca_bundle_pem: &str,
+) -> Result<Client, String> {
+    reqwest_client_builder_with_extra_ca(extra_ca_bundle_pem)?
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|error| format!("failed to build no-redirect client: {error}"))
+}
+
 /// The longest a release download may take in all.
 pub const RELEASE_DOWNLOAD_TIMEOUT: Duration = Duration::from_hours(2);
 /// The longest a release download may go without receiving a byte.
