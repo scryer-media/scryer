@@ -1,8 +1,14 @@
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::{AppResult, ScopeCoverageRow, ScopeIndexerCoverageRepository};
 
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
+
+/// Scope keys per `DELETE ... IN (...)` statement, well inside either
+/// engine's bind limit.
+const PRUNE_SCOPES_CHUNK: usize = 500;
 
 fn placeholders(count: usize) -> String {
     Vec::from_fn(count, |_| "{}").join(", ")
@@ -89,6 +95,32 @@ impl ScopeIndexerCoverageRepository for ScopeIndexerCoverageStore {
         )
         .await?;
         Ok(())
+    }
+
+    async fn prune_scopes(&self, scope_keys: &[String]) -> AppResult<()> {
+        if scope_keys.is_empty() {
+            return Ok(());
+        }
+        let scope_keys = Arc::new(scope_keys.to_vec());
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "prune_scope_indexer_coverage_for_scopes",
+            move |tx| {
+                let scope_keys = scope_keys.clone();
+                Box::pin(async move {
+                    for chunk in scope_keys.chunks(PRUNE_SCOPES_CHUNK) {
+                        let sql = format!(
+                            "DELETE FROM scope_indexer_coverage WHERE scope_key IN ({})",
+                            placeholders(chunk.len())
+                        );
+                        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+                        tx.execute(&sql, &args).await?;
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
     }
 
     async fn prune_scope_indexer(&self, scope_key: &str, indexer_id: &str) -> AppResult<()> {

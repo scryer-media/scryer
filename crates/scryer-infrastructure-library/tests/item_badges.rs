@@ -1176,6 +1176,12 @@ impl PosterOverlayRepository for CountingStore {
     ) -> AppResult<()> {
         unimplemented!("not read by item badge passes")
     }
+    async fn set_plex_collection_list_positions(
+        &self,
+        _positions: &[(String, i64)],
+    ) -> AppResult<()> {
+        unimplemented!("not read by item badge passes")
+    }
     async fn list_plex_collection_slots(&self) -> AppResult<Vec<(String, i64)>> {
         unimplemented!("not read by item badge passes")
     }

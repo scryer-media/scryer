@@ -1137,6 +1137,7 @@ impl AppUseCase {
             repository.replace_plex_collection_slots(&entries).await?;
         }
         let mut places = HashMap::new();
+        let mut moved_positions = Vec::new();
         for (provider, provider_lists) in &by_provider {
             let Some(slot) = slots.get(provider).copied() else {
                 continue;
@@ -1152,12 +1153,15 @@ impl AppUseCase {
                     break;
                 }
                 if stored.get(&subscription_id).copied().flatten() != Some(position) {
-                    repository
-                        .set_plex_collection_list_position(&subscription_id, Some(position))
-                        .await?;
+                    moved_positions.push((subscription_id.clone(), position));
                 }
                 places.insert(subscription_id, CollectionPlace { slot, position });
             }
+        }
+        if !moved_positions.is_empty() {
+            repository
+                .set_plex_collection_list_positions(&moved_positions)
+                .await?;
         }
         Ok(places)
     }
@@ -1438,13 +1442,15 @@ impl AppUseCase {
                     .map(|other| (entry.id.clone(), Some(other.position)))
             })
             .collect::<Vec<_>>();
-        let order = move_list(&ordered(&provider_lists), subscription_id, up);
-        for (index, id) in order.iter().enumerate() {
-            overlays
-                .repository
-                .set_plex_collection_list_position(id, Some(i64::try_from(index).unwrap_or(0)))
-                .await?;
-        }
+        let positions = move_list(&ordered(&provider_lists), subscription_id, up)
+            .into_iter()
+            .enumerate()
+            .map(|(index, id)| (id, i64::try_from(index).unwrap_or(0)))
+            .collect::<Vec<_>>();
+        overlays
+            .repository
+            .set_plex_collection_list_positions(&positions)
+            .await?;
         overlays.request_collection_sync();
         Ok(())
     }

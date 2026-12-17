@@ -1261,11 +1261,9 @@ async fn reopen_lost_file_coverage(
     title_id: &str,
     scope_keys: impl IntoIterator<Item = String>,
 ) {
-    let mut reopened = 0usize;
-    for scope_key in scope_keys {
-        app.prune_scope_key_coverage(&scope_key, None).await;
-        reopened += 1;
-    }
+    let scope_keys = scope_keys.into_iter().collect::<Vec<_>>();
+    app.prune_scope_keys_coverage(&scope_keys).await;
+    let reopened = scope_keys.len();
     if reopened > 0 {
         debug!(
             title_id,

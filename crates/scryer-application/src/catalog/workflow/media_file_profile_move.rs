@@ -154,6 +154,9 @@ impl AppUseCase {
                     title.id
                 ))
             })?;
+        // Read before the rows change: a failed read must leave the file
+        // where it was rather than moved with nothing to restore it.
+        let rename_enabled = self.resolve_rename_enabled(&title.facet).await?;
 
         let outcome = self
             .services
@@ -180,7 +183,7 @@ impl AppUseCase {
         // With the renamer off the file keeps its name, as an import would.
         // A file the renamer does not name, such as a film's additional file,
         // keeps it too.
-        let rename = if self.resolve_rename_enabled(&title.facet).await? {
+        let rename = if rename_enabled {
             match self
                 .rename_file_moved_to_quality_profile(actor, &title, &media_file.id)
                 .await
@@ -367,10 +370,10 @@ impl AppUseCase {
                 crate::acquisition::convergence::convergence_scope_key(scope, &title.id)
                     .map(|scope_key| profile_slot.scope_key(&scope_key))
             })
-            .collect::<std::collections::BTreeSet<_>>();
-        for scope_key in &coverage_keys {
-            self.prune_scope_key_coverage(scope_key, None).await;
-        }
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        self.prune_scope_keys_coverage(&coverage_keys).await;
         self.runtime.acquisition.target_cache.mark_title(&title.id);
         self.runtime.acquisition.acquisition_wake.notify_one();
     }

@@ -80,6 +80,7 @@ mod multi_profile_acquisition;
 mod multilingual_title_matching;
 mod overlay_episode_switch;
 mod overlay_settings_store;
+mod plex_collection_order;
 mod profile_slots;
 mod queueing;
 mod recycle_bin_roots;
@@ -302,6 +303,15 @@ impl ScopeIndexerCoverageRepository for RecordingScopeIndexerCoverageRepo {
             .lock()
             .await
             .retain(|(sk, _, _, _)| sk != scope_key);
+        Ok(())
+    }
+
+    async fn prune_scopes(&self, scope_keys: &[String]) -> AppResult<()> {
+        let pruned: HashSet<&str> = scope_keys.iter().map(String::as_str).collect();
+        self.rows
+            .lock()
+            .await
+            .retain(|(sk, _, _, _)| !pruned.contains(sk.as_str()));
         Ok(())
     }
 

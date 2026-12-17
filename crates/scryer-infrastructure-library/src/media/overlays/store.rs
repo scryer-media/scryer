@@ -31,6 +31,8 @@ const ITEM_UNSUPPORTED: &str = scryer_application::overlays::reasons::ITEM_ARTWO
 const PRESENTED_VARIANT: &str = "w250";
 /// Ids per `IN (...)` statement once a list is too long for one.
 const ID_CHUNK: usize = 900;
+/// Lists per position `UPDATE`; each takes three binds.
+const POSITION_CHUNK: usize = 500;
 
 /// One statement of a transaction: SQL and its binds.
 type Statement = (String, Vec<SqlArg>);
@@ -3250,6 +3252,43 @@ impl PosterOverlayRepository for PosterOverlayStore {
         )
         .await?;
         Ok(())
+    }
+
+    async fn set_plex_collection_list_positions(
+        &self,
+        positions: &[(String, i64)],
+    ) -> AppResult<()> {
+        let now = Utc::now();
+        let statements = positions
+            .chunks(POSITION_CHUNK)
+            .map(|chunk| {
+                let cases = std::iter::repeat_n("WHEN {} THEN {}", chunk.len())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let mut args = Vec::with_capacity(chunk.len() * 3 + 1);
+                for (subscription_id, position) in chunk {
+                    args.push(SqlArg::Text(subscription_id.clone()));
+                    args.push(SqlArg::I64(*position));
+                }
+                args.push(SqlArg::Timestamp(now));
+                args.extend(
+                    chunk
+                        .iter()
+                        .map(|(subscription_id, _)| SqlArg::Text(subscription_id.clone())),
+                );
+                (
+                    format!(
+                        "UPDATE plex_collection_lists
+                            SET position = CASE subscription_id {cases} END, updated_at = {{}}
+                          WHERE subscription_id IN ({})",
+                        bind_placeholders(chunk.len())
+                    ),
+                    args,
+                )
+            })
+            .collect();
+        self.write_all("set_plex_collection_list_positions", statements)
+            .await
     }
 
     async fn list_plex_collection_slots(&self) -> AppResult<Vec<(String, i64)>> {
