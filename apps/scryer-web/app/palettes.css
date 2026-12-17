@@ -741,6 +741,7 @@ html.dark:is(
         [data-palette="SCRYER_DEFAULT"]
       )
   )
+  [data-users-pinned]
   [data-ui="settings-user-table-row"]:hover
   > [data-slot="table-actions-cell"][data-ui="settings-user-actions-cell"] {
   background: var(--scry-hover);
@@ -1410,6 +1411,12 @@ html.dark[data-palette="SYNTHWAVE"] {
   --honeycomb-ground-to: #150b30;
 }
 
+/* Synthwave's violet surface stacks too purple when an inset card sits on a
+   pane, so under Glass its inset cards take a greyer violet. */
+html.dark[data-style="GLASS"][data-palette="SYNTHWAVE"] {
+  --scry-card2: color-mix(in srgb, #1c1a29 70%, transparent) !important;
+}
+
 /* High contrast: black and white with strong borders and a bold accent,
    light or dark. !important: the shared palette rule is more specific. */
 html[data-palette="HIGH_CONTRAST"] {
@@ -1794,6 +1801,7 @@ html[data-style="GLASS"]
    as the frame's blur lifts it. It is solid, so the cells beneath stay
    hidden. */
 html[data-style="GLASS"]
+  [data-users-pinned]
   :is(
     [data-ui="settings-user-actions-head"],
     [data-ui="settings-user-actions-cell"]
@@ -1812,6 +1820,7 @@ html[data-style="GLASS"]
 /* In light the frame's blur also saturates the wallpaper, so the lift leans
    toward the accent rather than the ink. */
 html:not(.dark)[data-style="GLASS"]
+  [data-users-pinned]
   :is(
     [data-ui="settings-user-actions-head"],
     [data-ui="settings-user-actions-cell"]
@@ -1825,7 +1834,9 @@ html:not(.dark)[data-style="GLASS"]
 
 /* The head lays the header row's band and the header cells' fill over it,
    as the other header cells show. */
-html[data-style="GLASS"] [data-ui="settings-user-actions-head"] {
+html[data-style="GLASS"]
+  [data-users-pinned]
+  [data-ui="settings-user-actions-head"] {
   background:
     linear-gradient(
       180deg,
@@ -1837,6 +1848,7 @@ html[data-style="GLASS"] [data-ui="settings-user-actions-head"] {
 }
 
 html[data-style="GLASS"]
+  [data-users-pinned]
   [data-ui="settings-user-table-row"]:hover
   > [data-ui="settings-user-actions-cell"] {
   background:
