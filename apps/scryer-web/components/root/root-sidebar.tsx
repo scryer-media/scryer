@@ -2118,6 +2118,7 @@ function RootSidebarContent({
                 </PopoverTrigger>
                 <PopoverContent
                   ref={socialContentRef}
+                  data-slot="social-menu-bridge"
                   side="right"
                   align="end"
                   sideOffset={0}
@@ -2141,14 +2142,15 @@ function RootSidebarContent({
                   <div
                     role="menu"
                     aria-label={t("uiAttr.Social_links")}
-                    className="space-y-0.5 rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-bg)] p-1 shadow-xl"
+                    data-slot="floating-panel"
+                    className="space-y-0.5 rounded-xl border border-[var(--scry-border2)] bg-[var(--scry-bg)] p-1 shadow-xl"
                   >
                     <a
                       href="https://www.reddit.com/r/scryer_media/"
                       target="_blank"
                       rel="noopener noreferrer"
                       role="menuitem"
-                      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
+                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
                     >
                       <img
                         src={publicAssetUrl("social/reddit.svg")}
@@ -2163,7 +2165,7 @@ function RootSidebarContent({
                       target="_blank"
                       rel="noopener noreferrer"
                       role="menuitem"
-                      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
+                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
                     >
                       <img
                         src={publicAssetUrl("social/discord.svg")}
