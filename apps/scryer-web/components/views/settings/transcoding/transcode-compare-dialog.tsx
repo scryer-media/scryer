@@ -208,7 +208,7 @@ export function TranscodeCompareDialog({
           {t("transcoding.compare.caveat")}
         </p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-1.5 lg:col-span-2">
+          <div className="min-w-0 space-y-1.5 lg:col-span-2">
             <Label>{t("transcoding.compare.titleField")}</Label>
             <TitleAutocompletePicker
               selectedTitle={title}
@@ -219,7 +219,7 @@ export function TranscodeCompareDialog({
               onSelectedTitleChange={setTitle}
             />
           </div>
-          <div className="space-y-1.5 lg:col-span-2">
+          <div className="min-w-0 space-y-1.5 lg:col-span-2">
             <Label htmlFor={field("file")}>
               {t("transcoding.compare.file")}
             </Label>
@@ -235,7 +235,10 @@ export function TranscodeCompareDialog({
                 disabled={!files || running}
                 onValueChange={setFileId}
               >
-                <SelectTrigger id={field("file")}>
+                <SelectTrigger
+                  id={field("file")}
+                  className="w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -256,14 +259,20 @@ export function TranscodeCompareDialog({
             <Label htmlFor={field("start")}>
               {t("transcoding.compare.start")}
             </Label>
-            <Input
-              id={field("start")}
-              inputMode="decimal"
-              value={start}
-              aria-invalid={startSeconds === null || undefined}
-              disabled={running}
-              onChange={(event) => setStart(event.target.value)}
-            />
+            <div className="relative">
+              <Input
+                id={field("start")}
+                inputMode="decimal"
+                className="pr-20"
+                value={start}
+                aria-invalid={startSeconds === null || undefined}
+                disabled={running}
+                onChange={(event) => setStart(event.target.value)}
+              />
+              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+                {t("unit.seconds")}
+              </span>
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={field("machine")}>
