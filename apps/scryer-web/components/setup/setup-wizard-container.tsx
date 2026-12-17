@@ -72,6 +72,7 @@ import SetupImportWizard from "./setup-import-wizard";
 import { SetupPluginsView } from "./setup-plugins-view";
 import { SetupRestoreView } from "./setup-restore-view";
 import { useSetupIntroTarget } from "./setup-intro";
+import { useGlassSetupDefault } from "./use-glass-setup-default";
 
 const FALLBACK_PROVIDER_OPTIONS: SetupIndexerProviderOption[] = [];
 
@@ -99,6 +100,7 @@ export function SetupWizardContainer({
   t,
   isReentry,
 }: SetupWizardContainerProps) {
+  useGlassSetupDefault();
   const client = useClient();
   const navigate = useNavigate();
 

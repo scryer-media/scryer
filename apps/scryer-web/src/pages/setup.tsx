@@ -46,7 +46,8 @@ export default function SetupPage() {
   return (
     <ScryerGraphqlProvider language={uiLanguage}>
       <GlobalStatusContext.Provider value={setGlobalStatus}>
-        <div className="min-h-screen bg-fixed text-[var(--scry-body)] [background-image:var(--scry-shell-bg)]">
+        {/* The app's frame slot, so the palette wallpapers show behind setup too. */}
+        <div data-slot="root-app-frame" className="text-[var(--scry-body)]">
           <SetupWizardContainer t={t} isReentry={isReentry} />
         </div>
         <Toaster position="bottom-right" duration={10000} expand={false} />

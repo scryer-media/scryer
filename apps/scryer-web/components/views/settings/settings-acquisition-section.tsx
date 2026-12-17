@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { Panel } from "@/components/common/panel";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import {
+  Input,
+  integerInputProps,
+  sanitizeDigits,
+} from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -43,10 +47,13 @@ type Props = {
   onSave: (next: AcquisitionSettings) => Promise<void>;
 };
 
+const HELP_CLASS = "text-xs leading-relaxed text-muted-foreground";
+
 function NumberField({
   id,
   label,
   help,
+  unit,
   value,
   disabled,
   onChange,
@@ -54,6 +61,7 @@ function NumberField({
   id: string;
   label: string;
   help: string;
+  unit?: string;
   value: number;
   disabled: boolean;
   onChange: (value: number) => void;
@@ -61,25 +69,29 @@ function NumberField({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        type="number"
-        value={Number.isFinite(value) ? value : 0}
-        disabled={disabled}
-        onChange={(event) => {
-          const next = Number.parseInt(event.target.value, 10);
-          onChange(Number.isNaN(next) ? 0 : next);
-        }}
-        className="max-w-[220px]"
-      />
-      <p className="max-w-[560px] text-xs text-muted-foreground">{help}</p>
+      <div className="relative w-40">
+        <Input
+          id={id}
+          {...integerInputProps}
+          value={Number.isFinite(value) ? value : 0}
+          disabled={disabled}
+          onChange={(event) => {
+            const digits = sanitizeDigits(event.target.value);
+            onChange(digits === "" ? 0 : Number(digits));
+          }}
+          className={unit ? "pr-20" : undefined}
+        />
+        {unit ? (
+          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+            {unit}
+          </span>
+        ) : null}
+      </div>
+      <p className={HELP_CLASS}>{help}</p>
     </div>
   );
 }
 
-// Convergence-era acquisition settings. RSS is the steady-state
-// acquisition path; active search converges each scope once per indexer and the
-// backfill cursor is paced and finite — these knobs bound that work.
 export function SettingsAcquisitionSection({
   settings,
   loading,
@@ -108,11 +120,7 @@ export function SettingsAcquisitionSection({
     setDraft((current) => (current ? { ...current, ...patch } : current));
 
   return (
-    <div id="settings-acquisition-section" className="max-w-[760px] space-y-4">
-      <p className="text-sm text-muted-foreground">
-        {t("settings.acquisitionIntro")}
-      </p>
-
+    <div id="settings-acquisition-section" className="space-y-4">
       <Panel
         title={
           <Label
@@ -135,12 +143,13 @@ export function SettingsAcquisitionSection({
 
       <Panel
         title={t("settings.acquisitionConvergence")}
-        bodyClassName="space-y-4"
+        bodyClassName="grid gap-x-10 gap-y-6 md:grid-cols-2"
       >
         <NumberField
           id="settings-acquisition-poll-interval"
           label={t("settings.acquisitionPollIntervalSeconds")}
           help={t("settings.acquisitionPollIntervalSecondsHelp")}
+          unit={t("unit.seconds")}
           value={draft.pollIntervalSeconds}
           disabled={disabled}
           onChange={(pollIntervalSeconds) => update({ pollIntervalSeconds })}
@@ -149,6 +158,7 @@ export function SettingsAcquisitionSection({
           id="settings-acquisition-walk-interval"
           label={t("settings.acquisitionWalkIntervalSeconds")}
           help={t("settings.acquisitionWalkIntervalSecondsHelp")}
+          unit={t("unit.seconds")}
           value={draft.walkIntervalSeconds}
           disabled={disabled}
           onChange={(walkIntervalSeconds) => update({ walkIntervalSeconds })}
@@ -166,7 +176,7 @@ export function SettingsAcquisitionSection({
           >
             <SelectTrigger
               id={settingsAcquisitionWalkIntensityId()}
-              className="max-w-[420px]"
+              className="w-full max-w-[420px]"
             >
               <SelectValue />
             </SelectTrigger>
@@ -182,7 +192,7 @@ export function SettingsAcquisitionSection({
               ))}
             </SelectContent>
           </Select>
-          <p className="max-w-[560px] text-xs text-muted-foreground">
+          <p className={HELP_CLASS}>
             {t("settings.acquisitionWalkIntensityHelp")}
           </p>
         </div>
@@ -200,6 +210,7 @@ export function SettingsAcquisitionSection({
           id="settings-acquisition-reconverge-days"
           label={t("settings.acquisitionReconvergeDays")}
           help={t("settings.acquisitionReconvergeDaysHelp")}
+          unit={t("unit.days")}
           value={draft.longTailReconvergeDays}
           disabled={disabled}
           onChange={(longTailReconvergeDays) =>

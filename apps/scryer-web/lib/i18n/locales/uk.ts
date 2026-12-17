@@ -4966,6 +4966,7 @@ const uk: LocaleDictionary = {
   "label.createEnabled": "Створити ввімкненим",
   "label.createDisabled": "Створити вимкненим",
   "unit.seconds": "секунд",
+  "unit.days": "дн.",
   "label.enable": "Увімкнути",
   "label.disable": "Вимкнути",
   "label.version": "Версія",
@@ -5890,11 +5891,8 @@ const uk: LocaleDictionary = {
   "settings.delayProfiles": "Профілі затримки",
   "settings.acquisition": "Отримання",
   "settings.acquisitionSaved": "Параметри отримання збережено.",
-  "settings.acquisitionIntro":
-    "RSS — основний шлях отримання в усталеному режимі: кожен бажаний елемент один раз активно шукається в кожному індексаторі, а потім відстежується через RSS. Активне дозаповнення розмірене й скінченне.",
-  "settings.acquisitionEnabled": "Увімкнути автоматичне отримання",
-  "settings.acquisitionEnabledHelp":
-    "Запускає фоновий цикл отримання: проходи пошуку для зведення та зіставлення RSS.",
+  "settings.acquisitionEnabled": "Автоматичне отримання",
+  "settings.acquisitionEnabledHelp": "Шукає в індексаторах відсутні та покращувані елементи, стежить за RSS-стрічками й обробляє невдалі завантаження. Коли вимкнено, Scryer шукає лише на ваш запит.",
   "qualityProfile.minUpgradeScoreDelta":
     "Мінімальна різниця оцінки в межах рівня",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -5907,30 +5905,23 @@ const uk: LocaleDictionary = {
     "Мінімум відсутніх епізодів для пакета з кількох сезонів (%)",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "Пакет із кількох сезонів розглядається лише тоді, коли бракує більше ніж цього відсотка епізодів серіалу. Типово 30. При 0 підходить будь-який відсутній епізод; при 100 пакети з кількох сезонів ніколи не беруться.",
-  "settings.acquisitionConvergence": "Зведення й темп",
-  "settings.acquisitionPollIntervalSeconds": "Інтервал опитування (секунди)",
-  "settings.acquisitionPollIntervalSecondsHelp":
-    "Як часто клієнти завантаження перевіряються на невдалі завантаження.",
-  "settings.acquisitionWalkIntervalSeconds":
-    "Інтервал проходу пошуку (секунди)",
-  "settings.acquisitionWalkIntervalSecondsHelp":
-    "Як часто бібліотека перевіряється на відсутні медіа й медіа, які можна покращити, і шукається пакет тайтлів. Додавання тайтлу, редагування профілю якості та подібні зміни запускають прохід одразу. Прохід ніколи не виконується частіше, ніж інтервал опитування.",
-  "settings.acquisitionWalkIntensity": "Інтенсивність проходу пошуку",
-  "settings.acquisitionWalkIntensityHelp":
-    "Яку частку ресурсів машини може використовувати прохід пошуку. «Звичайна» сама переходить на «Тиху», коли відсутніх або нижчих за цільовий рівень елементів стає понад 10 000, тож велика бібліотека залишається у фоні. «Активна» ніколи не перемикається.",
+  "settings.acquisitionConvergence": "Розклад пошуку",
+  "settings.acquisitionPollIntervalSeconds": "Інтервал перевірки завантажень",
+  "settings.acquisitionPollIntervalSecondsHelp": "Як часто клієнти завантаження перевіряються на невдалі завантаження. Зміна набирає сили після перезапуску Scryer.",
+  "settings.acquisitionWalkIntervalSeconds": "Інтервал пошуку в бібліотеці",
+  "settings.acquisitionWalkIntervalSecondsHelp": "Як часто Scryer переглядає відсутні та покращувані елементи і шукає частину з них. Додавання тайтлу чи зміна профілю якості одразу запускає пошук.",
+  "settings.acquisitionWalkIntensity": "Інтенсивність пошуку",
+  "settings.acquisitionWalkIntensityHelp": "Яку частку ресурсів машини може використовувати пошук у бібліотеці. Звичайна переходить на Тиху, щойно розшукується понад 10 000 елементів. Активна не переходить ніколи.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Тиха: приблизно десята частина часу, по одному тайтлу",
   "settings.acquisitionWalkIntensity.NORMAL":
     "Звичайна: приблизно п'ята частина часу, по два тайтли",
   "settings.acquisitionWalkIntensity.EAGER":
     "Активна: приблизно половина часу, по чотири тайтли",
-  "settings.acquisitionMaxScopesPerCycle":
-    "Максимум елементів, що оцінюються за цикл",
-  "settings.acquisitionMaxScopesPerCycleHelp":
-    "Межа оцінювання для одного циклу дозаповнення. Фактичну частоту запитів визначають обмеження частоти індексаторів, а не ця кількість.",
-  "settings.acquisitionReconvergeDays": "Повторне зведення через (дні)",
-  "settings.acquisitionReconvergeDaysHelp":
-    "0 вимикає його (рекомендовано): зведені елементи відстежуються через RSS. Вмикайте лише як аварійну повторну перевірку, коли стрічка виявляється неповною.",
+  "settings.acquisitionMaxScopesPerCycle": "Елементів за один пошук",
+  "settings.acquisitionMaxScopesPerCycleHelp": "Найбільша кількість розшукуваних елементів, яку переглядає один пошук у бібліотеці. Скільки запитів справді надсилається, вирішують ліміти індексаторів.",
+  "settings.acquisitionReconvergeDays": "Шукати знову через",
+  "settings.acquisitionReconvergeDaysHelp": "Коли елемент шукали в усіх індексаторах, за новими релізами стежать RSS-стрічки. Вкажіть кількість днів, через яку все одно шукати знову, на випадок якщо стрічка щось пропустить. 0 вимикає це.",
   "settings.movieAvailability": "Доступність фільмів",
   "settings.libraryMovieAvailabilityDescription":
     "Перевизначити параметри доступності типу «Фільми» для цієї бібліотеки. Кожен фільм усе ще може встановити власну мінімальну доступність.",
@@ -10238,8 +10229,7 @@ const uk: LocaleDictionary = {
     "Виберіть стиль і кольори для свого облікового запису. Їх можна змінити будь-коли в профілі.",
   "setup.stepPrivacy": "Конфіденційність",
   "setup.privacyTitle": "Ваша конфіденційність",
-  "setup.privacyDescription":
-    "Ваші медіафайли залишаються на вашому сервері. Ці два параметри визначають, що Scryer надсилає іншим сервісам. Обидва параметри можна змінити пізніше в налаштуваннях.",
+  "setup.privacyDescription": "Ваші медіафайли залишаються на вашому сервері. Ці параметри визначають, що Scryer надсилає іншим сервісам. Усі три можна змінити пізніше в налаштуваннях.",
   "setup.privacyPolicyLink": "Прочитати політику конфіденційності Scryer",
   "setup.privacyDiscoveryIs":
     "Надсилає до шлюзу метаданих Scryer лише ідентифікатори метаданих (TMDB, TVDB, AniDB тощо) тайтлів у ваших бібліотеках, щоб «Рекомендації» могли пропонувати тайтли, схожі на ті, що у вас є.",
@@ -10249,6 +10239,8 @@ const uk: LocaleDictionary = {
     "Якщо завантаження з SABnzbd або NZBGet має обфусковані назви файлів, Scryer надсилає контрольну суму й розмір кожного відеофайлу на srrdb.com, щоб дізнатися його справжню назву.",
   "setup.privacySrrdbIsNot":
     "Він не надсилає назви файлів, шляхи чи будь-що інше про вашу бібліотеку й ніколи не перейменовує ваші файли.",
+  "setup.privacyDiscdbIs": "Коли автоматичний імпорт є текою диска Blu-ray, Scryer надсилає до TheDiscDB відбиток, створений із розмірів відеофайлів диска, щоб дізнатися, який тайтл на диску є фільмом.",
+  "setup.privacyDiscdbIsNot": "Він не надсилає імена файлів, шляхи чи будь-що інше про вашу бібліотеку або диск.",
   "setup.stepPersona": "Персона",
   "setup.stepMediaPaths": "Шляхи до медіа",
   "setup.stepPlugins": "Плагіни",
@@ -10292,8 +10284,7 @@ const uk: LocaleDictionary = {
   "setup.restoreMigrationKey": "Ключ міграції джерела",
   "setup.restoreTotalRows": "Усього рядків",
   "setup.personaTitle": "Вподобання щодо якості",
-  "setup.personaDescription":
-    "Виберіть цільову якість і фокус оцінювання для кожного типу вмісту.",
+  "setup.personaDescription": "Виберіть відправну точку для кожного типу вмісту. Це лише основи: кожен профіль якості можна згодом детально налаштувати в Налаштування → Профілі якості.",
   "setup.facetMovies": "Фільми",
   "setup.facetSeries": "Серіали",
   "setup.facetAnime": "Аніме",
@@ -10367,6 +10358,8 @@ const uk: LocaleDictionary = {
   "setup.downloadClientTitle": "Додайте клієнт завантаження",
   "setup.downloadClientDescription":
     "Scryer надсилає завантаження до вибраного клієнта. Тут з'являться плагіни, встановлені на попередньому кроці.",
+  "setup.weaverHook": "Ніколи не чули про Weaver? Це найкращий завантажувач для Usenet і торентів, створений для роботи зі Scryer.",
+  "setup.weaverHookLink": "Переглянути",
   "setup.indexerTitle": "Додайте індексатор",
   "setup.indexerDescription":
     "Індексатори надають базу релізів, у якій шукає Scryer.",
@@ -15021,8 +15014,7 @@ const uk: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Підключіть Jellyfin / Silo, Plex чи Emby, щоб Scryer знав, що ви переглянули. Щоб ваш сервер оновлювався, коли Scryer щось імпортує, також установіть плагін цього сервера з «Плагінів».",
   "tours.onboarding.notifications.title": "Сповіщення",
-  "tours.onboarding.notifications.body":
-    "Дізнавайтеся про отримання, імпорти й усе, що потребує уваги, де вам зручно. Додавайте сервіси з цієї панелі плагінів. Jellyfin / Silo, Plex і Emby теж тут: ваш сервер оновлюється після імпорту, лише коли його плагін установлено з цієї панелі, навіть якщо його вже підключено в «Медіасерверах».",
+  "tours.onboarding.notifications.body": "Дізнавайтеся про захоплення, імпорти та все, що потребує уваги, де завгодно. Додайте канал для кожного сервісу, а потім підписку на те, про що він має повідомляти. Сервіси беруться з панелі «Плагіни» поруч із цією сторінкою. Там є й Jellyfin / Silo, Plex та Emby: ваш сервер оновлюється після імпорту лише тоді, коли встановлено його плагін, навіть якщо він уже підключений у розділі «Медіасервери».",
   "tours.onboarding.plugins.title": "Плагіни",
   "tours.onboarding.plugins.body":
     "Плагіни додають індексатори, клієнти завантаження й сервіси сповіщень. Установлюйте й оновлюйте їх тут.",

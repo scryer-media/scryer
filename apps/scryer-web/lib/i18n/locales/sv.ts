@@ -4968,6 +4968,7 @@ const sv: LocaleDictionary = {
   "label.createEnabled": "Skapa aktiverad",
   "label.createDisabled": "Skapa inaktiverad",
   "unit.seconds": "sekunder",
+  "unit.days": "dagar",
   "label.enable": "Aktivera",
   "label.disable": "Inaktivera",
   "label.version": "Version",
@@ -5868,11 +5869,8 @@ const sv: LocaleDictionary = {
   "settings.delayProfiles": "Fördröjningsprofiler",
   "settings.acquisition": "Anskaffning",
   "settings.acquisitionSaved": "Anskaffningsinställningarna har sparats.",
-  "settings.acquisitionIntro":
-    "RSS är den normala vägen för anskaffning: varje önskat objekt söks aktivt en gång per indexerare och bevakas sedan via RSS. Aktiv ifyllnad sker i takt och är begränsad.",
-  "settings.acquisitionEnabled": "Aktivera automatisk anskaffning",
-  "settings.acquisitionEnabledHelp":
-    "Kör anskaffningsslingan i bakgrunden: konvergenssökningar och RSS-matchning.",
+  "settings.acquisitionEnabled": "Automatisk anskaffning",
+  "settings.acquisitionEnabledHelp": "Söker hos indexerare efter saknade och förbättringsbara objekt, följer RSS-flöden och hanterar misslyckade nedladdningar. När den är av söker Scryer bara när du ber om det.",
   "qualityProfile.minUpgradeScoreDelta": "Minsta poängskillnad inom samma nivå",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "En utgåva på samma kvalitetsnivå måste slå den nuvarande filens poäng med minst så här mycket.",
@@ -5884,30 +5882,23 @@ const sv: LocaleDictionary = {
     "Minsta andel saknade avsnitt för ett paket med flera säsonger (%)",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "Ett paket med flera säsonger övervägs bara när mer än den här andelen av seriens avsnitt saknas. Standard är 30. Vid 0 räcker ett saknat avsnitt; vid 100 tas paket med flera säsonger aldrig.",
-  "settings.acquisitionConvergence": "Konvergens och takt",
-  "settings.acquisitionPollIntervalSeconds": "Avfrågningsintervall (sekunder)",
-  "settings.acquisitionPollIntervalSecondsHelp":
-    "Hur ofta nedladdningsklienter kontrolleras efter misslyckade nedladdningar.",
-  "settings.acquisitionWalkIntervalSeconds":
-    "Intervall för sökgenomgång (sekunder)",
-  "settings.acquisitionWalkIntervalSecondsHelp":
-    "Hur ofta biblioteket kontrolleras efter saknade och uppgraderingsbara medier och en omgång titlar söks. Att lägga till en titel, redigera en kvalitetsprofil och liknande ändringar startar en genomgång direkt. En genomgång körs aldrig oftare än avfrågningsintervallet.",
-  "settings.acquisitionWalkIntensity": "Sökgenomgångens intensitet",
-  "settings.acquisitionWalkIntensityHelp":
-    "Hur mycket av maskinen sökgenomgången får använda. Normal byter själv till Tyst när fler än 10 000 objekt saknas eller ligger under sin gräns, så att ett stort bibliotek stannar i bakgrunden. Ivrig byter aldrig.",
+  "settings.acquisitionConvergence": "Sökschema",
+  "settings.acquisitionPollIntervalSeconds": "Intervall för nedladdningskontroll",
+  "settings.acquisitionPollIntervalSecondsHelp": "Hur ofta nedladdningsklienter kontrolleras efter misslyckade nedladdningar. En ändring gäller efter att Scryer startats om.",
+  "settings.acquisitionWalkIntervalSeconds": "Intervall för bibliotekssökning",
+  "settings.acquisitionWalkIntervalSecondsHelp": "Hur ofta Scryer letar efter saknade och förbättringsbara objekt och söker efter några av dem. Att lägga till en titel eller ändra en kvalitetsprofil startar en sökning direkt.",
+  "settings.acquisitionWalkIntensity": "Sökintensitet",
+  "settings.acquisitionWalkIntensityHelp": "Hur mycket av maskinen bibliotekssökningar får använda. Normal går över till Tyst när fler än 10 000 objekt efterfrågas. Ivrig går aldrig över.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Tyst: ungefär en tiondel av tiden, en titel i taget",
   "settings.acquisitionWalkIntensity.NORMAL":
     "Normal: ungefär en femtedel av tiden, två titlar i taget",
   "settings.acquisitionWalkIntensity.EAGER":
     "Ivrig: ungefär halva tiden, fyra titlar i taget",
-  "settings.acquisitionMaxScopesPerCycle":
-    "Högsta antal objekt som utvärderas per cykel",
-  "settings.acquisitionMaxScopesPerCycleHelp":
-    "Tak för utvärdering i en ifyllnadscykel. Indexerarnas hastighetsgränser – inte det här antalet – styr den faktiska takten för förfrågningar.",
-  "settings.acquisitionReconvergeDays": "Konvergera om efter (dagar)",
-  "settings.acquisitionReconvergeDaysHelp":
-    "0 stänger av det (rekommenderas): konvergerade objekt bevakas via RSS. Aktivera bara som en nödkontroll när ett flöde visar sig vara ofullständigt.",
+  "settings.acquisitionMaxScopesPerCycle": "Objekt per sökning",
+  "settings.acquisitionMaxScopesPerCycleHelp": "Det högsta antalet efterfrågade objekt som en bibliotekssökning tittar på. Indexerarnas hastighetsgränser avgör hur många sökningar som faktiskt skickas.",
+  "settings.acquisitionReconvergeDays": "Sök igen efter",
+  "settings.acquisitionReconvergeDaysHelp": "När ett objekt har sökts hos varje indexerare håller RSS-flöden utkik efter nya releaser. Ange ett antal dagar för att ändå söka igen, ifall ett flöde missar något. 0 stänger av detta.",
   "settings.movieAvailability": "Filmtillgänglighet",
   "settings.libraryMovieAvailabilityDescription":
     "Åsidosätt filmfasettens tillgänglighetsinställningar för det här biblioteket. Varje film kan fortfarande ange sin egen minsta tillgänglighet.",
@@ -10271,8 +10262,7 @@ const sv: LocaleDictionary = {
     "Välj en stil och färger för ditt konto. Du kan ändra dem när som helst i din profil.",
   "setup.stepPrivacy": "Integritet",
   "setup.privacyTitle": "Din integritet",
-  "setup.privacyDescription":
-    "Dina mediefiler stannar på din server. De här två valen styr vad Scryer skickar till andra tjänster. Båda alternativen kan ändras senare i Inställningar.",
+  "setup.privacyDescription": "Dina mediefiler stannar på din server. De här valen styr vad Scryer skickar till andra tjänster. Alla tre alternativen kan ändras senare i Inställningar.",
   "setup.privacyPolicyLink": "Läs Scryers integritetspolicy",
   "setup.privacyDiscoveryIs":
     "Skickar bara metadata-ID:n (TMDB, TVDB, AniDB och liknande) för titlarna i dina bibliotek till Scryers metadatagateway, så att Upptäck kan rekommendera titlar som liknar dem du har.",
@@ -10282,6 +10272,8 @@ const sv: LocaleDictionary = {
     "När en nedladdning från SABnzbd eller NZBGet har förvrängda filnamn skickar Scryer varje videofils kontrollsumma och storlek till srrdb.com för att hitta dess riktiga namn.",
   "setup.privacySrrdbIsNot":
     "Den skickar inte filnamn, sökvägar eller något annat om ditt bibliotek, och den byter aldrig namn på dina filer.",
+  "setup.privacyDiscdbIs": "När en automatisk import är en Blu-ray-skivmapp skickar Scryer ett fingeravtryck som bygger på storlekarna på skivans videofiler till TheDiscDB, för att ta reda på vilken titel på skivan som är filmen.",
+  "setup.privacyDiscdbIsNot": "Inga filnamn, sökvägar eller något annat om ditt bibliotek eller skivan skickas.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediesökvägar",
   "setup.stepPlugins": "Plugin",
@@ -10326,8 +10318,7 @@ const sv: LocaleDictionary = {
   "setup.restoreMigrationKey": "Källans migreringsnyckel",
   "setup.restoreTotalRows": "Totalt antal rader",
   "setup.personaTitle": "Kvalitetspreferenser",
-  "setup.personaDescription":
-    "Välj ett kvalitetsmål och en poängsättningsinriktning för varje innehållstyp.",
+  "setup.personaDescription": "Välj en utgångspunkt för varje innehållstyp. Det här är bara grunderna: varje kvalitetsprofil kan finjusteras senare under Inställningar → Kvalitetsprofiler.",
   "setup.facetMovies": "Filmer",
   "setup.facetSeries": "Serier",
   "setup.facetAnime": "Anime",
@@ -10401,6 +10392,8 @@ const sv: LocaleDictionary = {
   "setup.downloadClientTitle": "Lägg till en nedladdningsklient",
   "setup.downloadClientDescription":
     "Scryer skickar nedladdningar till den klient du föredrar. Plugin som installerades i föregående steg visas här.",
+  "setup.weaverHook": "Aldrig hört talas om Weaver? Det är den bästa nedladdaren för Usenet och torrents, och den är gjord för att fungera med Scryer.",
+  "setup.weaverHookLink": "Kolla in den",
   "setup.indexerTitle": "Lägg till en indexerare",
   "setup.indexerDescription":
     "Indexerare tillhandahåller utgåvedatabasen som Scryer söker i.",
@@ -15036,8 +15029,7 @@ const sv: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Anslut Jellyfin / Silo, Plex eller Emby så att Scryer vet vad du har sett. För att din server ska uppdateras när Scryer importerar något installerar du också serverns plugin från Plugin.",
   "tours.onboarding.notifications.title": "Aviseringar",
-  "tours.onboarding.notifications.body":
-    "Få veta om hämtningar, importer och allt som kräver uppmärksamhet, var du vill. Lägg till tjänster från den här pluginpanelen. Jellyfin / Silo, Plex och Emby finns också här: din server uppdateras efter en import först när dess plugin har installerats från den här panelen, även om den redan är ansluten under Medieservrar.",
+  "tours.onboarding.notifications.body": "Få veta om grabbar, importer och allt som behöver uppmärksamhet, var du vill. Lägg till en kanal för varje tjänst och sedan en prenumeration på det den ska få höra om. Tjänsterna kommer från Plugin-panelen bredvid den här sidan. Jellyfin / Silo, Plex och Emby finns där också: din server uppdateras efter en import först när dess plugin är installerat, även om den redan är ansluten under Medieservrar.",
   "tours.onboarding.plugins.title": "Plugin",
   "tours.onboarding.plugins.body":
     "Plugin lägger till indexerare, nedladdningsklienter och aviseringstjänster. Installera och uppdatera dem här.",

@@ -1874,6 +1874,7 @@ const cs: LocaleDictionary = {
   "label.createEnabled": "Vytvořit zapnuté",
   "label.createDisabled": "Vytvořit vypnuté",
   "unit.seconds": "sekund",
+  "unit.days": "dní",
   "label.enable": "Zapnout",
   "label.disable": "Vypnout",
   "label.version": "Verze",
@@ -2771,11 +2772,8 @@ const cs: LocaleDictionary = {
   "settings.delayProfiles": "Profily zpoždění",
   "settings.acquisition": "Získávání",
   "settings.acquisitionSaved": "Nastavení získávání uloženo.",
-  "settings.acquisitionIntro":
-    "RSS je ustálená cesta získávání: každá požadovaná položka je aktivně vyhledána jednou na indexer a pak sledována přes RSS. Aktivní dohledávání je rozvrženo a konečné.",
-  "settings.acquisitionEnabled": "Zapnout automatické získávání",
-  "settings.acquisitionEnabledHelp":
-    "Spouští smyčku získávání na pozadí: konvergenční vyhledávací průchody a párování přes RSS.",
+  "settings.acquisitionEnabled": "Automatické získávání",
+  "settings.acquisitionEnabledHelp": "Hledá u indexerů chybějící a vylepšitelné položky, sleduje RSS kanály a řeší neúspěšná stahování. Když je vypnuté, Scryer hledá jen na vaši žádost.",
   "qualityProfile.minUpgradeScoreDelta":
     "Minimální rozdíl skóre ve stejné úrovni",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -2788,30 +2786,23 @@ const cs: LocaleDictionary = {
     "Minimum chybějících epizod pro vícesezónní balík (%)",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "Vícesezónní balík se zvažuje jen tehdy, když chybí více než toto procento epizod seriálu. Výchozí 30. Při 0 stačí jakákoli chybějící epizoda; při 100 se vícesezónní balíky nikdy neberou.",
-  "settings.acquisitionConvergence": "Konvergence a tempo",
-  "settings.acquisitionPollIntervalSeconds": "Interval kontroly (sekundy)",
-  "settings.acquisitionPollIntervalSecondsHelp":
-    "Jak často se u klientů pro stahování kontrolují neúspěšná stahování.",
-  "settings.acquisitionWalkIntervalSeconds":
-    "Interval vyhledávacího průchodu (sekundy)",
-  "settings.acquisitionWalkIntervalSecondsHelp":
-    "Jak často se knihovna kontroluje na chybějící a vylepšitelná média a vyhledá se dávka titulů. Přidání titulu, úprava profilu kvality a podobné změny spustí průchod okamžitě. Průchod nikdy neběží častěji než interval kontroly.",
-  "settings.acquisitionWalkIntensity": "Intenzita procházení hledání",
-  "settings.acquisitionWalkIntensityHelp":
-    "Kolik výkonu počítače smí procházení hledání použít. Normální se samo přepne na Tiché, jakmile chybí nebo je pod cutoffem více než 10 000 položek, takže velká knihovna zůstane na pozadí. Horlivé se nepřepíná nikdy.",
+  "settings.acquisitionConvergence": "Plán hledání",
+  "settings.acquisitionPollIntervalSeconds": "Interval kontroly stahování",
+  "settings.acquisitionPollIntervalSecondsHelp": "Jak často se u klientů pro stahování kontrolují neúspěšná stahování. Změna se projeví po restartu Scryeru.",
+  "settings.acquisitionWalkIntervalSeconds": "Interval hledání v knihovně",
+  "settings.acquisitionWalkIntervalSecondsHelp": "Jak často Scryer prochází chybějící a vylepšitelné položky a některé z nich hledá. Přidání titulu nebo změna profilu kvality spustí hledání hned.",
+  "settings.acquisitionWalkIntensity": "Intenzita hledání",
+  "settings.acquisitionWalkIntensityHelp": "Kolik výkonu stroje smí hledání v knihovně využít. Normální přejde na Tiché, jakmile se hledá více než 10 000 položek. Horlivé nepřechází nikdy.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Tiché: asi desetina času, jeden titul najednou",
   "settings.acquisitionWalkIntensity.NORMAL":
     "Normální: asi pětina času, dva tituly najednou",
   "settings.acquisitionWalkIntensity.EAGER":
     "Horlivé: asi polovina času, čtyři tituly najednou",
-  "settings.acquisitionMaxScopesPerCycle":
-    "Max. počet položek vyhodnocených za cyklus",
-  "settings.acquisitionMaxScopesPerCycleHelp":
-    "Horní hranice vyhodnocení pro jeden cyklus dohledávání. Skutečnou rychlost požadavků určují limity indexeru — ne tento počet.",
-  "settings.acquisitionReconvergeDays": "Znovu konvergovat po (dnech)",
-  "settings.acquisitionReconvergeDaysHelp":
-    "0 to vypíná (doporučeno): konvergované položky jsou sledovány přes RSS. Zapněte pouze jako záložní opakovanou kontrolu, když se ukáže, že je feed neúplný.",
+  "settings.acquisitionMaxScopesPerCycle": "Položek na jedno hledání",
+  "settings.acquisitionMaxScopesPerCycleHelp": "Nejvyšší počet hledaných položek, které jedno hledání v knihovně projde. Kolik hledání se skutečně odešle, určují limity indexerů.",
+  "settings.acquisitionReconvergeDays": "Hledat znovu po",
+  "settings.acquisitionReconvergeDaysHelp": "Jakmile byla položka hledána u všech indexerů, hlídají nová vydání RSS kanály. Nastavte počet dní, po kterém se má přesto hledat znovu, pro případ, že kanál něco vynechá. 0 tuto funkci vypne.",
   "settings.movieAvailability": "Dostupnost filmu",
   "settings.libraryMovieAvailabilityDescription":
     "Přepsat nastavení dostupnosti oblasti Filmy pro tuto knihovnu. Každý film si může stále nastavit vlastní minimální dostupnost.",
@@ -7253,8 +7244,7 @@ const cs: LocaleDictionary = {
     "Vyberte styl a barvy pro svůj účet. Kdykoli je můžete změnit ve svém profilu.",
   "setup.stepPrivacy": "Soukromí",
   "setup.privacyTitle": "Vaše soukromí",
-  "setup.privacyDescription":
-    "Vaše mediální soubory zůstávají na vašem serveru. Tyto dvě volby určují, co Scryer posílá jiným službám. Obě možnosti můžete později změnit v Nastavení.",
+  "setup.privacyDescription": "Vaše mediální soubory zůstávají na vašem serveru. Tyto volby určují, co Scryer posílá jiným službám. Všechny tři možnosti můžete později změnit v Nastavení.",
   "setup.privacyPolicyLink": "Přečtěte si zásady ochrany soukromí Scryer",
   "setup.privacyDiscoveryIs":
     "Posílá do brány metadat Scryer pouze identifikátory metadat (TMDB, TVDB, AniDB a podobné) titulů ve vašich knihovnách, aby mohlo Objevování doporučovat tituly podobné těm, které máte.",
@@ -7264,6 +7254,8 @@ const cs: LocaleDictionary = {
     "Když má stahování ze SABnzbd nebo NZBGet zamaskované názvy souborů, Scryer pošle kontrolní součet a velikost každého video souboru na srrdb.com, aby zjistil jeho skutečný název.",
   "setup.privacySrrdbIsNot":
     "Neposílá názvy souborů, cesty ani nic dalšího o vaší knihovně a vaše soubory nikdy nepřejmenovává.",
+  "setup.privacyDiscdbIs": "Když je automatický import složka disku Blu-ray, Scryer odešle službě TheDiscDB otisk vytvořený z velikostí videosouborů disku, aby zjistil, který titul na disku je film.",
+  "setup.privacyDiscdbIsNot": "Neodesílá názvy souborů, cesty ani nic dalšího o vaší knihovně nebo disku.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediální cesty",
   "setup.stepPlugins": "Pluginy",
@@ -7293,8 +7285,7 @@ const cs: LocaleDictionary = {
   "setup.restoreMigrationKey": "Zdrojový migrační klíč",
   "setup.restoreTotalRows": "Celkem řádků",
   "setup.personaTitle": "Preference kvality",
-  "setup.personaDescription":
-    "Zvolte cílovou kvalitu a zaměření hodnocení pro každý typ obsahu.",
+  "setup.personaDescription": "Zvolte výchozí bod pro každý typ obsahu. Jde jen o základy: každý profil kvality lze později podrobně vyladit v Nastavení → Profily kvality.",
   "setup.facetMovies": "Filmy",
   "setup.facetSeries": "Seriály",
   "setup.facetAnime": "Anime",
@@ -7368,6 +7359,8 @@ const cs: LocaleDictionary = {
   "setup.downloadClientTitle": "Přidat klienta pro stahování",
   "setup.downloadClientDescription":
     "Scryer odesílá stahování do vašeho preferovaného klienta. Pluginy nainstalované v předchozím kroku se zobrazí zde.",
+  "setup.weaverHook": "Ještě jste neslyšeli o Weaveru? Je to nejlepší stahovač pro Usenet a torrenty a je stvořený pro Scryer.",
+  "setup.weaverHookLink": "Podívejte se",
   "setup.indexerTitle": "Přidat indexer",
   "setup.indexerDescription":
     "Indexery poskytují databázi vydání, ve které Scryer vyhledává.",
@@ -14449,8 +14442,7 @@ const cs: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Připojte Jellyfin / Silo, Plex nebo Emby, aby Scryer věděl, co jste viděli. Aby se server obnovil po každém importu ve Scryeru, nainstalujte také plugin daného serveru v Pluginech.",
   "tours.onboarding.notifications.title": "Oznámení",
-  "tours.onboarding.notifications.body":
-    "Dozvíte se o stažených vydáních, importech a všem, co vyžaduje pozornost, tam, kde chcete. Služby přidáte z tohoto panelu Pluginy. Jsou tu i Jellyfin / Silo, Plex a Emby: server se po importu obnoví, až když z tohoto panelu nainstalujete jeho plugin, i když je už připojený v Mediálních serverech.",
+  "tours.onboarding.notifications.body": "Dostávejte zprávy o stažených vydáních, importech a všem, co vyžaduje pozornost, kamkoli chcete. Přidejte kanál pro každou službu a pak odběr toho, o čem má dostávat zprávy. Služby pocházejí z panelu Pluginy vedle této stránky. Jsou tam i Jellyfin / Silo, Plex a Emby: váš server se po importu obnoví, až když je nainstalován jeho plugin, i když už je připojen v části Mediální servery.",
   "tours.onboarding.plugins.title": "Pluginy",
   "tours.onboarding.plugins.body":
     "Pluginy přidávají indexery, klienty pro stahování a služby oznámení. Zde je instalujete a aktualizujete.",

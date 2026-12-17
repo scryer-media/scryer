@@ -21,7 +21,7 @@ export function SetupProgressBar({
         const node = (
           <div className="flex items-center gap-1.5">
             <div
-              className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                 isComplete
                   ? "text-primary-foreground"
                   : isCurrent

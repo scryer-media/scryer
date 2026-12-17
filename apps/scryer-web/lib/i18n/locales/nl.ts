@@ -4643,6 +4643,7 @@ const nl: LocaleDictionary = {
   "label.createEnabled": "Ingeschakeld aanmaken",
   "label.createDisabled": "Uitgeschakeld aanmaken",
   "unit.seconds": "seconden",
+  "unit.days": "dagen",
   "label.enable": "Inschakelen",
   "label.disable": "Uitschakelen",
   "label.version": "Versie",
@@ -5608,11 +5609,8 @@ const nl: LocaleDictionary = {
   "settings.delayProfiles": "Vertragingsprofielen",
   "settings.acquisition": "Ophalen",
   "settings.acquisitionSaved": "Ophaalinstellingen opgeslagen.",
-  "settings.acquisitionIntro":
-    "RSS is het standaard ophaalpad: elk gewenst item wordt actief één keer per indexer doorzocht en daarna gevolgd via RSS. Actief navullen is getimed en eindig.",
-  "settings.acquisitionEnabled": "Automatisch ophalen inschakelen",
-  "settings.acquisitionEnabledHelp":
-    "Voert de ophaallus op de achtergrond uit: convergentiezoekacties en RSS-matching.",
+  "settings.acquisitionEnabled": "Automatisch ophalen",
+  "settings.acquisitionEnabledHelp": "Zoekt bij indexers naar ontbrekende en te verbeteren items, volgt RSS-feeds en handelt mislukte downloads af. Staat het uit, dan zoekt Scryer alleen als je erom vraagt.",
   "qualityProfile.minUpgradeScoreDelta": "Minimale scoreverschil binnen niveau",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "Een release in dezelfde kwaliteitsniveaumoet de score van het huidige bestand met minstens deze waarde overtreffen.",
@@ -5624,28 +5622,23 @@ const nl: LocaleDictionary = {
     "Minimum ontbrekende afleveringen voor een pakket met meerdere seizoenen (%)",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "Een pakket met meerdere seizoenen wordt alleen overwogen wanneer meer dan dit percentage van de afleveringen van de serie ontbreekt. Standaard 30. Bij 0 volstaat elke ontbrekende aflevering; bij 100 worden zulke pakketten nooit genomen.",
-  "settings.acquisitionConvergence": "Convergentie & timing",
-  "settings.acquisitionPollIntervalSeconds": "Pollinterval (seconden)",
-  "settings.acquisitionPollIntervalSecondsHelp":
-    "Hoe vaak de downloadclients worden gecontroleerd op mislukte downloads.",
-  "settings.acquisitionWalkIntervalSeconds": "Interval zoekronde (seconden)",
-  "settings.acquisitionWalkIntervalSecondsHelp":
-    "Hoe vaak de bibliotheek wordt gecontroleerd op ontbrekende en te verbeteren media en een reeks titels wordt doorzocht. Een titel toevoegen, een kwaliteitsprofiel bewerken en vergelijkbare wijzigingen starten direct een ronde. Een ronde draait nooit vaker dan het pollinterval.",
-  "settings.acquisitionWalkIntensity": "Intensiteit van de zoekronde",
-  "settings.acquisitionWalkIntensityHelp":
-    "Hoeveel van de machine de zoekronde mag gebruiken. Normaal schakelt vanzelf over naar Rustig zodra meer dan 10.000 items ontbreken of onder hun cutoff zitten, zodat een grote bibliotheek op de achtergrond blijft. Gretig schakelt nooit over.",
+  "settings.acquisitionConvergence": "Zoekschema",
+  "settings.acquisitionPollIntervalSeconds": "Interval voor downloadcontrole",
+  "settings.acquisitionPollIntervalSecondsHelp": "Hoe vaak downloadclients worden gecontroleerd op mislukte downloads. Een wijziging werkt pas nadat Scryer opnieuw is gestart.",
+  "settings.acquisitionWalkIntervalSeconds": "Interval voor bibliotheekzoekopdrachten",
+  "settings.acquisitionWalkIntervalSecondsHelp": "Hoe vaak Scryer kijkt naar ontbrekende en te verbeteren items en naar een deel daarvan zoekt. Een titel toevoegen of een kwaliteitsprofiel wijzigen start meteen een zoekopdracht.",
+  "settings.acquisitionWalkIntensity": "Zoekintensiteit",
+  "settings.acquisitionWalkIntensityHelp": "Hoeveel van de machine bibliotheekzoekopdrachten mogen gebruiken. Normaal schakelt over naar Rustig zodra meer dan 10.000 items gezocht worden. Gretig schakelt nooit over.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Rustig: ongeveer een tiende van de tijd, één titel tegelijk",
   "settings.acquisitionWalkIntensity.NORMAL":
     "Normaal: ongeveer een vijfde van de tijd, twee titels tegelijk",
   "settings.acquisitionWalkIntensity.EAGER":
     "Gretig: ongeveer de helft van de tijd, vier titels tegelijk",
-  "settings.acquisitionMaxScopesPerCycle": "Max. items geëvalueerd per cyclus",
-  "settings.acquisitionMaxScopesPerCycleHelp":
-    "Evaluatielimiet voor één ophaalcyclus. Indexer-rate limits — niet dit aantal — bepalen het werkelijke verzoektarief.",
-  "settings.acquisitionReconvergeDays": "Opnieuw convergeren na (dagen)",
-  "settings.acquisitionReconvergeDaysHelp":
-    "0 schakelt het uit (aanbevolen): geconvergeerde items worden via RSS gevolgd. Schakel alleen in als noodmaatregel wanneer een feed onvolledig blijkt.",
+  "settings.acquisitionMaxScopesPerCycle": "Items per zoekopdracht",
+  "settings.acquisitionMaxScopesPerCycleHelp": "Het maximale aantal gezochte items dat één bibliotheekzoekopdracht bekijkt. De limieten van de indexers bepalen hoeveel zoekopdrachten echt worden verstuurd.",
+  "settings.acquisitionReconvergeDays": "Opnieuw zoeken na",
+  "settings.acquisitionReconvergeDaysHelp": "Zodra een item bij elke indexer is gezocht, letten RSS-feeds op nieuwe releases. Stel een aantal dagen in om het toch opnieuw te zoeken, voor het geval een feed iets mist. 0 schakelt dit uit.",
   "settings.movieAvailability": "Filmbeschikbaarheid",
   "settings.libraryMovieAvailabilityDescription":
     "Overschrijf de beschikbaarheidsinstellingen van het facet Films voor deze bibliotheek. Elke film kan nog steeds zijn eigen minimale beschikbaarheid instellen.",
@@ -10169,8 +10162,7 @@ const nl: LocaleDictionary = {
     "Kies een stijl en kleuren voor je account. Je kunt ze altijd wijzigen in je profiel.",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "Je privacy",
-  "setup.privacyDescription":
-    "Je mediabestanden blijven op je server. Deze twee keuzes bepalen wat Scryer naar andere diensten stuurt. Beide opties kun je later wijzigen in Instellingen.",
+  "setup.privacyDescription": "Je mediabestanden blijven op je server. Deze keuzes bepalen wat Scryer naar andere diensten stuurt. Alle drie de opties kun je later wijzigen in Instellingen.",
   "setup.privacyPolicyLink": "Lees het privacybeleid van Scryer",
   "setup.privacyDiscoveryIs":
     "Stuurt alleen metadata-ID's (TMDB, TVDB, AniDB en vergelijkbare) van de titels in je bibliotheken naar de metadatagateway van Scryer, zodat Ontdekken titels kan aanbevelen die lijken op wat je hebt.",
@@ -10180,6 +10172,8 @@ const nl: LocaleDictionary = {
     "Als een download uit SABnzbd of NZBGet versluierde bestandsnamen heeft, stuurt Scryer de controlesom en grootte van elk videobestand naar srrdb.com om de echte naam te vinden.",
   "setup.privacySrrdbIsNot":
     "Er worden geen bestandsnamen, paden of andere gegevens over je bibliotheek verstuurd, en je bestanden worden nooit hernoemd.",
+  "setup.privacyDiscdbIs": "Wanneer een automatische import een Blu-ray-schijfmap is, stuurt Scryer een vingerafdruk op basis van de groottes van de videobestanden van de schijf naar TheDiscDB, om te bepalen welke titel op de schijf de film is.",
+  "setup.privacyDiscdbIsNot": "Er worden geen bestandsnamen, paden of andere gegevens over je bibliotheek of de schijf verstuurd.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediapaden",
   "setup.stepPlugins": "Plugins",
@@ -10223,8 +10217,7 @@ const nl: LocaleDictionary = {
   "setup.restoreMigrationKey": "Bronmigratiesleutel",
   "setup.restoreTotalRows": "Totaal rijen",
   "setup.personaTitle": "Kwaliteitsvoorkeuren",
-  "setup.personaDescription":
-    "Kies een kwaliteitsdoel en scorefocus voor elk contenttype.",
+  "setup.personaDescription": "Kies een startpunt voor elk inhoudstype. Dit is alleen de basis: elk kwaliteitsprofiel kun je later in detail afstellen via Instellingen → Kwaliteitsprofielen.",
   "setup.facetMovies": "Films",
   "setup.facetSeries": "Series",
   "setup.facetAnime": "Anime",
@@ -10298,6 +10291,8 @@ const nl: LocaleDictionary = {
   "setup.downloadClientTitle": "Downloadclient toevoegen",
   "setup.downloadClientDescription":
     "Scryer stuurt downloads naar je voorkeursclient. Plugins uit de vorige stap verschijnen hier.",
+  "setup.weaverHook": "Nog nooit van Weaver gehoord? Het is de beste downloader voor Usenet en torrents, en gemaakt om met Scryer te werken.",
+  "setup.weaverHookLink": "Bekijk het",
   "setup.indexerTitle": "Indexer toevoegen",
   "setup.indexerDescription":
     "Indexers leveren de releasedatabase die Scryer doorzoekt.",
@@ -14680,8 +14675,7 @@ const nl: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Koppel Jellyfin / Silo, Plex of Emby zodat Scryer weet wat je hebt gekeken. Wil je dat je server vernieuwt zodra Scryer iets importeert, installeer dan ook de plugin van die server via Plugins.",
   "tours.onboarding.notifications.title": "Meldingen",
-  "tours.onboarding.notifications.body":
-    "Ontvang meldingen over ophaalacties, imports en alles wat aandacht nodig heeft, waar je dat wilt. Diensten voeg je toe vanuit dit Plugins-paneel. Ook Jellyfin / Silo, Plex en Emby staan hier: je server vernieuwt na een import pas als je de plugin ervan uit dit paneel installeert, ook als hij al gekoppeld is onder Mediaservers.",
+  "tours.onboarding.notifications.body": "Krijg meldingen over grabs, imports en alles wat aandacht nodig heeft, waar je maar wilt. Voeg voor elke dienst een kanaal toe en daarna een abonnement voor waarover het bericht moet krijgen. Diensten komen uit het Plugins-paneel naast deze pagina. Jellyfin / Silo, Plex en Emby staan daar ook: je server ververst na een import pas als de plugin ervan is geïnstalleerd, ook als hij al is verbonden onder Mediaservers.",
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins voegen indexers, downloadclients en meldingsdiensten toe. Installeer en werk ze hier bij.",

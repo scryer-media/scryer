@@ -3636,6 +3636,7 @@ export const setupPrivacySettingsQuery = `query SetupPrivacySettings {
   generalSettings {
     personalizedDiscoveryEnabled
     srrdbFilenameRecoveryEnabled
+    thediscdbLookupEnabled
   }
 }`;
 

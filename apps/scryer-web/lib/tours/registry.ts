@@ -240,10 +240,7 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
             () =>
               import("@/components/containers/settings/settings-notifications-container"),
           ),
-        // The notification plugins tray: docked beside the page on a wide
-        // screen, behind its button on a narrower one.
-        target: ["settings-plugins-panel"],
-        fallbackTarget: ["settings-plugins-panel-toggle"],
+        target: ["settings-notifications-section"],
         when: ({ permissions }) => permissions.canManageSystemSettings,
       },
       {

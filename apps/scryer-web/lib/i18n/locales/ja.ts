@@ -4717,6 +4717,7 @@ const ja: LocaleDictionary = {
   "label.createEnabled": "有効で作成",
   "label.createDisabled": "無効で作成",
   "unit.seconds": "秒",
+  "unit.days": "日",
   "label.enable": "有効化",
   "label.disable": "無効化",
   "label.version": "バージョン",
@@ -5715,11 +5716,8 @@ const ja: LocaleDictionary = {
   "settings.delayProfiles": "遅延プロファイル",
   "settings.acquisition": "取得",
   "settings.acquisitionSaved": "取得設定を保存しました。",
-  "settings.acquisitionIntro":
-    "RSSは定常状態の取得経路です。各アイテムはインデクサーごとに一度だけ能動的に検索され、その後はRSSで監視されます。バックフィルは一定のペースで有限に実行されます。",
-  "settings.acquisitionEnabled": "自動取得を有効にする",
-  "settings.acquisitionEnabledHelp":
-    "バックグラウンドの取得ループ（収束検索とRSSマッチング）を実行します。",
+  "settings.acquisitionEnabled": "自動取得",
+  "settings.acquisitionEnabledHelp": "インデクサーで不足しているアイテムやアップグレードできるアイテムを検索し、RSS フィードを追跡し、失敗したダウンロードを処理します。オフの場合、Scryer は指示されたときだけ検索します。",
   "qualityProfile.minUpgradeScoreDelta": "同一ティア内の最小スコア差",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "同じ品質ティアのリリースは、現在のファイルのスコアを少なくともこの値だけ上回る必要があります。",
@@ -5731,28 +5729,23 @@ const ja: LocaleDictionary = {
     "マルチシーズンパックに必要な欠落エピソードの最小割合（%）",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "シリーズのエピソードのうちこの割合を超えて欠落している場合にのみ、マルチシーズンパックを検討します。既定値は 30。0 では欠落エピソードが 1 件でもあれば対象となり、100 ではマルチシーズンパックは取得されません。",
-  "settings.acquisitionConvergence": "収束とペース",
-  "settings.acquisitionPollIntervalSeconds": "ポーリング間隔（秒）",
-  "settings.acquisitionPollIntervalSecondsHelp":
-    "ダウンロードクライアントで失敗したダウンロードを確認する頻度。",
-  "settings.acquisitionWalkIntervalSeconds": "検索ウォーク間隔（秒）",
-  "settings.acquisitionWalkIntervalSecondsHelp":
-    "ライブラリで不足しているメディアやアップグレード可能なメディアを確認し、タイトルのバッチを検索する頻度。タイトルの追加や品質プロファイルの編集などの変更では、すぐにウォークが開始されます。ウォークがポーリング間隔より頻繁に実行されることはありません。",
-  "settings.acquisitionWalkIntensity": "検索巡回の強度",
-  "settings.acquisitionWalkIntensityHelp":
-    "検索巡回がマシンのリソースをどの程度使用できるかを指定します。「標準」は、欠落中またはカットオフ未満の項目が 10,000 件を超えると自動的に「控えめ」に切り替わり、大規模なライブラリでもバックグラウンドで処理されます。「積極的」は切り替わりません。",
+  "settings.acquisitionConvergence": "検索スケジュール",
+  "settings.acquisitionPollIntervalSeconds": "ダウンロード確認の間隔",
+  "settings.acquisitionPollIntervalSecondsHelp": "失敗したダウンロードがないか、ダウンロードクライアントを確認する頻度です。変更は Scryer の再起動後に反映されます。",
+  "settings.acquisitionWalkIntervalSeconds": "ライブラリ検索の間隔",
+  "settings.acquisitionWalkIntervalSecondsHelp": "Scryer が不足しているアイテムやアップグレードできるアイテムを確認し、その一部を検索する頻度です。タイトルの追加や品質プロファイルの変更をすると、すぐに検索が始まります。",
+  "settings.acquisitionWalkIntensity": "検索の強さ",
+  "settings.acquisitionWalkIntensityHelp": "ライブラリ検索がマシンをどれだけ使ってよいかです。標準は、求めるアイテムが 10,000 件を超えると控えめに切り替わります。積極的は切り替わりません。",
   "settings.acquisitionWalkIntensity.QUIET":
     "控えめ: 時間の約 10 分の 1、一度に 1 タイトル",
   "settings.acquisitionWalkIntensity.NORMAL":
     "標準: 時間の約 5 分の 1、一度に 2 タイトル",
   "settings.acquisitionWalkIntensity.EAGER":
     "積極的: 時間の約半分、一度に 4 タイトル",
-  "settings.acquisitionMaxScopesPerCycle": "1サイクルあたりの最大評価数",
-  "settings.acquisitionMaxScopesPerCycleHelp":
-    "1回のバックフィルサイクルで評価する上限。実際のリクエストレートはこの値ではなくインデクサーのレート制限で決まります。",
-  "settings.acquisitionReconvergeDays": "再収束までの日数",
-  "settings.acquisitionReconvergeDaysHelp":
-    "0で無効（推奨）。収束済みアイテムはRSSで監視されます。フィードの欠落が判明した場合の非常用の再確認としてのみ有効化してください。",
+  "settings.acquisitionMaxScopesPerCycle": "1 回の検索で確認するアイテム数",
+  "settings.acquisitionMaxScopesPerCycleHelp": "1 回のライブラリ検索で確認する、求めるアイテムの最大数です。実際に送信される検索の数はインデクサーのレート制限で決まります。",
+  "settings.acquisitionReconvergeDays": "再検索までの日数",
+  "settings.acquisitionReconvergeDaysHelp": "アイテムをすべてのインデクサーで検索した後は、RSS フィードが新しいリリースを監視します。フィードが何かを見逃した場合に備えて、それでも再検索するまでの日数を設定します。0 でオフになります。",
   "settings.movieAvailability": "映画の公開状況",
   "settings.libraryMovieAvailabilityDescription":
     "このライブラリについて、映画のメディアタイプの公開状況の設定を上書きします。各映画で独自の最低公開状況を設定することもできます。",
@@ -10139,8 +10132,7 @@ const ja: LocaleDictionary = {
     "アカウントのスタイルと色を選択します。プロフィールからいつでも変更できます。",
   "setup.stepPrivacy": "プライバシー",
   "setup.privacyTitle": "プライバシー",
-  "setup.privacyDescription":
-    "メディアファイルはサーバー上に残ります。この 2 つの設定で、Scryer が他のサービスに送信する内容が決まります。どちらも後から設定で変更できます。",
+  "setup.privacyDescription": "メディアファイルはサーバー上に残ります。これらの設定で、Scryer が他のサービスに送信する内容が決まります。3 つとも後から設定で変更できます。",
   "setup.privacyPolicyLink": "Scryer のプライバシーポリシーを読む",
   "setup.privacyDiscoveryIs":
     "ライブラリ内のタイトルのメタデータ ID（TMDB、TVDB、AniDB など）のみを Scryer のメタデータゲートウェイに送信し、ディスカバリーが所有作品に似たタイトルを推薦できるようにします。",
@@ -10150,6 +10142,8 @@ const ja: LocaleDictionary = {
     "SABnzbd または NZBGet のダウンロードのファイル名が難読化されている場合、Scryer は各動画ファイルのチェックサムとサイズを srrdb.com に送信して本来の名前を調べます。",
   "setup.privacySrrdbIsNot":
     "ファイル名やパス、その他ライブラリに関する情報は送信されず、ファイル名が変更されることもありません。",
+  "setup.privacyDiscdbIs": "自動インポートが Blu-ray ディスクのフォルダーである場合、Scryer はディスクの動画ファイルのサイズから作ったフィンガープリントを TheDiscDB に送信し、ディスク上のどのタイトルが本編かを調べます。",
+  "setup.privacyDiscdbIsNot": "ファイル名、パス、ライブラリやディスクに関するその他の情報は送信しません。",
   "setup.stepPersona": "ペルソナ",
   "setup.stepMediaPaths": "メディアパス",
   "setup.stepPlugins": "プラグイン",
@@ -10194,8 +10188,7 @@ const ja: LocaleDictionary = {
   "setup.restoreMigrationKey": "元のマイグレーションキー",
   "setup.restoreTotalRows": "合計行数",
   "setup.personaTitle": "品質プリファレンス",
-  "setup.personaDescription":
-    "各コンテンツタイプの品質目標とスコアリングの焦点を選択してください。",
+  "setup.personaDescription": "コンテンツの種類ごとに出発点を選んでください。これは基本設定にすぎません。品質プロファイルは後から 設定 → 品質プロファイル で細かく調整できます。",
   "setup.facetMovies": "映画",
   "setup.facetSeries": "シリーズ",
   "setup.facetAnime": "アニメ",
@@ -10269,6 +10262,8 @@ const ja: LocaleDictionary = {
   "setup.downloadClientTitle": "ダウンロードクライアントを追加",
   "setup.downloadClientDescription":
     "Scryerは選択したクライアントにダウンロードを送信します。前のステップでインストールしたプラグインがここに表示されます。",
+  "setup.weaverHook": "Weaver をご存じですか？Usenet とトレントに対応した最高のダウンローダーで、Scryer と連携するように作られています。",
+  "setup.weaverHookLink": "詳しく見る",
   "setup.indexerTitle": "インデクサーを追加",
   "setup.indexerDescription":
     "インデクサーはScryerが検索するリリースデータベースを提供します。",
@@ -14689,8 +14684,7 @@ const ja: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Jellyfin / Silo、Plex、Emby を接続すると、視聴済みのものが Scryer に伝わります。Scryer のインポート時にサーバーを更新するには、「プラグイン」からそのサーバーのプラグインもインストールしてください。",
   "tours.onboarding.notifications.title": "通知",
-  "tours.onboarding.notifications.body":
-    "取得、インポート、対応が必要なことを、好きな場所で受け取れます。サービスはこの「プラグイン」パネルから追加します。Jellyfin / Silo、Plex、Emby もここにあります。「メディアサーバー」で接続済みでも、このパネルからそのサーバーのプラグインをインストールするまで、インポート後にサーバーは更新されません。",
+  "tours.onboarding.notifications.body": "取得、インポート、注意が必要なことを、好きな場所で受け取れます。サービスごとにチャンネルを追加し、次に何を通知するかのサブスクリプションを追加します。サービスはこのページの横にあるプラグインのトレイから追加します。Jellyfin / Silo、Plex、Emby もそこにあります。メディアサーバーで接続済みでも、インポート後にサーバーが更新されるのは、そのプラグインをインストールしてからです。",
   "tours.onboarding.plugins.title": "プラグイン",
   "tours.onboarding.plugins.body":
     "プラグインはインデクサー、ダウンロードクライアント、通知サービスを追加します。ここでインストールと更新ができます。",

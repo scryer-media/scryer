@@ -4732,6 +4732,7 @@ const de: LocaleDictionary = {
   "label.createEnabled": "Aktiviert erstellen",
   "label.createDisabled": "Deaktiviert erstellen",
   "unit.seconds": "Sekunden",
+  "unit.days": "Tage",
   "label.enable": "Aktivieren",
   "label.disable": "Deaktivieren",
   "label.version": "Version",
@@ -5740,11 +5741,8 @@ const de: LocaleDictionary = {
   "settings.delayProfiles": "Verzögerungsprofile",
   "settings.acquisition": "Beschaffung",
   "settings.acquisitionSaved": "Beschaffungseinstellungen gespeichert.",
-  "settings.acquisitionIntro":
-    "RSS ist der dauerhafte Beschaffungsweg: Jeder gesuchte Eintrag wird einmal pro Indexer aktiv gesucht und danach über RSS überwacht. Das aktive Nachfüllen ist getaktet und endlich.",
-  "settings.acquisitionEnabled": "Automatische Beschaffung aktivieren",
-  "settings.acquisitionEnabledHelp":
-    "Führt die Hintergrund-Beschaffungsschleife aus: Konvergenz-Suchläufe und RSS-Abgleich.",
+  "settings.acquisitionEnabled": "Automatische Beschaffung",
+  "settings.acquisitionEnabledHelp": "Durchsucht Indexer nach fehlenden und verbesserbaren Einträgen, verfolgt RSS-Feeds und kümmert sich um fehlgeschlagene Downloads. Ist sie aus, sucht Scryer nur, wenn du es darum bittest.",
   "qualityProfile.minUpgradeScoreDelta":
     "Mindest-Punktabstand innerhalb derselben Stufe",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -5757,29 +5755,23 @@ const de: LocaleDictionary = {
     "Mindestanteil fehlender Episoden für ein Mehrstaffelpaket (%)",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "Ein Mehrstaffelpaket wird nur berücksichtigt, wenn mehr als dieser Prozentsatz der Episoden der Serie fehlt. Standard 30. Bei 0 genügt jede fehlende Episode; bei 100 werden nie Mehrstaffelpakete genommen.",
-  "settings.acquisitionConvergence": "Konvergenz & Taktung",
-  "settings.acquisitionPollIntervalSeconds": "Abfrageintervall (Sekunden)",
-  "settings.acquisitionPollIntervalSecondsHelp":
-    "Wie oft die Download-Clients auf fehlgeschlagene Downloads geprüft werden.",
-  "settings.acquisitionWalkIntervalSeconds":
-    "Suchdurchlauf-Intervall (Sekunden)",
-  "settings.acquisitionWalkIntervalSecondsHelp":
-    "Wie oft die Bibliothek auf fehlende und verbesserbare Medien geprüft und ein Stapel von Titeln durchsucht wird. Das Hinzufügen eines Titels, das Bearbeiten eines Qualitätsprofils und ähnliche Änderungen starten sofort einen Durchlauf. Ein Durchlauf läuft nie häufiger als das Abfrageintervall.",
-  "settings.acquisitionWalkIntensity": "Intensität des Suchdurchlaufs",
-  "settings.acquisitionWalkIntensityHelp":
-    "Wie viel der Maschine der Suchdurchlauf nutzen darf. „Normal“ wechselt von selbst zu „Leise“, sobald mehr als 10.000 Elemente fehlen oder unter ihrem Cutoff liegen, damit eine große Bibliothek im Hintergrund bleibt. „Eifrig“ wechselt nie.",
+  "settings.acquisitionConvergence": "Suchzeitplan",
+  "settings.acquisitionPollIntervalSeconds": "Intervall für Download-Prüfungen",
+  "settings.acquisitionPollIntervalSecondsHelp": "Wie oft Download-Clients auf fehlgeschlagene Downloads geprüft werden. Eine Änderung gilt nach einem Neustart von Scryer.",
+  "settings.acquisitionWalkIntervalSeconds": "Intervall für Bibliothekssuchen",
+  "settings.acquisitionWalkIntervalSecondsHelp": "Wie oft Scryer nach fehlenden und verbesserbaren Einträgen schaut und nach einigen davon sucht. Das Hinzufügen eines Titels oder das Ändern eines Qualitätsprofils startet sofort eine Suche.",
+  "settings.acquisitionWalkIntensity": "Suchintensität",
+  "settings.acquisitionWalkIntensityHelp": "Wie viel der Maschine Bibliothekssuchen nutzen dürfen. Normal wechselt zu Leise, sobald mehr als 10.000 Einträge gesucht werden. Eifrig wechselt nie.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Leise: etwa ein Zehntel der Zeit, ein Titel gleichzeitig",
   "settings.acquisitionWalkIntensity.NORMAL":
     "Normal: etwa ein Fünftel der Zeit, zwei Titel gleichzeitig",
   "settings.acquisitionWalkIntensity.EAGER":
     "Eifrig: etwa die Hälfte der Zeit, vier Titel gleichzeitig",
-  "settings.acquisitionMaxScopesPerCycle": "Max. geprüfte Einträge pro Zyklus",
-  "settings.acquisitionMaxScopesPerCycleHelp":
-    "Obergrenze der Auswertung je Nachfüllzyklus. Die tatsächliche Anfragerate bestimmen die Indexer-Limits, nicht dieser Wert.",
-  "settings.acquisitionReconvergeDays": "Erneut abgleichen nach (Tagen)",
-  "settings.acquisitionReconvergeDaysHelp":
-    "0 deaktiviert (empfohlen): Konvergierte Einträge werden über RSS überwacht. Nur als Notfall-Nachprüfung aktivieren, wenn ein Feed nachweislich unvollständig ist.",
+  "settings.acquisitionMaxScopesPerCycle": "Geprüfte Einträge pro Suche",
+  "settings.acquisitionMaxScopesPerCycleHelp": "Die meisten gesuchten Einträge, die eine Bibliothekssuche betrachtet. Wie viele Suchen tatsächlich gesendet werden, bestimmen die Ratenlimits der Indexer.",
+  "settings.acquisitionReconvergeDays": "Erneut suchen nach",
+  "settings.acquisitionReconvergeDaysHelp": "Sobald ein Eintrag bei jedem Indexer gesucht wurde, achten RSS-Feeds auf neue Releases. Lege eine Anzahl Tage fest, um trotzdem erneut zu suchen, falls ein Feed etwas verpasst. 0 schaltet das ab.",
   "settings.movieAvailability": "Filmverfügbarkeit",
   "settings.libraryMovieAvailabilityDescription":
     "Überschreibe die Verfügbarkeitseinstellungen der Film-Facette für diese Bibliothek. Jeder Film kann weiterhin seine eigene Mindestverfügbarkeit festlegen.",
@@ -10226,8 +10218,7 @@ const de: LocaleDictionary = {
     "Wähle einen Stil und Farben für dein Konto. Du kannst sie jederzeit in deinem Profil ändern.",
   "setup.stepPrivacy": "Datenschutz",
   "setup.privacyTitle": "Deine Privatsphäre",
-  "setup.privacyDescription":
-    "Deine Mediendateien bleiben auf deinem Server. Diese beiden Optionen legen fest, was Scryer an andere Dienste sendet. Beide Optionen kannst du später in den Einstellungen ändern.",
+  "setup.privacyDescription": "Deine Mediendateien bleiben auf deinem Server. Diese Optionen legen fest, was Scryer an andere Dienste sendet. Alle drei kannst du später in den Einstellungen ändern.",
   "setup.privacyPolicyLink": "Datenschutzerklärung von Scryer lesen",
   "setup.privacyDiscoveryIs":
     "Sendet nur Metadaten-IDs (TMDB, TVDB, AniDB und ähnliche) der Titel in deinen Bibliotheken an das Scryer-Metadaten-Gateway, damit die Entdeckung Titel empfehlen kann, die deinen ähneln.",
@@ -10237,6 +10228,8 @@ const de: LocaleDictionary = {
     "Wenn ein Download aus SABnzbd oder NZBGet verschleierte Dateinamen hat, sendet Scryer die Prüfsumme und Größe jeder Videodatei an srrdb.com, um ihren echten Namen zu finden.",
   "setup.privacySrrdbIsNot":
     "Dateinamen, Pfade oder andere Angaben zu deiner Bibliothek werden nicht gesendet, und deine Dateien werden nie umbenannt.",
+  "setup.privacyDiscdbIs": "Wenn ein automatischer Import ein Blu-ray-Disc-Ordner ist, sendet Scryer einen Fingerabdruck aus den Größen der Videodateien der Disc an TheDiscDB, um herauszufinden, welcher Titel auf der Disc der Film ist.",
+  "setup.privacyDiscdbIsNot": "Es werden keine Dateinamen, Pfade oder sonstigen Angaben über deine Bibliothek oder die Disc gesendet.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Medienpfade",
   "setup.stepPlugins": "Plugins",
@@ -10280,8 +10273,7 @@ const de: LocaleDictionary = {
   "setup.restoreMigrationKey": "Migrationsschlüssel der Quelle",
   "setup.restoreTotalRows": "Zeilen insgesamt",
   "setup.personaTitle": "Qualitätspräferenzen",
-  "setup.personaDescription":
-    "Wähle ein Qualitätsziel und einen Scoring-Fokus für jeden Inhaltstyp.",
+  "setup.personaDescription": "Wähle für jeden Inhaltstyp einen Ausgangspunkt. Das sind nur die Grundlagen: Jedes Qualitätsprofil lässt sich später unter Einstellungen → Qualitätsprofile im Detail anpassen.",
   "setup.facetMovies": "Filme",
   "setup.facetSeries": "Serien",
   "setup.facetAnime": "Anime",
@@ -10355,6 +10347,8 @@ const de: LocaleDictionary = {
   "setup.downloadClientTitle": "Download-Client hinzufügen",
   "setup.downloadClientDescription":
     "Scryer sendet Downloads an deinen bevorzugten Client. Plugins, die im vorherigen Schritt installiert wurden, erscheinen hier.",
+  "setup.weaverHook": "Noch nie von Weaver gehört? Es ist der beste Downloader für Usenet und Torrents und für Scryer gemacht.",
+  "setup.weaverHookLink": "Jetzt ansehen",
   "setup.indexerTitle": "Indexer hinzufügen",
   "setup.indexerDescription":
     "Indexer stellen die Release-Datenbank bereit, die Scryer durchsucht.",
@@ -14891,8 +14885,7 @@ const de: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Verbinde Jellyfin / Silo, Plex oder Emby, damit Scryer weiß, was du gesehen hast. Damit sich dein Server nach jedem Import von Scryer aktualisiert, installiere zusätzlich das Plugin dieses Servers unter Plugins.",
   "tours.onboarding.notifications.title": "Benachrichtigungen",
-  "tours.onboarding.notifications.body":
-    "Erfahre von Grabs, Importen und allem, was Aufmerksamkeit braucht, dort, wo du es möchtest. Dienste fügst du über diese Plugin-Leiste hinzu. Auch Jellyfin / Silo, Plex und Emby sind hier: Dein Server aktualisiert sich nach einem Import erst, wenn sein Plugin aus dieser Leiste installiert ist, selbst wenn er unter Medienserver schon verbunden ist.",
+  "tours.onboarding.notifications.body": "Erfahre überall, wo du willst, von Grabs, Importen und allem, was Aufmerksamkeit braucht. Füge für jeden Dienst einen Kanal hinzu und dann ein Abonnement für das, worüber er informiert werden soll. Die Dienste kommen aus der Plugins-Leiste neben dieser Seite. Auch Jellyfin / Silo, Plex und Emby sind dort: Dein Server aktualisiert sich nach einem Import erst, wenn sein Plugin installiert ist, auch wenn er unter Medienserver bereits verbunden ist.",
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins fügen Indexer, Download-Clients und Benachrichtigungsdienste hinzu. Hier installierst und aktualisierst du sie.",

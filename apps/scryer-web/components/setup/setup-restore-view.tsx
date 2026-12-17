@@ -544,7 +544,7 @@ export function SetupRestoreView({
               </div>
 
               <div className="grid gap-3 text-sm sm:grid-cols-2">
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3">
+                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-3">
                   <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
                     {t("setup.restoreCreatedAt")}
                   </p>
@@ -552,7 +552,7 @@ export function SetupRestoreView({
                     {formatDateTime(summary.createdAt)}
                   </p>
                 </div>
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3">
+                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-3">
                   <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
                     {t("setup.restoreSourceVersion")}
                   </p>
@@ -560,7 +560,7 @@ export function SetupRestoreView({
                     {summary.sourceScryerVersion}
                   </p>
                 </div>
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3">
+                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-3">
                   <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
                     {t("setup.restoreSourceEngine")}
                   </p>
@@ -568,7 +568,7 @@ export function SetupRestoreView({
                     {summary.sourceEngine}
                   </p>
                 </div>
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3">
+                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-3">
                   <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
                     {t("setup.restoreMigrationKey")}
                   </p>
@@ -576,7 +576,7 @@ export function SetupRestoreView({
                     {summary.sourceMigrationKey ?? "-"}
                   </p>
                 </div>
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3">
+                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-3">
                   <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
                     {t("setup.restoreTotalRows")}
                   </p>
@@ -584,7 +584,7 @@ export function SetupRestoreView({
                     {Number(summary.totalRows).toLocaleString()}
                   </p>
                 </div>
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3">
+                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-3">
                   <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
                     {t("uiText.tables")}
                   </p>
@@ -628,7 +628,7 @@ export function SetupRestoreView({
                 </div>
               </div>
 
-              <p className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3 text-sm leading-relaxed text-[var(--scry-muted)]">
+              <p className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-3 text-sm leading-relaxed text-[var(--scry-muted)]">
                 {t("setup.restoreConfirmDescription")}
               </p>
 

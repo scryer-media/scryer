@@ -4920,6 +4920,7 @@ const en: LocaleDictionary = {
   "label.createEnabled": "Create Enabled",
   "label.createDisabled": "Create Disabled",
   "unit.seconds": "seconds",
+  "unit.days": "days",
   "label.enable": "Enable",
   "label.disable": "Disable",
   "label.version": "Version",
@@ -5797,11 +5798,9 @@ const en: LocaleDictionary = {
   "settings.delayProfiles": "Delay Profiles",
   "settings.acquisition": "Acquisition",
   "settings.acquisitionSaved": "Acquisition settings saved.",
-  "settings.acquisitionIntro":
-    "RSS is the steady-state acquisition path: each wanted item is actively searched once per indexer, then watched via RSS. Active backfill is paced and finite.",
-  "settings.acquisitionEnabled": "Enable automatic acquisition",
+  "settings.acquisitionEnabled": "Automatic acquisition",
   "settings.acquisitionEnabledHelp":
-    "Runs the background acquisition loop: convergence search sweeps and RSS matching.",
+    "Searches indexers for missing and upgradable items, follows RSS feeds and handles failed downloads. When off, Scryer searches only when you ask it to.",
   "qualityProfile.minUpgradeScoreDelta": "Same-tier minimum score delta",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "A release in the same quality tier must beat the current file's score by at least this much.",
@@ -5813,28 +5812,28 @@ const en: LocaleDictionary = {
     "Minimum missing episodes for a multi-season pack (%)",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "A multi-season pack is considered only when more than this percentage of the series' episodes is missing. Default 30. At 0, any missing episode qualifies; at 100, multi-season packs are never taken.",
-  "settings.acquisitionConvergence": "Convergence & pacing",
-  "settings.acquisitionPollIntervalSeconds": "Poll interval (seconds)",
+  "settings.acquisitionConvergence": "Search schedule",
+  "settings.acquisitionPollIntervalSeconds": "Download check interval",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "How often download clients are checked for failed downloads.",
-  "settings.acquisitionWalkIntervalSeconds": "Search walk interval (seconds)",
+    "How often download clients are checked for failed downloads. A change takes effect after Scryer restarts.",
+  "settings.acquisitionWalkIntervalSeconds": "Library search interval",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "How often the library is checked for missing and upgradable media and a batch of titles is searched. Adding a title, editing a quality profile and similar changes start a walk right away. A walk never runs more often than the poll interval.",
-  "settings.acquisitionWalkIntensity": "Search walk intensity",
+    "How often Scryer looks for missing and upgradable items and searches for some of them. Adding a title or changing a quality profile starts a search right away.",
+  "settings.acquisitionWalkIntensity": "Search intensity",
   "settings.acquisitionWalkIntensityHelp":
-    "How much of the machine the search walk may use. Normal switches to Quiet on its own once more than 10,000 items are missing or below their cutoff, so a large library stays in the background. Eager never switches.",
+    "How much of the machine library searches may use. Normal drops to Quiet once more than 10,000 items are wanted. Eager never does.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Quiet: about a tenth of the time, one title at a time",
   "settings.acquisitionWalkIntensity.NORMAL":
     "Normal: about a fifth of the time, two titles at a time",
   "settings.acquisitionWalkIntensity.EAGER":
     "Eager: about half the time, four titles at a time",
-  "settings.acquisitionMaxScopesPerCycle": "Max items evaluated per cycle",
+  "settings.acquisitionMaxScopesPerCycle": "Items checked per search",
   "settings.acquisitionMaxScopesPerCycleHelp":
-    "Evaluation ceiling for one backfill cycle. Indexer rate limits — not this count — set the actual request rate.",
-  "settings.acquisitionReconvergeDays": "Re-converge after (days)",
+    "The most wanted items one library search looks at. Indexer rate limits decide how many searches are actually sent.",
+  "settings.acquisitionReconvergeDays": "Search again after",
   "settings.acquisitionReconvergeDaysHelp":
-    "0 disables it (recommended): converged items are watched via RSS. Enable only as a break-glass re-check when a feed proves incomplete.",
+    "Once an item has been searched on every indexer, RSS feeds watch for new releases. Set a number of days to search it again anyway, in case a feed misses something. 0 turns this off.",
   "settings.movieAvailability": "Movie availability",
   "settings.libraryMovieAvailabilityDescription":
     "Override the Movie facet's availability settings for this library. Each movie can still set its own minimum availability.",
@@ -10040,7 +10039,7 @@ const en: LocaleDictionary = {
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "Your privacy",
   "setup.privacyDescription":
-    "Your media files stay on your server. These two choices control what Scryer sends to other services. Both options can be changed later in Settings.",
+    "Your media files stay on your server. These choices control what Scryer sends to other services. All three options can be changed later in Settings.",
   "setup.privacyPolicyLink": "Read the Scryer privacy policy",
   "setup.privacyDiscoveryIs":
     "Only sends metadata IDs (TMDB, TVDB, AniDB and similar) for the titles in your libraries to the Scryer metadata gateway, so Discovery can recommend titles like the ones you have.",
@@ -10050,6 +10049,10 @@ const en: LocaleDictionary = {
     "When a SABnzbd or NZBGet download has scrambled file names, Scryer sends each video file's checksum and size to srrdb.com to find its real name.",
   "setup.privacySrrdbIsNot":
     "It does not send file names, paths or anything else about your library, and it never renames your files.",
+  "setup.privacyDiscdbIs":
+    "When an automatic import is a Blu-ray disc folder, Scryer sends a fingerprint made from the sizes of the disc's video files to TheDiscDB to find which title on the disc is the film.",
+  "setup.privacyDiscdbIsNot":
+    "It does not send file names, paths or anything else about your library or the disc.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Media Paths",
   "setup.stepPlugins": "Plugins",
@@ -10094,7 +10097,7 @@ const en: LocaleDictionary = {
   "setup.restoreTotalRows": "Total rows",
   "setup.personaTitle": "Quality Preferences",
   "setup.personaDescription":
-    "Choose a quality target and scoring focus for each content type.",
+    "Pick a starting point for each content type. These are only the basics: every quality profile can be tuned in detail later in Settings → Quality Profiles.",
   "setup.facetMovies": "Movies",
   "setup.facetSeries": "Series",
   "setup.facetAnime": "Anime",
@@ -10168,6 +10171,9 @@ const en: LocaleDictionary = {
   "setup.downloadClientTitle": "Add a download client",
   "setup.downloadClientDescription":
     "Scryer sends downloads to your preferred client. Plugins installed in the previous step will appear here.",
+  "setup.weaverHook":
+    "Never heard of Weaver? It's the best Usenet and torrent downloader available, and it's made to work with Scryer.",
+  "setup.weaverHookLink": "Check it out",
   "setup.indexerTitle": "Add an indexer",
   "setup.indexerDescription":
     "Indexers provide the release database Scryer searches.",
@@ -14686,7 +14692,7 @@ const en: LocaleDictionary = {
     "Connect Jellyfin / Silo, Plex or Emby so Scryer knows what you have watched. For your server to refresh when Scryer imports something, also install that server's plugin from Plugins.",
   "tours.onboarding.notifications.title": "Notifications",
   "tours.onboarding.notifications.body":
-    "Hear about grabs, imports and anything that needs attention, wherever you want. Add services from this Plugins tray. Jellyfin / Silo, Plex and Emby are here too: your server refreshes after an import only once its plugin is installed from this tray, even when it is already connected under Media servers.",
+    "Hear about grabs, imports and anything that needs attention, wherever you want. Add a channel for each service, then a subscription for what it should hear about. Services come from the Plugins tray beside this page. Jellyfin / Silo, Plex and Emby are there too: your server refreshes after an import only once its plugin is installed, even when it is already connected under Media servers.",
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins add indexers, download clients and notification services. Install and update them here.",

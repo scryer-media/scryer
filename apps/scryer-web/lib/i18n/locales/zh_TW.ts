@@ -1541,6 +1541,7 @@ const zh_TW: LocaleDictionary = {
   "label.createEnabled": "建立並啟用",
   "label.createDisabled": "建立但停用",
   "unit.seconds": "秒",
+  "unit.days": "天",
   "label.enable": "啟用",
   "label.disable": "停用",
   "label.version": "版本",
@@ -2367,11 +2368,8 @@ const zh_TW: LocaleDictionary = {
   "settings.delayProfiles": "延遲配置",
   "settings.acquisition": "獲取",
   "settings.acquisitionSaved": "獲取設定已儲存。",
-  "settings.acquisitionIntro":
-    "RSS 是穩態獲取路徑：每個想要的專案在每個索引器上主動搜尋一次，之後通過 RSS 監控。主動回填有節奏且有限。",
-  "settings.acquisitionEnabled": "啟用自動獲取",
-  "settings.acquisitionEnabledHelp":
-    "執行後臺獲取迴圈：收斂搜尋掃描與 RSS 匹配。",
+  "settings.acquisitionEnabled": "自動獲取",
+  "settings.acquisitionEnabledHelp": "在索引器中搜尋缺少和可升級的項目，追蹤 RSS 訂閱源，並處理失敗的下載。關閉後，Scryer 只在您要求時搜尋。",
   "qualityProfile.minUpgradeScoreDelta": "同級最小分數差",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "同一品質級別的資源必須比當前檔案的分數至少高出此值。",
@@ -2382,26 +2380,22 @@ const zh_TW: LocaleDictionary = {
     "多季劇集包所需的最少缺失比例（%）",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "只有當劇集缺失的集數超過此百分比時才考慮多季劇集包。預設 30。設為 0 時任何缺失集都符合；設為 100 時從不選擇多季劇集包。",
-  "settings.acquisitionConvergence": "收斂與節奏",
-  "settings.acquisitionPollIntervalSeconds": "輪詢間隔（秒）",
-  "settings.acquisitionPollIntervalSecondsHelp": "後臺獲取迴圈喚醒的頻率。",
-  "settings.acquisitionWalkIntervalSeconds": "搜尋巡查間隔（秒）",
-  "settings.acquisitionWalkIntervalSecondsHelp":
-    "多久檢查一次媒體庫中缺少與可升級的媒體，並搜尋一批作品。新增作品、編輯品質設定檔等變更會立即開始巡查。巡查的頻率永遠不會高於輪詢間隔。",
-  "settings.acquisitionWalkIntensity": "搜尋巡查強度",
-  "settings.acquisitionWalkIntensityHelp":
-    "搜尋巡查可使用多少機器資源。當超過 10,000 個項目缺少或低於其標準時，「一般」會自動切換為「安靜」，讓大型媒體庫在背景執行。「積極」永遠不會切換。",
+  "settings.acquisitionConvergence": "搜尋排程",
+  "settings.acquisitionPollIntervalSeconds": "下載檢查間隔",
+  "settings.acquisitionPollIntervalSecondsHelp": "多久檢查一次下載用戶端中失敗的下載。變更會在 Scryer 重新啟動後生效。",
+  "settings.acquisitionWalkIntervalSeconds": "媒體庫搜尋間隔",
+  "settings.acquisitionWalkIntervalSecondsHelp": "Scryer 多久查看一次缺少和可升級的項目，並搜尋其中一部分。新增作品或變更品質配置會立即開始搜尋。",
+  "settings.acquisitionWalkIntensity": "搜尋強度",
+  "settings.acquisitionWalkIntensityHelp": "媒體庫搜尋可以使用多少機器資源。當需要的項目超過 10,000 個時，一般會自動降為安靜。積極永遠不會降級。",
   "settings.acquisitionWalkIntensity.QUIET":
     "安靜：約十分之一的時間，一次一個作品",
   "settings.acquisitionWalkIntensity.NORMAL":
     "一般：約五分之一的時間，一次兩個作品",
   "settings.acquisitionWalkIntensity.EAGER": "積極：約一半的時間，一次四個作品",
-  "settings.acquisitionMaxScopesPerCycle": "每週期最大評估數",
-  "settings.acquisitionMaxScopesPerCycleHelp":
-    "單個回填週期的評估上限。實際請求速率由索引器速率限制決定，而非此值。",
-  "settings.acquisitionReconvergeDays": "重新收斂間隔（天）",
-  "settings.acquisitionReconvergeDaysHelp":
-    "0 表示停用（推薦）：已收斂專案通過 RSS 監控。僅當某個源確實不完整時，作為應急複查啟用。",
+  "settings.acquisitionMaxScopesPerCycle": "每次搜尋檢查的項目數",
+  "settings.acquisitionMaxScopesPerCycleHelp": "一次媒體庫搜尋最多查看的需要項目數。實際送出多少次搜尋由索引器的速率限制決定。",
+  "settings.acquisitionReconvergeDays": "多久後再次搜尋",
+  "settings.acquisitionReconvergeDaysHelp": "某個項目在所有索引器上搜尋過之後，由 RSS 訂閱源留意新的發行。設定天數，以便屆時仍然再次搜尋，以防訂閱源漏掉內容。設為 0 即關閉。",
   "settings.movieAvailability": "電影可用性",
   "settings.libraryMovieAvailabilityDescription":
     "為此媒體庫覆寫電影媒體類型的可用性設定。每部電影仍可設定自己的最低可用性。",
@@ -6712,8 +6706,7 @@ const zh_TW: LocaleDictionary = {
     "為您的帳號選擇樣式和顏色。您可以隨時在個人資料中變更。",
   "setup.stepPrivacy": "隱私",
   "setup.privacyTitle": "您的隱私",
-  "setup.privacyDescription":
-    "您的媒體檔案始終保留在您的伺服器上。這兩個選項決定 Scryer 會向其他服務傳送什麼。兩個選項之後都可以在設定中變更。",
+  "setup.privacyDescription": "您的媒體檔案始終保留在您的伺服器上。這些選項決定 Scryer 會向其他服務傳送什麼。三個選項之後都可以在設定中變更。",
   "setup.privacyPolicyLink": "閱讀 Scryer 隱私權政策",
   "setup.privacyDiscoveryIs":
     "僅將您媒體庫中條目的後設資料 ID（TMDB、TVDB、AniDB 等）傳送到 Scryer 後設資料閘道器，讓發現頁可以推薦與您擁有的內容相似的條目。",
@@ -6723,6 +6716,8 @@ const zh_TW: LocaleDictionary = {
     "當來自 SABnzbd 或 NZBGet 的下載檔名被混淆時，Scryer 會將每個影片檔案的校驗和與大小傳送到 srrdb.com，以查詢其真實名稱。",
   "setup.privacySrrdbIsNot":
     "不會傳送檔名、路徑或有關您媒體庫的任何其他資訊，也絕不會重新命名您的檔案。",
+  "setup.privacyDiscdbIs": "當自動匯入的是 Blu-ray 光碟資料夾時，Scryer 會把根據光碟影片檔案大小產生的指紋傳送給 TheDiscDB，以確定光碟中哪個標題是正片。",
+  "setup.privacyDiscdbIsNot": "不會傳送檔案名稱、路徑或有關媒體庫或光碟的任何其他資訊。",
   "setup.stepPersona": "人格",
   "setup.stepMediaPaths": "媒體路徑",
   "setup.stepPlugins": "外掛",
@@ -6752,7 +6747,7 @@ const zh_TW: LocaleDictionary = {
   "setup.restoreMigrationKey": "來源遷移金鑰",
   "setup.restoreTotalRows": "總列數",
   "setup.personaTitle": "品質偏好",
-  "setup.personaDescription": "為每種內容型別選擇品質目標和評分重點。",
+  "setup.personaDescription": "為每種內容類型選一個起點。這些只是基本設定：之後可以在 設定 → 品質配置 中詳細調整每個品質配置。",
   "setup.facetMovies": "電影",
   "setup.facetSeries": "單集",
   "setup.facetAnime": "動漫",
@@ -6822,6 +6817,8 @@ const zh_TW: LocaleDictionary = {
   "setup.downloadClientTitle": "新增下載使用者端",
   "setup.downloadClientDescription":
     "Scryer 將下載傳送到您首選的使用者端。上一步安裝的外掛將顯示在此處。",
+  "setup.weaverHook": "還沒聽過 Weaver？它是目前最好的 Usenet 與種子下載器，專為搭配 Scryer 而打造。",
+  "setup.weaverHookLink": "去看看",
   "setup.indexerTitle": "新增索引器",
   "setup.indexerDescription": "索引器提供 Scryer 搜尋的版本資料庫。",
   "setup.summaryTitle": "一切就緒",
@@ -13170,8 +13167,7 @@ const zh_TW: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "連接 Jellyfin / Silo、Plex 或 Emby，Scryer 就能知道你看過什麼。若要在 Scryer 匯入後重新整理伺服器，還需在「外掛」中安裝該伺服器的外掛。",
   "tours.onboarding.notifications.title": "通知",
-  "tours.onboarding.notifications.body":
-    "在你希望的地方得知擷取、匯入以及需要處理的事項。服務可從這個「外掛」面板加入。Jellyfin / Silo、Plex 和 Emby 也在這裡：即使已在「媒體伺服器」中連線，也要從這個面板安裝該伺服器的外掛，匯入後伺服器才會重新整理。",
+  "tours.onboarding.notifications.body": "隨時隨地掌握抓取、匯入以及任何需要注意的事。為每個服務新增一個渠道，再新增一個訂閱，決定它接收哪些內容。服務來自本頁旁邊的外掛面板。Jellyfin / Silo、Plex 和 Emby 也在那裡：即使伺服器已在媒體伺服器中連線，也要先安裝其外掛，匯入後伺服器才會重新整理。",
   "tours.onboarding.plugins.title": "外掛",
   "tours.onboarding.plugins.body":
     "外掛可加入索引器、下載使用者端和通知服務。在這裡安裝和更新它們。",

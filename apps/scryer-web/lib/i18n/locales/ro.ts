@@ -5037,6 +5037,7 @@ const ro: LocaleDictionary = {
   "label.createEnabled": "Creează și activează",
   "label.createDisabled": "Creează fără activare",
   "unit.seconds": "secunde",
+  "unit.days": "zile",
   "label.enable": "Activează",
   "label.disable": "Dezactivează",
   "label.version": "Versiune",
@@ -5976,11 +5977,8 @@ const ro: LocaleDictionary = {
   "settings.delayProfiles": "Profiluri de întârziere",
   "settings.acquisition": "Obținere",
   "settings.acquisitionSaved": "Setările de obținere au fost salvate.",
-  "settings.acquisitionIntro":
-    "RSS este calea de obținere în regim stabil: fiecare element dorit este căutat activ o dată per indexator, apoi urmărit prin RSS. Completarea activă este ritmată și finită.",
-  "settings.acquisitionEnabled": "Activează obținerea automată",
-  "settings.acquisitionEnabledHelp":
-    "Rulează bucla de obținere în fundal: treceri de căutare pentru convergență și potrivire RSS.",
+  "settings.acquisitionEnabled": "Obținere automată",
+  "settings.acquisitionEnabledHelp": "Caută la indexatori elementele lipsă și cele care pot fi îmbunătățite, urmărește fluxurile RSS și se ocupă de descărcările eșuate. Când e oprită, Scryer caută doar când îi cereți.",
   "qualityProfile.minUpgradeScoreDelta":
     "Diferența minimă de scor pe același nivel",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -5993,31 +5991,23 @@ const ro: LocaleDictionary = {
     "Episoade lipsă minime pentru un pachet cu mai multe sezoane (%)",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "Un pachet cu mai multe sezoane este luat în considerare doar când lipsește mai mult decât acest procent din episoadele serialului. Implicit 30. La 0, orice episod lipsă se califică; la 100, pachetele cu mai multe sezoane nu sunt preluate niciodată.",
-  "settings.acquisitionConvergence": "Convergență și ritm",
-  "settings.acquisitionPollIntervalSeconds": "Interval de interogare (secunde)",
-  "settings.acquisitionPollIntervalSecondsHelp":
-    "Cât de des sunt verificați clienții de descărcare pentru descărcări eșuate.",
-  "settings.acquisitionWalkIntervalSeconds":
-    "Interval de parcurgere pentru căutare (secunde)",
-  "settings.acquisitionWalkIntervalSecondsHelp":
-    "Cât de des este verificată biblioteca pentru fișiere media lipsă sau care pot fi îmbunătățite și este căutat un lot de titluri. Adăugarea unui titlu, editarea unui profil de calitate și modificări similare pornesc imediat o parcurgere. O parcurgere nu rulează niciodată mai des decât intervalul de interogare.",
-  "settings.acquisitionWalkIntensity":
-    "Intensitatea parcurgerii pentru căutare",
-  "settings.acquisitionWalkIntensityHelp":
-    "Cât din resursele calculatorului poate folosi parcurgerea pentru căutare. Normal trece singur la Discret când lipsesc sau sunt sub limita lor mai mult de 10.000 de elemente, astfel încât o bibliotecă mare rămâne în fundal. Intens nu comută niciodată.",
+  "settings.acquisitionConvergence": "Program de căutare",
+  "settings.acquisitionPollIntervalSeconds": "Interval de verificare a descărcărilor",
+  "settings.acquisitionPollIntervalSecondsHelp": "Cât de des sunt verificați clienții de descărcare pentru descărcări eșuate. O modificare se aplică după repornirea Scryer.",
+  "settings.acquisitionWalkIntervalSeconds": "Interval de căutare în bibliotecă",
+  "settings.acquisitionWalkIntervalSecondsHelp": "Cât de des verifică Scryer elementele lipsă și cele care pot fi îmbunătățite și caută o parte din ele. Adăugarea unui titlu sau modificarea unui profil de calitate pornește imediat o căutare.",
+  "settings.acquisitionWalkIntensity": "Intensitatea căutării",
+  "settings.acquisitionWalkIntensityHelp": "Cât din mașină pot folosi căutările în bibliotecă. Normal trece la Discret când sunt căutate peste 10.000 de elemente. Intens nu trece niciodată.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Discret: aproximativ o zecime din timp, câte un titlu",
   "settings.acquisitionWalkIntensity.NORMAL":
     "Normal: aproximativ o cincime din timp, câte două titluri",
   "settings.acquisitionWalkIntensity.EAGER":
     "Intens: aproximativ jumătate din timp, câte patru titluri",
-  "settings.acquisitionMaxScopesPerCycle":
-    "Număr maxim de elemente evaluate per ciclu",
-  "settings.acquisitionMaxScopesPerCycleHelp":
-    "Plafonul de evaluare pentru un ciclu de completare. Limitele de rată ale indexatorilor — nu acest număr — stabilesc rata reală a cererilor.",
-  "settings.acquisitionReconvergeDays": "Reconvergență după (zile)",
-  "settings.acquisitionReconvergeDaysHelp":
-    "0 o dezactivează (recomandat): elementele convergente sunt urmărite prin RSS. Activați doar ca reverificare de urgență când un flux se dovedește incomplet.",
+  "settings.acquisitionMaxScopesPerCycle": "Elemente verificate per căutare",
+  "settings.acquisitionMaxScopesPerCycleHelp": "Numărul maxim de elemente căutate pe care le examinează o căutare în bibliotecă. Limitele indexatorilor decid câte căutări sunt trimise efectiv.",
+  "settings.acquisitionReconvergeDays": "Caută din nou după",
+  "settings.acquisitionReconvergeDaysHelp": "După ce un element a fost căutat la fiecare indexator, fluxurile RSS urmăresc noile lansări. Setați un număr de zile pentru a-l căuta din nou oricum, în caz că un flux ratează ceva. 0 dezactivează această opțiune.",
   "settings.movieAvailability": "Disponibilitatea filmelor",
   "settings.libraryMovieAvailabilityDescription":
     "Suprascrie pentru această bibliotecă setările de disponibilitate ale tipului media Film. Fiecare film își poate seta în continuare propria disponibilitate minimă.",
@@ -10434,8 +10424,7 @@ const ro: LocaleDictionary = {
     "Alegeți un stil și culori pentru contul dvs. Le puteți schimba oricând din profilul dvs.",
   "setup.stepPrivacy": "Confidențialitate",
   "setup.privacyTitle": "Confidențialitatea dvs.",
-  "setup.privacyDescription":
-    "Fișierele dvs. media rămân pe serverul dvs. Aceste două opțiuni stabilesc ce trimite Scryer către alte servicii. Ambele opțiuni pot fi modificate ulterior din Setări.",
+  "setup.privacyDescription": "Fișierele dvs. media rămân pe serverul dvs. Aceste opțiuni stabilesc ce trimite Scryer către alte servicii. Toate trei pot fi modificate ulterior din Setări.",
   "setup.privacyPolicyLink": "Citiți politica de confidențialitate Scryer",
   "setup.privacyDiscoveryIs":
     "Trimite doar ID-uri de metadate (TMDB, TVDB, AniDB și altele similare) pentru titlurile din bibliotecile dvs. către gateway-ul de metadate Scryer, astfel încât Descoperirea să poată recomanda titluri asemănătoare cu cele pe care le aveți.",
@@ -10445,6 +10434,8 @@ const ro: LocaleDictionary = {
     "Când o descărcare din SABnzbd sau NZBGet are nume de fișiere obfuscate, Scryer trimite suma de control și dimensiunea fiecărui fișier video către srrdb.com pentru a-i afla numele real.",
   "setup.privacySrrdbIsNot":
     "Nu trimite nume de fișiere, căi sau altceva despre biblioteca dvs. și nu vă redenumește niciodată fișierele.",
+  "setup.privacyDiscdbIs": "Când un import automat este un folder de disc Blu-ray, Scryer trimite către TheDiscDB o amprentă făcută din dimensiunile fișierelor video ale discului, pentru a afla care titlu de pe disc este filmul.",
+  "setup.privacyDiscdbIsNot": "Nu trimite nume de fișiere, căi sau orice altceva despre biblioteca dvs. sau disc.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Căi media",
   "setup.stepPlugins": "Pluginuri",
@@ -10490,8 +10481,7 @@ const ro: LocaleDictionary = {
   "setup.restoreMigrationKey": "Cheia de migrare a sursei",
   "setup.restoreTotalRows": "Total rânduri",
   "setup.personaTitle": "Preferințe de calitate",
-  "setup.personaDescription":
-    "Alegeți o țintă de calitate și o orientare a punctajului pentru fiecare tip de conținut.",
+  "setup.personaDescription": "Alegeți un punct de pornire pentru fiecare tip de conținut. Acestea sunt doar elementele de bază: fiecare profil de calitate poate fi reglat în detaliu ulterior din Setări → Profiluri de calitate.",
   "setup.facetMovies": "Filme",
   "setup.facetSeries": "Seriale",
   "setup.facetAnime": "Anime",
@@ -10565,6 +10555,8 @@ const ro: LocaleDictionary = {
   "setup.downloadClientTitle": "Adaugă un client de descărcare",
   "setup.downloadClientDescription":
     "Scryer trimite descărcările către clientul preferat. Pluginurile instalate la pasul anterior vor apărea aici.",
+  "setup.weaverHook": "N-ați auzit de Weaver? Este cel mai bun program de descărcare pentru Usenet și torrente și este făcut să lucreze cu Scryer.",
+  "setup.weaverHookLink": "Aflați mai mult",
   "setup.indexerTitle": "Adaugă un indexator",
   "setup.indexerDescription":
     "Indexatorii furnizează baza de date de lansări în care caută Scryer.",
@@ -15282,8 +15274,7 @@ const ro: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Conectați Jellyfin / Silo, Plex sau Emby pentru ca Scryer să știe ce ați vizionat. Pentru ca serverul să se reîmprospăteze când Scryer importă ceva, instalați și pluginul acelui server din Pluginuri.",
   "tours.onboarding.notifications.title": "Notificări",
-  "tours.onboarding.notifications.body":
-    "Aflați despre preluări, importuri și orice necesită atenție, oriunde doriți. Adăugați servicii din acest panou Pluginuri. Jellyfin / Silo, Plex și Emby sunt și ele aici: serverul se reîmprospătează după un import doar după ce pluginul său este instalat din acest panou, chiar dacă este deja conectat în Servere media.",
+  "tours.onboarding.notifications.body": "Aflați despre descărcări preluate, importuri și orice necesită atenție, oriunde doriți. Adăugați un canal pentru fiecare serviciu, apoi un abonament pentru ce trebuie să afle. Serviciile vin din panoul Pluginuri de lângă această pagină. Jellyfin / Silo, Plex și Emby sunt și ele acolo: serverul dvs. se reîmprospătează după un import doar după ce pluginul lui este instalat, chiar dacă este deja conectat la Servere media.",
   "tours.onboarding.plugins.title": "Pluginuri",
   "tours.onboarding.plugins.body":
     "Pluginurile adaugă indexatori, clienți de descărcare și servicii de notificare. Instalați-le și actualizați-le aici.",

@@ -1067,6 +1067,7 @@ export const updateSetupPrivacySettingsMutation = `mutation UpdateSetupPrivacySe
   updateGeneralSettings(input: $input) {
     personalizedDiscoveryEnabled
     srrdbFilenameRecoveryEnabled
+    thediscdbLookupEnabled
   }
 }`;
 

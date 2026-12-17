@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, ExternalLink, ShieldCheck, X } from "lucide-react";
+import { ExternalLink, Lock, Upload, ShieldCheck } from "lucide-react";
 import { useClient } from "urql";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Label } from "@/components/ui/label";
@@ -19,6 +19,7 @@ export const SCRYER_PRIVACY_POLICY_URL = "https://www.scryer.media/privacy/";
 type PrivacySettings = {
   personalizedDiscoveryEnabled: boolean;
   srrdbFilenameRecoveryEnabled: boolean;
+  thediscdbLookupEnabled: boolean;
 };
 
 type PrivacySettingKey = keyof PrivacySettings;
@@ -27,6 +28,7 @@ type PrivacySettingKey = keyof PrivacySettings;
 const DEFAULT_PRIVACY_SETTINGS: PrivacySettings = {
   personalizedDiscoveryEnabled: true,
   srrdbFilenameRecoveryEnabled: false,
+  thediscdbLookupEnabled: false,
 };
 
 const PRIVACY_OPTIONS: {
@@ -49,6 +51,13 @@ const PRIVACY_OPTIONS: {
     labelKey: "settings.srrdbFilenameRecoveryLabel",
     isKey: "setup.privacySrrdbIs",
     isNotKey: "setup.privacySrrdbIsNot",
+  },
+  {
+    key: "thediscdbLookupEnabled",
+    id: "setup-privacy-thediscdb",
+    labelKey: "settings.thediscdbLookupLabel",
+    isKey: "setup.privacyDiscdbIs",
+    isNotKey: "setup.privacyDiscdbIsNot",
   },
 ];
 
@@ -85,6 +94,7 @@ export function SetupPrivacyView({ t, onNext, onBack }: SetupPrivacyViewProps) {
           setSettings({
             personalizedDiscoveryEnabled: saved.personalizedDiscoveryEnabled,
             srrdbFilenameRecoveryEnabled: saved.srrdbFilenameRecoveryEnabled,
+            thediscdbLookupEnabled: saved.thediscdbLookupEnabled,
           });
         }
       })
@@ -149,7 +159,7 @@ export function SetupPrivacyView({ t, onNext, onBack }: SetupPrivacyViewProps) {
         {PRIVACY_OPTIONS.map((option) => (
           <div
             key={option.key}
-            className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-line2)] bg-[var(--scry-page2)] p-4"
+            className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4"
           >
             <div className="flex items-center justify-between gap-4">
               <Label
@@ -167,15 +177,15 @@ export function SetupPrivacyView({ t, onNext, onBack }: SetupPrivacyViewProps) {
             </div>
             <ul className="flex flex-col gap-2 text-sm">
               <li className="flex items-start gap-2 text-[var(--scry-text3)]">
-                <Check
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--scry-success-text-soft)]"
+                <Upload
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--scry-accent-text)]"
                   aria-hidden="true"
                 />
                 <span>{t(option.isKey)}</span>
               </li>
               <li className="flex items-start gap-2 text-[var(--scry-text3)]">
-                <X
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--scry-muted2)]"
+                <Lock
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--scry-success-text-soft)]"
                   aria-hidden="true"
                 />
                 <span>{t(option.isNotKey)}</span>

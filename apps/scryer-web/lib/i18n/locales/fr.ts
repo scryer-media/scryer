@@ -4730,6 +4730,7 @@ const fr: LocaleDictionary = {
   "label.createEnabled": "Créer activée",
   "label.createDisabled": "Créer désactivée",
   "unit.seconds": "secondes",
+  "unit.days": "jours",
   "label.enable": "Activer",
   "label.disable": "Désactiver",
   "label.version": "Version",
@@ -5752,11 +5753,8 @@ const fr: LocaleDictionary = {
   "settings.delayProfiles": "Profils de délai",
   "settings.acquisition": "Acquisition",
   "settings.acquisitionSaved": "Paramètres d'acquisition enregistrés.",
-  "settings.acquisitionIntro":
-    "RSS est la voie d'acquisition permanente : chaque élément recherché est activement recherché une fois par indexeur, puis surveillé via RSS. Le rattrapage actif est cadencé et fini.",
-  "settings.acquisitionEnabled": "Activer l'acquisition automatique",
-  "settings.acquisitionEnabledHelp":
-    "Exécute la boucle d'acquisition en arrière-plan : balayages de recherche de convergence et correspondance RSS.",
+  "settings.acquisitionEnabled": "Acquisition automatique",
+  "settings.acquisitionEnabledHelp": "Recherche sur les indexeurs les éléments manquants ou améliorables, suit les flux RSS et gère les téléchargements échoués. Désactivée, Scryer ne recherche que lorsque vous le demandez.",
   "qualityProfile.minUpgradeScoreDelta":
     "Delta de score minimal au même palier",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -5769,31 +5767,23 @@ const fr: LocaleDictionary = {
     "Minimum d'épisodes manquants pour un pack multi-saisons (%)",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "Un pack multi-saisons n'est envisagé que si plus de ce pourcentage des épisodes de la série manque. Par défaut 30. À 0, n'importe quel épisode manquant suffit ; à 100, les packs multi-saisons ne sont jamais pris.",
-  "settings.acquisitionConvergence": "Convergence et cadence",
-  "settings.acquisitionPollIntervalSeconds":
-    "Intervalle d'interrogation (secondes)",
-  "settings.acquisitionPollIntervalSecondsHelp":
-    "Fréquence à laquelle les clients de téléchargement sont vérifiés pour détecter les téléchargements échoués.",
-  "settings.acquisitionWalkIntervalSeconds":
-    "Intervalle de parcours de recherche (secondes)",
-  "settings.acquisitionWalkIntervalSecondsHelp":
-    "Fréquence à laquelle la bibliothèque est vérifiée pour les médias manquants ou améliorables et un lot de titres est recherché. L'ajout d'un titre, la modification d'un profil de qualité et les changements similaires lancent un parcours immédiatement. Un parcours ne s'exécute jamais plus souvent que l'intervalle d'interrogation.",
-  "settings.acquisitionWalkIntensity": "Intensité du parcours de recherche",
-  "settings.acquisitionWalkIntensityHelp":
-    "Part de la machine que le parcours de recherche peut utiliser. Normal passe de lui-même en Discret dès que plus de 10 000 éléments sont manquants ou sous leur cutoff, afin qu'une grande bibliothèque reste en arrière-plan. Soutenu ne change jamais.",
+  "settings.acquisitionConvergence": "Calendrier de recherche",
+  "settings.acquisitionPollIntervalSeconds": "Intervalle de vérification des téléchargements",
+  "settings.acquisitionPollIntervalSecondsHelp": "Fréquence à laquelle les clients de téléchargement sont vérifiés pour repérer les téléchargements échoués. Une modification s'applique après le redémarrage de Scryer.",
+  "settings.acquisitionWalkIntervalSeconds": "Intervalle de recherche dans la bibliothèque",
+  "settings.acquisitionWalkIntervalSecondsHelp": "Fréquence à laquelle Scryer repère les éléments manquants ou améliorables et en recherche une partie. Ajouter un titre ou modifier un profil de qualité lance aussitôt une recherche.",
+  "settings.acquisitionWalkIntensity": "Intensité de recherche",
+  "settings.acquisitionWalkIntensityHelp": "Part de la machine que les recherches dans la bibliothèque peuvent utiliser. Normal passe à Discret dès que plus de 10 000 éléments sont recherchés. Soutenu ne change jamais.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Discret : environ un dixième du temps, un titre à la fois",
   "settings.acquisitionWalkIntensity.NORMAL":
     "Normal : environ un cinquième du temps, deux titres à la fois",
   "settings.acquisitionWalkIntensity.EAGER":
     "Soutenu : environ la moitié du temps, quatre titres à la fois",
-  "settings.acquisitionMaxScopesPerCycle":
-    "Nombre max d'éléments évalués par cycle",
-  "settings.acquisitionMaxScopesPerCycleHelp":
-    "Plafond d'évaluation par cycle de rattrapage. Les limites des indexeurs — pas cette valeur — déterminent le débit réel des requêtes.",
-  "settings.acquisitionReconvergeDays": "Reconvergence après (jours)",
-  "settings.acquisitionReconvergeDaysHelp":
-    "0 le désactive (recommandé) : les éléments convergés sont surveillés via RSS. À n'activer qu'en dernier recours si un flux s'avère incomplet.",
+  "settings.acquisitionMaxScopesPerCycle": "Éléments examinés par recherche",
+  "settings.acquisitionMaxScopesPerCycleHelp": "Nombre maximal d'éléments recherchés qu'examine une recherche dans la bibliothèque. Les limites de débit des indexeurs décident du nombre de recherches réellement envoyées.",
+  "settings.acquisitionReconvergeDays": "Rechercher de nouveau après",
+  "settings.acquisitionReconvergeDaysHelp": "Une fois qu'un élément a été recherché sur chaque indexeur, les flux RSS guettent les nouvelles releases. Indiquez un nombre de jours pour le rechercher quand même de nouveau, au cas où un flux manquerait quelque chose. 0 désactive cette option.",
   "settings.movieAvailability": "Disponibilité des films",
   "settings.libraryMovieAvailabilityDescription":
     "Remplacer les paramètres de disponibilité du type Films pour cette bibliothèque. Chaque film peut toujours définir sa propre disponibilité minimale.",
@@ -10313,8 +10303,7 @@ const fr: LocaleDictionary = {
     "Choisissez un style et des couleurs pour votre compte. Vous pourrez les modifier à tout moment dans votre profil.",
   "setup.stepPrivacy": "Confidentialité",
   "setup.privacyTitle": "Votre vie privée",
-  "setup.privacyDescription":
-    "Vos fichiers multimédias restent sur votre serveur. Ces deux choix déterminent ce que Scryer envoie à d'autres services. Les deux options peuvent être modifiées plus tard dans les Paramètres.",
+  "setup.privacyDescription": "Vos fichiers multimédias restent sur votre serveur. Ces choix déterminent ce que Scryer envoie à d'autres services. Les trois options peuvent être modifiées plus tard dans les Paramètres.",
   "setup.privacyPolicyLink": "Lire la politique de confidentialité de Scryer",
   "setup.privacyDiscoveryIs":
     "Envoie uniquement des identifiants de métadonnées (TMDB, TVDB, AniDB et similaires) des titres de vos bibliothèques à la passerelle de métadonnées de Scryer, afin que la Découverte puisse recommander des titres proches de ceux que vous avez.",
@@ -10324,6 +10313,8 @@ const fr: LocaleDictionary = {
     "Lorsqu'un téléchargement de SABnzbd ou NZBGet a des noms de fichiers obfusqués, Scryer envoie la somme de contrôle et la taille de chaque fichier vidéo à srrdb.com pour retrouver son vrai nom.",
   "setup.privacySrrdbIsNot":
     "Aucun nom de fichier, chemin ou autre détail sur votre bibliothèque n'est envoyé, et vos fichiers ne sont jamais renommés.",
+  "setup.privacyDiscdbIs": "Lorsqu'une importation automatique est un dossier de disque Blu-ray, Scryer envoie à TheDiscDB une empreinte calculée à partir des tailles des fichiers vidéo du disque, pour savoir quel titre du disque est le film.",
+  "setup.privacyDiscdbIsNot": "Il n'envoie ni noms de fichiers, ni chemins, ni rien d'autre sur votre bibliothèque ou le disque.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Chemins des médias",
   "setup.stepPlugins": "Plugins",
@@ -10368,8 +10359,7 @@ const fr: LocaleDictionary = {
   "setup.restoreMigrationKey": "Clé de migration source",
   "setup.restoreTotalRows": "Nombre total de lignes",
   "setup.personaTitle": "Préférences de qualité",
-  "setup.personaDescription":
-    "Choisissez un objectif de qualité et un focus de scoring pour chaque type de contenu.",
+  "setup.personaDescription": "Choisissez un point de départ pour chaque type de contenu. Ce ne sont que les bases : chaque profil de qualité peut être réglé en détail plus tard dans Paramètres → Profils de qualité.",
   "setup.facetMovies": "Films",
   "setup.facetSeries": "Séries",
   "setup.facetAnime": "Anime",
@@ -10443,6 +10433,8 @@ const fr: LocaleDictionary = {
   "setup.downloadClientTitle": "Ajouter un client de téléchargement",
   "setup.downloadClientDescription":
     "Scryer envoie les téléchargements à votre client préféré. Les plugins installés à l'étape précédente apparaîtront ici.",
+  "setup.weaverHook": "Vous ne connaissez pas Weaver ? C'est le meilleur téléchargeur Usenet et torrent, et il est conçu pour fonctionner avec Scryer.",
+  "setup.weaverHookLink": "Découvrir",
   "setup.indexerTitle": "Ajouter un indexeur",
   "setup.indexerDescription":
     "Les indexeurs fournissent la base de données de versions que Scryer interroge.",
@@ -15005,8 +14997,7 @@ const fr: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Connectez Jellyfin / Silo, Plex ou Emby pour que Scryer sache ce que vous avez regardé. Pour que votre serveur s'actualise quand Scryer importe quelque chose, installez aussi le plugin de ce serveur dans Plugins.",
   "tours.onboarding.notifications.title": "Notifications",
-  "tours.onboarding.notifications.body":
-    "Soyez prévenu des captures, des importations et de tout ce qui demande votre attention, là où vous le souhaitez. Ajoutez des services depuis ce panneau Plugins. Jellyfin / Silo, Plex et Emby s'y trouvent aussi : votre serveur ne s'actualise après une importation qu'une fois son plugin installé depuis ce panneau, même s'il est déjà connecté dans Serveurs multimédias.",
+  "tours.onboarding.notifications.body": "Soyez averti des grabs, des importations et de tout ce qui demande votre attention, où vous le souhaitez. Ajoutez un canal pour chaque service, puis un abonnement pour ce qu'il doit recevoir. Les services viennent du panneau Plugins à côté de cette page. Jellyfin / Silo, Plex et Emby y sont aussi : votre serveur ne se rafraîchit après une importation qu'une fois son plugin installé, même s'il est déjà connecté dans Serveurs multimédias.",
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Les plugins ajoutent des indexeurs, des clients de téléchargement et des services de notification. Installez-les et mettez-les à jour ici.",

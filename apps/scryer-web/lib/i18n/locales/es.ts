@@ -4732,6 +4732,7 @@ const es: LocaleDictionary = {
   "label.createEnabled": "Crear habilitada",
   "label.createDisabled": "Crear deshabilitada",
   "unit.seconds": "segundos",
+  "unit.days": "días",
   "label.enable": "Habilitar",
   "label.disable": "Deshabilitar",
   "label.version": "Versión",
@@ -5748,11 +5749,8 @@ const es: LocaleDictionary = {
   "settings.delayProfiles": "Perfiles de retraso",
   "settings.acquisition": "Adquisición",
   "settings.acquisitionSaved": "Configuración de adquisición guardada.",
-  "settings.acquisitionIntro":
-    "RSS es la vía de adquisición permanente: cada elemento buscado se busca activamente una vez por indexador y luego se vigila por RSS. El relleno activo es dosificado y finito.",
-  "settings.acquisitionEnabled": "Activar adquisición automática",
-  "settings.acquisitionEnabledHelp":
-    "Ejecuta el bucle de adquisición en segundo plano: barridos de búsqueda de convergencia y coincidencia RSS.",
+  "settings.acquisitionEnabled": "Adquisición automática",
+  "settings.acquisitionEnabledHelp": "Busca en los indexadores elementos que faltan o se pueden mejorar, sigue los feeds RSS y gestiona las descargas fallidas. Si está desactivada, Scryer solo busca cuando se lo pides.",
   "qualityProfile.minUpgradeScoreDelta":
     "Delta mínimo de puntuación en el mismo nivel",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -5765,30 +5763,23 @@ const es: LocaleDictionary = {
     "Mínimo de episodios faltantes para un pack de varias temporadas (%)",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "Un pack de varias temporadas solo se considera cuando falta más de este porcentaje de los episodios de la serie. Predeterminado 30. Con 0, cualquier episodio faltante basta; con 100, nunca se toman packs de varias temporadas.",
-  "settings.acquisitionConvergence": "Convergencia y ritmo",
-  "settings.acquisitionPollIntervalSeconds": "Intervalo de sondeo (segundos)",
-  "settings.acquisitionPollIntervalSecondsHelp":
-    "Con qué frecuencia se comprueba si hay descargas fallidas en los clientes de descarga.",
-  "settings.acquisitionWalkIntervalSeconds":
-    "Intervalo de recorrido de búsqueda (segundos)",
-  "settings.acquisitionWalkIntervalSecondsHelp":
-    "Con qué frecuencia se revisa la biblioteca en busca de contenido que falta o que puede mejorarse y se busca un lote de títulos. Añadir un título, editar un perfil de calidad y cambios similares inician un recorrido de inmediato. Un recorrido nunca se ejecuta con más frecuencia que el intervalo de sondeo.",
-  "settings.acquisitionWalkIntensity": "Intensidad del recorrido de búsqueda",
-  "settings.acquisitionWalkIntensityHelp":
-    "Cuánto del equipo puede usar el recorrido de búsqueda. Normal cambia a Silencioso por sí solo cuando faltan más de 10.000 elementos o están por debajo de su límite, para que una biblioteca grande se quede en segundo plano. Intenso nunca cambia.",
+  "settings.acquisitionConvergence": "Calendario de búsqueda",
+  "settings.acquisitionPollIntervalSeconds": "Intervalo de comprobación de descargas",
+  "settings.acquisitionPollIntervalSecondsHelp": "Cada cuánto se comprueban los clientes de descarga en busca de descargas fallidas. El cambio se aplica cuando Scryer se reinicia.",
+  "settings.acquisitionWalkIntervalSeconds": "Intervalo de búsqueda en la biblioteca",
+  "settings.acquisitionWalkIntervalSecondsHelp": "Cada cuánto Scryer revisa los elementos que faltan o se pueden mejorar y busca algunos de ellos. Añadir un título o cambiar un perfil de calidad inicia una búsqueda de inmediato.",
+  "settings.acquisitionWalkIntensity": "Intensidad de búsqueda",
+  "settings.acquisitionWalkIntensityHelp": "Cuánta parte de la máquina pueden usar las búsquedas en la biblioteca. Normal pasa a Silencioso cuando se buscan más de 10.000 elementos. Intenso nunca cambia.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Silencioso: alrededor de una décima parte del tiempo, un título a la vez",
   "settings.acquisitionWalkIntensity.NORMAL":
     "Normal: alrededor de una quinta parte del tiempo, dos títulos a la vez",
   "settings.acquisitionWalkIntensity.EAGER":
     "Intenso: alrededor de la mitad del tiempo, cuatro títulos a la vez",
-  "settings.acquisitionMaxScopesPerCycle":
-    "Máximo de elementos evaluados por ciclo",
-  "settings.acquisitionMaxScopesPerCycleHelp":
-    "Tope de evaluación por ciclo de relleno. Los límites de los indexadores, no este valor, determinan la tasa real de peticiones.",
-  "settings.acquisitionReconvergeDays": "Reconverger después de (días)",
-  "settings.acquisitionReconvergeDaysHelp":
-    "0 lo desactiva (recomendado): los elementos convergidos se vigilan por RSS. Actívalo solo como recomprobación de emergencia si un feed resulta incompleto.",
+  "settings.acquisitionMaxScopesPerCycle": "Elementos revisados por búsqueda",
+  "settings.acquisitionMaxScopesPerCycleHelp": "El máximo de elementos buscados que revisa una búsqueda en la biblioteca. Los límites de frecuencia de los indexadores deciden cuántas búsquedas se envían realmente.",
+  "settings.acquisitionReconvergeDays": "Volver a buscar después de",
+  "settings.acquisitionReconvergeDaysHelp": "Cuando un elemento se ha buscado en todos los indexadores, los feeds RSS vigilan las nuevas releases. Indica un número de días para volver a buscarlo de todos modos, por si un feed se pierde algo. 0 lo desactiva.",
   "settings.movieAvailability": "Disponibilidad de películas",
   "settings.libraryMovieAvailabilityDescription":
     "Anula los ajustes de disponibilidad del tipo Películas para esta biblioteca. Cada película puede seguir fijando su propia disponibilidad mínima.",
@@ -10278,8 +10269,7 @@ const es: LocaleDictionary = {
     "Elige un estilo y unos colores para tu cuenta. Puedes cambiarlos cuando quieras en tu perfil.",
   "setup.stepPrivacy": "Privacidad",
   "setup.privacyTitle": "Tu privacidad",
-  "setup.privacyDescription":
-    "Tus archivos multimedia se quedan en tu servidor. Estas dos opciones controlan lo que Scryer envía a otros servicios. Puedes cambiar ambas más adelante en Ajustes.",
+  "setup.privacyDescription": "Tus archivos multimedia se quedan en tu servidor. Estas opciones controlan lo que Scryer envía a otros servicios. Puedes cambiar las tres más adelante en Ajustes.",
   "setup.privacyPolicyLink": "Lee la política de privacidad de Scryer",
   "setup.privacyDiscoveryIs":
     "Solo envía identificadores de metadatos (TMDB, TVDB, AniDB y similares) de los títulos de tus bibliotecas a la pasarela de metadatos de Scryer, para que Descubrimiento pueda recomendar títulos parecidos a los que tienes.",
@@ -10289,6 +10279,8 @@ const es: LocaleDictionary = {
     "Cuando una descarga de SABnzbd o NZBGet tiene nombres de archivo ofuscados, Scryer envía la suma de comprobación y el tamaño de cada archivo de vídeo a srrdb.com para encontrar su nombre real.",
   "setup.privacySrrdbIsNot":
     "No envía nombres de archivo, rutas ni nada más sobre tu biblioteca, y nunca cambia el nombre de tus archivos.",
+  "setup.privacyDiscdbIs": "Cuando una importación automática es una carpeta de disco Blu-ray, Scryer envía a TheDiscDB una huella creada a partir de los tamaños de los archivos de vídeo del disco para saber qué título del disco es la película.",
+  "setup.privacyDiscdbIsNot": "No envía nombres de archivo, rutas ni nada más sobre tu biblioteca o el disco.",
   "setup.stepPersona": "Perfil",
   "setup.stepMediaPaths": "Rutas de medios",
   "setup.stepPlugins": "Plugins",
@@ -10334,8 +10326,7 @@ const es: LocaleDictionary = {
   "setup.restoreMigrationKey": "Clave de migración de origen",
   "setup.restoreTotalRows": "Total de filas",
   "setup.personaTitle": "Preferencias de calidad",
-  "setup.personaDescription":
-    "Elige un objetivo de calidad y enfoque de puntuación para cada tipo de contenido.",
+  "setup.personaDescription": "Elige un punto de partida para cada tipo de contenido. Esto es solo lo básico: cada perfil de calidad se puede ajustar en detalle más adelante en Ajustes → Perfiles de calidad.",
   "setup.facetMovies": "Películas",
   "setup.facetSeries": "Series",
   "setup.facetAnime": "Anime",
@@ -10409,6 +10400,8 @@ const es: LocaleDictionary = {
   "setup.downloadClientTitle": "Añadir un cliente de descarga",
   "setup.downloadClientDescription":
     "Scryer envía las descargas a tu cliente preferido. Los plugins instalados en el paso anterior aparecerán aquí.",
+  "setup.weaverHook": "¿No conoces Weaver? Es el mejor gestor de descargas de Usenet y torrents, y está hecho para funcionar con Scryer.",
+  "setup.weaverHookLink": "Descúbrelo",
   "setup.indexerTitle": "Añadir un indexador",
   "setup.indexerDescription":
     "Los indexadores proporcionan la base de datos de lanzamientos que Scryer consulta.",
@@ -14949,8 +14942,7 @@ const es: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Conecta Jellyfin / Silo, Plex o Emby para que Scryer sepa lo que has visto. Para que tu servidor se actualice cuando Scryer importe algo, instala también el plugin de ese servidor en Plugins.",
   "tours.onboarding.notifications.title": "Notificaciones",
-  "tours.onboarding.notifications.body":
-    "Entérate de capturas, importaciones y todo lo que requiera atención, donde prefieras. Añade servicios desde este panel de Plugins. Jellyfin / Silo, Plex y Emby también están aquí: tu servidor solo se actualiza tras una importación cuando instalas su plugin desde este panel, aunque ya esté conectado en Servidores multimedia.",
+  "tours.onboarding.notifications.body": "Entérate de grabs, importaciones y todo lo que necesite atención, donde quieras. Añade un canal para cada servicio y luego una suscripción para lo que debe recibir. Los servicios vienen del panel Plugins junto a esta página. Jellyfin / Silo, Plex y Emby también están ahí: tu servidor se actualiza tras una importación solo cuando su plugin está instalado, aunque ya esté conectado en Servidores multimedia.",
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Los plugins añaden indexadores, clientes de descarga y servicios de notificación. Instálalos y actualízalos aquí.",
