@@ -1947,7 +1947,9 @@ html[data-style="GLASS"]
   border-radius: 10px;
 }
 
-html[data-style="GLASS"] [data-slot="sidebar-menu-button"] svg {
+html[data-style="GLASS"]
+  :is([data-slot="sidebar-menu-button"], [data-slot="sidebar-menu-sub-button"])
+  svg {
   color: var(--scry-accent);
 }
 
