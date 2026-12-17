@@ -718,6 +718,13 @@ struct QueueState {
     /// shutdown does not mark them, so a later start never places them in
     /// full.
     settling: HashSet<String>,
+    /// Clean-shutdown marks a load took from the store and did not finish
+    /// with: the store no longer holds them, so they are kept here, with
+    /// later takes added, until a load succeeds.
+    held_clean_stops: HashSet<String>,
+    /// Jobs whose death under a part Scryer runs itself a load wrote before
+    /// it failed later on: the next load does not count that death again.
+    counted_deaths: HashSet<String>,
     /// Open jobs that are not queued: running, paused or waiting for a join.
     /// The dispatcher's first walk and the worker lookups read only these.
     active: HashSet<String>,
@@ -2455,7 +2462,10 @@ impl AppUseCase {
     /// that showed it before the restart; a job that has not has none, and
     /// nothing is written for it. Every read and write comes first and the
     /// queue is filled only once they all landed, so a load that fails
-    /// leaves nothing behind and the next one starts clean.
+    /// leaves nothing behind and the next one starts clean. What such a load
+    /// already changed in the store is carried to the next: the clean-stop
+    /// marks it took, and the deaths it counted and wrote, which are not
+    /// counted again.
     ///
     /// A job Scryer was running part of itself when it stopped (see
     /// [`in_process_phase`]) is taken up as it was when a clean shutdown
@@ -2504,7 +2514,11 @@ impl AppUseCase {
             return Ok(());
         }
         let mut jobs = store.list_open(MAX_OPEN_JOBS).await?;
-        let clean_stops = store.take_clean_stops().await?;
+        // Taking the marks clears them in the store, so they are held until
+        // a load succeeds: one that fails after this still finds them.
+        let taken = store.take_clean_stops().await?;
+        state.held_clean_stops.extend(taken);
+        let clean_stops = &state.held_clean_stops;
         let mut endings = Vec::new();
         let mut dying = Vec::new();
         let mut settle = HashSet::new();
@@ -2513,6 +2527,14 @@ impl AppUseCase {
         let mut retaken = Vec::new();
         for (index, job) in jobs.iter_mut().enumerate() {
             let phase = in_process_phase(job);
+            // An earlier load of this process counted and wrote this death
+            // before it failed: the job is taken up as that load left it.
+            if state.counted_deaths.contains(&job.id) {
+                if phase == Some(refusal::PHASE_PLACEMENT) && job.placement_settle {
+                    settle.insert(job.id.clone());
+                }
+                continue;
+            }
             // A check of whether a placement landed began at an earlier start
             // and never finished: the check may be what took Scryer down, so
             // it counts as a death under the placement, clean-stop mark or
@@ -2609,6 +2631,9 @@ impl AppUseCase {
                 .chain(retaken.iter().map(|index| jobs[*index].clone()))
                 .collect();
             store.update_many(&written).await?;
+            state
+                .counted_deaths
+                .extend(written.into_iter().map(|job| job.id));
         }
         let runs = self.take_back_transcode_runs(&mut jobs).await?;
         let assembler = self.services.config.transcode_assembler.clone();
@@ -2634,6 +2659,8 @@ impl AppUseCase {
         }
         state.runs.extend(runs);
         state.loaded = true;
+        state.held_clean_stops.clear();
+        state.counted_deaths.clear();
         state.placing.extend(settle.iter().cloned());
         state.settling.extend(settle.iter().cloned());
         for job_id in settle {
@@ -5234,17 +5261,20 @@ impl AppUseCase {
                 // Held through the write, so nothing changes state between
                 // what is read and what is marked.
                 let state = queue.state.lock().await;
-                if !state.loaded {
-                    return;
-                }
-                let mut ids: Vec<String> = state
-                    .jobs
-                    .values()
-                    .filter(|job| {
-                        in_process_phase(job).is_some() && !state.settling.contains(&job.id)
-                    })
-                    .map(|job| job.id.clone())
-                    .collect();
+                // Before a load succeeded nothing ran here: only the marks a
+                // failed load took from the store are put back.
+                let mut ids: Vec<String> = if state.loaded {
+                    state
+                        .jobs
+                        .values()
+                        .filter(|job| {
+                            in_process_phase(job).is_some() && !state.settling.contains(&job.id)
+                        })
+                        .map(|job| job.id.clone())
+                        .collect()
+                } else {
+                    state.held_clean_stops.iter().cloned().collect()
+                };
                 if ids.is_empty() {
                     return;
                 }

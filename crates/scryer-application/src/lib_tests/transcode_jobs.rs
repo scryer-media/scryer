@@ -4024,6 +4024,95 @@ async fn a_few_deaths_of_scryer_under_a_job_are_let_pass_and_counted() {
     }
 }
 
+/// A queue load that took the clean-stop marks and then failed keeps them:
+/// the load that succeeds next, in the same process or in the one after a
+/// clean shutdown, takes the cleanly stopped join up again with no death
+/// counted and its pieces kept.
+#[tokio::test]
+async fn clean_stop_marks_survive_a_failed_queue_load() {
+    for next in ["retry", "after_shutdown"] {
+        let mut f = fixture();
+        let scratch = tempfile::tempdir().expect("scratch");
+        f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+        f.app.services.config.transcode_scratch_floor = 0;
+        f.app.services.config.transcode_assembler =
+            Arc::new(crate::transcoding::jobs::UnavailableTranscodeAssembler);
+        let (job, pieces) = job_with_pieces(&f, scratch.path()).await;
+        let mut stopped = f.job(&job.id).await;
+        stopped.state = TranscodeJobState::Assembling;
+        stopped.worker_id = None;
+        stopped.output_path = Some("/synthetic-scratch/joined.mkv".to_string());
+        stopped.output_blake3 = None;
+        f.jobs.inner.update(&stopped, None).await.expect("stored");
+        f.jobs
+            .inner
+            .mark_clean_stops(std::slice::from_ref(&job.id))
+            .await
+            .expect("marked");
+
+        let app = restarted(&f);
+        f.job_runs
+            .fail_list_active_job_runs
+            .store(true, AtomicOrdering::SeqCst);
+        assert!(app.transcode_dispatch_pass().await.is_err(), "{next}");
+        f.job_runs
+            .fail_list_active_job_runs
+            .store(false, AtomicOrdering::SeqCst);
+        let app = if next == "retry" {
+            app
+        } else {
+            app.stop_transcoding_for_shutdown().await;
+            restarted(&f)
+        };
+        app.transcode_dispatch_pass()
+            .await
+            .expect("the next load succeeds");
+
+        let after = read_job(&app, &f, &job.id).await;
+        assert_eq!(after.state, TranscodeJobState::Assembling, "{next}");
+        assert_eq!(after.ledger.scryer_deaths(), 0, "{next}: no death counted");
+        assert_eq!(after.ledger.pieces.len(), pieces.len(), "{next}");
+        for piece in &pieces {
+            assert!(piece.exists(), "{next}: the pieces are kept");
+        }
+    }
+}
+
+/// A death a failed queue load already counted and wrote is not counted
+/// again by the load that succeeds next.
+#[tokio::test]
+async fn a_failed_queue_load_does_not_count_a_death_twice() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("One", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    // Joining its pieces when the process died.
+    let mut died = f.job(&job.id).await;
+    died.state = TranscodeJobState::Assembling;
+    died.worker_id = None;
+    died.output_path = Some("/synthetic-scratch/joined.mkv".to_string());
+    died.output_blake3 = None;
+    f.jobs.inner.update(&died, None).await.expect("stored");
+
+    let app = restarted(&f);
+    f.job_runs
+        .fail_list_active_job_runs
+        .store(true, AtomicOrdering::SeqCst);
+    assert!(app.transcode_dispatch_pass().await.is_err());
+    assert_eq!(f.job(&job.id).await.ledger.scryer_deaths(), 1);
+    f.job_runs
+        .fail_list_active_job_runs
+        .store(false, AtomicOrdering::SeqCst);
+    app.transcode_dispatch_pass()
+        .await
+        .expect("the retry loads");
+
+    let after = read_job(&app, &f, &job.id).await;
+    assert_eq!(after.ledger.scryer_deaths(), 1);
+    assert_ne!(after.state, TranscodeJobState::Failed, "{:?}", after.reason);
+}
+
 /// The job was checking whether its cut-off placement landed, with its
 /// allowance of Scryer deaths there spent: the next start fails it.
 fn checking_placement(job: &mut TranscodeJob) {
