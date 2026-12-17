@@ -116,7 +116,10 @@ export function TitleHistoryView({
               />
             </div>
           </div>
-          <div className="relative top-px hidden min-h-10 min-w-0 max-w-full flex-wrap items-center justify-start gap-x-5 gap-y-1 border-0 bg-transparent p-0 shadow-none lg:flex">
+          <div
+            data-slot="filter-tab-row"
+            className="relative top-px hidden min-h-10 min-w-0 max-w-full flex-wrap items-center justify-start gap-x-5 gap-y-1 border-0 bg-transparent p-0 shadow-none lg:flex"
+          >
             <UnderlineFilterButton
               selected={activeFilters.length === 0}
               onClick={() => onActiveFiltersChange([])}

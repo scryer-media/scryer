@@ -222,6 +222,7 @@ export function TitleQuickFilterBar({
         <div
           role="group"
           aria-label={t("label.filters")}
+          data-slot={panelAppearance ? undefined : "filter-tab-row"}
           className={
             panelAppearance
               ? "grid w-full min-w-0 grid-cols-2 gap-2"

@@ -49,6 +49,8 @@ export const UnderlineFilterButton = React.forwardRef<
       type="button"
       aria-label={ariaLabel}
       aria-pressed={ariaPressed}
+      data-slot="filter-tab"
+      data-size={size}
       className={cn(underlineTabClassName(selected, large), className)}
     >
       {icon ? (

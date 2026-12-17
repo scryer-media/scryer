@@ -2217,9 +2217,51 @@ html[data-style="GLASS"]
 }
 
 html[data-style="GLASS"]
-  [data-slot="page-tab-strip"]
+  :is([data-slot="page-tab-strip"], [data-slot="filter-tab-row"])
   [data-slot="tab-indicator"] {
   display: none;
+}
+
+/* Filter tab rows over a list take the same segmented look, smaller. */
+html[data-style="GLASS"] :has(> [data-slot="filter-tab-row"]) {
+  border-color: transparent;
+}
+
+html[data-style="GLASS"] [data-slot="filter-tab-row"] {
+  top: 0;
+  flex: 0 1 auto;
+  width: fit-content;
+  min-height: 0;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 13px;
+  background: var(--glass-tint-strong) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim) !important;
+}
+
+html[data-style="GLASS"]
+  [data-slot="filter-tab-row"]
+  > [data-slot="filter-tab"] {
+  height: 2.125rem;
+  padding-inline: 0.75rem;
+  border-radius: 9px;
+}
+
+html[data-style="GLASS"]
+  [data-slot="filter-tab-row"]
+  > [data-slot="filter-tab"]:hover {
+  background: var(--scry-hover);
+}
+
+html[data-style="GLASS"]
+  [data-slot="filter-tab-row"]
+  > [data-slot="filter-tab"][aria-pressed="true"] {
+  background: rgba(var(--scry-accent-rgb), 0.2);
+  box-shadow: inset 0 0 0 1px rgba(var(--scry-accent-rgb), 0.5);
 }
 
 /* The calendar grid is one pane of frosted glass, so its cells and event

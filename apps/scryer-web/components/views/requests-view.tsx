@@ -1691,6 +1691,7 @@ export function RequestsView({
           <div
             role="group"
             aria-label={t("uiAttr.Request_filters")}
+            data-slot="filter-tab-row"
             className="relative top-px flex min-h-10 min-w-0 max-w-full flex-wrap items-center justify-start gap-x-5 gap-y-1 border-0 bg-transparent p-0 shadow-none"
           >
             {filters.map((filter) => (
