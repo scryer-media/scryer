@@ -14809,6 +14809,8 @@ const nb: LocaleDictionary = {
   "auth.mfaVerifying": "Bekrefter",
   "oauth.authorizeClient": "Autoriser {{name}}",
   "oauth.authorizeIntegration": "Autoriser integrasjon",
+  "oauth.authorize": "Autoriser",
+  "oauth.authorizeAsAnonymous": "Autoriser som anonym",
   "oauth.ui.ready": "klar",
   "oauth.ui.exactCallback": "Nøyaktig callback-URL: {{url}}",
   "oauth.ui.editApplication": "Rediger {{name}}",

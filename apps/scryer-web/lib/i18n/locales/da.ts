@@ -14783,6 +14783,8 @@ const da: LocaleDictionary = {
   "auth.mfaVerifying": "Bekræfter",
   "oauth.authorizeClient": "Godkend {{name}}",
   "oauth.authorizeIntegration": "Godkend integration",
+  "oauth.authorize": "Godkend",
+  "oauth.authorizeAsAnonymous": "Godkend som anonym",
   "oauth.ui.ready": "klar",
   "oauth.ui.exactCallback": "Præcis callback: {{url}}",
   "oauth.ui.editApplication": "Rediger {{name}}",

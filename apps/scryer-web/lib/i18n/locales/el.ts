@@ -15107,6 +15107,8 @@ const el: LocaleDictionary = {
   "auth.mfaVerifying": "Επαλήθευση",
   "oauth.authorizeClient": "Εξουσιοδότηση {{name}}",
   "oauth.authorizeIntegration": "Εξουσιοδότηση ενοποίησης",
+  "oauth.authorize": "Εξουσιοδότηση",
+  "oauth.authorizeAsAnonymous": "Εξουσιοδότηση ως ανώνυμος",
   "oauth.ui.ready": "έτοιμο",
   "oauth.ui.exactCallback": "Ακριβής επιστροφή κλήσης: {{url}}",
   "oauth.ui.editApplication": "Επεξεργασία {{name}}",

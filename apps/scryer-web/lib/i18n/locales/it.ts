@@ -14607,6 +14607,8 @@ const it: LocaleDictionary = {
   "auth.mfaVerifying": "Verifica in corso",
   "oauth.authorizeClient": "Autorizza {{name}}",
   "oauth.authorizeIntegration": "Autorizza integrazione",
+  "oauth.authorize": "Autorizza",
+  "oauth.authorizeAsAnonymous": "Autorizza come anonimo",
   "oauth.ui.ready": "pronto",
   "oauth.ui.exactCallback": "Callback esatto: {{url}}",
   "oauth.ui.editApplication": "Modifica {{name}}",

@@ -14538,6 +14538,8 @@ const tr: LocaleDictionary = {
   "auth.mfaVerifying": "Doğrulanıyor",
   "oauth.authorizeClient": "Yetki ver: {{name}}",
   "oauth.authorizeIntegration": "Entegrasyona yetki ver",
+  "oauth.authorize": "Yetki ver",
+  "oauth.authorizeAsAnonymous": "Anonim olarak yetki ver",
   "oauth.ui.ready": "hazır",
   "oauth.ui.exactCallback": "Tam geri çağırma: {{url}}",
   "oauth.ui.editApplication": "Düzenle: {{name}}",

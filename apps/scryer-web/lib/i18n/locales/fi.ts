@@ -14737,6 +14737,8 @@ const fi: LocaleDictionary = {
   "auth.mfaVerifying": "Vahvistetaan",
   "oauth.authorizeClient": "Valtuuta: {{name}}",
   "oauth.authorizeIntegration": "Valtuuta integraatio",
+  "oauth.authorize": "Valtuuta",
+  "oauth.authorizeAsAnonymous": "Valtuuta anonyyminä",
   "oauth.ui.ready": "valmis",
   "oauth.ui.exactCallback": "Tarkka paluuosoite: {{url}}",
   "oauth.ui.editApplication": "Muokkaa: {{name}}",

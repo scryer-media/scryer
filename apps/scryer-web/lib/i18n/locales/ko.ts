@@ -14052,6 +14052,8 @@ const ko: LocaleDictionary = {
   "auth.mfaVerifying": "확인하는 중",
   "oauth.authorizeClient": "{{name}} 승인",
   "oauth.authorizeIntegration": "통합 승인",
+  "oauth.authorize": "승인",
+  "oauth.authorizeAsAnonymous": "익명으로 승인",
   "oauth.ui.ready": "준비됨",
   "oauth.ui.exactCallback": "정확한 콜백: {{url}}",
   "oauth.ui.editApplication": "{{name}} 편집",

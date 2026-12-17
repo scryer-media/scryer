@@ -15081,6 +15081,8 @@ const ro: LocaleDictionary = {
   "auth.mfaVerifying": "Se verifică",
   "oauth.authorizeClient": "Autorizează {{name}}",
   "oauth.authorizeIntegration": "Autorizează integrarea",
+  "oauth.authorize": "Autorizează",
+  "oauth.authorizeAsAnonymous": "Autorizează ca anonim",
   "oauth.ui.ready": "gata",
   "oauth.ui.exactCallback": "Callback exact: {{url}}",
   "oauth.ui.editApplication": "Editează {{name}}",

@@ -13818,6 +13818,8 @@ const cs: LocaleDictionary = {
   "auth.mfaVerifying": "Ověřování",
   "oauth.authorizeClient": "Autorizovat {{name}}",
   "oauth.authorizeIntegration": "Autorizovat integraci",
+  "oauth.authorize": "Autorizovat",
+  "oauth.authorizeAsAnonymous": "Autorizovat jako anonymní uživatel",
   "oauth.ui.ready": "připraveno",
   "oauth.ui.exactCallback": "Přesné zpětné volání: {{url}}",
   "oauth.ui.editApplication": "Upravit {{name}}",

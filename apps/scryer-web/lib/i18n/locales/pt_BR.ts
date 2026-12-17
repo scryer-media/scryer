@@ -14575,6 +14575,8 @@ const pt_BR: LocaleDictionary = {
   "auth.mfaVerifying": "Verificando",
   "oauth.authorizeClient": "Autorizar {{name}}",
   "oauth.authorizeIntegration": "Autorizar integração",
+  "oauth.authorize": "Autorizar",
+  "oauth.authorizeAsAnonymous": "Autorizar como anônimo",
   "oauth.ui.ready": "pronto",
   "oauth.ui.exactCallback": "Callback exato: {{url}}",
   "oauth.ui.editApplication": "Editar {{name}}",

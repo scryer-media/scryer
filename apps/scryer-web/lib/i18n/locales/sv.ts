@@ -14836,6 +14836,8 @@ const sv: LocaleDictionary = {
   "auth.mfaVerifying": "Verifierar",
   "oauth.authorizeClient": "Auktorisera {{name}}",
   "oauth.authorizeIntegration": "Auktorisera integration",
+  "oauth.authorize": "Auktorisera",
+  "oauth.authorizeAsAnonymous": "Auktorisera som anonym",
   "oauth.ui.ready": "redo",
   "oauth.ui.exactCallback": "Exakt återanrop: {{url}}",
   "oauth.ui.editApplication": "Redigera {{name}}",

@@ -14795,6 +14795,8 @@ const hu: LocaleDictionary = {
   "auth.mfaVerifying": "Ellenőrzés folyamatban",
   "oauth.authorizeClient": "Engedélyezés: {{name}}",
   "oauth.authorizeIntegration": "Integráció engedélyezése",
+  "oauth.authorize": "Engedélyezés",
+  "oauth.authorizeAsAnonymous": "Engedélyezés névtelenként",
   "oauth.ui.ready": "kész",
   "oauth.ui.exactCallback": "Pontos visszahívás: {{url}}",
   "oauth.ui.editApplication": "Szerkesztés: {{name}}",

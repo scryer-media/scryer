@@ -14667,6 +14667,8 @@ const es: LocaleDictionary = {
   "auth.mfaVerifying": "Verificando",
   "oauth.authorizeClient": "Autorizar {{name}}",
   "oauth.authorizeIntegration": "Autorizar integración",
+  "oauth.authorize": "Autorizar",
+  "oauth.authorizeAsAnonymous": "Autorizar como anónimo",
   "oauth.ui.ready": "listo",
   "oauth.ui.exactCallback": "URL de retorno exacta: {{url}}",
   "oauth.ui.editApplication": "Editar {{name}}",

@@ -12558,6 +12558,8 @@ const zh_HK: LocaleDictionary = {
   "auth.mfaVerifying": "正在驗證",
   "oauth.authorizeClient": "授權 {{name}}",
   "oauth.authorizeIntegration": "授權整合",
+  "oauth.authorize": "授權",
+  "oauth.authorizeAsAnonymous": "以匿名身分授權",
   "oauth.ui.ready": "就緒",
   "oauth.ui.exactCallback": "完整回呼：{{url}}",
   "oauth.ui.editApplication": "編輯 {{name}}",

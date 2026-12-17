@@ -14416,6 +14416,8 @@ const ja: LocaleDictionary = {
   "auth.mfaVerifying": "確認中",
   "oauth.authorizeClient": "{{name}} を承認",
   "oauth.authorizeIntegration": "連携を承認",
+  "oauth.authorize": "承認",
+  "oauth.authorizeAsAnonymous": "匿名として承認",
   "oauth.ui.ready": "準備完了",
   "oauth.ui.exactCallback": "正確なコールバック: {{url}}",
   "oauth.ui.editApplication": "{{name}} を編集",

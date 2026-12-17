@@ -14280,6 +14280,8 @@ const ru: LocaleDictionary = {
   "auth.mfaVerifying": "Проверка",
   "oauth.authorizeClient": "Разрешить доступ для «{{name}}»",
   "oauth.authorizeIntegration": "Разрешить доступ интеграции",
+  "oauth.authorize": "Разрешить",
+  "oauth.authorizeAsAnonymous": "Разрешить как аноним",
   "oauth.ui.ready": "готово",
   "oauth.ui.exactCallback": "Точный URL обратного вызова: {{url}}",
   "oauth.ui.editApplication": "Изменить «{{name}}»",

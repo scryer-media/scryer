@@ -14804,6 +14804,8 @@ const sr: LocaleDictionary = {
   "auth.mfaVerifying": "Потврђивање",
   "oauth.authorizeClient": "Овласти {{name}}",
   "oauth.authorizeIntegration": "Овласти интеграцију",
+  "oauth.authorize": "Овласти",
+  "oauth.authorizeAsAnonymous": "Овласти као анонимни корисник",
   "oauth.ui.ready": "спремно",
   "oauth.ui.exactCallback": "Тачан повратни позив: {{url}}",
   "oauth.ui.editApplication": "Уреди {{name}}",

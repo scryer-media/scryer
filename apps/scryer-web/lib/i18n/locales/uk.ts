@@ -14823,6 +14823,8 @@ const uk: LocaleDictionary = {
   "auth.mfaVerifying": "Перевірка",
   "oauth.authorizeClient": "Авторизувати {{name}}",
   "oauth.authorizeIntegration": "Авторизувати інтеграцію",
+  "oauth.authorize": "Авторизувати",
+  "oauth.authorizeAsAnonymous": "Авторизувати як анонімний користувач",
   "oauth.ui.ready": "готово",
   "oauth.ui.exactCallback": "Точний зворотний виклик: {{url}}",
   "oauth.ui.editApplication": "Редагувати {{name}}",

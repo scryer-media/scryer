@@ -14437,6 +14437,8 @@ const nl: LocaleDictionary = {
   "auth.mfaVerifying": "Verifiëren",
   "oauth.authorizeClient": "{{name}} autoriseren",
   "oauth.authorizeIntegration": "Integratie autoriseren",
+  "oauth.authorize": "Autoriseren",
+  "oauth.authorizeAsAnonymous": "Autoriseren als anoniem",
   "oauth.ui.ready": "gereed",
   "oauth.ui.exactCallback": "Exacte callback: {{url}}",
   "oauth.ui.editApplication": "{{name}} bewerken",

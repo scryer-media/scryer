@@ -12943,6 +12943,8 @@ const zh_CN: LocaleDictionary = {
   "auth.mfaVerifying": "正在验证",
   "oauth.authorizeClient": "授权 {{name}}",
   "oauth.authorizeIntegration": "授权集成",
+  "oauth.authorize": "授权",
+  "oauth.authorizeAsAnonymous": "以匿名身份授权",
   "oauth.ui.ready": "就绪",
   "oauth.ui.exactCallback": "完整回调：{{url}}",
   "oauth.ui.editApplication": "编辑 {{name}}",
