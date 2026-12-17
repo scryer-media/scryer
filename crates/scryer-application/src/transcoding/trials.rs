@@ -7,7 +7,8 @@
 //! the dispatcher gives that worker no job meanwhile, and one trial at a
 //! time runs on a worker.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use scryer_transcode_command::trial::TRIAL_WALL_SECONDS;
@@ -74,15 +75,87 @@ impl std::fmt::Debug for TrialSlot {
     }
 }
 
+/// Each user's test of Expert arguments that has not ended: its trial's
+/// id, by user id. In memory; a user runs one at a time.
+#[derive(Default)]
+pub struct UserTrials {
+    running: Mutex<HashMap<String, String>>,
+}
+
+impl UserTrials {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, String>> {
+        self.running
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+    }
+
+    /// Note that `trial_id` is the user's test until the returned guard is
+    /// dropped.
+    pub(crate) fn begin(self: &Arc<Self>, user_id: &str, trial_id: &str) -> UserTrial {
+        self.lock()
+            .insert(user_id.to_string(), trial_id.to_string());
+        UserTrial {
+            trials: Arc::clone(self),
+            user_id: user_id.to_string(),
+            trial_id: trial_id.to_string(),
+        }
+    }
+
+    /// The trial of the user's test that has not ended.
+    pub(crate) fn of(&self, user_id: &str) -> Option<String> {
+        self.lock().get(user_id).cloned()
+    }
+}
+
+/// A user's test while it runs. Dropping it forgets the test, unless the
+/// user has started another since.
+pub(crate) struct UserTrial {
+    trials: Arc<UserTrials>,
+    user_id: String,
+    trial_id: String,
+}
+
+impl Drop for UserTrial {
+    fn drop(&mut self) {
+        let mut running = self.trials.lock();
+        if running.get(&self.user_id) == Some(&self.trial_id) {
+            running.remove(&self.user_id);
+        }
+    }
+}
+
 impl AppUseCase {
+    /// [`Self::run_trial_as`] under a new trial id.
+    pub async fn run_trial_on_worker(
+        &self,
+        worker_id: &str,
+        spec: TrialSpec,
+        deadline: Duration,
+    ) -> AppResult<Result<TrialEnd, TrialUnavailable>> {
+        let trial_id = uuid::Uuid::new_v4().to_string();
+        self.run_trial_as(worker_id, &trial_id, spec, deadline)
+            .await
+    }
+
+    /// Ask the worker running the trial `trial_id` to stop it. Returns
+    /// whether the request went out: the trial's end still arrives through
+    /// its own wait, and its worker is let go then.
+    pub(crate) fn cancel_trial(&self, trial_id: &str) -> bool {
+        self.services
+            .config
+            .transcode_worker_connections
+            .cancel_trial(trial_id)
+    }
+
     /// Run a trial of `spec` on a connected worker and wait up to
     /// `deadline` ([`TRIAL_DEADLINE`]) for its end. The worker is held for
     /// the trial until its end arrives or the deadline passes, also when the
     /// caller stops waiting first. The outer error is the worker store's.
     /// No permission check: the caller makes it.
-    pub async fn run_trial_on_worker(
+    pub(crate) async fn run_trial_as(
         &self,
         worker_id: &str,
+        trial_id: &str,
         spec: TrialSpec,
         deadline: Duration,
     ) -> AppResult<Result<TrialEnd, TrialUnavailable>> {
@@ -105,7 +178,7 @@ impl AppUseCase {
             Ok(slot) => slot,
             Err(unavailable) => return Ok(Err(unavailable)),
         };
-        let trial_id = uuid::Uuid::new_v4().to_string();
+        let trial_id = trial_id.to_string();
         let worker_id = worker_id.to_string();
         info!(worker_id = %worker_id, trial_id = %trial_id, "pushing a trial of Expert arguments to a transcode worker");
         // The wait runs on its own, holding the slot, so a caller that goes

@@ -291,3 +291,22 @@ async fn empty_arguments_are_refused_before_any_push() {
     assert!(error.validation_reason().is_some());
     assert!(stand.asked.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn a_test_its_user_cancelled_ends_with_that_reason() {
+    let stand = Stand::answering(Ok(TrialEnd::Refused {
+        code: scryer_transcode_link::messages::TRIAL_CANCELLED.into(),
+        detail: "the trial was cancelled".into(),
+        argument: None,
+        accepted: None,
+    }));
+    let result = test_arguments_on(
+        &stand,
+        &expert(Some("-c:v libsvtav1 -crf 28"), None),
+        worker(),
+    )
+    .await
+    .expect("a cancelled test is a result");
+    assert!(!result.passed);
+    assert_eq!(result.reason.as_deref(), Some(refusal::CANCELLED));
+}

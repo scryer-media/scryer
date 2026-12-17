@@ -35,15 +35,24 @@ pub trait ArgumentsTestRunner: Send + Sync {
     ) -> AppResult<Result<TrialEnd, TrialUnavailable>>;
 }
 
+/// A user's test on this instance: its trial runs under an id the user's
+/// cancel can name.
+struct UserTest<'a> {
+    app: &'a AppUseCase,
+    trial_id: String,
+}
+
 #[async_trait]
-impl ArgumentsTestRunner for AppUseCase {
+impl ArgumentsTestRunner for UserTest<'_> {
     async fn run_trial_on_worker(
         &self,
         worker_id: &str,
         spec: TrialSpec,
         deadline: Duration,
     ) -> AppResult<Result<TrialEnd, TrialUnavailable>> {
-        AppUseCase::run_trial_on_worker(self, worker_id, spec, deadline).await
+        self.app
+            .run_trial_as(worker_id, &self.trial_id, spec, deadline)
+            .await
     }
 }
 
@@ -100,7 +109,25 @@ impl AppUseCase {
         machine: TestMachine,
     ) -> AppResult<ArgumentsTest> {
         self.ensure_may_write_expert_arguments(actor).await?;
-        test_arguments_on(self, expert, machine).await
+        let test = UserTest {
+            app: self,
+            trial_id: uuid::Uuid::new_v4().to_string(),
+        };
+        let _running = self
+            .transcode_queue()
+            .user_trials
+            .begin(&actor.id, &test.trial_id);
+        test_arguments_on(&test, expert, machine).await
+    }
+
+    /// Stop the actor's test of Expert arguments that has not ended: its
+    /// machine stops ffmpeg, and the test ends with
+    /// [`refusal::CANCELLED`]. Returns whether a stop was asked for; a
+    /// worker too old to stop a test lets it run to its end.
+    pub async fn cancel_transcode_arguments_test(&self, actor: &User) -> AppResult<bool> {
+        self.ensure_may_write_expert_arguments(actor).await?;
+        let running = self.transcode_queue().user_trials.of(&actor.id);
+        Ok(running.is_some_and(|trial_id| self.cancel_trial(&trial_id)))
     }
 }
 
@@ -183,7 +210,9 @@ pub fn unavailable_refusal(unavailable: TrialUnavailable) -> AppError {
 /// ffmpeg is a result whatever ffmpeg said, and so are arguments the
 /// worker refused, with the worker's code.
 pub fn test_result(end: TrialEnd) -> AppResult<ArgumentsTest> {
-    use scryer_transcode_link::messages::{TRIAL_WORKER_BUSY, TRIAL_WORKER_UNABLE};
+    use scryer_transcode_link::messages::{
+        TRIAL_CANCELLED, TRIAL_WORKER_BUSY, TRIAL_WORKER_UNABLE,
+    };
     let log = |tail: String| Some(tail).filter(|tail| !tail.is_empty());
     Ok(match end {
         TrialEnd::Passed {
@@ -215,6 +244,9 @@ pub fn test_result(end: TrialEnd) -> AppResult<ArgumentsTest> {
         }
         TrialEnd::Refused { code, .. } if code == TRIAL_WORKER_UNABLE => {
             ArgumentsTest::failed(refusal::MACHINE_UNABLE)
+        }
+        TrialEnd::Refused { code, .. } if code == TRIAL_CANCELLED => {
+            ArgumentsTest::failed(refusal::CANCELLED)
         }
         TrialEnd::Refused {
             code,

@@ -2759,6 +2759,82 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .expect("the trial runs");
     assert!(matches!(trial, TrialEnd::Passed { .. }), "{trial:?}");
 
+    // A test that is still running is stopped by its user. The stand-in
+    // now holds a trial until the gate file exists, which it never does.
+    let gate = tools.path().join("trial-gate");
+    let held = std::fs::read_to_string(&ffmpeg).expect("stand-in").replace(
+        "*lavfi*) exit 0 ;;",
+        &format!(
+            "*lavfi*)\n  while [ ! -e '{}' ]; do sleep 0.05; done\n  exit 0 ;;",
+            gate.display()
+        ),
+    );
+    std::fs::write(&ffmpeg, held).expect("stand-in rewritten");
+    assert!(
+        !ctx.app
+            .cancel_transcode_arguments_test(&admin)
+            .await
+            .expect("cancel"),
+        "no test runs yet"
+    );
+    let running = {
+        let app = ctx.app.clone();
+        let admin = admin.clone();
+        tokio::spawn(async move {
+            let expert = scryer_application::transcode_profiles::TranscodeExpert {
+                video_arguments: Some("-c:v libsvtav1 -crf 30".to_string()),
+                audio_arguments: None,
+            };
+            app.test_transcode_arguments(
+                &admin,
+                &expert,
+                scryer_application::transcode_profiles::arguments_test::TestMachine::ScryerFfmpeg,
+            )
+            .await
+        })
+    };
+    // The stop goes out once the test has reached its worker.
+    wait_until("the running test to take a cancel", || async {
+        ctx.app
+            .cancel_transcode_arguments_test(&admin)
+            .await
+            .expect("cancel")
+    })
+    .await;
+    let stopped = running
+        .await
+        .expect("the test's task ends")
+        .expect("a stopped test is a result");
+    assert!(!stopped.passed);
+    assert_eq!(
+        stopped.reason.as_deref(),
+        Some(scryer_application::transcode_profiles::arguments_test::refusal::CANCELLED)
+    );
+    assert!(
+        !ctx.app
+            .cancel_transcode_arguments_test(&admin)
+            .await
+            .expect("cancel"),
+        "an ended test is not there to stop"
+    );
+    // Its worker is free again: the next trial is taken, and passes once
+    // the gate opens.
+    std::fs::write(&gate, b"").expect("gate opened");
+    let again = ctx
+        .app
+        .run_trial_on_worker(
+            LOCAL_EXECUTOR_ID,
+            TrialSpec {
+                video_arguments: vec!["-c:v".into(), "libsvtav1".into()],
+                audio_arguments: Vec::new(),
+            },
+            Duration::from_secs(150),
+        )
+        .await
+        .expect("the worker store reads")
+        .expect("the trial runs");
+    assert!(matches!(again, TrialEnd::Passed { .. }), "{again:?}");
+
     // Switched off, the worker ends and its scratch is free.
     ctx.app
         .set_transcode_local_ffmpeg_enabled(&admin, false)

@@ -431,6 +431,14 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         let _ = (worker_id, trial_id, spec, deadline);
         Err(crate::transcoding::trials::TrialUnavailable::NotConnected)
     }
+
+    /// Ask the worker a waiting trial went to, on the connection it went
+    /// down, to stop it. Returns whether the request went out; the trial's
+    /// end still arrives through [`Self::run_trial`].
+    fn cancel_trial(&self, trial_id: &str) -> bool {
+        let _ = trial_id;
+        false
+    }
 }
 
 /// No link: nothing to end and nothing connected.

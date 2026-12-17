@@ -502,6 +502,11 @@ export const startTranscodeComparisonMutation = `mutation StartTranscodeComparis
   }
 }`;
 
+/** Stop the viewer's running test of Expert arguments. */
+export const cancelTranscodeArgumentsTestMutation = `mutation CancelTranscodeArgumentsTest {
+  cancelTranscodeArgumentsTest
+}`;
+
 /** Stop the viewer's running comparison; whether one was stopped. */
 export const cancelTranscodeComparisonMutation = `mutation CancelTranscodeComparison($id: ID!) {
   cancelTranscodeComparison(id: $id)

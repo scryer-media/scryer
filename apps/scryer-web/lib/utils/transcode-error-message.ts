@@ -238,6 +238,7 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_TEST_NO_ANSWER: "transcoding.refusal.testNoAnswer",
   TRANSCODE_TEST_MACHINE_UNABLE: "transcoding.refusal.testMachineUnable",
   TRANSCODE_TEST_TIMED_OUT: "transcoding.refusal.testTimedOut",
+  TRANSCODE_TEST_CANCELLED: "jobs.status.cancelled",
   TRANSCODE_TEST_NO_VIDEO_ENCODE: "transcoding.refusal.testNoVideoEncode",
   TRANSCODE_TEST_SOURCE_NOT_PLAYABLE:
     "transcoding.refusal.testSourceNotPlayable",

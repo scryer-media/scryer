@@ -1211,8 +1211,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `setTitleArtwork` and `clearTitleArtworkChoice`: 372->374.
     assert!(mutation_field_names.contains(&"setTitleArtwork"));
     assert!(mutation_field_names.contains(&"clearTitleArtworkChoice"));
+    // Stopping a test of Expert arguments adds
+    // `cancelTranscodeArgumentsTest`: 374->375.
+    assert!(mutation_field_names.contains(&"cancelTranscodeArgumentsTest"));
     assert_eq!(
-        mutation_field_count, 374,
+        mutation_field_count, 375,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title

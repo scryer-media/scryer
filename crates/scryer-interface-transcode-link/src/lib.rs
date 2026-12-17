@@ -307,6 +307,10 @@ impl TranscodeWorkerConnections for TranscodeLink {
     ) -> Result<command::TrialEnd, TrialUnavailable> {
         await_trial(&self.registry, worker_id, trial_id, spec, deadline).await
     }
+
+    fn cancel_trial(&self, trial_id: &str) -> bool {
+        self.registry.cancel_trial(trial_id)
+    }
 }
 
 /// Push a trial and wait up to `deadline` for its end. The waiter is

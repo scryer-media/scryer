@@ -412,6 +412,24 @@ impl Registry {
     }
 
     /// Stop waiting for a trial's end.
+    /// Ask the worker the waiting trial `trial_id` went to, on the
+    /// connection it went down, to stop it. Returns whether the push went
+    /// out. The waiter stays: the trial's end arrives as any other.
+    pub fn cancel_trial(&self, trial_id: &str) -> bool {
+        let inner = self.lock();
+        let Some(waiter) = inner.trials.get(trial_id) else {
+            return false;
+        };
+        let push = Push::CancelTrial {
+            trial: trial_id.to_string(),
+        };
+        inner
+            .connections
+            .get(&waiter.connection)
+            .and_then(|connection| connection.control.as_ref())
+            .is_some_and(|control| control.try_send(push).is_ok())
+    }
+
     pub fn forget_trial(&self, trial_id: &str) {
         self.lock().trials.remove(trial_id);
     }

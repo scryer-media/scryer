@@ -237,6 +237,8 @@ pub struct TranscodeQueue {
     trials: std::sync::Mutex<HashSet<String>>,
     /// Each user's comparison of a profile's encode with its source.
     pub(crate) compares: crate::transcoding::compare::Comparisons,
+    /// Each user's test of Expert arguments that has not ended.
+    pub(crate) user_trials: Arc<crate::transcoding::trials::UserTrials>,
     /// Set by a clean shutdown: from then on no job starts and no join
     /// begins, so nothing Scryer runs itself starts after the shutdown
     /// marked what was under way.

@@ -1069,6 +1069,18 @@ impl TranscodeProfileMutations {
         .map_err(to_gql_error)
     }
 
+    /// Stop the viewer's test of Expert arguments that has not ended: the
+    /// machine stops ffmpeg, and the waiting `testTranscodeArguments`
+    /// answers with the reason `TRANSCODE_TEST_CANCELLED`. Returns whether a
+    /// stop was asked for; `false` when the viewer has no test running.
+    async fn cancel_transcode_arguments_test(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.cancel_transcode_arguments_test(&actor)
+            .await
+            .map_err(to_gql_error)
+    }
+
     /// Stop the viewer's comparison while it runs: the machine stops the
     /// encode and is free again, and the comparison is removed. Returns
     /// whether one was stopped; `false` when the viewer has no running

@@ -25270,6 +25270,13 @@ type MutationRoot {
 		input: TranscodeComparisonInput!
 	): TranscodeComparisonPayload!
 	"""
+	Stop the viewer's test of Expert arguments that has not ended: the
+	machine stops ffmpeg, and the waiting `testTranscodeArguments`
+	answers with the reason `TRANSCODE_TEST_CANCELLED`. Returns whether a
+	stop was asked for; `false` when the viewer has no test running.
+	"""
+	cancelTranscodeArgumentsTest: Boolean!
+	"""
 	Stop the viewer's comparison while it runs: the machine stops the
 	encode and is free again, and the comparison is removed. Returns
 	whether one was stopped; `false` when the viewer has no running

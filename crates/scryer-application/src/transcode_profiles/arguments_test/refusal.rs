@@ -30,6 +30,8 @@ pub const NO_ANSWER: &str = "TRANSCODE_TEST_NO_ANSWER";
 pub const MACHINE_UNABLE: &str = "TRANSCODE_TEST_MACHINE_UNABLE";
 /// A result: ffmpeg was stopped at the test's wall-clock limit.
 pub const TIMED_OUT: &str = "TRANSCODE_TEST_TIMED_OUT";
+/// A result: the test was stopped because its user cancelled it.
+pub const CANCELLED: &str = "TRANSCODE_TEST_CANCELLED";
 
 /// The profile does not encode the video, so a comparison has nothing to
 /// show: a Remux profile, or one that copies the video.
@@ -67,6 +69,7 @@ pub const ALL: &[&str] = &[
     NO_ANSWER,
     MACHINE_UNABLE,
     TIMED_OUT,
+    CANCELLED,
     NO_VIDEO_ENCODE,
     SOURCE_NOT_PLAYABLE,
     SOURCE_DOLBY_VISION,

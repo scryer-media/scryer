@@ -1,5 +1,5 @@
-import { CircleCheck, CircleX, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { CircleCheck, CircleX, Play, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  cancelTranscodeArgumentsTestMutation,
   testTranscodeArgumentsMutation,
   transcodeCommandPreviewQuery,
   transcodeTestMachinesQuery,
@@ -247,6 +248,11 @@ export function TranscodeExpertCommand({
       if (error) throw error;
       const result = data?.testTranscodeArguments;
       if (!result) throw new Error("no result");
+      if (result.reason === "TRANSCODE_TEST_CANCELLED") {
+        // Stopped on request: there is no verdict to show.
+        setTest(null);
+        return;
+      }
       settle({ state: "done", sentWith, machine: chosen.name, result });
     } catch (error) {
       settle({
@@ -257,6 +263,30 @@ export function TranscodeExpertCommand({
       });
     }
   };
+
+  // The machine stops the test; the waiting test then answers as cancelled.
+  const cancelTest = useCallback(
+    () =>
+      void client
+        .mutation<{ cancelTranscodeArgumentsTest?: boolean | null }>(
+          cancelTranscodeArgumentsTestMutation,
+          {},
+        )
+        .toPromise(),
+    [client],
+  );
+  // A test still running when the form goes away is stopped: nothing shows
+  // its result, and it holds its machine.
+  const testRunning = useRef(false);
+  useEffect(() => {
+    testRunning.current = test?.state === "running";
+  }, [test]);
+  useEffect(
+    () => () => {
+      if (testRunning.current) cancelTest();
+    },
+    [cancelTest],
+  );
 
   const testId = selectorId(idPrefix, "test");
 
@@ -371,6 +401,17 @@ export function TranscodeExpertCommand({
               )}
               {t("transcoding.expert.test")}
             </Button>
+            {test?.state === "running" ? (
+              <Button
+                id={selectorId(testId, "cancel")}
+                type="button"
+                variant="outline"
+                onClick={cancelTest}
+              >
+                <X className="h-4 w-4" />
+                {t("label.cancel")}
+              </Button>
+            ) : null}
           </>
         )}
         {/* Always present, so a result is announced when it arrives. */}
